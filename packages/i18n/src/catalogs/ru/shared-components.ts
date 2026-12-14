@@ -681,6 +681,7 @@ export const sharedComponents = {
   'shared.desktopTeaser.openApp': 'Открыть в настольном приложении',
   'shared.desktopTeaser.launchApp': 'Открыть настольное приложение',
   'shared.desktopTeaser.otherPlatforms': 'Другие платформы и каналы',
+  'shared.desktopTeaser.badge': 'Настольное приложение',
   'shared.desktopTeaser.terminal.title': 'Встроенный терминал',
   'shared.desktopTeaser.terminal.body':
     'Откройте настоящий терминал прямо в рабочем пространстве — ваша собственная оболочка, запущенная локально ' +

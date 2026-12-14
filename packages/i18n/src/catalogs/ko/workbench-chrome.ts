@@ -386,8 +386,7 @@ export const workbenchChrome = {
   //    reference chips compose raw in JSX between the keyed prefix/
   //    suffix fragments; the Notifications entry stays on the shared
   //    NOTIFICATIONS_PANEL_INFO corpus (panel co-consumer, Phase D). ───
-  'workbench.toolWindows.info.serverAdmin.summary':
-    '사용자와 그 접근 권한, 페어링된 기기, 저장소 바인딩, 감사 추적. 각 행은 자기 탭을 엽니다.',
+  'workbench.toolWindows.info.serverAdmin.summary': '사용자와 그 접근 권한, 페어링된 기기, 저장소 바인딩, 감사 추적.',
   'workbench.toolWindows.info.serverAdmin.domainsHeading': '관리 영역',
   'workbench.toolWindows.info.httpRules.summary':
     '나가는 요청과 들어오는 응답을 다시 쓰는 규칙을 만듭니다. 규칙은 컬렉션에 있으며 변수, vault, 라이브 워크플로에서 값을 삽입할 수 있습니다.',

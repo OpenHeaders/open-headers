@@ -35,6 +35,9 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.panel.auditHint': 'Consultar el registro de auditoría',
   'workbench.serverAdmin.panel.server': 'Servidor',
   'workbench.serverAdmin.panel.serverHint': 'Solicitudes de dispositivos, build, versión y notas de la versión',
+  'workbench.serverAdmin.nav.workspaceGroup': 'Espacio de trabajo',
+  'workbench.serverAdmin.nav.organizationGroup': 'Organización',
+  'workbench.serverAdmin.gate.unlockHeading': 'Lo que desbloquearás',
 
   // ── Release-notes card ─────────────────────────────────────────────
   'workbench.serverAdmin.build.sectionTitle': 'Build',

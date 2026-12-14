@@ -8,6 +8,7 @@
 
 import type { TelemetryFeatureId } from '@openheaders/core/telemetry';
 import { noteFeatureUsed } from '@openheaders/ui/shared/product-telemetry';
+import { serverAdministrationGated } from './components/server-admin/administration-nav';
 import type { TabMode, ToolWindowId } from './types';
 
 const TAB_MODE_FEATURES: Partial<Record<TabMode, TelemetryFeatureId>> = {
@@ -32,13 +33,15 @@ const TAB_MODE_FEATURES: Partial<Record<TabMode, TelemetryFeatureId>> = {
   'grpc-edit': 'grpc-client',
   'websocket-edit': 'ws-client',
   'whats-new': 'whats-new',
-  // Only reachable behind an admin grant, so an opened tab is always
-  // the real console — never a teaser (MCP visibility slice).
   'server-admin': 'server-admin',
 };
 
 /** Record the feature a freshly-opened workbench tab represents, if any. */
 export function noteTabFeatureUsed(mode: TabMode): void {
+  // The Administration tab counts where it is the real console: behind
+  // an admin grant on a host with the plane. Where it only leads to the
+  // desktop app, the download press carries the signal.
+  if (mode === 'server-admin' && serverAdministrationGated()) return;
   const feature = TAB_MODE_FEATURES[mode];
   if (feature) noteFeatureUsed(feature);
 }

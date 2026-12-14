@@ -1,10 +1,11 @@
 /**
  * Administration section vocabulary — one entry per administration
- * domain. The dock panel renders these as nav rows; each row opens its
- * own singleton workbench tab scoped to exactly that domain (no
- * everything-page). The registry is the single source of truth for the
- * section set, order, icons, and copy keys, so the panel, the tab
- * opener, and the tab body can never disagree.
+ * domain of a server. The Administration panel's Server group renders
+ * these as rows; a row shows its domain as the Administration tab's
+ * page, scoped to exactly that domain (no everything-page). The
+ * registry is the single source of truth for the section set, order,
+ * icons, and copy keys, so the panel, the tab opener, and the tab body
+ * can never disagree.
  */
 
 import {
@@ -66,6 +67,11 @@ export const SERVER_ADMIN_SECTION_MAP: ReadonlyMap<ServerAdminSection, ServerAdm
   SERVER_ADMIN_SECTIONS.map((def) => [def.id, def]),
 );
 
+/** The domains a desktop app's own administration lists. */
+export const DESKTOP_APP_SERVER_ADMIN_SECTIONS: readonly ServerAdminSectionDef[] = SERVER_ADMIN_SECTIONS.filter(
+  (def) => def.id !== 'server',
+);
+
 /**
  * The rows the nav offers on this host. The Server domain belongs to a
  * standalone server alone: a desktop app — its own window, or a browser
@@ -77,14 +83,8 @@ export function visibleServerAdminSections(): readonly ServerAdminSectionDef[] {
   const desktopAppAnswers =
     getCurrentHost() === 'desktop' ||
     orgCatalogue(getIdentitySnapshot()).some((org) => !org.isHome && org.hostKind === 'desktop');
-  return desktopAppAnswers ? SERVER_ADMIN_SECTIONS.filter((def) => def.id !== 'server') : SERVER_ADMIN_SECTIONS;
+  return desktopAppAnswers ? DESKTOP_APP_SERVER_ADMIN_SECTIONS : SERVER_ADMIN_SECTIONS;
 }
 
-/**
- * The singleton tab id for a section. The Users tab keeps the historic
- * `server-admin` id so layouts persisted before the decomposition
- * restore onto the directory surface instead of dangling.
- */
-export function serverAdminTabId(section: ServerAdminSection): string {
-  return section === 'users' ? 'server-admin' : `server-admin-${section}`;
-}
+/** The one Administration tab's id; the section it shows is the tab's own state. */
+export const SERVER_ADMIN_TAB_ID = 'server-admin';

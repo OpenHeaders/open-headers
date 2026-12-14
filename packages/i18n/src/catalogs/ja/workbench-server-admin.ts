@@ -36,6 +36,9 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.panel.auditHint': '監査証跡を照会',
   'workbench.serverAdmin.panel.server': 'サーバー',
   'workbench.serverAdmin.panel.serverHint': 'デバイスからのリクエスト、ビルド、バージョン、リリースノート',
+  'workbench.serverAdmin.nav.workspaceGroup': 'ワークスペース',
+  'workbench.serverAdmin.nav.organizationGroup': '組織',
+  'workbench.serverAdmin.gate.unlockHeading': '利用できるようになること',
 
   // ── Release-notes card ─────────────────────────────────────────────
   'workbench.serverAdmin.build.sectionTitle': 'ビルド',

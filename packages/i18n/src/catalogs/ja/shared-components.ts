@@ -620,6 +620,7 @@ export const sharedComponents = {
   'shared.desktopTeaser.openApp': 'デスクトップアプリで開く',
   'shared.desktopTeaser.launchApp': 'デスクトップアプリを開く',
   'shared.desktopTeaser.otherPlatforms': '他のプラットフォームとチャネル',
+  'shared.desktopTeaser.badge': 'デスクトップアプリ',
   'shared.desktopTeaser.terminal.title': '統合ターミナル',
   'shared.desktopTeaser.terminal.body':
     'ワークスペースの中で本物のターミナルを開けます。お使いのシェルが、ルールやリクエストのすぐ隣でローカルに動作します。',

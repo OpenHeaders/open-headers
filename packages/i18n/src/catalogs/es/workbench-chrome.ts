@@ -389,7 +389,7 @@ export const workbenchChrome = {
   //    NOTIFICATIONS_PANEL_INFO corpus (panel co-consumer, Phase D). ───
   'workbench.toolWindows.info.serverAdmin.summary':
     'Los usuarios y sus accesos, los dispositivos emparejados, los enlaces de ' +
-    'repositorios y el registro de auditoría. Cada fila abre su propia pestaña.',
+    'repositorios y el registro de auditoría.',
   'workbench.toolWindows.info.serverAdmin.domainsHeading': 'Dominios de administración',
   'workbench.toolWindows.info.httpRules.summary':
     'Crea reglas que reescriben las solicitudes salientes y las respuestas entrantes. Las reglas viven en ' +

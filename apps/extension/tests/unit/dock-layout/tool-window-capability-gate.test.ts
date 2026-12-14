@@ -33,9 +33,7 @@ describe('capability-gated tool windows', () => {
   it('keeps capability-gated windows as desktop teasers on a host without the capabilities', () => {
     // Every gated window in the registry declares `teaserWhenUnavailable`,
     // so a browser host sees the full registry — the gated tabs render
-    // the desktop teaser body instead of disappearing. `server-admin`
-    // included: with no `serverAdmin` plane registered the per-user
-    // admin gate never applies and the tab is the desktop teaser.
+    // the desktop teaser body instead of disappearing.
     const defs = availableToolWindows();
     expect(defs.map((def) => def.id)).toEqual(TOOL_WINDOWS.map((def) => def.id));
     expect(availableToolWindowMap().terminal).toBeDefined();

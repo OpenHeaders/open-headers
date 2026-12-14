@@ -6,6 +6,7 @@
  */
 
 import type { PersistedTabSession } from '@openheaders/core/storage';
+import { foldAdministrationTabs } from '../components/server-admin/fold-administration-tabs';
 import {
   activateTabInLeaf,
   type EditorLeaf,
@@ -80,7 +81,7 @@ function withoutRetiredTabs(session: PersistedTabSession<WorkbenchTab>): Persist
 }
 
 export function stateFromTabSession(saved: PersistedTabSession<WorkbenchTab>): EditorGroupsState {
-  const session = withoutRetiredTabs(saved);
+  const session = foldAdministrationTabs(withoutRetiredTabs(saved));
   const clean = session.tabs.map((t) => ({ ...t, dirty: false }));
   const rootLeaf = makeLeaf(ROOT_LEAF_ID);
   const filled = clean.reduce<EditorNode>((acc, tab) => insertTabIntoLeaf(acc, ROOT_LEAF_ID, tab), rootLeaf);

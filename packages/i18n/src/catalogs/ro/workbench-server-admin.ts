@@ -53,6 +53,9 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.panel.auditHint': 'Interogarea pistei de audit',
   'workbench.serverAdmin.panel.server': 'Server',
   'workbench.serverAdmin.panel.serverHint': 'Cereri de la dispozitive, build, versiune și note de lansare',
+  'workbench.serverAdmin.nav.workspaceGroup': 'Spațiu de lucru',
+  'workbench.serverAdmin.nav.organizationGroup': 'Organizație',
+  'workbench.serverAdmin.gate.unlockHeading': 'Ce veți debloca',
 
   // ── Release-notes card ─────────────────────────────────────────────
   'workbench.serverAdmin.build.sectionTitle': 'Build',

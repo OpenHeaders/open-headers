@@ -34,6 +34,9 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.panel.auditHint': 'Query the audit trail',
   'workbench.serverAdmin.panel.server': 'Server',
   'workbench.serverAdmin.panel.serverHint': 'Requests from devices, build, version, and release notes',
+  'workbench.serverAdmin.nav.workspaceGroup': 'Workspace',
+  'workbench.serverAdmin.nav.organizationGroup': 'Organization',
+  'workbench.serverAdmin.gate.unlockHeading': "What you'll unlock",
 
   // ── Server build section ───────────────────────────────────────────
   'workbench.serverAdmin.build.sectionTitle': 'Build',

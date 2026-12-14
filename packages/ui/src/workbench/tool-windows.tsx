@@ -19,7 +19,7 @@ import {
 } from '@ant-design/icons';
 import { hasCapability } from '@openheaders/core/capabilities';
 import { getActiveExtensionWorkspaceSyncMirror } from '@openheaders/ui/context';
-import { getServerAdminStatus } from './components/server-admin/use-server-admin-status';
+import { administrationOffered } from './components/server-admin/administration-offered';
 import type { DesktopFeature } from '@openheaders/ui/shared/desktop-teaser';
 import type { ToolWindowDef as GenericToolWindowDef } from '@openheaders/ui/shared/dock-layout';
 import ActivityFeedIcon from './components/panels/ActivityFeedIcon';
@@ -53,14 +53,14 @@ export type ToolWindowDef = GenericToolWindowDef<ToolWindowId>;
  * Variable Scope is what's actually in scope for the current tab.
  */
 export const TOOL_WINDOWS: readonly ToolWindowDef[] = [
-  // Server administration nav (the access-foundation epic) — FIRST in
-  // left-top so its activity-bar icon sits above the Interceptor. The
-  // window exists only for server admins where the host has a
-  // server-admin plane: `availableToolWindows` filters it on the
-  // shared admin-status store, so non-admin rails never show it
-  // (affordance honesty — the server re-gates every admin call
-  // regardless). A host with no plane (the extension) keeps the tab
-  // as the desktop teaser, like the other desktop-only windows.
+  // Administration's nav (the access-foundation epic) — FIRST in
+  // left-top so its activity-bar icon sits above the Interceptor. Where
+  // the host has a server-admin plane the window exists only for server
+  // admins: `availableToolWindows` filters it on the shared
+  // admin-status store, so non-admin rails never show it (affordance
+  // honesty — the server re-gates every admin call regardless). A host
+  // with no plane (the extension) keeps the window whole: its nav lists
+  // every row, and a server's rows lead to the desktop app one by one.
   // Dormant until opened.
   {
     id: 'server-admin',
@@ -69,8 +69,6 @@ export const TOOL_WINDOWS: readonly ToolWindowDef[] = [
     core: false,
     defaultSlot: 'left-top',
     openByDefault: false,
-    requiresCapability: 'serverAdmin',
-    teaserWhenUnavailable: 'serverAdmin',
   },
   {
     id: 'http-rules',
@@ -293,14 +291,13 @@ export function hasAnyWorkspace(): boolean {
 export function availableToolWindows(): readonly ToolWindowDef[] {
   const anyWorkspace = hasAnyWorkspace();
   return TOOL_WINDOWS.filter((def) => {
-    // Server administration is a per-user fact on top of a host one:
-    // where the host registers a `serverAdmin` plane the window exists
-    // only once the admin-status probe answers `admin` (the shared
-    // store; a late answer reconciles the dock layout in via its
-    // defs-change effect) — no teaser there, a non-admin has nothing to
-    // be teased toward. A host with no plane falls through to the
-    // capability rule below and keeps the tab as the desktop teaser.
-    if (def.id === 'server-admin' && hasCapability('serverAdmin')) return getServerAdminStatus() === 'admin';
+    // Administration is a per-user fact on top of a host one: where the
+    // host registers a `serverAdmin` plane the window exists only once
+    // the admin-status probe answers `admin` (the shared store; a late
+    // answer reconciles the dock layout in via its defs-change effect) —
+    // a non-admin has nothing to be led toward. A host with no plane
+    // always holds it.
+    if (def.id === 'server-admin') return administrationOffered();
     // The zero-workspace admin posture: windows whose subject is
     // workspace data have nothing to bind to — they drop outright,
     // teaser or not. A grant syncing down flips the mirror and the

@@ -617,6 +617,7 @@ export const sharedComponents = {
   'shared.desktopTeaser.openApp': '데스크톱 앱에서 열기',
   'shared.desktopTeaser.launchApp': '데스크톱 앱 열기',
   'shared.desktopTeaser.otherPlatforms': '다른 플랫폼 및 채널',
+  'shared.desktopTeaser.badge': '데스크톱 앱',
   'shared.desktopTeaser.terminal.title': '통합 터미널',
   'shared.desktopTeaser.terminal.body':
     '워크스페이스 안에서 실제 터미널을 엽니다. 내 셸이 규칙과 요청 바로 옆에서 로컬로 실행됩니다.',

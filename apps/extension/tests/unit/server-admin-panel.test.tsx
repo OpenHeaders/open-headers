@@ -1,9 +1,13 @@
 /**
- * Administration dock panel — one single-line nav row per
- * administration domain, a click opens that domain's tab and the row
- * whose tab is in front reads as selected; the tool-window registry exposes the
- * window ONLY once the admin-status probe answers `admin` (affordance
- * honesty — the server re-gates every call regardless); and the
+ * Administration dock panel — its nav in sections that fold, one
+ * single-line row a page: a click names that page and the row whose
+ * page is in front reads as selected; on a host with no server-admin
+ * plane every row of the organization is listed and the section's
+ * heading says once that the desktop app runs them. The tool-window
+ * registry exposes the
+ * window ONLY once the admin-status probe answers `admin` where the
+ * host has the plane (affordance honesty — the server re-gates every
+ * call regardless), and whole where it has none; and the
  * zero-workspace admin posture drops the workspace-bound windows off
  * the hydrated workspace mirror while the role/system ones stay.
  */
@@ -13,6 +17,12 @@ import {
   disposeActiveExtensionWorkspaceSyncMirror,
   getActiveExtensionWorkspaceSyncMirror,
 } from '@openheaders/ui/context';
+import {
+  administrationNav,
+  administrationSectionLabelKey,
+  isServerAdminSection,
+} from '@openheaders/ui/workbench/components/server-admin/administration-nav';
+import { administrationOffered } from '@openheaders/ui/workbench/components/server-admin/administration-offered';
 import ServerAdminPanel from '@openheaders/ui/workbench/components/server-admin/ServerAdminPanel';
 import { visibleServerAdminSections } from '@openheaders/ui/workbench/components/server-admin/sections';
 import {
@@ -22,6 +32,7 @@ import {
   reprobeServerAdminStatus,
 } from '@openheaders/ui/workbench/components/server-admin/use-server-admin-status';
 import { availableToolWindows, isToolWindowTeased } from '@openheaders/ui/workbench/tool-windows';
+import type { AdministrationSection } from '@openheaders/ui/workbench/types';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -56,34 +67,141 @@ async function flushProbe(): Promise<void> {
   await Promise.resolve();
 }
 
-describe('ServerAdminPanel', () => {
-  it('renders one row per administration domain and opens the clicked section', () => {
-    mockCall.mockResolvedValue({ admin: true });
-    const onOpenSection = vi.fn();
-    render(
-      <ServerAdminPanel info={PANEL_INFO} activeSection={null} onClose={() => {}} onOpenSection={onOpenSection} />,
-    );
+/** Route both probes: the admin status and the workspace mirror's bootstrap snapshot, with no workspace. */
+function mockNoWorkspace(): void {
+  mockCall.mockImplementation((type: string) => {
+    if (type === 'oh.sync.snapshotExtensionWorkspaces') {
+      return Promise.resolve({ entries: [{ workspaces: [], activeWorkspaceId: null, orderKeys: {} }] });
+    }
+    return Promise.resolve({ admin: true });
+  });
+}
+
+function renderPanel(activeSection: AdministrationSection | null, onOpenSection = vi.fn()) {
+  mockNoWorkspace();
+  render(
+    <ServerAdminPanel
+      info={PANEL_INFO}
+      activeSection={activeSection}
+      onClose={() => {}}
+      onOpenSection={onOpenSection}
+    />,
+  );
+  return onOpenSection;
+}
+
+describe('ServerAdminPanel on a host with the server-admin plane', () => {
+  it('renders one row per administration domain under the Organization section and names the clicked one', () => {
+    const onOpenSection = renderPanel(null);
+    const group = screen.getByTestId('server-admin-panel-group-organization');
+    expect(screen.getByTestId('server-admin-panel-group-heading-organization').textContent).toBe('▶Organization');
     for (const def of visibleServerAdminSections()) {
-      expect(screen.getByTestId(`server-admin-panel-${def.id}`)).toBeTruthy();
+      expect(group.contains(screen.getByTestId(`server-admin-panel-${def.id}`))).toBe(true);
     }
     fireEvent.click(screen.getByTestId('server-admin-panel-devices'));
     expect(onOpenSection).toHaveBeenCalledWith('devices');
-    fireEvent.click(screen.getByTestId('server-admin-panel-users'));
+    fireEvent.keyDown(screen.getByTestId('server-admin-panel-users'), { key: 'Enter' });
     expect(onOpenSection).toHaveBeenCalledWith('users');
   });
 
-  it('a row is its name alone — what the domain covers stays in the (i)', () => {
-    mockCall.mockResolvedValue({ admin: true });
-    render(<ServerAdminPanel info={PANEL_INFO} activeSection={null} onClose={() => {}} onOpenSection={() => {}} />);
-    expect(screen.getByTestId('server-admin-panel-users').textContent).toBe('Users');
+  it('a row is its name alone, a tree row’s own look — and nothing is marked as the desktop app’s', () => {
+    renderPanel(null);
+    const users = screen.getByTestId('server-admin-panel-users');
+    expect(users.textContent).toBe('Users');
+    expect(users.classList.contains('rules-sidebar-item')).toBe(true);
     expect(screen.getByTestId('server-admin-panel-devices').textContent).toBe('Paired devices');
+    expect(screen.queryByTestId('desktop-app-badge')).toBeNull();
   });
 
-  it('marks the row whose tab is in front, and no other', () => {
-    mockCall.mockResolvedValue({ admin: true });
-    render(<ServerAdminPanel info={PANEL_INFO} activeSection="audit" onClose={() => {}} onOpenSection={() => {}} />);
-    expect(screen.getByTestId('server-admin-panel-audit').getAttribute('aria-current')).toBe('true');
-    expect(screen.getByTestId('server-admin-panel-users').getAttribute('aria-current')).toBeNull();
+  it('marks the row whose page is in front, and no other', () => {
+    renderPanel('audit');
+    const audit = screen.getByTestId('server-admin-panel-audit');
+    expect(audit.getAttribute('aria-current')).toBe('true');
+    expect(audit.classList.contains('selected')).toBe(true);
+    const users = screen.getByTestId('server-admin-panel-users');
+    expect(users.getAttribute('aria-current')).toBeNull();
+    expect(users.classList.contains('selected')).toBe(false);
+  });
+
+  it('a section folds at its heading, as every panel’s does, and opens again', () => {
+    renderPanel(null);
+    const heading = screen.getByTestId('server-admin-panel-group-heading-organization');
+    expect(heading.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(heading);
+    expect(heading.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByTestId('server-admin-panel-users')).toBeNull();
+    fireEvent.click(heading);
+    expect(screen.getByTestId('server-admin-panel-users')).toBeTruthy();
+  });
+
+  it('holds no Workspace section where no server speaks for the shown workspace', () => {
+    renderPanel(null);
+    expect(screen.queryByTestId('server-admin-panel-group-workspace')).toBeNull();
+    expect(screen.queryByTestId('server-admin-panel-roles')).toBeNull();
+  });
+});
+
+describe('ServerAdminPanel on a host with no server-admin plane', () => {
+  beforeEach(() => {
+    unregisterCapability('serverAdmin');
+  });
+
+  it('lists every domain the desktop app runs, says so once on the heading, and still names the clicked one', () => {
+    const onOpenSection = renderPanel(null);
+    for (const id of ['users', 'devices', 'git', 'audit']) {
+      expect(
+        screen.getByTestId(`server-admin-panel-${id}`).querySelector('[data-testid="desktop-app-badge"]'),
+      ).toBeNull();
+    }
+    const marks = screen.getAllByTestId('desktop-app-badge');
+    expect(marks).toHaveLength(1);
+    expect(marks[0].textContent).toBe('Desktop app');
+    expect(screen.getByTestId('server-admin-panel-group-heading-organization').contains(marks[0])).toBe(true);
+    // The Server domain is a standalone server's alone: the desktop app has none to lead to.
+    expect(screen.queryByTestId('server-admin-panel-server')).toBeNull();
+    fireEvent.click(screen.getByTestId('server-admin-panel-git'));
+    expect(onOpenSection).toHaveBeenCalledWith('git');
+  });
+
+  it('a press on the mark folds nothing: it is the heading’s own', () => {
+    renderPanel(null);
+    fireEvent.click(screen.getByTestId('desktop-app-badge'));
+    expect(screen.getByTestId('server-admin-panel-group-heading-organization').getAttribute('aria-expanded')).toBe(
+      'true',
+    );
+  });
+});
+
+describe('administrationNav', () => {
+  it('leads with the Workspace group where a server speaks for the shown workspace', () => {
+    const groups = administrationNav(true);
+    expect(groups.map((group) => group.id)).toEqual(['workspace', 'organization']);
+    expect(groups.map((group) => group.labelKey)).toEqual([
+      'workbench.serverAdmin.nav.workspaceGroup',
+      'workbench.serverAdmin.nav.organizationGroup',
+    ]);
+    expect(groups[0].rows.map((row) => row.id)).toEqual(['roles']);
+    expect(groups[0].rows.every((row) => !row.gated)).toBe(true);
+    expect(administrationNav(false).map((group) => group.id)).toEqual(['organization']);
+  });
+
+  it('a workspace page is never the desktop app’s alone: on a host with no plane only the organization’s rows are', () => {
+    unregisterCapability('serverAdmin');
+    const [workspace, organization] = administrationNav(true);
+    expect(workspace.rows.map((row) => row.gated)).toEqual([false]);
+    expect(organization.rows.map((row) => [row.id, row.gated])).toEqual([
+      ['users', true],
+      ['devices', true],
+      ['git', true],
+      ['audit', true],
+    ]);
+  });
+
+  it('names every page for the trail', () => {
+    expect(administrationSectionLabelKey('roles')).toBe('workbench.settings.category.backendRoles.label');
+    expect(administrationSectionLabelKey('audit')).toBe('workbench.serverAdmin.panel.audit');
+    expect(isServerAdminSection('roles')).toBe(false);
+    expect(isServerAdminSection('server')).toBe(true);
   });
 });
 
@@ -111,11 +229,12 @@ describe('availableToolWindows server-admin gating', () => {
 });
 
 describe('availableToolWindows server-admin without a serverAdmin plane', () => {
-  it('keeps the tab as the desktop teaser and never dials the probe', () => {
+  it('keeps the window whole — its own nav, no teaser over it — and never dials the probe', () => {
     unregisterCapability('serverAdmin');
     const def = availableToolWindows().find((d) => d.id === 'server-admin');
     if (!def) throw new Error('server-admin window dropped');
-    expect(isToolWindowTeased(def)).toBe(true);
+    expect(isToolWindowTeased(def)).toBe(false);
+    expect(administrationOffered()).toBe(true);
     expect(mockCall).not.toHaveBeenCalledWith('oh.daemon.admin.status');
   });
 });

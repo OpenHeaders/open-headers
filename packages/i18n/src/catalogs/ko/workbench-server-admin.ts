@@ -41,6 +41,9 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.panel.auditHint': '감사 추적 조회',
   'workbench.serverAdmin.panel.server': '서버',
   'workbench.serverAdmin.panel.serverHint': '기기의 요청, 빌드, 버전, 릴리스 노트',
+  'workbench.serverAdmin.nav.workspaceGroup': '워크스페이스',
+  'workbench.serverAdmin.nav.organizationGroup': '조직',
+  'workbench.serverAdmin.gate.unlockHeading': '사용할 수 있게 되는 기능',
 
   // ── Release-notes card ─────────────────────────────────────────────
   'workbench.serverAdmin.build.sectionTitle': '빌드',

@@ -33,6 +33,9 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.panel.auditHint': "Interroger le journal d'audit",
   'workbench.serverAdmin.panel.server': 'Serveur',
   'workbench.serverAdmin.panel.serverHint': 'Requêtes des appareils, build, version et notes de version',
+  'workbench.serverAdmin.nav.workspaceGroup': 'Espace de travail',
+  'workbench.serverAdmin.nav.organizationGroup': 'Organisation',
+  'workbench.serverAdmin.gate.unlockHeading': 'Ce que vous débloquerez',
 
   // ── Release-notes card ─────────────────────────────────────────────
   'workbench.serverAdmin.build.sectionTitle': 'Build',

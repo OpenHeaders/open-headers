@@ -50,6 +50,9 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.panel.auditHint': 'Запросы к журналу аудита',
   'workbench.serverAdmin.panel.server': 'Сервер',
   'workbench.serverAdmin.panel.serverHint': 'Запросы с устройств, сборка, версия и примечания к выпуску',
+  'workbench.serverAdmin.nav.workspaceGroup': 'Рабочее пространство',
+  'workbench.serverAdmin.nav.organizationGroup': 'Организация',
+  'workbench.serverAdmin.gate.unlockHeading': 'Что станет доступно',
 
   // ── Release-notes card ─────────────────────────────────────────────
   'workbench.serverAdmin.build.sectionTitle': 'Сборка',

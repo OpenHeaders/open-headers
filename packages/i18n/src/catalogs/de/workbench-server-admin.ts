@@ -35,6 +35,9 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.panel.auditHint': 'Das Audit-Protokoll abfragen',
   'workbench.serverAdmin.panel.server': 'Server',
   'workbench.serverAdmin.panel.serverHint': 'Anfragen von Geräten, Build, Version und Release Notes',
+  'workbench.serverAdmin.nav.workspaceGroup': 'Arbeitsbereich',
+  'workbench.serverAdmin.nav.organizationGroup': 'Organisation',
+  'workbench.serverAdmin.gate.unlockHeading': 'Was du freischaltest',
 
   // ── Release-notes card ─────────────────────────────────────────────
   'workbench.serverAdmin.build.sectionTitle': 'Build',

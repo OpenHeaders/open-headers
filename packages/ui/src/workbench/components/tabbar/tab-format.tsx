@@ -19,7 +19,7 @@ import {
   HistoryOutlined,
   SettingOutlined,
   SisternodeOutlined,
-  TeamOutlined,
+  ToolOutlined,
 } from '@ant-design/icons';
 import { isWorkflowComplete, isWorkflowDraft } from '@openheaders/core/live';
 import type { LiveWorkflow, Request, Rule, Template } from '@openheaders/core/types';
@@ -111,7 +111,7 @@ export function tabIcon(
     // Archived-session inspect tabs — the sessions-archive vocabulary.
     return <HistoryOutlined style={{ fontSize: 12, color: TAB_ICON_GRAY }} />;
   if (tab.mode === 'workspace-manager') return <AppstoreOutlined style={{ fontSize: 12, color: TAB_ICON_GRAY }} />;
-  if (tab.mode === 'server-admin') return <TeamOutlined style={{ fontSize: 12, color: TAB_ICON_GRAY }} />;
+  if (tab.mode === 'server-admin') return <ToolOutlined style={{ fontSize: 12, color: TAB_ICON_GRAY }} />;
   if (tab.mode === 'env-edit') return scopeBadge('environment');
   if (tab.mode === 'spec-edit')
     return (

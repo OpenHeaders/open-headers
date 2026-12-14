@@ -681,6 +681,7 @@ export const sharedComponents = {
   'shared.desktopTeaser.openApp': 'Deschidere în aplicația desktop',
   'shared.desktopTeaser.launchApp': 'Deschidere aplicație desktop',
   'shared.desktopTeaser.otherPlatforms': 'Alte platforme și canale',
+  'shared.desktopTeaser.badge': 'Aplicația desktop',
   'shared.desktopTeaser.terminal.title': 'Terminal integrat',
   'shared.desktopTeaser.terminal.body':
     'Deschideți un terminal real în spațiul dvs. de lucru — propriul shell, rulând local chiar lângă regulile și cererile dvs.',

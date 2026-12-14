@@ -363,7 +363,7 @@ export const workbenchChrome = {
   //    suffix fragments; the Notifications entry stays on the shared
   //    NOTIFICATIONS_PANEL_INFO corpus (panel co-consumer, Phase D). ───
   'workbench.toolWindows.info.serverAdmin.summary':
-    'Users and their access, paired devices, repository bindings, and the audit trail. Each row opens its own tab.',
+    'Users and their access, paired devices, repository bindings, and the audit trail.',
   'workbench.toolWindows.info.serverAdmin.domainsHeading': 'Administration domains',
   'workbench.toolWindows.info.httpRules.summary':
     'Create rules that rewrite outgoing requests and incoming responses. Rules live in collections and can ' +

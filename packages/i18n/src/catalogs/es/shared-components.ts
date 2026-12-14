@@ -644,6 +644,7 @@ export const sharedComponents = {
   'shared.desktopTeaser.openApp': 'Abrir en la aplicación de escritorio',
   'shared.desktopTeaser.launchApp': 'Abrir la aplicación de escritorio',
   'shared.desktopTeaser.otherPlatforms': 'Otras plataformas y canales',
+  'shared.desktopTeaser.badge': 'App de escritorio',
   'shared.desktopTeaser.terminal.title': 'Terminal integrado',
   'shared.desktopTeaser.terminal.body':
     'Abre un terminal real dentro de tu espacio de trabajo: tu propio shell, ejecutándose en local justo al lado de tus reglas y solicitudes.',

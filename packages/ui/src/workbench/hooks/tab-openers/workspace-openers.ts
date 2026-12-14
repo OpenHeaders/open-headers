@@ -6,8 +6,8 @@
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useCallback } from 'react';
-import { SERVER_ADMIN_SECTION_MAP, serverAdminTabId } from '../../components/server-admin/sections';
-import type { ServerAdminSection } from '../../types';
+import { SERVER_ADMIN_TAB_ID } from '../../components/server-admin/sections';
+import type { AdministrationSection } from '../../types';
 import type { TabOpenerContext, UseTabOpenersApi } from './shared';
 
 export type WorkspaceOpeners = Pick<
@@ -84,27 +84,26 @@ export function useWorkspaceOpeners({
   }, [allTabs, addTab, switchTab, t]);
 
   const openServerAdmin = useCallback(
-    (section: ServerAdminSection = 'users') => {
-      // One singleton tab per administration domain — the Server admin
-      // panel's rows land here. The Users tab keeps the historic
-      // `server-admin` id (see `serverAdminTabId`) so pre-decomposition
-      // layouts restore onto the directory surface.
-      const id = serverAdminTabId(section);
+    (section?: AdministrationSection) => {
+      // One Administration tab. The page it shows is the tab's own
+      // state: a named page moves an open tab there, no page leaves an
+      // open tab where the person left it.
+      const id = SERVER_ADMIN_TAB_ID;
       if (allTabs.some((t) => t.id === id)) {
+        if (section !== undefined) updateTab(id, { serverAdminSection: section });
         switchTab(id);
         return;
       }
-      const def = SERVER_ADMIN_SECTION_MAP.get(section);
       addTab({
         id,
-        label: def ? t(def.labelKey) : t('workbench.shell.breadcrumbs.serverAdmin'),
+        label: t('workbench.shell.breadcrumbs.serverAdmin'),
         ruleType: '',
         dirty: false,
         mode: 'server-admin',
-        serverAdminSection: section,
+        serverAdminSection: section ?? 'users',
       });
     },
-    [allTabs, addTab, switchTab, t],
+    [allTabs, addTab, switchTab, updateTab, t],
   );
 
   const openEnvironmentEdit = useCallback(

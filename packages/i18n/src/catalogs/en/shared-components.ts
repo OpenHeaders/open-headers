@@ -675,6 +675,7 @@ export const sharedComponents = {
   'shared.desktopTeaser.openApp': 'Open in the desktop app',
   'shared.desktopTeaser.launchApp': 'Open the desktop app',
   'shared.desktopTeaser.otherPlatforms': 'Other platforms and channels',
+  'shared.desktopTeaser.badge': 'Desktop app',
   'shared.desktopTeaser.terminal.title': 'Integrated terminal',
   'shared.desktopTeaser.terminal.body':
     'Open a real terminal inside your workspace — your own shell, running locally right next to your rules and requests.',

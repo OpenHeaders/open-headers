@@ -1,78 +1,101 @@
 /**
- * Administration dock panel — the administration nav. One row per
- * administration domain (the section registry); a click opens that
- * domain's own slim workbench tab. The panel itself holds no admin
- * data: it is pure navigation, so it renders instantly and the domain
- * tabs own their loading states.
+ * Administration dock panel — the administration nav, in sections as
+ * every other tool panel has them. The Workspace section lists the
+ * pages that speak of the shown workspace; the Organization section
+ * lists a server's domains. A click shows that page in the one
+ * Administration tab. The panel itself holds no admin data: it is pure
+ * navigation, so it renders instantly and the pages own their loading
+ * states.
  *
- * A row is its icon and its name on one line — what each domain covers
- * lives in the title bar's `(i)`. The row whose tab is in front reads
- * as selected.
+ * A row is its icon and its name on one line, a tree row's own look —
+ * what each domain covers lives in the title bar's `(i)`. The row whose
+ * page is in front reads as selected. Where the desktop app runs a
+ * section's pages, the section's heading says so once, and each row's
+ * page leads there.
  *
- * The window only exists for admins (`availableToolWindows` filters it
- * on the shared admin-status store), so the body renders no second
- * gate — an admin revoked mid-session keeps the nav but every domain
- * tab answers with its denied state.
+ * Where the host has a server-admin plane the window only exists for
+ * admins (`availableToolWindows` filters it on the shared admin-status
+ * store), so the body renders no second gate — an admin revoked
+ * mid-session keeps the nav but every domain page answers with its
+ * denied state.
  */
 
 import { theme } from 'antd';
 import { useMemo, useState } from 'react';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { DesktopAppBadge } from '@openheaders/ui/shared/desktop-teaser';
 import { createPanelHeaderWiring, PanelHeader } from '@openheaders/ui/shared/dock-layout';
 import type { InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
-import { type ServerAdminSection, type ServerAdminSectionDef, visibleServerAdminSections } from './sections';
+import { useServerSpeaksFor } from '@openheaders/ui/shared/permissions/useServerSpeaksFor';
+import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
+import type { AdministrationSection } from '../../types';
+import { SectionHeader } from '../sidebar/SectionHeader';
+import { rowPaddingLeft } from '../sidebar/tree-geometry';
+import { type AdministrationNavGroup, type AdministrationNavRow, administrationNav } from './administration-nav';
 
 interface ServerAdminPanelProps {
   /** Title-bar `(i)` popover copy. */
   info: InfoPopoverContent;
-  /** The domain whose tab is in front, if one is. */
-  activeSection: ServerAdminSection | null;
+  /** The page the Administration tab shows in front, if it is in front. */
+  activeSection: AdministrationSection | null;
   onClose: () => void;
-  onOpenSection: (section: ServerAdminSection) => void;
+  onOpenSection: (section: AdministrationSection) => void;
 }
 
 const ServerAdminNavRow: React.FC<{
-  def: ServerAdminSectionDef;
+  row: AdministrationNavRow;
   active: boolean;
-  onOpenSection: (section: ServerAdminSection) => void;
-}> = ({ def, active, onOpenSection }) => {
+  onOpenSection: (section: AdministrationSection) => void;
+}> = ({ row, active, onOpenSection }) => {
   const t = useT();
   const { token } = theme.useToken();
-  const [hovered, setHovered] = useState(false);
   return (
-    <button
-      type="button"
-      onClick={() => onOpenSection(def.id)}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+    <div
+      className={`rules-sidebar-item${active ? ' selected' : ''}`}
+      role="button"
+      tabIndex={0}
       aria-current={active ? 'true' : undefined}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 8,
-        width: '100%',
-        padding: '5px 8px',
-        marginBottom: 1,
-        border: 'none',
-        borderRadius: 5,
-        background: active ? token.colorFillSecondary : hovered ? token.colorBgTextHover : 'transparent',
-        color: active ? token.colorText : token.colorTextSecondary,
-        cursor: 'pointer',
-        textAlign: 'left',
-        fontSize: 13,
-        fontWeight: active ? 500 : 400,
-        transition: 'background 80ms ease, color 80ms ease',
+      style={{ color: token.colorText, paddingLeft: rowPaddingLeft(0) }}
+      onClick={() => onOpenSection(row.id)}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        onOpenSection(row.id);
       }}
-      data-testid={`server-admin-panel-${def.id}`}
+      data-testid={`server-admin-panel-${row.id}`}
     >
-      <span aria-hidden style={{ flex: 'none', display: 'inline-flex', fontSize: 14 }}>
-        {def.icon}
+      {/* The fold-mark slot every tree row keeps, empty on a leaf: the icon stands where a request's does. */}
+      <span className="rules-sidebar-item-caret" />
+      <span aria-hidden style={{ flex: 'none', display: 'inline-flex', color: token.colorTextSecondary }}>
+        {row.icon}
       </span>
-      <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-        {t(def.labelKey)}
-      </span>
-    </button>
+      <span className="rules-sidebar-item-label">{t(row.labelKey)}</span>
+    </div>
+  );
+};
+
+const ServerAdminNavSection: React.FC<{
+  group: AdministrationNavGroup;
+  activeSection: AdministrationSection | null;
+  onOpenSection: (section: AdministrationSection) => void;
+}> = ({ group, activeSection, onOpenSection }) => {
+  const t = useT();
+  const [expanded, setExpanded] = useState(true);
+  return (
+    <section data-testid={`server-admin-panel-group-${group.id}`}>
+      <SectionHeader
+        title={t(group.labelKey)}
+        expanded={expanded}
+        onToggle={() => setExpanded((open) => !open)}
+        actions={group.rows.some((row) => row.gated) ? <DesktopAppBadge compact /> : undefined}
+        testid={`server-admin-panel-group-heading-${group.id}`}
+      />
+      {expanded &&
+        group.rows.map((row) => (
+          <ServerAdminNavRow key={row.id} row={row} active={row.id === activeSection} onOpenSection={onOpenSection} />
+        ))}
+    </section>
   );
 };
 
@@ -80,6 +103,7 @@ const ServerAdminPanel: React.FC<ServerAdminPanelProps> = ({ info, activeSection
   const t = useT();
   const wiring = useMemo(() => createPanelHeaderWiring({ onHide: onClose }), [onClose]);
   const title = t('workbench.toolWindows.serverAdmin');
+  const serverSpeaksForWorkspace = useServerSpeaksFor(useWorkbenchEditingScopeWorkspaceId());
 
   return (
     <div
@@ -88,9 +112,14 @@ const ServerAdminPanel: React.FC<ServerAdminPanelProps> = ({ info, activeSection
       data-testid="server-admin-panel"
     >
       <PanelHeader title={title} info={info} wiring={wiring} />
-      <nav aria-label={title} style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 6px 6px' }}>
-        {visibleServerAdminSections().map((def) => (
-          <ServerAdminNavRow key={def.id} def={def} active={def.id === activeSection} onOpenSection={onOpenSection} />
+      <nav aria-label={title} style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: 6 }}>
+        {administrationNav(serverSpeaksForWorkspace).map((group) => (
+          <ServerAdminNavSection
+            key={group.id}
+            group={group}
+            activeSection={activeSection}
+            onOpenSection={onOpenSection}
+          />
         ))}
       </nav>
     </div>

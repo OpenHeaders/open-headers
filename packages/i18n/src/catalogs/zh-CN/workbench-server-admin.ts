@@ -35,6 +35,9 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.panel.auditHint': '查询审计日志',
   'workbench.serverAdmin.panel.server': '服务器',
   'workbench.serverAdmin.panel.serverHint': '来自设备的请求、构建、版本与更新日志',
+  'workbench.serverAdmin.nav.workspaceGroup': '工作区',
+  'workbench.serverAdmin.nav.organizationGroup': '组织',
+  'workbench.serverAdmin.gate.unlockHeading': '你将解锁的功能',
 
   // ── Release-notes card ─────────────────────────────────────────────
   'workbench.serverAdmin.build.sectionTitle': '构建',

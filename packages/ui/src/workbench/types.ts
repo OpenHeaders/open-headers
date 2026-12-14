@@ -43,12 +43,18 @@ export interface WorkflowSeedStep {
 }
 
 /**
- * The server-admin domains — one per section row of the Server admin
- * dock panel, each with its own slim singleton tab. The presentation
- * registry (icons, copy keys) lives in
+ * The server-admin domains — one per row of the Administration panel's
+ * Server group, each a page of the one Administration tab. The
+ * presentation registry (icons, copy keys) lives in
  * `components/server-admin/sections.tsx`.
  */
 export type ServerAdminSection = 'users' | 'devices' | 'git' | 'audit' | 'server';
+
+/** The pages of the Administration panel's Workspace group — they speak of the shown workspace. */
+export type WorkspaceAdminSection = 'roles';
+
+/** Every page the Administration tab can show. */
+export type AdministrationSection = WorkspaceAdminSection | ServerAdminSection;
 
 export type TabMode =
   | 'edit'
@@ -171,12 +177,11 @@ export interface WorkbenchTab {
   /** For template-edit tabs: the template uid. */
   templateUid?: string;
   /**
-   * For server-admin tabs: which administration domain this tab shows
-   * (the section registry in `components/server-admin/sections.tsx`).
-   * Absent — a layout persisted before the console decomposed into
-   * per-domain tabs — reads as the Users domain.
+   * For the Administration tab: the page it shows (the registries in
+   * `components/server-admin/`). Absent — a layout persisted before
+   * the console had pages — reads as the Users domain.
    */
-  serverAdminSection?: ServerAdminSection;
+  serverAdminSection?: AdministrationSection;
   /** For settings tabs: optional deep-link target key to scroll to on mount. */
   settingsInitialKey?: string;
   /** For settings tabs: optional deep-link target category to scroll to on mount. */

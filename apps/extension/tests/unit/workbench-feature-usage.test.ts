@@ -6,12 +6,17 @@
  */
 
 import { type HostBridge, setHostBridge } from '@openheaders/core/bridge';
+import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import { __resetProductTelemetryTrackForTests } from '@openheaders/ui/shared/product-telemetry';
 import { noteTabFeatureUsed, noteToolWindowFeatureUsed } from '@openheaders/ui/workbench/feature-usage';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 let events: unknown[];
+
+afterEach(() => {
+  unregisterCapability('serverAdmin');
+});
 
 beforeEach(() => {
   __resetProductTelemetryTrackForTests();
@@ -64,10 +69,16 @@ describe('noteTabFeatureUsed', () => {
     expect(events).toEqual([]);
   });
 
-  it('maps the server admin console tab (MCP visibility slice)', () => {
+  it('maps the Administration tab where the host has the console (MCP visibility slice)', () => {
+    registerCapability('serverAdmin', () => true);
     noteTabFeatureUsed('server-admin');
     noteTabFeatureUsed('server-admin');
     expect(events).toEqual([{ name: 'feature_used', feature: 'server-admin' }]);
+  });
+
+  it('does not count the Administration tab where it only leads to the desktop app', () => {
+    noteTabFeatureUsed('server-admin');
+    expect(events).toEqual([]);
   });
 
   it('maps the S17 surfaces — specs, examples, protocol clients, changelog', () => {

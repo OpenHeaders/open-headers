@@ -411,7 +411,7 @@ export const workbenchChrome = {
   //    suffix fragments; the Notifications entry stays on the shared
   //    NOTIFICATIONS_PANEL_INFO corpus (panel co-consumer, Phase D). ───
   'workbench.toolWindows.info.serverAdmin.summary':
-    'Utilizatorii și accesul lor, dispozitivele asociate, legăturile cu depozitele și pista de audit. Fiecare rând se deschide în propria filă.',
+    'Utilizatorii și accesul lor, dispozitivele asociate, legăturile cu depozitele și pista de audit.',
   'workbench.toolWindows.info.serverAdmin.domainsHeading': 'Domenii de administrare',
   'workbench.toolWindows.info.httpRules.summary':
     'Creați reguli care rescriu cererile trimise și răspunsurile primite. Regulile trăiesc în colecții și pot injecta valori din variabile, din vault și din fluxurile de lucru live.',

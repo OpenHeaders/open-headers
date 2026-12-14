@@ -702,10 +702,10 @@ async function openBackendSettings(target: Page): Promise<void> {
 }
 
 /**
- * Open one Administration domain tab from the dock strip's nav rows. The
+ * Show one Administration domain from the dock strip's nav rows. The
  * settings CTA lands on the Users domain; every other domain (Paired
- * devices, Git, Audit, Server) is its own singleton tab behind the
- * Administration tool window — one row, one tab, no everything-page.
+ * devices, Git, Audit, Server) is a page of the same one tab, named by
+ * its row in the Administration tool window — no everything-page.
  */
 async function openServerAdminSection(target: Page, section: 'devices' | 'git' | 'audit'): Promise<void> {
   const strip = target.locator('[data-tool-window="server-admin"]').first();
@@ -828,6 +828,18 @@ test('admin console: the server projection feeds the invite, and users and devic
   await expect(reports).toContainText('daemon.admin');
   await expect(reports.locator('.ant-tag', { hasText: 'Allow' }).first()).toBeVisible();
   await expect(reports.locator('.ant-tag', { hasText: 'Admission' }).first()).toBeVisible();
+
+  // Every domain above was a page of the ONE Administration tab. The
+  // panel leads with the Workspace group — the server speaks for the
+  // shown workspace — whose Roles and permissions opens in that same tab.
+  await expect(operatorPage.locator('[data-tab-id^="server-admin"]')).toHaveCount(1);
+  await expect(operatorPage.locator('[data-testid=server-admin-panel-group-heading-organization]')).toContainText(
+    'Organization',
+  );
+  await expect(operatorPage.locator('[data-testid=server-admin-panel] [data-testid=desktop-app-badge]')).toHaveCount(0);
+  await operatorPage.click('[data-testid=server-admin-panel-group-workspace] [data-testid=server-admin-panel-roles]');
+  await expect(operatorPage.locator('[data-testid=administration-page-roles]')).toBeVisible();
+  await expect(operatorPage.locator('[data-tab-id^="server-admin"]')).toHaveCount(1);
 
   await operatorContext.close();
 

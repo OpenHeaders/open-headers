@@ -666,6 +666,7 @@ export const sharedComponents = {
   'shared.desktopTeaser.openApp': 'In der Desktop-App öffnen',
   'shared.desktopTeaser.launchApp': 'Desktop-App öffnen',
   'shared.desktopTeaser.otherPlatforms': 'Weitere Plattformen und Kanäle',
+  'shared.desktopTeaser.badge': 'Desktop-App',
   'shared.desktopTeaser.terminal.title': 'Integriertes Terminal',
   'shared.desktopTeaser.terminal.body':
     'Öffne ein echtes Terminal direkt im Arbeitsbereich — deine eigene Shell, lokal ausgeführt, gleich neben deinen Regeln und Anfragen.',
