@@ -1248,6 +1248,201 @@ describe('responses → examples', () => {
   });
 });
 
+// ── Examples said as data and as sent ──────────────────────────────
+
+describe('examples said as data and as sent', () => {
+  const ORDER = { id: 'o-1', total: 12.5 };
+  const SENT = '{"id":"o-2","total":40}';
+
+  /** A document of the version that places an order, lists orders by a row, and answers with two examples. */
+  const orders = (openapi: string) =>
+    doc({
+      openapi,
+      paths: {
+        '/orders': {
+          post: {
+            parameters: [
+              {
+                name: 'paid',
+                in: 'query',
+                schema: { type: 'boolean' },
+                examples: { yes: { dataValue: true, serializedValue: 'paid=true' } },
+              },
+              { name: 'trace', in: 'header', examples: { one: { serializedValue: 'abc' } } },
+            ],
+            requestBody: {
+              content: {
+                'application/json': {
+                  schema: { type: 'object', properties: { id: { type: 'string' } } },
+                  examples: { small: { summary: 'A small order', dataValue: ORDER }, old: { value: { id: 'o-3' } } },
+                },
+              },
+            },
+            responses: {
+              '201': {
+                description: 'Created',
+                content: {
+                  'application/json': {
+                    examples: {
+                      made: { dataValue: ORDER },
+                      wire: { serializedValue: SENT },
+                      kept: { externalValue: 'o.json' },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+  it('gives a 3.2 body the data of its first example that says any', () => {
+    const result = parseOpenApi(orders('3.2.0'));
+    expect(result.requests[0].request.body).toEqual({ type: 'json', content: JSON.stringify(ORDER, null, 2) });
+    expect(result.report.transforms.some((t) => t.to === 'synthesized placeholder body')).toBe(false);
+  });
+
+  it('gives a 3.2 body what its example says as sent, where it says no data', () => {
+    const body = (mediaType: string) =>
+      parseOpenApi(
+        doc({
+          openapi: '3.2.0',
+          paths: {
+            '/orders': {
+              post: { requestBody: { content: { [mediaType]: { examples: { wire: { serializedValue: SENT } } } } } },
+            },
+          },
+        }),
+      ).requests[0].request.body;
+    expect(body('application/json')).toEqual({ type: 'json', content: SENT });
+    expect(body('text/plain')).toEqual({ type: 'text', content: SENT });
+    expect(body('application/xml')).toEqual({ type: 'xml', content: SENT });
+  });
+
+  it('makes a 3.2 form’s rows of an example’s data, and of none it says as sent alone', () => {
+    const form = (example: Record<string, unknown>) =>
+      parseOpenApi(
+        doc({
+          openapi: '3.2.0',
+          paths: {
+            '/orders': {
+              post: {
+                requestBody: {
+                  content: {
+                    'application/x-www-form-urlencoded': {
+                      schema: { type: 'object', properties: { status: { type: 'string' } } },
+                      examples: { one: example },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        }),
+      ).requests[0].request.body;
+    const rows = (example: Record<string, unknown>) => {
+      const body = form(example);
+      return body.type === 'form' ? body.formParts : [];
+    };
+    expect(rows({ dataValue: { status: 'paid', since: '2026-12-14' } })).toMatchObject([
+      { key: 'status', value: 'paid' },
+      { key: 'since', value: '2026-12-14' },
+    ]);
+    // Sent alone is one text: the rows are the schema's, as with no example.
+    expect(rows({ serializedValue: 'status=paid&since=2026-12-14' }).map((row) => row.key)).toEqual(['status']);
+  });
+
+  it('gives a 3.2 row its example’s data, and never the parameter as a call carries it', () => {
+    const { params, headers } = parseOpenApi(orders('3.2.0')).requests[0].request;
+    expect(params).toMatchObject([{ key: 'paid', value: 'true' }]);
+    expect(headers).toMatchObject([{ key: 'trace', value: '' }]);
+  });
+
+  it('mints a 3.2 response example from data and from what is sent, and none from one that says neither', () => {
+    const examples = parseOpenApi(orders('3.2.0'), { responseExamples: true }).requests[0].examples ?? [];
+    expect(examples.map((e) => e.name)).toEqual(['201 — Created · made', '201 — Created · wire']);
+    expect(JSON.parse(examples[0].response.body)).toEqual(ORDER);
+    expect(examples[1].response.body).toBe(SENT);
+  });
+
+  it('reads `value` alone in the same text before 3.2', () => {
+    const result = parseOpenApi(orders('3.1.0'), { responseExamples: true });
+    const { request, examples } = result.requests[0];
+    expect(request.body).toEqual({ type: 'json', content: JSON.stringify({ id: 'o-3' }, null, 2) });
+    expect(request.params).toMatchObject([{ key: 'paid', value: '' }]);
+    expect(examples).toBeUndefined();
+  });
+
+  describe('the pairs the format has an example say apart', () => {
+    const BOTH = { value: ORDER, dataValue: ORDER };
+    const SENT_TOO = { value: ORDER, serializedValue: SENT };
+    const KEPT = { externalValue: 'https://openheaders.io/order.json', serializedValue: SENT };
+
+    const wrong = (openapi: string) =>
+      doc({
+        openapi,
+        paths: {
+          '/orders': {
+            parameters: [{ name: 'page', in: 'query', examples: { first: BOTH } }],
+            post: {
+              requestBody: {
+                content: {
+                  'application/json': { examples: { one: SENT_TOO, shared: { $ref: '#/components/examples/Big' } } },
+                  'text/csv': { examples: { passedOver: KEPT } },
+                },
+              },
+              responses: {
+                '201': {
+                  description: 'Created',
+                  headers: { 'X-Order': { examples: { id: BOTH } } },
+                  content: { 'application/json': { examples: { made: { dataValue: ORDER, serializedValue: SENT } } } },
+                },
+              },
+              callbacks: {
+                placed: {
+                  '{$request.body#/hook}': { post: { requestBody: { $ref: '#/components/requestBodies/Hook' } } },
+                },
+              },
+            },
+            additionalOperations: { COPY: { parameters: [{ name: 'to', in: 'query', examples: { there: BOTH } }] } },
+          },
+        },
+        webhooks: {
+          placed: { post: { requestBody: { content: { 'application/json': { examples: { hook: BOTH } } } } } },
+        },
+        components: {
+          examples: { Big: BOTH },
+          requestBodies: { Hook: { content: { 'application/json': { examples: { sent: KEPT } } } } },
+        },
+      });
+
+    it('are said wherever a 3.2 text writes one, once each, a content type the import passes over among them', () => {
+      const result = parseOpenApi(wrong('3.2.0'));
+      const data = 'Example says `value` beside `dataValue` — the format has an example say one of the two.';
+      const sent = 'Example says `value` beside `serializedValue` — the format has an example say one of the two.';
+      const kept =
+        'Example says `externalValue` beside `serializedValue` — the format has an example say one of the two.';
+      expect(result.faults).toEqual([
+        { path: 'paths./orders.parameters[0].examples.first', reason: data },
+        { path: "paths./orders.post.requestBody.content['application/json'].examples.one", reason: sent },
+        { path: "paths./orders.post.requestBody.content['text/csv'].examples.passedOver", reason: kept },
+        { path: "paths./orders.post.responses['201'].headers.X-Order.examples.id", reason: data },
+        { path: 'paths./orders.additionalOperations.COPY.parameters[0].examples.there', reason: data },
+        { path: "webhooks.placed.post.requestBody.content['application/json'].examples.hook", reason: data },
+        { path: 'components.examples.Big', reason: data },
+        { path: "components.requestBodies.Hook.content['application/json'].examples.sent", reason: kept },
+      ]);
+      // A fault is the document's: it is no spot a generated collection loses.
+      expect(result.report.drops.some((drop) => drop.path.includes('examples'))).toBe(false);
+    });
+
+    it('are none in the same text before 3.2', () => {
+      expect(parseOpenApi(wrong('3.1.0')).faults).toEqual([]);
+    });
+  });
+});
+
 // ── Document-level drops ───────────────────────────────────────────
 
 describe('document-level drops', () => {

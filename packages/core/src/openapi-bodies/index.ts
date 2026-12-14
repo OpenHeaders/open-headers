@@ -1,0 +1,19 @@
+/**
+ * `@openheaders/core/openapi-bodies` — what a body of an OpenAPI
+ * document says beside its schema, by the version its text declares.
+ * Said once, for the import that takes a request's body and a
+ * response's examples from it and for every reader that draws them.
+ */
+
+export { OPENAPI_NEWEST_BODY_RULE, type OpenApiBodyRule, openApiBodyRule } from './body-rule';
+export {
+  OPENAPI_EXAMPLE_DATA_KEYWORDS,
+  OPENAPI_EXAMPLE_SENT_KEYWORD,
+  type OpenApiExampleDataKeyword,
+  type OpenApiExampleFault,
+  type OpenApiExampleSaid,
+  openApiExampleFaults,
+  openApiExampleSaid,
+  openApiExampleSaysValue,
+  openApiExampleValue,
+} from './example-value';

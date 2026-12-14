@@ -19,17 +19,20 @@
  * is then written. It says the path or the webhook it is listed under,
  * since its own place does not. Which operations a path item writes,
  * and the method a call of each is sent with, go by the version the
- * text declares (`openapi-operations`).
+ * text declares (`openapi-operations`). So does what its bodies say
+ * beside their schema (`openapi-bodies`).
  *
  * What refers to a part is said of the innermost part the reference is
  * written in: an operation before its path, a reusable part before
  * nothing.
  */
 
+import type { OpenApiBodyRule } from '@openheaders/core/openapi-bodies';
 import type { OpenApiOperationRule } from '@openheaders/core/openapi-operations';
 import type { OpenApiServerRule } from '@openheaders/core/openapi-servers';
 import type { OpenApiTagRule } from '@openheaders/core/openapi-tags';
 import type { Document } from 'yaml';
+import { openApiBodyRuleOf } from './openapi-bodies';
 import { openApiOperationRuleOf, openApiOperationsIn } from './openapi-operations';
 import {
   OPENAPI_COMPONENT_KINDS,
@@ -84,6 +87,8 @@ export interface OpenApiReading extends SpecReading<OpenApiPart> {
   tagRule: OpenApiTagRule;
   /** What the text's servers say of themselves: its declared version's way (`openapi-servers`). */
   serverRule: OpenApiServerRule;
+  /** What the text's bodies say beside their schema: its declared version's way (`openapi-bodies`). */
+  bodyRule: OpenApiBodyRule;
   servers: readonly OpenApiPart[];
   /** The tags, in the order the document's list writes them. */
   tags: readonly OpenApiPart[];
@@ -109,6 +114,7 @@ class Reading extends SpecDocumentReading<OpenApiPart> implements OpenApiReading
   readonly operationRule: OpenApiOperationRule;
   readonly tagRule: OpenApiTagRule;
   readonly serverRule: OpenApiServerRule;
+  readonly bodyRule: OpenApiBodyRule;
   readonly servers: OpenApiPart[] = [];
   readonly tags: OpenApiPart[] = [];
   readonly paths: OpenApiPart[] = [];
@@ -122,6 +128,7 @@ class Reading extends SpecDocumentReading<OpenApiPart> implements OpenApiReading
     this.operationRule = openApiOperationRuleOf(content);
     this.tagRule = openApiTagRuleOf(content);
     this.serverRule = openApiServerRuleOf(content);
+    this.bodyRule = openApiBodyRuleOf(content);
     const named = openApiServersOf(this).names;
     list(root.servers).forEach((server, index) => {
       const name = named.get(index) ?? saidName(own(server, 'url')) ?? `servers[${index}]`;

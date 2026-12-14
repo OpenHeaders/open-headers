@@ -308,6 +308,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.ways.fromDocument': '来自文档的 Security',
   'workbench.editors.spec.preview.heading.payload': '载荷',
   'workbench.editors.spec.preview.heading.example': '示例',
+  'workbench.editors.spec.preview.heading.data': '数据',
+  'workbench.editors.spec.preview.heading.asSent': '发送形式',
   'workbench.editors.spec.preview.heading.reply': '回复',
   'workbench.editors.spec.preview.note.everyServer': '适用于文档中的每个服务器。',
   'workbench.editors.spec.preview.note.everyMessage': '未列出消息，因此该通道的所有消息均适用。',

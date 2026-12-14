@@ -38,7 +38,10 @@
  * a parameter's, a header's — and a schema's, which is offered no such
  * keyword (`openapi-schemas`).
  * A part gives its examples one way and never both, so a field the part
- * says another way is none it lacks (`unless`).
+ * says another way is none it lacks (`unless`). Nor is the value of a
+ * reusable example that says its value another way its text's examples
+ * do, by the version the text declares
+ * (`@openheaders/core/openapi-bodies`).
  *
  * Any other part is known by where it is written: an item of `servers`
  * or of `tags`, an entry of a section of `components`, and an operation
@@ -47,6 +50,8 @@
  * (`yaml-mapping`).
  */
 
+import { openApiBodyRule, openApiExampleSaysValue } from '@openheaders/core/openapi-bodies';
+import { numberedSpecVersion } from '@openheaders/core/spec-version';
 import type { YAMLMap } from 'yaml';
 import { isScalar } from 'yaml';
 import { OPENAPI_EXAMPLE, OPENAPI_EXAMPLES, openApiExampleAt } from './openapi-examples';
@@ -65,8 +70,8 @@ interface Field {
   snippet: SpecSnippet;
   /** The values the format takes under the keyword, where it takes no other. */
   oneOf?: readonly string[];
-  /** The keyword a part says the same thing another way under: one that says it takes this field no more. */
-  unless?: string;
+  /** Whether a part says the same thing another way: one that does takes this field no more. */
+  unless?: (said: Written) => boolean;
 }
 
 /** A field that says one value on its keyword's line; the value is what ends up selected. */
@@ -105,7 +110,13 @@ const EXTERNAL_DOCS = under('externalDocs', DOCS_URL, [`url: ${DOCS_URL}`]);
 const SCHEMA = under('schema', 'string', ['type: string']);
 const CONTENT = under('content', 'application/json', ['application/json:', '  schema:', '    type: object']);
 /** The one example a parameter and a header give with no name, where they name none. */
-const EXAMPLE: Field = { ...plain(OPENAPI_EXAMPLE, 'value'), unless: OPENAPI_EXAMPLES };
+const EXAMPLE: Field = { ...plain(OPENAPI_EXAMPLE, 'value'), unless: ({ says }) => says(OPENAPI_EXAMPLES) };
+/** The value of a reusable example, where it says its value no other way its text's examples say one. */
+const EXAMPLE_VALUE: Field = {
+  ...plain('value', 'value'),
+  unless: ({ says, version }) =>
+    openApiExampleSaysValue(openApiBodyRule(version === undefined ? null : numberedSpecVersion(version)), says),
+};
 const EXPLODE = plain('explode', 'true');
 
 /**
@@ -156,7 +167,7 @@ const FIELDS: Partial<Record<OpenApiPartKind, readonly Field[]>> = {
   headers: [description('Header'), REQUIRED, SCHEMA, EXAMPLE],
   responses: [description('Response'), CONTENT],
   requestBodies: [description('Request body'), CONTENT, REQUIRED],
-  examples: [summary('Example'), description('Example'), plain('value', 'value')],
+  examples: [summary('Example'), description('Example'), EXAMPLE_VALUE],
   links: [plain('operationId', 'newOperation'), description('Link')],
 };
 
@@ -247,7 +258,7 @@ function listedAt(path: readonly string[], said: Written): readonly Field[] {
 
 /** What the value written at a place can say: what it is listed with, less what it says another way already. */
 function fieldsAt(path: readonly string[], said: Written): readonly Field[] {
-  return listedAt(path, said).filter(({ unless }) => unless === undefined || !said.says(unless));
+  return listedAt(path, said).filter(({ unless }) => unless === undefined || !unless(said));
 }
 
 /**

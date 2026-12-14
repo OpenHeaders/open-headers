@@ -25,6 +25,7 @@ import { specTextLabel } from './spec-said-version';
 export type {
   SpecCard,
   SpecCardAddress,
+  SpecCardCodeSyntax,
   SpecCardCrumb,
   SpecCardFact,
   SpecCardField,

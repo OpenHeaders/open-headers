@@ -324,6 +324,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.ways.fromDocument': '문서의 Security에서',
   'workbench.editors.spec.preview.heading.payload': '페이로드',
   'workbench.editors.spec.preview.heading.example': '예시',
+  'workbench.editors.spec.preview.heading.data': '데이터',
+  'workbench.editors.spec.preview.heading.asSent': '전송 형식',
   'workbench.editors.spec.preview.heading.reply': '응답',
   'workbench.editors.spec.preview.note.everyServer': '문서의 모든 서버에 해당합니다.',
   'workbench.editors.spec.preview.note.everyMessage': '나열된 메시지가 없으므로 채널의 모든 메시지가 적용됩니다.',

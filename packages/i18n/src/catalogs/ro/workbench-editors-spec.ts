@@ -348,6 +348,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.ways.fromDocument': 'Din secțiunea Security a documentului',
   'workbench.editors.spec.preview.heading.payload': 'Payload',
   'workbench.editors.spec.preview.heading.example': 'Exemplu',
+  'workbench.editors.spec.preview.heading.data': 'Date',
+  'workbench.editors.spec.preview.heading.asSent': 'Așa cum se trimite',
   'workbench.editors.spec.preview.heading.reply': 'Răspuns',
   'workbench.editors.spec.preview.note.everyServer': 'Pe fiecare server al documentului.',
   'workbench.editors.spec.preview.note.everyMessage':

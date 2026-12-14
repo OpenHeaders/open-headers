@@ -174,6 +174,14 @@ describe('where an OpenAPI text holds data a page writes anew whole', () => {
     expect(openApiDataAt([...PARAMETER, 'examples', 'oneWord', 'value'])).toBe(true);
   });
 
+  it('is under the other keyword an example says its data by, and never under what it says as sent', () => {
+    expect(openApiDataAt([...JSON_OK, 'examples', 'firstPage', 'dataValue'])).toBe(true);
+    expect(openApiDataAt(['components', 'examples', 'notePage', 'dataValue'])).toBe(true);
+    // What a call carries is a text, and written as one.
+    expect(openApiDataAt([...JSON_OK, 'examples', 'firstPage', 'serializedValue'])).toBe(false);
+    expect(openApiDataAt([...JSON_OK, 'dataValue'])).toBe(false);
+  });
+
   it('is where a content type, a parameter or a header gives its one with no name', () => {
     expect(openApiDataAt([...JSON_OK, 'example'])).toBe(true);
     expect(openApiDataAt([...PARAMETER, 'example'])).toBe(true);

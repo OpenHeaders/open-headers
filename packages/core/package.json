@@ -284,6 +284,10 @@
       "import": "./src/openapi-servers/index.ts",
       "default": "./dist/openapi-servers/index.js"
     },
+    "./openapi-bodies": {
+      "import": "./src/openapi-bodies/index.ts",
+      "default": "./dist/openapi-bodies/index.js"
+    },
     "./cli-config": {
       "import": "./src/cli-config/index.ts",
       "default": "./dist/cli-config/index.js"

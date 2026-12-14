@@ -1,6 +1,13 @@
 import * as v from 'valibot';
 import { parse as parseYaml, YAMLParseError } from 'yaml';
 import {
+  type OpenApiBodyRule,
+  type OpenApiExampleFault,
+  openApiBodyRule,
+  openApiExampleFaults,
+  openApiExampleValue,
+} from '../../openapi-bodies';
+import {
   OPENAPI_ADDITIONAL_OPERATIONS,
   type OpenApiOperationRule,
   openApiOperationPlaces,
@@ -48,6 +55,7 @@ import type {
   OpenApiSpecFormat,
 } from './types';
 import { OpenApiParseError } from './types';
+import { openApiExamplesWritten } from './written';
 
 /**
  * Path of the schema-only-responses aggregate drop. Exported so
@@ -76,7 +84,9 @@ export const SCHEMA_ONLY_RESPONSES_DROP_PATH = 'paths[operations with schema-onl
  * schemes map onto AuthConfig arms with document-level security
  * landing as the collection's default auth (`security.ts`), and
  * documented responses mint Response Example payloads under
- * `options.responseExamples` (`examples.ts`). `options.choices`
+ * `options.responseExamples` (`examples.ts`). An example gives a body,
+ * a row and a response its one value, by the version the document
+ * declares (`openapi-bodies`). `options.choices`
  * reshapes the names, the folders, the optional rows, the deprecated
  * operations and where the authorization sits (`choices.ts`). What the
  * document says that it cannot mean is listed beside the collection
@@ -123,10 +133,13 @@ export function parseOpenApi(input: string, options: OpenApiParseOptions = {}): 
   const collectionAuth = choices.authorization === 'inherited' ? documentAuth : undefined;
 
   const tags = openApiTags(openApiTagRule(declared), openApiTagsWritten(doc.tags));
+  const operationRule = openApiOperationRule(declared);
+  const bodyRule = openApiBodyRule(declared);
   const assembly: Assembly = {
     report,
     resolver,
-    operationRule: openApiOperationRule(declared),
+    operationRule,
+    bodyRule,
     tags,
     options,
     choices,
@@ -168,7 +181,7 @@ export function parseOpenApi(input: string, options: OpenApiParseOptions = {}): 
     folders: assembly.folders,
     requests: assembly.requests,
     report,
-    faults: [...servers.faults.map(serverFault), ...tags.faults.map(tagFault)],
+    faults: [...servers.faults.map(serverFault), ...tags.faults.map(tagFault), ...exampleFaults(doc, assembly)],
   };
 }
 
@@ -285,6 +298,28 @@ function tagFault({ kind, at, tag, parent }: OpenApiTagFault): OpenApiDocumentFa
   };
 }
 
+// ── Examples ───────────────────────────────────────────────────────
+
+/** Two keywords an example says together, as the document's fault: where the example is written, and what is wrong there. */
+function exampleFault(path: string, { keyword, beside }: OpenApiExampleFault): OpenApiDocumentFault {
+  return {
+    path,
+    reason: `Example says \`${keyword}\` beside \`${beside}\` — the format has an example say one of the two.`,
+  };
+}
+
+/**
+ * What the examples the document writes say that the format has them
+ * say apart, wherever one is written (`written.ts`) — none in a
+ * document whose examples say their value one way.
+ */
+function exampleFaults(doc: Record<string, unknown>, { operationRule, bodyRule }: Assembly): OpenApiDocumentFault[] {
+  if (!bodyRule.exampleWays) return [];
+  return openApiExamplesWritten(doc, operationRule).flatMap(({ path, example }) =>
+    openApiExampleFaults(bodyRule, example).map((fault) => exampleFault(path, fault)),
+  );
+}
+
 // ── Paths × operations ─────────────────────────────────────────────
 
 interface Assembly {
@@ -292,6 +327,8 @@ interface Assembly {
   resolver: RefResolver;
   /** How the document's path items write their operations: its version's way. */
   operationRule: OpenApiOperationRule;
+  /** What the document's bodies say beside their schema: its version's way. */
+  bodyRule: OpenApiBodyRule;
   /** Where the document's tags stand among one another: its version's way. */
   tags: OpenApiTags;
   options: OpenApiParseOptions;
@@ -422,18 +459,19 @@ function mergeParameters(pathLevel: OpenApiParameter[], opLevel: OpenApiParamete
 /**
  * Best-effort example value for a parameter row: `example`, first of
  * `examples`, then the schema's `default` / `example` / first `enum`
- * entry. Scalars stringify plainly; structured values JSON-encode.
+ * entry. Scalars stringify plainly; structured values JSON-encode. An
+ * example gives a row its data (`openapi-bodies`): what it says as sent
+ * is the parameter as a call carries it, its name with it, and no
+ * value of a row.
  */
-function exampleValue(param: OpenApiParameter, resolver: RefResolver): string {
+function exampleValue(param: OpenApiParameter, { resolver, bodyRule }: Assembly): string {
   const direct = scalarString(param.example);
   if (direct !== undefined) return direct;
   if (isRecord(param.examples)) {
     for (const candidate of Object.values(param.examples)) {
       const resolved = resolver.resolve(candidate);
-      if (resolved.ok && isRecord(resolved.value)) {
-        const fromExample = scalarString(resolved.value.value);
-        if (fromExample !== undefined) return fromExample;
-      }
+      const fromExample = resolved.ok ? scalarString(openApiExampleValue(bodyRule, resolved.value, false)) : undefined;
+      if (fromExample !== undefined) return fromExample;
     }
   }
   const schema = resolver.resolve(param.schema);
@@ -518,7 +556,7 @@ function convertOperation(
   const pathDeclarations = new Map<string, OpenApiParameter>();
   for (const param of merged) {
     const paramName = param.name as string;
-    const value = exampleValue(param, resolver);
+    const value = exampleValue(param, assembly);
     const rowDescription =
       typeof param.description === 'string' && param.description !== '' ? param.description : undefined;
     const row = {
@@ -554,7 +592,7 @@ function convertOperation(
   let body: CurlRequest['body'] = { type: 'none' };
   const requestBody = resolver.resolve(op.requestBody);
   if (requestBody.ok && isRecord(requestBody.value)) {
-    body = buildOpenApiBody(requestBody.value, jsonPath, resolver, report);
+    body = buildOpenApiBody(requestBody.value, jsonPath, resolver, report, assembly.bodyRule);
   } else if (!requestBody.ok) {
     recordDrop(report, { path: `${jsonPath}.requestBody`, reason: refDropReason(requestBody.failure) });
   }
@@ -604,6 +642,7 @@ function convertOperation(
         jsonPath,
         resolver,
         report,
+        assembly.bodyRule,
       );
       if (read.examples.length > 0) parsed.examples = read.examples;
       if (read.schemaOnly) assembly.schemaOnlyResponses++;
@@ -725,7 +764,7 @@ function buildPathParams(
     rows.push({
       uid: generateUid(),
       key: name,
-      value: exampleValue(declaration, resolver),
+      value: exampleValue(declaration, assembly),
       ...(description !== undefined ? { description } : {}),
     });
     if (declaration.required !== true) {

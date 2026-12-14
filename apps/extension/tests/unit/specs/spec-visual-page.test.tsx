@@ -7337,6 +7337,48 @@ describe('an OpenAPI text on the page', () => {
       expect(binIn(drawn[0])).toBeNull();
     });
 
+    it('gives an example of a 3.2 text that says its value both ways two boxes, its data over what is sent, each typed where it is read', () => {
+      /** The fixture as a 3.2 text, with a second example of the first content type that says its value both ways. */
+      const WAYS = NOTES_HTTP.replace('openapi: 3.1.0', 'openapi: 3.2.0').replace(
+        ONE,
+        `${ONE}                sent:\n                  dataValue:\n                    items: []\n                  serializedValue: '{"items":[]}'\n`,
+      );
+      sayOutline(WAYS, false, 'yaml', 'openapi-3.1');
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      show(LIST_NOTES, 'sent');
+      const [ofJson] = asides(LIST_NOTES);
+      const [data, sent] = within(ofJson).getAllByTestId('code-editor') as HTMLTextAreaElement[];
+      expect(within(ofJson).getAllByTestId('code-editor')).toHaveLength(2);
+      expect([data.dataset.language, data.readOnly, data.value]).toEqual(['json', false, '{\n  "items": []\n}']);
+      expect([sent.dataset.language, sent.readOnly, sent.value]).toEqual(['text', false, '{"items":[]}']);
+      expect(
+        within(ofJson)
+          .getAllByTestId('spec-card-heading')
+          .map((heading) => heading.textContent),
+      ).toEqual(['Data', 'As sent']);
+      // What takes the example out stands once, in the corner of its first box.
+      expect(within(ofJson).getAllByTestId('spec-visual-entry-delete')).toHaveLength(1);
+      expect(within(ofJson).getAllByTestId('spec-visual-data')[0].contains(binIn(ofJson))).toBe(true);
+      // What is sent is asked for as a text; its data as a value written anew whole.
+      fireEvent.change(sent, { target: { value: '{"items": []}' } });
+      fireEvent.blur(sent);
+      fireEvent.change(data, { target: { value: '{"items":[1]}' } });
+      fireEvent.blur(data);
+      expect(asked.onValue.mock.calls).toEqual([
+        [{ path: [...JSON_OK, 'examples', 'sent', 'serializedValue'], text: '{"items": []}', lines: true }],
+      ]);
+      expect(asked.onData.mock.calls).toEqual([
+        [{ path: [...JSON_OK, 'examples', 'sent', 'dataValue'], json: '{"items":[1]}' }],
+      ]);
+      // No text is none a call carries: nothing is asked, and the box says what the text says again.
+      fireEvent.change(sent, { target: { value: '  ' } });
+      fireEvent.blur(sent);
+      expect(asked.onValue).toHaveBeenCalledTimes(1);
+      expect(sent.value).toBe('{"items":[]}');
+    });
+
     it('draws none of it on a text that takes no edit from the page: one written in JSON', () => {
       sayOutline(TWO, false, 'json', 'openapi-3.1');
       renderFace();

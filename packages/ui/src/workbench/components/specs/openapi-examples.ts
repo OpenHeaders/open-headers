@@ -18,10 +18,13 @@
  * parameter and a header, whose value is carried as text.
  *
  * What an example says is data, and data is written anew whole: the
- * value a named example and a reusable one say under `value`, and what
- * stands under `example` where a holder gives its one with no name.
+ * value a named example and a reusable one say under a keyword the
+ * format has an example say its data by
+ * (`@openheaders/core/openapi-bodies`), and what stands under `example`
+ * where a holder gives its one with no name.
  */
 
+import { OPENAPI_EXAMPLE_DATA_KEYWORDS } from '@openheaders/core/openapi-bodies';
 import { type OpenApiHeld, openApiHeldAt } from './openapi-places';
 import type { SpecSnippet } from './spec-insertion';
 import { yamlScalar } from './yaml-insert';
@@ -99,13 +102,13 @@ export function openApiExamplesNamed(said: readonly string[], added: SpecSnippet
 
 /**
  * Whether what is written at a place is data a page writes anew whole:
- * the value of an example given by name or kept as a reusable part, and
+ * the data of an example given by name or kept as a reusable part, and
  * the one example a content type, a parameter or a header gives with no
  * name.
  */
 export function openApiDataAt(at: readonly string[]): boolean {
   const keyword = at[at.length - 1];
   const holder = at.slice(0, -1);
-  if (keyword === VALUE) return openApiHeldAt(holder) === 'example';
+  if (OPENAPI_EXAMPLE_DATA_KEYWORDS.some((data) => data === keyword)) return openApiHeldAt(holder) === 'example';
   return keyword === OPENAPI_EXAMPLE && gives(holder);
 }

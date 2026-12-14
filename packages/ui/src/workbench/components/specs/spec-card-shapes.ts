@@ -87,7 +87,10 @@
  * is written for a page that names it anew too (`headingAt`), where its
  * summary is (`summaryAt`), and where it takes what it does not say yet
  * (`moreAt`). One named by a reference is another part's to
- * change: it says that it is defined there, as a schema does.
+ * change: it says that it is defined there, as a schema does. An
+ * example that says its value as a call carries it too is read as that
+ * text, in no syntax, line for line; one that says both ways says them
+ * one over the other, each an entry under its own label.
  *
  * A schema is read as the JSON it is, whole (`spec-json`), whatever
  * the text is written in. One named by a reference is another part's:
@@ -100,12 +103,16 @@
  *
  * A section that is one entry of a list the document writes, shown
  * with the entries beside it, says so (`entry`): its heading is the key
- * it is written under — a content type. A section that says a schema
- * says the schema's type in a word (`typed`).
+ * it is written under — a content type — or the view's word for that
+ * key: an example's data, and what it says as sent. A section that says
+ * a schema says the schema's type in a word (`typed`).
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
 import type { SpecTextSyntax } from './spec-text-syntax';
+
+/** What lines read as code are written in: a syntax of the text's, or none — a text as a call carries it. */
+export type SpecCardCodeSyntax = SpecTextSyntax | 'text';
 
 /** A run of a declared type: plain text, or a part's name. */
 export interface SpecCardTypePart {
@@ -277,6 +284,8 @@ export type SpecCardHeadingLabel =
   | 'schema'
   | 'payload'
   | 'example'
+  | 'data'
+  | 'asSent'
   | 'responses'
   | 'reply'
   | 'operations'
@@ -357,7 +366,7 @@ interface SpecCardSectionBase {
    * The section is one entry of a list the document writes, shown with
    * the entries beside it: its heading is the key it is written under,
    * which a view sets as a label and not as a heading over a rule — a
-   * content type.
+   * content type, and each of the two ways an example says its value.
    */
   entry?: true;
   /** The type of the schema the section says, in a word a view sets beside the heading. */
@@ -438,16 +447,18 @@ export type SpecCardSection =
       text: string;
       /**
        * Where the text writes the value the lines read — an example's,
-       * read as JSON — when the part writes it itself and a page can
-       * write it anew whole: the names from the text's root down to it.
+       * read as JSON, or as the text a call carries it as — when the
+       * part writes it itself and a page can write it anew whole: the
+       * names from the text's root down to it.
        */
       at?: readonly string[];
       /**
        * The lines are those the text writes another part in, read where
        * that part is named — the schema a body is of — and to be read
-       * as the code they are, in the syntax they are written in.
+       * as the code they are, in the syntax they are written in; or
+       * what an example says as sent, a text in no syntax.
        */
-      code?: SpecTextSyntax;
+      code?: SpecCardCodeSyntax;
     })
   /**
    * Sections under one heading: what an entry written in place says by
@@ -665,7 +676,7 @@ export function linesSection(heading: SpecCardHeading | null, lines: string): Sp
 }
 
 /** Lines of text to be read as the code they are, in the syntax they are written in. */
-export function codeSection(heading: SpecCardHeading | null, lines: string, code: SpecTextSyntax): SpecCardSection {
+export function codeSection(heading: SpecCardHeading | null, lines: string, code: SpecCardCodeSyntax): SpecCardSection {
   return { kind: 'lines', heading, chips: [], text: lines, code };
 }
 

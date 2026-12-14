@@ -12,6 +12,14 @@
  * name for it too, and one it writes in place where its summary is
  * written and where it takes what it does not say yet.
  *
+ * What an example says its value is, is the format's to say by the
+ * version the text declares (`@openheaders/core/openapi-bodies`): its
+ * data, and in a text whose examples say more the text a call carries
+ * it as. One that says both reads as the two, its data over what is
+ * sent, each under its own label; one that says what is sent alone
+ * reads as that text, line for line. It is one reading for an example
+ * a holder gives by name and for one kept as a reusable part.
+ *
  * The examples together say where their map is written, where the text
  * takes one more under a name — also for a holder that gives none yet,
  * or its one with no name: what stands for a first is each card's own
@@ -19,6 +27,7 @@
  * parameter and a header say their first from what they lack.
  */
 
+import { OPENAPI_EXAMPLE_SENT_KEYWORD, openApiExampleSaid } from '@openheaders/core/openapi-bodies';
 import { entriesAt, entryAt, type OpenApiCardReader } from './openapi-card-readings';
 import { OPENAPI_EXAMPLE, OPENAPI_EXAMPLES } from './openapi-examples';
 import { openApiComponentGroupKey } from './openapi-part-keys';
@@ -27,12 +36,14 @@ import {
   alternativesSection,
   codeSection,
   factsSection,
+  partsSection,
+  type SpecCardCodeSyntax,
   type SpecCardHeading,
   type SpecCardSection,
 } from './spec-card-shapes';
 import { isRecord, own, text } from './spec-doc-values';
 import { specJson } from './spec-json';
-import { heldBy, placeUnder } from './spec-reading';
+import { heldBy, placeUnder, writesItself } from './spec-reading';
 import { groupHeading, standsFor, unread, writtenAt } from './spec-reading-card';
 
 /** The heading the one example a holder gives with no name goes by. */
@@ -40,15 +51,74 @@ export const EXAMPLE_HEADING: SpecCardHeading = { kind: 'label', label: 'example
 /** The heading the examples of a part go by together, worded as their group is. */
 export const EXAMPLES_HEADING = groupHeading(openApiComponentGroupKey('examples'), 'examples');
 
-/** What the card reads of an example given by name: its summary under its heading, its value as JSON. */
-const NAMED_EXAMPLE_READ: ReadonlySet<string> = new Set(['description', 'value', 'summary']);
+/** The labels the two ways an example says its value go by, where it says both. */
+const DATA_HEADING: SpecCardHeading = { kind: 'label', label: 'data' };
+const SENT_HEADING: SpecCardHeading = { kind: 'label', label: 'asSent' };
+
+/** What the card reads of an example given by name beside its value: its summary under its heading. */
+const NAMED_EXAMPLE_READ: ReadonlySet<string> = new Set(['description', 'summary']);
+
+/** A value in a box under a heading, read in a syntax. `at` is where it is written, given where a page writes it anew. */
+function valueBox(
+  heading: SpecCardHeading,
+  lines: string,
+  syntax: SpecCardCodeSyntax,
+  at: readonly string[] | undefined,
+): SpecCardSection {
+  return { ...codeSection(heading, lines, syntax), ...(at !== undefined ? { at } : {}) };
+}
 
 /**
  * An example's value under a heading, read as the JSON it is. `at` is
  * where the value is written, given where a page writes it anew.
  */
-export function exampleValue(heading: SpecCardHeading, json: string, at?: readonly string[]): SpecCardSection {
-  return { ...codeSection(heading, json, 'json'), ...(at !== undefined ? { at } : {}) };
+function exampleValue(heading: SpecCardHeading, json: string, at?: readonly string[]): SpecCardSection {
+  return valueBox(heading, json, 'json', at);
+}
+
+/** What a card reads of the value an example says: its section, and the keywords of the example it read it from. */
+export interface ExampleSaid {
+  /** None for an example that says no value: one kept at an address. */
+  section?: SpecCardSection;
+  keywords: readonly string[];
+}
+
+/**
+ * What an example says its value is, under a heading: its data as the
+ * JSON it is, what a call carries as the text it is, and — where it
+ * says both — the two under the heading, its data first, each an entry
+ * under its own label. Each says where the example writes it itself,
+ * for a page that writes it anew: its data whole, what is sent as a
+ * text. `out` is where the example's own entry is written, given where
+ * a page takes it out and its value stands in two boxes: the first
+ * says it.
+ */
+export function exampleSaid(
+  reader: OpenApiCardReader,
+  example: OpenApiFollowed,
+  heading: SpecCardHeading,
+  out?: readonly string[],
+): ExampleSaid {
+  const { reading } = reader;
+  const { data, sent } = openApiExampleSaid(reading.bodyRule, example.value);
+  const json = data !== undefined ? specJson(data.value) : undefined;
+  const dataAt = data !== undefined ? entryAt(reader, example, data.keyword) : undefined;
+  const sentPlace = [...example.path, OPENAPI_EXAMPLE_SENT_KEYWORD];
+  const sentAt = writesItself(example) && reading.takesTextAt(sentPlace) ? sentPlace : undefined;
+  const keywords = [
+    ...(data !== undefined ? [data.keyword] : []),
+    ...(sent !== undefined ? [OPENAPI_EXAMPLE_SENT_KEYWORD] : []),
+  ];
+  if (json !== undefined && sent !== undefined) {
+    const two: SpecCardSection[] = [
+      { ...exampleValue(DATA_HEADING, json, dataAt), entry: true, ...(out !== undefined ? { writtenAt: out } : {}) },
+      { ...valueBox(SENT_HEADING, sent, 'text', sentAt), entry: true },
+    ];
+    return { section: partsSection(heading, two), keywords };
+  }
+  if (json !== undefined) return { section: exampleValue(heading, json, dataAt), keywords };
+  if (sent !== undefined) return { section: valueBox(heading, sent, 'text', sentAt), keywords };
+  return { keywords };
 }
 
 /**
@@ -72,20 +142,18 @@ function exampleSections(reader: OpenApiCardReader, holder: OpenApiFollowed): Sp
   if (!isRecord(examples)) return sections;
   for (const name of Object.keys(examples)) {
     const example = heldBy(holder, reading.follow(own(examples, name), [...holder.path, OPENAPI_EXAMPLES, name]));
-    const json = specJson(own(example.value, 'value'));
     const summary = text(own(example.value, 'summary'));
     const heading: SpecCardHeading = { kind: 'text', text: name };
     const taken = entryAt(reader, holder, OPENAPI_EXAMPLES, name);
+    const said = exampleSaid(reader, example, heading, taken).section;
     const named = placeUnder(holder, OPENAPI_EXAMPLES, name);
     const summaryAt = summary !== undefined ? writtenAt(reading, example, 'summary') : undefined;
     const moreAt = placeUnder(example);
     sections.push({
       // One that says no value — one kept at an address — says what it does write.
-      ...(json !== undefined
-        ? exampleValue(heading, json, entryAt(reader, example, 'value'))
-        : factsSection(heading, unread(reading, example, NAMED_EXAMPLE_READ).fields)),
+      ...(said ?? factsSection(heading, unread(reading, example, NAMED_EXAMPLE_READ).fields)),
       ...standsFor(reading, example, reader.namesAt),
-      ...(json !== undefined && example.ref !== undefined ? { note: 'definedByReference' as const } : {}),
+      ...(said !== undefined && example.ref !== undefined ? { note: 'definedByReference' as const } : {}),
       ...(summary !== undefined ? { summary } : {}),
       ...(summaryAt !== undefined ? { summaryAt } : {}),
       ...(moreAt !== undefined ? { moreAt } : {}),

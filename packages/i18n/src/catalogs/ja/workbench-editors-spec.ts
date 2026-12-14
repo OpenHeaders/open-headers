@@ -326,6 +326,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.ways.fromDocument': 'ドキュメントの Security から',
   'workbench.editors.spec.preview.heading.payload': 'ペイロード',
   'workbench.editors.spec.preview.heading.example': '例',
+  'workbench.editors.spec.preview.heading.data': 'データ',
+  'workbench.editors.spec.preview.heading.asSent': '送信時の形式',
   'workbench.editors.spec.preview.heading.reply': '返信',
   'workbench.editors.spec.preview.note.everyServer': 'ドキュメントのすべてのサーバーが対象です。',
   'workbench.editors.spec.preview.note.everyMessage':

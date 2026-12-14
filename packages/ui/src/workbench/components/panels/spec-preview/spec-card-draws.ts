@@ -137,10 +137,16 @@ export interface DrawEntries {
 
 /**
  * How a host draws a value of data the text takes anew whole — an
- * example's: the value by where it is written, the JSON it reads as,
- * and what stands in its box's corner beside the box's own marks.
+ * example's: the value by where it is written, what it reads as, what
+ * stands in its box's corner beside the box's own marks, and what the
+ * box reads — the JSON the value is, or the text a call carries it as.
  */
-export type DrawData = (at: readonly string[], json: string, corner: React.ReactNode) => React.ReactNode;
+export type DrawData = (
+  at: readonly string[],
+  text: string,
+  corner: React.ReactNode,
+  syntax: 'json' | 'text',
+) => React.ReactNode;
 
 /**
  * What a host draws at the foot of a schema its part writes in place,

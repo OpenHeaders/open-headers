@@ -1,7 +1,8 @@
 /**
  * SpecCardCode — a part's own lines of the text as the code they are,
  * in the app's own code view: coloured by the syntax they are written
- * in, numbered as the editor's settings say, and read only. Its letters
+ * in — a text as a call carries it in none — numbered as the editor's
+ * settings say, and read only. Its letters
  * are the card's own, smaller than a buffer's (`spec-card-sizes`), and
  * a line longer than the view is wrapped, whatever the editor's own
  * settings: the view is a value read in a card, in the room the card
@@ -17,7 +18,7 @@
 import type React from 'react';
 import { useCallback, useState } from 'react';
 import CodeEditor from '../../shared/CodeEditor';
-import type { SpecTextSyntax } from '../../specs/spec-text-syntax';
+import type { SpecCardCodeSyntax } from '../../specs/spec-card';
 import { type SpecCodeSize, useSpecCodeSize } from './spec-card-sizes';
 
 /** The lines the view shows before its text scrolls inside it. */
@@ -48,7 +49,7 @@ export function useSpecCodeFit(text: string): { height: number; onMount: CodeEdi
 
 interface SpecCardCodeProps {
   text: string;
-  syntax: SpecTextSyntax;
+  syntax: SpecCardCodeSyntax;
   /** What a host stands in the box's corner, beside Copy; nothing where it stands none. */
   corner?: React.ReactNode;
 }

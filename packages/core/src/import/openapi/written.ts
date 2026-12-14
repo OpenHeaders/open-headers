@@ -1,0 +1,116 @@
+/**
+ * What an OpenAPI document writes in place, found by the way the format
+ * itself leads there — for what is said of the document as a whole,
+ * whichever of it a collection is made from: an example of a content
+ * type the import passes over is the document's all the same.
+ *
+ * The way starts at the document's paths, its webhooks and its reusable
+ * parts, and goes down by what each object holds: a path item its
+ * parameters and its operations (`openapi-operations`); an operation
+ * its parameters, its request body, its responses and its callbacks; a
+ * callback a path item under each address; a response its headers and
+ * its content; a parameter, a header and a content type the examples
+ * each gives by name. An entry written as a reference is another
+ * place's to say: it is read where it is written, once.
+ *
+ * A place is said as a report says one (`report`): names after a dot, a
+ * list's item and a content type in brackets.
+ */
+
+import {
+  OPENAPI_ADDITIONAL_OPERATIONS,
+  type OpenApiOperationRule,
+  openApiOperationPlaces,
+} from '../../openapi-operations';
+import { isRecord } from '../data-scan/json';
+
+export interface OpenApiWrittenExample {
+  /** Where the example is written. */
+  path: string;
+  example: Record<string, unknown>;
+}
+
+type Written = Record<string, unknown>;
+
+/** An object written where it stands; undefined for a reference, and for what is no object. */
+function inPlace(value: unknown): Written | undefined {
+  return isRecord(value) && typeof value.$ref !== 'string' ? value : undefined;
+}
+
+/** The entries of a map that are each written where they stand, by name. */
+function entriesOf(map: unknown): [string, Written][] {
+  if (!isRecord(map)) return [];
+  return Object.entries(map).flatMap(([name, value]): [string, Written][] => {
+    const written = inPlace(value);
+    return written !== undefined ? [[name, written]] : [];
+  });
+}
+
+/** Every example a document writes in place, in the order the way meets them. */
+export function openApiExamplesWritten(doc: Written, rule: OpenApiOperationRule): OpenApiWrittenExample[] {
+  const found: OpenApiWrittenExample[] = [];
+
+  function examplesOf(holder: Written, path: string): void {
+    for (const [name, example] of entriesOf(holder.examples)) found.push({ path: `${path}.examples.${name}`, example });
+  }
+
+  function contentOf(holder: Written, path: string): void {
+    for (const [type, media] of entriesOf(holder.content)) examplesOf(media, `${path}.content['${type}']`);
+  }
+
+  /** A parameter or a header: the examples it gives itself, and those of a content type it is offered in. */
+  function carried(entry: Written, path: string): void {
+    examplesOf(entry, path);
+    contentOf(entry, path);
+  }
+
+  function parametersOf(holder: Written, path: string): void {
+    if (!Array.isArray(holder.parameters)) return;
+    holder.parameters.forEach((raw: unknown, index) => {
+      const parameter = inPlace(raw);
+      if (parameter !== undefined) carried(parameter, `${path}.parameters[${index}]`);
+    });
+  }
+
+  function response(entry: Written, path: string): void {
+    for (const [name, header] of entriesOf(entry.headers)) carried(header, `${path}.headers.${name}`);
+    contentOf(entry, path);
+  }
+
+  function operation(entry: Written, path: string): void {
+    parametersOf(entry, path);
+    const body = inPlace(entry.requestBody);
+    if (body !== undefined) contentOf(body, `${path}.requestBody`);
+    for (const [status, said] of entriesOf(entry.responses)) response(said, `${path}.responses['${status}']`);
+    for (const [name, callback] of entriesOf(entry.callbacks)) callbackOf(callback, `${path}.callbacks.${name}`);
+  }
+
+  function pathItem(item: Written, path: string): void {
+    parametersOf(item, path);
+    const others: Written = isRecord(item[OPENAPI_ADDITIONAL_OPERATIONS]) ? item[OPENAPI_ADDITIONAL_OPERATIONS] : {};
+    for (const { names, method } of openApiOperationPlaces(rule, Object.keys(item), Object.keys(others))) {
+      const written = inPlace(names.length === 1 ? item[names[0]] : others[method]);
+      if (written !== undefined) operation(written, `${path}.${names.join('.')}`);
+    }
+  }
+
+  function callbackOf(callback: Written, path: string): void {
+    for (const [address, item] of entriesOf(callback)) pathItem(item, `${path}['${address}']`);
+  }
+
+  function reusable(kind: string, read: (entry: Written, path: string) => void): void {
+    const components: Written = isRecord(doc.components) ? doc.components : {};
+    for (const [name, entry] of entriesOf(components[kind])) read(entry, `components.${kind}.${name}`);
+  }
+
+  for (const [name, item] of entriesOf(doc.paths)) pathItem(item, `paths.${name}`);
+  for (const [name, item] of entriesOf(doc.webhooks)) pathItem(item, `webhooks.${name}`);
+  reusable('examples', (example, path) => found.push({ path, example }));
+  reusable('parameters', carried);
+  reusable('headers', carried);
+  reusable('requestBodies', contentOf);
+  reusable('responses', response);
+  reusable('callbacks', callbackOf);
+  reusable('pathItems', pathItem);
+  return found;
+}

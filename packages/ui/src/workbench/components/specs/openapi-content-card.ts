@@ -40,13 +40,12 @@
 
 import {
   entriesAt,
-  entryAt,
   type OpenApiCardReader,
   type OpenApiPartCard,
   schemaSection,
   usedBySection,
 } from './openapi-card-readings';
-import { EXAMPLE_HEADING, EXAMPLES_HEADING, examplesByName, exampleValue, givenExamples } from './openapi-example-card';
+import { EXAMPLE_HEADING, EXAMPLES_HEADING, exampleSaid, examplesByName, givenExamples } from './openapi-example-card';
 import { openApiOperationOf } from './openapi-links';
 import { headerFields } from './openapi-parameter-card';
 import { openApiComponentGroupKey } from './openapi-part-keys';
@@ -62,7 +61,7 @@ import {
   type SpecCardTypePart,
 } from './spec-card-shapes';
 import { isLocalRef, isRecord, own, pointerSegments, resolved, text } from './spec-doc-values';
-import { schemaTypeWord, specJson } from './spec-json';
+import { schemaTypeWord } from './spec-json';
 import { heldBy, placeUnder } from './spec-reading';
 import { described, describedAt, fieldsIfAny, groupHeading, standsFor, unread } from './spec-reading-card';
 
@@ -70,7 +69,8 @@ const SCHEMA_HEADING: SpecCardHeading = { kind: 'label', label: 'schema' };
 const HEADERS_HEADING: SpecCardHeading = { kind: 'label', label: 'headerParameters' };
 
 const MEDIA_READ: ReadonlySet<string> = new Set(['schema', 'example', 'examples']);
-const EXAMPLE_READ: ReadonlySet<string> = new Set(['description', 'value']);
+/** What the card reads of a reusable example beside its value (`openapi-example-card`). */
+const EXAMPLE_READ: readonly string[] = ['description'];
 const BODY_READ: ReadonlySet<string> = new Set(['description', 'content']);
 const RESPONSE_READ: ReadonlySet<string> = new Set(['description', 'headers', 'content', 'links', 'schema']);
 const LINK_READ: ReadonlySet<string> = new Set(['description', 'operationId', 'operationRef']);
@@ -313,14 +313,14 @@ export const requestBodyCard: OpenApiPartCard = (reader, base, part, read) => ({
 
 export const exampleCard: OpenApiPartCard = (reader, base, part, read) => {
   const { reading } = reader;
-  const { fields, lines } = unread(reading, read, EXAMPLE_READ);
-  const value = specJson(own(read.value, 'value'));
+  const said = exampleSaid(reader, read, EXAMPLE_HEADING);
+  const { fields, lines } = unread(reading, read, new Set([...EXAMPLE_READ, ...said.keywords]));
   return {
     ...base,
     ...describedAt(reading, read),
     sections: [
       ...fieldsIfAny(fields),
-      ...(value !== undefined ? [exampleValue(EXAMPLE_HEADING, value, entryAt(reader, read, 'value'))] : []),
+      ...(said.section !== undefined ? [said.section] : []),
       ...lines,
       usedBySection(reader, part),
     ],

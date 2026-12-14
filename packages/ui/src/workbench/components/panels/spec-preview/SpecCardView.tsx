@@ -61,7 +61,8 @@
  * of a content type's examples what writes one more, and in the corner
  * of an example's box what takes it out; and how a value of data the
  * text takes anew whole is drawn (`DrawData`), an example's, in the
- * place of the box it is read in; the shown example's name among the
+ * place of the box it is read in — as the JSON its data is, or as the
+ * text a call carries it as; the shown example's name among the
  * names is the host's as a heading is (`DrawName`), its summary as a
  * plain value is (`DrawValue`), and at that line's end stands what the
  * example does not say yet (`DrawMore`); and what stands at the foot
@@ -660,7 +661,10 @@ const Section: React.FC<SectionProps> = ({
   // takes anew whole is the host's to draw there.
   const code = section.kind === 'lines' && section.code !== undefined ? section : null;
   const corner = code?.writtenAt !== undefined ? (drawEntries?.out(code.writtenAt, 'corner') ?? null) : null;
-  const data = code?.at !== undefined ? (drawData?.(code.at, code.text, corner) ?? null) : null;
+  // A value's box is read as JSON, or as a text in no syntax: the lines of the file are no value a page writes whole.
+  const valued = code?.code === 'json' || code?.code === 'text' ? code.code : undefined;
+  const data =
+    code?.at !== undefined && valued !== undefined ? (drawData?.(code.at, code.text, corner, valued) ?? null) : null;
   // A schema written in place is the host's to write as a reference, at the foot of the box it is read in.
   const shared = section.kind === 'readings' && section.at !== undefined ? (drawShared?.(section.at) ?? null) : null;
   // What an entry can say and does not yet is the host's to write, beside the entry's one line.
@@ -704,9 +708,12 @@ const Section: React.FC<SectionProps> = ({
           <Section key={index} section={inner} onReveal={onReveal} flush {...draws} />
         ))
       : null;
-  // What a box or a strip holds starts at its own edge; what stands under a plain heading is set in from it.
+  // What a box or a strip holds starts at its own edge, and so does what a section with no head holds; what stands
+  // under a plain heading is set in from it.
   const set =
-    boxed || strip !== undefined || entry ? 'oh-spec-card-under oh-spec-card-under-flush' : 'oh-spec-card-under';
+    boxed || strip !== undefined || entry || listed
+      ? 'oh-spec-card-under oh-spec-card-under-flush'
+      : 'oh-spec-card-under';
   const body = (
     <>
       {listed && section.ref !== undefined && !said && (

@@ -23,6 +23,8 @@ const HEADING_KEYS: Record<SpecCardHeadingLabel, MessageKey> = {
   schema: 'workbench.editors.spec.preview.heading.schema',
   payload: 'workbench.editors.spec.preview.heading.payload',
   example: 'workbench.editors.spec.preview.heading.example',
+  data: 'workbench.editors.spec.preview.heading.data',
+  asSent: 'workbench.editors.spec.preview.heading.asSent',
   responses: 'workbench.editors.spec.preview.heading.responses',
   reply: 'workbench.editors.spec.preview.heading.reply',
   operations: 'workbench.editors.spec.outline.groups.operations',

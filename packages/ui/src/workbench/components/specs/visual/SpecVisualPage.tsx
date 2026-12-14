@@ -187,7 +187,10 @@
  * same, with that press alone. An example the part writes itself is
  * typed in the box it is read in (`SpecVisualData`): what is typed is
  * asked of the tab as its value written anew whole, once it reads as
- * one. In the box's corner stands the mark that asks for the example
+ * one. One that says its value as a call carries it too has a box for
+ * that text under the box of its data, typed the same way and asked of
+ * the tab as a value that takes lines. In the box's corner stands the
+ * mark that asks for the example
  * taken out (`SpecVisualOut`), on one named by a reference too, which
  * is read only. The name of the example shown is a press among the
  * names, as a content type's is: any name none beside it goes by, asked
@@ -635,11 +638,18 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   const drawData = useMemo<DrawData | undefined>(
     () =>
       takesParts
-        ? (at, json, corner) => (
-            <SpecVisualData json={json} corner={corner} onData={(typed) => onData({ path: at, json: typed })} />
+        ? (at, text, corner, syntax) => (
+            <SpecVisualData
+              text={text}
+              syntax={syntax}
+              corner={corner}
+              onData={(typed) =>
+                syntax === 'json' ? onData({ path: at, json: typed }) : onValue({ path: at, text: typed, lines: true })
+              }
+            />
           )
         : undefined,
-    [takesParts, onData],
+    [takesParts, onData, onValue],
   );
   const drawShared = useMemo<DrawShared | undefined>(
     () =>

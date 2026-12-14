@@ -2,9 +2,10 @@
  * Response documentation → Response Example payloads.
  *
  * Only CONCRETE examples mint entries (a media type's `example` or
- * each of its named `examples`) — schema-only responses stay a
- * counted note (the ratified scope: scaffold synthesis is for request
- * bodies, not response documentation). Each entry snapshots the
+ * each of its named `examples` that gives a value) — schema-only
+ * responses stay a counted note (the ratified scope: scaffold synthesis
+ * is for request bodies, not response documentation). Each entry
+ * snapshots the
  * already-built request shape (auth excluded per the ResponseExample
  * schema) plus a response block: status from the numeric key
  * (`default` / range keys like `2XX` carry as the status text with
@@ -14,6 +15,7 @@
  * `capturedAt` is ever emitted.
  */
 
+import { type OpenApiBodyRule, openApiExampleValue } from '../../openapi-bodies';
 import type { CapturedRequest } from '../../types/response-example';
 import { isRecord } from '../data-scan/json';
 import { type ImportReport, recordTransform } from '../report';
@@ -36,6 +38,7 @@ export function buildResponseExamples(
   jsonPath: string,
   resolver: RefResolver,
   report: ImportReport,
+  rule: OpenApiBodyRule,
 ): ResponseExamplesRead {
   const read: ResponseExamplesRead = { examples: [], schemaOnly: false, links: 0 };
   for (const [statusKey, rawResponse] of Object.entries(responses)) {
@@ -74,7 +77,7 @@ export function buildResponseExamples(
 
     // Named examples each mint an entry; the singular `example` mints
     // one. A media type carrying neither is schema-only documentation.
-    const named = collectNamedExamples(choice.entry, resolver);
+    const named = collectNamedExamples(choice.entry, resolver, rule);
     if (named.length > 0) {
       for (const { name, value } of named) mint(`${baseName} · ${name}`, value);
     } else if (choice.entry.example !== undefined) {
@@ -97,17 +100,23 @@ export function buildResponseExamples(
   return read;
 }
 
+/**
+ * The named examples that give a value, each with the one value it
+ * gives by the document's rule (`openapi-bodies`): a response's body is
+ * a text, so what an example says as sent is its value where it says no
+ * data.
+ */
 function collectNamedExamples(
   entry: Record<string, unknown>,
   resolver: RefResolver,
+  rule: OpenApiBodyRule,
 ): Array<{ name: string; value: unknown }> {
   if (!isRecord(entry.examples)) return [];
   const out: Array<{ name: string; value: unknown }> = [];
   for (const [name, candidate] of Object.entries(entry.examples)) {
     const resolved = resolver.resolve(candidate);
-    if (resolved.ok && isRecord(resolved.value) && resolved.value.value !== undefined) {
-      out.push({ name, value: resolved.value.value });
-    }
+    const value = resolved.ok ? openApiExampleValue(rule, resolved.value, true) : undefined;
+    if (value !== undefined) out.push({ name, value });
   }
   return out;
 }

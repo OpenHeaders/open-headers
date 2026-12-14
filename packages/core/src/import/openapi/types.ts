@@ -150,7 +150,8 @@ export interface OpenApiParseResult {
   /**
    * What the document says that it cannot mean, in its own order: a
    * server's name an earlier server says too, a tag's parent that is no
-   * tag, or leads back to it.
+   * tag, or leads back to it, two keywords an example says together
+   * that the format has it say apart.
    */
   faults: OpenApiDocumentFault[];
 }

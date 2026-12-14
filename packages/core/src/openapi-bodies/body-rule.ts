@@ -1,0 +1,27 @@
+/**
+ * What a body of an OpenAPI document says beside its schema, by the
+ * version the document's text declares.
+ *
+ * Every 3.x text has an example say its value one way, under `value`.
+ * A 3.2 text has an example say it two ways more: as the data it is
+ * (`dataValue`) and as a call carries it (`serializedValue`).
+ *
+ * A text that declares no version is read by the newest rule: nothing
+ * says it is an older one's.
+ */
+
+import { type SpecVersion, specVersionAtLeast } from '../spec-version';
+
+export interface OpenApiBodyRule {
+  /** Whether an example says its value as data and as it is sent, each under a keyword of its own. */
+  readonly exampleWays: boolean;
+}
+
+const BEFORE_3_2: OpenApiBodyRule = { exampleWays: false };
+
+/** Everything a body of any version's text says. */
+export const OPENAPI_NEWEST_BODY_RULE: OpenApiBodyRule = { exampleWays: true };
+
+export function openApiBodyRule(declared: SpecVersion | null): OpenApiBodyRule {
+  return declared === null || specVersionAtLeast(declared, 3, 2) ? OPENAPI_NEWEST_BODY_RULE : BEFORE_3_2;
+}

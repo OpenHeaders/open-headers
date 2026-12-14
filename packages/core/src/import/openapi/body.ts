@@ -9,6 +9,7 @@
  */
 
 import { placeholderFileRef } from '../../files';
+import { type OpenApiBodyRule, openApiExampleValue } from '../../openapi-bodies';
 import type { FormField, MultipartPart, RequestBody } from '../../types/request';
 import { generateUid } from '../../utils/workspace';
 import { isRecord } from '../data-scan/json';
@@ -48,17 +49,24 @@ export function pickMediaType(content: Record<string, unknown>): MediaTypeChoice
 
 /**
  * The concrete example authored for a media type: `example`, else the
- * first entry of `examples` (Example Objects resolve through `$ref`).
- * Returns `undefined` when nothing concrete is authored.
+ * first entry of `examples` that gives a value (Example Objects resolve
+ * through `$ref`) — the one value an example gives by the document's
+ * rule (`openapi-bodies`), what it says as sent among them where the
+ * body it becomes is a text (`text`). Returns `undefined` when nothing
+ * concrete is authored.
  */
-export function mediaTypeExample(entry: Record<string, unknown>, resolver: RefResolver): unknown {
+export function mediaTypeExample(
+  entry: Record<string, unknown>,
+  resolver: RefResolver,
+  rule: OpenApiBodyRule,
+  text: boolean,
+): unknown {
   if (entry.example !== undefined) return entry.example;
   if (isRecord(entry.examples)) {
     for (const candidate of Object.values(entry.examples)) {
       const resolved = resolver.resolve(candidate);
-      if (resolved.ok && isRecord(resolved.value) && resolved.value.value !== undefined) {
-        return resolved.value.value;
-      }
+      const value = resolved.ok ? openApiExampleValue(rule, resolved.value, text) : undefined;
+      if (value !== undefined) return value;
     }
   }
   return undefined;
@@ -83,6 +91,7 @@ export function buildOpenApiBody(
   jsonPath: string,
   resolver: RefResolver,
   report: ImportReport,
+  rule: OpenApiBodyRule,
 ): RequestBody {
   const content = isRecord(requestBody.content) ? requestBody.content : {};
   const choice = pickMediaType(content);
@@ -107,19 +116,19 @@ export function buildOpenApiBody(
   const mt = choice.mediaType.toLowerCase();
   const bodyPath = `${jsonPath}.requestBody.content['${choice.mediaType}']`;
   if (mt === 'application/json' || mt.endsWith('+json')) {
-    return jsonBody(choice.entry, bodyPath, resolver, report);
+    return jsonBody(choice.entry, bodyPath, resolver, report, rule);
   }
   if (mt === 'application/xml' || mt === 'text/xml' || mt.endsWith('+xml')) {
-    return xmlBody(choice.entry, bodyPath, resolver, report);
+    return xmlBody(choice.entry, bodyPath, resolver, report, rule);
   }
   if (mt === 'application/x-www-form-urlencoded') {
-    return formBody(choice.entry, resolver);
+    return formBody(choice.entry, resolver, rule);
   }
   if (mt === 'multipart/form-data') {
     return multipartBody(choice.entry, bodyPath, resolver, report);
   }
   if (mt.startsWith('text/')) {
-    const example = mediaTypeExample(choice.entry, resolver);
+    const example = mediaTypeExample(choice.entry, resolver, rule, true);
     return { type: 'text', content: example !== undefined ? asBodyText(example) : '' };
   }
   recordDrop(report, {
@@ -135,8 +144,9 @@ function jsonBody(
   bodyPath: string,
   resolver: RefResolver,
   report: ImportReport,
+  rule: OpenApiBodyRule,
 ): RequestBody {
-  const example = mediaTypeExample(entry, resolver);
+  const example = mediaTypeExample(entry, resolver, rule, true);
   if (example !== undefined) return { type: 'json', content: asBodyText(example) };
   if (entry.schema === undefined) return { type: 'json', content: '' };
   const scaffold = synthesizeSchemaScaffold(entry.schema, resolver);
@@ -155,8 +165,9 @@ function xmlBody(
   bodyPath: string,
   resolver: RefResolver,
   report: ImportReport,
+  rule: OpenApiBodyRule,
 ): RequestBody {
-  const example = mediaTypeExample(entry, resolver);
+  const example = mediaTypeExample(entry, resolver, rule, true);
   if (typeof example === 'string') return { type: 'xml', content: example };
   recordTransform(report, {
     path: bodyPath,
@@ -172,9 +183,11 @@ function xmlBody(
  * Urlencoded: a concrete example object becomes rows verbatim;
  * otherwise the schema's properties scaffold one row each (structured
  * property values JSON-encode — they'd be encoded on the wire too).
+ * The rows are an example's data: what it says as sent is one text,
+ * and no rows.
  */
-function formBody(entry: Record<string, unknown>, resolver: RefResolver): RequestBody {
-  const example = mediaTypeExample(entry, resolver);
+function formBody(entry: Record<string, unknown>, resolver: RefResolver, rule: OpenApiBodyRule): RequestBody {
+  const example = mediaTypeExample(entry, resolver, rule, false);
   const source = isRecord(example) ? example : scaffoldObject(entry.schema, resolver);
   const formParts: FormField[] = Object.entries(source).map(([key, value]) => ({
     uid: generateUid(),

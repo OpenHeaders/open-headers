@@ -348,6 +348,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.ways.fromDocument': 'De la sección Security del documento',
   'workbench.editors.spec.preview.heading.payload': 'Carga útil',
   'workbench.editors.spec.preview.heading.example': 'Ejemplo',
+  'workbench.editors.spec.preview.heading.data': 'Datos',
+  'workbench.editors.spec.preview.heading.asSent': 'Tal como se envía',
   'workbench.editors.spec.preview.heading.reply': 'Respuesta',
   'workbench.editors.spec.preview.note.everyServer': 'En todos los servidores del documento.',
   'workbench.editors.spec.preview.note.everyMessage':

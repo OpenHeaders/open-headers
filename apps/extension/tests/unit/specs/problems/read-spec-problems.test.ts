@@ -117,6 +117,49 @@ describe('readSpecProblems — OpenAPI', () => {
   it('says nothing of a server’s name in a text before 3.2, which reads none', () => {
     expect(readSpecProblems(served('3.1.0'), 'openapi-3.1')).toEqual([]);
   });
+
+  const exampled = (version: string) =>
+    JSON.stringify({
+      openapi: version,
+      info: { title: 'Shop API', version: '1.0.0' },
+      paths: {
+        '/orders': {
+          post: {
+            requestBody: {
+              content: {
+                'application/json': {
+                  examples: {
+                    both: { value: { id: 'o-1' }, dataValue: { id: 'o-1' } },
+                    fine: { dataValue: { id: 'o-2' }, serializedValue: '{"id":"o-2"}' },
+                  },
+                },
+              },
+            },
+            responses: { '201': { description: 'Created' } },
+          },
+        },
+      },
+      components: { examples: { Kept: { externalValue: 'https://openheaders.io/o.json', serializedValue: 'o' } } },
+    });
+
+  it('lists the pairs the format has an example say apart as the document’s own warnings', () => {
+    expect(
+      readSpecProblems(exampled('3.2.0'), 'openapi-3.1').map((problem) => [problem.source, problem.message]),
+    ).toEqual([
+      [
+        'document',
+        "paths./orders.post.requestBody.content['application/json'].examples.both: Example says `value` beside `dataValue` — the format has an example say one of the two.",
+      ],
+      [
+        'document',
+        'components.examples.Kept: Example says `externalValue` beside `serializedValue` — the format has an example say one of the two.',
+      ],
+    ]);
+  });
+
+  it('says nothing of an example’s keywords in a text before 3.2, which reads `value` alone', () => {
+    expect(readSpecProblems(exampled('3.1.0'), 'openapi-3.1')).toEqual([]);
+  });
 });
 
 describe('readSpecProblems — GraphQL', () => {
