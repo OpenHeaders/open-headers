@@ -36,6 +36,12 @@ export interface SpecPageRow {
   deprecated?: true;
   /** Where the part is reached, as the document wrote it: an address, a host. */
   place?: string;
+  /**
+   * The name of the part it is written under, where its own name is
+   * another: the path of an operation that says a summary. Its row leads
+   * with it where the heading it stands under does not say it.
+   */
+  under?: string;
   chip?: string;
   /** The reusable part this one stands for, where the document wrote a reference. */
   ref?: SpecCardTypePart;
@@ -61,6 +67,17 @@ export interface SpecPageGroup {
   insert?: SpecInsertTarget;
 }
 
+/**
+ * A section's rows listed by the tags they name: a group for each tag
+ * one of them names, a row under every tag it names, then the rows that
+ * name none. A group is no part: it goes by a key of its own, and its
+ * name is the tag's.
+ */
+export interface SpecPageTagged {
+  groups: SpecPageGroup[];
+  untagged: SpecPageRow[];
+}
+
 export interface SpecPageSection {
   /** The outline key of the section's group — worded as the sidebar words it. */
   outlineKey: string;
@@ -75,6 +92,8 @@ export interface SpecPageSection {
   groups: SpecPageGroup[];
   /** What an Add at the section's head writes; none for a section of groups. */
   insert?: SpecInsertTarget;
+  /** The rows of its groups by the tags they name, where one of them names a tag: a page lists them either way. */
+  tagged?: SpecPageTagged;
 }
 
 /** A kind of part the text holds none of: a section, or a group of one. */

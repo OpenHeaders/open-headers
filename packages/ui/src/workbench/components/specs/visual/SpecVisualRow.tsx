@@ -20,6 +20,13 @@
  * line cut short, the box saying its whole text on hover — the open
  * row's body lists its values whole. A name longer than the line wraps.
  *
+ * Under a tag's heading no heading says where the part is written, so
+ * the line leads with that — an operation's path, in the name's letters
+ * — and the part's name ends the line; the tag it stands under is left
+ * off its end. A part listed under several tags has one row that is its
+ * own: the others are listings of it, which the page does not look for
+ * by the part's key.
+ *
  * The line's own press opens or folds the row; a name on it that is a
  * part of the same text leads to that part and is no part of the press.
  * The row of a part an Add has just written is marked once, and its
@@ -109,6 +116,11 @@ const PRESS_STYLE: React.CSSProperties = {
   textAlign: 'start',
   cursor: 'pointer',
 };
+// Under a tag: the place takes the room it needs, the name what is left, at the line's end.
+const PLACED_PRESS_STYLE: React.CSSProperties = {
+  ...PRESS_STYLE,
+  gridTemplateColumns: 'auto minmax(0, auto) minmax(0, 1fr)',
+};
 const LEAD_STYLE: React.CSSProperties = { display: 'flex', alignItems: 'baseline', gap: 8 };
 // The box takes the room it needs of what the name left; the summary takes the rest.
 const FACTS_STYLE: React.CSSProperties = {
@@ -132,6 +144,12 @@ interface SpecVisualRowProps {
   source: SpecCardSource;
   /** An Add has just written the part: its row is marked once. */
   fresh: boolean;
+  /** The row stands in a list by tags, under no heading that says where its part is written. */
+  tagged: boolean;
+  /** The tag whose heading the row stands under; null under any other heading. */
+  tag: string | null;
+  /** The row is one more listing of a part whose own row stands under another tag. */
+  also: boolean;
   /** The names of the other parts of its section, while the part's own name is being typed; null otherwise. */
   naming: ReadonlySet<string> | null;
   onToggle: (outlineKey: string) => void;
@@ -176,6 +194,9 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
   open,
   source,
   fresh,
+  tagged,
+  tag,
+  also,
   naming,
   onToggle,
   onReveal,
@@ -208,6 +229,9 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
     [open, onField, source, row.outlineKey],
   );
   const action = row.action !== undefined ? specOutlineActionMark(row.action, t) : null;
+  // In a list by tags where the part is written leads its line, and the tag over it is not said again.
+  const placed = tagged ? row.under : undefined;
+  const relations = tag !== null ? row.relations.filter((relation) => relation.label !== tag) : row.relations;
   const Caret = open ? CaretDownOutlined : CaretRightOutlined;
   const lead = (
     <>
@@ -267,7 +291,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
         marginBottom: 6,
       }}
       data-testid="spec-visual-row"
-      data-part-key={row.outlineKey}
+      {...(also ? { 'data-part-also': row.outlineKey } : { 'data-part-key': row.outlineKey })}
       data-open={open}
       data-fresh={fresh}
     >
@@ -287,6 +311,25 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
             <SpecVisualName name={row.name} taken={naming} onName={(name) => onName(row.outlineKey, name)} />
             <span style={{ ...FACTS_STYLE, flex: 1 }}>{facts}</span>
           </>
+        ) : placed !== undefined ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => onToggle(row.outlineKey)}
+            style={PLACED_PRESS_STYLE}
+            data-testid="spec-visual-row-press"
+          >
+            <span style={LEAD_STYLE}>{lead}</span>
+            <b
+              style={{ overflowWrap: 'anywhere', ...(row.deprecated === true ? STRUCK : {}) }}
+              data-testid="spec-visual-row-under"
+            >
+              {placed}
+            </b>
+            <span style={{ justifySelf: 'end', ...CUT_SHORT }} data-testid="spec-visual-row-name">
+              {row.name}
+            </span>
+          </button>
         ) : (
           <button
             type="button"
@@ -306,7 +349,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
           </button>
         )}
         {row.ref !== undefined && <StandsFor part={row.ref} onReveal={onReveal} />}
-        {row.relations.map((relation) => (
+        {relations.map((relation) => (
           <span
             key={`${relation.outlineKey ?? ''}\n${relation.label}`}
             style={{ color: token.colorTextSecondary, fontSize: SPEC_SMALL, whiteSpace: 'nowrap' }}

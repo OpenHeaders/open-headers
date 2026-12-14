@@ -111,6 +111,7 @@ import { attachSpecEditorServices } from './spec-editor-services';
 import SpecEditorToolbar from './SpecEditorToolbar';
 import SpecFaceSwitch from './SpecFaceSwitch';
 import { setSpecFace, specFormatHasVisual, useSpecFace } from './spec-face';
+import { setSpecGrouping, useSpecGrouping } from './spec-grouping';
 import { publishSpecLiveCaret, retractSpecLiveCaret } from './spec-live-caret';
 import { publishSpecLiveOutline, retractSpecLiveOutline } from './spec-live-outline';
 import { findSpecOutlineSpan } from './spec-outline';
@@ -825,6 +826,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   // the page, a new one with every ask: the caret may already stand in
   // it and say nothing anew.
   const face = useSpecFace(specUid, specFormat);
+  const grouping = useSpecGrouping(specUid);
   const faceRef = useRef(face);
   faceRef.current = face;
   const [revealed, setRevealed] = useState<SpecVisualRevealed | null>(null);
@@ -1280,6 +1282,8 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
             <EditorSizesProvider step={SPEC_SIZE_STEP}>
               <SpecVisualPage
                 visual={visual}
+                grouping={grouping}
+                onGrouping={(next) => setSpecGrouping(specUid, next)}
                 fallbackTitle={spec.name}
                 added={added}
                 revealed={revealed}

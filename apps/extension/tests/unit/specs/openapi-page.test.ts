@@ -155,6 +155,79 @@ describe('the sections of an OpenAPI page', () => {
   });
 });
 
+describe('the operations of an OpenAPI page by the tags they name', () => {
+  const tagged = (text = NOTES_HTTP) => pageOf(text).sections.find((section) => section.outlineKey === 'paths')?.tagged;
+  const listed = (text?: string) =>
+    tagged(text)?.groups.map((group) => [group.outlineKey, group.text, group.rows.map((row) => row.outlineKey)]);
+
+  it('lists a group for each tag an operation names, in the order the document lists its tags', () => {
+    expect(listed()).toEqual([
+      [
+        'paths:tag:notes',
+        'notes',
+        [
+          'operation:/notes:get',
+          'operation:/notes:post',
+          'operation:/notes/{noteId}:get',
+          'operation:/notes/{noteId}:delete',
+        ],
+      ],
+      ['paths:tag:account', 'account', ['operation:/me:get']],
+    ]);
+    expect(tagged()?.untagged).toEqual([]);
+    // A group of a tag is no part: it takes no name anew and no Add.
+    for (const group of tagged()?.groups ?? []) {
+      expect(group.renames).toBeUndefined();
+      expect(group.insert).toBeUndefined();
+    }
+  });
+
+  it('lists an operation under every tag it names, and a name the document lists no tag for after those it lists', () => {
+    const text = NOTES_HTTP.replace(
+      'tags: [notes]\n      summary: Create a note',
+      'tags: [drafts, notes, account]\n      summary: Create a note',
+    );
+    expect(listed(text)).toEqual([
+      [
+        'paths:tag:notes',
+        'notes',
+        [
+          'operation:/notes:get',
+          'operation:/notes:post',
+          'operation:/notes/{noteId}:get',
+          'operation:/notes/{noteId}:delete',
+        ],
+      ],
+      ['paths:tag:account', 'account', ['operation:/notes:post', 'operation:/me:get']],
+      ['paths:tag:drafts', 'drafts', ['operation:/notes:post']],
+    ]);
+  });
+
+  it('lists the operations that name no tag apart, and leaves out a tag no operation names', () => {
+    const text = NOTES_HTTP.replace('      tags: [notes]\n      summary: List notes', '      summary: List notes');
+    expect(tagged(text)?.untagged.map((row) => row.outlineKey)).toEqual(['operation:/notes:get']);
+    const none = NOTES_HTTP.replace('        tags: [account]\n', '');
+    expect(listed(none)?.map(([key]) => key)).toEqual(['paths:tag:notes']);
+    expect(tagged(none)?.untagged.map((row) => row.outlineKey)).toEqual(['operation:/me:get']);
+  });
+
+  it('is said by no section whose operations name no tag, and by none but the section of paths', () => {
+    expect(tagged(BARE)).toBeUndefined();
+    expect(
+      pageOf()
+        .sections.filter((section) => section.tagged !== undefined)
+        .map((section) => section.outlineKey),
+    ).toEqual(['paths']);
+  });
+
+  it('has an operation named by its summary say the path it is written under, and one named by its path say none', () => {
+    expect(rowOf('operation:/notes:post').under).toBe('/notes');
+    expect(rowOf('operation:/me:get').under).toBe('/me');
+    expect(rowOf('operation:/notes/{noteId}:delete').under).toBeUndefined();
+    expect(rowOf('tag:notes').under).toBeUndefined();
+  });
+});
+
 describe('what an Add writes at a head of an OpenAPI page', () => {
   it('is the section’s own part at a top section’s head, and nothing at the head of Webhooks or of Components', () => {
     expect(pageOf().sections.map(({ outlineKey, insert }) => [outlineKey, insert])).toEqual([
@@ -244,6 +317,7 @@ describe('a row of an OpenAPI page', () => {
       outlineKey: 'operation:/notes:get',
       name: 'List notes',
       method: 'GET',
+      under: '/notes',
       summary: 'Returns the notes, newest first.',
       relations: [{ label: 'notes', outlineKey: 'tag:notes' }],
     });
@@ -268,12 +342,14 @@ describe('a row of an OpenAPI page', () => {
       outlineKey: 'operation:/me:get',
       name: 'Read the signed-in person',
       method: 'GET',
+      under: '/me',
       relations: [{ label: 'account', outlineKey: 'tag:account' }],
     });
     expect(rowOf('webhook:noteChanged:operation:post')).toEqual({
       outlineKey: 'webhook:noteChanged:operation:post',
       name: 'A note changed',
       method: 'POST',
+      under: 'noteChanged',
       relations: [{ label: 'notes', outlineKey: 'tag:notes' }],
     });
   });

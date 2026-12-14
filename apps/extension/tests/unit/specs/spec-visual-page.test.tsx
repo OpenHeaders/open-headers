@@ -40,6 +40,7 @@ import { isMac } from '@openheaders/ui/shared/platform';
 import { OPENAPI_KNOWN_STATUSES } from '@openheaders/ui/workbench/components/specs/openapi-statuses';
 import * as specCard from '@openheaders/ui/workbench/components/specs/spec-card';
 import type { SpecHistoryStep } from '@openheaders/ui/workbench/components/specs/spec-editor-commands';
+import type { SpecGrouping } from '@openheaders/ui/workbench/components/specs/spec-grouping';
 import type {
   SpecPartData,
   SpecPartEntry,
@@ -77,6 +78,7 @@ import { useSpecVisual } from '@openheaders/ui/workbench/components/specs/visual
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { theme } from 'antd';
 import type React from 'react';
+import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { NOTE_SCHEMAS } from '../../__fixtures__/asyncapi-note-schemas';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
@@ -173,10 +175,14 @@ const Face: React.FC<
   onHistory,
 }) => {
   const visual = useSpecVisual(SPEC, shown);
+  // The choice is the tab's to keep: here it is kept for as long as the face stands.
+  const [grouping, setGrouping] = useState<SpecGrouping>('paths');
   if (visual === null) return null;
   return (
     <SpecVisualPage
       visual={visual}
+      grouping={grouping}
+      onGrouping={setGrouping}
       fallbackTitle="Notes"
       added={added}
       revealed={revealed}
@@ -4237,6 +4243,146 @@ describe('an OpenAPI text on the page', () => {
       ['servers', 'paths', 'webhooks', 'components', 'tags', 'security'],
     );
     expect(screen.getAllByTestId('spec-visual-row')).toHaveLength(30);
+  });
+
+  describe('the operations of the paths by the tags they name', () => {
+    const groupBy = () => screen.getByTestId('spec-visual-group-by');
+    const byTags = () =>
+      fireEvent.click(
+        (within(groupBy()).getAllByRole('radio') as HTMLInputElement[])[
+          within(groupBy())
+            .getAllByTestId('spec-visual-value-choice-option')
+            .findIndex((option) => option.getAttribute('data-value') === 'tags')
+        ],
+      );
+    const pathsSection = () =>
+      screen
+        .getAllByTestId('spec-visual-section')
+        .find((section) => section.getAttribute('data-section') === 'paths') as HTMLElement;
+    const groupsOf = () =>
+      within(pathsSection())
+        .getAllByTestId('spec-visual-group')
+        .map((group) => [group.getAttribute('data-group'), group.firstElementChild?.textContent]);
+    /** Every listing of a part under the paths: its own row, and one more under another tag. */
+    const listings = (outlineKey: string) =>
+      within(pathsSection())
+        .getAllByTestId('spec-visual-row')
+        .filter((row) => (row.getAttribute('data-part-key') ?? row.getAttribute('data-part-also')) === outlineKey);
+    const TWO_TAGS = NOTES_HTTP.replace(
+      'tags: [notes]\n      summary: Create a note',
+      'tags: [notes, account]\n      summary: Create a note',
+    );
+
+    it('holds the choice at the head of the paths, by paths at first, before the section’s Add', () => {
+      sayNotes();
+      render(<Face {...asks()} />);
+      expect(groupBy().getAttribute('data-grouping')).toBe('paths');
+      expect(groupBy().textContent).toBe('Group by:PathsTags');
+      expect(screen.getAllByTestId('spec-visual-group-by')).toHaveLength(1);
+      expect(pathsSection().firstElementChild?.textContent).toBe('Paths / Endpoints3Group by:PathsTagsAdd path');
+      expect(groupsOf().map(([key]) => key)).toEqual(['path:/notes', 'path:/notes/{noteId}', 'path:/me']);
+    });
+
+    it('is offered on no text whose operations name no tag', () => {
+      sayOutline(
+        'openapi: 3.1.0\ninfo:\n  title: Plain\n  version: 1.0.0\npaths:\n  /a:\n    get:\n      summary: Read a\n',
+        false,
+        'yaml',
+        'openapi-3.1',
+      );
+      renderFace();
+      expect(screen.queryByTestId('spec-visual-group-by')).toBeNull();
+    });
+
+    it('lists, by tags, a heading a tag with how many operations it lists, and no Add under the section’s own', () => {
+      sayNotes();
+      render(<Face {...asks()} />);
+      byTags();
+      expect(groupBy().getAttribute('data-grouping')).toBe('tags');
+      expect(groupsOf()).toEqual([
+        ['paths:tag:notes', 'notes4'],
+        ['paths:tag:account', 'account1'],
+      ]);
+      expect(within(pathsSection()).queryByTestId('spec-visual-group-press')).toBeNull();
+      expect(
+        within(pathsSection())
+          .getAllByTestId('spec-visual-add')
+          .map((add) => add.textContent),
+      ).toEqual(['Add path']);
+      // The webhooks stay as the text writes them, and every row of the page is still one row.
+      expect(screen.getAllByTestId('spec-visual-row')).toHaveLength(30);
+    });
+
+    it('leads a row under a tag with the path it is written under, its name at the line’s end, the tag left off', () => {
+      sayNotes();
+      render(<Face {...asks()} />);
+      byTags();
+      const row = rowOf(LIST_NOTES);
+      expect(within(row).getByTestId('spec-visual-row-press').textContent).toBe('GET/notesList notes');
+      expect(within(row).getByTestId('spec-visual-row-under').textContent).toBe('/notes');
+      expect(within(row).queryByTestId('spec-visual-row-summary')).toBeNull();
+      expect(within(row).queryByTestId('spec-visual-row-relation')).toBeNull();
+      // An operation that says no summary is named by its path, which leads its line as it did.
+      const unnamed = rowOf('operation:/notes/{noteId}:delete');
+      expect(within(unnamed).queryByTestId('spec-visual-row-under')).toBeNull();
+      expect(within(unnamed).getByTestId('spec-visual-row-name').textContent).toBe('/notes/{noteId}');
+    });
+
+    it('lists an operation that names two tags under each, says the other at its end, and opens one listing', () => {
+      sayOutline(TWO_TAGS, false, 'yaml', 'openapi-3.1');
+      const asked = asks();
+      render(<Face {...asked} />);
+      byTags();
+      const CREATE = 'operation:/notes:post';
+      expect(groupsOf()).toEqual([
+        ['paths:tag:notes', 'notes4'],
+        ['paths:tag:account', 'account2'],
+      ]);
+      const [first, second] = listings(CREATE);
+      expect(listings(CREATE)).toHaveLength(2);
+      expect(first.getAttribute('data-part-key')).toBe(CREATE);
+      expect(second.getAttribute('data-part-also')).toBe(CREATE);
+      expect(within(first).getByTestId('spec-visual-row-relation').textContent).toBe('account');
+      expect(within(second).getByTestId('spec-visual-row-relation').textContent).toBe('notes');
+      // The caret in the operation opens its own row: its first listing.
+      sayCaret('paths', 'path:/notes', CREATE);
+      expect(listings(CREATE).map((row) => row.getAttribute('data-open'))).toEqual(['true', 'false']);
+      // A press on the other listing makes that one the part's own row: the caret is in the part already.
+      fireEvent.click(within(listings(CREATE)[1]).getByTestId('spec-visual-row-press'));
+      expect(asked.onReveal).not.toHaveBeenCalled();
+      expect(listings(CREATE).map((row) => row.getAttribute('data-open'))).toEqual(['false', 'true']);
+      expect(listings(CREATE)[1].getAttribute('data-part-key')).toBe(CREATE);
+      expect(listings(CREATE)[0].getAttribute('data-part-also')).toBe(CREATE);
+      // A press on a listing of a part the caret is not in asks the tab for the part.
+      fireEvent.click(within(listings(LIST_NOTES)[0]).getByTestId('spec-visual-row-press'));
+      expect(asked.onReveal.mock.calls).toEqual([[LIST_NOTES]]);
+    });
+
+    it('lists the operations that name no tag under a heading of their own, last', () => {
+      sayOutline(
+        NOTES_HTTP.replace('      tags: [notes]\n      summary: List notes', '      summary: List notes'),
+        false,
+        'yaml',
+        'openapi-3.1',
+      );
+      renderFace();
+      byTags();
+      expect(groupsOf()).toEqual([
+        ['paths:tag:notes', 'notes3'],
+        ['paths:tag:account', 'account1'],
+        ['paths:untagged', 'Untagged1'],
+      ]);
+      expect(within(rowOf(LIST_NOTES)).getByTestId('spec-visual-row-under').textContent).toBe('/notes');
+    });
+
+    it('lists by paths again at a press on the other', () => {
+      sayNotes();
+      renderFace();
+      byTags();
+      fireEvent.click((within(groupBy()).getAllByRole('radio') as HTMLInputElement[])[0]);
+      expect(groupsOf().map(([key]) => key)).toEqual(['path:/notes', 'path:/notes/{noteId}', 'path:/me']);
+      expect(within(rowOf(LIST_NOTES)).queryByTestId('spec-visual-row-under')).toBeNull();
+    });
   });
 
   it('draws a group for each path and each webhook, headed by its name and how many operations it lists', () => {

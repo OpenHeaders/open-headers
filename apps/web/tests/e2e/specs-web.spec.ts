@@ -216,6 +216,11 @@
  *       operations list is taken out after a confirm that names them, a
  *       server — an item of a list — at once, its section into the
  *       fold; the page's undo key brings each back.
+ *   T30 Visual lists the operations of the paths by the tags they
+ *       name: the choice at the head of Paths / Endpoints, by paths at
+ *       first; by tags a heading a tag with its count and no Add, a row
+ *       led by its path and ended by its name; the choice kept over the
+ *       text's face, and by paths again at a press.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -5077,4 +5082,57 @@ test('T29 — Visual reads an OpenAPI text as a page and writes it: the sidebar�
   await expect(editor.locator('.view-lines')).toContainText('url: https://api.openheaders.com/v1');
   await expect.poll(() => editorText(page), { timeout: 5_000 }).toContain('summary: List every note');
   await expect(cleanStrip()).toHaveText('No problems found');
+});
+
+test('T30 — Visual lists the operations of the paths by the tags they name: the choice stands at the head of Paths / Endpoints, by paths at first; by tags a heading is a tag with how many operations it lists and takes no Add, a row leads with its path and ends with its name; the choice is kept over the text’s face, and a press lists by paths again', async () => {
+  await createSpec(/OpenAPI 3\.1$/, 'Notes By Tag');
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const groupBy = visual.getByTestId('spec-visual-group-by');
+  const groups = visual.locator(
+    '[data-testid="spec-visual-section"][data-section="paths"] [data-testid="spec-visual-group"]',
+  );
+  // A group's own line: its name, its count and what its head holds.
+  const heads = groups.locator(':scope > [data-part-key]:not([data-testid])');
+  const option = (value: string) =>
+    groupBy.locator(`[data-testid="spec-visual-value-choice-option"][data-value="${value}"]`);
+  const LIST_NOTES = visual.locator('[data-testid="spec-visual-row"][data-part-key="operation:/notes:get"]');
+
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await expect(groupBy).toHaveCount(1);
+  await expect(groupBy).toHaveAttribute('data-grouping', 'paths');
+  await expect(groupBy).toHaveText('Group by:PathsTags');
+  await expect(heads).toHaveText(['/notes2Add operation', '/notes/{noteId}2Add operation']);
+
+  // By tags: the starter's four operations all name its one tag.
+  await option('tags').click();
+  await expect(groupBy).toHaveAttribute('data-grouping', 'tags');
+  await expect(groups).toHaveCount(1);
+  await expect(groups.first()).toHaveAttribute('data-group', 'paths:tag:notes');
+  await expect(heads).toHaveText(['notes4']);
+  await expect(groups.getByTestId('spec-visual-add')).toHaveCount(0);
+  await expect(groups.getByTestId('spec-visual-row-under')).toHaveText([
+    '/notes',
+    '/notes',
+    '/notes/{noteId}',
+    '/notes/{noteId}',
+  ]);
+  await expect(LIST_NOTES.getByTestId('spec-visual-row-press')).toHaveText('GET/notesList notes');
+  await expect(LIST_NOTES.getByTestId('spec-visual-row-relation')).toHaveCount(0);
+
+  // A row under a tag opens as any row does, its card under its line.
+  await LIST_NOTES.getByTestId('spec-visual-row-press').click();
+  await expect(LIST_NOTES).toHaveAttribute('data-open', 'true');
+  await expect(LIST_NOTES.getByTestId('spec-visual-row-body')).toBeVisible();
+
+  // The choice is kept while the page is left for the text.
+  await page.getByTestId('spec-face-code').filter({ visible: true }).click();
+  await expect(visual).toHaveCount(0);
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await expect(groupBy).toHaveAttribute('data-grouping', 'tags');
+  await expect(groups).toHaveCount(1);
+
+  await option('paths').click();
+  await expect(groupBy).toHaveAttribute('data-grouping', 'paths');
+  await expect(heads).toHaveText(['/notes2Add operation', '/notes/{noteId}2Add operation']);
+  await expect(visual.getByTestId('spec-visual-row-under')).toHaveCount(0);
 });

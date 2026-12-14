@@ -19,7 +19,14 @@ import { buildSpecCardOf, namesAnotherFile, type SpecCard, type SpecCardSource }
 import { factsSection, type SpecCardField, type SpecCardSection } from './spec-card-shapes';
 import type { SpecPage } from './spec-page-shapes';
 
-export type { SpecPage, SpecPageGroup, SpecPageLack, SpecPageRow, SpecPageSection } from './spec-page-shapes';
+export type {
+  SpecPage,
+  SpecPageGroup,
+  SpecPageLack,
+  SpecPageRow,
+  SpecPageSection,
+  SpecPageTagged,
+} from './spec-page-shapes';
 
 export function buildSpecPage(source: SpecCardSource): SpecPage | null {
   const { document, format } = source;

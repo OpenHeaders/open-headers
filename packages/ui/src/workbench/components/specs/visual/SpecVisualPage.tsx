@@ -10,6 +10,16 @@
  * itself; the box stands under them where the tab is too narrow for
  * both.
  *
+ * A section of paths whose operations name tags has at its head the
+ * choice of how it lists them (`SpecVisualGroupBy`): under their paths,
+ * as the text writes them, or under the tags they name — a heading a
+ * tag, in the document's order, then one for the operations that name
+ * none. A tag's heading is no part: it has a name and a count, and
+ * takes no Add. An operation that names several tags is listed under
+ * each; one listing is its own row, which the caret opens: the one a
+ * press was last made on, else its first. The choice is the tab's to
+ * keep (`spec-grouping`).
+ *
  * The page has one focus, the caret of the spec's tab. The row of the
  * caret's part is the open one and is brought into view, so a sidebar
  * row, a name in a card and a problem's row lead here as they lead the
@@ -254,8 +264,9 @@ import type {
   SpecPartValue,
   SpecPartWays,
 } from '../spec-insertion';
+import type { SpecGrouping } from '../spec-grouping';
 import type { SpecInsertTarget } from '../spec-outline-insert';
-import type { SpecPage, SpecPageRow } from '../spec-page';
+import type { SpecPage, SpecPageGroup, SpecPageRow, SpecPageSection } from '../spec-page';
 import { type SpecPartField, specFieldsAt } from '../spec-part-fields';
 import { specValueNewItem, specValueOffers } from '../spec-value-items';
 import { specValueKind } from '../spec-value-kinds';
@@ -269,6 +280,7 @@ import SpecVisualChip from './SpecVisualChip';
 import SpecVisualData from './SpecVisualData';
 import SpecVisualFieldMore from './SpecVisualFieldMore';
 import SpecVisualFields from './SpecVisualFields';
+import SpecVisualGroupBy from './SpecVisualGroupBy';
 import SpecVisualGroupHead from './SpecVisualGroupHead';
 import SpecVisualKnown from './SpecVisualKnown';
 import SpecVisualList from './SpecVisualList';
@@ -331,8 +343,19 @@ export interface SpecVisualRevealed {
   outlineKey: string;
 }
 
+/** The rows a list by tags stands under one heading: a tag's, or that of the rows that name none. */
+interface TagList {
+  group: SpecPageGroup;
+  label: string;
+  /** The tag the rows stand under; null for those that name none. */
+  tag: string | null;
+}
+
 interface SpecVisualPageProps {
   visual: SpecVisual;
+  /** How the page lists the operations of its paths. */
+  grouping: SpecGrouping;
+  onGrouping: (grouping: SpecGrouping) => void;
   /** The name a document with no title goes by: the spec's. */
   fallbackTitle: string;
   added: SpecVisualAdded | null;
@@ -374,9 +397,12 @@ interface SpecVisualPageProps {
 }
 
 const HEAD_ADD_STYLE: React.CSSProperties = { marginInlineStart: 'auto', fontSize: SPEC_SMALL, padding: 0, height: 'auto' };
+const HEAD_ADD_AFTER_STYLE: React.CSSProperties = { ...HEAD_ADD_STYLE, marginInlineStart: 6 };
 
 const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   visual,
+  grouping,
+  onGrouping,
   fallbackTitle,
   added,
   revealed,
@@ -850,40 +876,83 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
     hold(section);
   }, [revealed, page, headings, hold]);
 
-  const rowsOf = (rows: readonly SpecPageRow[]) =>
-    rows.map((item) => (
-      <SpecVisualRow
-        key={item.outlineKey}
-        row={item}
-        open={item.outlineKey === openKey}
-        source={source}
-        fresh={item.outlineKey === added?.outlineKey}
-        naming={
-          item.renames === true && item.outlineKey === namingKey
-            ? new Set(rows.filter((other) => other !== item).map((other) => other.name))
-            : null
-        }
-        onToggle={handleToggle}
-        onReveal={onReveal}
-        onName={handleName}
-        onRename={takesParts && item.renames === true ? handleRenaming : null}
-        onShowCode={onShowCode}
-        onRemove={takesParts ? handleRemove : null}
-        onField={takesParts ? handleField : null}
-        drawValue={drawValue}
-        drawList={drawList}
-        drawText={drawText}
-        drawMark={drawMark}
-        drawFlag={drawFlag}
-        drawMore={drawMore}
-        drawWays={drawWays}
-        drawName={drawName}
-        drawEntries={drawEntries}
-        drawData={drawData}
-        drawShared={drawShared}
-      />
-    ));
-  const headAdd = (insert: SpecInsertTarget | undefined) =>
+  // A part listed under several tags has one row that is its own, the one the caret opens and the page
+  // brings into view: its listing under the heading a press was last made under, else its first.
+  const [pressedIn, setPressedIn] = useState<string | null>(null);
+  /** The headings a section's rows stand under by tags; null where the page lists it as the text writes it. */
+  const tagLists = (section: SpecPageSection): TagList[] | null => {
+    if (grouping !== 'tags' || section.tagged === undefined) return null;
+    const { groups, untagged } = section.tagged;
+    const none: SpecPageGroup = { outlineKey: `${section.outlineKey}:untagged`, text: '', rows: untagged };
+    return [
+      ...groups.map((group): TagList => ({ group, label: group.text, tag: group.text })),
+      ...(untagged.length > 0
+        ? [{ group: none, label: t('workbench.editors.spec.visual.untagged'), tag: null }]
+        : []),
+    ];
+  };
+  /** The heading each part's own row stands under, by the part's key. */
+  const ownIn = (lists: readonly TagList[]): ReadonlyMap<string, string> => {
+    const own = new Map<string, string>();
+    for (const { group } of lists) {
+      for (const row of group.rows) {
+        const pressed = group.outlineKey === pressedIn && row.outlineKey === openKey;
+        if (pressed || !own.has(row.outlineKey)) own.set(row.outlineKey, group.outlineKey);
+      }
+    }
+    return own;
+  };
+
+  const rowsOf = (rows: readonly SpecPageRow[], under?: { list: TagList; own: ReadonlyMap<string, string> }) =>
+    rows.map((item) => {
+      const also = under !== undefined && under.own.get(item.outlineKey) !== under.list.group.outlineKey;
+      return (
+        <SpecVisualRow
+          key={item.outlineKey}
+          row={item}
+          open={item.outlineKey === openKey && !also}
+          source={source}
+          fresh={item.outlineKey === added?.outlineKey}
+          tagged={under !== undefined}
+          tag={under?.list.tag ?? null}
+          also={also}
+          naming={
+            item.renames === true && item.outlineKey === namingKey
+              ? new Set(rows.filter((other) => other !== item).map((other) => other.name))
+              : null
+          }
+          onToggle={
+            under === undefined
+              ? handleToggle
+              : (outlineKey) => {
+                  setPressedIn(under.list.group.outlineKey);
+                  // One more listing of the open part: it is now the part's own row, and the caret stays.
+                  if (also && outlineKey === openKey) return;
+                  handleToggle(outlineKey);
+                }
+          }
+          onReveal={onReveal}
+          onName={handleName}
+          onRename={takesParts && item.renames === true ? handleRenaming : null}
+          onShowCode={onShowCode}
+          onRemove={takesParts ? handleRemove : null}
+          onField={takesParts ? handleField : null}
+          drawValue={drawValue}
+          drawList={drawList}
+          drawText={drawText}
+          drawMark={drawMark}
+          drawFlag={drawFlag}
+          drawMore={drawMore}
+          drawWays={drawWays}
+          drawName={drawName}
+          drawEntries={drawEntries}
+          drawData={drawData}
+          drawShared={drawShared}
+        />
+      );
+    });
+  /** The Add of a head, at its line's end — after what else ends the line, where something does. */
+  const headAdd = (insert: SpecInsertTarget | undefined, after = false) =>
     takesParts &&
     insert !== undefined && (
       <Button
@@ -891,7 +960,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
         size="small"
         icon={<PlusOutlined />}
         onClick={() => onInsert(insert)}
-        style={HEAD_ADD_STYLE}
+        style={after ? HEAD_ADD_AFTER_STYLE : HEAD_ADD_STYLE}
         data-testid="spec-visual-add"
       >
         {specInsertLabel(insert, t)}
@@ -985,44 +1054,68 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
               <SpecVisualStrip sections={page.sections} inView={inView.section} onReveal={onReveal} />
             </div>
           )}
-          {page.sections.map((section) => (
-            <section key={section.outlineKey} data-testid="spec-visual-section" data-section={section.outlineKey}>
-              <div
-                style={{ display: 'flex', alignItems: 'baseline', gap: 8, margin: '24px 0 8px' }}
-                data-part-key={section.outlineKey}
-              >
-                <span style={{ fontSize: 14, fontWeight: 600 }}>
-                  {specOutlineGroupLabel(section.outlineKey, t) ?? section.text}
-                </span>
-                <span style={{ color: token.colorTextTertiary }}>{section.count}</span>
-                {headAdd(section.insert)}
-              </div>
-              {rowsOf(section.rows)}
-              {section.groups.map((group) => (
-                <div key={group.outlineKey} data-testid="spec-visual-group" data-group={group.outlineKey}>
-                  <SpecVisualGroupHead
-                    group={group}
-                    label={specOutlineGroupLabel(group.outlineKey, t) ?? group.text}
-                    naming={
-                      group.renames === true && group.outlineKey === namingKey
-                        ? new Set(section.groups.filter((other) => other !== group).map((other) => other.text))
-                        : null
-                    }
-                    focused={group.renames === true && group.outlineKey === caretKey}
-                    source={source}
-                    onReveal={onReveal}
-                    onName={handleName}
-                    onRename={takesParts ? handleRenaming : null}
-                    onShowCode={onShowCode}
-                    onRemove={takesParts ? handleRemove : null}
-                  >
-                    {headAdd(group.insert)}
-                  </SpecVisualGroupHead>
-                  {rowsOf(group.rows)}
+          {page.sections.map((section) => {
+            const lists = tagLists(section);
+            const own = lists === null ? null : ownIn(lists);
+            return (
+              <section key={section.outlineKey} data-testid="spec-visual-section" data-section={section.outlineKey}>
+                <div
+                  style={{ display: 'flex', alignItems: 'baseline', gap: 8, margin: '24px 0 8px' }}
+                  data-part-key={section.outlineKey}
+                >
+                  <span style={{ fontSize: 14, fontWeight: 600 }}>
+                    {specOutlineGroupLabel(section.outlineKey, t) ?? section.text}
+                  </span>
+                  <span style={{ color: token.colorTextTertiary }}>{section.count}</span>
+                  {section.tagged !== undefined && <SpecVisualGroupBy grouping={grouping} onGrouping={onGrouping} />}
+                  {headAdd(section.insert, section.tagged !== undefined)}
                 </div>
-              ))}
-            </section>
-          ))}
+                {rowsOf(section.rows)}
+                {lists !== null &&
+                  own !== null &&
+                  lists.map((list) => (
+                    <div key={list.group.outlineKey} data-testid="spec-visual-group" data-group={list.group.outlineKey}>
+                      <SpecVisualGroupHead
+                        group={list.group}
+                        label={list.label}
+                        naming={null}
+                        focused={false}
+                        source={source}
+                        onReveal={onReveal}
+                        onName={handleName}
+                        onRename={null}
+                        onShowCode={onShowCode}
+                        onRemove={null}
+                      />
+                      {rowsOf(list.group.rows, { list, own })}
+                    </div>
+                  ))}
+                {lists === null && section.groups.map((group) => (
+                  <div key={group.outlineKey} data-testid="spec-visual-group" data-group={group.outlineKey}>
+                    <SpecVisualGroupHead
+                      group={group}
+                      label={specOutlineGroupLabel(group.outlineKey, t) ?? group.text}
+                      naming={
+                        group.renames === true && group.outlineKey === namingKey
+                          ? new Set(section.groups.filter((other) => other !== group).map((other) => other.text))
+                          : null
+                      }
+                      focused={group.renames === true && group.outlineKey === caretKey}
+                      source={source}
+                      onReveal={onReveal}
+                      onName={handleName}
+                      onRename={takesParts ? handleRenaming : null}
+                      onShowCode={onShowCode}
+                      onRemove={takesParts ? handleRemove : null}
+                    >
+                      {headAdd(group.insert)}
+                    </SpecVisualGroupHead>
+                    {rowsOf(group.rows)}
+                  </div>
+                ))}
+              </section>
+            );
+          })}
           {takesParts && page.lacks.length > 0 && <SpecVisualMore lacks={page.lacks} onInsert={onInsert} />}
         </div>
       )}

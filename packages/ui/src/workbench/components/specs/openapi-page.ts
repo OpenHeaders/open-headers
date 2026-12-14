@@ -4,7 +4,9 @@
  * group for each, its operations the rows — its reusable parts, a group
  * for each kind the text holds, its tags, then the schemes every call
  * must carry. The sections stand in the order the sidebar lists
- * them, and one the text holds no part of is left out.
+ * them, and one the text holds no part of is left out. The section of
+ * paths says its operations a second way, by the tags they name, where
+ * one names a tag.
  *
  * A row reads only what it shows folded. An operation: its method, what
  * it is called — its summary, or the path or the webhook it is listed
@@ -61,14 +63,20 @@ function lineOf(value: unknown, ...keywords: string[]): Pick<SpecPageRow, 'summa
   return {};
 }
 
-const operationFacts: RowFacts = (reading, part, read) => ({
-  name: text(own(read.value, 'summary')) ?? part.under?.name ?? part.name,
-  method: part.name.toUpperCase(),
-  ...lineOf(read.value, 'description'),
-  relations: tagNames(reading, read).map(
-    ({ text: label, outlineKey }): SpecCardLink => ({ label, ...(outlineKey !== undefined ? { outlineKey } : {}) }),
-  ),
-});
+const operationFacts: RowFacts = (reading, part, read) => {
+  const summary = text(own(read.value, 'summary'));
+  return {
+    name: summary ?? part.under?.name ?? part.name,
+    method: part.name.toUpperCase(),
+    // An operation named by its summary says the path or the webhook it is written under beside it.
+    ...(summary !== undefined && part.under !== undefined ? { under: part.under.name } : {}),
+    ...lineOf(read.value, 'description'),
+    // The tags it names, and no other part: what its section lists it by (`taggedBy`).
+    relations: tagNames(reading, read).map(
+      ({ text: label, outlineKey }): SpecCardLink => ({ label, ...(outlineKey !== undefined ? { outlineKey } : {}) }),
+    ),
+  };
+};
 
 const parameterFacts: RowFacts = (_reading, _part, { value }) => {
   const place = text(own(value, 'in'));
@@ -158,6 +166,26 @@ function holdersSection(
   return { ...head, count: groups.length, rows: [], groups };
 }
 
+/**
+ * A section of paths with its operations by the tags they name too: a
+ * group for each tag the document lists, in its order, then for each
+ * name an operation says that the document lists none for; an operation
+ * under every tag it names. None where no operation names a tag.
+ */
+function taggedBy(reading: OpenApiReading, section: SpecPageSection): SpecPageSection {
+  const rows = section.groups.flatMap((group) => group.rows);
+  const names = new Set([
+    ...reading.tags.map((tag) => tag.name),
+    ...rows.flatMap((row) => row.relations.map((tag) => tag.label)),
+  ]);
+  const groups = [...names].flatMap((name): SpecPageGroup[] => {
+    const tagged = rows.filter((row) => row.relations.some((tag) => tag.label === name));
+    return tagged.length > 0 ? [{ outlineKey: `${section.outlineKey}:tag:${name}`, text: name, rows: tagged }] : [];
+  });
+  if (groups.length === 0) return section;
+  return { ...section, tagged: { groups, untagged: rows.filter((row) => row.relations.length === 0) } };
+}
+
 function componentKind(reading: OpenApiReading, kind: OpenApiComponentKind): Listed {
   const insert = openApiComponentInsert(kind);
   return {
@@ -199,7 +227,7 @@ export function openApiPage(reading: OpenApiReading, format: SpecFormat): SpecPa
     head: openApiHeadFacts(reading, format),
     sections: [
       ...(held(servers) ? [rowsSection(reading, servers)] : []),
-      ...(held(paths) ? [holdersSection(reading, paths, pathTakes)] : []),
+      ...(held(paths) ? [taggedBy(reading, holdersSection(reading, paths, pathTakes))] : []),
       ...(held(webhooks) ? [holdersSection(reading, webhooks, () => undefined)] : []),
       ...componentsSection(reading, kinds),
       ...[tags, security].filter(held).map((kind) => rowsSection(reading, kind)),
