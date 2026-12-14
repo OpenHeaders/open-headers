@@ -964,4 +964,10 @@ export const workbenchSettingsPanes = {
   'workbench.settings.rolesPane.verb.seeSettings': 'видеть настройки',
   'workbench.settings.rolesPane.verb.changeSettings': 'изменять настройки',
   'workbench.settings.rolesPane.verb.administer': 'администрировать',
+  'workbench.settings.rolesPane.yourRole': 'Ваша роль в «{name}»:',
+  'workbench.settings.rolesPane.you': 'Вы',
+  'workbench.settings.rolesPane.inWorkspace': 'В этом рабочем пространстве',
+  'workbench.settings.rolesPane.onServer': 'На этом сервере',
+  'workbench.settings.rolesPane.anyoneWithLink': 'Все, у кого есть ссылка',
+  'workbench.settings.rolesPane.readsPublishedCopy': 'Читает опубликованную копию',
 } as const satisfies Catalog;

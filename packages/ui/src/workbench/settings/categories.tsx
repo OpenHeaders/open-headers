@@ -38,6 +38,7 @@ import {
   SafetyCertificateOutlined,
   SettingOutlined,
   SyncOutlined,
+  TeamOutlined,
   ToolOutlined,
 } from '@ant-design/icons';
 import { ApiRequestsIcon, BranchIcon, KeyboardIcon, RequestRulesIcon } from '@openheaders/ui/shared/icons';
@@ -60,6 +61,7 @@ const GitLogPane = lazy(() => import('./components/git/git-log-pane'));
 const ProxyTrustPane = lazy(() => import('./components/proxy-trust-pane'));
 const SystemProxyPane = lazy(() => import('./components/system-proxy-pane'));
 const KeymapPane = lazy(() => import('./components/keymap/KeymapPane'));
+const RolesPane = lazy(() => import('./components/roles/RolesPane'));
 
 registerCategory({
   id: 'backend',
@@ -67,8 +69,10 @@ registerCategory({
   icon: <CloudSyncOutlined />,
   order: 75,
   descriptionKey: 'workbench.settings.category.backend.description',
-  // Group node over the sync pages: Sync (every host), Desktop app
-  // (extension), Your devices (desktop) and Advanced (every host). The
+  // Group node over the sync pages: Sync (every host), Roles and
+  // permissions (where a back end speaks for the shown workspace),
+  // Desktop app (extension), Your devices (desktop) and Advanced (every
+  // host). The
   // id and its children's ids are the ones the deep links carry; only
   // the labels say Backup and Sync.
   renderPane: GroupLandingPane,
@@ -85,11 +89,25 @@ registerCategory({
 });
 
 registerCategory({
+  id: 'backendRoles',
+  labelKey: 'workbench.settings.category.backendRoles.label',
+  parent: 'backend',
+  icon: <TeamOutlined />,
+  order: 6,
+  descriptionKey: 'workbench.settings.category.backendRoles.description',
+  renderPane: RolesPane,
+  // What a role may do is a server's table: the page stands where a back
+  // end speaks for the shown workspace. On a workspace of the device's
+  // own the person holds everything and there is no role to read.
+  when: ({ serverSpeaksForWorkspace }) => serverSpeaksForWorkspace,
+});
+
+registerCategory({
   id: 'backendPairing',
   labelKey: 'workbench.settings.category.backendPairing.label',
   parent: 'backend',
   icon: <LinkOutlined />,
-  order: 6,
+  order: 7,
   descriptionKey: 'workbench.settings.category.backendPairing.description',
   subcategories: [
     { id: 'automatic', labelKey: 'workbench.settings.category.backendPairing.sub.automatic', order: 10 },
@@ -108,7 +126,7 @@ registerCategory({
   labelKey: 'workbench.settings.category.backendServer.label',
   parent: 'backend',
   icon: <ClusterOutlined />,
-  order: 7,
+  order: 8,
   descriptionKey: 'workbench.settings.category.backendServer.description',
   subcategories: [
     { id: 'network', labelKey: 'workbench.settings.category.backendServer.sub.network', order: 10 },
@@ -126,7 +144,7 @@ registerCategory({
   labelKey: 'workbench.settings.category.backendReliability.label',
   parent: 'backend',
   icon: <SyncOutlined />,
-  order: 8,
+  order: 9,
   descriptionKey: 'workbench.settings.category.backendReliability.description',
   subcategories: [
     { id: 'reconnection', labelKey: 'workbench.settings.category.backendReliability.sub.reconnection', order: 10 },

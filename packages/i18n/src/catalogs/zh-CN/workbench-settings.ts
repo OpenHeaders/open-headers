@@ -70,6 +70,8 @@ export const workbenchSettings = {
     '你的工作区在何处备份与同步——本机上的桌面应用，或你或你的团队运行的服务器。',
   'workbench.settings.category.backendConnections.label': '同步',
   'workbench.settings.category.backendConnections.description': '你的工作区与哪些地方同步，以及你如何登录它们。',
+  'workbench.settings.category.backendRoles.label': '角色与权限',
+  'workbench.settings.category.backendRoles.description': '每个角色在工作区及其服务器上可以做什么。',
   'workbench.settings.category.backendServer.label': '你的设备',
   'workbench.settings.category.backendServer.description': '让你的其他设备与本机同步，并查看你已配对的设备。',
   'workbench.settings.category.backendServer.sub.network': '网络',

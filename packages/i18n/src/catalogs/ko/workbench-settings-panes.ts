@@ -877,4 +877,10 @@ export const workbenchSettingsPanes = {
   'workbench.settings.rolesPane.verb.seeSettings': '설정 보기',
   'workbench.settings.rolesPane.verb.changeSettings': '설정 변경',
   'workbench.settings.rolesPane.verb.administer': '관리',
+  'workbench.settings.rolesPane.yourRole': '“{name}”에서의 내 역할:',
+  'workbench.settings.rolesPane.you': '나',
+  'workbench.settings.rolesPane.inWorkspace': '이 워크스페이스에서',
+  'workbench.settings.rolesPane.onServer': '이 서버에서',
+  'workbench.settings.rolesPane.anyoneWithLink': '링크가 있는 모든 사용자',
+  'workbench.settings.rolesPane.readsPublishedCopy': '게시된 사본을 읽음',
 } as const satisfies Catalog;

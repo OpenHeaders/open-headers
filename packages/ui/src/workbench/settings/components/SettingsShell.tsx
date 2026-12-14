@@ -13,13 +13,13 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { DesktopTeaser } from '@openheaders/ui/shared/desktop-teaser';
 import { RollbackIcon } from '@openheaders/ui/shared/icons';
-import { useServerAdminStatus } from '../../components/server-admin/use-server-admin-status';
 import { useModifiedCount, useResetAllSettings, useSetting } from '../hooks';
 import { initialSettingsCategory, rememberSettingsCategory } from '../last-category';
 import { SettingsNavigationProvider } from '../NavigationContext';
 import { allCategories, getDef } from '../registry';
 import { searchSettings } from '../search';
 import type { CategoryDef, SettingDef, SettingKey } from '../types';
+import { useCategoryVisibility } from '../use-category-visibility';
 import CategoryNav, { type CategoryNavHandle } from './CategoryNav';
 import CategoryPane from './CategoryPane';
 import SearchResultsPane from './SearchResultsPane';
@@ -71,11 +71,11 @@ const SettingsShell: React.FC<SettingsShellProps> = ({ initialSettingKey, initia
   // whose `when` denies this host but declares `teaserWhenUnavailable`
   // stays in the nav too: its pane renders the desktop teaser instead of
   // disappearing, so browser hosts keep discovering the desktop features.
-  const daemonAdmin = useServerAdminStatus();
+  const visibility = useCategoryVisibility();
   const orderedCategories = useMemo(() => {
     const teased = new Set<string>();
     const cats = allCategories().filter((c) => {
-      if (c.when?.({ daemonAdmin }) !== false) return true;
+      if (c.when?.(visibility) !== false) return true;
       if (c.teaserWhenUnavailable === undefined) return false;
       teased.add(c.id);
       return true;
@@ -85,7 +85,7 @@ const SettingsShell: React.FC<SettingsShellProps> = ({ initialSettingKey, initia
       if ((byCategory.get(cat.id)?.length ?? 0) > 0 || cat.renderPane || teased.has(cat.id)) visible.push(cat);
     }
     return { all: cats, visible, teased };
-  }, [byCategory, daemonAdmin]);
+  }, [byCategory, visibility]);
 
   // The setting's own category wins over an explicit initialCategoryId
   // when both are passed — otherwise deep-linking to a key in a different

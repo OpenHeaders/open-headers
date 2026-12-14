@@ -994,4 +994,10 @@ export const workbenchSettingsPanes = {
   'workbench.settings.rolesPane.verb.seeSettings': 'ver la configuración',
   'workbench.settings.rolesPane.verb.changeSettings': 'cambiar la configuración',
   'workbench.settings.rolesPane.verb.administer': 'administrar',
+  'workbench.settings.rolesPane.yourRole': 'Tu rol en «{name}»:',
+  'workbench.settings.rolesPane.you': 'Tú',
+  'workbench.settings.rolesPane.inWorkspace': 'En este espacio de trabajo',
+  'workbench.settings.rolesPane.onServer': 'En este servidor',
+  'workbench.settings.rolesPane.anyoneWithLink': 'Cualquiera con el enlace',
+  'workbench.settings.rolesPane.readsPublishedCopy': 'Lee la copia publicada',
 } as const satisfies Catalog;

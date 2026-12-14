@@ -42,9 +42,25 @@ describe('backend settings group', () => {
     const children = allCategories()
       .filter((c) => c.parent === 'backend')
       .map((c) => c.id);
-    expect(children).toEqual(['backendConnections', 'backendPairing', 'backendServer', 'backendReliability']);
+    expect(children).toEqual([
+      'backendConnections',
+      'backendRoles',
+      'backendPairing',
+      'backendServer',
+      'backendReliability',
+    ]);
     const ordered = allCategories().map((c) => c.id);
     expect(ordered[ordered.indexOf('backend') + 1]).toBe('backendConnections');
+  });
+
+  it('roles and permissions is a page of its own right after sync, where a back end speaks for the shown workspace', () => {
+    const roles = getCategory('backendRoles');
+    expect(roles?.parent).toBe('backend');
+    expect(roles?.renderPane).toBeDefined();
+    expect(roles?.teaserWhenUnavailable).toBeUndefined();
+    expect(byCategory('backendRoles')).toHaveLength(0);
+    expect(roles?.when?.({ daemonAdmin: 'denied', serverSpeaksForWorkspace: true })).toBe(true);
+    expect(roles?.when?.({ daemonAdmin: 'admin', serverSpeaksForWorkspace: false })).toBe(false);
   });
 
   it('nests the reliability page under the backend node', () => {

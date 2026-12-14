@@ -969,4 +969,10 @@ export const workbenchSettingsPanes = {
   'workbench.settings.rolesPane.verb.seeSettings': 'vizualizarea setărilor',
   'workbench.settings.rolesPane.verb.changeSettings': 'modificarea setărilor',
   'workbench.settings.rolesPane.verb.administer': 'administrare',
+  'workbench.settings.rolesPane.yourRole': 'Rolul tău în „{name}”:',
+  'workbench.settings.rolesPane.you': 'Tu',
+  'workbench.settings.rolesPane.inWorkspace': 'În acest spațiu de lucru',
+  'workbench.settings.rolesPane.onServer': 'Pe acest server',
+  'workbench.settings.rolesPane.anyoneWithLink': 'Oricine are linkul',
+  'workbench.settings.rolesPane.readsPublishedCopy': 'Citește copia publicată',
 } as const satisfies Catalog;

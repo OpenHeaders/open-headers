@@ -79,6 +79,8 @@ export const workbenchSettings = {
   'workbench.settings.category.backendConnections.label': '동기화',
   'workbench.settings.category.backendConnections.description':
     '워크스페이스가 동기화되는 곳과 그곳에 로그인하는 방법입니다.',
+  'workbench.settings.category.backendRoles.label': '역할 및 권한',
+  'workbench.settings.category.backendRoles.description': '워크스페이스와 해당 서버에서 각 역할이 할 수 있는 일입니다.',
   'workbench.settings.category.backendServer.label': '내 기기',
   'workbench.settings.category.backendServer.description':
     '다른 기기가 이 컴퓨터와 동기화하도록 허용하고, 페어링한 기기를 확인합니다.',

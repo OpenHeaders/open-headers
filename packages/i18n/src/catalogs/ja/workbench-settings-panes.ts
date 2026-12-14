@@ -899,4 +899,10 @@ export const workbenchSettingsPanes = {
   'workbench.settings.rolesPane.verb.seeSettings': '設定の表示',
   'workbench.settings.rolesPane.verb.changeSettings': '設定の変更',
   'workbench.settings.rolesPane.verb.administer': '管理',
+  'workbench.settings.rolesPane.yourRole': '「{name}」でのあなたのロール:',
+  'workbench.settings.rolesPane.you': 'あなた',
+  'workbench.settings.rolesPane.inWorkspace': 'このワークスペース内',
+  'workbench.settings.rolesPane.onServer': 'このサーバー上',
+  'workbench.settings.rolesPane.anyoneWithLink': 'リンクを知っている全員',
+  'workbench.settings.rolesPane.readsPublishedCopy': '公開されたコピーを閲覧',
 } as const satisfies Catalog;

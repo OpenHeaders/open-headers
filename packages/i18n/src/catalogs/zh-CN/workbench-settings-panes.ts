@@ -811,4 +811,10 @@ export const workbenchSettingsPanes = {
   'workbench.settings.rolesPane.verb.seeSettings': '查看设置',
   'workbench.settings.rolesPane.verb.changeSettings': '更改设置',
   'workbench.settings.rolesPane.verb.administer': '管理',
+  'workbench.settings.rolesPane.yourRole': '你在“{name}”中的角色：',
+  'workbench.settings.rolesPane.you': '你',
+  'workbench.settings.rolesPane.inWorkspace': '在此工作区中',
+  'workbench.settings.rolesPane.onServer': '在此服务器上',
+  'workbench.settings.rolesPane.anyoneWithLink': '知道链接的任何人',
+  'workbench.settings.rolesPane.readsPublishedCopy': '读取已发布的副本',
 } as const satisfies Catalog;

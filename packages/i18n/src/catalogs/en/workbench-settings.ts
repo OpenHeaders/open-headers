@@ -67,6 +67,8 @@ export const workbenchSettings = {
   'workbench.settings.category.backendConnections.label': 'Sync',
   'workbench.settings.category.backendConnections.description':
     'The places your workspaces sync with, and how you sign in to them.',
+  'workbench.settings.category.backendRoles.label': 'Roles and permissions',
+  'workbench.settings.category.backendRoles.description': 'What each role may do in the workspace and on its server.',
   'workbench.settings.category.backendServer.label': 'Your devices',
   'workbench.settings.category.backendServer.description':
     'Let your other devices sync with this computer, and see the devices you have paired.',

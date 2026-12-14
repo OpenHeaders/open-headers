@@ -279,7 +279,8 @@ export interface CategoryPaneProps {
 /**
  * Render-time signals available to category `when` predicates beyond
  * what module scope can answer synchronously (host kind is read via
- * `getCurrentHost()`; admin-ness arrives async from the daemon probe).
+ * `getCurrentHost()`; admin-ness arrives async from the daemon probe,
+ * and the shown workspace's standing follows the identity mirror).
  */
 export interface CategoryVisibilityContext {
   /**
@@ -288,6 +289,12 @@ export interface CategoryVisibilityContext {
    * (`useServerAdminStatus`). `unknown` while the probe is in flight.
    */
   daemonAdmin: 'unknown' | 'admin' | 'denied';
+  /**
+   * Whether a back end speaks for the workspace the workbench shows — it
+   * told this host what the person holds there (`useServerSpeaksFor`).
+   * `false` on a workspace of the device's own, and until the page knows.
+   */
+  serverSpeaksForWorkspace: boolean;
 }
 
 export type CategoryDef = LabeledText &
