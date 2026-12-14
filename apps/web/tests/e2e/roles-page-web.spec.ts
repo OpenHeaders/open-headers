@@ -196,10 +196,18 @@ test("R5 — the Members window's last line: a press closes the window and Setti
   const members = owners.getByRole('dialog', { name: `Members of "${TEAM_WORKSPACE}"` });
   const line = members.getByTestId('workspace-members-roles');
   await expect(line).toHaveText('What each role may do: Roles and permissions');
-  const lastMember = await members.locator('[data-testid^="workspace-members-row-"]').last().boundingBox();
-  const drawn = await line.boundingBox();
-  if (lastMember === null || drawn === null) throw new Error('the last member or the last line has no box');
-  expect(drawn.y).toBeGreaterThan(lastMember.y + lastMember.height);
+  // Both boxes in one read: the window zooms in as it opens, and two reads can fall in two frames of it.
+  const drawn = await members.evaluate((dialog) => {
+    const rows = dialog.querySelectorAll('[data-testid^="workspace-members-row-"]');
+    const lastMember = rows[rows.length - 1];
+    const rolesLine = dialog.querySelector('[data-testid="workspace-members-roles"]');
+    if (!lastMember || !rolesLine) throw new Error('the last member or the last line is not drawn');
+    return {
+      lastMemberBottom: lastMember.getBoundingClientRect().bottom,
+      lineTop: rolesLine.getBoundingClientRect().top,
+    };
+  });
+  expect(drawn.lineTop).toBeGreaterThan(drawn.lastMemberBottom);
 
   await line.getByRole('button', { name: 'Roles and permissions', exact: true }).click();
   await expect(members).toBeHidden();
