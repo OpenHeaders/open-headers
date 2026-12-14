@@ -216,6 +216,19 @@ describe('what a plain value can be written as', () => {
     const numbered = formatted.replace('format: x-count', 'format: 64');
     expect(kindIn(numbered, 'components', 'schemas', 'Problem', 'properties', 'status', 'format')).toEqual(NUMBER);
   });
+
+  it('is a text that is an address for a server’s URL in an OpenAPI text, and for no other URL', () => {
+    const kindOf = (...at: string[]) => {
+      const groups = buildSpecOutlineGroups(NOTES_HTTP, 'openapi-3.1');
+      if (groups === null) throw new Error('the text has no outline');
+      return specValueKind(readSpecCardSource(NOTES_HTTP, 'openapi-3.1', groups), at);
+    };
+    expect(kindOf('servers', '0', 'url')).toEqual({ kind: 'text', address: true });
+    expect(kindOf('servers', '1', 'url')).toEqual({ kind: 'text', address: true });
+    expect(kindOf('servers', '0', 'description')).toEqual(TEXT);
+    expect(kindOf('info', 'contact', 'url')).toEqual(TEXT);
+    expect(kindOf('externalDocs', 'url')).toEqual(TEXT);
+  });
 });
 
 describe('what a schema’s type can be written as', () => {

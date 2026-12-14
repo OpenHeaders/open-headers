@@ -153,6 +153,7 @@ describe('the sections of an OpenAPI page', () => {
         rows: [],
         renames: true,
         insert: { kind: 'operation', pathKey: '/only' },
+        address: true,
       },
     ]);
   });
@@ -231,11 +232,21 @@ describe('the operations of an OpenAPI page by the tags they name', () => {
     ).toEqual(['paths']);
   });
 
-  it('has an operation named by its summary say the path it is written under, and one named by its path say none', () => {
+  it('has an operation say the path it is written under, which names the one that says no summary', () => {
     expect(rowOf('operation:/notes:post').under).toBe('/notes');
     expect(rowOf('operation:/me:get').under).toBe('/me');
-    expect(rowOf('operation:/notes/{noteId}:delete').under).toBeUndefined();
+    const unnamed = rowOf('operation:/notes/{noteId}:delete');
+    expect([unnamed.name, unnamed.under]).toEqual(['/notes/{noteId}', '/notes/{noteId}']);
+    // A webhook is no address, and no other part is written under a path.
+    expect(rowOf('webhook:noteChanged:operation:post').under).toBeUndefined();
     expect(rowOf('tag:notes').under).toBeUndefined();
+  });
+
+  it('says of a path’s group that its name is an address, and of no webhook’s and no kind’s', () => {
+    const [paths, webhooks, components] = pageOf().sections;
+    expect(paths.groups.map((group) => group.address)).toEqual([true, true, true]);
+    expect(webhooks.groups.map((group) => group.address)).toEqual([undefined]);
+    expect(components.groups.every((group) => group.address === undefined)).toBe(true);
   });
 });
 
@@ -338,6 +349,7 @@ describe('a row of an OpenAPI page', () => {
       outlineKey: 'operation:/notes/{noteId}:delete',
       name: '/notes/{noteId}',
       method: 'DELETE',
+      under: '/notes/{noteId}',
       relations: [{ label: 'notes', outlineKey: 'tag:notes' }],
     });
   });
@@ -359,7 +371,6 @@ describe('a row of an OpenAPI page', () => {
       outlineKey: 'webhook:noteChanged:operation:post',
       name: 'A note changed',
       method: 'POST',
-      under: 'noteChanged',
       relations: [{ label: 'notes', outlineKey: 'tag:notes' }],
     });
   });

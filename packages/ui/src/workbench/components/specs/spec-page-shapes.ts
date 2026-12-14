@@ -37,9 +37,10 @@ export interface SpecPageRow {
   /** Where the part is reached, as the document wrote it: an address, a host. */
   place?: string;
   /**
-   * The name of the part it is written under, where its own name is
-   * another: the path of an operation that says a summary. Its row leads
-   * with it where the heading it stands under does not say it.
+   * The path an operation is written under: an address, which its row
+   * reads as one. A row whose name is another — an operation's summary
+   * — leads with it where the heading it stands under does not say it;
+   * an operation that says no summary is named by it.
    */
   under?: string;
   chip?: string;
@@ -65,6 +66,8 @@ export interface SpecPageGroup {
   renames?: true;
   /** What an Add at the group's head writes. */
   insert?: SpecInsertTarget;
+  /** The group's name is an address — a path — which its head reads as one. */
+  address?: true;
 }
 
 /**

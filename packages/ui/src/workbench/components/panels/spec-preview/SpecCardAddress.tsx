@@ -2,11 +2,13 @@
  * SpecCardAddress — the address a call goes to, in a box of its own:
  * what its server gives set quiet, then what the part itself adds — an
  * operation's path — in the card's own colour, so the path is what the
- * eye finds. `flush` at the top of what holds it.
+ * eye finds; a name in braces in the path is set quiet too
+ * (`SpecCardTemplated`). `flush` at the top of what holds it.
  */
 
 import type React from 'react';
 import type { SpecCardAddress as Address } from '../../specs/spec-card';
+import SpecCardTemplated from './SpecCardTemplated';
 
 interface SpecCardAddressProps {
   address: Address;
@@ -21,7 +23,7 @@ const SpecCardAddress: React.FC<SpecCardAddressProps> = ({ address, flush = fals
       </span>
     )}
     <span className="oh-spec-card-address-path" data-testid="spec-card-url-path">
-      {address.path}
+      <SpecCardTemplated text={address.path} />
     </span>
   </div>
 );

@@ -35,9 +35,16 @@ const TEXT: SpecValueKind = { kind: 'text' };
 const NUMBER: SpecValueKind = { kind: 'number' };
 const TRUE_OR_FALSE: SpecValueKind = { kind: 'oneOf', values: ['true', 'false'] };
 
-/** A text, with the known members of the open set its place is of, where it is of one. */
-function textOf(known: readonly string[] | null): SpecValueKind {
-  return known === null ? TEXT : { kind: 'text', known };
+/** A text, with the known members of the open set its place is of, where it is of one; `address` where it is one. */
+function textOf(known: readonly string[] | null, address = false): SpecValueKind {
+  if (known === null && !address) return TEXT;
+  return { kind: 'text', ...(known !== null ? { known } : {}), ...(address ? { address: true } : {}) };
+}
+
+/** Whether a place of an OpenAPI text writes a server's URL: one of a list of servers, or a link's own. */
+function openApiServerUrlAt(at: readonly string[]): boolean {
+  const last = at.length - 1;
+  return at[last] === 'url' && (at[last - 2] === 'servers' || at[last - 1] === 'server');
 }
 
 /**
@@ -47,7 +54,7 @@ function textOf(known: readonly string[] | null): SpecValueKind {
  * sets its parts' fields take one of (`openapi-fields`), a schema's
  * type (`openapi-schemas`), the parts a reference can name
  * (`openapi-relations`) and the known formats of a schema
- * (`openapi-open-sets`).
+ * (`openapi-open-sets`), and that a server's URL is an address.
  */
 export function specValueKind(source: SpecCardSource, at: readonly string[]): SpecValueKind {
   const { document } = source;
@@ -61,7 +68,7 @@ export function specValueKind(source: SpecCardSource, at: readonly string[]): Sp
     if (set !== null) return { kind: 'oneOf', values: set };
     const named = openApiNamedAt(document.reading, at);
     if (named !== null) return { kind: 'part', parts: named };
-    return textOf(openApiKnownAt(document.reading, at));
+    return textOf(openApiKnownAt(document.reading, at), openApiServerUrlAt(at));
   }
   const values = asyncApiFieldValues(document.reading, at) ?? asyncApiSchemaTypesAt(document.reading, at);
   if (values !== null) return { kind: 'oneOf', values };

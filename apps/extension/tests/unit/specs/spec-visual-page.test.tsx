@@ -4368,6 +4368,64 @@ describe('an OpenAPI text on the page', () => {
     });
   });
 
+  describe('a name in braces in an address', () => {
+    const quiet = (holder: HTMLElement) =>
+      within(holder)
+        .queryAllByTestId('spec-card-template-name')
+        .map((name) => name.textContent);
+    const headOf = (outlineKey: string) =>
+      document.querySelector(`[data-group="${outlineKey}"] > [data-part-key="${outlineKey}"]`) as HTMLElement;
+    const NOTE = 'path:/notes/{noteId}';
+
+    it('is set quiet in the shown server’s URL, the rest of the URL in the text’s own colour', () => {
+      sayNotes();
+      renderFace();
+      expect(serverValue('url').textContent).toBe('https://{region}.api.openheaders.io/v2');
+      expect(quiet(serverValue('url'))).toEqual(['{region}']);
+      // A URL that holds none reads whole, and no other value of the server is read as an address.
+      sayCaret('servers', 'server:1');
+      expect(quiet(shownServer())).toEqual([]);
+    });
+
+    it('is set quiet in a path: its heading, the name of an operation that says no summary, an open operation’s address', () => {
+      sayNotes();
+      renderFace();
+      expect(headOf(NOTE).firstElementChild?.textContent).toBe('/notes/{noteId}');
+      expect(quiet(headOf(NOTE))).toEqual(['{noteId}']);
+      expect(quiet(headOf('path:/notes'))).toEqual([]);
+      const unnamed = rowOf('operation:/notes/{noteId}:delete');
+      expect(quiet(within(unnamed).getByTestId('spec-visual-row-name'))).toEqual(['{noteId}']);
+      // An operation named by its summary reads no address on its line under its path.
+      expect(quiet(within(rowOf('operation:/notes/{noteId}:get')).getByTestId('spec-visual-row-press'))).toEqual([]);
+      sayCaret('paths', NOTE, 'operation:/notes/{noteId}:get');
+      const address = within(rowOf('operation:/notes/{noteId}:get')).getByTestId('spec-card-url-path');
+      expect(address.textContent).toBe('/notes/{noteId}');
+      expect(quiet(address)).toEqual(['{noteId}']);
+    });
+
+    it('is set quiet in the path that leads a row under a tag', () => {
+      sayNotes();
+      render(<Face {...asks()} />);
+      fireEvent.click(within(screen.getByTestId('spec-visual-group-by')).getAllByRole('radio').at(-1) as HTMLElement);
+      const read = within(rowOf('operation:/notes/{noteId}:get')).getByTestId('spec-visual-row-under');
+      expect(read.textContent).toBe('/notes/{noteId}');
+      expect(quiet(read)).toEqual(['{noteId}']);
+      expect(quiet(within(rowOf(LIST_NOTES)).getByTestId('spec-visual-row-under'))).toEqual([]);
+    });
+
+    it('is read in no webhook’s name and no tag’s: neither is an address', () => {
+      sayOutline(
+        NOTES_HTTP.replace('webhooks:\n  noteChanged:', 'webhooks:\n  note{Changed}:'),
+        false,
+        'yaml',
+        'openapi-3.1',
+      );
+      renderFace();
+      expect(headOf('webhook:note{Changed}').textContent).toContain('note{Changed}');
+      expect(quiet(headOf('webhook:note{Changed}'))).toEqual([]);
+    });
+  });
+
   describe('the operations of the paths by the tags they name', () => {
     const groupBy = () => screen.getByTestId('spec-visual-group-by');
     const byTags = () =>

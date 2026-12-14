@@ -533,6 +533,12 @@ button.oh-spec-card-turn.oh-spec-card-turn-on:hover {
   color: var(--ant-color-text-tertiary);
 }
 
+/* A name in braces in an address — a server's variable, a path's
+ * parameter — is set quiet beside the address it stands in. */
+.oh-spec-card-template-name {
+  color: var(--ant-color-text-tertiary);
+}
+
 /* The path stays whole on a line of its own where the box is too
  * narrow for both, and breaks only where it is longer than the box. */
 .oh-spec-card-address-path {

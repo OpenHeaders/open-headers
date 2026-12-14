@@ -4,7 +4,8 @@
  *
  * A group of a kind of part is named as the sidebar names it. A group
  * that is a part itself — a path, with its operations as its rows — is
- * named by the part's own name, and that name is a press: it moves the
+ * named by the part's own name, read as the address it is
+ * (`SpecCardTemplated`), and that name is a press: it moves the
  * caret to the part, as a row's line does. While the caret stands on
  * the part itself, in none of its rows, the head ends with what an open
  * row ends with (`SpecVisualRowTools`): "Show in code", Rename and
@@ -16,6 +17,7 @@
 
 import { theme } from 'antd';
 import type React from 'react';
+import SpecCardTemplated from '../../panels/spec-preview/SpecCardTemplated';
 import { SPEC_SMALL } from '../../panels/spec-preview/spec-card-sizes';
 import { useMemo } from 'react';
 import type { SpecCardSource } from '../spec-card';
@@ -80,7 +82,11 @@ const SpecVisualGroupHead: React.FC<SpecVisualGroupHeadProps> = ({
     () => (focused && onRemove !== null ? specPartUsers(source, outlineKey) : NO_USERS),
     [focused, onRemove, source, outlineKey],
   );
-  const name = <span style={{ fontWeight: 600, color: token.colorTextSecondary }}>{label}</span>;
+  const name = (
+    <span style={{ fontWeight: 600, color: token.colorTextSecondary }}>
+      {group.address === true ? <SpecCardTemplated text={label} /> : label}
+    </span>
+  );
   return (
     <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, margin: '14px 0 6px' }} data-part-key={outlineKey}>
       {naming !== null ? (

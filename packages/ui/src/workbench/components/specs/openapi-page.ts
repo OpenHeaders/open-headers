@@ -69,8 +69,8 @@ const operationFacts: RowFacts = (reading, part, read) => {
   return {
     name: summary ?? part.under?.name ?? part.name,
     method: part.name.toUpperCase(),
-    // An operation named by its summary says the path or the webhook it is written under beside it.
-    ...(summary !== undefined && part.under !== undefined ? { under: part.under.name } : {}),
+    // The path it is written under: what leads its row under a tag, and its name where it says no summary.
+    ...(part.under?.kind === 'paths' ? { under: part.under.name } : {}),
     ...lineOf(read.value, 'description'),
     // The tags it names, and no other part: what its section lists it by (`taggedBy`).
     relations: tagNames(reading, read).map(
@@ -146,12 +146,13 @@ function rowsSection(reading: OpenApiReading, kind: Listed): SpecPageSection {
 /**
  * A section whose parts each list operations: a group for each, counted
  * as what the section is named for. `takes` says what an Add on one of
- * them writes.
+ * them writes; `address` that each is named by an address, as a path is.
  */
 function holdersSection(
   reading: OpenApiReading,
   kind: Listed,
   takes: (holder: OpenApiPart) => SpecInsertTarget | undefined,
+  address = false,
 ): SpecPageSection {
   const { parts, ...head } = kind;
   const groups = parts.map((holder): SpecPageGroup => {
@@ -162,6 +163,7 @@ function holdersSection(
       rows: reading.operationsOf(holder).map((operation) => rowOf(reading, operation)),
       renames: true,
       ...(insert !== undefined ? { insert } : {}),
+      ...(address ? { address: true } : {}),
     };
   });
   return { ...head, count: groups.length, rows: [], groups };
@@ -229,7 +231,7 @@ export function openApiPage(reading: OpenApiReading, format: SpecFormat): SpecPa
     // The head holds the servers: where a call goes is said beside what the document says of itself.
     ...(held(servers) ? { servers: rowsSection(reading, servers) } : {}),
     sections: [
-      ...(held(paths) ? [taggedBy(reading, holdersSection(reading, paths, pathTakes))] : []),
+      ...(held(paths) ? [taggedBy(reading, holdersSection(reading, paths, pathTakes, true))] : []),
       ...(held(webhooks) ? [holdersSection(reading, webhooks, () => undefined)] : []),
       ...componentsSection(reading, kinds),
       ...[tags, security].filter(held).map((kind) => rowsSection(reading, kind)),

@@ -5136,6 +5136,8 @@ test('T30 — Visual lists the operations of the paths by the tags they name: th
     '/notes/{noteId}',
     '/notes/{noteId}',
   ]);
+  // A name in braces in a path is set quiet beside the path it stands in.
+  await expect(groups.getByTestId('spec-card-template-name')).toHaveText(['{noteId}', '{noteId}']);
   await expect(LIST_NOTES.getByTestId('spec-visual-row-press')).toHaveText('GET/notesList notes');
   await expect(LIST_NOTES.getByTestId('spec-visual-row-relation')).toHaveCount(0);
 

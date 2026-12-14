@@ -3,7 +3,8 @@
  * open row, or the document's own, in the head. It reads as the text
  * around it, in its letters; under the pointer or the keyboard it shows
  * the box of a field, and a press makes it one, over the text the value
- * says.
+ * says. A text that is an address reads as one (`SpecCardTemplated`): a
+ * name in braces set quiet.
  *
  * What the field is follows what the value can be written as
  * (`spec-value-kinds`): any text, or a number, is typed
@@ -40,6 +41,7 @@
 import { DownOutlined } from '@ant-design/icons';
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
+import SpecCardTemplated from '../../panels/spec-preview/SpecCardTemplated';
 import { type SpecValueKind, specValueRefuses } from '../spec-value-kinds';
 import SpecVisualChoice from './SpecVisualChoice';
 import SpecVisualInput from './SpecVisualInput';
@@ -173,7 +175,7 @@ const SpecVisualValue: React.FC<SpecVisualValueProps> = ({ text, kind, lead, ref
       onClick={() => setTyping(true)}
       data-testid="spec-visual-value"
     >
-      {text}
+      {kind.kind === 'text' && kind.address === true ? <SpecCardTemplated text={text} /> : text}
     </button>,
   );
 };

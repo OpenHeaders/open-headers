@@ -23,7 +23,9 @@
  * Under a tag's heading no heading says where the part is written, so
  * the line leads with that — an operation's path, in the name's letters
  * — and the part's name ends the line; the tag it stands under is left
- * off its end. A part listed under several tags has one row that is its
+ * off its end. A path on the line reads as the address it is
+ * (`SpecCardTemplated`): where it leads the line, and where it is the
+ * part's name. A part listed under several tags has one row that is its
  * own: the others are listings of it, which the page does not look for
  * by the part's key.
  *
@@ -65,6 +67,7 @@ import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Tag, theme } from 'antd';
 import type React from 'react';
+import SpecCardTemplated from '../../panels/spec-preview/SpecCardTemplated';
 import { SPEC_SMALL } from '../../panels/spec-preview/spec-card-sizes';
 import { useMemo } from 'react';
 import {
@@ -230,7 +233,9 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
   );
   const action = row.action !== undefined ? specOutlineActionMark(row.action, t) : null;
   // In a list by tags where the part is written leads its line, and the tag over it is not said again.
-  const placed = tagged ? row.under : undefined;
+  const placed = tagged && row.under !== row.name ? row.under : undefined;
+  // A part named by where it is written — an operation that says no summary — is named by an address.
+  const name = row.under === row.name ? <SpecCardTemplated text={row.name} /> : row.name;
   const relations = tag !== null ? row.relations.filter((relation) => relation.label !== tag) : row.relations;
   const Caret = open ? CaretDownOutlined : CaretRightOutlined;
   const lead = (
@@ -324,7 +329,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
               style={{ overflowWrap: 'anywhere', ...(row.deprecated === true ? STRUCK : {}) }}
               data-testid="spec-visual-row-under"
             >
-              {placed}
+              <SpecCardTemplated text={placed} />
             </b>
             <span style={{ justifySelf: 'end', ...CUT_SHORT }} data-testid="spec-visual-row-name">
               {row.name}
@@ -343,7 +348,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
               style={{ overflowWrap: 'anywhere', ...(row.deprecated === true ? STRUCK : {}) }}
               data-testid="spec-visual-row-name"
             >
-              {row.name}
+              {name}
             </b>
             <span style={FACTS_STYLE}>{facts}</span>
           </button>
