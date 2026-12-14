@@ -793,4 +793,9 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.about.requestFeature.description':
     'Propose new functionality on GitHub. The behavior is agreed in the issue before any code is written.',
   'workbench.settings.def.about.requestFeature.action.label': 'Request…',
+  'workbench.settings.def.roles.view.label': 'View',
+  'workbench.settings.def.roles.view.description': 'How the Roles and permissions page lays out what each role may do.',
+  'workbench.settings.def.roles.view.option.summary.label': 'Summary',
+  'workbench.settings.def.roles.view.option.permissions.label': 'Every permission',
+  'workbench.settings.def.roles.view.option.byRole.label': 'By role',
 } as const satisfies Catalog;

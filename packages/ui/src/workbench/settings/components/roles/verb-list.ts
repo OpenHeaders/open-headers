@@ -1,9 +1,15 @@
 /**
- * verb-list — a cell's verbs as one line in the person's language: the
- * verbs joined as the language joins a list, the first letter raised.
+ * verb-list — the pane's words as lines in the person's language: a
+ * cell's verbs joined as the language joins a list, and any line with
+ * its first letter raised.
  */
 
 const formatters = new Map<string, Intl.ListFormat>();
+
+/** A line with its first letter raised, as the language raises it. */
+export function raised(line: string, locale: string): string {
+  return line.charAt(0).toLocaleUpperCase(locale) + line.slice(1);
+}
 
 export function verbList(verbs: readonly string[], locale: string): string {
   let formatter = formatters.get(locale);
@@ -11,6 +17,5 @@ export function verbList(verbs: readonly string[], locale: string): string {
     formatter = new Intl.ListFormat(locale, { style: 'short', type: 'unit' });
     formatters.set(locale, formatter);
   }
-  const line = formatter.format(verbs);
-  return line.charAt(0).toLocaleUpperCase(locale) + line.slice(1);
+  return raised(formatter.format(verbs), locale);
 }

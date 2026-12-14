@@ -823,4 +823,9 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.about.requestFeature.description':
     'Предлагает новую функциональность на GitHub. Поведение согласуется в issue до написания кода.',
   'workbench.settings.def.about.requestFeature.action.label': 'Предложить…',
+  'workbench.settings.def.roles.view.label': 'Вид',
+  'workbench.settings.def.roles.view.description': 'Как страница «Роли и права» показывает, что может каждая роль.',
+  'workbench.settings.def.roles.view.option.summary.label': 'Сводка',
+  'workbench.settings.def.roles.view.option.permissions.label': 'Каждое право',
+  'workbench.settings.def.roles.view.option.byRole.label': 'По ролям',
 } as const satisfies Catalog;

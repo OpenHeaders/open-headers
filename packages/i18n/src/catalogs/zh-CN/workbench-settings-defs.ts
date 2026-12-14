@@ -740,4 +740,9 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.about.requestFeature.description':
     '在 GitHub 上提出新功能。在编写任何代码之前，先在 issue 中就行为达成一致。',
   'workbench.settings.def.about.requestFeature.action.label': '请求…',
+  'workbench.settings.def.roles.view.label': '视图',
+  'workbench.settings.def.roles.view.description': '“角色与权限”页面如何排列每个角色可以做的事。',
+  'workbench.settings.def.roles.view.option.summary.label': '摘要',
+  'workbench.settings.def.roles.view.option.permissions.label': '每项权限',
+  'workbench.settings.def.roles.view.option.byRole.label': '按角色',
 } as const satisfies Catalog;

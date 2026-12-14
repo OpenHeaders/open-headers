@@ -12,6 +12,10 @@
  *        column follow, with no reload.
  *   R3 — an owner who administers the server: Owner, and under "On this
  *        server" the Administrator column is theirs.
+ *   R4 — the "View" switch at the end of the first line: a press shows
+ *        every permission as a row, another a card a role, the person's
+ *        own marked in each; the choice is kept, and the page opens on it
+ *        after a reload.
  *
  * Requires builds: `pnpm turbo build --filter=@openheaders/daemon` and
  * `pnpm turbo build --filter=@openheaders/web`. It dials no playground.
@@ -20,7 +24,7 @@
 import { DAEMON_ADMIN_FUNCTIONAL_ROLE, WORKSPACE_CREATE_FUNCTIONAL_ROLE } from '@openheaders/core/identity';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { type ServedServer, startServedServer } from './fixtures/served-server';
-import { type InvitedPerson, signInOnNewDevice } from './fixtures/served-tab';
+import { type InvitedPerson, signInOnNewDevice, storedInTab } from './fixtures/served-tab';
 
 // Port etiquette: off every other suite's server port.
 const SERVER_PORT = 24242;
@@ -28,6 +32,8 @@ const SERVER_PORT = 24242;
 const JOHN: InvitedPerson = { name: 'John Doe', email: 'john.doe@openheaders.io', password: 'john-first-password' };
 const JANE: InvitedPerson = { name: 'Jane Doe', email: 'jane.doe@openheaders.io', password: 'jane-first-password' };
 const TEAM_WORKSPACE = 'Workspace';
+/** Where a tab keeps the person's own settings. */
+const OWN_SETTINGS = 'oh.settings.user';
 
 let server: ServedServer;
 let page: Page;
@@ -38,6 +44,9 @@ const ownRole = (on: Page): Locator => on.getByTestId('roles-own-role');
 const workspaceRoles = (on: Page): Locator => on.getByTestId('roles-summary-workspace');
 const serverRoles = (on: Page): Locator => on.getByTestId('roles-summary-server');
 const columnsOfMine = (table: Locator): Locator => table.locator('[role="columnheader"][data-mine]');
+const viewSwitch = (on: Page): Locator => on.getByTestId('roles-view');
+const everyPermission = (on: Page): Locator => on.getByTestId('roles-permissions-workspace');
+const byRole = (on: Page): Locator => on.getByTestId('roles-by-role-workspace');
 const cell = (table: Locator, thing: string, column: string): Locator =>
   table.locator(`[data-thing="${thing}"] [data-column="${column}"]`);
 
@@ -125,4 +134,48 @@ test('R3 — an owner who administers the server: Owner, and the Administrator c
   await expect(columnsOfMine(serverRoles(owners))).toHaveCount(1);
   await expect(columnsOfMine(serverRoles(owners))).toHaveAttribute('data-column', DAEMON_ADMIN_FUNCTIONAL_ROLE);
   await owners.context().close();
+});
+
+test('R4 — the "View" switch: every permission as a row, a card a role, and the choice kept across a reload', async () => {
+  await expect(viewSwitch(page)).toHaveText('ViewSummaryEvery permissionBy role');
+  await expect(viewSwitch(page)).toHaveAttribute('data-view', 'summary');
+  const line = await ownRole(page).locator('span').first().boundingBox();
+  const choice = await viewSwitch(page).boundingBox();
+  if (line === null || choice === null) throw new Error('the first line or its switch has no box');
+  expect(Math.abs(line.y + line.height / 2 - (choice.y + choice.height / 2))).toBeLessThan(6);
+  expect(choice.x).toBeGreaterThan(line.x + line.width);
+
+  await viewSwitch(page).getByText('Every permission', { exact: true }).click();
+  await expect(workspaceRoles(page)).toHaveCount(0);
+  const table = everyPermission(page);
+  await expect(table.locator('[role="row"][data-act]')).toHaveCount(51);
+  await expect(columnsOfMine(table)).toHaveAttribute('data-column', 'viewer');
+  const send = table.locator('[role="row"][data-act="request:run"]');
+  await expect(send.getByRole('rowheader')).toHaveText('Send');
+  await expect(send.locator('[data-column="viewer"]')).toHaveText('–');
+  await expect(send.locator('[data-column="editor"]').getByLabel('Yes')).toBeVisible();
+
+  await viewSwitch(page).getByText('By role', { exact: true }).click();
+  await expect(everyPermission(page)).toHaveCount(0);
+  await expect(byRole(page).locator('[data-role]')).toHaveCount(4);
+  await expect(byRole(page).locator('[data-mine]')).toHaveAttribute('data-role', 'viewer');
+  await expect(byRole(page).locator('[data-role="editor"] [data-builds-on]')).toHaveText(
+    'Everything a Viewer may, and:',
+  );
+  await expect(byRole(page).locator('[data-role="owner"] [data-thing="member"]')).toHaveText(
+    'MembersAdd, change, remove',
+  );
+
+  // The settings store writes a moment after a change: the choice is in the tab's storage before the reload.
+  await expect
+    .poll(async () => {
+      const [settings] = (await storedInTab(page, [OWN_SETTINGS])) as Array<Record<string, unknown> | null>;
+      return settings?.['roles.view'] ?? null;
+    })
+    .toBe('byRole');
+  await page.reload();
+  await openRolesPage(page);
+  await expect(viewSwitch(page)).toHaveAttribute('data-view', 'byRole');
+  await expect(byRole(page).locator('[data-mine]')).toHaveAttribute('data-role', 'viewer');
+  await expect(workspaceRoles(page)).toHaveCount(0);
 });

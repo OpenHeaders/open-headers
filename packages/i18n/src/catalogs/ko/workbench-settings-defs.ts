@@ -792,4 +792,10 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.about.requestFeature.description':
     'GitHub에서 새 기능을 제안합니다. 코드를 작성하기 전에 이슈에서 동작을 합의합니다.',
   'workbench.settings.def.about.requestFeature.action.label': '요청…',
+  'workbench.settings.def.roles.view.label': '보기 방식',
+  'workbench.settings.def.roles.view.description':
+    '역할 및 권한 페이지에서 각 역할이 할 수 있는 일을 배치하는 방식입니다.',
+  'workbench.settings.def.roles.view.option.summary.label': '요약',
+  'workbench.settings.def.roles.view.option.permissions.label': '모든 권한',
+  'workbench.settings.def.roles.view.option.byRole.label': '역할별',
 } as const satisfies Catalog;

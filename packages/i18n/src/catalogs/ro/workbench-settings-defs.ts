@@ -845,4 +845,10 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.about.requestFeature.description':
     'Propune o funcționalitate nouă pe GitHub. Comportamentul se stabilește în issue înainte de a scrie cod.',
   'workbench.settings.def.about.requestFeature.action.label': 'Solicită…',
+  'workbench.settings.def.roles.view.label': 'Vizualizare',
+  'workbench.settings.def.roles.view.description':
+    'Cum prezintă pagina Roluri și permisiuni ce poate face fiecare rol.',
+  'workbench.settings.def.roles.view.option.summary.label': 'Rezumat',
+  'workbench.settings.def.roles.view.option.permissions.label': 'Fiecare permisiune',
+  'workbench.settings.def.roles.view.option.byRole.label': 'După rol',
 } as const satisfies Catalog;

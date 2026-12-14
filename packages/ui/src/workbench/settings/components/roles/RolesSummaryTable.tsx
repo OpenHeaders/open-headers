@@ -14,6 +14,7 @@ import { theme } from 'antd';
 import type React from 'react';
 import { useLocale } from '@openheaders/ui/context/LocaleContext';
 import RoleTag from './RoleTag';
+import { RoleDash, useRoleWash } from './role-look';
 import type { RolesSummary } from './roles-summary';
 import { verbList } from './verb-list';
 
@@ -38,7 +39,7 @@ function RolesSummaryTable<A extends Act>({
 }: RolesSummaryTableProps<A>): React.ReactElement {
   const { token } = theme.useToken();
   const { t, locale } = useLocale();
-  const wash = `color-mix(in srgb, ${token.colorPrimary} 7%, transparent)`;
+  const wash = useRoleWash();
   const washOf = (columnId: string): string | undefined => (mine.has(columnId) ? wash : undefined);
   const head = {
     padding: '4px 8px',
@@ -46,7 +47,7 @@ function RolesSummaryTable<A extends Act>({
     color: token.colorTextSecondary,
     borderBottom: `1px solid ${token.colorBorderSecondary}`,
   } as const;
-  const dash = <span style={{ color: token.colorTextQuaternary }}>–</span>;
+  const dash = <RoleDash />;
   const columns = [THING_COLUMN, ...summary.columns.map(() => ROLE_COLUMN), ...(withLink ? [LINK_COLUMN] : [])];
 
   return (

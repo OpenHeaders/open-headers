@@ -8,6 +8,7 @@
 
 import '@openheaders/ui/workbench/settings/categories';
 import '@openheaders/ui/workbench/settings/schema/backend';
+import '@openheaders/ui/workbench/settings/schema/roles';
 import { allCategories, byCategory, getCategory, getDef } from '@openheaders/ui/workbench/settings/registry';
 import { describe, expect, it } from 'vitest';
 
@@ -58,9 +59,18 @@ describe('backend settings group', () => {
     expect(roles?.parent).toBe('backend');
     expect(roles?.renderPane).toBeDefined();
     expect(roles?.teaserWhenUnavailable).toBeUndefined();
-    expect(byCategory('backendRoles')).toHaveLength(0);
     expect(roles?.when?.({ daemonAdmin: 'denied', serverSpeaksForWorkspace: true })).toBe(true);
     expect(roles?.when?.({ daemonAdmin: 'admin', serverSpeaksForWorkspace: false })).toBe(false);
+  });
+
+  it('roles and permissions owns one setting, the view it is read in, which its own switch draws', () => {
+    expect(byCategory('backendRoles').map((def) => def.key)).toEqual(['roles.view']);
+    const view = getDef('roles.view');
+    expect(view?.type).toBe('enum');
+    expect(view?.default).toBe('summary');
+    expect(view?.scope).toBe('user');
+    expect(view?.enumOptions?.map((option) => option.value)).toEqual(['summary', 'permissions', 'byRole']);
+    expect(getCategory('backendRoles')?.subcategories).toBeUndefined();
   });
 
   it('nests the reliability page under the backend node', () => {

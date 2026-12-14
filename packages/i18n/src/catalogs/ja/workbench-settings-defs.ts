@@ -804,4 +804,9 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.about.requestFeature.description':
     '新しい機能を GitHub で提案します。コードを書く前に issue で動作を合意します。',
   'workbench.settings.def.about.requestFeature.action.label': 'リクエスト…',
+  'workbench.settings.def.roles.view.label': '表示形式',
+  'workbench.settings.def.roles.view.description': '「ロールと権限」ページで各ロールができることをどう並べるか。',
+  'workbench.settings.def.roles.view.option.summary.label': '概要',
+  'workbench.settings.def.roles.view.option.permissions.label': 'すべての権限',
+  'workbench.settings.def.roles.view.option.byRole.label': 'ロール別',
 } as const satisfies Catalog;

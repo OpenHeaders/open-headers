@@ -26,6 +26,7 @@ import './requests';
 import './secret-managers';
 import './rules-engine';
 import './backend';
+import './roles';
 import './mcp';
 import './keyboard';
 import './terminal';

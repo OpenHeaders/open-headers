@@ -5,15 +5,9 @@
  * every thing in it.
  */
 
-import {
-  DAEMON_ADMIN_FUNCTIONAL_ROLE,
-  SERVER_ACTS,
-  type ServerAct,
-  WORKSPACE_CREATE_FUNCTIONAL_ROLE,
-} from '@openheaders/core/identity';
+import { DAEMON_ADMIN_FUNCTIONAL_ROLE, WORKSPACE_CREATE_FUNCTIONAL_ROLE } from '@openheaders/core/identity';
 import type { MessageKey } from '@openheaders/i18n';
 import {
-  columnsHeldWhole,
   type RolesSummaryRow,
   SERVER_ROLES_SUMMARY,
   WORKSPACE_ROLES_SUMMARY,
@@ -105,25 +99,5 @@ describe('what each role does with a thing of the server', () => {
     expect(rowOf(rows, 'cli')).toEqual(['–', 'Set up access']);
     expect(rowOf(rows, 'server')).toEqual(['–', 'See settings, change settings']);
     expect(rows).toHaveLength(7);
-  });
-});
-
-describe('the columns a person holds whole', () => {
-  const administers = SERVER_ACTS.filter((act) => act !== 'workspace:create');
-
-  it('is each column whose every act is held', () => {
-    const holdsOneOf =
-      (held: readonly ServerAct[]) =>
-      (act: ServerAct): boolean =>
-        held.includes(act);
-    expect([...columnsHeldWhole(SERVER_ROLES_SUMMARY, holdsOneOf(administers))]).toEqual([
-      DAEMON_ADMIN_FUNCTIONAL_ROLE,
-    ]);
-    expect([...columnsHeldWhole(SERVER_ROLES_SUMMARY, holdsOneOf(['workspace:create']))]).toEqual([
-      WORKSPACE_CREATE_FUNCTIONAL_ROLE,
-    ]);
-    expect(columnsHeldWhole(SERVER_ROLES_SUMMARY, holdsOneOf(SERVER_ACTS)).size).toBe(2);
-    expect(columnsHeldWhole(SERVER_ROLES_SUMMARY, holdsOneOf(administers.slice(1))).size).toBe(0);
-    expect(columnsHeldWhole(SERVER_ROLES_SUMMARY, () => false).size).toBe(0);
   });
 });

@@ -984,4 +984,10 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.about.requestFeature.description':
     'Propose une nouvelle fonctionnalité sur GitHub. Le comportement est convenu dans l’issue avant d’écrire du code.',
   'workbench.settings.def.about.requestFeature.action.label': 'Proposer…',
+  'workbench.settings.def.roles.view.label': 'Vue',
+  'workbench.settings.def.roles.view.description':
+    'La façon dont la page Rôles et autorisations présente ce que chaque rôle peut faire.',
+  'workbench.settings.def.roles.view.option.summary.label': 'Résumé',
+  'workbench.settings.def.roles.view.option.permissions.label': 'Chaque autorisation',
+  'workbench.settings.def.roles.view.option.byRole.label': 'Par rôle',
 } as const satisfies Catalog;
