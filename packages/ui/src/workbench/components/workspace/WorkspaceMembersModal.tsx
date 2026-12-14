@@ -13,6 +13,9 @@
  * plain immutable tags (the forward-tolerant decode law — verbatim,
  * never a refusal). The server re-gates every call regardless; a
  * refusal's error string renders verbatim.
+ *
+ * Its last line leads to Settings › Roles and permissions, where what
+ * each role may do is read (`MembersRolesLink`).
  */
 
 import { DeleteOutlined, UserAddOutlined } from '@ant-design/icons';
@@ -39,6 +42,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useHeldActs } from '@openheaders/ui/shared/permissions/useHeldActs';
 import { workspaceMembersOffers } from '@openheaders/ui/workbench/offers/workspace-offers';
+import MembersRolesLink from './MembersRolesLink';
 import PublicShareSection from './PublicShareSection';
 
 const { Text } = Typography;
@@ -391,6 +395,7 @@ const WorkspaceMembersModal: React.FC<WorkspaceMembersModalProps> = ({ workspace
               {t('workbench.workspace.members.readOnlyHint')}
             </Text>
           )}
+          <MembersRolesLink onClose={onClose} />
         </>
       )}
     </Modal>

@@ -64,6 +64,7 @@ export const workbenchChromeWorkspace = {
   'workbench.workspace.members.addButton': 'Adăugare',
   'workbench.workspace.members.noneToAdd': 'Toți cei de pe acest server au deja acces.',
   'workbench.workspace.members.readOnlyHint': 'Doar un proprietar al spațiului de lucru poate modifica membrii.',
+  'workbench.workspace.members.rolesLead': 'Ce poate face fiecare rol:',
   'workbench.workspace.members.visibilityLabel': 'Acces',
   'workbench.workspace.members.visibilityPrivate': 'Privat',
   'workbench.workspace.members.visibilityInternal': 'Intern',

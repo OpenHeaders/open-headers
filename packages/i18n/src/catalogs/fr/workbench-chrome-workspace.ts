@@ -49,6 +49,7 @@ export const workbenchChromeWorkspace = {
   'workbench.workspace.members.addButton': 'Ajouter',
   'workbench.workspace.members.noneToAdd': 'Tout le monde sur ce serveur a déjà accès.',
   'workbench.workspace.members.readOnlyHint': "Seul un propriétaire de l'espace de travail peut modifier les membres.",
+  'workbench.workspace.members.rolesLead': 'Ce que chaque rôle peut faire :',
   'workbench.workspace.members.visibilityLabel': 'Accès',
   'workbench.workspace.members.visibilityPrivate': 'Privé',
   'workbench.workspace.members.visibilityInternal': 'Interne',

@@ -55,6 +55,7 @@ export const workbenchChromeWorkspace = {
   'workbench.workspace.members.addButton': '추가',
   'workbench.workspace.members.noneToAdd': '이 서버의 모든 사람이 이미 접근할 수 있습니다.',
   'workbench.workspace.members.readOnlyHint': '워크스페이스 소유자만 구성원을 바꿀 수 있습니다.',
+  'workbench.workspace.members.rolesLead': '각 역할이 할 수 있는 일:',
   'workbench.workspace.members.visibilityLabel': '접근',
   'workbench.workspace.members.visibilityPrivate': '비공개',
   'workbench.workspace.members.visibilityInternal': '내부',

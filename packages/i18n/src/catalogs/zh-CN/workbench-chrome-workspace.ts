@@ -50,6 +50,7 @@ export const workbenchChromeWorkspace = {
   'workbench.workspace.members.addButton': '添加',
   'workbench.workspace.members.noneToAdd': '此服务器上的所有人都已拥有访问权限。',
   'workbench.workspace.members.readOnlyHint': '只有工作区所有者可以更改成员。',
+  'workbench.workspace.members.rolesLead': '每个角色可以做什么：',
   'workbench.workspace.members.visibilityLabel': '访问权限',
   'workbench.workspace.members.visibilityPrivate': '私有',
   'workbench.workspace.members.visibilityInternal': '内部',

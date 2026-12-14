@@ -12,9 +12,14 @@
  *   - who does not hold it gets the read-only list;
  *   - the visibility switch asks the flip's two acts, and the public
  *     link's section the share's — each alone, whatever else is held;
- *   - the role's name the server's list carries decides none of it.
+ *   - the role's name the server's list carries decides none of it;
+ *   - the last line leads to Settings › Roles and permissions wherever
+ *     that page is there (a server speaks for the workspace the workbench
+ *     SHOWS, whichever row's window this is) and a shell hands the way
+ *     into Settings; a press closes the window first.
  */
 
+import '@openheaders/ui/workbench/settings/categories';
 import type { WorkspaceMembersListResult } from '@openheaders/core/capabilities';
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import {
@@ -41,9 +46,12 @@ vi.mock('@openheaders/core/bridge', async (importActual) => ({
 import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import { PRESS_ACTS } from '@openheaders/ui/shared/permissions/press-acts';
 import WorkspaceMembersModal from '@openheaders/ui/workbench/components/workspace/WorkspaceMembersModal';
+import { EditingScopeWorkspaceProvider } from '@openheaders/ui/workbench/hooks/EditingScopeWorkspaceContext';
+import { OpenSettingsProvider } from '@openheaders/ui/workbench/hooks/OpenSettingsContext';
 import { installBackingStorage } from '../helpers/chrome-storage-backing';
 import {
   A_READERS,
+  OWN_WORKSPACE,
   seedBrowserJoinedToTheTeam,
   settled,
   TEAM_ORG,
@@ -125,7 +133,47 @@ async function windowFor(acts: readonly WorkspaceAct[], { visibility, wired = fa
   await act(settled);
 }
 
+const ROLES_LINE = 'workspace-members-roles';
+const pressed: string[] = [];
+
+interface InTheWorkbench {
+  /** The workspace the workbench shows. */
+  shown: string;
+  /** The row whose window this is. */
+  of?: ExtensionWorkspace;
+  /** Whether a shell hands the way into Settings. */
+  opener?: boolean;
+}
+
+/** The window as the workbench mounts it, after the team's server said `acts` of its workspace. */
+async function windowInTheWorkbench(
+  acts: readonly WorkspaceAct[],
+  { shown, of = WORKSPACE, opener = true }: InTheWorkbench,
+): Promise<void> {
+  await theWorkerKeeps(acts);
+  await refreshIdentitySnapshotFromHostStorage();
+  const modal = <WorkspaceMembersModal workspace={of} onClose={() => pressed.push('closed')} />;
+  render(
+    <AntApp>
+      <EditingScopeWorkspaceProvider workspaceId={shown}>
+        {opener ? (
+          <OpenSettingsProvider openSettings={(target) => pressed.push(`settings:${target?.categoryId}`)}>
+            {modal}
+          </OpenSettingsProvider>
+        ) : (
+          modal
+        )}
+      </EditingScopeWorkspaceProvider>
+    </AntApp>,
+  );
+  await act(settled);
+}
+
+const follows = (earlier: HTMLElement, later: HTMLElement): boolean =>
+  (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
 beforeEach(async () => {
+  pressed.length = 0;
   installBackingStorage();
   clearIdentitySnapshot();
   setCurrentHost('extension');
@@ -245,6 +293,50 @@ describe('WorkspaceMembersModal', () => {
       });
       await screen.findByTestId('workspace-members-row-u-editor');
       expect(screen.queryByTestId('workspace-public-share')).toBeNull();
+    });
+  });
+
+  describe('the way to Roles and permissions', () => {
+    it('is the last line under the add picker for who manages members, and a press closes the window, then opens the page', async () => {
+      mockList.mockResolvedValue(membersFixture('owner'));
+      await windowInTheWorkbench(WHO_MANAGES_MEMBERS, { shown: TEAM_WORKSPACE });
+      const line = await screen.findByTestId(ROLES_LINE);
+      expect(line.textContent).toBe('What each role may do: Roles and permissions');
+      expect(follows(screen.getByTestId('workspace-members-add-btn'), line)).toBe(true);
+
+      act(() => screen.getByTestId('workspace-members-roles-link').click());
+      expect(pressed).toEqual(['closed', 'settings:backendRoles']);
+    });
+
+    it('is the last line under the hint for who only reads the list', async () => {
+      mockList.mockResolvedValue(membersFixture('viewer'));
+      await windowInTheWorkbench(A_READERS, { shown: TEAM_WORKSPACE });
+      const line = await screen.findByTestId(ROLES_LINE);
+      expect(follows(screen.getByText('Only a workspace owner can change members.'), line)).toBe(true);
+    });
+
+    it("is drawn in the window of another row than the shown workspace's", async () => {
+      mockList.mockResolvedValue(membersFixture('viewer'));
+      await windowInTheWorkbench(A_READERS, {
+        shown: TEAM_WORKSPACE,
+        of: { ...workspaceOf(OWN_WORKSPACE, TEAM_ORG.id), name: 'Another row' },
+      });
+      await screen.findByTestId('workspace-members-row-u-editor');
+      expect(screen.getByTestId(ROLES_LINE)).toBeTruthy();
+    });
+
+    it('is absent where no server speaks for the shown workspace: the page is not there', async () => {
+      mockList.mockResolvedValue(membersFixture('owner'));
+      await windowInTheWorkbench(WHO_MANAGES_MEMBERS, { shown: OWN_WORKSPACE });
+      await screen.findByTestId('workspace-members-row-u-editor');
+      expect(screen.queryByTestId(ROLES_LINE)).toBeNull();
+    });
+
+    it('is absent where no shell hands the way into Settings', async () => {
+      mockList.mockResolvedValue(membersFixture('owner'));
+      await windowInTheWorkbench(WHO_MANAGES_MEMBERS, { shown: TEAM_WORKSPACE, opener: false });
+      await screen.findByTestId('workspace-members-row-u-editor');
+      expect(screen.queryByTestId(ROLES_LINE)).toBeNull();
     });
   });
 });

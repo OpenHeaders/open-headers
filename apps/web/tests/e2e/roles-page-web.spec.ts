@@ -16,6 +16,9 @@
  *        every permission as a row, another a card a role, the person's
  *        own marked in each; the choice is kept, and the page opens on it
  *        after a reload.
+ *   R5 — the Members window's last line, pressed by an owner from the
+ *        workspace list: the window closes and Settings opens on the
+ *        page.
  *
  * Requires builds: `pnpm turbo build --filter=@openheaders/daemon` and
  * `pnpm turbo build --filter=@openheaders/web`. It dials no playground.
@@ -178,4 +181,29 @@ test('R4 — the "View" switch: every permission as a row, a card a role, and th
   await expect(viewSwitch(page)).toHaveAttribute('data-view', 'byRole');
   await expect(byRole(page).locator('[data-mine]')).toHaveAttribute('data-role', 'viewer');
   await expect(workspaceRoles(page)).toHaveCount(0);
+});
+
+test("R5 — the Members window's last line: a press closes the window and Settings opens on the page", async ({
+  browser,
+}) => {
+  const owners = await signInOnNewDevice(browser, server.origin, JOHN);
+  // The switcher's list by the trigger's left edge: its centre is a badge, whose tooltip swallows the click.
+  await owners.mouse.move(0, 0);
+  await owners.getByRole('button', { name: /is editing workspace/ }).click({ position: { x: 12, y: 12 } });
+  await owners.getByText('Manage workspaces', { exact: true }).click();
+  await owners.getByTestId(`workspace-members-open-${workspaceId}`).click();
+
+  const members = owners.getByRole('dialog', { name: `Members of "${TEAM_WORKSPACE}"` });
+  const line = members.getByTestId('workspace-members-roles');
+  await expect(line).toHaveText('What each role may do: Roles and permissions');
+  const lastMember = await members.locator('[data-testid^="workspace-members-row-"]').last().boundingBox();
+  const drawn = await line.boundingBox();
+  if (lastMember === null || drawn === null) throw new Error('the last member or the last line has no box');
+  expect(drawn.y).toBeGreaterThan(lastMember.y + lastMember.height);
+
+  await line.getByRole('button', { name: 'Roles and permissions', exact: true }).click();
+  await expect(members).toBeHidden();
+  await expect(owners.locator('.settings-shell h2').first()).toContainText('Roles and permissions');
+  await expect(ownRole(owners)).toHaveText(`Your role in "${TEAM_WORKSPACE}":Owner`);
+  await owners.context().close();
 });
