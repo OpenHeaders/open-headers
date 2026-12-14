@@ -52,7 +52,14 @@ export {
   type WriteJudgement,
   type WriteToJudge,
 } from './acts/of-write';
-export { isAssignedByMemberManage, isBeyondMemberManage } from './acts/table';
+export {
+  isAssignedByMemberManage,
+  isBeyondMemberManage,
+  serverActsOfFunctionalRole,
+  WORKSPACE_ROLES,
+  workspaceActsOfRole,
+  workspaceRoleOfActs,
+} from './acts/table';
 export { actsChangeMessage, wholeActsMessage } from './acts/tell';
 export {
   type AuditEntryInput,

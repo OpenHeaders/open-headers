@@ -6,7 +6,9 @@ import {
   serverActsOfFunctionalRole,
   WORKSPACE_ACTS_BY_ROLE,
   WORKSPACE_ACTS_OF_A_READER,
+  WORKSPACE_ROLES,
   workspaceActsOfRole,
+  workspaceRoleOfActs,
 } from '../../../src/identity/acts/table';
 import { heldBy, type Tier } from './_first-list';
 
@@ -32,6 +34,23 @@ describe("who holds a workspace's acts on day one", () => {
     const byGrantAlone = [...WORKSPACE_ACTS_BY_ROLE.owner].filter(isHeldByGrantAlone);
     expect(byGrantAlone.sort()).toEqual(['member:manage', 'workspace:share']);
     for (const act of byGrantAlone) expect(WORKSPACE_ACTS_BY_ROLE.editor.has(act)).toBe(false);
+  });
+});
+
+describe('which role a standing known by its acts is', () => {
+  it.each(TIERS)("names a %s by the tier's own bundle", (tier) => {
+    expect(workspaceRoleOfActs((act) => WORKSPACE_ACTS_BY_ROLE[tier].has(act))).toBe(tier);
+  });
+
+  it('lists the roles from the one that holds least', () => {
+    expect(WORKSPACE_ROLES).toEqual(TIERS);
+  });
+
+  it('names none where the standing is no bundle', () => {
+    expect(workspaceRoleOfActs(() => false)).toBeNull();
+    expect(workspaceRoleOfActs((act) => !isHeldByGrantAlone(act))).toBeNull();
+    expect(workspaceRoleOfActs((act) => WORKSPACE_ACTS_BY_ROLE.viewer.has(act) || act === 'rule:create')).toBeNull();
+    expect(workspaceRoleOfActs((act) => WORKSPACE_ACTS_BY_ROLE.editor.has(act) && act !== 'git:sync')).toBeNull();
   });
 });
 

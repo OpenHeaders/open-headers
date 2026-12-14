@@ -1,0 +1,108 @@
+/**
+ * role-words — what the Roles and permissions pane calls each thing and
+ * each act. An act's name is never shown: a thing has a name and an act
+ * a verb, plain words in the person's language. A thing or an act added
+ * to the table is a type error here until it has its words.
+ */
+
+import type { Act } from '@openheaders/core/identity';
+import type { MessageKey } from '@openheaders/i18n';
+import type { ServerThing, WorkspaceThing } from './role-things';
+
+export const WORKSPACE_THING_NAME: Readonly<Record<WorkspaceThing, MessageKey>> = {
+  workspace: 'workbench.settings.rolesPane.workspaceThing.workspace',
+  rule: 'workbench.settings.rolesPane.workspaceThing.rule',
+  request: 'workbench.settings.rolesPane.workspaceThing.request',
+  template: 'workbench.settings.rolesPane.workspaceThing.template',
+  environment: 'workbench.settings.rolesPane.workspaceThing.environment',
+  workflow: 'workbench.settings.rolesPane.workspaceThing.workflow',
+  mock: 'workbench.settings.rolesPane.workspaceThing.mock',
+  spec: 'workbench.settings.rolesPane.workspaceThing.spec',
+  file: 'workbench.settings.rolesPane.workspaceThing.file',
+  script: 'workbench.settings.rolesPane.workspaceThing.script',
+  certificate: 'workbench.settings.rolesPane.workspaceThing.certificate',
+  activity: 'workbench.settings.rolesPane.workspaceThing.activity',
+  cookie: 'workbench.settings.rolesPane.workspaceThing.cookie',
+  member: 'workbench.settings.rolesPane.workspaceThing.member',
+  git: 'workbench.settings.rolesPane.workspaceThing.git',
+};
+
+export const SERVER_THING_NAME: Readonly<Record<ServerThing, MessageKey>> = {
+  user: 'workbench.settings.rolesPane.serverThing.user',
+  token: 'workbench.settings.rolesPane.serverThing.token',
+  audit: 'workbench.settings.rolesPane.serverThing.audit',
+  license: 'workbench.settings.rolesPane.serverThing.license',
+  cli: 'workbench.settings.rolesPane.serverThing.cli',
+  server: 'workbench.settings.rolesPane.serverThing.server',
+  workspace: 'workbench.settings.rolesPane.serverThing.workspace',
+};
+
+/** The verb an act reads as in a list of what a role does with its thing. */
+export const ACT_VERB: Readonly<Record<Act, MessageKey>> = {
+  'workspace:read': 'workbench.settings.rolesPane.verb.seeEverything',
+  'workspace:update': 'workbench.settings.rolesPane.verb.rename',
+  'workspace:delete': 'workbench.settings.rolesPane.verb.delete',
+  'workspace:visibility': 'workbench.settings.rolesPane.verb.changeVisibility',
+  'workspace:share': 'workbench.settings.rolesPane.verb.publishLink',
+  'rule:create': 'workbench.settings.rolesPane.verb.create',
+  'rule:update': 'workbench.settings.rolesPane.verb.edit',
+  'rule:delete': 'workbench.settings.rolesPane.verb.delete',
+  'rule:pause': 'workbench.settings.rolesPane.verb.pause',
+  'request:create': 'workbench.settings.rolesPane.verb.create',
+  'request:update': 'workbench.settings.rolesPane.verb.edit',
+  'request:delete': 'workbench.settings.rolesPane.verb.delete',
+  'request:run': 'workbench.settings.rolesPane.verb.send',
+  'template:create': 'workbench.settings.rolesPane.verb.create',
+  'template:update': 'workbench.settings.rolesPane.verb.edit',
+  'template:delete': 'workbench.settings.rolesPane.verb.delete',
+  'environment:create': 'workbench.settings.rolesPane.verb.create',
+  'environment:update': 'workbench.settings.rolesPane.verb.edit',
+  'environment:delete': 'workbench.settings.rolesPane.verb.delete',
+  'workflow:create': 'workbench.settings.rolesPane.verb.create',
+  'workflow:update': 'workbench.settings.rolesPane.verb.edit',
+  'workflow:delete': 'workbench.settings.rolesPane.verb.delete',
+  'workflow:run': 'workbench.settings.rolesPane.verb.run',
+  'workflow:stop': 'workbench.settings.rolesPane.verb.stop',
+  'workflow:pause': 'workbench.settings.rolesPane.verb.pause',
+  'mock:create': 'workbench.settings.rolesPane.verb.create',
+  'mock:update': 'workbench.settings.rolesPane.verb.edit',
+  'mock:delete': 'workbench.settings.rolesPane.verb.delete',
+  'mock:run': 'workbench.settings.rolesPane.verb.run',
+  'mock:calls': 'workbench.settings.rolesPane.verb.openCalls',
+  'spec:create': 'workbench.settings.rolesPane.verb.create',
+  'spec:update': 'workbench.settings.rolesPane.verb.edit',
+  'spec:delete': 'workbench.settings.rolesPane.verb.delete',
+  'file:create': 'workbench.settings.rolesPane.verb.create',
+  'file:update': 'workbench.settings.rolesPane.verb.edit',
+  'file:delete': 'workbench.settings.rolesPane.verb.delete',
+  'script:create': 'workbench.settings.rolesPane.verb.create',
+  'script:update': 'workbench.settings.rolesPane.verb.edit',
+  'script:delete': 'workbench.settings.rolesPane.verb.delete',
+  'certificate:update': 'workbench.settings.rolesPane.verb.change',
+  'activity:read': 'workbench.settings.rolesPane.verb.see',
+  'activity:mark': 'workbench.settings.rolesPane.verb.markRead',
+  'activity:revert': 'workbench.settings.rolesPane.verb.revert',
+  'cookie:read': 'workbench.settings.rolesPane.verb.see',
+  'cookie:clear': 'workbench.settings.rolesPane.verb.clear',
+  'member:read': 'workbench.settings.rolesPane.verb.see',
+  'member:manage': 'workbench.settings.rolesPane.verb.manageMembers',
+  'git:read': 'workbench.settings.rolesPane.verb.seeHistory',
+  'git:commit': 'workbench.settings.rolesPane.verb.commit',
+  'git:sync': 'workbench.settings.rolesPane.verb.sync',
+  'git:configure': 'workbench.settings.rolesPane.verb.setUp',
+  'user:read': 'workbench.settings.rolesPane.verb.see',
+  'user:create': 'workbench.settings.rolesPane.verb.add',
+  'user:update': 'workbench.settings.rolesPane.verb.change',
+  'user:deactivate': 'workbench.settings.rolesPane.verb.deactivate',
+  'token:read': 'workbench.settings.rolesPane.verb.see',
+  'token:create': 'workbench.settings.rolesPane.verb.create',
+  'token:revoke': 'workbench.settings.rolesPane.verb.revoke',
+  'audit:read': 'workbench.settings.rolesPane.verb.see',
+  'license:read': 'workbench.settings.rolesPane.verb.see',
+  'license:update': 'workbench.settings.rolesPane.verb.change',
+  'cli:provision': 'workbench.settings.rolesPane.verb.setUpAccess',
+  'server:read': 'workbench.settings.rolesPane.verb.seeSettings',
+  'server:update': 'workbench.settings.rolesPane.verb.changeSettings',
+  'workspace:create': 'workbench.settings.rolesPane.verb.create',
+  'workspace:administer': 'workbench.settings.rolesPane.verb.administer',
+};

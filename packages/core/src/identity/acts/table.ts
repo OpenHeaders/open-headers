@@ -83,6 +83,21 @@ export function workspaceActsOfRole(role: string): ReadonlySet<WorkspaceAct> {
   return BUNDLE_BY_ROLE_AS_WRITTEN.get(role) ?? WORKSPACE_ACTS_OF_A_READER;
 }
 
+/** The roles of a workspace, each holding everything the one before it holds. */
+export const WORKSPACE_ROLES: readonly WorkspaceRole[] = ['viewer', 'editor', 'owner'];
+
+/**
+ * The role whose bundle a standing is, act for act — what a page calls a
+ * standing it knows only by its acts, where a back end said the acts and
+ * named no role. `null` where the standing is no role's bundle; never a
+ * way to decide what the person may do.
+ */
+export function workspaceRoleOfActs(holds: (act: WorkspaceAct) => boolean): WorkspaceRole | null {
+  const isBundleOf = (role: WorkspaceRole): boolean =>
+    WORKSPACE_ACTS.every((act) => holds(act) === WORKSPACE_ACTS_BY_ROLE[role].has(act));
+  return WORKSPACE_ROLES.find(isBundleOf) ?? null;
+}
+
 /**
  * Acts the operator holds only through a grant of its own on the
  * workspace, like anyone else: operating the machine confers neither
