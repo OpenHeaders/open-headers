@@ -2,7 +2,7 @@
  * SpecVisualData — a value of data on a spec's page, typed where it is
  * read: an example's, in the box the card reads it in as JSON
  * (`SpecCardCode`), here the same code view with its lines open to
- * typing, a long one wrapped as there. Copy stands in its corner as it
+ * typing, in the same letters, a long one wrapped as there. Copy stands in its corner as it
  * does on a box that is only read, and alone there — the view's other
  * actions would cover a value of one line, and stay on their chords —
  * with what the page stands beside it (`corner`): what takes the
@@ -46,7 +46,7 @@ const SpecVisualData: React.FC<SpecVisualDataProps> = ({ json, corner, onData })
   // What is typed and the text does not say: held for the value it was typed over, and gone once the text says another.
   const [held, setHeld] = useState<{ text: string; over: string } | null>(null);
   const typed = held !== null && held.over === json ? held.text : null;
-  const { height, onMount } = useSpecCodeFit(json);
+  const { height, onMount, textSize } = useSpecCodeFit(json);
   const fault = typed === null ? null : specDataFault(typed);
   const give = () => {
     if (typed !== null && fault === null) onData(typed);
@@ -82,6 +82,7 @@ const SpecVisualData: React.FC<SpecVisualDataProps> = ({ json, corner, onData })
         minHeight={height}
         onEditorMount={onMount}
         wordWrapOverride="on"
+        textSizeOverride={textSize}
         cornerHolds="copy"
         cornerExtra={corner}
       />

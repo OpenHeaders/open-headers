@@ -1,5 +1,8 @@
+import { EditorSizesProvider } from '@openheaders/ui/workbench/components/editor-sizes/EditorSizesProvider';
 import SpecCardCode from '@openheaders/ui/workbench/components/panels/spec-preview/SpecCardCode';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { SPEC_SIZE_STEP } from '@openheaders/ui/workbench/components/panels/spec-preview/spec-card-sizes';
+import { act, cleanup, render as mount, screen } from '@testing-library/react';
+import type React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /** What the code view was given, as the card's own view of code gives it. */
@@ -11,8 +14,13 @@ interface Given {
   minHeight?: number;
   onEditorMount?: (editor: unknown, monacoApi: unknown) => void;
   wordWrapOverride?: string;
+  textSizeOverride?: { fontSize: number; lineHeight: number };
   cornerExtra?: unknown;
 }
+
+/** The view as a spec surface mounts it: at the step every one is drawn at. */
+const render = (view: React.ReactElement) =>
+  mount(<EditorSizesProvider step={SPEC_SIZE_STEP}>{view}</EditorSizesProvider>);
 
 const given = vi.hoisted(() => ({ last: null as Given | null }));
 
@@ -60,10 +68,15 @@ describe('a part’s own lines as code', () => {
     expect(given.last?.language).toBe('json');
   });
 
+  it('is set in the card’s own letters of code, whatever the editor’s settings say: its smaller text, on a line of its own', () => {
+    render(<SpecCardCode text={'{}'} syntax="json" />);
+    expect(given.last?.textSizeOverride).toEqual({ fontSize: 10, lineHeight: 14 });
+  });
+
   it('is as tall as its lines, as the view says what they take, and never taller than seventeen of them', () => {
     render(<SpecCardCode text={'a: 1\nb: 2\nc: 3'} syntax="yaml" />);
-    // Until the view is mounted its lines are guessed at.
-    expect(given.last?.minHeight).toBe(54);
+    // Until the view is mounted a line is taken to be as high as the card says one is.
+    expect(given.last?.minHeight).toBe(42);
     const content = { height: 61 };
     const said = mounted(content);
     expect(given.last?.minHeight).toBe(61);
@@ -87,6 +100,6 @@ describe('a part’s own lines as code', () => {
 
   it('starts a long text at seventeen lines', () => {
     render(<SpecCardCode text={Array.from({ length: 40 }, (_, line) => `k${line}: 1`).join('\n')} syntax="yaml" />);
-    expect(given.last?.minHeight).toBe(306);
+    expect(given.last?.minHeight).toBe(238);
   });
 });

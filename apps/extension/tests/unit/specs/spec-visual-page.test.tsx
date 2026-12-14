@@ -23,10 +23,10 @@
  * markdown with a press beside it that makes it a field of many lines,
  * a schema's values — its own type and what it says beside it first in
  * its open row, a field's type and each fact that is one value a press —
- * a field its schema can require, a tick with the word beside it, a
- * field's own description, read as markdown under its line with the
- * same press, what a field can also say, behind a fold at the end of
- * its line, and the undo keys. Last, an OpenAPI text on the same page:
+ * a field its schema can require, the word on its line and a tick with
+ * the word beside it in its fold, a field's own description, read as
+ * markdown under its line with the same press, what a field can also
+ * say, a line of that fold, and the undo keys. Last, an OpenAPI text on the same page:
  * its sections, a group a path, a row an operation, and what the page
  * asks of such a text — an Add at a head, a row's Rename where its part
  * goes by a name, a path's tools at its own head, and the responses of
@@ -286,6 +286,36 @@ const fieldsOf = (outlineKey: string): Array<string | null> =>
   within(rowOf(outlineKey))
     .queryAllByTestId('spec-card-field')
     .map((field) => field.textContent);
+
+/**
+ * A field's row with its fold pressed open, where it has one: what a field says beyond its line and its
+ * description is drawn once its "Properties" is pressed.
+ */
+function unfolded(field: HTMLElement): HTMLElement {
+  const fold = field.querySelector<HTMLElement>(':scope > [data-testid="spec-card-field-fold"]');
+  if (fold !== null && fold.getAttribute('data-open') !== 'true') {
+    fireEvent.click(within(fold).getByTestId('spec-card-field-fold-press'));
+  }
+  return field;
+}
+
+/** Every field of an open row with its fold pressed open. */
+function unfoldRow(outlineKey: string): void {
+  for (const field of within(rowOf(outlineKey)).queryAllByTestId('spec-card-field')) unfolded(field);
+}
+
+/** What a field's line says, a cell a kind of thing: its name, its type, the part it stands for, the word that it is required, its place. */
+const lineOf = (field: HTMLElement): Array<string | null> =>
+  Array.from(field.children)
+    .filter((cell) => cell.tagName === 'SPAN')
+    .map((cell) => cell.textContent);
+
+/** What a field's fold holds once pressed, a line a kind of thing, each by what it is and the text it reads; none for a field with no fold. */
+const heldBy = (field: HTMLElement): Array<[string | null, string | null]> =>
+  Array.from(
+    field.querySelector(':scope > [data-testid="spec-card-field-fold"] > .oh-spec-card-prop-fold-body')?.children ?? [],
+    (held) => [held.getAttribute('data-testid'), held.textContent],
+  );
 
 /** The press of the value an open row's card draws under a keyword. */
 function valuePress(outlineKey: string, keyword: string): HTMLElement {
@@ -3026,7 +3056,7 @@ describe('a schema’s values on the page', () => {
       .queryAllByTestId('spec-card-field')
       .find((el) => el.getAttribute('data-field') === name);
     if (field === undefined) throw new Error(`the row ${outlineKey} draws no ${name}`);
-    return field;
+    return unfolded(field);
   }
   /** What a field draws as a press, each as the text it reads. */
   const presses = (outlineKey: string, name: string) =>
@@ -3137,7 +3167,7 @@ describe('a schema’s values on the page', () => {
     ]);
   });
 
-  it('stands a fact that is true or false whole on its field’s line', () => {
+  it('stands a fact that is true or false whole in its field’s fold', () => {
     const asked = renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
     const set = within(fieldOf(NOTE, 'pinned')).getByTestId('spec-visual-value-choice');
     const radios = within(set).getAllByRole('radio') as HTMLInputElement[];
@@ -3211,7 +3241,7 @@ describe('a field its schema can require, on the page', () => {
       .queryAllByTestId('spec-card-field')
       .find((el) => el.getAttribute('data-field') === name);
     if (field === undefined) throw new Error(`the row ${outlineKey} draws no ${name}`);
-    return field;
+    return unfolded(field);
   }
   const ticksOf = (outlineKey: string, name: string) =>
     within(fieldOf(outlineKey, name)).queryAllByTestId('spec-visual-mark') as HTMLInputElement[];
@@ -3221,15 +3251,25 @@ describe('a field its schema can require, on the page', () => {
     return tick;
   }
 
-  it('ends every property of a schema its part writes with a tick and the word, ticked where the schema requires it', () => {
+  it('holds in the fold of every property of a schema its part writes a tick and the word, ticked where the schema requires it', () => {
     renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
+    // No tick is drawn while a field's fold is closed.
+    expect(within(rowOf(NOTE)).queryAllByTestId('spec-visual-mark')).toEqual([]);
     const names = ['id', 'state', 'pinned', 'tags', 'owner', 'either', 'loose', 'many'];
     expect(names.map((name) => tickOf(NOTE, name).checked)).toEqual([true, ...names.slice(1).map(() => false)]);
     expect(within(rowOf(NOTE)).getAllByTestId('spec-visual-mark')).toHaveLength(names.length);
-    // The word stands after what the field says, on a field that lacks the mark too; the tick goes by it.
-    // What the field can also say stands after the word; a field that names a schema has none.
-    expect(fieldOf(NOTE, 'id').textContent).toBe('idintegerint64 · minimum: 1RequiredMore fields7');
-    expect(fieldOf(NOTE, 'owner').textContent).toBe('ownerCountRequired');
+    // The line says the word where the schema requires the field, and no word where it does not.
+    expect(lineOf(fieldOf(NOTE, 'id'))).toEqual(['id', 'integer', 'Required']);
+    expect(lineOf(fieldOf(NOTE, 'state'))).toEqual(['state', 'string']);
+    // The tick leads what the fold holds, on a field that lacks the mark too; then what the field says beside
+    // its type, then what it can also say. A field that names a schema holds the tick alone.
+    expect(heldBy(fieldOf(NOTE, 'id')).map(([kind]) => kind)).toEqual([
+      'spec-card-field-ticks',
+      'spec-card-field-facts',
+      'spec-visual-field-more',
+    ]);
+    expect(heldBy(fieldOf(NOTE, 'id'))[1]).toEqual(['spec-card-field-facts', 'int64 · minimum: 1']);
+    expect(heldBy(fieldOf(NOTE, 'owner'))).toEqual([['spec-card-field-ticks', 'Required']]);
     expect(within(fieldOf(NOTE, 'owner')).getByRole('checkbox', { name: 'Required' })).toBe(tickOf(NOTE, 'owner'));
     // What the schema says of itself is no property: its type draws none.
     expect(ticksOf(NOTE, 'type')).toEqual([]);
@@ -3264,6 +3304,7 @@ describe('a field its schema can require, on the page', () => {
     // The last name taken leaves no list: every tick stands, none marked.
     act(() => sayOutline(NOTE_SCHEMAS.replace('      required: [id]\n', '')));
     expect(ticksOf(NOTE, 'id').map((tick) => tick.checked)).toEqual([false]);
+    unfoldRow(NOTE);
     expect(within(rowOf(NOTE)).getAllByTestId('spec-visual-mark')).toHaveLength(8);
   });
 
@@ -3284,22 +3325,28 @@ describe('a field its schema can require, on the page', () => {
     expect(ticksOf('channel:notes', 'id')).toEqual([]);
     sayCaret('operations', 'asyncOperation:sendNote');
     expect(ticksOf('asyncOperation:sendNote', 'title')).toEqual([]);
-    expect(fieldOf('asyncOperation:sendNote', 'title').textContent).toBe('titlestringmaxLength: 120');
+    expect(lineOf(fieldOf('asyncOperation:sendNote', 'title'))).toEqual(['title', 'string']);
+    expect(heldBy(fieldOf('asyncOperation:sendNote', 'title'))).toEqual([['spec-card-field-facts', 'maxLength: 120']]);
   });
 
   it('draws the word alone on a required field read through a reference, and nothing on one that is not', () => {
     renderOpen(NOTE_TOPICS, 'channels', 'channel:noteEvents');
     expect(ticksOf('channel:noteEvents', 'id')).toEqual([]);
-    expect(fieldOf('channel:noteEvents', 'id').textContent).toBe('idintegerRequired');
-    expect(fieldOf('channel:noteEvents', 'state').textContent).toBe('stateconst: open');
+    // The word on its line, and no fold: the field says no more.
+    expect(lineOf(fieldOf('channel:noteEvents', 'id'))).toEqual(['id', 'integer', 'Required']);
+    expect(within(fieldOf('channel:noteEvents', 'id')).queryByTestId('spec-card-field-fold')).toBeNull();
+    expect(lineOf(fieldOf('channel:noteEvents', 'state'))).toEqual(['state']);
+    expect(heldBy(fieldOf('channel:noteEvents', 'state'))).toEqual([['spec-card-field-facts', 'const: open']]);
   });
 
   it('is no tick on a text that takes no edit from the page', () => {
     sayOutline(NOTE_SCHEMAS, false, 'json');
     render(<Face {...asks()} />);
     sayCaret(...SCHEMAS, NOTE);
+    unfoldRow(NOTE);
     expect(screen.queryByTestId('spec-visual-mark')).toBeNull();
-    expect(fieldOf(NOTE, 'id').textContent).toBe('idintegerint64 · minimum: 1Required');
+    expect(lineOf(fieldOf(NOTE, 'id'))).toEqual(['id', 'integer', 'Required']);
+    expect(heldBy(fieldOf(NOTE, 'id'))).toEqual([['spec-card-field-facts', 'int64 · minimum: 1']]);
     expect(fieldOf(NOTE, 'state').textContent).not.toContain('Required');
   });
 });
@@ -3332,8 +3379,11 @@ describe('the values a schema allows, on the page', () => {
       .queryAllByTestId('spec-card-field')
       .find((el) => el.getAttribute('data-field') === name);
     if (field === undefined) throw new Error(`the row ${outlineKey} draws no ${name}`);
-    return field;
+    return unfolded(field);
   }
+  /** What a field says beside its type, in its fold, as the text it reads. */
+  const factsOf = (outlineKey: string, name: string) =>
+    within(fieldOf(outlineKey, name)).getByTestId('spec-card-field-facts').textContent;
   const chips = (outlineKey: string, name: string) =>
     within(fieldOf(outlineKey, name))
       .queryAllByTestId('spec-visual-member')
@@ -3353,7 +3403,7 @@ describe('the values a schema allows, on the page', () => {
   it('draws each value as a chip with a press of its own, and a press after the last', () => {
     renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
     expect(chips(NOTE, 'state')).toEqual(['open', 'done']);
-    expect(fieldOf(NOTE, 'state').textContent).toBe('statestringdefault: open · enum: opendoneRequiredMore fields8');
+    expect(factsOf(NOTE, 'state')).toBe('default: open · enum: opendone');
     expect(takeOf(NOTE, 'state', 'open')).not.toBe(takeOf(NOTE, 'state', 'done'));
     expect(within(fieldOf(NOTE, 'state')).getByRole('button', { name: 'Add' })).toBe(addOf(NOTE, 'state'));
     // A field that lists none draws none.
@@ -3480,7 +3530,12 @@ describe('the values a schema allows, on the page', () => {
     expect(gone).not.toBe(NOTE_SCHEMAS);
     act(() => sayOutline(gone));
     // The list gone, the field's fold offers it again.
-    expect(fieldOf(NOTE, 'state').textContent).toBe('statestringdefault: openRequiredMore fields9');
+    expect(factsOf(NOTE, 'state')).toBe('default: open');
+    const offered = within(fieldOf(NOTE, 'state'))
+      .getAllByTestId('spec-visual-field-add')
+      .map((add) => add.getAttribute('data-field'));
+    expect(offered).toHaveLength(9);
+    expect(offered).toContain('enum');
   });
 
   it('draws a schema’s own values the same way, among what it says of itself', () => {
@@ -3511,9 +3566,7 @@ describe('the values a schema allows, on the page', () => {
     expect(asked.onMember.mock.calls).toEqual([[{ path: [...title, 'enum'], text: 'draft', held: false }]]);
     sayCaret('operations', 'asyncOperation:sendNote');
     expect(chips('asyncOperation:sendNote', 'title')).toEqual([]);
-    expect(fieldOf('asyncOperation:sendNote', 'title').textContent).toBe(
-      'titlestringenum: draft, final · maxLength: 120',
-    );
+    expect(factsOf('asyncOperation:sendNote', 'title')).toBe('enum: draft, final · maxLength: 120');
   });
 
   it('reads them as text where the page can change no list: more than one kind, a schema that stands for another, a text that takes no edit', () => {
@@ -3526,8 +3579,8 @@ describe('the values a schema allows, on the page', () => {
     sayOutline(NOTE_SCHEMAS, false, 'json');
     render(<Face {...asks()} />);
     sayCaret(...SCHEMAS, NOTE);
+    expect(factsOf(NOTE, 'state')).toBe('default: open · enum: open, done');
     expect(screen.queryByTestId('spec-visual-members')).toBeNull();
-    expect(fieldOf(NOTE, 'state').textContent).toBe('statestringdefault: open · enum: open, done');
   });
 });
 
@@ -3590,8 +3643,11 @@ describe('a field’s description on the page', () => {
     expect(said?.textContent).toBe('The note’s number');
     expect(said?.querySelector('strong')?.textContent).toBe('number');
     expect(said?.classList.contains('oh-markdown-inherit')).toBe(true);
-    // The line reads as it did, its description after it.
-    expect(fieldOf(NOTE, 'id').textContent).toBe('idintegerint64 · minimum: 1RequiredMore fields6The note’s number');
+    // The line reads as it did, its description after it, and under that the fold of what else the field says.
+    expect(lineOf(fieldOf(NOTE, 'id'))).toEqual(['id', 'integer', 'Required']);
+    const description = within(fieldOf(NOTE, 'id')).getByTestId('spec-card-field-description');
+    expect(description.previousElementSibling?.tagName).toBe('SPAN');
+    expect(description.nextElementSibling?.getAttribute('data-testid')).toBe('spec-card-field-fold');
     // A press for each field that says one, named by the document's keyword; none for a field that says none.
     expect(presses()).toHaveLength(2);
     const press = pressOf(NOTE, 'id');
@@ -3717,7 +3773,7 @@ describe('a field’s description on the page', () => {
   });
 });
 
-describe('what a field can also say, at the end of its line', () => {
+describe('what a field can also say, in its fold', () => {
   const SCHEMAS = ['components', 'components:schemas'];
   const NOTE = 'schema:Note';
   const PROPERTIES = ['components', 'schemas', 'Note', 'properties'];
@@ -3738,13 +3794,17 @@ describe('what a field can also say, at the end of its line', () => {
     if (field === undefined) throw new Error(`the row ${outlineKey} draws no ${name}`);
     return field;
   }
+  /** The fold of all a field says beyond its line, and the press that opens it. */
   const foldOf = (outlineKey: string, name: string) =>
-    within(fieldOf(outlineKey, name)).queryByTestId('spec-visual-field-more');
+    within(fieldOf(outlineKey, name)).getByTestId('spec-card-field-fold');
   const foldPress = (outlineKey: string, name: string) =>
-    within(fieldOf(outlineKey, name)).getByTestId('spec-visual-field-more-press');
+    within(fieldOf(outlineKey, name)).getByTestId('spec-card-field-fold-press');
+  /** The line of a field's fold that says what it can also say; null while the fold was never pressed, and where it lacks nothing. */
+  const moreOf = (outlineKey: string, name: string) =>
+    within(fieldOf(outlineKey, name)).queryByTestId('spec-visual-field-more');
   const pressesOf = (outlineKey: string, name: string) =>
     within(fieldOf(outlineKey, name)).queryAllByTestId('spec-visual-field-add');
-  const folds = () => screen.queryAllByTestId('spec-visual-field-more');
+  const mores = () => screen.queryAllByTestId('spec-visual-field-more');
   /** The press of one keyword in a field's open fold. */
   function keywordPress(outlineKey: string, name: string, keyword: string): HTMLElement {
     const found = pressesOf(outlineKey, name).find((el) => el.getAttribute('data-field') === keyword);
@@ -3752,38 +3812,45 @@ describe('what a field can also say, at the end of its line', () => {
     return found;
   }
 
-  it('stands closed at the end of the line of every field the part writes in lines, and says how many it holds', () => {
+  it('is a line of the fold of every field the part writes in lines, drawn once the fold is pressed', () => {
     const read = vi.spyOn(specPartFields, 'specFieldsAt');
     renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
     // What a field lacks is asked by where the field is written, for the open row's fields alone.
     expect(new Set(read.mock.calls.map(([, at]) => at.join('/')))).toEqual(
       new Set(['id', 'state', 'pinned', 'tags', 'either', 'many'].map((name) => [...PROPERTIES, name].join('/'))),
     );
-    // A field that names a schema, and one written in flow style, take no line more.
-    expect(folds()).toHaveLength(6);
-    expect(foldOf(NOTE, 'owner')).toBeNull();
-    expect(foldOf(NOTE, 'loose')).toBeNull();
+    // A fold stands closed under its field's line, and nothing it holds is drawn.
     const press = foldPress(NOTE, 'id');
     expect([press.tagName, press.textContent, press.getAttribute('aria-expanded')]).toEqual([
       'BUTTON',
-      'More fields7',
+      'Properties',
       'false',
     ]);
-    expect(foldOf(NOTE, 'id')?.getAttribute('data-open')).toBe('false');
+    expect(foldOf(NOTE, 'id').getAttribute('data-open')).toBe('false');
+    expect(mores()).toEqual([]);
     expect(pressesOf(NOTE, 'id')).toHaveLength(0);
-    // It follows the mark's word on the field's line.
-    const said = Array.from(fieldOf(NOTE, 'id').children);
-    const mark = within(fieldOf(NOTE, 'id')).getByTestId('spec-visual-mark');
-    expect(said.indexOf(foldOf(NOTE, 'id') as Element)).toBe(said.findIndex((cell) => cell.contains(mark)) + 1);
+    unfoldRow(NOTE);
+    // A field that names a schema, and one written in flow style, take no line more.
+    expect(mores()).toHaveLength(6);
+    expect(moreOf(NOTE, 'owner')).toBeNull();
+    expect(moreOf(NOTE, 'loose')).toBeNull();
+    // It follows the tick and what the field says beside its type, led by its word, with a press a keyword.
+    expect(heldBy(fieldOf(NOTE, 'id')).map(([kind]) => kind)).toEqual([
+      'spec-card-field-ticks',
+      'spec-card-field-facts',
+      'spec-visual-field-more',
+    ]);
+    expect(moreOf(NOTE, 'id')?.firstElementChild?.textContent).toBe('More fields');
+    expect(pressesOf(NOTE, 'id')).toHaveLength(7);
     // The row's own fold stands apart, at the row's foot, for what the schema itself can say.
     expect(within(rowOf(NOTE)).getAllByTestId('spec-visual-fields')).toHaveLength(1);
     expect(within(rowOf(NOTE)).getByTestId('spec-visual-fields-press').textContent).toBe('More fields2');
   });
 
-  it('lists, open, a press a keyword under the line, in the order the schema’s card reads them, and no sentence', () => {
+  it('lists, open, a press a keyword, in the order the schema’s card reads them, and no sentence', () => {
     renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
     fireEvent.click(foldPress(NOTE, 'id'));
-    expect(foldOf(NOTE, 'id')?.getAttribute('data-open')).toBe('true');
+    expect(foldOf(NOTE, 'id').getAttribute('data-open')).toBe('true');
     expect(foldPress(NOTE, 'id').getAttribute('aria-expanded')).toBe('true');
     expect(pressesOf(NOTE, 'id').map((el) => el.textContent)).toEqual([
       'description',
@@ -3797,10 +3864,12 @@ describe('what a field can also say, at the end of its line', () => {
     expect(fieldOf(NOTE, 'id').textContent).not.toContain('What this part can also say');
     // A field's fold is its own: no other opens with it, the row's among them.
     expect(within(rowOf(NOTE)).queryAllByTestId('spec-visual-field-add')).toEqual(pressesOf(NOTE, 'id'));
-    expect(foldOf(NOTE, 'state')?.getAttribute('data-open')).toBe('false');
+    expect(foldOf(NOTE, 'state').getAttribute('data-open')).toBe('false');
     expect(within(rowOf(NOTE)).getByTestId('spec-visual-fields').getAttribute('data-open')).toBe('false');
+    // Closed again, the fold keeps what it holds, out of sight.
     fireEvent.click(foldPress(NOTE, 'id'));
-    expect(pressesOf(NOTE, 'id')).toHaveLength(0);
+    expect(foldOf(NOTE, 'id').getAttribute('data-open')).toBe('false');
+    expect(moreOf(NOTE, 'id')?.parentElement?.hidden).toBe(true);
   });
 
   it('asks the tab for the keyword by where the field is written, changes nothing itself, and the page takes the focus', () => {
@@ -3826,8 +3895,7 @@ describe('what a field can also say, at the end of its line', () => {
     expect(said).not.toBe(NOTE_SCHEMAS);
     act(() => sayOutline(said));
     expect(openRows()).toEqual([NOTE]);
-    expect(foldOf(NOTE, 'id')?.getAttribute('data-open')).toBe('true');
-    expect(foldPress(NOTE, 'id').textContent).toBe('More fields6');
+    expect(foldOf(NOTE, 'id').getAttribute('data-open')).toBe('true');
     expect(pressesOf(NOTE, 'id').map((el) => el.textContent)).toEqual([
       'description',
       'const',
@@ -3836,8 +3904,8 @@ describe('what a field can also say, at the end of its line', () => {
       'examples',
       'deprecated',
     ]);
-    // The row reads what was written, on the field's line.
-    expect(fieldOf(NOTE, 'id').textContent).toContain('minimum: 1 · maximum: 100');
+    // The row reads what was written, in the same fold, among what the field says beside its type.
+    expect(heldBy(fieldOf(NOTE, 'id'))[1]).toEqual(['spec-card-field-facts', 'int64 · minimum: 1 · maximum: 100']);
     const full = NOTE_SCHEMAS.replace(
       '          type: boolean\n          default: false\n',
       [
@@ -3853,8 +3921,9 @@ describe('what a field can also say, at the end of its line', () => {
     );
     expect(full).not.toBe(NOTE_SCHEMAS);
     act(() => sayOutline(full));
-    expect(foldOf(NOTE, 'pinned')).toBeNull();
-    expect(folds()).toHaveLength(5);
+    unfoldRow(NOTE);
+    expect(moreOf(NOTE, 'pinned')).toBeNull();
+    expect(mores()).toHaveLength(5);
   });
 
   it('is closed again when its row is opened anew', () => {
@@ -3864,12 +3933,17 @@ describe('what a field can also say, at the end of its line', () => {
     expect(openRows()).toEqual(['schema:Count']);
     sayCaret(...SCHEMAS, NOTE);
     expect(openRows()).toEqual([NOTE]);
-    expect(foldOf(NOTE, 'id')?.getAttribute('data-open')).toBe('false');
+    expect(foldOf(NOTE, 'id').getAttribute('data-open')).toBe('false');
+    expect(mores()).toEqual([]);
   });
 
   it('stands for the one field an array’s items are, and for a field of a channel’s own message, not in the row of an operation that lists it', () => {
     const asked = renderOpen(NOTE_SCHEMAS, ...SCHEMAS, 'schema:Names');
-    expect(foldPress('schema:Names', 'items').textContent).toBe('More fields10');
+    // What a schema says of itself is a label and its value, with no fold of its own: what its items can also
+    // say stands behind a press at that line's end.
+    expect(within(fieldOf('schema:Names', 'items')).getByTestId('spec-visual-field-more-press').textContent).toBe(
+      'More fields10',
+    );
     sayCaret('channels', 'channel:notes');
     fireEvent.click(foldPress('channel:notes', 'title'));
     fireEvent.click(keywordPress('channel:notes', 'title', 'format'));
@@ -3878,8 +3952,9 @@ describe('what a field can also say, at the end of its line', () => {
     expect(openRows()).toEqual(['channel:notes']);
     // The message is its channel's to change.
     sayCaret('operations', 'asyncOperation:sendNote');
-    expect(fieldOf('asyncOperation:sendNote', 'title').textContent).toBe('titlestringmaxLength: 120');
-    expect(folds()).toEqual([]);
+    unfoldRow('asyncOperation:sendNote');
+    expect(heldBy(fieldOf('asyncOperation:sendNote', 'title'))).toEqual([['spec-card-field-facts', 'maxLength: 120']]);
+    expect(mores()).toEqual([]);
   });
 
   it('stands on no text that takes no edit from the page: one written in JSON, one that no longer parses', () => {
@@ -3887,13 +3962,15 @@ describe('what a field can also say, at the end of its line', () => {
     render(<Face {...asks()} />);
     sayCaret(...SCHEMAS, NOTE);
     expect(openRows()).toEqual([NOTE]);
-    expect(folds()).toEqual([]);
+    unfoldRow(NOTE);
+    expect(mores()).toEqual([]);
     cleanup();
     __resetSpecLiveOutlinesForTests();
     sayOutline(NOTE_SCHEMAS, true);
     render(<Face {...asks()} />);
     sayCaret(...SCHEMAS, NOTE);
-    expect(folds()).toEqual([]);
+    unfoldRow(NOTE);
+    expect(mores()).toEqual([]);
   });
 
   it('hands the undo keys to the page from its press, as any press of the page does', () => {
@@ -4196,7 +4273,7 @@ describe('an OpenAPI text on the page', () => {
     expect(within(rowOf('server:0')).queryByTestId('spec-visual-row-method')).toBeNull();
   });
 
-  it('stands what comes back from a call beside what the call sends, each section a box that folds', () => {
+  it('stands what comes back from a call beside what the call sends, each section under a heading that folds it', () => {
     sayNotes();
     renderFace();
     sayCaret('paths', 'path:/notes', LIST_NOTES);
@@ -4227,11 +4304,18 @@ describe('an OpenAPI text on the page', () => {
       ['200', '401*', 'default'],
       ['Schema*', 'Headers'],
     ]);
-    // A box folds at its head's end and shows its head alone; open again, it shows what was picked in it.
-    const back = within(within(rowOf(LIST_NOTES)).getByTestId('spec-card-back'));
+    // A section stands under its heading, in no frame, and folds at the heading's end to the heading alone; open
+    // again, it shows what was picked in it. The heading has no rule where the strip under it stands over its own.
+    const comesBack = within(rowOf(LIST_NOTES)).getByTestId('spec-card-back');
+    const back = within(comesBack);
     const fold = back.getByTestId('spec-card-fold');
     const box = fold.closest('section');
-    const held = box?.querySelector('.oh-spec-card-box-body') as HTMLElement;
+    const held = box?.querySelector('.oh-spec-card-headed-body') as HTMLElement;
+    expect([box?.className, box?.getAttribute('data-strip-led')]).toEqual(['oh-spec-card-headed', 'true']);
+    // The one frame is what a response says by kind, with the strip of the kinds as its head.
+    const frames = Array.from(comesBack.querySelectorAll('.oh-spec-card-box'));
+    expect(frames).toHaveLength(1);
+    expect(frames[0].querySelector('[data-testid="spec-card-strip"]')?.textContent).toContain('Schema');
     expect(fold.getAttribute('aria-label')).toBe('Responses');
     fireEvent.click(fold);
     expect([box?.getAttribute('data-folded'), held.hidden, fold.getAttribute('aria-expanded')]).toEqual([
@@ -4273,8 +4357,10 @@ describe('an OpenAPI text on the page', () => {
       ['tag', 'in Query'],
       ['session', 'in Cookie'],
     ]);
-    // The reusable parameter a line stands for is named on the type's line, before what it says beside its type.
-    expect(within(sent).getByTestId('spec-card-field-ref').parentElement?.className).toBe('oh-spec-card-prop-facts');
+    // The reusable parameter a line stands for is named on the type's line, in a cell of its own after the type.
+    const stood = within(sent).getByTestId('spec-card-field-ref');
+    expect(stood.className).toBe('oh-spec-card-prop-ref');
+    expect(stood.previousElementSibling?.getAttribute('data-testid')).toBe('spec-card-field-type');
     // The response shown says its status code on a line of its own, and so does the next one picked; the line
     // ends in what takes the response out.
     const back = within(row.getByTestId('spec-card-back'));
@@ -4651,7 +4737,7 @@ describe('an OpenAPI text on the page', () => {
     expect(asked.onValue.mock.calls).toEqual([[{ path: ['components', 'parameters', 'limit', 'in'], text: 'header' }]]);
   });
 
-  it('makes a reusable schema’s values a press, and ends each property with the tick of what its schema requires', () => {
+  it('makes a reusable schema’s values a press, and holds in each property’s fold the tick of what its schema requires', () => {
     sayNotes();
     const asked = asks();
     render(<Face {...asked} />);
@@ -4664,6 +4750,7 @@ describe('an OpenAPI text on the page', () => {
     ).toEqual(['array', 'boolean', 'integer', 'null', 'number', 'object', 'string']);
     fireEvent.keyDown(document.activeElement as Element, { key: 'Escape', code: 'Escape', keyCode: 27 });
     // A tick a property, ticked where the schema's list names it; a press asks the tab for the name written there.
+    unfoldRow('schema:Note');
     const marks = within(rowOf('schema:Note')).getAllByTestId('spec-visual-mark') as HTMLInputElement[];
     const ticks = marks.filter((mark) => mark.getAttribute('data-keyword') === 'required');
     expect(ticks.map((tick) => tick.checked)).toEqual([true, true, false, false]);
@@ -4826,18 +4913,24 @@ describe('an OpenAPI text on the page', () => {
     expect(within(rowOf('schema:Note')).getAllByTestId('spec-card-go')[0].textContent).toBe('NoteId');
   });
 
-  it('ends a schema’s property with the fold of what its type can also say, and asks the tab for the keyword pressed', () => {
+  it('holds in a schema’s property’s fold what its type can also say, and asks the tab for the keyword pressed', () => {
     sayNotes();
     const asked = asks();
     render(<Face {...asked} />);
     sayCaret('components', 'components:schemas', 'schema:Note');
     const row = within(rowOf('schema:Note'));
     const property = (name: string) =>
-      row.getAllByTestId('spec-card-field').find((drawn) => drawn.getAttribute('data-field') === name) as HTMLElement;
+      unfolded(
+        row.getAllByTestId('spec-card-field').find((drawn) => drawn.getAttribute('data-field') === name) as HTMLElement,
+      );
     const title = within(property('title'));
-    // The bound it says reads beside its type; what it does not say stands behind the fold at its line's end.
-    expect(property('title').textContent).toContain('maxLength: 120');
-    fireEvent.click(title.getByTestId('spec-visual-field-more-press'));
+    // The bound it says and what it does not say yet stand in its fold, the bound first.
+    expect(heldBy(property('title')).map(([kind]) => kind)).toEqual([
+      'spec-card-field-ticks',
+      'spec-card-field-facts',
+      'spec-visual-field-more',
+    ]);
+    expect(title.getByTestId('spec-card-field-facts').textContent).toBe('maxLength: 120');
     const keywords = title.getAllByTestId('spec-visual-field-add');
     expect(keywords.map((keyword) => keyword.textContent)).toEqual([
       'description',
@@ -4869,9 +4962,11 @@ describe('an OpenAPI text on the page', () => {
     const asked = asks();
     render(<Face {...asked} />);
     sayCaret('components', 'components:schemas', 'schema:Problem');
-    const property = within(rowOf('schema:Problem'))
-      .getAllByTestId('spec-card-field')
-      .find((drawn) => drawn.getAttribute('data-field') === 'status') as HTMLElement;
+    const property = unfolded(
+      within(rowOf('schema:Problem'))
+        .getAllByTestId('spec-card-field')
+        .find((drawn) => drawn.getAttribute('data-field') === 'status') as HTMLElement,
+    );
     const format = within(property)
       .getAllByTestId('spec-visual-value')
       .find((value) => value.textContent === 'int32');
@@ -6721,15 +6816,17 @@ describe('an OpenAPI text on the page', () => {
     );
     const say = (text: string) => sayOutline(text, false, 'yaml', 'openapi-3.1');
     const open = () => sayCaret('paths', 'path:/notes', LIST_NOTES);
-    /** The row a parameter or a header has in an open row's lists. */
-    const fieldOf = (outlineKey: string, name: string): HTMLElement => {
+    /** The row a parameter or a header has in an open row's lists, as it stands: its fold closed until pressed. */
+    const lineRowOf = (outlineKey: string, name: string): HTMLElement => {
       const field = within(rowOf(outlineKey))
         .getAllByTestId('spec-card-field')
         .find((drawn) => drawn.getAttribute('data-field') === name);
       if (field === undefined) throw new Error(`the row ${outlineKey} lists no ${name}`);
       return field;
     };
-    /** What stands under a parameter's line and its description. */
+    /** That row with its fold pressed open. */
+    const fieldOf = (outlineKey: string, name: string): HTMLElement => unfolded(lineRowOf(outlineKey, name));
+    /** What a parameter says by sections of its own, in its fold. */
     const underOf = (outlineKey: string, name: string) =>
       within(fieldOf(outlineKey, name)).getByTestId('spec-card-field-under');
     const namesIn = (holder: HTMLElement) =>
@@ -6738,26 +6835,37 @@ describe('an OpenAPI text on the page', () => {
         .map((turn) => `${turn.textContent}${turn.getAttribute('data-on') === 'true' ? '*' : ''}`);
     const boxIn = (holder: HTMLElement) => within(holder).getByTestId('code-editor') as HTMLTextAreaElement;
 
-    it('draws under a parameter’s row the list a content type’s examples have: the names, the summary, the box, and what writes one more', () => {
+    it('draws in a parameter’s fold the list a content type’s examples have: the names, the summary, the box, and what writes one more', () => {
       expect(NAMED).not.toBe(NOTES_HTTP);
       say(NAMED);
       renderFace();
       open();
+      // No example is drawn, and no box mounted, while its parameter's fold is closed.
+      expect(within(rowOf(LIST_NOTES)).queryByTestId('spec-card-field-under')).toBeNull();
+      expect(within(lineRowOf(LIST_NOTES, 'tag')).queryByTestId('code-editor')).toBeNull();
       const under = underOf(LIST_NOTES, 'tag');
+      // The examples stand last of what the fold holds, after what the parameter does not say yet.
+      expect(heldBy(fieldOf(LIST_NOTES, 'tag')).map(([kind]) => kind)).toEqual([
+        'spec-card-field-ticks',
+        'spec-visual-field-more',
+        'spec-card-field-under',
+      ]);
       expect(namesIn(under)).toEqual(['oneWord*', 'phrase']);
       expect(within(under).getByTestId('spec-card-summary').textContent).toBe('One word');
       expect(boxIn(under).value).toBe('"release"');
       expect(within(under).getByTestId('spec-visual-entry-add').textContent).toBe('Add');
       expect(within(under).queryByTestId('spec-visual-entry-delete')).not.toBeNull();
-      // One that gives examples lacks its one example no more: the fold holds the rest.
-      expect(within(fieldOf(LIST_NOTES, 'tag')).getByTestId('spec-visual-field-more-press').textContent).toBe(
-        'More fields2',
-      );
+      // One that gives examples lacks its one example no more: the fold offers the rest.
+      expect(
+        within(fieldOf(LIST_NOTES, 'tag'))
+          .getAllByTestId('spec-visual-field-add')
+          .map((add) => add.getAttribute('data-field')),
+      ).toEqual(['style', 'explode']);
       // A press on another name shows its example.
       fireEvent.click(within(under).getAllByTestId('spec-card-turn')[1]);
       expect(namesIn(underOf(LIST_NOTES, 'tag'))).toEqual(['oneWord', 'phrase*']);
       expect(boxIn(underOf(LIST_NOTES, 'tag')).value).toBe('"release checklist"');
-      // A parameter that gives none has nothing under its line.
+      // A parameter that gives none has none in its fold.
       expect(within(fieldOf(LIST_NOTES, 'session')).queryByTestId('spec-card-field-under')).toBeNull();
     });
 
@@ -6790,13 +6898,19 @@ describe('an OpenAPI text on the page', () => {
       expect(openRows()).toEqual([LIST_NOTES]);
     });
 
-    it('ends the line of a parameter and of a header written in place with the tick that says a call must carry it, and asks the tab for the word', () => {
+    it('holds in the fold of a parameter and of a header written in place the tick that says a call must carry it, says the word on the line of one that must, and asks the tab for the word', () => {
       const REQUIRED = NOTES_HTTP.replace(TAG, `${TAG}          required: true\n`);
       expect(REQUIRED).not.toBe(NOTES_HTTP);
       say(REQUIRED);
       const asked = asks();
       render(<Face {...asked} />);
       open();
+      // Closed, a row draws no tick: its line says the word where a call must carry it, and none where it need not.
+      expect(within(rowOf(LIST_NOTES)).queryAllByTestId('spec-visual-mark')).toEqual([
+        within(within(rowOf(LIST_NOTES)).getByTestId('spec-visual-row-flag')).getByTestId('spec-visual-mark'),
+      ]);
+      expect(lineOf(lineRowOf(LIST_NOTES, 'tag'))).toEqual(['tag', 'string', 'Required', 'in Query']);
+      expect(lineOf(lineRowOf(LIST_NOTES, 'session'))).toEqual(['session', 'string', 'in Cookie']);
       const tickOf = (name: string) =>
         (within(fieldOf(LIST_NOTES, name)).queryAllByTestId('spec-visual-mark') as HTMLInputElement[]).find(
           (mark) => mark.getAttribute('data-keyword') === 'required',
@@ -6822,7 +6936,7 @@ describe('an OpenAPI text on the page', () => {
       expect(openRows()).toEqual([LIST_NOTES]);
     });
 
-    it('ends those lines with a second tick, which says one is no longer to be used, and the open row’s own line with its operation’s; each asks the tab for the word', () => {
+    it('holds a second tick beside it, which says one is no longer to be used, strikes the name of one that says it, and ends the open row’s own line with its operation’s; each asks the tab for the word', () => {
       const GONE = NOTES_HTTP.replace(TAG, `${TAG}          deprecated: true\n`);
       expect(GONE).not.toBe(NOTES_HTTP);
       say(GONE);
@@ -6835,6 +6949,12 @@ describe('an OpenAPI text on the page', () => {
         );
       const flag = (name: string) =>
         within(fieldOf(LIST_NOTES, name)).getAllByTestId('spec-visual-mark')[1] as HTMLInputElement;
+      // Closed, the row says it by its struck name alone.
+      const nameOf = (name: string) => within(lineRowOf(LIST_NOTES, name)).getByTestId('spec-card-field-name');
+      expect([nameOf('tag').style.textDecoration, nameOf('session').style.textDecoration]).toEqual([
+        'line-through',
+        '',
+      ]);
       // The word that a call must carry it first, then this one: ticked where the text says it.
       expect(marksOf('tag')).toEqual(['required', 'deprecated*']);
       fireEvent.click(flag('tag'));
@@ -6859,27 +6979,23 @@ describe('an OpenAPI text on the page', () => {
       expect(openRows()).toEqual([LIST_NOTES]);
     });
 
-    it('ends the line of a parameter and of a header written in place with the fold, which holds what each does not say yet', () => {
+    it('lists in the fold of a parameter and of a header written in place what each does not say yet', () => {
       sayNotes();
       const asked = asks();
       render(<Face {...asked} />);
       open();
       const tag = fieldOf(LIST_NOTES, 'tag');
       expect(within(tag).queryByTestId('spec-card-field-under')).toBeNull();
-      const fold = within(tag).getByTestId('spec-visual-field-more-press');
-      expect(fold.textContent).toBe('More fields3');
-      fireEvent.click(fold);
-      const adds = within(fieldOf(LIST_NOTES, 'tag')).getAllByTestId('spec-visual-field-add');
+      expect(within(tag).getByTestId('spec-visual-field-more').firstElementChild?.textContent).toBe('More fields');
+      const adds = within(tag).getAllByTestId('spec-visual-field-add');
       expect(adds.map((add) => add.getAttribute('data-field'))).toEqual(['style', 'explode', 'example']);
       fireEvent.click(adds[2]);
       expect(asked.onField.mock.calls).toEqual([[{ path: TAG_AT, keyword: 'example' }]]);
-      // One named by a reference is another part's to change: no fold.
+      // One named by a reference is another part's to change: no such line.
       expect(within(fieldOf(LIST_NOTES, 'limit')).queryByTestId('spec-visual-field-more')).toBeNull();
-      // A response's header written in place has the fold too, and one it names has none.
+      // A response's header written in place has the line too, and one it names has none.
       show(LIST_NOTES, 'Headers');
-      expect(within(fieldOf(LIST_NOTES, 'Link')).getByTestId('spec-visual-field-more-press').textContent).toBe(
-        'More fields1',
-      );
+      expect(within(fieldOf(LIST_NOTES, 'Link')).getAllByTestId('spec-visual-field-add')).toHaveLength(1);
       expect(within(fieldOf(LIST_NOTES, 'X-RateLimit-Remaining')).queryByTestId('spec-visual-field-more')).toBeNull();
     });
 

@@ -9,9 +9,14 @@
  * Every spec surface is drawn at one step, the tightest: its host
  * mounts it (`SPEC_SIZE_STEP`), and the surface reads what is mounted
  * (`useSpecSizeVars`).
+ *
+ * A value a card reads as code is set in the card's smaller text, on a
+ * line of the card's own (`useSpecCodeSize`), whatever the Code
+ * editor's settings say: it is a value read in a card, not a buffer.
  */
 
 import type React from 'react';
+import { useMemo } from 'react';
 import { centredLinePadding, type EditorSizeStep, type EditorSizes, useEditorSizes } from '../../editor-sizes';
 
 export const SPEC_SIZE_STEP: Exclude<EditorSizeStep, 'regular'> = 'dense';
@@ -42,4 +47,21 @@ export function specSizeVars(sizes: EditorSizes): SpecSizeVars {
 /** The sizes of the step mounted around a spec surface, for its root. */
 export function useSpecSizeVars(): SpecSizeVars {
   return specSizeVars(useEditorSizes());
+}
+
+/** The letters a card reads a value as code in, in px: their size, and a line's height. */
+export interface SpecCodeSize {
+  fontSize: number;
+  lineHeight: number;
+}
+
+/** A card's code: the step's smaller text, on a whole number of px a line. */
+export function specCodeSize(sizes: EditorSizes): SpecCodeSize {
+  return { fontSize: sizes.headerActionText, lineHeight: Math.round(sizes.headerActionText * LINE) };
+}
+
+/** The code size of the step mounted around a spec surface. */
+export function useSpecCodeSize(): SpecCodeSize {
+  const sizes = useEditorSizes();
+  return useMemo(() => specCodeSize(sizes), [sizes]);
 }

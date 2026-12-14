@@ -280,6 +280,7 @@ export const workbenchEditorsSpec = {
     'O referință către alt fișier este numită așa cum este scrisă; nu este citită.',
   'workbench.editors.spec.preview.required': 'Obligatoriu',
   'workbench.editors.spec.preview.deprecated': 'Învechit',
+  'workbench.editors.spec.preview.properties': 'Proprietăți',
   'workbench.editors.spec.preview.fact.termsOfService': 'Termeni de utilizare',
   'workbench.editors.spec.preview.fact.contact': 'Contact',
   'workbench.editors.spec.preview.fact.license': 'Licență',

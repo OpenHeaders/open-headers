@@ -96,6 +96,11 @@ interface CodeEditorProps {
    *  For hosts with their own Wrap Lines toggle (e.g. the response
    *  body viewer); omit to follow the setting. */
   wordWrapOverride?: 'on' | 'off';
+  /** Per-pane letters — win over the `editor.fontSize` and
+   *  `editor.lineHeight` settings. For a host that shows a value in the
+   *  letters of the surface it stands in (a spec's card); omit to
+   *  follow the settings. */
+  textSizeOverride?: { fontSize: number; lineHeight: number };
   /** When true, detected values inside the buffer get an editor
    *  affordance — JWTs become "Edit JWT" links (cmd/ctrl+click) that
    *  open the shared JWT modal and write the edited token back in
@@ -158,6 +163,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
   scriptEngineRoom,
   onEditorMount,
   wordWrapOverride,
+  textSizeOverride,
   valueDetection = false,
   linkDetection = false,
   actions = 'corner',
@@ -430,9 +436,9 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
     // value-editors), so it survives this being off.
     links: linkDetection,
     fontFamily,
-    fontSize,
+    fontSize: textSizeOverride?.fontSize ?? fontSize,
     fontLigatures,
-    lineHeight,
+    lineHeight: textSizeOverride?.lineHeight ?? lineHeight,
     lineNumbers: lineNumbers ? 'on' : 'off',
     tabSize,
     insertSpaces,

@@ -280,6 +280,7 @@ export const workbenchEditorsSpec = {
     'Una referencia a otro archivo se nombra tal como está escrita; no se lee.',
   'workbench.editors.spec.preview.required': 'Obligatorio',
   'workbench.editors.spec.preview.deprecated': 'Obsoleto',
+  'workbench.editors.spec.preview.properties': 'Propiedades',
   'workbench.editors.spec.preview.fact.termsOfService': 'Términos del servicio',
   'workbench.editors.spec.preview.fact.contact': 'Contacto',
   'workbench.editors.spec.preview.fact.license': 'Licencia',

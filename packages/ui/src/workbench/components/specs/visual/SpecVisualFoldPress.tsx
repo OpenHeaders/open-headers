@@ -4,8 +4,8 @@
  * word of where they are from. The press opens and closes the fold;
  * what stands under it is its owner's.
  *
- * A fold that stands on a line of its owner's — a field's — is quiet:
- * as wide as its words, in the line's small letters.
+ * A fold that stands on a line of its owner's — an example's — is
+ * quiet: as wide as its words, in the line's small letters.
  */
 
 import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons';
@@ -51,8 +51,7 @@ const SpecVisualFoldPress: React.FC<SpecVisualFoldPressProps> = ({
         border: 0,
         background: 'none',
         font: 'inherit',
-        // Where the line has columns the press stands in its last, down every line of the list.
-        ...(quiet ? { fontSize: SPEC_SMALL, whiteSpace: 'nowrap', gridColumn: '-2 / -1' } : {}),
+        ...(quiet ? { fontSize: SPEC_SMALL, whiteSpace: 'nowrap' } : {}),
         color: quiet ? token.colorTextTertiary : 'inherit',
         textAlign: 'start',
         cursor: 'pointer',

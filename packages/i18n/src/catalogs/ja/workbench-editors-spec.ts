@@ -258,6 +258,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.external': '別のファイルへの参照は書かれたとおりに表示され、読み込まれません。',
   'workbench.editors.spec.preview.required': '必須',
   'workbench.editors.spec.preview.deprecated': '非推奨',
+  'workbench.editors.spec.preview.properties': 'プロパティ',
   'workbench.editors.spec.preview.fact.termsOfService': '利用規約',
   'workbench.editors.spec.preview.fact.contact': '連絡先',
   'workbench.editors.spec.preview.fact.license': 'ライセンス',

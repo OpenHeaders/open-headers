@@ -76,32 +76,36 @@
   font-size: inherit;
 }
 
-/* The fields of a schema, and what else a section lists by name: one
- * column a kind of thing said — the name, its type, what the document
- * says beside it, its mark, the tick a host draws for one no longer to
- * be used, where a call carries it, what a host stands at the line's
- * end — so each stands at one place down the list. */
+/* The fields of a schema, and what else a section lists by name — a
+ * parameter, a header: a line with one column a kind of thing said —
+ * the name, its type, the reusable part it stands for, the word that
+ * says it is required, where a call carries it — so each stands at one
+ * place down the list; under the line its description, then the fold
+ * of what else it says. A row has air over and under it, and a rule
+ * between it and the next. */
 .oh-spec-card-props {
   display: grid;
-  grid-template-columns:
-    fit-content(40%) fit-content(30%) minmax(0, 1fr)
-    max-content max-content max-content max-content;
+  grid-template-columns: fit-content(40%) fit-content(30%) minmax(0, 1fr) max-content max-content;
   column-gap: 10px;
-  container: oh-spec-card-props / inline-size;
 }
 
 .oh-spec-card-prop {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: 132px 104px minmax(0, 1fr) max-content max-content max-content max-content;
+  grid-template-columns: 132px 104px minmax(0, 1fr) max-content max-content;
   grid-template-columns: subgrid;
   align-items: baseline;
-  padding: var(--oh-spec-row-pad) 0;
+  padding: 10px 0;
   border-bottom: 1px solid var(--ant-color-split);
+}
+
+.oh-spec-card-props > .oh-spec-card-prop:last-child {
+  border-bottom: 0;
 }
 
 .oh-spec-card-prop-name {
   grid-column: 1;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
@@ -110,30 +114,28 @@
   color: var(--ant-color-text-secondary);
 }
 
-.oh-spec-card-prop-facts {
+/* The reusable part a field stands for: in the room the line has left,
+ * where a name of any length wraps. */
+.oh-spec-card-prop-ref {
   grid-column: 3;
-  font-size: var(--oh-spec-small);
-  color: var(--ant-color-text-tertiary);
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.oh-spec-card-prop-mark {
+.oh-spec-card-prop-required {
   grid-column: 4;
+  white-space: nowrap;
 }
 
-.oh-spec-card-prop-flag {
-  grid-column: 5;
-}
-
-/* The reusable part a field stands for: it leads what the field says
- * beside its type, in that column, where a name of any length wraps. */
-.oh-spec-card-prop-ref {
-  margin-inline-end: 8px;
+/* The word that says a field is required, where no tick says it. */
+.oh-spec-card-required {
+  font-size: var(--oh-spec-small);
+  color: var(--ant-color-error);
 }
 
 /* Where a call carries a field: quiet words that end at the line's end. */
 .oh-spec-card-prop-place {
-  grid-column: 6;
+  grid-column: 5;
   justify-self: end;
   font-size: var(--oh-spec-small);
   color: var(--ant-color-text-tertiary);
@@ -142,31 +144,74 @@
 
 .oh-spec-card-prop-description {
   grid-column: 1 / -1;
-  margin-top: 1px;
+  margin-top: 4px;
   color: var(--ant-color-text-secondary);
   overflow-wrap: anywhere;
 }
 
-/* What a field says by sections of its own — a parameter's examples:
- * under its line and its description, the row's whole width. */
-.oh-spec-card-prop-under {
+/* The fold of what a field says beyond its line and its description:
+ * its press on a line of its own, quiet, and under the press what it
+ * holds, one kind of thing a line, set in as far as the press's word. */
+.oh-spec-card-prop-fold {
   grid-column: 1 / -1;
   min-width: 0;
-  padding: 3px 0 2px;
+  padding-top: 6px;
 }
 
-/* A list whose lines carry a host's ticks, too narrow to leave what a
- * field says beside its type a column: that stands on a line of its
- * own under the name, the list's whole width, and the ticks keep their
- * places on the line over it. */
-@container oh-spec-card-props (max-width: 600px) {
-  .oh-spec-card-props:has(.oh-spec-card-prop-flag) .oh-spec-card-prop {
-    grid-auto-flow: dense;
-  }
+.oh-spec-card-prop-fold-press {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  font: inherit;
+  font-size: var(--oh-spec-small);
+  color: var(--ant-color-text-tertiary);
+  white-space: nowrap;
+  cursor: pointer;
+}
 
-  .oh-spec-card-props:has(.oh-spec-card-prop-flag) .oh-spec-card-prop-facts {
-    grid-column: 1 / -1;
-  }
+.oh-spec-card-prop-fold-press:focus-visible {
+  outline: 2px solid var(--ant-color-primary);
+  outline-offset: 2px;
+}
+
+.oh-spec-card-prop-fold-caret {
+  font-size: 9px;
+}
+
+.oh-spec-card-prop-fold-body {
+  display: flex;
+  flex-direction: column;
+  row-gap: 5px;
+  min-width: 0;
+  padding: 5px 0 2px 13px;
+}
+
+.oh-spec-card-prop-fold-body[hidden] {
+  display: none;
+}
+
+/* The ticks a host draws for a field's two marks, side by side. */
+.oh-spec-card-prop-ticks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 18px;
+}
+
+/* What the document says beside a field's type. */
+.oh-spec-card-prop-facts {
+  font-size: var(--oh-spec-small);
+  color: var(--ant-color-text-tertiary);
+  overflow-wrap: anywhere;
+}
+
+/* What a field says by sections of its own — a parameter's examples. */
+.oh-spec-card-prop-under {
+  min-width: 0;
 }
 
 /* The accepted ways to sign in: a way a row, one column a kind of thing
@@ -267,7 +312,30 @@
   justify-content: flex-end;
 }
 
-/* A section that is a box of its own: its head, then what it says. */
+/* A section under a card's name: its heading over a rule, then what it
+ * says, with no frame around the two. A heading whose section starts
+ * with a strip of names has no rule: the strip stands over its own. */
+.oh-spec-card-headed {
+  min-width: 0;
+}
+
+.oh-spec-card-headed > .oh-spec-card-head {
+  margin-bottom: 0;
+  padding: 4px 0;
+}
+
+.oh-spec-card-headed[data-strip-led='true'] > .oh-spec-card-head {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.oh-spec-card-headed-body {
+  min-width: 0;
+  padding: 4px 0 8px;
+}
+
+/* The card's one frame: what an entry says by kind, with the strip it
+ * is picked by as the frame's head. */
 .oh-spec-card-box {
   min-width: 0;
   border: 1px solid var(--ant-color-split);
@@ -279,28 +347,20 @@
   padding: 4px 10px;
 }
 
-.oh-spec-card-box[data-folded='true'] > .oh-spec-card-head {
-  border-bottom: 0;
-}
-
 .oh-spec-card-box-body {
   min-width: 0;
   padding: 4px 10px 8px;
 }
 
-/* A box closes its own list: the last line in it has no rule under. */
-.oh-spec-card-box-body .oh-spec-card-prop:last-child {
-  border-bottom: 0;
-}
-
 /* What a host writes another entry by, at the foot of the entries a
- * section lists: a line of its own under them, past a rule where they
- * are a list of fields, whose last line a box leaves with none. */
+ * section lists: a line of its own under them, past a rule and a row's
+ * own air where they are a list of fields, whose last line has none. */
 .oh-spec-card-foot {
   padding-top: var(--oh-spec-row-pad);
 }
 
 .oh-spec-card-props + .oh-spec-card-foot {
+  padding-top: 10px;
   border-top: 1px solid var(--ant-color-split);
 }
 
@@ -311,8 +371,8 @@
   justify-content: flex-end;
 }
 
-/* The press that folds a box: all the room its head's words leave, its
- * caret at the head's end. */
+/* The press that folds a section: all the room its heading's words
+ * leave, its caret at the heading's end. */
 .oh-spec-card-fold {
   flex: 1;
   display: inline-flex;
@@ -499,7 +559,7 @@ button.oh-spec-card-turn.oh-spec-card-turn-on:hover {
   .oh-spec-card-two {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    column-gap: 12px;
+    column-gap: 28px;
     align-items: start;
   }
 

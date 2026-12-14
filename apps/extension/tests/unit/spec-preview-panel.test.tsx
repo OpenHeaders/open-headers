@@ -116,8 +116,11 @@ function renderPanel(activeTab: WorkbenchTab | null, active = true) {
 
 const textOf = (testId: string): string => screen.getByTestId(testId).textContent ?? '';
 
-/** The card's own presses change no text: one folds a box, one picks which of a strip's sections is shown. */
-const OWN_PRESSES = ['spec-card-fold', 'spec-card-turn'];
+/**
+ * The card's own presses change no text: one folds a section, one picks which of a strip's sections is shown,
+ * one opens the fold of what a field says beyond its line.
+ */
+const OWN_PRESSES = ['spec-card-fold', 'spec-card-turn', 'spec-card-field-fold-press'];
 
 /** What in the card could change the text: every press and field but the card's own. */
 function writers(): Element[] {
@@ -210,19 +213,21 @@ describe('SpecPreviewPanel', () => {
       'limitintegerRequiredin Query',
       'itemsNote',
     ]);
-    // What a call sends stands apart from what comes back; a section with a heading is a box that folds.
+    // What a call sends stands apart from what comes back; a section with a heading stands under it, in no
+    // frame, and folds. The card's one frame is what a response says by kind.
     expect(within(screen.getByTestId('spec-card-sent')).getAllByTestId('spec-card-heading')).toHaveLength(1);
     const responses = screen.getByTestId('spec-card-back').querySelector('section');
-    expect(responses?.className).toBe('oh-spec-card-box');
+    expect(responses?.className).toBe('oh-spec-card-headed');
+    expect(screen.getByTestId('spec-card').querySelectorAll('.oh-spec-card-box')).toHaveLength(1);
     expect(textOf('spec-card-external')).toBe('A reference to another file is named as written; it is not read.');
     // Another status picked is the one shown, with the part it stands for and nothing of the first.
     fireEvent.click(within(statuses).getAllByTestId('spec-card-turn')[1]);
     expect(headings()).toEqual(['Parameters', 'Responses', '200default→ ./errors.yaml#/Problem']);
     expect(textOf('spec-card-key')).toBe('Status codedefault');
     expect(turns(screen.getAllByTestId('spec-card-strip')[0])).toEqual(['200', 'default*']);
-    // A box folded shows its head alone, and opens again on what was picked in it.
+    // A section folded shows its heading alone, and opens again on what was picked in it.
     const fold = within(responses as HTMLElement).getByTestId('spec-card-fold');
-    const held = responses?.querySelector('.oh-spec-card-box-body') as HTMLElement;
+    const held = responses?.querySelector('.oh-spec-card-headed-body') as HTMLElement;
     expect(fold.getAttribute('aria-label')).toBe('Responses');
     expect(held.hidden).toBe(false);
     fireEvent.click(fold);
@@ -402,10 +407,15 @@ describe('SpecPreviewPanel', () => {
     // Its properties stand under their keyword.
     expect(screen.getAllByTestId('spec-card-heading')[0].textContent).toBe('properties');
     const [id, state] = screen.getAllByTestId('spec-card-field');
-    expect(id.textContent).toBe('idintegerint64 · minimum: 1Required');
-    // A field its schema requires says so in a word; one it does not says nothing, and none draws a tick.
+    // A field its schema requires says so in a word on its line; one it does not says nothing, and none draws
+    // a tick. What a field says beside its type stands behind its fold, drawn once the fold is pressed.
+    expect(id.textContent).toBe('idintegerRequiredProperties');
+    expect(state.textContent).toBe('statestringProperties');
+    fireEvent.click(within(id).getByTestId('spec-card-field-fold-press'));
+    fireEvent.click(within(state).getByTestId('spec-card-field-fold-press'));
+    expect(within(id).getByTestId('spec-card-field-facts').textContent).toBe('int64 · minimum: 1');
     // The values a field allows read as one text after their keyword, and none is a chip.
-    expect(state.textContent).toBe('statestringdefault: open · enum: open, done');
+    expect(state.textContent).toBe('statestringPropertiesdefault: open · enum: open, done');
     expect(writers()).toEqual([]);
     expect(screen.queryByTestId('spec-visual-value')).toBeNull();
     expect(screen.queryByTestId('spec-visual-mark')).toBeNull();
@@ -552,7 +562,8 @@ describe('SpecPreviewPanel', () => {
     sayAsyncOutline(text);
     publishSpecLiveCaret('spc00001', ['components', 'components:schemas', 'schema:Note']);
     renderPanel(SPEC_TAB);
-    expect(fieldOf('id').textContent).toBe('idintegerint64 · minimum: 1RequiredThe number, see the logo');
+    // Its line, its description, then the fold of what else it says.
+    expect(fieldOf('id').textContent).toBe('idintegerRequiredThe number, see the logoProperties');
     expect(drawn('id').querySelector('strong')?.textContent).toBe('number');
     expect(drawn('id').querySelector('.oh-markdown')?.classList.contains('oh-markdown-inherit')).toBe(true);
     // A picture it names is a link to it: the card asks no other place.

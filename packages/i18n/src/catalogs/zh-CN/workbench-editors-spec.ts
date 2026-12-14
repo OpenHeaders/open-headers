@@ -240,6 +240,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.external': '对其他文件的引用按原样显示，不会被读取。',
   'workbench.editors.spec.preview.required': '必填',
   'workbench.editors.spec.preview.deprecated': '已弃用',
+  'workbench.editors.spec.preview.properties': '属性',
   'workbench.editors.spec.preview.fact.termsOfService': '服务条款',
   'workbench.editors.spec.preview.fact.contact': '联系人',
   'workbench.editors.spec.preview.fact.license': '许可证',

@@ -278,6 +278,7 @@ export const workbenchEditorsSpec = {
     "Une référence à un autre fichier est nommée telle qu'elle est écrite ; elle n'est pas lue.",
   'workbench.editors.spec.preview.required': 'Obligatoire',
   'workbench.editors.spec.preview.deprecated': 'Obsolète',
+  'workbench.editors.spec.preview.properties': 'Propriétés',
   'workbench.editors.spec.preview.fact.termsOfService': 'Conditions d’utilisation',
   'workbench.editors.spec.preview.fact.contact': 'Contact',
   'workbench.editors.spec.preview.fact.license': 'Licence',

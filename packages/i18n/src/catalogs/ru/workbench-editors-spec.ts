@@ -284,6 +284,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.external': 'Ссылка на другой файл приводится как написана; она не читается.',
   'workbench.editors.spec.preview.required': 'Обязательно',
   'workbench.editors.spec.preview.deprecated': 'Устарело',
+  'workbench.editors.spec.preview.properties': 'Свойства',
   'workbench.editors.spec.preview.fact.termsOfService': 'Условия использования',
   'workbench.editors.spec.preview.fact.contact': 'Контакт',
   'workbench.editors.spec.preview.fact.license': 'Лицензия',

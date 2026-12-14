@@ -38,11 +38,11 @@
  * the caret stands on it. An open row's Delete asks the tab the
  * same way, and so do a field its part does not say yet, from the fold
  * at the row's foot, and a plain value given another text. A field of
- * a schema the part writes itself has that fold too, at the end of its
- * own line, for what a schema of its type can say and it does not: the
- * page asks by where the field is written what it lacks
- * (`spec-part-fields`) and draws no fold where it lacks nothing. The
- * page itself changes no text.
+ * a schema the part writes itself says what a schema of its type can
+ * say and it does not as a line of its own fold
+ * (`SpecVisualFieldMore`): the page asks by where the field is written
+ * what it lacks (`spec-part-fields`) and draws no line where it lacks
+ * nothing. The page itself changes no text.
  *
  * A plain value is a press where it is read, unless what it is read on
  * is itself a press: an open row's line is one, so its values stand in
@@ -69,16 +69,16 @@
  * holds no name and can name none draws nothing. The caret stays in
  * the part, so its row stays open.
  *
- * A property of a schema an open row's part writes itself ends its
- * line with a tick and the word that says its schema requires it
+ * A property of a schema an open row's part writes itself has in its
+ * fold a tick and the word that says its schema requires it
  * (`SpecVisualMark`), ticked where the schema's list names it: a tick
  * asks the tab for the property's name written into that list, or
  * taken out of it, and the row stays open the same way. A parameter
- * and a header an open row's part writes in place end their line with
- * the same tick, ticked where the entry says a call must carry it: a
+ * and a header an open row's part writes in place have the same tick
+ * in theirs, ticked where the entry says a call must carry it: a
  * tick asks the tab for that word written under the entry, or taken
  * out of it — but not on a parameter carried in the path, which says
- * the word alone. A second tick, in a column of its own, says that the
+ * the word alone, on its line. A second tick, beside the first, says that the
  * property, the parameter or the header is no longer to be used, and
  * asks the tab the same way; an open row has that tick at the end of
  * its own line for its part (`SpecVisualRow`): an operation, a reusable
@@ -175,10 +175,10 @@
  * has there the fold of what it can say and does not yet.
  *
  * A parameter and a header give examples as a content type does, and
- * the page draws theirs the same way, under the row's line and its
- * description: in an open row's parameters and headers, and in a
- * response's headers. One written in place that gives none ends its
- * line with the fold a schema's field has, which holds its one example;
+ * the page draws theirs the same way, in the row's own fold: in an
+ * open row's parameters and headers, and in a
+ * response's headers. One written in place that gives none has in its
+ * fold the line a schema's field has, which holds its one example;
  * one another part writes — named by a reference, or taken from the
  * path — shows its examples with no press.
  *
@@ -267,6 +267,7 @@ import { specValueShared } from '../spec-value-shared';
 import SpecVisualAdd, { type SpecVisualGive } from './SpecVisualAdd';
 import SpecVisualChip from './SpecVisualChip';
 import SpecVisualData from './SpecVisualData';
+import SpecVisualFieldMore from './SpecVisualFieldMore';
 import SpecVisualFields from './SpecVisualFields';
 import SpecVisualGroupHead from './SpecVisualGroupHead';
 import SpecVisualKnown from './SpecVisualKnown';
@@ -735,9 +736,14 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   const drawMore = useMemo<DrawMore | undefined>(
     () =>
       takesParts
-        ? (at) => {
+        ? (at, where) => {
             const fields = specFieldsAt(source, at);
-            return fields.length === 0 ? null : <SpecVisualFields fields={fields} onField={handleField} onLine />;
+            if (fields.length === 0) return null;
+            return where === 'fold' ? (
+              <SpecVisualFieldMore fields={fields} onField={handleField} />
+            ) : (
+              <SpecVisualFields fields={fields} onField={handleField} onLine />
+            );
           }
         : undefined,
     [takesParts, source, handleField],

@@ -272,6 +272,7 @@ export const workbenchEditorsSpec = {
     'Ein Verweis auf eine andere Datei wird wie geschrieben genannt; er wird nicht gelesen.',
   'workbench.editors.spec.preview.required': 'Erforderlich',
   'workbench.editors.spec.preview.deprecated': 'Veraltet',
+  'workbench.editors.spec.preview.properties': 'Eigenschaften',
   'workbench.editors.spec.preview.fact.termsOfService': 'Nutzungsbedingungen',
   'workbench.editors.spec.preview.fact.contact': 'Kontakt',
   'workbench.editors.spec.preview.fact.license': 'Lizenz',

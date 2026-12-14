@@ -249,6 +249,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.external': 'A reference to another file is named as written; it is not read.',
   'workbench.editors.spec.preview.required': 'Required',
   'workbench.editors.spec.preview.deprecated': 'Deprecated',
+  'workbench.editors.spec.preview.properties': 'Properties',
   // A part's own facts: the word for the document's keyword a value is written under.
   'workbench.editors.spec.preview.fact.termsOfService': 'Terms of service',
   'workbench.editors.spec.preview.fact.contact': 'Contact',

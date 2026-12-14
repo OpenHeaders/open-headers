@@ -4,12 +4,11 @@
  * the URL a call goes to, the description as markdown, then what the
  * document says of it under ruled headings — fields, and the parts it
  * names. What the part itself says is a label and its value, in two
- * columns; a field a section lists by its name has a column for each
- * kind of thing it says, so each stands at one place down the list
- * (`spec-card.css`). A field's own description reads as markdown too, under its
- * line and in its row's letters, and under that what the field says by
- * sections of its own: the examples a parameter gives. A name that is a part of the same text
- * is a link: it moves the caret of the spec's tab there.
+ * columns; a field a section lists by its name is a line, its
+ * description and one fold of what else it says (`SpecCardField`). A
+ * name that is a part of the same text is a link: it moves the caret of
+ * the spec's tab there. The runs a line is made of are said once
+ * (`SpecCardRuns`).
  *
  * It words what the card leaves to the view (`spec-card-words`): a
  * fixed heading, a group's name and an operation's direction as the
@@ -28,8 +27,9 @@
  * has its name as a small label, the type of its schema beside it. A picture a description names
  * is drawn as a link to it: the card asks no other place for anything.
  *
- * The card is read only. A host that changes the text says how a plain
- * value is drawn (`DrawValue`) — a field's own, what a field says
+ * The card is read only. A host that changes the text says how each
+ * thing the text takes anew is drawn (`spec-card-draws`): how a plain
+ * value is (`DrawValue`) — a field's own, what a field says
  * beside its type, and a name whose reference the text takes anew: a
  * schema a type names, the schema a section's fields are of, the
  * reusable part a section or a field stands for — as a spec's page does
@@ -40,8 +40,8 @@
  * field's own, how
  * a mark a field has or lacks is (`DrawMark`, and `DrawFlag` for one
  * the field says by a word of its own: that a call must carry it, and
- * that it is no longer to be used, a tick in a column of its own), what stands at the
- * end of a field's line for what the field does not say yet
+ * that it is no longer to be used — both in the field's fold), what
+ * stands in that fold for what the field does not say yet
  * (`DrawMore`), and what a part's ways to sign in take anew
  * (`DrawWays`): what stands beside their heading to say whose they are,
  * a chip of a way a scheme is taken out of, what gives a way a scheme
@@ -85,12 +85,14 @@
  * names no example yet, and the examples themselves where no content
  * type gives one.
  *
- * Under a card's name every section with a heading is a box of its
- * own, with a caret at its head's end that folds it. Sections that
+ * Under a card's name every section with a heading stands under that
+ * heading over a rule, with a caret at the heading's end that folds
+ * it; ways to sign in the part takes from the document start folded,
+ * where the heading's own line says whose they are. Sections that
  * stand in for one another are drawn one at a time, under the strip of
  * their names (`SpecCardStrip`): an operation's responses by status, a
- * body's content types, and — as a box with the strip for its head —
- * what a response says by kind. Entries that go by names their author
+ * body's content types, and — in the card's one frame, with the strip
+ * for its head — what a response says by kind. Entries that go by names their author
  * chose — a content type's examples — are drawn one at a time too,
  * their names down the side of the one shown (`SpecCardNames`), which
  * has no head to say its name again: the part it stands for leads it. A
@@ -104,8 +106,8 @@
  * A section that holds sections — a callback, with the operations an
  * address takes — draws them set in under its heading. A field
  * a section lists by its name says the reusable part it stands for on
- * its type's line, before what it says beside the type; one that is a
- * label and its value says it after the value.
+ * its type's line; one that is a label and its value says it after the
+ * value.
  *
  * How a call may sign in reads as rows of chips, a row an accepted way:
  * "or" before every row but the first, the schemes a way needs together
@@ -122,11 +124,9 @@
  * stands on a line of its own under the last way, led by "or".
  */
 
-import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { demoteImagesToLinks, MarkdownView } from '@openheaders/ui/shared/markdown';
 import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons';
-import { Tag, Typography, theme } from 'antd';
+import { Tag, theme } from 'antd';
 import type React from 'react';
 import { Fragment, useState } from 'react';
 import { METHOD_COLORS, methodTagText } from '../../sidebar/icons';
@@ -137,166 +137,53 @@ import type {
   SpecCardLink,
   SpecCardScheme,
   SpecCardSection,
-  SpecCardTypePart,
   SpecCardWay,
   SpecCardWaysOf,
 } from '../../specs/spec-card';
 import SpecCardAddress from './SpecCardAddress';
 import SpecCardCode from './SpecCardCode';
+import { FactRow, FieldRow } from './SpecCardField';
 import SpecCardNames from './SpecCardNames';
+import {
+  ActionMark,
+  CHIP_STYLE,
+  CODE_STYLE,
+  MethodMark,
+  MONO,
+  markdownOf,
+  PartLink,
+  STRUCK,
+  StandsFor,
+  TYPE_STYLE,
+  TypeText,
+} from './SpecCardRuns';
 import SpecCardStrip from './SpecCardStrip';
+import type { DrawEntries, DrawList, DrawText, DrawWays, Reveal, SpecCardDraws } from './spec-card-draws';
 import { SpecCardReadingScope, useSpecCardReading } from './spec-card-reading';
 import { SPEC_SMALL, SPEC_TEXT } from './spec-card-sizes';
-import { factWord, headingText, keyLabelText, noteText, placeText, readingText } from './spec-card-words';
+import { headingText, keyLabelText, noteText, readingText } from './spec-card-words';
 import './spec-card.css';
 
-const MONO = "'SF Mono', 'Fira Code', monospace";
+export { ActionMark, CHIP_STYLE, CODE_STYLE, MethodMark, PartLink, STRUCK, StandsFor } from './SpecCardRuns';
+export type {
+  DrawData,
+  DrawEntries,
+  DrawFlag,
+  DrawList,
+  DrawMark,
+  DrawMore,
+  DrawName,
+  DrawShared,
+  DrawText,
+  DrawValue,
+  DrawWays,
+} from './spec-card-draws';
+
 const MARK_STYLE: React.CSSProperties = { fontSize: 10, lineHeight: '16px', marginInlineEnd: 0 };
-/** The chip a member of a list stands as: a scheme and a scope here, a value and a tag on a spec's page. */
-export const CHIP_STYLE: React.CSSProperties = { fontSize: SPEC_SMALL, lineHeight: '16px', marginInlineEnd: 4 };
-/** The letters of code a member is written in inside its chip, which sets its own: a scope here and on a spec's page. */
-export const CODE_STYLE: React.CSSProperties = { fontFamily: MONO };
-export const STRUCK: React.CSSProperties = { textDecoration: 'line-through' };
 
-/** Puts the caret of the spec's tab on the part with this outline key. */
-type Reveal = (outlineKey: string) => void;
-
-/**
- * How a host draws a plain value the text takes anew: the value by
- * where it is written, what it says, and — for a value that names a
- * part the text holds — the name as the link that leads there.
- */
-export type DrawValue = (at: readonly string[], text: string, lead?: React.ReactNode) => React.ReactNode;
-
-/**
- * How a host draws a list the text takes an item into and out of — of
- * names, or of plain values: the list by where it is written. Nothing
- * where the host draws none there, and what the card reads of it
- * stands.
- */
-export type DrawList = (at: readonly string[]) => React.ReactNode;
-
-/**
- * How a host draws a description the text takes anew — a part's, or a
- * field's own: the description by where it is written, what it says,
- * and its markdown as the card draws it.
- */
-export type DrawText = (at: readonly string[], text: string, drawn: React.ReactNode) => React.ReactNode;
-
-/**
- * How a host draws a mark a field has or lacks, where the text takes it
- * anew — a property its schema requires: the list that says the mark by
- * where it is written, the field's name, whether the field has the
- * mark, and the mark's word as the card words it.
- */
-export type DrawMark = (at: readonly string[], name: string, marked: boolean, word: string) => React.ReactNode;
-
-/**
- * How a host draws a mark said by a word of its own, where the text
- * takes the word and takes it out — that a call must carry a parameter,
- * that a field or a part is no longer to be used: the word by where it
- * is written, whether it is said, and the mark's word as the card words
- * it. `plain` for a mark the card says in no colour of its own — it
- * strikes the name of what is no longer to be used: its word then reads
- * in none either.
- */
-export type DrawFlag = (at: readonly string[], said: boolean, word: string, plain?: true) => React.ReactNode;
-
-/**
- * How a host draws what a field can say and does not yet, at the end of
- * the field's line: the field by where it is written. Nothing where the
- * field lacks nothing the text takes there.
- */
-export type DrawMore = (at: readonly string[]) => React.ReactNode;
-
-/** What a host draws of a part's ways to sign in, where the text takes them anew. */
-export interface DrawWays {
-  /**
-   * Beside the heading, what says anew whose the ways are: the part's
-   * own list by where it is written, and whose the ways are now.
-   */
-  whose: (at: readonly string[], whose: SpecCardWaysOf) => React.ReactNode;
-  /**
-   * A chip of a way a scheme is taken out of: the way by where it is
-   * written, the scheme the chip is of by its name — none for the chip
-   * of a way that needs no scheme — and what the chip reads as.
-   */
-  chip: (at: readonly string[], scheme: string | null, reads: React.ReactNode) => React.ReactNode;
-  /**
-   * What gives a way a scheme more, after its last, or a list a way
-   * more, under its last: the way, or the list, by where it is written.
-   * Nothing where the host gives none there.
-   */
-  more: (at: readonly string[]) => React.ReactNode;
-  /**
-   * The scopes asked of a scheme, where the text takes one more and one
-   * out: the scheme's list by where it is written. Nothing where the
-   * host draws none there, and the scopes read as the card reads them.
-   */
-  scopes: (at: readonly string[]) => React.ReactNode;
-}
-
-/**
- * How a host draws a heading that is the name of an entry the text
- * takes another name for — the content type a body is written under:
- * the entry by where it is written, the name it goes by, and — for an
- * entry shown in the place of the entries beside it — what shows the
- * entry of a name once the text holds it, so the one named anew stays
- * the one shown wherever its new name stands among the others. Nothing
- * where the host names none there, and the heading reads as its words.
- */
-export type DrawName = (at: readonly string[], name: string, show?: (name: string) => void) => React.ReactNode;
-
-/**
- * What a host draws for the entries of a map the text takes one more
- * under and one out of — an operation's responses.
- */
-export interface DrawEntries {
-  /**
-   * At the end of the strip of the entries' names — under them, where
-   * they stand down the side — what writes one more: the map by where
-   * it is written, which the text may not do yet, and what shows the
-   * entry of a name once the text holds it. Nothing where the host
-   * writes none there.
-   */
-  more: (at: readonly string[], show: (name: string) => void) => React.ReactNode;
-  /**
-   * What takes an entry out: the entry by where it is written, and
-   * where the press stands — at the end of the line the entry says its
-   * key on, or in the corner of the box its value is read in.
-   */
-  out: (at: readonly string[], where: 'line' | 'corner') => React.ReactNode;
-  /**
-   * At the foot of the entries a section lists one under another — a
-   * body's content types, a response's headers — what writes another:
-   * the map by where it is written, which the text may not do yet.
-   * Nothing where the host writes none there.
-   */
-  another: (at: readonly string[]) => React.ReactNode;
-  /**
-   * At the foot of the items of a list a section lists one under
-   * another — a part's parameters — what gives the list one more: the
-   * list by where it is written, which the text may not do yet, and
-   * which of its items the section lists, where it holds others too.
-   * Nothing where the host gives none there.
-   */
-  item: (at: readonly string[], carried: string | undefined) => React.ReactNode;
-}
-
-/**
- * How a host draws a value of data the text takes anew whole — an
- * example's: the value by where it is written, the JSON it reads as,
- * and what stands in its box's corner beside the box's own marks.
- */
-export type DrawData = (at: readonly string[], json: string, corner: React.ReactNode) => React.ReactNode;
-
-/**
- * What a host draws at the foot of a schema its part writes in place,
- * where the text takes a reference to a reusable schema there: the
- * schema by where it is written. Nothing where the host writes none
- * there.
- */
-export type DrawShared = (at: readonly string[]) => React.ReactNode;
+/** The room over a section that stands under a card's name, and over any other. */
+const HEADED_GAP = 16;
+const SECTION_GAP = 10;
 
 /** Where a section says the map of the entries it lists is written, for a host that writes another at its foot. */
 function entriesAt(section: SpecCardSection): readonly string[] | undefined {
@@ -351,147 +238,6 @@ function drawsFirst(section: SpecCardSection, drawEntries: DrawEntries | undefin
 }
 
 /**
- * A name that leads to its part — the app's link, reached by the
- * keyboard too. `quiet` where it stands as a heading or at a line's
- * end: the colour of the words around it, a link's under the pointer.
- */
-export const PartLink: React.FC<{
-  outlineKey: string;
-  onReveal: Reveal;
-  quiet?: boolean;
-  children: React.ReactNode;
-}> = ({ outlineKey, onReveal, quiet = false, children }) => (
-  <Typography.Link
-    role="link"
-    tabIndex={0}
-    className={quiet ? 'oh-spec-card-quiet-link' : undefined}
-    style={{ fontSize: 'inherit', fontFamily: 'inherit' }}
-    onClick={() => onReveal(outlineKey)}
-    onKeyDown={(event) => {
-      if (event.key === 'Enter') onReveal(outlineKey);
-    }}
-    data-testid="spec-card-go"
-    data-outline-key={outlineKey}
-  >
-    {children}
-  </Typography.Link>
-);
-
-/** An operation's method in a row of links: the request tree's tint, set from the row's left edge. */
-export const MethodMark: React.FC<{ method: string }> = ({ method }) => (
-  <span
-    style={{
-      display: 'inline-block',
-      minWidth: 28,
-      marginInlineEnd: 6,
-      fontFamily: MONO,
-      fontSize: 10,
-      fontWeight: 700,
-      color: METHOD_COLORS[method] ?? 'var(--ant-color-text)',
-    }}
-  >
-    {methodTagText(method)}
-  </span>
-);
-
-/** An operation's direction in a row of links: the sidebar's glyph in the method's column, named by its title. */
-export const ActionMark: React.FC<{ action: AsyncApiOperationAction }> = ({ action }) => {
-  const t = useT();
-  const { glyph, label } = specOutlineActionMark(action, t);
-  return (
-    <span
-      title={label}
-      style={{ display: 'inline-block', minWidth: 14, marginInlineEnd: 6, fontFamily: MONO, fontWeight: 700 }}
-      data-testid="spec-card-link-action"
-    >
-      {glyph}
-    </span>
-  );
-};
-
-const TYPE_STYLE: React.CSSProperties = { fontFamily: MONO, fontSize: SPEC_SMALL, overflowWrap: 'anywhere' };
-const PLAIN_STYLE: React.CSSProperties = { overflowWrap: 'anywhere' };
-
-/** A declared type, in the letters of code; `plain` for a value the part says in words, set as the card's text. */
-const TypeText: React.FC<{
-  parts: readonly SpecCardTypePart[];
-  onReveal: Reveal;
-  drawValue?: DrawValue;
-  plain?: boolean;
-  /** Each run is a name of a list, drawn as a mark of its own. */
-  marks?: boolean;
-}> = ({ parts, onReveal, drawValue, plain = false, marks = false }) => (
-  <span style={plain ? PLAIN_STYLE : TYPE_STYLE}>
-    {parts.map((part, index) => {
-      const lead =
-        part.outlineKey !== undefined ? (
-          <PartLink outlineKey={part.outlineKey} onReveal={onReveal}>
-            {part.text}
-          </PartLink>
-        ) : part.href !== undefined ? (
-          // The address the document wrote beside the name: it opens apart from the app, as a description's link does.
-          <Typography.Link
-            href={part.href}
-            target="_blank"
-            rel="noreferrer"
-            style={{ fontSize: 'inherit', fontFamily: 'inherit' }}
-            data-testid="spec-card-web"
-          >
-            {part.text}
-          </Typography.Link>
-        ) : undefined;
-      const run =
-        part.at !== undefined && drawValue !== undefined
-          ? drawValue(part.at, part.text, lead)
-          : (lead ?? <span>{part.text}</span>);
-      return (
-        // biome-ignore lint/suspicious/noArrayIndexKey: the runs of one declared type never reorder
-        <Fragment key={index}>
-          {marks ? (
-            <span className="oh-spec-card-mark" title={part.detail} data-testid="spec-card-mark">
-              {run}
-            </span>
-          ) : (
-            run
-          )}
-        </Fragment>
-      );
-    })}
-  </span>
-);
-
-/**
- * The reusable part a card, a section or a field stands for, where the
- * document wrote a reference; drawn as the host says where the name
- * says the reference's place.
- */
-export const StandsFor: React.FC<{ part: SpecCardTypePart; onReveal: Reveal; drawValue?: DrawValue }> = ({
-  part,
-  onReveal,
-  drawValue,
-}) => {
-  const { token } = theme.useToken();
-  return (
-    <span style={{ color: token.colorTextSecondary, fontWeight: 400 }} data-testid="spec-card-ref">
-      <span style={{ color: token.colorTextTertiary }}>→ </span>
-      <TypeText parts={[part]} onReveal={onReveal} drawValue={drawValue} />
-    </span>
-  );
-};
-
-/**
- * A description as its markdown; a picture it names is a link to it. A
- * field's is set in the letters of its row.
- */
-function markdownOf(description: string, ofField = false): React.ReactNode {
-  return (
-    <MarkdownView className={ofField ? 'oh-markdown-inherit' : undefined}>
-      {demoteImagesToLinks(description)}
-    </MarkdownView>
-  );
-}
-
-/**
  * The description of an entry written in place, in the letters of what
  * holds it: as the host draws one the text takes anew, its markdown
  * otherwise.
@@ -519,190 +265,6 @@ function drawnFields(section: SpecCardSection, drawList: DrawList | undefined): 
     return ticks === null && field.listAt !== undefined && field.type.length === 0 ? [] : [{ field, ticks }];
   });
 }
-
-interface FieldRowProps extends SpecCardDraws {
-  field: SpecCardField;
-  ticks: React.ReactNode;
-  onReveal: Reveal;
-}
-
-/** What a field says beside its type, each after its keyword. */
-const FactsRun: React.FC<Pick<FieldRowProps, 'field' | 'drawValue' | 'drawList'>> = ({
-  field,
-  drawValue,
-  drawList,
-}) => (
-  <>
-    {field.facts.map((fact, index) => (
-      // biome-ignore lint/suspicious/noArrayIndexKey: the facts of one field never reorder
-      <Fragment key={index}>
-        {index > 0 && ' · '}
-        {fact.keyword !== undefined && `${fact.keyword}: `}
-        {fact.at !== undefined && drawValue !== undefined ? (
-          // A press shows a box around it: room for the box beside the words it stands between.
-          <span style={{ marginInline: 3 }}>{drawValue(fact.at, fact.text)}</span>
-        ) : (
-          ((fact.listAt !== undefined ? drawList?.(fact.listAt) : null) ?? fact.text)
-        )}
-      </Fragment>
-    ))}
-  </>
-);
-
-/** The mark of a required field: the host's where the text takes it anew, the word alone otherwise. */
-function useFieldMark({
-  field,
-  drawMark,
-  drawFlag,
-}: Pick<FieldRowProps, 'field' | 'drawMark' | 'drawFlag'>): React.ReactNode {
-  const { token } = theme.useToken();
-  const t = useT();
-  const required = t('workbench.editors.spec.preview.required');
-  if (field.requiredAt !== undefined && drawMark !== undefined) {
-    return drawMark(field.requiredAt, field.name, field.required, required);
-  }
-  if (field.requiredSaidAt !== undefined && drawFlag !== undefined) {
-    return drawFlag(field.requiredSaidAt, field.required, required);
-  }
-  return field.required ? <span style={{ color: token.colorError, fontSize: SPEC_SMALL }}>{required}</span> : null;
-}
-
-/** The tick of a field that is no longer to be used, where a host draws one: the card says it by striking the name. */
-function useFieldFlag({ field, drawFlag }: Pick<FieldRowProps, 'field' | 'drawFlag'>): React.ReactNode {
-  const t = useT();
-  if (field.deprecatedSaidAt === undefined || drawFlag === undefined) return null;
-  return drawFlag(field.deprecatedSaidAt, field.deprecated, t('workbench.editors.spec.preview.deprecated'), true);
-}
-
-function fieldDescription({ field, drawText }: Pick<FieldRowProps, 'field' | 'drawText'>): React.ReactNode {
-  const { description, descriptionAt } = field;
-  if (description === undefined) return null;
-  const drawn = markdownOf(description, true);
-  return descriptionAt !== undefined && drawText !== undefined ? drawText(descriptionAt, description, drawn) : drawn;
-}
-
-/**
- * A field a section lists by its name: one column a kind of thing it says, down the section's list. What it
- * says by sections of its own stands under its line and its description, the row's whole width.
- */
-const FieldRow: React.FC<FieldRowProps> = ({ field, ticks, onReveal, ...draws }) => {
-  const { drawValue, drawList, drawText, drawMark, drawFlag, drawMore } = draws;
-  const t = useT();
-  const mark = useFieldMark({ field, drawMark, drawFlag });
-  const flag = useFieldFlag({ field, drawFlag });
-  const description = fieldDescription({ field, drawText });
-  return (
-    <div className="oh-spec-card-prop" data-testid="spec-card-field" data-field={field.name}>
-      <b
-        className="oh-spec-card-prop-name"
-        style={field.deprecated ? STRUCK : undefined}
-        data-testid="spec-card-field-name"
-      >
-        {field.name}
-      </b>
-      {(ticks !== null || field.type.length > 0) && (
-        <span className="oh-spec-card-prop-type" data-testid="spec-card-field-type">
-          {ticks ?? <TypeText parts={field.type} onReveal={onReveal} drawValue={drawValue} />}
-        </span>
-      )}
-      {(field.ref !== undefined || field.facts.length > 0) && (
-        <span className="oh-spec-card-prop-facts">
-          {field.ref !== undefined && (
-            // The reusable part's name leads what the field says beside its type, on the type's line.
-            <span className="oh-spec-card-prop-ref" data-testid="spec-card-field-ref">
-              <StandsFor part={field.ref} onReveal={onReveal} drawValue={drawValue} />
-            </span>
-          )}
-          <FactsRun field={field} drawValue={drawValue} drawList={drawList} />
-        </span>
-      )}
-      {mark !== null && <span className="oh-spec-card-prop-mark">{mark}</span>}
-      {flag !== null && <span className="oh-spec-card-prop-flag">{flag}</span>}
-      {field.place !== undefined && (
-        <span className="oh-spec-card-prop-place" data-testid="spec-card-field-place" data-place={field.place}>
-          {placeText(field.place, t)}
-        </span>
-      )}
-      {field.at !== undefined && drawMore?.(field.at)}
-      {description !== null && (
-        <div className="oh-spec-card-prop-description" data-testid="spec-card-field-description">
-          {description}
-        </div>
-      )}
-      {field.sections !== undefined && field.sections.length > 0 && (
-        <div className="oh-spec-card-prop-under" data-testid="spec-card-field-under">
-          {field.sections.map((inner, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: a field's sections are built in one fixed order
-            <Section key={index} section={inner} onReveal={onReveal} flush {...draws} />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-};
-
-/**
- * What a part itself says under one of the document's keywords: a label,
- * then its value. The label is the word for the keyword where there is
- * one, and the keyword as the document wrote it otherwise.
- */
-const FactRow: React.FC<FieldRowProps> = ({
-  field,
-  ticks,
-  onReveal,
-  drawValue,
-  drawList,
-  drawText,
-  drawMark,
-  drawFlag,
-  drawMore,
-}) => {
-  const { token } = theme.useToken();
-  const t = useT();
-  const mark = useFieldMark({ field, drawMark, drawFlag });
-  const flag = useFieldFlag({ field, drawFlag });
-  const description = fieldDescription({ field, drawText });
-  const word = factWord(field.name, t);
-  return (
-    <div className="oh-spec-card-fact" data-testid="spec-card-field" data-field={field.name}>
-      <span
-        className={word !== null ? 'oh-spec-card-fact-label' : 'oh-spec-card-fact-label oh-spec-card-fact-keyword'}
-        style={field.deprecated ? STRUCK : undefined}
-        // A worded label says on hover the keyword the document writes.
-        title={word !== null ? field.name : undefined}
-        data-testid="spec-card-fact-label"
-      >
-        {word ?? field.name}
-      </span>
-      <span className="oh-spec-card-fact-value" data-testid="spec-card-fact-value">
-        {ticks ??
-          (field.type.length > 0 && (
-            <TypeText
-              parts={field.type}
-              onReveal={onReveal}
-              drawValue={drawValue}
-              plain
-              marks={field.marks === true}
-            />
-          ))}
-        {field.ref !== undefined && <StandsFor part={field.ref} onReveal={onReveal} drawValue={drawValue} />}
-        {field.facts.length > 0 && (
-          <span style={{ color: token.colorTextSecondary, overflowWrap: 'anywhere' }}>
-            <FactsRun field={field} drawValue={drawValue} drawList={drawList} />
-          </span>
-        )}
-        {mark}
-        {flag}
-        {field.at !== undefined && drawMore?.(field.at)}
-      </span>
-      {description !== null && (
-        <div className="oh-spec-card-fact-description" data-testid="spec-card-field-description">
-          {description}
-        </div>
-      )}
-    </div>
-  );
-};
 
 const LinkRow: React.FC<{ link: SpecCardLink; onReveal: Reveal }> = ({ link, onReveal }) => {
   const { token } = theme.useToken();
@@ -889,25 +451,23 @@ const WayRows: React.FC<{
   );
 };
 
-interface SpecCardDraws {
-  drawValue?: DrawValue;
-  drawList?: DrawList;
-  drawText?: DrawText;
-  drawMark?: DrawMark;
-  drawFlag?: DrawFlag;
-  drawMore?: DrawMore;
-  drawWays?: DrawWays;
-  drawName?: DrawName;
-  drawEntries?: DrawEntries;
-  drawData?: DrawData;
-  drawShared?: DrawShared;
-}
-
 /**
- * How a section stands as a box of its own: with a caret at its head's
- * end that folds it, or with the strip it was picked by as its head.
+ * How a section stands apart from those beside it: under its heading
+ * over a rule, with a caret at the heading's end that folds it, or in a
+ * frame of its own, with the strip it was picked by as its head.
  */
 type SectionBox = 'fold' | 'picked';
+
+/**
+ * Whether what a section holds starts with the strip of its entries'
+ * names, which stands over a rule of its own: its heading then has none.
+ */
+function leadsWithStrip(section: SpecCardSection): boolean {
+  if (section.kind !== 'parts' || section.keyed !== undefined || section.description !== undefined) return false;
+  if (section.summary !== undefined || section.note !== undefined) return false;
+  const [first] = section.sections;
+  return first?.kind === 'alternatives' && first.entries === true && first.aside !== true && first.sections.length > 0;
+}
 
 interface SectionProps extends SpecCardDraws {
   section: SpecCardSection;
@@ -1057,7 +617,8 @@ const Section: React.FC<SectionProps> = ({
   const { drawValue, drawList, drawText, drawMore, drawWays, drawName, drawEntries, drawData, drawShared } = draws;
   const { token } = theme.useToken();
   const t = useT();
-  const [folded, setFolded] = useState(false);
+  // Null until its fold is pressed: it then stands as what it says asks.
+  const [folded, setFolded] = useState<boolean | null>(null);
   const { reading, onReading } = useSpecCardReading();
   if (section.kind === 'alternatives') {
     return <Alternatives section={section} onReveal={onReveal} flush={flush} {...draws} />;
@@ -1097,7 +658,7 @@ const Section: React.FC<SectionProps> = ({
   // A schema written in place is the host's to write as a reference, at the foot of the box it is read in.
   const shared = section.kind === 'readings' && section.at !== undefined ? (drawShared?.(section.at) ?? null) : null;
   // What an entry can say and does not yet is the host's to write, beside the entry's one line.
-  const lacked = section.moreAt !== undefined ? (drawMore?.(section.moreAt) ?? null) : null;
+  const lacked = section.moreAt !== undefined ? (drawMore?.(section.moreAt, 'line') ?? null) : null;
   const whose = section.kind === 'ways' ? section.whose : undefined;
   const waysAt = section.kind === 'ways' ? section.at : undefined;
   const choice = waysAt !== undefined && whose !== undefined ? (drawWays?.whose(waysAt, whose) ?? null) : null;
@@ -1120,11 +681,21 @@ const Section: React.FC<SectionProps> = ({
   if (section.kind === 'fields' && heading === null && section.of.length === 0 && fields.length === 0) return null;
   // A note that says the section is defined by its reference is about that name: the name stands at its end.
   const said = section.note === 'definedByReference' && section.ref !== undefined;
-  // A box stands under a head: a section with no heading is none.
+  // A section stands apart under a head: one with no heading does not.
   const boxed = box !== undefined && heading !== null;
   const folds = boxed && box === 'fold';
-  const open = !(folds && folded);
+  // Ways the part takes from the document start folded, where the head's own line says whose they are.
+  const startsFolded = whose === 'document' && choice !== null;
+  const open = !(folds && (folded ?? startsFolded));
   const Caret = open ? CaretDownOutlined : CaretRightOutlined;
+  /** What a field says by sections of its own, for its row to stand in its fold. */
+  const underOf = (field: SpecCardField): React.ReactNode =>
+    field.sections !== undefined && field.sections.length > 0
+      ? field.sections.map((inner, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a field's sections are built in one fixed order
+          <Section key={index} section={inner} onReveal={onReveal} flush {...draws} />
+        ))
+      : null;
   // What a box or a strip holds starts at its own edge; what stands under a plain heading is set in from it.
   const set =
     boxed || strip !== undefined || entry ? 'oh-spec-card-under oh-spec-card-under-flush' : 'oh-spec-card-under';
@@ -1215,6 +786,7 @@ const Section: React.FC<SectionProps> = ({
               field={drawn.field}
               ticks={drawn.ticks}
               onReveal={onReveal}
+              under={underOf(drawn.field)}
               {...draws}
             />
           ))}
@@ -1300,9 +872,10 @@ const Section: React.FC<SectionProps> = ({
   );
   return (
     <section
-      className={boxed ? 'oh-spec-card-box' : undefined}
-      style={{ marginTop: flush ? 0 : 10 }}
+      className={!boxed ? undefined : folds ? 'oh-spec-card-headed' : 'oh-spec-card-box'}
+      style={{ marginTop: flush ? 0 : folds ? HEADED_GAP : SECTION_GAP }}
       data-folded={folds ? !open : undefined}
+      data-strip-led={folds && leadsWithStrip(section) ? true : undefined}
     >
       {heading !== null && !listed && (
         <div
@@ -1366,8 +939,8 @@ const Section: React.FC<SectionProps> = ({
         </div>
       )}
       {boxed ? (
-        // A folded box keeps what it holds, out of sight: what was picked in it is shown again once it opens.
-        <div className="oh-spec-card-box-body" hidden={!open}>
+        // A folded section keeps what it holds, out of sight: what was picked in it is shown again once it opens.
+        <div className={folds ? 'oh-spec-card-headed-body' : 'oh-spec-card-box-body'} hidden={!open}>
           {body}
         </div>
       ) : (
