@@ -8,6 +8,10 @@
  *   D2  A delete made offline, the editor made a reader meanwhile: back
  *       online the request is in the sidebar again, the page says what
  *       was not accepted, and Show opens the delete kept on this device.
+ *   D2b The same with no wire to the server at all, the tab reloaded
+ *       while offline: the delete waits in the tab's queue, back online
+ *       it is kept as a row of its own, and an editor again, Apply again
+ *       has the server let the request go.
  *   N1  An editor online makes a request, and the server holds it.
  *   N2  A request made offline, the editor made a reader meanwhile: back
  *       online it is off the sidebar and kept on this device.
@@ -73,7 +77,7 @@ let server: ServedServer;
 let page: Page;
 let workspaceId: string;
 let memberId: string;
-const saved = { sentDelete: '', heldDelete: '', stays: '' };
+const saved = { sentDelete: '', heldDelete: '', queuedDelete: '', stays: '' };
 let madeOnline: string;
 
 const sidebarRequest = (uid: string): Locator => page.locator(`[data-item-id="request-${uid}"]`);
@@ -203,6 +207,7 @@ test.beforeAll(async ({ browser }) => {
   server = await startServedServer({ port: SERVER_PORT, label: 'refused-roads' });
   saved.sentDelete = await saveAtServer('refused roads: deleted online');
   saved.heldDelete = await saveAtServer('refused roads: deleted offline');
+  saved.queuedDelete = await saveAtServer('refused roads: deleted in the queue');
   saved.stays = await saveAtServer('refused roads: stays');
   const listed = (await server.callTool('workspaces_list', {})) as { workspaces: Array<{ id: string }> };
   expect(listed.workspaces[0]).toBeTruthy();
@@ -267,6 +272,47 @@ test('D2 — a delete made offline, made a reader meanwhile: back online the req
   await expect(kept.getByTestId('not-accepted-open')).toHaveCount(0);
   await expect(kept.getByTestId('not-accepted-copy')).toHaveCount(0);
   await expect(kept.getByTestId('not-accepted-apply-again')).toHaveCount(0);
+});
+
+test('D2b — the same with no wire to the server, the tab reloaded while offline: the delete waits in the tab, back online it is kept as a row of its own, and an editor again applies it again', async () => {
+  await grant('editor');
+  await expect(page.getByTestId('sidebar-create-request')).toBeVisible({ timeout: 15_000 });
+
+  await reloadOffline(page);
+  await showRequestsView(page);
+  await deleteRequest(saved.queuedDelete);
+
+  // The delete and its parent's slot, both under the workspace's scope.
+  await expect.poll(() => unsentInTab(page)).toEqual([workspaceId, workspaceId]);
+  expect(await heldAtTheServer(saved.queuedDelete)).toBe(true);
+  await grant('viewer');
+
+  await comeBackOnline();
+
+  await expect(toldToast()).toBeVisible({ timeout: 15_000 });
+  await expect(sidebarRequest(saved.queuedDelete)).toBeVisible();
+  expect(await heldAtTheServer(saved.queuedDelete)).toBe(true);
+  await expect.poll(() => unsentInTab(page), { timeout: 10_000 }).toEqual([]);
+
+  await page.waitForTimeout(TELLING_SETTLES_MS);
+  await toldShow().click();
+  await expect(toldToast()).toHaveCount(0);
+  const kept = keptRequest(saved.queuedDelete);
+  await expect(kept.getByTestId('not-accepted-chip')).toHaveText('Deleted');
+  await expect(kept.getByTestId('not-accepted-discard')).toBeVisible();
+  await expect(kept.getByTestId('not-accepted-open')).toHaveCount(0);
+  await expect(kept.getByTestId('not-accepted-copy')).toHaveCount(0);
+  await expect(kept.getByTestId('not-accepted-apply-again')).toHaveCount(0);
+
+  await grant('editor');
+  await expect(kept.getByTestId('not-accepted-apply-again')).toBeVisible({ timeout: 15_000 });
+  await kept.getByTestId('not-accepted-apply-again').click();
+
+  await expect(kept).toHaveCount(0);
+  await expect(sidebarRequest(saved.queuedDelete)).toHaveCount(0);
+  await expect.poll(() => heldAtTheServer(saved.queuedDelete), { timeout: 10_000 }).toBe(false);
+  await page.waitForTimeout(TELLING_SETTLES_MS);
+  await expect(toasts().filter({ hasText: /not accepted/ })).toHaveCount(0);
 });
 
 test('N1 — an editor online makes a request, and the server holds it', async () => {
