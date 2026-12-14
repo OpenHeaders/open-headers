@@ -134,9 +134,19 @@ describe('what a plain value can be written as', () => {
 
   it('is a text with no members for a keyword of no set', () => {
     expect(kindAt(NOTE_TOPICS, 'servers', 'production', 'protocolVersion')).toEqual(TEXT);
-    expect(kindAt(NOTE_TOPICS, 'servers', 'production', 'host')).toEqual(TEXT);
     expect(kindAt(NOTE_TOPICS, 'operations', 'onNoteEvent', 'summary')).toEqual(TEXT);
     expect(kindAt(NOTE_TOPICS, 'info', 'title')).toEqual(TEXT);
+  });
+
+  it('is a text that is an address where a part is reached: a server’s host and pathname, a channel’s address', () => {
+    const ADDRESS = { kind: 'text', address: true };
+    expect(kindAt(NOTE_TOPICS, 'servers', 'production', 'host')).toEqual(ADDRESS);
+    expect(kindAt(NOTE_TOPICS, 'servers', 'production', 'pathname')).toEqual(ADDRESS);
+    expect(kindAt(NOTE_TOPICS, 'components', 'servers', 'local', 'host')).toEqual(ADDRESS);
+    expect(kindAt(NOTE_TOPICS, 'channels', 'noteEvents', 'address')).toEqual(ADDRESS);
+    // A server's own title is no address, nor is a channel's.
+    expect(kindAt(NOTE_TOPICS, 'servers', 'production', 'title')).toEqual(TEXT);
+    expect(kindAt(NOTE_TOPICS, 'channels', 'noteEvents', 'title')).toEqual(TEXT);
   });
 
   it('is a set under its keyword in a part of its kind alone', () => {

@@ -249,6 +249,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.untagged': 'Без тега',
   'workbench.editors.spec.visual.info': 'Сведения',
   'workbench.editors.spec.visual.server': 'Сервер {n}',
+  'workbench.editors.spec.visual.reply': 'Запрос/Ответ',
   'workbench.editors.spec.visual.more.kinds': 'Другие виды',
   'workbench.editors.spec.visual.more.kindsNote': 'нет в этом тексте',
   'workbench.editors.spec.visual.more.fields': 'Другие поля',

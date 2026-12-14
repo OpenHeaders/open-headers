@@ -210,6 +210,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.untagged': '无标签',
   'workbench.editors.spec.visual.info': '信息',
   'workbench.editors.spec.visual.server': '服务器 {n}',
+  'workbench.editors.spec.visual.reply': '请求/回复',
   'workbench.editors.spec.visual.more.kinds': '更多种类',
   'workbench.editors.spec.visual.more.kindsNote': '不在此文本中',
   'workbench.editors.spec.visual.more.fields': '更多字段',

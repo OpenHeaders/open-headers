@@ -3,11 +3,12 @@
  * reader (`asyncapi-reading`): its servers, channels and operations,
  * then its reusable parts, a group for each kind the text holds.
  *
- * A row reads only what it shows folded: a server its host and
- * protocol, a channel its address and the operations on it, an
- * operation its direction, its channel's address and the messages it
- * lists, any other part the type it says. A part's card is read when
- * its row is opened, not here.
+ * A row reads only what it shows folded. A server, a channel and an
+ * operation are their name and where they are reached, no more: a
+ * server its host and its protocol, a channel its address, an operation
+ * its direction, its channel's address and that it says a reply. Any
+ * other part its summary and the type it says. A part's card is read
+ * when its row is opened, not here.
  *
  * A section and a group say what an Add at their head writes
  * (`asyncapi-insert`); a section or a kind of reusable part the text
@@ -17,11 +18,10 @@
 import type { SpecFormat } from '@openheaders/core/types';
 import { asyncApiHeadFacts } from './asyncapi-card';
 import { type AsyncApiTopSection, asyncApiComponentInsert, asyncApiSectionInsert } from './asyncapi-insert';
-import { actionOf, operationLink, operationsOn } from './asyncapi-links';
+import { actionOf } from './asyncapi-links';
 import { ASYNCAPI_COMPONENT_KINDS, type AsyncApiComponentKind, asyncApiComponentGroupKey } from './asyncapi-part-keys';
 import type { AsyncApiFollowed, AsyncApiPart, AsyncApiReading } from './asyncapi-reading';
-import type { SpecCardLink } from './spec-card-shapes';
-import { list, own, refOf, text } from './spec-doc-values';
+import { own, text } from './spec-doc-values';
 import type { SpecInsertTarget } from './spec-outline-insert';
 import type { SpecPageBody, SpecPageGroup, SpecPageLack, SpecPageRow, SpecPageSection } from './spec-page-shapes';
 import { namePart } from './spec-reading-card';
@@ -35,39 +35,31 @@ const serverFacts: RowFacts = (_reading, _part, { value }) => {
   const protocol = text(own(value, 'protocol'));
   return {
     ...(host !== undefined ? { place: `${host}${text(own(value, 'pathname')) ?? ''}` } : {}),
-    ...(protocol !== undefined ? { chip: protocol.toUpperCase() } : {}),
+    ...(protocol !== undefined ? { protocol } : {}),
   };
 };
 
-const channelFacts: RowFacts = (reading, part, { value }) => {
+const channelFacts: RowFacts = (_reading, _part, { value }) => {
   const address = text(own(value, 'address'));
-  return {
-    ...(address !== undefined ? { place: address } : {}),
-    relations: operationsOn(reading, part).map((operation) => operationLink(reading, operation, undefined)),
-  };
+  return address !== undefined ? { place: address } : {};
 };
 
 const operationFacts: RowFacts = (reading, _part, { value, path }) => {
   const action = actionOf(value);
   const channel = reading.follow(own(value, 'channel'), [...path, 'channel']);
   const address = text(own(channel.value, 'address'));
-  const messages = list(own(value, 'messages')).flatMap((entry): SpecCardLink[] => {
-    const ref = refOf(entry);
-    if (ref === undefined) return [];
-    const { text: label, outlineKey, external } = namePart(reading, ref);
-    return [{ label, ...(outlineKey !== undefined ? { outlineKey } : {}), ...(external === true ? { external } : {}) }];
-  });
   return {
     ...(action !== undefined ? { action } : {}),
+    ...(own(value, 'reply') !== undefined ? { reply: true } : {}),
     ...(address !== undefined ? { place: address } : {}),
-    relations: messages,
   };
 };
 
-/** A part with no row reading of its own: a type it says is its mark. */
+/** A part with no row reading of its own: its summary, and a type it says is its mark. */
 const plainFacts: RowFacts = (_reading, _part, { value }) => {
+  const summary = text(own(value, 'summary'));
   const type = text(own(value, 'type'));
-  return type !== undefined ? { chip: type } : {};
+  return { ...(summary !== undefined ? { summary } : {}), ...(type !== undefined ? { chip: type } : {}) };
 };
 
 const ROW_FACTS: Partial<Record<AsyncApiComponentKind, RowFacts>> = {
@@ -78,7 +70,6 @@ const ROW_FACTS: Partial<Record<AsyncApiComponentKind, RowFacts>> = {
 
 function rowOf(reading: AsyncApiReading, part: AsyncApiPart): SpecPageRow {
   const read = reading.read(part);
-  const summary = text(own(read.value, 'summary'));
   return {
     outlineKey: part.outlineKey,
     name: part.name,
@@ -86,7 +77,6 @@ function rowOf(reading: AsyncApiReading, part: AsyncApiPart): SpecPageRow {
     renames: true,
     relations: [],
     ...(read.ref !== undefined ? { ref: namePart(reading, read.ref) } : {}),
-    ...(summary !== undefined ? { summary } : {}),
     ...(ROW_FACTS[part.kind] ?? plainFacts)(reading, part, read),
   };
 }

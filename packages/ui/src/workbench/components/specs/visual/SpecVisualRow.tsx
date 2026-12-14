@@ -1,9 +1,10 @@
 /**
  * SpecVisualRow — one part of a spec's page, a box of its own. Folded
- * it is one line: an operation's method or its direction, the part's
- * name — struck where the document says the part is no longer to be
- * used — where it is reached, its summary, then the parts it names and
- * its mark. An
+ * it is one line: an operation's method, or its direction and that it
+ * says a reply (`SpecVisualMarks`), the part's name — struck where the
+ * document says the part is no longer to be used — a server's protocol
+ * after it, where it is reached, its summary, then the parts it names
+ * and its mark. An
  * open row has no mark of being open: its body under its line says so.
  * Open, its body is the
  * part's card, read when the row opens and drawn as the Spec Preview
@@ -24,8 +25,8 @@
  * the line leads with that — an operation's path, in the name's letters
  * — and the part's name ends the line; the tag it stands under is left
  * off its end. A path on the line reads as the address it is
- * (`SpecCardTemplated`): where it leads the line, and where it is the
- * part's name. A part listed under several tags has one row that is its
+ * (`SpecCardTemplated`): where it leads the line, where it is the
+ * part's name, and in the box of where a part is reached. A part listed under several tags has one row that is its
  * own: the others are listings of it, which the page does not look for
  * by the part's key.
  *
@@ -89,12 +90,12 @@ import {
   STRUCK,
   StandsFor,
 } from '../../panels/spec-preview/SpecCardView';
-import { specOutlineActionMark } from '../../sidebar/spec-outline-rows';
 import type { SpecCardSource } from '../spec-card';
 import { buildSpecRowCard, type SpecPageRow } from '../spec-page';
 import { type SpecPartField, specPartFields } from '../spec-part-fields';
 import { specPartUsers } from '../spec-part-users';
 import SpecVisualFields from './SpecVisualFields';
+import { DirectionMark, ProtocolMark, ReplyMark } from './SpecVisualMarks';
 import SpecVisualName from './SpecVisualName';
 import SpecVisualRowTools from './SpecVisualRowTools';
 import './spec-visual.css';
@@ -125,6 +126,8 @@ const PLACED_PRESS_STYLE: React.CSSProperties = {
   gridTemplateColumns: 'auto minmax(0, auto) minmax(0, 1fr)',
 };
 const LEAD_STYLE: React.CSSProperties = { display: 'flex', alignItems: 'baseline', gap: 8 };
+// A name with the mark that stands after it: one cell of the line, the name wrapping inside it.
+const NAMED_STYLE: React.CSSProperties = { display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 };
 // The box takes the room it needs of what the name left; the summary takes the rest.
 const FACTS_STYLE: React.CSSProperties = {
   display: 'grid',
@@ -231,11 +234,16 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
     () => (open && onField !== null ? specPartFields(source, row.outlineKey) : NO_FIELDS),
     [open, onField, source, row.outlineKey],
   );
-  const action = row.action !== undefined ? specOutlineActionMark(row.action, t) : null;
+  const protocol = row.protocol !== undefined ? <ProtocolMark protocol={row.protocol} /> : null;
   // In a list by tags where the part is written leads its line, and the tag over it is not said again.
   const placed = tagged && row.under !== row.name ? row.under : undefined;
   // A part named by where it is written — an operation that says no summary — is named by an address.
   const name = row.under === row.name ? <SpecCardTemplated text={row.name} /> : row.name;
+  const named = (
+    <b style={{ overflowWrap: 'anywhere', ...(row.deprecated === true ? STRUCK : {}) }} data-testid="spec-visual-row-name">
+      {name}
+    </b>
+  );
   const relations = tag !== null ? row.relations.filter((relation) => relation.label !== tag) : row.relations;
   const Caret = open ? CaretDownOutlined : CaretRightOutlined;
   const lead = (
@@ -246,20 +254,8 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
           <MethodMark method={row.method} />
         </span>
       )}
-      {action !== null && (
-        <span
-          style={{
-            fontFamily: MONO,
-            fontSize: 10,
-            fontWeight: 700,
-            textTransform: 'uppercase',
-            whiteSpace: 'nowrap',
-          }}
-          data-testid="spec-visual-row-action"
-        >
-          {`${action.glyph} ${action.label}`}
-        </span>
-      )}
+      {row.action !== undefined && <DirectionMark action={row.action} />}
+      {row.reply === true && <ReplyMark />}
     </>
   );
   const facts = (
@@ -277,7 +273,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
           title={row.place}
           data-testid="spec-visual-row-place"
         >
-          {row.place}
+          <SpecCardTemplated text={row.place} />
         </span>
       )}
       {row.summary !== undefined && (
@@ -314,6 +310,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
               {lead}
             </button>
             <SpecVisualName name={row.name} taken={naming} onName={(name) => onName(row.outlineKey, name)} />
+            {protocol}
             <span style={{ ...FACTS_STYLE, flex: 1 }}>{facts}</span>
           </>
         ) : placed !== undefined ? (
@@ -344,12 +341,14 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
             data-testid="spec-visual-row-press"
           >
             <span style={LEAD_STYLE}>{lead}</span>
-            <b
-              style={{ overflowWrap: 'anywhere', ...(row.deprecated === true ? STRUCK : {}) }}
-              data-testid="spec-visual-row-name"
-            >
-              {name}
-            </b>
+            {protocol === null ? (
+              named
+            ) : (
+              <span style={NAMED_STYLE}>
+                {named}
+                {protocol}
+              </span>
+            )}
             <span style={FACTS_STYLE}>{facts}</span>
           </button>
         )}

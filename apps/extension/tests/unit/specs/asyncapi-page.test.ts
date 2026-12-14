@@ -187,7 +187,7 @@ describe('a row of an AsyncAPI page', () => {
       name: 'production',
       renames: true,
       place: '{region}.mqtt.openheaders.io:8883/v2',
-      chip: 'MQTTS',
+      protocol: 'mqtts',
       relations: [],
     });
   });
@@ -198,37 +198,44 @@ describe('a row of an AsyncAPI page', () => {
       name: 'development',
       renames: true,
       place: 'localhost:1883',
-      chip: 'MQTT',
+      protocol: 'mqtt',
       ref: { text: 'local', outlineKey: 'component:servers:local' },
       relations: [],
     });
   });
 
-  it('says a channel’s address and the operations on it, each under its direction', () => {
+  it('says a channel’s address, and no operation on it', () => {
     expect(rowOf('channel:noteEvents')).toEqual({
       outlineKey: 'channel:noteEvents',
       name: 'noteEvents',
       renames: true,
       place: 'notes/{noteId}/events',
-      relations: [{ label: 'onNoteEvent', outlineKey: 'asyncOperation:onNoteEvent', action: 'receive' }],
+      relations: [],
     });
-    // A reply's channel is no operation on it.
-    expect(rowOf('channel:noteReplies').relations).toEqual([]);
   });
 
-  it('says an operation’s direction, its channel’s address, its summary and the messages it lists', () => {
+  it('says an operation’s direction and its channel’s address, and neither its summary nor a message it lists', () => {
     expect(rowOf('asyncOperation:onNoteEvent')).toEqual({
       outlineKey: 'asyncOperation:onNoteEvent',
       name: 'onNoteEvent',
       renames: true,
       action: 'receive',
       place: 'notes/{noteId}/events',
-      summary: 'A note changed',
       relations: [],
     });
-    expect(rowOf('asyncOperation:sendCreateNote').relations).toEqual([
-      { label: 'createNote', outlineKey: 'channel:noteCommands:message:createNote' },
-    ]);
+  });
+
+  it('says that an operation says a reply, of the one that does alone', () => {
+    expect(rowOf('asyncOperation:sendCreateNote')).toEqual({
+      outlineKey: 'asyncOperation:sendCreateNote',
+      name: 'sendCreateNote',
+      renames: true,
+      action: 'send',
+      reply: true,
+      place: 'notes/commands',
+      relations: [],
+    });
+    expect(rowOf('asyncOperation:onNoteEvent').reply).toBeUndefined();
   });
 
   it('marks any other part with the type it says, and with nothing where it says none', () => {
@@ -240,6 +247,23 @@ describe('a row of an AsyncAPI page', () => {
       renames: true,
       relations: [],
     });
+  });
+
+  it('says the summary of a part that is no server, channel or operation, and of none of those three', () => {
+    const summed = NOTE_TOPICS.replace(
+      '      title: Note event\n',
+      '      title: Note event\n      summary: One change\n',
+    )
+      .replace('    address: notes/commands\n', '    address: notes/commands\n    summary: What a client asks\n')
+      .replace('    protocol: mqtts\n', '    protocol: mqtts\n    summary: The broker clients use\n');
+    const rows = pageOf(summed)?.sections.flatMap((section) => [
+      ...section.rows,
+      ...section.groups.flatMap((group) => group.rows),
+    ]);
+    const summaryOf = (outlineKey: string) => rows?.find((row) => row.outlineKey === outlineKey)?.summary;
+    expect(summaryOf('message:NoteEvent')).toBe('One change');
+    expect(summaryOf('channel:noteCommands')).toBeUndefined();
+    expect(summaryOf('server:production')).toBeUndefined();
   });
 });
 

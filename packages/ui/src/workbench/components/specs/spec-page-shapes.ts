@@ -32,6 +32,10 @@ export interface SpecPageRow {
   method?: string;
   /** An operation's direction, where it has one in place of a method. */
   action?: AsyncApiOperationAction;
+  /** The operation says what answers it: a request and its reply. */
+  reply?: true;
+  /** A server's protocol, as the document wrote it: its row says it after its name. */
+  protocol?: string;
   /** The document says the part is no longer to be used. */
   deprecated?: true;
   /** Where the part is reached, as the document wrote it: an address, a host. */

@@ -233,6 +233,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.untagged': 'Ohne Tag',
   'workbench.editors.spec.visual.info': 'Info',
   'workbench.editors.spec.visual.server': 'Server {n}',
+  'workbench.editors.spec.visual.reply': 'Anfrage/Antwort',
   'workbench.editors.spec.visual.more.kinds': 'Weitere Arten',
   'workbench.editors.spec.visual.more.kindsNote': 'nicht in diesem Text',
   'workbench.editors.spec.visual.more.fields': 'Weitere Felder',

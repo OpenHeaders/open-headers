@@ -369,39 +369,87 @@ describe('SpecVisualPage', () => {
     expect(screen.getAllByTestId('spec-visual-row')).toHaveLength(16);
   });
 
-  it('says on a folded row what its part is: direction, name, where it is reached, summary, what it names', () => {
+  it('says on a folded row what its part is: direction, name and where it is reached, and no more', () => {
     sayOutline();
     renderFace();
     const operation = within(rowOf('asyncOperation:onNoteEvent'));
-    expect(operation.getByTestId('spec-visual-row-action').textContent).toBe('↓ Receive');
+    const direction = operation.getByTestId('spec-visual-row-action');
+    expect([direction.textContent, direction.getAttribute('data-action')]).toEqual(['Receive', 'receive']);
     expect(operation.getByTestId('spec-visual-row-name').textContent).toBe('onNoteEvent');
-    expect(operation.getByTestId('spec-visual-row-place').textContent).toBe('notes/{noteId}/events');
-    expect(operation.getByTestId('spec-visual-row-summary').textContent).toBe('A note changed');
-    const channel = within(rowOf('channel:noteEvents'));
-    expect(channel.getAllByTestId('spec-visual-row-relation').map((relation) => relation.textContent)).toEqual([
-      '↓onNoteEvent',
-    ]);
-    expect(within(rowOf('server:production')).getByTestId('spec-visual-row-chip').textContent).toBe('MQTTS');
+    const place = operation.getByTestId('spec-visual-row-place');
+    expect(place.textContent).toBe('notes/{noteId}/events');
+    // A name in braces is no part of the address itself: it reads quiet in the box.
+    expect(within(place).getByTestId('spec-card-template-name').textContent).toBe('{noteId}');
+    // Its summary and the messages it lists are its open row's to say; so are a channel's operations.
+    expect(operation.queryByTestId('spec-visual-row-summary')).toBeNull();
+    expect(operation.queryByTestId('spec-visual-row-relation')).toBeNull();
+    expect(within(rowOf('channel:noteEvents')).queryByTestId('spec-visual-row-relation')).toBeNull();
+    // An operation that says a reply says so beside its direction, and no other does.
+    const sends = within(rowOf('asyncOperation:sendCreateNote'));
+    expect(sends.getByTestId('spec-visual-row-action').textContent).toBe('Send');
+    expect(sends.getByTestId('spec-visual-row-reply').textContent).toBe('Request/Reply');
+    expect(sends.getByTestId('spec-visual-row-action').nextElementSibling).toBe(
+      sends.getByTestId('spec-visual-row-reply'),
+    );
+    expect(operation.queryByTestId('spec-visual-row-reply')).toBeNull();
     expect(within(rowOf('server:development')).getByTestId('spec-card-ref').textContent).toBe('→ local');
   });
 
-  it('gives the name its room on a row’s line before its box and its summary, each one line cut short', () => {
+  it('says a server’s protocol after its name, in the colour of the requests that speak it', () => {
     sayOutline();
+    renderFace();
+    const server = within(rowOf('server:production'));
+    const protocol = server.getByTestId('spec-visual-row-protocol');
+    // As the text writes it: the mark's own rules set it in capitals.
+    expect(protocol.textContent).toBe('mqtts');
+    expect(server.getByTestId('spec-visual-row-name').nextElementSibling).toBe(protocol);
+    expect(server.getByTestId('spec-visual-row-press').contains(protocol)).toBe(true);
+    expect(protocol.getAttribute('style')).toContain('--oh-method-mqtt');
+    expect(server.queryByTestId('spec-visual-row-chip')).toBeNull();
+    // A part that is no server has none, and keeps the mark of the type it says at its line's end.
+    expect(within(rowOf('channel:noteEvents')).queryByTestId('spec-visual-row-protocol')).toBeNull();
+    expect(within(rowOf('schema:Note')).getByTestId('spec-visual-row-chip').textContent).toBe('object');
+  });
+
+  it('leaves a protocol the app sends no request of in the line’s quiet words, and gives WebSocket its own', () => {
+    sayOutline(NOTE_TOPICS.replace('    protocol: mqtts\n', '    protocol: kafka\n'));
+    renderFace();
+    const protocolOf = (outlineKey: string) => within(rowOf(outlineKey)).getByTestId('spec-visual-row-protocol');
+    expect(protocolOf('server:production').textContent).toBe('kafka');
+    expect(protocolOf('server:production').getAttribute('style') ?? '').not.toContain('--oh-method');
+    act(() => sayOutline(NOTE_TOPICS.replace('    protocol: mqtts\n', '    protocol: wss\n')));
+    expect(protocolOf('server:production').getAttribute('style')).toContain('--oh-method-ws');
+  });
+
+  it('gives the name its room on a row’s line before its box and its summary, each one line cut short', () => {
+    sayOutline(
+      NOTE_TOPICS.replace('      title: Note event\n', '      title: Note event\n      summary: One change\n'),
+    );
     renderFace();
     const operation = within(rowOf('asyncOperation:onNoteEvent'));
     const press = operation.getByTestId('spec-visual-row-press');
     const name = operation.getByTestId('spec-visual-row-name');
     const place = operation.getByTestId('spec-visual-row-place');
-    const summary = operation.getByTestId('spec-visual-row-summary');
     // Three tracks: the lead and the name as wide as they are, the facts in what is left.
     expect(press.style.gridTemplateColumns).toBe('auto auto minmax(0, 1fr)');
     expect(Array.from(press.children).indexOf(name)).toBe(1);
     expect(press.children).toHaveLength(3);
     const facts = press.children[2] as HTMLElement;
-    expect(facts.contains(place) && facts.contains(summary)).toBe(true);
-    // Of what the name left, the box takes its room before the summary.
+    // Of what the name left, the box takes its room before a summary.
     expect(facts.style.gridTemplateColumns).toBe('minmax(0, auto) minmax(0, 1fr)');
-    expect(Array.from(facts.children)).toEqual([place, summary]);
+    expect(Array.from(facts.children)).toEqual([place]);
+    const message = within(rowOf('message:NoteEvent'));
+    const summary = message.getByTestId('spec-visual-row-summary');
+    expect(summary.textContent).toBe('One change');
+    expect(Array.from(message.getByTestId('spec-visual-row-press').children[2].children)).toEqual([summary]);
+    // A server's name and its protocol are one track: the tracks stay three.
+    const server = within(rowOf('server:production'));
+    const named = server.getByTestId('spec-visual-row-press').children[1];
+    expect(server.getByTestId('spec-visual-row-press').children).toHaveLength(3);
+    expect(Array.from(named.children)).toEqual([
+      server.getByTestId('spec-visual-row-name'),
+      server.getByTestId('spec-visual-row-protocol'),
+    ]);
     for (const cut of [place, summary]) {
       expect([cut.style.whiteSpace, cut.style.textOverflow, cut.style.overflow]).toEqual([
         'nowrap',
@@ -476,8 +524,10 @@ describe('SpecVisualPage', () => {
   it('leads to a part named on a row, and in an open row’s card, without the row’s own press', () => {
     sayOutline();
     const onReveal = renderFace();
-    fireEvent.click(within(rowOf('channel:noteEvents')).getByText('onNoteEvent'));
-    expect(onReveal.mock.calls).toEqual([['asyncOperation:onNoteEvent']]);
+    // The part a row stands for is named at its line's end.
+    fireEvent.click(within(rowOf('server:development')).getByText('local'));
+    expect(onReveal.mock.calls).toEqual([['component:servers:local']]);
+    expect(openRows()).toEqual([]);
 
     sayCaret('operations', 'asyncOperation:sendCreateNote');
     const body = within(rowOf('asyncOperation:sendCreateNote')).getByTestId('spec-visual-row-body');
@@ -638,17 +688,15 @@ describe('how the page lays a part out', () => {
     expect(field('id').firstElementChild?.textContent).toBe('id');
   });
 
-  it('marks an open row by its body alone, and draws a heading and a line’s end names in the colour of their words', () => {
+  it('marks an open row by its body alone, and draws a heading that leads to its part in the colour of its words', () => {
     renderOpen('channels', 'channel:noteEvents');
     const open = rowOf('channel:noteEvents');
     const folded = rowOf('channel:noteCommands');
     expect(within(open).queryByTestId('spec-visual-row-body')).not.toBeNull();
     expect(within(folded).queryByTestId('spec-visual-row-body')).toBeNull();
     expect(open.getAttribute('style')).toBe(folded.getAttribute('style'));
-    // A name at the line's end, and a heading that leads to its part, are links in their words' colour.
+    // A heading that leads to its part is a link in its words' colour.
     const quiet = (link: Element | null | undefined) => link?.classList.contains('oh-spec-card-quiet-link');
-    const relation = within(open).getAllByTestId('spec-visual-row-relation')[0];
-    expect(quiet(within(relation).getByTestId('spec-card-go'))).toBe(true);
     const heading = within(open)
       .getAllByTestId('spec-card-heading')
       .find((el) => el.textContent === 'Operations');
@@ -1424,7 +1472,7 @@ describe('what a row’s line draws as its mark and its box', () => {
   const SERVER = 'server:production';
   const HOST = '{region}.mqtt.openheaders.io:8883';
   const field = () => screen.getByTestId('spec-visual-value-input') as HTMLInputElement;
-  const line = (outlineKey: string, part: 'place' | 'chip') =>
+  const line = (outlineKey: string, part: 'place' | 'protocol' | 'chip') =>
     within(rowOf(outlineKey)).queryByTestId(`spec-visual-row-${part}`)?.textContent ?? null;
 
   function renderOpen(text: string, ...chain: string[]) {
@@ -1438,9 +1486,9 @@ describe('what a row’s line draws as its mark and its box', () => {
   it('leads the open row’s fields, each value under its own keyword and as the text writes it', () => {
     renderOpen(NOTE_TOPICS, 'servers', SERVER);
     expect(fieldsOf(SERVER).slice(0, 4)).toEqual([`Host${HOST}`, 'Path/v2', 'Protocolmqtts', 'Protocol version5.0']);
-    // The line reads them as it did: the host with its pathname in the box, the protocol in capitals.
+    // The line reads them as it did: the host with its pathname in the box, the protocol as its mark.
     expect(line(SERVER, 'place')).toBe(`${HOST}/v2`);
-    expect(line(SERVER, 'chip')).toBe('MQTTS');
+    expect(line(SERVER, 'protocol')).toBe('mqtts');
   });
 
   it('leaves the line one press: its box and its mark are no value, open or folded', () => {
@@ -1449,7 +1497,7 @@ describe('what a row’s line draws as its mark and its box', () => {
     const place = row.getByTestId('spec-visual-row-place');
     expect(row.getByTestId('spec-visual-row-press').contains(place)).toBe(true);
     expect(place.querySelector('button, input')).toBeNull();
-    expect(row.getByTestId('spec-visual-row-chip').querySelector('button, input')).toBeNull();
+    expect(row.getByTestId('spec-visual-row-protocol').querySelector('button, input')).toBeNull();
     // A press on the box is the line's: the row folds, and a folded row holds no value.
     fireEvent.click(place);
     expect(openRows()).toEqual([]);
@@ -1485,7 +1533,7 @@ describe('what a row’s line draws as its mark and its box', () => {
     expect(openRows()).toEqual([SERVER]);
     expect(fieldsOf(SERVER).slice(0, 3)).toEqual([`Host${HOST}`, 'Path/v3', 'Protocolwss']);
     expect(line(SERVER, 'place')).toBe(`${HOST}/v3`);
-    expect(line(SERVER, 'chip')).toBe('WSS');
+    expect(line(SERVER, 'protocol')).toBe('wss');
   });
 
   it('lists one value for a server that says no pathname, and the pathname once the text says it', () => {
@@ -1789,7 +1837,7 @@ describe('a value of a kind', () => {
     expect(within(fieldOf(OPERATION, 'action')).queryByTestId('spec-visual-value')).toBeNull();
     expect(rowValues().map((value) => value.textContent)).toEqual(['A note changed']);
     // The line's lead reads the direction as it did, and is the row's press.
-    expect(within(rowOf(OPERATION)).getByTestId('spec-visual-row-action').textContent).toBe('↓ Receive');
+    expect(within(rowOf(OPERATION)).getByTestId('spec-visual-row-action').textContent).toBe('Receive');
     expect(asked.onValue).not.toHaveBeenCalled();
   });
 
@@ -1815,7 +1863,7 @@ describe('a value of a kind', () => {
     act(() => sayOutline(written));
     expect(openRows()).toEqual([OPERATION]);
     expect(marked(choice(OPERATION, 'action'))).toBe('send');
-    expect(within(rowOf(OPERATION)).getByTestId('spec-visual-row-action').textContent).toBe('↑ Send');
+    expect(within(rowOf(OPERATION)).getByTestId('spec-visual-row-action').textContent).toBe('Send');
   });
 
   it('leaves the undo keys the page’s: a member is no field a text is typed in', () => {

@@ -47,6 +47,14 @@ function openApiServerUrlAt(at: readonly string[]): boolean {
   return at[last] === 'url' && (at[last - 2] === 'servers' || at[last - 1] === 'server');
 }
 
+/** Whether a place of an AsyncAPI text writes where a part is reached: a server's host or pathname, a channel's address. */
+function asyncApiAddressAt(at: readonly string[]): boolean {
+  const last = at.length - 1;
+  const holder = at[last - 2];
+  if (holder === 'servers') return at[last] === 'host' || at[last] === 'pathname';
+  return holder === 'channels' && at[last] === 'address';
+}
+
 /**
  * What the value written at `at` can be written as; a text for a place
  * no reader reads. What the text's syntax says of the place holds for
@@ -54,7 +62,9 @@ function openApiServerUrlAt(at: readonly string[]): boolean {
  * sets its parts' fields take one of (`openapi-fields`), a schema's
  * type (`openapi-schemas`), the parts a reference can name
  * (`openapi-relations`) and the known formats of a schema
- * (`openapi-open-sets`), and that a server's URL is an address.
+ * (`openapi-open-sets`), and that a server's URL is an address. An
+ * AsyncAPI text says the same of a server's host and pathname and of a
+ * channel's address.
  */
 export function specValueKind(source: SpecCardSource, at: readonly string[]): SpecValueKind {
   const { document } = source;
@@ -74,7 +84,7 @@ export function specValueKind(source: SpecCardSource, at: readonly string[]): Sp
   if (values !== null) return { kind: 'oneOf', values };
   const parts = asyncApiNamedAt(document.reading, at);
   if (parts !== null) return { kind: 'part', parts };
-  return textOf(asyncApiKnownAt(document.reading, at));
+  return textOf(asyncApiKnownAt(document.reading, at), asyncApiAddressAt(at));
 }
 
 /** Whether a text typed for a value of a kind is one the text would not take as that kind. */

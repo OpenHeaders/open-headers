@@ -115,3 +115,48 @@
     animation: none;
   }
 }
+
+/* A mark on a row's line that says what kind of part it is: in the
+ * letters of code, in capitals, one word wide. */
+.oh-spec-visual-mark {
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* An operation's direction: a wash of its tone, no filled block. */
+.oh-spec-visual-mark-send,
+.oh-spec-visual-mark-receive {
+  padding: 1px 7px;
+  border-radius: 9px;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.oh-spec-visual-mark-send {
+  color: var(--ant-color-warning);
+}
+
+.oh-spec-visual-mark-receive {
+  color: var(--ant-color-success);
+}
+
+/* That an operation says what answers it, and a server's protocol: an
+ * outline in the mark's own colour, which a protocol the app sends no
+ * request of leaves as the line's quiet words. */
+.oh-spec-visual-mark-reply,
+.oh-spec-visual-mark-protocol {
+  padding: 0 5px;
+  border: 1px solid color-mix(in srgb, currentColor 60%, transparent);
+  border-radius: 4px;
+}
+
+.oh-spec-visual-mark-reply {
+  color: var(--ant-color-info);
+}
+
+.oh-spec-visual-mark-protocol {
+  color: var(--ant-color-text-secondary);
+}
