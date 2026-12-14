@@ -147,7 +147,11 @@ export interface OpenApiParseResult {
   folders: OpenApiParsedFolder[];
   requests: OpenApiParsedRequest[];
   report: ImportReport;
-  /** What the document says that it cannot mean, in its own order: a tag's parent that is no tag, or leads back to it. */
+  /**
+   * What the document says that it cannot mean, in its own order: a
+   * server's name an earlier server says too, a tag's parent that is no
+   * tag, or leads back to it.
+   */
   faults: OpenApiDocumentFault[];
 }
 

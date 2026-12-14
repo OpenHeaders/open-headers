@@ -159,6 +159,38 @@ describe('servers → {{baseUrl}}', () => {
     expect(extra?.reason).toContain('https://staging.openheaders.io');
   });
 
+  const NAMED_SERVERS = [
+    { url: 'https://api.openheaders.io', name: 'prod' },
+    { url: 'https://staging.openheaders.io', name: 'staging' },
+    { url: 'http://localhost:8088' },
+  ];
+
+  it('names an additional server of a 3.2 text by the name it goes by, by its URL where it goes by none', () => {
+    const said = (version: string) =>
+      parseOpenApi(doc({ openapi: version, servers: NAMED_SERVERS })).report.transforms.find(
+        (t) => t.path === 'servers',
+      )?.reason;
+    expect(said('3.2.0')).toBe(
+      'Only one base URL imports — the first server became {{baseUrl}}; also declared: staging, http://localhost:8088.',
+    );
+    expect(said('3.1.0')).toContain('also declared: https://staging.openheaders.io, http://localhost:8088.');
+  });
+
+  it('says a name two servers of a 3.2 text go by as the document’s fault, and nothing in a text before 3.2', () => {
+    const servers = [...NAMED_SERVERS, { url: 'https://eu.openheaders.io', name: 'prod' }];
+    const result = parseOpenApi(doc({ openapi: '3.2.0', servers }));
+    expect(result.faults).toEqual([
+      {
+        path: 'servers[3].name',
+        reason: 'Server name "prod" is also the name of servers[0] — both servers go by it.',
+      },
+    ]);
+    // A fault is the document's: it is no spot a generated collection loses.
+    expect(result.report.drops.some((drop) => drop.path.startsWith('servers'))).toBe(false);
+    expect(parseOpenApi(doc({ openapi: '3.1.0', servers })).faults).toEqual([]);
+    expect(parseOpenApi(doc({ openapi: '3.2.0', servers: NAMED_SERVERS })).faults).toEqual([]);
+  });
+
   it('still mints an empty baseUrl when the document has no servers', () => {
     const result = parseOpenApi(doc({ servers: [] }));
     expect(result.collectionVariables[0]).toMatchObject({ name: 'baseUrl', value: '' });

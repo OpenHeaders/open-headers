@@ -7,6 +7,13 @@ import {
   openApiOperationRule,
 } from '../../openapi-operations';
 import {
+  type OpenApiServerFault,
+  type OpenApiServers,
+  openApiServerNamesWritten,
+  openApiServerRule,
+  openApiServers,
+} from '../../openapi-servers';
+import {
   type OpenApiTagFault,
   type OpenApiTags,
   openApiGroupingTag,
@@ -56,7 +63,8 @@ export const SCHEMA_ONLY_RESPONSES_DROP_PATH = 'paths[operations with schema-onl
 /**
  * Parse an OpenAPI 3.x document (JSON or YAML) into one collection of
  * requests: `servers[0]` becomes the `{{baseUrl}}` collection
- * variable, `paths` × operations become requests — the operations a
+ * variable — the others are said by the names they go by
+ * (`openapi-servers`) — `paths` × operations become requests — the operations a
  * path item writes by the version the document declares
  * (`openapi-operations`), `QUERY` and any other method a request can
  * carry among them — the first tag an operation names that lists
@@ -101,8 +109,10 @@ export function parseOpenApi(input: string, options: OpenApiParseOptions = {}): 
     descriptionParts.push(`API version: ${info.version.trim()}`);
   }
 
+  const declared = numberedSpecVersion(doc.openapi);
+  const servers = openApiServers(openApiServerRule(declared), openApiServerNamesWritten(doc.servers));
   const variables = new Map<string, OpenApiCollectionVariable>();
-  variables.set('baseUrl', { name: 'baseUrl', value: readRootBaseUrl(doc.servers, report), type: 'default' });
+  variables.set('baseUrl', { name: 'baseUrl', value: readRootBaseUrl(doc.servers, servers, report), type: 'default' });
 
   const choices = resolveSpecGenerationChoices(options.choices);
   const securitySchemes = buildSecuritySchemes(doc, resolver, report);
@@ -112,7 +122,6 @@ export function parseOpenApi(input: string, options: OpenApiParseOptions = {}): 
   // Written on every request, the document's requirement is not also the collection's.
   const collectionAuth = choices.authorization === 'inherited' ? documentAuth : undefined;
 
-  const declared = numberedSpecVersion(doc.openapi);
   const tags = openApiTags(openApiTagRule(declared), openApiTagsWritten(doc.tags));
   const assembly: Assembly = {
     report,
@@ -159,7 +168,7 @@ export function parseOpenApi(input: string, options: OpenApiParseOptions = {}): 
     folders: assembly.folders,
     requests: assembly.requests,
     report,
-    faults: tags.faults.map(tagFault),
+    faults: [...servers.faults.map(serverFault), ...tags.faults.map(tagFault)],
   };
 }
 
@@ -212,8 +221,15 @@ function resolveServerUrl(server: OpenApiServer, jsonPath: string, report: Impor
   return resolved;
 }
 
-function readRootBaseUrl(rawServers: unknown, report: ImportReport): string {
-  const servers = Array.isArray(rawServers) ? rawServers.filter(isRecord) : [];
+/**
+ * The `{{baseUrl}}` the document's first server gives. The servers it
+ * lists beside that one are said in a transform, each by the name it
+ * goes by (`openapi-servers`), by its URL where it goes by none.
+ */
+function readRootBaseUrl(rawServers: unknown, named: OpenApiServers, report: ImportReport): string {
+  const servers = (Array.isArray(rawServers) ? rawServers : []).flatMap((server: unknown, at) =>
+    isRecord(server) ? [{ server, at }] : [],
+  );
   if (servers.length === 0) {
     recordTransform(report, {
       path: 'servers',
@@ -223,12 +239,12 @@ function readRootBaseUrl(rawServers: unknown, report: ImportReport): string {
     });
     return '';
   }
-  const first = servers[0] as OpenApiServer;
+  const first = servers[0].server as OpenApiServer;
   const baseUrl = resolveServerUrl(first, 'servers[0]', report);
   if (servers.length > 1) {
     const others = servers
       .slice(1)
-      .map((s) => (typeof s.url === 'string' ? s.url : '(no url)'))
+      .map(({ server, at }) => named.names.get(at) ?? (typeof server.url === 'string' ? server.url : '(no url)'))
       .join(', ');
     recordTransform(report, {
       path: 'servers',
@@ -238,6 +254,14 @@ function readRootBaseUrl(rawServers: unknown, report: ImportReport): string {
     });
   }
   return baseUrl;
+}
+
+/** A server's name an earlier server says too, as the document's fault: where it is written, and what is wrong there. */
+function serverFault({ at, name, first }: OpenApiServerFault): OpenApiDocumentFault {
+  return {
+    path: `servers[${at}].name`,
+    reason: `Server name "${name}" is also the name of servers[${first}] — both servers go by it.`,
+  };
 }
 
 // ── Tags → folders ─────────────────────────────────────────────────

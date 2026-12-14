@@ -90,6 +90,33 @@ describe('readSpecProblems — OpenAPI', () => {
   it('says nothing of a tag’s parent in a text before 3.2, which reads none', () => {
     expect(readSpecProblems(tagged('3.1.0'), 'openapi-3.1')).toEqual([]);
   });
+
+  const served = (version: string) =>
+    JSON.stringify({
+      openapi: version,
+      info: { title: 'Shop API', version: '1.0.0' },
+      servers: [
+        { url: 'https://api.openheaders.io', name: 'prod' },
+        { url: 'https://staging.openheaders.io', name: 'staging' },
+        { url: 'https://eu.openheaders.io', name: 'prod' },
+      ],
+      paths: { '/plants': { get: { responses: { '200': { description: 'OK' } } } } },
+    });
+
+  it('lists a name two servers go by as the document’s own warning', () => {
+    expect(readSpecProblems(served('3.2.0'), 'openapi-3.1')).toEqual([
+      {
+        severity: 'warning',
+        source: 'document',
+        message: 'servers[2].name: Server name "prod" is also the name of servers[0] — both servers go by it.',
+        place: null,
+      },
+    ]);
+  });
+
+  it('says nothing of a server’s name in a text before 3.2, which reads none', () => {
+    expect(readSpecProblems(served('3.1.0'), 'openapi-3.1')).toEqual([]);
+  });
 });
 
 describe('readSpecProblems — GraphQL', () => {

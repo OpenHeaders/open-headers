@@ -83,6 +83,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { NOTE_SCHEMAS } from '../../__fixtures__/asyncapi-note-schemas';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
 import { NOTES_HTTP } from '../../__fixtures__/openapi-notes';
+import { SHOP_31, SHOP_32 } from '../../__fixtures__/openapi-shop';
 
 // The code view is the app's Monaco host: here a field that holds what it was given, says what is typed in
 // it, and stands what its host puts in its corner after it.
@@ -4551,6 +4552,28 @@ describe('an OpenAPI text on the page', () => {
       expect(screen.queryByTestId('spec-visual-servers')).toBeNull();
       expect([...screen.getByTestId('spec-visual-head-cards').children]).toEqual([
         screen.getByTestId('spec-visual-head-facts'),
+      ]);
+    });
+
+    it('says a server of a 3.2 text by its name on its tab, its URL under the pointer, and one of no name by its number', () => {
+      sayOutline(SHOP_32, false, 'yaml', 'openapi-3.1');
+      renderFace();
+      expect(turns().map((turn) => [turn.textContent, turn.title])).toEqual([
+        ['prod', 'https://api.openheaders.io'],
+        ['staging', 'https://staging.openheaders.io'],
+        ['Server 3', 'http://localhost:8088'],
+      ]);
+      expect(serverValue('url').textContent).toBe('https://api.openheaders.io');
+      expect(serverValue('name').textContent).toBe('prod');
+    });
+
+    it('says every server of the same text declared as 3.1 by its number', () => {
+      sayOutline(SHOP_31, false, 'yaml', 'openapi-3.1');
+      renderFace();
+      expect(turns().map((turn) => [turn.textContent, turn.title])).toEqual([
+        ['Server 1', 'https://api.openheaders.io'],
+        ['Server 2', 'https://staging.openheaders.io'],
+        ['Server 3', 'http://localhost:8088'],
       ]);
     });
   });

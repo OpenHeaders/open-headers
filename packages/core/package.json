@@ -280,6 +280,10 @@
       "import": "./src/openapi-tags/index.ts",
       "default": "./dist/openapi-tags/index.js"
     },
+    "./openapi-servers": {
+      "import": "./src/openapi-servers/index.ts",
+      "default": "./dist/openapi-servers/index.js"
+    },
     "./cli-config": {
       "import": "./src/cli-config/index.ts",
       "default": "./dist/cli-config/index.js"

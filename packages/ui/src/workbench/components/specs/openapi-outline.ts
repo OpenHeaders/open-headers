@@ -27,10 +27,17 @@
  * declares (`openapi-operations`): a row for each, under its verb or
  * under its method among the path item's other methods. Where a tag
  * stands goes by it too (`openapi-tags`): a tag's row under its
- * parent's, where the text's tags say one.
+ * parent's, where the text's tags say one. So does what a server's row
+ * reads (`openapi-servers`): the name the server goes by, where the
+ * text's servers say one, and its URL otherwise.
  */
 
 import type { OpenApiOperationRule } from '@openheaders/core/openapi-operations';
+import {
+  type OpenApiServerNameWritten,
+  type OpenApiServerRule,
+  openApiServers,
+} from '@openheaders/core/openapi-servers';
 import { type OpenApiTagRule, type OpenApiTagWritten, openApiTags } from '@openheaders/core/openapi-tags';
 
 import type { Pair, YAMLMap } from 'yaml';
@@ -55,6 +62,7 @@ import {
   openApiWebhookKey,
   openApiWebhookOperationKey,
 } from './openapi-part-keys';
+import { openApiServerRuleOf } from './openapi-servers';
 import { openApiTagRuleOf } from './openapi-tags';
 import { isLocalRef, MAX_REFERENCE_HOPS, pointerSegments } from './spec-doc-values';
 import type { SpecOutlineKind, SpecOutlineNode } from './spec-outline';
@@ -130,11 +138,23 @@ function mapEntries(pair: Pair | null): { name: string; entry: Pair }[] {
   });
 }
 
-function buildServers(pair: Pair | null): SpecOutlineNode {
-  const children = seqItems(pair).map(
+/**
+ * The servers, a row each: by the name a server goes by, where the
+ * text's servers say one (`openapi-servers`), and by its URL otherwise.
+ */
+function buildServers(rule: OpenApiServerRule, pair: Pair | null): SpecOutlineNode {
+  const items = seqItems(pair);
+  const { names } = openApiServers(
+    rule,
+    items.flatMap((item, at): OpenApiServerNameWritten[] => {
+      const name = scalarProp(item, 'name');
+      return name === null || name === '' ? [] : [{ at, name }];
+    }),
+  );
+  const children = items.map(
     (item, index): SpecOutlineNode => ({
       key: openApiServerKey(index),
-      label: scalarProp(item, 'url') ?? `servers[${index}]`,
+      label: names.get(index) ?? scalarProp(item, 'url') ?? `servers[${index}]`,
       kind: 'server',
       offset: nodeOffset(item),
       ...endOf(nodeEnd(item)),
@@ -311,7 +331,7 @@ export function buildOpenApiOutline(content: string): SpecOutlineNode[] | null {
   if (root === null) return null;
   const rule = openApiOperationRuleOf(content);
   return [
-    buildServers(findPair(root, 'servers')),
+    buildServers(openApiServerRuleOf(content), findPair(root, 'servers')),
     buildPaths(rule, root, findPair(root, 'paths')),
     ...buildWebhooks(rule, root, findPair(root, 'webhooks')),
     buildComponents(findPair(root, 'components')),

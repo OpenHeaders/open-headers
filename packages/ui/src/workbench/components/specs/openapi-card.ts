@@ -7,7 +7,8 @@
  * `openapi-operation-card`'s; what a request and a response carry —
  * bodies, examples, responses, links — `openapi-content-card`'s; a
  * parameter and a header `openapi-parameter-card`'s. The cards here are
- * the rest: a server its variables, a tag the tag it stands under, the
+ * the rest: a server its variables and, where it goes by a name
+ * (`openapi-servers`), its URL as its address, a tag the tag it stands under, the
  * tags it holds (`openapi-tags`) and the operations that name it,
  * a schema its JSON and its fields, a security scheme its flows, a security
  * requirement the one way to sign in it is (`openapi-security`).
@@ -27,6 +28,7 @@ import { callbackCard, operationCard, pathItemCard } from './openapi-operation-c
 import { parameterCard } from './openapi-parameter-card';
 import type { OpenApiFollowed, OpenApiPartKind, OpenApiReading } from './openapi-reading';
 import { openApiSecurityWay } from './openapi-security';
+import { openApiServerName } from './openapi-servers';
 import { openApiTagListed, openApiTagsOf } from './openapi-tags';
 import {
   fieldsSection,
@@ -66,20 +68,26 @@ const HEAD_READ: ReadonlySet<string> = new Set([
   'components',
   'security',
 ]);
+const SERVER_NAME = 'name';
 const SERVER_READ: ReadonlySet<string> = new Set(['url', 'description', 'variables']);
+const SERVER_NAMED_READ: ReadonlySet<string> = new Set([...SERVER_READ, SERVER_NAME]);
 const TAG_PARENT = 'parent';
 const TAG_READ: ReadonlySet<string> = new Set(['name', 'description']);
 const TAG_NESTED_READ: ReadonlySet<string> = new Set([...TAG_READ, TAG_PARENT]);
 const SCHEME_READ: ReadonlySet<string> = new Set(['type', 'description', 'flows']);
 const FLOW_READ: ReadonlySet<string> = new Set(['scopes']);
 
-const serverCard: OpenApiPartCard = ({ reading, dialect }, base, _part, read) => {
-  const { fields, lines } = unread(reading, read, SERVER_READ);
+const serverCard: OpenApiPartCard = ({ reading, dialect }, base, part, read) => {
+  // A text whose servers say no name reads the keyword as it reads any it has no reading of.
+  const { names } = reading.serverRule;
+  const { fields, lines } = unread(reading, read, names ? SERVER_NAMED_READ : SERVER_READ);
   const variables = namedFields(reading, dialect, read, 'variables');
+  const url = text(own(read.value, 'url'));
   return {
     ...base,
-    // Its name is its URL: a value of its own.
-    ...lineFields(reading, read, ['url']),
+    // It goes by its URL, or by the name it says, with its URL then the address in its box: each a value of its own.
+    ...(openApiServerName(reading, part) !== undefined && url !== undefined ? { url: { path: url } } : {}),
+    ...lineFields(reading, read, names ? ['url', SERVER_NAME] : ['url']),
     ...describedAt(reading, read),
     sections: [
       ...fieldsIfAny(fields),

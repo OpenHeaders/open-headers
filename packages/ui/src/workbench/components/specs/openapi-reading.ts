@@ -9,6 +9,10 @@
  * its row's outline key (`openapi-part-keys`), so a name in the
  * document leads to its part only where the outline holds one.
  *
+ * A server is named by the name it goes by, where it goes by one by
+ * the version the text declares (`openapi-servers`), and by its URL
+ * where it goes by none.
+ *
  * An operation is written under its path item: under its path or its
  * webhook, or — where that is written as a reference — under the
  * reusable path item the reference names, which is where the operation
@@ -23,6 +27,7 @@
  */
 
 import type { OpenApiOperationRule } from '@openheaders/core/openapi-operations';
+import type { OpenApiServerRule } from '@openheaders/core/openapi-servers';
 import type { OpenApiTagRule } from '@openheaders/core/openapi-tags';
 import type { Document } from 'yaml';
 import { openApiOperationRuleOf, openApiOperationsIn } from './openapi-operations';
@@ -38,6 +43,7 @@ import {
   openApiWebhookKey,
   openApiWebhookOperationKey,
 } from './openapi-part-keys';
+import { openApiServerRuleOf, openApiServersOf } from './openapi-servers';
 import { openApiTagRuleOf } from './openapi-tags';
 import { isRecord, type Json, list, own, valueAt } from './spec-doc-values';
 import type { SpecOutlineNode } from './spec-outline';
@@ -76,6 +82,8 @@ export interface OpenApiReading extends SpecReading<OpenApiPart> {
   operationRule: OpenApiOperationRule;
   /** What the text's tags say of themselves: its declared version's way (`openapi-tags`). */
   tagRule: OpenApiTagRule;
+  /** What the text's servers say of themselves: its declared version's way (`openapi-servers`). */
+  serverRule: OpenApiServerRule;
   servers: readonly OpenApiPart[];
   /** The tags, in the order the document's list writes them. */
   tags: readonly OpenApiPart[];
@@ -100,6 +108,7 @@ function saidName(value: unknown): string | null {
 class Reading extends SpecDocumentReading<OpenApiPart> implements OpenApiReading {
   readonly operationRule: OpenApiOperationRule;
   readonly tagRule: OpenApiTagRule;
+  readonly serverRule: OpenApiServerRule;
   readonly servers: OpenApiPart[] = [];
   readonly tags: OpenApiPart[] = [];
   readonly paths: OpenApiPart[] = [];
@@ -112,8 +121,10 @@ class Reading extends SpecDocumentReading<OpenApiPart> implements OpenApiReading
     super(doc, content, root, held);
     this.operationRule = openApiOperationRuleOf(content);
     this.tagRule = openApiTagRuleOf(content);
+    this.serverRule = openApiServerRuleOf(content);
+    const named = openApiServersOf(this).names;
     list(root.servers).forEach((server, index) => {
-      const name = saidName(own(server, 'url')) ?? `servers[${index}]`;
+      const name = named.get(index) ?? saidName(own(server, 'url')) ?? `servers[${index}]`;
       this.add(this.servers, {
         kind: 'servers',
         name,

@@ -1,7 +1,9 @@
 /**
  * SpecVisualServers — the servers of a spec's page, in a card of the
  * page's head (`SpecVisualHeadCard`): a tab a server, in the text's
- * order, and under the tabs the one shown, read and written as an open
+ * order — by the name it goes by, where its row says where it is
+ * reached apart from its name, and by its number otherwise — and under
+ * the tabs the one shown, read and written as an open
  * row's part is — its card, with what a section of it folds started
  * folded, and at its foot what it can say and does not yet. At the
  * tabs' end stands what is done with the one shown: "Show in code" and
@@ -100,7 +102,7 @@ const SpecVisualServers: React.FC<SpecVisualServersProps> = ({
                 type="button"
                 aria-pressed={on}
                 className={on ? 'oh-spec-card-turn oh-spec-card-turn-on' : 'oh-spec-card-turn'}
-                title={row.name}
+                title={row.place ?? row.name}
                 onClick={() => {
                   setLast(row.outlineKey);
                   onReveal(row.outlineKey);
@@ -109,7 +111,7 @@ const SpecVisualServers: React.FC<SpecVisualServersProps> = ({
                 data-server={row.outlineKey}
                 data-on={on}
               >
-                {t('workbench.editors.spec.visual.server', { n: at + 1 })}
+                {row.place === undefined ? t('workbench.editors.spec.visual.server', { n: at + 1 }) : row.name}
               </button>
             );
           })}

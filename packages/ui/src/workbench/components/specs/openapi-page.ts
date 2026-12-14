@@ -4,7 +4,8 @@
  * its operations the rows — its reusable parts, a group for each kind
  * the text holds, its tags, then the schemes every call must carry. Its
  * servers are the head's, not a section: a page shows them beside what
- * the document says of itself. The sections stand in the order the sidebar lists
+ * the document says of itself, and a server that goes by a name
+ * (`openapi-servers`) says its URL apart, as where it is reached. The sections stand in the order the sidebar lists
  * them, and one the text holds no part of is left out. The section of
  * paths says its operations a second way, by the tags they name, where
  * one names a tag.
@@ -45,6 +46,7 @@ import {
 import { OPENAPI_COMPONENT_KINDS, type OpenApiComponentKind, openApiComponentGroupKey } from './openapi-part-keys';
 import type { OpenApiFollowed, OpenApiPart, OpenApiPartKind, OpenApiReading } from './openapi-reading';
 import { openApiNamedBy } from './openapi-relations';
+import { openApiServerName } from './openapi-servers';
 import { openApiTagsOf, openApiTagsStanding } from './openapi-tags';
 import type { SpecCardLink } from './spec-card-shapes';
 import { own, text } from './spec-doc-values';
@@ -97,9 +99,21 @@ const tagFacts: RowFacts = (reading, part, { value }) => {
   return { ...lineOf(value, 'summary', 'description'), ...(kind !== undefined ? { chip: kind } : {}) };
 };
 
+/**
+ * A server: one that goes by a name (`openapi-servers`) says its URL
+ * apart, as where it is reached. One that goes by none is named by its
+ * URL and says no place beside it.
+ */
+const serverFacts: RowFacts = (reading, part, read) => {
+  const url = text(own(read.value, 'url'));
+  const named = openApiServerName(reading, part) !== undefined;
+  return { ...plainFacts(reading, part, read), ...(named && url !== undefined ? { place: url } : {}) };
+};
+
 const ROW_FACTS: Partial<Record<OpenApiPartKind, RowFacts>> = {
   operations: operationFacts,
   parameters: parameterFacts,
+  servers: serverFacts,
   tags: tagFacts,
 };
 
