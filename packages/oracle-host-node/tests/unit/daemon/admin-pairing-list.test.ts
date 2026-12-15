@@ -31,4 +31,23 @@ describe('oh.daemon.pairing.list', () => {
     ]);
     expect(pairing.list()).toHaveLength(1);
   });
+
+  it('says the token a taken code made, so a console can show the device it paired', async () => {
+    const pairing = createDaemonPairingService({
+      generateCode: () => '424242',
+      mintToken: async () => ({
+        secret: 'oh_abc',
+        record: { id: 'token-1', tokenHash: 'hash', createdAt: 1, lastUsedAt: null, revokedAt: null },
+      }),
+    });
+    const table = buildAdminChannels({ pairing });
+    pairing.startPair({ deviceLabel: 'Work Chrome' });
+    await pairing.confirm('424242');
+    const list = table.get('oh.daemon.pairing.list');
+    if (!list) throw new Error('channel missing');
+
+    const listed = (await list({})) as { pairs: Array<{ status: string; tokenId?: string }> };
+
+    expect(listed.pairs).toMatchObject([{ status: 'consumed', tokenId: 'token-1' }]);
+  });
 });

@@ -19,6 +19,8 @@ export interface PairingAsk {
 
 export interface ActivePairing {
   code: string;
+  /** When this dialog was given the code: the start of the time its bar draws. */
+  startedAt: number;
   expiresAt: number;
   port: number;
   addresses: readonly ListenAddress[];
@@ -30,7 +32,9 @@ export type PairingState =
   | { status: 'idle' }
   | { status: 'starting' }
   | { status: 'refused'; message: string }
-  | { status: 'waiting' | 'paired' | 'expired'; pairing: ActivePairing };
+  | { status: 'waiting' | 'expired'; pairing: ActivePairing }
+  /** `tokenId` is the line of the ledger the device now stands on; null from a server that does not say it. */
+  | { status: 'paired'; pairing: ActivePairing; tokenId: string | null };
 
 export interface Pairing {
   state: PairingState;
@@ -58,11 +62,13 @@ export function usePairing(): Pairing {
         setState({ status: 'refused', message: answer.error });
         return;
       }
-      setNow(Date.now());
+      const startedAt = Date.now();
+      setNow(startedAt);
       setState({
         status: 'waiting',
         pairing: {
           code: answer.code,
+          startedAt,
           expiresAt: answer.expiresAt,
           port: answer.port,
           addresses: answer.pairingUrls.map((entry) => ({ host: entry.host, iface: entry.iface })),
@@ -97,7 +103,7 @@ export function usePairing(): Pairing {
             if (current.status !== 'waiting' || current.pairing.code !== waitingCode) return current;
             if (mine === undefined || mine.status === 'expired') return { ...current, status: 'expired' };
             if (mine.status === 'pending') return current;
-            return { ...current, status: 'paired' };
+            return { status: 'paired', pairing: current.pairing, tokenId: mine.tokenId ?? null };
           });
         })
         .catch(() => undefined);

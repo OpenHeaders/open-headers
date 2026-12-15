@@ -20,7 +20,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { App as AntApp } from 'antd';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeDirectoryUser } from '../helpers/directory-user';
-import { fieldAt, openSelectAt, optionsOffered, pickOptionAt } from '../helpers/form-fields';
+import { fieldAt } from '../helpers/form-fields';
+import { ownersOffered, pickKind, pickOwner } from '../helpers/new-device-form';
 import { makeTokenRow } from '../helpers/token-row';
 import '../helpers/resize-observer';
 // The editors' header reads the save shortcut's label from the settings registry: the schema is imported for its effect.
@@ -455,7 +456,8 @@ describe('the Paired devices page — its writes', () => {
     await drawnPage();
     expect(screen.queryByTestId('server-admin-generate-name')).toBeNull();
     fireEvent.click(screen.getByTestId('server-admin-devices-generate'));
-    await pickOptionAt('server-admin-generate-owner', 'Richard Roe');
+    pickKind('server-admin-generate', 'desktop');
+    pickOwner('server-admin-generate', 'u-richard');
     fireEvent.change(fieldAt('server-admin-generate-name'), { target: { value: '  build box  ' } });
     fireEvent.click(screen.getByTestId('server-admin-generate-submit'));
 
@@ -472,15 +474,16 @@ describe('the Paired devices page — its writes', () => {
   it('offers the directory’s users who are still active for a new token, and nobody', async () => {
     await drawnPage();
     fireEvent.click(screen.getByTestId('server-admin-devices-generate'));
-    await openSelectAt('server-admin-generate-owner', 'Richard Roe');
-    expect(optionsOffered()).toEqual(['Jane Doe', 'Richard Roe', 'Nobody — the server itself']);
+    await screen.findByTestId('server-admin-generate-owner');
+    expect(ownersOffered('server-admin-generate')).toEqual(['u-jane', 'u-richard', 'oh:nobody']);
   });
 
   it('keeps the dialog on a refused generate, says why, and shows no token', async () => {
     refusals.add('oh.daemon.tokens.mint');
     await drawnPage();
     fireEvent.click(screen.getByTestId('server-admin-devices-generate'));
-    await pickOptionAt('server-admin-generate-owner', 'Jane Doe');
+    pickKind('server-admin-generate', 'desktop');
+    pickOwner('server-admin-generate', 'u-jane');
     fireEvent.change(fieldAt('server-admin-generate-name'), { target: { value: 'build box' } });
     fireEvent.click(screen.getByTestId('server-admin-generate-submit'));
 
@@ -542,7 +545,8 @@ describe('the Paired devices page — its writes', () => {
     await drawnPage();
     expect(screen.queryByTestId('server-admin-pair-name')).toBeNull();
     fireEvent.click(screen.getByTestId('server-admin-devices-pair'));
-    await pickOptionAt('server-admin-pair-owner', 'Jane Doe');
+    pickKind('server-admin-pair', 'extension');
+    pickOwner('server-admin-pair', 'u-jane');
     fireEvent.change(fieldAt('server-admin-pair-name'), { target: { value: 'Front desk' } });
     fireEvent.click(screen.getByTestId('server-admin-pair-start'));
 

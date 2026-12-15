@@ -14,13 +14,17 @@ import { CliIcon } from '../../../../shared/icons';
 
 export type MarkComponent = React.ComponentType<{ style?: React.CSSProperties }>;
 
-export function kindMark(client: DaemonClientFacts | null): MarkComponent {
-  if (client === null) return KeyOutlined;
-  if (client.kind === 'cli') return CliIcon;
-  if (client.kind === 'agent') return RobotOutlined;
-  if (client.kind === 'daemon') return CloudServerOutlined;
-  if (client.kind === 'desktop') return LaptopOutlined;
+/** The mark of a kind of client, where the kind is known before any client said it. */
+export function markOfKind(kind: DaemonClientFacts['kind']): MarkComponent {
+  if (kind === 'cli') return CliIcon;
+  if (kind === 'agent') return RobotOutlined;
+  if (kind === 'daemon') return CloudServerOutlined;
+  if (kind === 'desktop') return LaptopOutlined;
   return GlobalOutlined;
+}
+
+export function kindMark(client: DaemonClientFacts | null): MarkComponent {
+  return client === null ? KeyOutlined : markOfKind(client.kind);
 }
 
 export function brandMark(client: DaemonClientFacts | null): MarkComponent | null {

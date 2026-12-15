@@ -287,6 +287,7 @@ export function createAdminChannelHandlers(deps: AdminChannelDeps): ReadonlyMap<
       createdAt: p.createdAt,
       expiresAt: p.expiresAt,
       status: p.status,
+      ...(p.tokenId !== undefined ? { tokenId: p.tokenId } : {}),
     })),
   }));
 

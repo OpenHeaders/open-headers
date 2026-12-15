@@ -54,6 +54,8 @@ export interface PendingPair {
   readonly createdAt: number;
   readonly expiresAt: number;
   readonly status: PendingPairStatus;
+  /** The token a consumed pair made: the line of the ledger the device now stands on. */
+  readonly tokenId?: string;
 }
 
 export interface StartPairInput {
@@ -239,7 +241,7 @@ export function createDaemonPairingService(options: DaemonPairingServiceOptions 
         // After the token is durably persisted, mark consumed so a
         // late retry from the same browser tab sees "consumed" rather
         // than "unknown" — it gives the admin a clearer log entry.
-        pending.set(code, { ...entry, status: 'consumed' });
+        pending.set(code, { ...entry, status: 'consumed', tokenId: minted.record.id });
         return { ok: true, secret: minted.secret, tokenId: minted.record.id };
       } catch (err) {
         // Mint failed (e.g. storage write error) — release the code so

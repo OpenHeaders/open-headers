@@ -134,6 +134,21 @@ describe('daemon pairing service', () => {
     expect(after).toHaveLength(1);
   });
 
+  it('list says the token a consumed pair made, and none for a pair still waiting', async () => {
+    const codes = ['111111', '222222'];
+    let i = 0;
+    const svc = createDaemonPairingService({ generateCode: () => codes[i++] });
+    svc.startPair({ deviceLabel: 'taken' });
+    svc.startPair({ deviceLabel: 'waiting' });
+    const confirmed = await svc.confirm('111111');
+    if (!confirmed.ok) throw new Error('the pair did not confirm');
+
+    const [taken, waiting] = svc.list();
+    expect(taken).toMatchObject({ code: '111111', status: 'consumed', tokenId: confirmed.tokenId });
+    expect(waiting.status).toBe('pending');
+    expect(waiting.tokenId).toBeUndefined();
+  });
+
   it('list reflects current pending + non-pending entries', () => {
     const codes = ['111111', '222222'];
     let i = 0;

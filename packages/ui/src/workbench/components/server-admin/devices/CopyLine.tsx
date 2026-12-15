@@ -4,23 +4,15 @@
  */
 
 import { CopyOutlined } from '@ant-design/icons';
-import { App as AntApp, Button, theme } from 'antd';
+import { Button, theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { useCopy } from './use-copy';
 
 const CopyLine: React.FC<{ value: string; testId?: string }> = ({ value, testId }) => {
   const t = useT();
   const { token } = theme.useToken();
-  const { message } = AntApp.useApp();
-
-  async function copy(): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(value);
-      message.success(t('shared.toast.copiedToClipboard'));
-    } catch {
-      message.error(t('shared.toast.copyFailed'));
-    }
-  }
+  const copy = useCopy();
 
   return (
     <div
@@ -50,7 +42,7 @@ const CopyLine: React.FC<{ value: string; testId?: string }> = ({ value, testId 
       >
         {value}
       </code>
-      <Button size="small" icon={<CopyOutlined />} onClick={() => void copy()}>
+      <Button size="small" icon={<CopyOutlined />} onClick={() => copy(value)}>
         {t('shared.action.copy')}
       </Button>
     </div>

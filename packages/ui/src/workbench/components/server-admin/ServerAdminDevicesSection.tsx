@@ -149,6 +149,8 @@ const ServerAdminDevicesSection: React.FC = () => {
       <PairDeviceDialog
         open={pairing}
         owners={owners}
+        entries={entries}
+        onPaired={() => void refresh()}
         onClose={() => {
           setPairing(false);
           void refresh();

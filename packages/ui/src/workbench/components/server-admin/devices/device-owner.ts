@@ -1,7 +1,9 @@
 /**
  * Who a new token or a pairing is for: a user of the directory — a
  * person or a service account — or nobody, which binds the token to no
- * user, so its device connects as the server itself.
+ * user, so its device connects as the server itself. Each carries what
+ * the picker shows beside the name: the email and the workspaces the
+ * user may work in, which is what the device will be able to do.
  */
 
 import type { DirectoryUser } from '../use-server-directory';
@@ -10,9 +12,17 @@ import { isDeactivated, isServiceAccount } from '../users/user-facts';
 /** The field's value for nobody; a user is its own id. */
 export const NOBODY = 'oh:nobody';
 
+export interface OwnerAccess {
+  workspace: string;
+  /** The role as the server says it: one a newer server names is shown as said. */
+  role: string;
+}
+
 export interface OwnerOption {
   userId: string;
   name: string;
+  email: string | null;
+  access: readonly OwnerAccess[];
 }
 
 export interface DeviceOwners {
@@ -22,9 +32,14 @@ export interface DeviceOwners {
 
 export const NO_OWNERS: DeviceOwners = { people: [], services: [] };
 
-export function ownersOf(users: readonly DirectoryUser[]): DeviceOwners {
+export function ownersOf(users: readonly DirectoryUser[], workspaceName: (id: string) => string): DeviceOwners {
   const active = users.filter((user) => !isDeactivated(user));
-  const optionOf = (user: DirectoryUser): OwnerOption => ({ userId: user.userId, name: user.displayName });
+  const optionOf = (user: DirectoryUser): OwnerOption => ({
+    userId: user.userId,
+    name: user.displayName,
+    email: user.email,
+    access: user.grants.map((grant) => ({ workspace: workspaceName(grant.workspaceId), role: grant.role })),
+  });
   return {
     people: active.filter((user) => !isServiceAccount(user)).map(optionOf),
     services: active.filter(isServiceAccount).map(optionOf),
@@ -41,13 +56,17 @@ export function userIdOf(owner: string | undefined): string | undefined {
   return owner === undefined || owner === NOBODY ? undefined : owner;
 }
 
-export function ownerNameOf(owners: DeviceOwners, owner: string | undefined): string | null {
+export function ownerOf(owners: DeviceOwners, owner: string | undefined): OwnerOption | null {
   const userId = userIdOf(owner);
   if (userId === undefined) return null;
-  return [...owners.people, ...owners.services].find((option) => option.userId === userId)?.name ?? null;
+  return [...owners.people, ...owners.services].find((option) => option.userId === userId) ?? null;
 }
 
-/** Whether a picked value is a service account: its token goes to a script, not to an app. */
-export function isServiceOwner(owners: DeviceOwners, owner: string | undefined): boolean {
-  return owners.services.some((option) => option.userId === owner);
+/** The owners a search leaves: those whose name or email holds the words typed. */
+export function ownersMatching(owners: DeviceOwners, query: string): DeviceOwners {
+  const words = query.trim().toLocaleLowerCase();
+  if (words === '') return owners;
+  const holds = (option: OwnerOption): boolean =>
+    option.name.toLocaleLowerCase().includes(words) || (option.email ?? '').toLocaleLowerCase().includes(words);
+  return { people: owners.people.filter(holds), services: owners.services.filter(holds) };
 }

@@ -24,7 +24,7 @@ export interface DevicesModel {
 export function useDevicesModel(): DevicesModel {
   const ledger = useTokenLedger();
   const writes = useTokenWrites(ledger);
-  const { users } = useServerDirectory(true);
+  const { users, workspaceName } = useServerDirectory(true);
   const { tokens, loaded, connectedIds } = ledger;
 
   const entries = useMemo(() => {
@@ -33,7 +33,7 @@ export function useDevicesModel(): DevicesModel {
     return entriesOf(tokens, connectedIds, userNames, Date.now());
   }, [tokens, loaded, connectedIds, users]);
 
-  const owners = useMemo(() => (users === null ? NO_OWNERS : ownersOf(users)), [users]);
+  const owners = useMemo(() => (users === null ? NO_OWNERS : ownersOf(users, workspaceName)), [users, workspaceName]);
 
   return { entries, writes, owners, refresh: ledger.refresh };
 }

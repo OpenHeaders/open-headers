@@ -133,6 +133,8 @@ export interface DaemonRpc {
         createdAt: number;
         expiresAt: number;
         status: 'pending' | 'confirmed' | 'expired' | 'consumed';
+        /** The token a consumed pair made; absent from a server that does not say it. */
+        tokenId?: string;
       }>;
     };
   };

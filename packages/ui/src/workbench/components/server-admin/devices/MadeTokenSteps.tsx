@@ -1,8 +1,8 @@
 /**
- * A token that was just made, with what to do with it: copy it, then
- * the steps on the device it is for — or, for a service account and for
- * a token of nobody's, the one command that gives it to a script. The
- * token is shown this once.
+ * A token that was just made, with what to do with it: the token in its
+ * own box, then — by what it connects — the three things to do on the
+ * device, or the one command that hands it to a script. The token is
+ * shown this once.
  */
 
 import { theme } from 'antd';
@@ -10,68 +10,57 @@ import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { getCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import CopyLine from './CopyLine';
-import ConnectSteps, { type ConnectStep } from './ConnectSteps';
-import { addressStep, credentialOffer, openSyncStep } from './connect-step-parts';
+import { type DeviceKind, takesCommand } from './device-kind';
 import { serverAddressShown, serverUrlShown } from './server-address';
+import { addressCard, offerSays, openSyncCard } from './step-card-parts';
+import StepCards from './StepCards';
+import TokenBox from './TokenBox';
+import ValueBox, { MONOSPACE } from './ValueBox';
 
-export interface MadeToken {
-  secret: string;
-  name: string;
-  /** Whether it goes to a script: a service account's, or nobody's. */
-  forScript: boolean;
+/** A token cut to its two ends: enough to know it by, in the card that says where it is pasted. */
+function shortened(secret: string): string {
+  return secret.length <= 16 ? secret : `${secret.slice(0, 8)}…${secret.slice(-5)}`;
 }
 
-const MadeTokenSteps: React.FC<{ made: MadeToken }> = ({ made }) => {
+const MadeTokenSteps: React.FC<{ secret: string; kind: DeviceKind }> = ({ secret, kind }) => {
   const t = useT();
   const { token } = theme.useToken();
   const host = getCurrentHost();
-  const address = serverAddressShown(host);
   const url = serverUrlShown(host);
-
-  const copy: ConnectStep = {
-    key: 'copy',
-    says: t('workbench.serverAdmin.devices.steps.copyToken'),
-    holds: <CopyLine value={made.secret} testId="server-admin-made-secret" />,
-  };
-  const steps: ConnectStep[] = made.forScript
-    ? [
-        copy,
-        {
-          key: 'command',
-          says: t('workbench.serverAdmin.devices.steps.command'),
-          holds: (
-            <CopyLine
-              value={`oh connect --daemon ${url ?? '<server address>'} --token ${made.secret}`}
-              testId="server-admin-made-command"
-            />
-          ),
-        },
-      ]
-    : [
-        copy,
-        openSyncStep(t, true),
-        addressStep(t, address),
-        {
-          key: 'paste',
-          says: (
-            <>
-              {t('workbench.serverAdmin.devices.steps.token.lead')} {credentialOffer(t)}{' '}
-              {t('workbench.serverAdmin.devices.steps.token.tail')}
-            </>
-          ),
-        },
-      ];
 
   return (
     <div data-testid="server-admin-made-steps">
-      <div style={{ fontWeight: 600, color: token.colorText, margin: '4px 0 14px' }}>
-        {t('workbench.serverAdmin.devices.steps.headingToken', { name: made.name })}
-      </div>
-      <ConnectSteps steps={steps} />
-      {made.forScript && (
-        <div style={{ fontSize: 12, color: token.colorTextTertiary, margin: '12px 0 0 34px' }}>
-          {t('workbench.serverAdmin.devices.steps.commandOr')}
-        </div>
+      <TokenBox secret={secret} />
+      {takesCommand(kind) ? (
+        <>
+          <div style={{ fontWeight: 600, color: token.colorText, marginBottom: 8 }}>
+            {t('workbench.serverAdmin.devices.steps.command')}
+          </div>
+          <CopyLine
+            value={`oh connect --daemon ${url ?? '<server address>'} --token ${secret}`}
+            testId="server-admin-made-command"
+          />
+          <div style={{ fontSize: 12, color: token.colorTextTertiary, marginTop: 10 }}>
+            {t('workbench.serverAdmin.devices.steps.commandOr')}
+          </div>
+        </>
+      ) : (
+        <StepCards
+          steps={[
+            openSyncCard(t),
+            addressCard(t, serverAddressShown(host)),
+            {
+              key: 'paste',
+              title: t('workbench.serverAdmin.devices.cards.paste.title'),
+              says: offerSays(t, 'token'),
+              holds: (
+                <ValueBox>
+                  <code style={{ fontFamily: MONOSPACE, fontSize: 12 }}>{shortened(secret)}</code>
+                </ValueBox>
+              ),
+            },
+          ]}
+        />
       )}
     </div>
   );

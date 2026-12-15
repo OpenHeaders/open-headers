@@ -445,6 +445,161 @@
   opacity: 1;
 }
 
+/* The two dialogs that add a device. A kind's tile and an owner's line
+ * are pressed like a row: the fills live here, not inline, so hover and
+ * focus out-rank them, and the one picked keeps the primary colour. */
+.oh-device-kind-tile {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--ant-color-border);
+  border-radius: var(--ant-border-radius-lg);
+  background: var(--ant-color-bg-container);
+  color: var(--ant-color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  outline: none;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--ant-color-primary);
+  }
+
+  &[aria-checked='true'] {
+    border-color: var(--ant-color-primary);
+    background: var(--ant-color-primary-bg);
+    box-shadow: 0 0 0 1px var(--ant-color-primary);
+  }
+
+  .oh-device-kind-tile-name {
+    display: block;
+    font-weight: 600;
+    line-height: 20px;
+  }
+
+  .oh-device-kind-tile-says {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--ant-color-text-secondary);
+  }
+
+  .oh-device-kind-tile-check {
+    position: absolute;
+    top: 8px;
+    inset-inline-end: 8px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--ant-color-primary);
+    color: var(--ant-color-text-light-solid);
+    font-size: 10px;
+  }
+
+  &[aria-checked='true'] .oh-device-kind-tile-check {
+    display: flex;
+  }
+}
+
+.oh-owner-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 12px;
+  cursor: pointer;
+  outline: none;
+
+  &:hover,
+  &:focus-visible {
+    background: rgba(128, 128, 128, 0.08);
+  }
+
+  &[aria-checked='true'] {
+    background: var(--ant-control-item-bg-active);
+  }
+
+  .oh-owner-row-dot {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--ant-color-border);
+    border-radius: 50%;
+    background: var(--ant-color-bg-container);
+  }
+
+  &[aria-checked='true'] .oh-owner-row-dot {
+    border: 5px solid var(--ant-color-primary);
+  }
+}
+
+.oh-owner-picked {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--ant-color-border);
+  border-radius: var(--ant-border-radius-lg);
+}
+
+/* The step cards share their three rows — title, sentence, value — so
+ * each stands on one line across the cards however a sentence wraps. */
+.oh-step-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.oh-step-card {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: var(--ant-border-radius-lg);
+  background: var(--ant-color-fill-quaternary);
+}
+
+/* A spinner that marks a wait of minutes turns once in 3 s, not in the
+ * library's 1.2 s. */
+.oh-slow-spin.ant-spin {
+  .ant-spin-dot-spin {
+    animation-duration: 3s;
+  }
+
+  .ant-spin-dot-item {
+    animation-duration: 2.5s;
+
+    &:nth-child(2) {
+      animation-delay: 1s;
+    }
+
+    &:nth-child(3) {
+      animation-delay: 2s;
+    }
+
+    &:nth-child(4) {
+      animation-delay: 3s;
+    }
+  }
+}
+
 /* The empty pool's type cards — the fills live here, not inline, so
  * hover and focus out-rank them: the border and icon take the primary
  * colour, the face lifts a shade. The glyph sits in the label's grey at

@@ -1,45 +1,65 @@
 /**
- * The dialog that pairs a device, in the order the work goes: who the
- * device is for and its name, then the steps to do on it while its code
- * waits, then how it ended. The code is asked for only once the first
- * part is filled, so a pairing always carries its user and its name.
- * A waiting code is not lost to a stray press: only the dialog's own
- * buttons close it.
+ * The dialog that pairs a device, in the order the work goes: what is
+ * being connected, who it is for and its name; then the steps to do on
+ * it while its code waits; then how it ended — on the line the list now
+ * holds for it. The code is asked for only once the first part is
+ * filled, so a pairing always carries its user and its name. A waiting
+ * code is not lost to a stray press: only the dialog's own buttons
+ * close it.
  */
 
-import { CheckCircleFilled, ClockCircleOutlined } from '@ant-design/icons';
 import { Alert, Button, Form, Modal, theme } from 'antd';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import DeviceSummary, { type NewDevice } from './DeviceSummary';
 import DialogOutcome from './DialogOutcome';
+import type { DeviceEntry } from './device-entry';
 import { type DeviceOwners, userIdOf } from './device-owner';
 import NewDeviceFields, { type NewDeviceValues } from './NewDeviceFields';
+import NewDeviceRow from './NewDeviceRow';
 import PairingSteps from './PairingSteps';
-import { type PairingAsk, usePairing } from './use-pairing';
+import { usePairing } from './use-pairing';
+
+export const NEW_DEVICE_DIALOG_WIDTH = 660;
 
 const PairDeviceDialog: React.FC<{
   open: boolean;
   owners: DeviceOwners;
+  /** The page's lines: the dialog ends on the one it added. */
+  entries: readonly DeviceEntry[] | null;
+  /** A device was just added to the list, so the list is read again. */
+  onPaired: () => void;
   onClose: () => void;
-}> = ({ open, owners, onClose }) => {
+}> = ({ open, owners, entries, onPaired, onClose }) => {
   const t = useT();
   const { token } = theme.useToken();
   const [form] = Form.useForm<NewDeviceValues>();
   const { state, now, start, end } = usePairing();
-  const [ask, setAsk] = useState<PairingAsk | null>(null);
+  const [device, setDevice] = useState<NewDevice | null>(null);
+
+  const paired = state.status === 'paired';
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the list is read again once, at the moment the device is paired
+  useEffect(() => {
+    if (paired) onPaired();
+  }, [paired]);
 
   function close(): void {
     end();
-    setAsk(null);
+    setDevice(null);
     form.resetFields();
     onClose();
   }
 
+  function begin(next: NewDevice): void {
+    void start({ deviceLabel: next.name, userId: userIdOf(next.owner) });
+  }
+
   function handleFinish(values: NewDeviceValues): void {
-    const next = { deviceLabel: values.name.trim(), userId: userIdOf(values.owner) };
-    setAsk(next);
-    void start(next);
+    if (values.kind === undefined) return;
+    const next = { kind: values.kind, name: values.name.trim(), owner: values.owner };
+    setDevice(next);
+    begin(next);
   }
 
   const cancel = (
@@ -48,11 +68,13 @@ const PairDeviceDialog: React.FC<{
     </Button>
   );
   /** A code for the same device again: after one ran out, or after the server gave none. */
-  function startAgain(): void {
-    if (ask !== null) void start(ask);
-  }
   const again = (label: string) => (
-    <Button key="again" type="primary" onClick={startAgain} data-testid="server-admin-pair-again">
+    <Button
+      key="again"
+      type="primary"
+      onClick={() => device !== null && begin(device)}
+      data-testid="server-admin-pair-again"
+    >
       {label}
     </Button>
   );
@@ -83,12 +105,13 @@ const PairDeviceDialog: React.FC<{
             : [cancel, again(t('workbench.settings.backendPane.signInRow.tryAgain'))];
 
   const settingUp = state.status === 'idle' || state.status === 'starting';
+  const added = state.status === 'paired' ? (entries?.find((entry) => entry.id === state.tokenId) ?? null) : null;
 
   return (
     <Modal
       open={open}
       title={t('workbench.settings.backendTokens.pairDevice')}
-      width={480}
+      width={NEW_DEVICE_DIALOG_WIDTH}
       onCancel={close}
       mask={{ closable: settingUp }}
       keyboard={settingUp}
@@ -108,31 +131,31 @@ const PairDeviceDialog: React.FC<{
             initialValues={{ name: '' }}
             disabled={state.status === 'starting'}
           >
-            <NewDeviceFields
-              form={form}
-              owners={owners}
-              namePlaceholder={t('workbench.serverAdmin.devices.pair.namePlaceholder')}
-              testId="server-admin-pair"
-            />
+            <NewDeviceFields form={form} flow="pair" owners={owners} testId="server-admin-pair" />
           </Form>
         </>
       )}
-      {state.status === 'waiting' && ask !== null && (
-        <PairingSteps pairing={state.pairing} deviceName={ask.deviceLabel} now={now} />
+      {state.status === 'waiting' && device !== null && (
+        <>
+          <DeviceSummary device={device} owners={owners} />
+          <PairingSteps pairing={state.pairing} now={now} />
+        </>
       )}
-      {state.status === 'paired' && ask !== null && (
+      {state.status === 'paired' && device !== null && (
         <DialogOutcome
           tone="success"
-          icon={<CheckCircleFilled />}
-          title={t('workbench.serverAdmin.devices.pair.pairedTitle', { name: ask.deviceLabel })}
+          kind={device.kind}
+          title={t('workbench.serverAdmin.devices.pair.pairedTitle', { name: device.name })}
           says={t('workbench.serverAdmin.devices.pair.pairedSays')}
           testId="server-admin-pair-paired"
-        />
+        >
+          {added !== null && <NewDeviceRow entry={added} />}
+        </DialogOutcome>
       )}
-      {state.status === 'expired' && (
+      {state.status === 'expired' && device !== null && (
         <DialogOutcome
           tone="warning"
-          icon={<ClockCircleOutlined />}
+          kind={device.kind}
           title={t('workbench.serverAdmin.devices.pair.expiredTitle')}
           says={t('workbench.serverAdmin.devices.pair.expiredSays')}
           testId="server-admin-pair-expired"
