@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   BROWSER_DISPLAY_NAME,
   detectBrowser,
+  detectNodePlatform,
   detectPlatform,
   type HostProbe,
   PLATFORM_DISPLAY_NAME,
+  parseOsRelease,
   readHostProbe,
 } from '../../src/utils/host-detect';
 
@@ -102,6 +104,41 @@ describe('detectPlatform', () => {
   it('has a display name for every kind', () => {
     expect(PLATFORM_DISPLAY_NAME.macos).toBe('macOS');
     expect(PLATFORM_DISPLAY_NAME.unknown).toBe('Device');
+  });
+});
+
+describe('parseOsRelease', () => {
+  it('resolves distros from the ID field', () => {
+    expect(parseOsRelease('NAME="Ubuntu"\nID=ubuntu\nID_LIKE=debian\nVERSION_ID="24.04"\n')).toBe('ubuntu');
+    expect(parseOsRelease('ID=debian\nNAME="Debian GNU/Linux"\n')).toBe('debian');
+    expect(parseOsRelease('ID=fedora\nNAME="Fedora Linux"\n')).toBe('fedora');
+  });
+
+  it('falls back to the ID_LIKE chain for derivatives', () => {
+    expect(parseOsRelease('ID=linuxmint\nID_LIKE="ubuntu debian"\n')).toBe('ubuntu');
+    expect(parseOsRelease('ID=centos\nID_LIKE="rhel fedora"\n')).toBe('fedora');
+  });
+
+  it('handles quoted values and reads unknown distros as plain linux', () => {
+    expect(parseOsRelease('ID="alpine"\n')).toBe('linux');
+    expect(parseOsRelease('')).toBe('linux');
+  });
+});
+
+describe('detectNodePlatform', () => {
+  it('names macOS and Windows by the process platform', () => {
+    expect(detectNodePlatform({ platform: 'darwin' })).toBe('macos');
+    expect(detectNodePlatform({ platform: 'win32' })).toBe('windows');
+  });
+
+  it('names a Linux by its os-release, and plain linux without one', () => {
+    expect(detectNodePlatform({ platform: 'linux', osRelease: 'ID=ubuntu\n' })).toBe('ubuntu');
+    expect(detectNodePlatform({ platform: 'linux' })).toBe('linux');
+  });
+
+  it('says nothing for a platform with no mark of its own', () => {
+    expect(detectNodePlatform({ platform: 'freebsd' })).toBeUndefined();
+    expect(detectNodePlatform({ platform: 'freebsd', osRelease: 'ID=ubuntu\n' })).toBeUndefined();
   });
 });
 

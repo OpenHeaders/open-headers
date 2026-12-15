@@ -336,7 +336,9 @@ describe('OIDC login e2e — stub issuer over real sockets', () => {
     const validated = await validateDaemonAuthToken(claimed.secret);
     expect(validated.ok).toBe(true);
     if (validated.ok) expect(validated.userId).toBe(created.record.user.id);
-    const expired = await validateDaemonAuthToken(claimed.secret, () => Date.now() + 31 * 24 * 60 * 60_000);
+    const expired = await validateDaemonAuthToken(claimed.secret, {
+      now: () => Date.now() + 31 * 24 * 60 * 60_000,
+    });
     expect(expired.ok).toBe(false);
     if (!expired.ok) expect(expired.reason).toBe('expired');
 

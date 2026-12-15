@@ -1,7 +1,8 @@
 /**
  * JSON-RPC client for the daemon's stateless `/mcp` surface — one
- * `fetch` POST per command, bearer token on every request, JSON
- * responses (`enableJsonResponse` mode server-side). Never sends an
+ * `fetch` POST per command, bearer token and this tool's `User-Agent`
+ * on every request, JSON responses (`enableJsonResponse` mode
+ * server-side). Never sends an
  * `Origin` header: the handler 403s any Origin by design, and the CLI
  * is a native process — exactly the client shape that rule protects.
  *
@@ -15,6 +16,7 @@
 import { MCP_HTTP_PATH } from '@openheaders/core/protocol';
 import type { Connection } from './connection';
 import { AuthError, InterruptedError, UnreachableError } from './exit-codes';
+import { cliUserAgent } from './user-agent';
 
 interface JsonRpcError {
   code: number;
@@ -59,6 +61,7 @@ async function postRpc(conn: Connection, method: string, params: unknown, interr
       headers: {
         'content-type': 'application/json',
         accept: 'application/json, text/event-stream',
+        'user-agent': cliUserAgent(),
         ...(conn.token !== undefined ? { authorization: `Bearer ${conn.token}` } : {}),
       },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),

@@ -38,7 +38,13 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { resolveDaemonPeerUser, validateDaemonAuthToken } from '@openheaders/core/identity';
+import {
+  clientFactsFromMcpClientInfo,
+  clientFactsFromUserAgent,
+  noteDaemonAuthTokenClient,
+  resolveDaemonPeerUser,
+  validateDaemonAuthToken,
+} from '@openheaders/core/identity';
 import { hostLogger as logger } from '@openheaders/core/logger';
 import { MCP_HTTP_PATH } from '@openheaders/core/protocol';
 import type { McpPolicy } from './policy';
@@ -137,16 +143,17 @@ function isStreamingRunCall(body: unknown): boolean {
   return (params._meta as { progressToken?: unknown }).progressToken !== undefined;
 }
 
-/** The `clientInfo.name` an `initialize` request announces, or null for any other body shape. */
-function initializeClientName(body: unknown): string | null {
+/** The `clientInfo` an `initialize` request announces, or null for any other body shape. */
+function initializeClientInfo(body: unknown): { name: string; version?: string } | null {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
   const message = body as { method?: unknown; params?: unknown };
   if (message.method !== 'initialize') return null;
   if (typeof message.params !== 'object' || message.params === null) return null;
   const clientInfo = (message.params as { clientInfo?: unknown }).clientInfo;
   if (typeof clientInfo !== 'object' || clientInfo === null) return null;
-  const name = (clientInfo as { name?: unknown }).name;
-  return typeof name === 'string' ? name : null;
+  const { name, version } = clientInfo as { name?: unknown; version?: unknown };
+  if (typeof name !== 'string') return null;
+  return { name, ...(typeof version === 'string' ? { version } : {}) };
 }
 
 function readBearerSecret(req: IncomingMessage): string | undefined {
@@ -180,7 +187,10 @@ export function createMcpHttpHandler(options: McpHttpHandlerOptions): McpHttpHan
 
     void (async () => {
       try {
-        const validation = await validateDaemonAuthToken(readBearerSecret(req));
+        // Our own command-line tool says what it is on every request, in
+        // its User-Agent — kept with the token's last-used stamp.
+        const said = clientFactsFromUserAgent(req.headers['user-agent']);
+        const validation = await validateDaemonAuthToken(readBearerSecret(req), said !== null ? { client: said } : {});
         if (!validation.ok) {
           logger.info(SCOPE, `rejected request: ${validation.reason} (peer=${remoteAddress})`);
           jsonError(res, 401, 'a paired access token is required — mint one in Open Headers → Settings → MCP', {
@@ -224,8 +234,14 @@ export function createMcpHttpHandler(options: McpHttpHandlerOptions): McpHttpHan
         // what — if anything — to do with either signal.
         if (req.method === 'POST') {
           notifyMcpRequestServed();
-          const clientName = initializeClientName(parsedBody);
-          if (clientName !== null) notifyMcpClientInitialized(clientName);
+          const clientInfo = initializeClientInfo(parsedBody);
+          if (clientInfo !== null) {
+            notifyMcpClientInitialized(clientInfo.name);
+            // An agent names itself here, in a body read only after its
+            // token validated — so its facts are a write of their own.
+            const agent = said === null ? clientFactsFromMcpClientInfo(clientInfo) : null;
+            if (agent !== null) await noteDaemonAuthTokenClient(validation.tokenId, agent).catch(() => undefined);
+          }
         }
 
         const server = createMcpServer({

@@ -29,6 +29,7 @@ import { recordJoinedOrg } from '@openheaders/core/identity';
 import { hostLogger as logger } from '@openheaders/core/logger';
 import { HANDSHAKE_ROLES, type HandshakeRejectReason } from '@openheaders/core/protocol';
 import { EXTENSION_WORKSPACE_GLOBAL_SCOPE } from '@openheaders/core/sync';
+import { detectBrowser, detectPlatform, readHostProbe } from '@openheaders/core/utils';
 import {
   applyWorkspaceSnapshot,
   readWorkspaceStateVector,
@@ -140,6 +141,7 @@ export function installDaemonWire(): DaemonWire {
 
   let wanted = false;
   const transportSubscribers = new Set<(state: TransportState) => void>();
+  const hostProbe = readHostProbe(navigator);
 
   const initiator = createSyncHandshakeInitiator({
     send: (frame) => transport.send(frame as Record<string, unknown>),
@@ -167,6 +169,8 @@ export function installDaemonWire(): DaemonWire {
       }
     },
     getAgent: () => `@openheaders/web@${__APP_VERSION__}`,
+    browser: detectBrowser(hostProbe),
+    platform: detectPlatform(hostProbe),
     getAuthToken: () => peekDaemonToken(),
     readStateVector: (workspaceId) => readWorkspaceStateVector(workspaceId),
     // The watermark logged after the apply is what the next

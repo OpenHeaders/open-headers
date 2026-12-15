@@ -37,6 +37,7 @@ import { HANDSHAKE_ROLES } from '@openheaders/core/protocol';
 import type { HostStorage } from '@openheaders/core/storage';
 import { OH } from '@openheaders/core/storage';
 import type { ProductTelemetryTrackScope, TelemetryEvent } from '@openheaders/core/telemetry';
+import type { PlatformKind } from '@openheaders/core/utils';
 import { forwardCurrentAwarenessOnConnect } from '@openheaders/oracle/sync/client/awareness-forwarder';
 import { handleIncomingAwarenessFrame } from '@openheaders/oracle/sync/client/awareness-receiver';
 import {
@@ -100,6 +101,9 @@ export interface InstallBackendClientConfig {
   hostStorage: HostStorage;
   /** Desktop app version — the HELLO agent string. */
   appVersion: string;
+  /** This machine's operating system and name, said on HELLO so a server's device list shows what this app runs on. */
+  platform?: PlatformKind;
+  deviceName?: string;
   /** The spine's renderer fan-out — the per-backend feed's broadcast. */
   broadcastLocal: (type: string, payload: unknown) => void;
   /**
@@ -139,6 +143,8 @@ export async function installBackendClient(config: InstallBackendClientConfig): 
   const syncWiring = installBackendSyncPlane({
     role: HANDSHAKE_ROLES.DESKTOP,
     getAgent: () => `@openheaders/desktop@${config.appVersion}`,
+    platform: config.platform,
+    deviceName: config.deviceName,
     onSyncedPresencePush: () => forwardCurrentAwarenessOnConnect('desktop'),
     onJoinedOrg: (orgId) =>
       config.trackProductTelemetry?.({ name: 'share_accepted', route: 'server' }, { workspaceId: orgId }),

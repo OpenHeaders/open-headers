@@ -109,6 +109,57 @@ export function detectPlatform(probe: HostProbe): PlatformKind {
   return 'unknown';
 }
 
+/** Everything Node-side detection needs, snapshotted by the process itself. */
+export interface NodeHostProbe {
+  /** `process.platform`. */
+  platform: string;
+  /** The text of `/etc/os-release`, on a Linux that has one. */
+  osRelease?: string;
+}
+
+/**
+ * Resolve a `PlatformKind` from `/etc/os-release` content: the `ID`
+ * field first, then the `ID_LIKE` chain (e.g. Mint reads as ubuntu,
+ * CentOS/RHEL as fedora), else plain `linux`.
+ */
+export function parseOsRelease(content: string): PlatformKind {
+  const fields = new Map<string, string>();
+  for (const line of content.split('\n')) {
+    const eq = line.indexOf('=');
+    if (eq <= 0) continue;
+    const key = line.slice(0, eq).trim();
+    const value = line
+      .slice(eq + 1)
+      .trim()
+      .replace(/^"|"$/g, '');
+    fields.set(key, value.toLowerCase());
+  }
+  const candidates = [fields.get('ID') ?? '', ...(fields.get('ID_LIKE') ?? '').split(/\s+/)];
+  for (const candidate of candidates) {
+    if (candidate === 'ubuntu') return 'ubuntu';
+    if (candidate === 'debian') return 'debian';
+    if (candidate === 'fedora') return 'fedora';
+  }
+  return 'linux';
+}
+
+/**
+ * A Node process's platform. `undefined` for platforms without a mark
+ * of their own (the BSDs, illumos) — consumers keep the generic glyph.
+ */
+export function detectNodePlatform(probe: NodeHostProbe): PlatformKind | undefined {
+  switch (probe.platform) {
+    case 'darwin':
+      return 'macos';
+    case 'win32':
+      return 'windows';
+    case 'linux':
+      return probe.osRelease !== undefined ? parseOsRelease(probe.osRelease) : 'linux';
+    default:
+      return undefined;
+  }
+}
+
 export const BROWSER_DISPLAY_NAME: Record<BrowserKind, string> = {
   chrome: 'Chrome',
   chromium: 'Chromium',

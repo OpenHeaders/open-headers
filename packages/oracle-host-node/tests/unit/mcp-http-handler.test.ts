@@ -15,7 +15,9 @@ import {
   createDaemonUser,
   deactivateDaemonUser,
   ensureSyntheticIdentity,
+  formatCliUserAgent,
   grantWorkspaceRole,
+  listDaemonAuthTokens,
   mintDaemonAuthToken,
   refreshIdentitySnapshotFromHostStorage,
   revokeWorkspaceRole,
@@ -193,6 +195,40 @@ describe('MCP HTTP handler', () => {
     const result = json.result as { serverInfo: { name: string; version: string } };
     expect(result.serverInfo.name).toBe('open-headers');
     expect(result.serverInfo.version).toBe('2026.7.0');
+  });
+
+  it('keeps what an agent calls itself at initialize on the token it presented, and a later call leaves it', async () => {
+    await postRpc(harness.baseUrl, secret, 'tools/list', {});
+    expect((await listDaemonAuthTokens())[0]).not.toHaveProperty('client');
+    await postRpc(harness.baseUrl, secret, 'initialize', INITIALIZE_PARAMS);
+    expect((await listDaemonAuthTokens())[0].client).toMatchObject({
+      kind: 'agent',
+      name: 'openheaders-test-client',
+      version: '0.0.0',
+    });
+    await postRpc(harness.baseUrl, secret, 'tools/list', {});
+    expect((await listDaemonAuthTokens())[0].client).toMatchObject({ kind: 'agent', name: 'openheaders-test-client' });
+  });
+
+  it('takes the command-line tool by its User-Agent on any call, and its initialize names no agent over it', async () => {
+    const headers = {
+      ...rpcHeaders(secret),
+      'user-agent': formatCliUserAgent({ version: '2026.11.3', platform: 'macos' }),
+    };
+    await fetch(`${harness.baseUrl}${MCP_HTTP_PATH}`, { method: 'POST', headers, body: rpcBody('tools/list', {}) });
+    expect((await listDaemonAuthTokens())[0].client).toMatchObject({
+      kind: 'cli',
+      version: '2026.11.3',
+      platform: 'macos',
+    });
+    await fetch(`${harness.baseUrl}${MCP_HTTP_PATH}`, {
+      method: 'POST',
+      headers,
+      body: rpcBody('initialize', { ...INITIALIZE_PARAMS, clientInfo: { name: 'oh', version: 'cli' } }),
+    });
+    const { client } = (await listDaemonAuthTokens())[0];
+    expect(client).toMatchObject({ kind: 'cli', version: '2026.11.3', platform: 'macos' });
+    expect(client).not.toHaveProperty('name');
   });
 
   it('lists only tools whose tier is enabled', async () => {

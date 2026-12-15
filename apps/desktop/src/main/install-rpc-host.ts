@@ -71,7 +71,12 @@ import {
   getBackendSyncStatusSnapshot,
   reportBaselineSyncStatus,
 } from '@openheaders/oracle/sync/client/sync-status-aggregate';
-import { bootDaemonSpine, installWorkflowRunPlaces, registerPeerRpcPlane } from '@openheaders/oracle-host-node/daemon';
+import {
+  bootDaemonSpine,
+  detectNodeHostOs,
+  installWorkflowRunPlaces,
+  registerPeerRpcPlane,
+} from '@openheaders/oracle-host-node/daemon';
 import { registerH3HelperLocator } from '@openheaders/oracle-host-node/live/h3-helper/helper-binary';
 import {
   broadcastMigrationPullToPeers,
@@ -650,6 +655,8 @@ export async function installRpcHost(): Promise<void> {
     broadcastLocal: broadcastToAllRenderers,
     hostStorage,
     appVersion: app.getVersion(),
+    platform: detectNodeHostOs(),
+    deviceName: safeOsHostname(),
     trackProductTelemetry: (event) => productTelemetry.track(event),
   });
   installProductTelemetrySyncBeacons(syncWiring, (event) => productTelemetry.track(event));

@@ -318,6 +318,7 @@ export function createAdminChannelHandlers(deps: AdminChannelDeps): ReadonlyMap<
         createdAt: t.createdAt,
         lastUsedAt: t.lastUsedAt,
         revokedAt: t.revokedAt,
+        client: t.client,
       })),
     };
   });

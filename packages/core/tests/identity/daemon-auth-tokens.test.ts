@@ -7,10 +7,11 @@
  * pure helpers that the WS handshake gate consults.
  */
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   listDaemonAuthTokens,
   mintDaemonAuthToken,
+  noteDaemonAuthTokenClient,
   revokeDaemonAuthToken,
   validateDaemonAuthToken,
 } from '../../src/identity';
@@ -53,7 +54,7 @@ describe('daemon auth tokens', () => {
   it('accepts a valid token and bumps lastUsedAt', async () => {
     const { record, secret } = await mintDaemonAuthToken();
     const now = 1234567890;
-    const result = await validateDaemonAuthToken(secret, () => now);
+    const result = await validateDaemonAuthToken(secret, { now: () => now });
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.tokenId).toBe(record.id);
@@ -88,23 +89,23 @@ describe('daemon auth tokens', () => {
 
   it('accepts a token before its expiresAt and refuses it after with expired reason', async () => {
     const { secret } = await mintDaemonAuthToken({ expiresAt: 10_000 });
-    const before = await validateDaemonAuthToken(secret, () => 9_999);
+    const before = await validateDaemonAuthToken(secret, { now: () => 9_999 });
     expect(before.ok).toBe(true);
-    const after = await validateDaemonAuthToken(secret, () => 10_000);
+    const after = await validateDaemonAuthToken(secret, { now: () => 10_000 });
     expect(after.ok).toBe(false);
     if (!after.ok) expect(after.reason).toBe('expired');
   });
 
   it('a token without expiresAt never expires', async () => {
     const { secret } = await mintDaemonAuthToken();
-    const result = await validateDaemonAuthToken(secret, () => Number.MAX_SAFE_INTEGER);
+    const result = await validateDaemonAuthToken(secret, { now: () => Number.MAX_SAFE_INTEGER });
     expect(result.ok).toBe(true);
   });
 
   it('revoked wins over expired when both apply', async () => {
     const { record, secret } = await mintDaemonAuthToken({ expiresAt: 10_000 });
     await revokeDaemonAuthToken(record.id, () => 5);
-    const result = await validateDaemonAuthToken(secret, () => 20_000);
+    const result = await validateDaemonAuthToken(secret, { now: () => 20_000 });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toBe('revoked');
   });
@@ -161,6 +162,68 @@ describe('daemon auth tokens', () => {
     const after = await validateDaemonAuthToken(secret);
     expect(after.ok).toBe(false);
     if (!after.ok) expect(after.reason).toBe('revoked');
+  });
+
+  it('keeps what the client says of itself in the same write as lastUsedAt', async () => {
+    const { secret } = await mintDaemonAuthToken();
+    const set = vi.spyOn(fake, 'set');
+    await validateDaemonAuthToken(secret, {
+      now: () => 5_000,
+      client: { kind: 'extension', version: '2026.11.3', browser: 'chrome', platform: 'macos' },
+    });
+    const [row] = (await hostStorage.get(OH.daemonAuthTokens)) ?? [];
+    expect(row.lastUsedAt).toBe(5_000);
+    expect(row.client).toEqual({
+      kind: 'extension',
+      version: '2026.11.3',
+      browser: 'chrome',
+      platform: 'macos',
+      saidAt: 5_000,
+    });
+    expect(set).toHaveBeenCalledTimes(1);
+  });
+
+  it('a mint carries no client facts, and a use that says nothing leaves the kept ones alone', async () => {
+    const { record, secret } = await mintDaemonAuthToken();
+    expect(record).not.toHaveProperty('client');
+    await validateDaemonAuthToken(secret, { now: () => 1_000, client: { kind: 'cli', platform: 'ubuntu' } });
+    await validateDaemonAuthToken(secret, { now: () => 2_000 });
+    const [row] = (await hostStorage.get(OH.daemonAuthTokens)) ?? [];
+    expect(row.lastUsedAt).toBe(2_000);
+    expect(row.client).toEqual({ kind: 'cli', platform: 'ubuntu', saidAt: 1_000 });
+  });
+
+  it('the last client to say something replaces the one before it, whole', async () => {
+    const { secret } = await mintDaemonAuthToken();
+    await validateDaemonAuthToken(secret, {
+      now: () => 1_000,
+      client: { kind: 'desktop', platform: 'windows', deviceName: 'JOHNS-PC' },
+    });
+    await validateDaemonAuthToken(secret, { now: () => 2_000, client: { kind: 'web', browser: 'firefox' } });
+    const [row] = (await hostStorage.get(OH.daemonAuthTokens)) ?? [];
+    expect(row.client).toEqual({ kind: 'web', browser: 'firefox', saidAt: 2_000 });
+  });
+
+  it('a refused token keeps nothing of what was said with it', async () => {
+    const { record, secret } = await mintDaemonAuthToken();
+    await revokeDaemonAuthToken(record.id);
+    const result = await validateDaemonAuthToken(secret, { client: { kind: 'extension' } });
+    expect(result.ok).toBe(false);
+    const [row] = (await hostStorage.get(OH.daemonAuthTokens)) ?? [];
+    expect(row).not.toHaveProperty('client');
+  });
+
+  it('notes a client on a live token by id, and never on a revoked or unknown one', async () => {
+    const live = await mintDaemonAuthToken({ label: 'live' });
+    const dead = await mintDaemonAuthToken({ label: 'dead' });
+    await revokeDaemonAuthToken(dead.record.id);
+    await noteDaemonAuthTokenClient(live.record.id, { kind: 'agent', name: 'openheaders-test-client' }, () => 7_000);
+    await noteDaemonAuthTokenClient(dead.record.id, { kind: 'agent', name: 'openheaders-test-client' }, () => 7_000);
+    await noteDaemonAuthTokenClient('no-such-id', { kind: 'agent', name: 'openheaders-test-client' }, () => 7_000);
+    const rows = (await hostStorage.get(OH.daemonAuthTokens)) ?? [];
+    expect(rows[0].client).toEqual({ kind: 'agent', name: 'openheaders-test-client', saidAt: 7_000 });
+    expect(rows[0].lastUsedAt).toBeNull();
+    expect(rows[1]).not.toHaveProperty('client');
   });
 
   it('concurrent revokes of distinct tokens both land', async () => {

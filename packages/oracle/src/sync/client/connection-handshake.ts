@@ -34,7 +34,7 @@ import {
   SyncWelcomeMessageSchema,
 } from '@openheaders/core/protocol';
 import type { Org } from '@openheaders/core/types';
-import { type BrowserKind, logger } from '@openheaders/core/utils';
+import { type BrowserKind, logger, type PlatformKind } from '@openheaders/core/utils';
 import * as v from 'valibot';
 
 const SCOPE = 'ConnectionHandshake';
@@ -65,6 +65,10 @@ export interface ConnectionHandshakeDeps {
   /** The browser this client runs in, announced on HELLO so the backend
    *  can name the peer by brand. Only browser-page hosts set it. */
   readonly browser?: BrowserKind;
+  /** The operating system this client runs on, for HELLO's `platform`. */
+  readonly platform?: PlatformKind;
+  /** The machine's own name, for HELLO's `deviceName`; a browser page has none. */
+  readonly deviceName?: string;
   /**
    * Stable per-install identity for HELLO's `installId`, or null when
    * the host has none hydrated. Unlike `getNodeId` this must not vary
@@ -210,6 +214,8 @@ export function createConnectionHandshake(deps: ConnectionHandshakeDeps): Connec
       workspaceId,
       agent: deps.getAgent(),
       ...(deps.browser ? { browser: deps.browser } : {}),
+      ...(deps.platform ? { platform: deps.platform } : {}),
+      ...(deps.deviceName ? { deviceName: deps.deviceName } : {}),
       ...(installId ? { installId } : {}),
       ...(authToken ? { authToken } : {}),
     };

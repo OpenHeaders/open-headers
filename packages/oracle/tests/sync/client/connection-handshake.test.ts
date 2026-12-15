@@ -71,6 +71,22 @@ describe('createConnectionHandshake', () => {
     expect(send.mock.calls[0][0]).toMatchObject({ authToken: 'paired-token' });
   });
 
+  it('start() says the browser, the operating system and the machine name it was given, and none it was not', async () => {
+    const said = makeDeps({ browser: 'firefox', platform: 'ubuntu', deviceName: 'johns-laptop' });
+    await createConnectionHandshake(said.deps).start();
+    expect(said.send.mock.calls[0][0]).toMatchObject({
+      browser: 'firefox',
+      platform: 'ubuntu',
+      deviceName: 'johns-laptop',
+    });
+    const silent = makeDeps();
+    await createConnectionHandshake(silent.deps).start();
+    const hello = silent.send.mock.calls[0][0];
+    expect(hello).not.toHaveProperty('browser');
+    expect(hello).not.toHaveProperty('platform');
+    expect(hello).not.toHaveProperty('deviceName');
+  });
+
   it('aborts when no active workspace', async () => {
     const { deps, send } = makeDeps({ getActiveWorkspaceId: () => null });
     const handshake = createConnectionHandshake(deps);

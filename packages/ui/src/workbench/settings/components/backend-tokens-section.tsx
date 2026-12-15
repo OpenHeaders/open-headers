@@ -57,7 +57,7 @@ interface TokenRow {
   id: string;
   label?: string;
   userId?: string;
-  kind?: 'session' | 'apiToken';
+  kind?: 'session' | 'apiToken' | 'nmSession';
   expiresAt?: number;
   createdAt: number;
   lastUsedAt: number | null;

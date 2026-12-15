@@ -67,8 +67,23 @@ describe('SyncHelloMessageSchema', () => {
     expect(v.parse(SyncHelloMessageSchema, withBrowser)).toEqual(withBrowser);
   });
 
-  it('rejects a browser outside the known kinds', () => {
-    expect(() => v.parse(SyncHelloMessageSchema, { ...hello, browser: 'netscape' })).toThrow();
+  it('reads a browser or an operating system outside the known kinds as unknown, never a refused HELLO', () => {
+    expect(v.parse(SyncHelloMessageSchema, { ...hello, browser: 'netscape' })).toEqual({
+      ...hello,
+      browser: 'unknown',
+    });
+    expect(v.parse(SyncHelloMessageSchema, { ...hello, platform: 'haiku' })).toEqual({ ...hello, platform: 'unknown' });
+  });
+
+  it('round-trips the operating system and the machine name a client says', () => {
+    const withFacts: SyncHelloMessage = { ...hello, platform: 'macos', deviceName: 'Johns-MacBook-Pro' };
+    expect(v.parse(SyncHelloMessageSchema, withFacts)).toEqual(withFacts);
+    expect(v.parse(SyncHelloMessageSchema, hello)).not.toHaveProperty('platform');
+    expect(v.parse(SyncHelloMessageSchema, hello)).not.toHaveProperty('deviceName');
+  });
+
+  it('takes a HELLO carrying a key this build does not know, the key dropped', () => {
+    expect(v.parse(SyncHelloMessageSchema, { ...hello, saysSomethingLater: 'x' })).toEqual(hello);
   });
 
   it('rejects protocolVersion < 1', () => {

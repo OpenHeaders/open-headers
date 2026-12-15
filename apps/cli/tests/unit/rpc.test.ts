@@ -1,11 +1,13 @@
 /**
- * JSON-RPC client — framing (one tools/call POST, bearer on every
- * request, both accept types, never an Origin header) and the failure
- * classification that backs the exit-code contract: connect failure /
- * 404 → unreachable, 401 → auth, in-band policy denials → auth,
- * other in-band tool errors → plain failure.
+ * JSON-RPC client — framing (one tools/call POST, bearer and this
+ * tool's User-Agent on every request, both accept types, never an
+ * Origin header) and the failure classification that backs the
+ * exit-code contract: connect failure / 404 → unreachable, 401 → auth,
+ * in-band policy denials → auth, other in-band tool errors → plain
+ * failure.
  */
 
+import { clientFactsFromUserAgent } from '@openheaders/core/identity';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Connection } from '../../src/connection';
 import { AuthError, InterruptedError, UnreachableError } from '../../src/exit-codes';
@@ -47,6 +49,7 @@ describe('callTool', () => {
     const headers = init.headers as Record<string, string>;
     expect(headers.authorization).toBe('Bearer oh_secret');
     expect(headers.accept).toBe('application/json, text/event-stream');
+    expect(clientFactsFromUserAgent(headers['user-agent'])).toMatchObject({ kind: 'cli', version: 'dev' });
     expect(Object.keys(headers).map((name) => name.toLowerCase())).not.toContain('origin');
     expect(JSON.parse(init.body as string)).toEqual({
       jsonrpc: '2.0',
@@ -101,13 +104,19 @@ describe('callTool', () => {
 
   it('classifies an in-band tier denial as AuthError, copy verbatim', async () => {
     const denial = 'Write tools are disabled on this host. Enable them in Open Headers → Settings → MCP.';
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(() => Promise.resolve(toolError(denial))));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(() => Promise.resolve(toolError(denial))),
+    );
     await expect(callTool(CONN, 'rules_toggle', {})).rejects.toThrow(denial);
     await expect(callTool(CONN, 'rules_toggle', {})).rejects.toBeInstanceOf(AuthError);
   });
 
   it('classifies an in-band capability denial as AuthError', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(toolError('permission denied: workspace.read on ws-1 (no-grant)')));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(toolError('permission denied: workspace.read on ws-1 (no-grant)')),
+    );
     await expect(callTool(CONN, 'rules_list', {})).rejects.toBeInstanceOf(AuthError);
   });
 
@@ -122,7 +131,11 @@ describe('callTool', () => {
   it('surfaces JSON-RPC protocol errors with the server message', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(Response.json({ jsonrpc: '2.0', id: 1, error: { code: -32602, message: 'unknown tool: nope' } })),
+      vi
+        .fn()
+        .mockResolvedValue(
+          Response.json({ jsonrpc: '2.0', id: 1, error: { code: -32602, message: 'unknown tool: nope' } }),
+        ),
     );
     await expect(callTool(CONN, 'nope', {})).rejects.toThrow('unknown tool: nope');
   });

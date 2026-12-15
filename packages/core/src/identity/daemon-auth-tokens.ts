@@ -20,7 +20,7 @@
  */
 
 import { hostStorage, OH } from '../storage';
-import type { DaemonAuthToken, DaemonAuthTokenKind } from '../types';
+import type { DaemonAuthToken, DaemonAuthTokenKind, SaidDaemonClientFacts } from '../types';
 import { createMutex } from '../utils/mutex';
 import { uuidv7 } from '../utils/uuidv7';
 
@@ -80,6 +80,16 @@ export interface ValidateDaemonAuthTokenFailure {
 }
 
 export type ValidateDaemonAuthTokenResult = ValidateDaemonAuthTokenSuccess | ValidateDaemonAuthTokenFailure;
+
+export interface ValidateDaemonAuthTokenOptions {
+  /** Test seam — defaults to `Date.now`. */
+  now?: () => number;
+  /**
+   * What the presenting client says of itself, kept on the row in the
+   * same write as `lastUsedAt`. Absent → the row keeps what it had.
+   */
+  client?: SaidDaemonClientFacts;
+}
 
 async function readTokens(): Promise<DaemonAuthToken[]> {
   return (await hostStorage.get(OH.daemonAuthTokens)) ?? [];
@@ -235,17 +245,19 @@ export async function peekDaemonAuthToken(
 /**
  * Validate a peer-presented secret. Hashes the inbound string, scans
  * every non-revoked token for a constant-time hash match, updates
- * `lastUsedAt` on hit. Returns a discriminated result so the caller can
- * shape its audit log entry (success carries `tokenId`; failure carries
- * the reason — useful for `auth-required` reject `detail`).
+ * `lastUsedAt` — and the client's facts, when it said any — on hit.
+ * Returns a discriminated result so the caller can shape its audit log
+ * entry (success carries `tokenId`; failure carries the reason — useful
+ * for `auth-required` reject `detail`).
  */
 export async function validateDaemonAuthToken(
   presented: string | undefined,
-  now: () => number = Date.now,
+  options: ValidateDaemonAuthTokenOptions = {},
 ): Promise<ValidateDaemonAuthTokenResult> {
   if (!presented) return { ok: false, reason: 'no-token' };
   const presentedHash = await sha256Hex(presented);
-  const nowMs = now();
+  const nowMs = (options.now ?? Date.now)();
+  const { client } = options;
   // Inside the store lock so the scan reads — and the lastUsedAt bump
   // writes back — atomically with respect to a concurrent same-realm
   // revoke; otherwise the write-back would resurrect the revoked row.
@@ -275,7 +287,11 @@ export async function validateDaemonAuthToken(
     // Persist the lastUsedAt bump; tolerate write failures so a transient
     // storage hiccup doesn't reject an otherwise-valid peer.
     const next = current.slice();
-    next[matchIdx] = { ...match, lastUsedAt: nowMs };
+    next[matchIdx] = {
+      ...match,
+      lastUsedAt: nowMs,
+      ...(client !== undefined ? { client: { ...client, saidAt: nowMs } } : {}),
+    };
     await writeTokens(next).catch(() => undefined);
     return {
       ok: true,
@@ -283,5 +299,27 @@ export async function validateDaemonAuthToken(
       label: match.label,
       ...(match.userId !== undefined ? { userId: match.userId } : {}),
     };
+  });
+}
+
+/**
+ * Keep what a client said of itself AFTER its token validated — the one
+ * case is a client whose facts ride the request's body, which is read
+ * only once the bearer is proven. No-op on an unknown or revoked id.
+ */
+export async function noteDaemonAuthTokenClient(
+  tokenId: string,
+  client: SaidDaemonClientFacts,
+  now: () => number = Date.now,
+): Promise<void> {
+  await withTokenStoreLock(async () => {
+    const current = await readTokens();
+    let dirty = false;
+    const next = current.map((t) => {
+      if (t.id !== tokenId || t.revokedAt !== null) return t;
+      dirty = true;
+      return { ...t, client: { ...client, saidAt: now() } };
+    });
+    if (dirty) await writeTokens(next);
   });
 }

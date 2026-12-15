@@ -35,7 +35,7 @@ import * as v from 'valibot';
 import { OrgSchema } from '../schemas/identity';
 import { type StateVector, StateVectorSchema } from '../sync/state-vector';
 import type { Org } from '../types/identity';
-import { BROWSER_KINDS, type BrowserKind } from '../utils/host-detect';
+import { BROWSER_KINDS, type BrowserKind, PLATFORM_KINDS, type PlatformKind } from '../utils/host-detect';
 
 export type { StateVector };
 export { StateVectorSchema };
@@ -195,6 +195,18 @@ export interface SyncHelloMessage {
    */
   browser?: BrowserKind;
   /**
+   * The operating system the client runs on, as its family, so the
+   * backend's device list can show what each device is. Absent on a
+   * client that cannot tell and on clients that predate the field.
+   * Additive — the protocol integer stays.
+   */
+  platform?: PlatformKind;
+  /**
+   * The machine's own name, where the client has one to say (a browser
+   * page has none). Display only. Additive — the protocol integer stays.
+   */
+  deviceName?: string;
+  /**
    * Stable per-install identity, minted once by the client and carried
    * on every HELLO. Unlike `nodeId` (the ACTIVE workspace's HLC writer
    * identity, which changes when the active workspace changes — e.g.
@@ -222,7 +234,11 @@ export const SyncHelloMessageSchema = v.object({
   nodeId: v.pipe(v.string(), v.minLength(1)),
   workspaceId: v.pipe(v.string(), v.minLength(1)),
   agent: v.string(),
-  browser: v.optional(v.picklist(BROWSER_KINDS)),
+  // A kind this build does not know reads as 'unknown': a display fact
+  // never refuses a HELLO.
+  browser: v.optional(v.fallback(v.picklist(BROWSER_KINDS), 'unknown')),
+  platform: v.optional(v.fallback(v.picklist(PLATFORM_KINDS), 'unknown')),
+  deviceName: v.optional(v.string()),
   installId: v.optional(v.pipe(v.string(), v.minLength(1))),
   authToken: v.optional(v.pipe(v.string(), v.minLength(1))),
 }) satisfies v.GenericSchema<SyncHelloMessage>;

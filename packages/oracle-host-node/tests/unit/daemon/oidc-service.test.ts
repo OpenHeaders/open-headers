@@ -147,7 +147,7 @@ describe('daemon OIDC service', () => {
     const claimed = rig.service.claimToken(completed.claimCode);
     expect(claimed).not.toBeNull();
     expect(rig.service.claimToken(completed.claimCode)).toBeNull();
-    const valid = await validateDaemonAuthToken(claimed?.secret, () => nowMs);
+    const valid = await validateDaemonAuthToken(claimed?.secret, { now: () => nowMs });
     expect(valid.ok).toBe(true);
     if (valid.ok) expect(valid.userId).toBe(created.record.user.id);
     // The ledger row is a session — kind-grouped admin surfaces key on
@@ -156,7 +156,7 @@ describe('daemon OIDC service', () => {
     expect(ledger).toHaveLength(1);
     expect(ledger[0].kind).toBe('session');
     // …that expires after the configured TTL (1 day here).
-    const afterTtl = await validateDaemonAuthToken(claimed?.secret, () => nowMs + 24 * 60 * 60_000);
+    const afterTtl = await validateDaemonAuthToken(claimed?.secret, { now: () => nowMs + 24 * 60 * 60_000 });
     expect(afterTtl.ok).toBe(false);
     if (!afterTtl.ok) expect(afterTtl.reason).toBe('expired');
   });

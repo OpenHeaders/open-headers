@@ -86,9 +86,11 @@ export {
   type MintDaemonAuthTokenInput,
   type MintDaemonAuthTokenResult,
   mintDaemonAuthToken,
+  noteDaemonAuthTokenClient,
   peekDaemonAuthToken,
   revokeDaemonAuthToken,
   type ValidateDaemonAuthTokenFailure,
+  type ValidateDaemonAuthTokenOptions,
   type ValidateDaemonAuthTokenResult,
   type ValidateDaemonAuthTokenSuccess,
   validateDaemonAuthToken,
@@ -139,6 +141,12 @@ export {
   GECKO_IDENTITY_REDIRECT_HOSTS,
   isRegisteredRedirect,
 } from './daemon-authorization-clients';
+export {
+  clientFactsFromHello,
+  clientFactsFromMcpClientInfo,
+  clientFactsFromUserAgent,
+  formatCliUserAgent,
+} from './daemon-client-facts';
 export {
   type ConfirmPairResult,
   createDaemonPairingService,

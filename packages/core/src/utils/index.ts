@@ -70,11 +70,12 @@ export {
   validateHeaderName,
   validateHeaderValue,
 } from './headers';
-export type { BrowserKind, HostProbe, PlatformKind } from './host-detect';
+export type { BrowserKind, HostProbe, NodeHostProbe, PlatformKind } from './host-detect';
 export {
   BROWSER_DISPLAY_NAME,
   BROWSER_KINDS,
   detectBrowser,
+  detectNodePlatform,
   detectPlatform,
   PLATFORM_DISPLAY_NAME,
   PLATFORM_KINDS,

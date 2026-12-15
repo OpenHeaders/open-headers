@@ -228,6 +228,25 @@ describe('evaluateHello', () => {
       }
     });
 
+    it('hands the validator what the HELLO says of its client, beside the token', async () => {
+      const validate = vi.fn(async () => ({ ok: true as const, tokenId: 'token-123' }));
+      const resolveUser = vi.fn(async () => ({ ok: true as const, userId: 'operator-1', displayName: 'Operator' }));
+      await evaluateHello(
+        {
+          ...validHello,
+          authToken: 'oh_valid',
+          agent: '@openheaders/extension@2026.11.3',
+          browser: 'edge',
+          platform: 'windows',
+        } as unknown as Record<string, unknown>,
+        localIdentity,
+        { requireAuth: true, validate, resolveUser },
+      );
+      expect(validate).toHaveBeenCalledWith('oh_valid', {
+        client: { kind: 'extension', version: '2026.11.3', browser: 'edge', platform: 'windows' },
+      });
+    });
+
     it('threads a bound token userId into the user resolution and the claims', async () => {
       const resolveUser = vi.fn(async () => ({ ok: true as const, userId: 'user-42', displayName: 'Alice' }));
       const outcome = await evaluateHello(

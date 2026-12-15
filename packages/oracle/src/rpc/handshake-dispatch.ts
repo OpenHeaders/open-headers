@@ -32,6 +32,7 @@
  */
 
 import {
+  clientFactsFromHello,
   type DaemonPeerDisplayIdentity,
   emitAuditEntry,
   getIdentitySnapshot,
@@ -46,6 +47,7 @@ import {
   resolveDaemonPeerDisplayIdentity,
   resolveDaemonPeerIdentitySnapshot,
   resolveDaemonPeerUser,
+  type ValidateDaemonAuthTokenOptions,
   type ValidateDaemonAuthTokenResult,
   validateDaemonAuthToken,
 } from '@openheaders/core/identity';
@@ -138,7 +140,10 @@ export type EvaluateHelloOutcome =
  */
 export interface EvaluateHelloOptions {
   readonly requireAuth?: boolean;
-  readonly validate?: (token: string | undefined) => Promise<ValidateDaemonAuthTokenResult>;
+  readonly validate?: (
+    token: string | undefined,
+    options?: ValidateDaemonAuthTokenOptions,
+  ) => Promise<ValidateDaemonAuthTokenResult>;
   /** Test seam — mirrors `validate`; defaults to `resolveDaemonPeerUser`. */
   readonly resolveUser?: (tokenUserId: string | undefined) => Promise<ResolveDaemonPeerUserResult>;
   /** Test seam — the WELCOME's `user` for a bound token; defaults to `resolveDaemonPeerDisplayIdentity`. */
@@ -228,7 +233,9 @@ export async function evaluateHello(
   if (options.requireAuth) {
     const snapshot = getIdentitySnapshot();
     const validate = options.validate ?? validateDaemonAuthToken;
-    const result = await validate(hello.authToken);
+    // What the client says of itself rides the same ledger write as the
+    // token's last-used stamp — display facts for the device list.
+    const result = await validate(hello.authToken, { client: clientFactsFromHello(hello) });
     // The token proves the credential; the user resolution proves the
     // credential still maps to an admitted identity — a bound token
     // whose directory user was deactivated (or wiped) fails here even

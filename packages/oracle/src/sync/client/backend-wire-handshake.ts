@@ -9,7 +9,7 @@ import {
 } from '@openheaders/core/backends';
 import { claimJoinedOrg, getOrgBackendBindings } from '@openheaders/core/identity';
 import { type HandshakeRejectReason, type HandshakeRole, isBackendEvictingReason } from '@openheaders/core/protocol';
-import { type BrowserKind, logger } from '@openheaders/core/utils';
+import { type BrowserKind, logger, type PlatformKind } from '@openheaders/core/utils';
 import {
   getWorkspace,
   listWorkspaces,
@@ -43,6 +43,10 @@ export interface BackendWireHandshakeDeps {
   /** The browser this host runs in, for HELLO's `browser`; only
    *  browser-page hosts set it. */
   readonly browser?: BrowserKind;
+  /** The operating system this client runs on, for HELLO's `platform`. */
+  readonly platform?: PlatformKind;
+  /** The machine's own name, for HELLO's `deviceName`; a browser page has none. */
+  readonly deviceName?: string;
   /**
    * Stable per-install identity for HELLO's `installId`, or null when
    * the host has none hydrated. Must not vary with the active
@@ -139,6 +143,8 @@ export function createSyncHandshakeForWire(
     },
     getAgent: deps.getAgent,
     browser: deps.browser,
+    platform: deps.platform,
+    deviceName: deps.deviceName,
     getInstallId: deps.getInstallId,
     getAuthToken: () => {
       const raw = wire.record().authToken;

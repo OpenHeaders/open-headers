@@ -20,6 +20,8 @@ import type {
   TrafficSourceProjection,
 } from '../../traffic';
 import type {
+  DaemonAuthTokenKind,
+  DaemonClientFacts,
   HostKind,
   ProxyCaPublicInfo,
   ProxyCaptureStatus,
@@ -180,15 +182,23 @@ export interface DaemonRpc {
         label?: string;
         userId?: string;
         /**
-         * `apiToken` = operator-minted credential; `session` = SSO
-         * login mint. Absent only on rows minted before the marker
-         * existed — surfaces treat those as `apiToken`.
+         * `apiToken` = operator-minted credential; `session` = a
+         * person's sign-in; `nmSession` = a same-machine browser's
+         * native-messaging mint. Absent only on rows minted before the
+         * marker existed — surfaces treat those as `apiToken`.
          */
-        kind?: 'session' | 'apiToken';
+        kind?: DaemonAuthTokenKind;
         expiresAt?: number;
         createdAt: number;
         lastUsedAt: number | null;
         revokedAt: number | null;
+        /**
+         * What the client presenting the token last said of itself —
+         * display only. Absent on a token never used, on one used only
+         * by clients that say nothing, and from a host that predates
+         * the facts.
+         */
+        client?: DaemonClientFacts;
       }>;
     };
   };

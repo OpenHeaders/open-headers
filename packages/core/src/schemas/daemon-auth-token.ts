@@ -15,6 +15,8 @@
 
 import * as v from 'valibot';
 
+import { DaemonClientFactsSchema } from './daemon-client-facts';
+
 /**
  * What the token IS: an operator-minted long-lived credential
  * (`apiToken` — generate/pair/rotate/CLI `show-token`), an SSO-minted
@@ -66,4 +68,10 @@ export const DaemonAuthTokenSchema = v.object({
   lastUsedAt: v.union([v.pipe(v.number(), v.integer()), v.null()]),
   /** ms-since-epoch of revoke; null while active. */
   revokedAt: v.union([v.pipe(v.number(), v.integer()), v.null()]),
+  /**
+   * What the client presenting this token last said of itself. Absent
+   * until a client says something: a token never used, or used only by
+   * clients that predate the facts.
+   */
+  client: v.optional(DaemonClientFactsSchema),
 });
