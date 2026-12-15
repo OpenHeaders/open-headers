@@ -6,17 +6,17 @@
  */
 
 import { useMemo } from 'react';
-import { type BindableUser, useTokenLedger } from '../../../settings/components/backend-tokens/use-token-ledger';
+import { useTokenLedger } from '../../../settings/components/backend-tokens/use-token-ledger';
 import { type TokenWrites, useTokenWrites } from '../../../settings/components/backend-tokens/use-token-writes';
 import { useServerDirectory } from '../use-server-directory';
 import { type DeviceEntry, entriesOf } from './device-entry';
+import { type DeviceOwners, NO_OWNERS, ownersOf } from './device-owner';
 
 export interface DevicesModel {
   entries: readonly DeviceEntry[] | null;
   writes: TokenWrites;
-  /** The active users a new token may bind to. */
-  bindableUsers: readonly BindableUser[];
-  loadBindableUsers: () => Promise<void>;
+  /** Who a new token or a pairing may be for. */
+  owners: DeviceOwners;
   /** The ledger read again now, for a write made beside the model (a pairing). */
   refresh: () => Promise<void>;
 }
@@ -33,11 +33,7 @@ export function useDevicesModel(): DevicesModel {
     return entriesOf(tokens, connectedIds, userNames, Date.now());
   }, [tokens, loaded, connectedIds, users]);
 
-  return {
-    entries,
-    writes,
-    bindableUsers: ledger.bindableUsers,
-    loadBindableUsers: ledger.loadBindableUsers,
-    refresh: ledger.refresh,
-  };
+  const owners = useMemo(() => (users === null ? NO_OWNERS : ownersOf(users)), [users]);
+
+  return { entries, writes, owners, refresh: ledger.refresh };
 }

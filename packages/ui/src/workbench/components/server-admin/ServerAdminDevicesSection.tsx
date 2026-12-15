@@ -21,7 +21,6 @@ import { useState } from 'react';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import TokenSecretModal from '../../settings/components/backend-tokens/TokenSecretModal';
-import PairDeviceModal from '../../settings/components/pair-device-modal';
 import EditorHeader from '../shell/EditorHeader';
 import DevicesCounts from './devices/DevicesCounts';
 import DevicesGroup from './devices/DevicesGroup';
@@ -30,6 +29,7 @@ import DevicesToolbar from './devices/DevicesToolbar';
 import type { DeviceEntry } from './devices/device-entry';
 import { countEntries, type DevicesShown, listEntries } from './devices/devices-view';
 import GenerateTokenDialog from './devices/GenerateTokenDialog';
+import PairDeviceDialog from './devices/PairDeviceDialog';
 import { useDevicesModel } from './devices/use-devices-model';
 import { AdministrationPageHead } from './page-head';
 import { PageColumn } from './section-chrome';
@@ -39,7 +39,7 @@ const PAGE_WIDTH = 960;
 const ServerAdminDevicesSection: React.FC = () => {
   const t = useT();
   const { token } = theme.useToken();
-  const { entries, writes, bindableUsers, loadBindableUsers, refresh } = useDevicesModel();
+  const { entries, writes, owners, refresh } = useDevicesModel();
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState<DevicesShown>('everything');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -141,14 +141,14 @@ const ServerAdminDevicesSection: React.FC = () => {
       </div>
       <GenerateTokenDialog
         open={generating}
-        bindableUsers={bindableUsers}
-        onGenerate={writes.mint}
-        onUsersOpen={() => void loadBindableUsers()}
+        owners={owners}
+        onGenerate={writes.make}
         onClose={() => setGenerating(false)}
       />
       <TokenSecretModal made={writes.made} onClose={writes.dismissMade} />
-      <PairDeviceModal
+      <PairDeviceDialog
         open={pairing}
+        owners={owners}
         onClose={() => {
           setPairing(false);
           void refresh();

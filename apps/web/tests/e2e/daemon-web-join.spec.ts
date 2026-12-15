@@ -887,24 +887,40 @@ test('admin console: the server projection feeds the invite, and users and devic
   await expect(operatorPage.locator('[data-testid=server-admin-git-workspace]')).toContainText(seededName);
 
   // Device management on the Paired devices page: generate a token
-  // from its dialog — the secret surfaces exactly once — then revoke it
-  // and watch the daemon evict the live peer riding it.
+  // from its dialog — which asks who it is for and its name first, then
+  // shows the secret exactly once with what to do with it — then revoke
+  // it and watch the daemon evict the live peer riding it.
   await openServerAdminSection(operatorPage, 'devices');
   await expect(operatorPage.locator('[data-testid=server-admin-devices]')).toBeVisible();
   await operatorPage.click('[data-testid=server-admin-devices-generate]');
-  const generateLabel = operatorPage.locator(
-    'input[data-testid=server-admin-generate-label], [data-testid=server-admin-generate-label] input',
+  const generateName = operatorPage.locator(
+    'input[data-testid=server-admin-generate-name], [data-testid=server-admin-generate-name] input',
   );
-  await generateLabel.fill('console device');
+  await generateName.fill('console device');
+  // Nothing is made for nobody in particular: the dialog stays until it is told who.
   await operatorPage.click('[data-testid=server-admin-generate-submit]');
-  const secretField = operatorPage.locator('[data-testid=backend-tokens-secret]');
-  await expect(secretField).toBeVisible();
-  const consoleSecret = await secretField.inputValue();
+  await expect(operatorPage.getByText('Pick who it is for.')).toBeVisible();
+  await operatorPage.locator('[data-testid=server-admin-generate-owner]').click();
+  await operatorPage
+    .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option', {
+      hasText: 'Nobody — the server itself',
+    })
+    .click();
+  await expect(operatorPage.locator('[data-testid=server-admin-generate-owner-says]')).toContainText(
+    'connects as the server itself',
+  );
+  await operatorPage.click('[data-testid=server-admin-generate-submit]');
+  const secretLine = operatorPage.locator('[data-testid=server-admin-made-secret]');
+  await expect(secretLine).toBeVisible();
+  const consoleSecret = (await secretLine.textContent()) ?? '';
   expect(consoleSecret.length).toBeGreaterThan(0);
-  await operatorPage.click('[data-testid=backend-tokens-secret-saved]');
-  await expect(secretField).not.toBeVisible();
-  // The dialog that made it closed behind the secret's.
-  await expect(generateLabel).toBeHidden();
+  // A token of nobody's goes to a script: the one command carries this server's address and the token.
+  await expect(operatorPage.locator('[data-testid=server-admin-made-command]')).toHaveText(
+    `oh connect --daemon ${new URL(operatorPage.url()).origin} --token ${consoleSecret}`,
+  );
+  await operatorPage.click('[data-testid=server-admin-generate-saved]');
+  await expect(secretLine).toBeHidden();
+  await expect(generateName).toBeHidden();
 
   // The UI-minted secret admits a real peer over a raw wire.
   const [consoleTokens] = await adminOverWire([{ type: 'oh.daemon.tokens.list' }]);

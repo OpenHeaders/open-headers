@@ -4,10 +4,11 @@
  * further, each list is a bordered box of lines newest first, and a
  * line says its state in the Status column. A press on a line opens it
  * under its row, one at a time, with what its client said and what the
- * ledger keeps of its token. Generate token is a dialog whose made secret
- * is shown once; Rotate and Revoke each ask first, a sign-in by its own
- * words, and a press on them is not a press on the row. Nothing waits
- * for a Save.
+ * ledger keeps of its token. Generate token and Pair a device are dialogs
+ * that ask first who the device is for, from the directory's active
+ * users; Rotate and Revoke each ask first, a sign-in by its own words,
+ * and a press on them is not a press on the row. Nothing waits for a
+ * Save.
  */
 
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
@@ -19,6 +20,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { App as AntApp } from 'antd';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeDirectoryUser } from '../helpers/directory-user';
+import { fieldAt, openSelectAt, optionsOffered, pickOptionAt } from '../helpers/form-fields';
 import { makeTokenRow } from '../helpers/token-row';
 import '../helpers/resize-observer';
 // The editors' header reads the save shortcut's label from the settings registry: the schema is imported for its effect.
@@ -49,9 +51,6 @@ vi.mock('@openheaders/core/bridge', async (importOriginal) => {
   };
 });
 
-vi.mock('@openheaders/ui/workbench/settings/components/pair-device-modal', () => ({
-  default: ({ open }: { open: boolean }) => (open ? <div data-testid="pair-device-open" /> : null),
-}));
 vi.mock('@openheaders/ui/workbench/settings/components/git/git-workspace-card', () => ({ default: () => null }));
 vi.mock('@openheaders/ui/workbench/components/server-admin/ServerAuditReports', () => ({ default: () => null }));
 vi.mock('@openheaders/ui/workbench/components/server-admin/ServerBuildSection', () => ({ default: () => null }));
@@ -221,6 +220,18 @@ beforeEach(() => {
         ];
         return Promise.resolve({ ok: true, tokenId, secret: `oh_secret_${minted}` });
       }
+      case 'oh.daemon.pairing.start':
+        return Promise.resolve({
+          ok: true,
+          code: '123456',
+          expiresAt: Date.now() + 300_000,
+          port: 8137,
+          pairingUrls: [{ host: '127.0.0.1', url: 'http://127.0.0.1:8137/pair/123456' }],
+        });
+      case 'oh.daemon.pairing.list':
+        return Promise.resolve({
+          pairs: [{ code: '123456', createdAt: 1, expiresAt: Date.now() + 300_000, status: 'pending' }],
+        });
       case 'oh.daemon.tokens.revoke':
         ledger = ledger.map((held) => (held.id === message.tokenId ? { ...held, revokedAt: Date.now() } : held));
         return Promise.resolve({ ok: true });
@@ -440,45 +451,42 @@ describe('the Paired devices page — what narrows it', () => {
 });
 
 describe('the Paired devices page — its writes', () => {
-  it('generates a token from a dialog, under the label typed, trimmed, and shows its secret once', async () => {
+  it('generates a token from a dialog for the user picked, under the name typed, and lists it under that user', async () => {
     await drawnPage();
-    expect(screen.queryByTestId('server-admin-generate-label')).toBeNull();
+    expect(screen.queryByTestId('server-admin-generate-name')).toBeNull();
     fireEvent.click(screen.getByTestId('server-admin-devices-generate'));
-    fireEvent.change(await screen.findByTestId('server-admin-generate-label'), { target: { value: '  build box  ' } });
-    expect(screen.getByText('The token is shown once, for you to copy and paste into the device.')).toBeTruthy();
+    await pickOptionAt('server-admin-generate-owner', 'Richard Roe');
+    fireEvent.change(fieldAt('server-admin-generate-name'), { target: { value: '  build box  ' } });
     fireEvent.click(screen.getByTestId('server-admin-generate-submit'));
 
-    const secret = await screen.findByTestId('backend-tokens-secret');
-    expect(calls('oh.daemon.tokens.mint')).toEqual([{ label: 'build box', userId: undefined }]);
-    expect((secret as HTMLTextAreaElement).value).toBe('oh_secret_1');
-    expect(screen.getByText('Copy this token now')).toBeTruthy();
+    expect((await screen.findByTestId('server-admin-made-secret')).textContent).toBe('oh_secret_1');
+    expect(calls('oh.daemon.tokens.mint')).toEqual([{ label: 'build box', userId: 'u-richard' }]);
+    // The dialog shows its own token: the dialog of a rotated one stays shut.
+    expect(screen.queryByTestId('backend-tokens-secret')).toBeNull();
     expect(await screen.findByTestId('server-admin-device-row-tok-new-1')).toBeTruthy();
     expect(row('tok-new-1').getByText('build box')).toBeTruthy();
+    expect(row('tok-new-1').getByText('Richard Roe')).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId('administration-page-count').textContent).toBe('4'));
   });
 
-  it('offers only the users who are still active to bind a new token to', async () => {
+  it('offers the directory’s users who are still active for a new token, and nobody', async () => {
     await drawnPage();
     fireEvent.click(screen.getByTestId('server-admin-devices-generate'));
-    const picker = (await screen.findByTestId('server-admin-generate-label'))
-      .closest('.ant-modal')
-      ?.querySelector('.ant-select');
-    if (!(picker instanceof HTMLElement)) throw new Error('the dialog offers no user to bind to');
-    fireEvent.mouseDown(picker.querySelector('.ant-select-selector') ?? picker);
-    expect(await screen.findByText('Richard Roe', { selector: '.ant-select-item-option-content' })).toBeTruthy();
-    expect(screen.queryByText('Mary Major')).toBeNull();
+    await openSelectAt('server-admin-generate-owner', 'Richard Roe');
+    expect(optionsOffered()).toEqual(['Jane Doe', 'Richard Roe', 'Nobody — the server itself']);
   });
 
-  it('keeps the dialog on a refused generate, says why, and shows no secret', async () => {
+  it('keeps the dialog on a refused generate, says why, and shows no token', async () => {
     refusals.add('oh.daemon.tokens.mint');
     await drawnPage();
     fireEvent.click(screen.getByTestId('server-admin-devices-generate'));
-    fireEvent.change(await screen.findByTestId('server-admin-generate-label'), { target: { value: 'build box' } });
+    await pickOptionAt('server-admin-generate-owner', 'Jane Doe');
+    fireEvent.change(fieldAt('server-admin-generate-name'), { target: { value: 'build box' } });
     fireEvent.click(screen.getByTestId('server-admin-generate-submit'));
 
     expect(await screen.findByText('Failed to mint token: refused by the server')).toBeTruthy();
-    expect(screen.queryByTestId('backend-tokens-secret')).toBeNull();
-    expect((screen.getByTestId('server-admin-generate-label') as HTMLInputElement).value).toBe('build box');
+    expect(screen.queryByTestId('server-admin-made-secret')).toBeNull();
+    expect(fieldAt('server-admin-generate-name').value).toBe('build box');
   });
 
   it('rotates by making the new token with the same label and user, then revoking the old one', async () => {
@@ -530,10 +538,19 @@ describe('the Paired devices page — its writes', () => {
     expect(stateOf('tok-plain')).toBe('idle');
   });
 
-  it('opens the pairing dialog from the header row', async () => {
+  it('pairs a device from the header row for the user picked, and reads the ledger again when its dialog closes', async () => {
     await drawnPage();
-    expect(screen.queryByTestId('pair-device-open')).toBeNull();
+    expect(screen.queryByTestId('server-admin-pair-name')).toBeNull();
     fireEvent.click(screen.getByTestId('server-admin-devices-pair'));
-    expect(screen.getByTestId('pair-device-open')).toBeTruthy();
+    await pickOptionAt('server-admin-pair-owner', 'Jane Doe');
+    fireEvent.change(fieldAt('server-admin-pair-name'), { target: { value: 'Front desk' } });
+    fireEvent.click(screen.getByTestId('server-admin-pair-start'));
+
+    expect((await screen.findByTestId('server-admin-pair-code')).textContent).toBe('123 456');
+    expect(calls('oh.daemon.pairing.start')).toEqual([{ deviceLabel: 'Front desk', userId: 'u-jane' }]);
+    const reads = calls('oh.daemon.tokens.list').length;
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(calls('oh.daemon.tokens.list').length).toBeGreaterThan(reads));
+    expect(calls('oh.daemon.pairing.cancel')).toEqual([{ code: '123456' }]);
   });
 });

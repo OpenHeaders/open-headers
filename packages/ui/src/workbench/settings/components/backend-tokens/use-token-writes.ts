@@ -17,8 +17,10 @@ export interface TokenWrites {
   dismissMade: () => void;
   /** The token a rotation is being made for, if one is. */
   rotatingId: string | null;
-  /** Makes a token; answers whether it was made. */
+  /** Makes a token for the dialog of a made secret; answers whether it was made. */
   mint: (input: { label?: string; userId?: string }) => Promise<boolean>;
+  /** Makes a token for a surface that shows the secret itself; answers it, or null where it was refused. */
+  make: (input: { label?: string; userId?: string }) => Promise<string | null>;
   revoke: (tokenId: string, what: 'device' | 'session') => Promise<void>;
   rotate: (row: TokenRow) => Promise<void>;
 }
@@ -29,14 +31,25 @@ export function useTokenWrites(ledger: TokenLedger): TokenWrites {
   const [made, setMade] = useState<MadeSecret | null>(null);
   const [rotatingId, setRotatingId] = useState<string | null>(null);
 
-  async function mint(input: { label?: string; userId?: string }): Promise<boolean> {
+  async function makeToken(input: {
+    label?: string;
+    userId?: string;
+  }): Promise<{ secret: string; tokenId: string } | null> {
     const result = await ledger.mint(input);
-    if (!result.ok) {
-      message.error(t('workbench.settings.backendTokens.mintFailed', { message: result.error }));
-      return false;
-    }
+    if (result.ok) return result;
+    message.error(t('workbench.settings.backendTokens.mintFailed', { message: result.error }));
+    return null;
+  }
+
+  async function mint(input: { label?: string; userId?: string }): Promise<boolean> {
+    const result = await makeToken(input);
+    if (result === null) return false;
     setMade({ secret: result.secret, tokenId: result.tokenId, rotated: false });
     return true;
+  }
+
+  async function make(input: { label?: string; userId?: string }): Promise<string | null> {
+    return (await makeToken(input))?.secret ?? null;
   }
 
   async function revoke(tokenId: string, what: 'device' | 'session'): Promise<void> {
@@ -65,5 +78,5 @@ export function useTokenWrites(ledger: TokenLedger): TokenWrites {
     }
   }
 
-  return { made, dismissMade: () => setMade(null), rotatingId, mint, revoke, rotate };
+  return { made, dismissMade: () => setMade(null), rotatingId, mint, make, revoke, rotate };
 }
