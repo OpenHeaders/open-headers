@@ -60,7 +60,12 @@ describe('a press with Option held on a Mac', () => {
   it('is a chord when it types any other character', () => {
     expect(isFieldPress(press({ key: '∑', code: 'KeyW', altKey: true }), ON_A_MAC)).toBe(false);
     expect(isFieldPress(press({ key: '†', code: 'KeyT', altKey: true }), ON_A_MAC)).toBe(false);
-    expect(isFieldPress(press({ key: ' ', code: 'Space', altKey: true }), ON_A_MAC)).toBe(false);
+  });
+
+  it('is a chord on the spacebar, whichever space Option types there', () => {
+    const noBreakSpace = String.fromCharCode(0xa0);
+    expect(isFieldPress(press({ key: noBreakSpace, code: 'Space', altKey: true }), ON_A_MAC)).toBe(false);
+    expect(isFieldPress(press({ key: ' ', code: 'Space', altKey: true }), ON_A_MAC)).toBe(false);
   });
 
   it('is a chord on an accent key, which has typed nothing yet', () => {

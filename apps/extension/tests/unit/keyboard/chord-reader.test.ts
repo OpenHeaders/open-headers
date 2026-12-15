@@ -99,6 +99,10 @@ describe('the key of a chord', () => {
     ]);
   });
 
+  it('writes the spacebar as a word, so a stored chord holds no blank', () => {
+    expect(buildChordsFromEvent(press({ key: ' ', code: 'Space', ctrlKey: true }), ELSEWHERE)).toEqual(['mod+space']);
+  });
+
   it('is none for a modifier pressed alone', () => {
     expect(buildChordsFromEvent(press({ key: 'Shift', code: 'ShiftLeft', shiftKey: true }), ELSEWHERE)).toEqual([]);
   });

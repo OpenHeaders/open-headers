@@ -65,11 +65,12 @@ describe('the menu keys that follow the Keymap', () => {
   });
 
   it('keep the last chords at a report that is not whole', () => {
+    applyMenuShortcuts({ ...DEFAULTS, newTab: 'mod+shift+y' });
     report({ newItem: 'mod+j' });
     report({ ...DEFAULTS, newTab: 7 });
     report('mod+j');
     report(null);
     expect(menuShortcut('newItem')).toEqual({ accelerator: 'CommandOrControl+N' });
-    expect(menuShortcut('newTab')).toEqual({ accelerator: 'CommandOrControl+T' });
+    expect(menuShortcut('newTab')).toEqual({ accelerator: 'CommandOrControl+Shift+Y' });
   });
 });

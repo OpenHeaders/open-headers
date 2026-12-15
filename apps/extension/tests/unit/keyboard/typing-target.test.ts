@@ -26,6 +26,13 @@ describe('a typing target', () => {
     expect(isTypingTarget(focused)).toBe(true);
   });
 
+  it('is an element the page made editable', () => {
+    const editable = mount('<div contenteditable="true" data-target></div>');
+    // The browser's own answer, stood in: the test's document gives none.
+    Object.defineProperty(editable, 'isContentEditable', { value: true });
+    expect(isTypingTarget(editable)).toBe(true);
+  });
+
   it('is not a button, a row, or nothing', () => {
     expect(isTypingTarget(mount('<button data-target></button>'))).toBe(false);
     expect(isTypingTarget(mount('<div tabindex="0" data-target></div>'))).toBe(false);
