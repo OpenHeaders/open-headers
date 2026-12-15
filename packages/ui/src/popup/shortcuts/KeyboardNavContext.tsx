@@ -1,6 +1,8 @@
 import type React from 'react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { type PopupKeyActions, useKeyboardDispatch } from './useKeyboardDispatch';
+import type { PopupKeyActions } from './popup-keymap-bindings';
+import { usePopupEscapeGuard } from './use-popup-escape-guard';
+import { usePopupKeymap } from './use-popup-keymap';
 
 export type { PopupKeyActions };
 
@@ -40,20 +42,18 @@ export const KeyboardNavProvider: React.FC<KeyboardNavProviderProps> = ({
     };
   }, []);
 
+  // The popup's own actions, beside the ones its controls hand in.
+  const ownActions = useRef<PopupKeyActions>({});
+  ownActions.current = { onCycleTheme, onToggleCompactMode, onOpenOnboarding };
+
   const readActions = useCallback((): PopupKeyActions => {
-    const merged: PopupKeyActions = {};
+    const merged: PopupKeyActions = { ...ownActions.current };
     for (const source of sources.current) Object.assign(merged, source.current);
     return merged;
   }, []);
 
-  useKeyboardDispatch({
-    isShortcutsOverlayVisible,
-    setIsShortcutsOverlayVisible,
-    readActions,
-    onCycleTheme,
-    onToggleCompactMode,
-    onOpenOnboarding,
-  });
+  usePopupKeymap({ helpShown: isShortcutsOverlayVisible, showHelp: setIsShortcutsOverlayVisible, readActions });
+  usePopupEscapeGuard(isShortcutsOverlayVisible);
 
   const value = useMemo<KeyboardNavContextValue>(
     () => ({

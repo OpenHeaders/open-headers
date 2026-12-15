@@ -2,8 +2,8 @@
  * Popup shortcut registry — single source of truth for what every
  * rebindable popup key does.
  *
- * The dispatch hook (`useKeyboardDispatch`) consults this registry when
- * deciding whether a keypress matches an action. The shortcuts overlay
+ * The popup's bindings on the page's keymap (`popup-keymap-bindings`)
+ * read each key's chord from this registry. The shortcuts overlay
  * (`KeyboardShortcutsOverlay`) renders its label column from the same
  * registry so the two can't drift apart. Settings → Keyboard
  * (`rules/settings/schema/keyboard-popup.ts`) defines each chord
@@ -15,13 +15,11 @@
  *   - descriptionKey — catalog key of the user-facing overlay label
  *   - group         — overlay column grouping
  *
- * Chord strings are normalized via the same `buildChordsFromEvent`
- * helper the page's keymap reads a press with, so modifier math
- * and dead-key handling stay consistent across contexts.
+ * Chord strings are the keymap's own (`shared/keyboard`), so modifier
+ * math and dead-key handling stay consistent across contexts.
  */
 
 import type { MessageKey } from '@openheaders/i18n';
-import { buildChordsFromEvent } from '@openheaders/ui/shared/keyboard';
 import { get as getSetting, subscribeKey } from '@openheaders/ui/workbench/settings/store';
 import type { SettingKey } from '@openheaders/ui/workbench/settings/types';
 import { useSyncExternalStore } from 'react';
@@ -137,23 +135,6 @@ function readChord(settingKey: SettingKey): string {
   } catch {
     return '';
   }
-}
-
-/**
- * True if `event` matches the shortcut identified by `id`: its chord
- * (computed via `buildChordsFromEvent`) equals the user chord stored in
- * settings. Consumers call this instead of `event.key === 'w'` so
- * rebinding in Settings → Keyboard flows through automatically.
- */
-export function matchesPopupShortcut(event: KeyboardEvent, id: PopupShortcutId): boolean {
-  const def = BY_ID[id];
-  if (!def) return false;
-
-  const chord = readChord(def.settingKey);
-  if (!chord) return false;
-
-  const eventChords = buildChordsFromEvent(event);
-  return eventChords.includes(chord);
 }
 
 /** Current chord for a shortcut id. Empty string if unbound. */

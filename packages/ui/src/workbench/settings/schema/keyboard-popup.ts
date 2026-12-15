@@ -4,8 +4,8 @@
  * The popup and the workspace share a single settings store (see
  * `utils/settings-bootstrap.ts`), so these keys live alongside the
  * workspace keyboard settings in the same `keyboard` settings category.
- * The popup dispatcher (`hooks/useKeyboardDispatch.ts`) reads chords
- * from here at event-time, so rebinding in Settings → Keyboard takes
+ * The popup's bindings (`popup/shortcuts/popup-keymap-bindings.ts`) read
+ * chords from here at event-time, so rebinding in Settings → Keyboard takes
  * effect in the popup without a reload.
  *
  * Single-key chord values (`w`, `a`, `1`) are the norm here; the popup

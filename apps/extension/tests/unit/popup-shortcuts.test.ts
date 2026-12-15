@@ -1,8 +1,4 @@
-import {
-  matchesPopupShortcut,
-  POPUP_SHORTCUTS,
-  popupShortcutChord,
-} from '@openheaders/ui/popup/shortcuts/popup-shortcuts';
+import { POPUP_SHORTCUTS, popupShortcutChord } from '@openheaders/ui/popup/shortcuts/popup-shortcuts';
 import type { DictStorage, SettingScope } from '@openheaders/ui/workbench/settings/storage/adapter';
 import {
   __resetStoreForTests,
@@ -55,14 +51,6 @@ afterEach(() => {
   __resetStoreForTests();
 });
 
-function pressKey(key: string, opts: { metaKey?: boolean; ctrlKey?: boolean; altKey?: boolean } = {}): KeyboardEvent {
-  return new KeyboardEvent('keydown', {
-    key,
-    code: `Key${key.toUpperCase()}`,
-    ...opts,
-  });
-}
-
 describe('popup shortcuts registry', () => {
   it('registers every popup key with a non-empty default chord', () => {
     for (const def of POPUP_SHORTCUTS) {
@@ -70,32 +58,12 @@ describe('popup shortcuts registry', () => {
     }
   });
 
-  it('matches the default chord for add-rule', () => {
-    expect(matchesPopupShortcut(pressKey('a'), 'add-rule')).toBe(true);
-  });
-
-  it('does not match an unrelated key for add-rule', () => {
-    expect(matchesPopupShortcut(pressKey('b'), 'add-rule')).toBe(false);
-  });
-
-  it('follows a rebind: the new key matches and the old one no longer does', () => {
+  it('reads a rebind at once, and an empty chord as unbound', () => {
     storeSet('keyboard.popup.openWorkspace', 'n');
-    expect(matchesPopupShortcut(pressKey('n'), 'open-workspace')).toBe(true);
-    expect(matchesPopupShortcut(pressKey('w'), 'open-workspace')).toBe(false);
-  });
+    expect(popupShortcutChord('open-workspace')).toBe('n');
 
-  it('an empty chord unbinds the key', () => {
     storeSet('keyboard.popup.openWorkspace', '');
-    expect(matchesPopupShortcut(pressKey('w'), 'open-workspace')).toBe(false);
-  });
-
-  it('1 and 2 open the two pillars, and neither key opens the other', () => {
-    const one = new KeyboardEvent('keydown', { key: '1', code: 'Digit1' });
-    const two = new KeyboardEvent('keydown', { key: '2', code: 'Digit2' });
-    expect(matchesPopupShortcut(one, 'open-interceptor')).toBe(true);
-    expect(matchesPopupShortcut(two, 'open-api-requests')).toBe(true);
-    expect(matchesPopupShortcut(two, 'open-interceptor')).toBe(false);
-    expect(matchesPopupShortcut(one, 'open-api-requests')).toBe(false);
+    expect(popupShortcutChord('open-workspace')).toBe('');
   });
 
   it('holds the eleven keys of the home and no key of a table', () => {
@@ -117,38 +85,5 @@ describe('popup shortcuts registry', () => {
   it('registry ids are unique', () => {
     const ids = POPUP_SHORTCUTS.map((def) => def.id);
     expect(new Set(ids).size).toBe(ids.length);
-  });
-
-  it('toggle-shortcuts-help matches the shift+? chord a real Shift+/ press produces', () => {
-    const shiftSlash = new KeyboardEvent('keydown', {
-      key: '?',
-      code: 'Slash',
-      shiftKey: true,
-    });
-    expect(matchesPopupShortcut(shiftSlash, 'toggle-shortcuts-help')).toBe(true);
-
-    // A bare `?` with no shift modifier should NOT fire (defensive —
-    // some layouts produce `?` without shift, in which case we'd want
-    // the user to rebind rather than silently firing).
-    const plain = new KeyboardEvent('keydown', { key: '?', code: 'Slash' });
-    expect(matchesPopupShortcut(plain, 'toggle-shortcuts-help')).toBe(false);
-  });
-
-  it('pausing every rule is shift+p, never a bare p', () => {
-    const shiftP = new KeyboardEvent('keydown', { key: 'P', code: 'KeyP', shiftKey: true });
-    const plainP = new KeyboardEvent('keydown', { key: 'p', code: 'KeyP' });
-
-    expect(matchesPopupShortcut(shiftP, 'toggle-rules-pause')).toBe(true);
-    expect(matchesPopupShortcut(plainP, 'toggle-rules-pause')).toBe(false);
-  });
-
-  it('open-settings default chord matches mod+, across platforms', () => {
-    const commaEvent = new KeyboardEvent('keydown', { key: ',', code: 'Comma', metaKey: true });
-    const ctrlCommaEvent = new KeyboardEvent('keydown', { key: ',', code: 'Comma', ctrlKey: true });
-    expect(matchesPopupShortcut(commaEvent, 'open-settings')).toBe(true);
-    expect(matchesPopupShortcut(ctrlCommaEvent, 'open-settings')).toBe(true);
-    // Plain `,` without a modifier must not fire.
-    const plainComma = new KeyboardEvent('keydown', { key: ',', code: 'Comma' });
-    expect(matchesPopupShortcut(plainComma, 'open-settings')).toBe(false);
   });
 });
