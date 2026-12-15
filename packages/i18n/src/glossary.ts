@@ -38,6 +38,7 @@ export const GLOSSARY: readonly string[] = [
   'CSP',
   'JWT',
   'OAuth',
+  'IdP',
   'PKCE',
   'TOTP',
   'mTLS',
