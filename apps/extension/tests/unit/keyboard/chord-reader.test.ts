@@ -44,6 +44,28 @@ describe('the key of a chord', () => {
     ]);
   });
 
+  it('is the letter alone when the press types one, wherever that keyboard keeps it', () => {
+    expect(buildChordsFromEvent(press({ key: 'z', code: 'KeyW', metaKey: true }), ON_A_MAC)).toEqual(['mod+z']);
+    expect(buildChordsFromEvent(press({ key: 'w', code: 'KeyZ', ctrlKey: true }), ELSEWHERE)).toEqual(['mod+w']);
+    expect(buildChordsFromEvent(press({ key: 'E', code: 'KeyD', shiftKey: true }), ELSEWHERE)).toEqual(['shift+e']);
+    expect(buildChordsFromEvent(press({ key: 'm', code: 'Semicolon', metaKey: true }), ON_A_MAC)).toEqual(['mod+m']);
+  });
+
+  it('is read by its place too when the press types no letter: a shifted digit row, another script', () => {
+    expect(buildChordsFromEvent(press({ key: '&', code: 'Digit1', metaKey: true }), ON_A_MAC)).toEqual([
+      'mod+&',
+      'mod+1',
+    ]);
+    expect(buildChordsFromEvent(press({ key: 'ц', code: 'KeyW', ctrlKey: true }), ELSEWHERE)).toEqual([
+      'mod+ц',
+      'mod+w',
+    ]);
+    expect(buildChordsFromEvent(press({ key: ',', code: 'KeyM', metaKey: true }), ON_A_MAC)).toEqual([
+      'mod+,',
+      'mod+m',
+    ]);
+  });
+
   it('is read by its place alone with Option held on a Mac, where the character is what Option types', () => {
     expect(buildChordsFromEvent(press({ key: '∑', code: 'KeyW', altKey: true }), ON_A_MAC)).toEqual(['alt+w']);
     expect(buildChordsFromEvent(press({ key: 'Å', code: 'KeyA', altKey: true, shiftKey: true }), ON_A_MAC)).toEqual([

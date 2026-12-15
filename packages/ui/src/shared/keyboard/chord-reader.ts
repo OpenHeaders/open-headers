@@ -55,12 +55,44 @@ function codeToKey(code: string): string | null {
   return CODE_TO_KEY[code] ?? null;
 }
 
+const LETTER = /^[a-z]$/;
+
+/** What `event.key` says of a press that names no key of a chord. */
+const NOT_A_KEY: ReadonlySet<string> = new Set(['', 'dead', 'control', 'shift', 'alt', 'meta', 'cmd']);
+
+/** The press's character as the key of a chord, or `null` when it names none. */
+function characterKey(e: KeyboardEvent): string | null {
+  const key = e.key.toLowerCase();
+  // Space uses the word-mnemonic `space` so stored chord strings never
+  // contain raw whitespace (which the validation regex rightly
+  // rejects). Other named keys (`enter`, `escape`, arrow keys) already
+  // pass the regex as-is.
+  if (key === ' ') return 'space';
+  return NOT_A_KEY.has(key) ? null : key;
+}
+
+/** Every key a press reads as: its character first, then its place. */
+function keysOfPress(e: KeyboardEvent, mac: boolean): string[] {
+  const place = codeToKey(e.code);
+  if (place !== null && isTypedByOption(e, mac)) return [place];
+  const character = characterKey(e);
+  if (character === null) return place === null ? [] : [place];
+  if (place === null || place === character || LETTER.test(character)) return [character];
+  return [character, place];
+}
+
 /**
  * Normalize a keyboard event into every chord string it could match.
  *
  * A key is read by its character and by its place (`event.code`:
- * `KeyF` → `f`), so downstream matchers can use
- * `Array.includes(chord)`.
+ * `Digit1` → `1`), so downstream matchers can use
+ * `Array.includes(chord)`: a keyboard whose digit row types `&` still
+ * answers on `mod+1`, and one of another script on `mod+w`.
+ *
+ * A press that types a letter is read by that letter alone. Keyboards
+ * keep their letters at different places (`z` on a French one is where
+ * a US one has `w`), and the place would name another letter's chord:
+ * Undo there would close the tab.
  *
  * With Option held on a Mac the character is what Option types (`ƒ`
  * for Option+F, `[` for Option+5 on a German keyboard), not the key:
@@ -77,27 +109,5 @@ export function buildChordsFromEvent(e: KeyboardEvent, mac: boolean = isMac): st
   if (mac && e.ctrlKey) mods.push('ctrl');
   if (e.shiftKey) mods.push('shift');
   if (e.altKey) mods.push('alt');
-  const keys = new Set<string>();
-  const codeKey = codeToKey(e.code);
-  if (codeKey === null || !isTypedByOption(e, mac)) {
-    const eventKey = e.key.toLowerCase();
-    // Normalize spacebar to the word-mnemonic `space` so stored chord
-    // strings never contain raw whitespace (which the validation regex
-    // rightly rejects). Other named keys (`enter`, `escape`, arrow
-    // keys) already pass the regex as-is.
-    const normalizedEventKey = eventKey === ' ' ? 'space' : eventKey;
-    if (normalizedEventKey && normalizedEventKey !== 'dead') keys.add(normalizedEventKey);
-  }
-  if (codeKey) keys.add(codeKey);
-  // Skip pure modifier presses
-  keys.delete('control');
-  keys.delete('shift');
-  keys.delete('alt');
-  keys.delete('meta');
-  keys.delete('cmd');
-  const chords: string[] = [];
-  for (const key of keys) {
-    chords.push([...mods, key].join('+'));
-  }
-  return chords;
+  return keysOfPress(e, mac).map((key) => [...mods, key].join('+'));
 }
