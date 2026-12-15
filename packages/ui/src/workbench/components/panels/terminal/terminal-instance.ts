@@ -33,6 +33,7 @@ import { resolveFontFamily } from '../../../settings/schema/editor';
 import type { TerminalCursorStyle, TerminalProfilesValue } from '../../../settings/schema/terminal';
 import { get as getSetting, subscribeKey } from '../../../settings/store';
 import type { SettingKey, SettingsMap } from '../../../settings/types';
+import { terminalTakesKey } from './terminal-keymap';
 
 export interface WorkbenchTerminal {
   readonly term: Terminal;
@@ -506,6 +507,7 @@ function buildTab(state: RegistryState, init: TabInit): TabState {
     // funnel through the same gated opener.
     linkHandler: { activate: (_event, uri) => openTerminalLink(uri) },
   });
+  term.attachCustomKeyEventHandler(terminalTakesKey);
   const fit = new FitAddon();
   term.loadAddon(fit);
   term.onSelectionChange(() => {

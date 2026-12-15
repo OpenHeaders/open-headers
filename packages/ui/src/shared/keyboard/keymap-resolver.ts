@@ -14,6 +14,11 @@ export interface KeymapBinding {
   chord: () => string;
   /** Live only while this holds. Left out: always live. */
   when?: () => boolean;
+  /**
+   * Answers while a terminal has the focus too, ahead of the shell.
+   * Left out, the shell keeps the press wherever it has a use for it.
+   */
+  overTerminal?: boolean;
   run: () => void;
 }
 

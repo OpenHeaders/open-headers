@@ -7,6 +7,6 @@ export { resolveKeymapPress } from './keymap-resolver';
 export type { KeymapScope } from './keymap-scope';
 export { PAGE_SCOPE } from './keymap-scope';
 export { isInModalDialog } from './modal-dialog';
-export { registerKeymapBindings } from './page-keymap';
+export { keymapOwnerOf, registerKeymapBindings } from './page-keymap';
 export { isTypingTarget } from './typing-target';
 export { useFieldKeymapBindings, useKeymapBindings } from './use-keymap-bindings';

@@ -101,6 +101,12 @@ export interface ShortcutDef {
    * bottom drawer. Omit to allow from any region.
    */
   allowedRegions?: readonly FocusRegion[];
+  /**
+   * Answers while a terminal has the focus too. The shell keeps every
+   * press it has a use for; the actions for the terminal itself and for
+   * moving around the app are the ones it yields.
+   */
+  overTerminal?: boolean;
 }
 
 type HandlerRef =
@@ -126,6 +132,7 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
     settingKey: 'keyboard.toggleLeftSidebar',
     category: 'panels',
     handler: { kind: 'direct', name: 'onToggleSidebar' },
+    overTerminal: true,
   },
   {
     id: 'toggle-right-sidebar',
@@ -133,6 +140,7 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
     settingKey: 'keyboard.toggleRightSidebar',
     category: 'panels',
     handler: { kind: 'direct', name: 'onToggleInspector' },
+    overTerminal: true,
   },
   {
     id: 'toggle-bottom-panel',
@@ -140,6 +148,7 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
     settingKey: 'keyboard.toggleBottomPanel',
     category: 'panels',
     handler: { kind: 'direct', name: 'onToggleBottomPanel' },
+    overTerminal: true,
   },
   {
     id: 'toggle-activity-feed',
@@ -161,6 +170,7 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
     // handler itself delegates onward when the bottom region shows a
     // panel other than the terminal.
     allowedRegions: ['bottom'],
+    overTerminal: true,
   },
 
   // Tabs
@@ -199,6 +209,7 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
     settingKey: 'keyboard.tabSearch',
     category: 'tabs',
     handler: { kind: 'direct', name: 'onTabSearch' },
+    overTerminal: true,
   },
 
   // Navigation
@@ -208,6 +219,7 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
     settingKey: 'keyboard.commandPalette',
     category: 'navigation',
     handler: { kind: 'direct', name: 'onCommandPalette' },
+    overTerminal: true,
   },
   {
     id: 'focus-filter',
@@ -226,6 +238,7 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
     settingKey: 'keyboard.focusLeftSidebar',
     category: 'navigation',
     handler: { kind: 'focus', region: 'left' },
+    overTerminal: true,
   },
   {
     id: 'focus-editor',
@@ -233,6 +246,7 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
     settingKey: 'keyboard.focusEditor',
     category: 'navigation',
     handler: { kind: 'focus', region: 'editor' },
+    overTerminal: true,
   },
   {
     id: 'focus-right-sidebar',
@@ -240,6 +254,7 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
     settingKey: 'keyboard.focusRightSidebar',
     category: 'navigation',
     handler: { kind: 'focus', region: 'right' },
+    overTerminal: true,
   },
   {
     id: 'focus-bottom-panel',
@@ -247,6 +262,7 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
     settingKey: 'keyboard.focusBottomPanel',
     category: 'navigation',
     handler: { kind: 'focus', region: 'bottom' },
+    overTerminal: true,
   },
 
   // Actions
@@ -284,6 +300,7 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
     settingKey: 'keyboard.openSettings',
     category: 'actions',
     handler: { kind: 'direct', name: 'onOpenSettings' },
+    overTerminal: true,
   },
   // Editor-scoped entries — handled inside the focused code editor
   // (Monaco keybindings registered from the settings values, see

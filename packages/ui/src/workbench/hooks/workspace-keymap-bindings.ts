@@ -50,6 +50,7 @@ function tableBinding(def: ShortcutDef, handlers: ReadHandlers, reads: Workspace
   return {
     chord: () => reads.readChord(def.settingKey),
     when: liveWhile(def, handlers, reads),
+    overTerminal: def.overTerminal,
     run: handler.kind === 'direct' ? () => handlers()[handler.name]() : () => handlers().onFocusRegion(handler.region),
   };
 }

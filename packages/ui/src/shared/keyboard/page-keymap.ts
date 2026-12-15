@@ -18,12 +18,21 @@ import { isTypingTarget } from './typing-target';
 
 const sources: KeymapSource[] = [];
 
-function onKeyDown(event: KeyboardEvent): void {
+/**
+ * The binding a press belongs to, or `null`. A widget that reads keys
+ * ahead of the page (a terminal) asks this to know a press it must
+ * leave alone.
+ */
+export function keymapOwnerOf(event: KeyboardEvent): KeymapBinding | null {
   const focus = document.activeElement;
-  const owner = resolveKeymapPress(bindingsInReach(sources, focus), {
+  return resolveKeymapPress(bindingsInReach(sources, focus), {
     chords: buildChordsFromEvent(event),
     heldByField: isFieldPress(event) && isTypingTarget(focus),
   });
+}
+
+function onKeyDown(event: KeyboardEvent): void {
+  const owner = keymapOwnerOf(event);
   if (owner === null) return;
   event.preventDefault();
   owner.run();

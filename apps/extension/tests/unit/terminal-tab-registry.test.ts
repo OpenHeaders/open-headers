@@ -65,6 +65,39 @@ function makeFakeSession(id: string): FakeSession {
   return session;
 }
 
+/** jsdom lacks matchMedia, which xterm's renderer needs on open. */
+function stubMatchMedia(): void {
+  if (typeof window.matchMedia === 'function') return;
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      onchange: null,
+      dispatchEvent: () => false,
+    }),
+  });
+}
+
+/** Press Ctrl with a letter in a terminal, as a keyboard off a Mac reports it. */
+function pressCtrl(textarea: HTMLTextAreaElement, letter: string): void {
+  textarea.focus();
+  textarea.dispatchEvent(
+    new KeyboardEvent('keydown', {
+      key: letter,
+      code: `Key${letter.toUpperCase()}`,
+      keyCode: letter.toUpperCase().charCodeAt(0),
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    }),
+  );
+}
+
 describe('terminal tab registry', () => {
   let getTabs: typeof GetTabs;
   let getPanes: typeof GetPanes;
@@ -289,24 +322,9 @@ describe('terminal tab registry', () => {
   });
 
   it('notifies on close after the terminal was opened in a container', async () => {
-    // jsdom lacks matchMedia, which xterm's renderer needs on open —
-    // stub it so the close path runs against a real, opened terminal
+    // Stubbed so the close path runs against a real, opened terminal
     // (the S13 freeze regression lived in exactly this path).
-    if (typeof window.matchMedia !== 'function') {
-      Object.defineProperty(window, 'matchMedia', {
-        writable: true,
-        value: (query: string) => ({
-          matches: false,
-          media: query,
-          addEventListener: () => {},
-          removeEventListener: () => {},
-          addListener: () => {},
-          removeListener: () => {},
-          onchange: null,
-          dispatchEvent: () => false,
-        }),
-      });
-    }
+    stubMatchMedia();
     const tabs = getTabs();
     if (!tabs) throw new Error('registry unavailable');
     const first = tabs.createTab();
@@ -322,6 +340,38 @@ describe('terminal tab registry', () => {
     tabs.closeTab(second);
     expect(listener).toHaveBeenCalledTimes(1);
     expect(tabs.activeId()).toBe(first);
+  });
+
+  it('gives the shell its presses, and the page’s keymap the chord of an action that answers in the terminal', async () => {
+    stubMatchMedia();
+    // The same fresh instance the terminal asks.
+    const { registerKeymapBindings } = await import('@openheaders/ui/shared/keyboard');
+    const newTerminalTab = vi.fn();
+    const closeTab = vi.fn();
+    const takeBack = registerKeymapBindings(() => [
+      { chord: () => 'mod+t', overTerminal: true, run: newTerminalTab },
+      { chord: () => 'mod+w', run: closeTab },
+    ]);
+    const tabs = getTabs();
+    if (!tabs) throw new Error('registry unavailable');
+    const tab = tabs.getTab(tabs.createTab());
+    if (!tab) throw new Error('tab handle missing');
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    tab.term.open(container);
+    await tab.ensureSession();
+    const textarea = tab.term.textarea;
+    if (!textarea) throw new Error('the terminal drew no textarea');
+    const shell = spawned[0]!;
+
+    pressCtrl(textarea, 'w');
+    expect(shell.write).toHaveBeenCalledWith('\x17');
+    expect(closeTab).not.toHaveBeenCalled();
+
+    pressCtrl(textarea, 't');
+    expect(newTerminalTab).toHaveBeenCalledTimes(1);
+    expect(shell.write).not.toHaveBeenCalledWith('\x14');
+    takeBack();
   });
 
   it('restores persisted tab identities and retypes a titled tab command on first spawn', async () => {

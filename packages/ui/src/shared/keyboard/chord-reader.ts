@@ -3,6 +3,8 @@
  * Keymap stores (`mod+shift+k`, `alt+n`, `/`).
  */
 
+import { isMac } from '../platform';
+
 const CODE_TO_KEY: Record<string, string> = {
   Digit0: '0',
   Digit1: '1',
@@ -61,10 +63,15 @@ function codeToKey(code: string): string | null {
  * (`KeyF` → `f`), which is layout-independent and unaffected by dead
  * keys. Every permutation is returned so downstream matchers can use
  * `Array.includes(chord)`.
+ *
+ * `mod` is the platform's command key. On a Mac that is ⌘ alone:
+ * Control there is a modifier of its own (`ctrl`), the shell's and the
+ * text field's. Elsewhere it is Ctrl.
  */
-export function buildChordsFromEvent(e: KeyboardEvent): string[] {
+export function buildChordsFromEvent(e: KeyboardEvent, mac: boolean = isMac): string[] {
   const mods: string[] = [];
-  if (e.metaKey || e.ctrlKey) mods.push('mod');
+  if (mac ? e.metaKey : e.metaKey || e.ctrlKey) mods.push('mod');
+  if (mac && e.ctrlKey) mods.push('ctrl');
   if (e.shiftKey) mods.push('shift');
   if (e.altKey) mods.push('alt');
   const keys = new Set<string>();
