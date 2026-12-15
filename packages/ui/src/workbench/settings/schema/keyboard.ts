@@ -226,7 +226,7 @@ registerSetting({
   type: 'keybinding',
   // `mod+o` on every host: unlike the window/tab family, browsers
   // deliver Cmd/Ctrl+O to the page and honor preventDefault, so the
-  // shortcut loop suppresses the native file picker and opens Import.
+  // page's keymap suppresses the native file picker and opens Import.
   default: 'mod+o',
   getDefault: presetAware('keyboard.import', 'mod+o'),
   schema: chordSchema,
@@ -422,7 +422,7 @@ registerSetting({
 
 // Editor-scoped bindings — dispatched inside the focused code editor
 // (Monaco keybinding registration, see components/monaco/
-// editor-keybindings.ts), never by the window shortcut loop. Defaults
+// editor-keybindings.ts), never by the page's keymap. Defaults
 // mirror Monaco's own so a fresh install behaves like stock Monaco.
 registerSetting({
   key: 'keyboard.find',

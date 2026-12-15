@@ -16,12 +16,12 @@
  *   - group         — overlay column grouping
  *
  * Chord strings are normalized via the same `buildChordsFromEvent`
- * helper that drives the workspace shortcut loop, so modifier math
+ * helper the page's keymap reads a press with, so modifier math
  * and dead-key handling stay consistent across contexts.
  */
 
 import type { MessageKey } from '@openheaders/i18n';
-import { buildChordsFromEvent } from '@openheaders/ui/workbench/hooks/useWorkspaceShortcuts';
+import { buildChordsFromEvent } from '@openheaders/ui/shared/keyboard';
 import { get as getSetting, subscribeKey } from '@openheaders/ui/workbench/settings/store';
 import type { SettingKey } from '@openheaders/ui/workbench/settings/types';
 import { useSyncExternalStore } from 'react';
@@ -232,7 +232,7 @@ const MOD_DISPLAY_WIN: Record<string, string> = {
 
 const KEY_DISPLAY: Record<string, string> = {
   // Spacebar is stored as the word-mnemonic `space` (see
-  // `buildChordsFromEvent` in `useWorkspaceShortcuts.ts`) so the
+  // `buildChordsFromEvent` in `shared/keyboard`) so the
   // validation regex `[^\s+]+` accepts it.
   space: 'Space',
   arrowup: '\u2191',

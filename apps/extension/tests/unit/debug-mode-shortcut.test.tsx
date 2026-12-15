@@ -2,10 +2,10 @@
  * Cross-surface Debug mode toggle shortcut.
  *
  * `useDebugModeShortcut` (mounted by the shared DebugModePill on every
- * surface) binds one document keydown listener: with Debug mode off the
- * chord is the caller's press (the control's own, which asks first), with
- * it on the chord turns it off. It's gated on the `cdpInspection`
- * capability and ignored while a text field has focus.
+ * surface) declares one binding on the page's keymap: with Debug mode off
+ * the chord is the caller's press (the control's own, which asks first),
+ * with it on the chord turns it off. It's gated on the `cdpInspection`
+ * capability, and a "D" typed into a field or a code editor stays there.
  */
 
 import '@openheaders/ui/workbench/settings/schema/inspection';
@@ -100,5 +100,23 @@ describe('Debug mode toggle shortcut', () => {
     pressShiftD();
     expect(turnOn).not.toHaveBeenCalled();
     expect(get('inspection.cdpEnabled')).toBe(false);
+  });
+
+  it('leaves a "D" typed into a code editor to the editor', () => {
+    registerCapability('cdpInspection', () => true);
+    set('inspection.cdpEnabled', true);
+    render(
+      <>
+        <Harness />
+        <div className="monaco-editor">
+          <div className="native-edit-context" role="textbox" tabIndex={0} data-testid="editor" />
+        </div>
+      </>,
+    );
+    screen.getByTestId('editor').focus();
+
+    pressShiftD();
+    expect(get('inspection.cdpEnabled')).toBe(true);
+    expect(turnOn).not.toHaveBeenCalled();
   });
 });

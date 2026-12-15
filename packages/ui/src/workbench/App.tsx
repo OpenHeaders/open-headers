@@ -445,8 +445,8 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
   }, [layout.shouldCollapseSidebar, tl]);
 
   // Shell root ref — attached to the bus here so the focus-region
-  // tracker, shortcut loop, and future consumers see exactly one set of
-  // listeners on the shell root and window.
+  // tracker and future consumers see exactly one set of listeners on
+  // the shell root.
   const shellRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => attachBus(shellRef.current), [attachBus]);
 

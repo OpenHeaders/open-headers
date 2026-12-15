@@ -11,7 +11,8 @@
  */
 
 import '@openheaders/ui/workbench/settings/schema/keyboard-filter';
-import { buildChordsFromEvent, useChordLabel } from '@openheaders/ui/workbench/hooks/useWorkspaceShortcuts';
+import { buildChordsFromEvent } from '@openheaders/ui/shared/keyboard';
+import { useChordLabel } from '@openheaders/ui/workbench/hooks/useWorkspaceShortcuts';
 import { get as getSetting } from '@openheaders/ui/workbench/settings/store';
 import type { TextMatchConfig } from '../data/text-match';
 

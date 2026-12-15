@@ -34,7 +34,6 @@ export {
   useShellClickCapture,
   useShellFocusIn,
   useShellFocusOut,
-  useShellKeyDown,
 } from './shell-event-bus';
 export {
   DOCK_LABEL_KEYS,

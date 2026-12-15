@@ -1,11 +1,12 @@
 /**
  * The DevTools panel's reload chord.
  *
- * `useReloadPageShortcut` (mounted by the panel's root) binds one document
- * keydown listener: the chord kept under `keyboard.devpanel.reloadPage`
- * calls the caller's reload. It is left alone while a field has focus,
- * while the caller has no page to reload, and when unbound; a rebind is
- * live. The hook says the chord for the hints that draw it.
+ * `useReloadPageShortcut` (mounted by the panel's root) declares one
+ * binding on the page's keymap: the chord kept under
+ * `keyboard.devpanel.reloadPage` calls the caller's reload. It is left
+ * alone while a field has focus, while the caller has no page to reload,
+ * and when unbound; a rebind is live. The hook says the chord for the
+ * hints that draw it.
  */
 
 import { useReloadPageShortcut } from '@openheaders/ui/panel/components/reload-page-shortcut';

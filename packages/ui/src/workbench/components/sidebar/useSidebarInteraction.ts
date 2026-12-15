@@ -288,9 +288,8 @@ export function useSidebarInteraction({
       // contenteditable (most commonly the inline rename input on a
       // tree row), the tree's nav handler must NOT fire — Arrow keys
       // belong to the input's caret, Backspace/Delete to text edit,
-      // F2 to nothing here, etc. We mirror the workspace-shortcut
-      // gating (`isInputFocused`) at the container level so the
-      // window-level shortcut bus stays untouched (no React-side
+      // F2 to nothing here, etc. The gate sits at the container level so
+      // the page's keymap stays untouched (no React-side
       // `stopPropagation` to interfere with Cmd+K, Cmd+S, …).
       const target = e.target as HTMLElement | null;
       if (target) {

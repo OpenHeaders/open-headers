@@ -43,43 +43,26 @@ describe('shell-event-bus', () => {
     detach();
   });
 
-  it('detach removes every listener from the root and window', () => {
+  it('detach removes every listener from the root', () => {
     const { bus, attach } = createShellEventBus();
     const detach = attach(root);
 
     const click = vi.fn();
     const focusIn = vi.fn();
     const focusOut = vi.fn();
-    const keyDown = vi.fn();
     bus.onClickCapture(click);
     bus.onFocusIn(focusIn);
     bus.onFocusOut(focusOut);
-    bus.onKeyDown(keyDown);
 
     detach();
 
     root.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     root.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     root.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
 
     expect(click).not.toHaveBeenCalled();
     expect(focusIn).not.toHaveBeenCalled();
     expect(focusOut).not.toHaveBeenCalled();
-    expect(keyDown).not.toHaveBeenCalled();
-  });
-
-  it('routes keydown through the window listener', () => {
-    const { bus, attach } = createShellEventBus();
-    const detach = attach(root);
-
-    const fn = vi.fn();
-    bus.onKeyDown(fn);
-
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b' }));
-    expect(fn).toHaveBeenCalledTimes(1);
-
-    detach();
   });
 
   it('attach(null) is a no-op', () => {

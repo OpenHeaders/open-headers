@@ -17,7 +17,8 @@
  * it is on screen.
  */
 
-import { buildChordsFromEvent, useShortcutLabel } from '@openheaders/ui/workbench/hooks/useWorkspaceShortcuts';
+import { buildChordsFromEvent } from '@openheaders/ui/shared/keyboard';
+import { useShortcutLabel } from '@openheaders/ui/workbench/hooks/useWorkspaceShortcuts';
 import { useSettingValue } from '@openheaders/ui/workbench/settings/hooks';
 import { type RefObject, useEffect, useRef } from 'react';
 

@@ -2,7 +2,7 @@
  * editor-keybindings — makes editor-scoped rebinds real.
  *
  * The `kind: 'editor'` SHORTCUTS entries (find / replace / format) are
- * never dispatched by the window shortcut loop; Monaco owns them. Out
+ * never dispatched by the page's keymap; Monaco owns them. Out
  * of the box Monaco dispatches its *built-in* chords, so a rebind in
  * Settings → Keyboard used to change the displayed hint only. This
  * module closes that gap: on first CodeEditor mount it registers the

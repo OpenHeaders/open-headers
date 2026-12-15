@@ -1,5 +1,7 @@
 /**
- * useWorkspaceShortcuts — global keyboard shortcuts for workbench.html.
+ * useWorkspaceShortcuts — the workbench's keyboard shortcuts: the table
+ * of its actions, their labels, and the hook that declares them on the
+ * page's keymap (`shared/keyboard`).
  *
  * Shortcut chords are resolved at event-time from the settings store
  * (`keyboard.*` keys), so rebinding a shortcut in Settings > Keyboard
@@ -12,20 +14,20 @@
  *     reaches the page on the desktop host, where no browser chrome owns it.
  *   - Follows VS Code conventions for panel toggles and tab management.
  *   - Cmd+K follows web-app convention for command palette.
- *   - Single-char shortcuts (/, ?) only fire when no input/textarea is focused.
+ *   - A chord that types a character (/, ?) is the focused field's: the
+ *     page's keymap never hands it to an action.
  *   - Cmd+W only preventDefault when there's a tab to close — if no tabs, let
  *     the browser close the page (matches VS Code web behavior).
- *   - macOS Alt+letter produces dead keys, so chord matching also tries a
- *     code-derived key (KeyN → "n", Digit1 → "1") as a fallback.
  */
 
 import type { MessageKey } from '@openheaders/i18n';
-import { useShellKeyDown } from '@openheaders/ui/shared/dock-layout';
-import { useCallback } from 'react';
+import { useKeymapBindings } from '@openheaders/ui/shared/keyboard';
+import { useMemo, useRef } from 'react';
 import { useSettingValue } from '../settings/hooks';
 import { get as getSetting } from '../settings/store';
 import type { SettingKey } from '../settings/types';
 import { getFocusedRegion } from '../stores/focus-region-store';
+import { workspaceKeymapBindings } from './workspace-keymap-bindings';
 
 // ── Platform detection ─────────────────────────────────────────────
 
@@ -88,8 +90,6 @@ export interface ShortcutDef {
   category: 'panels' | 'tabs' | 'navigation' | 'actions';
   /** Which handler to invoke when matched */
   handler: HandlerRef;
-  /** Only fire when no input is focused */
-  requireNoInput?: boolean;
   /** Only fire when there's an active tab to close */
   requireActiveTab?: boolean;
   /**
@@ -110,7 +110,7 @@ type HandlerRef =
     }
   | { kind: 'focus'; region: FocusRegion }
   /**
-   * Editor-scoped shortcut. The window event loop NEVER dispatches
+   * Editor-scoped shortcut. The page's keymap NEVER dispatches
    * these — they're handled inside the focused editor instance (e.g.
    * Monaco's own command bindings for Format Code). The entry exists
    * so Settings → Keyboard and the InspectorDocs cheatsheet can render
@@ -215,7 +215,6 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
     settingKey: 'keyboard.focusSidebarFilter',
     category: 'navigation',
     handler: { kind: 'direct', name: 'onFocusFilter' },
-    requireNoInput: true,
     // No allowedRegions: the handler is self-scoping — it looks
     // up the focused dock's active panel and focuses that panel's
     // filter ref. If the focused panel didn't register a filter,
@@ -278,7 +277,6 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
     settingKey: 'keyboard.showShortcutHelp',
     category: 'actions',
     handler: { kind: 'direct', name: 'onShowShortcuts' },
-    requireNoInput: true,
   },
   {
     id: 'open-settings',
@@ -289,7 +287,7 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
   },
   // Editor-scoped entries — handled inside the focused code editor
   // (Monaco keybindings registered from the settings values, see
-  // components/monaco/editor-keybindings.ts). The window event loop
+  // components/monaco/editor-keybindings.ts). The page's keymap
   // skips them; they're listed so the cheatsheet and Settings page
   // expose the bindings.
   {
@@ -410,166 +408,18 @@ export function useChordLabel(settingKey: SettingKey): string {
   return formatChord(typeof chord === 'string' ? chord : '');
 }
 
-// ── Chord matching ────────────────────────────────────────────────
-
-const CODE_TO_KEY: Record<string, string> = {
-  Digit0: '0',
-  Digit1: '1',
-  Digit2: '2',
-  Digit3: '3',
-  Digit4: '4',
-  Digit5: '5',
-  Digit6: '6',
-  Digit7: '7',
-  Digit8: '8',
-  Digit9: '9',
-  Numpad0: '0',
-  Numpad1: '1',
-  Numpad2: '2',
-  Numpad3: '3',
-  Numpad4: '4',
-  Numpad5: '5',
-  Numpad6: '6',
-  Numpad7: '7',
-  Numpad8: '8',
-  Numpad9: '9',
-  Minus: '-',
-  Equal: '=',
-  BracketLeft: '[',
-  BracketRight: ']',
-  Backslash: '\\',
-  Semicolon: ';',
-  Quote: "'",
-  Comma: ',',
-  Period: '.',
-  Slash: '/',
-  Backquote: '`',
-  // Space uses the word-mnemonic (`space`), not the raw ` ` character,
-  // so the chord regex `[^\s+]+` accepts it and stored settings are
-  // human-readable (consistent with `enter` / `escape` / arrow keys).
-  Space: 'space',
-  Enter: 'enter',
-  Escape: 'escape',
-  ArrowLeft: 'left',
-  ArrowRight: 'right',
-  ArrowUp: 'up',
-  ArrowDown: 'down',
-};
-
-function codeToKey(code: string): string | null {
-  if (code.startsWith('Key') && code.length === 4) return code.slice(3).toLowerCase();
-  return CODE_TO_KEY[code] ?? null;
-}
-
-/**
- * Normalize a keyboard event into every chord string it could match.
- *
- * macOS quirk: `Option+letter` composes a dead-key character (e.g.
- * `Option+F` → `Ï`), so `event.key` no longer contains the base letter.
- * We work around this by also deriving a key from `event.code`
- * (`KeyF` → `f`), which is layout-independent and unaffected by dead
- * keys. Every permutation is returned so downstream matchers can use
- * `Array.includes(chord)`.
- *
- * Exported so editor-scoped shortcuts (CodeEditor format, etc.) can
- * reuse the exact same chord-building logic as the window-level
- * shortcut loop.
- */
-export function buildChordsFromEvent(e: KeyboardEvent): string[] {
-  const mods: string[] = [];
-  if (e.metaKey || e.ctrlKey) mods.push('mod');
-  if (e.shiftKey) mods.push('shift');
-  if (e.altKey) mods.push('alt');
-  const keys = new Set<string>();
-  const eventKey = e.key.toLowerCase();
-  // Normalize spacebar to the word-mnemonic `space` so stored chord
-  // strings never contain raw whitespace (which the validation regex
-  // rightly rejects). Other named keys (`enter`, `escape`, arrow
-  // keys) already pass the regex as-is.
-  const normalizedEventKey = eventKey === ' ' ? 'space' : eventKey;
-  if (normalizedEventKey && normalizedEventKey !== 'dead') keys.add(normalizedEventKey);
-  const codeKey = codeToKey(e.code);
-  if (codeKey) keys.add(codeKey);
-  // Skip pure modifier presses
-  keys.delete('control');
-  keys.delete('shift');
-  keys.delete('alt');
-  keys.delete('meta');
-  keys.delete('cmd');
-  const chords: string[] = [];
-  for (const key of keys) {
-    chords.push([...mods, key].join('+'));
-  }
-  return chords;
-}
-
-function isInputFocused(): boolean {
-  const el = document.activeElement;
-  if (!el) return false;
-  const tag = el.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
-  if ((el as HTMLElement).isContentEditable) return true;
-  // Monaco with EditContext (Chrome default) focuses a plain
-  // <div class="native-edit-context"> — neither a form control nor
-  // contentEditable — so tag/contentEditable checks miss it and
-  // single-char shortcuts (`/`, `?`) would swallow keystrokes typed
-  // into any Monaco surface.
-  return el.closest('.monaco-editor') !== null;
-}
-
 // ── Hook ──────────────────────────────────────────────────────────
 
 export function useWorkspaceShortcuts(handlers: WorkspaceShortcutHandlers): void {
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      const eventChords = buildChordsFromEvent(e);
-      if (eventChords.length === 0) return;
-      const inputFocused = isInputFocused();
-
-      // Fixed Mod+1..9 family — direct tab jump. Checked before the
-      // settings-bound table so a user rebind can never shadow it with a
-      // partial match; exact-chord matching keeps Mod+Shift+digit and
-      // Mod+Alt+digit combinations free for other bindings.
-      for (const chord of eventChords) {
-        const digitMatch = /^mod\+([1-9])$/.exec(chord);
-        if (digitMatch) {
-          e.preventDefault();
-          handlers.onGoToTab(Number(digitMatch[1]));
-          return;
-        }
-      }
-
-      for (const def of SHORTCUTS) {
-        // Editor-scoped shortcuts are never dispatched at the window
-        // level — the focused editor instance owns the binding.
-        if (def.handler.kind === 'editor') continue;
-        const boundChord = readChord(def.settingKey);
-        if (!boundChord) continue;
-        if (!eventChords.includes(boundChord)) continue;
-        if (def.requireNoInput && inputFocused) continue;
-        if (def.allowedRegions) {
-          // Read the live focused region from the shell focus store.
-          // Region is non-reactive here — we only need the value at
-          // dispatch time, no subscription overhead.
-          const region = getFocusedRegion();
-          if (!region || !def.allowedRegions.includes(region as FocusRegion)) continue;
-        }
-        if (def.requireActiveTab && !handlers.hasActiveTab()) {
-          // Let the browser handle it (close page) when there's no tab
-          return;
-        }
-
-        e.preventDefault();
-        if (def.handler.kind === 'direct') {
-          handlers[def.handler.name]();
-        } else {
-          handlers.onFocusRegion(def.handler.region);
-        }
-        return;
-      }
-    },
-    [handlers],
+  const latest = useRef(handlers);
+  latest.current = handlers;
+  const bindings = useMemo(
+    () =>
+      workspaceKeymapBindings(SHORTCUTS, () => latest.current, {
+        readChord,
+        focusedRegion: getFocusedRegion,
+      }),
+    [],
   );
-
-  useShellKeyDown(handleKeyDown);
+  useKeymapBindings(bindings);
 }

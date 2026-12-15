@@ -3,7 +3,8 @@
  * for the tool-window shell.
  *
  * Attaches exactly one listener per event type on the shell root (click in
- * capture phase, focusin, focusout) and one keydown listener on the window.
+ * capture phase, focusin, focusout). Key presses are the page keymap's
+ * (`shared/keyboard`), never the bus's.
  * Consumers subscribe via React hooks; their callbacks run in subscription
  * order. If you're tempted to call `setState` inside one of these
  * subscribers for ambient UI state (focus accents, hover tracking, etc.),
@@ -19,7 +20,6 @@ export interface ShellEventBus {
   onClickCapture(fn: (event: MouseEvent) => void): Unsubscribe;
   onFocusIn(fn: (event: FocusEvent) => void): Unsubscribe;
   onFocusOut(fn: (event: FocusEvent) => void): Unsubscribe;
-  onKeyDown(fn: (event: KeyboardEvent) => void): Unsubscribe;
 }
 
 export interface ShellEventBusHandle {
@@ -32,7 +32,6 @@ export function createShellEventBus(): ShellEventBusHandle {
   const clickListeners = new Set<(e: MouseEvent) => void>();
   const focusInListeners = new Set<(e: FocusEvent) => void>();
   const focusOutListeners = new Set<(e: FocusEvent) => void>();
-  const keyDownListeners = new Set<(e: KeyboardEvent) => void>();
 
   const bus: ShellEventBus = {
     onClickCapture(fn) {
@@ -53,12 +52,6 @@ export function createShellEventBus(): ShellEventBusHandle {
         focusOutListeners.delete(fn);
       };
     },
-    onKeyDown(fn) {
-      keyDownListeners.add(fn);
-      return () => {
-        keyDownListeners.delete(fn);
-      };
-    },
   };
 
   function attach(root: HTMLElement | null): Unsubscribe {
@@ -73,20 +66,15 @@ export function createShellEventBus(): ShellEventBusHandle {
     const handleFocusOut = (event: FocusEvent) => {
       for (const fn of focusOutListeners) fn(event);
     };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      for (const fn of keyDownListeners) fn(event);
-    };
 
     root.addEventListener('click', handleClick, true);
     root.addEventListener('focusin', handleFocusIn);
     root.addEventListener('focusout', handleFocusOut);
-    window.addEventListener('keydown', handleKeyDown);
 
     return () => {
       root.removeEventListener('click', handleClick, true);
       root.removeEventListener('focusin', handleFocusIn);
       root.removeEventListener('focusout', handleFocusOut);
-      window.removeEventListener('keydown', handleKeyDown);
     };
   }
 
@@ -116,9 +104,4 @@ export function useShellFocusIn(fn: (event: FocusEvent) => void): void {
 export function useShellFocusOut(fn: (event: FocusEvent) => void): void {
   const bus = useShellEventBus();
   useEffect(() => bus.onFocusOut(fn), [bus, fn]);
-}
-
-export function useShellKeyDown(fn: (event: KeyboardEvent) => void): void {
-  const bus = useShellEventBus();
-  useEffect(() => bus.onKeyDown(fn), [bus, fn]);
 }

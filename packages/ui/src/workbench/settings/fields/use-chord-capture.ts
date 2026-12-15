@@ -4,13 +4,13 @@
  * Enter record mode, capture the next keystroke as a normalized chord
  * string ("mod+shift+k"), and hand it to the caller. Escape cancels
  * without committing. Chord normalization reuses the exact event →
- * chord logic the window shortcut loop matches with
+ * chord logic the page's keymap reads a press with
  * (`buildChordsFromEvent`), so a recorded chord always round-trips
- * through the dispatcher.
+ * through it.
  */
 
+import { buildChordsFromEvent } from '@openheaders/ui/shared/keyboard';
 import { useCallback, useEffect, useState } from 'react';
-import { buildChordsFromEvent } from '../../hooks/useWorkspaceShortcuts';
 
 function isPrintableAscii(text: string): boolean {
   for (let i = 0; i < text.length; i++) {
@@ -62,7 +62,7 @@ export function useChordCapture(onChord: (chord: string) => void): ChordCapture 
       const chord = pickCaptureChord(buildChordsFromEvent(e));
       if (!chord) return;
       e.preventDefault();
-      // Keep the keystroke out of the window shortcut loop — recording
+      // Keep the keystroke out of the page's keymap — recording
       // "mod+s" must not also trigger Save.
       e.stopPropagation();
       onChord(chord);
