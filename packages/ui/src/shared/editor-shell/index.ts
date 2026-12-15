@@ -10,6 +10,7 @@
  */
 
 export { useEditorShell, type UseEditorShellInput, type UseEditorShellOutput, type EditorShellFieldProps } from './use-editor-shell';
+export { usePageShell, type UsePageShellInput, type UsePageShellOutput } from './use-page-shell';
 export { useReprime, type UseReprimeInput, type UseReprimeOutput } from './use-reprime';
 export { handDraft, handedItemOf, type HandedDraftOutcome } from './handed-draft-bus';
 export { editorHoldsDraftOf } from './handed-draft-kinds';

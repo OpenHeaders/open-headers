@@ -738,6 +738,7 @@ test('admin console: the server projection feeds the invite, and users and devic
   // email (the client sign-in plan D5: every sign-in route joins on
   // it). The workspace select offers the SERVER's projection by name
   // (A6), never the tab's own mirror.
+  await operatorPage.click('[data-testid=server-admin-add-open]');
   await operatorPage.fill(
     'input[data-testid=server-admin-add-name], [data-testid=server-admin-add-name] input',
     'Alice',
@@ -753,10 +754,132 @@ test('admin console: the server projection feeds the invite, and users and devic
   await operatorPage.click('[data-testid=server-admin-add-user]');
   const aliceRow = operatorPage.locator('[data-testid^=server-admin-user-]', { hasText: 'Alice' });
   await expect(aliceRow).toBeVisible();
+  // The admission landed, so its dialog is gone; and the reader's own
+  // row, the administrator's, is the one that says so.
+  await expect(operatorPage.locator('[data-testid=server-admin-add-name]')).toBeHidden();
+  await expect(operatorPage.locator('[data-testid^=server-admin-user-]', { hasText: ADMIN_EMAIL })).toContainText(
+    'You',
+  );
+  await expect(aliceRow).not.toContainText('You');
+  // The row under the pointer, and the column the list is sorted by, are
+  // tinted over the page's own ground — never painted over it. A row's
+  // colour fades in, so each is read once it has stopped changing.
+  const aliceGround = (): Promise<string> =>
+    aliceRow
+      .locator('td')
+      .evaluateAll((cells) => cells.map((cell) => getComputedStyle(cell).backgroundColor).join(' | '));
+  const settledGround = async (): Promise<string> => {
+    let last = await aliceGround();
+    for (let read = 0; read < 30; read++) {
+      await operatorPage.waitForTimeout(100);
+      const next = await aliceGround();
+      if (next === last) return next;
+      last = next;
+    }
+    return last;
+  };
+  const lastSeenHead = operatorPage.locator('[data-testid=server-admin-tab] th', { hasText: 'Last seen' });
+  const atRest = await settledGround();
+  await aliceRow.hover();
+  await expect.poll(aliceGround).not.toBe(atRest);
+  expect(await settledGround()).not.toContain('rgb(0, 0, 0)');
+  await lastSeenHead.click();
+  await operatorPage.mouse.move(0, 0);
+  expect(await settledGround()).not.toContain('rgb(0, 0, 0)');
+  // Two more presses put the list back in its own order.
+  await lastSeenHead.click();
+  await lastSeenHead.click();
   // The grant tag resolves the workspace NAME through the projection —
   // the raw-uuid symptom (Q2) stays closed.
   await expect(aliceRow).toContainText(seededName);
   await expect(aliceRow).not.toContainText(daemonWorkspaceIds[0]);
+
+  // A user's roles wait for Save, as an editor's changes do. A switch
+  // moved writes nothing: the page's Save lights, and the tab says it
+  // holds unsaved work.
+  const aliceId = ((await aliceRow.getAttribute('data-testid')) ?? '').replace('server-admin-user-', '');
+  const serverAlice = async (): Promise<{ mayCreateWorkspaces: boolean; isDaemonAdmin: boolean; role: string }> => {
+    const [directory] = await adminOverWire([{ type: 'oh.daemon.users.list' }]);
+    const { users } = directory.payload as {
+      users: Array<{
+        userId: string;
+        mayCreateWorkspaces: boolean;
+        isDaemonAdmin: boolean;
+        grants: Array<{ workspaceId: string; role: string }>;
+      }>;
+    };
+    const alice = users.find((user) => user.userId === aliceId);
+    return {
+      mayCreateWorkspaces: alice?.mayCreateWorkspaces === true,
+      isDaemonAdmin: alice?.isDaemonAdmin === true,
+      role: alice?.grants.find((grant) => grant.workspaceId === daemonWorkspaceIds[0])?.role ?? '',
+    };
+  };
+  // By her id: once her row is open, her email in it answers to her name too.
+  const aliceLine = operatorPage.locator(`[data-testid=server-admin-user-${aliceId}]`);
+  // The editors' own Save, in the page's header row.
+  const usersSave = operatorPage.locator('[data-testid=server-admin-users] .rules-editor-header-actions button', {
+    hasText: /^Saved?$/,
+  });
+  const tabUnsaved = operatorPage.locator('[data-tab-id^="server-admin"] .rules-tab-unsaved');
+  await expect(usersSave).toHaveText('Saved');
+  await expect(usersSave).toBeDisabled();
+  await aliceLine.click();
+  await operatorPage.click(`[data-testid=server-admin-role-create-${aliceId}]`);
+  await expect(usersSave).toHaveText('Save');
+  await expect(tabUnsaved).toHaveCount(1);
+  await expect(aliceLine.locator('[data-testid=oh-setting-unsaved-dot]')).toHaveCount(1);
+  expect(await serverAlice()).toEqual({ mayCreateWorkspaces: false, isDaemonAdmin: false, role: 'viewer' });
+
+  // Save sends it; what landed is no longer unsaved, on the page or on the tab.
+  await usersSave.click();
+  await expect(usersSave).toHaveText('Saved');
+  await expect(tabUnsaved).toHaveCount(0);
+  expect((await serverAlice()).mayCreateWorkspaces).toBe(true);
+
+  // A role chosen in its box and put back by hand was never written: nothing is left to save.
+  const aliceRole = operatorPage.locator(`[data-testid=server-admin-grant-role-${aliceId}-${daemonWorkspaceIds[0]}]`);
+  const pickRole = async (label: string): Promise<void> => {
+    await aliceRole.click();
+    await operatorPage
+      .locator(`.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option[title="${label}"]`)
+      .click();
+  };
+  await pickRole('Owner');
+  await expect(usersSave).toHaveText('Save');
+  await pickRole('Viewer');
+  await expect(usersSave).toHaveText('Saved');
+  await expect(tabUnsaved).toHaveCount(0);
+  expect((await serverAlice()).role).toBe('viewer');
+
+  // The draft is the tab's: it outlives a move to another of its pages…
+  await pickRole('Editor');
+  await openServerAdminSection(operatorPage, 'audit');
+  await expect(tabUnsaved).toHaveCount(1);
+  await operatorPage.click('[data-testid=server-admin-panel-users]');
+  await expect(usersSave).toHaveText('Save');
+  // …and closing the tab asks first, as closing any editor does. "Don't
+  // save" drops the draft with the tab: nothing was written.
+  await operatorPage.locator('[data-tab-id^="server-admin"] .rules-tab-close').click();
+  await expect(operatorPage.getByRole('dialog', { name: 'Save changes?' })).toContainText(
+    'Administration has unsaved changes.',
+  );
+  await operatorPage.getByRole('button', { name: 'Don’t save' }).click();
+  await expect(operatorPage.locator('[data-tab-id^="server-admin"]')).toHaveCount(0);
+  expect((await serverAlice()).role).toBe('viewer');
+
+  // Opened again, the page is clean; a role changed and kept by "Save
+  // changes" on close is written.
+  await operatorPage.click('[data-testid=server-admin-panel-users]');
+  await expect(usersSave).toHaveText('Saved');
+  await aliceLine.click();
+  await pickRole('Editor');
+  await operatorPage.locator('[data-tab-id^="server-admin"] .rules-tab-close').click();
+  await operatorPage.getByRole('button', { name: 'Save changes' }).click();
+  await expect(operatorPage.locator('[data-tab-id^="server-admin"]')).toHaveCount(0);
+  await expect.poll(async () => (await serverAlice()).role).toBe('editor');
+  await operatorPage.click('[data-testid=server-admin-panel-users]');
+  await expect(aliceLine).toContainText('Editor');
 
   // The Git domain targets the server's workspace set too (A6): its
   // select lands on the server's first workspace by name.
@@ -1050,6 +1173,8 @@ test('password login: the operator sets a password in the console; a fresh gate 
   await openBackendSettings(operatorPage);
   await operatorPage.click('[data-testid=synced-row-menu]');
   await operatorPage.click('[data-testid=open-daemon-admin]');
+  // A user's sign-in facts are in their open row.
+  await operatorPage.click(`[data-testid=server-admin-user-${piaId}]`);
   await operatorPage.click(`[data-testid=server-admin-password-${piaId}]`);
   await operatorPage.fill(
     'input[data-testid=server-admin-password-input], [data-testid=server-admin-password-input] input',

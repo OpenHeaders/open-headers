@@ -1,19 +1,22 @@
 /**
  * The server-admin Users tab service-account rows (the access-foundation plan
- * §8 F3) — a `kind: 'service'` row renders the Service tag with the
- * machine wording and hides the human-only affordances (password,
- * server roles); a kind-less row from an older server and an unknown
- * kind from a newer one both render as human rows (the forward-tolerant
- * decode law — never a refusal).
+ * §8 F3) — a `kind: 'service'` row carries the Service account tag with
+ * the machine wording, and open it hides the human-only affordances
+ * (password, organization roles); a kind-less row from an older server
+ * and an unknown kind from a newer one both open as human rows (the
+ * forward-tolerant decode law — never a refusal).
  */
 
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import ServerAdminTab from '@openheaders/ui/workbench/components/server-admin/ServerAdminTab';
 import { __resetServerAdminStatusForTests } from '@openheaders/ui/workbench/components/server-admin/use-server-admin-status';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import '../helpers/resize-observer';
+// The page's Save names the save shortcut, read from the settings registry: the schema is imported for its effect.
+import '@openheaders/ui/workbench/settings/schema';
 
-// Ant's responsive observer (List) probes matchMedia, which jsdom lacks.
+// Ant's responsive observer probes matchMedia, which jsdom lacks; its Table measures itself by the helper above.
 window.matchMedia = ((query: string) => ({
   matches: false,
   media: query,
@@ -98,12 +101,14 @@ afterEach(() => {
 });
 
 describe('server-admin Users tab service-account rows', () => {
-  it('renders the Service tag and machine last-seen wording, hides password and server roles', async () => {
+  it('renders the Service account tag and machine last-seen wording, hides password and organization roles', async () => {
     render(<ServerAdminTab section="users" />);
-    expect(await screen.findByText('Service')).toBeTruthy();
-    // The lastSeen line uses the machine wording for a never-connected bot.
-    expect(screen.getByText(/never used/)).toBeTruthy();
-    // Human-only affordances stay off the service row; grants stay on it.
+    expect(await screen.findByText('Service account')).toBeTruthy();
+    // The Last seen column uses the machine wording for a never-connected bot.
+    expect(screen.getByText('Never used')).toBeTruthy();
+    // Human-only affordances stay off the open service row; its grants and its commit email stay on it.
+    fireEvent.click(screen.getByTestId('server-admin-user-svc-1'));
+    expect(await screen.findByTestId('server-admin-git-email-svc-1')).toBeTruthy();
     expect(screen.queryByTestId('server-admin-password-svc-1')).toBeNull();
     expect(screen.queryByTestId('server-admin-role-admin-svc-1')).toBeNull();
     expect(screen.queryByTestId('server-admin-role-create-svc-1')).toBeNull();
@@ -112,9 +117,11 @@ describe('server-admin Users tab service-account rows', () => {
 
   it('renders kind-less and unknown-kind rows as human rows (forward-tolerant)', async () => {
     render(<ServerAdminTab section="users" />);
+    fireEvent.click(await screen.findByTestId('server-admin-user-u-legacy'));
     expect(await screen.findByTestId('server-admin-password-u-legacy')).toBeTruthy();
     expect(screen.getByTestId('server-admin-role-admin-u-legacy')).toBeTruthy();
-    expect(screen.getByTestId('server-admin-password-u-future')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('server-admin-user-u-future'));
+    expect(await screen.findByTestId('server-admin-password-u-future')).toBeTruthy();
     expect(screen.getByTestId('server-admin-role-admin-u-future')).toBeTruthy();
   });
 });

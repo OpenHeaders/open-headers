@@ -4,63 +4,107 @@
  * functional roles, per-workspace grants, passwords, git author email,
  * and deactivation.
  *
- * The page composes the pieces under `users/`: the directory is read by
- * `useServerDirectory`, and every write is made by `useUserActions`.
- * Rendering is probe-gated for honesty of affordance only — the server
- * re-gates every call as the caller per frame.
+ * The page is laid out as an editor is: the editors' own header row —
+ * what narrows the list where an editor's main field stands, Add user
+ * where its main action stands, then Save and the ⋯ menu — over a
+ * scrolling column that holds a table, one line a user, whose row opens
+ * in place. It composes the pieces under `users/` over the page's model
+ * (`UsersModel`), which holds the directory and the draft. A user's
+ * roles wait in that draft until Save, as an editor's changes do; what
+ * has a dialog or a confirm of its own is written at once. Rendering is
+ * probe-gated for honesty of affordance only — the server re-gates every
+ * call as the caller per frame.
  */
 
-import { theme } from 'antd';
+import { UserAddOutlined } from '@ant-design/icons';
+import { Button, Spin, Typography, theme } from 'antd';
 import { useState } from 'react';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { SectionHeader } from './section-chrome';
-import { useServerDirectory } from './use-server-directory';
-import AddUserForm from './users/AddUserForm';
+import EditorHeader from '../shell/EditorHeader';
+import { AdministrationPageHead } from './page-head';
+import { PageColumn } from './section-chrome';
+import { useServerAdminIdentity } from './use-server-admin-status';
+import AddUserDialog from './users/AddUserDialog';
+import OpenUser from './users/OpenUser';
 import UserFieldDialogs, { type OpenUserField } from './users/UserFieldDialogs';
-import UsersDirectory from './users/UsersDirectory';
-import { useUserActions } from './users/use-user-actions';
+import { useUsersModel } from './users/UsersModel';
+import UsersTable from './users/UsersTable';
+import UsersToolbar from './users/UsersToolbar';
+import { listUsers, type UsersShown } from './users/users-view';
+
+const PAGE_WIDTH = 960;
 
 const ServerAdminUsersSection: React.FC = () => {
   const t = useT();
   const { token } = theme.useToken();
-  const { users, authMeta, refresh, workspaceName, workspaceOptions } = useServerDirectory(true);
-  const actions = useUserActions(users, refresh);
+  const { users, authMeta, workspaceOptions, actions, header } = useUsersModel();
+  // Who the server says the reader is: a desktop app's operator is no
+  // directory user, and no row is theirs.
+  const selfEmail = useServerAdminIdentity()?.email ?? null;
+  const [query, setQuery] = useState('');
+  const [shown, setShown] = useState<UsersShown>('everyone');
+  const [openUserId, setOpenUserId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const [openField, setOpenField] = useState<OpenUserField | null>(null);
 
   return (
-    <section style={{ marginBottom: 12 }}>
-      <SectionHeader
-        title={t('workbench.serverAdmin.users.sectionTitle')}
-        hint={t('workbench.serverAdmin.users.sectionHint')}
+    <div
+      style={{ display: 'flex', flexDirection: 'column', height: '100%', background: token.colorBgContainer }}
+      data-testid="server-admin-users"
+    >
+      <EditorHeader
+        title={<UsersToolbar query={query} shown={shown} onQuery={setQuery} onShown={setShown} />}
+        actions={
+          <Button
+            size="small"
+            type="primary"
+            icon={<UserAddOutlined />}
+            style={{ fontSize: 11 }}
+            onClick={() => setAdding(true)}
+            data-testid="server-admin-add-open"
+          >
+            {t('workbench.serverAdmin.users.addUser')}
+          </Button>
+        }
+        shell={header}
       />
-      <div
-        className="settings-card"
-        style={{
-          background: token.colorBgContainer,
-          border: `1px solid ${token.colorBorderSecondary}`,
-          borderRadius: 10,
-          padding: 12,
-        }}
-      >
-        <AddUserForm
-          authMeta={authMeta}
-          workspaceOptions={workspaceOptions}
-          spaced={users !== null && users.length > 0}
-          onAdd={actions.addUser}
-        />
-        <UsersDirectory
-          users={users}
-          actions={actions}
-          workspaceName={workspaceName}
-          workspaceOptions={workspaceOptions}
-          onEditPassword={(user) => setOpenField({ field: 'password', user })}
-          onSetEmail={(user) => setOpenField({ field: 'email', user })}
-          onEditGitEmail={(user) => setOpenField({ field: 'gitEmail', user })}
-        />
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+        <PageColumn maxWidth={PAGE_WIDTH}>
+          <AdministrationPageHead
+            trail={[t('workbench.serverAdmin.nav.organizationGroup'), t('workbench.serverAdmin.panel.users')]}
+            title={t('workbench.serverAdmin.users.sectionTitle')}
+            count={users?.length}
+            description={t('workbench.serverAdmin.users.description')}
+          />
+          {users === null ? (
+            <div style={{ display: 'flex', justifyContent: 'center', padding: 24 }}>
+              <Spin size="small" />
+            </div>
+          ) : users.length === 0 ? (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {t('workbench.serverAdmin.users.emptyDirectory')}
+            </Typography.Text>
+          ) : (
+            <UsersTable
+              users={listUsers(users, query, shown)}
+              selfEmail={selfEmail}
+              openUserId={openUserId}
+              onToggle={(userId) => setOpenUserId((open) => (open === userId ? null : userId))}
+              renderOpen={(user) => <OpenUser user={user} onOpenField={setOpenField} />}
+            />
+          )}
+        </PageColumn>
       </div>
+      <AddUserDialog
+        open={adding}
+        authMeta={authMeta}
+        workspaceOptions={workspaceOptions}
+        onAdd={actions.addUser}
+        onClose={() => setAdding(false)}
+      />
       <UserFieldDialogs open={openField} actions={actions} onClose={() => setOpenField(null)} />
-    </section>
+    </div>
   );
 };
 

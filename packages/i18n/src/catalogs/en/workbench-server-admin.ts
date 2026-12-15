@@ -59,11 +59,8 @@ export const workbenchServerAdmin = {
 
   // ── Users section ──────────────────────────────────────────────────
   'workbench.serverAdmin.users.sectionTitle': 'Users',
-  'workbench.serverAdmin.users.sectionHint':
-    'Admit a user, then grant per-workspace roles below. Email joins SSO logins to the record.',
   'workbench.serverAdmin.users.nameRequired': 'Name is required',
   'workbench.serverAdmin.users.workspaceRequired': 'Grant at least one workspace',
-  'workbench.serverAdmin.users.displayNamePlaceholder': 'Display name',
   'workbench.serverAdmin.users.emailPlaceholder': 'Email',
   'workbench.serverAdmin.users.emailRequired': 'Email is required. Users sign in with it.',
   'workbench.serverAdmin.users.emailInvalid': 'Enter a valid email address',
@@ -91,10 +88,28 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.addedOn': 'added {date}',
   'workbench.serverAdmin.users.lastSeenOn': 'last seen {date}',
   'workbench.serverAdmin.users.neverSeen': 'never signed in',
-  'workbench.serverAdmin.users.sortByCreated': 'Newest',
-  'workbench.serverAdmin.users.sortByLastSeen': 'Last seen',
   'workbench.serverAdmin.users.loadFailed': 'Failed to load the user directory: {message}',
   'workbench.serverAdmin.users.addFailed': 'Failed to add user: {message}',
+  'workbench.serverAdmin.users.description': 'Who can sign in to this organization, and what each one can open.',
+  'workbench.serverAdmin.users.searchPlaceholder': 'Search by name or email',
+  'workbench.serverAdmin.users.shownEveryone': 'Everyone',
+  'workbench.serverAdmin.users.shownPeople': 'People',
+  'workbench.serverAdmin.users.shownServices': 'Service accounts',
+  'workbench.serverAdmin.users.shownDeactivated': 'Deactivated',
+  'workbench.serverAdmin.users.columnUser': 'User',
+  'workbench.serverAdmin.users.columnAccess': 'Workspace access',
+  'workbench.serverAdmin.users.columnLastSeen': 'Last seen',
+  'workbench.serverAdmin.users.deactivatedTag': 'Deactivated',
+  'workbench.serverAdmin.users.signsInWithToken': 'Signs in with a token',
+  'workbench.serverAdmin.users.noEmail': 'No email',
+  'workbench.serverAdmin.users.noMatch': 'No user matches.',
+  'workbench.serverAdmin.users.nameLabel': 'Name',
+  'workbench.serverAdmin.users.emailHint': 'They sign in with it.',
+  'workbench.serverAdmin.users.accessHint': 'More workspaces can be added after.',
+  'workbench.serverAdmin.users.signInTitle': 'Sign-in',
+  'workbench.serverAdmin.users.none': 'None',
+  'workbench.serverAdmin.users.saved': 'Changes saved.',
+  'workbench.serverAdmin.users.saveFailed': 'Some changes were not saved: {message}',
 
   // ── Personal-seat admission tag ────────────────────────────────────
   'workbench.serverAdmin.seat.tag': 'Individual seat',
@@ -126,10 +141,13 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.grants.idpTooltip':
     'Granted by the identity-provider mapping. Revoking holds only until their next SSO login re-applies it.',
   'workbench.serverAdmin.grants.workspacePlaceholder': 'Workspace',
-  'workbench.serverAdmin.grants.grantCta': 'Grant',
   'workbench.serverAdmin.grants.everyWorkspace': 'Granted on every workspace.',
   'workbench.serverAdmin.grants.grantFailed': 'Failed to grant: {message}',
   'workbench.serverAdmin.grants.revokeFailed': 'Failed to revoke grant: {message}',
+  'workbench.serverAdmin.grants.remove': 'Remove',
+  'workbench.serverAdmin.grants.undo': 'Undo',
+  'workbench.serverAdmin.grants.addPlaceholder': 'Add to a workspace',
+  'workbench.serverAdmin.grants.add': 'Add',
 
   // ── Password modal ─────────────────────────────────────────────────
   'workbench.serverAdmin.password.setTitle': 'Set password — {name}',
@@ -144,6 +162,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.password.removedDone': 'Password removed.',
   'workbench.serverAdmin.password.updateFailed': 'Failed to update password: {message}',
   'workbench.serverAdmin.password.needsEmail': 'Set an email first — users sign in with it.',
+  'workbench.serverAdmin.password.label': 'Password',
+  'workbench.serverAdmin.password.isSet': 'Set',
 
   // ── Email modal (the client sign-in plan D5) ────────────────────────
   'workbench.serverAdmin.email.setTitle': 'Set email — {name}',
@@ -165,20 +185,21 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.gitEmail.setDone': 'Git email set.',
   'workbench.serverAdmin.gitEmail.removedDone': 'Git email override removed.',
   'workbench.serverAdmin.gitEmail.updateFailed': 'Failed to update Git email: {message}',
+  'workbench.serverAdmin.gitEmail.label': 'Git email',
+  'workbench.serverAdmin.gitEmail.sameAsEmail': 'Same as email',
 
   // ── Functional roles ───────────────────────────────────────────────
   'workbench.serverAdmin.roles.daemonAdmin': 'Administrator',
-  'workbench.serverAdmin.roles.daemonAdminTooltip':
-    'Administers users, roles, grants, devices, and reports. It grants no workspace access on its own — this user still sees only the workspaces granted below.',
   'workbench.serverAdmin.roles.createWorkspaces': 'Create workspaces',
-  'workbench.serverAdmin.roles.createWorkspacesTooltip':
-    'Lets this user create new workspaces on the server. They own what they create; existing workspaces still need a grant.',
   'workbench.serverAdmin.roles.daemonAdminGranted': 'Now an administrator.',
   'workbench.serverAdmin.roles.daemonAdminRevoked': 'Administrator role revoked.',
   'workbench.serverAdmin.roles.createWorkspacesGranted': 'Can now create workspaces.',
   'workbench.serverAdmin.roles.createWorkspacesRevoked': 'Can no longer create workspaces.',
   'workbench.serverAdmin.roles.lastAdmin': 'this is the only administrator — make someone else an administrator first',
   'workbench.serverAdmin.roles.updateFailed': 'Failed to change role: {message}',
+  'workbench.serverAdmin.roles.daemonAdminSays':
+    'Manages users, devices and reports. It opens no workspace on its own.',
+  'workbench.serverAdmin.roles.createWorkspacesSays': 'May create new workspaces in this organization.',
 
   // ── Git section ────────────────────────────────────────────────────
   'workbench.serverAdmin.git.sectionTitle': 'Git',

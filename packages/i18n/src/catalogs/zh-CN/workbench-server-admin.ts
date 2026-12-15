@@ -58,10 +58,8 @@ export const workbenchServerAdmin = {
 
   // ── Users section ──────────────────────────────────────────────────
   'workbench.serverAdmin.users.sectionTitle': '用户',
-  'workbench.serverAdmin.users.sectionHint': '先准入用户，再在下方按工作区授予角色。邮箱把 SSO 登录关联到该记录。',
   'workbench.serverAdmin.users.nameRequired': '名称是必填项',
   'workbench.serverAdmin.users.workspaceRequired': '至少授予一个工作区',
-  'workbench.serverAdmin.users.displayNamePlaceholder': '显示名称',
   'workbench.serverAdmin.users.emailPlaceholder': '邮箱',
   'workbench.serverAdmin.users.emailRequired': '邮箱是必填项。用户使用邮箱登录。',
   'workbench.serverAdmin.users.emailInvalid': '请输入有效的邮箱地址',
@@ -87,10 +85,28 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.addedOn': '添加于 {date}',
   'workbench.serverAdmin.users.lastSeenOn': '最后活跃于 {date}',
   'workbench.serverAdmin.users.neverSeen': '从未登录',
-  'workbench.serverAdmin.users.sortByCreated': '最新',
-  'workbench.serverAdmin.users.sortByLastSeen': '最后活跃',
   'workbench.serverAdmin.users.loadFailed': '加载用户目录失败：{message}',
   'workbench.serverAdmin.users.addFailed': '添加用户失败：{message}',
+  'workbench.serverAdmin.users.description': '谁可以登录此组织，以及每个人可以打开什么。',
+  'workbench.serverAdmin.users.searchPlaceholder': '按名称或邮箱搜索',
+  'workbench.serverAdmin.users.shownEveryone': '全部',
+  'workbench.serverAdmin.users.shownPeople': '人员',
+  'workbench.serverAdmin.users.shownServices': '服务账号',
+  'workbench.serverAdmin.users.shownDeactivated': '已停用',
+  'workbench.serverAdmin.users.columnUser': '用户',
+  'workbench.serverAdmin.users.columnAccess': '工作区访问权限',
+  'workbench.serverAdmin.users.columnLastSeen': '最后活跃',
+  'workbench.serverAdmin.users.deactivatedTag': '已停用',
+  'workbench.serverAdmin.users.signsInWithToken': '使用令牌登录',
+  'workbench.serverAdmin.users.noEmail': '无邮箱',
+  'workbench.serverAdmin.users.noMatch': '没有匹配的用户。',
+  'workbench.serverAdmin.users.nameLabel': '名称',
+  'workbench.serverAdmin.users.emailHint': '对方使用它登录。',
+  'workbench.serverAdmin.users.accessHint': '之后可以添加更多工作区。',
+  'workbench.serverAdmin.users.signInTitle': '登录',
+  'workbench.serverAdmin.users.none': '未设置',
+  'workbench.serverAdmin.users.saved': '更改已保存。',
+  'workbench.serverAdmin.users.saveFailed': '部分更改未保存：{message}',
 
   // ── Personal-seat admission tag ────────────────────────────────────
   'workbench.serverAdmin.seat.tag': '个人席位',
@@ -120,10 +136,13 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.grants.none': '尚无工作区访问权限。',
   'workbench.serverAdmin.grants.idpTooltip': '由身份提供方映射授予。撤销只维持到其下一次 SSO 登录重新应用为止。',
   'workbench.serverAdmin.grants.workspacePlaceholder': '工作区',
-  'workbench.serverAdmin.grants.grantCta': '授予',
   'workbench.serverAdmin.grants.everyWorkspace': '已在每个工作区上授予。',
   'workbench.serverAdmin.grants.grantFailed': '授予失败：{message}',
   'workbench.serverAdmin.grants.revokeFailed': '撤销授予失败：{message}',
+  'workbench.serverAdmin.grants.remove': '移除',
+  'workbench.serverAdmin.grants.undo': '撤销',
+  'workbench.serverAdmin.grants.addPlaceholder': '添加到工作区',
+  'workbench.serverAdmin.grants.add': '添加',
 
   // ── Password modal ─────────────────────────────────────────────────
   'workbench.serverAdmin.password.setTitle': '设置密码——{name}',
@@ -138,6 +157,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.password.removedDone': '密码已移除。',
   'workbench.serverAdmin.password.updateFailed': '更新密码失败：{message}',
   'workbench.serverAdmin.password.needsEmail': '请先设置邮箱——用户使用邮箱登录。',
+  'workbench.serverAdmin.password.label': '密码',
+  'workbench.serverAdmin.password.isSet': '已设置',
 
   // ── Email modal (the client sign-in plan D5) ────────────────────────
   'workbench.serverAdmin.email.setTitle': '设置邮箱——{name}',
@@ -160,20 +181,20 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.gitEmail.setDone': 'Git 邮箱已设置。',
   'workbench.serverAdmin.gitEmail.removedDone': 'Git 邮箱覆盖已移除。',
   'workbench.serverAdmin.gitEmail.updateFailed': '更新 Git 邮箱失败：{message}',
+  'workbench.serverAdmin.gitEmail.label': 'Git 邮箱',
+  'workbench.serverAdmin.gitEmail.sameAsEmail': '与邮箱相同',
 
   // ── 功能角色 ───────────────────────────────────────────────────────
   'workbench.serverAdmin.roles.daemonAdmin': '管理员',
-  'workbench.serverAdmin.roles.daemonAdminTooltip':
-    '管理用户、角色、授权、设备与报告。本身不授予任何工作区访问权限——该用户仍然只能看到下方授权的工作区。',
   'workbench.serverAdmin.roles.createWorkspaces': '创建工作区',
-  'workbench.serverAdmin.roles.createWorkspacesTooltip':
-    '允许该用户在服务器上创建新工作区。他们拥有自己创建的工作区；已有工作区仍需单独授权。',
   'workbench.serverAdmin.roles.daemonAdminGranted': '已成为管理员。',
   'workbench.serverAdmin.roles.daemonAdminRevoked': '已撤销管理员角色。',
   'workbench.serverAdmin.roles.createWorkspacesGranted': '现在可以创建工作区。',
   'workbench.serverAdmin.roles.createWorkspacesRevoked': '不再可以创建工作区。',
   'workbench.serverAdmin.roles.lastAdmin': '这是唯一的管理员——请先将其他人设为管理员',
   'workbench.serverAdmin.roles.updateFailed': '更改角色失败：{message}',
+  'workbench.serverAdmin.roles.daemonAdminSays': '管理用户、设备和报告。仅凭此角色无法打开任何工作区。',
+  'workbench.serverAdmin.roles.createWorkspacesSays': '可以在此组织中创建新的工作区。',
 
   // ── Git section ────────────────────────────────────────────────────
   'workbench.serverAdmin.git.sectionTitle': 'Git',

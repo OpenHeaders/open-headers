@@ -2,16 +2,20 @@
  * The server-admin Users tab grants rendering — the forward-tolerant decode law
  * (the access-foundation plan §6): a grant role outside the console's
  * authoring vocabulary (a newer server's value) renders VERBATIM beside
- * the translated known roles — the row is never refused or blanked.
+ * the translated known roles — the row is never refused or blanked, at
+ * a glance in the table and in the open row's role box alike.
  */
 
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import ServerAdminTab from '@openheaders/ui/workbench/components/server-admin/ServerAdminTab';
 import { __resetServerAdminStatusForTests } from '@openheaders/ui/workbench/components/server-admin/use-server-admin-status';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import '../helpers/resize-observer';
+// The page's Save names the save shortcut, read from the settings registry: the schema is imported for its effect.
+import '@openheaders/ui/workbench/settings/schema';
 
-// Ant's responsive observer (List) probes matchMedia, which jsdom lacks.
+// Ant's responsive observer probes matchMedia, which jsdom lacks; its Table measures itself by the helper above.
 window.matchMedia = ((query: string) => ({
   matches: false,
   media: query,
@@ -104,5 +108,11 @@ describe('server-admin Users tab grant role labels', () => {
     expect(await screen.findByText('Alpha · publisher')).toBeTruthy();
     // The known role keeps its translated label.
     expect(await screen.findByText('Beta · Viewer')).toBeTruthy();
+
+    // Open, the role box holds the same: the unknown role as the server said it.
+    fireEvent.click(screen.getByTestId('server-admin-user-u1'));
+    const alpha = within(await screen.findByTestId('server-admin-grant-u1-w-alpha'));
+    expect(alpha.getByText('publisher')).toBeTruthy();
+    expect(within(screen.getByTestId('server-admin-grant-u1-w-beta')).getByText('Viewer')).toBeTruthy();
   });
 });

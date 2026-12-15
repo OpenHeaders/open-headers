@@ -60,11 +60,8 @@ export const workbenchServerAdmin = {
 
   // ── Users section ──────────────────────────────────────────────────
   'workbench.serverAdmin.users.sectionTitle': 'ユーザー',
-  'workbench.serverAdmin.users.sectionHint':
-    'ユーザーを受け入れ、下でワークスペースごとのロールを付与します。メールは SSO ログインをレコードに結び付けます。',
   'workbench.serverAdmin.users.nameRequired': '名前は必須です',
   'workbench.serverAdmin.users.workspaceRequired': 'ワークスペースを少なくとも 1 つ付与してください',
-  'workbench.serverAdmin.users.displayNamePlaceholder': '表示名',
   'workbench.serverAdmin.users.emailPlaceholder': 'メール',
   'workbench.serverAdmin.users.emailRequired': 'メールは必須です。ユーザーはメールでサインインします。',
   'workbench.serverAdmin.users.emailInvalid': '有効なメールアドレスを入力してください',
@@ -92,10 +89,28 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.addedOn': '{date} に追加',
   'workbench.serverAdmin.users.lastSeenOn': '最終確認 {date}',
   'workbench.serverAdmin.users.neverSeen': 'サインイン履歴なし',
-  'workbench.serverAdmin.users.sortByCreated': '新しい順',
-  'workbench.serverAdmin.users.sortByLastSeen': '最終確認',
   'workbench.serverAdmin.users.loadFailed': 'ユーザーディレクトリの読み込みに失敗しました：{message}',
   'workbench.serverAdmin.users.addFailed': 'ユーザーの追加に失敗しました：{message}',
+  'workbench.serverAdmin.users.description': 'この組織にサインインできるユーザーと、それぞれが開けるものです。',
+  'workbench.serverAdmin.users.searchPlaceholder': '名前またはメールで検索',
+  'workbench.serverAdmin.users.shownEveryone': 'すべて',
+  'workbench.serverAdmin.users.shownPeople': 'ユーザーのみ',
+  'workbench.serverAdmin.users.shownServices': 'サービスアカウント',
+  'workbench.serverAdmin.users.shownDeactivated': '無効化済み',
+  'workbench.serverAdmin.users.columnUser': 'ユーザー',
+  'workbench.serverAdmin.users.columnAccess': 'ワークスペースへのアクセス',
+  'workbench.serverAdmin.users.columnLastSeen': '最終確認',
+  'workbench.serverAdmin.users.deactivatedTag': '無効化済み',
+  'workbench.serverAdmin.users.signsInWithToken': 'トークンでサインイン',
+  'workbench.serverAdmin.users.noEmail': 'メールなし',
+  'workbench.serverAdmin.users.noMatch': '一致するユーザーはいません。',
+  'workbench.serverAdmin.users.nameLabel': '名前',
+  'workbench.serverAdmin.users.emailHint': 'このメールでサインインします。',
+  'workbench.serverAdmin.users.accessHint': 'ワークスペースは後から追加できます。',
+  'workbench.serverAdmin.users.signInTitle': 'サインイン',
+  'workbench.serverAdmin.users.none': '未設定',
+  'workbench.serverAdmin.users.saved': '変更を保存しました。',
+  'workbench.serverAdmin.users.saveFailed': '一部の変更を保存できませんでした：{message}',
 
   // ── Personal-seat admission tag ────────────────────────────────────
   'workbench.serverAdmin.seat.tag': '個人シート',
@@ -128,10 +143,13 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.grants.idpTooltip':
     'ID プロバイダーのマッピングによって付与されています。取り消しは次の SSO ログインで再適用されるまでしか続きません。',
   'workbench.serverAdmin.grants.workspacePlaceholder': 'ワークスペース',
-  'workbench.serverAdmin.grants.grantCta': '付与',
   'workbench.serverAdmin.grants.everyWorkspace': 'すべてのワークスペースに付与されています。',
   'workbench.serverAdmin.grants.grantFailed': '付与に失敗しました：{message}',
   'workbench.serverAdmin.grants.revokeFailed': '付与の取り消しに失敗しました：{message}',
+  'workbench.serverAdmin.grants.remove': '削除',
+  'workbench.serverAdmin.grants.undo': '元に戻す',
+  'workbench.serverAdmin.grants.addPlaceholder': 'ワークスペースに追加',
+  'workbench.serverAdmin.grants.add': '追加',
 
   // ── Password modal ─────────────────────────────────────────────────
   'workbench.serverAdmin.password.setTitle': 'パスワードを設定：{name}',
@@ -146,6 +164,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.password.removedDone': 'パスワードを削除しました。',
   'workbench.serverAdmin.password.updateFailed': 'パスワードの更新に失敗しました：{message}',
   'workbench.serverAdmin.password.needsEmail': '先にメールを設定してください。ユーザーはメールでサインインします。',
+  'workbench.serverAdmin.password.label': 'パスワード',
+  'workbench.serverAdmin.password.isSet': '設定済み',
 
   // ── Email modal (the client sign-in plan D5) ────────────────────────
   'workbench.serverAdmin.email.setTitle': 'メールを設定：{name}',
@@ -167,20 +187,21 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.gitEmail.setDone': 'Git メールを設定しました。',
   'workbench.serverAdmin.gitEmail.removedDone': 'Git メールの上書きを削除しました。',
   'workbench.serverAdmin.gitEmail.updateFailed': 'Git メールの更新に失敗しました：{message}',
+  'workbench.serverAdmin.gitEmail.label': 'Git メール',
+  'workbench.serverAdmin.gitEmail.sameAsEmail': 'メールと同じ',
 
   // ── Functional roles ───────────────────────────────────────────────
   'workbench.serverAdmin.roles.daemonAdmin': '管理者',
-  'workbench.serverAdmin.roles.daemonAdminTooltip':
-    'ユーザー、ロール、付与、デバイス、レポートを管理します。それ自体はワークスペースへのアクセスを与えず、このユーザーは引き続き下で付与されたワークスペースだけを見ます。',
   'workbench.serverAdmin.roles.createWorkspaces': 'ワークスペースの作成',
-  'workbench.serverAdmin.roles.createWorkspacesTooltip':
-    'このユーザーがサーバー上に新しいワークスペースを作成できるようにします。作成したものは本人が所有します。既存のワークスペースには引き続き付与が必要です。',
   'workbench.serverAdmin.roles.daemonAdminGranted': '管理者になりました。',
   'workbench.serverAdmin.roles.daemonAdminRevoked': '管理者のロールを取り消しました。',
   'workbench.serverAdmin.roles.createWorkspacesGranted': 'ワークスペースを作成できるようになりました。',
   'workbench.serverAdmin.roles.createWorkspacesRevoked': 'ワークスペースを作成できなくなりました。',
   'workbench.serverAdmin.roles.lastAdmin': 'これが唯一の管理者です。先に別の人を管理者にしてください',
   'workbench.serverAdmin.roles.updateFailed': 'ロールの変更に失敗しました：{message}',
+  'workbench.serverAdmin.roles.daemonAdminSays':
+    'ユーザー、デバイス、レポートを管理します。これだけではワークスペースを開けません。',
+  'workbench.serverAdmin.roles.createWorkspacesSays': 'この組織に新しいワークスペースを作成できます。',
 
   // ── Git section ────────────────────────────────────────────────────
   'workbench.serverAdmin.git.sectionTitle': 'Git',

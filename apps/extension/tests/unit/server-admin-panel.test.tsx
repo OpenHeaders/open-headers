@@ -123,6 +123,22 @@ describe('ServerAdminPanel on a host with the server-admin plane', () => {
     expect(users.classList.contains('selected')).toBe(false);
   });
 
+  it('the row that holds the keyboard is the cursor, in a tree’s own container — so it colours as a tree’s row does', () => {
+    renderPanel('audit');
+    const audit = screen.getByTestId('server-admin-panel-audit');
+    const users = screen.getByTestId('server-admin-panel-users');
+    expect(audit.closest('.rules-sidebar-content')).toBe(screen.getByRole('navigation'));
+    expect(audit.classList.contains('focused')).toBe(false);
+
+    fireEvent.focus(audit);
+    expect(audit.className).toBe('rules-sidebar-item selected focused');
+
+    // The cursor moves with the keyboard; the page in front stays marked.
+    fireEvent.focus(users);
+    expect(users.className).toBe('rules-sidebar-item focused');
+    expect(audit.className).toBe('rules-sidebar-item selected');
+  });
+
   it('a section folds at its heading, as every panel’s does, and opens again', () => {
     renderPanel(null);
     const heading = screen.getByTestId('server-admin-panel-group-heading-organization');

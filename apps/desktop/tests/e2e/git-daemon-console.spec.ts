@@ -429,13 +429,21 @@ function userRow(name: string): Locator {
   return adminPage.locator('[data-testid^="server-admin-user-"]').filter({ hasText: name });
 }
 
+/** Open a user's row on the Users domain tab — a press on an open row would close it. */
+async function openUserRow(name: string): Promise<void> {
+  const row = userRow(name);
+  if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click();
+}
+
 /**
- * Admit a directory user through the Users tab's form. Admission
- * confers access: the form carries the mandatory workspace + role, so
+ * Admit a directory user through the Users tab's dialog. Admission
+ * confers access: the dialog carries the mandatory workspace + role, so
  * the Editor grant on the seeded workspace lands in the same act.
  */
 async function createUser(name: string, email: string): Promise<void> {
   await openServerAdminSection('users');
+  await adminPage.getByTestId('server-admin-add-open').click();
+  await settleModal(adminPage);
   await adminPage.getByTestId('server-admin-add-name').fill(name);
   await adminPage.getByTestId('server-admin-add-email').fill(email);
   await adminPage.getByTestId('server-admin-add-workspace').click();
@@ -450,7 +458,8 @@ async function createUser(name: string, email: string): Promise<void> {
 /** Set a user's password through the Users tab's modal. */
 async function setUserPassword(name: string, password: string): Promise<void> {
   await openServerAdminSection('users');
-  await userRow(name).getByRole('button', { name: 'Set password' }).click();
+  await openUserRow(name);
+  await adminPage.getByRole('button', { name: 'Set password' }).click();
   await settleModal(adminPage);
   await adminPage.getByTestId('server-admin-password-input').fill(password);
   await adminPage.getByTestId('server-admin-password-save').click();
@@ -638,7 +647,8 @@ test('D6 — a directory user edit commits AUTHORED by them; the committer stays
 
 test('D7 — a Git-email override set on the Users tab wins attribution on the next commit', async () => {
   await openServerAdminSection('users');
-  await userRow(DANA_NAME).getByRole('button', { name: 'Set Git email' }).click();
+  await openUserRow(DANA_NAME);
+  await adminPage.getByRole('button', { name: 'Set Git email' }).click();
   await settleModal(adminPage);
   await adminPage.getByTestId('server-admin-git-email-input').fill(DANA_GIT_EMAIL);
   await adminPage.getByTestId('server-admin-git-email-save').click();

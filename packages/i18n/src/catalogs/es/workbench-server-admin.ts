@@ -60,12 +60,8 @@ export const workbenchServerAdmin = {
 
   // ── Users section ──────────────────────────────────────────────────
   'workbench.serverAdmin.users.sectionTitle': 'Usuarios',
-  'workbench.serverAdmin.users.sectionHint':
-    'Admite un usuario y luego concédele roles por espacio de trabajo abajo. El email une los inicios de ' +
-    'sesión SSO a la ficha.',
   'workbench.serverAdmin.users.nameRequired': 'El nombre es obligatorio',
   'workbench.serverAdmin.users.workspaceRequired': 'Concede al menos un espacio de trabajo',
-  'workbench.serverAdmin.users.displayNamePlaceholder': 'Nombre para mostrar',
   'workbench.serverAdmin.users.emailPlaceholder': 'Email',
   'workbench.serverAdmin.users.emailRequired': 'El email es obligatorio. Los usuarios inician sesión con él.',
   'workbench.serverAdmin.users.emailInvalid': 'Introduce un email válido',
@@ -96,10 +92,29 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.addedOn': 'añadido el {date}',
   'workbench.serverAdmin.users.lastSeenOn': 'visto por última vez el {date}',
   'workbench.serverAdmin.users.neverSeen': 'nunca ha iniciado sesión',
-  'workbench.serverAdmin.users.sortByCreated': 'Más recientes',
-  'workbench.serverAdmin.users.sortByLastSeen': 'Última actividad',
   'workbench.serverAdmin.users.loadFailed': 'No se pudo cargar el directorio de usuarios: {message}',
   'workbench.serverAdmin.users.addFailed': 'No se pudo añadir el usuario: {message}',
+  'workbench.serverAdmin.users.description':
+    'Quién puede iniciar sesión en esta organización y qué puede abrir cada uno.',
+  'workbench.serverAdmin.users.searchPlaceholder': 'Buscar por nombre o email',
+  'workbench.serverAdmin.users.shownEveryone': 'Todos',
+  'workbench.serverAdmin.users.shownPeople': 'Personas',
+  'workbench.serverAdmin.users.shownServices': 'Cuentas de servicio',
+  'workbench.serverAdmin.users.shownDeactivated': 'Desactivados',
+  'workbench.serverAdmin.users.columnUser': 'Usuario',
+  'workbench.serverAdmin.users.columnAccess': 'Acceso a espacios de trabajo',
+  'workbench.serverAdmin.users.columnLastSeen': 'Última actividad',
+  'workbench.serverAdmin.users.deactivatedTag': 'Desactivado',
+  'workbench.serverAdmin.users.signsInWithToken': 'Inicia sesión con un token',
+  'workbench.serverAdmin.users.noEmail': 'Sin email',
+  'workbench.serverAdmin.users.noMatch': 'Ningún usuario coincide.',
+  'workbench.serverAdmin.users.nameLabel': 'Nombre',
+  'workbench.serverAdmin.users.emailHint': 'Inicia sesión con él.',
+  'workbench.serverAdmin.users.accessHint': 'Después se pueden añadir más espacios de trabajo.',
+  'workbench.serverAdmin.users.signInTitle': 'Inicio de sesión',
+  'workbench.serverAdmin.users.none': 'Sin definir',
+  'workbench.serverAdmin.users.saved': 'Cambios guardados.',
+  'workbench.serverAdmin.users.saveFailed': 'Algunos cambios no se guardaron: {message}',
 
   // ── Personal-seat admission tag ────────────────────────────────────
   'workbench.serverAdmin.seat.tag': 'Plaza individual',
@@ -136,10 +151,13 @@ export const workbenchServerAdmin = {
     'Concedido por el mapeo del proveedor de identidad. La revocación solo se mantiene hasta su siguiente ' +
     'inicio de sesión SSO, que lo vuelve a aplicar.',
   'workbench.serverAdmin.grants.workspacePlaceholder': 'Espacio de trabajo',
-  'workbench.serverAdmin.grants.grantCta': 'Conceder',
   'workbench.serverAdmin.grants.everyWorkspace': 'Concedido en todos los espacios de trabajo.',
   'workbench.serverAdmin.grants.grantFailed': 'No se pudo conceder: {message}',
   'workbench.serverAdmin.grants.revokeFailed': 'No se pudo revocar la concesión: {message}',
+  'workbench.serverAdmin.grants.remove': 'Quitar',
+  'workbench.serverAdmin.grants.undo': 'Deshacer',
+  'workbench.serverAdmin.grants.addPlaceholder': 'Añadir a un espacio de trabajo',
+  'workbench.serverAdmin.grants.add': 'Añadir',
 
   // ── Password modal ─────────────────────────────────────────────────
   'workbench.serverAdmin.password.setTitle': 'Definir contraseña — {name}',
@@ -155,6 +173,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.password.removedDone': 'Contraseña eliminada.',
   'workbench.serverAdmin.password.updateFailed': 'No se pudo actualizar la contraseña: {message}',
   'workbench.serverAdmin.password.needsEmail': 'Define primero un email — los usuarios inician sesión con él.',
+  'workbench.serverAdmin.password.label': 'Contraseña',
+  'workbench.serverAdmin.password.isSet': 'Definida',
 
   // ── Email modal (the client sign-in plan D5) ────────────────────────
   'workbench.serverAdmin.email.setTitle': 'Definir el email — {name}',
@@ -177,14 +197,12 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.gitEmail.setDone': 'Email de Git definido.',
   'workbench.serverAdmin.gitEmail.removedDone': 'Invalidación del email de Git eliminada.',
   'workbench.serverAdmin.gitEmail.updateFailed': 'No se pudo actualizar el email de Git: {message}',
+  'workbench.serverAdmin.gitEmail.label': 'Email de Git',
+  'workbench.serverAdmin.gitEmail.sameAsEmail': 'El mismo que el email',
 
   // ── Roles funcionales ──────────────────────────────────────────────
   'workbench.serverAdmin.roles.daemonAdmin': 'Administrador',
-  'workbench.serverAdmin.roles.daemonAdminTooltip':
-    'Administra usuarios, roles, permisos, dispositivos e informes. Por sí solo no concede acceso a ningún espacio de trabajo: esta persona sigue viendo solo los que se le concedan abajo.',
   'workbench.serverAdmin.roles.createWorkspaces': 'Crear espacios de trabajo',
-  'workbench.serverAdmin.roles.createWorkspacesTooltip':
-    'Permite a esta persona crear espacios de trabajo nuevos en el servidor. Es propietaria de lo que crea; los espacios existentes siguen necesitando un permiso.',
   'workbench.serverAdmin.roles.daemonAdminGranted': 'Ahora es administrador.',
   'workbench.serverAdmin.roles.daemonAdminRevoked': 'Rol de administrador revocado.',
   'workbench.serverAdmin.roles.createWorkspacesGranted': 'Ya puede crear espacios de trabajo.',
@@ -192,6 +210,9 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.roles.lastAdmin':
     'este es el único administrador: nombra administrador a otra persona primero',
   'workbench.serverAdmin.roles.updateFailed': 'No se pudo cambiar el rol: {message}',
+  'workbench.serverAdmin.roles.daemonAdminSays':
+    'Gestiona usuarios, dispositivos e informes. Por sí solo no abre ningún espacio de trabajo.',
+  'workbench.serverAdmin.roles.createWorkspacesSays': 'Puede crear nuevos espacios de trabajo en esta organización.',
 
   // ── Git section ────────────────────────────────────────────────────
   'workbench.serverAdmin.git.sectionTitle': 'Git',

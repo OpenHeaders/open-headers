@@ -12,6 +12,11 @@
  *
  * A host with no server-admin plane has nothing to probe: a server
  * domain's page leads to the desktop app.
+ *
+ * The tab holds what must outlive a move between its pages: the Users
+ * page's model, whose draft is the tab's unsaved work. The shell's two
+ * hooks — whether the tab holds unsaved work, and its save — are handed
+ * on to it.
  */
 
 import { Empty, Spin } from 'antd';
@@ -22,22 +27,24 @@ import RolesPage from '../../settings/components/roles/RolesPage';
 import type { AdministrationSection, WorkspaceAdminSection } from '../../types';
 import AdministrationGate from './AdministrationGate';
 import { isServerAdminSection, serverAdministrationGated } from './administration-nav';
-import { SectionHeader } from './section-chrome';
+import { PageColumn, SectionHeader } from './section-chrome';
 import type { ServerAdminSection } from './sections';
 import ServerAdminAuditSection from './ServerAdminAuditSection';
 import ServerAdminGitSection from './ServerAdminGitSection';
 import ServerAdminUsersSection from './ServerAdminUsersSection';
 import ServerBuildSection from './ServerBuildSection';
 import { type ServerAdminStatus, useServerAdminStatus } from './use-server-admin-status';
+import { type TabSaveGate, UsersModelProvider } from './users/UsersModel';
 import { WORKSPACE_ADMIN_SECTION_MAP } from './workspace-sections';
 
-const SECTION_BODIES: Record<ServerAdminSection, React.FC> = {
-  users: ServerAdminUsersSection,
+const SECTION_BODIES: Record<Exclude<ServerAdminSection, 'users'>, React.FC> = {
   devices: BackendTokensSection,
   git: ServerAdminGitSection,
   audit: ServerAdminAuditSection,
   server: ServerBuildSection,
 };
+
+const PAGE_WIDTH = 760;
 
 const WORKSPACE_PAGE_BODIES: Record<WorkspaceAdminSection, React.FC> = {
   roles: RolesPage,
@@ -62,11 +69,13 @@ const ServerDomainPage: React.FC<{ section: ServerAdminSection }> = ({ section }
     );
   }
 
+  // The Users page lays itself out: the editors' header over its own scrolling column.
+  if (section === 'users') return <ServerAdminUsersSection />;
   const Body = SECTION_BODIES[section];
   return (
-    <div style={{ maxWidth: 760, margin: '0 auto', padding: '16px 20px 32px' }} data-testid="server-admin-tab">
+    <PageColumn maxWidth={PAGE_WIDTH}>
       <Body />
-    </div>
+    </PageColumn>
   );
 };
 
@@ -84,10 +93,30 @@ const WorkspacePage: React.FC<{ section: WorkspaceAdminSection }> = ({ section }
   );
 };
 
-const ServerAdminTab: React.FC<{ section: AdministrationSection }> = ({ section }) => {
+const AdministrationPage: React.FC<{ section: AdministrationSection; gated: boolean }> = ({ section, gated }) => {
   if (!isServerAdminSection(section)) return <WorkspacePage section={section} />;
-  if (serverAdministrationGated()) return <AdministrationGate section={section} />;
+  if (gated) return <AdministrationGate section={section} />;
   return <ServerDomainPage section={section} />;
+};
+
+const ServerAdminTab: React.FC<{ section: AdministrationSection } & TabSaveGate> = ({
+  section,
+  onDirtyChange,
+  registerSaveRef,
+}) => {
+  const gated = serverAdministrationGated();
+  // The directory is read only for a reader the probe admits, as the page itself is shown only to one.
+  const admitted = useServerAdminStatus() === 'admin';
+  return (
+    <UsersModelProvider
+      shown={section === 'users' && !gated && admitted}
+      admitted={admitted}
+      onDirtyChange={onDirtyChange}
+      registerSaveRef={registerSaveRef}
+    >
+      <AdministrationPage section={section} gated={gated} />
+    </UsersModelProvider>
+  );
 };
 
 export default ServerAdminTab;

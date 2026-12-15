@@ -373,7 +373,13 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
     );
   }
   if (tab.mode === 'server-admin') {
-    return <ServerAdminTab section={tab.serverAdminSection ?? 'users'} />;
+    return (
+      <ServerAdminTab
+        section={tab.serverAdminSection ?? 'users'}
+        onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
+        registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
+      />
+    );
   }
   if (tab.mode === 'proxy-request-inspect' && tab.proxyRequestId) {
     return (

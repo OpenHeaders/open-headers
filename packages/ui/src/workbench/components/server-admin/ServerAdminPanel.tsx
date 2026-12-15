@@ -9,7 +9,9 @@
  *
  * A row is its icon and its name on one line, a tree row's own look —
  * what each domain covers lives in the title bar's `(i)`. The row whose
- * page is in front reads as selected. Where the desktop app runs a
+ * page is in front reads as selected, and the row that holds the
+ * keyboard is the panel's cursor: the two colour as every tree's rows
+ * do, the one vivid blue where they meet. Where the desktop app runs a
  * section's pages, the section's heading says so once, and each row's
  * page leads there.
  *
@@ -46,17 +48,20 @@ interface ServerAdminPanelProps {
 const ServerAdminNavRow: React.FC<{
   row: AdministrationNavRow;
   active: boolean;
+  focused: boolean;
+  onFocusSection: (section: AdministrationSection) => void;
   onOpenSection: (section: AdministrationSection) => void;
-}> = ({ row, active, onOpenSection }) => {
+}> = ({ row, active, focused, onFocusSection, onOpenSection }) => {
   const t = useT();
   const { token } = theme.useToken();
   return (
     <div
-      className={`rules-sidebar-item${active ? ' selected' : ''}`}
+      className={`rules-sidebar-item${active ? ' selected' : ''}${focused ? ' focused' : ''}`}
       role="button"
       tabIndex={0}
       aria-current={active ? 'true' : undefined}
       style={{ color: token.colorText, paddingLeft: rowPaddingLeft(0) }}
+      onFocus={() => onFocusSection(row.id)}
       onClick={() => onOpenSection(row.id)}
       onKeyDown={(e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -78,8 +83,10 @@ const ServerAdminNavRow: React.FC<{
 const ServerAdminNavSection: React.FC<{
   group: AdministrationNavGroup;
   activeSection: AdministrationSection | null;
+  focusedSection: AdministrationSection | null;
+  onFocusSection: (section: AdministrationSection) => void;
   onOpenSection: (section: AdministrationSection) => void;
-}> = ({ group, activeSection, onOpenSection }) => {
+}> = ({ group, activeSection, focusedSection, onFocusSection, onOpenSection }) => {
   const t = useT();
   const [expanded, setExpanded] = useState(true);
   return (
@@ -93,7 +100,14 @@ const ServerAdminNavSection: React.FC<{
       />
       {expanded &&
         group.rows.map((row) => (
-          <ServerAdminNavRow key={row.id} row={row} active={row.id === activeSection} onOpenSection={onOpenSection} />
+          <ServerAdminNavRow
+            key={row.id}
+            row={row}
+            active={row.id === activeSection}
+            focused={row.id === focusedSection}
+            onFocusSection={onFocusSection}
+            onOpenSection={onOpenSection}
+          />
         ))}
     </section>
   );
@@ -104,6 +118,8 @@ const ServerAdminPanel: React.FC<ServerAdminPanelProps> = ({ info, activeSection
   const wiring = useMemo(() => createPanelHeaderWiring({ onHide: onClose }), [onClose]);
   const title = t('workbench.toolWindows.serverAdmin');
   const serverSpeaksForWorkspace = useServerSpeaksFor(useWorkbenchEditingScopeWorkspaceId());
+  // The row the keyboard last stood on. It shows only while the nav holds focus, as a tree's cursor does.
+  const [focusedSection, setFocusedSection] = useState<AdministrationSection | null>(null);
 
   return (
     <div
@@ -112,12 +128,14 @@ const ServerAdminPanel: React.FC<ServerAdminPanelProps> = ({ info, activeSection
       data-testid="server-admin-panel"
     >
       <PanelHeader title={title} info={info} wiring={wiring} />
-      <nav aria-label={title} style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: 6 }}>
+      <nav aria-label={title} className="rules-sidebar-content" style={{ paddingBottom: 6 }}>
         {administrationNav(serverSpeaksForWorkspace).map((group) => (
           <ServerAdminNavSection
             key={group.id}
             group={group}
             activeSection={activeSection}
+            focusedSection={focusedSection}
+            onFocusSection={setFocusedSection}
             onOpenSection={onOpenSection}
           />
         ))}

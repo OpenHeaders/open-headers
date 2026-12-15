@@ -77,11 +77,8 @@ export const workbenchServerAdmin = {
 
   // ── Users section ──────────────────────────────────────────────────
   'workbench.serverAdmin.users.sectionTitle': 'Utilizatori',
-  'workbench.serverAdmin.users.sectionHint':
-    'Admiteți un utilizator, apoi acordați roluri per spațiu de lucru mai jos. Adresa de e-mail leagă autentificările SSO de înregistrare.',
   'workbench.serverAdmin.users.nameRequired': 'Numele este obligatoriu',
   'workbench.serverAdmin.users.workspaceRequired': 'Acordați cel puțin un spațiu de lucru',
-  'workbench.serverAdmin.users.displayNamePlaceholder': 'Nume afișat',
   'workbench.serverAdmin.users.emailPlaceholder': 'E-mail',
   'workbench.serverAdmin.users.emailRequired': 'E-mailul este obligatoriu. Utilizatorii se autentifică cu el.',
   'workbench.serverAdmin.users.emailInvalid': 'Introduceți o adresă de e-mail validă',
@@ -109,10 +106,29 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.addedOn': 'adăugat la {date}',
   'workbench.serverAdmin.users.lastSeenOn': 'văzut ultima dată la {date}',
   'workbench.serverAdmin.users.neverSeen': 'neconectat niciodată',
-  'workbench.serverAdmin.users.sortByCreated': 'Cele mai noi',
-  'workbench.serverAdmin.users.sortByLastSeen': 'Ultima vizită',
   'workbench.serverAdmin.users.loadFailed': 'Încărcarea directorului de utilizatori a eșuat: {message}',
   'workbench.serverAdmin.users.addFailed': 'Adăugarea utilizatorului a eșuat: {message}',
+  'workbench.serverAdmin.users.description':
+    'Cine se poate conecta la această organizație și ce poate deschide fiecare.',
+  'workbench.serverAdmin.users.searchPlaceholder': 'Căutare după nume sau e-mail',
+  'workbench.serverAdmin.users.shownEveryone': 'Toți',
+  'workbench.serverAdmin.users.shownPeople': 'Persoane',
+  'workbench.serverAdmin.users.shownServices': 'Conturi de serviciu',
+  'workbench.serverAdmin.users.shownDeactivated': 'Dezactivați',
+  'workbench.serverAdmin.users.columnUser': 'Utilizator',
+  'workbench.serverAdmin.users.columnAccess': 'Acces la spații de lucru',
+  'workbench.serverAdmin.users.columnLastSeen': 'Ultima vizită',
+  'workbench.serverAdmin.users.deactivatedTag': 'Dezactivat',
+  'workbench.serverAdmin.users.signsInWithToken': 'Se conectează cu un token',
+  'workbench.serverAdmin.users.noEmail': 'Fără e-mail',
+  'workbench.serverAdmin.users.noMatch': 'Niciun utilizator nu corespunde.',
+  'workbench.serverAdmin.users.nameLabel': 'Nume',
+  'workbench.serverAdmin.users.emailHint': 'Cu el se conectează.',
+  'workbench.serverAdmin.users.accessHint': 'Alte spații de lucru pot fi adăugate ulterior.',
+  'workbench.serverAdmin.users.signInTitle': 'Conectare',
+  'workbench.serverAdmin.users.none': 'Nesetat',
+  'workbench.serverAdmin.users.saved': 'Modificări salvate.',
+  'workbench.serverAdmin.users.saveFailed': 'Unele modificări nu au fost salvate: {message}',
 
   // ── Personal-seat admission tag ────────────────────────────────────
   'workbench.serverAdmin.seat.tag': 'Loc individual',
@@ -145,10 +161,13 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.grants.idpTooltip':
     'Acordat prin maparea furnizorului de identitate. Revocarea ține doar până când următoarea autentificare SSO o reaplică.',
   'workbench.serverAdmin.grants.workspacePlaceholder': 'Spațiu de lucru',
-  'workbench.serverAdmin.grants.grantCta': 'Acordare',
   'workbench.serverAdmin.grants.everyWorkspace': 'Acordat pe fiecare spațiu de lucru.',
   'workbench.serverAdmin.grants.grantFailed': 'Acordarea a eșuat: {message}',
   'workbench.serverAdmin.grants.revokeFailed': 'Revocarea acordării a eșuat: {message}',
+  'workbench.serverAdmin.grants.remove': 'Eliminare',
+  'workbench.serverAdmin.grants.undo': 'Anulare',
+  'workbench.serverAdmin.grants.addPlaceholder': 'Adăugare la un spațiu de lucru',
+  'workbench.serverAdmin.grants.add': 'Adăugare',
 
   // ── Password modal ─────────────────────────────────────────────────
   'workbench.serverAdmin.password.setTitle': 'Setare parolă — {name}',
@@ -163,6 +182,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.password.removedDone': 'Parolă eliminată.',
   'workbench.serverAdmin.password.updateFailed': 'Actualizarea parolei a eșuat: {message}',
   'workbench.serverAdmin.password.needsEmail': 'Setați mai întâi un e-mail — utilizatorii se autentifică cu el.',
+  'workbench.serverAdmin.password.label': 'Parolă',
+  'workbench.serverAdmin.password.isSet': 'Setată',
 
   // ── Email modal (the client sign-in plan D5) ────────────────────────
   'workbench.serverAdmin.email.setTitle': 'Setare e-mail — {name}',
@@ -184,14 +205,12 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.gitEmail.setDone': 'E-mail Git setat.',
   'workbench.serverAdmin.gitEmail.removedDone': 'Suprascrierea e-mailului Git a fost eliminată.',
   'workbench.serverAdmin.gitEmail.updateFailed': 'Actualizarea e-mailului Git a eșuat: {message}',
+  'workbench.serverAdmin.gitEmail.label': 'E-mail Git',
+  'workbench.serverAdmin.gitEmail.sameAsEmail': 'Același ca e-mailul',
 
   // ── Functional roles ───────────────────────────────────────────────
   'workbench.serverAdmin.roles.daemonAdmin': 'Administrator',
-  'workbench.serverAdmin.roles.daemonAdminTooltip':
-    'Administrează utilizatori, roluri, acordări, dispozitive și rapoarte. Nu oferă de la sine niciun acces la spații de lucru — acest utilizator vede în continuare doar spațiile de lucru acordate mai jos.',
   'workbench.serverAdmin.roles.createWorkspaces': 'Creare spații de lucru',
-  'workbench.serverAdmin.roles.createWorkspacesTooltip':
-    'Îi permite acestui utilizator să creeze spații de lucru noi pe server. Deține ce creează; spațiile de lucru existente au nevoie în continuare de o acordare.',
   'workbench.serverAdmin.roles.daemonAdminGranted': 'Acum este administrator.',
   'workbench.serverAdmin.roles.daemonAdminRevoked': 'Rolul de administrator a fost revocat.',
   'workbench.serverAdmin.roles.createWorkspacesGranted': 'Acum poate crea spații de lucru.',
@@ -199,6 +218,9 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.roles.lastAdmin':
     'acesta este singurul administrator — faceți mai întâi pe altcineva administrator',
   'workbench.serverAdmin.roles.updateFailed': 'Schimbarea rolului a eșuat: {message}',
+  'workbench.serverAdmin.roles.daemonAdminSays':
+    'Gestionează utilizatorii, dispozitivele și rapoartele. Singur, nu deschide niciun spațiu de lucru.',
+  'workbench.serverAdmin.roles.createWorkspacesSays': 'Poate crea spații de lucru noi în această organizație.',
 
   // ── Git section ────────────────────────────────────────────────────
   'workbench.serverAdmin.git.sectionTitle': 'Git',

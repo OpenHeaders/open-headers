@@ -65,11 +65,8 @@ export const workbenchServerAdmin = {
 
   // ── Users section ──────────────────────────────────────────────────
   'workbench.serverAdmin.users.sectionTitle': '사용자',
-  'workbench.serverAdmin.users.sectionHint':
-    '사용자를 입장시킨 다음 아래에서 워크스페이스별 역할을 부여하세요. 이메일이 SSO 로그인을 이 레코드에 연결합니다.',
   'workbench.serverAdmin.users.nameRequired': '이름은 필수입니다',
   'workbench.serverAdmin.users.workspaceRequired': '워크스페이스를 하나 이상 부여하세요',
-  'workbench.serverAdmin.users.displayNamePlaceholder': '표시 이름',
   'workbench.serverAdmin.users.emailPlaceholder': '이메일',
   'workbench.serverAdmin.users.emailRequired': '이메일은 필수입니다. 사용자는 이메일로 로그인합니다.',
   'workbench.serverAdmin.users.emailInvalid': '올바른 이메일 주소를 입력하세요',
@@ -97,10 +94,28 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.addedOn': '{date} 추가됨',
   'workbench.serverAdmin.users.lastSeenOn': '마지막 접속 {date}',
   'workbench.serverAdmin.users.neverSeen': '로그인한 적 없음',
-  'workbench.serverAdmin.users.sortByCreated': '최신순',
-  'workbench.serverAdmin.users.sortByLastSeen': '마지막 접속순',
   'workbench.serverAdmin.users.loadFailed': '사용자 디렉터리를 불러오지 못했습니다: {message}',
   'workbench.serverAdmin.users.addFailed': '사용자를 추가하지 못했습니다: {message}',
+  'workbench.serverAdmin.users.description': '이 조직에 로그인할 수 있는 사용자와 각자가 열 수 있는 항목입니다.',
+  'workbench.serverAdmin.users.searchPlaceholder': '이름 또는 이메일로 검색',
+  'workbench.serverAdmin.users.shownEveryone': '전체',
+  'workbench.serverAdmin.users.shownPeople': '사용자만',
+  'workbench.serverAdmin.users.shownServices': '서비스 계정',
+  'workbench.serverAdmin.users.shownDeactivated': '비활성화됨',
+  'workbench.serverAdmin.users.columnUser': '사용자',
+  'workbench.serverAdmin.users.columnAccess': '워크스페이스 접근 권한',
+  'workbench.serverAdmin.users.columnLastSeen': '마지막 접속',
+  'workbench.serverAdmin.users.deactivatedTag': '비활성화됨',
+  'workbench.serverAdmin.users.signsInWithToken': '토큰으로 로그인',
+  'workbench.serverAdmin.users.noEmail': '이메일 없음',
+  'workbench.serverAdmin.users.noMatch': '일치하는 사용자가 없습니다.',
+  'workbench.serverAdmin.users.nameLabel': '이름',
+  'workbench.serverAdmin.users.emailHint': '이 이메일로 로그인합니다.',
+  'workbench.serverAdmin.users.accessHint': '워크스페이스는 나중에 더 추가할 수 있습니다.',
+  'workbench.serverAdmin.users.signInTitle': '로그인',
+  'workbench.serverAdmin.users.none': '설정 안 됨',
+  'workbench.serverAdmin.users.saved': '변경 사항을 저장했습니다.',
+  'workbench.serverAdmin.users.saveFailed': '일부 변경 사항을 저장하지 못했습니다: {message}',
 
   // ── Personal-seat admission tag ────────────────────────────────────
   'workbench.serverAdmin.seat.tag': '개인 시트',
@@ -132,10 +147,13 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.grants.idpTooltip':
     'ID 공급자 매핑으로 부여되었습니다. 취소해도 다음 SSO 로그인이 다시 적용할 때까지만 유지됩니다.',
   'workbench.serverAdmin.grants.workspacePlaceholder': '워크스페이스',
-  'workbench.serverAdmin.grants.grantCta': '부여',
   'workbench.serverAdmin.grants.everyWorkspace': '모든 워크스페이스에 부여되었습니다.',
   'workbench.serverAdmin.grants.grantFailed': '부여하지 못했습니다: {message}',
   'workbench.serverAdmin.grants.revokeFailed': '부여를 취소하지 못했습니다: {message}',
+  'workbench.serverAdmin.grants.remove': '제거',
+  'workbench.serverAdmin.grants.undo': '실행 취소',
+  'workbench.serverAdmin.grants.addPlaceholder': '워크스페이스에 추가',
+  'workbench.serverAdmin.grants.add': '추가',
 
   // ── Password modal ─────────────────────────────────────────────────
   'workbench.serverAdmin.password.setTitle': '비밀번호 설정 — {name}',
@@ -150,6 +168,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.password.removedDone': '비밀번호를 제거했습니다.',
   'workbench.serverAdmin.password.updateFailed': '비밀번호를 업데이트하지 못했습니다: {message}',
   'workbench.serverAdmin.password.needsEmail': '먼저 이메일을 설정하세요. 사용자는 이메일로 로그인합니다.',
+  'workbench.serverAdmin.password.label': '비밀번호',
+  'workbench.serverAdmin.password.isSet': '설정됨',
 
   // ── Email modal (the client sign-in plan D5) ────────────────────────
   'workbench.serverAdmin.email.setTitle': '이메일 설정 — {name}',
@@ -171,20 +191,21 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.gitEmail.setDone': 'Git 이메일을 설정했습니다.',
   'workbench.serverAdmin.gitEmail.removedDone': 'Git 이메일 재정의를 제거했습니다.',
   'workbench.serverAdmin.gitEmail.updateFailed': 'Git 이메일을 업데이트하지 못했습니다: {message}',
+  'workbench.serverAdmin.gitEmail.label': 'Git 이메일',
+  'workbench.serverAdmin.gitEmail.sameAsEmail': '이메일과 동일',
 
   // ── Functional roles ───────────────────────────────────────────────
   'workbench.serverAdmin.roles.daemonAdmin': '관리자',
-  'workbench.serverAdmin.roles.daemonAdminTooltip':
-    '사용자, 역할, 부여, 기기, 보고서를 관리합니다. 그 자체로는 워크스페이스 접근 권한을 주지 않으며, 이 사용자는 여전히 아래에서 부여된 워크스페이스만 봅니다.',
   'workbench.serverAdmin.roles.createWorkspaces': '워크스페이스 만들기',
-  'workbench.serverAdmin.roles.createWorkspacesTooltip':
-    '이 사용자가 서버에 새 워크스페이스를 만들 수 있게 합니다. 만든 것은 자기가 소유하며, 기존 워크스페이스에는 여전히 부여가 필요합니다.',
   'workbench.serverAdmin.roles.daemonAdminGranted': '이제 관리자입니다.',
   'workbench.serverAdmin.roles.daemonAdminRevoked': '관리자 역할을 취소했습니다.',
   'workbench.serverAdmin.roles.createWorkspacesGranted': '이제 워크스페이스를 만들 수 있습니다.',
   'workbench.serverAdmin.roles.createWorkspacesRevoked': '더 이상 워크스페이스를 만들 수 없습니다.',
   'workbench.serverAdmin.roles.lastAdmin': '유일한 관리자입니다. 먼저 다른 사람을 관리자로 만드세요',
   'workbench.serverAdmin.roles.updateFailed': '역할을 바꾸지 못했습니다: {message}',
+  'workbench.serverAdmin.roles.daemonAdminSays':
+    '사용자, 기기, 보고서를 관리합니다. 이 역할만으로는 워크스페이스를 열 수 없습니다.',
+  'workbench.serverAdmin.roles.createWorkspacesSays': '이 조직에 새 워크스페이스를 만들 수 있습니다.',
 
   // ── Git section ────────────────────────────────────────────────────
   'workbench.serverAdmin.git.sectionTitle': 'Git',

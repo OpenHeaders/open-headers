@@ -74,11 +74,8 @@ export const workbenchServerAdmin = {
 
   // ── Users section ──────────────────────────────────────────────────
   'workbench.serverAdmin.users.sectionTitle': 'Пользователи',
-  'workbench.serverAdmin.users.sectionHint':
-    'Допустите пользователя, затем выдайте роли по рабочим пространствам ниже. Email связывает входы через SSO с записью.',
   'workbench.serverAdmin.users.nameRequired': 'Имя обязательно',
   'workbench.serverAdmin.users.workspaceRequired': 'Выдайте доступ хотя бы к одному рабочему пространству',
-  'workbench.serverAdmin.users.displayNamePlaceholder': 'Отображаемое имя',
   'workbench.serverAdmin.users.emailPlaceholder': 'Email',
   'workbench.serverAdmin.users.emailRequired': 'Email обязателен. Пользователи входят по нему.',
   'workbench.serverAdmin.users.emailInvalid': 'Введите корректный адрес email',
@@ -106,10 +103,28 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.addedOn': 'добавлен {date}',
   'workbench.serverAdmin.users.lastSeenOn': 'последний вход {date}',
   'workbench.serverAdmin.users.neverSeen': 'ни разу не входил',
-  'workbench.serverAdmin.users.sortByCreated': 'Сначала новые',
-  'workbench.serverAdmin.users.sortByLastSeen': 'По последнему входу',
   'workbench.serverAdmin.users.loadFailed': 'Не удалось загрузить каталог пользователей: {message}',
   'workbench.serverAdmin.users.addFailed': 'Не удалось добавить пользователя: {message}',
+  'workbench.serverAdmin.users.description': 'Кто может войти в эту организацию и что каждый может открыть.',
+  'workbench.serverAdmin.users.searchPlaceholder': 'Поиск по имени или email',
+  'workbench.serverAdmin.users.shownEveryone': 'Все',
+  'workbench.serverAdmin.users.shownPeople': 'Люди',
+  'workbench.serverAdmin.users.shownServices': 'Служебные учётные записи',
+  'workbench.serverAdmin.users.shownDeactivated': 'Деактивированные',
+  'workbench.serverAdmin.users.columnUser': 'Пользователь',
+  'workbench.serverAdmin.users.columnAccess': 'Доступ к рабочим пространствам',
+  'workbench.serverAdmin.users.columnLastSeen': 'Последний вход',
+  'workbench.serverAdmin.users.deactivatedTag': 'Деактивирован',
+  'workbench.serverAdmin.users.signsInWithToken': 'Входит по токену',
+  'workbench.serverAdmin.users.noEmail': 'Нет email',
+  'workbench.serverAdmin.users.noMatch': 'Нет подходящих пользователей.',
+  'workbench.serverAdmin.users.nameLabel': 'Имя',
+  'workbench.serverAdmin.users.emailHint': 'По нему выполняется вход.',
+  'workbench.serverAdmin.users.accessHint': 'Другие рабочие пространства можно добавить позже.',
+  'workbench.serverAdmin.users.signInTitle': 'Вход',
+  'workbench.serverAdmin.users.none': 'Не задано',
+  'workbench.serverAdmin.users.saved': 'Изменения сохранены.',
+  'workbench.serverAdmin.users.saveFailed': 'Некоторые изменения не сохранены: {message}',
 
   // ── Personal-seat admission tag ────────────────────────────────────
   'workbench.serverAdmin.seat.tag': 'Личное место',
@@ -141,10 +156,13 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.grants.idpTooltip':
     'Выдано сопоставлением поставщика удостоверений. Отзыв действует только до следующего входа через SSO, который применит его заново.',
   'workbench.serverAdmin.grants.workspacePlaceholder': 'Рабочее пространство',
-  'workbench.serverAdmin.grants.grantCta': 'Выдать доступ',
   'workbench.serverAdmin.grants.everyWorkspace': 'Доступ выдан ко всем рабочим пространствам.',
   'workbench.serverAdmin.grants.grantFailed': 'Не удалось выдать доступ: {message}',
   'workbench.serverAdmin.grants.revokeFailed': 'Не удалось отозвать доступ: {message}',
+  'workbench.serverAdmin.grants.remove': 'Удалить',
+  'workbench.serverAdmin.grants.undo': 'Отменить',
+  'workbench.serverAdmin.grants.addPlaceholder': 'Добавить в рабочее пространство',
+  'workbench.serverAdmin.grants.add': 'Добавить',
 
   // ── Password modal ─────────────────────────────────────────────────
   'workbench.serverAdmin.password.setTitle': 'Задать пароль — {name}',
@@ -159,6 +177,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.password.removedDone': 'Пароль удалён.',
   'workbench.serverAdmin.password.updateFailed': 'Не удалось обновить пароль: {message}',
   'workbench.serverAdmin.password.needsEmail': 'Сначала задайте email — пользователи входят по нему.',
+  'workbench.serverAdmin.password.label': 'Пароль',
+  'workbench.serverAdmin.password.isSet': 'Задан',
 
   // ── Email modal (the client sign-in plan D5) ────────────────────────
   'workbench.serverAdmin.email.setTitle': 'Задать email — {name}',
@@ -180,14 +200,12 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.gitEmail.setDone': 'Email для Git задан.',
   'workbench.serverAdmin.gitEmail.removedDone': 'Переопределение email для Git удалено.',
   'workbench.serverAdmin.gitEmail.updateFailed': 'Не удалось обновить email для Git: {message}',
+  'workbench.serverAdmin.gitEmail.label': 'Email для Git',
+  'workbench.serverAdmin.gitEmail.sameAsEmail': 'Совпадает с email',
 
   // ── Functional roles ───────────────────────────────────────────────
   'workbench.serverAdmin.roles.daemonAdmin': 'Администратор',
-  'workbench.serverAdmin.roles.daemonAdminTooltip':
-    'Администрирует пользователей, роли, доступ, устройства и отчёты. Сама по себе роль не даёт доступа к рабочим пространствам — этот пользователь по-прежнему видит только те, доступ к которым выдан ниже.',
   'workbench.serverAdmin.roles.createWorkspaces': 'Создание рабочих пространств',
-  'workbench.serverAdmin.roles.createWorkspacesTooltip':
-    'Позволяет этому пользователю создавать новые рабочие пространства на сервере. Созданным он владеет; для существующих по-прежнему нужен выданный доступ.',
   'workbench.serverAdmin.roles.daemonAdminGranted': 'Теперь администратор.',
   'workbench.serverAdmin.roles.daemonAdminRevoked': 'Роль администратора отозвана.',
   'workbench.serverAdmin.roles.createWorkspacesGranted': 'Теперь может создавать рабочие пространства.',
@@ -195,6 +213,9 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.roles.lastAdmin':
     'это единственный администратор — сначала назначьте администратором кого-то другого',
   'workbench.serverAdmin.roles.updateFailed': 'Не удалось изменить роль: {message}',
+  'workbench.serverAdmin.roles.daemonAdminSays':
+    'Управляет пользователями, устройствами и отчётами. Сама по себе не открывает ни одного рабочего пространства.',
+  'workbench.serverAdmin.roles.createWorkspacesSays': 'Может создавать новые рабочие пространства в этой организации.',
 
   // ── Git section ────────────────────────────────────────────────────
   'workbench.serverAdmin.git.sectionTitle': 'Git',

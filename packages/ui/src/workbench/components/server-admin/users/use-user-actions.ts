@@ -1,8 +1,9 @@
 /**
- * Every write the Users page makes, on the `oh.daemon.users.*` bridge
- * channels: the call, the toast that answers it, the telemetry it owes,
- * and the directory read again after it. The page's pieces say when; this
- * is the one place that says how.
+ * The writes the Users page makes at once, each from a dialog or a
+ * confirm of its own, on the `oh.daemon.users.*` bridge channels: the
+ * call, the toast that answers it, the telemetry it owes, and the
+ * directory read again after it. A user's roles are not here: they wait
+ * in the page's draft until Save (`save-users-draft`).
  *
  * The desktop renderer reaches its own spine over IPC; the served web
  * tab forwards the same calls up its wire to the server's gated peer
@@ -10,12 +11,12 @@
  */
 
 import { hostBridge } from '@openheaders/core/bridge';
-import { bucketScale } from '@openheaders/core/telemetry';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { App as AntApp } from 'antd';
 import { trackProductTelemetryEvent } from '../../../../shared/product-telemetry';
 import type { DirectoryUser } from '../use-server-directory';
 import type { DirectoryRole } from './directory-roles';
+import { noteShareSent } from './save-users-draft';
 
 export interface UserInvite {
   kind: 'user' | 'service';
@@ -34,31 +35,14 @@ export interface UserActions {
   addUser: (invite: UserInvite) => Promise<AddUserOutcome>;
   absorbSeat: (userId: string) => Promise<void>;
   deactivate: (userId: string) => Promise<void>;
-  grant: (userId: string, workspaceId: string, role: DirectoryRole) => Promise<void>;
-  revokeGrant: (userId: string, workspaceId: string) => Promise<void>;
   setPassword: (userId: string, password: string | null) => Promise<void>;
   setEmail: (userId: string, email: string | null) => Promise<void>;
   setGitEmail: (userId: string, gitEmail: string | null) => Promise<void>;
-  setDaemonAdmin: (userId: string, allowed: boolean) => Promise<void>;
-  setCreateWorkspaces: (userId: string, allowed: boolean) => Promise<void>;
 }
 
 export function useUserActions(users: readonly DirectoryUser[] | null, refresh: () => Promise<void>): UserActions {
   const t = useT();
   const { message } = AntApp.useApp();
-
-  // A grant that landed is a share sent (the telemetry v2 plan §4): the
-  // admin route, the role it opened, the workspace's size as a bucket —
-  // the people already granted on it, the new one, and the operator.
-  function noteShareSent(workspaceId: string, role: DirectoryRole): void {
-    const granted = (users ?? []).filter((user) => user.grants.some((grant) => grant.workspaceId === workspaceId));
-    trackProductTelemetryEvent({
-      name: 'share_sent',
-      route: 'server-admin',
-      role,
-      members: bucketScale(granted.length + 2),
-    });
-  }
 
   async function addUser(invite: UserInvite): Promise<AddUserOutcome> {
     try {
@@ -83,7 +67,7 @@ export function useUserActions(users: readonly DirectoryUser[] | null, refresh: 
         message.error(t('workbench.serverAdmin.users.addFailed', { message: resp.error }));
         return resp.reason === 'seat-limit-reached' || resp.reason === 'service-limit-reached' ? resp.reason : 'failed';
       }
-      noteShareSent(invite.workspaceId, invite.role);
+      noteShareSent(users ?? [], invite.workspaceId, invite.role);
       await refresh();
       return 'added';
     } catch (err) {
@@ -111,27 +95,6 @@ export function useUserActions(users: readonly DirectoryUser[] | null, refresh: 
       await refresh();
     } catch (err) {
       message.error(t('workbench.serverAdmin.deactivate.failed', { message: (err as Error).message }));
-    }
-  }
-
-  async function grant(userId: string, workspaceId: string, role: DirectoryRole): Promise<void> {
-    try {
-      const resp = await hostBridge.call('oh.daemon.users.grant', { userId, workspaceId, role });
-      if (!resp.ok) throw new Error(resp.error);
-      noteShareSent(workspaceId, role);
-      await refresh();
-    } catch (err) {
-      message.error(t('workbench.serverAdmin.grants.grantFailed', { message: (err as Error).message }));
-    }
-  }
-
-  async function revokeGrant(userId: string, workspaceId: string): Promise<void> {
-    try {
-      const resp = await hostBridge.call('oh.daemon.users.revokeGrant', { userId, workspaceId });
-      if (!resp.ok) throw new Error(resp.error);
-      await refresh();
-    } catch (err) {
-      message.error(t('workbench.serverAdmin.grants.revokeFailed', { message: (err as Error).message }));
     }
   }
 
@@ -177,50 +140,12 @@ export function useUserActions(users: readonly DirectoryUser[] | null, refresh: 
     }
   }
 
-  async function setDaemonAdmin(userId: string, allowed: boolean): Promise<void> {
-    try {
-      const resp = await hostBridge.call('oh.daemon.users.setDaemonAdmin', { userId, allowed });
-      if (!resp.ok) {
-        // Branch on the typed reason, never the message — the lockout
-        // refusal deserves its own sentence.
-        throw new Error(resp.reason === 'last-daemon-admin' ? t('workbench.serverAdmin.roles.lastAdmin') : resp.error);
-      }
-      message.success(
-        allowed
-          ? t('workbench.serverAdmin.roles.daemonAdminGranted')
-          : t('workbench.serverAdmin.roles.daemonAdminRevoked'),
-      );
-      await refresh();
-    } catch (err) {
-      message.error(t('workbench.serverAdmin.roles.updateFailed', { message: (err as Error).message }));
-    }
-  }
-
-  async function setCreateWorkspaces(userId: string, allowed: boolean): Promise<void> {
-    try {
-      const resp = await hostBridge.call('oh.daemon.users.setCreateWorkspaces', { userId, allowed });
-      if (!resp.ok) throw new Error(resp.error);
-      message.success(
-        allowed
-          ? t('workbench.serverAdmin.roles.createWorkspacesGranted')
-          : t('workbench.serverAdmin.roles.createWorkspacesRevoked'),
-      );
-      await refresh();
-    } catch (err) {
-      message.error(t('workbench.serverAdmin.roles.updateFailed', { message: (err as Error).message }));
-    }
-  }
-
   return {
     addUser,
     absorbSeat,
     deactivate,
-    grant,
-    revokeGrant,
     setPassword,
     setEmail,
     setGitEmail,
-    setDaemonAdmin,
-    setCreateWorkspaces,
   };
 }
