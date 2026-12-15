@@ -95,6 +95,7 @@ import type { SpecFormat } from '@openheaders/core/types';
 import type { Document, YAMLMap } from 'yaml';
 import { isMap } from 'yaml';
 import { asyncApiFieldPlan, asyncApiListedIndex, asyncApiListedPlan } from './asyncapi-insert';
+import { openApiBodyRuleOf } from './openapi-bodies';
 import {
   OPENAPI_EXAMPLE,
   OPENAPI_EXAMPLES,
@@ -324,7 +325,7 @@ export function planSpecEntry(
     return planYamlEntryLines(root, content, path, null);
   }
   if (said) return null;
-  const snippet = openApiEntrySnippet(set, name);
+  const snippet = openApiEntrySnippet(set, name, openApiBodyRuleOf(content));
   if (beside !== null) return planYamlEntryLines(root, content, path, snippet);
   // No map of the kind yet: its key is written with its first entry, where what holds it says none under that key
   // and is no reference, which says what another says.
@@ -533,7 +534,7 @@ export function planSpecItem(
   if (root === null || list === null || namesAnother(root, path)) return null;
   if (openApiParameterIndex(root, list.items, name, place) !== -1) return null;
   return placeYamlSnippet(content, root, {
-    snippet: openApiParameterSnippet(name, place),
+    snippet: openApiParameterSnippet(name, place, openApiBodyRuleOf(content)),
     section: { path: [...path], seq: true },
   });
 }

@@ -38,18 +38,22 @@
  * (`openapi-statuses`), and the words a response's description is first
  * written with otherwise. A body under a content type and a header of a
  * response say a schema of one type: an object for a body, a string for
- * a header and for a body of a type that is text.
+ * a header and for a body of a type that is text. A header of a text
+ * whose headers say their type of themselves
+ * (`@openheaders/core/openapi-bodies`) says that type, and no schema.
  *
  * A parameter an operation or a path item is given (`openapi-parameters`)
  * is an item of a list, and goes by no key: one written in place says
  * its name, where a call carries it — and that a call always does, for
  * one in the path, which the format asks of each — and a schema of one
- * type, a string; one that names a reusable parameter is a reference to
+ * type, a string, or that type of itself in a text whose parameters say
+ * theirs so; one that names a reusable parameter is a reference to
  * it, written only where the text holds that parameter. Which item of a
  * list is a parameter of a name and a place, and which a reference, is
  * read off the items as the text writes them.
  */
 
+import type { OpenApiBodyRule } from '@openheaders/core/openapi-bodies';
 import type { OpenApiOperationRule } from '@openheaders/core/openapi-operations';
 import type { OpenApiServerRule } from '@openheaders/core/openapi-servers';
 import type { YAMLMap } from 'yaml';
@@ -255,33 +259,48 @@ function responseSnippet(status: string): SpecSnippet {
   return { lines: [`${yamlScalar(status)}:`, `  description: ${token}`], token };
 }
 
-/** An entry that says a schema of one type and no more, the type what ends up selected. */
-function typedSnippet(name: string, type: string): SpecSnippet {
-  return { lines: [`${yamlScalar(name)}:`, '  schema:', `    type: ${type}`], token: type };
+/** The lines a holder first says a type of one word by: under `schema`, or of itself where the text's holders say theirs so. */
+function typeLines(type: string, rule: OpenApiBodyRule): string[] {
+  return rule.byParameters ? [`type: ${type}`] : ['schema:', `  type: ${type}`];
 }
 
-const ENTRY_SNIPPETS: Readonly<Record<OpenApiNameSet, (name: string) => SpecSnippet>> = {
+/** An entry that says a schema of one type and no more, the type what ends up selected. */
+function typedSnippet(name: string, lines: readonly string[], type: string): SpecSnippet {
+  return { lines: [`${yamlScalar(name)}:`, ...lines.map((line) => `  ${line}`)], token: type };
+}
+
+const ENTRY_SNIPPETS: Readonly<Record<OpenApiNameSet, (name: string, rule: OpenApiBodyRule) => SpecSnippet>> = {
   status: responseSnippet,
   // A body of a type that is text is a string; of any other, an object until it says otherwise.
-  contentType: (name) => typedSnippet(name, name.startsWith('text/') ? 'string' : 'object'),
-  header: (name) => typedSnippet(name, 'string'),
+  contentType: (name) => {
+    const type = name.startsWith('text/') ? 'string' : 'object';
+    return typedSnippet(name, ['schema:', `  type: ${type}`], type);
+  },
+  header: (name, rule) => typedSnippet(name, typeLines('string', rule), 'string'),
 };
 
-/** An entry as its holder first writes one under a name of an open set: a response, a body, a header. */
-export function openApiEntrySnippet(set: OpenApiNameSet, name: string): SpecSnippet {
-  return ENTRY_SNIPPETS[set](name);
+/**
+ * An entry as its holder first writes one under a name of an open set:
+ * a response, a body, a header. `rule` is what the text's bodies say,
+ * by the version it declares.
+ */
+export function openApiEntrySnippet(set: OpenApiNameSet, name: string, rule: OpenApiBodyRule): SpecSnippet {
+  return ENTRY_SNIPPETS[set](name, rule);
 }
 
-/** A parameter as a list first writes one in place, its schema's type what ends up selected. */
-export function openApiParameterSnippet(name: string, place: string): SpecSnippet {
+/**
+ * A parameter as a list first writes one in place, its type what ends
+ * up selected. `rule` is what the text's bodies say, by the version it
+ * declares.
+ */
+export function openApiParameterSnippet(name: string, place: string, rule: OpenApiBodyRule): SpecSnippet {
   const type = 'string';
   return {
     lines: [
       `name: ${yamlScalar(name)}`,
       `in: ${yamlScalar(place)}`,
       ...(place === OPENAPI_PATH_PLACE ? ['required: true'] : []),
-      'schema:',
-      `  type: ${type}`,
+      ...typeLines(type, rule),
     ],
     token: type,
   };

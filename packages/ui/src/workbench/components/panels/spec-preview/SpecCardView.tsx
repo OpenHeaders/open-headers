@@ -24,7 +24,9 @@
  * at the end of its head — or on a line of its own where it has none —
  * that shows what the card reads of it in the JSON's place: its fields.
  * A section that is an entry of a list shown whole — a content type —
- * has its name as a small label, the type of its schema beside it. A picture a description names
+ * has its name as a small label, the type of its schema beside it; one
+ * the document says once for several names it lists has each name as
+ * such a label, on one line. A picture a description names
  * is drawn as a link to it: the card asks no other place for anything.
  *
  * The card is read only. A host that changes the text says how each
@@ -686,6 +688,19 @@ const Section: React.FC<SectionProps> = ({
     section.kind === 'links' && section.links.length === 0 && heading?.kind === 'label' && heading.label === 'usedBy';
   const listAt = section.kind === 'links' ? section.listAt : undefined;
   const ticks = listAt !== undefined ? (drawList?.(listAt) ?? null) : null;
+  // The names a heading is, where the text takes one more and one out, are the host's to draw as their list is.
+  const namesListed =
+    heading?.kind === 'names' && heading.listAt !== undefined ? (drawList?.(heading.listAt, true) ?? null) : null;
+  // A heading that is the names the document lists has each as a label, in the heading's place.
+  const namesHead =
+    heading?.kind === 'names'
+      ? (namesListed ??
+        heading.names.map((listed) => (
+          <span key={listed} className="oh-spec-card-label" data-testid="spec-card-name">
+            {listed}
+          </span>
+        )))
+      : null;
   const fields = drawnFields(section, drawList);
   // What the part itself says is a label and its value; a field listed by its name has a column a thing it says.
   const says = section.kind === 'fields' && section.keywords === true;
@@ -909,7 +924,7 @@ const Section: React.FC<SectionProps> = ({
           }}
           data-testid="spec-card-heading"
         >
-          {strip ?? (
+          {strip ?? namesHead ?? (
             <span className={entry ? 'oh-spec-card-label' : undefined} style={{ overflowWrap: 'anywhere' }}>
               {named ??
                 (section.headingKey !== undefined ? (

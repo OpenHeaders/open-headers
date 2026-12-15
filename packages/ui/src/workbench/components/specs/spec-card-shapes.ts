@@ -108,6 +108,13 @@
  * it is written under — a content type — or the view's word for that
  * key: an example's data, and what it says as sent. A section that says
  * a schema says the schema's type in a word (`typed`).
+ *
+ * What a document says once for several names it lists elsewhere stands
+ * once, under those names together (`names`): the schema of a body or
+ * of a response, in a text that lists the content types it is offered
+ * in beside it. The names say where their list is written (`listAt`),
+ * for a page that adds one and takes one; with no name, such a heading
+ * is that list's place alone.
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
@@ -304,7 +311,16 @@ export type SpecCardHeading =
   /** A group's name, worded as the sidebar words it; `text` where it has no wording. */
   | { kind: 'group'; outlineKey: string; text: string }
   /** What the document wrote: a path, a flow, a place, a keyword. */
-  | { kind: 'text'; text: string };
+  | { kind: 'text'; text: string }
+  /**
+   * The names the document lists, where it says the section's own once
+   * for them all: the content types a body or a response is offered in.
+   * `listAt` is where their list is written, when the part writes it
+   * itself and a page can add a name to it and take one from it: the
+   * names from the text's root down to its key, which may not be
+   * written yet.
+   */
+  | { kind: 'names'; names: readonly string[]; listAt?: readonly string[] };
 
 /** A fixed sentence under a heading, worded by the view. */
 export type SpecCardNote =

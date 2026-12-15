@@ -65,6 +65,7 @@ const linksOf = (text: string, outlineKey: string): [string, SpecCardLink[]][] =
   cardOf(text, outlineKey).sections.flatMap((section): [string, SpecCardLink[]][] => {
     if (section.kind !== 'links' || section.heading === null) return [];
     const { heading } = section;
+    if (heading.kind === 'names') return [];
     return [[heading.kind === 'label' ? heading.label : heading.text, section.links]];
   });
 

@@ -60,7 +60,13 @@ function everySection(sections: readonly SpecCardSection[]): SpecCardSection[] {
 }
 
 const word = (heading: SpecCardHeading | null) =>
-  heading === null ? null : heading.kind === 'label' ? heading.label : heading.text;
+  heading === null
+    ? null
+    : heading.kind === 'label'
+      ? heading.label
+      : heading.kind === 'names'
+        ? heading.names.join(' ')
+        : heading.text;
 
 /** The sections a card reads under a content type's name, in the card's order: its schema first, then its examples. */
 function contentTypes(text: string, outlineKey: string, mediaType: string): SpecCardSection[] {

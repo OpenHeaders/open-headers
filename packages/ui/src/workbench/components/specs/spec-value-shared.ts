@@ -17,13 +17,13 @@
  */
 
 import {
-  OPENAPI_REUSABLE_SCHEMAS,
-  OPENAPI_VERSION_KEY,
+  openApiReusableSchemas,
   openApiSchemaNameFits,
+  openApiSchemaReference,
   openApiSharedSchemaAt,
 } from './openapi-shared-schemas';
 import type { SpecCardSource } from './spec-card';
-import { isRecord, own, pointerOf, refOf, valueAt } from './spec-doc-values';
+import { isRecord, refOf, valueAt } from './spec-doc-values';
 import type { SpecValueShared } from './spec-value-shapes';
 
 export type { SpecValueShared } from './spec-value-shapes';
@@ -31,20 +31,20 @@ export type { SpecValueShared } from './spec-value-shapes';
 /**
  * What the schema written at `at` can be written as a reference to;
  * null for a place that is no part's own schema, a schema that is a
- * reference already, a text that keeps its reusable schemas elsewhere,
- * and an entry a page cannot write by itself.
+ * reference already, and an entry a page cannot write by itself.
  */
 export function specValueShared(source: SpecCardSource, at: readonly string[]): SpecValueShared | null {
   const { document } = source;
   if (document === null || document.format !== 'openapi' || !openApiSharedSchemaAt(at)) return null;
   const { reading } = document;
-  if (own(reading.root, OPENAPI_VERSION_KEY) === undefined || !reading.takesEntryAt(at)) return null;
+  if (!reading.takesEntryAt(at)) return null;
   const schema = valueAt(reading.root, at);
   if (!isRecord(schema) || refOf(schema) !== undefined) return null;
-  const held = valueAt(reading.root, OPENAPI_REUSABLE_SCHEMAS);
+  const section = openApiReusableSchemas(reading);
+  const held = valueAt(reading.root, section);
   const names = isRecord(held) ? Object.keys(held) : [];
   return {
     name: { taken: names, known: [], fits: openApiSchemaNameFits },
-    offers: names.map((name) => ({ written: pointerOf([...OPENAPI_REUSABLE_SCHEMAS, name]), name })),
+    offers: names.map((name) => ({ written: openApiSchemaReference(section, name), name })),
   };
 }

@@ -38,6 +38,11 @@ export const OPENAPI_BODY_PLACE = 'body';
 /** The place a parameter says it is carried in where it is a field of a form. */
 export const OPENAPI_FORM_PLACE = 'formData';
 
+/** The keyword the content types a body is sent in are listed under, by an operation and by the document. */
+export const OPENAPI_CONSUMES = 'consumes';
+/** The keyword the content types a response comes in are listed under, by an operation and by the document. */
+export const OPENAPI_PRODUCES = 'produces';
+
 const JSON_MEDIA_TYPE = 'application/json';
 const FORM_MEDIA_TYPE = 'application/x-www-form-urlencoded';
 const PARTS_MEDIA_TYPE = 'multipart/form-data';
@@ -100,13 +105,33 @@ export function openApiContentTypesListed(own: unknown, shared: unknown): string
   return [...new Set(listed.filter((type): type is string => typeof type === 'string' && type !== ''))];
 }
 
+/** What a holder says under the keywords of a type, as it writes it. */
+function typeSaid(holder: Written): Written {
+  const said: Written = {};
+  for (const keyword of TYPE_KEYWORDS) {
+    if (holder[keyword] !== undefined) said[keyword] = holder[keyword];
+  }
+  return said;
+}
+
 /** The schema a holder says of itself: what it says under the keywords of a type, a file as a text of bytes. */
 function ownSchema(holder: Written): Written {
-  const schema: Written = {};
-  for (const keyword of TYPE_KEYWORDS) {
-    if (holder[keyword] !== undefined) schema[keyword] = holder[keyword];
-  }
+  const schema = typeSaid(holder);
   return schema.type === FILE_TYPE ? { ...schema, type: 'string', format: 'binary' } : schema;
+}
+
+/**
+ * What a parameter or a header says its type by of itself, as it
+ * writes it — a file as the word the text has for one — by its
+ * document's rule: each under the keyword it is written under, so a
+ * reader says where. Undefined in a document whose parameters say
+ * their type under `schema`, and for one that says none of itself.
+ */
+export function openApiTypeSaid(rule: OpenApiBodyRule, holder: unknown): Record<string, unknown> | undefined {
+  const says = rule.byParameters ? written(holder) : undefined;
+  if (says === undefined) return undefined;
+  const said = typeSaid(says);
+  return Object.keys(said).length > 0 ? said : undefined;
 }
 
 /**

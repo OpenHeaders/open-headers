@@ -14,7 +14,11 @@
  * shares, its request body, its responses and its callbacks. A
  * webhook's operation says no URL: its receiver gives the address. One
  * that writes itself says where it says that it is no longer to be
- * used, for a page that ticks it (`openapi-flags`).
+ * used, for a page that ticks it (`openapi-flags`). In a text that
+ * lists the content types of a body and of a response beside the
+ * operation (`@openheaders/core/openapi-bodies`), a list is read where
+ * what it is of stands on the card — the body, a response that says a
+ * schema — and is no fact of the operation's own there.
  *
  * A path item — a path, a webhook, a reusable one — says its own
  * parameters and its operations, those the text's version has it write
@@ -32,6 +36,7 @@
  * way is another part's to change, said at every step (`heldBy`).
  */
 
+import { OPENAPI_CONSUMES, OPENAPI_PRODUCES, openApiBodyParameter } from '@openheaders/core/openapi-bodies';
 import { OPENAPI_SCHEMES, openApiAddresses } from '@openheaders/core/openapi-servers';
 import {
   deprecatedSaidAt,
@@ -166,6 +171,32 @@ function callbacksSection(reader: OpenApiCardReader, operation: OpenApiFollowed)
 }
 
 /**
+ * The lists of content types an operation writes that its card reads
+ * where what they are of stands: the types a body is sent in where a
+ * parameter of the operation or of its path item is of a body, those a
+ * response comes in where a response says a schema. None in a text
+ * that lists no content types beside its operations.
+ */
+function listsRead(
+  { reading }: OpenApiCardReader,
+  operation: OpenApiFollowed,
+  pathItem: OpenApiFollowed | undefined,
+): string[] {
+  const rule = reading.bodyRule;
+  if (!rule.byParameters) return [];
+  const followed = (holder: OpenApiFollowed, keyword: string) => {
+    const held = own(holder.value, keyword);
+    const entries = Array.isArray(held) ? held.map((entry, index) => [String(index), entry] as const) : [];
+    const named = isRecord(held) ? Object.entries(held) : entries;
+    return named.map(([name, entry]) => reading.follow(entry, [...holder.path, keyword, name]).value);
+  };
+  const parameters = [...followed(operation, 'parameters'), ...(pathItem ? followed(pathItem, 'parameters') : [])];
+  const carries = parameters.some((parameter) => openApiBodyParameter(rule, parameter) !== null);
+  const returns = followed(operation, 'responses').some((response) => own(response, 'schema') !== undefined);
+  return [...(carries ? [OPENAPI_CONSUMES] : []), ...(returns ? [OPENAPI_PRODUCES] : [])];
+}
+
+/**
  * What an operation says under its name; `read` is what its holder
  * draws of it another way, and the rest it says reads as the document
  * wrote it.
@@ -177,7 +208,8 @@ function operationSections(
   read: ReadonlySet<string>,
 ): SpecCardSection[] {
   const { reading } = reader;
-  const { fields, lines } = unread(reading, operation, read);
+  const lists = listsRead(reader, operation, pathItem);
+  const { fields, lines } = unread(reading, operation, lists.length > 0 ? new Set([...read, ...lists]) : read);
   return [
     ...fieldsIfAny([...fields, ...tagsField(reader, operation)]),
     ...signInSection(reader, operation),

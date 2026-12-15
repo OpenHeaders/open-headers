@@ -21,8 +21,7 @@
  * the MONACO BUFFER as one undoable edit, never to the mirror.
  *
  * No plan for a format with no such schema, a text that is no YAML or
- * does not parse, a place that is no part's own schema, a text that
- * keeps its reusable schemas elsewhere, a schema that is no mapping or
+ * does not parse, a place that is no part's own schema, a schema that is no mapping or
  * is a reference already, a name the text holds no reusable schema by —
  * or, for one made, a text that is no name or one taken — an entry a
  * page cannot write by itself, and a text that would no longer read.
@@ -30,9 +29,9 @@
 
 import type { SpecFormat } from '@openheaders/core/types';
 import { isMap } from 'yaml';
+import { openApiPartsKeptOf } from './openapi-parts';
 import {
-  OPENAPI_REUSABLE_SCHEMAS,
-  OPENAPI_VERSION_KEY,
+  openApiReusableSchemas,
   openApiSchemaMadeSnippet,
   openApiSchemaNameFits,
   openApiSharedSchemaAt,
@@ -94,19 +93,20 @@ export function planSpecShared(
   const keyword = path[path.length - 1];
   if (keyword === undefined || !openApiSharedSchemaAt(path)) return null;
   const root = parseYamlRoot(content);
-  if (root === null || findPair(root, OPENAPI_VERSION_KEY) === null) return null;
+  if (root === null) return null;
   const schema = yamlNodeAt(root, path);
   if (!isMap(schema) || findPair(schema, '$ref') !== null) return null;
-  const held = keysAt(root, [...OPENAPI_REUSABLE_SCHEMAS]).has(name);
+  const section = openApiReusableSchemas(openApiPartsKeptOf(content));
+  const held = keysAt(root, [...section]).has(name);
   if (made ? held || !openApiSchemaNameFits(name) : !held) return null;
   // What the schema says is read before its lines are written over.
   const said = made ? yamlEntrySaidAt(root, content, path) : null;
-  const over = planYamlEntryLines(root, content, path, openApiSharedSnippet(keyword, name));
+  const over = planYamlEntryLines(root, content, path, openApiSharedSnippet(keyword, name, section));
   if (over === null || over.kind !== 'over') return null;
   if (said === null) return made ? null : { stretches: [over.plan], caret: { from: over.caret, to: over.caret } };
   const placed = placeYamlSnippet(content, root, {
     snippet: openApiSchemaMadeSnippet(name, said),
-    section: { path: [...OPENAPI_REUSABLE_SCHEMAS], seq: false },
+    section: { path: [...section], seq: false },
   });
   if (placed === null) return null;
   const stretches = together(content, over.plan, { offset: placed.offset, end: placed.offset, text: placed.text });

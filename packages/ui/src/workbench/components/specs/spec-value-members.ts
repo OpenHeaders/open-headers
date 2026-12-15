@@ -25,11 +25,16 @@
  * scheme that takes no scope and is asked none has no list here: the
  * first is the text's to write.
  *
+ * So are the content types an OpenAPI text lists beside an operation
+ * (`openapi-open-sets`): any word is one, and those known are the
+ * members of that set the list holds none of.
+ *
  * A card says where a list is written, and no more: a view that changes
  * no text asks nothing here.
  */
 
 import { asyncApiSchemaAllowsAt } from './asyncapi-schemas';
+import { openApiContentTypesAt, openApiContentTypesKnown } from './openapi-open-sets';
 import { openApiSchemaAllowsAt } from './openapi-schemas';
 import { openApiScopesAt, openApiScopesDeclared } from './openapi-security';
 import { openApiTagParts, openApiTagsAt, openApiTagsKnown } from './openapi-tags';
@@ -72,6 +77,12 @@ export function specValueMembers(source: SpecCardSource, at: readonly string[]):
       ...(parts.size > 0 ? { parts } : {}),
       ...(known.length > 0 ? { known } : {}),
     };
+  }
+  if (document.format === 'openapi' && openApiContentTypesAt(at)) {
+    const words = wordsAt(document.reading, at);
+    if (words === null) return null;
+    const known = openApiContentTypesKnown(document.reading, words);
+    return { kind: 'string', members: words, ...(known.length > 0 ? { known } : {}) };
   }
   if (document.format === 'openapi' && openApiScopesAt(at)) {
     const words = wordsAt(document.reading, at, true);

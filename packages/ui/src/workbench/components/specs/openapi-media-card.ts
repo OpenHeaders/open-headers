@@ -38,6 +38,12 @@
  * under it is that part's to change. The reusable content type's own
  * card says the same two kinds of thing, under no name of a type: it
  * goes by a name its author chose.
+ *
+ * A text that has a body and a response say their schema once, and
+ * lists the content types they are offered in beside them
+ * (`@openheaders/core/openapi-bodies`), has that schema stand once, as
+ * one entry under those content types together (`listedTypes`,
+ * `schemaSaidOnce`): what the text says once the card says once.
  */
 
 import {
@@ -47,6 +53,7 @@ import {
   openApiBodySchemaKeywords,
   openApiBodySchemas,
   openApiContentReference,
+  openApiContentTypesListed,
 } from '@openheaders/core/openapi-bodies';
 import { entriesAt, type OpenApiCardReader, schemaSection } from './openapi-card-readings';
 import { EXAMPLES_HEADING, examplesByName, type GivenExamples, givenExamples } from './openapi-example-card';
@@ -168,6 +175,46 @@ function mediaSchema(reader: OpenApiCardReader, { entry, heading, schemas, said 
   const whole = schemas.whole !== undefined ? [schemaSection(reader, null, schemas.whole, wholeAt)] : [];
   const item = schemaSection(reader, EACH_ITEM_HEADING, schemas.item, itemAt);
   return { ...partsSection(heading, [...whole, item, ...lines]), ...said };
+}
+
+/**
+ * The content types a text lists beside what a call of an operation
+ * carries, as the heading of what it says once for them all: the
+ * operation's own list under a keyword, which stands for the document's
+ * wherever it writes one. With no operation — a reusable part — they
+ * are the document's.
+ *
+ * The names say where the operation's own list is written, where the
+ * operation writes itself and the text takes a word there: the list it
+ * writes, or none yet where the document lists none either — a first
+ * word under an operation would stand for all the document lists.
+ */
+export function listedTypes(
+  { reading }: OpenApiCardReader,
+  operation: OpenApiFollowed | undefined,
+  keyword: string,
+): SpecCardHeading {
+  const written = own(operation?.value, keyword);
+  const names = openApiContentTypesListed(written, own(reading.root, keyword));
+  const at = operation !== undefined ? placeUnder(operation, keyword) : undefined;
+  const takes = at !== undefined && (Array.isArray(written) || names.length === 0) && reading.takesWordsAt(at);
+  return { kind: 'names', names, ...(takes ? { listAt: at } : {}) };
+}
+
+/**
+ * A schema a holder says once for every content type it is offered in,
+ * as one entry under those types together (`listedTypes`), the type of
+ * the schema in a word beside them. `at` is where the schema is
+ * written, given where the holder writes it itself.
+ */
+export function schemaSaidOnce(
+  reader: OpenApiCardReader,
+  types: SpecCardHeading,
+  schema: unknown,
+  at?: readonly string[],
+): SpecCardSection {
+  const type = schemaTypeWord(resolved(reader.reading.root, schema).value);
+  return { ...schemaSection(reader, types, schema, at), entry: true, ...(type !== undefined ? { typed: type } : {}) };
 }
 
 /** What a holder says by content type, a kind of thing apart: its schema under every type, the examples of each type that gives one. */

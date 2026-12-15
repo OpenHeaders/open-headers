@@ -10,7 +10,9 @@
  * reference stands in its place: two stretches, in the text's order,
  * that share no place. The caret is left on the key of what holds the
  * schema, a place of the text as it was and, moved by what was written
- * above it, of the text written. No plan wherever the door says none.
+ * above it, of the text written. The reusable schemas are where the
+ * text keeps them, by the version it declares. No plan wherever the
+ * door says none.
  */
 
 import { planSpecShared, type SpecSharing } from '@openheaders/ui/workbench/components/specs/spec-part-shared';
@@ -122,6 +124,16 @@ describe('a schema written as a reference to a reusable schema made of it', () =
   });
 });
 
+describe('a schema of a text that keeps its reusable schemas in a section of its root', () => {
+  it('is made reusable there, and named by a pointer to it', () => {
+    const text = alone('              schema:\n                type: string\n', "swagger: '2.0'");
+    const sharing = planSpecShared(text, 'openapi-3.0', 'yaml', { path: CSV, name: 'NotesCsv', made: true });
+    expect(written(text, sharing)).toBe(
+      `${alone("              schema:\n                $ref: '#/definitions/NotesCsv'\n", "swagger: '2.0'")}definitions:\n  NotesCsv:\n    type: string\n`,
+    );
+  });
+});
+
 describe('no plan', () => {
   it('for a name the text holds no reusable schema by, and for one to make that is taken or is no name', () => {
     expect(plan(NOTES_HTTP, CSV, 'NotesCsv', false)).toBeNull();
@@ -141,11 +153,6 @@ describe('no plan', () => {
   it('for a schema that says no mapping', () => {
     const text = fixtureWith(IN_PLACE, '            text/csv:\n              schema: true\n');
     expect(plan(text, CSV, 'Note', false)).toBeNull();
-  });
-
-  it('for a text that keeps its reusable schemas elsewhere', () => {
-    const text = alone('              schema:\n                type: string\n', "swagger: '2.0'");
-    expect(planSpecShared(text, 'openapi-3.0', 'yaml', { path: CSV, name: 'NotesCsv', made: true })).toBeNull();
   });
 
   it('for an entry a page cannot write by itself: one of a mapping in braces', () => {

@@ -14,7 +14,10 @@
  * of those keywords, of its schemes the one this address is written
  * with — a tag the tag it stands under, the
  * tags it holds (`openapi-tags`) and the operations that name it,
- * a schema its JSON and its fields, a security scheme its flows and, where
+ * a schema its JSON and its fields, a security scheme its flows — the
+ * one flow it says of itself, in a text whose schemes say theirs so,
+ * under the name the text writes it by
+ * (`@openheaders/core/openapi-sign-in`) — and, where
  * its text's schemes say it (`openapi-security`), that it is no longer to
  * be used, a security
  * requirement the one way to sign in it is (`openapi-security`).
@@ -28,7 +31,7 @@
  */
 
 import { OPENAPI_SCHEMES } from '@openheaders/core/openapi-servers';
-import { openApiSchemeDeprecated } from '@openheaders/core/openapi-sign-in';
+import { openApiFlowWritten, openApiSchemeDeprecated, openApiSchemeForm } from '@openheaders/core/openapi-sign-in';
 import {
   authorizationSection,
   deprecatedSaidAt,
@@ -227,12 +230,43 @@ function flowSection(reading: OpenApiReading, flow: OpenApiFollowed, name: strin
   return fieldsSection({ kind: 'text', text: name }, [...unread(reading, flow, FLOW_READ).fields, ...granted]);
 }
 
+/**
+ * The one flow a scheme says of itself, in a text whose schemes say
+ * theirs so: the flow as a scheme of a newer text says one — read where
+ * the scheme writes it, at the scheme's own place — the name the text
+ * writes it by, and the keywords of the scheme that say it. Null for a
+ * scheme that says no flow so.
+ */
+function flowOfItself(
+  reading: OpenApiReading,
+  read: OpenApiFollowed,
+): { flow: OpenApiFollowed; name: string; keywords: string[] } | null {
+  const rule = reading.signInRule;
+  if (!rule.oneFlow || !isRecord(read.value)) return null;
+  const form = openApiSchemeForm(rule, read.value);
+  const flows = own(form, 'flows');
+  const [name] = isRecord(flows) ? Object.keys(flows) : [];
+  if (name === undefined) return null;
+  return {
+    flow: heldBy(read, { value: own(flows, name), path: read.path }),
+    name: openApiFlowWritten(rule, name),
+    // What the scheme says that it does not say in the newer form is what says its flow.
+    keywords: Object.keys(read.value).filter((keyword) => !Object.hasOwn(isRecord(form) ? form : {}, keyword)),
+  };
+}
+
 const securitySchemeCard: OpenApiPartCard = (reader, base, _part, read) => {
   const { reading } = reader;
   const chip = text(own(read.value, 'type'));
   // A text whose schemes do not say they are no longer to be used reads the keyword as it reads any it has no reading of.
   const { deprecates } = reading.signInRule;
-  const { fields, lines } = unread(reading, read, deprecates ? SCHEME_DEPRECATING_READ : SCHEME_READ);
+  const ofItself = flowOfItself(reading, read);
+  const schemeRead = deprecates ? SCHEME_DEPRECATING_READ : SCHEME_READ;
+  const { fields, lines } = unread(
+    reading,
+    read,
+    ofItself !== null ? new Set([...schemeRead, ...ofItself.keywords]) : schemeRead,
+  );
   const flows = own(read.value, 'flows');
   return {
     ...base,
@@ -244,6 +278,7 @@ const securitySchemeCard: OpenApiPartCard = (reader, base, _part, read) => {
     ...describedAt(reading, read),
     sections: [
       ...fieldsIfAny(fields),
+      ...(ofItself !== null ? [flowSection(reading, ofItself.flow, ofItself.name)] : []),
       ...(isRecord(flows)
         ? Object.keys(flows).flatMap((name) => {
             const flow = heldBy(read, { value: own(flows, name), path: [...read.path, 'flows', name] });

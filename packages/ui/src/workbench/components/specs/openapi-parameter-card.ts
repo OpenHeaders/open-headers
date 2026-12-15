@@ -44,13 +44,33 @@
  * parameter too, as its list's place alone, for a page that writes a
  * first. What a path item shares says no place.
  *
+ * A text that has an operation say its body among its parameters
+ * (`@openheaders/core/openapi-bodies`) has those parameters be no name
+ * and value of the lists either: they stand after the lists as the
+ * call's body, under the heading a body has. One that is the whole of
+ * it says its own plain facts, the name it goes by its mark, then its
+ * schema once, under the content types the text lists beside it
+ * (`openapi-media-card`); those that are the fields of a form stand as
+ * fields under those content types, where a page writes one more. An
+ * operation takes its path item's too, each unless it says one of the
+ * same name itself, and the first whole body stands. In such a text a
+ * parameter and a header say their type of themselves: what the type
+ * says is written at the entry's own place.
+ *
  * Also the cards of the two as reusable parts: what the part says of
  * itself, its schema's fields, and what refers to it. A reusable
  * parameter that is the whole query string says its schema and its
  * examples by content type, as it does where an operation writes it.
  */
 
-import { openApiContentReference, openApiWholeQuery } from '@openheaders/core/openapi-bodies';
+import {
+  OPENAPI_CONSUMES,
+  OPENAPI_FORM_PLACE,
+  openApiBodyParameter,
+  openApiContentReference,
+  openApiTypeSaid,
+  openApiWholeQuery,
+} from '@openheaders/core/openapi-bodies';
 import {
   deprecatedSaidAt,
   type OpenApiCardReader,
@@ -61,7 +81,7 @@ import {
 import { EXAMPLES_HEADING, examplesByName, givenExamples } from './openapi-example-card';
 import { OPENAPI_EXAMPLE, OPENAPI_EXAMPLES } from './openapi-examples';
 import { OPENAPI_REQUIRED } from './openapi-flags';
-import { aspects, contentAspects } from './openapi-media-card';
+import { aspects, contentAspects, listedTypes, SCHEMA_HEADING, schemaSaidOnce } from './openapi-media-card';
 import { OPENAPI_HEADER_PLACE, OPENAPI_PATH_PLACE } from './openapi-parameters';
 import type { OpenApiFollowed } from './openapi-reading';
 import { schemaFacts, schemaType } from './schema-fields';
@@ -82,6 +102,7 @@ import { describedAt, fieldsIfAny, lineFields, standsFor, unread, writtenAt } fr
 const PARAMETERS_HEADING: SpecCardHeading = { kind: 'label', label: 'parameters' };
 const QUERY_STRING_HEADING: SpecCardHeading = { kind: 'label', label: 'queryString' };
 const HEADERS_HEADING: SpecCardHeading = { kind: 'label', label: 'headerParameters' };
+const BODY_HEADING: SpecCardHeading = { kind: 'label', label: 'body' };
 
 /** The place whose parameters are a list of their own. */
 const HEADER_PLACE = OPENAPI_HEADER_PLACE;
@@ -107,6 +128,9 @@ const WHOLE_QUERY_READ: ReadonlySet<string> = new Set([
   OPENAPI_EXAMPLES,
 ]);
 
+/** What the card reads of a parameter that is the whole body of a call beside its own plain facts: its mark, its words, its schema. */
+const WHOLE_BODY_READ: ReadonlySet<string> = new Set(['name', 'in', 'description', 'schema']);
+
 /** What a reusable parameter's card reads of one that is the whole query string: what it reads of any, and its content. */
 const WHOLE_QUERY_PART_READ: ReadonlySet<string> = new Set([...ENTRY_READ, 'content']);
 
@@ -120,15 +144,18 @@ interface SaidSchema {
 }
 
 /**
- * The schema a parameter or a header is of: the one it says, the one of
- * the first content type it is offered in, or — in the 2.0 shape — the
- * type it says itself, which is no schema the text writes. A content
+ * The schema a parameter or a header is of: the type it says of itself,
+ * in a text whose parameters say theirs so — written at the entry's own
+ * place, under no name more — the schema it says, or the one of the
+ * first content type it is offered in. A content
  * type written as a reference to a reusable one, in a text that keeps
  * them (`@openheaders/core/openapi-bodies`), is read through it: its
  * schema is that part's, written under no names of the entry's.
  */
 function saidSchema({ reading }: OpenApiCardReader, entry: OpenApiFollowed): SaidSchema {
   const { value } = entry;
+  const ofItself = openApiTypeSaid(reading.bodyRule, value);
+  if (ofItself !== undefined) return { schema: ofItself, under: [] };
   const schema = own(value, 'schema');
   if (schema !== undefined) return { schema, under: ['schema'] };
   const content = own(value, 'content');
@@ -140,8 +167,7 @@ function saidSchema({ reading }: OpenApiCardReader, entry: OpenApiFollowed): Sai
     }
     return { schema: own(reading.follow(written, [...entry.path, 'content', first]).value, 'schema') };
   }
-  const declared = text(own(value, 'type'));
-  return { schema: declared !== undefined ? { type: declared } : undefined };
+  return { schema: undefined };
 }
 
 /** The examples an entry gives, by their names; none where it gives none. */
@@ -227,30 +253,51 @@ function wholeQuerySection(reader: OpenApiCardReader, entry: OpenApiFollowed): S
   });
 }
 
+/** The parameters that are of a call's body: those that are the whole of it, and the fields of its form by their names. */
+interface BodySaid {
+  whole: OpenApiFollowed[];
+  fields: Map<string, OpenApiFollowed>;
+}
+
 /**
  * The parameters a part writes, by place then by name, those that are
- * the whole query string, and the references among them that lead to
- * none.
+ * the whole query string, those that are of the call's body, and the
+ * references among them that lead to none.
  */
 interface Parameters {
   byPlace: Map<string, Map<string, SpecCardField>>;
   whole: SpecCardSection[];
+  body: BodySaid;
   unread: SpecCardField[];
 }
 
 function parametersOf(reader: OpenApiCardReader, holder: OpenApiFollowed): Parameters {
   const { reading } = reader;
-  const parameters: Parameters = { byPlace: new Map(), whole: [], unread: [] };
+  const parameters: Parameters = {
+    byPlace: new Map(),
+    whole: [],
+    body: { whole: [], fields: new Map() },
+    unread: [],
+  };
   list(own(holder.value, 'parameters')).forEach((raw, index) => {
     const entry = heldBy(holder, reading.follow(raw, [...holder.path, 'parameters', String(index)]));
     if (openApiWholeQuery(reading.bodyRule, entry.value)) {
       parameters.whole.push(wholeQuerySection(reader, entry));
       return;
     }
+    const ofBody = openApiBodyParameter(reading.bodyRule, entry.value);
+    if (ofBody === 'whole') {
+      parameters.body.whole.push(entry);
+      return;
+    }
     const name = text(own(entry.value, 'name'));
     if (name === undefined) {
       const { ref } = standsFor(reading, entry, reader.namesAt);
       if (ref !== undefined) parameters.unread.push(plainField('$ref', { type: [ref] }));
+      return;
+    }
+    if (ofBody === 'field') {
+      parameters.body.fields.set(name, entry);
       return;
     }
     const place = text(own(entry.value, 'in')) ?? '';
@@ -309,14 +356,59 @@ function unreadSection(fields: SpecCardField[]): SpecCardSection[] {
   return fields.length > 0 ? [fieldsSection({ kind: 'text', text: 'parameters' }, fields)] : [];
 }
 
-/** The parameters a part writes itself, as their lists. */
+/**
+ * The body a call carries, as the parameters that are of it say it,
+ * under the heading a body has; none where no parameter is of one. The
+ * first that is the whole of it stands: its own plain facts, the name
+ * it goes by its mark, then its schema once under the content types the
+ * text lists for it. With none, the fields of a form stand under those
+ * content types. `operation` is what lists the content types of its
+ * own — none for a part that is no operation — and `at` where the list
+ * of parameters is written, where a page writes a field more into it.
+ */
+function bodySections(
+  reader: OpenApiCardReader,
+  operation: OpenApiFollowed | undefined,
+  { whole: [whole], fields }: BodySaid,
+  at: readonly string[] | undefined,
+): SpecCardSection[] {
+  const { reading } = reader;
+  const types = listedTypes(reader, operation, OPENAPI_CONSUMES);
+  const under = (said: SpecCardSection) => aspects([partsSection(SCHEMA_HEADING, [said])]);
+  if (whole !== undefined) {
+    const name = text(own(whole.value, 'name'));
+    const { fields: facts, lines } = unread(reading, whole, WHOLE_BODY_READ);
+    const schema = schemaSaidOnce(reader, types, own(whole.value, 'schema'), placeUnder(whole, 'schema'));
+    return [
+      partsSection(BODY_HEADING, [...fieldsIfAny(facts), ...under(schema), ...lines], {
+        ...(name !== undefined ? { chips: [name] } : {}),
+        ...standsFor(reading, whole, reader.namesAt),
+        ...describedAt(reading, whole),
+      }),
+    ];
+  }
+  if (fields.size === 0) return [];
+  const listed = [...fields].map(([name, entry]) => entryField(reader, name, entry));
+  const form = fieldsSection(types, listed, at !== undefined ? { itemsAt: at, carried: OPENAPI_FORM_PLACE } : {});
+  return [partsSection(BODY_HEADING, under({ ...form, entry: true }))];
+}
+
+/** The parameters a part writes itself, as their lists, then the body those that are of one say. */
 export function parameterSections(reader: OpenApiCardReader, holder: OpenApiFollowed): SpecCardSection[] {
   const parameters = parametersOf(reader, holder);
   const at = listAt(reader, holder);
-  return [...listSections(parameters, at !== undefined ? { at } : {}), ...unreadSection(parameters.unread)];
+  return [
+    ...listSections(parameters, at !== undefined ? { at } : {}),
+    ...unreadSection(parameters.unread),
+    ...bodySections(reader, undefined, parameters.body, at),
+  ];
 }
 
-/** An operation's parameters: its own as their lists, then those its path item shares that it does not write itself. */
+/**
+ * An operation's parameters: its own as their lists, then those its
+ * path item shares that it does not write itself, then the body those
+ * of either that are of one say.
+ */
 export function operationParameterSections(
   reader: OpenApiCardReader,
   operation: OpenApiFollowed,
@@ -325,7 +417,9 @@ export function operationParameterSections(
   const written = parametersOf(reader, operation);
   const at = listAt(reader, operation);
   const lists = listSections(written, at !== undefined ? { at } : {});
-  if (pathItem === undefined) return [...lists, ...unreadSection(written.unread)];
+  if (pathItem === undefined) {
+    return [...lists, ...unreadSection(written.unread), ...bodySections(reader, operation, written.body, at)];
+  }
   // What its path item shares is the path item's to change.
   const shared = parametersOf(reader, { ...pathItem, ofAnother: true });
   for (const [place, fields] of shared.byPlace) {
@@ -333,10 +427,15 @@ export function operationParameterSections(
   }
   // A call has one query string: an operation that says it takes none from its path item.
   if (written.whole.length > 0) shared.whole = [];
+  const body: BodySaid = {
+    whole: [...written.body.whole, ...shared.body.whole],
+    fields: new Map([...shared.body.fields, ...written.body.fields]),
+  };
   return [
     ...lists,
     ...listSections(shared, { note: 'sharedParameters' }),
     ...unreadSection([...written.unread, ...shared.unread]),
+    ...bodySections(reader, operation, body, at),
   ];
 }
 

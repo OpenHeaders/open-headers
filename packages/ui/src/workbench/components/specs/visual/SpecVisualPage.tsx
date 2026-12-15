@@ -695,7 +695,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   const drawList = useMemo<DrawList | undefined>(
     () =>
       takesParts
-        ? (at) => {
+        ? (at, code) => {
             const list = specValueList(source, at);
             if (list !== null) {
               return (
@@ -709,7 +709,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
                 />
               );
             }
-            return drawMembers(at, false);
+            return drawMembers(at, code === true);
           }
         : undefined,
     [takesParts, source, onReveal, onListed, keepFocus, drawMembers],

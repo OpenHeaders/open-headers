@@ -32,11 +32,18 @@
  * reusable response, a reusable header and a reusable content type go
  * by a name their author chose, of no set.
  *
+ * A content type is a member of its set where a text lists the types a
+ * body is sent in and a response comes in beside its operations too
+ * (`@openheaders/core/openapi-bodies`): a word of the list an operation
+ * writes under either keyword, or the document at its root. The members
+ * known for a word more are those of the set the list holds none of.
+ *
  * The members stand in one order, a text before every longer one that
  * starts with it, so the member a typed text spells out comes before
  * the ones it only begins.
  */
 
+import { OPENAPI_CONSUMES, OPENAPI_PRODUCES } from '@openheaders/core/openapi-bodies';
 import { isHttpHeaderName, OPENAPI_KNOWN_RESPONSE_HEADERS } from './openapi-headers';
 import { openApiHeldAt, openApiHeldUnder } from './openapi-places';
 import type { OpenApiReading } from './openapi-reading';
@@ -45,6 +52,8 @@ import { isOpenApiStatus, OPENAPI_KNOWN_STATUSES } from './openapi-statuses';
 import { eachRecord, type Json, own, text, valueAt } from './spec-doc-values';
 
 const FORMAT = 'format';
+/** The keywords a list of content types is written under, beside what it is of. */
+const LISTED_UNDER: readonly string[] = [OPENAPI_CONSUMES, OPENAPI_PRODUCES];
 /** The keywords a map of entries named by a member of an open set is written under. */
 const NAMED_UNDER: ReadonlySet<string> = new Set(['content', 'responses', 'headers']);
 
@@ -195,6 +204,14 @@ const writtenBy = new WeakMap<OpenApiReading, Written>();
 function readWritten(root: Json): Written {
   const written: Record<OpenApiNameSet, string[]> = { contentType: [], status: [], header: [] };
   eachRecord(root, (record, path) => {
+    if (path.length === 0 || openApiHeldAt(path) === 'operation') {
+      for (const keyword of LISTED_UNDER) {
+        const listed = own(record, keyword);
+        for (const type of Array.isArray(listed) ? listed : []) {
+          if (typeof type === 'string' && type !== '') written.contentType.push(type);
+        }
+      }
+    }
     const keyword = path[path.length - 1];
     const set = keyword !== undefined && NAMED_UNDER.has(keyword) ? openApiNameSetUnder(path) : null;
     if (set === null) return;
@@ -211,6 +228,23 @@ function writtenOf(reading: OpenApiReading): Written {
   const written = readWritten(reading.root);
   writtenBy.set(reading, written);
   return written;
+}
+
+/**
+ * Whether a place is a list of content types written beside what it is
+ * of: an operation's under either keyword, or the document's at its
+ * root, the text writing it yet or not.
+ */
+export function openApiContentTypesAt(at: readonly string[]): boolean {
+  const keyword = at[at.length - 1];
+  if (keyword === undefined || !LISTED_UNDER.includes(keyword)) return false;
+  return at.length === 1 || openApiHeldAt(at.slice(0, -1)) === 'operation';
+}
+
+/** The content types known for a word more of such a list: those of the set it holds none of, in the set's order. */
+export function openApiContentTypesKnown(reading: OpenApiReading, held: readonly string[]): string[] {
+  const known = new Set([...LIKELIEST.contentType, ...writtenOf(reading).contentType]);
+  return [...known].filter((type) => !held.includes(type)).sort();
 }
 
 /**

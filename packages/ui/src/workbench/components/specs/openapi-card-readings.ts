@@ -48,7 +48,7 @@ import type { OpenApiFollowed, OpenApiPart, OpenApiReading } from './openapi-rea
 import { openApiNamesIn } from './openapi-relations';
 import { openApiSchemaAllowsAt, openApiSchemaAt, openApiSchemaRequiresAt } from './openapi-schemas';
 import { openApiSecurityWays, openApiSignIn, openApiSignInAt } from './openapi-security';
-import { OPENAPI_VERSION_KEY, openApiSharedSchemaAt } from './openapi-shared-schemas';
+import { openApiSharedSchemaAt } from './openapi-shared-schemas';
 import { openApiTagListed, openApiTagsAt } from './openapi-tags';
 import { type SchemaDialect, schemaFields, schemaOwnFields, schemaType } from './schema-fields';
 import { SCHEMA_FACTS } from './schema-keywords';
@@ -244,13 +244,11 @@ export function schemaSection(
 /**
  * Where a schema written where it stands is written, where a page can
  * write a reference to a reusable schema in its place: a part's own
- * schema (`openapi-shared-schemas`), of a text that keeps its reusable
- * schemas under `components`, where the text takes the entry written
- * anew whole.
+ * schema (`openapi-shared-schemas`), where the text takes the entry
+ * written anew whole.
  */
 function sharedAt({ reading }: OpenApiCardReader, at: readonly string[] | undefined): readonly string[] | undefined {
   if (at === undefined || !openApiSharedSchemaAt(at)) return undefined;
-  if (own(reading.root, OPENAPI_VERSION_KEY) === undefined) return undefined;
   return reading.takesEntryAt(at) ? at : undefined;
 }
 

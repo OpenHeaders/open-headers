@@ -32,6 +32,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NOTE_SCHEMAS } from '../__fixtures__/asyncapi-note-schemas';
 import { NOTE_TOPICS } from '../__fixtures__/asyncapi-note-topics';
 import { NOTES_HTTP } from '../__fixtures__/openapi-notes';
+import { NOTES_20 } from '../__fixtures__/openapi-notes-20';
 import { ORDER_SIGN_IN_31, ORDER_SIGN_IN_32 } from '../__fixtures__/openapi-order-sign-in';
 
 // The code view is the app's Monaco host: here a field that holds what it was given.
@@ -142,6 +143,7 @@ function writers(): Element[] {
 }
 
 const headings = (): (string | null)[] => screen.getAllByTestId('spec-card-heading').map((node) => node.textContent);
+
 
 /** The names a strip of the card holds, the one shown marked with a star. */
 const turns = (strip: Element): string[] =>
@@ -625,6 +627,31 @@ describe('SpecPreviewPanel', () => {
     expect(field?.querySelector('[data-testid="spec-card-field-type"]')?.textContent).toBe('integer');
     fireEvent.click(within(lead).getByTestId('spec-card-go'));
     expect(takeSpecEditorCommand('spc00001')).toEqual({ kind: 'reveal', outlineKey: 'component:parameters:limit' });
+  });
+
+  it('says once what an OpenAPI 2.0 text says once: a schema under the content types listed for it, each a label', () => {
+    sayOutline(false, NOTES_20);
+    publishSpecLiveCaret('spc00001', ['paths', 'path:/notes', 'operation:/notes:post']);
+    renderPanel(SPEC_TAB);
+    // The body is a parameter of the call, and no line of the parameters: it stands under the heading a body has.
+    expect(headings()).toEqual([
+      'Authorization',
+      'Bodynote',
+      'Schema',
+      'application/jsonapplication/xmlobject',
+      'Responses',
+      '201',
+      'Schema',
+      'application/jsonobject',
+    ]);
+    // The body's content types, then the one its response comes in: labels on the schema's line, and no press.
+    expect(screen.getAllByTestId('spec-card-name').map((node) => node.textContent)).toEqual([
+      'application/json',
+      'application/xml',
+      'application/json',
+    ]);
+    expect(screen.getAllByTestId('spec-card-typed').map((node) => node.textContent)).toEqual(['object', 'object']);
+    expect(writers()).toEqual([]);
   });
 
   describe('how a call signs in, in an OpenAPI text', () => {

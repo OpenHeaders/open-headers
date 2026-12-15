@@ -67,7 +67,13 @@ function everySection(sections: readonly SpecCardSection[]): SpecCardSection[] {
 }
 
 const word = (heading: SpecCardHeading | null) =>
-  heading === null ? null : heading.kind === 'label' ? heading.label : heading.text;
+  heading === null
+    ? null
+    : heading.kind === 'label'
+      ? heading.label
+      : heading.kind === 'names'
+        ? heading.names.join(' ')
+        : heading.text;
 
 const under = (section: SpecCardSection | undefined) =>
   section !== undefined && (section.kind === 'parts' || section.kind === 'alternatives') ? section.sections : [];

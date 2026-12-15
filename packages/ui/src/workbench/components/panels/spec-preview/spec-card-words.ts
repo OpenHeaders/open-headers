@@ -109,6 +109,7 @@ const READING_KEYS: Record<SpecCardReading, MessageKey> = {
 export function headingText(heading: SpecCardHeading, t: Translate): string {
   if (heading.kind === 'label') return t(HEADING_KEYS[heading.label]);
   if (heading.kind === 'group') return specOutlineGroupLabel(heading.outlineKey, t) ?? heading.text;
+  if (heading.kind === 'names') return heading.names.join(', ');
   return heading.text;
 }
 

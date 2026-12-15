@@ -10,9 +10,11 @@
  * and its parameters; an operation its parameters, its request body, its
  * responses and its callbacks; a callback a path item under each
  * address; a parameter and a header a schema, or a body under a content
- * type, and the examples each gives by name; a request body and a
+ * type, and the examples each gives by name — and, where one says its
+ * type of itself, the schema of its items; a request body and a
  * response a body under each content type, a response its headers and
- * its links too; a content type its named examples and the schemas it
+ * its links too, and the schema it says of itself where it says one; a
+ * content type its named examples and the schemas it
  * says its body by — the whole body's, and each item's of a body that
  * is a sequence (`@openheaders/core/openapi-bodies`). A reusable part
  * of each kind stands where a text keeps the kind (`openapi-parts`):
@@ -118,13 +120,15 @@ function next(held: OpenApiHeld, names: readonly string[]): Step | null {
       return first !== undefined ? { takes: 1, held: 'pathItem' } : null;
     case 'parameter':
     case 'header':
-      return first === 'schema'
+      return first === 'schema' || first === 'items'
         ? { takes: 1, held: 'schema' }
         : (entry(names, 'content', 'mediaType') ?? entry(names, 'examples', 'example'));
     case 'requestBody':
       return entry(names, 'content', 'mediaType');
     case 'response':
-      return entry(names, 'headers', 'header') ?? entry(names, 'content', 'mediaType') ?? entry(names, 'links', 'link');
+      return first === 'schema'
+        ? { takes: 1, held: 'schema' }
+        : (entry(names, 'headers', 'header') ?? entry(names, 'content', 'mediaType') ?? entry(names, 'links', 'link'));
     case 'mediaType':
       return first !== undefined && BODY_SCHEMAS.includes(first)
         ? { takes: 1, held: 'schema' }

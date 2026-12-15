@@ -26,6 +26,14 @@
  * is that part's to change, and is said so at every step down
  * (`heldBy`).
  *
+ * A response of a text whose responses say their body of themselves
+ * (`@openheaders/core/openapi-bodies`) says its schema once, under the
+ * content types its operation's responses are listed to come in, and an
+ * example under each content type it gives one for
+ * (`openapi-media-card`, `openapi-example-card`): the same kinds of
+ * thing, one shown at a time. A reusable one is of no operation: the
+ * content types are the document's.
+ *
  * A link says the operation it leads to — by its id, or by where it is
  * written — as a name that leads there, and what it passes on.
  *
@@ -35,16 +43,21 @@
  * reusable content type's mark is the type of its schema in a word.
  */
 
-import {
-  entriesAt,
-  type OpenApiCardReader,
-  type OpenApiPartCard,
-  schemaSection,
-  usedBySection,
-} from './openapi-card-readings';
-import { EXAMPLE_HEADING, exampleSaid } from './openapi-example-card';
+import { OPENAPI_PRODUCES } from '@openheaders/core/openapi-bodies';
+import { entriesAt, type OpenApiCardReader, type OpenApiPartCard, usedBySection } from './openapi-card-readings';
+import { EXAMPLE_HEADING, EXAMPLES_HEADING, exampleSaid, examplesByType } from './openapi-example-card';
+import { OPENAPI_EXAMPLES } from './openapi-examples';
 import { openApiOperationOf } from './openapi-links';
-import { aspects, contentAspects, mediaTypeAspects, openApiMediaTyped, SCHEMA_HEADING } from './openapi-media-card';
+import {
+  aspects,
+  type ContentAspects,
+  contentAspects,
+  listedTypes,
+  mediaTypeAspects,
+  openApiMediaTyped,
+  SCHEMA_HEADING,
+  schemaSaidOnce,
+} from './openapi-media-card';
 import { headerFields } from './openapi-parameter-card';
 import { openApiComponentGroupKey } from './openapi-part-keys';
 import type { OpenApiFollowed } from './openapi-reading';
@@ -66,7 +79,9 @@ const HEADERS_HEADING: SpecCardHeading = { kind: 'label', label: 'headerParamete
 /** What the card reads of a reusable example beside its value (`openapi-example-card`). */
 const EXAMPLE_READ: readonly string[] = ['description'];
 const BODY_READ: ReadonlySet<string> = new Set(['description', 'content']);
-const RESPONSE_READ: ReadonlySet<string> = new Set(['description', 'headers', 'content', 'links', 'schema']);
+const RESPONSE_READ: ReadonlySet<string> = new Set(['description', 'headers', 'content', 'links']);
+/** What the card reads of a response that says its body of itself. */
+const RESPONSE_OF_ITSELF_READ: ReadonlySet<string> = new Set(['description', 'headers', 'schema', OPENAPI_EXAMPLES]);
 const LINK_READ: ReadonlySet<string> = new Set(['description', 'operationId', 'operationRef']);
 
 /** What a request body says: its own plain facts, then its schema and its examples by content type. */
@@ -140,21 +155,50 @@ function linkSections(reader: OpenApiCardReader, response: OpenApiFollowed): Spe
 }
 
 /**
+ * What a response that says its body of itself says by content type:
+ * its schema once, under the content types the responses of its
+ * operation are listed to come in — none where it says no schema: it
+ * then returns no body — and the example it gives under each content
+ * type.
+ */
+function aspectsOfItself(
+  reader: OpenApiCardReader,
+  response: OpenApiFollowed,
+  operation: OpenApiFollowed | undefined,
+): ContentAspects {
+  const schema = own(response.value, 'schema');
+  const types = listedTypes(reader, operation, OPENAPI_PRODUCES);
+  const given = examplesByType(reader, response);
+  return {
+    schema:
+      schema !== undefined
+        ? [partsSection(SCHEMA_HEADING, [schemaSaidOnce(reader, types, schema, placeUnder(response, 'schema'))])]
+        : [],
+    examples: given.length > 0 ? [{ ...partsSection(EXAMPLES_HEADING, given), count: given.length }] : [],
+  };
+}
+
+/**
  * What a response says: its own plain facts, then one at a time its
  * body's schema by content type, its headers, its examples and its
- * links.
+ * links. `operation` is the operation it is a response of; none for a
+ * reusable one.
  */
-function responseSections(reader: OpenApiCardReader, response: OpenApiFollowed): SpecCardSection[] {
-  const { fields, lines } = unread(reader.reading, response, RESPONSE_READ);
+function responseSections(
+  reader: OpenApiCardReader,
+  response: OpenApiFollowed,
+  operation?: OpenApiFollowed,
+): SpecCardSection[] {
+  const ofItself = reader.reading.bodyRule.byParameters;
+  const { fields, lines } = unread(reader.reading, response, ofItself ? RESPONSE_OF_ITSELF_READ : RESPONSE_READ);
   const headers = headerFields(reader, response);
   const headersAt = entriesAt(reader, response, 'headers');
-  // A response of the 2.0 shape carries its schema itself.
-  const own20 = own(response.value, 'schema');
-  const { schema, examples } = contentAspects(reader, response);
+  const { schema, examples } = ofItself
+    ? aspectsOfItself(reader, response, operation)
+    : contentAspects(reader, response);
   return [
     ...fieldsIfAny(fields),
     ...aspects([
-      ...(own20 !== undefined ? [schemaSection(reader, SCHEMA_HEADING, own20)] : []),
       ...schema,
       // The headers it says, each counted; with none, the place of their map alone, where the text takes a first.
       ...(headers.length > 0 || headersAt !== undefined
@@ -188,7 +232,7 @@ export function responsesSection(reader: OpenApiCardReader, operation: OpenApiFo
       reading.follow(own(responses, status), [...operation.path, 'responses', status]),
     );
     return {
-      ...partsSection({ kind: 'text', text: status }, responseSections(reader, response), {
+      ...partsSection({ kind: 'text', text: status }, responseSections(reader, response, operation), {
         ...standsFor(reading, response, reader.namesAt),
         ...describedAt(reading, response),
         keyed: 'statusCode',

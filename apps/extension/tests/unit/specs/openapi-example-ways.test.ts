@@ -74,7 +74,13 @@ function example(text: string, outlineKey: string, name: string): SpecCardSectio
 }
 
 const word = (heading: SpecCardHeading | null) =>
-  heading === null ? null : heading.kind === 'label' ? heading.label : heading.text;
+  heading === null
+    ? null
+    : heading.kind === 'label'
+      ? heading.label
+      : heading.kind === 'names'
+        ? heading.names.join(' ')
+        : heading.text;
 
 /** A box a value is read in: its heading, what it reads the value as, the value, and where a page writes it. */
 function box(section: SpecCardSection) {

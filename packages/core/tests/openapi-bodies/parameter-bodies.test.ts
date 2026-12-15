@@ -16,6 +16,7 @@ import {
   openApiParameterBody,
   openApiParameterBodyFaults,
   openApiResponseContent,
+  openApiTypeSaid,
   openApiValueSchema,
 } from '../../src/openapi-bodies';
 import type { SpecVersion } from '../../src/spec-version';
@@ -113,6 +114,32 @@ describe('the schema a parameter or a header says its value by', () => {
       openApiValueSchema(rule31, { name: 'limit', in: 'query', type: 'integer', schema: { type: 'string' } }),
     ).toEqual({ type: 'string' });
     expect(openApiValueSchema(rule31, { name: 'limit', in: 'query', type: 'integer' })).toBeUndefined();
+  });
+});
+
+describe('what a parameter or a header says its type by, as written', () => {
+  it('is each keyword of a type it writes, and nothing else it says', () => {
+    expect(
+      openApiTypeSaid(rule20, {
+        name: 'label',
+        in: 'query',
+        description: 'Labels',
+        required: true,
+        type: 'array',
+        items: { type: 'string' },
+        collectionFormat: 'multi',
+      }),
+    ).toEqual({ type: 'array', items: { type: 'string' } });
+  });
+
+  it('keeps a file the word the text has for one', () => {
+    expect(openApiTypeSaid(rule20, { name: 'file', in: 'formData', type: 'file' })).toEqual({ type: 'file' });
+  });
+
+  it('is none for one that says no type of itself, and in a newer text', () => {
+    expect(openApiTypeSaid(rule20, { name: 'note', in: 'body', schema: NOTE })).toBeUndefined();
+    expect(openApiTypeSaid(rule20, 'limit')).toBeUndefined();
+    expect(openApiTypeSaid(rule31, { name: 'limit', in: 'query', type: 'integer' })).toBeUndefined();
   });
 });
 

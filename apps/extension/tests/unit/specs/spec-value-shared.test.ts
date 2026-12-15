@@ -6,10 +6,11 @@
  * the reusable schemas the text holds, in the text's order, each by its
  * name and the pointer the text writes for it, and a name for one made
  * of it — any a component can go by that none of those goes by. A text
- * that holds none offers none and takes any such name. None for a
- * schema that is a reference already, one written inside a schema, a
- * text that keeps its reusable schemas elsewhere, a text written in
- * JSON, a text of another format and a place that holds no schema.
+ * that holds none offers none and takes any such name. The reusable
+ * schemas are those the text keeps where its declared version has it.
+ * None for a schema that is a reference already, one written inside a
+ * schema, a text written in JSON, a text of another format and a place
+ * that holds no schema.
  */
 
 import type { SpecFormat } from '@openheaders/core/types';
@@ -66,16 +67,23 @@ describe('what a schema written in place can be written as a reference to', () =
   });
 });
 
+describe('what a schema of a text that keeps its reusable schemas at its root can be written as a reference to', () => {
+  it('is each schema kept there, by the pointer that text writes', () => {
+    const text = `${alone("swagger: '2.0'")}definitions:\n  Note:\n    type: object\n`;
+    expect(specValueShared(sourceOf(text, 'openapi-3.0'), CSV)).toMatchObject({
+      name: { taken: ['Note'] },
+      offers: [{ written: '#/definitions/Note', name: 'Note' }],
+    });
+    expect(specValueShared(sourceOf(alone("swagger: '2.0'"), 'openapi-3.0'), CSV)).toMatchObject({ offers: [] });
+  });
+});
+
 describe('a schema a page writes no reference for', () => {
   it('is one that is a reference already, and one a schema holds', () => {
     const source = sourceOf(NOTES_HTTP);
     expect(specValueShared(source, [...CONTENT, 'application/json', 'schema'])).toBeNull();
     expect(specValueShared(source, ['components', 'schemas', 'Note'])).toBeNull();
     expect(specValueShared(source, ['components', 'schemas', 'Note', 'properties', 'id'])).toBeNull();
-  });
-
-  it('is one of a text that keeps its reusable schemas elsewhere', () => {
-    expect(specValueShared(sourceOf(alone("swagger: '2.0'"), 'openapi-3.0'), CSV)).toBeNull();
   });
 
   it('is one in braces, and any of a text written in JSON', () => {

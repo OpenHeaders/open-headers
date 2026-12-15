@@ -20,11 +20,12 @@ export type DrawValue = (at: readonly string[], text: string, lead?: React.React
 
 /**
  * How a host draws a list the text takes an item into and out of — of
- * names, or of plain values: the list by where it is written. Nothing
- * where the host draws none there, and what the card reads of it
- * stands.
+ * names, or of plain values: the list by where it is written, and
+ * whether its values are written in the letters of code — the content
+ * types a heading names. Nothing where the host draws none there, and
+ * what the card reads of it stands.
  */
-export type DrawList = (at: readonly string[]) => React.ReactNode;
+export type DrawList = (at: readonly string[], code?: boolean) => React.ReactNode;
 
 /**
  * How a host draws a description the text takes anew — a part's, or a

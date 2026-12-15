@@ -31,8 +31,16 @@
  * none, as a webhook's and a callback's — the list can name none such.
  * A reusable path item is called wherever a path names it, and can name
  * any.
+ *
+ * A text that has an operation say its body among its parameters
+ * (`@openheaders/core/openapi-bodies`) has the fields of a form be
+ * given among themselves too, as the headers are: a name is then a
+ * field's, none is known for it, and a reusable parameter is one the
+ * list can name there where it is such a field. One that is of a body
+ * is none the rest can name.
  */
 
+import { openApiBodyParameter } from '@openheaders/core/openapi-bodies';
 import { isHttpHeaderName, OPENAPI_KNOWN_REQUEST_HEADERS } from './openapi-headers';
 import { openApiPartsAt } from './openapi-parts';
 import { openApiHeldAt, openApiOperationHolder } from './openapi-places';
@@ -149,6 +157,8 @@ export function openApiParameterNames(
       fits: isHttpHeaderName,
     };
   }
+  // Those given among the parameters of any other place go by names their author chose: none is known.
+  if (carried !== undefined) return { taken, known: [] };
   // What an operation's path says of a name in the address, the operation need not say again.
   const said = new Set(
     [...held, ...sharedWith(reading, at)].filter(({ place }) => place === OPENAPI_PATH_PLACE).map(({ name }) => name),
@@ -186,7 +196,9 @@ export function openApiParametersOffered(
     const { value } = reading.read(part);
     const name = text(own(value, 'name'));
     const place = text(own(value, 'in'));
-    if ((place === OPENAPI_HEADER_PLACE) !== (carried === OPENAPI_HEADER_PLACE)) return [];
+    // Among the parameters of one place, one carried there; among the rest, one no place of its own lists apart.
+    const apart = place === OPENAPI_HEADER_PLACE || openApiBodyParameter(reading.bodyRule, value) !== null;
+    if (carried !== undefined ? place !== carried : apart) return [];
     // One carried in the path is of an address that has its name in braces.
     if (place === OPENAPI_PATH_PLACE && braced !== null && (name === undefined || !braced.includes(name))) return [];
     const said = held.some((one) => one.ref === written || (one.name === name && one.place === place));

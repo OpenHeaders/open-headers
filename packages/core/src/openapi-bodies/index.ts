@@ -29,7 +29,9 @@ export {
 } from './example-value';
 export {
   OPENAPI_BODY_PLACE,
+  OPENAPI_CONSUMES,
   OPENAPI_FORM_PLACE,
+  OPENAPI_PRODUCES,
   type OpenApiParameterBody,
   type OpenApiParameterBodyFault,
   openApiBodyParameter,
@@ -37,6 +39,7 @@ export {
   openApiParameterBody,
   openApiParameterBodyFaults,
   openApiResponseContent,
+  openApiTypeSaid,
   openApiValueSchema,
 } from './parameter-bodies';
 export { OPENAPI_REUSABLE_CONTENT_SECTION, openApiContentReference } from './reusable-content';

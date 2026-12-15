@@ -25,6 +25,11 @@
  * or its one with no name: what stands for a first is each card's own
  * to say. A content type stands among the examples with none; a
  * parameter and a header say their first from what they lack.
+ *
+ * A response of a text whose responses give their examples by content
+ * type (`@openheaders/core/openapi-bodies`) gives one under each type
+ * it gives any for, with no name of its own: each stands under its
+ * content type, under the heading the one example with no name has.
  */
 
 import { OPENAPI_EXAMPLE_SENT_KEYWORD, openApiExampleSaid } from '@openheaders/core/openapi-bodies';
@@ -186,6 +191,23 @@ export interface GivenExamples {
 
 export function givenExamples(reader: OpenApiCardReader, holder: OpenApiFollowed): GivenExamples {
   return { examples: exampleSections(reader, holder), more: examplesAt(reader, holder) };
+}
+
+/**
+ * The examples a response gives by content type: under each type it
+ * gives one for, that one, read as the JSON it is. One the response
+ * writes itself says where its value is written, where the text takes
+ * it anew whole.
+ */
+export function examplesByType(reader: OpenApiCardReader, response: OpenApiFollowed): SpecCardSection[] {
+  const examples = own(response.value, OPENAPI_EXAMPLES);
+  if (!isRecord(examples)) return [];
+  return Object.keys(examples).flatMap((type): SpecCardSection[] => {
+    const json = specJson(own(examples, type));
+    if (json === undefined) return [];
+    const shown = exampleValue(EXAMPLE_HEADING, json, entryAt(reader, response, OPENAPI_EXAMPLES, type));
+    return [{ ...partsSection({ kind: 'text', text: type }, [alternativesSection([shown], 'named')]), entry: true }];
+  });
 }
 
 /** Examples as they stand in for one another by their names, one shown at a time, with where one more is written. */
