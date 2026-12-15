@@ -4,6 +4,7 @@
  */
 
 import { isMac } from '../platform';
+import { isTypedByOption } from './option-press';
 
 const CODE_TO_KEY: Record<string, string> = {
   Digit0: '0',
@@ -57,12 +58,14 @@ function codeToKey(code: string): string | null {
 /**
  * Normalize a keyboard event into every chord string it could match.
  *
- * macOS quirk: `Option+letter` composes a dead-key character (e.g.
- * `Option+F` → `Ï`), so `event.key` no longer contains the base letter.
- * We work around this by also deriving a key from `event.code`
- * (`KeyF` → `f`), which is layout-independent and unaffected by dead
- * keys. Every permutation is returned so downstream matchers can use
+ * A key is read by its character and by its place (`event.code`:
+ * `KeyF` → `f`), so downstream matchers can use
  * `Array.includes(chord)`.
+ *
+ * With Option held on a Mac the character is what Option types (`ƒ`
+ * for Option+F, `[` for Option+5 on a German keyboard), not the key:
+ * the press is read by its place alone, or typing `[` there would run
+ * the chord bound to Option+[.
  *
  * `mod` is the platform's command key. On a Mac that is ⌘ alone:
  * Control there is a modifier of its own (`ctrl`), the shell's and the
@@ -75,14 +78,16 @@ export function buildChordsFromEvent(e: KeyboardEvent, mac: boolean = isMac): st
   if (e.shiftKey) mods.push('shift');
   if (e.altKey) mods.push('alt');
   const keys = new Set<string>();
-  const eventKey = e.key.toLowerCase();
-  // Normalize spacebar to the word-mnemonic `space` so stored chord
-  // strings never contain raw whitespace (which the validation regex
-  // rightly rejects). Other named keys (`enter`, `escape`, arrow
-  // keys) already pass the regex as-is.
-  const normalizedEventKey = eventKey === ' ' ? 'space' : eventKey;
-  if (normalizedEventKey && normalizedEventKey !== 'dead') keys.add(normalizedEventKey);
   const codeKey = codeToKey(e.code);
+  if (codeKey === null || !isTypedByOption(e, mac)) {
+    const eventKey = e.key.toLowerCase();
+    // Normalize spacebar to the word-mnemonic `space` so stored chord
+    // strings never contain raw whitespace (which the validation regex
+    // rightly rejects). Other named keys (`enter`, `escape`, arrow
+    // keys) already pass the regex as-is.
+    const normalizedEventKey = eventKey === ' ' ? 'space' : eventKey;
+    if (normalizedEventKey && normalizedEventKey !== 'dead') keys.add(normalizedEventKey);
+  }
   if (codeKey) keys.add(codeKey);
   // Skip pure modifier presses
   keys.delete('control');
