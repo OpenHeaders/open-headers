@@ -13,11 +13,15 @@
  * (`keymapOwnerOf`) and leaves that press alone; one that cannot (a
  * code editor) hands the press over (`runKeymapPress`) and stops the
  * press the keymap took.
+ *
+ * A chord a shown dialog keeps from the bindings beneath it is still
+ * the app's: the page's listener takes that press and runs nothing, so
+ * the host's own function for the chord does not answer in its place.
  */
 
 import { buildChordsFromEvent } from './chord-reader';
 import { isFieldPress } from './field-press';
-import { bindingsInReach, type KeymapSource } from './keymap-reach';
+import { bindingsBeneathDialog, bindingsInReach, type KeymapSource } from './keymap-reach';
 import { type KeymapBinding, resolveKeymapPress } from './keymap-resolver';
 import { type KeymapScope, PAGE_SCOPE } from './keymap-scope';
 import { isTypingTarget } from './typing-target';
@@ -51,8 +55,21 @@ export function runKeymapPress(event: KeyboardEvent, yieldsTo?: (owner: KeymapBi
   return true;
 }
 
+/**
+ * Whether a shown dialog keeps this press from a binding beneath it. A
+ * press a field acts on is never one: it has no function of the host's
+ * to keep out, and in a dialog it is what presses a button or moves the
+ * focus.
+ */
+function isKeptByDialog(event: KeyboardEvent): boolean {
+  if (isFieldPress(event)) return false;
+  const press = { chords: buildChordsFromEvent(event), heldByField: false };
+  return resolveKeymapPress(bindingsBeneathDialog(sources), press) !== null;
+}
+
 function onKeyDown(event: KeyboardEvent): void {
-  runKeymapPress(event);
+  if (runKeymapPress(event)) return;
+  if (isKeptByDialog(event)) event.preventDefault();
 }
 
 /** Declare bindings on the page's keymap; the return takes them back. */

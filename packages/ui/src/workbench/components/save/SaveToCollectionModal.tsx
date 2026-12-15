@@ -198,9 +198,16 @@ const SaveToCollectionModal: React.FC<SaveToCollectionModalProps> = ({
   //   Ctrl+Shift+N   — start creating a folder (inside a collection) or
   //                    collection (at root). Cmd/Ctrl+N can't be used;
   //                    the browser reserves it for new-window.
-  useSaveKey(() => {
-    if (canSave) handleSave();
-  }, open);
+  // They stand in the dialog: an element it draws says where.
+  const dialogPlace = useRef<HTMLSpanElement>(null);
+  const placeOfDialog = useCallback(() => dialogPlace.current, []);
+  useSaveKey(
+    () => {
+      if (canSave) handleSave();
+    },
+    open,
+    placeOfDialog,
+  );
   useLayerKeymapBindings(
     [
       {
@@ -212,6 +219,7 @@ const SaveToCollectionModal: React.FC<SaveToCollectionModalProps> = ({
       },
     ],
     open,
+    placeOfDialog,
   );
 
   const saveTooltip = !selectedCollectionId
@@ -225,7 +233,11 @@ const SaveToCollectionModal: React.FC<SaveToCollectionModalProps> = ({
   return (
     <Modal
       open={open}
-      title={<span style={{ fontSize: 13, fontWeight: 700, letterSpacing: 0.5 }}>{t('workbench.save.title')}</span>}
+      title={
+        <span ref={dialogPlace} style={{ fontSize: 13, fontWeight: 700, letterSpacing: 0.5 }}>
+          {t('workbench.save.title')}
+        </span>
+      }
       onCancel={onCancel}
       footer={
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

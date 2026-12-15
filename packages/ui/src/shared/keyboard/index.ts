@@ -1,12 +1,13 @@
 export { buildChordsFromEvent } from './chord-reader';
 export { isFieldPress } from './field-press';
 export type { KeymapSource } from './keymap-reach';
-export { bindingsInReach } from './keymap-reach';
+export { bindingsBeneathDialog, bindingsInReach } from './keymap-reach';
 export type { KeymapBinding, KeymapPress } from './keymap-resolver';
 export { resolveKeymapPress } from './keymap-resolver';
 export type { KeymapScope } from './keymap-scope';
 export { LAYER_SCOPE, PAGE_SCOPE } from './keymap-scope';
-export { isModalDialogShown } from './modal-dialog';
+export { isModalDialogShown, topModalDialog } from './modal-dialog';
 export { keymapOwnerOf, registerKeymapBindings, runKeymapPress } from './page-keymap';
 export { isTypingTarget } from './typing-target';
+export type { LayerPlace } from './use-keymap-bindings';
 export { useFieldKeymapBindings, useKeymapBindings, useLayerKeymapBindings } from './use-keymap-bindings';

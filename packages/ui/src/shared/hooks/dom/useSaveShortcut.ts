@@ -13,9 +13,11 @@
  *
  * A surface that stays mounted while it is not shown (a form kept for
  * its unsaved fields) passes `active`: it is a layer only while it is
- * on screen.
+ * on screen. One that can be shown from a dialog passes its `place`,
+ * the element it hangs from.
  */
 
+import type { LayerPlace } from '@openheaders/ui/shared/keyboard';
 import { useShortcutLabel } from '@openheaders/ui/workbench/hooks/useWorkspaceShortcuts';
 import { type RefObject, useRef } from 'react';
 import { useSaveKey } from './useSaveKey';
@@ -26,9 +28,9 @@ export interface SaveShortcutApi {
   handleSaveRef: RefObject<(() => void) | null>;
 }
 
-export function useSaveShortcut(active = true): SaveShortcutApi {
+export function useSaveShortcut(active = true, place?: LayerPlace): SaveShortcutApi {
   const saveLabel = useShortcutLabel('save');
   const handleSaveRef = useRef<(() => void) | null>(null);
-  useSaveKey(() => handleSaveRef.current?.(), active);
+  useSaveKey(() => handleSaveRef.current?.(), active, place);
   return { saveLabel, handleSaveRef };
 }

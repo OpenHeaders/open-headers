@@ -1,14 +1,18 @@
 /**
- * The bindings a press reaches, nearest first: the fields the focus is
- * inside, innermost first; then the layers shown over the page, the one
- * declared last first; then the page's in the order its surfaces
- * declared them. While a modal dialog is shown the page is inert,
- * wherever the focus is: a press reaches the fields and the layers alone.
+ * One stacking order for a press: the fields the focus is inside,
+ * innermost first; then the layers shown over the page, the one
+ * declared last first; then the page's bindings in the order its
+ * surfaces declared them.
+ *
+ * A modal dialog cuts that order where it stands. A press reaches the
+ * fields and the layers that stand in the dialog on top, and nothing
+ * beneath it: neither a layer that stands on the page or in a dialog
+ * under it, nor the page. What it is kept from is still the app's.
  */
 
 import type { KeymapBinding } from './keymap-resolver';
 import type { KeymapScope } from './keymap-scope';
-import { isModalDialogShown } from './modal-dialog';
+import { topModalDialog } from './modal-dialog';
 
 export interface KeymapSource {
   scope: KeymapScope;
@@ -33,12 +37,40 @@ function fieldsAround(sources: readonly KeymapSource[], focus: Element | null): 
   return fields.sort((a, b) => (a.element === b.element ? 0 : a.element.contains(b.element) ? 1 : -1));
 }
 
+/** The layers, the one declared last first. */
+function* layersFromTop(sources: readonly KeymapSource[]): Generator<KeymapSource> {
+  for (let at = sources.length - 1; at >= 0; at--) {
+    if (sources[at].scope.kind === 'layer') yield sources[at];
+  }
+}
+
+function standsIn(layer: KeymapSource, dialog: Element): boolean {
+  const place = layer.scope.kind === 'layer' ? layer.scope.place?.() : null;
+  return place != null && dialog.contains(place);
+}
+
 export function* bindingsInReach(sources: readonly KeymapSource[], focus: Element | null): Generator<KeymapBinding> {
   for (const { source } of fieldsAround(sources, focus)) yield* source.read();
-  for (let at = sources.length - 1; at >= 0; at--) {
-    if (sources[at].scope.kind === 'layer') yield* sources[at].read();
+  const dialog = topModalDialog();
+  for (const layer of layersFromTop(sources)) {
+    if (dialog === null || standsIn(layer, dialog)) yield* layer.read();
   }
-  if (isModalDialogShown()) return;
+  if (dialog !== null) return;
+  for (const source of sources) {
+    if (source.scope.kind === 'page') yield* source.read();
+  }
+}
+
+/**
+ * The bindings a shown dialog keeps a press from: the layers beneath
+ * it, then the page's. None while no dialog is shown.
+ */
+export function* bindingsBeneathDialog(sources: readonly KeymapSource[]): Generator<KeymapBinding> {
+  const dialog = topModalDialog();
+  if (dialog === null) return;
+  for (const layer of layersFromTop(sources)) {
+    if (!standsIn(layer, dialog)) yield* layer.read();
+  }
   for (const source of sources) {
     if (source.scope.kind === 'page') yield* source.read();
   }

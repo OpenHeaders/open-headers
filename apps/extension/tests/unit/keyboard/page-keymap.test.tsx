@@ -12,7 +12,7 @@ import {
   useLayerKeymapBindings,
 } from '@openheaders/ui/shared/keyboard';
 import { cleanup, render, screen } from '@testing-library/react';
-import { useRef } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 function press(init: KeyboardEventInit, from: EventTarget = document): boolean {
@@ -31,6 +31,18 @@ function Surface({ bindings }: { bindings: readonly KeymapBinding[] }): null {
 function Layer({ bindings, shown }: { bindings: readonly KeymapBinding[]; shown?: boolean }): null {
   useLayerKeymapBindings(bindings, shown);
   return null;
+}
+
+/** A dialog with a layer of its own: the layer stands in the dialog. */
+function Dialog({ bindings, children }: { bindings: readonly KeymapBinding[]; children?: ReactNode }) {
+  const title = useRef<HTMLSpanElement>(null);
+  useLayerKeymapBindings(bindings, true, () => title.current);
+  return (
+    <div role="dialog" aria-modal="true">
+      <span ref={title} />
+      {children}
+    </div>
+  );
 }
 
 function Box({ bindings }: { bindings: readonly KeymapBinding[] }) {
@@ -166,7 +178,7 @@ describe('the page’s keymap', () => {
     expect(closeTab).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the page’s bindings quiet under a modal dialog', () => {
+  it('keeps the page’s bindings quiet under a modal dialog, and takes the press', () => {
     const run = vi.fn();
     render(
       <>
@@ -179,7 +191,59 @@ describe('the page’s keymap', () => {
     const confirm = screen.getByTestId('confirm');
     confirm.focus();
 
-    expect(press({ key: 'k', code: 'KeyK', metaKey: true }, confirm)).toBe(true);
+    expect(press({ key: 'k', code: 'KeyK', metaKey: true }, confirm)).toBe(false);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('leaves a chord nothing beneath the dialog holds to the browser', () => {
+    render(
+      <>
+        <Surface bindings={[{ chord: () => 'mod+k', run: () => {} }]} />
+        <Surface bindings={[{ chord: () => 'alt+w', when: () => false, run: () => {} }]} />
+        <div role="dialog" aria-modal="true">
+          <button type="button" data-testid="confirm" />
+        </div>
+      </>,
+    );
+    const confirm = screen.getByTestId('confirm');
+    confirm.focus();
+
+    expect(press({ key: 'j', code: 'KeyJ', metaKey: true }, confirm)).toBe(true);
+    // A binding that is not live keeps nothing: no tab to close, the browser closes its own.
+    expect(press({ key: 'w', code: 'KeyW', altKey: true }, confirm)).toBe(true);
+  });
+
+  it('leaves a press a field acts on as it came under a dialog: it presses the dialog’s button', () => {
+    const run = vi.fn();
+    render(
+      <>
+        <Surface bindings={[{ chord: () => 'enter', run }]} />
+        <Surface bindings={[{ chord: () => 'shift+d', run }]} />
+        <div role="dialog" aria-modal="true">
+          <button type="button" data-testid="confirm" />
+        </div>
+      </>,
+    );
+    const confirm = screen.getByTestId('confirm');
+    confirm.focus();
+
+    expect(press({ key: 'Enter', code: 'Enter' }, confirm)).toBe(true);
+    expect(pressShiftD(confirm)).toBe(true);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('tells a widget that hands a press over under a dialog that the press is its own', () => {
+    const run = vi.fn();
+    render(
+      <>
+        <Surface bindings={[{ chord: () => 'mod+[', run }]} />
+        <div role="dialog" aria-modal="true" />
+      </>,
+    );
+    const outdent = new KeyboardEvent('keydown', { key: '[', code: 'BracketLeft', metaKey: true, cancelable: true });
+
+    expect(runKeymapPress(outdent)).toBe(false);
+    expect(outdent.defaultPrevented).toBe(false);
     expect(run).not.toHaveBeenCalled();
   });
 
@@ -202,7 +266,7 @@ describe('the page’s keymap', () => {
     const option = screen.getByTestId('option');
     option.focus();
 
-    expect(press({ key: 'k', code: 'KeyK', metaKey: true }, option)).toBe(true);
+    expect(press({ key: 'k', code: 'KeyK', metaKey: true }, option)).toBe(false);
     expect(run).not.toHaveBeenCalled();
 
     rerender(<Page dialogClosed />);
@@ -306,7 +370,24 @@ describe('the page’s keymap', () => {
     render(
       <>
         <Surface bindings={[{ chord: () => 'mod+s', run: pageSave }]} />
-        <Layer bindings={[{ chord: () => 'mod+s', run: dialogSave }]} />
+        <Dialog bindings={[{ chord: () => 'mod+s', run: dialogSave }]}>
+          <button type="button" data-testid="confirm" />
+        </Dialog>
+      </>,
+    );
+    const confirm = screen.getByTestId('confirm');
+    confirm.focus();
+
+    expect(press({ key: 's', code: 'KeyS', metaKey: true }, confirm)).toBe(false);
+    expect(dialogSave).toHaveBeenCalledTimes(1);
+    expect(pageSave).not.toHaveBeenCalled();
+  });
+
+  it('keeps a layer that stands on the page quiet under a dialog, and takes the press', () => {
+    const documentSave = vi.fn();
+    render(
+      <>
+        <Layer bindings={[{ chord: () => 'mod+s', run: documentSave }]} />
         <div role="dialog" aria-modal="true">
           <button type="button" data-testid="confirm" />
         </div>
@@ -316,8 +397,27 @@ describe('the page’s keymap', () => {
     confirm.focus();
 
     expect(press({ key: 's', code: 'KeyS', metaKey: true }, confirm)).toBe(false);
+    expect(documentSave).not.toHaveBeenCalled();
+  });
+
+  it('keeps a dialog’s own layer quiet under a dialog shown over it', () => {
+    const dialogSave = vi.fn();
+    function Page({ confirming }: { confirming: boolean }) {
+      return (
+        <>
+          <Dialog bindings={[{ chord: () => 'mod+s', run: dialogSave }]} />
+          {confirming && <div role="dialog" aria-modal="true" />}
+        </>
+      );
+    }
+    const { rerender } = render(<Page confirming />);
+
+    expect(press({ key: 's', code: 'KeyS', metaKey: true })).toBe(false);
+    expect(dialogSave).not.toHaveBeenCalled();
+
+    rerender(<Page confirming={false} />);
+    press({ key: 's', code: 'KeyS', metaKey: true });
     expect(dialogSave).toHaveBeenCalledTimes(1);
-    expect(pageSave).not.toHaveBeenCalled();
   });
 
   it('listens only while a binding is declared', () => {

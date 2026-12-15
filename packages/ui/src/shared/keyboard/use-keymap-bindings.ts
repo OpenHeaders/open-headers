@@ -1,6 +1,6 @@
 import { type RefObject, useEffect, useRef } from 'react';
 import type { KeymapBinding } from './keymap-resolver';
-import { type KeymapScope, LAYER_SCOPE } from './keymap-scope';
+import type { KeymapScope } from './keymap-scope';
 import { registerKeymapBindings } from './page-keymap';
 
 /**
@@ -25,18 +25,30 @@ export function useFieldKeymapBindings(field: RefObject<Element | null>, binding
   useDeclaredBindings(bindings, { kind: 'field', element: () => field.current });
 }
 
+/** Where a layer stands, read at the press: an element it is drawn in or hangs from. */
+export type LayerPlace = () => Element | null;
+
 /**
  * Declare the bindings of a surface shown over the page — a popover, a
  * dialog, a document — ahead of the page's and of every layer shown
  * before it. They are live while `shown`: a surface that stays mounted
  * while it is hidden takes its place among the layers each time it is
  * shown.
+ *
+ * A surface that can be shown in a dialog, or is one, names its
+ * `place`: while a dialog is shown, only the layers standing in the one
+ * on top are live. Left out, the layer stands on the page.
  */
-export function useLayerKeymapBindings(bindings: readonly KeymapBinding[], shown = true): void {
+export function useLayerKeymapBindings(bindings: readonly KeymapBinding[], shown = true, place?: LayerPlace): void {
   const latest = useRef(bindings);
   latest.current = bindings;
+  const latestPlace = useRef(place);
+  latestPlace.current = place;
   useEffect(() => {
     if (!shown) return;
-    return registerKeymapBindings(() => latest.current, LAYER_SCOPE);
+    return registerKeymapBindings(() => latest.current, {
+      kind: 'layer',
+      place: () => latestPlace.current?.() ?? null,
+    });
   }, [shown]);
 }

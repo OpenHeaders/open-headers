@@ -75,7 +75,7 @@ const PathParamHoverPopover: React.FC<PathParamHoverPopoverProps> = ({
   // keydown can run before React commits the keystroke's setDraft.
   const draftRef = useRef(value);
   const dirty = draft !== value;
-  const { saveLabel, handleSaveRef } = useSaveShortcut();
+  const { saveLabel, handleSaveRef } = useSaveShortcut(true, () => anchorEl);
 
   // What the send does with the row as the DRAFT stands, so the tag
   // answers the value being typed, not the one saved.

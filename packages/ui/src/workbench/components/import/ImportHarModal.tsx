@@ -334,7 +334,9 @@ const ImportHarModal: React.FC<ImportHarModalProps> = ({
     if (canImport) void handleImport();
   }, [canImport, handleImport]);
 
-  const saveLabel = useImportShortcut(open, canImport, confirmImport);
+  // Where the dialog's Save stands: an element the dialog draws.
+  const dialogPlace = useRef<HTMLSpanElement>(null);
+  const saveLabel = useImportShortcut(open, canImport, confirmImport, () => dialogPlace.current);
 
   const importTooltip =
     stage.kind !== 'parsed'
@@ -349,7 +351,7 @@ const ImportHarModal: React.FC<ImportHarModalProps> = ({
     <Modal
       open={open}
       title={
-        <span style={{ fontSize: 13, fontWeight: 700, letterSpacing: 0.5 }}>
+        <span ref={dialogPlace} style={{ fontSize: 13, fontWeight: 700, letterSpacing: 0.5 }}>
           {t('workbench.importExport.har.title')}
         </span>
       }

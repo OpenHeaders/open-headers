@@ -3,6 +3,7 @@
  */
 
 import {
+  bindingsBeneathDialog,
   bindingsInReach,
   type KeymapBinding,
   type KeymapSource,
@@ -21,6 +22,11 @@ function pageSource(...bindings: KeymapBinding[]): KeymapSource {
 
 function layerSource(...bindings: KeymapBinding[]): KeymapSource {
   return { scope: LAYER_SCOPE, read: () => bindings };
+}
+
+/** A layer that says where it stands: an element it is drawn in or hangs from. */
+function layerAt(place: Element | null, ...bindings: KeymapBinding[]): KeymapSource {
+  return { scope: { kind: 'layer', place: () => place }, read: () => bindings };
 }
 
 function fieldSource(element: Element | null, ...bindings: KeymapBinding[]): KeymapSource {
@@ -108,12 +114,56 @@ describe('the bindings a press reaches', () => {
     expect([...bindingsInReach(sources, at('#box'))]).toEqual([box, popover]);
   });
 
-  it('still hold the layers under a modal dialog, where the page is quiet', () => {
+  it('hold the layer that stands in the dialog on top, where the page is quiet', () => {
     showDialog();
     const page = binding();
     const dialog = binding();
+    const sources = [pageSource(page), layerAt(at('#dialog-box'), dialog)];
 
-    expect([...bindingsInReach([pageSource(page), layerSource(dialog)], at('#dialog-box'))]).toEqual([dialog]);
+    expect([...bindingsInReach(sources, at('#dialog-box'))]).toEqual([dialog]);
+  });
+
+  it('hold no layer that stands on the page under a modal dialog', () => {
+    showDialog();
+    const storageDocument = binding();
+    const popover = binding();
+    const sources = [layerSource(storageDocument), layerAt(at('#row'), popover)];
+
+    expect([...bindingsInReach(sources, at('#dialog-box'))]).toEqual([]);
+  });
+
+  it('hold a popover that hangs from an element of the dialog, though it is drawn beside it', () => {
+    showDialog();
+    document.body.insertAdjacentHTML('beforeend', '<div id="popover"><input id="popover-box" /></div>');
+    const popover = binding();
+    const ownSave = binding();
+    const sources = [layerAt(at('#dialog-box'), ownSave), layerAt(at('#dialog-box'), popover)];
+
+    expect([...bindingsInReach(sources, at('#popover-box'))]).toEqual([popover, ownSave]);
+  });
+
+  it('hold no layer whose place is not drawn yet', () => {
+    showDialog();
+
+    expect([...bindingsInReach([layerAt(null, binding())], at('#dialog-box'))]).toEqual([]);
+  });
+
+  it('hold the layers of the dialog on top alone, of two dialogs shown', () => {
+    showDialog();
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div id="confirm-root"><div role="dialog" aria-modal="true"><button id="confirm"></button></div></div>',
+    );
+    const beneath = binding();
+    const onTop = binding();
+    const sources = [layerAt(at('#dialog-box'), beneath), layerAt(at('#confirm'), onTop)];
+
+    expect([...bindingsInReach(sources, at('#confirm'))]).toEqual([onTop]);
+    expect([...bindingsInReach([layerAt(at('#dialog-box'), beneath)], at('#confirm'))]).toEqual([]);
+
+    // The confirm is closed: the dialog beneath is the one on top again.
+    (at('#confirm-root') as HTMLElement).style.display = 'none';
+    expect([...bindingsInReach(sources, at('#dialog-box'))]).toEqual([beneath]);
   });
 
   it('hold none of the page’s while a modal dialog is shown, wherever the focus is', () => {
@@ -151,5 +201,36 @@ describe('the bindings a press reaches', () => {
     const page = binding();
 
     expect([...bindingsInReach([pageSource(page), fieldSource(at('#box'), binding())], null)]).toEqual([page]);
+  });
+});
+
+describe('the bindings a shown dialog keeps a press from', () => {
+  it('are none while no dialog is shown', () => {
+    const sources = [pageSource(binding()), layerSource(binding())];
+
+    expect([...bindingsBeneathDialog(sources)]).toEqual([]);
+  });
+
+  it('are the layers beneath it, the one declared last first, then the page’s', () => {
+    showDialog();
+    const page = binding();
+    const storageDocument = binding();
+    const popover = binding();
+    const ownSave = binding();
+    const sources = [
+      layerSource(storageDocument),
+      pageSource(page),
+      layerAt(at('#row'), popover),
+      layerAt(at('#dialog-box'), ownSave),
+    ];
+
+    expect([...bindingsBeneathDialog(sources)]).toEqual([popover, storageDocument, page]);
+  });
+
+  it('are none again once the dialog is closed', () => {
+    showDialog();
+    (at('#dialog-root') as HTMLElement).style.display = 'none';
+
+    expect([...bindingsBeneathDialog([pageSource(binding()), layerSource(binding())])]).toEqual([]);
   });
 });

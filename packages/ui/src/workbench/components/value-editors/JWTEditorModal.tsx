@@ -18,7 +18,7 @@ import { CheckCircleOutlined, CloseCircleOutlined, CodeOutlined, CopyOutlined, F
 import type { JsonObject } from '@openheaders/core/types';
 import { Alert, App, Button, Input, Modal, Segmented, Space, Tag, Tooltip, Typography, theme } from 'antd';
 import type React from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useSaveKey } from '@openheaders/ui/shared/hooks/dom/useSaveKey';
 import CodeEditor from '../shared/CodeEditor';
@@ -260,8 +260,10 @@ const JWTEditorModal: React.FC<JWTEditorModalProps> = ({
   }, [saveDisabled, displayToken, onSave]);
 
   // The Save chord saves while the modal is open — the one the Save
-  // button's tooltip shows.
-  useSaveKey(handleSave, open);
+  // button's tooltip shows. It stands in the dialog: an element the
+  // dialog draws says where.
+  const dialogPlace = useRef<HTMLSpanElement>(null);
+  useSaveKey(handleSave, open, () => dialogPlace.current);
 
   const segmentColors = [token.colorError, token.colorSuccess, token.colorPrimary];
   const previewParts = displayToken.split('.');
@@ -302,7 +304,9 @@ const JWTEditorModal: React.FC<JWTEditorModalProps> = ({
     <Modal
       title={
         <Space>
-          <span>{readOnly ? t('shared.valueEditors.jwt.titleViewer') : t('shared.valueEditors.jwt.title')}</span>
+          <span ref={dialogPlace}>
+            {readOnly ? t('shared.valueEditors.jwt.titleViewer') : t('shared.valueEditors.jwt.title')}
+          </span>
           {isModified && <Tag color="orange">{t('shared.valueEditors.jwt.modified')}</Tag>}
         </Space>
       }

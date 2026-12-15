@@ -8,19 +8,22 @@
  *   - encoded mode accepts a pasted raw token and rejects garbage;
  *   - expiration status renders from the `exp` claim;
  *   - the hook wires the rail edit icon only for JWT values and
- *     restores a `Bearer ` prefix on save.
+ *     restores a `Bearer ` prefix on save;
+ *   - the Save chord saves the dialog and nothing beneath it, and
+ *     nothing at all under a dialog shown over it.
  *
  * The shared Monaco CodeEditor is mocked to a plain <textarea> — the
  * modal's contract is the JSON string in/out, not Monaco itself.
  */
 
 import { createHmac } from 'node:crypto';
+import { useSaveKey } from '@openheaders/ui/shared/hooks/dom/useSaveKey';
 import { TemplateInput } from '@openheaders/ui/workbench/components/template-input';
 import { decodeJWT, useValueEditAction } from '@openheaders/ui/workbench/components/value-editors';
 import JWTEditorModal from '@openheaders/ui/workbench/components/value-editors/JWTEditorModal';
 import '@openheaders/ui/workbench/settings/schema';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { App } from 'antd';
+import { App, Modal } from 'antd';
 import type React from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -142,6 +145,56 @@ describe('JWTEditorModal — decoded mode', () => {
     const expired = { ...PAYLOAD, exp: Math.floor(Date.now() / 1000) - 3600 };
     renderModal({ open: true, token: buildJWT(HEADER, expired), onSave: vi.fn(), onCancel: vi.fn() });
     expect(screen.getByText('Token expired')).not.toBeNull();
+  });
+});
+
+describe('JWTEditorModal — the Save chord', () => {
+  /** A document open on the page beneath the dialog, with a Save of its own. */
+  function DocumentBeneath({ onSave }: { onSave: () => void }): null {
+    useSaveKey(onSave);
+    return null;
+  }
+
+  const pressSave = (): boolean =>
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', code: 'KeyS', metaKey: true, cancelable: true }));
+
+  const editPayload = (): void => {
+    const payloadEditor = (screen.getAllByTestId('code-editor') as HTMLTextAreaElement[])[1];
+    fireEvent.change(payloadEditor, { target: { value: '{"sub":"other@openheaders.io"}' } });
+  };
+
+  it('saves the dialog’s token, and not the document beneath the dialog', () => {
+    const onSave = vi.fn();
+    const documentSave = vi.fn();
+    render(
+      <App>
+        <DocumentBeneath onSave={documentSave} />
+        <JWTEditorModal open token={buildJWT(HEADER, PAYLOAD)} onSave={onSave} onCancel={vi.fn()} />
+      </App>,
+    );
+    editPayload();
+
+    expect(pressSave()).toBe(false);
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(decodeJWT(onSave.mock.calls[0][0]).payload).toEqual({ sub: 'other@openheaders.io' });
+    expect(documentSave).not.toHaveBeenCalled();
+  });
+
+  it('saves nothing under a dialog shown over it, and takes the press', () => {
+    const onSave = vi.fn();
+    const documentSave = vi.fn();
+    render(
+      <App>
+        <DocumentBeneath onSave={documentSave} />
+        <JWTEditorModal open token={buildJWT(HEADER, PAYLOAD)} onSave={onSave} onCancel={vi.fn()} />
+        <Modal open title="Discard the changes?" />
+      </App>,
+    );
+    editPayload();
+
+    expect(pressSave()).toBe(false);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(documentSave).not.toHaveBeenCalled();
   });
 });
 

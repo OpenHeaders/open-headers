@@ -187,10 +187,11 @@ const VariableHoverPopover: React.FC<VariableHoverPopoverProps> = ({
   // textarea regardless of focus. The shared claim stack makes this
   // popover — the most recently mounted layer — the chord's sole
   // owner, so the surface beneath (workspace editor tab or a rule
-  // quick-editor popover) never saves on the same keystroke. Escape
-  // dismissal is handled by the host's `useDismiss`; we don't
-  // duplicate it here.
-  const { saveLabel, handleSaveRef } = useSaveShortcut();
+  // quick-editor popover) never saves on the same keystroke. It
+  // stands where its token is: opened on a token in a dialog, it
+  // answers over that dialog. Escape dismissal is handled by the
+  // host's `useDismiss`; we don't duplicate it here.
+  const { saveLabel, handleSaveRef } = useSaveShortcut(true, () => anchorEl);
 
   const editable = candidate
     ? isCandidateEditable(candidate) && candidatePlaceHeld(candidate, offers, collections)

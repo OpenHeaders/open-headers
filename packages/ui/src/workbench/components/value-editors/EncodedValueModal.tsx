@@ -15,7 +15,7 @@ import { CopyOutlined } from '@ant-design/icons';
 import { type PairGridType, validateJSON } from '@openheaders/ui/shared/value-detection';
 import { App, Button, Modal, Typography, theme } from 'antd';
 import type React from 'react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useSaveKey } from '@openheaders/ui/shared/hooks/dom/useSaveKey';
 import CodeEditor from '../shared/CodeEditor';
@@ -86,7 +86,9 @@ const EncodedValueModal: React.FC<EncodedValueModalProps> = ({
     onSave?.(text);
   }, [saveDisabled, text, onSave]);
 
-  useSaveKey(handleSave, open);
+  // The Save stands in the dialog: an element the dialog draws says where.
+  const dialogPlace = useRef<HTMLDivElement>(null);
+  useSaveKey(handleSave, open, () => dialogPlace.current);
 
   const copyEncoded = useCallback(async () => {
     if (encoded === null) return;
@@ -114,7 +116,7 @@ const EncodedValueModal: React.FC<EncodedValueModalProps> = ({
       centered
       destroyOnHidden
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div ref={dialogPlace} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div>
           <Text strong style={{ fontSize: 12, display: 'inline-block', marginBottom: 4 }}>
             {t('shared.valueEditors.decoded')}

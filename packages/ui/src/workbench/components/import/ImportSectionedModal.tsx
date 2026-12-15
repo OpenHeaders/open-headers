@@ -43,7 +43,7 @@ import { trackProductTelemetryEvent } from '@openheaders/ui/shared/product-telem
 import { Alert, App as AntApp, Button, Divider, Input, Modal, Radio, Space, Tag, Tooltip, Typography, theme } from 'antd';
 import type { MessageKey } from '@openheaders/i18n';
 import type React from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import { specTextLabel } from '../specs/spec-said-version';
 import ImportReportPanel from './ImportReportPanel';
@@ -596,7 +596,9 @@ const ImportSectionedModal: React.FC<ImportSectionedModalProps> = ({
     if (canImport) void handleImport();
   }, [canImport, handleImport]);
 
-  const saveLabel = useImportShortcut(open, canImport, confirmImport);
+  // Where the dialog's Save stands: an element the dialog draws.
+  const dialogPlace = useRef<HTMLSpanElement>(null);
+  const saveLabel = useImportShortcut(open, canImport, confirmImport, () => dialogPlace.current);
 
   const labels = SOURCE_LABELS[sourceKind];
   const importTooltip =
@@ -611,7 +613,11 @@ const ImportSectionedModal: React.FC<ImportSectionedModalProps> = ({
   return (
     <Modal
       open={open}
-      title={<span style={{ fontSize: 13, fontWeight: 700, letterSpacing: 0.5 }}>{t(labels.title)}</span>}
+      title={
+        <span ref={dialogPlace} style={{ fontSize: 13, fontWeight: 700, letterSpacing: 0.5 }}>
+          {t(labels.title)}
+        </span>
+      }
       onCancel={onCancel}
       footer={
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

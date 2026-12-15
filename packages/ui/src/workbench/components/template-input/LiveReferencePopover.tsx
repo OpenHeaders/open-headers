@@ -93,7 +93,7 @@ const LiveReferencePopover: React.FC<LiveReferencePopoverProps> = ({
     liveCreateWorkflow: mayCreateWorkflow,
   } = useVariableOffers();
   const { position, popoverRef, measured } = usePopoverPlacement(anchorEl, POPOVER_WIDTH);
-  const { saveLabel, handleSaveRef } = useSaveShortcut();
+  const { saveLabel, handleSaveRef } = useSaveShortcut(true, () => anchorEl);
 
   const variable = state.kind === 'no-variable' ? null : state.variable;
   const workflow = state.kind === 'no-variable' ? null : state.workflow;
