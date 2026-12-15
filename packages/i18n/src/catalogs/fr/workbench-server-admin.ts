@@ -294,10 +294,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.kind.daemon': 'Serveur',
   'workbench.serverAdmin.devices.kind.agent': 'Agent',
   'workbench.serverAdmin.devices.runsOn': '{what} sur {os}',
-  'workbench.serverAdmin.devices.signedInOn': 'connecté le {date}',
-  'workbench.serverAdmin.devices.expiresOn': 'expire le {date}',
-  'workbench.serverAdmin.devices.cardLabel': 'Libellé',
-  'workbench.serverAdmin.devices.cardId': 'ID',
+  'workbench.serverAdmin.devices.factLabel': 'Libellé',
+  'workbench.serverAdmin.devices.factId': 'ID',
   'workbench.serverAdmin.devices.empty':
     'Aucun appareil pour le moment. Générez un jeton et collez-le dans un appareil, ou appairez un appareil et faites-lui saisir le code.',
   'workbench.serverAdmin.devices.noMatch': 'Aucun appareil ni session ne correspond.',
@@ -305,4 +303,15 @@ export const workbenchServerAdmin = {
     "Le jeton est affiché une seule fois, pour que vous le copiiez et le colliez dans l'appareil.",
   'workbench.serverAdmin.devices.revokeSessionBody':
     "L'utilisateur est déconnecté immédiatement. Il se reconnecte pour revenir.",
+  'workbench.serverAdmin.devices.openClient': 'Client',
+  'workbench.serverAdmin.devices.openToken': 'Jeton',
+  'workbench.serverAdmin.devices.openSession': 'Session',
+  'workbench.serverAdmin.devices.factKind': 'Type',
+  'workbench.serverAdmin.devices.factBrowser': 'Navigateur',
+  'workbench.serverAdmin.devices.factSystem': "Système d'exploitation",
+  'workbench.serverAdmin.devices.factMachine': "Nom de l'ordinateur",
+  'workbench.serverAdmin.devices.factAdded': 'Ajouté',
+  'workbench.serverAdmin.devices.factSignedIn': 'Connexion',
+  'workbench.serverAdmin.devices.factExpires': 'Expire',
+  'workbench.serverAdmin.devices.nothingSaid': "Son client n'a pas dit ce qu'il est.",
 } as const satisfies Catalog;

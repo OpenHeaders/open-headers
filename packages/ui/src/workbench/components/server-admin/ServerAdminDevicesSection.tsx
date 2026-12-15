@@ -7,7 +7,7 @@
  * row — the search where an editor's main field stands, Generate token
  * and Pair a device where its main action stands — over a scrolling
  * column that holds the four counts and a bordered list for each of the
- * two kinds. It composes the pieces under `devices/` over the page's
+ * two kinds, whose row opens in place. It composes the pieces under `devices/` over the page's
  * model (`use-devices-model`). Nothing here waits for a Save: a token is
  * made, rotated or revoked at once, each behind a dialog or a confirm of
  * its own, so the header carries no shell wiring. Rendering is
@@ -42,6 +42,7 @@ const ServerAdminDevicesSection: React.FC = () => {
   const { entries, writes, bindableUsers, loadBindableUsers, refresh } = useDevicesModel();
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState<DevicesShown>('everything');
+  const [openId, setOpenId] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [pairing, setPairing] = useState(false);
 
@@ -50,6 +51,8 @@ const ServerAdminDevicesSection: React.FC = () => {
   const devices = listed.filter((entry) => entry.group === 'device');
   const sessions = listed.filter((entry) => entry.group === 'session');
   const tableProps = {
+    openId,
+    onToggle: (id: string) => setOpenId((open) => (open === id ? null : id)),
     rotatingId: writes.rotatingId,
     onRotate: (entry: DeviceEntry) => void writes.rotate(entry.row),
     onRevoke: (entry: DeviceEntry) => void writes.revoke(entry.id, entry.group),

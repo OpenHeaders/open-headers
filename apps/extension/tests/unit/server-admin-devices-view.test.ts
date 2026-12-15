@@ -1,9 +1,10 @@
 /**
  * The Paired devices page read with no page: how a ledger row becomes a
  * line (its list, its state, its user), which lines are listed and
- * counted, and what a line says from the facts its client said — its
- * name, the line under it as whole parts, and what the hover card adds.
- * A line whose client said less says less; nothing is guessed.
+ * counted, what a line says from the facts its client said — its name
+ * and what it runs on, as whole parts — and what the open line lists, a
+ * term a fact. A line whose client said less says less; nothing is
+ * guessed.
  */
 
 import { getTranslator, loadCatalog } from '@openheaders/i18n';
@@ -12,17 +13,17 @@ import {
   entriesOf,
   isEnded,
 } from '@openheaders/ui/workbench/components/server-admin/devices/device-entry';
+import { deviceLine, isPersonLine } from '@openheaders/ui/workbench/components/server-admin/devices/device-line';
 import {
-  deviceCardFacts,
-  deviceLine,
-  isPersonLine,
-} from '@openheaders/ui/workbench/components/server-admin/devices/device-line';
+  type DeviceFact,
+  deviceOpenFacts,
+} from '@openheaders/ui/workbench/components/server-admin/devices/device-open-facts';
 import {
   compareLastUsed,
   countEntries,
   listEntries,
 } from '@openheaders/ui/workbench/components/server-admin/devices/devices-view';
-import { formatDay } from '@openheaders/ui/workbench/components/server-admin/section-chrome';
+import { formatDayTime } from '@openheaders/ui/workbench/components/server-admin/section-chrome';
 import type { TokenRow } from '@openheaders/ui/workbench/settings/components/backend-tokens/use-token-ledger';
 import { describe, expect, it } from 'vitest';
 import { makeTokenRow } from '../helpers/token-row';
@@ -143,7 +144,12 @@ function ids(entries: readonly DeviceEntry[]): string[] {
   return entries.map((listed) => listed.id);
 }
 
-const day = (ms: number): string => formatDay('en', ms);
+const moment = (ms: number): string => formatDayTime('en', ms);
+
+/** An open line's facts as a spec reads them: the term and the value, in order. */
+function said(facts: readonly DeviceFact[]): string[] {
+  return facts.map((fact) => `${fact.term}: ${fact.value}`);
+}
 
 describe('a ledger row as a line', () => {
   it('stands a sign-in under sessions and everything else under devices', () => {
@@ -232,86 +238,95 @@ describe('which lines are listed and counted', () => {
 });
 
 describe('what a line says from its facts', () => {
-  it('names a device by its label and says what it runs on, then when it was added', () => {
-    expect(deviceLine(entry('tok-laptop'), t, 'en')).toEqual({
+  it('names a device by its label and says what it runs on: its kind, its operating system, the machine', () => {
+    expect(deviceLine(entry('tok-laptop'), t)).toEqual({
       name: "Jane's MacBook",
-      parts: ['Desktop app', 'macOS', 'Janes-MacBook-Pro.local', `added ${day(LAPTOP.createdAt)}`],
+      parts: ['Desktop app', 'macOS', 'Janes-MacBook-Pro.local'],
     });
-    expect(deviceLine(entry('tok-build'), t, 'en').parts).toEqual([
-      'Command line',
-      'Ubuntu',
-      `added ${day(BUILD_BOX.createdAt)}`,
-    ]);
+    expect(deviceLine(entry('tok-build'), t).parts).toEqual(['Command line', 'Ubuntu']);
   });
 
   it("says a browser page's browser with its operating system, and an agent's own name and version", () => {
-    expect(deviceLine(entry('tok-nm'), t, 'en')).toEqual({
+    expect(deviceLine(entry('tok-nm'), t)).toEqual({
       name: 'NM: Chrome · ab12',
-      parts: ['Browser extension', 'Chrome on macOS', `added ${day(SAME_MACHINE.createdAt)}`],
+      parts: ['Browser extension', 'Chrome on macOS'],
     });
-    expect(deviceLine(entry('tok-agent'), t, 'en').parts).toEqual([
-      'Agent',
-      'nightly-runner 1.4.0',
-      `added ${day(AGENT.createdAt)}`,
-    ]);
+    expect(deviceLine(entry('tok-agent'), t).parts).toEqual(['Agent', 'nightly-runner 1.4.0']);
   });
 
-  it('says less where less was said, and only when it was added where nothing was', () => {
-    expect(deviceLine(entry('tok-older'), t, 'en').parts).toEqual(['Desktop app', `added ${day(OLDER_APP.createdAt)}`]);
-    // The line starts with its day, so the day's word starts the line.
-    expect(deviceLine(entry('tok-never'), t, 'en')).toEqual({
-      name: null,
-      parts: [`Added ${day(NEVER_USED.createdAt)}`],
-    });
+  it('says less where less was said, and the name alone where nothing was', () => {
+    expect(deviceLine(entry('tok-older'), t).parts).toEqual(['Desktop app']);
+    expect(deviceLine(entry('tok-never'), t)).toEqual({ name: null, parts: [] });
   });
 
-  it('names a sign-in by its user and says the client in one phrase, then when it was made and when it ends', () => {
+  it('names a sign-in by its user and says the client in one phrase, never when it was made', () => {
     expect(isPersonLine(entry('ses-jane'))).toBe(true);
-    expect(deviceLine(entry('ses-jane'), t, 'en')).toEqual({
-      name: 'Jane Doe',
-      parts: ['Firefox on Windows', `signed in ${day(JANE_TAB.createdAt)}`, `expires ${day(NOW + 28 * DAY)}`],
-    });
-    expect(deviceLine(entry('ses-richard'), t, 'en').parts).toEqual([
-      'Desktop app on Windows',
-      'Richards-PC',
-      `signed in ${day(RICHARD_APP.createdAt)}`,
-      `expires ${day(NOW - 10 * DAY)}`,
-    ]);
+    expect(deviceLine(entry('ses-jane'), t)).toEqual({ name: 'Jane Doe', parts: ['Firefox on Windows'] });
+    expect(deviceLine(entry('ses-richard'), t).parts).toEqual(['Desktop app on Windows', 'Richards-PC']);
   });
 
   it('names a sign-in bound to no user by its label, as a device is', () => {
     expect(isPersonLine(entry('ses-nobody'))).toBe(false);
-    expect(deviceLine(entry('ses-nobody'), t, 'en')).toEqual({
-      name: 'sso:john.doe@openheaders.io',
-      parts: [`Signed in ${day(NOBODY.createdAt)}`, `expires ${day(NOW + 29 * DAY)}`],
-    });
+    expect(deviceLine(entry('ses-nobody'), t)).toEqual({ name: 'sso:john.doe@openheaders.io', parts: [] });
   });
 
   it('says the line in the reader’s language', async () => {
     await loadCatalog('de');
-    const german = getTranslator('de');
-    expect(deviceLine(entry('tok-nm'), german, 'de').parts.slice(0, 2)).toEqual([
+    expect(deviceLine(entry('tok-nm'), getTranslator('de')).parts).toEqual([
       'Browser-Erweiterung',
       'Chrome unter macOS',
     ]);
   });
 });
 
-describe('what the hover card adds', () => {
-  it("adds the client's version where it said one, and the token's whole ID always", () => {
-    expect(deviceCardFacts(entry('tok-laptop'), t)).toEqual([
-      { term: 'Version', value: '2026.11.3' },
-      { term: 'ID', value: 'tok-laptop' },
+describe('what an open line lists', () => {
+  it('lists what the client said of itself, a term a fact, and only what it said', () => {
+    expect(said(deviceOpenFacts(entry('tok-laptop'), t, 'en').client)).toEqual([
+      'Kind: Desktop app',
+      'Version: 2026.11.3',
+      'Operating system: macOS',
+      'Machine name: Janes-MacBook-Pro.local',
     ]);
-    expect(deviceCardFacts(entry('tok-never'), t)).toEqual([{ term: 'ID', value: 'tok-never' }]);
+    expect(said(deviceOpenFacts(entry('tok-nm'), t, 'en').client)).toEqual([
+      'Kind: Browser extension',
+      'Version: 2026.11.3',
+      'Browser: Chrome',
+      'Operating system: macOS',
+    ]);
+    expect(said(deviceOpenFacts(entry('tok-agent'), t, 'en').client)).toEqual([
+      'Kind: Agent',
+      'Name: nightly-runner',
+      'Version: 1.4.0',
+    ]);
+    expect(said(deviceOpenFacts(entry('tok-older'), t, 'en').client)).toEqual(['Kind: Desktop app']);
+    expect(deviceOpenFacts(entry('tok-never'), t, 'en').client).toEqual([]);
   });
 
-  it("adds a sign-in's label where the line is named by its user, and not where the label is the name", () => {
-    expect(deviceCardFacts(entry('ses-jane'), t)).toEqual([
-      { term: 'Label', value: 'password:jane.doe@openheaders.io' },
-      { term: 'Version', value: '2026.11.3' },
-      { term: 'ID', value: 'ses-jane' },
+  it("lists a device's label, when it was added and its whole ID; the day it was revoked where it was", () => {
+    expect(said(deviceOpenFacts(entry('tok-laptop'), t, 'en').token)).toEqual([
+      "Label: Jane's MacBook",
+      `Added: ${moment(LAPTOP.createdAt)}`,
+      'ID: tok-laptop',
     ]);
-    expect(deviceCardFacts(entry('ses-nobody'), t)).toEqual([{ term: 'ID', value: 'ses-nobody' }]);
+    expect(said(deviceOpenFacts(entry('tok-never'), t, 'en').token)).toEqual([
+      `Added: ${moment(NEVER_USED.createdAt)}`,
+      'ID: tok-never',
+    ]);
+    expect(said(deviceOpenFacts(entry('tok-revoked'), t, 'en').token)).toEqual([
+      'Label: Old laptop',
+      `Added: ${moment(REVOKED.createdAt)}`,
+      `Revoked: ${moment(NOW - 10 * DAY)}`,
+      'ID: tok-revoked',
+    ]);
+  });
+
+  it("lists a sign-in's label, when it was made and when it ends, a past end included", () => {
+    expect(said(deviceOpenFacts(entry('ses-jane'), t, 'en').token)).toEqual([
+      'Label: password:jane.doe@openheaders.io',
+      `Signed in: ${moment(JANE_TAB.createdAt)}`,
+      `Expires: ${moment(NOW + 28 * DAY)}`,
+      'ID: ses-jane',
+    ]);
+    expect(said(deviceOpenFacts(entry('ses-richard'), t, 'en').token)).toContain(`Expires: ${moment(NOW - 10 * DAY)}`);
   });
 });

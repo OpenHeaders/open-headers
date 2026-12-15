@@ -295,10 +295,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.kind.daemon': 'Server',
   'workbench.serverAdmin.devices.kind.agent': 'Agent',
   'workbench.serverAdmin.devices.runsOn': '{what} unter {os}',
-  'workbench.serverAdmin.devices.signedInOn': 'angemeldet am {date}',
-  'workbench.serverAdmin.devices.expiresOn': 'läuft ab am {date}',
-  'workbench.serverAdmin.devices.cardLabel': 'Beschriftung',
-  'workbench.serverAdmin.devices.cardId': 'ID',
+  'workbench.serverAdmin.devices.factLabel': 'Beschriftung',
+  'workbench.serverAdmin.devices.factId': 'ID',
   'workbench.serverAdmin.devices.empty':
     'Noch keine Geräte. Erzeuge einen Token und füge ihn auf einem Gerät ein, oder kopple ein Gerät und lass es den Code eingeben.',
   'workbench.serverAdmin.devices.noMatch': 'Kein Gerät und keine Sitzung passt.',
@@ -306,4 +304,15 @@ export const workbenchServerAdmin = {
     'Der Token wird einmal angezeigt, damit du ihn kopieren und auf dem Gerät einfügen kannst.',
   'workbench.serverAdmin.devices.revokeSessionBody':
     'Der Benutzer wird sofort abgemeldet und getrennt. Er meldet sich erneut an, um zurückzukommen.',
+  'workbench.serverAdmin.devices.openClient': 'Client',
+  'workbench.serverAdmin.devices.openToken': 'Token',
+  'workbench.serverAdmin.devices.openSession': 'Sitzung',
+  'workbench.serverAdmin.devices.factKind': 'Art',
+  'workbench.serverAdmin.devices.factBrowser': 'Browser',
+  'workbench.serverAdmin.devices.factSystem': 'Betriebssystem',
+  'workbench.serverAdmin.devices.factMachine': 'Gerätename',
+  'workbench.serverAdmin.devices.factAdded': 'Hinzugefügt',
+  'workbench.serverAdmin.devices.factSignedIn': 'Angemeldet',
+  'workbench.serverAdmin.devices.factExpires': 'Läuft ab',
+  'workbench.serverAdmin.devices.nothingSaid': 'Sein Client hat nicht gesagt, was er ist.',
 } as const satisfies Catalog;

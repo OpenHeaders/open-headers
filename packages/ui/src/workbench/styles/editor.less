@@ -420,6 +420,31 @@
   opacity: 1;
 }
 
+/* ── Administration: the Paired devices lists ────────────────────────
+ * A line's Rotate and Revoke show on row hover, focus, or the open
+ * row (the same reveal idiom), and stay while one of their confirms
+ * is asking or a rotation is being made. The row's hover is the
+ * sidebar rows' grey, painted here at once: the table's own is set by
+ * script a cell at a time and faded in, which reads as a lag. */
+.ant-table-wrapper .ant-table-tbody > tr.oh-device-row > td {
+  transition: none;
+}
+
+.ant-table-wrapper .ant-table-tbody > tr.oh-device-row:hover > td {
+  background: rgba(128, 128, 128, 0.08);
+}
+
+.oh-device-row .oh-device-row-actions {
+  opacity: 0;
+}
+
+.oh-device-row:hover .oh-device-row-actions,
+.oh-device-row:focus-within .oh-device-row-actions,
+.oh-device-row[aria-expanded='true'] .oh-device-row-actions,
+.oh-device-row .oh-device-row-actions[data-held='true'] {
+  opacity: 1;
+}
+
 /* The empty pool's type cards — the fills live here, not inline, so
  * hover and focus out-rank them: the border and icon take the primary
  * colour, the face lifts a shade. The glyph sits in the label's grey at

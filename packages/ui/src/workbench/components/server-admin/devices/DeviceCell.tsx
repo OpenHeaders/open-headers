@@ -1,26 +1,24 @@
 /**
  * Who or what a line is: its mark, its name, and one quiet line under it
  * that leads with the brand mark of what it runs on. The line is whole
- * parts — one that does not fit is left out, never cut mid-word — and
- * the card over the name says them all, with the token's ID.
+ * parts — one that does not fit is left out, never cut mid-word. A line
+ * whose client said nothing is its name alone.
  */
 
-import { Tooltip, theme } from 'antd';
+import { theme } from 'antd';
 import type React from 'react';
-import { useLocale } from '@openheaders/ui/context/LocaleContext';
-import DeviceHoverCard from './DeviceHoverCard';
+import { useT } from '@openheaders/ui/context/LocaleContext';
 import DeviceMark from './DeviceMark';
 import type { DeviceEntry } from './device-entry';
-import { deviceCardFacts, deviceLine } from './device-line';
+import { deviceLine } from './device-line';
 import { brandMark } from './device-marks';
 
 const ONE_LINE: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
-const CARD_LOOK = { root: { maxWidth: 380 } };
 
 const DeviceCell: React.FC<{ entry: DeviceEntry }> = ({ entry }) => {
   const { token } = theme.useToken();
-  const { t, locale } = useLocale();
-  const line = deviceLine(entry, t, locale);
+  const t = useT();
+  const line = deviceLine(entry, t);
   const Brand = brandMark(entry.client);
   return (
     <div
@@ -33,19 +31,15 @@ const DeviceCell: React.FC<{ entry: DeviceEntry }> = ({ entry }) => {
       }}
     >
       <DeviceMark entry={entry} />
-      <Tooltip
-        title={<DeviceHoverCard parts={line.parts} facts={deviceCardFacts(entry, t)} />}
-        placement="bottomLeft"
-        mouseEnterDelay={0.3}
-        styles={CARD_LOOK}
-      >
-        <div style={{ minWidth: 0, flex: 1 }} data-testid={`server-admin-device-said-${entry.id}`}>
-          <div
-            style={{ ...ONE_LINE, fontWeight: 500, color: line.name === null ? token.colorTextTertiary : token.colorText }}
-          >
-            {line.name ?? t('workbench.serverAdmin.devices.noLabel')}
-          </div>
-          {/* One line of whole parts: a part that does not fit wraps under the line and is not seen. */}
+      {/* A name with no line under it keeps the room of one, so every row is as tall. */}
+      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', minWidth: 0, flex: 1, minHeight: 42 }}>
+        <div
+          style={{ ...ONE_LINE, fontWeight: 500, color: line.name === null ? token.colorTextTertiary : token.colorText }}
+        >
+          {line.name ?? t('workbench.serverAdmin.devices.noLabel')}
+        </div>
+        {line.parts.length > 0 && (
+          // One line of whole parts: a part that does not fit wraps under the line and is not seen.
           <div
             style={{
               display: 'flex',
@@ -71,8 +65,8 @@ const DeviceCell: React.FC<{ entry: DeviceEntry }> = ({ entry }) => {
               </span>
             ))}
           </div>
-        </div>
-      </Tooltip>
+        )}
+      </div>
     </div>
   );
 };

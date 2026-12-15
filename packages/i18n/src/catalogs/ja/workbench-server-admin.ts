@@ -279,10 +279,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.kind.daemon': 'サーバー',
   'workbench.serverAdmin.devices.kind.agent': 'エージェント',
   'workbench.serverAdmin.devices.runsOn': '{os} の {what}',
-  'workbench.serverAdmin.devices.signedInOn': '{date} にサインイン',
-  'workbench.serverAdmin.devices.expiresOn': '{date} に期限切れ',
-  'workbench.serverAdmin.devices.cardLabel': 'ラベル',
-  'workbench.serverAdmin.devices.cardId': 'ID',
+  'workbench.serverAdmin.devices.factLabel': 'ラベル',
+  'workbench.serverAdmin.devices.factId': 'ID',
   'workbench.serverAdmin.devices.empty':
     'デバイスはまだありません。token を生成してデバイスに貼り付けるか、デバイスをペアリングしてコードを入力させてください。',
   'workbench.serverAdmin.devices.noMatch': '一致するデバイスやセッションはありません。',
@@ -290,4 +288,15 @@ export const workbenchServerAdmin = {
     'token は一度だけ表示されます。コピーしてデバイスに貼り付けてください。',
   'workbench.serverAdmin.devices.revokeSessionBody':
     'ユーザーは直ちにサインアウトされ、切断されます。戻るには再度サインインします。',
+  'workbench.serverAdmin.devices.openClient': 'クライアント',
+  'workbench.serverAdmin.devices.openToken': 'token',
+  'workbench.serverAdmin.devices.openSession': 'セッション',
+  'workbench.serverAdmin.devices.factKind': '種類',
+  'workbench.serverAdmin.devices.factBrowser': 'ブラウザー',
+  'workbench.serverAdmin.devices.factSystem': 'オペレーティングシステム',
+  'workbench.serverAdmin.devices.factMachine': 'マシン名',
+  'workbench.serverAdmin.devices.factAdded': '追加日時',
+  'workbench.serverAdmin.devices.factSignedIn': 'サインイン日時',
+  'workbench.serverAdmin.devices.factExpires': '有効期限',
+  'workbench.serverAdmin.devices.nothingSaid': 'クライアントは自身について何も伝えていません。',
 } as const satisfies Catalog;

@@ -1,8 +1,9 @@
 /**
  * One of the page's two lists as a table, a line a token: who or what
  * it is, the user a device is bound to, whether it is connected, when it
- * was last used, and what can be done to it. The columns keep their
- * widths so the two lists stand in line.
+ * was last used, and what can be done to it. A press anywhere on a row
+ * opens that line under it, and a press again closes it, as a Users row
+ * does. The columns keep their widths so the two lists stand in line.
  */
 
 import { ConfigProvider, Table } from 'antd';
@@ -14,6 +15,7 @@ import DeviceCell from './DeviceCell';
 import DeviceLastUsed from './DeviceLastUsed';
 import DeviceStatus from './DeviceStatus';
 import DeviceUser from './DeviceUser';
+import OpenDevice from './OpenDevice';
 import type { DeviceEntry, DeviceGroup } from './device-entry';
 import { compareLastUsed } from './devices-view';
 
@@ -24,19 +26,35 @@ const TABLE_LOOK = {
   components: { Table: { headerBg: 'transparent', headerSplitColor: 'transparent' } },
 };
 
-function rowProps(entry: DeviceEntry): RowProps {
-  return { 'data-testid': `server-admin-device-row-${entry.id}` };
-}
-
 const DevicesTable: React.FC<{
   group: DeviceGroup;
   entries: readonly DeviceEntry[];
+  /** The line that is open, if one is: one at a time on the whole page. */
+  openId: string | null;
+  onToggle: (id: string) => void;
   /** The token a rotation is being made for, if one is. */
   rotatingId: string | null;
   onRotate: (entry: DeviceEntry) => void;
   onRevoke: (entry: DeviceEntry) => void;
-}> = ({ group, entries, rotatingId, onRotate, onRevoke }) => {
+}> = ({ group, entries, openId, onToggle, rotatingId, onRotate, onRevoke }) => {
   const t = useT();
+
+  function rowProps(entry: DeviceEntry): RowProps {
+    return {
+      className: 'oh-device-row',
+      tabIndex: 0,
+      'aria-expanded': entry.id === openId,
+      style: { cursor: 'pointer' },
+      onClick: () => onToggle(entry.id),
+      onKeyDown: (event) => {
+        if (event.target !== event.currentTarget) return;
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        onToggle(entry.id);
+      },
+      'data-testid': `server-admin-device-row-${entry.id}`,
+    };
+  }
   const heading = (text: string): React.ReactNode => <span style={{ fontWeight: 500 }}>{text}</span>;
   const user = heading(t('workbench.serverAdmin.users.columnUser'));
 
@@ -82,10 +100,16 @@ const DevicesTable: React.FC<{
         size="middle"
         rowKey="id"
         tableLayout="fixed"
+        rowHoverable={false}
         pagination={false}
         dataSource={[...entries]}
         columns={columns}
         onRow={rowProps}
+        expandable={{
+          showExpandColumn: false,
+          expandedRowKeys: openId !== null && entries.some((entry) => entry.id === openId) ? [openId] : [],
+          expandedRowRender: (entry) => <OpenDevice entry={entry} />,
+        }}
       />
     </ConfigProvider>
   );

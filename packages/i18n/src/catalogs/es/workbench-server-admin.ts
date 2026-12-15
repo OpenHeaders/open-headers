@@ -293,10 +293,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.kind.daemon': 'Servidor',
   'workbench.serverAdmin.devices.kind.agent': 'Agente',
   'workbench.serverAdmin.devices.runsOn': '{what} en {os}',
-  'workbench.serverAdmin.devices.signedInOn': 'sesión iniciada el {date}',
-  'workbench.serverAdmin.devices.expiresOn': 'caduca el {date}',
-  'workbench.serverAdmin.devices.cardLabel': 'Etiqueta',
-  'workbench.serverAdmin.devices.cardId': 'ID',
+  'workbench.serverAdmin.devices.factLabel': 'Etiqueta',
+  'workbench.serverAdmin.devices.factId': 'ID',
   'workbench.serverAdmin.devices.empty':
     'Aún no hay dispositivos. Genera un token y pégalo en un dispositivo, o empareja un dispositivo y haz que introduzca el código.',
   'workbench.serverAdmin.devices.noMatch': 'Ningún dispositivo ni sesión coincide.',
@@ -304,4 +302,15 @@ export const workbenchServerAdmin = {
     'El token se muestra una sola vez, para que lo copies y lo pegues en el dispositivo.',
   'workbench.serverAdmin.devices.revokeSessionBody':
     'El usuario cierra sesión y se desconecta de inmediato. Vuelve a iniciar sesión para regresar.',
+  'workbench.serverAdmin.devices.openClient': 'Cliente',
+  'workbench.serverAdmin.devices.openToken': 'Token',
+  'workbench.serverAdmin.devices.openSession': 'Sesión',
+  'workbench.serverAdmin.devices.factKind': 'Tipo',
+  'workbench.serverAdmin.devices.factBrowser': 'Navegador',
+  'workbench.serverAdmin.devices.factSystem': 'Sistema operativo',
+  'workbench.serverAdmin.devices.factMachine': 'Nombre del equipo',
+  'workbench.serverAdmin.devices.factAdded': 'Añadido',
+  'workbench.serverAdmin.devices.factSignedIn': 'Sesión iniciada',
+  'workbench.serverAdmin.devices.factExpires': 'Caduca',
+  'workbench.serverAdmin.devices.nothingSaid': 'Su cliente no ha dicho qué es.',
 } as const satisfies Catalog;

@@ -2,10 +2,12 @@
  * The Paired devices page: the head counts the devices that may still
  * connect, four counts narrow the two lists and a search narrows them
  * further, each list is a bordered box of lines newest first, and a
- * line says its state in the Status column. Generate token is a dialog
- * whose made secret is shown once; Rotate and Revoke each ask first, a
- * sign-in by its own words. The card over a name holds the token's ID
- * and the client's version. Nothing waits for a Save.
+ * line says its state in the Status column. A press on a line opens it
+ * under its row, one at a time, with what its client said and what the
+ * ledger keeps of its token. Generate token is a dialog whose made secret
+ * is shown once; Rotate and Revoke each ask first, a sign-in by its own
+ * words, and a press on them is not a press on the row. Nothing waits
+ * for a Save.
  */
 
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
@@ -148,6 +150,16 @@ function stateOf(id: string): string | null {
   return screen.getByTestId(`server-admin-device-state-${id}`).getAttribute('data-state');
 }
 
+/** Whether a line's open part shows: the table keeps a closed one mounted, and hides its row. */
+function isOpen(id: string): boolean {
+  const part = screen.queryByTestId(`server-admin-device-open-${id}`);
+  return part !== null && part.closest('tr')?.style.display !== 'none';
+}
+
+function fact(id: string, of: string): string | null {
+  return screen.getByTestId(`server-admin-device-fact-${of}-${id}`).textContent;
+}
+
 function count(of: string): HTMLElement {
   return screen.getByTestId(`server-admin-devices-count-${of}`);
 }
@@ -248,6 +260,8 @@ describe('the Paired devices page — what it lists', () => {
     expect(laptop.getByText("Jane's MacBook")).toBeTruthy();
     expect(laptop.getByText('Desktop app')).toBeTruthy();
     expect(laptop.getByText('Janes-MacBook-Pro.local')).toBeTruthy();
+    // When it was added is the open line's to say.
+    expect(laptop.queryByText(/added/i)).toBeNull();
     // The bound user stands in the User column.
     expect(laptop.getByText('Jane Doe')).toBeTruthy();
     expect(row('tok-plain').getByText('No label')).toBeTruthy();
@@ -257,7 +271,8 @@ describe('the Paired devices page — what it lists', () => {
     const jane = row('ses-jane');
     expect(jane.getByText('Jane Doe')).toBeTruthy();
     expect(jane.getByText('Firefox on Windows')).toBeTruthy();
-    // A sign-in's label is the hover card's, never the line's.
+    // A sign-in's label and its dates are the open line's, never the line's.
+    expect(jane.queryByText(/signed in|expires/i)).toBeNull();
     expect(jane.queryByText('password:jane.doe@openheaders.io')).toBeNull();
   });
 
@@ -284,14 +299,6 @@ describe('the Paired devices page — what it lists', () => {
     expect(screen.getByTestId('server-admin-device-revoke-ses-richard')).toBeTruthy();
   });
 
-  it("holds the token's ID and the client's version on the card over the name", async () => {
-    await drawnPage();
-    expect(screen.queryByText('tok-laptop')).toBeNull();
-    fireEvent.mouseEnter(screen.getByTestId('server-admin-device-said-tok-laptop'));
-    expect(await screen.findByText('tok-laptop')).toBeTruthy();
-    expect(screen.getByText('2026.11.3')).toBeTruthy();
-  });
-
   it('draws no list and says nothing of the ledger until it has answered', async () => {
     const answer = mockCall.getMockImplementation();
     mockCall.mockImplementation((channel: string, message: unknown) =>
@@ -311,6 +318,84 @@ describe('the Paired devices page — what it lists', () => {
     expect(await screen.findByText(/^No devices yet\./)).toBeTruthy();
     expect(screen.queryByTestId('server-admin-devices-count-connected')).toBeNull();
     expect(screen.getByTestId('administration-page-count').textContent).toBe('0');
+  });
+});
+
+describe('the Paired devices page — an open line', () => {
+  it('opens one line at a time under its row, across both lists, by a press or the keyboard, and closes on a second', async () => {
+    await drawnPage();
+    const laptop = screen.getByTestId('server-admin-device-row-tok-laptop');
+    expect(laptop.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(laptop);
+    expect(await screen.findByTestId('server-admin-device-open-tok-laptop')).toBeTruthy();
+    expect(laptop.getAttribute('aria-expanded')).toBe('true');
+
+    fireEvent.keyDown(screen.getByTestId('server-admin-device-row-ses-jane'), { key: 'Enter' });
+    expect(await screen.findByTestId('server-admin-device-open-ses-jane')).toBeTruthy();
+    expect(isOpen('ses-jane')).toBe(true);
+    expect(isOpen('tok-laptop')).toBe(false);
+    expect(laptop.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.keyDown(screen.getByTestId('server-admin-device-row-ses-jane'), { key: ' ' });
+    expect(isOpen('ses-jane')).toBe(false);
+  });
+
+  it("lists what a device's client said and what the ledger keeps: its label, when it was added, its whole ID", async () => {
+    await drawnPage();
+    expect(screen.queryByText('tok-laptop')).toBeNull();
+    fireEvent.click(screen.getByTestId('server-admin-device-row-tok-laptop'));
+    const open = within(await screen.findByTestId('server-admin-device-open-tok-laptop'));
+    expect(open.getByText('Client')).toBeTruthy();
+    expect(open.getByText('Token')).toBeTruthy();
+    expect(fact('tok-laptop', 'kind')).toBe('Desktop app');
+    expect(fact('tok-laptop', 'version')).toBe('2026.11.3');
+    expect(fact('tok-laptop', 'system')).toBe('macOS');
+    expect(fact('tok-laptop', 'machine')).toBe('Janes-MacBook-Pro.local');
+    expect(fact('tok-laptop', 'label')).toBe("Jane's MacBook");
+    expect(fact('tok-laptop', 'id')).toBe('tok-laptop');
+    expect(open.getByText('Added')).toBeTruthy();
+    expect(open.queryByText('Expires')).toBeNull();
+  });
+
+  it("lists a sign-in's label and when it was made and ends, and says so of a client that said nothing", async () => {
+    await drawnPage();
+    fireEvent.click(screen.getByTestId('server-admin-device-row-ses-jane'));
+    const jane = within(await screen.findByTestId('server-admin-device-open-ses-jane'));
+    expect(jane.getByText('Session')).toBeTruthy();
+    expect(fact('ses-jane', 'label')).toBe('password:jane.doe@openheaders.io');
+    expect(fact('ses-jane', 'browser')).toBe('Firefox');
+    expect(jane.getByText('Signed in')).toBeTruthy();
+    expect(jane.getByText('Expires')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('server-admin-device-row-tok-plain'));
+    const plain = within(await screen.findByTestId('server-admin-device-open-tok-plain'));
+    expect(plain.getByText('Its client has not said what it is.')).toBeTruthy();
+    expect(screen.queryByTestId('server-admin-device-fact-label-tok-plain')).toBeNull();
+  });
+
+  it('takes a press on Rotate or Revoke as theirs, not the row’s, and holds them shown while a confirm asks', async () => {
+    await drawnPage();
+    const revoke = screen.getByTestId('server-admin-device-revoke-tok-plain');
+    const actions = revoke.closest('.oh-device-row-actions');
+    expect(actions?.getAttribute('data-held')).toBe('false');
+    expect(screen.getByTestId('server-admin-device-row-tok-plain').className).toContain('oh-device-row');
+
+    fireEvent.click(revoke);
+    const box = await confirmBox('Revoke this token?');
+    expect(actions?.getAttribute('data-held')).toBe('true');
+    expect(screen.getByTestId('server-admin-device-row-tok-plain').getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(within(box).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(actions?.getAttribute('data-held')).toBe('false'));
+    expect(screen.getByTestId('server-admin-device-row-tok-plain').getAttribute('aria-expanded')).toBe('false');
+    expect(calls('oh.daemon.tokens.revoke')).toEqual([]);
+  });
+
+  it('leaves a row’s hover to the stylesheet: the pointer over a row marks no cell by script', async () => {
+    await drawnPage();
+    const laptop = screen.getByTestId('server-admin-device-row-tok-laptop');
+    fireEvent.mouseEnter(laptop.querySelector('td') ?? laptop);
+    expect(document.querySelectorAll('.ant-table-cell-row-hover').length).toBe(0);
   });
 });
 

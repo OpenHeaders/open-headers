@@ -299,10 +299,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.kind.daemon': 'Server',
   'workbench.serverAdmin.devices.kind.agent': 'Agent',
   'workbench.serverAdmin.devices.runsOn': '{what} pe {os}',
-  'workbench.serverAdmin.devices.signedInOn': 'conectat la {date}',
-  'workbench.serverAdmin.devices.expiresOn': 'expiră la {date}',
-  'workbench.serverAdmin.devices.cardLabel': 'Etichetă',
-  'workbench.serverAdmin.devices.cardId': 'ID',
+  'workbench.serverAdmin.devices.factLabel': 'Etichetă',
+  'workbench.serverAdmin.devices.factId': 'ID',
   'workbench.serverAdmin.devices.empty':
     'Niciun dispozitiv încă. Generați un token și lipiți-l într-un dispozitiv sau asociați un dispozitiv și puneți-l să introducă codul.',
   'workbench.serverAdmin.devices.noMatch': 'Niciun dispozitiv și nicio sesiune nu corespunde.',
@@ -310,4 +308,15 @@ export const workbenchServerAdmin = {
     'Tokenul este afișat o singură dată, pentru a-l copia și lipi în dispozitiv.',
   'workbench.serverAdmin.devices.revokeSessionBody':
     'Utilizatorul este deconectat imediat. Se conectează din nou pentru a reveni.',
+  'workbench.serverAdmin.devices.openClient': 'Client',
+  'workbench.serverAdmin.devices.openToken': 'Token',
+  'workbench.serverAdmin.devices.openSession': 'Sesiune',
+  'workbench.serverAdmin.devices.factKind': 'Tip',
+  'workbench.serverAdmin.devices.factBrowser': 'Browser',
+  'workbench.serverAdmin.devices.factSystem': 'Sistem de operare',
+  'workbench.serverAdmin.devices.factMachine': 'Numele computerului',
+  'workbench.serverAdmin.devices.factAdded': 'Adăugat',
+  'workbench.serverAdmin.devices.factSignedIn': 'Conectare',
+  'workbench.serverAdmin.devices.factExpires': 'Expiră',
+  'workbench.serverAdmin.devices.nothingSaid': 'Clientul său nu a spus ce este.',
 } as const satisfies Catalog;

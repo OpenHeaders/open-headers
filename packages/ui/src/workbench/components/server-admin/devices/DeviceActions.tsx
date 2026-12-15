@@ -2,14 +2,22 @@
  * What a line offers: Rotate on a device — a new token is made, then
  * this one is revoked — and Revoke on every line, each behind a confirm
  * of its own. A revoked line offers nothing.
+ *
+ * The two are quiet until their row is under the pointer, holds the
+ * keyboard's focus or is open (`.oh-device-row` in editor.less); they
+ * stay while one of their confirms is asking or a rotation is being
+ * made. A press on them is not a press on the row.
  */
 
 import { StopOutlined, SyncOutlined } from '@ant-design/icons';
 import { Button, Popconfirm } from 'antd';
+import { useState } from 'react';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { CONFIRM_LOOK } from '../users/UserCard';
 import type { DeviceEntry } from './device-entry';
+
+type Asking = 'rotate' | 'revoke' | null;
 
 const DeviceActions: React.FC<{
   entry: DeviceEntry;
@@ -18,10 +26,18 @@ const DeviceActions: React.FC<{
   onRevoke: (entry: DeviceEntry) => void;
 }> = ({ entry, rotating, onRotate, onRevoke }) => {
   const t = useT();
+  const [asking, setAsking] = useState<Asking>(null);
   if (entry.state === 'revoked') return null;
   const session = entry.group === 'session';
+  const asks = (which: Exclude<Asking, null>) => (open: boolean) => setAsking(open ? which : null);
   return (
-    <span style={{ display: 'inline-flex', gap: 2, whiteSpace: 'nowrap' }}>
+    <span
+      className="oh-device-row-actions"
+      data-held={asking !== null || rotating}
+      style={{ display: 'inline-flex', gap: 2, whiteSpace: 'nowrap' }}
+      onClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => event.stopPropagation()}
+    >
       {!session && (
         <Popconfirm
           title={t('workbench.settings.backendTokens.rotateConfirmTitle')}
@@ -29,6 +45,7 @@ const DeviceActions: React.FC<{
           okText={t('workbench.settings.backendTokens.rotate')}
           cancelText={t('shared.action.cancel')}
           onConfirm={() => onRotate(entry)}
+          onOpenChange={asks('rotate')}
           styles={CONFIRM_LOOK}
         >
           <Button
@@ -57,6 +74,7 @@ const DeviceActions: React.FC<{
         cancelText={t('shared.action.cancel')}
         okButtonProps={{ danger: true }}
         onConfirm={() => onRevoke(entry)}
+        onOpenChange={asks('revoke')}
         styles={CONFIRM_LOOK}
       >
         <Button
