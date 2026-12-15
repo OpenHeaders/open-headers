@@ -144,6 +144,7 @@ import { safeOsHostname } from './os-hostname';
 import { createPackageSwitchRpc } from './package-switch-rpc';
 import { createPackageSwitchUpdate } from './package-switch-update';
 import { loadPackageUpdateAddon } from './package-update-addon';
+import { createPairWithCodeRpc } from './pair-with-code';
 import { DESKTOP_PLACE_MARKERS } from './place-markers';
 import { buildEnvelopeFacts, installProductTelemetry, type ProductTelemetryHostDeps } from './product-telemetry';
 import { installProductTelemetryMcpBeacons } from './product-telemetry-mcp-beacons';
@@ -726,6 +727,7 @@ export async function installRpcHost(): Promise<void> {
   // never learns.
   const serverSignInRpc = createServerSignInRpc({ userAgent: spine.authorizationUserAgent });
   const backendProbeRpc = createBackendProbeRpc();
+  const pairWithCodeRpc = createPairWithCodeRpc();
   const backendIdentityRpc = createBackendIdentityRpc();
   const localDataRemovalRpc = createLocalDataRemovalRpc({
     target: localDataRemovalTarget({
@@ -969,6 +971,10 @@ export async function installRpcHost(): Promise<void> {
     // opens the one-shot socket over Node's WebSocket and relays the result.
     const probed = backendProbeRpc.dispatch(type, message);
     if (probed !== undefined) return probed;
+    // A pairing code typed in the Sync row (the same law): MAIN makes
+    // the one exchange with the server the row names.
+    const paired = pairWithCodeRpc.dispatch(type, message);
+    if (paired !== undefined) return paired;
     // Accepting a record's new identity re-dials its wire — the client
     // plane this process runs.
     const accepted = backendIdentityRpc.dispatch(type, message);

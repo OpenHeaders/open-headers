@@ -223,6 +223,8 @@ export {
   providingBackendKind,
 } from './org-catalogue';
 export { isLastWorkspaceInOrg, resolveOrgActiveWorkspace } from './org-workspace';
+export { createBridgedPairWithCode } from './pair-with-code-bridge';
+export { exchangePairingCode } from './pairing-code-exchange';
 export { buildPeerSnapshot, indexPeerSnapshotInputs } from './peer-snapshot/build';
 export { type PeerSnapshotInputsChange, peerSnapshotInputsChange } from './peer-snapshot/changed';
 export type { PeerSnapshotInputName, PeerSnapshotInputs } from './peer-snapshot/inputs';

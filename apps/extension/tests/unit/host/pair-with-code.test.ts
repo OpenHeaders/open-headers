@@ -1,12 +1,12 @@
 /**
- * Coverage for the extension's `pairWithCode` capability (WS-A2) — the
- * code→token HTTP exchange against the daemon's JSON confirm route.
+ * Coverage for the extension's `pairWithCode` capability (WS-A2): it is
+ * core's exchange, made from the calling surface, behind the one gate
+ * the extension adds — the require-NM posture, which refuses a manual
+ * credential for the desktop app's own address.
  *
- * The daemon side is exercised in oracle-host-node's `pairing-http`
- * suite; here we pin the client contract: URL derivation (ws→http), the
- * request shape (Accept/Content-Type JSON, deviceLabel body), and the
- * mapping of every daemon reason + transport fault onto the
- * `PairWithCodeResult` the UI consumes.
+ * The exchange's contract (where the request goes, what it carries, how
+ * each answer reads) is pinned in core's `pairing-code-exchange` suite;
+ * the server's side in oracle-host-node's `pairing-http` suite.
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 describe('pairWithCode (extension)', () => {
-  it('exchanges a code for a token and maps secret→token', async () => {
+  it("makes the exchange over the surface's own fetch", async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ ok: true, secret: 'oh_abc', tokenId: 'tid-1' }));
     vi.stubGlobal('fetch', fetchMock);
 
@@ -37,60 +37,15 @@ describe('pairWithCode (extension)', () => {
     expect(result).toEqual({ ok: true, token: 'oh_abc', tokenId: 'tid-1' });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('http://127.0.0.1:8137/pair/424242/confirm');
-    expect(init.method).toBe('POST');
-    expect(init.headers).toMatchObject({ Accept: 'application/json', 'Content-Type': 'application/json' });
     expect(JSON.parse(init.body)).toEqual({ deviceLabel: 'Work Chrome' });
   });
 
-  it('derives an https origin from a wss URL and omits an empty label', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ ok: true, secret: 'oh_x', tokenId: 't' }));
-    vi.stubGlobal('fetch', fetchMock);
-
-    await pairWithCode({ url: 'wss://host.example:9000', code: '111111' });
-
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('https://host.example:9000/pair/111111/confirm');
-    expect(JSON.parse(init.body)).toEqual({});
-  });
-
-  it('maps each daemon reason through unchanged', async () => {
-    for (const reason of ['unknown', 'expired', 'consumed'] as const) {
-      const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ ok: false, reason }, 410));
-      vi.stubGlobal('fetch', fetchMock);
-      const result = await pairWithCode({ url: 'ws://127.0.0.1:8137', code: '424242' });
-      expect(result).toEqual({ ok: false, reason });
-    }
-  });
-
-  it('reports unreachable when the fetch throws', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('ECONNREFUSED')));
-    const result = await pairWithCode({ url: 'ws://127.0.0.1:8137', code: '424242' });
-    expect(result).toEqual({ ok: false, reason: 'unreachable' });
-  });
-
-  it('rejects a non-ws backend URL before dialing', async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
-    const result = await pairWithCode({ url: 'http://127.0.0.1:8137', code: '424242' });
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.reason).toBe('error');
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('rejects a non-numeric code before dialing', async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
-    const result = await pairWithCode({ url: 'ws://127.0.0.1:8137', code: 'abc123' });
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.reason).toBe('error');
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('reports error on a non-JSON response body', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('not json', { status: 200 })));
-    const result = await pairWithCode({ url: 'ws://127.0.0.1:8137', code: '424242' });
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.reason).toBe('error');
+  it("answers the exchange's refusal as it is", async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ ok: false, reason: 'expired' }, 410)));
+    expect(await pairWithCode({ url: 'ws://127.0.0.1:8137', code: '424242' })).toEqual({
+      ok: false,
+      reason: 'expired',
+    });
   });
 
   describe('require-NM posture (backend.requireNmIdentity)', () => {

@@ -21,6 +21,9 @@
  *      the workspace host-locally (SQLite log stripes, document store,
  *      wire echo set — the S11 three-layer law on the Node host) without
  *      touching the daemon; re-enabling the wire syncs everything back.
+ *   7. A pairing code: an administrator's code typed in the Sync row is
+ *      exchanged by the MAIN process (the renderer is a file origin the
+ *      server refuses) and the server lists the device it paired.
  *
  * Requires builds: `pnpm --filter @openheaders/desktop build` (electron-
  * vite) and `pnpm turbo build --filter=@openheaders/daemon`.
@@ -51,6 +54,7 @@ const SEEDED_ON_DAEMON = `DaC seeded on daemon ${RUN}`;
 const ROUTED_UP = `DaC routed up ${RUN}`;
 const HOME_ONLY = `DaC home only ${RUN}`;
 const QUEUED_OFFLINE = `DaC queued offline ${RUN}`;
+const PAIRED_BY_CODE = `DaC paired by code ${RUN}`;
 
 interface McpRig {
   label: string;
@@ -184,6 +188,39 @@ async function createRule(rig: McpRig, workspaceId: string, name: string): Promi
       },
     },
   });
+}
+
+/** One admin call over the daemon's own wire, as its console makes it; the answer's payload. */
+async function daemonAdmin(call: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const socket = new WebSocket(`ws://127.0.0.1:${DAEMON_PORT}`);
+  const waiting = new Map<string, (frame: Record<string, unknown>) => void>();
+  socket.addEventListener('message', (event) => {
+    const frame = JSON.parse(String(event.data)) as Record<string, unknown> & { type: string };
+    waiting.get(frame.type)?.(frame);
+  });
+  const next = (type: string): Promise<Record<string, unknown>> => new Promise((resolve) => waiting.set(type, resolve));
+  await new Promise<void>((resolve, reject) => {
+    socket.addEventListener('open', () => resolve(), { once: true });
+    socket.addEventListener('error', () => reject(new Error('the admin wire failed to open')), { once: true });
+  });
+  const welcomed = next('oh.sync.welcome');
+  socket.send(
+    JSON.stringify({
+      type: 'oh.sync.hello',
+      protocolVersion: 1,
+      role: 'web',
+      nodeId: 'dac-admin-wire',
+      workspaceId: 'dac-admin-wire',
+      agent: '@openheaders/web@e2e',
+      authToken: daemonRig.token,
+    }),
+  );
+  expect(((await welcomed) as { accepted?: boolean }).accepted).toBe(true);
+  const answered = next(`${String(call.type)}:response`);
+  socket.send(JSON.stringify(call));
+  const answer = await answered;
+  socket.close();
+  return answer.payload as Record<string, unknown>;
 }
 
 // ── Desktop bridge helpers ──────────────────────────────────────────
@@ -362,6 +399,47 @@ test('re-enabling the wire syncs the evicted workspace back down', async () => {
   await expect.poll(() => workspaceIds(desktopRig), { timeout: 5_000 }).toContain(daemonWorkspaceId);
   await expect.poll(async () => hasRule(desktopRig, SEEDED_ON_DAEMON), { timeout: 5_000 }).toBe(true);
   expect(await hasRule(desktopRig, ROUTED_UP)).toBe(true);
+});
+
+test("an administrator's code pairs the desktop app from its Sync row", async () => {
+  const started = (await daemonAdmin({ type: 'oh.daemon.pairing.start', deviceLabel: PAIRED_BY_CODE })) as {
+    ok: boolean;
+    code?: string;
+    error?: string;
+  };
+  expect(started.ok, started.error).toBe(true);
+
+  await workbench.getByRole('button', { name: 'Settings menu' }).click();
+  await workbench.getByRole('button', { name: 'Settings…' }).click();
+  // The modal zooms in over 200 ms; a click into its first frame selects nothing.
+  await workbench
+    .locator('.settings-modal')
+    .evaluate((modal) =>
+      Promise.all(modal.getAnimations({ subtree: true }).map((motion) => motion.finished.catch(() => undefined))),
+    );
+  await workbench
+    .locator('.settings-category-nav')
+    .getByRole('button', { name: 'Backup and Sync', exact: true })
+    .click();
+  await workbench.getByRole('button', { name: 'Sync', exact: true }).filter({ visible: true }).click();
+
+  // The daemon binds every interface, so it answers under another
+  // address than the one the list holds.
+  await workbench.getByRole('button', { name: 'Sign in to a server…' }).click();
+  const draft = workbench.getByTestId('synced-draft-row');
+  await draft.getByRole('textbox', { name: 'Server address', exact: true }).fill(`localhost:${DAEMON_PORT}`);
+  // The row offers the server's page first; the code is behind its own
+  // line — six cells, where this app once took a token alone.
+  await draft.getByText('Have a pairing code or token?').click();
+  await draft.getByRole('group', { name: 'Pairing code' }).locator('input').first().click();
+  await workbench.keyboard.type(started.code ?? '');
+  await draft.getByRole('button', { name: 'Pair', exact: true }).click();
+  // A code pairs and connects in one act: the row in progress leaves.
+  await expect(draft).toHaveCount(0, { timeout: 20_000 });
+
+  // Proof on the server: the exchange minted the token under the code's label.
+  const listed = (await daemonAdmin({ type: 'oh.daemon.tokens.list' })) as { tokens: Array<{ label?: string }> };
+  expect(listed.tokens.some((row) => row.label === PAIRED_BY_CODE)).toBe(true);
 });
 
 test('SIGTERM shuts the spawned daemon down clean', async () => {

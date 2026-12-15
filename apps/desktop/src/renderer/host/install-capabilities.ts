@@ -13,7 +13,11 @@
 import whatsNewNotes from 'virtual:whats-new';
 import { hostBridge } from '@openheaders/core/bridge';
 import { registerCapability, type TerminalSession, type TerminalSpawnOptions } from '@openheaders/core/capabilities';
-import { createBridgedBackendProbe, createBridgedServerSignIn } from '@openheaders/core/identity';
+import {
+  createBridgedBackendProbe,
+  createBridgedPairWithCode,
+  createBridgedServerSignIn,
+} from '@openheaders/core/identity';
 
 registerCapability('getActiveWorkspaceId', () => hostBridge.call('getActiveWorkspaceId'));
 
@@ -80,6 +84,11 @@ registerCapability('serverSignIn', () => serverSignIn);
 // WebSocket to any server, so MAIN opens the one-shot socket over its
 // Node WebSocket and relays the result over the bridge.
 registerCapability('backendProbe', createBridgedBackendProbe());
+
+// A pairing code an administrator gave for this device, typed in the
+// Sync row (the same law): MAIN makes the exchange with the server and
+// relays the token it answers.
+registerCapability('pairWithCode', createBridgedPairWithCode());
 
 // Named-browser opens for the extension-install CTAs — a store listing
 // must land in the browser that will install the extension. Main falls

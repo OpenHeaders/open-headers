@@ -48,6 +48,7 @@ import type { NavigationRpc } from './navigation';
 import type { OAuthRpc } from './oauth';
 import type { ObservabilityRpc } from './observability';
 import type { PackageSwitchRpc } from './package-switch';
+import type { PairWithCodeRpc } from './pair-with-code';
 import type { ProductTelemetryRpc } from './product-telemetry';
 import type { RequestRpc } from './requests';
 import type { RuleRpc } from './rules';
@@ -262,6 +263,7 @@ export interface BridgeRpcContract
     ErrorReportRpc,
     ServerSignInRpc,
     BackendProbeRpc,
+    PairWithCodeRpc,
     BackendIdentityRpc,
     DiagnosticsRpc,
     ActivityMonitorRpc,

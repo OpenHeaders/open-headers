@@ -687,10 +687,12 @@ export interface Capabilities {
    * Host-specific because the wire is a localhost/LAN HTTP fetch to the
    * back-end's `/pair/<code>/confirm` route, which only a host with the
    * reachability + permission to dial that origin can perform — the
-   * extension surfaces register it; the chrome-free UI calls it and
-   * writes the returned token into `backend.authToken`. Hosts that pair
-   * by some other gesture (or not at all) simply don't register it, and
-   * the UI hides the in-app pairing affordance via `hasCapability`.
+   * extension's surfaces dial it themselves; the desktop renderer, a
+   * file origin, relays to its MAIN process (`oh.pairWithCode`). The
+   * chrome-free UI calls it and writes the returned token into
+   * `backend.authToken`. Hosts that pair by some other gesture (or not
+   * at all) simply don't register it, and the UI hides the in-app
+   * pairing affordance via `hasCapability`.
    */
   pairWithCode?: (input: PairWithCodeInput) => Promise<PairWithCodeResult>;
 
