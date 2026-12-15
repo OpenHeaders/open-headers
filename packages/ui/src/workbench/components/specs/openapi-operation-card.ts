@@ -4,6 +4,9 @@
  *
  * An operation: the address a call goes to — what the first server that
  * applies gives, its own before its path item's before the document's,
+ * or, in a text that says where it is served in parts, the first
+ * address by the schemes the operation lists of its own before the
+ * document's (`@openheaders/core/openapi-servers`) —
  * then its path — how a call
  * may sign in, and whose those ways are: the document's where it writes
  * no list, its own where it writes one, none where the list it writes
@@ -29,6 +32,7 @@
  * way is another part's to change, said at every step (`heldBy`).
  */
 
+import { OPENAPI_SCHEMES, openApiAddresses } from '@openheaders/core/openapi-servers';
 import {
   deprecatedSaidAt,
   type OpenApiCardReader,
@@ -192,9 +196,10 @@ export const operationCard: OpenApiPartCard = (reader, base, part, read) => {
   const { under } = part;
   const pathItem = under !== undefined ? reading.read(under) : undefined;
   const subtitle = text(own(value, 'operationId'));
-  const server = (
-    firstServerUrl(own(value, 'servers'), own(pathItem?.value, 'servers'), reading.root.servers) ?? ''
-  ).replace(/\/$/, '');
+  const said = reading.serverRule.inParts
+    ? openApiAddresses(reading.root, own(value, OPENAPI_SCHEMES)).urls[0]
+    : firstServerUrl(own(value, 'servers'), own(pathItem?.value, 'servers'), reading.root.servers);
+  const server = (said ?? '').replace(/\/$/, '');
   const called: SpecCardAddress | undefined =
     under?.kind === 'paths' ? { ...(server !== '' ? { server } : {}), path: under.name } : undefined;
   return {

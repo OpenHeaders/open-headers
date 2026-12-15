@@ -9,7 +9,10 @@
  * reusable part — `openapi-content-card`'s; a
  * parameter and a header `openapi-parameter-card`'s. The cards here are
  * the rest: a server its variables and, where it goes by a name
- * (`openapi-servers`), its URL as its address, a tag the tag it stands under, the
+ * (`openapi-servers`), its URL as its address — and a server of a text
+ * that says where it is served in parts what the text says under each
+ * of those keywords, of its schemes the one this address is written
+ * with — a tag the tag it stands under, the
  * tags it holds (`openapi-tags`) and the operations that name it,
  * a schema its JSON and its fields, a security scheme its flows and, where
  * its text's schemes say it (`openapi-security`), that it is no longer to
@@ -24,6 +27,7 @@
  * reusable part it stands for.
  */
 
+import { OPENAPI_SCHEMES } from '@openheaders/core/openapi-servers';
 import { openApiSchemeDeprecated } from '@openheaders/core/openapi-sign-in';
 import {
   authorizationSection,
@@ -37,9 +41,11 @@ import { OPENAPI_DEPRECATED } from './openapi-flags';
 import { openApiOperationLink, openApiOperationsTagged } from './openapi-links';
 import { callbackCard, operationCard, pathItemCard } from './openapi-operation-card';
 import { parameterCard } from './openapi-parameter-card';
-import type { OpenApiFollowed, OpenApiPartKind, OpenApiReading } from './openapi-reading';
+import { OPENAPI_COMPONENT_KINDS } from './openapi-part-keys';
+import { openApiPartsSection } from './openapi-parts';
+import type { OpenApiFollowed, OpenApiPart, OpenApiPartKind, OpenApiReading } from './openapi-reading';
 import { openApiSecurityWay } from './openapi-security';
-import { openApiServerName } from './openapi-servers';
+import { OPENAPI_ADDRESS_KEYWORDS, openApiAddressServers, openApiServerName } from './openapi-servers';
 import { openApiTagListed, openApiTagsOf } from './openapi-tags';
 import {
   fieldsSection,
@@ -52,7 +58,7 @@ import {
   type SpecCardSection,
   waysSection,
 } from './spec-card-shapes';
-import { isRecord, own, pointerOf, text } from './spec-doc-values';
+import { isRecord, own, pointerOf, text, valueAt } from './spec-doc-values';
 import { specJson, wholeSchema } from './spec-json';
 import { heldBy, placeUnder } from './spec-reading';
 import {
@@ -62,6 +68,7 @@ import {
   headFacts,
   lineFields,
   linksIfAny,
+  plainValueField,
   standsFor,
   unread,
   writtenAt,
@@ -71,6 +78,7 @@ import { namedFields, schemaPartCard } from './spec-schema-card';
 const INFO_READ: ReadonlySet<string> = new Set(['title', 'version', 'description']);
 const HEAD_READ: ReadonlySet<string> = new Set([
   'openapi',
+  'swagger',
   'info',
   'servers',
   'tags',
@@ -108,6 +116,35 @@ const serverCard: OpenApiPartCard = ({ reading, dialect }, base, part, read) => 
     ],
   };
 };
+
+/**
+ * A server of a text that says where it is served in parts
+ * (`openapi-servers`): its URL as the address in its box and as the
+ * line a server's card leads with — read alone, since no place of the
+ * text writes it whole — then what the text says under each keyword an
+ * address is said by, each a value of its own: of the schemes it lists,
+ * the one this address is written with.
+ */
+function addressCard(reading: OpenApiReading, base: SpecCardBody, part: OpenApiPart): SpecCardBody {
+  const root: OpenApiFollowed = { value: reading.root, path: [] };
+  const schemeAt = openApiAddressServers(reading.root)[reading.servers.indexOf(part)]?.schemeAt;
+  const fields = OPENAPI_ADDRESS_KEYWORDS.flatMap((keyword): SpecCardField[] => {
+    if (keyword !== OPENAPI_SCHEMES) {
+      const said = text(own(reading.root, keyword));
+      return said === undefined ? [] : [plainValueField(reading, root, keyword, said)];
+    }
+    const scheme = schemeAt === undefined ? undefined : text(valueAt(reading.root, schemeAt));
+    if (schemeAt === undefined || scheme === undefined) return [];
+    const at = reading.plainKindAt(schemeAt) !== null ? { at: schemeAt } : {};
+    return [plainField(keyword, { type: [{ text: scheme, ...at }] })];
+  });
+  return {
+    ...base,
+    url: { path: part.name },
+    lineFields: [plainField('url', { type: [{ text: part.name }] })],
+    sections: fieldsIfAny(fields),
+  };
+}
 
 /**
  * The tag a tag says it stands under, as a name that leads to it and
@@ -250,9 +287,25 @@ const PART_CARDS: Record<OpenApiPartKind, OpenApiPartCard> = {
   mediaTypes: mediaTypeCard,
 };
 
+/**
+ * What the head reads another way than as a fact of the document: its
+ * sections — each section of its root a text keeps a kind of reusable
+ * part under (`openapi-parts`) among them — and, where the text has a
+ * server by what it says of where it is served in parts, the keywords
+ * that say it (`openapi-servers`).
+ */
+function headRead(reading: OpenApiReading): ReadonlySet<string> {
+  const sections = OPENAPI_COMPONENT_KINDS.flatMap((kind) => {
+    const at = openApiPartsSection(reading, kind);
+    return at !== null && at.length === 1 ? [...at] : [];
+  });
+  const address = reading.serverRule.inParts && reading.servers.length > 0 ? OPENAPI_ADDRESS_KEYWORDS : [];
+  return sections.length + address.length === 0 ? HEAD_READ : new Set([...HEAD_READ, ...sections, ...address]);
+}
+
 /** What the document's head says of itself (`headFacts`). */
 export function openApiHeadFacts(reading: OpenApiReading, label: string): SpecCardBody {
-  return headFacts(reading, label, { info: INFO_READ, root: HEAD_READ });
+  return headFacts(reading, label, { info: INFO_READ, root: headRead(reading) });
 }
 
 /**
@@ -296,5 +349,6 @@ export function openApiPartCard(reading: OpenApiReading, outlineKey: string, bas
   if (part === undefined) return base;
   const read = reading.read(part);
   const named = { ...base, ...standsFor(reading, read) };
+  if (part.kind === 'servers' && reading.serverRule.inParts) return addressCard(reading, named, part);
   return isRecord(read.value) ? PART_CARDS[part.kind](openApiCardReader(reading), named, part, read) : named;
 }

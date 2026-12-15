@@ -117,6 +117,7 @@ import {
 } from './openapi-insert';
 import { openApiNameFits, openApiNameSetAt } from './openapi-open-sets';
 import { openApiParameterFits, openApiParameterPlace, openApiParametersAt } from './openapi-parameters';
+import { openApiPartsKeptOf } from './openapi-parts';
 import { openApiScopesAt, openApiSecurityAt, openApiSecurityNamed, openApiSignInAt } from './openapi-security';
 import { findOutlineChain, walkOutlineChain } from './outline-card';
 import { parseSpecDocument } from './spec-doc-path';
@@ -497,7 +498,7 @@ function namesAnother(root: YAMLMap, path: readonly string[]): boolean {
 function openApiListed(content: string, root: YAMLMap, list: YamlList, listed: SpecPartListed): SpecListedPlan | null {
   if (!listed.listed || namesAnother(root, listed.path)) return null;
   if (openApiListedIndex(list.items, listed.written) !== -1) return null;
-  const written = openApiListedPlan(root, listed);
+  const written = openApiListedPlan(root, listed, openApiPartsKeptOf(content));
   const plan = written === null ? null : placeYamlSnippet(content, root, written);
   return plan === null ? null : { kind: 'add', plan };
 }
@@ -598,7 +599,8 @@ export function planSpecWays(
   const said = doc === null ? undefined : saidBy(doc);
   if (!isMap(root) || said === undefined) return null;
   const asked = openApiSecurityNamed(own(said, 'security'));
-  return planYamlEntryLines(root, content, ways.path, openApiWaysSnippet(root, asked, ways.whose));
+  const snippet = openApiWaysSnippet(root, asked, ways.whose, openApiPartsKeptOf(content));
+  return planYamlEntryLines(root, content, ways.path, snippet);
 }
 
 /**

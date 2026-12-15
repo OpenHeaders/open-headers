@@ -28,9 +28,9 @@
  * part by its name.
  */
 
-import { openApiKeepsKind } from './openapi-bodies';
 import { openApiOperations, openApiOperationsTagged } from './openapi-links';
 import type { OpenApiComponentKind } from './openapi-part-keys';
+import { openApiPartsSection } from './openapi-parts';
 import { type OpenApiHeld, openApiHeldAt } from './openapi-places';
 import type { OpenApiPart, OpenApiReading } from './openapi-reading';
 import { openApiSecurityAsksFor } from './openapi-security';
@@ -71,7 +71,7 @@ export function openApiNamesAt(at: readonly string[]): OpenApiComponentKind | nu
  */
 export function openApiNamesIn(reading: OpenApiReading, at: readonly string[]): OpenApiComponentKind | null {
   const kind = openApiNamesAt(at);
-  return kind !== null && openApiKeepsKind(reading.bodyRule, kind) ? kind : null;
+  return kind !== null && openApiPartsSection(reading, kind) !== null ? kind : null;
 }
 
 /**

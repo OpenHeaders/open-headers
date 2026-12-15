@@ -13,6 +13,9 @@
  * for the page's heads: a top section its own part, a path an operation,
  * and of the kinds of reusable part the two a text is first given — a
  * schema and a security scheme. Webhooks and the other kinds take none.
+ * A reusable part lands where the text keeps its kind, by the version
+ * it declares (`openapi-parts`); a text that says where it is served in
+ * parts lists no servers, and is written none (`openapi-servers`).
  *
  * A part that is in the text takes what it does not say yet the same
  * way: the field's text is `openapi-fields`', and it lands as the
@@ -48,13 +51,17 @@
  */
 
 import type { OpenApiOperationRule } from '@openheaders/core/openapi-operations';
+import type { OpenApiServerRule } from '@openheaders/core/openapi-servers';
 import type { YAMLMap } from 'yaml';
 import { isMap, isScalar, isSeq } from 'yaml';
 import { openApiFieldSnippet } from './openapi-fields';
 import type { OpenApiNameSet } from './openapi-open-sets';
+import { openApiOperationRuleOf } from './openapi-operations';
 import { OPENAPI_PATH_PLACE, openApiParametersAt } from './openapi-parameters';
 import type { OpenApiComponentKind } from './openapi-part-keys';
+import { type OpenApiPartsKept, openApiPartsKeptOf, openApiPartsSection } from './openapi-parts';
 import type { OpenApiSecurityNamed } from './openapi-security';
+import { openApiServerRuleOf } from './openapi-servers';
 import { openApiStatusPhrase } from './openapi-statuses';
 import type { SpecCardWaysOf } from './spec-card-shapes';
 import { isLocalRef, pointerSegments } from './spec-doc-values';
@@ -104,14 +111,37 @@ export function openApiPathInsert(pathKey: string): OpenApiInsertTarget {
 /** The verbs an Add writes an operation under, the likeliest first. */
 const OPERATION_VERBS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options', 'query'];
 
-const SECTIONS: Record<Exclude<OpenApiInsertTarget['kind'], 'operation'>, YamlSection> = {
+const SECTIONS: Record<'server' | 'tag' | 'path' | 'securityRequirement', YamlSection> = {
   server: { path: ['servers'], seq: true },
   tag: { path: ['tags'], seq: true },
   path: { path: ['paths'], seq: false },
-  schema: { path: ['components', 'schemas'], seq: false },
-  securityScheme: { path: ['components', 'securitySchemes'], seq: false },
   securityRequirement: { path: ['security'], seq: true },
 };
+
+/**
+ * The rules a text's Adds go by, each its declared version's way: which
+ * operations a path item writes, where the reusable parts are kept, and
+ * how the text says where it is served.
+ */
+export interface OpenApiInsertRules extends OpenApiPartsKept {
+  operationRule: OpenApiOperationRule;
+  serverRule: OpenApiServerRule;
+}
+
+/** The rules a text's Adds go by, read off the text itself. */
+export function openApiInsertRulesOf(content: string): OpenApiInsertRules {
+  return {
+    ...openApiPartsKeptOf(content),
+    operationRule: openApiOperationRuleOf(content),
+    serverRule: openApiServerRuleOf(content),
+  };
+}
+
+/** The section a text keeps its reusable parts of a kind under; null for a kind it keeps none of. */
+function partsSection(kept: OpenApiPartsKept, kind: OpenApiComponentKind): YamlSection | null {
+  const path = openApiPartsSection(kept, kind);
+  return path === null ? null : { path: [...path], seq: false };
+}
 
 function serverSnippet(): SpecSnippet {
   const token = 'https://api.openheaders.com';
@@ -154,49 +184,54 @@ function operationSnippet(root: YAMLMap, pathKey: string, rule: OpenApiOperation
   return verb === undefined ? null : { lines: operationLines(verb), token: 'New operation' };
 }
 
-function schemaSnippet(root: YAMLMap): SpecSnippet {
-  const token = uniqueName('NewSchema', keysAt(root, SECTIONS.schema.path), '');
+function schemaSnippet(root: YAMLMap, section: YamlSection): SpecSnippet {
+  const token = uniqueName('NewSchema', keysAt(root, section.path), '');
   return { lines: [`${token}:`, '  type: object'], token };
 }
 
-function securitySchemeSnippet(root: YAMLMap): SpecSnippet {
-  const token = uniqueName('NewSecurityScheme', keysAt(root, SECTIONS.securityScheme.path), '');
+function securitySchemeSnippet(root: YAMLMap, section: YamlSection): SpecSnippet {
+  const token = uniqueName('NewSecurityScheme', keysAt(root, section.path), '');
   return { lines: [`${token}:`, '  type: apiKey', '  in: header', `  name: 'X-Api-Key'`], token };
 }
 
-function securityRequirementSnippet(root: YAMLMap): SpecSnippet {
+function securityRequirementSnippet(root: YAMLMap, kept: OpenApiPartsKept): SpecSnippet {
   // Reference the first declared scheme so the inserted requirement is
   // immediately valid; the placeholder name otherwise.
-  const declared = [...keysAt(root, SECTIONS.securityScheme.path)];
+  const schemes = partsSection(kept, 'securitySchemes');
+  const declared = schemes === null ? [] : [...keysAt(root, schemes.path)];
   const token = declared[0] ?? 'NewSecurityScheme';
   return { lines: [`${token}: []`], token };
 }
 
 /**
  * What a target writes into the OpenAPI text whose root mapping is
- * `root`, and where; null where it has nothing to write. `operations`
- * is how the text's path items write theirs.
+ * `root`, and where; null where it has nothing to write. `rules` is
+ * what the text's Adds go by.
  */
 export function openApiInsertPlan(
   root: YAMLMap,
   target: OpenApiInsertTarget,
-  operations: OpenApiOperationRule,
+  rules: OpenApiInsertRules,
 ): YamlInsertPlan | null {
   switch (target.kind) {
     case 'server':
-      return { snippet: serverSnippet(), section: SECTIONS.server };
+      return rules.serverRule.inParts ? null : { snippet: serverSnippet(), section: SECTIONS.server };
     case 'tag':
       return { snippet: tagSnippet(root), section: SECTIONS.tag };
     case 'path':
       return { snippet: pathSnippet(root), section: SECTIONS.path };
-    case 'schema':
-      return { snippet: schemaSnippet(root), section: SECTIONS.schema };
-    case 'securityScheme':
-      return { snippet: securitySchemeSnippet(root), section: SECTIONS.securityScheme };
+    case 'schema': {
+      const section = partsSection(rules, 'schemas');
+      return section === null ? null : { snippet: schemaSnippet(root, section), section };
+    }
+    case 'securityScheme': {
+      const section = partsSection(rules, 'securitySchemes');
+      return section === null ? null : { snippet: securitySchemeSnippet(root, section), section };
+    }
     case 'securityRequirement':
-      return { snippet: securityRequirementSnippet(root), section: SECTIONS.securityRequirement };
+      return { snippet: securityRequirementSnippet(root, rules), section: SECTIONS.securityRequirement };
     case 'operation': {
-      const snippet = operationSnippet(root, target.pathKey, operations);
+      const snippet = operationSnippet(root, target.pathKey, rules.operationRule);
       return snippet === null
         ? null
         : { snippet, section: { path: [...SECTIONS.path.path, target.pathKey], seq: false } };
@@ -282,22 +317,25 @@ export function openApiListedIndex(items: readonly unknown[], written: string): 
   return items.findIndex((item) => saidUnder(item, '$ref') === written);
 }
 
-const REUSABLE_PARAMETERS = ['components', 'parameters'];
-
 /**
  * A reusable part a list of the text names from now on, written as the
  * list's last item: a reference to it, which is what ends up selected.
  * Null for a list that names none — any but an operation's and a path
  * item's parameters — and for a reference to no reusable parameter the
- * text holds.
+ * text holds, where it keeps them (`kept`).
  */
-export function openApiListedPlan(root: YAMLMap, { path, written }: SpecPartListed): YamlInsertPlan | null {
-  if (!openApiParametersAt(path) || !isLocalRef(written)) return null;
+export function openApiListedPlan(
+  root: YAMLMap,
+  { path, written }: SpecPartListed,
+  kept: OpenApiPartsKept,
+): YamlInsertPlan | null {
+  const section = partsSection(kept, 'parameters');
+  if (section === null || !openApiParametersAt(path) || !isLocalRef(written)) return null;
   const named = pointerSegments(written);
-  const name = named[REUSABLE_PARAMETERS.length];
-  const reusable = REUSABLE_PARAMETERS.every((section, index) => named[index] === section);
-  if (!reusable || name === undefined || named.length !== REUSABLE_PARAMETERS.length + 1) return null;
-  const parts = mapAt(root, REUSABLE_PARAMETERS);
+  const name = named[section.path.length];
+  const reusable = section.path.every((step, index) => named[index] === step);
+  if (!reusable || name === undefined || named.length !== section.path.length + 1) return null;
+  const parts = mapAt(root, section.path);
   if (parts === null || findPair(parts, name) === null) return null;
   const token = yamlScalar(written);
   return { snippet: { lines: [`$ref: ${token}`], token }, section: { path: [...path], seq: true } };
@@ -321,16 +359,18 @@ function requirementLines(schemes: readonly OpenApiSecurityNamed[]): string[] {
  * What an operation of the text whose root mapping is `root` writes
  * under `security` to say whose its ways to sign in are; null where it
  * is to write none, and take the document's. `asked` is what the
- * document's own list names, in its order.
+ * document's own list names, in its order; `kept` where the text keeps
+ * its schemes.
  */
 export function openApiWaysSnippet(
   root: YAMLMap,
   asked: readonly (readonly OpenApiSecurityNamed[])[],
   whose: SpecCardWaysOf,
+  kept: OpenApiPartsKept,
 ): SpecSnippet | null {
   if (whose === 'document') return null;
   if (whose === 'none') return { lines: [`${SECURITY}: []`], token: SECURITY };
-  const ways = asked.length > 0 ? asked.map(requirementLines) : [securityRequirementSnippet(root).lines];
+  const ways = asked.length > 0 ? asked.map(requirementLines) : [securityRequirementSnippet(root, kept).lines];
   const items = ways.flatMap(([first, ...rest]) => [`  - ${first}`, ...rest.map((line) => `    ${line}`)]);
   return { lines: [`${SECURITY}:`, ...items], token: SECURITY };
 }

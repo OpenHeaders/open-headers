@@ -5,7 +5,8 @@
  * the text holds, its tags, then the schemes every call must carry. Its
  * servers are the head's, not a section: a page shows them beside what
  * the document says of itself, and a server that goes by a name
- * (`openapi-servers`) says its URL apart, as where it is reached. The sections stand in the order the sidebar lists
+ * (`openapi-servers`) says its URL apart, as where it is reached; the servers of a text that says where it is
+ * served in parts take no Add, since such a text lists none. The sections stand in the order the sidebar lists
  * them, and one the text holds no part of is left out. The section of
  * paths says its operations a second way, by the tags they name, where
  * one names a tag.
@@ -45,6 +46,7 @@ import {
 } from './openapi-insert';
 import { openApiMediaTyped } from './openapi-media-card';
 import { OPENAPI_COMPONENT_KINDS, type OpenApiComponentKind, openApiComponentGroupKey } from './openapi-part-keys';
+import { isOpenApiComponentKind } from './openapi-parts';
 import type { OpenApiFollowed, OpenApiPart, OpenApiPartKind, OpenApiReading } from './openapi-reading';
 import { openApiNamedBy } from './openapi-relations';
 import { openApiServerName } from './openapi-servers';
@@ -131,7 +133,7 @@ const ROW_FACTS: Partial<Record<OpenApiPartKind, RowFacts>> = {
  * its name.
  */
 function takesName(reading: OpenApiReading, part: OpenApiPart): boolean {
-  return part.path[0] === 'components' && part.path.length === 3 && openApiNamedBy(reading, part).length === 0;
+  return isOpenApiComponentKind(part.kind) && openApiNamedBy(reading, part).length === 0;
 }
 
 function rowOf(reading: OpenApiReading, part: OpenApiPart): SpecPageRow {
@@ -165,6 +167,12 @@ function lacksOf(kinds: readonly Listed[]): SpecPageLack[] {
 
 function topSection(reading: OpenApiReading, section: OpenApiTopSection): Listed {
   return { outlineKey: section, text: section, insert: openApiSectionInsert(section), parts: reading[section] };
+}
+
+/** The servers: a text that says where it is served in parts lists none, and takes none more. */
+function serversListed(reading: OpenApiReading): Listed {
+  const { insert, ...listed } = topSection(reading, 'servers');
+  return reading.serverRule.inParts ? listed : { ...listed, insert };
 }
 
 /** A section whose parts are each a row. */
@@ -287,7 +295,7 @@ function componentsSection(reading: OpenApiReading, kinds: readonly Listed[]): S
 }
 
 export function openApiPage(reading: OpenApiReading, label: string): SpecPageBody {
-  const servers = topSection(reading, 'servers');
+  const servers = serversListed(reading);
   const tags = topSection(reading, 'tags');
   const paths = topSection(reading, 'paths');
   const webhooks: Listed = { outlineKey: 'webhooks', text: 'webhooks', parts: reading.webhooks };

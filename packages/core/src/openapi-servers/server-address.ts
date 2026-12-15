@@ -16,6 +16,13 @@
  * can say what the address was not given.
  */
 
+/** The keyword a document says the host that serves it under. */
+export const OPENAPI_HOST = 'host';
+/** The keyword a document says the path every path of it stands under. */
+export const OPENAPI_BASE_PATH = 'basePath';
+/** The keyword a document, and an operation of it, lists the schemes a call is sent over under. */
+export const OPENAPI_SCHEMES = 'schemes';
+
 /** The schemes a request is sent over. */
 const REQUEST_SCHEMES: readonly string[] = ['https', 'http'];
 
@@ -31,13 +38,19 @@ export interface OpenApiAddresses {
   readonly schemeSaid: boolean;
   /** The schemes listed that no request is sent over. */
   readonly otherSchemes: readonly string[];
+  /**
+   * Where the scheme each address is written with stands in the list
+   * that says the schemes, address by address; empty where the
+   * addresses are written with a scheme no list says.
+   */
+  readonly schemesAt: readonly number[];
 }
 
 /** What a document's root writes that is read here, each under the format's keyword for it. */
 interface Written {
-  host?: unknown;
-  basePath?: unknown;
-  schemes?: unknown;
+  [OPENAPI_HOST]?: unknown;
+  [OPENAPI_BASE_PATH]?: unknown;
+  [OPENAPI_SCHEMES]?: unknown;
 }
 
 function written(root: unknown): Written {
@@ -63,10 +76,16 @@ function basePathOf(value: unknown): string {
  */
 export function openApiAddresses(root: unknown, ownSchemes?: unknown): OpenApiAddresses {
   const says = written(root);
-  const listed = (Array.isArray(ownSchemes) ? ownSchemes : Array.isArray(says.schemes) ? says.schemes : [])
-    .filter((scheme): scheme is string => typeof scheme === 'string')
-    .map((scheme) => scheme.toLowerCase());
-  const schemes = listed.filter((scheme) => REQUEST_SCHEMES.includes(scheme));
+  const list: readonly unknown[] = Array.isArray(ownSchemes)
+    ? ownSchemes
+    : Array.isArray(says.schemes)
+      ? says.schemes
+      : [];
+  const listed = list.flatMap((scheme, at) =>
+    typeof scheme === 'string' ? [{ scheme: scheme.toLowerCase(), at }] : [],
+  );
+  const sent = listed.filter(({ scheme }) => REQUEST_SCHEMES.includes(scheme));
+  const schemes = sent.map(({ scheme }) => scheme);
   const host = word(says.host);
   const basePath = basePathOf(says.basePath);
   return {
@@ -76,6 +95,7 @@ export function openApiAddresses(root: unknown, ownSchemes?: unknown): OpenApiAd
         : (schemes.length > 0 ? schemes : [UNSAID_SCHEME]).map((scheme) => `${scheme}://${host}${basePath}`),
     hostSaid: host !== '',
     schemeSaid: schemes.length > 0,
-    otherSchemes: listed.filter((scheme) => !REQUEST_SCHEMES.includes(scheme)),
+    otherSchemes: listed.map(({ scheme }) => scheme).filter((scheme) => !REQUEST_SCHEMES.includes(scheme)),
+    schemesAt: host === '' ? [] : sent.map(({ at }) => at),
   };
 }

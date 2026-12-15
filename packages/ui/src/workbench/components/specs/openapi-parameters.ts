@@ -34,6 +34,7 @@
  */
 
 import { isHttpHeaderName, OPENAPI_KNOWN_REQUEST_HEADERS } from './openapi-headers';
+import { openApiPartsAt } from './openapi-parts';
 import { openApiHeldAt, openApiOperationHolder } from './openapi-places';
 import type { OpenApiReading } from './openapi-reading';
 import { list, own, pointerOf, text, valueAt } from './spec-doc-values';
@@ -65,8 +66,10 @@ function pathItemOf(at: readonly string[]): readonly string[] {
  * reusable path item is called wherever a path names it.
  */
 function addressNames(at: readonly string[]): string[] | null {
-  const [section, name, ...more] = pathItemOf(at);
-  if (section === 'components' && name === 'pathItems' && more.length === 1) return null;
+  const item = pathItemOf(at);
+  const parts = openApiPartsAt(item);
+  if (parts?.kind === 'pathItems' && item.length === parts.names + 1) return null;
+  const [section, name, ...more] = item;
   if (section !== 'paths' || name === undefined || more.length > 0) return [];
   return [...new Set([...name.matchAll(/\{([^{}]+)\}/g)].map(([, braced]) => braced))];
 }

@@ -7,8 +7,11 @@
 
 export {
   OPENAPI_NEWEST_PART_RULE,
+  OPENAPI_PART_RULES,
   OPENAPI_PARTS_SECTION,
   type OpenApiPartRule,
+  type OpenApiPartsPlace,
   openApiPartRule,
   openApiPartSection,
+  openApiPartsPlace,
 } from './part-rule';

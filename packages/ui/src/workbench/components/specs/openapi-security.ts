@@ -10,7 +10,8 @@
  * that scheme. A name leads to its scheme where the document lists one
  * by it; a name the document defines no scheme by is said to be one. A
  * requirement that names no scheme says a call with no sign-in is
- * accepted too.
+ * accepted too. The schemes a document defines are read where its text
+ * keeps them (`openapi-parts`).
  *
  * Anything else a list holds — an entry that is no mapping — is no
  * requirement and says nothing.
@@ -36,7 +37,8 @@
  * scheme's name, which the name has to say even where it holds none.
  * Any word is a scope, so the scopes are an open set, and the ones
  * known are those the scheme declares: the scopes of every flow of a
- * scheme of the type `oauth2`. A scheme of the type `openIdConnect`
+ * scheme of the type `oauth2`, the scheme read in the form every newer
+ * text writes one in (`@openheaders/core/openapi-sign-in`). A scheme of the type `openIdConnect`
  * takes scopes and declares none in the document; a scheme of any other
  * type, and a name the document defines no scheme by, takes none.
  *
@@ -47,9 +49,15 @@
  * where the scheme says so.
  */
 
-import { type OpenApiSignInRule, openApiSchemeDeprecated, openApiSignInRule } from '@openheaders/core/openapi-sign-in';
+import {
+  type OpenApiSignInRule,
+  openApiSchemeDeprecated,
+  openApiSchemeForm,
+  openApiSignInRule,
+} from '@openheaders/core/openapi-sign-in';
 import { readDeclaredSpecVersion } from '@openheaders/core/spec-version';
 import { openApiComponentKey } from './openapi-part-keys';
+import { openApiPartsSection } from './openapi-parts';
 import { openApiHeldAt } from './openapi-places';
 import type { OpenApiReading } from './openapi-reading';
 import type { SpecCardScheme, SpecCardWay, SpecCardWaysOf } from './spec-card-shapes';
@@ -70,10 +78,17 @@ function requirements(security: unknown): Json[] {
   return list(security).filter(isRecord);
 }
 
+/** The schemes a document defines, each under its name, where its text keeps them. */
+function schemesOf(reading: OpenApiReading): Json | undefined {
+  const at = openApiPartsSection(reading, SCHEMES);
+  const schemes = at === null ? undefined : valueAt(reading.root, at);
+  return isRecord(schemes) ? schemes : undefined;
+}
+
 /** Whether the document defines a scheme by a name. */
-function defines(root: Json, name: string): boolean {
-  const schemes = own(root.components, SCHEMES);
-  return isRecord(schemes) && Object.hasOwn(schemes, name);
+function defines(reading: OpenApiReading, name: string): boolean {
+  const schemes = schemesOf(reading);
+  return schemes !== undefined && Object.hasOwn(schemes, name);
 }
 
 /** A scheme a requirement names, with the scopes it asks of it. */
@@ -108,7 +123,7 @@ export function openApiSecurityWay(reading: OpenApiReading, requirement: Json, a
     return {
       name,
       ...(scheme !== undefined ? { outlineKey: scheme.outlineKey } : {}),
-      ...(defines(reading.root, name) ? {} : { unknown: true }),
+      ...(defines(reading, name) ? {} : { unknown: true }),
       ...(deprecated ? { deprecated: true } : {}),
       scopes,
     };
@@ -194,7 +209,7 @@ export function openApiScopesAt(at: readonly string[]): boolean {
 export function openApiScopesDeclared(reading: OpenApiReading, at: readonly string[]): string[] | null {
   const name = at[at.length - 1];
   if (name === undefined || !openApiScopesAt(at)) return null;
-  const scheme = own(own(reading.root.components, SCHEMES), name);
+  const scheme = openApiSchemeForm(reading.signInRule, own(schemesOf(reading), name));
   const type = text(own(scheme, 'type'));
   if (type === undefined || !TAKES_SCOPES.has(type)) return null;
   const declared = new Set<string>();
@@ -235,8 +250,8 @@ export function openApiSchemesFor(reading: OpenApiReading, at: readonly string[]
       if (only !== undefined && others.length === 0 && only.scopes.length === 0) taken.add(only.name);
     }
   }
-  const schemes = own(reading.root.components, SCHEMES);
-  const offered = (isRecord(schemes) ? Object.keys(schemes) : [])
+  const schemes = schemesOf(reading);
+  const offered = (schemes !== undefined ? Object.keys(schemes) : [])
     .filter((name) => !taken.has(name))
     .map((name): OpenApiSchemeOffered => {
       const type = text(own(own(schemes, name), 'type'));

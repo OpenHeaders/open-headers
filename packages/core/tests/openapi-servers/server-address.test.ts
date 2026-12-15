@@ -29,6 +29,7 @@ describe('the addresses a document is served at', () => {
       hostSaid: true,
       schemeSaid: true,
       otherSchemes: [],
+      schemesAt: [0, 1],
     });
     expect(openApiAddresses({ host: 'api.openheaders.io', schemes: ['http', 'https'] }).urls).toEqual([
       'http://api.openheaders.io',
@@ -77,9 +78,31 @@ describe('the addresses a document is served at', () => {
     expect(openApiAddresses(root, 'https').urls).toEqual(['http://api.openheaders.io']);
   });
 
+  it('says where the scheme of each address stands in the list, a scheme no request is sent over passed by', () => {
+    const root = { host: 'api.openheaders.io', schemes: ['ws', 'HTTP', 7, 'https'] };
+    expect(openApiAddresses(root)).toMatchObject({
+      urls: ['http://api.openheaders.io', 'https://api.openheaders.io'],
+      schemesAt: [1, 3],
+      otherSchemes: ['ws'],
+    });
+    expect(openApiAddresses(root, ['https']).schemesAt).toEqual([0]);
+  });
+
+  it('says no place for an address written with a scheme no list says, and for one with no host', () => {
+    expect(openApiAddresses({ host: 'api.openheaders.io' }).schemesAt).toEqual([]);
+    expect(openApiAddresses({ host: 'api.openheaders.io', schemes: ['wss'] }).schemesAt).toEqual([]);
+    expect(openApiAddresses({ basePath: '/v1', schemes: ['https'] }).schemesAt).toEqual([]);
+  });
+
   it('reads what is no document as one that says nothing', () => {
     for (const root of [null, undefined, 'text', 7]) {
-      expect(openApiAddresses(root)).toEqual({ urls: [''], hostSaid: false, schemeSaid: false, otherSchemes: [] });
+      expect(openApiAddresses(root)).toEqual({
+        urls: [''],
+        hostSaid: false,
+        schemeSaid: false,
+        otherSchemes: [],
+        schemesAt: [],
+      });
     }
   });
 });

@@ -26,6 +26,9 @@ const BEFORE_3_0: OpenApiPartRule = { atRoot: true };
 /** Where a text of the newest version keeps its reusable parts. */
 export const OPENAPI_NEWEST_PART_RULE: OpenApiPartRule = { atRoot: false };
 
+/** Every rule a version's text keeps its reusable parts by, the newest first. */
+export const OPENAPI_PART_RULES: readonly OpenApiPartRule[] = [OPENAPI_NEWEST_PART_RULE, BEFORE_3_0];
+
 export function openApiPartRule(declared: SpecVersion | null): OpenApiPartRule {
   return declared !== null && specVersionBefore(declared, 3) ? BEFORE_3_0 : OPENAPI_NEWEST_PART_RULE;
 }
@@ -49,4 +52,28 @@ const ROOT_SECTIONS: Readonly<Record<string, string>> = {
 export function openApiPartSection(rule: OpenApiPartRule, kind: string): readonly string[] | null {
   if (!rule.atRoot) return [OPENAPI_PARTS_SECTION, kind];
   return Object.hasOwn(ROOT_SECTIONS, kind) ? [ROOT_SECTIONS[kind]] : null;
+}
+
+/** The kind a 2.0 text keeps under each section of its root that holds reusable parts. */
+const ROOT_KINDS: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(ROOT_SECTIONS).map(([kind, section]) => [section, kind]),
+);
+
+/** A place among a document's reusable parts: the kind kept there, and how many names lead to the kind's section. */
+export interface OpenApiPartsPlace {
+  kind: string;
+  names: number;
+}
+
+/**
+ * The reusable parts a place is written among, by a document's rule:
+ * the kind its section keeps, with the names that lead to the section
+ * counted; null for a place under no section of reusable parts. The
+ * place may go on past the section: the next name is a part's.
+ */
+export function openApiPartsPlace(rule: OpenApiPartRule, at: readonly string[]): OpenApiPartsPlace | null {
+  const [first, second] = at;
+  if (first === undefined) return null;
+  if (!rule.atRoot) return first === OPENAPI_PARTS_SECTION && second !== undefined ? { kind: second, names: 2 } : null;
+  return Object.hasOwn(ROOT_KINDS, first) ? { kind: ROOT_KINDS[first], names: 1 } : null;
 }

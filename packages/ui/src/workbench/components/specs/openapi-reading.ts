@@ -11,7 +11,13 @@
  *
  * A server is named by the name it goes by, where it goes by one by
  * the version the text declares (`openapi-servers`), and by its URL
- * where it goes by none.
+ * where it goes by none. A text that says where it is served in parts
+ * has a server for each address it is served at, written where the
+ * text says what makes it one.
+ *
+ * A reusable part is written where the text keeps its kind, by the
+ * version it declares (`openapi-parts`), and goes by the same key
+ * wherever that is.
  *
  * An operation is written under its path item: under its path or its
  * webhook, or — where that is written as a reference — under the
@@ -29,6 +35,7 @@
 
 import type { OpenApiBodyRule } from '@openheaders/core/openapi-bodies';
 import type { OpenApiOperationRule } from '@openheaders/core/openapi-operations';
+import type { OpenApiPartRule } from '@openheaders/core/openapi-parts';
 import type { OpenApiServerRule } from '@openheaders/core/openapi-servers';
 import type { OpenApiSignInRule } from '@openheaders/core/openapi-sign-in';
 import type { OpenApiTagRule } from '@openheaders/core/openapi-tags';
@@ -47,8 +54,9 @@ import {
   openApiWebhookKey,
   openApiWebhookOperationKey,
 } from './openapi-part-keys';
+import { openApiPartRuleOf, openApiPartsSection } from './openapi-parts';
 import { openApiSignInRuleOf } from './openapi-security';
-import { openApiServerRuleOf, openApiServersOf } from './openapi-servers';
+import { openApiAddressServers, openApiServerRuleOf, openApiServersOf } from './openapi-servers';
 import { openApiTagRuleOf } from './openapi-tags';
 import { isRecord, type Json, list, own, valueAt } from './spec-doc-values';
 import type { SpecOutlineNode } from './spec-outline';
@@ -93,6 +101,8 @@ export interface OpenApiReading extends SpecReading<OpenApiPart> {
   bodyRule: OpenApiBodyRule;
   /** What the text's security schemes say of themselves: its declared version's way (`openapi-security`). */
   signInRule: OpenApiSignInRule;
+  /** Where the text keeps its reusable parts: its declared version's way (`openapi-parts`). */
+  partRule: OpenApiPartRule;
   servers: readonly OpenApiPart[];
   /** The tags, in the order the document's list writes them. */
   tags: readonly OpenApiPart[];
@@ -120,6 +130,7 @@ class Reading extends SpecDocumentReading<OpenApiPart> implements OpenApiReading
   readonly serverRule: OpenApiServerRule;
   readonly bodyRule: OpenApiBodyRule;
   readonly signInRule: OpenApiSignInRule;
+  readonly partRule: OpenApiPartRule;
   readonly servers: OpenApiPart[] = [];
   readonly tags: OpenApiPart[] = [];
   readonly paths: OpenApiPart[] = [];
@@ -135,16 +146,23 @@ class Reading extends SpecDocumentReading<OpenApiPart> implements OpenApiReading
     this.serverRule = openApiServerRuleOf(content);
     this.bodyRule = openApiBodyRuleOf(content);
     this.signInRule = openApiSignInRuleOf(content);
-    const named = openApiServersOf(this).names;
-    list(root.servers).forEach((server, index) => {
-      const name = named.get(index) ?? saidName(own(server, 'url')) ?? `servers[${index}]`;
-      this.add(this.servers, {
-        kind: 'servers',
-        name,
-        path: ['servers', String(index)],
-        outlineKey: openApiServerKey(index),
+    this.partRule = openApiPartRuleOf(content);
+    if (this.serverRule.inParts) {
+      openApiAddressServers(root).forEach(({ url, path }, index) => {
+        this.add(this.servers, { kind: 'servers', name: url, path, outlineKey: openApiServerKey(index) });
       });
-    });
+    } else {
+      const named = openApiServersOf(this).names;
+      list(root.servers).forEach((server, index) => {
+        const name = named.get(index) ?? saidName(own(server, 'url')) ?? `servers[${index}]`;
+        this.add(this.servers, {
+          kind: 'servers',
+          name,
+          path: ['servers', String(index)],
+          outlineKey: openApiServerKey(index),
+        });
+      });
+    }
     list(root.tags).forEach((tag, index) => {
       const said = saidName(own(tag, 'name'));
       const part: OpenApiPart = {
@@ -170,8 +188,11 @@ class Reading extends SpecDocumentReading<OpenApiPart> implements OpenApiReading
     }
     for (const kind of OPENAPI_COMPONENT_KINDS) {
       const listed: OpenApiPart[] = [];
-      for (const name of entryNames(own(root.components, kind))) {
-        this.add(listed, { kind, name, path: ['components', kind, name], outlineKey: openApiComponentKey(kind, name) });
+      const section = openApiPartsSection(this, kind);
+      if (section !== null) {
+        for (const name of entryNames(valueAt(root, section))) {
+          this.add(listed, { kind, name, path: [...section, name], outlineKey: openApiComponentKey(kind, name) });
+        }
       }
       this.components.set(kind, listed);
     }

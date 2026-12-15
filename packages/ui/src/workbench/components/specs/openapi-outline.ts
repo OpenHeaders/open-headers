@@ -30,11 +30,16 @@
  * stands goes by it too (`openapi-tags`): a tag's row under its
  * parent's, where the text's tags say one. So does what a server's row
  * reads (`openapi-servers`): the name the server goes by, where the
- * text's servers say one, and its URL otherwise.
+ * text's servers say one, and its URL otherwise — and, in a text that
+ * says where it is served in parts, a row for each address it is
+ * served at, which takes no Add: such a text lists no servers. So does
+ * where the reusable parts are read (`openapi-parts`): under
+ * `components`, or each kind under its own section of the root, with
+ * the same groups over them.
  */
 
-import type { OpenApiBodyRule } from '@openheaders/core/openapi-bodies';
 import type { OpenApiOperationRule } from '@openheaders/core/openapi-operations';
+import { OPENAPI_PARTS_SECTION } from '@openheaders/core/openapi-parts';
 import {
   type OpenApiServerNameWritten,
   type OpenApiServerRule,
@@ -44,7 +49,6 @@ import { type OpenApiTagRule, type OpenApiTagWritten, openApiTags } from '@openh
 
 import type { Pair, YAMLMap } from 'yaml';
 import { isMap, isScalar, isSeq } from 'yaml';
-import { openApiBodyRuleOf, openApiKeepsKind } from './openapi-bodies';
 import {
   type OpenApiInsertTarget,
   openApiComponentInsert,
@@ -65,11 +69,12 @@ import {
   openApiWebhookKey,
   openApiWebhookOperationKey,
 } from './openapi-part-keys';
-import { openApiServerRuleOf } from './openapi-servers';
+import { type OpenApiPartsKept, openApiPartsKeptOf, openApiPartsSection } from './openapi-parts';
+import { OPENAPI_ADDRESS_KEYWORDS, openApiAddressServers, openApiServerRuleOf } from './openapi-servers';
 import { openApiTagRuleOf } from './openapi-tags';
 import { isLocalRef, MAX_REFERENCE_HOPS, pointerSegments } from './spec-doc-values';
 import type { SpecOutlineKind, SpecOutlineNode } from './spec-outline';
-import { findPair, keyString, nodeRange, parseYamlRoot } from './yaml-insert';
+import { findPair, keyString, mapAt, nodeRange, parseYamlRoot } from './yaml-insert';
 import { yamlNodeAt } from './yaml-node';
 
 /** The kind a reusable part's row is of; any kind not named here is a plain reusable part. */
@@ -141,11 +146,44 @@ function mapEntries(pair: Pair | null): { name: string; entry: Pair }[] {
   });
 }
 
+/** What a text's root says under one keyword, as its values read; undefined where it says a mapping or nothing there. */
+function saidUnder(root: YAMLMap, keyword: string): unknown {
+  const value = findPair(root, keyword)?.value;
+  return isScalar(value) || isSeq(value) ? value.toJSON() : undefined;
+}
+
+/**
+ * The servers of a text that says where it is served in parts
+ * (`openapi-servers`): a row for each address, by its URL, at the place
+ * that makes it a server of its own — an item of the list of schemes,
+ * or the entry the host or the base path is written as.
+ */
+function buildAddressServers(root: YAMLMap): SpecOutlineNode {
+  const said = Object.fromEntries(OPENAPI_ADDRESS_KEYWORDS.map((keyword) => [keyword, saidUnder(root, keyword)]));
+  const children = openApiAddressServers(said).map(({ url, path }, index): SpecOutlineNode => {
+    const [keyword, item] = path;
+    const pair = findPair(root, keyword);
+    const listed =
+      item !== undefined && pair !== null && isSeq(pair.value) ? pair.value.items[Number(item)] : undefined;
+    return {
+      key: openApiServerKey(index),
+      label: url,
+      kind: 'server',
+      offset: listed !== undefined ? nodeOffset(listed) : pair !== null ? pairOffset(pair) : null,
+      ...endOf(listed !== undefined ? nodeEnd(listed) : pair !== null ? pairEnd(pair) : null),
+      children: [],
+    };
+  });
+  return group('servers', 'servers', null, children);
+}
+
 /**
  * The servers, a row each: by the name a server goes by, where the
  * text's servers say one (`openapi-servers`), and by its URL otherwise.
  */
-function buildServers(rule: OpenApiServerRule, pair: Pair | null): SpecOutlineNode {
+function buildServers(rule: OpenApiServerRule, root: YAMLMap): SpecOutlineNode {
+  if (rule.inParts) return buildAddressServers(root);
+  const pair = findPair(root, 'servers');
   const items = seqItems(pair);
   const { names } = openApiServers(
     rule,
@@ -285,11 +323,23 @@ function buildWebhooks(rule: OpenApiOperationRule, root: YAMLMap, pair: Pair | n
   return children.length > 0 ? [group('webhooks', 'webhooks', pair, children)] : [];
 }
 
-function buildComponents(bodies: OpenApiBodyRule, pair: Pair | null): SpecOutlineNode {
-  const map = pair && isMap(pair.value) ? pair.value : null;
-  const kept = OPENAPI_COMPONENT_KINDS.filter((kind) => openApiKeepsKind(bodies, kind));
-  const kinds = kept.flatMap((kind): SpecOutlineNode[] => {
-    const section = map ? findPair(map, kind) : null;
+/** The entry a text writes at a place, by the names from its root down to it; null where it writes none there. */
+function pairAt(root: YAMLMap, path: readonly string[]): Pair | null {
+  const key = path[path.length - 1];
+  const holder = mapAt(root, path.slice(0, -1));
+  return holder !== null && key !== undefined ? findPair(holder, key) : null;
+}
+
+/**
+ * The reusable parts, a group for each kind the text keeps, over where
+ * it keeps the kind (`openapi-parts`). The group over them all stands
+ * at the one section that holds them, where the text has one.
+ */
+function buildComponents(kept: OpenApiPartsKept, root: YAMLMap): SpecOutlineNode {
+  const kinds = OPENAPI_COMPONENT_KINDS.flatMap((kind): SpecOutlineNode[] => {
+    const at = openApiPartsSection(kept, kind);
+    if (at === null) return [];
+    const section = pairAt(root, at);
     // A kind that takes no part is listed only over one.
     const insert = openApiComponentInsert(kind);
     const children = mapEntries(section).map(
@@ -305,6 +355,7 @@ function buildComponents(bodies: OpenApiBodyRule, pair: Pair | null): SpecOutlin
     if (insert === undefined && children.length === 0) return [];
     return [group(openApiComponentGroupKey(kind), kind, section, children, insert)];
   });
+  const pair = kept.partRule.atRoot ? null : findPair(root, OPENAPI_PARTS_SECTION);
   return group('components', 'components', pair, kinds);
 }
 
@@ -335,10 +386,10 @@ export function buildOpenApiOutline(content: string): SpecOutlineNode[] | null {
   if (root === null) return null;
   const rule = openApiOperationRuleOf(content);
   return [
-    buildServers(openApiServerRuleOf(content), findPair(root, 'servers')),
+    buildServers(openApiServerRuleOf(content), root),
     buildPaths(rule, root, findPair(root, 'paths')),
     ...buildWebhooks(rule, root, findPair(root, 'webhooks')),
-    buildComponents(openApiBodyRuleOf(content), findPair(root, 'components')),
+    buildComponents(openApiPartsKeptOf(content), root),
     buildTags(openApiTagRuleOf(content), findPair(root, 'tags')),
     buildSecurity(findPair(root, 'security')),
   ];

@@ -15,7 +15,9 @@
  * Every kind of reusable part, by its section of `components`, in the
  * order the groups are listed: the two a text is first given, then the
  * rest as the format lists them. The last is a kind only of a text that
- * keeps its content types as reusable parts (`openapi-bodies`).
+ * keeps its content types as reusable parts (`openapi-bodies`). A text
+ * that keeps its parts elsewhere keeps fewer kinds, each by the same
+ * name here (`openapi-parts`).
  */
 export const OPENAPI_COMPONENT_KINDS = [
   'schemas',

@@ -15,9 +15,11 @@
  * its links too; a content type its named examples and the schemas it
  * says its body by — the whole body's, and each item's of a body that
  * is a sequence (`@openheaders/core/openapi-bodies`). A reusable part
- * of each kind stands under its section of `components`, a content
- * type kept as one among them; a security scheme stands there alone,
- * and holds none of these.
+ * of each kind stands where a text keeps the kind (`openapi-parts`):
+ * under its section of `components`, a content type kept as one among
+ * them, or under the kind's own section of the root of a text that
+ * keeps its parts there; a security scheme stands there alone, and
+ * holds none of these.
  * Inside a schema, a schema stands where the dialect writes one
  * (`schema-places`). A place reached any other way holds none of these
  * — what an example says is data, whatever its keys say.
@@ -27,8 +29,9 @@
  *
  * The way is every version's at once: a place is asked of what a text
  * holds, and which operations a text holds, which schemas a content
- * type of it says, and whether it keeps content types as reusable
- * parts, is its reader's to say by the version it declares.
+ * type of it says, where it keeps its reusable parts and whether it
+ * keeps content types among them, is its reader's to say by the
+ * version it declares.
  */
 
 import {
@@ -37,6 +40,7 @@ import {
   openApiBodySchemaKeywords,
 } from '@openheaders/core/openapi-bodies';
 import { OPENAPI_NEWEST_OPERATION_RULE, openApiOperationStep } from '@openheaders/core/openapi-operations';
+import { openApiPartsAt } from './openapi-parts';
 import { leadsToSchema } from './schema-places';
 
 /** What an object of the document is, by the way that leads to it. */
@@ -60,7 +64,7 @@ interface Step {
   held: OpenApiHeld;
 }
 
-/** The reusable parts the way goes through, by their section of `components`. */
+/** The reusable parts the way goes through, by their kind. */
 const REUSABLE: Readonly<Record<string, OpenApiHeld>> = {
   schemas: 'schema',
   parameters: 'parameter',
@@ -85,10 +89,11 @@ function entry(names: readonly string[], keyword: string, held: OpenApiHeld): St
 
 /** What the document holds at its start: a path, a webhook, a reusable part. */
 function start(at: readonly string[]): Step | null {
-  const [section, name, third] = at;
+  const [section, name] = at;
   if ((section === 'paths' || section === 'webhooks') && name !== undefined) return { takes: 2, held: 'pathItem' };
-  if (section !== 'components' || name === undefined || third === undefined) return null;
-  return Object.hasOwn(REUSABLE, name) ? { takes: 3, held: REUSABLE[name] } : null;
+  const parts = openApiPartsAt(at);
+  if (parts === null || at[parts.names] === undefined) return null;
+  return Object.hasOwn(REUSABLE, parts.kind) ? { takes: parts.names + 1, held: REUSABLE[parts.kind] } : null;
 }
 
 /** What stands under an object by the names that follow it; null where the way goes no further. */

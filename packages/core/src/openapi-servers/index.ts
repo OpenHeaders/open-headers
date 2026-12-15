@@ -5,7 +5,13 @@
  * and for every reader that lists them.
  */
 
-export { type OpenApiAddresses, openApiAddresses } from './server-address';
+export {
+  OPENAPI_BASE_PATH,
+  OPENAPI_HOST,
+  OPENAPI_SCHEMES,
+  type OpenApiAddresses,
+  openApiAddresses,
+} from './server-address';
 export {
   type OpenApiServerFault,
   type OpenApiServerNameWritten,

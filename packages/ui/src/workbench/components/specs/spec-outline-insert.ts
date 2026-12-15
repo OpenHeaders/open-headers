@@ -25,8 +25,7 @@ import type { SpecFormat } from '@openheaders/core/types';
 import type { YAMLMap } from 'yaml';
 import { type AsyncApiInsertTarget, asyncApiInsertPlan } from './asyncapi-insert';
 import { type GraphqlInsertTarget, planGraphqlInsertion } from './graphql-insert';
-import { type OpenApiInsertTarget, openApiInsertPlan } from './openapi-insert';
-import { openApiOperationRuleOf } from './openapi-operations';
+import { type OpenApiInsertTarget, openApiInsertPlan, openApiInsertRulesOf } from './openapi-insert';
 import { type ProtoInsertTarget, planProtoInsertion } from './proto-insert';
 import type { SpecInsertion } from './spec-insertion';
 import { type SpecTextSyntax, specFormatHasTextSyntax } from './spec-text-syntax';
@@ -59,7 +58,7 @@ function yamlInsertPlan(content: string, root: YAMLMap, target: YamlInsertTarget
     case 'asyncComponent':
       return asyncApiInsertPlan(root, target);
     default:
-      return openApiInsertPlan(root, target, openApiOperationRuleOf(content));
+      return openApiInsertPlan(root, target, openApiInsertRulesOf(content));
   }
 }
 
