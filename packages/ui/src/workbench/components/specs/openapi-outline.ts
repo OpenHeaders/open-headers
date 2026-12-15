@@ -15,7 +15,8 @@
  * Components / Tags / Security. A group that takes a new part — which does is
  * `openapi-insert`'s to say — is listed with no part in it, at no place; Webhooks, and the kinds of
  * reusable part other than schemas and security schemes, are listed
- * where the text holds one.
+ * where the text holds one — its reusable content types in a text that
+ * keeps them, by the version it declares (`openapi-bodies`).
  *
  * A path or a webhook written as a reference to a reusable path item
  * lists the operations that item writes, each at its own place in the
@@ -32,6 +33,7 @@
  * text's servers say one, and its URL otherwise.
  */
 
+import type { OpenApiBodyRule } from '@openheaders/core/openapi-bodies';
 import type { OpenApiOperationRule } from '@openheaders/core/openapi-operations';
 import {
   type OpenApiServerNameWritten,
@@ -42,6 +44,7 @@ import { type OpenApiTagRule, type OpenApiTagWritten, openApiTags } from '@openh
 
 import type { Pair, YAMLMap } from 'yaml';
 import { isMap, isScalar, isSeq } from 'yaml';
+import { openApiBodyRuleOf, openApiKeepsKind } from './openapi-bodies';
 import {
   type OpenApiInsertTarget,
   openApiComponentInsert,
@@ -282,9 +285,10 @@ function buildWebhooks(rule: OpenApiOperationRule, root: YAMLMap, pair: Pair | n
   return children.length > 0 ? [group('webhooks', 'webhooks', pair, children)] : [];
 }
 
-function buildComponents(pair: Pair | null): SpecOutlineNode {
+function buildComponents(bodies: OpenApiBodyRule, pair: Pair | null): SpecOutlineNode {
   const map = pair && isMap(pair.value) ? pair.value : null;
-  const kinds = OPENAPI_COMPONENT_KINDS.flatMap((kind): SpecOutlineNode[] => {
+  const kept = OPENAPI_COMPONENT_KINDS.filter((kind) => openApiKeepsKind(bodies, kind));
+  const kinds = kept.flatMap((kind): SpecOutlineNode[] => {
     const section = map ? findPair(map, kind) : null;
     // A kind that takes no part is listed only over one.
     const insert = openApiComponentInsert(kind);
@@ -334,7 +338,7 @@ export function buildOpenApiOutline(content: string): SpecOutlineNode[] | null {
     buildServers(openApiServerRuleOf(content), findPair(root, 'servers')),
     buildPaths(rule, root, findPair(root, 'paths')),
     ...buildWebhooks(rule, root, findPair(root, 'webhooks')),
-    buildComponents(findPair(root, 'components')),
+    buildComponents(openApiBodyRuleOf(content), findPair(root, 'components')),
     buildTags(openApiTagRuleOf(content), findPair(root, 'tags')),
     buildSecurity(findPair(root, 'security')),
   ];

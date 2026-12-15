@@ -12,7 +12,9 @@
  * status 0), a `Content-Type` header from the imported media type,
  * and any response headers that carry concrete example values. A
  * response that is a sequence of JSON texts, where the document's
- * bodies can be one (`openapi-bodies`), mints the text of them. The
+ * bodies can be one (`openapi-bodies`), mints the text of them. A
+ * content type a response writes as a reference to a reusable one is
+ * read through it (`body.ts`). The
  * parser stays clock-free — OpenAPI carries no capture moment, so no
  * `capturedAt` is ever emitted.
  */
@@ -28,7 +30,7 @@ import {
 import type { CapturedRequest } from '../../types/response-example';
 import { isRecord } from '../data-scan/json';
 import { type ImportReport, recordTransform } from '../report';
-import { type MediaTypeChoice, pickMediaType } from './body';
+import { type MediaTypeChoice, pickMediaType, readContent } from './body';
 import type { RefResolver } from './ref';
 import type { OpenApiParsedExample } from './types';
 
@@ -57,7 +59,8 @@ export function buildResponseExamples(
     if (isRecord(response.links)) read.links += Object.keys(response.links).length;
 
     const content = isRecord(response.content) ? response.content : {};
-    const choice = pickMediaType(content);
+    const responsePath = `${jsonPath}.responses['${statusKey}']`;
+    const choice = pickMediaType(readContent(content, responsePath, resolver, report, rule).offered);
     if (choice === undefined) continue;
 
     const headers = responseHeadersOf(response.headers, choice.mediaType, resolver);
@@ -99,7 +102,7 @@ export function buildResponseExamples(
     const otherTypes = Object.keys(content).filter((mt) => mt !== choice.mediaType && isRecord(content[mt]));
     if (otherTypes.length > 0) {
       recordTransform(report, {
-        path: `${jsonPath}.responses['${statusKey}']`,
+        path: responsePath,
         from: `${otherTypes.length + 1} media types`,
         to: choice.mediaType,
         reason: `Examples minted from ${choice.mediaType}; other declared media types: ${otherTypes.join(', ')}.`,

@@ -12,7 +12,9 @@
  * callback a path item under each address; a response its headers and
  * its content; a parameter, a header and a content type the examples
  * each gives by name. An entry written as a reference is another
- * place's to say: it is read where it is written, once.
+ * place's to say: it is read where it is written, once — a content type
+ * among them, where the document keeps its content types as reusable
+ * parts too (`openapi-bodies`).
  *
  * A list of parameters is met where a path item and an operation write
  * one: an operation's with the list of the path item it is of, which a
@@ -23,12 +25,19 @@
  * list's item and a content type in brackets.
  */
 
+import { OPENAPI_REUSABLE_CONTENT_SECTION, type OpenApiBodyRule } from '../../openapi-bodies';
 import {
   OPENAPI_ADDITIONAL_OPERATIONS,
   type OpenApiOperationRule,
   openApiOperationPlaces,
 } from '../../openapi-operations';
 import { isRecord } from '../data-scan/json';
+
+/** What the way goes by: how the document's path items write their operations, and what its bodies say. */
+export interface OpenApiWrittenRules {
+  operations: OpenApiOperationRule;
+  bodies: OpenApiBodyRule;
+}
 
 export interface OpenApiWrittenExample {
   /** Where the example is written. */
@@ -71,7 +80,7 @@ function listOf(value: unknown): readonly unknown[] {
 }
 
 /** Go the way through a document, saying what is met in the order the way meets it. */
-function walk(doc: Written, rule: OpenApiOperationRule, met: Met): void {
+function walk(doc: Written, { operations, bodies }: OpenApiWrittenRules, met: Met): void {
   function examplesOf(holder: Written, path: string): void {
     for (const [name, example] of entriesOf(holder.examples)) met.example?.(`${path}.examples.${name}`, example);
   }
@@ -112,7 +121,7 @@ function walk(doc: Written, rule: OpenApiOperationRule, met: Met): void {
   function pathItem(item: Written, path: string): void {
     parametersOf(item, path, []);
     const others: Written = isRecord(item[OPENAPI_ADDITIONAL_OPERATIONS]) ? item[OPENAPI_ADDITIONAL_OPERATIONS] : {};
-    for (const { names, method } of openApiOperationPlaces(rule, Object.keys(item), Object.keys(others))) {
+    for (const { names, method } of openApiOperationPlaces(operations, Object.keys(item), Object.keys(others))) {
       const written = inPlace(names.length === 1 ? item[names[0]] : others[method]);
       if (written !== undefined) operation(written, `${path}.${names.join('.')}`, listOf(item.parameters));
     }
@@ -135,15 +144,16 @@ function walk(doc: Written, rule: OpenApiOperationRule, met: Met): void {
   reusable('parameters', carried);
   reusable('headers', carried);
   reusable('requestBodies', contentOf);
+  if (bodies.reusableContent) reusable(OPENAPI_REUSABLE_CONTENT_SECTION, examplesOf);
   reusable('responses', response);
   reusable('callbacks', callbackOf);
   reusable('pathItems', pathItem);
 }
 
 /** Every example a document writes in place, in the order the way meets them. */
-export function openApiExamplesWritten(doc: Written, rule: OpenApiOperationRule): OpenApiWrittenExample[] {
+export function openApiExamplesWritten(doc: Written, rules: OpenApiWrittenRules): OpenApiWrittenExample[] {
   const found: OpenApiWrittenExample[] = [];
-  walk(doc, rule, {
+  walk(doc, rules, {
     example(path, example) {
       found.push({ path, example });
     },
@@ -152,9 +162,9 @@ export function openApiExamplesWritten(doc: Written, rule: OpenApiOperationRule)
 }
 
 /** Every list of parameters a path item and an operation of a document write, in the order the way meets them. */
-export function openApiParameterListsWritten(doc: Written, rule: OpenApiOperationRule): OpenApiWrittenParameters[] {
+export function openApiParameterListsWritten(doc: Written, rules: OpenApiWrittenRules): OpenApiWrittenParameters[] {
   const found: OpenApiWrittenParameters[] = [];
-  walk(doc, rule, {
+  walk(doc, rules, {
     parameters(path, parameters, shared) {
       found.push({ path, parameters, shared });
     },

@@ -5,7 +5,8 @@
  *
  * An operation, a path item and a callback are
  * `openapi-operation-card`'s; what a request and a response carry —
- * bodies, examples, responses, links — `openapi-content-card`'s; a
+ * bodies, examples, responses, links, and a content type kept as a
+ * reusable part — `openapi-content-card`'s; a
  * parameter and a header `openapi-parameter-card`'s. The cards here are
  * the rest: a server its variables and, where it goes by a name
  * (`openapi-servers`), its URL as its address, a tag the tag it stands under, the
@@ -22,7 +23,7 @@
  */
 
 import { authorizationSection, type OpenApiPartCard, openApiCardReader, usedBySection } from './openapi-card-readings';
-import { exampleCard, linkCard, requestBodyCard, responseCard } from './openapi-content-card';
+import { exampleCard, linkCard, mediaTypeCard, requestBodyCard, responseCard } from './openapi-content-card';
 import { openApiOperationLink, openApiOperationsTagged } from './openapi-links';
 import { callbackCard, operationCard, pathItemCard } from './openapi-operation-card';
 import { parameterCard } from './openapi-parameter-card';
@@ -229,6 +230,7 @@ const PART_CARDS: Record<OpenApiPartKind, OpenApiPartCard> = {
   links: linkCard,
   callbacks: callbackCard,
   pathItems: pathItemCard,
+  mediaTypes: mediaTypeCard,
 };
 
 /** What the document's head says of itself (`headFacts`). */

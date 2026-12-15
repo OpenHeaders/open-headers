@@ -50,7 +50,7 @@
  * examples by content type, as it does where an operation writes it.
  */
 
-import { openApiWholeQuery } from '@openheaders/core/openapi-bodies';
+import { openApiContentReference, openApiWholeQuery } from '@openheaders/core/openapi-bodies';
 import {
   deprecatedSaidAt,
   type OpenApiCardReader,
@@ -122,14 +122,24 @@ interface SaidSchema {
 /**
  * The schema a parameter or a header is of: the one it says, the one of
  * the first content type it is offered in, or — in the 2.0 shape — the
- * type it says itself, which is no schema the text writes.
+ * type it says itself, which is no schema the text writes. A content
+ * type written as a reference to a reusable one, in a text that keeps
+ * them (`@openheaders/core/openapi-bodies`), is read through it: its
+ * schema is that part's, written under no names of the entry's.
  */
-function saidSchema(value: unknown): SaidSchema {
+function saidSchema({ reading }: OpenApiCardReader, entry: OpenApiFollowed): SaidSchema {
+  const { value } = entry;
   const schema = own(value, 'schema');
   if (schema !== undefined) return { schema, under: ['schema'] };
   const content = own(value, 'content');
   const [first] = isRecord(content) ? Object.keys(content) : [];
-  if (first !== undefined) return { schema: own(own(content, first), 'schema'), under: ['content', first, 'schema'] };
+  if (first !== undefined) {
+    const written = own(content, first);
+    if (openApiContentReference(reading.bodyRule, written) === undefined) {
+      return { schema: own(written, 'schema'), under: ['content', first, 'schema'] };
+    }
+    return { schema: own(reading.follow(written, [...entry.path, 'content', first]).value, 'schema') };
+  }
   const declared = text(own(value, 'type'));
   return { schema: declared !== undefined ? { type: declared } : undefined };
 }
@@ -170,7 +180,7 @@ function requiredSaidAt({ reading }: OpenApiCardReader, entry: OpenApiFollowed):
  */
 function entryField(reader: OpenApiCardReader, name: string, entry: OpenApiFollowed): SpecCardField {
   const { reading, dialect, namesAt } = reader;
-  const { schema, under } = saidSchema(entry.value);
+  const { schema, under } = saidSchema(reader, entry);
   const at = under !== undefined ? placeUnder(entry, ...under) : undefined;
   const written = placeUnder(entry);
   const required = requiredSaidAt(reader, entry);

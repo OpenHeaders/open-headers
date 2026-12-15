@@ -155,6 +155,8 @@ describe('the parts of an OpenAPI document', () => {
       ['links', ['component:links:readNote']],
       ['callbacks', ['component:callbacks:noteCreated']],
       ['pathItems', ['component:pathItems:me']],
+      // A text before 3.2 keeps no content type as a reusable part.
+      ['mediaTypes', []],
     ]);
     expect(held.partAt(['components', 'responses', 'NotFound'])).toEqual({
       kind: 'responses',

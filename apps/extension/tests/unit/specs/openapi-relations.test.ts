@@ -125,11 +125,12 @@ describe('which parts a reference of an OpenAPI text can name', () => {
     expect(openApiNamesAt(at('paths /me $ref'))).toBe('pathItems');
     expect(openApiNamesAt(at('components schemas Note properties id $ref'))).toBe('schemas');
     expect(openApiNamesAt(at('components schemas NotePage properties items items $ref'))).toBe('schemas');
+    // A content type names a reusable one, which only a text that keeps them holds (`openapi-reusable-content`).
+    expect(openApiNamesAt(at(`${LIST} responses 200 content application/json $ref`))).toBe('mediaTypes');
   });
 
   it('names none where the format writes its object in place, and at a place that is no reference', () => {
-    // A content type and an operation are written where they stand.
-    expect(openApiNamesAt(at('paths /notes get responses 200 content application/json $ref'))).toBeNull();
+    // An operation is written where it stands.
     expect(openApiNamesAt(at('paths /notes get $ref'))).toBeNull();
     expect(openApiNamesAt(at('components securitySchemes bearerAuth $ref'))).toBeNull();
     expect(openApiNamesAt(at('info $ref'))).toBeNull();

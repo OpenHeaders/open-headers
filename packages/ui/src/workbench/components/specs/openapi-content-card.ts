@@ -30,7 +30,9 @@
  * written — as a name that leads there, and what it passes on.
  *
  * Also the cards of the reusable parts that are these: a response, a
- * request body, an example, a link — each with what refers to it.
+ * request body, an example, a link, and a content type in a text that
+ * keeps one as a reusable part — each with what refers to it. A
+ * reusable content type's mark is the type of its schema in a word.
  */
 
 import {
@@ -42,7 +44,7 @@ import {
 } from './openapi-card-readings';
 import { EXAMPLE_HEADING, exampleSaid } from './openapi-example-card';
 import { openApiOperationOf } from './openapi-links';
-import { aspects, contentAspects, SCHEMA_HEADING } from './openapi-media-card';
+import { aspects, contentAspects, mediaTypeAspects, openApiMediaTyped, SCHEMA_HEADING } from './openapi-media-card';
 import { headerFields } from './openapi-parameter-card';
 import { openApiComponentGroupKey } from './openapi-part-keys';
 import type { OpenApiFollowed } from './openapi-reading';
@@ -217,6 +219,16 @@ export const requestBodyCard: OpenApiPartCard = (reader, base, part, read) => ({
   ...describedAt(reader.reading, read),
   sections: [...bodySections(reader, read), usedBySection(reader, part)],
 });
+
+export const mediaTypeCard: OpenApiPartCard = (reader, base, part, read) => {
+  const { typed } = openApiMediaTyped(reader.reading, read.value);
+  const { schema, examples } = mediaTypeAspects(reader, read);
+  return {
+    ...base,
+    ...(typed !== undefined ? { chip: typed } : {}),
+    sections: [...aspects([...schema, ...examples]), usedBySection(reader, part)],
+  };
+};
 
 export const exampleCard: OpenApiPartCard = (reader, base, part, read) => {
   const { reading } = reader;

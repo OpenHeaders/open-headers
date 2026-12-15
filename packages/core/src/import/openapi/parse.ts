@@ -45,7 +45,7 @@ import { buildOpenApiBody } from './body';
 import { type ResolvedSpecGenerationChoices, resolveSpecGenerationChoices } from './choices';
 import { buildResponseExamples } from './examples';
 import { buildWholeQueryRows } from './query';
-import { createRefResolver, type RefFailure, type RefResolver } from './ref';
+import { createRefResolver, type RefResolver, refDropReason } from './ref';
 import { buildSecuritySchemes, resolveSecurityRequirements, type SecuritySchemeTable } from './security';
 import type {
   OpenApiCollectionVariable,
@@ -93,7 +93,9 @@ export const SCHEMA_ONLY_RESPONSES_DROP_PATH = 'paths[operations with schema-onl
  * a row and a response its one value, by the version the document
  * declares (`openapi-bodies`); so is a body that is a sequence of JSON
  * texts a text body of them, and a parameter that is the whole query
- * string the request's query rows (`query.ts`). `options.choices`
+ * string the request's query rows (`query.ts`); and a content type
+ * written as a reference to a reusable one is read through it wherever
+ * one is picked (`body.ts`). `options.choices`
  * reshapes the names, the folders, the optional rows, the deprecated
  * operations and where the authorization sits (`choices.ts`). What the
  * document says that it cannot mean is listed beside the collection
@@ -327,7 +329,7 @@ function exampleFault(path: string, { keyword, beside }: OpenApiExampleFault): O
  */
 function exampleFaults(doc: Record<string, unknown>, { operationRule, bodyRule }: Assembly): OpenApiDocumentFault[] {
   if (!bodyRule.exampleWays) return [];
-  return openApiExamplesWritten(doc, operationRule).flatMap(({ path, example }) =>
+  return openApiExamplesWritten(doc, { operations: operationRule, bodies: bodyRule }).flatMap(({ path, example }) =>
     openApiExampleFaults(bodyRule, example).map((fault) => exampleFault(path, fault)),
   );
 }
@@ -375,8 +377,9 @@ function wholeQueryFaults(
       const resolved = resolver.resolve(entry);
       return resolved.ok ? resolved.value : undefined;
     });
-  return openApiParameterListsWritten(doc, operationRule).flatMap(({ path, parameters, shared }) =>
-    openApiWholeQueryFaults(bodyRule, read(parameters), read(shared)).map((fault) => wholeQueryFault(path, fault)),
+  return openApiParameterListsWritten(doc, { operations: operationRule, bodies: bodyRule }).flatMap(
+    ({ path, parameters, shared }) =>
+      openApiWholeQueryFaults(bodyRule, read(parameters), read(shared)).map((fault) => wholeQueryFault(path, fault)),
   );
 }
 
@@ -416,17 +419,6 @@ interface Assembly {
 function methodRefusal(method: string): string | undefined {
   const judged = v.safeParse(HttpMethodSchema, method);
   return judged.success ? undefined : judged.issues[0].message;
-}
-
-function refDropReason(failure: RefFailure): string {
-  switch (failure.kind) {
-    case 'external':
-      return `External reference "${failure.ref}" not followed — the importer never fetches remote documents; inline the definition and re-import.`;
-    case 'missing':
-      return `Reference "${failure.ref}" points at nothing in this document — skipped.`;
-    case 'circular':
-      return `Reference "${failure.ref}" is circular — skipped.`;
-  }
 }
 
 function walkPathItem(pathKey: string, rawItem: unknown, assembly: Assembly): void {

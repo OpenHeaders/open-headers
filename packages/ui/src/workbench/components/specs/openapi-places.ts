@@ -15,7 +15,8 @@
  * its links too; a content type its named examples and the schemas it
  * says its body by — the whole body's, and each item's of a body that
  * is a sequence (`@openheaders/core/openapi-bodies`). A reusable part
- * of each kind stands under its section of `components`.
+ * of each kind stands under its section of `components`, a content
+ * type kept as one among them.
  * Inside a schema, a schema stands where the dialect writes one
  * (`schema-places`). A place reached any other way holds none of these
  * — what an example says is data, whatever its keys say.
@@ -24,12 +25,16 @@
  * reference is that part's to say, at its own place.
  *
  * The way is every version's at once: a place is asked of what a text
- * holds, and which operations a text holds, and which schemas a
- * content type of it says, is its reader's to say by the version it
- * declares.
+ * holds, and which operations a text holds, which schemas a content
+ * type of it says, and whether it keeps content types as reusable
+ * parts, is its reader's to say by the version it declares.
  */
 
-import { OPENAPI_NEWEST_BODY_RULE, openApiBodySchemaKeywords } from '@openheaders/core/openapi-bodies';
+import {
+  OPENAPI_NEWEST_BODY_RULE,
+  OPENAPI_REUSABLE_CONTENT_SECTION,
+  openApiBodySchemaKeywords,
+} from '@openheaders/core/openapi-bodies';
 import { OPENAPI_NEWEST_OPERATION_RULE, openApiOperationStep } from '@openheaders/core/openapi-operations';
 import { leadsToSchema } from './schema-places';
 
@@ -64,6 +69,7 @@ const REUSABLE: Readonly<Record<string, OpenApiHeld>> = {
   pathItems: 'pathItem',
   examples: 'example',
   links: 'link',
+  [OPENAPI_REUSABLE_CONTENT_SECTION]: 'mediaType',
 };
 
 /** The keywords a content type of any version's text says a schema under. */

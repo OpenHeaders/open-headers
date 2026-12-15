@@ -13,8 +13,8 @@
  * A row reads only what it shows folded. An operation: its method, what
  * it is called — its summary, or the path or the webhook it is listed
  * under where it says none — and the tags it names. Any other part its
- * name and its mark: the place a parameter is carried in, the type any
- * other says. Every row says one line of what its part is for: its
+ * name and its mark: the place a parameter is carried in, the type of
+ * the schema a reusable content type says, the type any other says. Every row says one line of what its part is for: its
  * summary, or the first line of its description, since the format gives
  * most kinds no summary; an operation's summary is its name, so its
  * line is its description's. A part's card is read when its row is
@@ -43,6 +43,7 @@ import {
   openApiPathInsert,
   openApiSectionInsert,
 } from './openapi-insert';
+import { openApiMediaTyped } from './openapi-media-card';
 import { OPENAPI_COMPONENT_KINDS, type OpenApiComponentKind, openApiComponentGroupKey } from './openapi-part-keys';
 import type { OpenApiFollowed, OpenApiPart, OpenApiPartKind, OpenApiReading } from './openapi-reading';
 import { openApiNamedBy } from './openapi-relations';
@@ -87,6 +88,12 @@ const parameterFacts: RowFacts = (_reading, _part, { value }) => {
   return { ...lineOf(value, 'summary', 'description'), ...(place !== undefined ? { chip: place } : {}) };
 };
 
+/** A reusable content type: the type of its schema is its mark; the format gives it no line to say what it is for. */
+const mediaTypeFacts: RowFacts = (reading, _part, { value }) => {
+  const { typed } = openApiMediaTyped(reading, value);
+  return typed !== undefined ? { chip: typed } : {};
+};
+
 /** A part with no row reading of its own: a type it says is its mark. */
 const plainFacts: RowFacts = (_reading, _part, { value }) => {
   const type = text(own(value, 'type'));
@@ -113,6 +120,7 @@ const serverFacts: RowFacts = (reading, part, read) => {
 const ROW_FACTS: Partial<Record<OpenApiPartKind, RowFacts>> = {
   operations: operationFacts,
   parameters: parameterFacts,
+  mediaTypes: mediaTypeFacts,
   servers: serverFacts,
   tags: tagFacts,
 };

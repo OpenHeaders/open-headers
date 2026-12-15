@@ -33,7 +33,8 @@
  * A reference a part writes itself says where it is written, where the
  * text writes it as a plain value and the format names parts of a kind
  * there (`openapi-relations`): a schema a type names, the schema a body
- * is of, and the reusable part an entry stands for (`namesAt`).
+ * is of, and the reusable part an entry stands for (`namesAt`) — a
+ * content type among them, in a text that keeps reusable ones.
  *
  * A holder that writes itself says where it writes an entry under names
  * of its own, where the text takes that entry anew whole and takes it
@@ -44,7 +45,7 @@
 import { OPENAPI_DEPRECATED, openApiFlagAt } from './openapi-flags';
 import { openApiPartLink } from './openapi-links';
 import type { OpenApiFollowed, OpenApiPart, OpenApiReading } from './openapi-reading';
-import { openApiNamesAt } from './openapi-relations';
+import { openApiNamesIn } from './openapi-relations';
 import { openApiSchemaAllowsAt, openApiSchemaAt, openApiSchemaRequiresAt } from './openapi-schemas';
 import { openApiSecurityWays, openApiSignIn, openApiSignInAt } from './openapi-security';
 import { OPENAPI_VERSION_KEY, openApiSharedSchemaAt } from './openapi-shared-schemas';
@@ -90,7 +91,8 @@ export type OpenApiPartCard = (
 ) => SpecCardBody;
 
 export function openApiCardReader(reading: OpenApiReading): OpenApiCardReader {
-  const namesAt = (at: readonly string[]) => openApiNamesAt(at) !== null && reading.plainKindAt(at) === 'string';
+  const namesAt = (at: readonly string[]) =>
+    openApiNamesIn(reading, at) !== null && reading.plainKindAt(at) === 'string';
   return {
     reading,
     namesAt,

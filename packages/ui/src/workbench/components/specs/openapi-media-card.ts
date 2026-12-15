@@ -30,6 +30,14 @@
  * holder gives itself, beside those of its content types, stand after
  * them; a content type that gives none is then no place among them: the
  * holder's own list is where a page writes one more.
+ *
+ * A content type written as a reference to a reusable one, in a text
+ * that keeps them (`@openheaders/core/openapi-bodies`), is read through
+ * it and says the part it stands for on its line, with where the
+ * reference is written where its holder writes it itself; what is read
+ * under it is that part's to change. The reusable content type's own
+ * card says the same two kinds of thing, under no name of a type: it
+ * goes by a name its author chose.
  */
 
 import {
@@ -38,15 +46,16 @@ import {
   type OpenApiBodySchemas,
   openApiBodySchemaKeywords,
   openApiBodySchemas,
+  openApiContentReference,
 } from '@openheaders/core/openapi-bodies';
 import { entriesAt, type OpenApiCardReader, schemaSection } from './openapi-card-readings';
 import { EXAMPLES_HEADING, examplesByName, type GivenExamples, givenExamples } from './openapi-example-card';
-import type { OpenApiFollowed } from './openapi-reading';
+import type { OpenApiFollowed, OpenApiReading } from './openapi-reading';
 import { alternativesSection, partsSection, type SpecCardHeading, type SpecCardSection } from './spec-card-shapes';
 import { isRecord, own, resolved } from './spec-doc-values';
 import { schemaTypeWord } from './spec-json';
 import { heldBy, placeUnder } from './spec-reading';
-import { unread } from './spec-reading-card';
+import { standsFor, unread } from './spec-reading-card';
 
 export const SCHEMA_HEADING: SpecCardHeading = { kind: 'label', label: 'schema' };
 /** The heading each item's schema goes by, where its content type's line does not say whose the type is. */
@@ -59,37 +68,69 @@ const MEDIA_READ: readonly string[] = ['example', 'examples'];
  * A content type a holder offers a body in: the entry written under it,
  * and what its section says as one entry of the holder's content — its
  * name as a label, which says where the entry is written, where the
- * holder writes it itself and the text takes another name for it, and
- * the type of its schema in a word — each item's, said so, where it
- * says that schema alone.
+ * holder writes it itself and the text takes another name for it, the
+ * type of its schema in a word — each item's, said so, where it says
+ * that schema alone — and the reusable content type it stands for,
+ * where it is written as a reference to one.
  */
 interface Media {
   entry: OpenApiFollowed;
   heading: SpecCardHeading;
   /** The schemas it says its body by, by the text's rule. */
   schemas: OpenApiBodySchemas;
-  said: Pick<SpecCardSection, 'headingAt' | 'entry' | 'typed' | 'each'>;
+  said: Pick<SpecCardSection, 'headingAt' | 'entry' | 'typed' | 'each' | 'ref'>;
 }
 
-function mediaOf({ reading }: OpenApiCardReader, holder: OpenApiFollowed): Media[] {
+/**
+ * The type of the schema a content type says its body by, in a word:
+ * the whole body's, or each item's — said so — where it says that
+ * schema alone. None where its schema says no type in a word.
+ */
+export function openApiMediaTyped(
+  reading: OpenApiReading,
+  mediaType: unknown,
+): Pick<SpecCardSection, 'typed' | 'each'> {
+  const schemas = openApiBodySchemas(reading.bodyRule, mediaType);
+  const each = schemas.whole === undefined && schemas.item !== undefined;
+  const type = schemaTypeWord(resolved(reading.root, each ? schemas.item : schemas.whole).value);
+  return type !== undefined ? { typed: type, ...(each ? { each: true as const } : {}) } : {};
+}
+
+/** A content type as it is read under a heading: what it says its body by, and what its section says beside `said`. */
+function mediaUnder(
+  { reading }: OpenApiCardReader,
+  entry: OpenApiFollowed,
+  heading: SpecCardHeading,
+  said: Media['said'] = {},
+): Media {
+  return {
+    entry,
+    heading,
+    schemas: openApiBodySchemas(reading.bodyRule, entry.value),
+    said: { ...said, ...openApiMediaTyped(reading, entry.value) },
+  };
+}
+
+function mediaOf(reader: OpenApiCardReader, holder: OpenApiFollowed): Media[] {
+  const { reading, namesAt } = reader;
   const content = own(holder.value, 'content');
   if (!isRecord(content)) return [];
   return Object.keys(content).map((mediaType) => {
     const at = placeUnder(holder, 'content', mediaType);
-    const entry = heldBy(holder, reading.follow(own(content, mediaType), [...holder.path, 'content', mediaType]));
-    const schemas = openApiBodySchemas(reading.bodyRule, entry.value);
-    const each = schemas.whole === undefined && schemas.item !== undefined;
-    const type = schemaTypeWord(resolved(reading.root, each ? schemas.item : schemas.whole).value);
-    return {
+    const written = own(content, mediaType);
+    const entry = heldBy(holder, reading.follow(written, [...holder.path, 'content', mediaType]));
+    // What stands under a content type is a reference to a reusable one only in a text that keeps them.
+    const named = openApiContentReference(reading.bodyRule, written) !== undefined;
+    return mediaUnder(
+      reader,
       entry,
-      heading: { kind: 'text', text: mediaType },
-      schemas,
-      said: {
+      { kind: 'text', text: mediaType },
+      {
         entry: true,
         ...(at !== undefined && reading.takesNameAt(at) ? { headingAt: at } : {}),
-        ...(type !== undefined ? { typed: type, ...(each ? { each: true as const } : {}) } : {}),
+        ...(named ? standsFor(reading, entry, namesAt) : {}),
       },
-    };
+    );
   });
 }
 
@@ -102,6 +143,10 @@ function mediaOf({ reading }: OpenApiCardReader, holder: OpenApiFollowed): Media
  * or each item's where the content type's line says the type is each
  * item's. Each item's stands under a heading of its own anywhere else:
  * under the whole body's, and where its type has no word for the line.
+ *
+ * A content type that stands for a reusable one says that part on its
+ * own line, so its schema stands under it as a section of its own: a
+ * schema may name a part too, and each name is then said where it is.
  */
 function mediaSchema(reader: OpenApiCardReader, { entry, heading, schemas, said }: Media): SpecCardSection {
   const { reading } = reader;
@@ -115,7 +160,9 @@ function mediaSchema(reader: OpenApiCardReader, { entry, heading, schemas, said 
         ? { schema: schemas.item, at: itemAt }
         : null;
   if (alone !== null) {
-    if (lines.length === 0) return { ...schemaSection(reader, heading, alone.schema, alone.at), ...said };
+    if (lines.length === 0 && said.ref === undefined) {
+      return { ...schemaSection(reader, heading, alone.schema, alone.at), ...said };
+    }
     return { ...partsSection(heading, [schemaSection(reader, null, alone.schema, alone.at), ...lines]), ...said };
   }
   const whole = schemas.whole !== undefined ? [schemaSection(reader, null, schemas.whole, wholeAt)] : [];
@@ -172,6 +219,25 @@ export function contentAspects(
         : [],
     // With no example yet, the places of their maps alone: uncounted, for a page that writes a first.
     examples: listed.length > 0 ? [{ ...partsSection(EXAMPLES_HEADING, listed), ...(count > 0 ? { count } : {}) }] : [],
+  };
+}
+
+/**
+ * What a content type kept as a reusable part says, as its card says
+ * it: its schema under the heading a schema has — read as a holder's
+ * content type's is, what else it says under it as written — and the
+ * examples it gives by name, where it gives one or the text takes a
+ * first.
+ */
+export function mediaTypeAspects(reader: OpenApiCardReader, mediaType: OpenApiFollowed): ContentAspects {
+  const said = givenExamples(reader, mediaType);
+  const count = said.examples.length;
+  return {
+    schema: [mediaSchema(reader, mediaUnder(reader, mediaType, SCHEMA_HEADING))],
+    examples:
+      count > 0 || said.more !== undefined
+        ? [{ ...partsSection(EXAMPLES_HEADING, [examplesByName(said)]), ...(count > 0 ? { count } : {}) }]
+        : [],
   };
 }
 

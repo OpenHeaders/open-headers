@@ -14,7 +14,8 @@
 /**
  * Every kind of reusable part, by its section of `components`, in the
  * order the groups are listed: the two a text is first given, then the
- * rest as the format lists them.
+ * rest as the format lists them. The last is a kind only of a text that
+ * keeps its content types as reusable parts (`openapi-bodies`).
  */
 export const OPENAPI_COMPONENT_KINDS = [
   'schemas',
@@ -27,6 +28,7 @@ export const OPENAPI_COMPONENT_KINDS = [
   'links',
   'callbacks',
   'pathItems',
+  'mediaTypes',
 ] as const;
 
 export type OpenApiComponentKind = (typeof OPENAPI_COMPONENT_KINDS)[number];

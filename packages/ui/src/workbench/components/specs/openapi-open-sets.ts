@@ -29,8 +29,8 @@
  * (`openapi-headers`) and every one the text writes under a response.
  * Any text is a content type; a status is one only where the format
  * reads it as one, and a header's name where HTTP writes it as one. A
- * reusable response and a reusable header go by a name their author
- * chose, of no set.
+ * reusable response, a reusable header and a reusable content type go
+ * by a name their author chose, of no set.
  *
  * The members stand in one order, a text before every longer one that
  * starts with it, so the member a typed text spells out comes before
@@ -158,8 +158,9 @@ const LIKELIEST: Readonly<Record<OpenApiNameSet, readonly string[]>> = {
  */
 export function openApiNameSetUnder(at: readonly string[]): OpenApiNameSet | null {
   const held = openApiHeldUnder(at);
-  if (held === 'mediaType') return 'contentType';
   const holder = openApiHeldAt(at.slice(0, -1));
+  // A reusable content type goes by a name its author chose; one a holder is offered in by the content type it is.
+  if (held === 'mediaType') return holder !== null ? 'contentType' : null;
   // A reusable response goes by a name its author chose; an operation's by its status.
   if (held === 'response') return holder === 'operation' ? 'status' : null;
   // So does a reusable header; a response's goes by the header it is.

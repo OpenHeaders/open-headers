@@ -203,6 +203,42 @@ describe('readSpecProblems — OpenAPI', () => {
       ],
     ]);
   });
+
+  const kept = (version: string) =>
+    JSON.stringify({
+      openapi: version,
+      info: { title: 'Shop API', version: '1.0.0' },
+      paths: {
+        '/orders': {
+          put: {
+            requestBody: { content: { 'application/json': { $ref: '#/components/mediaTypes/Gone' } } },
+            responses: {
+              '200': { description: 'OK', content: { 'application/json': { $ref: '#/components/mediaTypes/One' } } },
+            },
+          },
+        },
+      },
+      components: {
+        mediaTypes: { One: { examples: { both: { value: { id: 'o-1' }, dataValue: { id: 'o-1' } } } } },
+      },
+    });
+
+  it('lists a reusable content type’s example that says two ways, then a content type’s reference that leads to none', () => {
+    expect(readSpecProblems(kept('3.2.0'), 'openapi-3.1').map((problem) => [problem.source, problem.message])).toEqual([
+      [
+        'document',
+        'components.mediaTypes.One.examples.both: Example says `value` beside `dataValue` — the format has an example say one of the two.',
+      ],
+      [
+        'conversion',
+        'paths./orders.put.requestBody.content[\'application/json\']: Reference "#/components/mediaTypes/Gone" points at nothing in this document — skipped.',
+      ],
+    ]);
+  });
+
+  it('says nothing of what stands under a content type in a text before 3.2, which reads it as written', () => {
+    expect(readSpecProblems(kept('3.1.0'), 'openapi-3.1')).toEqual([]);
+  });
 });
 
 describe('readSpecProblems — GraphQL', () => {

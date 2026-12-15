@@ -9,11 +9,16 @@
  * of JSON texts, where the document's bodies can be one
  * (`openapi-bodies`), is a text body of them, sent under the content
  * type the document names.
+ *
+ * A holder's content types are read before one is picked
+ * (`readContent`): where the document keeps content types as reusable
+ * parts, one a holder writes as a reference is what that part says.
  */
 
 import { placeholderFileRef } from '../../files';
 import {
   type OpenApiBodyRule,
+  openApiContentReference,
   openApiExampleSaid,
   openApiExampleValue,
   openApiJsonSequence,
@@ -24,7 +29,7 @@ import type { FormField, MultipartPart, RequestBody } from '../../types/request'
 import { generateUid } from '../../utils/workspace';
 import { isRecord } from '../data-scan/json';
 import { type ImportReport, recordDrop, recordTransform } from '../report';
-import type { RefResolver } from './ref';
+import { type RefResolver, type Resolved, refDropReason } from './ref';
 import { synthesizeSchemaScaffold } from './schema-scaffold';
 
 export interface MediaTypeChoice {
@@ -41,6 +46,51 @@ function mediaTypeRank(mediaType: string): number {
   if (mt === 'multipart/form-data') return 3;
   if (mt.startsWith('text/')) return 4;
   return 5;
+}
+
+/**
+ * What a holder writes under a content type, as the document says it:
+ * one written as a reference to a reusable content type is read through
+ * it, where the document's content types can be reusable
+ * (`openapi-bodies`); any other is what is written.
+ */
+export function resolveMediaType(written: unknown, resolver: RefResolver, rule: OpenApiBodyRule): Resolved {
+  return openApiContentReference(rule, written) === undefined
+    ? { ok: true, value: written }
+    : resolver.resolve(written);
+}
+
+export interface OpenApiContentRead {
+  /** The content types the holder is offered in, each as the document says it, under its name. */
+  offered: Record<string, Record<string, unknown>>;
+  /** Whether one is written as a reference that cannot be followed: said in the report, and none the holder is offered in. */
+  unfollowed: boolean;
+}
+
+/**
+ * The content types a holder — written at `holderPath` — is offered in
+ * (`resolveMediaType`). One whose reference cannot be followed drops
+ * with the reason, never silently; what is no content type is none.
+ */
+export function readContent(
+  content: unknown,
+  holderPath: string,
+  resolver: RefResolver,
+  report: ImportReport,
+  rule: OpenApiBodyRule,
+): OpenApiContentRead {
+  const read: OpenApiContentRead = { offered: {}, unfollowed: false };
+  if (!isRecord(content)) return read;
+  for (const [mediaType, written] of Object.entries(content)) {
+    const resolved = resolveMediaType(written, resolver, rule);
+    if (!resolved.ok) {
+      recordDrop(report, { path: `${holderPath}.content['${mediaType}']`, reason: refDropReason(resolved.failure) });
+      read.unfollowed = true;
+    } else if (isRecord(resolved.value)) {
+      read.offered[mediaType] = resolved.value;
+    }
+  }
+  return read;
 }
 
 export function pickMediaType(content: Record<string, unknown>): MediaTypeChoice | undefined {
@@ -138,12 +188,16 @@ export function buildOpenApiBody(
   rule: OpenApiBodyRule,
 ): OpenApiBodyRead {
   const content = isRecord(requestBody.content) ? requestBody.content : {};
-  const choice = pickMediaType(content);
+  const { offered, unfollowed } = readContent(content, `${jsonPath}.requestBody`, resolver, report, rule);
+  const choice = pickMediaType(offered);
   if (choice === undefined) {
-    recordDrop(report, {
-      path: `${jsonPath}.requestBody`,
-      reason: 'Request body declares no media types — imported without a body.',
-    });
+    // A content type whose reference cannot be followed is said already: the body declares one.
+    if (!unfollowed) {
+      recordDrop(report, {
+        path: `${jsonPath}.requestBody`,
+        reason: 'Request body declares no media types — imported without a body.',
+      });
+    }
     return { body: { type: 'none' } };
   }
 

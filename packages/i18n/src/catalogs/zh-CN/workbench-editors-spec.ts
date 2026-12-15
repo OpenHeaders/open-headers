@@ -146,6 +146,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.groups.links': 'Links',
   'workbench.editors.spec.outline.groups.callbacks': 'Callbacks',
   'workbench.editors.spec.outline.groups.pathItems': 'Path Items',
+  'workbench.editors.spec.outline.groups.mediaTypes': 'Media Types',
   'workbench.editors.spec.outline.groups.files': '文件',
   'workbench.editors.spec.outline.streaming.unary': '一元',
   'workbench.editors.spec.outline.streaming.server': '服务器流式',

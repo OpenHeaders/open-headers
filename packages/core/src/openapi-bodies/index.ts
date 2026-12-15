@@ -27,6 +27,7 @@ export {
   openApiExampleSaysValue,
   openApiExampleValue,
 } from './example-value';
+export { OPENAPI_REUSABLE_CONTENT_SECTION, openApiContentReference } from './reusable-content';
 export {
   OPENAPI_WHOLE_QUERY_PLACE,
   type OpenApiWholeQueryContent,

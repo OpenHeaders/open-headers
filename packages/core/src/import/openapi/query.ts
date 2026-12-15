@@ -9,7 +9,10 @@
  * for each property of its schema. The rows are sent where the
  * parameter is (`sent`), as a named parameter's row is. Said in any
  * other content type it is one text with no names in it, which no row
- * carries: it drops with that reason, never silently.
+ * carries: it drops with that reason, never silently. Its content type
+ * written as a reference to a reusable one is read through it
+ * (`body.ts`), and drops with the reference's own reason where that
+ * cannot be followed.
  */
 
 import { type OpenApiBodyRule, openApiQueryIsForm, openApiWholeQueryContent } from '../../openapi-bodies';
@@ -17,8 +20,8 @@ import type { QueryParam } from '../../types/request';
 import { generateUid } from '../../utils/workspace';
 import { isRecord } from '../data-scan/json';
 import { type ImportReport, recordDrop, recordTransform } from '../report';
-import { formFields, mediaTypeExample } from './body';
-import type { RefResolver } from './ref';
+import { formFields, mediaTypeExample, resolveMediaType } from './body';
+import { type RefResolver, refDropReason } from './ref';
 import type { OpenApiParameter } from './types';
 
 export function buildWholeQueryRows(
@@ -32,14 +35,20 @@ export function buildWholeQueryRows(
   const said =
     typeof param.name === 'string' && param.name !== '' ? `Whole query string "${param.name}"` : 'Whole query string';
   const content = openApiWholeQueryContent(param);
-  if (content === undefined || !isRecord(content.entry)) {
+  const read = content !== undefined ? resolveMediaType(content.entry, resolver, rule) : undefined;
+  if (read !== undefined && !read.ok) {
+    recordDrop(report, { path: jsonPath, reason: refDropReason(read.failure) });
+    return [];
+  }
+  if (content === undefined || read === undefined || !isRecord(read.value)) {
     recordDrop(report, {
       path: jsonPath,
       reason: `${said} says no content type — the format has it say its value under \`content\`; not imported.`,
     });
     return [];
   }
-  const { mediaType, entry } = content;
+  const { mediaType } = content;
+  const entry = read.value;
   if (!openApiQueryIsForm(mediaType)) {
     recordDrop(report, {
       path: jsonPath,

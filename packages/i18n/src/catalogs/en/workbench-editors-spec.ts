@@ -148,6 +148,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.groups.links': 'Links',
   'workbench.editors.spec.outline.groups.callbacks': 'Callbacks',
   'workbench.editors.spec.outline.groups.pathItems': 'Path Items',
+  'workbench.editors.spec.outline.groups.mediaTypes': 'Media Types',
   'workbench.editors.spec.outline.groups.files': 'Files',
   'workbench.editors.spec.outline.streaming.unary': 'Unary',
   'workbench.editors.spec.outline.streaming.server': 'Server streaming',

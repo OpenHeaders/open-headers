@@ -1782,6 +1782,134 @@ describe('a parameter that is the whole query string', () => {
   });
 });
 
+describe('a content type kept as a reusable part', () => {
+  const ORDER = { id: 'o-1', total: 12.5 };
+  const FORM = 'application/x-www-form-urlencoded';
+  const JSON_TYPE = 'application/json';
+  const named = (name: string) => ({ $ref: `#/components/mediaTypes/${name}` });
+
+  const MEDIA_TYPES: Record<string, unknown> = {
+    OneOrder: { schema: { type: 'object' }, examples: { small: { dataValue: ORDER } } },
+    OrderList: { examples: { two: { dataValue: [ORDER] } } },
+    Filter: { example: { status: 'paid' } },
+  };
+
+  /** A document of the version whose body, response and whole query string each name a reusable content type. */
+  const shop = (
+    openapi: string,
+    mediaTypes: Record<string, unknown> = MEDIA_TYPES,
+    body: unknown = named('OneOrder'),
+  ) =>
+    doc({
+      openapi,
+      paths: {
+        '/orders': {
+          put: {
+            requestBody: { content: { [JSON_TYPE]: body } },
+            responses: { '200': { description: 'OK', content: { [JSON_TYPE]: named('OrderList') } } },
+          },
+          get: {
+            parameters: [{ name: 'filter', in: 'querystring', required: true, content: { [FORM]: named('Filter') } }],
+            responses: {},
+          },
+        },
+      },
+      components: { mediaTypes },
+    });
+
+  const BODY = `paths./orders.put.requestBody.content['${JSON_TYPE}']`;
+  const RESPONSE = `paths./orders.put.responses['200'].content['${JSON_TYPE}']`;
+  const QUERY = 'paths./orders.get.parameters';
+
+  it('gives a 3.2 request, its response and its query what the content type each names says', () => {
+    const result = parseOpenApi(shop('3.2.0'), { responseExamples: true });
+    const [put, get] = result.requests;
+    expect(put.request.body).toEqual({ type: 'json', content: JSON.stringify(ORDER, null, 2) });
+    expect(put.examples?.map((example) => [example.name, JSON.parse(example.response.body)])).toEqual([
+      ['200 — OK · two', [ORDER]],
+    ]);
+    expect(stripUids(get.request.params)).toEqual([{ key: 'status', value: 'paid' }]);
+    expect(result.report.drops).toEqual([]);
+  });
+
+  it('follows a reusable content type that stands for another', () => {
+    const result = parseOpenApi(shop('3.2.0', { ...MEDIA_TYPES, OneOrder: named('Kept'), Kept: { example: ORDER } }));
+    expect(result.requests[0].request.body).toEqual({ type: 'json', content: JSON.stringify(ORDER, null, 2) });
+    expect(result.report.drops.map((drop) => drop.path)).not.toContain(BODY);
+  });
+
+  it('picks among a holder’s content types by what each says once it is read', () => {
+    const result = parseOpenApi(
+      doc({
+        openapi: '3.2.0',
+        paths: {
+          '/orders': {
+            put: {
+              requestBody: { content: { 'text/plain': { example: 'an order' }, [JSON_TYPE]: named('OneOrder') } },
+              responses: {},
+            },
+          },
+        },
+        components: { mediaTypes: MEDIA_TYPES },
+      }),
+    );
+    expect(result.requests[0].request.body).toEqual({ type: 'json', content: JSON.stringify(ORDER, null, 2) });
+    expect(result.report.transforms.map((transform) => transform.reason)).toContain(
+      `A request body has one shape — ${JSON_TYPE} was imported; also declared: text/plain.`,
+    );
+  });
+
+  it('says a reference that leads to none with the reason any reference has, wherever a content type is picked', () => {
+    const result = parseOpenApi(shop('3.2.0', {}), { responseExamples: true });
+    const gone = (name: string) =>
+      `Reference "#/components/mediaTypes/${name}" points at nothing in this document — skipped.`;
+    expect(result.report.drops.map((drop) => [drop.path, drop.reason])).toEqual([
+      [BODY, gone('OneOrder')],
+      [RESPONSE, gone('OrderList')],
+      [QUERY, gone('Filter')],
+    ]);
+    const [put, get] = result.requests;
+    // The body declares a content type: only where it leads is said.
+    expect(put.request.body).toEqual({ type: 'none' });
+    expect(put.examples).toBeUndefined();
+    expect(get.request.params).toEqual([]);
+  });
+
+  it('says a reference to another file, and one that leads back to itself, each with its own reason', () => {
+    const reasons = (mediaTypes: Record<string, unknown>, body?: unknown) =>
+      parseOpenApi(shop('3.2.0', { ...MEDIA_TYPES, ...mediaTypes }, body))
+        .report.drops.filter((drop) => drop.path === BODY)
+        .map((drop) => drop.reason);
+    expect(reasons({}, { $ref: 'shared.yaml#/components/mediaTypes/Order' })).toEqual([
+      'External reference "shared.yaml#/components/mediaTypes/Order" not followed — the importer never fetches remote documents; inline the definition and re-import.',
+    ]);
+    expect(reasons({ OneOrder: named('OneOrder') })).toEqual([
+      'Reference "#/components/mediaTypes/OneOrder" is circular — skipped.',
+    ]);
+  });
+
+  it('says of an example a reusable content type writes what the format has an example say apart', () => {
+    const both = { value: ORDER, dataValue: ORDER };
+    const result = parseOpenApi(shop('3.2.0', { ...MEDIA_TYPES, OneOrder: { examples: { both } } }));
+    expect(result.faults).toEqual([
+      {
+        path: 'components.mediaTypes.OneOrder.examples.both',
+        reason: 'Example says `value` beside `dataValue` — the format has an example say one of the two.',
+      },
+    ]);
+  });
+
+  it('reads what stands under a content type as it is written in the same text before 3.2', () => {
+    const result = parseOpenApi(shop('3.1.0', {}), { responseExamples: true });
+    // No reference is followed, so none is said to lead nowhere: the body is one with no example and no schema.
+    expect(result.requests[0].request.body).toEqual({ type: 'json', content: '' });
+    expect(result.requests[0].examples).toBeUndefined();
+    expect(result.report.drops.map((drop) => drop.path)).not.toContain(BODY);
+    expect(result.report.drops.map((drop) => drop.path)).not.toContain(RESPONSE);
+    expect(parseOpenApi(shop('3.1.0')).requests[0].request.body).toEqual({ type: 'json', content: '' });
+  });
+});
+
 // ── Document-level drops ───────────────────────────────────────────
 
 describe('document-level drops', () => {
