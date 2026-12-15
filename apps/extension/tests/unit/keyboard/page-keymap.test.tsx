@@ -6,6 +6,7 @@
 import {
   type KeymapBinding,
   registerKeymapBindings,
+  runKeymapPress,
   useFieldKeymapBindings,
   useKeymapBindings,
 } from '@openheaders/ui/shared/keyboard';
@@ -174,6 +175,21 @@ describe('the page’s keymap', () => {
 
     expect(press({ key: 'k', code: 'KeyK', metaKey: true }, confirm)).toBe(true);
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it('takes a press a widget hands over: the owner runs, and the widget is told', () => {
+    const run = vi.fn();
+    render(<Surface bindings={[{ chord: () => 'mod+k', run }]} />);
+    const owned = new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', metaKey: true, cancelable: true });
+    const unowned = new KeyboardEvent('keydown', { key: 'j', code: 'KeyJ', metaKey: true, cancelable: true });
+
+    expect(runKeymapPress(owned)).toBe(true);
+    expect(owned.defaultPrevented).toBe(true);
+    expect(run).toHaveBeenCalledTimes(1);
+
+    expect(runKeymapPress(unowned)).toBe(false);
+    expect(unowned.defaultPrevented).toBe(false);
+    expect(run).toHaveBeenCalledTimes(1);
   });
 
   it('listens only while a binding is declared', () => {

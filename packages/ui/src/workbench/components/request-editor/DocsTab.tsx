@@ -6,21 +6,24 @@
  * that already has docs opens in Preview (rendered markdown); an empty
  * one opens in Write. The sticky header row carries the Write/Preview
  * toggle plus, in Write mode, a GitHub-style formatting toolbar that
- * inserts markdown around the Monaco selection (⌘B / ⌘I / ⌘K also
- * registered) — the source stays plain markdown, no rich-text fork.
+ * inserts markdown around the Monaco selection (⌘B / ⌘I / ⌘K are the
+ * editor's own keys, ahead of the page's) — the source stays plain
+ * markdown, no rich-text fork.
  * Preview highlights fenced code via Monaco's tokenizer
  * (`HighlightedCodeBlock`) and chips `{{variable}}` references.
  */
 
 import { Segmented, Typography, theme } from 'antd';
 import type React from 'react';
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { InfoTrigger } from '@openheaders/ui/shared/info-popover';
+import { useFieldKeymapBindings } from '@openheaders/ui/shared/keyboard';
 import { MarkdownView } from '@openheaders/ui/shared/markdown';
 import CodeEditor from '../shared/CodeEditor';
 import HighlightedCodeBlock from '../shared/HighlightedCodeBlock';
-import { type MarkdownEditor, registerMarkdownShortcuts } from '../shared/markdown-commands';
+import type { MarkdownEditor } from '../shared/markdown-commands';
+import { markdownKeymapBindings } from '../shared/markdown-keymap-bindings';
 import MarkdownToolbar from '../shared/MarkdownToolbar';
 
 const { Text } = Typography;
@@ -39,6 +42,9 @@ const DocsTab: React.FC<DocsTabProps> = ({ value, onChange }) => {
   const t = useT();
   const [mode, setMode] = useState<DocsMode>(() => (value.trim() ? 'preview' : 'write'));
   const [editor, setEditor] = useState<MarkdownEditor | null>(null);
+  const writeHost = useRef<HTMLDivElement>(null);
+  const editorKeys = useMemo(() => markdownKeymapBindings(() => editor), [editor]);
+  useFieldKeymapBindings(writeHost, editorKeys);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, flex: 1, minHeight: 0 }}>
@@ -79,7 +85,7 @@ const DocsTab: React.FC<DocsTabProps> = ({ value, onChange }) => {
         // Absolute inset host — see ScriptsTab: a fill editor must not
         // contribute intrinsic height or Monaco's inline height ratchets
         // the scroller's content size and the pane never shrinks back.
-        <div style={{ flex: 1, minHeight: 100, position: 'relative' }}>
+        <div ref={writeHost} style={{ flex: 1, minHeight: 100, position: 'relative' }}>
           <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column' }}>
             <CodeEditor
               value={value}
@@ -88,10 +94,7 @@ const DocsTab: React.FC<DocsTabProps> = ({ value, onChange }) => {
               fill
               placeholder={t('workbench.editors.request.docs.placeholder')}
               variableAutoComplete={false}
-              onEditorMount={(ed, monacoApi) => {
-                setEditor(ed);
-                registerMarkdownShortcuts(ed, monacoApi);
-              }}
+              onEditorMount={(mounted) => setEditor(mounted)}
             />
           </div>
         </div>

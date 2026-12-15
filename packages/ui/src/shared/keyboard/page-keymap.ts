@@ -7,6 +7,12 @@
  * read once here and handed to the resolver, which names its one owner
  * among the bindings the press reaches. The listener is attached while
  * any binding is declared.
+ *
+ * A widget that reads keys ahead of the page asks from its own key
+ * hook. One that can let a press through (a terminal) asks who owns it
+ * (`keymapOwnerOf`) and leaves that press alone; one that cannot (a
+ * code editor) hands the press over (`runKeymapPress`) and stops the
+ * press the keymap took.
  */
 
 import { buildChordsFromEvent } from './chord-reader';
@@ -31,11 +37,18 @@ export function keymapOwnerOf(event: KeyboardEvent): KeymapBinding | null {
   });
 }
 
-function onKeyDown(event: KeyboardEvent): void {
+/**
+ * Hand a press to the keymap: its owner runs, and the press's default
+ * is cancelled. Says whether the press had an owner. The page's own
+ * listener is this call; so is a widget's, for a press it must stop
+ * before its own keys see it.
+ */
+export function runKeymapPress(event: KeyboardEvent): boolean {
   const owner = keymapOwnerOf(event);
-  if (owner === null) return;
+  if (owner === null) return false;
   event.preventDefault();
   owner.run();
+  return true;
 }
 
 /** Declare bindings on the page's keymap; the return takes them back. */
@@ -44,11 +57,11 @@ export function registerKeymapBindings(
   scope: KeymapScope = PAGE_SCOPE,
 ): () => void {
   const source: KeymapSource = { scope, read };
-  if (sources.length === 0) window.addEventListener('keydown', onKeyDown);
+  if (sources.length === 0) window.addEventListener('keydown', runKeymapPress);
   sources.push(source);
   return () => {
     const at = sources.indexOf(source);
     if (at !== -1) sources.splice(at, 1);
-    if (sources.length === 0) window.removeEventListener('keydown', onKeyDown);
+    if (sources.length === 0) window.removeEventListener('keydown', runKeymapPress);
   };
 }

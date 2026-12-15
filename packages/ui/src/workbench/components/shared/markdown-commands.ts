@@ -1,12 +1,11 @@
 /**
  * Markdown editing commands for a Monaco buffer. The formatting
- * toolbar buttons and the keyboard shortcuts (⌘B / ⌘I / ⌘K) both
- * funnel through these, so behavior is identical either way. Every
- * command goes through `executeEdits`, keeping each action a single
- * undo step.
+ * toolbar buttons and the keyboard shortcuts (⌘B / ⌘I / ⌘K, see
+ * `markdown-keymap-bindings.ts`) both funnel through these, so
+ * behavior is identical either way. Every command goes through
+ * `executeEdits`, keeping each action a single undo step.
  */
 
-import type { Monaco } from '@monaco-editor/react';
 import type * as monaco from 'monaco-editor';
 
 export type MarkdownEditor = monaco.editor.ICodeEditor;
@@ -112,21 +111,6 @@ export function insertTable(editor: MarkdownEditor): void {
   const table = `${lead}| Column | Column |\n| ------ | ------ |\n|        |        |\n`;
   editor.executeEdits('oh-markdown', [{ range: sel, text: table }]);
   editor.focus();
-}
-
-/** Register ⌘/Ctrl+B (bold), ⌘/Ctrl+I (italic), ⌘/Ctrl+K (link) on a
- *  markdown buffer — the shortcuts every modern editor ships. */
-export function registerMarkdownShortcuts(editor: monaco.editor.IStandaloneCodeEditor, monacoApi: Monaco): void {
-  const bind = (id: string, label: string, keybinding: number, run: (ed: MarkdownEditor) => void) => {
-    editor.addAction({ id, label, keybindings: [keybinding], run });
-  };
-  bind('oh-markdown-bold', 'Bold', monacoApi.KeyMod.CtrlCmd | monacoApi.KeyCode.KeyB, (ed) =>
-    toggleWrap(ed, '**', 'bold'),
-  );
-  bind('oh-markdown-italic', 'Italic', monacoApi.KeyMod.CtrlCmd | monacoApi.KeyCode.KeyI, (ed) =>
-    toggleWrap(ed, '*', 'italic'),
-  );
-  bind('oh-markdown-link', 'Insert link', monacoApi.KeyMod.CtrlCmd | monacoApi.KeyCode.KeyK, (ed) => insertLink(ed));
 }
 
 /** Select `length` characters starting `offsetFromStart` after the
