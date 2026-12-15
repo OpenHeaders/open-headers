@@ -19,6 +19,8 @@ import type {
 } from '@openheaders/ui/panel/host-storage-inspector';
 import { setStorageInspectorHost } from '@openheaders/ui/panel/host-storage-inspector';
 import { TabActiveProvider } from '@openheaders/ui/shared/awareness/TabActiveContext';
+// Side-effect import — a document's Save reads its chord from the settings.
+import '@openheaders/ui/workbench/settings/schema/keyboard';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App as AntApp } from 'antd';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';

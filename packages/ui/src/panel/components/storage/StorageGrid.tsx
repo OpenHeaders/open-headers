@@ -20,7 +20,8 @@
 
 import { CloseOutlined, DeleteOutlined, EditOutlined } from '@ant-design/icons';
 import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
-import { isMac } from '@openheaders/ui/shared/platform';
+import { saveChord } from '@openheaders/ui/shared/hooks/dom/useSaveKey';
+import { buildChordsFromEvent } from '@openheaders/ui/shared/keyboard';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DomStorageArea, DomStorageFullValue } from '../../data/storage/storage-inspector-host';
 import type { StorageStore } from '../../data/storage/storage-stores';
@@ -67,11 +68,12 @@ interface EditState {
   phase: EditPhase;
 }
 
-/** ⌘S / Ctrl+S inside the row's inputs — scoped to the field (not the
- *  window) so it can't race a document editor's own chord; stopping
- *  propagation keeps it from reaching those window-level handlers. */
+/** The Save chord inside the row's inputs — scoped to the field (not
+ *  the window) so it can't race a document editor's own Save; stopping
+ *  propagation keeps it from reaching the page's keymap. */
 function isSaveChord(e: React.KeyboardEvent): boolean {
-  return (isMac ? e.metaKey : e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 's';
+  const chord = saveChord();
+  return chord !== '' && buildChordsFromEvent(e.nativeEvent).includes(chord);
 }
 
 interface StorageGridProps {

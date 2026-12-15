@@ -1,7 +1,7 @@
 /**
  * StorageDocSaveButton — the shared Save affordance of the storage
  * document editors. Same grammar as the workbench editors' Save: a
- * SaveOutlined prefix, a tooltip leading with the ⌘S / Ctrl+S chord,
+ * SaveOutlined prefix, a tooltip leading with the Keymap's Save chord,
  * and this module also OWNS the binding — a layer of the page's keymap
  * for the visible, focused document, ahead of the page's own Save, so
  * one press saves the document once and the browser's save dialog
@@ -14,12 +14,10 @@ import { SaveOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { ShortcutHintTitle } from '@openheaders/ui/components/ShortcutKbd';
 import { useTabActive } from '@openheaders/ui/shared/awareness/TabActiveContext';
-import { useFixedSaveKey } from '@openheaders/ui/shared/hooks/dom/useFixedSaveKey';
-import { isMac } from '@openheaders/ui/shared/platform';
+import { useSaveKey } from '@openheaders/ui/shared/hooks/dom/useSaveKey';
+import { useShortcutLabel } from '@openheaders/ui/workbench/hooks/useWorkspaceShortcuts';
 import { Tooltip } from 'antd';
 import { useRef } from 'react';
-
-export const SAVE_SHORTCUT_LABEL = isMac ? '⌘S' : 'Ctrl+S';
 
 interface StorageDocSaveButtonProps {
   /** Committable right now — enables the button and arms the chord. */
@@ -58,15 +56,16 @@ export function StorageDocSaveButton({
   const t = useT();
   const savableRef = useRef(offered && savable && !saving);
   savableRef.current = offered && savable && !saving;
+  const saveLabel = useShortcutLabel('save');
   const tabActive = useTabActive();
-  useFixedSaveKey(() => {
+  useSaveKey(() => {
     if (savableRef.current) onSave();
   }, isActiveDocument && tabActive);
   if (!offered) return null;
   const noChanges = t('panel.storage.save.noChanges');
   const hint = savable ? saveHint : dirty ? (blockedHint ?? noChanges) : noChanges;
   return (
-    <Tooltip title={savable ? <ShortcutHintTitle label={SAVE_SHORTCUT_LABEL}>{hint}</ShortcutHintTitle> : hint}>
+    <Tooltip title={savable ? <ShortcutHintTitle label={saveLabel}>{hint}</ShortcutHintTitle> : hint}>
       <span className="dt-storagedoc-save-wrap">
         <button
           type="button"

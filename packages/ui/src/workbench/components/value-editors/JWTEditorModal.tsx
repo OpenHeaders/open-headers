@@ -20,7 +20,7 @@ import { Alert, App, Button, Input, Modal, Segmented, Space, Tag, Tooltip, Typog
 import type React from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { useFixedSaveKey } from '@openheaders/ui/shared/hooks/dom/useFixedSaveKey';
+import { useSaveKey } from '@openheaders/ui/shared/hooks/dom/useSaveKey';
 import CodeEditor from '../shared/CodeEditor';
 import { EditorModalFooter } from './EditorModalFooter';
 import { decodeJWT, encodeJWT, formatJSON, getJWTExpiration, JWT_CLAIM_DESCRIPTIONS, type JWTExpirationInfo, signableJwtAlgorithm, signJWT, validateJSON } from '@openheaders/ui/shared/value-detection';
@@ -259,9 +259,9 @@ const JWTEditorModal: React.FC<JWTEditorModalProps> = ({
     onSave?.(displayToken);
   }, [saveDisabled, displayToken, onSave]);
 
-  // ⌘S / Ctrl+S saves while the modal is open — matches the shortcut
-  // hint on the Save button's tooltip.
-  useFixedSaveKey(handleSave, open);
+  // The Save chord saves while the modal is open — the one the Save
+  // button's tooltip shows.
+  useSaveKey(handleSave, open);
 
   const segmentColors = [token.colorError, token.colorSuccess, token.colorPrimary];
   const previewParts = displayToken.split('.');

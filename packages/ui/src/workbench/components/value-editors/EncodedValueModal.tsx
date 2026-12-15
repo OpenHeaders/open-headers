@@ -17,7 +17,7 @@ import { App, Button, Modal, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { useFixedSaveKey } from '@openheaders/ui/shared/hooks/dom/useFixedSaveKey';
+import { useSaveKey } from '@openheaders/ui/shared/hooks/dom/useSaveKey';
 import CodeEditor from '../shared/CodeEditor';
 import { EditorModalFooter } from './EditorModalFooter';
 import { PairGridEditor } from './PairGridEditor';
@@ -86,7 +86,7 @@ const EncodedValueModal: React.FC<EncodedValueModalProps> = ({
     onSave?.(text);
   }, [saveDisabled, text, onSave]);
 
-  useFixedSaveKey(handleSave, open);
+  useSaveKey(handleSave, open);
 
   const copyEncoded = useCallback(async () => {
     if (encoded === null) return;

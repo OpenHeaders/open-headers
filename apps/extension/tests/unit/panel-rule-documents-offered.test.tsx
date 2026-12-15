@@ -22,6 +22,7 @@
  */
 
 // A rule's document reads a rules setting; its definition is registered by this import.
+import '@openheaders/ui/workbench/settings/schema/keyboard';
 import '@openheaders/ui/workbench/settings/schema/rules-engine';
 import { clearIdentitySnapshot, setWorkspaceOrgsProvider, type WorkspaceAct } from '@openheaders/core/identity';
 import type { HeaderRule, ResponseRule, ResponseRuleDraft, Rule } from '@openheaders/core/types';

@@ -11,6 +11,8 @@
  */
 
 import type { HeaderRule, Rule } from '@openheaders/core/types';
+// Side-effect import — a document's Save reads its chord from the settings.
+import '@openheaders/ui/workbench/settings/schema/keyboard';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

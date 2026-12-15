@@ -3,7 +3,7 @@
  * the one shown last — and never the page beneath it too.
  */
 
-import { useFixedSaveKey } from '@openheaders/ui/shared/hooks/dom/useFixedSaveKey';
+import { useSaveKey } from '@openheaders/ui/shared/hooks/dom/useSaveKey';
 import { useSaveShortcut } from '@openheaders/ui/shared/hooks/dom/useSaveShortcut';
 import { useKeymapBindings } from '@openheaders/ui/shared/keyboard';
 // Side-effect import — the Save chord is read from the settings store.
@@ -24,16 +24,16 @@ function Page({ onSave }: { onSave: () => void }): null {
   return null;
 }
 
-/** A popover with a form: its Save is on the Keymap's Save chord. */
+/** A popover with a form: its Save is the closure it holds while it can save. */
 function Popover({ onSave, shown }: { onSave: (() => void) | null; shown?: boolean }): null {
   const { handleSaveRef } = useSaveShortcut(shown);
   handleSaveRef.current = onSave;
   return null;
 }
 
-/** A dialog, a value editor, a document: its Save is on the fixed chord. */
+/** A dialog, a value editor, a document. */
 function Dialog({ onSave, shown }: { onSave: () => void; shown?: boolean }): null {
-  useFixedSaveKey(onSave, shown);
+  useSaveKey(onSave, shown);
   return null;
 }
 
@@ -105,21 +105,34 @@ describe('one press of Save', () => {
     expect(page).toHaveBeenCalledTimes(1);
   });
 
-  it('follows a rebind of Save in a popover, and stays on its fixed chord in a dialog', () => {
+  it('follows a rebind of Save on every surface: one Save chord everywhere', () => {
     const popover = vi.fn();
     const dialog = vi.fn();
+    const pressRebound = (): boolean =>
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'S', code: 'KeyS', metaKey: true, shiftKey: true, cancelable: true }),
+      );
     setSetting('keyboard.save', 'mod+shift+s');
     const view = render(<Popover onSave={popover} />);
 
-    pressSave();
+    expect(pressSave()).toBe(true);
     expect(popover).not.toHaveBeenCalled();
-    window.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'S', code: 'KeyS', metaKey: true, shiftKey: true, cancelable: true }),
-    );
+    expect(pressRebound()).toBe(false);
     expect(popover).toHaveBeenCalledTimes(1);
 
     view.rerender(<Dialog onSave={dialog} />);
-    pressSave();
+    expect(pressSave()).toBe(true);
+    expect(dialog).not.toHaveBeenCalled();
+    expect(pressRebound()).toBe(false);
     expect(dialog).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves no surface by key while Save is unbound', () => {
+    const dialog = vi.fn();
+    setSetting('keyboard.save', '');
+    render(<Dialog onSave={dialog} />);
+
+    expect(pressSave()).toBe(true);
+    expect(dialog).not.toHaveBeenCalled();
   });
 });

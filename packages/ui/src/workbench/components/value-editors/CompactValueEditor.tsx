@@ -14,12 +14,12 @@ import { ExportOutlined, SaveOutlined } from '@ant-design/icons';
 import { ShortcutHintTitle } from '@openheaders/ui/components/ShortcutKbd';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useUiTheme } from '@openheaders/ui/context/ui-theme';
-import { useFixedSaveKey } from '@openheaders/ui/shared/hooks/dom/useFixedSaveKey';
+import { useSaveKey } from '@openheaders/ui/shared/hooks/dom/useSaveKey';
 import { claimEscape } from '@openheaders/ui/shared/popover';
 import { Button, Tooltip, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { SAVE_SHORTCUT } from './EditorModalFooter';
+import { useShortcutLabel } from '../../hooks/useWorkspaceShortcuts';
 
 const { Text } = Typography;
 
@@ -53,6 +53,7 @@ export const CompactValueEditor: React.FC<CompactValueEditorProps> = ({
   const { token } = theme.useToken();
   const { saveAccent } = useUiTheme();
   const t = useT();
+  const saveLabel = useShortcutLabel('save');
   const [text, setText] = useState(decoded);
 
   // Hold the Escape claim while mounted: the quick-editor popover's
@@ -88,7 +89,7 @@ export const CompactValueEditor: React.FC<CompactValueEditorProps> = ({
 
   // Shown over the popover that hosts it, this editor's Save is asked
   // ahead of the popover's: the press saves the value being edited.
-  useFixedSaveKey(handleSave);
+  useSaveKey(handleSave);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -187,7 +188,7 @@ export const CompactValueEditor: React.FC<CompactValueEditorProps> = ({
           {t('shared.action.cancel')}
         </Button>
         <Tooltip
-          title={<ShortcutHintTitle label={SAVE_SHORTCUT}>{t('shared.action.save')}</ShortcutHintTitle>}
+          title={<ShortcutHintTitle label={saveLabel}>{t('shared.action.save')}</ShortcutHintTitle>}
           placement="top"
         >
           <Button

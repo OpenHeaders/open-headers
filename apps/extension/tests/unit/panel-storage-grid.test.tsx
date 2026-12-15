@@ -11,6 +11,8 @@ import { StorageGrid } from '@openheaders/ui/panel/components/storage/StorageGri
 import type { DomStorageEntry, DomStorageFullValue } from '@openheaders/ui/panel/data/storage/storage-inspector-host';
 import { type StorageStore, storageStoreRoster } from '@openheaders/ui/panel/data/storage/storage-stores';
 import type { StoredDomEntry } from '@openheaders/ui/panel/data/storage/use-dom-storage-set';
+// Side-effect import — a document's Save reads its chord from the settings.
+import '@openheaders/ui/workbench/settings/schema/keyboard';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 

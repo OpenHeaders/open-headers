@@ -12,7 +12,7 @@ import type { Collection, CollectionTree, Rule } from '@openheaders/core/types';
 import { Button, Input, type InputRef, Modal, Tooltip, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FIXED_SAVE_CHORD } from '@openheaders/ui/shared/hooks/dom/useFixedSaveKey';
+import { useSaveKey } from '@openheaders/ui/shared/hooks/dom/useSaveKey';
 import { useLayerKeymapBindings } from '@openheaders/ui/shared/keyboard';
 import { uniqueName } from '@openheaders/ui/shared/naming';
 import { isMac } from '@openheaders/ui/shared/platform';
@@ -192,20 +192,17 @@ const SaveToCollectionModal: React.FC<SaveToCollectionModalProps> = ({
     [selectedCollectionId, effectiveFocusId, canSave, handleSave, handleNavKeyDown],
   );
 
-  // The dialog's own chords while it is open, as a layer of the page's
+  // The dialog's own chords while it is open, as layers of the page's
   // keymap:
-  //   Cmd/Ctrl+S   — save
-  //   Ctrl+Shift+N — start creating a folder (inside a collection) or
-  //                  collection (at root). Cmd/Ctrl+N can't be used; the
-  //                  browser reserves it for new-window.
+  //   the Save chord — save
+  //   Ctrl+Shift+N   — start creating a folder (inside a collection) or
+  //                    collection (at root). Cmd/Ctrl+N can't be used;
+  //                    the browser reserves it for new-window.
+  useSaveKey(() => {
+    if (canSave) handleSave();
+  }, open);
   useLayerKeymapBindings(
     [
-      {
-        chord: () => FIXED_SAVE_CHORD,
-        run: () => {
-          if (canSave) handleSave();
-        },
-      },
       {
         chord: () => NEW_CONTAINER_CHORD,
         run: () => {
