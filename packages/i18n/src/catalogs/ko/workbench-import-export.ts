@@ -88,7 +88,7 @@ export const workbenchImportExport = {
   'workbench.importExport.hub.kindPostman': 'Postman 컬렉션 또는 백업',
   'workbench.importExport.hub.kindInsomnia': 'Insomnia 내보내기',
   'workbench.importExport.hub.kindBrunoSuffix': '파일 또는 컬렉션 폴더',
-  'workbench.importExport.hub.kindOpenapi': 'OpenAPI 3.x 문서',
+  'workbench.importExport.hub.kindOpenapi': 'OpenAPI 문서',
   'workbench.importExport.hub.kindGraphqlSchema': 'GraphQL 스키마 (SDL 또는 인트로스펙션 JSON)',
   'workbench.importExport.hub.kindWorkspaceSuffix': '워크스페이스 내보내기',
   'workbench.importExport.hub.autoDetected': '형식은 자동으로 인식됩니다.',
@@ -338,7 +338,7 @@ export const workbenchImportExport = {
     'Bruno .bru 요청 파일이나 컬렉션 폴더 전체를 가져옵니다. 메서드, 헤더, 매개변수, 본문, basic/bearer/api-key 인증이 보존되며, 폴더는 폴더 트리, 순서, 환경을 함께 가져오고, 스크립트, 테스트, 문서 블록은 누락으로 추적됩니다.',
   'workbench.importExport.sectioned.titleOpenapi': 'OpenAPI 문서에서 가져오기',
   'workbench.importExport.sectioned.blurbOpenapi':
-    'OpenAPI 3.x 문서 (JSON 또는 YAML)를 가져옵니다. 작업은 {{baseUrl}} 아래의 요청이 되고, 태그는 폴더가 되며, 매개변수와 요청 본문은 보존되고 (스키마만 있는 본문은 자리 표시자 뼈대를 받음), 보안 스킴은 인증에 대응합니다. 가져온 뒤 {{clientId}}/{{clientSecret}} 자리 표시자를 채우세요. 문서는 생성된 컬렉션에 연결된 편집 가능한 사양으로 계속 남을 수도 있습니다.',
+    'OpenAPI 문서 (JSON 또는 YAML)를 가져옵니다. 작업은 {{baseUrl}} 아래의 요청이 되고, 태그는 폴더가 되며, 매개변수와 요청 본문은 보존되고 (스키마만 있는 본문은 자리 표시자 뼈대를 받음), 보안 스킴은 인증에 대응합니다. 가져온 뒤 {{clientId}}/{{clientSecret}} 자리 표시자를 채우세요. 문서는 생성된 컬렉션에 연결된 편집 가능한 사양으로 계속 남을 수도 있습니다.',
   'workbench.importExport.sectioned.titleGraphqlSchema': 'GraphQL 스키마 가져오기',
   'workbench.importExport.sectioned.blurbGraphqlSchema':
     'GraphQL 스키마 (SDL 텍스트 또는 인트로스펙션 결과)를 가져옵니다. GraphQL 요청이 스키마 소스로 연결하는 편집 가능한 사양으로 들어오며, 가져온 뒤 열어서 루트 필드로부터 요청 컬렉션을 생성하세요.',

@@ -41,14 +41,58 @@ describe('readSpecProblems — OpenAPI', () => {
     expect(text.slice(0, problems[0].place?.start).split('\n')).toHaveLength(2);
   });
 
-  it('gives no place to a text that reads and is not an OpenAPI 3.x document', () => {
-    const swagger = readSpecProblems('swagger: "2.0"\ninfo:\n  title: Old\n  version: "1.0"\n', 'openapi-3.1');
+  it('gives no place to a text that reads and is not an OpenAPI document of a version read', () => {
+    const swagger = readSpecProblems('swagger: "1.2"\ninfo:\n  title: Old\n  version: "1.0"\n', 'openapi-3.1');
     expect(swagger).toHaveLength(1);
     expect(swagger[0]).toMatchObject({ severity: 'error', source: 'document', place: null });
-    expect(swagger[0].message).toContain('Swagger 2.0');
+    expect(swagger[0].message).toContain('Swagger 1.2');
     const list = readSpecProblems('- just\n- a\n- list\n', 'openapi-3.1');
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ severity: 'error', source: 'document', place: null });
+  });
+
+  it('reads a 2.0 text by its own rules: what it cannot mean and what a collection would not keep', () => {
+    const problems = readSpecProblems(
+      [
+        'swagger: "2.0"',
+        'info:',
+        '  title: Notes',
+        '  version: "1.0"',
+        'host: api.openheaders.io',
+        'paths:',
+        '  /notes:',
+        '    post:',
+        '      parameters:',
+        '        - name: title',
+        '          in: formData',
+        '          type: string',
+        '        - name: note',
+        '          in: body',
+        '          schema:',
+        '            type: object',
+        '      security:',
+        '        - browser: []',
+        '      responses:',
+        "        '204':",
+        '          description: Written',
+        'securityDefinitions:',
+        '  browser:',
+        '    type: oauth2',
+        '    flow: implicit',
+        '    authorizationUrl: https://auth.openheaders.io/authorize',
+        '    scopes: {}',
+        '',
+      ].join('\n'),
+      'openapi-3.1',
+    );
+    expect(problems.map(({ severity, source }) => [severity, source])).toEqual([
+      ['warning', 'document'],
+      ['warning', 'conversion'],
+    ]);
+    expect(problems[0].message).toBe(
+      'paths./notes.post.parameters[1]: Parameter "note" is the whole body beside the form field "title" — the format has an operation say its body one way.',
+    );
+    expect(problems[1].message).toContain('securityDefinitions.browser: OAuth 2.0 "implicit" flow not imported');
   });
 
   it('lists what a generated collection would not keep as warnings with no place', () => {

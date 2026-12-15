@@ -148,6 +148,41 @@ describe('lintSpecText — the built-in OpenAPI set', () => {
     expect(await builtInFindings('openapi: 3.1.0\ninfo: [unclosed\n', 'openapi')).toEqual([]);
   });
 
+  it('checks a 2.0 text by the rules of its own version', async () => {
+    const text = `swagger: '2.0'
+info:
+  title: Notes API
+  version: 1.0.0
+paths:
+  /notes:
+    get:
+      summary: List notes
+      produces:
+        - application/json
+      responses:
+        '200':
+          description: The notes
+          schema:
+            type: object
+            required:
+              - id
+            properties:
+              id:
+                type: string
+          examples:
+            application/json:
+              id: 7
+`;
+    const findings = await builtInFindings(text, 'openapi');
+    const found = rules(findings);
+    expect(found).toEqual(expect.arrayContaining(['oas2-api-host', 'oas2-api-schemes', 'oas2-valid-media-example']));
+    expect(found.filter((rule) => rule.startsWith('oas3'))).toEqual([]);
+    expect(findings.find((finding) => finding.rule === 'oas2-valid-media-example')).toMatchObject({
+      grade: 'error',
+      span: { start: { line: 22 } },
+    });
+  });
+
   it('reads a text written in JSON with the same rules', async () => {
     const text = JSON.stringify(
       { openapi: '3.1.0', info: { title: 'Notes API', version: '1.0.0' }, paths: {} },

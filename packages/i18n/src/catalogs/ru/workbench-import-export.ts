@@ -101,7 +101,7 @@ export const workbenchImportExport = {
   'workbench.importExport.hub.kindPostman': 'Коллекция или резервная копия Postman',
   'workbench.importExport.hub.kindInsomnia': 'Экспорт Insomnia',
   'workbench.importExport.hub.kindBrunoSuffix': 'файл или папка коллекции',
-  'workbench.importExport.hub.kindOpenapi': 'Документ OpenAPI 3.x',
+  'workbench.importExport.hub.kindOpenapi': 'Документ OpenAPI',
   'workbench.importExport.hub.kindGraphqlSchema': 'Схема GraphQL (SDL или JSON интроспекции)',
   'workbench.importExport.hub.kindWorkspaceSuffix': 'экспорт рабочего пространства',
   'workbench.importExport.hub.autoDetected': 'Формат распознаётся автоматически.',
@@ -444,7 +444,7 @@ export const workbenchImportExport = {
     'Импортируйте запрос Bruno .bru или целую папку коллекции. Сохраняются метод, заголовки, параметры, тело и авторизация basic/bearer/api-key; папка приносит своё дерево папок, порядок и окружения; скрипты, тесты и блоки docs отслеживаются как отброшенное.',
   'workbench.importExport.sectioned.titleOpenapi': 'ИМПОРТ ИЗ OPENAPI',
   'workbench.importExport.sectioned.blurbOpenapi':
-    'Импортируйте документ OpenAPI 3.x (JSON или YAML). Операции становятся запросами под {{baseUrl}}, теги — папками, параметры и тела запросов сохраняются (тела, заданные только схемой, получают заготовку-заполнитель), а схемы безопасности отображаются в авторизацию — после импорта заполните заполнители {{clientId}}/{{clientSecret}}. Документ может также остаться редактируемой спецификацией, привязанной к сгенерированной коллекции.',
+    'Импортируйте документ OpenAPI (JSON или YAML). Операции становятся запросами под {{baseUrl}}, теги — папками, параметры и тела запросов сохраняются (тела, заданные только схемой, получают заготовку-заполнитель), а схемы безопасности отображаются в авторизацию — после импорта заполните заполнители {{clientId}}/{{clientSecret}}. Документ может также остаться редактируемой спецификацией, привязанной к сгенерированной коллекции.',
   'workbench.importExport.sectioned.titleGraphqlSchema': 'ИМПОРТ СХЕМЫ GRAPHQL',
   'workbench.importExport.sectioned.blurbGraphqlSchema':
     'Импортируйте схему GraphQL — текст SDL или результат интроспекции. Она попадает как редактируемая спецификация, которую запросы GraphQL привязывают как источник схемы; затем откройте её, чтобы сгенерировать коллекцию запросов из её корневых полей.',

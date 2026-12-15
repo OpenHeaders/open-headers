@@ -108,7 +108,7 @@ export const workbenchImportExport = {
   'workbench.importExport.hub.kindPostman': 'Colecție sau copie de rezervă Postman',
   'workbench.importExport.hub.kindInsomnia': 'Export Insomnia',
   'workbench.importExport.hub.kindBrunoSuffix': 'fișier sau folder de colecție',
-  'workbench.importExport.hub.kindOpenapi': 'Document OpenAPI 3.x',
+  'workbench.importExport.hub.kindOpenapi': 'Document OpenAPI',
   'workbench.importExport.hub.kindGraphqlSchema': 'Schemă GraphQL (SDL sau JSON de introspecție)',
   'workbench.importExport.hub.kindWorkspaceSuffix': 'export de spațiu de lucru',
   'workbench.importExport.hub.autoDetected': 'Formatul este recunoscut automat.',
@@ -422,7 +422,7 @@ export const workbenchImportExport = {
     'Importați o cerere Bruno .bru sau un întreg folder de colecție. Metoda, antetele, parametrii, corpul și autorizarea basic/bearer/api-key sunt păstrate; un folder aduce arborele său de foldere, ordinea și mediile; scripturile, testele și blocurile de documentație sunt urmărite ca eliminări.',
   'workbench.importExport.sectioned.titleOpenapi': 'IMPORT DIN OPENAPI',
   'workbench.importExport.sectioned.blurbOpenapi':
-    'Importați un document OpenAPI 3.x (JSON sau YAML). Operațiile devin cereri sub {{baseUrl}}, etichetele devin foldere, parametrii și corpurile cererilor sunt păstrate (corpurile doar cu schemă primesc un schelet substituent), iar schemele de securitate se mapează pe autorizare — completați substituenții {{clientId}}/{{clientSecret}} după import. Documentul poate trăi mai departe ca specificație editabilă legată de colecția generată.',
+    'Importați un document OpenAPI (JSON sau YAML). Operațiile devin cereri sub {{baseUrl}}, etichetele devin foldere, parametrii și corpurile cererilor sunt păstrate (corpurile doar cu schemă primesc un schelet substituent), iar schemele de securitate se mapează pe autorizare — completați substituenții {{clientId}}/{{clientSecret}} după import. Documentul poate trăi mai departe ca specificație editabilă legată de colecția generată.',
   'workbench.importExport.sectioned.titleGraphqlSchema': 'IMPORT SCHEMĂ GRAPHQL',
   'workbench.importExport.sectioned.blurbGraphqlSchema':
     'Importați o schemă GraphQL — text SDL sau un rezultat de introspecție. Ajunge ca specificație editabilă pe care cererile GraphQL o leagă ca sursă de schemă; deschideți-o apoi pentru a genera o colecție de cereri din câmpurile ei rădăcină.',

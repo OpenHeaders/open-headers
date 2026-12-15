@@ -1,7 +1,14 @@
 /**
- * OpenAPI import — parse an OpenAPI 3.x document (JSON or YAML) into
- * one collection of requests, with one `ImportReport` covering the
+ * OpenAPI import — parse an OpenAPI 3.x or 2.0 document (JSON or YAML)
+ * into one collection of requests, with one `ImportReport` covering the
  * run (Import Fidelity epic, Phase I).
+ *
+ * A 2.0 document is read by its own version's rules, each said once in
+ * the core: where it is served (`openapi-servers`), its body among its
+ * parameters and its content types beside them (`openapi-bodies`), its
+ * security schemes and where it keeps them (`openapi-sign-in`,
+ * `openapi-parts`). What follows says the mapping as a 3.x document
+ * writes it.
  *
  * Mapping highlights:
  *   • `info.title` → collection name; `info.description` +

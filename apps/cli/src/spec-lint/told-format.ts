@@ -13,8 +13,8 @@
  * own shallow tell, the core's `import/detect`). Where it is YAML, a
  * line that starts with the `asyncapi` key, plain or quoted, says
  * AsyncAPI. Anything else is handed to OpenAPI's reader, which is one
- * for 3.0 and 3.1 and says itself what a text is not: Swagger 2.0, no
- * OpenAPI document, or a text that does not read. The name `openapi-3.1`
+ * for every version read and says itself what a text is not: an
+ * OpenAPI document, or a text that reads. The name `openapi-3.1`
  * here picks that reader and says nothing of the version a file
  * declares.
  *

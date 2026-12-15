@@ -232,6 +232,13 @@ describe('detectImportSource', () => {
       expect(detectImportSource(doc)).toEqual({ kind: 'openapi' });
     });
 
+    it('routes a 2.0 document whose declaration is a number to the openapi flow', () => {
+      expect(detectImportSource('{"swagger": 2.0, "info": {"title": "Legacy API"}, "paths": {}}')).toEqual({
+        kind: 'openapi',
+      });
+      expect(detectImportSource('swagger: 2.0\ninfo:\n  title: Legacy API\npaths: {}\n')).toEqual({ kind: 'openapi' });
+    });
+
     it('routes Swagger 2.0 YAML to the openapi flow', () => {
       const yaml = `swagger: "2.0"\ninfo:\n  title: Legacy API\npaths: {}\n`;
       expect(detectImportSource(yaml)).toEqual({ kind: 'openapi' });

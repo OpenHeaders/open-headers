@@ -1,7 +1,8 @@
 /**
  * Security schemes → AuthConfig arms.
  *
- * `components.securitySchemes` builds once into a scheme table (each
+ * The document's security schemes, read where it keeps them
+ * (`openapi-parts`), build once into a scheme table (each
  * unmappable scheme drops ONCE, at table-build time); `security`
  * requirement lists then resolve against it — the document-level list
  * becomes the collection's default auth (requests inherit, D2 spine),
@@ -23,7 +24,10 @@
  * authorization server's metadata lands as the issuer the editor
  * discovers endpoints from, where an issuer can be told from it; a
  * scheme that is no longer to be used imports as any other, and is
- * passed over where the list offers a way that names none (below).
+ * passed over where the list offers a way that names none (below). A
+ * scheme of a text that says its type and its one flow the older way
+ * is read in the form every newer text writes one in, and what is
+ * said of its flow names it as the text does.
  *
  * Requirement semantics: alternatives (OR, multiple requirement
  * objects) import the first one with the others named in a transform —
@@ -37,13 +41,16 @@
  */
 
 import { issuerOfMetadataUrl } from '../../oauth/discovery';
+import { type OpenApiPartRule, openApiPartSection } from '../../openapi-parts';
 import {
   OPENAPI_DEVICE_FLOW,
   OPENAPI_DEVICE_FLOW_URL,
   OPENAPI_OAUTH_METADATA,
   type OpenApiSignInRule,
+  openApiFlowWritten,
   openApiOAuthMetadataUrl,
   openApiSchemeDeprecated,
+  openApiSchemeForm,
 } from '../../openapi-sign-in';
 import type { AuthConfig } from '../../types/request';
 import { generateUid } from '../../utils/workspace';
@@ -63,19 +70,22 @@ export function buildSecuritySchemes(
   resolver: RefResolver,
   report: ImportReport,
   rule: OpenApiSignInRule,
+  parts: OpenApiPartRule,
 ): SecuritySchemeTable {
   const table: SecuritySchemeTable = new Map();
-  const components = isRecord(doc.components) ? doc.components : {};
-  const rawSchemes = isRecord(components.securitySchemes) ? components.securitySchemes : {};
+  const section = openApiPartSection(parts, 'securitySchemes') ?? [];
+  const kept = section.reduce<unknown>((held, name) => (isRecord(held) ? held[name] : undefined), doc);
+  const rawSchemes = section.length > 0 && isRecord(kept) ? kept : {};
   for (const [name, rawScheme] of Object.entries(rawSchemes)) {
-    const schemePath = `components.securitySchemes.${name}`;
+    const schemePath = `${section.join('.')}.${name}`;
     const resolved = resolver.resolve(rawScheme);
     if (!resolved.ok || !isRecord(resolved.value)) {
       recordDrop(report, { path: schemePath, reason: 'Security scheme is not a resolvable object — skipped.' });
       table.set(name, { kind: 'dropped' });
       continue;
     }
-    table.set(name, buildScheme(resolved.value, schemePath, resolver, report, rule));
+    const scheme = openApiSchemeForm(rule, resolved.value);
+    table.set(name, isRecord(scheme) ? buildScheme(scheme, schemePath, resolver, report, rule) : { kind: 'dropped' });
   }
   return table;
 }
@@ -275,7 +285,7 @@ function buildOAuth2Scheme(
   if (tokenUrl === undefined) {
     recordDrop(report, {
       path: schemePath,
-      reason: `OAuth 2.0 ${flowName} flow not imported — the token URL is missing, and the flow cannot run without it.`,
+      reason: `OAuth 2.0 ${openApiFlowWritten(rule, flowName)} flow not imported — the token URL is missing, and the flow cannot run without it.`,
       tracking: 'PERMANENT: OAuth 2.0 config completeness',
     });
     return 'dropped';

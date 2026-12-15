@@ -1,6 +1,7 @@
 /**
  * The operations a path item of an OpenAPI document writes, by the
- * version its text declares: every 3.x text one under each verb; a 3.2
+ * version its text declares: a 2.0 text one under each of seven verbs;
+ * every 3.x text under `trace` too; a 3.2
  * text under `query` too, and under each method of
  * `additionalOperations` the path item has no verb for. A verb's
  * operation is sent with the verb in capitals, any other with its key
@@ -20,12 +21,22 @@ import type { SpecVersion } from '../../src/spec-version';
 const v = (major: number, minor: number | null): SpecVersion => ({ major, minor, edition: false });
 
 describe('how a path item writes its operations, by version', () => {
-  it('has the eight verbs and no other methods before 3.2', () => {
-    for (const version of [v(3, 0), v(3, 1), v(3, null), v(2, 0)]) {
+  it('has the eight verbs and no other methods from 3.0 to 3.2', () => {
+    for (const version of [v(3, 0), v(3, 1), v(3, null)]) {
       const rule = openApiOperationRule(version);
       expect(rule.verbs).toEqual(['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace']);
       expect(rule.additional).toBe(false);
     }
+  });
+
+  it('has seven verbs, `trace` not among them, before 3.0', () => {
+    const rule = openApiOperationRule(v(2, 0));
+    expect(rule.verbs).toEqual(['get', 'put', 'post', 'delete', 'options', 'head', 'patch']);
+    expect(rule.additional).toBe(false);
+    expect(openApiOperationStep(rule, ['trace'])).toBeNull();
+    expect(openApiOperationPlaces(rule, ['get', 'trace', 'parameters'], [])).toEqual([
+      { names: ['get'], method: 'GET' },
+    ]);
   });
 
   it('has `query` and the other methods from 3.2 on', () => {

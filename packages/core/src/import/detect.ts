@@ -24,7 +24,7 @@ export type DetectedImportSource =
   | { kind: 'insomnia' }
   /** A Bruno `.bru` request file. */
   | { kind: 'bruno' }
-  /** An OpenAPI document — 3.x JSON/YAML, plus Swagger 2.0 (the parser
+  /** An OpenAPI document — 3.x or 2.0, JSON/YAML (the parser
    *  answers those with its honest convert-to-3.x error, not a dead-end). */
   | { kind: 'openapi' }
   /** An `.openheaders.*` workspace export (JSON or YAML). */
@@ -96,12 +96,18 @@ export function detectImportSource(text: string): DetectedImportSource {
     }
     if (typeof parsed.type === 'string' && /\.insomnia\.rest\//.test(parsed.type)) return { kind: 'insomnia' };
 
-    // OpenAPI 3.x (`openapi` version field) — and Swagger 2.0
-    // (`swagger` field) routes to the same flow: the parser's honest
-    // "convert to 3.x" error beats an `unknown` dead-end. Checked
-    // before the Postman signatures: an OpenAPI `info` object never
-    // carries their markers, but the intent reads clearer this way.
-    if (typeof parsed.openapi === 'string' || typeof parsed.swagger === 'string') return { kind: 'openapi' };
+    // OpenAPI 3.x (`openapi` version field) and 2.0 (`swagger` field,
+    // which some documents write as a number) go to the same flow: the
+    // parser reads each by its version and says what it does not read.
+    // Checked before the Postman signatures: an OpenAPI `info` object
+    // never carries their markers, but the intent reads clearer this way.
+    if (
+      typeof parsed.openapi === 'string' ||
+      typeof parsed.swagger === 'string' ||
+      typeof parsed.swagger === 'number'
+    ) {
+      return { kind: 'openapi' };
+    }
 
     // Postman collection (`info` with schema marker) or environment
     // export (`name` + `values[]`, optionally `_postman_variable_scope`).
@@ -129,7 +135,7 @@ export function detectImportSource(text: string): DetectedImportSource {
   // (`collection.insomnia.rest/5.0` and siblings), same shallow approach.
   if (/^type:\s*['"]?[\w.-]+\.insomnia\.rest\/\d/m.test(trimmed)) return { kind: 'insomnia' };
 
-  // OpenAPI YAML — keyed on the `openapi:` (or Swagger 2.0 `swagger:`)
+  // OpenAPI YAML — keyed on the `openapi:` (or a 2.0 text's `swagger:`)
   // version discriminator line, same shallow approach; the digit
   // requirement keeps prose mentioning "openapi:" from misfiring.
   if (/^(?:openapi|swagger):\s*['"]?\d/m.test(trimmed)) return { kind: 'openapi' };

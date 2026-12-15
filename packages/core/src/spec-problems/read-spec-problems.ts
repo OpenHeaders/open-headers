@@ -7,7 +7,8 @@
  * error; a document that reads lists what it says that it cannot mean
  * — a server's name another server says, a tag's parent that is no tag,
  * an example that says its value two ways the format keeps apart, a
- * whole query string beside another way its operation says its query —
+ * whole query string beside another way its operation says its query,
+ * a whole body beside another way its operation says its body —
  * and then the spots a generated collection would not keep, as warnings.
  * Protobuf and AsyncAPI run their census
  * parsers: a failure is an error, and an AsyncAPI census's issues

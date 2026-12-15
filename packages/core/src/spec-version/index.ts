@@ -13,5 +13,6 @@ export {
   type SpecVersion,
   sameSpecVersion,
   specVersionAtLeast,
+  specVersionBefore,
   specVersionText,
 } from './spec-version';

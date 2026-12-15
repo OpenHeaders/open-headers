@@ -1,10 +1,11 @@
 /**
- * `@openheaders/core/openapi-servers` — the name each server of an
- * OpenAPI document goes by, by the version its text declares. Said
- * once, for the import that reports the servers and for every reader
- * that lists them.
+ * `@openheaders/core/openapi-servers` — where an OpenAPI document says
+ * it is served, and the name each server of it goes by, by the version
+ * its text declares. Said once, for the import that reports the servers
+ * and for every reader that lists them.
  */
 
+export { type OpenApiAddresses, openApiAddresses } from './server-address';
 export {
   type OpenApiServerFault,
   type OpenApiServerNameWritten,

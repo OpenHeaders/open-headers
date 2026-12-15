@@ -84,7 +84,7 @@ export const workbenchImportExport = {
   'workbench.importExport.hub.kindPostman': 'Postman のコレクションまたはバックアップ',
   'workbench.importExport.hub.kindInsomnia': 'Insomnia のエクスポート',
   'workbench.importExport.hub.kindBrunoSuffix': 'ファイルまたはコレクションフォルダー',
-  'workbench.importExport.hub.kindOpenapi': 'OpenAPI 3.x ドキュメント',
+  'workbench.importExport.hub.kindOpenapi': 'OpenAPI ドキュメント',
   'workbench.importExport.hub.kindGraphqlSchema': 'GraphQL スキーマ（SDL またはイントロスペクション JSON）',
   'workbench.importExport.hub.kindWorkspaceSuffix': 'ワークスペースのエクスポート',
   'workbench.importExport.hub.autoDetected': '形式は自動的に認識されます。',
@@ -340,7 +340,7 @@ export const workbenchImportExport = {
     'Bruno の .bru リクエストまたはコレクションフォルダー全体をインポートします。メソッド、ヘッダー、パラメーター、ボディ、basic / bearer / api-key の認証が保持されます。フォルダーはフォルダーツリー、順序、環境を持ち込みます。スクリプト、テスト、ドキュメントのブロックは破棄項目として追跡されます。',
   'workbench.importExport.sectioned.titleOpenapi': 'OpenAPI からインポート',
   'workbench.importExport.sectioned.blurbOpenapi':
-    'OpenAPI 3.x ドキュメント（JSON または YAML）をインポートします。操作は {{baseUrl}} の下のリクエストになり、タグはフォルダーになり、パラメーターとリクエストボディは保持され（スキーマのみのボディにはプレースホルダーの雛形が入ります）、セキュリティスキームは認証に対応付けられます。インポート後に {{clientId}}/{{clientSecret}} のプレースホルダーを埋めてください。ドキュメントは、生成されたコレクションにリンクされた編集可能な仕様として残すこともできます。',
+    'OpenAPI ドキュメント（JSON または YAML）をインポートします。操作は {{baseUrl}} の下のリクエストになり、タグはフォルダーになり、パラメーターとリクエストボディは保持され（スキーマのみのボディにはプレースホルダーの雛形が入ります）、セキュリティスキームは認証に対応付けられます。インポート後に {{clientId}}/{{clientSecret}} のプレースホルダーを埋めてください。ドキュメントは、生成されたコレクションにリンクされた編集可能な仕様として残すこともできます。',
   'workbench.importExport.sectioned.titleGraphqlSchema': 'GraphQL スキーマをインポート',
   'workbench.importExport.sectioned.blurbGraphqlSchema':
     'GraphQL スキーマ（SDL テキストまたはイントロスペクション結果）をインポートします。GraphQL リクエストがスキーマのソースとしてリンクする編集可能な仕様として置かれます。後で開くと、ルートフィールドからリクエストのコレクションを生成できます。',

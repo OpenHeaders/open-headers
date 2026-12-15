@@ -20,11 +20,18 @@
  * as a reusable part too, and names it by a reference where a holder is
  * offered in it (`reusable-content`).
  *
+ * Every 3.x text has an operation say its body under `requestBody`, a
+ * response its own under `content`, and a parameter or a header its
+ * type under `schema`. A 2.0 text has none of the three: an operation's
+ * body is said among its parameters, the content types of a body are
+ * listed beside it, and a parameter or a header says its type of itself
+ * (`parameter-bodies`).
+ *
  * A text that declares no version is read by the newest rule: nothing
  * says it is an older one's.
  */
 
-import { type SpecVersion, specVersionAtLeast } from '../spec-version';
+import { type SpecVersion, specVersionAtLeast, specVersionBefore } from '../spec-version';
 
 export interface OpenApiBodyRule {
   /** Whether an example says its value as data and as it is sent, each under a keyword of its own. */
@@ -35,6 +42,12 @@ export interface OpenApiBodyRule {
   readonly wholeQuery: boolean;
   /** Whether a content type can be kept as a reusable part, and named by a reference where a holder is offered in it. */
   readonly reusableContent: boolean;
+  /**
+   * Whether an operation says its body among its parameters and lists
+   * the content types of a body beside it, and a parameter or a header
+   * says its type of itself.
+   */
+  readonly byParameters: boolean;
 }
 
 const BEFORE_3_2: OpenApiBodyRule = {
@@ -42,16 +55,21 @@ const BEFORE_3_2: OpenApiBodyRule = {
   sequences: false,
   wholeQuery: false,
   reusableContent: false,
+  byParameters: false,
 };
 
-/** Everything a body of any version's text says. */
+const BEFORE_3_0: OpenApiBodyRule = { ...BEFORE_3_2, byParameters: true };
+
+/** Everything a body of a text of the newest version says. */
 export const OPENAPI_NEWEST_BODY_RULE: OpenApiBodyRule = {
   exampleWays: true,
   sequences: true,
   wholeQuery: true,
   reusableContent: true,
+  byParameters: false,
 };
 
 export function openApiBodyRule(declared: SpecVersion | null): OpenApiBodyRule {
-  return declared === null || specVersionAtLeast(declared, 3, 2) ? OPENAPI_NEWEST_BODY_RULE : BEFORE_3_2;
+  if (declared === null || specVersionAtLeast(declared, 3, 2)) return OPENAPI_NEWEST_BODY_RULE;
+  return specVersionBefore(declared, 3) ? BEFORE_3_0 : BEFORE_3_2;
 }

@@ -292,6 +292,10 @@
       "import": "./src/openapi-sign-in/index.ts",
       "default": "./dist/openapi-sign-in/index.js"
     },
+    "./openapi-parts": {
+      "import": "./src/openapi-parts/index.ts",
+      "default": "./dist/openapi-parts/index.js"
+    },
     "./openapi-words": {
       "import": "./src/openapi-words/index.ts",
       "default": "./dist/openapi-words/index.js"

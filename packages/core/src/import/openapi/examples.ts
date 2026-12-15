@@ -14,7 +14,10 @@
  * response that is a sequence of JSON texts, where the document's
  * bodies can be one (`openapi-bodies`), mints the text of them. A
  * content type a response writes as a reference to a reusable one is
- * read through it (`body.ts`). The
+ * read through it (`body.ts`). A response of a text whose responses
+ * say their body of themselves is read in the same form: its schema
+ * under each content type its operation's responses come in, and the
+ * example it gives for each (`openapi-bodies`). The
  * parser stays clock-free — OpenAPI carries no capture moment, so no
  * `capturedAt` is ever emitted.
  */
@@ -26,6 +29,8 @@ import {
   openApiJsonSequence,
   openApiJsonSequenceExample,
   openApiJsonSequenceText,
+  openApiResponseContent,
+  openApiValueSchema,
 } from '../../openapi-bodies';
 import type { CapturedRequest } from '../../types/response-example';
 import { isRecord } from '../data-scan/json';
@@ -42,6 +47,7 @@ export interface ResponseExamplesRead {
   links: number;
 }
 
+/** `produces` is the content types the operation's responses come in, where the document lists them beside it. */
 export function buildResponseExamples(
   responses: Record<string, unknown>,
   requestShape: CapturedRequest,
@@ -50,6 +56,7 @@ export function buildResponseExamples(
   resolver: RefResolver,
   report: ImportReport,
   rule: OpenApiBodyRule,
+  produces: readonly string[],
 ): ResponseExamplesRead {
   const read: ResponseExamplesRead = { examples: [], schemaOnly: false, links: 0 };
   for (const [statusKey, rawResponse] of Object.entries(responses)) {
@@ -58,12 +65,12 @@ export function buildResponseExamples(
     const response = resolved.value;
     if (isRecord(response.links)) read.links += Object.keys(response.links).length;
 
-    const content = isRecord(response.content) ? response.content : {};
+    const content = openApiResponseContent(rule, response, produces);
     const responsePath = `${jsonPath}.responses['${statusKey}']`;
     const choice = pickMediaType(readContent(content, responsePath, resolver, report, rule).offered);
     if (choice === undefined) continue;
 
-    const headers = responseHeadersOf(response.headers, choice.mediaType, resolver);
+    const headers = responseHeadersOf(response.headers, choice.mediaType, resolver, rule);
     const description = typeof response.description === 'string' ? response.description.trim() : '';
     const baseName = description !== '' ? `${statusKey} — ${description}` : `Status ${statusKey}`;
     const status = /^\d{3}$/.test(statusKey) ? Number(statusKey) : 0;
@@ -154,6 +161,7 @@ function responseHeadersOf(
   rawHeaders: unknown,
   mediaType: string,
   resolver: RefResolver,
+  rule: OpenApiBodyRule,
 ): Array<{ key: string; value: string }> {
   const rows: Array<{ key: string; value: string }> = [{ key: 'Content-Type', value: mediaType }];
   const resolved = resolver.resolve(rawHeaders);
@@ -162,14 +170,14 @@ function responseHeadersOf(
     if (name.toLowerCase() === 'content-type') continue;
     const headerResolved = resolver.resolve(rawHeader);
     const header = headerResolved.ok && isRecord(headerResolved.value) ? headerResolved.value : {};
-    rows.push({ key: name, value: headerValueOf(header, resolver) });
+    rows.push({ key: name, value: headerValueOf(header, resolver, rule) });
   }
   return rows;
 }
 
-function headerValueOf(header: Record<string, unknown>, resolver: RefResolver): string {
+function headerValueOf(header: Record<string, unknown>, resolver: RefResolver, rule: OpenApiBodyRule): string {
   if (header.example !== undefined) return scalarText(header.example);
-  const schema = resolver.resolve(header.schema);
+  const schema = resolver.resolve(openApiValueSchema(rule, header));
   if (schema.ok && isRecord(schema.value)) {
     if (schema.value.example !== undefined) return scalarText(schema.value.example);
     if (schema.value.default !== undefined) return scalarText(schema.value.default);

@@ -4,10 +4,17 @@ import {
   OPENAPI_WHOLE_QUERY_PLACE,
   type OpenApiBodyRule,
   type OpenApiExampleFault,
+  type OpenApiParameterBodyFault,
   type OpenApiWholeQueryFault,
+  openApiBodyParameter,
   openApiBodyRule,
+  openApiContentTypesListed,
   openApiExampleFaults,
   openApiExampleValue,
+  openApiParameterBody,
+  openApiParameterBodyFaults,
+  openApiResponseContent,
+  openApiValueSchema,
   openApiWholeQuery,
   openApiWholeQueryFaults,
 } from '../../openapi-bodies';
@@ -17,8 +24,10 @@ import {
   openApiOperationPlaces,
   openApiOperationRule,
 } from '../../openapi-operations';
+import { openApiPartRule } from '../../openapi-parts';
 import {
   type OpenApiServerFault,
+  type OpenApiServerRule,
   type OpenApiServers,
   openApiServerNamesWritten,
   openApiServerRule,
@@ -42,7 +51,8 @@ import { generateUid } from '../../utils/workspace';
 import type { CurlRequest } from '../curl';
 import { isRecord } from '../data-scan/json';
 import { createReport, type ImportReport, recordDrop, recordTransform } from '../report';
-import { buildOpenApiBody } from './body';
+import { readOperationAddress, readRootAddress } from './address';
+import { buildOpenApiBody, contentPlace, type OpenApiBodyRead, parametersPlace } from './body';
 import { type ResolvedSpecGenerationChoices, resolveSpecGenerationChoices } from './choices';
 import { buildResponseExamples } from './examples';
 import { buildWholeQueryRows } from './query';
@@ -75,10 +85,13 @@ export const SCHEMA_ONLY_RESPONSES_DROP_PATH = 'paths[operations with schema-onl
 // ── Entry point ────────────────────────────────────────────────────
 
 /**
- * Parse an OpenAPI 3.x document (JSON or YAML) into one collection of
+ * Parse an OpenAPI document (JSON or YAML) — a 3.x one, or a 2.0 one,
+ * each read by its own version's rules — into one collection of
  * requests: `servers[0]` becomes the `{{baseUrl}}` collection
  * variable — the others are said by the names they go by
- * (`openapi-servers`) — `paths` × operations become requests — the operations a
+ * (`openapi-servers`); the address of a document that lists no servers
+ * is its host, its base path and its first scheme (`address.ts`) —
+ * `paths` × operations become requests — the operations a
  * path item writes by the version the document declares
  * (`openapi-operations`), `QUERY` and any other method a request can
  * carry among them — the first tag an operation names that lists
@@ -96,7 +109,12 @@ export const SCHEMA_ONLY_RESPONSES_DROP_PATH = 'paths[operations with schema-onl
  * texts a text body of them, and a parameter that is the whole query
  * string the request's query rows (`query.ts`); and a content type
  * written as a reference to a reusable one is read through it wherever
- * one is picked (`body.ts`). `options.choices`
+ * one is picked (`body.ts`). An operation that says its body among
+ * its parameters, and a response that says its own of itself, are read
+ * in the same form (`openapi-bodies`); a security scheme that says its
+ * type and its flow the older way likewise (`openapi-sign-in`), from
+ * where the document keeps its schemes (`openapi-parts`).
+ * `options.choices`
  * reshapes the names, the folders, the optional rows, the deprecated
  * operations and where the authorization sits (`choices.ts`). What the
  * document says that it cannot mean is listed beside the collection
@@ -105,16 +123,11 @@ export const SCHEMA_ONLY_RESPONSES_DROP_PATH = 'paths[operations with schema-onl
 export function parseOpenApi(input: string, options: OpenApiParseOptions = {}): OpenApiParseResult {
   const doc = parseDocument(input);
 
-  if (typeof doc.swagger === 'string') {
-    throw new OpenApiParseError(
-      `Swagger ${doc.swagger} documents aren't supported yet — convert to OpenAPI 3.x and re-import.`,
-    );
-  }
-  if (typeof doc.openapi !== 'string' || !doc.openapi.startsWith('3.')) {
-    throw new OpenApiParseError('Not a recognized OpenAPI document — expected an `openapi: 3.x` version field.');
-  }
-
-  const specFormat: OpenApiSpecFormat = doc.openapi.startsWith('3.0') ? 'openapi-3.0' : 'openapi-3.1';
+  const declaration = declarationOf(doc);
+  const declared = numberedSpecVersion(declaration);
+  // A record's format has no value for 2.0: a 2.0 text is kept under the oldest it has.
+  const specFormat: OpenApiSpecFormat =
+    doc.swagger !== undefined || declaration.startsWith('3.0') ? 'openapi-3.0' : 'openapi-3.1';
   const report = createReport('openapi', 0);
   const resolver = createRefResolver(doc);
 
@@ -129,13 +142,23 @@ export function parseOpenApi(input: string, options: OpenApiParseOptions = {}): 
     descriptionParts.push(`API version: ${info.version.trim()}`);
   }
 
-  const declared = numberedSpecVersion(doc.openapi);
-  const servers = openApiServers(openApiServerRule(declared), openApiServerNamesWritten(doc.servers));
+  const serverRule = openApiServerRule(declared);
+  const servers = openApiServers(serverRule, openApiServerNamesWritten(serverRule.inParts ? undefined : doc.servers));
   const variables = new Map<string, OpenApiCollectionVariable>();
-  variables.set('baseUrl', { name: 'baseUrl', value: readRootBaseUrl(doc.servers, servers, report), type: 'default' });
+  variables.set('baseUrl', {
+    name: 'baseUrl',
+    value: serverRule.inParts ? readRootAddress(doc, report) : readRootBaseUrl(doc.servers, servers, report),
+    type: 'default',
+  });
 
   const choices = resolveSpecGenerationChoices(options.choices);
-  const securitySchemes = buildSecuritySchemes(doc, resolver, report, openApiSignInRule(declared));
+  const securitySchemes = buildSecuritySchemes(
+    doc,
+    resolver,
+    report,
+    openApiSignInRule(declared),
+    openApiPartRule(declared),
+  );
   const documentAuth = Array.isArray(doc.security)
     ? resolveSecurityRequirements(doc.security, securitySchemes, 'security', report)
     : undefined;
@@ -146,8 +169,10 @@ export function parseOpenApi(input: string, options: OpenApiParseOptions = {}): 
   const operationRule = openApiOperationRule(declared);
   const bodyRule = openApiBodyRule(declared);
   const assembly: Assembly = {
+    doc,
     report,
     resolver,
+    serverRule,
     operationRule,
     bodyRule,
     tags,
@@ -196,8 +221,30 @@ export function parseOpenApi(input: string, options: OpenApiParseOptions = {}): 
       ...tags.faults.map(tagFault),
       ...exampleFaults(doc, assembly),
       ...wholeQueryFaults(doc, assembly),
+      ...parameterBodyFaults(doc, assembly),
     ],
   };
+}
+
+/**
+ * The version a document declares, as it writes it: a 3.x one under
+ * `openapi`, a 2.0 one under `swagger` — which a YAML text often
+ * writes as a number. Anything else is no document this reader takes.
+ */
+function declarationOf(doc: Record<string, unknown>): string {
+  if (typeof doc.swagger === 'string' || typeof doc.swagger === 'number') {
+    const declaration = String(doc.swagger);
+    if (numberedSpecVersion(declaration)?.major === 2) return declaration;
+    throw new OpenApiParseError(
+      `Swagger ${declaration} documents aren't supported — the oldest version read is 2.0; convert the document and re-import.`,
+    );
+  }
+  if (typeof doc.openapi !== 'string' || !doc.openapi.startsWith('3.')) {
+    throw new OpenApiParseError(
+      'Not a recognized OpenAPI document — expected an `openapi: 3.x` or a `swagger: 2.0` version field.',
+    );
+  }
+  return doc.openapi;
 }
 
 function parseDocument(input: string): Record<string, unknown> {
@@ -384,11 +431,57 @@ function wholeQueryFaults(
   );
 }
 
+// ── A body said among parameters ───────────────────────────────────
+
+/** What a list of parameters says of its call's body that it cannot mean, as the document's fault: where it is written, and what is wrong there. */
+function parameterBodyFault(list: string, fault: OpenApiParameterBodyFault): OpenApiDocumentFault {
+  const called = fault.name !== undefined ? `Parameter "${fault.name}"` : 'A parameter';
+  const said = `${called}${fault.at === undefined ? ' the path item shares' : ''} is the whole body`;
+  const path = fault.at !== undefined ? `${list}[${fault.at}]` : list;
+  switch (fault.kind) {
+    case 'more-than-one':
+      return { path, reason: `${said}, and so is one before it — the format has an operation say one.` };
+    case 'beside-form':
+      return {
+        path,
+        reason: `${said} beside the form field${fault.fields.length === 1 ? '' : 's'} ${fault.fields.map((name) => `"${name}"`).join(', ')} — the format has an operation say its body one way.`,
+      };
+  }
+}
+
+/**
+ * What the lists of parameters the document writes say of a call's body
+ * that the format has them not (`written.ts`), each parameter read
+ * through the reference it may be written as — none in a document whose
+ * operations say their body under `requestBody`.
+ */
+function parameterBodyFaults(
+  doc: Record<string, unknown>,
+  { operationRule, bodyRule, resolver }: Assembly,
+): OpenApiDocumentFault[] {
+  if (!bodyRule.byParameters) return [];
+  const read = (list: readonly unknown[]) =>
+    list.map((entry) => {
+      const resolved = resolver.resolve(entry);
+      return resolved.ok ? resolved.value : undefined;
+    });
+  return openApiParameterListsWritten(doc, { operations: operationRule, bodies: bodyRule }).flatMap(
+    ({ path, parameters, shared }) =>
+      openApiParameterBodyFaults(bodyRule, read(parameters), read(shared)).map((fault) =>
+        parameterBodyFault(path, fault),
+      ),
+  );
+}
+
 // ── Paths × operations ─────────────────────────────────────────────
 
 interface Assembly {
+  /** The document, for what an operation takes from its root. */
+  doc: Record<string, unknown>;
   report: ImportReport;
   resolver: RefResolver;
+  /** How the document says where it is served: its version's way. */
+  serverRule: OpenApiServerRule;
   /** How the document's path items write their operations: its version's way. */
   operationRule: OpenApiOperationRule;
   /** What the document's bodies say beside their schema: its version's way. */
@@ -527,7 +620,9 @@ function mergeParameters(
 /**
  * Best-effort example value for a parameter row: `example`, first of
  * `examples`, then the schema's `default` / `example` / first `enum`
- * entry. Scalars stringify plainly; structured values JSON-encode. An
+ * entry — the schema a parameter says its value by, by the document's
+ * rule (`openapi-bodies`). Scalars stringify plainly; structured values
+ * JSON-encode. An
  * example gives a row its data (`openapi-bodies`): what it says as sent
  * is the parameter as a call carries it, its name with it, and no
  * value of a row.
@@ -542,7 +637,7 @@ function exampleValue(param: OpenApiParameter, { resolver, bodyRule }: Assembly)
       if (fromExample !== undefined) return fromExample;
     }
   }
-  const schema = resolver.resolve(param.schema);
+  const schema = resolver.resolve(openApiValueSchema(bodyRule, param));
   if (schema.ok && isRecord(schema.value)) {
     const fromDefault = scalarString(schema.value.default);
     if (fromDefault !== undefined) return fromDefault;
@@ -593,10 +688,13 @@ function convertOperation(
 
   // Base URL: {{baseUrl}} unless the operation (or its path item)
   // declares its own servers — those pin the first declared server
-  // literally, recorded as a transform.
+  // literally, recorded as a transform. In a document that lists no
+  // servers, an operation's own schemes pin its address likewise.
   let base = '{{baseUrl}}';
   const ownServers = Array.isArray(op.servers) ? op.servers.filter(isRecord) : pathServers;
-  if (ownServers.length > 0) {
+  if (assembly.serverRule.inParts) {
+    base = readOperationAddress(assembly.doc, op.schemes, jsonPath, report) ?? base;
+  } else if (ownServers.length > 0) {
     base = resolveServerUrl(ownServers[0] as OpenApiServer, `${jsonPath}.servers[0]`, report);
     recordTransform(report, {
       path: `${jsonPath}.servers`,
@@ -627,6 +725,8 @@ function convertOperation(
   const headers: RequestHeader[] = [];
   const pathDeclarations = new Map<string, OpenApiParameter>();
   for (const param of merged) {
+    // Said with the body, below.
+    if (openApiBodyParameter(assembly.bodyRule, param) !== null) continue;
     const sent = param.required === true || assembly.choices.optionalParameters === 'on';
     if (openApiWholeQuery(assembly.bodyRule, param)) {
       params.push(...buildWholeQueryRows(param, `${jsonPath}.parameters`, sent, resolver, report, assembly.bodyRule));
@@ -667,17 +767,15 @@ function convertOperation(
   const pathParams = buildPathParams(templated, pathDeclarations, `${jsonPath}.parameters`, assembly);
 
   let body: CurlRequest['body'] = { type: 'none' };
-  const requestBody = resolver.resolve(op.requestBody);
-  if (requestBody.ok && isRecord(requestBody.value)) {
-    const read = buildOpenApiBody(requestBody.value, jsonPath, resolver, report, assembly.bodyRule);
+  const read = readBody(op, merged, jsonPath, assembly);
+  if (read !== undefined) {
     body = read.body;
     // A body whose kind is sent as another content type than the document names says the document's in a header.
     if (read.contentType !== undefined && !headers.some((header) => header.key.toLowerCase() === 'content-type')) {
       headers.push({ uid: generateUid(), key: 'Content-Type', value: read.contentType });
     }
-  } else if (!requestBody.ok) {
-    recordDrop(report, { path: `${jsonPath}.requestBody`, reason: refDropReason(requestBody.failure) });
   }
+  const produces = openApiContentTypesListed(op.produces, assembly.doc.produces);
 
   // Auth: an absent security list means the document-level requirement
   // applies — that's `inherit`, resolving the collection default at
@@ -725,15 +823,54 @@ function convertOperation(
         resolver,
         report,
         assembly.bodyRule,
+        produces,
       );
       if (read.examples.length > 0) parsed.examples = read.examples;
       if (read.schemaOnly) assembly.schemaOnlyResponses++;
       assembly.links += read.links;
-    } else if (hasResponseContent(op.responses, resolver)) {
+    } else if (hasResponseContent(op.responses, produces, assembly)) {
       assembly.unmintedResponses++;
     }
   }
   assembly.requests.push(parsed);
+}
+
+/**
+ * The body a call of an operation carries: what it says under
+ * `requestBody`, or — in a document whose operations say their body
+ * among their parameters — what `parameters`, every parameter a call
+ * takes, say of it (`openapi-bodies`). A body whose content types
+ * nothing lists is read by the format's plain reading, recorded as a
+ * transform. Undefined for an operation that says no body.
+ */
+function readBody(
+  op: OpenApiOperation,
+  parameters: OpenApiParameter[],
+  jsonPath: string,
+  { doc, report, resolver, bodyRule }: Assembly,
+): OpenApiBodyRead | undefined {
+  if (bodyRule.byParameters) {
+    const said = openApiParameterBody(parameters, openApiContentTypesListed(op.consumes, doc.consumes));
+    if (said === undefined) return undefined;
+    const place = parametersPlace(`${jsonPath}.parameters`);
+    if (!said.typesListed) {
+      const [type] = Object.keys(isRecord(said.said.content) ? said.said.content : {});
+      recordTransform(report, {
+        path: place.body,
+        from: 'body with no content type listed',
+        to: type,
+        reason: `Neither the operation nor the document lists a content type this body is sent in — it was read as ${type}.`,
+      });
+    }
+    return buildOpenApiBody(said.said, place, resolver, report, bodyRule);
+  }
+  const requestBody = resolver.resolve(op.requestBody);
+  if (!requestBody.ok) {
+    recordDrop(report, { path: `${jsonPath}.requestBody`, reason: refDropReason(requestBody.failure) });
+    return undefined;
+  }
+  if (!isRecord(requestBody.value)) return undefined;
+  return buildOpenApiBody(requestBody.value, contentPlace(`${jsonPath}.requestBody`), resolver, report, bodyRule);
 }
 
 /** A request's own copy of the document-level auth — an OAuth 2.0 config keeps its credentials per request. */
@@ -824,7 +961,7 @@ function buildPathParams(
   jsonPath: string,
   assembly: Assembly,
 ): PathParam[] {
-  const { report, resolver } = assembly;
+  const { report } = assembly;
   const rows: PathParam[] = [];
   for (const { name } of parsePathParamNames(templated)) {
     const declaration = declarations.get(name);
@@ -858,7 +995,7 @@ function buildPathParams(
           'A path parameter is always required (the spec pins `required: true`) — the row imported; it is sent with every request.',
       });
     }
-    const serialization = unsupportedSerialization(declaration, resolver);
+    const serialization = unsupportedSerialization(declaration, assembly);
     if (serialization !== undefined) {
       recordTransform(report, {
         path: jsonPath,
@@ -881,22 +1018,26 @@ function buildPathParams(
 
 /** Names the serialization the row cannot honour, or undefined for
  *  the default (`style: simple`, no explode, a scalar schema). */
-function unsupportedSerialization(param: OpenApiParameter, resolver: RefResolver): string | undefined {
+function unsupportedSerialization(param: OpenApiParameter, { resolver, bodyRule }: Assembly): string | undefined {
   const facts: string[] = [];
   if (typeof param.style === 'string' && param.style !== 'simple') facts.push(`style: ${param.style}`);
   if (param.explode === true) facts.push('explode: true');
-  const schema = resolver.resolve(param.schema);
+  const schema = resolver.resolve(openApiValueSchema(bodyRule, param));
   if (schema.ok && isRecord(schema.value) && (schema.value.type === 'array' || schema.value.type === 'object')) {
     facts.push(`${schema.value.type === 'array' ? 'an array' : 'an object'} schema`);
   }
   return facts.length > 0 ? facts.join(', ') : undefined;
 }
 
-function hasResponseContent(responses: Record<string, unknown>, resolver: RefResolver): boolean {
+function hasResponseContent(
+  responses: Record<string, unknown>,
+  produces: readonly string[],
+  { resolver, bodyRule }: Assembly,
+): boolean {
   for (const rawResponse of Object.values(responses)) {
     const resolved = resolver.resolve(rawResponse);
-    if (!resolved.ok || !isRecord(resolved.value)) continue;
-    if (isRecord(resolved.value.content) && Object.keys(resolved.value.content).length > 0) return true;
+    if (!resolved.ok) continue;
+    if (Object.keys(openApiResponseContent(bodyRule, resolved.value, produces)).length > 0) return true;
   }
   return false;
 }

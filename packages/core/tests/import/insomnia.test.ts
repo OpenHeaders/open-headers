@@ -208,12 +208,21 @@ describe('v4 api_spec resources', () => {
     expect(drop?.reason).toMatch(/"openapi.yaml" carries no contents/);
   });
 
-  it('drops a Swagger 2.0 spec with the honest convert-to-3.x error', () => {
-    const swagger = 'swagger: "2.0"\ninfo:\n  title: Legacy\npaths: {}\n';
+  it("drops a spec older than 2.0 with the parser's own error", () => {
+    const swagger = 'swagger: "1.2"\ninfo:\n  title: Legacy\npaths: {}\n';
     const result = parseInsomnia(v4Export([WORKSPACE, specResource({ contents: swagger })]));
     expect(result.collections).toHaveLength(1);
     const drop = result.report.drops.find((d) => d.path === 'resources[spc_1]');
-    expect(drop?.reason).toMatch(/convert to OpenAPI 3\.x/);
+    expect(drop?.reason).toMatch(/the oldest version read is 2\.0/);
+  });
+
+  it('imports a 2.0 spec as its own collection and retains it', () => {
+    const swagger =
+      'swagger: "2.0"\ninfo:\n  title: Legacy\nhost: api.openheaders.io\npaths:\n  /ping:\n    get:\n      responses: {}\n';
+    const result = parseInsomnia(v4Export([WORKSPACE, specResource({ contents: swagger })]));
+    expect(result.collections.map((collection) => collection.name)).toContain('Legacy');
+    expect(result.specs).toHaveLength(1);
+    expect(result.specs[0]).toMatchObject({ contents: swagger, format: 'openapi-3.0' });
   });
 
   it('counts spec requests into the summary', () => {
@@ -238,7 +247,7 @@ describe('v4 api_spec resources', () => {
   });
 
   it('does not retain unparseable or empty specs', () => {
-    const swagger = 'swagger: "2.0"\ninfo:\n  title: Legacy\npaths: {}\n';
+    const swagger = 'swagger: "1.2"\ninfo:\n  title: Legacy\npaths: {}\n';
     const result = parseInsomnia(
       v4Export([WORKSPACE, specResource({ contents: swagger }), specResource({ _id: 'spc_2', contents: '  ' })]),
     );

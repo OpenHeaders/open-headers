@@ -4,7 +4,7 @@ import type { CapturedRequest, CapturedResponse } from '../../types/response-exa
 import type { CurlRequest } from '../curl';
 import type { ImportReport } from '../report';
 
-// ── Types we read (subset of OpenAPI 3.x) ──────────────────────────
+// ── Types we read (subset of OpenAPI 3.x and 2.0) ──────────────────
 //
 // Any node in an OpenAPI document may be a `$ref`, so these shapes
 // describe nodes AFTER resolution (`ref.ts`); readers still guard
@@ -51,6 +51,10 @@ export interface OpenApiOperation {
   security?: unknown[];
   servers?: unknown[];
   callbacks?: Record<string, unknown>;
+  /** A 2.0 operation's own lists: the content types its bodies are sent in and its responses come in, and its schemes. */
+  consumes?: unknown;
+  produces?: unknown;
+  schemes?: unknown;
   [k: string]: unknown;
 }
 
@@ -117,8 +121,10 @@ export interface OpenApiParseOptions {
 
 /**
  * Spec-entity format value for a parsed document — the `Spec.format`
- * vocabulary subset an OpenAPI 3.x source can carry. 3.0.x maps to
- * `openapi-3.0`; every later 3.x minor reads as `openapi-3.1`.
+ * vocabulary subset an OpenAPI source can carry. 3.0.x maps to
+ * `openapi-3.0`, and so does 2.0, which the vocabulary has no value of
+ * its own for; every later 3.x minor reads as `openapi-3.1`. The
+ * version a text is written in is its own to say (`spec-version`).
  */
 export type OpenApiSpecFormat = 'openapi-3.0' | 'openapi-3.1';
 
@@ -136,7 +142,7 @@ export interface OpenApiDocumentFault {
 export interface OpenApiParseResult {
   collectionName: string;
   collectionDescription: string;
-  /** Format vocabulary value derived from the `openapi` version field. */
+  /** Format vocabulary value derived from the version the document declares. */
   specFormat: OpenApiSpecFormat;
   collectionVariables: OpenApiCollectionVariable[];
   /** Document-level `security` mapped onto the collection's ancestor
@@ -160,7 +166,7 @@ export interface OpenApiParseResult {
 export class OpenApiParseError extends Error {
   /** Where reading stopped, as a character offset, when the text is not
    *  valid JSON or YAML; null when the text reads but is not an OpenAPI
-   *  3.x document. */
+   *  document of a version read. */
   readonly offset: number | null;
 
   constructor(message: string, offset: number | null = null) {

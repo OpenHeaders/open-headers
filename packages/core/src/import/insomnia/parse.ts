@@ -155,8 +155,8 @@ function assemble(rawDocs: unknown[], report: ImportReport): InsomniaParseResult
   // folded in under the resource path, AND is retained verbatim in
   // `specs[]` so the landing surface can mint the spec entity beside
   // the collection. Unparseable specs drop with the parser's own
-  // honest error (Swagger 2.0 names the conversion) — only parseable
-  // documents retain (the format vocabulary has no value for them).
+  // honest error — only parseable documents retain (the format
+  // vocabulary has no value for the others).
   const specs: InsomniaParsedSpec[] = [];
   for (const spec of docs.filter((d) => d.kind === 'apispec')) {
     const raw = typeof spec.contents === 'string' ? spec.contents : '';

@@ -84,7 +84,7 @@ export const workbenchImportExport = {
   'workbench.importExport.hub.kindPostman': 'Collection ou sauvegarde Postman',
   'workbench.importExport.hub.kindInsomnia': 'Export Insomnia',
   'workbench.importExport.hub.kindBrunoSuffix': 'fichier ou dossier de collection',
-  'workbench.importExport.hub.kindOpenapi': 'Document OpenAPI 3.x',
+  'workbench.importExport.hub.kindOpenapi': 'Document OpenAPI',
   'workbench.importExport.hub.kindGraphqlSchema': 'Schéma GraphQL (SDL ou JSON d’introspection)',
   'workbench.importExport.hub.kindWorkspaceSuffix': "export d'espace de travail",
   'workbench.importExport.hub.autoDetected': 'Le format est reconnu automatiquement.',
@@ -422,7 +422,7 @@ export const workbenchImportExport = {
     'environnements ; les scripts, tests et blocs de docs sont suivis comme abandons.',
   'workbench.importExport.sectioned.titleOpenapi': 'IMPORTER DEPUIS OPENAPI',
   'workbench.importExport.sectioned.blurbOpenapi':
-    'Importez un document OpenAPI 3.x (JSON ou YAML). Les opérations deviennent des requêtes sous {{baseUrl}}, ' +
+    'Importez un document OpenAPI (JSON ou YAML). Les opérations deviennent des requêtes sous {{baseUrl}}, ' +
     'les tags deviennent des dossiers, les paramètres et corps de requête sont préservés (les corps définis ' +
     'uniquement par schéma reçoivent un échafaudage de substitution), et les schémas de sécurité se ' +
     'transposent en authentification — renseignez les substituts {{clientId}}/{{clientSecret}} après ' +

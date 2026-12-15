@@ -175,6 +175,43 @@ describe('GenerateCollectionModal', () => {
     expect(screen.getByTestId('planned-collection-counts').textContent).toBe('1 request · 1 collection variable');
   });
 
+  it('makes a collection of a 2.0 text, read by its own rules', () => {
+    const content = [
+      "swagger: '2.0'",
+      'info:',
+      '  title: Legacy Notes API',
+      "  version: '1.0.0'",
+      'host: api.openheaders.io',
+      'basePath: /v1',
+      'schemes:',
+      '  - https',
+      'paths:',
+      '  /notes:',
+      '    get:',
+      '      summary: List notes',
+      '      responses:',
+      "        '200':",
+      '          description: OK',
+      '    post:',
+      '      summary: Write a note',
+      '      consumes:',
+      '        - application/json',
+      '      parameters:',
+      '        - name: note',
+      '          in: body',
+      '          schema:',
+      '            type: object',
+      '      responses:',
+      "        '201':",
+      '          description: Written',
+      '',
+    ].join('\n');
+    renderModal(makeRequestsValue(), { content });
+    expect((screen.getByTestId('spec-generate-name') as HTMLInputElement).value).toBe('Legacy Notes API');
+    expect(screen.getByTestId('planned-collection-counts').textContent).toBe('2 requests · 1 collection variable');
+    expect((screen.getByTestId('spec-generate-confirm') as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it('draws the collection it will make, and redraws it at each choice', () => {
     renderModal(makeRequestsValue(), { content: NOTES_CONTENT });
     const labels = () =>

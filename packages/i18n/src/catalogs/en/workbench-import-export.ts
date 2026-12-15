@@ -73,7 +73,7 @@ export const workbenchImportExport = {
   'workbench.importExport.hub.kindPostman': 'Postman collection or backup',
   'workbench.importExport.hub.kindInsomnia': 'Insomnia export',
   'workbench.importExport.hub.kindBrunoSuffix': 'file or collection folder',
-  'workbench.importExport.hub.kindOpenapi': 'OpenAPI 3.x document',
+  'workbench.importExport.hub.kindOpenapi': 'OpenAPI document',
   'workbench.importExport.hub.kindGraphqlSchema': 'GraphQL schema (SDL or introspection JSON)',
   'workbench.importExport.hub.kindWorkspaceSuffix': 'workspace export',
   'workbench.importExport.hub.autoDetected': 'The format is recognized automatically.',
@@ -345,7 +345,7 @@ export const workbenchImportExport = {
     'Import a Bruno .bru request or a whole collection folder. Method, headers, params, body, and basic/bearer/api-key auth are preserved; a folder brings its folder tree, ordering, and environments; scripts, tests, and docs blocks are tracked as drops.',
   'workbench.importExport.sectioned.titleOpenapi': 'IMPORT FROM OPENAPI',
   'workbench.importExport.sectioned.blurbOpenapi':
-    'Import an OpenAPI 3.x document (JSON or YAML). Operations become requests under {{baseUrl}}, tags become folders, parameters and request bodies are preserved (schema-only bodies get a placeholder scaffold), and security schemes map to auth — fill in the {{clientId}}/{{clientSecret}} placeholders after importing. The document can also live on as an editable specification linked to the generated collection.',
+    'Import an OpenAPI document (JSON or YAML). Operations become requests under {{baseUrl}}, tags become folders, parameters and request bodies are preserved (schema-only bodies get a placeholder scaffold), and security schemes map to auth — fill in the {{clientId}}/{{clientSecret}} placeholders after importing. The document can also live on as an editable specification linked to the generated collection.',
   'workbench.importExport.sectioned.titleGraphqlSchema': 'IMPORT GRAPHQL SCHEMA',
   'workbench.importExport.sectioned.blurbGraphqlSchema':
     'Import a GraphQL schema — SDL text or an introspection result. It lands as an editable specification that GraphQL requests link as their schema source; open it afterwards to generate a collection of requests from its root fields.',

@@ -24,14 +24,22 @@ const METADATA = 'https://auth.openheaders.io/.well-known/oauth-authorization-se
 describe('what a security scheme says of itself, by version', () => {
   it('is nothing more before 3.2', () => {
     for (const version of [v(3, 0), v(3, 1), v(3, null), v(2, 0)]) {
-      expect(openApiSignInRule(version)).toEqual({ deviceFlow: false, serverMetadata: false, deprecates: false });
+      expect(openApiSignInRule(version)).toMatchObject({ deviceFlow: false, serverMetadata: false, deprecates: false });
     }
   });
 
   it('is the device flow, the metadata address and that it is deprecated from 3.2 on', () => {
     for (const version of [v(3, 2), v(3, 3), v(4, 0)]) {
-      expect(openApiSignInRule(version)).toEqual({ deviceFlow: true, serverMetadata: true, deprecates: true });
+      expect(openApiSignInRule(version)).toMatchObject({ deviceFlow: true, serverMetadata: true, deprecates: true });
     }
+  });
+
+  it('says its type and its one flow the older way before 3.0 alone', () => {
+    expect(openApiSignInRule(v(2, 0)).oneFlow).toBe(true);
+    for (const version of [v(3, 0), v(3, 1), v(3, null), v(3, 2), v(4, 0)]) {
+      expect(openApiSignInRule(version).oneFlow).toBe(false);
+    }
+    expect(OPENAPI_NEWEST_SIGN_IN_RULE.oneFlow).toBe(false);
   });
 
   it('is read by the newest rule in a text that declares no version', () => {

@@ -129,12 +129,12 @@ describe('commandSpecLint', () => {
   });
 
   it("fails on a text its reader stopped on, with the reader's error and the rules not asked", async () => {
-    const deps = checking('swagger: "2.0"\npaths: {}\n', found([]));
+    const deps = checking('swagger: "1.2"\npaths: {}\n', found([]));
     const failure = await failureOf(commandSpecLint(['old.yaml'], deps));
     expect(failure).toMatchObject({
       message: '1 error in old.yaml',
       stdout: [
-        "old.yaml error Swagger 2.0 documents aren't supported yet — convert to OpenAPI 3.x and re-import.",
+        "old.yaml error Swagger 1.2 documents aren't supported — the oldest version read is 2.0; convert the document and re-import.",
         'old.yaml — 1 error',
       ],
     });
@@ -374,7 +374,7 @@ describe('commandSpecLint, its reporters', () => {
   });
 
   it('says a text its reader stopped on with the rules not asked', async () => {
-    const deps = checking('swagger: "2.0"\npaths: {}\n', found([]));
+    const deps = checking('swagger: "1.2"\npaths: {}\n', found([]));
     const failure = await failureOf(commandSpecLint(['old.yaml', '--json'], deps));
     expect(JSON.parse(printedBy(failure))).toMatchObject({
       ok: false,
@@ -601,7 +601,7 @@ describe('commandSpecLint, its rules file', () => {
   });
 
   it('names the rules file of a text its reader stopped on, with nothing said of it', async () => {
-    const deps = checking('swagger: "2.0"\npaths: {}\n', found([]), HOUSE_RULES);
+    const deps = checking('swagger: "1.2"\npaths: {}\n', found([]), HOUSE_RULES);
     const failure = await failureOf(commandSpecLint(['old.yaml', '--json'], deps));
     expect(JSON.parse(printedBy(failure))).toMatchObject({
       rules: 'not-asked',

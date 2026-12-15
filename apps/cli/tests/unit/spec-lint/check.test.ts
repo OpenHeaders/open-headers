@@ -109,7 +109,7 @@ describe('checkSpecText', () => {
     expect(stopped.rules).toEqual({ kind: 'not-asked' });
     expect(stopped.problems).toEqual([expect.objectContaining({ severity: 'error', source: 'text' })]);
 
-    const swagger = await checkSpecText('swagger: "2.0"\npaths: {}\n', 'openapi-3.1', null, askRules);
+    const swagger = await checkSpecText('swagger: "1.2"\npaths: {}\n', 'openapi-3.1', null, askRules);
     expect(swagger.rules).toEqual({ kind: 'not-asked' });
     expect(swagger.problems).toEqual([expect.objectContaining({ severity: 'error', source: 'document', place: null })]);
     expect(askRules).not.toHaveBeenCalled();
@@ -181,7 +181,7 @@ describe('checkSpecText, its rules file', () => {
   it('says nothing was said of the rules file where the rules were not asked or brought no answer', async () => {
     const unsaid = { path: '../.spectral.yaml', standing: 'not-asked' };
     const askRules = answering(found([], { kind: 'read' }));
-    const stopped = await checkSpecText('swagger: "2.0"\npaths: {}\n', 'openapi-3.1', HOUSE_RULES, askRules);
+    const stopped = await checkSpecText('swagger: "1.2"\npaths: {}\n', 'openapi-3.1', HOUSE_RULES, askRules);
     expect(stopped).toMatchObject({ rules: { kind: 'not-asked' }, rulesFile: unsaid });
     expect(askRules).not.toHaveBeenCalled();
 

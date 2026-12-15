@@ -166,6 +166,22 @@ function asBodyText(value: unknown): string {
   }
 }
 
+/** Where a body is written, as a report says it: the body itself, and what it says under a content type. */
+export interface OpenApiBodyPlace {
+  readonly body: string;
+  contentType(mediaType: string): string;
+}
+
+/** The place of a body that writes what it carries under each content type. */
+export function contentPlace(body: string): OpenApiBodyPlace {
+  return { body, contentType: (mediaType) => `${body}.content['${mediaType}']` };
+}
+
+/** The place of a body said among its operation's parameters: the list is where all of it is written. */
+export function parametersPlace(list: string): OpenApiBodyPlace {
+  return { body: list, contentType: () => list };
+}
+
 export interface OpenApiBodyRead {
   body: RequestBody;
   /**
@@ -176,25 +192,27 @@ export interface OpenApiBodyRead {
 }
 
 /**
- * Build the request body from a resolved `requestBody` object. Media
- * types beyond the imported one are named in a transform; unmappable
- * media types drop with the type named.
+ * Build the request body from a body as every 3.x text writes one — a
+ * resolved `requestBody` object, or the body an older text says among
+ * its parameters, given in that form (`openapi-bodies`) — written at
+ * `place`. Media types beyond the imported one are named in a
+ * transform; unmappable media types drop with the type named.
  */
 export function buildOpenApiBody(
   requestBody: Record<string, unknown>,
-  jsonPath: string,
+  place: OpenApiBodyPlace,
   resolver: RefResolver,
   report: ImportReport,
   rule: OpenApiBodyRule,
 ): OpenApiBodyRead {
   const content = isRecord(requestBody.content) ? requestBody.content : {};
-  const { offered, unfollowed } = readContent(content, `${jsonPath}.requestBody`, resolver, report, rule);
+  const { offered, unfollowed } = readContent(content, place.body, resolver, report, rule);
   const choice = pickMediaType(offered);
   if (choice === undefined) {
     // A content type whose reference cannot be followed is said already: the body declares one.
     if (!unfollowed) {
       recordDrop(report, {
-        path: `${jsonPath}.requestBody`,
+        path: place.body,
         reason: 'Request body declares no media types — imported without a body.',
       });
     }
@@ -204,7 +222,7 @@ export function buildOpenApiBody(
   const otherTypes = Object.keys(content).filter((mt) => mt !== choice.mediaType);
   if (otherTypes.length > 0) {
     recordTransform(report, {
-      path: `${jsonPath}.requestBody`,
+      path: place.body,
       from: `${Object.keys(content).length} media types`,
       to: choice.mediaType,
       reason: `A request body has one shape — ${choice.mediaType} was imported; also declared: ${otherTypes.join(', ')}.`,
@@ -212,7 +230,7 @@ export function buildOpenApiBody(
   }
 
   const mt = choice.mediaType.toLowerCase();
-  const bodyPath = `${jsonPath}.requestBody.content['${choice.mediaType}']`;
+  const bodyPath = place.contentType(choice.mediaType);
   if (mt === 'application/json' || mt.endsWith('+json')) {
     return { body: jsonBody(choice.entry, bodyPath, resolver, report, rule) };
   }

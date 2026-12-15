@@ -64,10 +64,15 @@ describe('parseOpenApi — entry gate', () => {
     expect(failure('- just\n- a list\n').offset).toBeNull();
   });
 
-  it('refuses Swagger 2.0 by name', () => {
-    expect(() => parseOpenApi(JSON.stringify({ swagger: '2.0', info: { title: 'Old' } }))).toThrow(
-      /Swagger 2\.0 documents aren't supported yet/,
+  it('refuses a document older than 2.0 by name, and reads a 2.0 one', () => {
+    expect(() => parseOpenApi(JSON.stringify({ swagger: '1.2', info: { title: 'Old' } }))).toThrow(
+      /Swagger 1\.2 documents aren't supported — the oldest version read is 2\.0/,
     );
+    expect(parseOpenApi(JSON.stringify({ swagger: '2.0', info: { title: 'Old' } })).collectionName).toBe('Old');
+  });
+
+  it('says both declarations it takes where a text makes neither', () => {
+    expect(() => parseOpenApi(JSON.stringify({ openapi: '4.0.0' }))).toThrow(/`openapi: 3\.x` or a `swagger: 2\.0`/);
   });
 
   it('accepts OpenAPI 3.1 documents', () => {

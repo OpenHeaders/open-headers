@@ -27,6 +27,18 @@ export {
   openApiExampleTakes,
   openApiExampleValue,
 } from './example-value';
+export {
+  OPENAPI_BODY_PLACE,
+  OPENAPI_FORM_PLACE,
+  type OpenApiParameterBody,
+  type OpenApiParameterBodyFault,
+  openApiBodyParameter,
+  openApiContentTypesListed,
+  openApiParameterBody,
+  openApiParameterBodyFaults,
+  openApiResponseContent,
+  openApiValueSchema,
+} from './parameter-bodies';
 export { OPENAPI_REUSABLE_CONTENT_SECTION, openApiContentReference } from './reusable-content';
 export {
   OPENAPI_WHOLE_QUERY_PLACE,

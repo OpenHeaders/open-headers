@@ -38,3 +38,8 @@ export function sameSpecVersion(a: SpecVersion | null, b: SpecVersion | null): b
   if (a === null || b === null) return a === b;
   return a.major === b.major && a.minor === b.minor && a.edition === b.edition;
 }
+
+/** Whether a version is older than every version this number leads: `2.0` is before 3. */
+export function specVersionBefore(version: SpecVersion, major: number): boolean {
+  return version.major < major;
+}

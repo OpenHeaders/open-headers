@@ -90,7 +90,7 @@ export const workbenchImportExport = {
   'workbench.importExport.hub.kindPostman': 'Postman-Sammlung oder -Backup',
   'workbench.importExport.hub.kindInsomnia': 'Insomnia-Export',
   'workbench.importExport.hub.kindBrunoSuffix': 'Datei oder Sammlungsordner',
-  'workbench.importExport.hub.kindOpenapi': 'OpenAPI-3.x-Dokument',
+  'workbench.importExport.hub.kindOpenapi': 'OpenAPI-Dokument',
   'workbench.importExport.hub.kindGraphqlSchema': 'GraphQL-Schema (SDL oder Introspektions-JSON)',
   'workbench.importExport.hub.kindWorkspaceSuffix': 'Arbeitsbereich-Export',
   'workbench.importExport.hub.autoDetected': 'Das Format wird automatisch erkannt.',
@@ -397,7 +397,7 @@ export const workbenchImportExport = {
     'und Umgebungen mit; Scripts, Tests und Doku-Blöcke werden als Verwerfungen nachverfolgt.',
   'workbench.importExport.sectioned.titleOpenapi': 'AUS OPENAPI IMPORTIEREN',
   'workbench.importExport.sectioned.blurbOpenapi':
-    'Importiere ein OpenAPI-3.x-Dokument (JSON oder YAML). Operationen werden zu Anfragen unter {{baseUrl}}, ' +
+    'Importiere ein OpenAPI-Dokument (JSON oder YAML). Operationen werden zu Anfragen unter {{baseUrl}}, ' +
     'Tags werden zu Ordnern, Parameter und Anfrage-Bodys bleiben erhalten (Bodys mit reinem Schema bekommen ' +
     'ein Platzhalter-Gerüst), und Sicherheitsschemata werden auf Auth abgebildet — fülle die Platzhalter ' +
     '{{clientId}}/{{clientSecret}} nach dem Import aus. Das Dokument kann auch als bearbeitbare ' +

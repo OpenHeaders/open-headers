@@ -89,7 +89,7 @@ export const workbenchImportExport = {
   'workbench.importExport.hub.kindPostman': 'Colección o copia de seguridad de Postman',
   'workbench.importExport.hub.kindInsomnia': 'Exportación de Insomnia',
   'workbench.importExport.hub.kindBrunoSuffix': 'archivo o carpeta de colección',
-  'workbench.importExport.hub.kindOpenapi': 'Documento OpenAPI 3.x',
+  'workbench.importExport.hub.kindOpenapi': 'Documento OpenAPI',
   'workbench.importExport.hub.kindGraphqlSchema': 'Esquema GraphQL (SDL o JSON de introspección)',
   'workbench.importExport.hub.kindWorkspaceSuffix': 'exportación de espacio de trabajo',
   'workbench.importExport.hub.autoDetected': 'El formato se reconoce automáticamente.',
@@ -436,7 +436,7 @@ export const workbenchImportExport = {
     'descartes.',
   'workbench.importExport.sectioned.titleOpenapi': 'IMPORTAR DESDE OPENAPI',
   'workbench.importExport.sectioned.blurbOpenapi':
-    'Importa un documento OpenAPI 3.x (JSON o YAML). Las operaciones se convierten en solicitudes bajo ' +
+    'Importa un documento OpenAPI (JSON o YAML). Las operaciones se convierten en solicitudes bajo ' +
     '{{baseUrl}}, los tags se convierten en carpetas, los parámetros y cuerpos de solicitud se conservan ' +
     '(los cuerpos definidos solo por esquema reciben un andamiaje de relleno), y los esquemas de seguridad ' +
     'se asignan a la autenticación — rellena los marcadores {{clientId}}/{{clientSecret}} tras importar. El ' +
