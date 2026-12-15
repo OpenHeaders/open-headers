@@ -349,7 +349,7 @@ describe('terminal tab registry', () => {
     const newTerminalTab = vi.fn();
     const closeTab = vi.fn();
     const takeBack = registerKeymapBindings(() => [
-      { chord: () => 'mod+t', overTerminal: true, run: newTerminalTab },
+      { chord: () => 'mod+t', alwaysAnswers: true, run: newTerminalTab },
       { chord: () => 'mod+w', run: closeTab },
     ]);
     const tabs = getTabs();

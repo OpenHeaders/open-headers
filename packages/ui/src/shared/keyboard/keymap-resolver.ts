@@ -15,10 +15,12 @@ export interface KeymapBinding {
   /** Live only while this holds. Left out: always live. */
   when?: () => boolean;
   /**
-   * Answers while a terminal has the focus too, ahead of the shell.
-   * Left out, the shell keeps the press wherever it has a use for it.
+   * Answers where a widget keeps its own keys first too: in a terminal
+   * ahead of the shell, in a code editor's find box ahead of the
+   * editor. Left out, the widget keeps the press wherever it has a use
+   * for it.
    */
-  overTerminal?: boolean;
+  alwaysAnswers?: boolean;
   run: () => void;
 }
 

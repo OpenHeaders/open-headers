@@ -1,28 +1,48 @@
 /**
- * A code editor asks the page's keymap: a press in its text is offered
- * to the keymap ahead of the editor's own keys, and the press the
- * keymap owns runs once and goes no further.
+ * A code editor asks the page's keymap: a press inside it is offered to
+ * the keymap ahead of the editor's own keys, and the press the keymap
+ * takes runs once and goes no further. In the editor's text every
+ * binding is ahead of the editor; in its find box the box's keys are
+ * first, but for an app action that always answers.
  */
 
-import { registerKeymapBindings } from '@openheaders/ui/shared/keyboard';
+import { type KeymapBinding, registerKeymapBindings } from '@openheaders/ui/shared/keyboard';
 import {
-  type EditorKeyDown,
   type EditorKeymapHost,
   installEditorKeymapAsk,
   type KeymapAskingEditor,
-  offerKeyToKeymap,
 } from '@openheaders/ui/workbench/components/monaco/editor-keymap';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** The editor's key service: it listens on the editor's container, and
- *  so hears only the presses its text let through. */
+ *  so hears only the presses the ask let through. */
 let editorKeyService: ReturnType<typeof vi.fn<(event: KeyboardEvent) => void>>;
+let container: HTMLElement;
 let text: HTMLElement;
+let find: HTMLElement;
+let disposeEditor: () => void;
 let takeBack: (() => void)[];
 
-/** The editor's own key-down event, fired from its text. */
-function asEditorKeyDown(event: KeyboardEvent): EditorKeyDown {
-  return { browserEvent: event, stopPropagation: () => event.stopPropagation() };
+/** Mount one editor the way the library does: announced as created. */
+function mountEditor(): void {
+  let announce: (editor: KeymapAskingEditor) => void = () => {};
+  const host: EditorKeymapHost = {
+    editor: {
+      onDidCreateEditor: (listener) => {
+        announce = listener;
+        return { dispose: () => {} };
+      },
+    },
+  };
+  installEditorKeymapAsk(host);
+  announce({
+    getContainerDomNode: () => container,
+    hasTextFocus: () => document.activeElement === text,
+    onDidDispose: (listener) => {
+      disposeEditor = listener;
+      return { dispose: () => {} };
+    },
+  });
 }
 
 function press(init: KeyboardEventInit, from: HTMLElement = text): KeyboardEvent {
@@ -35,6 +55,10 @@ function declare(...bindings: Parameters<typeof registerKeymapBindings>): void {
   takeBack.push(registerKeymapBindings(...bindings));
 }
 
+function pagePalette(run: () => void): KeymapBinding {
+  return { chord: () => 'mod+k', alwaysAnswers: true, run };
+}
+
 beforeEach(() => {
   takeBack = [];
   document.body.innerHTML = `
@@ -44,10 +68,12 @@ beforeEach(() => {
         <div class="find-widget"><textarea id="find"></textarea></div>
       </div>
     </div>`;
+  container = document.getElementById('container') as HTMLElement;
   text = document.getElementById('text') as HTMLElement;
-  text.addEventListener('keydown', (event) => offerKeyToKeymap(asEditorKeyDown(event)));
+  find = document.getElementById('find') as HTMLElement;
+  mountEditor();
   editorKeyService = vi.fn<(event: KeyboardEvent) => void>();
-  (document.getElementById('container') as HTMLElement).addEventListener('keydown', editorKeyService);
+  container.addEventListener('keydown', editorKeyService);
   text.focus();
 });
 
@@ -58,18 +84,18 @@ afterEach(() => {
 
 describe('a press in a code editor’s text', () => {
   it('runs the keymap’s binding once, and never reaches the editor’s own keys', () => {
-    const palette = vi.fn();
-    declare(() => [{ chord: () => 'mod+k', run: palette }]);
+    const closeTab = vi.fn();
+    declare(() => [{ chord: () => 'alt+w', run: closeTab }]);
 
-    const event = press({ key: 'k', code: 'KeyK', metaKey: true });
+    const event = press({ key: 'w', code: 'KeyW', altKey: true });
 
-    expect(palette).toHaveBeenCalledTimes(1);
+    expect(closeTab).toHaveBeenCalledTimes(1);
     expect(event.defaultPrevented).toBe(true);
     expect(editorKeyService).not.toHaveBeenCalled();
   });
 
   it('is the editor’s on a chord nothing is bound to', () => {
-    declare(() => [{ chord: () => 'mod+k', run: () => {} }]);
+    declare(() => [pagePalette(() => {})]);
 
     const event = press({ key: 'd', code: 'KeyD', metaKey: true });
 
@@ -99,11 +125,11 @@ describe('a press in a code editor’s text', () => {
 
   it('is the editor’s in a modal dialog, where the page is quiet', () => {
     const palette = vi.fn();
-    declare(() => [{ chord: () => 'mod+k', run: palette }]);
+    declare(() => [pagePalette(palette)]);
     const dialog = document.createElement('div');
     dialog.setAttribute('aria-modal', 'true');
     document.body.append(dialog);
-    dialog.append(document.getElementById('container') as HTMLElement);
+    dialog.append(container);
     text.focus();
 
     press({ key: 'k', code: 'KeyK', metaKey: true });
@@ -115,11 +141,8 @@ describe('a press in a code editor’s text', () => {
   it('goes to a binding of the editor’s own field ahead of the page’s', () => {
     const palette = vi.fn();
     const link = vi.fn();
-    declare(() => [{ chord: () => 'mod+k', run: palette }]);
-    declare(() => [{ chord: () => 'mod+k', run: link }], {
-      kind: 'field',
-      element: () => document.getElementById('container'),
-    });
+    declare(() => [pagePalette(palette)]);
+    declare(() => [{ chord: () => 'mod+k', run: link }], { kind: 'field', element: () => container });
 
     press({ key: 'k', code: 'KeyK', metaKey: true });
 
@@ -130,54 +153,66 @@ describe('a press in a code editor’s text', () => {
 });
 
 describe('a press in a code editor’s find box', () => {
-  it('reaches the editor’s own keys first', () => {
-    const closeTab = vi.fn();
-    declare(() => [{ chord: () => 'alt+w', run: closeTab }]);
+  beforeEach(() => {
     // The editor's key service takes a press it has a rule for.
     editorKeyService.mockImplementation((event) => event.stopPropagation());
-    const find = document.getElementById('find') as HTMLElement;
     find.focus();
+  });
 
-    press({ key: 'w', code: 'KeyW', altKey: true }, find);
+  it('runs an app action that always answers, ahead of the editor’s own keys', () => {
+    const palette = vi.fn();
+    declare(() => [pagePalette(palette)]);
+
+    const event = press({ key: 'k', code: 'KeyK', metaKey: true }, find);
+
+    expect(palette).toHaveBeenCalledTimes(1);
+    expect(event.defaultPrevented).toBe(true);
+    expect(editorKeyService).not.toHaveBeenCalled();
+  });
+
+  it('is the box’s on the chord of any other action', () => {
+    const closeTab = vi.fn();
+    declare(() => [{ chord: () => 'alt+w', run: closeTab }]);
+
+    const event = press({ key: 'w', code: 'KeyW', altKey: true }, find);
 
     expect(editorKeyService).toHaveBeenCalledTimes(1);
     expect(closeTab).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('leaves the chord of any other action to the page when the editor has no use for it', () => {
+    const activityFeed = vi.fn();
+    declare(() => [{ chord: () => 'shift+alt+a', run: activityFeed }]);
+    editorKeyService.mockImplementation(() => {});
+
+    press({ key: 'A', code: 'KeyA', shiftKey: true, altKey: true }, find);
+
+    expect(editorKeyService).toHaveBeenCalledTimes(1);
+    expect(activityFeed).toHaveBeenCalledTimes(1);
+  });
+
+  it('is the box’s when it types a character', () => {
+    const palette = vi.fn();
+    declare(() => [{ chord: () => 'k', alwaysAnswers: true, run: palette }]);
+
+    press({ key: 'k', code: 'KeyK' }, find);
+
+    expect(palette).not.toHaveBeenCalled();
+    expect(editorKeyService).toHaveBeenCalledTimes(1);
   });
 });
 
-describe('the install', () => {
-  it('has every editor the page creates ask from its own key-down event', () => {
-    const created: ((editor: KeymapAskingEditor) => void)[] = [];
-    const host: EditorKeymapHost = {
-      editor: {
-        onDidCreateEditor: (listener) => {
-          created.push(listener);
-          return { dispose: () => {} };
-        },
-      },
-    };
-    const palette = vi.fn();
-    declare(() => [{ chord: () => 'mod+k', run: palette }]);
-    installEditorKeymapAsk(host);
+describe('an editor that is gone', () => {
+  it('asks no more', () => {
+    const closeTab = vi.fn();
+    declare(() => [{ chord: () => 'alt+w', run: closeTab }]);
+    editorKeyService.mockImplementation((event) => event.stopPropagation());
 
-    const listeners: ((event: EditorKeyDown) => void)[] = [];
-    const editor: KeymapAskingEditor = {
-      onKeyDown: (listener) => {
-        listeners.push(listener);
-        return { dispose: () => {} };
-      },
-    };
-    for (const announce of created) announce(editor);
-    const stopPropagation = vi.fn();
-    for (const listener of listeners) {
-      listener({
-        browserEvent: new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', metaKey: true, cancelable: true }),
-        stopPropagation,
-      });
-    }
+    disposeEditor();
+    press({ key: 'w', code: 'KeyW', altKey: true });
 
-    expect(listeners).toHaveLength(1);
-    expect(palette).toHaveBeenCalledTimes(1);
-    expect(stopPropagation).toHaveBeenCalledTimes(1);
+    expect(editorKeyService).toHaveBeenCalledTimes(1);
+    expect(closeTab).not.toHaveBeenCalled();
   });
 });

@@ -20,9 +20,9 @@ beforeEach(() => {
   document.body.innerHTML = '<textarea class="xterm-helper-textarea"></textarea>';
   (document.body.firstElementChild as HTMLElement).focus();
   takeBack = registerKeymapBindings(() => [
-    { chord: () => 'mod+t', when: () => terminalTabLive, overTerminal: true, run: () => {} },
+    { chord: () => 'mod+t', when: () => terminalTabLive, alwaysAnswers: true, run: () => {} },
     { chord: () => 'mod+w', run: () => {} },
-    { chord: () => 'shift+d', overTerminal: true, run: () => {} },
+    { chord: () => 'shift+d', alwaysAnswers: true, run: () => {} },
   ]);
 });
 

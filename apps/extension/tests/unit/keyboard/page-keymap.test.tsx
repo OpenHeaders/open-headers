@@ -192,6 +192,16 @@ describe('the page’s keymap', () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves a press to a widget that does not yield to its owner', () => {
+    const run = vi.fn();
+    render(<Surface bindings={[{ chord: () => 'alt+w', run }]} />);
+    const kept = new KeyboardEvent('keydown', { key: 'w', code: 'KeyW', altKey: true, cancelable: true });
+
+    expect(runKeymapPress(kept, (owner) => owner.alwaysAnswers === true)).toBe(false);
+    expect(kept.defaultPrevented).toBe(false);
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it('listens only while a binding is declared', () => {
     const added = vi.spyOn(window, 'addEventListener');
     const removed = vi.spyOn(window, 'removeEventListener');

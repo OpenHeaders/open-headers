@@ -117,8 +117,8 @@ describe('the workbench’s bindings', () => {
     expect(pressed('')).toBe(false);
   });
 
-  it('name the actions that answer in the terminal: its own, and the ones for moving around the app', () => {
-    const answering = SHORTCUTS.filter((def) => def.overTerminal).map((def) => def.id);
+  it('name the actions that always answer: the terminal’s own, and the ones for moving around the app', () => {
+    const answering = SHORTCUTS.filter((def) => def.alwaysAnswers).map((def) => def.id);
 
     expect(answering.sort()).toEqual([
       'command-palette',
@@ -135,14 +135,14 @@ describe('the workbench’s bindings', () => {
     ]);
   });
 
-  it('carry an action’s answer in the terminal onto its binding', () => {
+  it('carry an action’s always answering onto its binding', () => {
     const bindings = workspaceKeymapBindings(SHORTCUTS, () => handlers, {
       readChord: (settingKey) => chords[settingKey] ?? '',
       focusedRegion: () => 'bottom',
     });
 
-    expect(resolveKeymapPress(bindings, { chords: ['alt+t'], heldByField: false })?.overTerminal).toBe(true);
-    expect(resolveKeymapPress(bindings, { chords: ['alt+w'], heldByField: false })?.overTerminal).toBeUndefined();
+    expect(resolveKeymapPress(bindings, { chords: ['alt+t'], heldByField: false })?.alwaysAnswers).toBe(true);
+    expect(resolveKeymapPress(bindings, { chords: ['alt+w'], heldByField: false })?.alwaysAnswers).toBeUndefined();
   });
 
   it('read the handlers at the press', () => {

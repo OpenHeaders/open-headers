@@ -8,8 +8,8 @@
  * among the bindings the press reaches. The listener is attached while
  * any binding is declared.
  *
- * A widget that reads keys ahead of the page asks from its own key
- * hook. One that can let a press through (a terminal) asks who owns it
+ * A widget that reads keys ahead of the page asks before it reads a
+ * press. One that can let a press through (a terminal) asks who owns it
  * (`keymapOwnerOf`) and leaves that press alone; one that cannot (a
  * code editor) hands the press over (`runKeymapPress`) and stops the
  * press the keymap took.
@@ -39,16 +39,20 @@ export function keymapOwnerOf(event: KeyboardEvent): KeymapBinding | null {
 
 /**
  * Hand a press to the keymap: its owner runs, and the press's default
- * is cancelled. Says whether the press had an owner. The page's own
- * listener is this call; so is a widget's, for a press it must stop
- * before its own keys see it.
+ * is cancelled. Says whether the keymap took the press. A widget that
+ * keeps some presses for its own keys names the owners it yields to;
+ * the press of any other owner is left as it came.
  */
-export function runKeymapPress(event: KeyboardEvent): boolean {
+export function runKeymapPress(event: KeyboardEvent, yieldsTo?: (owner: KeymapBinding) => boolean): boolean {
   const owner = keymapOwnerOf(event);
-  if (owner === null) return false;
+  if (owner === null || (yieldsTo !== undefined && !yieldsTo(owner))) return false;
   event.preventDefault();
   owner.run();
   return true;
+}
+
+function onKeyDown(event: KeyboardEvent): void {
+  runKeymapPress(event);
 }
 
 /** Declare bindings on the page's keymap; the return takes them back. */
@@ -57,11 +61,11 @@ export function registerKeymapBindings(
   scope: KeymapScope = PAGE_SCOPE,
 ): () => void {
   const source: KeymapSource = { scope, read };
-  if (sources.length === 0) window.addEventListener('keydown', runKeymapPress);
+  if (sources.length === 0) window.addEventListener('keydown', onKeyDown);
   sources.push(source);
   return () => {
     const at = sources.indexOf(source);
     if (at !== -1) sources.splice(at, 1);
-    if (sources.length === 0) window.removeEventListener('keydown', runKeymapPress);
+    if (sources.length === 0) window.removeEventListener('keydown', onKeyDown);
   };
 }
