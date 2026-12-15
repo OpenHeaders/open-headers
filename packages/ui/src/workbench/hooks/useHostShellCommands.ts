@@ -12,6 +12,7 @@ import type { CompanionRevealTarget } from '@openheaders/core/protocol';
 import type React from 'react';
 import { useEffect } from 'react';
 import type { ImportExportModalsHandle } from '../components/workspace-export/ImportExportModals';
+import { menuCommandIsQuiet } from '../host-menu/menu-command-reach';
 import { saveDiagnosticsBundle } from '../settings/diagnostics-bundle';
 import { openReportIssueDialog } from '../support';
 import { TOOL_WINDOW_MAP } from '../tool-windows';
@@ -86,10 +87,12 @@ export function useHostShellCommands({
 
   // Host-shell menu commands (desktop native menu) — each routes to
   // the same handler its in-app chord uses, so menu and keyboard stay
-  // behaviorally identical.
+  // behaviorally identical: a command for the page is quiet under a
+  // modal dialog, as its chord is.
   useEffect(
     () =>
       hostBridge.subscribe('menuCommand', ({ command }) => {
+        if (menuCommandIsQuiet(command, document.activeElement)) return;
         // Create/import have no workspace to land in on the
         // zero-workspace admin posture — the gestures go quiet, like
         // their hidden in-app affordances.

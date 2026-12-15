@@ -525,6 +525,17 @@ export interface WindowChrome {
   readonly symbolColor: string;
 }
 
+/** The items of a host's own menu that mirror an action of the Keymap. */
+export type MenuShortcutId = 'newItem' | 'newTab' | 'import' | 'closeTab' | 'settings';
+
+/**
+ * The Keymap's live chord for each of those items (the
+ * {@link Capabilities.applyMenuShortcuts} payload), in the chord strings
+ * the Keymap stores (`mod+n`, `alt+w`); empty for an action with no
+ * chord.
+ */
+export type MenuShortcuts = Readonly<Record<MenuShortcutId, string>>;
+
 /** One launch alias of a Windows package, as Windows keeps it now. */
 export interface PackageAliasState {
   /** Whether Windows keeps the alias; false once a person switched it off. */
@@ -1233,6 +1244,15 @@ export interface Capabilities {
    * last report for windows it opens later.
    */
   applyWindowChrome?: (chrome: WindowChrome) => void;
+
+  /**
+   * Hand the host the Keymap's live chords for the items of its own
+   * menu that mirror a Keymap action (see {@link MenuShortcuts}) — the
+   * desktop app's native menu shows them and takes them as its keys. A
+   * host with no menu of its own leaves it absent. The workbench calls
+   * it on every change; the host keeps the last report.
+   */
+  applyMenuShortcuts?: (shortcuts: MenuShortcuts) => void;
 
   /**
    * The command an MCP client runs to reach this app over stdio: the

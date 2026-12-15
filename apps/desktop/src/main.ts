@@ -82,6 +82,7 @@ import {
 import { initMainLocale, mainTranslator } from './main/bootstrap/locale';
 import { installLogFilesHandler } from './main/bootstrap/log-files';
 import { createLogger, installMainLogger } from './main/bootstrap/logger';
+import { installMenuShortcutsHandler } from './main/bootstrap/menu-shortcuts';
 import { installPackageAliasHandlers } from './main/bootstrap/package-alias-bridge';
 import { missingPackageAliases } from './main/bootstrap/package-aliases';
 import { handOverToPackage } from './main/bootstrap/package-hand-over';
@@ -376,6 +377,7 @@ function bootstrapDesktopApp(): void {
   installLogFilesHandler();
   installAppMenuPopupHandler();
   installWindowChromeHandler();
+  installMenuShortcutsHandler();
   installPackageAliasHandlers(install.kind);
   installProtocolHandler();
 

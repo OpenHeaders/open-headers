@@ -14,6 +14,7 @@ import { downloads } from './preload/downloads';
 import { externalLinks } from './preload/external-links';
 import { lifeline } from './preload/lifeline';
 import { logs } from './preload/logs';
+import { menuShortcuts } from './preload/menu-shortcuts';
 import { packageAliases } from './preload/package-aliases';
 import { protocol } from './preload/protocol';
 import { type BroadcastEnvelope, rpc } from './preload/rpc';
@@ -41,6 +42,7 @@ const api = {
   logs,
   downloads,
   appMenu,
+  menuShortcuts,
   packageAliases,
   protocol,
   terminal,

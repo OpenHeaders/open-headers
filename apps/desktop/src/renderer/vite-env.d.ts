@@ -110,6 +110,15 @@ declare global {
       appMenu: {
         popup(anchor: { x: number; y: number }): Promise<void>;
       };
+      menuShortcuts: {
+        apply(shortcuts: {
+          newItem: string;
+          newTab: string;
+          import: string;
+          closeTab: string;
+          settings: string;
+        }): Promise<void>;
+      };
       packageAliases: {
         read(): Promise<{ app: { on: boolean; name: string }; helper: { on: boolean; name: string } }>;
         openSettings(): Promise<void>;

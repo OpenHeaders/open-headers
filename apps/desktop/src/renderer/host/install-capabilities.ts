@@ -116,6 +116,11 @@ if (window.oh.platform !== 'darwin') {
 // the overlay-less windows and costs one IPC per theme change.
 registerCapability('applyWindowChrome', (palette) => void window.oh.windowChrome.apply(palette));
 
+// The application menu's items that mirror a Keymap action — New…, New
+// Tab, Import…, Close Tab, Settings… — show and take the Keymap's live
+// chords; main keeps the last report for every menu it builds.
+registerCapability('applyMenuShortcuts', (shortcuts) => void window.oh.menuShortcuts.apply(shortcuts));
+
 // In-app updater (the updates plan): report a seen-but-not-installed
 // update so the gear menu shows its dot. No `url` — the gear routes to
 // the Settings update row, where download/restart run in-app.

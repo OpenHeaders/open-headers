@@ -4,6 +4,7 @@ import { BrowserWindow, Menu, type MenuItem, type MenuItemConstructorOptions } f
 import { describe, expect, it, type MockInstance, vi } from 'vitest';
 import { installApplicationMenu } from '@/main/bootstrap/application-menu';
 import { installLocaleSubscription } from '@/main/bootstrap/locale';
+import { applyMenuShortcuts } from '@/main/bootstrap/menu-shortcuts';
 import { sendToRendererWindow } from '@/main/bootstrap/renderer-broadcast';
 import { showMainWindow } from '@/main/bootstrap/window-manager';
 
@@ -137,6 +138,45 @@ describe('application menu labels', () => {
       vi.mocked(showMainWindow).mockClear();
       clickActivityMonitor();
       expect(showMainWindow).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('the items that mirror a Keymap action', () => {
+    const DEFAULTS = { newItem: 'mod+n', newTab: 'mod+t', import: 'mod+o', closeTab: 'mod+w', settings: 'mod+,' };
+
+    function keyOf(template: TemplateEntry[], menu: string, label: string): unknown {
+      const item = submenuOf(template, menu).find((entry) => entry.label === label);
+      if (!item) throw new Error(`no "${label}" under "${menu}"`);
+      return item.accelerator;
+    }
+
+    it('take the desktop app’s default chords before the Keymap reports', () => {
+      const spy = vi.spyOn(Menu, 'buildFromTemplate');
+      installApplicationMenu();
+      const template = capturedTemplate(spy);
+      expect(keyOf(template, 'File', 'New…')).toBe('CommandOrControl+N');
+      expect(keyOf(template, 'File', 'New Tab')).toBe('CommandOrControl+T');
+      expect(keyOf(template, 'File', 'Import…')).toBe('CommandOrControl+O');
+      expect(keyOf(template, 'File', 'Close Tab')).toBe('CommandOrControl+W');
+      expect(keyOf(template, isMac ? 'OpenHeaders' : 'File', 'Settings…')).toBe('CommandOrControl+,');
+    });
+
+    it('rebuild on the Keymap’s chord at a rebind, drop the key of an unbound action, and leave the fixed keys', () => {
+      const spy = vi.spyOn(Menu, 'buildFromTemplate');
+      installApplicationMenu();
+      const callsBefore = spy.mock.calls.length;
+      try {
+        applyMenuShortcuts({ ...DEFAULTS, newTab: 'mod+shift+y', closeTab: '' });
+        expect(spy.mock.calls.length).toBeGreaterThan(callsBefore);
+        const template = capturedTemplate(spy);
+        expect(keyOf(template, 'File', 'New Tab')).toBe('CommandOrControl+Shift+Y');
+        expect(keyOf(template, 'File', 'Close Tab')).toBeUndefined();
+        expect(keyOf(template, 'File', 'New…')).toBe('CommandOrControl+N');
+        expect(keyOf(template, 'File', 'New Window')).toBe('CommandOrControl+Shift+N');
+        expect(keyOf(template, 'Window', 'Next Tab')).toBe(isMac ? 'Shift+Command+]' : 'Control+Tab');
+      } finally {
+        applyMenuShortcuts(DEFAULTS);
+      }
     });
   });
 

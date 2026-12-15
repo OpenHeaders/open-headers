@@ -131,6 +131,7 @@ import { useWorkbenchSidebarState } from './hooks/useWorkbenchSidebarState';
 import { useWorkbenchWorkspaceSlice } from './hooks/useWorkbenchWorkspaceSlice';
 import { useWorkspaceIntentRouter } from './hooks/useWorkspaceIntentRouter';
 import { useWorkspaceShortcuts } from './hooks/useWorkspaceShortcuts';
+import { useMenuShortcutsReport } from './host-menu/use-menu-shortcuts-report';
 import { useMigrationPullTask } from '@openheaders/ui/shared/background-tasks';
 import {
   AppUpdateToast,
@@ -662,6 +663,9 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     if (tl.state.hidden.includes('activity-monitor')) tl.restoreWindow('activity-monitor');
     tl.activateWindow('activity-monitor');
   }, [tl]);
+
+  // What the host's own menu shows for the actions the Keymap binds.
+  useMenuShortcutsReport();
 
   // What the host's own shell asks of this page: its native menu, its
   // tab cycling and a companion surface's reveal.

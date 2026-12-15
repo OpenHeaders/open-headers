@@ -9,6 +9,8 @@ export type {
   HeldInspectorWindowStays,
   HeldInspectorWindowView,
   InstallTargetBrowser,
+  MenuShortcutId,
+  MenuShortcuts,
   NmAutoPairResult,
   NmHostPresenceVerdict,
   PackageAliases,

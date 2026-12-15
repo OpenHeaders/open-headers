@@ -12,6 +12,12 @@
  *     Help.
  * The update item is state-driven — the menu registers with
  * `update-menus` and rebuilds on every updater transition.
+ *
+ * The items that mirror an action the Keymap binds — New…, New Tab,
+ * Import…, Close Tab, Settings… — take their key from the Keymap's live
+ * chord (`menu-shortcuts`), and the menu rebuilds at every rebind. The
+ * items with no Keymap row — the windows, the tab cycling pair — keep
+ * a fixed key of their own.
  */
 
 import { COMMUNITY_CHAT_URL } from '@openheaders/core/diagnostics';
@@ -20,6 +26,7 @@ import { app, BrowserWindow, Menu, type MenuItemConstructorOptions, nativeImage,
 import { isHardwareAccelerationDisabled, toggleHardwareAcceleration } from './hardware-acceleration';
 import { mainTranslator } from './locale';
 import { revealLogFile } from './log-reveal';
+import { menuShortcut, onMenuShortcutsChange } from './menu-shortcuts';
 import { broadcastToAllRenderers, sendToFocusedRenderer, sendToRendererWindow } from './renderer-broadcast';
 import { registerUpdateMenuBuilder, updateMenuItems } from './update-menus';
 import { createChildWindow, getMainWindow, showMainWindow } from './window-manager';
@@ -50,7 +57,7 @@ function settingsGearIcon(): Electron.NativeImage {
 function settingsMenuItem(t: Translator): MenuItemConstructorOptions {
   return {
     label: t('desktop.menu.settings'),
-    accelerator: 'CommandOrControl+,',
+    ...menuShortcut('settings'),
     ...(process.platform === 'darwin' ? { icon: settingsGearIcon() } : {}),
     click: () => openSettingsSurface(),
   };
@@ -98,7 +105,7 @@ function sendMenuCommand(
 function closeTabMenuItem(t: Translator): MenuItemConstructorOptions {
   return {
     label: t('desktop.menu.closeTab'),
-    accelerator: 'CommandOrControl+W',
+    ...menuShortcut('closeTab'),
     click: () => sendToFocusedRenderer('menuCommand', { command: 'closeTab' }),
   };
 }
@@ -106,8 +113,8 @@ function closeTabMenuItem(t: Translator): MenuItemConstructorOptions {
 // Editor-tab cycling in the focused window. Bracket chords on macOS
 // (⇧⌘] / ⇧⌘[); the classic Ctrl+Tab pair on Windows / Linux, where
 // bracket chords collide with keyboard-layout AltGr sequences. These are
-// native accelerators, so they work regardless of the renderer's own
-// rebindable Alt+] / Alt+[ bindings.
+// the menu's own fixed keys, a second pair beside the Keymap's
+// rebindable Alt+] / Alt+[: they do not follow a rebind.
 function tabNavigationMenuItems(isMac: boolean, t: Translator): MenuItemConstructorOptions[] {
   return [
     {
@@ -177,12 +184,12 @@ function template(): MenuItemConstructorOptions[] {
       submenu: [
         {
           label: t('desktop.menu.newItem'),
-          accelerator: 'CommandOrControl+N',
+          ...menuShortcut('newItem'),
           click: () => sendMenuCommand('newItem'),
         },
         {
           label: t('desktop.menu.newTab'),
-          accelerator: 'CommandOrControl+T',
+          ...menuShortcut('newTab'),
           click: () => sendMenuCommand('newTab'),
         },
         {
@@ -195,7 +202,7 @@ function template(): MenuItemConstructorOptions[] {
         { type: 'separator' },
         {
           label: t('desktop.menu.import'),
-          accelerator: 'CommandOrControl+O',
+          ...menuShortcut('import'),
           click: () => sendMenuCommand('import'),
         },
         ...(!isMac
@@ -301,4 +308,5 @@ function rebuildApplicationMenu(): void {
 export function installApplicationMenu(): void {
   rebuildApplicationMenu();
   registerUpdateMenuBuilder(rebuildApplicationMenu);
+  onMenuShortcutsChange(rebuildApplicationMenu);
 }
