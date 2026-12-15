@@ -1,9 +1,9 @@
 /**
  * Keymap pane — what a row and the lookup say about where a chord
- * answers: the mark on a row whose chord takes a code editor's own key
- * or a key the host's menu keeps for itself, the lookup's line for such
- * a chord, and the line an action that always answers carries in its
- * description popover.
+ * answers: the mark on a row whose chord takes a code editor's own key,
+ * a key the host's menu keeps for itself or a text or view key of the
+ * host, the lookup's line for such a chord, and the line an action that
+ * always answers carries in its description popover.
  */
 
 import '@openheaders/ui/workbench/settings/schema/keyboard';
@@ -67,6 +67,8 @@ const TAKEN = "In a code editor, this shortcut runs in place of the editor's own
 const OWN = "In a code editor, this shortcut is the editor's own key: Outdent Line.";
 const MENU_TAKEN = "This shortcut runs in place of the app menu's own key: New Window.";
 const MENU_OWN = "This shortcut is the app menu's own key: New Window.";
+const COPY_TAKEN = 'This shortcut runs in place of Copy.';
+const COPY_OWN = 'This shortcut is the key for Copy.';
 
 async function setup(host: Host = 'extension'): Promise<ReturnType<typeof render>> {
   setCurrentHost(host);
@@ -90,6 +92,12 @@ function menuKeyMark(container: HTMLElement, settingKey: string): Element | null
   const row = container.querySelector(`[data-setting-key="${settingKey}"]`);
   if (!row) throw new Error(`no row for ${settingKey}`);
   return row.querySelector('[aria-label="Menu key"]');
+}
+
+function textViewKeyMark(container: HTMLElement, settingKey: string): Element | null {
+  const row = container.querySelector(`[data-setting-key="${settingKey}"]`);
+  if (!row) throw new Error(`no row for ${settingKey}`);
+  return row.querySelector('[aria-label="Text or view key"]');
 }
 
 /** A host with a menu of its own: it takes the Keymap's chords for it. */
@@ -214,6 +222,60 @@ describe('the lookup of a chord the host’s menu keeps for itself', () => {
     await setup();
     lookUp({ key: 'N', code: 'KeyN', ctrlKey: true, shiftKey: true });
     expect(screen.queryByText(/app menu/)).toBeNull();
+  });
+});
+
+describe('a row whose chord takes a text or view key of the host', () => {
+  it('carries none at the defaults: no default sits on one', async () => {
+    const { container } = await setup();
+    expect(container.querySelector('[aria-label="Text or view key"]')).toBeNull();
+  });
+
+  it('carries the mark once it is bound to one, and says which key on hover', async () => {
+    const { container } = await setup();
+    act(() => storeSet('keyboard.newTab', 'mod+c'));
+    const mark = textViewKeyMark(container, 'keyboard.newTab');
+    if (!mark) throw new Error('the New Tab row has no text or view key mark');
+    fireEvent.mouseEnter(mark);
+    expect(await screen.findByText(COPY_TAKEN)).toBeTruthy();
+  });
+
+  it('carries it on a row of any surface, and loses it at a rebind off the chord', async () => {
+    const { container } = await setup();
+    act(() => storeSet('keyboard.popup.addRule', 'mod+z'));
+    act(() => storeSet('keyboard.find', 'mod+0'));
+    expect(textViewKeyMark(container, 'keyboard.popup.addRule')).not.toBeNull();
+    expect(textViewKeyMark(container, 'keyboard.find')).not.toBeNull();
+    act(() => storeSet('keyboard.popup.addRule', 'mod+shift+y'));
+    expect(textViewKeyMark(container, 'keyboard.popup.addRule')).toBeNull();
+  });
+
+  it('carries it in the desktop app as in a browser tab', async () => {
+    const { container } = await setupWithHostMenu();
+    act(() => storeSet('keyboard.newTab', 'mod+v'));
+    expect(textViewKeyMark(container, 'keyboard.newTab')).not.toBeNull();
+  });
+});
+
+describe('the lookup of a chord the host keeps for a text or for the view', () => {
+  it('says the chord is the host’s key while no action holds it', async () => {
+    await setup();
+    lookUp({ key: 'c', code: 'KeyC', ctrlKey: true });
+    expect(screen.getByText(COPY_OWN)).toBeTruthy();
+    expect(screen.getByText('No action is bound to Ctrl+C.')).toBeTruthy();
+  });
+
+  it('says the chord runs in place of the key once an action holds it', async () => {
+    await setup();
+    act(() => storeSet('keyboard.newTab', 'mod+c'));
+    lookUp({ key: 'c', code: 'KeyC', ctrlKey: true });
+    expect(screen.getByText(COPY_TAKEN)).toBeTruthy();
+  });
+
+  it('adds no line for a chord that is no text or view key', async () => {
+    await setup();
+    lookUp({ key: 's', code: 'KeyS', ctrlKey: true });
+    expect(screen.queryByText(/in place of|is the key for/)).toBeNull();
   });
 });
 

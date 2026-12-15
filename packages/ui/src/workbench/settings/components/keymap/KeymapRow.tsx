@@ -11,9 +11,10 @@
  * expands an inline resolution strip (Reassign / Keep both / Cancel);
  * the capture hook stays pure and only reports the chord. Conflict and
  * reserved-chord warnings render as badges trailing the chord badge,
- * and so do the marks of a chord that takes a code editor's own key or
- * a key the host's menu keeps for itself. An action that always answers
- * says so in its description popover.
+ * and so do the marks of a chord that takes a code editor's own key, a
+ * key the host's menu keeps for itself, or a text or view key of the
+ * host. An action that always answers says so in its description
+ * popover.
  *
  * Carries `data-setting-key` like FieldRow, so settings-search deep
  * links scroll-and-flash to it unchanged.
@@ -38,9 +39,10 @@ import type { SettingDef, SettingKey, SettingsMap } from '../../types';
 import { alwaysAnswers } from './keymap-always-answers';
 import { findChordOwners } from './keymap-conflicts';
 import { editorKeyOn, runsOverCodeEditor } from './keymap-editor-keys';
-import { alwaysAnswersNote, editorKeyTakenNote, menuKeyTakenNote } from './keymap-mark-copy';
+import { alwaysAnswersNote, editorKeyTakenNote, menuKeyTakenNote, textViewKeyTakenNote } from './keymap-mark-copy';
 import { hostMenuKeyOn, runsUnderHostMenu } from './keymap-menu-keys';
 import { reservedKindFor } from './keymap-reserved';
+import { textViewKeyOn } from './keymap-text-view-keys';
 
 interface PendingChord {
   chord: string;
@@ -85,6 +87,7 @@ const KeymapRow: React.FC<KeymapRowProps> = ({ def: rawDef, scopeDefs, conflicts
   const reserved = reservedKindFor(chord, getCurrentHost());
   const editorKey = runsOverCodeEditor(rawDef) ? editorKeyOn(chord) : null;
   const menuKey = runsUnderHostMenu(rawDef) ? hostMenuKeyOn(chord) : null;
+  const textViewKey = textViewKeyOn(chord);
   const conflictLabels = (defs: readonly SettingDef[]): string => defs.map((d) => resolveLabel(d, t)).join(', ');
 
   const commitPending = (unbindOwners: boolean): void => {
@@ -193,6 +196,15 @@ const KeymapRow: React.FC<KeymapRowProps> = ({ def: rawDef, scopeDefs, conflicts
             <WarningOutlined
               role="img"
               aria-label={t('workbench.settings.keymapPane.menuKeyBadgeAria')}
+              style={{ fontSize: 12, color: token.colorTextTertiary }}
+            />
+          </Tooltip>
+        )}
+        {textViewKey && (
+          <Tooltip title={textViewKeyTakenNote(textViewKey, t)}>
+            <WarningOutlined
+              role="img"
+              aria-label={t('workbench.settings.keymapPane.textViewKeyBadgeAria')}
               style={{ fontSize: 12, color: token.colorTextTertiary }}
             />
           </Tooltip>

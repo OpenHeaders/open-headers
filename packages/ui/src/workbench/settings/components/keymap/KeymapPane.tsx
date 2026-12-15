@@ -48,7 +48,7 @@ import type { CategoryPaneProps } from '../../types';
 import { buildKeymapConflicts } from './keymap-conflicts';
 import { buildKeymapGroups } from './keymap-groups';
 import KeymapLookupNote from './KeymapLookupNote';
-import { editorKeyLookupNote, menuKeyLookupNote } from './keymap-mark-copy';
+import { editorKeyLookupNote, menuKeyLookupNote, textViewKeyLookupNote } from './keymap-mark-copy';
 import { applyPresetSwitch, presetDomainDefs, restorePreset } from './keymap-preset-actions';
 import { reservedKindFor } from './keymap-reserved';
 import KeymapRow from './KeymapRow';
@@ -123,6 +123,8 @@ const KeymapPane: React.FC<CategoryPaneProps> = ({ category, defs }) => {
     lookupChord === null || lookupHolders === null ? null : editorKeyLookupNote(lookupChord, lookupHolders, t);
   const lookupMenuNote =
     lookupChord === null || lookupHolders === null ? null : menuKeyLookupNote(lookupChord, lookupHolders, t);
+  const lookupTextViewNote =
+    lookupChord === null || lookupHolders === null ? null : textViewKeyLookupNote(lookupChord, lookupHolders, t);
 
   const restrictTo = useMemo(() => {
     if (lookupMatches) return lookupMatches;
@@ -243,6 +245,7 @@ const KeymapPane: React.FC<CategoryPaneProps> = ({ category, defs }) => {
       )}
       {lookupEditorNote && <KeymapLookupNote>{lookupEditorNote}</KeymapLookupNote>}
       {lookupMenuNote && <KeymapLookupNote>{lookupMenuNote}</KeymapLookupNote>}
+      {lookupTextViewNote && <KeymapLookupNote>{lookupTextViewNote}</KeymapLookupNote>}
 
       {groups.length === 0 && (
         <p style={{ fontSize: 12, color: token.colorTextSecondary }}>

@@ -353,6 +353,16 @@ export const workbenchSettingsPanes = {
     'Este atajo se ejecuta en lugar de la tecla propia del menú de la aplicación: {item}.',
   'workbench.settings.keymapPane.menuKeyOwn': 'Este atajo es la tecla propia del menú de la aplicación: {item}.',
   'workbench.settings.keymapPane.menuItem.closeWindow': 'Cerrar ventana',
+  'workbench.settings.keymapPane.textViewKeyBadgeAria': 'Tecla de texto o de vista',
+  'workbench.settings.keymapPane.textViewKeyTaken': 'Este atajo se ejecuta en lugar de: {item}.',
+  'workbench.settings.keymapPane.textViewKeyOwn': 'Este atajo es la tecla de: {item}.',
+  'workbench.settings.keymapPane.textViewKey.cut': 'Cortar',
+  'workbench.settings.keymapPane.textViewKey.paste': 'Pegar',
+  'workbench.settings.keymapPane.textViewKey.selectAll': 'Seleccionar todo',
+  'workbench.settings.keymapPane.textViewKey.undo': 'Deshacer',
+  'workbench.settings.keymapPane.textViewKey.redo': 'Rehacer',
+  'workbench.settings.keymapPane.textViewKey.zoomIn': 'Acercar',
+  'workbench.settings.keymapPane.textViewKey.zoomOut': 'Alejar',
   'workbench.settings.keymapPane.alwaysAnswers':
     'También responde en el terminal y en el cuadro de búsqueda de un editor de código.',
   'workbench.settings.keymapPane.alwaysAnswersFindBox':
