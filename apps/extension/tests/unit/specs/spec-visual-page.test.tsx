@@ -6194,6 +6194,16 @@ describe('an OpenAPI text on the page', () => {
     const field = () => screen.getByTestId('spec-visual-value-input') as HTMLInputElement;
     const listed = () =>
       screen.getAllByTestId('spec-visual-value-known-option').map((option) => option.getAttribute('data-value'));
+    /** The content types an open row's card draws as labels, each with what stands beside it of its schema's type. */
+    const labels = (outlineKey: string) =>
+      within(rowOf(outlineKey))
+        .getAllByTestId('spec-card-heading')
+        .flatMap((heading) => {
+          const label = heading.querySelector('.oh-spec-card-label');
+          return label === null
+            ? []
+            : [[label.textContent, within(heading).queryByTestId('spec-card-typed')?.textContent]];
+        });
 
     it('is a press as its heading where the part writes the body itself, and text where it reads one through a reference', () => {
       sayNotes();
@@ -6203,15 +6213,7 @@ describe('an OpenAPI text on the page', () => {
       // The content types stand one under another, each a press where it is named.
       expect(presses(LIST_NOTES)).toEqual(['application/json', 'text/csv']);
       // A content type is a label, the type of its schema in a word beside it.
-      const labels = within(rowOf(LIST_NOTES))
-        .getAllByTestId('spec-card-heading')
-        .flatMap((heading) => {
-          const label = heading.querySelector('.oh-spec-card-label');
-          return label === null
-            ? []
-            : [[label.textContent, within(heading).queryByTestId('spec-card-typed')?.textContent]];
-        });
-      expect(labels).toEqual([
+      expect(labels(LIST_NOTES)).toEqual([
         ['application/json', 'object'],
         ['text/csv', 'string'],
       ]);
@@ -6232,6 +6234,31 @@ describe('an OpenAPI text on the page', () => {
       // The reusable body says its own, each of them.
       sayCaret('components', 'components:requestBodies', INPUT);
       expect(presses(INPUT)).toEqual(['application/json', 'application/xml']);
+    });
+
+    it('says “each” before the type of a content type of a 3.2 text that says each item’s schema alone', () => {
+      /** The fixture whose second content type says the schema of each item of its body, and not of the whole. */
+      const streamed = (version: string) => {
+        const text = NOTES_HTTP.replace('openapi: 3.1.0', `openapi: ${version}`).replace(
+          '            text/csv:\n              schema:\n',
+          '            text/csv:\n              itemSchema:\n',
+        );
+        if (!text.includes('itemSchema:')) throw new Error('the fixture writes that body otherwise');
+        return text;
+      };
+      sayOutline(streamed('3.2.0'), false, 'yaml', 'openapi-3.1');
+      renderFace();
+      sayCaret('paths', 'path:/notes', LIST_NOTES);
+      expect(labels(LIST_NOTES)).toEqual([
+        ['application/json', 'object'],
+        ['text/csv', 'each string'],
+      ]);
+      // The same text declared as 3.1 says no type there: `itemSchema` is no keyword of its.
+      act(() => sayOutline(streamed('3.1.0'), false, 'yaml', 'openapi-3.1'));
+      expect(labels(LIST_NOTES)).toEqual([
+        ['application/json', 'object'],
+        ['text/csv', undefined],
+      ]);
     });
 
     it('becomes a field over the content types known, less those the body is offered in already', () => {

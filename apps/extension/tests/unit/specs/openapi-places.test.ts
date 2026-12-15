@@ -8,7 +8,8 @@
  * parameters, its request body, its responses and its callbacks; a
  * response its headers and a body under each content type, as a request
  * body and a parameter offered by content type do; a schema stands
- * under a parameter, a header and a content type, and inside a schema
+ * under a parameter, a header and a content type — its whole body's,
+ * and each item's of a body that is a sequence — and inside a schema
  * wherever the dialect writes one; an example stands by its name under
  * a content type, a parameter and a header, and a link under a
  * response. A reusable part of each kind stands under its section. A
@@ -96,6 +97,16 @@ describe('what stands at a place of an OpenAPI document', () => {
     expect(held('paths /notes get responses 200 content application/json schema')).toBe('schema');
     expect(held('components schemas Note properties tags items')).toBe('schema');
     expect(held('components schemas Note allOf 0 properties id')).toBe('schema');
+  });
+
+  it('is a schema under a content type for each item of a body that is a sequence, and inside it', () => {
+    expect(held('paths /notes get responses 200 content application/jsonl itemSchema')).toBe('schema');
+    expect(held('components requestBodies NoteInput content application/jsonl itemSchema properties id')).toBe(
+      'schema',
+    );
+    // A parameter and a header say one schema, and what an example says is data.
+    expect(held('components parameters limit itemSchema')).toBeNull();
+    expect(held('components examples notePage value itemSchema')).toBeNull();
   });
 
   it('is an example by its name under a content type, a parameter and a header, and a link under a response', () => {

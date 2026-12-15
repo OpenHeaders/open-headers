@@ -12,8 +12,10 @@
  * address; a parameter and a header a schema, or a body under a content
  * type, and the examples each gives by name; a request body and a
  * response a body under each content type, a response its headers and
- * its links too; a content type its schema and its named examples. A
- * reusable part of each kind stands under its section of `components`.
+ * its links too; a content type its named examples and the schemas it
+ * says its body by — the whole body's, and each item's of a body that
+ * is a sequence (`@openheaders/core/openapi-bodies`). A reusable part
+ * of each kind stands under its section of `components`.
  * Inside a schema, a schema stands where the dialect writes one
  * (`schema-places`). A place reached any other way holds none of these
  * — what an example says is data, whatever its keys say.
@@ -22,10 +24,12 @@
  * reference is that part's to say, at its own place.
  *
  * The way is every version's at once: a place is asked of what a text
- * holds, and which operations a text holds is its reader's to say by
- * the version it declares.
+ * holds, and which operations a text holds, and which schemas a
+ * content type of it says, is its reader's to say by the version it
+ * declares.
  */
 
+import { OPENAPI_NEWEST_BODY_RULE, openApiBodySchemaKeywords } from '@openheaders/core/openapi-bodies';
 import { OPENAPI_NEWEST_OPERATION_RULE, openApiOperationStep } from '@openheaders/core/openapi-operations';
 import { leadsToSchema } from './schema-places';
 
@@ -61,6 +65,9 @@ const REUSABLE: Readonly<Record<string, OpenApiHeld>> = {
   examples: 'example',
   links: 'link',
 };
+
+/** The keywords a content type of any version's text says a schema under. */
+const BODY_SCHEMAS = openApiBodySchemaKeywords(OPENAPI_NEWEST_BODY_RULE);
 
 /** An entry of a map the object holds under a keyword: the keyword, then the entry's name. */
 function entry(names: readonly string[], keyword: string, held: OpenApiHeld): Step | null {
@@ -105,7 +112,9 @@ function next(held: OpenApiHeld, names: readonly string[]): Step | null {
     case 'response':
       return entry(names, 'headers', 'header') ?? entry(names, 'content', 'mediaType') ?? entry(names, 'links', 'link');
     case 'mediaType':
-      return first === 'schema' ? { takes: 1, held: 'schema' } : entry(names, 'examples', 'example');
+      return first !== undefined && BODY_SCHEMAS.includes(first)
+        ? { takes: 1, held: 'schema' }
+        : entry(names, 'examples', 'example');
     case 'schema':
     case 'example':
     case 'link':

@@ -5,11 +5,21 @@
  * then plain text. When several media types are declared, the choice
  * is recorded — never silent. Concrete examples win; a schema-only
  * JSON body synthesizes a placeholder scaffold (`schema-scaffold.ts`)
- * with a transform note naming the synthesis.
+ * with a transform note naming the synthesis. A body that is a sequence
+ * of JSON texts, where the document's bodies can be one
+ * (`openapi-bodies`), is a text body of them, sent under the content
+ * type the document names.
  */
 
 import { placeholderFileRef } from '../../files';
-import { type OpenApiBodyRule, openApiExampleValue } from '../../openapi-bodies';
+import {
+  type OpenApiBodyRule,
+  openApiExampleSaid,
+  openApiExampleValue,
+  openApiJsonSequence,
+  openApiJsonSequenceExample,
+  openApiJsonSequenceText,
+} from '../../openapi-bodies';
 import type { FormField, MultipartPart, RequestBody } from '../../types/request';
 import { generateUid } from '../../utils/workspace';
 import { isRecord } from '../data-scan/json';
@@ -17,7 +27,7 @@ import { type ImportReport, recordDrop, recordTransform } from '../report';
 import type { RefResolver } from './ref';
 import { synthesizeSchemaScaffold } from './schema-scaffold';
 
-interface MediaTypeChoice {
+export interface MediaTypeChoice {
   mediaType: string;
   entry: Record<string, unknown>;
 }
@@ -72,6 +82,31 @@ export function mediaTypeExample(
   return undefined;
 }
 
+/**
+ * The text a media type's examples give a body that is a sequence of
+ * JSON texts (`openapi-bodies`): its `example`, else the first entry of
+ * `examples` that gives one — what it says as sent, else its data
+ * written item by item. Returns `undefined` when none gives a text.
+ */
+function sequenceExampleText(
+  mediaType: string,
+  entry: Record<string, unknown>,
+  resolver: RefResolver,
+  rule: OpenApiBodyRule,
+): string | undefined {
+  if (entry.example !== undefined) return openApiJsonSequenceText(mediaType, entry.example);
+  if (isRecord(entry.examples)) {
+    for (const candidate of Object.values(entry.examples)) {
+      const resolved = resolver.resolve(candidate);
+      const text = resolved.ok
+        ? openApiJsonSequenceExample(mediaType, openApiExampleSaid(rule, resolved.value))
+        : undefined;
+      if (text !== undefined) return text;
+    }
+  }
+  return undefined;
+}
+
 function asBodyText(value: unknown): string {
   if (typeof value === 'string') return value;
   try {
@@ -79,6 +114,15 @@ function asBodyText(value: unknown): string {
   } catch {
     return '';
   }
+}
+
+export interface OpenApiBodyRead {
+  body: RequestBody;
+  /**
+   * The content type the document names, where the body's own kind is
+   * sent as another: a header of the request says it.
+   */
+  contentType?: string;
 }
 
 /**
@@ -92,7 +136,7 @@ export function buildOpenApiBody(
   resolver: RefResolver,
   report: ImportReport,
   rule: OpenApiBodyRule,
-): RequestBody {
+): OpenApiBodyRead {
   const content = isRecord(requestBody.content) ? requestBody.content : {};
   const choice = pickMediaType(content);
   if (choice === undefined) {
@@ -100,7 +144,7 @@ export function buildOpenApiBody(
       path: `${jsonPath}.requestBody`,
       reason: 'Request body declares no media types — imported without a body.',
     });
-    return { type: 'none' };
+    return { body: { type: 'none' } };
   }
 
   const otherTypes = Object.keys(content).filter((mt) => mt !== choice.mediaType);
@@ -116,27 +160,55 @@ export function buildOpenApiBody(
   const mt = choice.mediaType.toLowerCase();
   const bodyPath = `${jsonPath}.requestBody.content['${choice.mediaType}']`;
   if (mt === 'application/json' || mt.endsWith('+json')) {
-    return jsonBody(choice.entry, bodyPath, resolver, report, rule);
+    return { body: jsonBody(choice.entry, bodyPath, resolver, report, rule) };
   }
   if (mt === 'application/xml' || mt === 'text/xml' || mt.endsWith('+xml')) {
-    return xmlBody(choice.entry, bodyPath, resolver, report, rule);
+    return { body: xmlBody(choice.entry, bodyPath, resolver, report, rule) };
   }
   if (mt === 'application/x-www-form-urlencoded') {
-    return formBody(choice.entry, resolver, rule);
+    return { body: formBody(choice.entry, resolver, rule) };
   }
   if (mt === 'multipart/form-data') {
-    return multipartBody(choice.entry, bodyPath, resolver, report);
+    return { body: multipartBody(choice.entry, bodyPath, resolver, report) };
   }
   if (mt.startsWith('text/')) {
     const example = mediaTypeExample(choice.entry, resolver, rule, true);
-    return { type: 'text', content: example !== undefined ? asBodyText(example) : '' };
+    return { body: { type: 'text', content: example !== undefined ? asBodyText(example) : '' } };
+  }
+  if (openApiJsonSequence(rule, choice.mediaType)) {
+    return sequenceBody(choice, bodyPath, resolver, report, rule);
   }
   recordDrop(report, {
     path: bodyPath,
     reason: `Request body media type "${choice.mediaType}" has no counterpart — imported without a body; author it in the editor.`,
     tracking: 'PERMANENT: body-type picklist',
   });
-  return { type: 'none' };
+  return { body: { type: 'none' } };
+}
+
+/**
+ * A sequence of JSON texts: a text body of what its examples give
+ * (`sequenceExampleText`), empty where none gives a text. A text body
+ * is sent as plain text, so the content type the document names is the
+ * request's own header to say — recorded, never silent.
+ */
+function sequenceBody(
+  { mediaType, entry }: MediaTypeChoice,
+  bodyPath: string,
+  resolver: RefResolver,
+  report: ImportReport,
+  rule: OpenApiBodyRule,
+): OpenApiBodyRead {
+  recordTransform(report, {
+    path: bodyPath,
+    from: `${mediaType} body`,
+    to: 'text body with a Content-Type header',
+    reason: `A body of items, one after another, has no body type of its own — imported as a text body, with a Content-Type header that names ${mediaType}.`,
+  });
+  return {
+    body: { type: 'text', content: sequenceExampleText(mediaType, entry, resolver, rule) ?? '' },
+    contentType: mediaType,
+  };
 }
 
 function jsonBody(

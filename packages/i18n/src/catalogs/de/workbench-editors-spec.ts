@@ -342,6 +342,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.heading.example': 'Beispiel',
   'workbench.editors.spec.preview.heading.data': 'Daten',
   'workbench.editors.spec.preview.heading.asSent': 'Wie gesendet',
+  'workbench.editors.spec.preview.heading.eachItem': 'Jedes Element',
+  'workbench.editors.spec.preview.typedEach': 'je {type}',
   'workbench.editors.spec.preview.heading.reply': 'Antwort',
   'workbench.editors.spec.preview.note.everyServer': 'Auf jedem Server des Dokuments.',
   'workbench.editors.spec.preview.note.everyMessage':

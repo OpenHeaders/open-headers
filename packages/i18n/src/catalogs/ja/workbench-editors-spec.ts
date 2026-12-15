@@ -328,6 +328,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.heading.example': '例',
   'workbench.editors.spec.preview.heading.data': 'データ',
   'workbench.editors.spec.preview.heading.asSent': '送信時の形式',
+  'workbench.editors.spec.preview.heading.eachItem': '各項目',
+  'workbench.editors.spec.preview.typedEach': '各 {type}',
   'workbench.editors.spec.preview.heading.reply': '返信',
   'workbench.editors.spec.preview.note.everyServer': 'ドキュメントのすべてのサーバーが対象です。',
   'workbench.editors.spec.preview.note.everyMessage':

@@ -115,6 +115,7 @@ describe('which parts a reference of an OpenAPI text can name', () => {
     expect(openApiNamesAt(at(`${LIST} parameters 0 $ref`))).toBe('parameters');
     expect(openApiNamesAt(at(`${LIST} responses 200 headers X-RateLimit-Remaining $ref`))).toBe('headers');
     expect(openApiNamesAt(at(`${LIST} responses 200 content application/json schema $ref`))).toBe('schemas');
+    expect(openApiNamesAt(at(`${LIST} responses 200 content application/jsonl itemSchema $ref`))).toBe('schemas');
     expect(openApiNamesAt(at(`${LIST} responses 200 content application/json examples firstPage $ref`))).toBe(
       'examples',
     );

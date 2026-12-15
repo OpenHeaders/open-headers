@@ -7,8 +7,15 @@
  * operation's responses by their status (`alternatives`). The content
  * types stand one under another, under the schema and under the
  * examples, each an entry under its name (`entry`) with the type of
- * its schema in a word. A response says its status again on a line of
- * its own (`keyed`); one its operation writes itself says where it is
+ * its schema in a word. A body that is a sequence of items says the
+ * schema of each (`@openheaders/core/openapi-bodies`), in a text whose
+ * bodies can be one: it stands where the body's own would, and the
+ * content type's line says that the type is each item's. Under a
+ * content type that says both, each item's stands under the whole
+ * body's, under a heading of its own.
+ *
+ * A response says its status again on a line of its own (`keyed`); one
+ * its operation writes itself says where it is
  * written, where the text takes another status for it and where it
  * takes the response out — an operation's only response stays — and
  * the responses together say where their map is written, where the
@@ -39,6 +46,13 @@
  */
 
 import {
+  OPENAPI_BODY_SCHEMA_KEYWORD,
+  OPENAPI_ITEM_SCHEMA_KEYWORD,
+  type OpenApiBodySchemas,
+  openApiBodySchemaKeywords,
+  openApiBodySchemas,
+} from '@openheaders/core/openapi-bodies';
+import {
   entriesAt,
   type OpenApiCardReader,
   type OpenApiPartCard,
@@ -67,8 +81,11 @@ import { described, describedAt, fieldsIfAny, groupHeading, standsFor, unread } 
 
 const SCHEMA_HEADING: SpecCardHeading = { kind: 'label', label: 'schema' };
 const HEADERS_HEADING: SpecCardHeading = { kind: 'label', label: 'headerParameters' };
+/** The heading each item's schema goes by, where its content type's line does not say whose the type is. */
+const EACH_ITEM_HEADING: SpecCardHeading = { kind: 'label', label: 'eachItem' };
 
-const MEDIA_READ: ReadonlySet<string> = new Set(['schema', 'example', 'examples']);
+/** What the card reads of a content type beside the schemas it says its body by. */
+const MEDIA_READ: readonly string[] = ['example', 'examples'];
 /** What the card reads of a reusable example beside its value (`openapi-example-card`). */
 const EXAMPLE_READ: readonly string[] = ['description'];
 const BODY_READ: ReadonlySet<string> = new Set(['description', 'content']);
@@ -80,12 +97,15 @@ const LINK_READ: ReadonlySet<string> = new Set(['description', 'operationId', 'o
  * and what its section says as one entry of the holder's content — its
  * name as a label, which says where the entry is written, where the
  * holder writes it itself and the text takes another name for it, and
- * the type of its schema in a word.
+ * the type of its schema in a word — each item's, said so, where it
+ * says that schema alone.
  */
 interface Media {
   entry: OpenApiFollowed;
   heading: SpecCardHeading;
-  said: Pick<SpecCardSection, 'headingAt' | 'entry' | 'typed'>;
+  /** The schemas it says its body by, by the text's rule. */
+  schemas: OpenApiBodySchemas;
+  said: Pick<SpecCardSection, 'headingAt' | 'entry' | 'typed' | 'each'>;
 }
 
 function mediaOf({ reading }: OpenApiCardReader, holder: OpenApiFollowed): Media[] {
@@ -94,14 +114,17 @@ function mediaOf({ reading }: OpenApiCardReader, holder: OpenApiFollowed): Media
   return Object.keys(content).map((mediaType) => {
     const at = placeUnder(holder, 'content', mediaType);
     const entry = heldBy(holder, reading.follow(own(content, mediaType), [...holder.path, 'content', mediaType]));
-    const type = schemaTypeWord(resolved(reading.root, own(entry.value, 'schema')).value);
+    const schemas = openApiBodySchemas(reading.bodyRule, entry.value);
+    const each = schemas.whole === undefined && schemas.item !== undefined;
+    const type = schemaTypeWord(resolved(reading.root, each ? schemas.item : schemas.whole).value);
     return {
       entry,
       heading: { kind: 'text', text: mediaType },
+      schemas,
       said: {
         entry: true,
         ...(at !== undefined && reading.takesNameAt(at) ? { headingAt: at } : {}),
-        ...(type !== undefined ? { typed: type } : {}),
+        ...(type !== undefined ? { typed: type, ...(each ? { each: true as const } : {}) } : {}),
       },
     };
   });
@@ -111,13 +134,30 @@ function mediaOf({ reading }: OpenApiCardReader, holder: OpenApiFollowed): Media
  * A body's schema under its content type. A schema written in place
  * says where, for a page that writes its values anew. What else the
  * content type says stands under the schema, as written.
+ *
+ * One schema stands under the content type itself: the whole body's,
+ * or each item's where the content type's line says the type is each
+ * item's. Each item's stands under a heading of its own anywhere else:
+ * under the whole body's, and where its type has no word for the line.
  */
-function mediaSchema(reader: OpenApiCardReader, { entry, heading, said }: Media): SpecCardSection {
-  const schema = own(entry.value, 'schema');
-  const at = placeUnder(entry, 'schema');
-  const { lines } = unread(reader.reading, entry, MEDIA_READ);
-  if (lines.length === 0) return { ...schemaSection(reader, heading, schema, at), ...said };
-  return { ...partsSection(heading, [schemaSection(reader, null, schema, at), ...lines]), ...said };
+function mediaSchema(reader: OpenApiCardReader, { entry, heading, schemas, said }: Media): SpecCardSection {
+  const { reading } = reader;
+  const { lines } = unread(reading, entry, new Set([...openApiBodySchemaKeywords(reading.bodyRule), ...MEDIA_READ]));
+  const wholeAt = placeUnder(entry, OPENAPI_BODY_SCHEMA_KEYWORD);
+  const itemAt = placeUnder(entry, OPENAPI_ITEM_SCHEMA_KEYWORD);
+  const alone =
+    schemas.item === undefined
+      ? { schema: schemas.whole, at: wholeAt }
+      : said.each === true
+        ? { schema: schemas.item, at: itemAt }
+        : null;
+  if (alone !== null) {
+    if (lines.length === 0) return { ...schemaSection(reader, heading, alone.schema, alone.at), ...said };
+    return { ...partsSection(heading, [schemaSection(reader, null, alone.schema, alone.at), ...lines]), ...said };
+  }
+  const whole = schemas.whole !== undefined ? [schemaSection(reader, null, schemas.whole, wholeAt)] : [];
+  const item = schemaSection(reader, EACH_ITEM_HEADING, schemas.item, itemAt);
+  return { ...partsSection(heading, [...whole, item, ...lines]), ...said };
 }
 
 /** What a body says by content type, a kind of thing apart: its schema under every type, the examples of each type that gives one. */

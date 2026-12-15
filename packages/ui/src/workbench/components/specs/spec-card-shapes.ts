@@ -286,6 +286,7 @@ export type SpecCardHeadingLabel =
   | 'example'
   | 'data'
   | 'asSent'
+  | 'eachItem'
   | 'responses'
   | 'reply'
   | 'operations'
@@ -371,6 +372,11 @@ interface SpecCardSectionBase {
   entry?: true;
   /** The type of the schema the section says, in a word a view sets beside the heading. */
   typed?: string;
+  /**
+   * That type is the type of each item of a body that is a sequence of
+   * them, and not of the whole body: a view says so before the word.
+   */
+  each?: true;
 }
 
 export type SpecCardSection =

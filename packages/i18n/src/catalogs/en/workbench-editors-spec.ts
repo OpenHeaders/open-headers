@@ -324,6 +324,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.heading.example': 'Example',
   'workbench.editors.spec.preview.heading.data': 'Data',
   'workbench.editors.spec.preview.heading.asSent': 'As sent',
+  'workbench.editors.spec.preview.heading.eachItem': 'Each item',
+  'workbench.editors.spec.preview.typedEach': 'each {type}',
   'workbench.editors.spec.preview.heading.reply': 'Reply',
   'workbench.editors.spec.preview.note.everyServer': 'On every server of the document.',
   'workbench.editors.spec.preview.note.everyMessage': 'No message is listed, so every message of the channel applies.',

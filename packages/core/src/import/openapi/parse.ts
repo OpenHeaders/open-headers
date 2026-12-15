@@ -86,7 +86,8 @@ export const SCHEMA_ONLY_RESPONSES_DROP_PATH = 'paths[operations with schema-onl
  * documented responses mint Response Example payloads under
  * `options.responseExamples` (`examples.ts`). An example gives a body,
  * a row and a response its one value, by the version the document
- * declares (`openapi-bodies`). `options.choices`
+ * declares (`openapi-bodies`); so is a body that is a sequence of JSON
+ * texts a text body of them. `options.choices`
  * reshapes the names, the folders, the optional rows, the deprecated
  * operations and where the authorization sits (`choices.ts`). What the
  * document says that it cannot mean is listed beside the collection
@@ -592,7 +593,12 @@ function convertOperation(
   let body: CurlRequest['body'] = { type: 'none' };
   const requestBody = resolver.resolve(op.requestBody);
   if (requestBody.ok && isRecord(requestBody.value)) {
-    body = buildOpenApiBody(requestBody.value, jsonPath, resolver, report, assembly.bodyRule);
+    const read = buildOpenApiBody(requestBody.value, jsonPath, resolver, report, assembly.bodyRule);
+    body = read.body;
+    // A body whose kind is sent as another content type than the document names says the document's in a header.
+    if (read.contentType !== undefined && !headers.some((header) => header.key.toLowerCase() === 'content-type')) {
+      headers.push({ uid: generateUid(), key: 'Content-Type', value: read.contentType });
+    }
   } else if (!requestBody.ok) {
     recordDrop(report, { path: `${jsonPath}.requestBody`, reason: refDropReason(requestBody.failure) });
   }

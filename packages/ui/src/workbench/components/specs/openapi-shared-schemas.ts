@@ -6,8 +6,9 @@
  * the syntax's (`yaml-entry-lines`, `yaml-insert`).
  *
  * The schema is a part's own: the one a parameter or a header says, and
- * the one a body is of under a content type (`openapi-places`). A
- * schema written inside a schema is none here, nor is a reusable schema
+ * those a content type says its body by — the whole body's, and each
+ * item's of a body that is a sequence (`openapi-places`). A schema
+ * written inside a schema is none here, nor is a reusable schema
  * itself.
  *
  * A text that says its version under `openapi` keeps its reusable
@@ -33,15 +34,12 @@ export const OPENAPI_VERSION_KEY = 'openapi';
 /** Where such a text keeps its reusable schemas, by the names from its root. */
 export const OPENAPI_REUSABLE_SCHEMAS: readonly string[] = ['components', 'schemas'];
 
-/** The keyword a part says its own schema under. */
-const SCHEMA = 'schema';
-
 /** What says a schema of its own. */
 const SAYS_SCHEMA: ReadonlySet<OpenApiHeld> = new Set<OpenApiHeld>(['parameter', 'header', 'mediaType']);
 
-/** Whether a place is a part's own schema: a parameter's, a header's, a body's under a content type. */
+/** Whether a place is a part's own schema: a parameter's, a header's, one a content type says its body by. */
 export function openApiSharedSchemaAt(at: readonly string[]): boolean {
-  if (at[at.length - 1] !== SCHEMA) return false;
+  if (at.length === 0 || openApiHeldAt(at) !== 'schema') return false;
   const holder = openApiHeldAt(at.slice(0, -1));
   return holder !== null && SAYS_SCHEMA.has(holder);
 }

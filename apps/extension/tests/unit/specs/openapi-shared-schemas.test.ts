@@ -3,8 +3,9 @@
  * a reference to a reusable one.
  *
  * Pins the contract: a part's own schema is the one a parameter or a
- * header says and the one a body is of under a content type, wherever
- * the format's way leads to that part; a schema written inside a schema
+ * header says and those a content type says its body by — the whole
+ * body's, and each item's of a body that is a sequence — wherever the
+ * format's way leads to that part; a schema written inside a schema
  * and a reusable schema itself are none. A reusable schema goes by the
  * letters the format allows a component, its reference is a pointer to
  * where a text keeps its reusable schemas, and one made of a schema
@@ -37,6 +38,7 @@ describe('a part’s own schema', () => {
     ['a reusable header’s', ['components', 'headers', 'RateLimitRemaining', 'schema']],
     ['a body’s of a reusable response', ['components', 'responses', 'NotFound', 'content', 'a/b', 'schema']],
     ['a body’s of a webhook', ['webhooks', 'noteChanged', 'post', 'requestBody', 'content', 'a/b', 'schema']],
+    ['each item’s of a body that is a sequence', [...OK, 'content', 'application/jsonl', 'itemSchema']],
   ])('is %s', (_what, at) => {
     expect(openApiSharedSchemaAt(at)).toBe(true);
   });
@@ -47,6 +49,8 @@ describe('a part’s own schema', () => {
     ['a property a schema names "schema"', ['components', 'schemas', 'Note', 'properties', 'schema']],
     ['a property of a body’s schema', [...OK, 'content', 'text/csv', 'schema', 'properties', 'id']],
     ['an array’s items in a body’s schema', [...OK, 'content', 'text/csv', 'schema', 'items']],
+    ['a property of each item’s schema', [...OK, 'content', 'a/b', 'itemSchema', 'properties', 'id']],
+    ['a key "itemSchema" under a parameter', ['components', 'parameters', 'limit', 'itemSchema']],
     ['a content type', [...OK, 'content', 'text/csv']],
     ['a response', OK],
     ['a key "schema" on no way of the format', ['info', 'schema']],
@@ -79,6 +83,10 @@ describe('what the text writes for a schema shared', () => {
       lines: ['schema:', "  $ref: '#/components/schemas/Note'"],
       token: "'#/components/schemas/Note'",
     });
+    expect(openApiSharedSnippet('itemSchema', 'Note').lines).toEqual([
+      'itemSchema:',
+      "  $ref: '#/components/schemas/Note'",
+    ]);
   });
 
   it('writes a schema made reusable under its name, saying what it said as the text wrote it', () => {

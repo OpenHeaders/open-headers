@@ -7,6 +7,16 @@
 
 export { OPENAPI_NEWEST_BODY_RULE, type OpenApiBodyRule, openApiBodyRule } from './body-rule';
 export {
+  OPENAPI_BODY_SCHEMA_KEYWORD,
+  OPENAPI_ITEM_SCHEMA_KEYWORD,
+  type OpenApiBodySchemas,
+  openApiBodySchemaKeywords,
+  openApiBodySchemas,
+  openApiJsonSequence,
+  openApiJsonSequenceExample,
+  openApiJsonSequenceText,
+} from './body-sequence';
+export {
   OPENAPI_EXAMPLE_DATA_KEYWORDS,
   OPENAPI_EXAMPLE_SENT_KEYWORD,
   type OpenApiExampleDataKeyword,

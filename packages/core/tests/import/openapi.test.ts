@@ -1443,6 +1443,139 @@ describe('examples said as data and as sent', () => {
   });
 });
 
+describe('a body that is a sequence of JSON texts', () => {
+  const ORDERS = [
+    { id: 'o-1', total: 12.5 },
+    { id: 'o-2', total: 40 },
+  ];
+  const LINES = '{"id":"o-1","total":12.5}\n{"id":"o-2","total":40}\n';
+  const SENT = '{"id": "o-1"}\n{"id": "o-2"}\n';
+  const ITEM = { type: 'object', properties: { id: { type: 'string' } } };
+
+  /** A document of the version that imports orders under a content type, saying what the content type says. */
+  const imports = (openapi: string, mediaType: string, said: Record<string, unknown>) =>
+    doc({
+      openapi,
+      paths: { '/orders/import': { post: { requestBody: { content: { [mediaType]: said } } } } },
+    });
+
+  const imported = (mediaType: string, said: Record<string, unknown>) =>
+    parseOpenApi(imports('3.2.0', mediaType, said));
+
+  it('imports into a 3.2 request as a text body of what its example says as sent', () => {
+    const result = imported('application/jsonl', {
+      itemSchema: ITEM,
+      examples: { two: { dataValue: ORDERS, serializedValue: SENT } },
+    });
+    expect(result.requests[0].request.body).toEqual({ type: 'text', content: SENT });
+    expect(result.report.drops).toEqual([]);
+  });
+
+  it('writes an example’s data item by item where it says none as sent', () => {
+    const body = (mediaType: string, said: Record<string, unknown>) =>
+      imported(mediaType, said).requests[0].request.body;
+    expect(body('application/jsonl', { examples: { two: { dataValue: ORDERS } } })).toEqual({
+      type: 'text',
+      content: LINES,
+    });
+    expect(body('application/x-ndjson', { example: ORDERS })).toEqual({ type: 'text', content: LINES });
+    expect(body('application/json-seq', { examples: { one: { value: [{ id: 'o-1' }] } } })).toEqual({
+      type: 'text',
+      content: '\u001e{"id":"o-1"}\n',
+    });
+  });
+
+  it('is an empty text body where no example gives a text', () => {
+    const body = (said: Record<string, unknown>) => imported('application/jsonl', said).requests[0].request.body;
+    expect(body({ itemSchema: ITEM })).toEqual({ type: 'text', content: '' });
+    expect(body({ examples: { kept: { externalValue: 'orders.jsonl' }, one: { dataValue: { id: 'o-1' } } } })).toEqual({
+      type: 'text',
+      content: '',
+    });
+  });
+
+  it('says the content type the document names in a header of the request, and says so', () => {
+    const result = imported('application/jsonl', { examples: { two: { serializedValue: SENT } } });
+    expect(stripUids(result.requests[0].request.headers)).toEqual([
+      { key: 'Content-Type', value: 'application/jsonl' },
+    ]);
+    expect(result.report.transforms).toContainEqual({
+      path: "paths./orders/import.post.requestBody.content['application/jsonl']",
+      from: 'application/jsonl body',
+      to: 'text body with a Content-Type header',
+      reason:
+        'A body of items, one after another, has no body type of its own — imported as a text body, with a Content-Type header that names application/jsonl.',
+    });
+  });
+
+  it('keeps a Content-Type header the operation declares itself', () => {
+    const result = parseOpenApi(
+      doc({
+        openapi: '3.2.0',
+        paths: {
+          '/orders/import': {
+            post: {
+              parameters: [{ name: 'content-type', in: 'header', example: 'application/x-ndjson' }],
+              requestBody: { content: { 'application/jsonl': { example: SENT } } },
+            },
+          },
+        },
+      }),
+    );
+    expect(stripUids(result.requests[0].request.headers)).toMatchObject([
+      { key: 'content-type', value: 'application/x-ndjson' },
+    ]);
+  });
+
+  it('mints a 3.2 response example as the text of its items', () => {
+    const result = parseOpenApi(
+      doc({
+        openapi: '3.2.0',
+        paths: {
+          '/orders/stream': {
+            get: {
+              responses: {
+                '200': {
+                  description: 'Each order',
+                  content: {
+                    'application/jsonl': {
+                      itemSchema: ITEM,
+                      examples: {
+                        sent: { dataValue: ORDERS, serializedValue: SENT },
+                        data: { dataValue: ORDERS },
+                        kept: { externalValue: 'orders.jsonl' },
+                      },
+                    },
+                  },
+                },
+                '206': { description: 'Some', content: { 'application/x-ndjson': { example: ORDERS } } },
+              },
+            },
+          },
+        },
+      }),
+      { responseExamples: true },
+    );
+    const examples = result.requests[0].examples ?? [];
+    expect(examples.map((e) => [e.name, e.response.body])).toEqual([
+      ['200 — Each order · sent', SENT],
+      ['200 — Each order · data', LINES],
+      ['206 — Some', LINES],
+    ]);
+  });
+
+  it('is no body a request has a counterpart for in the same text before 3.2', () => {
+    const result = parseOpenApi(
+      imports('3.1.0', 'application/jsonl', { itemSchema: ITEM, examples: { two: { value: SENT } } }),
+    );
+    expect(result.requests[0].request.body).toEqual({ type: 'none' });
+    expect(result.requests[0].request.headers).toEqual([]);
+    expect(result.report.drops.map((drop) => drop.reason)).toEqual([
+      'Request body media type "application/jsonl" has no counterpart — imported without a body; author it in the editor.',
+    ]);
+  });
+});
+
 // ── Document-level drops ───────────────────────────────────────────
 
 describe('document-level drops', () => {

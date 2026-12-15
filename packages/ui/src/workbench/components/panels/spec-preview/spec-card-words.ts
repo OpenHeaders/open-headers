@@ -2,8 +2,8 @@
  * The words a spec's card leaves to its view: a fixed heading, a fixed
  * sentence under one, the word for a keyword of the document a part's
  * own fact is written under, where a call carries a parameter, what
- * the key an entry is written under is, and the two ways a schema is
- * read.
+ * the key an entry is written under is, the two ways a schema is read,
+ * and that a type is each item's of a body that is a sequence.
  *
  * A fixed heading takes the request editor's own word for that part of
  * a request where it has one; a group's name the sidebar's.
@@ -25,6 +25,7 @@ const HEADING_KEYS: Record<SpecCardHeadingLabel, MessageKey> = {
   example: 'workbench.editors.spec.preview.heading.example',
   data: 'workbench.editors.spec.preview.heading.data',
   asSent: 'workbench.editors.spec.preview.heading.asSent',
+  eachItem: 'workbench.editors.spec.preview.heading.eachItem',
   responses: 'workbench.editors.spec.preview.heading.responses',
   reply: 'workbench.editors.spec.preview.heading.reply',
   operations: 'workbench.editors.spec.outline.groups.operations',
@@ -108,6 +109,11 @@ export function headingText(heading: SpecCardHeading, t: Translate): string {
   if (heading.kind === 'label') return t(HEADING_KEYS[heading.label]);
   if (heading.kind === 'group') return specOutlineGroupLabel(heading.outlineKey, t) ?? heading.text;
   return heading.text;
+}
+
+/** The type a section's schema is of, as a view sets it beside the heading: said to be each item's where it is. */
+export function typedText(typed: string, each: boolean, t: Translate): string {
+  return each ? t('workbench.editors.spec.preview.typedEach', { type: typed }) : typed;
 }
 
 export function noteText(note: SpecCardNote, t: Translate): string {

@@ -162,7 +162,7 @@ import SpecCardStrip from './SpecCardStrip';
 import type { DrawEntries, DrawList, DrawText, DrawWays, Reveal, SpecCardDraws } from './spec-card-draws';
 import { SpecCardReadingScope, useSpecCardReading } from './spec-card-reading';
 import { SPEC_SMALL, SPEC_TEXT } from './spec-card-sizes';
-import { headingText, keyLabelText, noteText, readingText } from './spec-card-words';
+import { headingText, keyLabelText, noteText, readingText, typedText } from './spec-card-words';
 import './spec-card.css';
 
 export { ActionMark, CHIP_STYLE, CODE_STYLE, MethodMark, PartLink, STRUCK, StandsFor } from './SpecCardRuns';
@@ -916,7 +916,7 @@ const Section: React.FC<SectionProps> = ({
           )}
           {section.typed !== undefined && (
             <span className="oh-spec-card-typed" data-testid="spec-card-typed">
-              {section.typed}
+              {typedText(section.typed, section.each === true, t)}
             </span>
           )}
           {section.chips.map((chip) => (

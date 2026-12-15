@@ -10,16 +10,25 @@
  * schema) plus a response block: status from the numeric key
  * (`default` / range keys like `2XX` carry as the status text with
  * status 0), a `Content-Type` header from the imported media type,
- * and any response headers that carry concrete example values. The
+ * and any response headers that carry concrete example values. A
+ * response that is a sequence of JSON texts, where the document's
+ * bodies can be one (`openapi-bodies`), mints the text of them. The
  * parser stays clock-free — OpenAPI carries no capture moment, so no
  * `capturedAt` is ever emitted.
  */
 
-import { type OpenApiBodyRule, openApiExampleValue } from '../../openapi-bodies';
+import {
+  type OpenApiBodyRule,
+  openApiExampleSaid,
+  openApiExampleValue,
+  openApiJsonSequence,
+  openApiJsonSequenceExample,
+  openApiJsonSequenceText,
+} from '../../openapi-bodies';
 import type { CapturedRequest } from '../../types/response-example';
 import { isRecord } from '../data-scan/json';
 import { type ImportReport, recordTransform } from '../report';
-import { pickMediaType } from './body';
+import { type MediaTypeChoice, pickMediaType } from './body';
 import type { RefResolver } from './ref';
 import type { OpenApiParsedExample } from './types';
 
@@ -77,11 +86,11 @@ export function buildResponseExamples(
 
     // Named examples each mint an entry; the singular `example` mints
     // one. A media type carrying neither is schema-only documentation.
-    const named = collectNamedExamples(choice.entry, resolver, rule);
+    const named = collectNamedExamples(choice, resolver, rule);
     if (named.length > 0) {
       for (const { name, value } of named) mint(`${baseName} · ${name}`, value);
     } else if (choice.entry.example !== undefined) {
-      mint(baseName, choice.entry.example);
+      mint(baseName, unnamedExample(choice, rule));
     } else {
       read.schemaOnly = true;
       continue;
@@ -104,21 +113,32 @@ export function buildResponseExamples(
  * The named examples that give a value, each with the one value it
  * gives by the document's rule (`openapi-bodies`): a response's body is
  * a text, so what an example says as sent is its value where it says no
- * data.
+ * data. A sequence of JSON texts takes what is said as sent first: its
+ * data is a list of its items, and its text is each written in turn.
  */
 function collectNamedExamples(
-  entry: Record<string, unknown>,
+  { mediaType, entry }: MediaTypeChoice,
   resolver: RefResolver,
   rule: OpenApiBodyRule,
 ): Array<{ name: string; value: unknown }> {
   if (!isRecord(entry.examples)) return [];
+  const sequence = openApiJsonSequence(rule, mediaType);
   const out: Array<{ name: string; value: unknown }> = [];
   for (const [name, candidate] of Object.entries(entry.examples)) {
     const resolved = resolver.resolve(candidate);
-    const value = resolved.ok ? openApiExampleValue(rule, resolved.value, true) : undefined;
+    if (!resolved.ok) continue;
+    const value = sequence
+      ? openApiJsonSequenceExample(mediaType, openApiExampleSaid(rule, resolved.value))
+      : openApiExampleValue(rule, resolved.value, true);
     if (value !== undefined) out.push({ name, value });
   }
   return out;
+}
+
+/** The one example a media type gives with no name: as it is, and for a sequence of JSON texts the text of it where it has one. */
+function unnamedExample({ mediaType, entry }: MediaTypeChoice, rule: OpenApiBodyRule): unknown {
+  if (!openApiJsonSequence(rule, mediaType)) return entry.example;
+  return openApiJsonSequenceText(mediaType, entry.example) ?? entry.example;
 }
 
 /**

@@ -350,6 +350,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.heading.example': 'Exemplu',
   'workbench.editors.spec.preview.heading.data': 'Date',
   'workbench.editors.spec.preview.heading.asSent': 'Așa cum se trimite',
+  'workbench.editors.spec.preview.heading.eachItem': 'Fiecare element',
+  'workbench.editors.spec.preview.typedEach': 'fiecare {type}',
   'workbench.editors.spec.preview.heading.reply': 'Răspuns',
   'workbench.editors.spec.preview.note.everyServer': 'Pe fiecare server al documentului.',
   'workbench.editors.spec.preview.note.everyMessage':
