@@ -9,7 +9,8 @@
  * URL path or as a topic) and an operation points at the last channel;
  * a blank line between two sections stays where it was; names mint a
  * number on repeat; every applied plan leaves the text with no problem;
- * a 2.x text takes nothing. A reusable part of each of the seventeen
+ * a 2.x text takes each part its own way (`asyncapi-older-form-writes`
+ * holds the whole of it). A reusable part of each of the seventeen
  * other kinds lands under its own section of `components`, a binding of
  * the protocol the last server speaks.
  */
@@ -172,10 +173,22 @@ describe('an Add on an AsyncAPI 3 text', () => {
     }
   });
 
-  it('a 2.x text, which writes its servers, channels and operations another way, takes nothing', () => {
+  it('a 2.x text, which writes its servers, channels and operations another way, takes each its own way', () => {
     const older = `asyncapi: '2.6.0'\ninfo:\n  title: Older\n  version: 1.0.0\nchannels:\n  notes/events:\n    subscribe:\n      message:\n        payload:\n          type: object\n`;
     expect(buildAsyncApiOutline(older)).not.toBeNull();
-    expect(TARGETS.map((target) => planSpecInsertion(older, target))).toEqual(TARGETS.map(() => null));
+    expect(TARGETS.map((target) => selected(older, target))).toEqual([
+      'newServer',
+      'new/channel',
+      'newOperation',
+      'NewSchema',
+      'NewMessage',
+    ]);
+    expect(planSpecInsertion(older, { kind: 'asyncServer' })?.text).toBe(
+      'servers:\n  newServer:\n    url: api.openheaders.com\n    protocol: ws\n    description: Server description\n',
+    );
+    expect(planSpecInsertion(older, { kind: 'asyncChannel' })?.text).toBe(
+      '  new/channel:\n    description: Channel description\n',
+    );
   });
 
   it('a text that does not parse, or a section written in flow style, takes nothing', () => {
@@ -269,10 +282,11 @@ describe('an Add of a reusable part of every other kind', () => {
     expect(bound(BARE)).toContain('      ws: {}\n');
   });
 
-  it('a 2.x text takes none of them', () => {
+  it('a 2.x text takes the kinds its version keeps a section for, and none of the others', () => {
     const older = `asyncapi: '2.6.0'\ninfo:\n  title: Older\n  version: 1.0.0\nchannels: {}\n`;
-    expect(ASYNCAPI_NAMED_COMPONENT_KINDS.map((section) => planSpecInsertion(older, component(section)))).toEqual(
-      ASYNCAPI_NAMED_COMPONENT_KINDS.map(() => null),
-    );
+    const since3: AsyncApiNamedComponentKind[] = ['operations', 'replies', 'replyAddresses', 'tags', 'externalDocs'];
+    expect(
+      ASYNCAPI_NAMED_COMPONENT_KINDS.filter((section) => planSpecInsertion(older, component(section)) !== null),
+    ).toEqual(ASYNCAPI_NAMED_COMPONENT_KINDS.filter((section) => !since3.includes(section)));
   });
 });

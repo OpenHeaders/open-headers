@@ -447,7 +447,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
 }) => {
   const { token } = theme.useToken();
   const t = useT();
-  const { source, page, chain, behind, takesParts } = visual;
+  const { source, page, chain, behind, takesParts, takesValues } = visual;
   const sizeVars = useSpecSizeVars();
   const containerRef = useRef<HTMLDivElement>(null);
   const headRef = useRef<HTMLDivElement>(null);
@@ -455,7 +455,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   const inView = useSpecSectionInView(containerRef, tabsRef, page);
   const drawValue = useMemo<DrawValue | undefined>(
     () =>
-      takesParts
+      takesValues
         ? (at, text, lead) => (
             <SpecVisualValue
               text={text}
@@ -465,11 +465,11 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
             />
           )
         : undefined,
-    [takesParts, source, onValue],
+    [takesValues, source, onValue],
   );
   const drawName = useMemo<DrawName | undefined>(
     () =>
-      takesParts
+      takesValues
         ? (at, name, show) => {
             const names = specValueName(source, at);
             if (names === null) return null;
@@ -487,11 +487,11 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
             );
           }
         : undefined,
-    [takesParts, source, onName],
+    [takesValues, source, onName],
   );
   const drawText = useMemo<DrawText | undefined>(
     () =>
-      takesParts
+      takesValues
         ? (at, text, drawn) => (
             <SpecVisualText
               name={at[at.length - 1]}
@@ -501,11 +501,11 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
             />
           )
         : undefined,
-    [takesParts, onValue],
+    [takesValues, onValue],
   );
   const drawMark = useMemo<DrawMark | undefined>(
     () =>
-      takesParts
+      takesValues
         ? (at, name, marked, word) => (
             <SpecVisualMark
               keyword={at[at.length - 1]}
@@ -515,11 +515,11 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
             />
           )
         : undefined,
-    [takesParts, onMember],
+    [takesValues, onMember],
   );
   const drawFlag = useMemo<DrawFlag | undefined>(
     () =>
-      takesParts
+      takesValues
         ? (at, said, word, plain) => (
             <SpecVisualMark
               keyword={at[at.length - 1]}
@@ -530,7 +530,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
             />
           )
         : undefined,
-    [takesParts, onEntry],
+    [takesValues, onEntry],
   );
   /** A value of the head's own line: a press where the text writes it and takes an edit, text otherwise. */
   const headValue = (at: readonly string[] | undefined, text: string) =>
@@ -546,7 +546,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   const namingKey = renaming !== null && renaming.chain === chain ? renaming.outlineKey : addedKey;
   const keepFocus = useCallback(() => containerRef.current?.focus({ preventScroll: true }), []);
   const drawEntries = useMemo<DrawEntries | undefined>(() => {
-    if (!takesParts) return undefined;
+    if (!takesValues) return undefined;
     /** The field a new entry's name is typed in, over the names known for it. */
     const nameField = (names: SpecValueName) => (give: SpecVisualGive) => (
       <SpecVisualKnown
@@ -637,10 +637,10 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
         );
       },
     };
-  }, [takesParts, source, onEntry, onItem, onListed, keepFocus, t]);
+  }, [takesValues, source, onEntry, onItem, onListed, keepFocus, t]);
   const drawData = useMemo<DrawData | undefined>(
     () =>
-      takesParts
+      takesValues
         ? (at, text, corner, syntax) => (
             <SpecVisualData
               text={text}
@@ -652,11 +652,11 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
             />
           )
         : undefined,
-    [takesParts, onData, onValue],
+    [takesValues, onData, onValue],
   );
   const drawShared = useMemo<DrawShared | undefined>(
     () =>
-      takesParts
+      takesValues
         ? (at) => {
             const shared = specValueShared(source, at);
             if (shared === null) return null;
@@ -672,7 +672,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
             );
           }
         : undefined,
-    [takesParts, source, onShared, keepFocus],
+    [takesValues, source, onShared, keepFocus],
   );
   /** The members of the list of plain values written at a place, as chips; `code` where they are written in its letters. */
   const drawMembers = useCallback(
@@ -697,7 +697,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   );
   const drawList = useMemo<DrawList | undefined>(
     () =>
-      takesParts
+      takesValues
         ? (at, code) => {
             const list = specValueList(source, at);
             if (list !== null) {
@@ -715,11 +715,11 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
             return drawMembers(at, code === true);
           }
         : undefined,
-    [takesParts, source, onReveal, onListed, keepFocus, drawMembers],
+    [takesValues, source, onReveal, onListed, keepFocus, drawMembers],
   );
   const drawWays = useMemo<DrawWays | undefined>(
     () =>
-      takesParts
+      takesValues
         ? {
             whose: (at, whose) => (
               <SpecVisualWays whose={whose} onWhose={(next) => onWays({ path: at, whose: next })} />
@@ -755,7 +755,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
             scopes: (at) => drawMembers(at, true),
           }
         : undefined,
-    [takesParts, source, onWays, onScheme, keepFocus, drawMembers, t],
+    [takesValues, source, onWays, onScheme, keepFocus, drawMembers, t],
   );
   const handleName = useCallback(
     (outlineKey: string, name: string | null) => {
@@ -1017,7 +1017,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
           }
           onReveal={onReveal}
           onName={handleName}
-          onRename={takesParts && item.renames === true ? handleRenaming : null}
+          onRename={takesValues && item.renames === true ? handleRenaming : null}
           onShowCode={onShowCode}
           onRemove={takesParts ? handleRemove : null}
           onField={takesParts ? handleField : null}
@@ -1196,7 +1196,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
                       source={source}
                       onReveal={onReveal}
                       onName={handleName}
-                      onRename={takesParts ? handleRenaming : null}
+                      onRename={takesValues ? handleRenaming : null}
                       onShowCode={onShowCode}
                       onRemove={takesParts ? handleRemove : null}
                     >

@@ -14,6 +14,7 @@ export {
   asyncApiChannelOperation,
   asyncApiChannelOperationKeys,
   asyncApiChannelOperationName,
+  asyncApiChannelOperationRoom,
   asyncApiChannelOperations,
   asyncApiOperationMessageName,
   asyncApiOperationMessageSteps,

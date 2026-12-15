@@ -55,6 +55,7 @@ import {
   OPENAPI_31_SCAFFOLD,
   PROTO3_SCAFFOLD,
 } from '@openheaders/ui/workbench/components/specs/spec-scaffold';
+import { ASYNCAPI_26_WEBSOCKET_SCAFFOLD } from '@openheaders/ui/workbench/components/specs/spec-scaffold-asyncapi-26';
 import type { SpecTextSyntax } from '@openheaders/ui/workbench/components/specs/spec-text-syntax';
 import * as specValidation from '@openheaders/ui/workbench/components/specs/spec-validation';
 import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
@@ -528,9 +529,9 @@ components:
 
     const offers = (content: string) =>
       nodesOf([asyncapi(content)], { expanded }).nodes.some((node) => node.canAddChild);
-    // Written in JSON, or in the 2.x form of servers, channels and operations: no part is offered.
+    // Written in JSON: no part is offered. A 2.x text is offered its own.
     expect(offers('{"asyncapi":"3.0.0","info":{"title":"T","version":"1"},"channels":{}}')).toBe(false);
-    expect(offers(ASYNCAPI_30_WEBSOCKET_SCAFFOLD.replace('asyncapi: 3.0.0', 'asyncapi: 2.6.0'))).toBe(false);
+    expect(offers(ASYNCAPI_26_WEBSOCKET_SCAFFOLD)).toBe(true);
   });
 
   it('an AsyncAPI document’s Components lists a group for each other kind of reusable part it holds, and none for a kind it lacks', () => {

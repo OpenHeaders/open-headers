@@ -1,9 +1,16 @@
 /**
- * AsyncAPI's fields — what each kind of part an AsyncAPI 3 document
- * holds can say of itself, by the keyword the document writes it under,
- * and the text a field is first written with. Which part of a text
- * takes a field is `asyncapi-insert`'s; where the text lands is
- * `yaml-insert`'s.
+ * AsyncAPI's fields — what each kind of part an AsyncAPI document holds
+ * can say of itself, by the keyword a text of its version writes it
+ * under (`asyncapi-rule`), and the text a field is first written with.
+ * Which part of a text takes a field is `asyncapi-insert`'s; where the
+ * text lands is `yaml-insert`'s.
+ *
+ * A text whose channels write their operations themselves says its
+ * parts by other keywords: a server one URL, a channel the operations
+ * it writes — each under the word for its direction, and one of the
+ * channel's own fields while it has room for it — an operation the id
+ * it goes by and its own message, a parameter its schema. A keyword a
+ * later version of that form brought is listed from that version on.
  *
  * A field's first text is the least it must say for the reader and the
  * built-in rules to find nothing wrong in it, worded as the scaffolded
@@ -14,15 +21,17 @@
  * operation's direction, a security scheme's type, and where a key a
  * scheme asks for is carried. A set the format leaves open — a server's
  * protocol, a content type — is none here: any text is one of it, and
- * its known members are `asyncapi-open-sets`'.
+ * its known members are `asyncapi-open-sets`'. The sets are a page's
+ * to pick from in a text it writes values into.
  *
  * A field that names one other part of the text — the channel an
  * operation or a reply is on — is first written naming the document's
  * last channel, as a new operation's is; which other it can name is
  * `asyncapi-relations`'. A field that lists other parts — the servers a
  * channel is on, the messages and traits an operation lists, a reply's
- * messages — is not listed: which parts it names is a pick, and a text
- * written for it would pick for the person. An example is of its
+ * messages, the security schemes a part of a text that names them by
+ * name asks for — is not listed: which parts it names is a pick, and a
+ * text written for it would pick for the person. An example is of its
  * message's payload; a binding's fields are its protocol's.
  *
  * A schema says what its type takes (`schema-keywords`), and
@@ -34,28 +43,45 @@
  *
  * A field is listed only where the text takes one: under a mapping in
  * block style (`yaml-mapping`). What is written in flow style, and a
- * text in JSON, would have to be written anew. A text a page writes
- * nothing into (`asyncapi-rule`) lists none: its parts say what they
- * do by other keywords.
+ * text in JSON, would have to be written anew.
  */
 
-import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
+import {
+  ASYNCAPI_NEWEST_RULE,
+  ASYNCAPI_OPERATION_ID,
+  ASYNCAPI_OPERATION_MESSAGE,
+  type AsyncApiChannelOperationKey,
+  type AsyncApiOperationAction,
+  type AsyncApiRule,
+  asyncApiChannelOperation,
+  asyncApiRule,
+} from '@openheaders/core/asyncapi';
+import { numberedSpecVersion, type SpecVersion, specVersionAtLeast } from '@openheaders/core/spec-version';
 import type { YAMLMap } from 'yaml';
 import { isMap, isScalar } from 'yaml';
 import { ASYNCAPI_COMPONENT_KINDS, type AsyncApiComponentKind } from './asyncapi-part-keys';
 import type { AsyncApiReading } from './asyncapi-reading';
 import { asyncApiPageWrites } from './asyncapi-rule';
 import { type AsyncApiSchemaFormatAt, asyncApiSchemaAt, asyncApiSchemaFormatRead } from './asyncapi-schemas';
-import { lastChannelRef, newBindingKey, newChannelAddress, newServerProtocol, scalarString } from './asyncapi-snippets';
+import {
+  asyncApiChannelOperationSnippet,
+  lastChannelRef,
+  newBindingKey,
+  newChannelAddress,
+  newOperationId,
+  newServerProtocol,
+  scalarString,
+} from './asyncapi-snippets';
 import { type SchemaKeyword, type SchemaSaid, schemaKeywords } from './schema-keywords';
 import { isRecord, own, refOf, text, valueAt } from './spec-doc-values';
 import type { SpecPartField, SpecSnippet } from './spec-insertion';
 import { findPair, mapAt, yamlScalar } from './yaml-insert';
 import { yamlMappingAt } from './yaml-mapping';
 
-/** Where a field is written: the document, and the name its part goes by. */
+/** Where a field is written: the document, how it writes its parts, and the name its part goes by. */
 interface Place {
   root: YAMLMap;
+  rule: AsyncApiRule;
   name: string;
 }
 
@@ -64,6 +90,8 @@ interface Field {
   text: (place: Place) => SpecSnippet;
   /** The values the format takes under the keyword, where it takes no other. */
   oneOf?: readonly string[];
+  /** The version that brought the keyword, where a text's form is older than it: its two numbers. */
+  since?: readonly [number, number];
 }
 
 type Said = string | ((place: Place) => string);
@@ -92,6 +120,9 @@ function under(keyword: string, token: Said, body: (token: string) => string[]):
     },
   };
 }
+
+/** A field a version of the text's form brought: listed in a text of that version and of a later one. */
+const since = (major: number, minor: number, field: Field): Field => ({ ...field, since: [major, minor] });
 
 const DOCS_URL = 'https://openheaders.com/docs';
 
@@ -183,7 +214,7 @@ const FIELDS: Readonly<Record<AsyncApiComponentKind, readonly Field[]>> = {
     BINDINGS,
   ],
   channels: [
-    plain('address', ({ root }) => newChannelAddress(root)),
+    plain('address', ({ root, rule }) => newChannelAddress(root, rule)),
     under('messages', 'newMessage', (name) => [`${name}:`, '  payload:', '    type: object']),
     title('Channel'),
     summary('Channel'),
@@ -218,6 +249,82 @@ const FIELDS: Readonly<Record<AsyncApiComponentKind, readonly Field[]>> = {
   messageBindings: [],
 };
 
+/** An operation a channel writes itself: the channel's own field, under the word for its direction. */
+const channelOperation = (key: AsyncApiChannelOperationKey): Field => ({
+  keyword: key,
+  text: ({ root, rule }) => asyncApiChannelOperationSnippet(root, rule, key),
+});
+
+/** What an operation a channel writes and a trait of one both say. */
+const writtenOperationFields = (part: string): Field[] => [
+  plain(ASYNCAPI_OPERATION_ID, ({ root, rule }) => newOperationId(root, rule)),
+  summary(part),
+  description(part),
+  TAGS,
+  EXTERNAL_DOCS,
+  BINDINGS,
+];
+
+/** What a message of such a text and a trait of one both say; a payload is the message's alone. */
+const writtenMessageFields = (part: string, payload: Field[]): Field[] => [
+  since(
+    2,
+    4,
+    plain('messageId', ({ name }) => yamlScalar(name)),
+  ),
+  ...messageFields(part, payload),
+];
+
+const NONE: readonly Field[] = [];
+
+/**
+ * What a part of each kind can say in a text whose channels write their
+ * operations themselves, in the order its object lists them; none for a
+ * kind such a text keeps no part of.
+ */
+const WRITTEN_IN_CHANNELS: Readonly<Record<AsyncApiComponentKind, readonly Field[]>> = {
+  servers: [
+    plain('url', 'api.openheaders.com'),
+    plain('protocol', ({ root }) => newServerProtocol(root)),
+    plain('protocolVersion', "'1.0'"),
+    description('Server'),
+    under('variables', 'newVariable', (name) => [`${name}:`, '  default: value']),
+    since(2, 5, TAGS),
+    BINDINGS,
+  ],
+  channels: [
+    description('Channel'),
+    channelOperation('subscribe'),
+    channelOperation('publish'),
+    under('parameters', 'newParameter', (name) => [`${name}:`, '  description: Parameter description']),
+    BINDINGS,
+  ],
+  operations: [
+    ...writtenOperationFields('Operation'),
+    under(ASYNCAPI_OPERATION_MESSAGE, 'object', (type) => ['payload:', `  type: ${type}`]),
+  ],
+  messages: writtenMessageFields('Message', [PAYLOAD]),
+  schemas: NONE,
+  securitySchemes: [plain('type', 'userPassword', SCHEME_TYPES), description('Security scheme')],
+  serverVariables: [ENUM, DEFAULT, description('Server variable'), EXAMPLES],
+  replies: NONE,
+  replyAddresses: NONE,
+  parameters: [
+    description('Parameter'),
+    under('schema', 'string', (type) => [`type: ${type}`]),
+    plain('location', '$message.payload#/id'),
+  ],
+  correlationIds: [description('Correlation ID'), plain('location', '$message.header#/correlationId')],
+  operationTraits: writtenOperationFields('Operation trait'),
+  messageTraits: writtenMessageFields('Message trait', []),
+  tags: NONE,
+  externalDocs: NONE,
+  serverBindings: NONE,
+  channelBindings: NONE,
+  operationBindings: NONE,
+  messageBindings: NONE,
+};
+
 /** What a security scheme can say beside its type and description, by the type it says it is. */
 const SCHEME_FIELDS: Readonly<Record<string, readonly Field[]>> = {
   apiKey: [plain('in', 'user', ['user', 'password'])],
@@ -235,15 +342,57 @@ const SCHEME_FIELDS: Readonly<Record<string, readonly Field[]>> = {
   openIdConnect: [plain('openIdConnectUrl', 'https://openheaders.com/.well-known/openid-configuration'), SCOPES],
 };
 
-/** The kind of the part written at a place: an entry of a top section, or of a section of `components`. */
-function kindAt(path: readonly string[]): AsyncApiComponentKind | null {
+/** The same of a scheme of a text that names its schemes by name: a flow says its scopes, a scheme lists none. */
+const SCHEME_FIELDS_BY_NAME: Readonly<Record<string, readonly Field[]>> = {
+  apiKey: SCHEME_FIELDS.apiKey,
+  httpApiKey: SCHEME_FIELDS.httpApiKey,
+  http: SCHEME_FIELDS.http,
+  oauth2: [
+    under('flows', 'clientCredentials', (flow) => [
+      `${flow}:`,
+      '  tokenUrl: https://openheaders.com/oauth/token',
+      '  scopes:',
+      '    read: Read access',
+    ]),
+  ],
+  openIdConnect: [plain('openIdConnectUrl', 'https://openheaders.com/.well-known/openid-configuration')],
+};
+
+/** How a text says its parts: the version it declares, and the rule that version writes them by. */
+interface Form {
+  declared: SpecVersion | null;
+  rule: AsyncApiRule;
+}
+
+function formOf(declaration: string | null): Form {
+  const declared = declaration === null ? null : numberedSpecVersion(declaration);
+  return { declared, rule: asyncApiRule(declared) };
+}
+
+/**
+ * The kind of the part written at a place: an entry of a top section,
+ * or of a section of `components` — and an operation a channel writes
+ * itself, under the word for its direction.
+ */
+function kindAt(path: readonly string[], rule: AsyncApiRule): AsyncApiComponentKind | null {
+  if (path.length === 3 && path[0] === 'channels' && asyncApiChannelOperation(rule, path[2]) !== null) {
+    return 'operations';
+  }
   const section = path[0] === 'components' && path.length === 3 ? path[1] : path.length === 2 ? path[0] : undefined;
   return ASYNCAPI_COMPONENT_KINDS.find((kind) => kind === section) ?? null;
 }
 
-function fieldsOf(kind: AsyncApiComponentKind, type: string | undefined): readonly Field[] {
-  if (kind !== 'securitySchemes' || type === undefined || !Object.hasOwn(SCHEME_FIELDS, type)) return FIELDS[kind];
-  return [...FIELDS[kind], ...SCHEME_FIELDS[type]];
+function fieldsOf(kind: AsyncApiComponentKind, type: string | undefined, { declared, rule }: Form): readonly Field[] {
+  const newest = rule === ASYNCAPI_NEWEST_RULE;
+  const listed = (newest ? FIELDS : WRITTEN_IN_CHANNELS)[kind];
+  const ofType = newest ? SCHEME_FIELDS : SCHEME_FIELDS_BY_NAME;
+  const fields =
+    kind === 'securitySchemes' && type !== undefined && Object.hasOwn(ofType, type)
+      ? [...listed, ...ofType[type]]
+      : listed;
+  return fields.filter(
+    (field) => field.since === undefined || (declared !== null && specVersionAtLeast(declared, ...field.since)),
+  );
 }
 
 /** What the value written at a place says that its fields go by, and how a schema format is read of its text. */
@@ -258,10 +407,15 @@ const schemaField = ({ keyword, snippet }: SchemaKeyword): Field => ({ keyword, 
  * own dialect what its type takes, wherever it is written; a part of
  * any other kind what its kind does.
  */
-function fieldsAt(path: readonly string[], said: Written): readonly Field[] {
+function fieldsAt(path: readonly string[], said: Written, form: Form): readonly Field[] {
   if (asyncApiSchemaAt(said.formatAt, path)) return schemaKeywords(said).map(schemaField);
-  const kind = kindAt(path);
-  return kind === null ? [] : fieldsOf(kind, said.type);
+  const kind = kindAt(path, form.rule);
+  return kind === null ? [] : fieldsOf(kind, said.type, form);
+}
+
+/** How the document a reader read says its parts. */
+function formRead(reading: AsyncApiReading): Form {
+  return formOf(text(own(reading.root, 'asyncapi')) ?? null);
 }
 
 /**
@@ -272,11 +426,10 @@ function fieldsAt(path: readonly string[], said: Written): readonly Field[] {
  */
 export function asyncApiLackedFields(reading: AsyncApiReading, at: readonly string[]): SpecPartField[] {
   const written = valueAt(reading.root, at);
-  if (!asyncApiPageWrites(reading.rule)) return [];
   if (!isRecord(written) || refOf(written) !== undefined || !reading.takesFieldsAt(at)) return [];
   const says = (keyword: string) => Object.hasOwn(written, keyword);
   const said: Written = { type: text(own(written, 'type')), says, formatAt: asyncApiSchemaFormatRead(reading) };
-  return fieldsAt(at, said)
+  return fieldsAt(at, said, formRead(reading))
     .filter((field) => !says(field.keyword))
     .map((field) => ({ path: at, keyword: field.keyword }));
 }
@@ -284,14 +437,16 @@ export function asyncApiLackedFields(reading: AsyncApiReading, at: readonly stri
 /**
  * The values the format takes at a place, where the place is a field of
  * a part that takes one of a set and no other; null for any other
- * place.
+ * place, and in a text a page writes no value into.
  */
 export function asyncApiFieldValues(reading: AsyncApiReading, at: readonly string[]): readonly string[] | null {
   const path = at.slice(0, -1);
-  const kind = kindAt(path);
+  const kind = kindAt(path, reading.rule);
   const written = valueAt(reading.root, path);
   if (kind === null || !isRecord(written) || !asyncApiPageWrites(reading.rule)) return null;
-  const field = fieldsOf(kind, text(own(written, 'type'))).find((known) => known.keyword === at[at.length - 1]);
+  const field = fieldsOf(kind, text(own(written, 'type')), formRead(reading)).find(
+    (known) => known.keyword === at[at.length - 1],
+  );
   return field?.oneOf ?? null;
 }
 
@@ -324,7 +479,8 @@ function schemaSnippet(root: YAMLMap, path: readonly string[], keyword: string):
  */
 export function asyncApiFieldSnippet(root: YAMLMap, { path, keyword }: SpecPartField): SpecSnippet | null {
   if (asyncApiSchemaAt(formatWritten(root), path)) return schemaSnippet(root, path, keyword);
-  const kind = kindAt(path);
+  const form = formOf(scalarString(root, 'asyncapi'));
+  const kind = kindAt(path, form.rule);
   const name = path[path.length - 1];
   const section = kind === null ? null : mapAt(root, path.slice(0, -1));
   const pair = section === null ? null : findPair(section, name);
@@ -332,6 +488,6 @@ export function asyncApiFieldSnippet(root: YAMLMap, { path, keyword }: SpecPartF
   const part = isMap(pair.value) ? pair.value : null;
   if (part !== null && (findPair(part, '$ref') !== null || findPair(part, keyword) !== null)) return null;
   const type = part === null ? undefined : (scalarString(part, 'type') ?? undefined);
-  const field = fieldsOf(kind, type).find((known) => known.keyword === keyword);
-  return field === undefined ? null : field.text({ root, name });
+  const field = fieldsOf(kind, type, form).find((known) => known.keyword === keyword);
+  return field === undefined ? null : field.text({ root, rule: form.rule, name });
 }

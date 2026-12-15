@@ -4,7 +4,8 @@
  *
  * `planSpecRename` answers which stretches of the text another name for
  * a part is written over — its key, and every reference that goes
- * through the part — and where the caret stands before and after;
+ * through the part, or the name the part says where it goes by one
+ * (`asyncapi-insert`) — and where the caret stands before and after;
  * `planSpecRemoval` which lines go for a part to be gone, and where the
  * caret stands after. A part is named by where its outline row says it
  * starts, in the same text; how a name is written, what refers to an
@@ -95,7 +96,7 @@ import { readDeclaredSpecVersion } from '@openheaders/core/spec-version';
 import type { SpecFormat } from '@openheaders/core/types';
 import type { Document, YAMLMap } from 'yaml';
 import { isMap } from 'yaml';
-import { asyncApiFieldPlan, asyncApiListedIndex, asyncApiListedPlan } from './asyncapi-insert';
+import { asyncApiFieldPlan, asyncApiListedIndex, asyncApiListedPlan, asyncApiSaidNameAt } from './asyncapi-insert';
 import { openApiBodyRuleOf } from './openapi-bodies';
 import {
   OPENAPI_EXAMPLE,
@@ -212,7 +213,9 @@ export type SpecEntryPlan =
 
 /**
  * Another name for the part that starts at `offset` of `content`: its
- * key, and every reference of the text that goes through the part.
+ * key, and every reference of the text that goes through the part. A
+ * part that goes by a name it says has that value written over, and
+ * its key left as it is.
  */
 export function planSpecRename(
   content: string,
@@ -223,7 +226,13 @@ export function planSpecRename(
 ): SpecRenaming | null {
   if (!specFormatHasTextSyntax(format) || syntax !== 'yaml') return null;
   const root = parseYamlRoot(content);
-  const plan = root === null ? null : planYamlRename(root, offset, name);
+  if (root === null) return null;
+  const said = format === 'asyncapi' ? asyncApiSaidNameAt(root, offset) : null;
+  if (said !== null) {
+    const over = planYamlValue(root, content, said, name);
+    return over === null ? null : { stretches: [over], caret: { from: over.offset, to: over.offset } };
+  }
+  const plan = planYamlRename(root, offset, name);
   return plan === null ? null : renaming(plan);
 }
 

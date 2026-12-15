@@ -17,13 +17,20 @@
  * part has no place.
  *
  * A group takes a new part, the one its section's Add writes
- * (`asyncapi-insert`), in a text a page writes into
- * (`asyncapi-rule`); a 2.x document's takes none — the parts an Add
- * writes are the newest form's.
+ * (`asyncapi-insert`), the way the text's version writes it
+ * (`asyncapi-rule`): a group of a kind of reusable part the version
+ * keeps no section for takes none, and in a text whose channels write
+ * their operations themselves Operations takes one while a channel has
+ * room for it.
  */
 
 import { type AsyncApiCensus, parseAsyncApi } from '@openheaders/core/asyncapi';
-import { type AsyncApiTopSection, asyncApiComponentInsert, asyncApiSectionInsert } from './asyncapi-insert';
+import {
+  type AsyncApiTopSection,
+  asyncApiComponentInsert,
+  asyncApiSectionInsert,
+  asyncApiTakesOperation,
+} from './asyncapi-insert';
 import {
   type AsyncApiComponentKind,
   asyncApiChannelKey,
@@ -33,7 +40,7 @@ import {
   asyncApiOperationKey,
   asyncApiServerKey,
 } from './asyncapi-part-keys';
-import { asyncApiPageWrites, asyncApiRuleSaid } from './asyncapi-rule';
+import { asyncApiRuleSaid } from './asyncapi-rule';
 import type { SpecOutlineNode } from './spec-outline';
 import type { SpecInsertTarget } from './spec-outline-insert';
 
@@ -43,7 +50,7 @@ function endOf(end: number | null): { end?: number } {
 
 /** Census → outline groups, in document-anatomy order. */
 export function asyncApiOutlineGroups(census: AsyncApiCensus): SpecOutlineNode[] {
-  const takesParts = asyncApiPageWrites(asyncApiRuleSaid(census.version));
+  const rule = asyncApiRuleSaid(census.version);
   const group = (
     key: string,
     label: string,
@@ -55,7 +62,7 @@ export function asyncApiOutlineGroups(census: AsyncApiCensus): SpecOutlineNode[]
     label,
     kind: 'group',
     offset,
-    ...(takesParts && insert !== undefined ? { insert } : {}),
+    ...(insert !== undefined ? { insert } : {}),
     children,
   });
   const placeOf = (section: string, parts: readonly { offset: number }[]): number | null =>
@@ -128,7 +135,9 @@ export function asyncApiOutlineGroups(census: AsyncApiCensus): SpecOutlineNode[]
       kind,
       placeOf(`components.${kind}`, parts),
       children,
-      asyncApiComponentInsert(kind),
+      kind === 'schemas' || kind === 'messages' || rule.namedKinds.includes(kind)
+        ? asyncApiComponentInsert(kind)
+        : undefined,
     );
   const kinds = [
     kindGroup('schemas', census.componentSchemas, schemas),
@@ -151,8 +160,20 @@ export function asyncApiOutlineGroups(census: AsyncApiCensus): SpecOutlineNode[]
     ),
   ];
   const held = kinds.flatMap((kind) => (kind.offset === null ? [] : [{ offset: kind.offset }]));
+  const takesOperation = asyncApiTakesOperation(
+    rule,
+    census.channels.map(
+      (channel) => census.operations.filter((operation) => operation.channelName === channel.name).length,
+    ),
+  );
   const topGroup = (section: AsyncApiTopSection, parts: readonly { offset: number }[], children: SpecOutlineNode[]) =>
-    group(section, section, placeOf(section, parts), children, asyncApiSectionInsert(section));
+    group(
+      section,
+      section,
+      placeOf(section, parts),
+      children,
+      section !== 'operations' || takesOperation ? asyncApiSectionInsert(section) : undefined,
+    );
   return [
     topGroup('servers', census.servers, servers),
     topGroup('channels', census.channels, channels),

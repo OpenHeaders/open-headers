@@ -5432,7 +5432,7 @@ const NOTE_TOPICS_2_6 = [
   '',
 ].join('\n');
 
-test('T33 — Visual reads an AsyncAPI 2.x text as a page: the sections a 3.x text has, a channel named by the address it is written under, an operation’s mark the word the text writes, its channel a name that leads there, its own message; a scheme says what names it by name; and the page writes nothing into the text', async () => {
+test('T33 — Visual reads an AsyncAPI 2.x text as a page: the sections a 3.x text has, a channel named by the address it is written under, an operation’s mark the word the text writes, its channel a name that leads there, its own message; a scheme says what names it by name; and the page writes no value of the text in place', async () => {
   const NAME = 'Note Topics Older';
   await createSpec(/AsyncAPI 3\.0/, NAME);
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -5491,10 +5491,7 @@ test('T33 — Visual reads an AsyncAPI 2.x text as a page: the sections a 3.x te
   await expect(body.getByTestId('spec-visual-list')).toHaveCount(0);
   await expect(sends.getByTestId('spec-visual-row-code')).toHaveCount(1);
   await expect(sends.getByTestId('spec-visual-row-rename')).toHaveCount(0);
-  await expect(sends.getByTestId('spec-visual-row-delete')).toHaveCount(0);
   await expect(visual.getByTestId('spec-visual-value')).toHaveCount(0);
-  await expect(visual.getByTestId('spec-visual-add')).toHaveCount(0);
-  await expect(visual.getByTestId('spec-visual-more')).toHaveCount(0);
 
   // The name leads to the channel's own row.
   await body.locator('[data-field="channel"]').getByTestId('spec-card-go').click();
@@ -5544,4 +5541,88 @@ test('T34 — the create menu lists each spec type’s versions, the newest firs
     await expect(rowOf(name).getByTestId('spec-format-tag')).toHaveText(mark);
     await expect(feeds).toHaveText(kind);
   }
+});
+
+// ── T35: the page of an AsyncAPI 2.x text takes a part, a field and a Delete ──
+
+test('T35 — Visual gives an AsyncAPI 2.x text its parts its own way: each head says its Add; Add operation writes one into the last channel with room for it, under the word that channel lacks, its row open with its name a field, and the name typed is the id the text says; a channel lists the operation it has room for among what it can also say, and a press writes it there; with every channel full Operations has no Add; an operation is taken out at its own row', async () => {
+  const NAME = 'Note Topics Adds';
+  await createSpec(/AsyncAPI 2\.6\s*MQTT/, NAME);
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const visualRow = (outlineKey: string) =>
+    visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
+  const headAdd = (outlineKey: string) =>
+    visual.locator(`[data-part-key="${outlineKey}"]:not([data-testid]) [data-testid="spec-visual-add"]`);
+  const nameField = visual.getByTestId('spec-visual-row-name-input');
+  const stripSection = (outlineKey: string) =>
+    visual.locator(`[data-testid="spec-visual-strip-section"][data-section="${outlineKey}"]`);
+  const mark = (outlineKey: string) => visualRow(outlineKey).getByTestId('spec-visual-row-action');
+
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await expect(visual.getByTestId('spec-visual-add')).toHaveText([
+    'Add server',
+    'Add channel',
+    'Add operation',
+    'Add schema',
+    'Add message',
+  ]);
+  await expect(stripSection('operations')).toHaveText('Operations3');
+
+  // The starter's last channel, notes/presence, writes `publish`: the operation is its `subscribe`.
+  await headAdd('operations').click();
+  const written = visualRow('asyncOperation:newOperation');
+  await expect(written).toHaveAttribute('data-open', 'true');
+  await expect(written).toHaveAttribute('data-fresh', 'true');
+  await expect(nameField).toHaveValue('newOperation');
+  await expect(nameField).toBeFocused();
+  await expect(mark('asyncOperation:newOperation')).toHaveText('subscribe');
+  await expect(written.getByTestId('spec-visual-row-place')).toHaveText('notes/presence');
+  await expect(stripSection('operations')).toHaveText('Operations4');
+
+  // The name typed is the id the operation says; its word stays.
+  await page.keyboard.insertText('onPresence');
+  await page.keyboard.press('Enter');
+  await expect(visualRow('asyncOperation:onPresence')).toHaveAttribute('data-open', 'true');
+  await expect(visualRow('asyncOperation:newOperation')).toHaveCount(0);
+  await expect(mark('asyncOperation:onPresence')).toHaveText('subscribe');
+  await expect(nameField).toHaveCount(0);
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // A channel lists the operation it has room for among what it can also say.
+  const commands = visualRow('channel:notes/commands');
+  await openRow(commands);
+  await commands.getByTestId('spec-visual-fields-press').click();
+  await expect(commands.getByTestId('spec-visual-field-add')).toHaveText(['subscribe', 'parameters', 'bindings']);
+  await commands.locator('[data-testid="spec-visual-field-add"][data-field="subscribe"]').click();
+  await expect(stripSection('operations')).toHaveText('Operations5');
+  await expect(mark('asyncOperation:newOperation')).toHaveText('subscribe');
+  await expect(visualRow('asyncOperation:newOperation').getByTestId('spec-visual-row-place')).toHaveText(
+    'notes/commands',
+  );
+  await expect(commands.locator('[data-testid="spec-visual-field-add"][data-field="subscribe"]')).toHaveCount(0);
+
+  // One channel is left with room: the Add fills it, and Operations then says none.
+  await headAdd('operations').click();
+  await expect(visualRow('asyncOperation:newOperation2')).toHaveAttribute('data-open', 'true');
+  await expect(mark('asyncOperation:newOperation2')).toHaveText('publish');
+  await expect(visualRow('asyncOperation:newOperation2').getByTestId('spec-visual-row-place')).toHaveText(
+    'notes/events',
+  );
+  await page.keyboard.press('Enter');
+  await expect(stripSection('operations')).toHaveText('Operations6');
+  await expect(headAdd('operations')).toHaveCount(0);
+  await expect(headAdd('channels')).toHaveCount(1);
+
+  // An operation is taken out at its own row, and its channel has room again.
+  await visualRow('asyncOperation:newOperation2').getByTestId('spec-visual-row-delete').click();
+  await expect(visualRow('asyncOperation:newOperation2')).toHaveCount(0);
+  await expect(stripSection('operations')).toHaveText('Operations5');
+  await expect(headAdd('operations')).toHaveCount(1);
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The text says what the page wrote, the 2.x way.
+  await page.getByTestId('spec-face-code').filter({ visible: true }).click();
+  await expect(page.getByTestId('spec-toolbar').filter({ visible: true }).getByTestId('spec-format')).toHaveText(
+    'AsyncAPI 2.6',
+  );
 });

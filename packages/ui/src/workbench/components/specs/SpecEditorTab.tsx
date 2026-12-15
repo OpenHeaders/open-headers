@@ -396,8 +396,8 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   // A change of the whole text asked from outside it — an Add, a field
   // written, a part taken out, a step of undo — whose text has not been
   // read yet: the outline's places are those of the text before, where
-  // the caret would stand in another part. `add` is where the Add of a
-  // part left the caret.
+  // the caret would stand in another part. `add` is where the part an
+  // Add wrote starts: where it left the caret, or where the plan says.
   const awaitedReadRef = useRef<{ add: number | null } | null>(null);
   // Where the caret stood around each such change, for a step of undo
   // or redo asked from the page to put back.
@@ -409,7 +409,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
       const model = editor?.getModel();
       if (!editor || !monacoApi || !model) return;
       const position = model.getPositionAt(plan.offset);
-      awaitedReadRef.current = { add: part ? plan.selectionStart : null };
+      awaitedReadRef.current = { add: part ? (plan.part ?? plan.selectionStart) : null };
       readNext();
       keepCaret(editor);
       editor.pushUndoStop();

@@ -28,10 +28,13 @@ export interface SpecVisual {
   /** The tab's text no longer parses: the page is of the last text that did. */
   behind: boolean;
   /**
-   * The text takes a new part: it parses as it stands, is written in a
-   * syntax the parts come in, and is one its page writes into.
+   * The text takes a new part, a field more and a part taken out: it
+   * has a page, parses as it stands, and is written in a syntax the
+   * parts come in.
    */
   takesParts: boolean;
+  /** The text takes a value written in place too: it takes parts, and is one its page writes values into. */
+  takesValues: boolean;
 }
 
 const NO_CHAIN: readonly string[] = [];
@@ -50,11 +53,12 @@ export function useSpecVisual(specUid: string, shown: boolean): SpecVisual | nul
   const takesParts =
     outline !== undefined &&
     source !== null &&
+    source.document !== null &&
     !behind &&
-    specAcceptsInserts(outline.format, outline.syntax) &&
-    specPageWrites(source);
+    specAcceptsInserts(outline.format, outline.syntax);
+  const takesValues = takesParts && source !== null && specPageWrites(source);
   return useMemo(
-    () => (source === null ? null : { source, page, chain: chain ?? NO_CHAIN, behind, takesParts }),
-    [source, page, chain, behind, takesParts],
+    () => (source === null ? null : { source, page, chain: chain ?? NO_CHAIN, behind, takesParts, takesValues }),
+    [source, page, chain, behind, takesParts, takesValues],
   );
 }

@@ -149,7 +149,7 @@ components:
     expect(operations.offset).toBe(operations.children[0].offset);
   });
 
-  it('a group of an AsyncAPI 3 document says what it takes, Components nothing; a 2.x document’s take nothing', () => {
+  it('a group of an AsyncAPI 3 document says what it takes, Components nothing; a 2.x document’s Operations takes one while a channel has room for it', () => {
     const takes = (content: string) => {
       const groups = buildAsyncApiOutline(content) ?? [];
       return [...groups, ...groups[3].children].map((group) => [group.key, group.insert?.kind]);
@@ -162,7 +162,19 @@ components:
       ['components:schemas', 'asyncSchema'],
       ['components:messages', 'asyncMessage'],
     ]);
-    expect(takes('asyncapi: 2.6.0\ninfo:\n  title: Older\n').map(([, kind]) => kind)).toEqual(Array(6).fill(undefined));
+    // A 2.x document's operations are its channels' own: with no channel, none has room for one.
+    expect(takes('asyncapi: 2.6.0\ninfo:\n  title: Older\n')).toEqual([
+      ['servers', 'asyncServer'],
+      ['channels', 'asyncChannel'],
+      ['operations', undefined],
+      ['components', undefined],
+      ['components:schemas', 'asyncSchema'],
+      ['components:messages', 'asyncMessage'],
+    ]);
+    const roomy =
+      'asyncapi: 2.6.0\ninfo:\n  title: Older\nchannels:\n  notes/events:\n    subscribe:\n      operationId: onNote\n';
+    expect(takes(roomy)[2]).toEqual(['operations', 'asyncOperation']);
+    expect(takes(`${roomy}    publish:\n      operationId: sendNote\n`)[2]).toEqual(['operations', undefined]);
     // A part under a group takes none: a channel's messages are written by hand.
     const channel = buildAsyncApiOutline(ASYNCAPI_30_WEBSOCKET_SCAFFOLD)?.[1].children[0];
     expect(channel?.insert).toBeUndefined();

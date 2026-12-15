@@ -12,6 +12,12 @@ export interface SpecSnippet {
   lines: string[];
   /** The editable token — its first appearance in the lines is what ends up selected. */
   token: string;
+  /**
+   * The part the lines write starts at their first line though its
+   * token stands further in: a part that goes by a name it says, not by
+   * the key it is written under.
+   */
+  headed?: true;
 }
 
 export interface SpecInsertion {
@@ -22,6 +28,8 @@ export interface SpecInsertion {
    *  selects it so the user can type the real name straight away. */
   selectionStart: number;
   selectionEnd: number;
+  /** Where the part written starts, after insertion, where that is not where its token does. */
+  part?: number;
 }
 
 /** A stretch of a spec's text written anew — what an edit of a part that is no Add gives the tab, applied as a single undoable edit. */

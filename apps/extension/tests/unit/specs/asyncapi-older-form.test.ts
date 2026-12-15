@@ -281,10 +281,13 @@ describe('the page of a 2.x text', () => {
       name: 'sendCreateNote',
       relations: [],
       folds: true,
+      // The id it says is a name a page writes anew.
+      renames: true,
       action: 'send',
       said: 'publish',
       place: 'notes/commands',
     });
+    expect(rowOf('asyncOperation:subscribe:notes/presence').renames).toBeUndefined();
     expect(rowOf('asyncOperation:onNoteEvent')).toMatchObject({ action: 'receive', said: 'subscribe' });
     // A 3.x text's operation says the page's own word.
     const newer = buildSpecPage(sourceOf(NOTE_TOPICS));
@@ -304,14 +307,40 @@ describe('the page of a 2.x text', () => {
     expect(rowOf('schema:Note').renames).toBe(true);
   });
 
-  it('writes nothing into the text: no Add, no lack, no field, no pick', () => {
+  it('takes a part more and a field more its own way, and no value written in place', () => {
     const source = sourceOf(NOTE_TOPICS_26);
     expect(specPageWrites(source)).toBe(false);
     expect(specPageWrites(sourceOf(NOTE_TOPICS))).toBe(true);
-    expect(page().lacks).toEqual([]);
-    expect(page().sections.every((section) => section.insert === undefined)).toBe(true);
-    expect(page().sections[3].groups.every((group) => group.insert === undefined)).toBe(true);
-    expect(specPartFields(source, 'server:production')).toEqual([]);
+    expect(page().sections.map((section) => [section.text, section.insert?.kind])).toEqual([
+      ['servers', 'asyncServer'],
+      ['channels', 'asyncChannel'],
+      ['operations', 'asyncOperation'],
+      ['components', undefined],
+    ]);
+    expect(page().sections[3].groups.map((group) => group.insert)).toEqual([
+      { kind: 'asyncSchema' },
+      { kind: 'asyncMessage' },
+      { kind: 'asyncComponent', section: 'securitySchemes' },
+    ]);
+    // The kinds a 2.x text keeps a section for and holds none of, and no kind a later form brought.
+    expect(page().lacks.map((lack) => lack.text)).toEqual([
+      'servers',
+      'serverVariables',
+      'channels',
+      'parameters',
+      'correlationIds',
+      'operationTraits',
+      'messageTraits',
+      'serverBindings',
+      'channelBindings',
+      'operationBindings',
+      'messageBindings',
+    ]);
+    expect(specPartFields(source, 'server:production').map((field) => field.keyword)).toEqual([
+      'protocolVersion',
+      'tags',
+      'bindings',
+    ]);
     expect(specValueList(source, ['channels', 'notes/{noteId}/events', 'servers'])).toBeNull();
     expect(specValueKind(source, ['servers', 'production', 'protocol'])).toMatchObject({ kind: 'text' });
   });

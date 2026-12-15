@@ -229,7 +229,7 @@ function sectionSpot(content: string, root: YAMLMap, { path: keyPath, seq: seqEn
 export function placeYamlSnippet(content: string, root: YAMLMap, plan: YamlInsertPlan): SpecInsertion | null {
   const spot = sectionSpot(content, root, plan.section);
   if (!spot) return null;
-  const { lines, token } = plan.snippet;
+  const { lines, token, headed } = plan.snippet;
   const wrappers = spot.wrapperLines.map((line) => `${line}\n`).join('');
   // Splicing mid-document always lands at a line start (nodeEnd /
   // after-key-newline); only a tail append can meet a missing final
@@ -246,5 +246,6 @@ export function placeYamlSnippet(content: string, root: YAMLMap, plan: YamlInser
     text: `${lead}${body}`,
     selectionStart,
     selectionEnd: selectionStart + token.length,
+    ...(headed === true ? { part: spot.insertAt + lead.length + spot.firstPrefix.length } : {}),
   };
 }

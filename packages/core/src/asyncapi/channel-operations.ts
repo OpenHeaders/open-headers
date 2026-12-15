@@ -8,6 +8,10 @@
  * what arrives from it. The operation goes by the `operationId` it
  * says, and by its word and its channel where it says none.
  *
+ * A channel writes one operation under each word at most, so it has
+ * room for the words it does not write yet, the one for what a client
+ * sends first.
+ *
  * Such an operation writes its message itself, under `message`: one,
  * or a list of them under `oneOf`. A message goes by the name it says,
  * by the reusable message it names where it is a reference, and by its
@@ -49,6 +53,20 @@ export function asyncApiChannelOperation(rule: AsyncApiRule, key: string): Async
 /** The operations a channel writes itself, in the order it writes them; `written` is the channel's own keys. */
 export function asyncApiChannelOperations(rule: AsyncApiRule, written: readonly string[]): AsyncApiChannelOperation[] {
   return written.flatMap((key) => asyncApiChannelOperation(rule, key) ?? []);
+}
+
+/**
+ * The operation a channel has room for, by a text's rule: the first of
+ * the words it does not write yet; `written` is the channel's own keys.
+ * Null for a channel that writes both, and in a text whose channels
+ * write none.
+ */
+export function asyncApiChannelOperationRoom(
+  rule: AsyncApiRule,
+  written: readonly string[],
+): AsyncApiChannelOperation | null {
+  if (!rule.inChannels) return null;
+  return WORDS.find((word) => !written.includes(word.key)) ?? null;
 }
 
 /** The keys of a channel its operations are written under, by a text's rule. */

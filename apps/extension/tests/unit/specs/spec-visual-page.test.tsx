@@ -605,7 +605,7 @@ describe('SpecVisualPage', () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 
-  it('reads a 2.x text as a page it writes nothing into: the text’s own word on an operation’s mark, a channel by its address', () => {
+  it('reads a 2.x text as a page that takes a part, a field and a Delete, and no value in place: the text’s own word on an operation’s mark, a channel by its address', () => {
     sayOutline(NOTE_TOPICS_26);
     renderFace();
     expect(screen.queryByTestId('spec-visual-none')).toBeNull();
@@ -620,16 +620,24 @@ describe('SpecVisualPage', () => {
     expect(within(rowOf('server:production')).getByTestId('spec-visual-row-place').textContent).toBe(
       '{region}.mqtt.openheaders.io:8883',
     );
-    // Nothing of the page writes: no Add, no part named anew or taken out, no value a press.
-    expect(screen.queryByTestId('spec-visual-add')).toBeNull();
-    expect(screen.queryByTestId('spec-visual-more')).toBeNull();
+    // A section's head says its Add, and the kinds the text holds none of are listed.
+    expect(screen.getAllByTestId('spec-visual-add').map((add) => add.textContent)).toEqual([
+      'Add server',
+      'Add channel',
+      'Add operation',
+      'Add schema',
+      'Add message',
+      'Add security scheme',
+    ]);
+    expect(screen.getByTestId('spec-visual-more')).toBeTruthy();
+    // An open part is taken out and takes a field more; no value of it is a press, and no Rename is offered.
     fireEvent.click(within(rowOf('asyncOperation:sendCreateNote')).getByTestId('spec-visual-row-press'));
     const open = within(rowOf('asyncOperation:sendCreateNote'));
     expect(open.getByTestId('spec-visual-row-code')).toBeTruthy();
+    expect(open.getByTestId('spec-visual-row-delete')).toBeTruthy();
+    expect(open.getByTestId('spec-visual-fields')).toBeTruthy();
     expect(open.queryByTestId('spec-visual-row-rename')).toBeNull();
-    expect(open.queryByTestId('spec-visual-row-delete')).toBeNull();
     expect(open.queryByTestId('spec-visual-value')).toBeNull();
-    expect(open.queryByTestId('spec-visual-fields')).toBeNull();
   });
 
   it('says so over a text that no longer parses, and keeps the page of the last text that did', () => {

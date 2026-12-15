@@ -20,17 +20,23 @@
  * A section and a group say what an Add at their head writes
  * (`asyncapi-insert`); a section or a kind of reusable part the text
  * holds none of is listed as a lack, with the Add that writes its first.
- * A text the page writes nothing into (`asyncapi-rule`) says no Add
- * and lists no lack.
+ * The kinds are the ones the text's version keeps a section for. In a
+ * text whose channels write their operations themselves, Operations
+ * says an Add while a channel has room for one, and none after.
  */
 
+import { ASYNCAPI_OPERATION_ID } from '@openheaders/core/asyncapi';
 import { asyncApiHeadFacts } from './asyncapi-card';
-import { type AsyncApiTopSection, asyncApiComponentInsert, asyncApiSectionInsert } from './asyncapi-insert';
+import {
+  type AsyncApiTopSection,
+  asyncApiComponentInsert,
+  asyncApiSectionInsert,
+  asyncApiTakesOperation,
+} from './asyncapi-insert';
 import { actionOf, addressOf, channelOf } from './asyncapi-links';
 import { ASYNCAPI_COMPONENT_KINDS, type AsyncApiComponentKind, asyncApiComponentGroupKey } from './asyncapi-part-keys';
 import type { AsyncApiFollowed, AsyncApiPart, AsyncApiReading } from './asyncapi-reading';
-import { asyncApiPageWrites } from './asyncapi-rule';
-import { own, text } from './spec-doc-values';
+import { own, text, valueAt } from './spec-doc-values';
 import type { SpecInsertTarget } from './spec-outline-insert';
 import type { SpecPageBody, SpecPageGroup, SpecPageLack, SpecPageRow, SpecPageSection } from './spec-page-shapes';
 import { namePart } from './spec-reading-card';
@@ -86,13 +92,16 @@ const ROW_FACTS: Partial<Record<AsyncApiComponentKind, RowFacts>> = {
 };
 
 /**
- * Whether a part's name is the key it is written under, which every
- * reference to it follows: not an operation its channel writes, which
- * goes by a name it says; nor, in a text that names so, a server or a
- * security scheme, which another part names by its name.
+ * Whether a part's name is one a page writes anew: the key it is
+ * written under, which every reference to it follows — or, of an
+ * operation its channel writes, the id it says, where it says one. Not,
+ * in a text that names so, a server or a security scheme, which another
+ * part names by its name.
  */
 function renames(reading: AsyncApiReading, part: AsyncApiPart): boolean {
-  if (part.written !== undefined) return false;
+  if (part.written !== undefined) {
+    return text(own(valueAt(reading.root, part.path), ASYNCAPI_OPERATION_ID)) !== undefined;
+  }
   return !(reading.rule.byName && (part.kind === 'servers' || part.kind === 'securitySchemes'));
 }
 
@@ -113,8 +122,8 @@ function rowOf(reading: AsyncApiReading, part: AsyncApiPart): SpecPageRow {
 interface Listed {
   outlineKey: string;
   text: string;
-  /** What an Add at its head writes. */
-  writes: SpecInsertTarget;
+  /** What an Add at its head writes; none where the text takes no such part. */
+  writes?: SpecInsertTarget;
   rows: SpecPageRow[];
 }
 
@@ -122,26 +131,52 @@ function listed(
   reading: AsyncApiReading,
   outlineKey: string,
   text: string,
-  writes: SpecInsertTarget,
+  writes: SpecInsertTarget | undefined,
   parts: readonly AsyncApiPart[],
 ): Listed {
-  return { outlineKey, text, writes, rows: parts.map((part) => rowOf(reading, part)) };
+  return {
+    outlineKey,
+    text,
+    ...(writes !== undefined ? { writes } : {}),
+    rows: parts.map((part) => rowOf(reading, part)),
+  };
 }
 
-function lackOf({ outlineKey, text, writes }: Listed): SpecPageLack {
-  return { outlineKey, text, insert: writes };
+function lackOf({ outlineKey, text, writes }: Listed): SpecPageLack[] {
+  return writes === undefined ? [] : [{ outlineKey, text, insert: writes }];
+}
+
+/** What an Add at the head of a top section writes; none for an operation where no channel has room for one. */
+function sectionWrites(reading: AsyncApiReading, section: AsyncApiTopSection): SpecInsertTarget | undefined {
+  const takes =
+    section !== 'operations' ||
+    asyncApiTakesOperation(
+      reading.rule,
+      reading.channels.map((channel) => reading.operations.filter((operation) => operation.under === channel).length),
+    );
+  return takes ? asyncApiSectionInsert(section) : undefined;
+}
+
+/** Whether a text of the reader's rule keeps a section for a kind of reusable part. */
+function keeps(reading: AsyncApiReading, kind: AsyncApiComponentKind): boolean {
+  return kind === 'schemas' || kind === 'messages' || reading.rule.namedKinds.includes(kind);
 }
 
 export function asyncApiPage(reading: AsyncApiReading, label: string): SpecPageBody {
   const top = TOP_SECTIONS.map((section) =>
-    listed(reading, section, section, asyncApiSectionInsert(section), reading[section]),
+    listed(reading, section, section, sectionWrites(reading, section), reading[section]),
   );
   const kinds = ASYNCAPI_COMPONENT_KINDS.map((kind) =>
-    listed(reading, asyncApiComponentGroupKey(kind), kind, asyncApiComponentInsert(kind), reading.componentsOf(kind)),
+    listed(
+      reading,
+      asyncApiComponentGroupKey(kind),
+      kind,
+      keeps(reading, kind) ? asyncApiComponentInsert(kind) : undefined,
+      reading.componentsOf(kind),
+    ),
   );
   const held = (kind: Listed) => kind.rows.length > 0;
-  const takesParts = asyncApiPageWrites(reading.rule);
-  const headed = ({ writes, ...kind }: Listed) => (takesParts ? { ...kind, insert: writes } : kind);
+  const headed = ({ writes, ...kind }: Listed) => (writes !== undefined ? { ...kind, insert: writes } : kind);
   const groups: SpecPageGroup[] = kinds.filter(held).map(headed);
   const components: SpecPageSection[] =
     groups.length === 0
@@ -163,6 +198,6 @@ export function asyncApiPage(reading: AsyncApiReading, label: string): SpecPageB
         .map((section): SpecPageSection => ({ ...headed(section), count: section.rows.length, groups: [] })),
       ...components,
     ],
-    lacks: takesParts ? [...top, ...kinds].filter((kind) => !held(kind)).map(lackOf) : [],
+    lacks: [...top, ...kinds].filter((kind) => !held(kind)).flatMap(lackOf),
   };
 }

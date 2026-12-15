@@ -1,6 +1,7 @@
 /**
  * AsyncAPI's scaffolded parts — the text an Add writes for each kind of
- * part an AsyncAPI 3 document holds. Which section a part lands under is
+ * part an AsyncAPI document holds, the way the text's version writes it
+ * (`@openheaders/core/asyncapi`). Which section a part lands under is
  * `asyncapi-insert`'s; where the text lands is `yaml-insert`'s.
  *
  * A part is the least its kind must say for the reader and the built-in
@@ -11,16 +12,29 @@
  * of address (a URL path or a topic), an operation points at the last
  * channel, the one a person has just added, and a binding is of the
  * last server's protocol.
+ *
+ * A text whose channels are written under their addresses names a new
+ * channel by an address, and says of it a description alone: what such
+ * a channel carries is its operations'. An operation such a channel
+ * writes is the word for its direction, the id it goes by and its own
+ * message.
  */
 
-import type { AsyncApiNamedComponentKind } from '@openheaders/core/asyncapi';
+import {
+  ASYNCAPI_OPERATION_ID,
+  ASYNCAPI_OPERATION_MESSAGE,
+  type AsyncApiChannelOperationKey,
+  type AsyncApiNamedComponentKind,
+  type AsyncApiRule,
+  asyncApiChannelOperationKeys,
+} from '@openheaders/core/asyncapi';
 import type { YAMLMap } from 'yaml';
 import { isMap, isScalar } from 'yaml';
 import { type SpecSnippet, uniqueName } from './spec-insertion';
 import { findPair, keysAt, mapAt, yamlScalar } from './yaml-insert';
 
-/** A part's text, named apart from the names its section already holds. */
-export type AsyncApiSnippet = (root: YAMLMap, taken: ReadonlySet<string>) => SpecSnippet;
+/** A part's text, named apart from the names its section already holds, as a text of a rule writes it. */
+export type AsyncApiSnippet = (root: YAMLMap, taken: ReadonlySet<string>, rule: AsyncApiRule) => SpecSnippet;
 
 const SERVERS = ['servers'];
 const CHANNELS = ['channels'];
@@ -66,9 +80,14 @@ export function newServerProtocol(root: YAMLMap): string {
   return yamlScalar(lastEntryProp(root, SERVERS, 'protocol') ?? DEFAULT_PROTOCOL);
 }
 
+/** The address the document's last channel is reached at: the one it says, or the one it is written under. */
+function lastChannelAddress(root: YAMLMap, rule: AsyncApiRule): string | null {
+  return rule.inChannels ? ([...keysAt(root, CHANNELS)].at(-1) ?? null) : lastEntryProp(root, CHANNELS, 'address');
+}
+
 /** The address a new channel is reached at, in the form the document's last channel writes its own. */
-export function newChannelAddress(root: YAMLMap): string {
-  return lastEntryProp(root, CHANNELS, 'address')?.startsWith('/') === true ? '/new-channel' : 'new/channel';
+export function newChannelAddress(root: YAMLMap, rule: AsyncApiRule): string {
+  return lastChannelAddress(root, rule)?.startsWith('/') === true ? '/new-channel' : 'new/channel';
 }
 
 /**
@@ -88,21 +107,81 @@ export function newBindingKey(root: YAMLMap): string {
   return yamlScalar(Object.hasOwn(BINDING_KEYS, protocol) ? BINDING_KEYS[protocol] : protocol);
 }
 
-const server: AsyncApiSnippet = (root, taken) =>
+const server: AsyncApiSnippet = (root, taken, rule) =>
   named('newServer', taken, () => [
-    'host: api.openheaders.com',
+    `${rule.serverHost}: api.openheaders.com`,
     `protocol: ${newServerProtocol(root)}`,
     'description: Server description',
   ]);
 
-const channel: AsyncApiSnippet = (root, taken) =>
+const CHANNEL_DESCRIPTION = 'description: Channel description';
+
+/** A channel a name leads to: it says its address and lists its messages. */
+const namedChannel: AsyncApiSnippet = (root, taken, rule) =>
   named(PLACEHOLDER_CHANNEL, taken, () => [
-    `address: ${newChannelAddress(root)}`,
+    `address: ${newChannelAddress(root, rule)}`,
     'messages:',
     '  newMessage:',
     '    payload:',
     '      type: object',
   ]);
+
+/** A channel of the document: under a name, or under its address where the text writes its channels so. */
+const channel: AsyncApiSnippet = (root, taken, rule) => {
+  if (!rule.inChannels) return namedChannel(root, taken, rule);
+  const token = yamlScalar(uniqueName(newChannelAddress(root, rule), taken, ''));
+  return { lines: [`${token}:`, `  ${CHANNEL_DESCRIPTION}`], token };
+};
+
+/** A reusable channel: under a name in every text, saying what a channel of the text's form says. */
+const reusableChannel: AsyncApiSnippet = (root, taken, rule) =>
+  rule.inChannels ? named(PLACEHOLDER_CHANNEL, taken, () => [CHANNEL_DESCRIPTION]) : namedChannel(root, taken, rule);
+
+/** The ids the operations the document's channels write go by. */
+function operationIds(root: YAMLMap, rule: AsyncApiRule): Set<string> {
+  const ids = new Set<string>();
+  for (const held of mapAt(root, CHANNELS)?.items ?? []) {
+    if (!isMap(held.value)) continue;
+    for (const key of asyncApiChannelOperationKeys(rule)) {
+      const written = findPair(held.value, key)?.value;
+      const id = isMap(written) ? scalarString(written, ASYNCAPI_OPERATION_ID) : null;
+      if (id !== null) ids.add(id);
+    }
+  }
+  return ids;
+}
+
+/** The id a new operation of such a text goes by: apart from every other operation's. */
+export function newOperationId(root: YAMLMap, rule: AsyncApiRule): string {
+  return uniqueName('newOperation', operationIds(root, rule), '');
+}
+
+/**
+ * An operation a channel writes itself, under the word for its
+ * direction: the id it goes by, apart from every other operation's, and
+ * its own message. The part starts at the word; the id is what a person
+ * names it by.
+ */
+export function asyncApiChannelOperationSnippet(
+  root: YAMLMap,
+  rule: AsyncApiRule,
+  key: AsyncApiChannelOperationKey,
+): SpecSnippet {
+  const token = newOperationId(root, rule);
+  return {
+    lines: [
+      `${key}:`,
+      `  ${ASYNCAPI_OPERATION_ID}: ${token}`,
+      '  summary: New operation',
+      '  description: Operation description',
+      `  ${ASYNCAPI_OPERATION_MESSAGE}:`,
+      '    payload:',
+      '      type: object',
+    ],
+    token,
+    headed: true,
+  };
+}
 
 const operation: AsyncApiSnippet = (root, taken) =>
   named('newOperation', taken, () => [
@@ -133,7 +212,7 @@ export const ASYNCAPI_COMPONENT_SNIPPETS: Readonly<Record<AsyncApiNamedComponent
   securitySchemes: fixed('newSecurityScheme', 'type: userPassword', 'description: Security scheme description'),
   servers: server,
   serverVariables: fixed('newServerVariable', 'default: value', 'description: Server variable description'),
-  channels: channel,
+  channels: reusableChannel,
   operations: operation,
   replies: fixed('newReply', 'address:', '  location: $message.header#/replyTo'),
   replyAddresses: fixed(

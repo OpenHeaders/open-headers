@@ -1,7 +1,8 @@
 /**
  * asyncApiRule — how an AsyncAPI text writes its parts, by the version
  * it declares; and the operations a channel of a 2.x text writes
- * itself: where, under which name, with which messages.
+ * itself: where, under which name, with which messages, and which one
+ * a channel still has room for.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -11,6 +12,7 @@ import {
   asyncApiChannelOperation,
   asyncApiChannelOperationKeys,
   asyncApiChannelOperationName,
+  asyncApiChannelOperationRoom,
   asyncApiChannelOperations,
   asyncApiOperationMessageName,
   asyncApiOperationMessageSteps,
@@ -89,6 +91,17 @@ describe('the operations a channel writes itself', () => {
     expect(asyncApiChannelOperations(ASYNCAPI_NEWEST_RULE, ['publish', 'subscribe'])).toEqual([]);
     expect(asyncApiChannelOperation(ASYNCAPI_NEWEST_RULE, 'publish')).toBeNull();
     expect(asyncApiChannelOperationKeys(ASYNCAPI_NEWEST_RULE)).toEqual([]);
+  });
+
+  it('leave room for the word a channel does not write yet, the one for what a client sends first', () => {
+    expect(asyncApiChannelOperationRoom(older, ['description'])).toEqual({ key: 'publish', action: 'send' });
+    expect(asyncApiChannelOperationRoom(older, ['publish', 'bindings'])).toEqual({
+      key: 'subscribe',
+      action: 'receive',
+    });
+    expect(asyncApiChannelOperationRoom(older, ['subscribe'])).toEqual({ key: 'publish', action: 'send' });
+    expect(asyncApiChannelOperationRoom(older, ['subscribe', 'publish'])).toBeNull();
+    expect(asyncApiChannelOperationRoom(ASYNCAPI_NEWEST_RULE, ['description'])).toBeNull();
   });
 
   it('go by the id they say, and by their word and their channel where they say none', () => {
