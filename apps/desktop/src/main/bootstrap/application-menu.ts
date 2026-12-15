@@ -59,7 +59,9 @@ function settingsMenuItem(t: Translator): MenuItemConstructorOptions {
     label: t('desktop.menu.settings'),
     ...menuShortcut('settings'),
     ...(process.platform === 'darwin' ? { icon: settingsGearIcon() } : {}),
-    click: () => openSettingsSurface(),
+    // A command for the page, as its chord is: the page holds it to
+    // the keymap's rule while a modal dialog is shown.
+    click: () => sendMenuCommand('openSettings'),
   };
 }
 
@@ -74,7 +76,7 @@ function hardwareAccelerationMenuItem(t: Translator): MenuItemConstructorOptions
   };
 }
 
-// Create / import commands land in the focused window; with every
+// Create / import / settings commands land in the focused window; with every
 // window hidden (tray-resident state — the macOS menu bar stays
 // reachable) they reveal the primary window first and land there. The
 // tray-resident renderer is mounted while hidden, so its subscription
@@ -84,6 +86,7 @@ function sendMenuCommand(
     | 'newItem'
     | 'newTab'
     | 'import'
+    | 'openSettings'
     | 'saveDiagnostics'
     | 'reportIssue'
     | 'requestFeature'

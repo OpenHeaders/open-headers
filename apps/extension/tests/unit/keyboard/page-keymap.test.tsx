@@ -183,6 +183,34 @@ describe('the page’s keymap', () => {
     expect(run).not.toHaveBeenCalled();
   });
 
+  it('keeps them quiet with the focus in a popover drawn over the dialog, and gives them back once it is closed', () => {
+    const run = vi.fn();
+    function Page({ dialogClosed }: { dialogClosed: boolean }) {
+      return (
+        <>
+          <Surface bindings={[{ chord: () => 'mod+k', run }]} />
+          <div style={dialogClosed ? { display: 'none' } : undefined}>
+            <div role="dialog" aria-modal="true" />
+          </div>
+          <div data-testid="popover">
+            <button type="button" data-testid="option" />
+          </div>
+        </>
+      );
+    }
+    const { rerender } = render(<Page dialogClosed={false} />);
+    const option = screen.getByTestId('option');
+    option.focus();
+
+    expect(press({ key: 'k', code: 'KeyK', metaKey: true }, option)).toBe(true);
+    expect(run).not.toHaveBeenCalled();
+
+    rerender(<Page dialogClosed />);
+
+    expect(press({ key: 'k', code: 'KeyK', metaKey: true }, option)).toBe(false);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
   it('takes a press a widget hands over: the owner runs, and the widget is told', () => {
     const run = vi.fn();
     render(<Surface bindings={[{ chord: () => 'mod+k', run }]} />);

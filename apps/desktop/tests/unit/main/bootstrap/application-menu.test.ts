@@ -5,7 +5,7 @@ import { describe, expect, it, type MockInstance, vi } from 'vitest';
 import { installApplicationMenu } from '@/main/bootstrap/application-menu';
 import { installLocaleSubscription } from '@/main/bootstrap/locale';
 import { applyMenuShortcuts } from '@/main/bootstrap/menu-shortcuts';
-import { sendToRendererWindow } from '@/main/bootstrap/renderer-broadcast';
+import { broadcastToAllRenderers, sendToRendererWindow } from '@/main/bootstrap/renderer-broadcast';
 import { showMainWindow } from '@/main/bootstrap/window-manager';
 
 vi.mock('@/main/bootstrap/window-manager', () => ({
@@ -138,6 +138,33 @@ describe('application menu labels', () => {
       vi.mocked(showMainWindow).mockClear();
       clickActivityMonitor();
       expect(showMainWindow).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('Settings…', () => {
+    it('is a command for the page, sent to the focused window and to no other', () => {
+      const focused = new BrowserWindow();
+      const getFocused = vi.spyOn(BrowserWindow, 'getFocusedWindow').mockReturnValue(focused);
+      vi.mocked(sendToRendererWindow).mockClear();
+      vi.mocked(broadcastToAllRenderers).mockClear();
+      vi.mocked(showMainWindow).mockClear();
+      try {
+        const spy = vi.spyOn(Menu, 'buildFromTemplate');
+        installApplicationMenu();
+        const item = submenuOf(capturedTemplate(spy), isMac ? 'OpenHeaders' : 'File').find(
+          (entry) => entry.label === 'Settings…',
+        );
+        if (!item || typeof item.click !== 'function') throw new Error('no Settings… item to click');
+        Reflect.apply(item.click, undefined, []);
+
+        expect(sendToRendererWindow).toHaveBeenCalledExactlyOnceWith(focused, 'menuCommand', {
+          command: 'openSettings',
+        });
+        expect(broadcastToAllRenderers).not.toHaveBeenCalled();
+        expect(showMainWindow).not.toHaveBeenCalled();
+      } finally {
+        getFocused.mockRestore();
+      }
     });
   });
 

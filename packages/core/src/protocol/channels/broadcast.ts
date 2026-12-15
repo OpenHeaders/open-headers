@@ -296,6 +296,7 @@ export interface BridgeBroadcastContract {
    *   - `newTab`   → open a draft API-request tab
    *   - `import`   → open the import hub
    *   - `closeTab` → close the active editor tab (dirty-confirm applies)
+   *   - `openSettings` → open Settings, as the menu's own item asks it
    *   - `saveDiagnostics` → compose and save the diagnostic bundle
    *   - `reportIssue` / `requestFeature` → open the report dialog on that kind
    *   - `openActivityMonitor` → open the Activity Monitor tool window, or front it where it is open
@@ -306,6 +307,7 @@ export interface BridgeBroadcastContract {
       | 'newTab'
       | 'import'
       | 'closeTab'
+      | 'openSettings'
       | 'saveDiagnostics'
       | 'reportIssue'
       | 'requestFeature'

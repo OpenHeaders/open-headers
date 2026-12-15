@@ -6,7 +6,7 @@ export type { KeymapBinding, KeymapPress } from './keymap-resolver';
 export { resolveKeymapPress } from './keymap-resolver';
 export type { KeymapScope } from './keymap-scope';
 export { LAYER_SCOPE, PAGE_SCOPE } from './keymap-scope';
-export { isInModalDialog } from './modal-dialog';
+export { isModalDialogShown } from './modal-dialog';
 export { keymapOwnerOf, registerKeymapBindings, runKeymapPress } from './page-keymap';
 export { isTypingTarget } from './typing-target';
 export { useFieldKeymapBindings, useKeymapBindings, useLayerKeymapBindings } from './use-keymap-bindings';

@@ -68,8 +68,9 @@ export function useHostShellCommands({
   handlePrevTab,
 }: UseHostShellCommandsArgs): void {
   // Host-shell navigation: the desktop main process broadcasts
-  // `openSettings` for its native menu items (application menu
-  // "Settings…", tray update actions). Hosts without native chrome
+  // `openSettings` where it sends a person to a Settings page (the
+  // tray's update actions, Help's Keyboard Shortcuts). The menu's own
+  // "Settings…" is a menu command, below. Hosts without native chrome
   // never emit it.
   useEffect(() => hostBridge.subscribe('openSettings', (target) => openSettings(target)), [openSettings]);
 
@@ -87,12 +88,12 @@ export function useHostShellCommands({
 
   // Host-shell menu commands (desktop native menu) — each routes to
   // the same handler its in-app chord uses, so menu and keyboard stay
-  // behaviorally identical: a command for the page is quiet under a
-  // modal dialog, as its chord is.
+  // behaviorally identical: a command for the page is quiet while a
+  // modal dialog is shown, as its chord is.
   useEffect(
     () =>
       hostBridge.subscribe('menuCommand', ({ command }) => {
-        if (menuCommandIsQuiet(command, document.activeElement)) return;
+        if (menuCommandIsQuiet(command)) return;
         // Create/import have no workspace to land in on the
         // zero-workspace admin posture — the gestures go quiet, like
         // their hidden in-app affordances.
@@ -100,12 +101,21 @@ export function useHostShellCommands({
         else if (command === 'newTab' && !zeroWorkspaces) openCreateRequestTab();
         else if (command === 'import' && !zeroWorkspaces) importExportRef.current?.openImportSource();
         else if (command === 'closeTab') handleCloseActiveTab();
+        else if (command === 'openSettings') openSettings();
         else if (command === 'saveDiagnostics') void saveDiagnosticsBundle();
         else if (command === 'reportIssue') openReportIssueDialog('bug');
         else if (command === 'requestFeature') openReportIssueDialog('feature');
         else if (command === 'openActivityMonitor') openActivityMonitor();
       }),
-    [openCreateMenu, openCreateRequestTab, handleCloseActiveTab, openActivityMonitor, zeroWorkspaces, importExportRef],
+    [
+      openCreateMenu,
+      openCreateRequestTab,
+      handleCloseActiveTab,
+      openSettings,
+      openActivityMonitor,
+      zeroWorkspaces,
+      importExportRef,
+    ],
   );
 
   // Host-shell navigation: a connected browser surface asked this app

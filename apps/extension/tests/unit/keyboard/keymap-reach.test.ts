@@ -31,13 +31,20 @@ function at(selector: string): Element {
   return document.body.querySelector(selector) as Element;
 }
 
+/** Show a modal dialog over the page, the way the app's dialogs are drawn: beside the page, not in it. */
+function showDialog(): void {
+  document.body.insertAdjacentHTML(
+    'beforeend',
+    '<div id="dialog-root"><div role="dialog" aria-modal="true"><input id="dialog-box" /></div></div>',
+  );
+}
+
 beforeEach(() => {
   document.body.innerHTML = `
     <div id="page">
       <div id="toolbar"><input id="box" /></div>
       <button id="row"></button>
     </div>
-    <div role="dialog" aria-modal="true"><input id="dialog-box" /></div>
   `;
 });
 
@@ -75,6 +82,7 @@ describe('the bindings a press reaches', () => {
   });
 
   it('hold none of the page’s under a modal dialog, and still a field’s own inside it', () => {
+    showDialog();
     const page = binding();
     const dialogBox = binding();
     const sources = [pageSource(page), fieldSource(at('#dialog-box'), dialogBox)];
@@ -101,10 +109,42 @@ describe('the bindings a press reaches', () => {
   });
 
   it('still hold the layers under a modal dialog, where the page is quiet', () => {
+    showDialog();
     const page = binding();
     const dialog = binding();
 
     expect([...bindingsInReach([pageSource(page), layerSource(dialog)], at('#dialog-box'))]).toEqual([dialog]);
+  });
+
+  it('hold none of the page’s while a modal dialog is shown, wherever the focus is', () => {
+    showDialog();
+    // A dropdown opened from the dialog is drawn beside it, not in it.
+    document.body.insertAdjacentHTML('beforeend', '<div id="dropdown"><input id="dropdown-box" /></div>');
+    const page = binding();
+    const dropdownBox = binding();
+    const sources = [pageSource(page), fieldSource(at('#dropdown-box'), dropdownBox)];
+
+    expect([...bindingsInReach(sources, at('#dropdown-box'))]).toEqual([dropdownBox]);
+    expect([...bindingsInReach(sources, at('#row'))]).toEqual([]);
+    expect([...bindingsInReach(sources, null)]).toEqual([]);
+  });
+
+  it('are the page’s again once the dialog is closed, though it is kept in the document', () => {
+    showDialog();
+    const page = binding();
+    (at('#dialog-root') as HTMLElement).style.display = 'none';
+
+    expect([...bindingsInReach([pageSource(page)], at('#row'))]).toEqual([page]);
+  });
+
+  it('are the page’s again over a dialog a style sheet hides', () => {
+    showDialog();
+    const page = binding();
+    document.head.insertAdjacentHTML('beforeend', '<style id="hide">.closed { display: none; }</style>');
+    at('#dialog-root').classList.add('closed');
+
+    expect([...bindingsInReach([pageSource(page)], at('#row'))]).toEqual([page]);
+    document.getElementById('hide')?.remove();
   });
 
   it('are the page’s when nothing has the focus', () => {

@@ -147,32 +147,40 @@ describe('the workbench’s report to a host with a menu of its own', () => {
   });
 });
 
-describe('a menu command under a modal dialog', () => {
-  function focusIn(modal: boolean): Element {
-    const host = document.createElement('div');
-    if (modal) host.setAttribute('aria-modal', 'true');
-    const field = document.createElement('input');
-    host.append(field);
-    document.body.append(host);
-    return field;
+describe('a menu command while a modal dialog is shown', () => {
+  const PAGE_COMMANDS = ['newItem', 'newTab', 'import', 'closeTab', 'openSettings'] as const;
+
+  function showDialog(): HTMLElement {
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    document.body.append(dialog);
+    return dialog;
   }
 
-  it('is quiet when it is one of the page’s own actions', () => {
-    const focus = focusIn(true);
-    for (const command of ['newItem', 'newTab', 'import', 'closeTab'] as const) {
-      expect(menuCommandIsQuiet(command, focus)).toBe(true);
-    }
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('is quiet when it is one of the page’s own actions, wherever the focus is', () => {
+    showDialog();
+    for (const command of PAGE_COMMANDS) expect(menuCommandIsQuiet(command)).toBe(true);
   });
 
   it('still runs when it is the app’s: a report, the diagnostics, the Activity Monitor', () => {
-    const focus = focusIn(true);
+    showDialog();
     for (const command of ['saveDiagnostics', 'reportIssue', 'requestFeature', 'openActivityMonitor'] as const) {
-      expect(menuCommandIsQuiet(command, focus)).toBe(false);
+      expect(menuCommandIsQuiet(command)).toBe(false);
     }
   });
 
-  it('runs everywhere else on the page, and with no focus at all', () => {
-    expect(menuCommandIsQuiet('closeTab', focusIn(false))).toBe(false);
-    expect(menuCommandIsQuiet('closeTab', null)).toBe(false);
+  it('runs with no dialog shown: none in the document, or one that is closed and kept', () => {
+    for (const command of PAGE_COMMANDS) expect(menuCommandIsQuiet(command)).toBe(false);
+
+    const closed = document.createElement('div');
+    closed.style.display = 'none';
+    closed.append(showDialog());
+    document.body.append(closed);
+    for (const command of PAGE_COMMANDS) expect(menuCommandIsQuiet(command)).toBe(false);
   });
 });
