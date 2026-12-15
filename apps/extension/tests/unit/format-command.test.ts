@@ -1,13 +1,13 @@
 /**
  * format-command — the page-global Format command runs the FOCUSED
- * editor's registered routine (the one the toolbar button runs),
- * installs once, and forgets a routine once it unregisters.
+ * editor's registered routine (the one the toolbar button runs), is
+ * installed under its one id, and forgets a routine once it unregisters.
  */
 
 import {
   EDITOR_FORMAT_COMMAND_ID,
-  ensureEditorFormatCommand,
   type FormatCommandEditor,
+  installEditorFormatCommand,
   registerEditorFormatHandler,
   runFocusedEditorFormat,
 } from '@openheaders/ui/workbench/components/monaco/format-command';
@@ -48,19 +48,26 @@ describe('runFocusedEditorFormat', () => {
   });
 });
 
-describe('ensureEditorFormatCommand', () => {
-  it('registers the command once and dispatches to the focused editor', () => {
-    const registerCommand = vi.fn(() => ({ dispose: () => {} }));
+describe('installEditorFormatCommand', () => {
+  it('registers the command and dispatches to the focused editor', () => {
+    const registered = { dispose: () => {} };
+    const registerCommand = vi.fn(() => registered);
     const focused = editor(true);
     const run = vi.fn();
     registerEditorFormatHandler(focused, run);
     const host = { editor: { registerCommand, getEditors: () => [editor(false), focused] } };
-    ensureEditorFormatCommand(host);
-    ensureEditorFormatCommand(host);
+    expect(installEditorFormatCommand(host)).toBe(registered);
     expect(registerCommand).toHaveBeenCalledTimes(1);
     const [id, handler] = registerCommand.mock.calls[0] as unknown as [string, () => void];
     expect(id).toBe(EDITOR_FORMAT_COMMAND_ID);
     handler();
     expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs nothing on a page whose editors registered no routine', () => {
+    const registerCommand = vi.fn(() => ({ dispose: () => {} }));
+    installEditorFormatCommand({ editor: { registerCommand, getEditors: () => [editor(true)] } });
+    const [, handler] = registerCommand.mock.calls[0] as unknown as [string, () => void];
+    expect(() => handler()).not.toThrow();
   });
 });

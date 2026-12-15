@@ -2,27 +2,34 @@
  * editor-keybindings — makes editor-scoped rebinds real.
  *
  * The `kind: 'editor'` SHORTCUTS entries (find / replace / format) are
- * never dispatched by the page's keymap; Monaco owns them. Out
- * of the box Monaco dispatches its *built-in* chords, so a rebind in
- * Settings → Keyboard used to change the displayed hint only. This
- * module closes that gap: on first CodeEditor mount it registers the
- * *configured* chords as Monaco keybinding rules and re-registers them
- * whenever the setting changes.
+ * never dispatched by the page's keymap; the code editor owns them. Out
+ * of the box the editor dispatches its *built-in* chords, so a rebind
+ * in Settings → Keymap would change the displayed hint only. This
+ * module closes that gap: installed once at the editor bootstrap, it
+ * registers the *configured* chords as the editor's keybinding rules
+ * and re-registers them whenever the setting changes. The rules live on
+ * the page's one key service, so every editor the page creates answers
+ * on them: the shared code editor, a viewer, each side of a diff.
  *
- * Mechanics per binding, applied through Monaco's dynamic keybinding
- * rules (`monaco.editor.addKeybindingRules`, page-global across every
- * mounted editor):
+ * The install can run before the page's settings have loaded. The three
+ * definitions are imported here, so a chord always reads — the default
+ * until the stored value lands — and a stored value that lands at load
+ * notifies its key like any change.
+ *
+ * Mechanics per binding, applied through the editor's dynamic
+ * keybinding rules (`editor.addKeybindingRules`):
  *   - one removal rule per built-in default chord of the stock
  *     command, so the stock binding stops dispatching (removals that
  *     match no default rule are no-ops, so the per-platform variants
  *     are all listed);
  *   - one rule binding the configured chord to the command (skipped
- *     when unbound) — Monaco's own action for find / replace, the
+ *     when unbound) — the editor's own action for find / replace, the
  *     page-global `oh.editor.format` command for format.
- * Each apply disposes the previous rules first — Monaco's disposable
+ * Each apply disposes the previous rules first — the disposable
  * genuinely splices dynamic rules out — so re-binds never stack.
  */
 
+import '../../settings/schema/keyboard';
 import { get as getSetting, subscribeKey } from '../../settings/store';
 import type { SettingKey } from '../../settings/types';
 import { chordToMonacoKeybinding, type MonacoKeyCodeValues, type MonacoKeyModValues } from './chord-keybinding';
@@ -38,8 +45,8 @@ export interface EditorKeybindingDisposable {
   dispose(): void;
 }
 
-/** The slice of the mounted Monaco API this module drives —
- *  structurally satisfied by the `Monaco` instance `onMount` hands out. */
+/** The slice of the editor library this module drives — structurally
+ *  satisfied by the library's own namespace. */
 export interface MonacoKeybindingHost {
   editor: {
     addKeybindingRules(rules: EditorKeybindingRule[]): EditorKeybindingDisposable;
@@ -90,13 +97,6 @@ const EDITOR_SHORTCUT_BINDINGS: readonly EditorShortcutBinding[] = [
   },
 ];
 
-interface BindingState {
-  disposable: EditorKeybindingDisposable | null;
-  unsubscribe: () => void;
-}
-
-let activeStates: BindingState[] | null = null;
-
 function chordValue(settingKey: SettingKey): string {
   const value = getSetting(settingKey);
   return typeof value === 'string' ? value : '';
@@ -119,32 +119,30 @@ function applyBinding(
   return host.editor.addKeybindingRules(rules);
 }
 
-/**
- * Install the settings→Monaco keybinding sync. Idempotent — the first
- * mounted CodeEditor wins; the rules live on the page-global keybinding
- * service, so later mounts share them.
- */
-export function ensureEditorKeybindingSync(host: MonacoKeybindingHost): void {
-  if (activeStates) return;
-  activeStates = EDITOR_SHORTCUT_BINDINGS.map((binding) => {
-    const state: BindingState = {
-      disposable: applyBinding(host, binding, chordValue(binding.settingKey)),
-      unsubscribe: () => {},
-    };
-    state.unsubscribe = subscribeKey(binding.settingKey, () => {
-      state.disposable?.dispose();
-      state.disposable = applyBinding(host, binding, chordValue(binding.settingKey));
-    });
-    return state;
+/** One binding, held to its setting: applied now and at every change. */
+function syncBinding(host: MonacoKeybindingHost, binding: EditorShortcutBinding): EditorKeybindingDisposable {
+  let rules = applyBinding(host, binding, chordValue(binding.settingKey));
+  const unsubscribe = subscribeKey(binding.settingKey, () => {
+    rules.dispose();
+    rules = applyBinding(host, binding, chordValue(binding.settingKey));
   });
+  return {
+    dispose: () => {
+      unsubscribe();
+      rules.dispose();
+    },
+  };
 }
 
-/** Tear the sync down so a test can re-install it against a fresh host. */
-export function __resetEditorKeybindingSyncForTests(): void {
-  if (!activeStates) return;
-  for (const state of activeStates) {
-    state.disposable?.dispose();
-    state.unsubscribe();
-  }
-  activeStates = null;
+/**
+ * Hold the editor's find, replace and format chords to the Keymap's.
+ * Called once, at the editor bootstrap.
+ */
+export function installEditorKeybindingSync(host: MonacoKeybindingHost): EditorKeybindingDisposable {
+  const synced = EDITOR_SHORTCUT_BINDINGS.map((binding) => syncBinding(host, binding));
+  return {
+    dispose: () => {
+      for (const binding of synced) binding.dispose();
+    },
+  };
 }

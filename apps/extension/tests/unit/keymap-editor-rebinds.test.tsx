@@ -6,17 +6,17 @@
  * Covers: the SHORTCUTS registry lists the editor-scoped entries
  * (kind `editor`, so the window loop never dispatches them), the sync
  * module's rule lifecycle (built-in removals + configured bind,
- * disposal on rebind / unbind / reset), conflict-engine pickup of the
- * new workbench-scope keys, and action-button hints following rebinds.
+ * disposal on rebind / unbind / reset, an install ahead of the
+ * settings' load), conflict-engine pickup of the new workbench-scope
+ * keys, and action-button hints following rebinds.
  */
 
 import '@openheaders/ui/workbench/settings/schema/keyboard';
 import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import {
-  __resetEditorKeybindingSyncForTests,
   type EditorKeybindingDisposable,
   type EditorKeybindingRule,
-  ensureEditorKeybindingSync,
+  installEditorKeybindingSync,
 } from '@openheaders/ui/workbench/components/monaco/editor-keybindings';
 import CodeEditorActions, {
   type CodeEditorActionsTarget,
@@ -88,20 +88,29 @@ class FakeMonacoHost {
   }
 }
 
-async function setupStore(): Promise<void> {
+async function setupStore(storage: DictStorage = new MemoryDictStorage()): Promise<void> {
   setCurrentHost('extension');
-  configureSettingsStorage(new MemoryDictStorage());
+  configureSettingsStorage(storage);
   await initSettingsStore();
+}
+
+let installed: EditorKeybindingDisposable[] = [];
+
+/** Install the sync the way the editor bootstrap does, once a page. */
+function install(host: FakeMonacoHost): EditorKeybindingDisposable {
+  const sync = installEditorKeybindingSync(host);
+  installed.push(sync);
+  return sync;
 }
 
 beforeEach(() => {
   __resetStoreForTests();
-  __resetEditorKeybindingSyncForTests();
 });
 
 afterEach(() => {
   cleanup();
-  __resetEditorKeybindingSyncForTests();
+  for (const sync of installed) sync.dispose();
+  installed = [];
   setCurrentHost('extension');
   __resetStoreForTests();
 });
@@ -125,11 +134,11 @@ describe('editor-scoped SHORTCUTS entries', () => {
   });
 });
 
-describe('ensureEditorKeybindingSync', () => {
+describe('installEditorKeybindingSync', () => {
   it('applies built-in removals plus the configured bind on install', async () => {
     await setupStore();
     const host = new FakeMonacoHost();
-    ensureEditorKeybindingSync(host);
+    install(host);
 
     expect(host.applied).toHaveLength(3);
 
@@ -169,18 +178,37 @@ describe('ensureEditorKeybindingSync', () => {
     });
   });
 
-  it('is idempotent — a second mount installs nothing new', async () => {
+  it('reads the default ahead of the settings’ load, and takes the stored chord when it lands', async () => {
+    const storage = new MemoryDictStorage();
+    storage.state.set('user', { 'keyboard.find': 'mod+g' });
+    const host = new FakeMonacoHost();
+    install(host);
+
+    expect(host.liveRuleFor('actions.find')?.keybinding).toBe(KeyMod.CtrlCmd | KeyCode.KeyF);
+
+    await setupStore(storage);
+
+    expect(host.live()).toHaveLength(3);
+    expect(host.liveRuleFor('actions.find')?.keybinding).toBe(KeyMod.CtrlCmd | KeyCode.KeyG);
+    expect(host.liveRuleFor('-actions.find')?.keybinding).toBe(KeyMod.CtrlCmd | KeyCode.KeyF);
+  });
+
+  it('takes every rule back, and follows no rebind, once it is disposed', async () => {
     await setupStore();
     const host = new FakeMonacoHost();
-    ensureEditorKeybindingSync(host);
-    ensureEditorKeybindingSync(host);
+    const sync = install(host);
+
+    sync.dispose();
+    act(() => storeSet('keyboard.find', 'mod+g'));
+
+    expect(host.live()).toHaveLength(0);
     expect(host.applied).toHaveLength(3);
   });
 
   it('disposes the stale rules and applies the new chord on rebind', async () => {
     await setupStore();
     const host = new FakeMonacoHost();
-    ensureEditorKeybindingSync(host);
+    install(host);
 
     act(() => storeSet('keyboard.find', 'mod+g'));
 
@@ -194,7 +222,7 @@ describe('ensureEditorKeybindingSync', () => {
   it('leaves only the removals when the action is unbound', async () => {
     await setupStore();
     const host = new FakeMonacoHost();
-    ensureEditorKeybindingSync(host);
+    install(host);
 
     act(() => storeSet('keyboard.find', ''));
 
@@ -205,7 +233,7 @@ describe('ensureEditorKeybindingSync', () => {
   it('re-binds the default chord on reset', async () => {
     await setupStore();
     const host = new FakeMonacoHost();
-    ensureEditorKeybindingSync(host);
+    install(host);
 
     act(() => storeSet('keyboard.find', 'mod+g'));
     act(() => storeReset('keyboard.find'));

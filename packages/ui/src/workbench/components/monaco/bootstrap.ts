@@ -73,7 +73,9 @@ import { StandaloneServices } from 'monaco-editor/esm/vs/editor/standalone/brows
 import { type ChromeHoverOptions, HoverService } from 'monaco-editor/esm/vs/platform/hover/browser/hoverService';
 import { registerGraphqlLanguage } from '../../languages/graphql';
 import { registerPrometheusLanguage } from '../../languages/prometheus';
+import { installEditorKeybindingSync } from './editor-keybindings';
 import { installEditorKeymapAsk } from './editor-keymap';
+import { installEditorFormatCommand } from './format-command';
 import { registerGraphqlFormatter, registerPrettierFormatters } from './formatters';
 import { JSON_LANGUAGE_ID, registerJsonDiagnostics } from './json-diagnostics';
 import { whenJsonModeReady } from './json-mode-readiness';
@@ -98,6 +100,12 @@ for (const variant of allVariants()) {
 // Every editor created from this singleton offers a press to the
 // page's keymap ahead of its own keys.
 installEditorKeymapAsk(monacoEdCore);
+
+// Find, Replace and Format answer on the Keymap's chords in every
+// editor the page creates — a viewer and a diff as much as the shared
+// code editor — and Format's chord has its command to name.
+installEditorKeybindingSync(monacoEdCore);
+installEditorFormatCommand(monacoEdCore);
 
 // JS/TS language-service configuration (compiler options, diagnostics,
 // ambient `oh.*` lib) for every JS-flavored editor. No-op on Firefox,

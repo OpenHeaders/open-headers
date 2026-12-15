@@ -41,9 +41,8 @@ import { useSettingValue } from '../../settings/hooks';
 // `loader.init`.
 import '../monaco/bootstrap';
 import { ensureEditorFontReadiness } from '../monaco/editor-font-readiness';
-import { ensureEditorKeybindingSync } from '../monaco/editor-keybindings';
 import { applyExternalValue } from '../monaco/external-value-sync';
-import { ensureEditorFormatCommand, registerEditorFormatHandler } from '../monaco/format-command';
+import { registerEditorFormatHandler } from '../monaco/format-command';
 import { declareScriptGlobals } from '../monaco/script-globals';
 import { detectStructuredLanguage } from '../monaco/structured-text-detection';
 import { useRoomAbsentName } from '../script-editor/use-room-absent-name';
@@ -531,12 +530,6 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
           // metrics — a buffer measured against the fallback face
           // paints its caret off the click (page-global, once).
           ensureEditorFontReadiness(monacoApi);
-          // Bind the configured find / replace / format chords from
-          // the `keyboard.*` settings as page-global Monaco keybinding
-          // rules (and keep them synced on rebind) — so Settings →
-          // Keyboard rebinds change the actual key, not just the hint.
-          ensureEditorKeybindingSync(monacoApi);
-          ensureEditorFormatCommand(monacoApi);
           if (valueDetection) attachJwtDetection(ed, monacoApi);
           onEditorMount?.(ed, monacoApi);
         }}

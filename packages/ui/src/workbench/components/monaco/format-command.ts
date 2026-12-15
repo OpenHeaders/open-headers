@@ -21,8 +21,8 @@ export interface FormatCommandEditor {
   hasTextFocus(): boolean;
 }
 
-/** The slice of the Monaco namespace the install drives —
- *  structurally satisfied by the instance `onMount` hands out. */
+/** The slice of the editor library the install drives — structurally
+ *  satisfied by the library's own namespace. */
 export interface MonacoFormatCommandHost {
   editor: {
     registerCommand(id: string, handler: () => void): monaco.IDisposable;
@@ -52,14 +52,11 @@ export function runFocusedEditorFormat(editors: readonly FormatCommandEditor[]):
   return true;
 }
 
-let installed = false;
-
-/** Install the page-global command once — the first mounted editor
- *  wins, later mounts share it. */
-export function ensureEditorFormatCommand(host: MonacoFormatCommandHost): void {
-  if (installed) return;
-  installed = true;
-  host.editor.registerCommand(EDITOR_FORMAT_COMMAND_ID, () => {
+/** Install the page-global command. Called once, at the editor
+ *  bootstrap: the chord's rule names it on every page that creates an
+ *  editor, one that registers no routine included. */
+export function installEditorFormatCommand(host: MonacoFormatCommandHost): monaco.IDisposable {
+  return host.editor.registerCommand(EDITOR_FORMAT_COMMAND_ID, () => {
     runFocusedEditorFormat(host.editor.getEditors());
   });
 }
