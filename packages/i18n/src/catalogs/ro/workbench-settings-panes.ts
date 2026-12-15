@@ -364,6 +364,11 @@ export const workbenchSettingsPanes = {
   'workbench.settings.keymapPane.editorAction.outdentLine': 'Reducere indentare linie',
   'workbench.settings.keymapPane.editorAction.indentLine': 'Indentare linie',
   'workbench.settings.keymapPane.editorAction.blockComment': 'Comutare comentariu bloc',
+  'workbench.settings.keymapPane.menuKeyBadgeAria': 'Tastă a meniului',
+  'workbench.settings.keymapPane.menuKeyTaken':
+    'Această scurtătură rulează în locul tastei proprii a meniului aplicației: {item}.',
+  'workbench.settings.keymapPane.menuKeyOwn': 'Această scurtătură este tasta proprie a meniului aplicației: {item}.',
+  'workbench.settings.keymapPane.menuItem.closeWindow': 'Închide fereastra',
   'workbench.settings.keymapPane.alwaysAnswers':
     'Răspunde și în terminal și în caseta de căutare a unui editor de cod.',
   'workbench.settings.keymapPane.alwaysAnswersFindBox': 'Răspunde și în caseta de căutare a unui editor de cod.',

@@ -14,7 +14,8 @@
  * BOTH scopes — the scope split governs conflicts, not the factual
  * "what is bound to X" — with group headers telling the scopes apart.
  * A line above the list says when the browser or the system reserves
- * the chord, and when a code editor has a key of its own on it.
+ * the chord, and when a code editor or the host's menu has a key of its
+ * own on it.
  * The chord shows as a dismissible chip; Escape or the chip's close
  * clears it. Text query and chord lookup are mutually exclusive:
  * arming one clears the other.
@@ -47,7 +48,7 @@ import type { CategoryPaneProps } from '../../types';
 import { buildKeymapConflicts } from './keymap-conflicts';
 import { buildKeymapGroups } from './keymap-groups';
 import KeymapLookupNote from './KeymapLookupNote';
-import { editorKeyLookupNote } from './keymap-mark-copy';
+import { editorKeyLookupNote, menuKeyLookupNote } from './keymap-mark-copy';
 import { applyPresetSwitch, presetDomainDefs, restorePreset } from './keymap-preset-actions';
 import { reservedKindFor } from './keymap-reserved';
 import KeymapRow from './KeymapRow';
@@ -114,11 +115,14 @@ const KeymapPane: React.FC<CategoryPaneProps> = ({ category, defs }) => {
     return matched;
   }, [bindingDefs, chordValues, lookupChord]);
   const lookupReserved = lookupChord === null ? null : reservedKindFor(lookupChord, getCurrentHost());
-  const lookupEditorNote = useMemo(() => {
-    if (lookupChord === null || lookupMatches === null) return null;
-    const holders = bindingDefs.filter((def) => lookupMatches.has(def.key));
-    return editorKeyLookupNote(lookupChord, holders, t);
-  }, [bindingDefs, lookupChord, lookupMatches, t]);
+  const lookupHolders = useMemo(
+    () => (lookupMatches === null ? null : bindingDefs.filter((def) => lookupMatches.has(def.key))),
+    [bindingDefs, lookupMatches],
+  );
+  const lookupEditorNote =
+    lookupChord === null || lookupHolders === null ? null : editorKeyLookupNote(lookupChord, lookupHolders, t);
+  const lookupMenuNote =
+    lookupChord === null || lookupHolders === null ? null : menuKeyLookupNote(lookupChord, lookupHolders, t);
 
   const restrictTo = useMemo(() => {
     if (lookupMatches) return lookupMatches;
@@ -238,6 +242,7 @@ const KeymapPane: React.FC<CategoryPaneProps> = ({ category, defs }) => {
         </KeymapLookupNote>
       )}
       {lookupEditorNote && <KeymapLookupNote>{lookupEditorNote}</KeymapLookupNote>}
+      {lookupMenuNote && <KeymapLookupNote>{lookupMenuNote}</KeymapLookupNote>}
 
       {groups.length === 0 && (
         <p style={{ fontSize: 12, color: token.colorTextSecondary }}>

@@ -1,8 +1,10 @@
 import type { HostStorage, StorageKey } from '@openheaders/core/storage';
 import { PSEUDO_LOCALE } from '@openheaders/i18n';
+import { type MenuKeyItem, menuKeyTable } from '@openheaders/ui/workbench/settings/components/keymap/keymap-menu-keys';
 import { BrowserWindow, Menu, type MenuItem, type MenuItemConstructorOptions } from 'electron';
 import { describe, expect, it, type MockInstance, vi } from 'vitest';
 import { installApplicationMenu } from '@/main/bootstrap/application-menu';
+import { chordToAccelerator } from '@/main/bootstrap/chord-accelerator';
 import { installLocaleSubscription } from '@/main/bootstrap/locale';
 import { applyMenuShortcuts } from '@/main/bootstrap/menu-shortcuts';
 import { broadcastToAllRenderers, sendToRendererWindow } from '@/main/bootstrap/renderer-broadcast';
@@ -54,6 +56,22 @@ function submenuGroups(template: TemplateEntry[], label: string): Array<Array<st
       [[]],
     )
     .filter((group) => group.length > 0);
+}
+
+function keyOf(template: TemplateEntry[], menu: string, label: string): unknown {
+  const item = submenuOf(template, menu).find((entry) => entry.label === label);
+  if (!item) throw new Error(`no "${label}" under "${menu}"`);
+  return item.accelerator;
+}
+
+/** A menu key as its parts in one order, the platform's command key under its shared name. */
+function keyParts(accelerator: unknown): string[] {
+  if (typeof accelerator !== 'string') throw new Error('the item has no key');
+  const commandKey = isMac ? 'Command' : 'Control';
+  return accelerator
+    .split('+')
+    .map((part) => (part === commandKey ? 'CommandOrControl' : part))
+    .sort();
 }
 
 describe('application menu labels', () => {
@@ -171,12 +189,6 @@ describe('application menu labels', () => {
   describe('the items that mirror a Keymap action', () => {
     const DEFAULTS = { newItem: 'mod+n', newTab: 'mod+t', import: 'mod+o', closeTab: 'mod+w', settings: 'mod+,' };
 
-    function keyOf(template: TemplateEntry[], menu: string, label: string): unknown {
-      const item = submenuOf(template, menu).find((entry) => entry.label === label);
-      if (!item) throw new Error(`no "${label}" under "${menu}"`);
-      return item.accelerator;
-    }
-
     it('take the desktop app’s default chords before the Keymap reports', () => {
       const spy = vi.spyOn(Menu, 'buildFromTemplate');
       installApplicationMenu();
@@ -204,6 +216,35 @@ describe('application menu labels', () => {
       } finally {
         applyMenuShortcuts(DEFAULTS);
       }
+    });
+  });
+
+  describe('the items that keep a key of their own', () => {
+    const ITEMS: readonly MenuKeyItem[] = ['newWindow', 'closeWindow', 'nextTab', 'previousTab'];
+
+    it('hold the keys the Keymap pane knows them by, item by item', () => {
+      const spy = vi.spyOn(Menu, 'buildFromTemplate');
+      installApplicationMenu();
+      const template = capturedTemplate(spy);
+      const closeWindow = submenuOf(template, isMac ? 'File' : 'Window').find((entry) => entry.role === 'close');
+      const built: Record<MenuKeyItem, unknown> = {
+        newWindow: keyOf(template, 'File', 'New Window'),
+        closeWindow: closeWindow?.accelerator,
+        nextTab: keyOf(template, 'Window', 'Next Tab'),
+        previousTab: keyOf(template, 'Window', 'Previous Tab'),
+      };
+
+      const table = Object.entries(menuKeyTable(isMac ? 'mac' : 'other'));
+      for (const item of ITEMS) {
+        const known = table
+          .filter(([, held]) => held === item)
+          .map(([chord]) => chordToAccelerator(chord))
+          .filter((accelerator) => accelerator !== undefined)
+          .map(keyParts);
+        expect(known).toContainEqual(keyParts(built[item]));
+      }
+      // The pane knows no item the menu does not keep a key for.
+      expect([...new Set(table.map(([, held]) => held))].sort()).toEqual([...ITEMS].sort());
     });
   });
 

@@ -11,8 +11,9 @@
  * expands an inline resolution strip (Reassign / Keep both / Cancel);
  * the capture hook stays pure and only reports the chord. Conflict and
  * reserved-chord warnings render as badges trailing the chord badge,
- * and so does the mark of a chord that takes a code editor's own key.
- * An action that always answers says so in its description popover.
+ * and so do the marks of a chord that takes a code editor's own key or
+ * a key the host's menu keeps for itself. An action that always answers
+ * says so in its description popover.
  *
  * Carries `data-setting-key` like FieldRow, so settings-search deep
  * links scroll-and-flash to it unchanged.
@@ -37,7 +38,8 @@ import type { SettingDef, SettingKey, SettingsMap } from '../../types';
 import { alwaysAnswers } from './keymap-always-answers';
 import { findChordOwners } from './keymap-conflicts';
 import { editorKeyOn, runsOverCodeEditor } from './keymap-editor-keys';
-import { alwaysAnswersNote, editorKeyTakenNote } from './keymap-mark-copy';
+import { alwaysAnswersNote, editorKeyTakenNote, menuKeyTakenNote } from './keymap-mark-copy';
+import { hostMenuKeyOn, runsUnderHostMenu } from './keymap-menu-keys';
 import { reservedKindFor } from './keymap-reserved';
 
 interface PendingChord {
@@ -82,6 +84,7 @@ const KeymapRow: React.FC<KeymapRowProps> = ({ def: rawDef, scopeDefs, conflicts
   const gateHint = def.capabilityUnavailableHint ?? t('workbench.settings.row.capabilityUnavailable');
   const reserved = reservedKindFor(chord, getCurrentHost());
   const editorKey = runsOverCodeEditor(rawDef) ? editorKeyOn(chord) : null;
+  const menuKey = runsUnderHostMenu(rawDef) ? hostMenuKeyOn(chord) : null;
   const conflictLabels = (defs: readonly SettingDef[]): string => defs.map((d) => resolveLabel(d, t)).join(', ');
 
   const commitPending = (unbindOwners: boolean): void => {
@@ -181,6 +184,15 @@ const KeymapRow: React.FC<KeymapRowProps> = ({ def: rawDef, scopeDefs, conflicts
             <WarningOutlined
               role="img"
               aria-label={t('workbench.settings.keymapPane.editorKeyBadgeAria')}
+              style={{ fontSize: 12, color: token.colorTextTertiary }}
+            />
+          </Tooltip>
+        )}
+        {menuKey && (
+          <Tooltip title={menuKeyTakenNote(menuKey, t)}>
+            <WarningOutlined
+              role="img"
+              aria-label={t('workbench.settings.keymapPane.menuKeyBadgeAria')}
               style={{ fontSize: 12, color: token.colorTextTertiary }}
             />
           </Tooltip>

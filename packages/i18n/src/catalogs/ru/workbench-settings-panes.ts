@@ -354,6 +354,11 @@ export const workbenchSettingsPanes = {
   'workbench.settings.keymapPane.editorAction.outdentLine': 'Уменьшить отступ строки',
   'workbench.settings.keymapPane.editorAction.indentLine': 'Увеличить отступ строки',
   'workbench.settings.keymapPane.editorAction.blockComment': 'Переключить блочный комментарий',
+  'workbench.settings.keymapPane.menuKeyBadgeAria': 'Клавиша меню',
+  'workbench.settings.keymapPane.menuKeyTaken':
+    'Это сочетание срабатывает вместо собственной клавиши меню приложения: {item}.',
+  'workbench.settings.keymapPane.menuKeyOwn': 'Это сочетание — собственная клавиша меню приложения: {item}.',
+  'workbench.settings.keymapPane.menuItem.closeWindow': 'Закрыть окно',
   'workbench.settings.keymapPane.alwaysAnswers': 'Также срабатывает в терминале и в поле поиска редактора кода.',
   'workbench.settings.keymapPane.alwaysAnswersFindBox': 'Также срабатывает в поле поиска редактора кода.',
   'workbench.settings.keymapPane.lookupTip': 'Найти действие, нажав его сочетание',

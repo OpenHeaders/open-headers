@@ -325,6 +325,11 @@ export const workbenchSettingsPanes = {
   'workbench.settings.keymapPane.editorAction.outdentLine': '行のインデント解除',
   'workbench.settings.keymapPane.editorAction.indentLine': '行のインデント',
   'workbench.settings.keymapPane.editorAction.blockComment': 'ブロックコメントの切り替え',
+  'workbench.settings.keymapPane.menuKeyBadgeAria': 'メニューのキー',
+  'workbench.settings.keymapPane.menuKeyTaken':
+    'このショートカットがアプリメニュー独自のキーの代わりに実行されます：{item}。',
+  'workbench.settings.keymapPane.menuKeyOwn': 'このショートカットはアプリメニュー独自のキーです：{item}。',
+  'workbench.settings.keymapPane.menuItem.closeWindow': 'ウィンドウを閉じる',
   'workbench.settings.keymapPane.alwaysAnswers': 'ターミナルとコードエディターの検索ボックスでも動作します。',
   'workbench.settings.keymapPane.alwaysAnswersFindBox': 'コードエディターの検索ボックスでも動作します。',
   'workbench.settings.keymapPane.lookupTip': 'ショートカットを押してアクションを探す',

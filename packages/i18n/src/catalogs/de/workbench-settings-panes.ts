@@ -339,6 +339,11 @@ export const workbenchSettingsPanes = {
   'workbench.settings.keymapPane.editorAction.outdentLine': 'Zeile ausrücken',
   'workbench.settings.keymapPane.editorAction.indentLine': 'Zeile einrücken',
   'workbench.settings.keymapPane.editorAction.blockComment': 'Blockkommentar umschalten',
+  'workbench.settings.keymapPane.menuKeyBadgeAria': 'Menütaste',
+  'workbench.settings.keymapPane.menuKeyTaken':
+    'Dieses Kürzel wird anstelle der eigenen Taste des App-Menüs ausgeführt: {item}.',
+  'workbench.settings.keymapPane.menuKeyOwn': 'Dieses Kürzel ist die eigene Taste des App-Menüs: {item}.',
+  'workbench.settings.keymapPane.menuItem.closeWindow': 'Fenster schließen',
   'workbench.settings.keymapPane.alwaysAnswers': 'Reagiert auch im Terminal und im Suchfeld eines Code-Editors.',
   'workbench.settings.keymapPane.alwaysAnswersFindBox': 'Reagiert auch im Suchfeld eines Code-Editors.',
   'workbench.settings.keymapPane.lookupTip': 'Aktionen über ihr Kürzel finden',

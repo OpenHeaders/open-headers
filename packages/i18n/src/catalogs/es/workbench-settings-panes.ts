@@ -348,6 +348,11 @@ export const workbenchSettingsPanes = {
   'workbench.settings.keymapPane.editorAction.outdentLine': 'Reducir sangría de línea',
   'workbench.settings.keymapPane.editorAction.indentLine': 'Aumentar sangría de línea',
   'workbench.settings.keymapPane.editorAction.blockComment': 'Alternar comentario de bloque',
+  'workbench.settings.keymapPane.menuKeyBadgeAria': 'Tecla del menú',
+  'workbench.settings.keymapPane.menuKeyTaken':
+    'Este atajo se ejecuta en lugar de la tecla propia del menú de la aplicación: {item}.',
+  'workbench.settings.keymapPane.menuKeyOwn': 'Este atajo es la tecla propia del menú de la aplicación: {item}.',
+  'workbench.settings.keymapPane.menuItem.closeWindow': 'Cerrar ventana',
   'workbench.settings.keymapPane.alwaysAnswers':
     'También responde en el terminal y en el cuadro de búsqueda de un editor de código.',
   'workbench.settings.keymapPane.alwaysAnswersFindBox':

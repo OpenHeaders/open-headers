@@ -1,7 +1,8 @@
 /**
  * keymap-mark-copy — the sentences behind the Keymap pane's marks for
- * the code editor's keys and for the actions that always answer. One
- * place, so the row and the lookup say the same thing.
+ * the code editor's keys, for the host menu's own keys and for the
+ * actions that always answer. One place, so the row and the lookup say
+ * the same thing.
  */
 
 import { hasCapability } from '@openheaders/core/capabilities';
@@ -9,6 +10,7 @@ import type { MessageKey } from '@openheaders/i18n';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import type { SettingDef } from '../../types';
 import { type EditorKeyAction, editorKeyOn, runsOverCodeEditor } from './keymap-editor-keys';
+import { hostMenuKeyOn, type MenuKeyItem, runsUnderHostMenu } from './keymap-menu-keys';
 
 const EDITOR_ACTION_LABELS: Record<EditorKeyAction, MessageKey> = {
   twoKeyShortcuts: 'workbench.settings.keymapPane.editorAction.twoKeyShortcuts',
@@ -38,6 +40,35 @@ export function editorKeyLookupNote(chord: string, holders: readonly SettingDef[
   const action = editorKeyOn(chord);
   if (action === null) return null;
   return holders.some(runsOverCodeEditor) ? editorKeyTakenNote(action, t) : editorKeyOwnNote(action, t);
+}
+
+const MENU_ITEM_LABELS: Record<MenuKeyItem, MessageKey> = {
+  // The menu's own words, for the items it names itself.
+  newWindow: 'desktop.menu.newWindow',
+  closeWindow: 'workbench.settings.keymapPane.menuItem.closeWindow',
+  nextTab: 'desktop.menu.nextTab',
+  previousTab: 'desktop.menu.previousTab',
+};
+
+/** An action holds the chord: it runs in place of the menu item's key. */
+export function menuKeyTakenNote(item: MenuKeyItem, t: Translate): string {
+  return t('workbench.settings.keymapPane.menuKeyTaken', { item: t(MENU_ITEM_LABELS[item]) });
+}
+
+/** No action holds the chord: it is the menu item's key. */
+export function menuKeyOwnNote(item: MenuKeyItem, t: Translate): string {
+  return t('workbench.settings.keymapPane.menuKeyOwn', { item: t(MENU_ITEM_LABELS[item]) });
+}
+
+/**
+ * The lookup's line for a pressed chord the host's menu keeps for
+ * itself, or `null`: taken when an action of the menu's window holds
+ * the chord, the menu's own otherwise.
+ */
+export function menuKeyLookupNote(chord: string, holders: readonly SettingDef[], t: Translate): string | null {
+  const item = hostMenuKeyOn(chord);
+  if (item === null) return null;
+  return holders.some(runsUnderHostMenu) ? menuKeyTakenNote(item, t) : menuKeyOwnNote(item, t);
 }
 
 /** Where an action that always answers still answers; a host with no terminal names the find box alone. */

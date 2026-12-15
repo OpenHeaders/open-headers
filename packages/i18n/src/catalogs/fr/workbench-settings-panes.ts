@@ -345,6 +345,11 @@ export const workbenchSettingsPanes = {
   'workbench.settings.keymapPane.editorAction.outdentLine': 'Désindenter la ligne',
   'workbench.settings.keymapPane.editorAction.indentLine': 'Indenter la ligne',
   'workbench.settings.keymapPane.editorAction.blockComment': 'Basculer le commentaire de bloc',
+  'workbench.settings.keymapPane.menuKeyBadgeAria': 'Touche du menu',
+  'workbench.settings.keymapPane.menuKeyTaken':
+    "Ce raccourci s'exécute à la place de la touche propre au menu de l'application : {item}.",
+  'workbench.settings.keymapPane.menuKeyOwn': "Ce raccourci est la touche propre au menu de l'application : {item}.",
+  'workbench.settings.keymapPane.menuItem.closeWindow': 'Fermer la fenêtre',
   'workbench.settings.keymapPane.alwaysAnswers':
     "Répond aussi dans le terminal et dans le champ de recherche d'un éditeur de code.",
   'workbench.settings.keymapPane.alwaysAnswersFindBox': "Répond aussi dans le champ de recherche d'un éditeur de code.",
