@@ -101,13 +101,24 @@ describe('a security scheme of a 3.2 text that is no longer to be used', () => {
 describe('what a scheme of OAuth 2.0 of a 3.2 text says more', () => {
   it('is the device flow, a flow of its card as any other: its two addresses, then the scopes it grants', () => {
     const device = cardOf(ORDER_SIGN_IN_32, scheme('device'));
-    const flows = device.sections.flatMap((section) =>
-      section.kind === 'fields' && section.heading?.kind === 'text'
-        ? [[section.heading.text, section.fields.map((field) => field.name)]]
-        : [],
-    );
+    const flows = device.sections.flatMap((section) => {
+      const { heading } = section;
+      if (section.kind !== 'parts' || heading?.kind !== 'text') return [];
+      return [
+        [
+          heading.text,
+          section.sections.map((said) => (said.kind === 'fields' ? said.fields.map((field) => field.name) : [])),
+        ],
+      ];
+    });
     expect(flows).toEqual([
-      ['deviceAuthorization', ['deviceAuthorizationUrl', 'tokenUrl', 'orders:read', 'orders:write']],
+      [
+        'deviceAuthorization',
+        [
+          ['deviceAuthorizationUrl', 'tokenUrl'],
+          ['orders:read', 'orders:write'],
+        ],
+      ],
     ]);
   });
 

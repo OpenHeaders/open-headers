@@ -91,6 +91,7 @@
  * by neither door. Null too while the text does not parse.
  */
 
+import { readDeclaredSpecVersion } from '@openheaders/core/spec-version';
 import type { SpecFormat } from '@openheaders/core/types';
 import type { Document, YAMLMap } from 'yaml';
 import { isMap } from 'yaml';
@@ -427,7 +428,10 @@ export function planSpecField(
   if (!specFormatHasTextSyntax(format) || syntax !== 'yaml') return null;
   const root = parseYamlRoot(content);
   if (root === null) return null;
-  const plan = format === 'asyncapi' ? asyncApiFieldPlan(root, field) : openApiFieldPlan(root, field);
+  const plan =
+    format === 'asyncapi'
+      ? asyncApiFieldPlan(root, field)
+      : openApiFieldPlan(root, field, readDeclaredSpecVersion(content, 'openapi'));
   return plan === null ? null : placeYamlSnippet(content, root, plan);
 }
 

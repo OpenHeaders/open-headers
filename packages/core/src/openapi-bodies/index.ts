@@ -42,6 +42,7 @@ export {
   openApiTypeSaid,
   openApiValueSchema,
 } from './parameter-bodies';
+export { openApiOwnTypes, openApiParameterPlaces } from './parameter-places';
 export { OPENAPI_REUSABLE_CONTENT_SECTION, openApiContentReference } from './reusable-content';
 export {
   OPENAPI_WHOLE_QUERY_PLACE,

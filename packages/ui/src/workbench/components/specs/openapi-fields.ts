@@ -59,25 +59,51 @@
  * (`openapi-insert`), and none where the text lists no such tag; a
  * server's name one no server goes by yet.
  *
- * Any other part is known by where it is written: an item of `servers`
- * or of `tags`, an entry of a section of `components`, and an operation
- * under a path, a webhook or a reusable path item. A field is listed
- * only where the text takes one: under a mapping in block style
- * (`yaml-mapping`).
+ * A text older than 3 has its parts say some of this another way, each
+ * asked of the same rules by the version it declares. An operation
+ * says no body of its own and a response no content: a response says
+ * its schema of itself. A parameter is carried in no cookie, and in one
+ * of the two places of a body; one that is the whole body says a
+ * schema, and any other, a header too, says its type of itself — what
+ * a schema of its type takes, its type one of those the format has it
+ * say — and neither how its value is written out nor an example; the
+ * items of one that is a list say theirs the same way, however deep. A
+ * security scheme is one of three types, carries a key in no cookie,
+ * and names its one flow of itself, with what that flow asks beside it.
+ * Its schemas are of a dialect with no one value and no list of
+ * examples.
+ *
+ * Any other part is known by where it is written: an item of `tags`,
+ * and of `servers` in a text that lists them, an entry of a section the
+ * text keeps a kind of reusable part under, by the version it declares
+ * (`@openheaders/core/openapi-parts`), and an operation under a path, a
+ * webhook or a reusable path item. A field is listed only where the
+ * text takes one: under a mapping in block style (`yaml-mapping`).
  */
 
 import {
+  OPENAPI_BODY_PLACE,
   OPENAPI_EXAMPLE_SENT_KEYWORD,
-  OPENAPI_WHOLE_QUERY_PLACE,
   openApiBodyRule,
   openApiExampleTakes,
+  openApiOwnTypes,
+  openApiParameterPlaces,
   openApiWholeQueryPlace,
 } from '@openheaders/core/openapi-bodies';
+import { openApiPartRule, openApiPartsPlace } from '@openheaders/core/openapi-parts';
 import { openApiServerNamesWritten, openApiServerRule } from '@openheaders/core/openapi-servers';
-import { OPENAPI_OAUTH_METADATA, openApiSignInRule } from '@openheaders/core/openapi-sign-in';
+import {
+  OPENAPI_OAUTH_METADATA,
+  OPENAPI_OWN_FLOW,
+  openApiKeyPlaces,
+  openApiOwnFlowKeywords,
+  openApiOwnFlows,
+  openApiSchemeTypes,
+  openApiSignInRule,
+} from '@openheaders/core/openapi-sign-in';
 import { openApiTagRule, openApiTags, openApiTagsWritten } from '@openheaders/core/openapi-tags';
 import { openApiCookieStyles, openApiWordRule } from '@openheaders/core/openapi-words';
-import { numberedSpecVersion, type SpecVersion } from '@openheaders/core/spec-version';
+import type { SpecVersion } from '@openheaders/core/spec-version';
 import type { YAMLMap } from 'yaml';
 import { isScalar } from 'yaml';
 import { OPENAPI_EXAMPLE, OPENAPI_EXAMPLES, openApiExampleAt } from './openapi-examples';
@@ -120,31 +146,8 @@ function under(keyword: string, token: string, body: string[]): Field {
   return { keyword, snippet: { lines: [`${keyword}:`, ...body.map((line) => `  ${line}`)], token } };
 }
 
-/** The version a text declares, by what it writes under its version's keyword. */
-function declaredOf(version: string | undefined): SpecVersion | null {
-  return version === undefined ? null : numberedSpecVersion(version);
-}
-
-/** One of the format's rules by the version, asked of what a text writes under its version's keyword. */
-const ruleBy =
-  <Rule>(ruleOf: (declared: SpecVersion | null) => Rule) =>
-  (version: string | undefined): Rule =>
-    ruleOf(declaredOf(version));
-
-const bodyRuleOf = ruleBy(openApiBodyRule);
-const serverRuleOf = ruleBy(openApiServerRule);
-const tagRuleOf = ruleBy(openApiTagRule);
-const signInRuleOf = ruleBy(openApiSignInRule);
-const wordRuleOf = ruleBy(openApiWordRule);
-
 const DOCS_URL = 'https://openheaders.com/docs';
 const COOKIE_PLACE = 'cookie';
-/** The places a parameter of every version's text is carried in. */
-const PARAMETER_PLACES = ['path', 'query', 'header', COOKIE_PLACE] as const;
-/** Those of a text whose parameters can be the whole query string, that place after the one it stands for. */
-const PARAMETER_PLACES_WHOLE = ['path', 'query', OPENAPI_WHOLE_QUERY_PLACE, 'header', COOKIE_PLACE] as const;
-const KEY_PLACES = ['query', 'header', 'cookie'] as const;
-const SCHEME_TYPES = ['apiKey', 'http', 'mutualTLS', 'oauth2', 'openIdConnect'] as const;
 /**
  * The ways a parameter's value is written out, by the place a call
  * carries it in, the format's own for the place first. A place that
@@ -157,9 +160,9 @@ const STYLES: Readonly<Record<string, readonly string[]>> = {
 };
 
 /** The ways the value of a parameter carried in a place is written out; undefined where the place leaves none to pick. */
-function stylesOf(place: string | undefined, version: string | undefined): readonly string[] | undefined {
+function stylesOf(place: string | undefined, declared: SpecVersion | null): readonly string[] | undefined {
   if (place === COOKIE_PLACE) {
-    const styles = openApiCookieStyles(wordRuleOf(version));
+    const styles = openApiCookieStyles(openApiWordRule(declared));
     return styles.length > 1 ? styles : undefined;
   }
   return place !== undefined && Object.hasOwn(STYLES, place) ? STYLES[place] : undefined;
@@ -178,7 +181,7 @@ const EXAMPLE: Field = { ...plain(OPENAPI_EXAMPLE, 'value'), unless: ({ says }) 
 function exampleValue(keyword: string): Field {
   return {
     ...plain(keyword, 'value'),
-    unless: ({ says, version }) => !openApiExampleTakes(bodyRuleOf(version), keyword, says),
+    unless: ({ says, declared }) => !openApiExampleTakes(openApiBodyRule(declared), keyword, says),
   };
 }
 
@@ -189,17 +192,17 @@ const SERVER_NAME: Field = {
     const taken = new Set(openApiServerNamesWritten(own(document(), 'servers')).map((server) => server.name));
     return line('name', uniqueName('new-server', taken, '-'));
   },
-  unless: ({ version }) => !serverRuleOf(version).names,
+  unless: ({ declared }) => !openApiServerRule(declared).names,
 };
 
-const tagsFlat = ({ version }: Written) => !tagRuleOf(version).nests;
+const tagsFlat = ({ declared }: Written) => !openApiTagRule(declared).nests;
 const TAG_SUMMARY: Field = { ...summary('Tag'), unless: tagsFlat };
 const TAG_KIND: Field = { ...plain('kind', 'nav'), unless: tagsFlat };
 /** The tag a tag stands under, where its text's tags say one: the first the tag can stand under, none where there is none. */
 const TAG_PARENT: Field = {
   keyword: 'parent',
-  snippet: ({ at, document, version }) => {
-    const tags = openApiTags(tagRuleOf(version), openApiTagsWritten(own(document(), 'tags')));
+  snippet: ({ at, document, declared }) => {
+    const tags = openApiTags(openApiTagRule(declared), openApiTagsWritten(own(document(), 'tags')));
     const [first] = openApiTagParentsOf(tags, Number(at[at.length - 1])) ?? [];
     return first === undefined ? null : line('parent', yamlScalar(first));
   },
@@ -208,17 +211,34 @@ const TAG_PARENT: Field = {
 
 const RESPONSE_SUMMARY: Field = {
   ...summary('Response'),
-  unless: ({ version }) => !wordRuleOf(version).responseSummary,
+  unless: ({ declared }) => !openApiWordRule(declared).responseSummary,
 };
+
+/** Whether a part is of a text whose operations say their body among their parameters, and whose responses say theirs of themselves. */
+const byParameters = ({ declared }: Asked) => openApiBodyRule(declared).byParameters;
+/** The body an operation says of its own, where its text's operations say one. */
+const REQUEST_BODY: Field = {
+  ...under('requestBody', 'application/json', ['content:', '  application/json:', '    schema:', '      type: object']),
+  unless: byParameters,
+};
+/** What a response carries by content type, where its text's responses say it so. */
+const RESPONSE_CONTENT: Field = { ...CONTENT, unless: byParameters };
+/** The schema a response says of itself, where its text's responses say theirs so. */
+const RESPONSE_SCHEMA: Field = {
+  ...under('schema', 'object', ['type: object']),
+  unless: (said) => !byParameters(said),
+};
+/** The schema a parameter that is the whole body of a call says. */
+const BODY_SCHEMA = under('schema', 'object', ['type: object']);
 
 /** Where a scheme of OAuth 2.0 says its authorization server's metadata is read, where its text's schemes say it. */
 const OAUTH_METADATA: Field = {
   ...plain(OPENAPI_OAUTH_METADATA, 'https://openheaders.com/.well-known/oauth-authorization-server'),
-  unless: ({ version }) => !signInRuleOf(version).serverMetadata,
+  unless: ({ declared }) => !openApiSignInRule(declared).serverMetadata,
 };
 
 /** Whether a parameter is the whole query string, which says its value under a content type and no other way. */
-const wholeQuery = ({ place, version }: Written) => openApiWholeQueryPlace(bodyRuleOf(version), place);
+const wholeQuery = ({ place, declared }: Written) => openApiWholeQueryPlace(openApiBodyRule(declared), place);
 /** The schema a parameter is of, where it is one name and its value. */
 const PARAMETER_SCHEMA: Field = { ...SCHEMA, unless: wholeQuery };
 const EXPLODE: Field = { ...plain('explode', 'true'), unless: wholeQuery };
@@ -237,23 +257,42 @@ const QUERY_CONTENT: Field = {
  * is carried in takes more than one, and whether the values of a list
  * or an object are each written apart.
  */
-function writtenOut({ place, version }: Asked): readonly Field[] {
-  const styles = stylesOf(place, version);
+function writtenOut({ place, declared }: Asked): readonly Field[] {
+  const styles = stylesOf(place, declared);
   return styles === undefined ? [EXPLODE] : [plain('style', styles[0], styles), EXPLODE];
+}
+
+/**
+ * What a parameter or a header that says its type of itself takes
+ * beside its description: what a schema of its type does, in its text's
+ * dialect, its type one of those the format has one carried in its
+ * place say.
+ */
+function ownTypeFields(asked: Asked, place: string | undefined): readonly Field[] {
+  const types = openApiOwnTypes(place);
+  return openApiSchemaKeywords(asked.declared, asked)
+    .filter(({ keyword }) => keyword !== 'description')
+    .map((field): Field => (field.keyword === 'type' ? { ...field, oneOf: types } : field));
+}
+
+/**
+ * What a parameter says its value by in a text whose parameters say
+ * their type of themselves: a schema where it is the whole body of a
+ * call, its own type otherwise.
+ */
+function ownValueFields(asked: Asked): readonly Field[] {
+  return asked.place === OPENAPI_BODY_PLACE ? [BODY_SCHEMA] : ownTypeFields(asked, asked.place);
 }
 
 /** What a reusable parameter can say, in the order its object lists them. */
 function parameterFields(asked: Asked): readonly Field[] {
-  const places = bodyRuleOf(asked.version).wholeQuery ? PARAMETER_PLACES_WHOLE : PARAMETER_PLACES;
+  const rule = openApiBodyRule(asked.declared);
   return [
     plain('name', 'newParameter'),
-    plain('in', 'query', places),
+    plain('in', 'query', openApiParameterPlaces(rule)),
     description('Parameter'),
     REQUIRED,
-    ...writtenOut(asked),
-    PARAMETER_SCHEMA,
-    QUERY_CONTENT,
-    EXAMPLE,
+    ...(rule.byParameters ? ownValueFields(asked) : [...writtenOut(asked), PARAMETER_SCHEMA, QUERY_CONTENT, EXAMPLE]),
   ];
 }
 
@@ -274,14 +313,13 @@ const FIELDS: Partial<Record<OpenApiPartKind, readonly Field[]>> = {
     summary('Operation'),
     description('Operation'),
     plain('operationId', 'newOperation'),
-    under('requestBody', 'application/json', ['content:', '  application/json:', '    schema:', '      type: object']),
+    REQUEST_BODY,
     under('responses', 'OK', [`'200':`, '  description: OK']),
     EXTERNAL_DOCS,
   ],
   pathItems: [summary('Path'), description('Path')],
-  securitySchemes: [plain('type', 'http', SCHEME_TYPES), description('Security scheme')],
   headers: [description('Header'), REQUIRED, SCHEMA, EXAMPLE],
-  responses: [RESPONSE_SUMMARY, description('Response'), CONTENT],
+  responses: [RESPONSE_SUMMARY, description('Response'), RESPONSE_CONTENT, RESPONSE_SCHEMA],
   requestBodies: [description('Request body'), CONTENT, REQUIRED],
   examples: [
     summary('Example'),
@@ -300,6 +338,11 @@ type Entry = 'parameter' | 'header';
 
 /** What a parameter and a header written in place, with no row of their own, take from a page. */
 function entryFields(entry: Entry, asked: Asked): readonly Field[] {
+  if (byParameters(asked)) {
+    return entry === 'parameter'
+      ? [description('Parameter'), ...ownValueFields(asked)]
+      : [description('Header'), ...ownTypeFields(asked, undefined)];
+  }
   return entry === 'parameter'
     ? [description('Parameter'), ...writtenOut(asked), QUERY_CONTENT, EXAMPLE]
     : [description('Header'), EXAMPLE];
@@ -311,9 +354,24 @@ function entryAt(path: readonly string[]): Entry | null {
   return held === 'parameter' || held === 'header' ? held : null;
 }
 
-/** What a security scheme can say beside its type and description, by the type it says it is. */
+/** The type a security scheme is first written with: HTTP sign-in, where its text's schemes are of it. */
+const SCHEME_TYPE = 'http';
+/** The flow a scheme that names its one flow of itself is first written with. */
+const OWN_FLOW = 'application';
+
+/** What a scheme says of the flow it names of itself, each by its keyword. */
+const OWN_FLOW_FIELDS: Readonly<Record<string, Field>> = {
+  authorizationUrl: plain('authorizationUrl', 'https://openheaders.com/oauth/authorize'),
+  tokenUrl: plain('tokenUrl', 'https://openheaders.com/oauth/token'),
+  scopes: under('scopes', 'read', ['read: Read access']),
+};
+
+/**
+ * What a security scheme can say beside its type and description, by
+ * the type it says it is, in a text whose schemes say each flow under
+ * the flow's name. A key's are every text's (`schemeFields`).
+ */
 const SCHEME_FIELDS: Readonly<Record<string, readonly Field[]>> = {
-  apiKey: [plain('name', 'X-API-Key'), plain('in', 'header', KEY_PLACES)],
   http: [plain('scheme', 'bearer'), plain('bearerFormat', 'JWT')],
   oauth2: [
     under('flows', 'clientCredentials', [
@@ -333,47 +391,93 @@ function isPathItem(path: readonly string[]): boolean {
   return path.length === 3 && path[0] === 'components' && path[1] === 'pathItems';
 }
 
-/** The kind of the part written at a place; null for a place that is no part's. */
-function kindAt(path: readonly string[]): OpenApiPartKind | null {
-  if (path.length === 2 && (path[0] === 'servers' || path[0] === 'tags')) return path[0];
-  if (path.length === 3 && path[0] === 'components') {
-    return OPENAPI_COMPONENT_KINDS.find((kind) => kind === path[1]) ?? null;
+/**
+ * The kind of the part written at a place of a text of a version; null
+ * for a place that is no part's. A text that lists no servers has none
+ * at an item of such a list, and a reusable part stands where the text
+ * keeps its kind.
+ */
+function kindAt(path: readonly string[], declared: SpecVersion | null): OpenApiPartKind | null {
+  if (path.length === 2 && path[0] === 'tags') return 'tags';
+  if (path.length === 2 && path[0] === 'servers') return openApiServerRule(declared).inParts ? null : 'servers';
+  const kept = openApiPartsPlace(openApiPartRule(declared), path);
+  if (kept !== null && path.length === kept.names + 1) {
+    return OPENAPI_COMPONENT_KINDS.find((kind) => kind === kept.kind) ?? null;
   }
   const holder = openApiOperationHolder(path);
   return holder !== null && isPathItem(holder) ? 'operations' : null;
 }
 
-/** What the value written at a place says that its fields go by, and the version its text says it is of. */
+/** What the value written at a place says that its fields go by, and the version its text declares. */
 interface Written extends SchemaSaid {
-  version: string | undefined;
+  /** The version its text declares; null for a text that declares none. */
+  declared: SpecVersion | null;
   /** Where a call carries it, as a parameter says. */
   place: string | undefined;
+  /** The flow it names of itself, as a security scheme of a text whose schemes say theirs so. */
+  flow: string | undefined;
   /** Where it is written. */
   at: readonly string[];
   /** The document it is written in, as its values read: asked for by a field whose first text names another part. */
   document: () => unknown;
 }
 
-/** What the fields a part is listed with go by: its type, its place and its text's version. */
-type Asked = Pick<Written, 'type' | 'place' | 'version'>;
+/** What the fields a part is listed with go by: its type and what it writes, its place, its flow and its text's version. */
+type Asked = Pick<Written, 'type' | 'says' | 'place' | 'flow' | 'declared'>;
+
+/**
+ * What a security scheme can say: its type, one of those its text's
+ * schemes are of, its description, and what its type asks — a key its
+ * name and where a call carries it; a scheme of OAuth 2.0 its flows,
+ * or, in a text whose schemes name their one flow of themselves, that
+ * flow's name and what the flow asks beside it.
+ */
+function schemeFields({ type, flow, declared }: Asked): readonly Field[] {
+  const rule = openApiSignInRule(declared);
+  const types = openApiSchemeTypes(rule);
+  const own = [
+    plain('type', types.includes(SCHEME_TYPE) ? SCHEME_TYPE : types[0], types),
+    description('Security scheme'),
+  ];
+  if (type === 'apiKey') return [...own, plain('name', 'X-API-Key'), plain('in', 'header', openApiKeyPlaces(rule))];
+  if (!rule.oneFlow)
+    return type !== undefined && Object.hasOwn(SCHEME_FIELDS, type) ? [...own, ...SCHEME_FIELDS[type]] : own;
+  if (type !== 'oauth2') return own;
+  const asks = openApiOwnFlowKeywords(flow).flatMap((keyword) =>
+    Object.hasOwn(OWN_FLOW_FIELDS, keyword) ? [OWN_FLOW_FIELDS[keyword]] : [],
+  );
+  return [...own, plain(OPENAPI_OWN_FLOW, OWN_FLOW, openApiOwnFlows(rule)), ...asks];
+}
 
 function fieldsOf(kind: OpenApiPartKind, asked: Asked): readonly Field[] {
   if (kind === 'parameters') return parameterFields(asked);
-  const fields = FIELDS[kind] ?? [];
-  const { type } = asked;
-  if (kind !== 'securitySchemes' || type === undefined || !Object.hasOwn(SCHEME_FIELDS, type)) return fields;
-  return [...fields, ...SCHEME_FIELDS[type]];
+  if (kind === 'securitySchemes') return schemeFields(asked);
+  return FIELDS[kind] ?? [];
+}
+
+/**
+ * Whether a place is the items of a parameter or a header that says
+ * its type of itself, however deep: what each item is, it says the
+ * same way.
+ */
+function ownItemsAt(path: readonly string[], asked: Asked): boolean {
+  if (!byParameters(asked)) return false;
+  let end = path.length;
+  while (end > 0 && path[end - 1] === 'items') end--;
+  return end < path.length && entryAt(path.slice(0, end)) !== null;
 }
 
 /**
  * What a part that is no schema is listed with: one of a kind what its
- * kind does, a parameter and a header written in place their own.
+ * kind does, a parameter and a header written in place their own, and
+ * the items of one that says its type of itself what that type takes.
  */
 function partFieldsAt(path: readonly string[], asked: Asked): readonly Field[] {
-  const kind = kindAt(path);
+  const kind = kindAt(path, asked.declared);
   if (kind !== null) return fieldsOf(kind, asked);
   const entry = entryAt(path);
-  return entry !== null ? entryFields(entry, asked) : [];
+  if (entry !== null) return entryFields(entry, asked);
+  return ownItemsAt(path, asked) ? ownTypeFields(asked, undefined) : [];
 }
 
 /**
@@ -382,7 +486,8 @@ function partFieldsAt(path: readonly string[], asked: Asked): readonly Field[] {
  * kind does; a parameter and a header written in place their own.
  */
 function listedAt(path: readonly string[], said: Written): readonly Field[] {
-  if (openApiSchemaAt(path)) return openApiSchemaKeywords(said.version, said);
+  if (ownItemsAt(path, said)) return partFieldsAt(path, said);
+  if (openApiSchemaAt(path)) return openApiSchemaKeywords(said.declared, said);
   if (openApiExampleAt(path) === 'named') return NAMED_EXAMPLE;
   return partFieldsAt(path, said);
 }
@@ -416,8 +521,9 @@ export function openApiLackedFields(reading: OpenApiReading, at: readonly string
   const said: Written = {
     type: text(own(written, 'type')),
     says,
-    version: text(reading.root.openapi),
+    declared: reading.declared,
     place: text(own(written, 'in')),
+    flow: text(own(written, OPENAPI_OWN_FLOW)),
     at,
     document: () => reading.root,
   };
@@ -437,8 +543,10 @@ export function openApiFieldValues(reading: OpenApiReading, at: readonly string[
   if (!isRecord(written)) return null;
   const asked: Asked = {
     type: text(own(written, 'type')),
+    says: (keyword) => Object.hasOwn(written, keyword),
     place: text(own(written, 'in')),
-    version: text(reading.root.openapi),
+    flow: text(own(written, OPENAPI_OWN_FLOW)),
+    declared: reading.declared,
   };
   return partFieldsAt(path, asked).find((known) => known.keyword === at[at.length - 1])?.oneOf ?? null;
 }
@@ -449,27 +557,25 @@ function wordWritten(part: YAMLMap, keyword: string): string | undefined {
   return isScalar(word) && typeof word.value === 'string' ? word.value : undefined;
 }
 
-/** The version a text says it is of, as the text's syntax reads it: a text, or the number it reads as. */
-function versionWritten(root: YAMLMap): string | undefined {
-  const version = findPair(root, 'openapi')?.value;
-  if (!isScalar(version)) return undefined;
-  return typeof version.value === 'string' || typeof version.value === 'number' ? String(version.value) : undefined;
-}
-
 /**
  * The text a field is first written with, into the document whose root
- * mapping is `root`; null for a place that holds neither a part nor a
- * schema, one written as a reference, a keyword it does not say, and
- * one it says already.
+ * mapping is `root` and whose text declares `declared`; null for a
+ * place that holds neither a part nor a schema, one written as a
+ * reference, a keyword it does not say, and one it says already.
  */
-export function openApiFieldSnippet(root: YAMLMap, { path, keyword }: SpecPartField): SpecSnippet | null {
+export function openApiFieldSnippet(
+  root: YAMLMap,
+  { path, keyword }: SpecPartField,
+  declared: SpecVersion | null,
+): SpecSnippet | null {
   const written = yamlMappingAt(root, path);
   if (written === null || findPair(written, '$ref') !== null || findPair(written, keyword) !== null) return null;
   const said: Written = {
     type: wordWritten(written, 'type'),
     says: (known) => findPair(written, known) !== null,
-    version: versionWritten(root),
+    declared,
     place: wordWritten(written, 'in'),
+    flow: wordWritten(written, OPENAPI_OWN_FLOW),
     at: path,
     document: () => root.toJSON(),
   };

@@ -10,5 +10,6 @@ export {
   OPENAPI_NEWEST_WORD_RULE,
   type OpenApiWordRule,
   openApiCookieStyles,
+  openApiSchemaSays,
   openApiWordRule,
 } from './word-rule';

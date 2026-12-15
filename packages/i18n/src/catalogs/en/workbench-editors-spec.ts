@@ -204,6 +204,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.another.contentType': 'Add content type',
   // The two presses at the foot of an operation's parameters: one writes a parameter, one names a reusable one.
   'workbench.editors.spec.visual.another.parameter': 'Add parameter',
+  'workbench.editors.spec.visual.another.field': 'Add field',
   'workbench.editors.spec.visual.another.existing': 'Use existing',
   // The press at the foot of a schema written in place that makes a reusable schema of it; "Use existing" stands beside it.
   'workbench.editors.spec.visual.schema.extract': 'Extract to component',
@@ -299,6 +300,10 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.fact.examples': 'Examples',
   'workbench.editors.spec.preview.fact.deprecated': 'Deprecated',
   'workbench.editors.spec.preview.fact.items': 'Items',
+  'workbench.editors.spec.preview.fact.basePath': 'Base path',
+  'workbench.editors.spec.preview.fact.schemes': 'Schemes',
+  'workbench.editors.spec.preview.fact.consumes': 'Request content types',
+  'workbench.editors.spec.preview.fact.produces': 'Response content types',
   // Where a call carries a parameter, said at the end of its line; the last for a place the document names itself.
   'workbench.editors.spec.preview.place.path': 'in Path',
   'workbench.editors.spec.preview.place.query': 'in Query',

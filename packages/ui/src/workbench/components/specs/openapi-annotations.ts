@@ -15,41 +15,60 @@
  * A field a later version adds is of the formats whose texts say it,
  * asked of the format's own rule for it by the version
  * (`@openheaders/core/openapi-*`): no entry names a version itself.
+ *
+ * A text older than 3 says some things under keywords of its own: its
+ * version, where it is served, the content types of its bodies and its
+ * responses, where it keeps its reusable parts, a parameter's type and
+ * a response's schema of themselves, a scheme's one flow. Each is of
+ * the formats whose texts say it, by the same rules, and what a newer
+ * text says in its place is of the others.
  */
 
 import {
+  OPENAPI_CONSUMES,
   OPENAPI_EXAMPLE_SENT_KEYWORD,
+  OPENAPI_PRODUCES,
   OPENAPI_REUSABLE_CONTENT_SECTION,
   OPENAPI_WHOLE_QUERY_PLACE,
   openApiBodyRule,
 } from '@openheaders/core/openapi-bodies';
 import { OPENAPI_ADDITIONAL_OPERATIONS, openApiOperationRule } from '@openheaders/core/openapi-operations';
-import { openApiServerRule } from '@openheaders/core/openapi-servers';
+import { openApiPartRule, openApiPartSection } from '@openheaders/core/openapi-parts';
+import { OPENAPI_BASE_PATH, OPENAPI_HOST, OPENAPI_SCHEMES, openApiServerRule } from '@openheaders/core/openapi-servers';
 import {
   OPENAPI_DEVICE_FLOW,
   OPENAPI_DEVICE_FLOW_URL,
   OPENAPI_OAUTH_METADATA,
+  OPENAPI_OWN_FLOW,
   OPENAPI_SCHEME_DEPRECATED,
   openApiSignInRule,
 } from '@openheaders/core/openapi-sign-in';
 import { openApiTagRule } from '@openheaders/core/openapi-tags';
 import { openApiWordRule } from '@openheaders/core/openapi-words';
-import type { SpecVersion } from '@openheaders/core/spec-version';
+import {
+  OPENAPI_OLDER_VERSION_KEYWORD,
+  OPENAPI_VERSION_KEYWORD,
+  openApiVersionKeyword,
+  type SpecVersion,
+  specVersionAtLeast,
+  specVersionBefore,
+} from '@openheaders/core/spec-version';
 import type { SpecDocSegment } from './spec-doc-path';
 
 /** The formats a spec the catalog annotates is made as (protobuf has none). */
 export type AnnotatedSpecMadeAs = 'openapi-3.0' | 'openapi-3.1';
 
-/** The OpenAPI versions the catalog annotates: those a spec is made as, and the one a text has since declared. */
-export type AnnotatedSpecFormat = AnnotatedSpecMadeAs | 'openapi-3.2';
+/** The OpenAPI versions the catalog annotates: those a spec is made as, and those a text can declare beside them. */
+export type AnnotatedSpecFormat = AnnotatedSpecMadeAs | 'openapi-2.0' | 'openapi-3.2';
 
 /**
- * The catalog's entries for a text by the version it declares: 3.0's
- * for a 3.0 text, 3.1's for a 3.1 text, 3.2's for every later 3.x —
- * and, where the text declares no 3.x, those of the format the spec was
- * made as.
+ * The catalog's entries for a text by the version it declares: 2.0's
+ * for a text older than 3, 3.0's for a 3.0 text, 3.1's for a 3.1 text,
+ * 3.2's for every later 3.x — and, where the text declares none of
+ * them, those of the format the spec was made as.
  */
 export function annotatedFormatOf(declared: SpecVersion | null, madeAs: AnnotatedSpecMadeAs): AnnotatedSpecFormat {
+  if (declared !== null && specVersionBefore(declared, 3)) return 'openapi-2.0';
   if (declared === null || declared.major !== 3 || declared.minor === null) return madeAs;
   if (declared.minor === 0) return 'openapi-3.0';
   return declared.minor === 1 ? 'openapi-3.1' : 'openapi-3.2';
@@ -57,13 +76,14 @@ export function annotatedFormatOf(declared: SpecVersion | null, madeAs: Annotate
 
 /** The version each of the catalog's formats is of. */
 const VERSIONS: Readonly<Record<AnnotatedSpecFormat, SpecVersion>> = {
+  'openapi-2.0': { major: 2, minor: 0, edition: false },
   'openapi-3.0': { major: 3, minor: 0, edition: false },
   'openapi-3.1': { major: 3, minor: 1, edition: false },
   'openapi-3.2': { major: 3, minor: 2, edition: false },
 };
 
 const FORMATS = Object.keys(VERSIONS) as AnnotatedSpecFormat[];
-const FROM_3_1 = FORMATS.filter((format) => format !== 'openapi-3.0');
+const FROM_3_1 = FORMATS.filter((format) => specVersionAtLeast(VERSIONS[format], 3, 1));
 
 /** The formats whose texts say a thing, by the format's rule for it by the version. */
 function formatsWhere<Rule>(
@@ -87,6 +107,32 @@ const RESPONSE_SUMMARY = formatsWhere(openApiWordRule, (rule) => rule.responseSu
 const POSITIONAL_ENCODING = formatsWhere(openApiWordRule, (rule) => rule.positionalEncoding);
 const DEFAULT_MAPPING = formatsWhere(openApiWordRule, (rule) => rule.defaultMapping);
 const XML_NODE_TYPE = formatsWhere(openApiWordRule, (rule) => rule.xmlNodeType);
+
+/** The formats whose texts declare their version under the older keyword, and those that declare it under the newer. */
+const DECLARED_OLDER = FORMATS.filter(
+  (format) => openApiVersionKeyword(VERSIONS[format]) === OPENAPI_OLDER_VERSION_KEYWORD,
+);
+const DECLARED = FORMATS.filter((format) => !DECLARED_OLDER.includes(format));
+/** The formats whose texts say where they are served in parts, and those that list their servers. */
+const SERVED_IN_PARTS = formatsWhere(openApiServerRule, (rule) => rule.inParts);
+const LISTS_SERVERS = formatsWhere(openApiServerRule, (rule) => !rule.inParts);
+/** The formats whose texts keep their reusable parts in sections of their root, and those that keep them under one. */
+const PARTS_AT_ROOT = formatsWhere(openApiPartRule, (rule) => rule.atRoot);
+const PARTS_UNDER_ONE = formatsWhere(openApiPartRule, (rule) => !rule.atRoot);
+/** The formats whose operations say their body among their parameters, and those whose bodies stand under a content type. */
+const BY_PARAMETERS = formatsWhere(openApiBodyRule, (rule) => rule.byParameters);
+const BY_CONTENT = formatsWhere(openApiBodyRule, (rule) => !rule.byParameters);
+/** The formats whose schemes name their one flow of themselves, and those whose schemes say each flow under its name. */
+const ONE_FLOW = formatsWhere(openApiSignInRule, (rule) => rule.oneFlow);
+
+/** Where a text that keeps its reusable parts in sections of its root keeps a kind; no place for a kind it keeps none of. */
+function rootSection(kind: string): string[] {
+  const [format] = PARTS_AT_ROOT;
+  const section = format === undefined ? null : openApiPartSection(openApiPartRule(VERSIONS[format]), kind);
+  return section === null ? [] : [...section];
+}
+
+const ROOT_SCHEMES = rootSection('securitySchemes');
 
 interface SpecAnnotation {
   /** Path segments; `'*'` matches any single key or index. */
@@ -132,6 +178,21 @@ function operationEntries(): SpecAnnotation[] {
       formats: additional,
       text: 'A definition of an operation of this method on this path.',
     },
+    {
+      pattern: ['paths', '*', '*', OPENAPI_CONSUMES],
+      formats: BY_PARAMETERS,
+      text: 'A list of MIME types the operation can consume. This overrides the consumes definition at the root of the document. An empty value MAY be used to clear the global definition.',
+    },
+    {
+      pattern: ['paths', '*', '*', OPENAPI_PRODUCES],
+      formats: BY_PARAMETERS,
+      text: 'A list of MIME types the operation can produce. This overrides the produces definition at the root of the document. An empty value MAY be used to clear the global definition.',
+    },
+    {
+      pattern: ['paths', '*', '*', OPENAPI_SCHEMES],
+      formats: SERVED_IN_PARTS,
+      text: 'The transfer protocol for the operation. Values MUST be from the list: "http", "https", "ws", "wss". The value overrides the schemes definition at the root of the document.',
+    },
     ...OPERATION_FIELDS.map(([keyword, text]) => ({ pattern: ['paths', '*', '*', keyword], text })),
     ...OPERATION_FIELDS.map(([keyword, text]) => ({ pattern: [...other, '*', keyword], formats: additional, text })),
   ];
@@ -139,7 +200,96 @@ function operationEntries(): SpecAnnotation[] {
 
 /** Root-anchored entries — document positions. */
 const ANCHORED: SpecAnnotation[] = [
-  { pattern: ['openapi'], text: 'The version number of the OpenAPI Specification that this document uses.' },
+  {
+    pattern: [OPENAPI_VERSION_KEYWORD],
+    formats: DECLARED,
+    text: 'The version number of the OpenAPI Specification that this document uses.',
+  },
+  {
+    pattern: [OPENAPI_OLDER_VERSION_KEYWORD],
+    formats: DECLARED_OLDER,
+    text: 'The version of the specification that this document uses. The value MUST be "2.0".',
+  },
+  {
+    pattern: [OPENAPI_HOST],
+    formats: SERVED_IN_PARTS,
+    text: 'The host (name or IP) serving the API. This MUST be the host only and does not include the scheme nor sub-paths. It MAY include a port.',
+  },
+  {
+    pattern: [OPENAPI_BASE_PATH],
+    formats: SERVED_IN_PARTS,
+    text: 'The base path on which the API is served, which is relative to the host. The value MUST start with a leading slash (/).',
+  },
+  {
+    pattern: [OPENAPI_SCHEMES],
+    formats: SERVED_IN_PARTS,
+    text: 'The transfer protocol of the API. Values MUST be from the list: "http", "https", "ws", "wss".',
+  },
+  {
+    pattern: [OPENAPI_CONSUMES],
+    formats: BY_PARAMETERS,
+    text: 'A list of MIME types the APIs can consume. This is global to all APIs but can be overridden on specific API calls.',
+  },
+  {
+    pattern: [OPENAPI_PRODUCES],
+    formats: BY_PARAMETERS,
+    text: 'A list of MIME types the APIs can produce. This is global to all APIs but can be overridden on specific API calls.',
+  },
+  {
+    pattern: rootSection('schemas'),
+    formats: PARTS_AT_ROOT,
+    text: 'An object to hold data types produced and consumed by operations.',
+  },
+  {
+    pattern: rootSection('parameters'),
+    formats: PARTS_AT_ROOT,
+    text: 'An object to hold parameters that can be used across operations. This property does not define global parameters for all operations.',
+  },
+  {
+    pattern: rootSection('responses'),
+    formats: PARTS_AT_ROOT,
+    text: 'An object to hold responses that can be used across operations. This property does not define global responses for all operations.',
+  },
+  {
+    pattern: ROOT_SCHEMES,
+    formats: PARTS_AT_ROOT,
+    text: 'Security scheme definitions that can be used across the specification.',
+  },
+  {
+    pattern: [...ROOT_SCHEMES, '*', 'type'],
+    formats: ONE_FLOW,
+    text: 'The type of the security scheme. Valid values are "basic", "apiKey" or "oauth2".',
+  },
+  {
+    pattern: [...ROOT_SCHEMES, '*', 'name'],
+    formats: ONE_FLOW,
+    text: 'The name of the header or query parameter to be used.',
+  },
+  {
+    pattern: [...ROOT_SCHEMES, '*', 'in'],
+    formats: ONE_FLOW,
+    text: 'The location of the API key. Valid values are "query" or "header".',
+  },
+  {
+    pattern: [...ROOT_SCHEMES, '*', OPENAPI_OWN_FLOW],
+    formats: ONE_FLOW,
+    text: 'The flow used by the OAuth2 security scheme. Valid values are "implicit", "password", "application" or "accessCode".',
+  },
+  {
+    pattern: [...ROOT_SCHEMES, '*', 'authorizationUrl'],
+    formats: ONE_FLOW,
+    text: 'The authorization URL to be used for this flow. This SHOULD be in the form of a URL.',
+  },
+  {
+    pattern: [...ROOT_SCHEMES, '*', 'tokenUrl'],
+    formats: ONE_FLOW,
+    text: 'The token URL to be used for this flow. This SHOULD be in the form of a URL.',
+  },
+  {
+    pattern: [...ROOT_SCHEMES, '*', 'scopes'],
+    formats: ONE_FLOW,
+    text: 'The available scopes for the OAuth2 security scheme.',
+  },
   {
     pattern: ['$self'],
     formats: OWN_ADDRESS,
@@ -171,15 +321,31 @@ const ANCHORED: SpecAnnotation[] = [
     formats: FROM_3_1,
     text: 'The default value for the $schema keyword within Schema Objects in this document.',
   },
-  { pattern: ['servers'], text: 'An array of Server Objects providing connectivity information to a target server.' },
-  { pattern: ['servers', '*', 'url'], text: 'A URL to the target host. Supports server variables.' },
-  { pattern: ['servers', '*', 'description'], text: 'An optional string describing the host designated by the URL.' },
+  {
+    pattern: ['servers'],
+    formats: LISTS_SERVERS,
+    text: 'An array of Server Objects providing connectivity information to a target server.',
+  },
+  {
+    pattern: ['servers', '*', 'url'],
+    formats: LISTS_SERVERS,
+    text: 'A URL to the target host. Supports server variables.',
+  },
+  {
+    pattern: ['servers', '*', 'description'],
+    formats: LISTS_SERVERS,
+    text: 'An optional string describing the host designated by the URL.',
+  },
   {
     pattern: ['servers', '*', 'name'],
     formats: SERVER_NAMES,
     text: 'An optional unique string to refer to the host designated by the URL.',
   },
-  { pattern: ['servers', '*', 'variables'], text: 'A map of variables for substitution in the server URL template.' },
+  {
+    pattern: ['servers', '*', 'variables'],
+    formats: LISTS_SERVERS,
+    text: 'A map of variables for substitution in the server URL template.',
+  },
   { pattern: ['paths'], text: 'The available paths and operations for the API.' },
   { pattern: ['paths', '*'], text: 'A relative path to an individual endpoint, appended to the server URL.' },
   ...operationEntries(),
@@ -192,16 +358,56 @@ const ANCHORED: SpecAnnotation[] = [
     formats: FROM_3_1,
     text: 'Incoming webhooks the API consumer may receive, described as Path Item Objects.',
   },
-  { pattern: ['components'], text: 'An element to hold various reusable objects for the specification.' },
-  { pattern: ['components', 'schemas'], text: 'An object to hold reusable Schema Objects.' },
-  { pattern: ['components', 'responses'], text: 'An object to hold reusable Response Objects.' },
-  { pattern: ['components', 'parameters'], text: 'An object to hold reusable Parameter Objects.' },
-  { pattern: ['components', 'examples'], text: 'An object to hold reusable Example Objects.' },
-  { pattern: ['components', 'requestBodies'], text: 'An object to hold reusable Request Body Objects.' },
-  { pattern: ['components', 'headers'], text: 'An object to hold reusable Header Objects.' },
-  { pattern: ['components', 'securitySchemes'], text: 'An object to hold reusable Security Scheme Objects.' },
-  { pattern: ['components', 'links'], text: 'An object to hold reusable Link Objects.' },
-  { pattern: ['components', 'callbacks'], text: 'An object to hold reusable Callback Objects.' },
+  {
+    pattern: ['components'],
+    formats: PARTS_UNDER_ONE,
+    text: 'An element to hold various reusable objects for the specification.',
+  },
+  {
+    pattern: ['components', 'schemas'],
+    formats: PARTS_UNDER_ONE,
+    text: 'An object to hold reusable Schema Objects.',
+  },
+  {
+    pattern: ['components', 'responses'],
+    formats: PARTS_UNDER_ONE,
+    text: 'An object to hold reusable Response Objects.',
+  },
+  {
+    pattern: ['components', 'parameters'],
+    formats: PARTS_UNDER_ONE,
+    text: 'An object to hold reusable Parameter Objects.',
+  },
+  {
+    pattern: ['components', 'examples'],
+    formats: PARTS_UNDER_ONE,
+    text: 'An object to hold reusable Example Objects.',
+  },
+  {
+    pattern: ['components', 'requestBodies'],
+    formats: PARTS_UNDER_ONE,
+    text: 'An object to hold reusable Request Body Objects.',
+  },
+  {
+    pattern: ['components', 'headers'],
+    formats: PARTS_UNDER_ONE,
+    text: 'An object to hold reusable Header Objects.',
+  },
+  {
+    pattern: ['components', 'securitySchemes'],
+    formats: PARTS_UNDER_ONE,
+    text: 'An object to hold reusable Security Scheme Objects.',
+  },
+  {
+    pattern: ['components', 'links'],
+    formats: PARTS_UNDER_ONE,
+    text: 'An object to hold reusable Link Objects.',
+  },
+  {
+    pattern: ['components', 'callbacks'],
+    formats: PARTS_UNDER_ONE,
+    text: 'An object to hold reusable Callback Objects.',
+  },
   {
     pattern: ['components', 'pathItems'],
     formats: FROM_3_1,
@@ -259,6 +465,12 @@ const FLOATING: SpecAnnotation[] = [
   {
     pattern: ['parameters', '*', 'in'],
     floating: true,
+    formats: BY_PARAMETERS,
+    text: 'The location of the parameter. Possible values are "query", "header", "path", "formData" or "body".',
+  },
+  {
+    pattern: ['parameters', '*', 'in'],
+    floating: true,
     formats: WHOLE_QUERY,
     text: `The location of the parameter. Possible values are "query", "${OPENAPI_WHOLE_QUERY_PLACE}", "header", "path" or "cookie".`,
   },
@@ -275,7 +487,43 @@ const FLOATING: SpecAnnotation[] = [
   {
     pattern: ['parameters', '*', 'schema'],
     floating: true,
+    formats: BY_PARAMETERS,
+    text: 'The schema defining the type used for the body parameter.',
+  },
+  {
+    pattern: ['parameters', '*', 'schema'],
+    floating: true,
     text: 'The schema defining the type used for the parameter.',
+  },
+  {
+    pattern: ['parameters', '*', 'type'],
+    floating: true,
+    formats: BY_PARAMETERS,
+    text: 'The type of the parameter. The value MUST be one of "string", "number", "integer", "boolean", "array" or "file".',
+  },
+  {
+    pattern: ['parameters', '*', 'items'],
+    floating: true,
+    formats: BY_PARAMETERS,
+    text: 'Describes the type of items in the array.',
+  },
+  {
+    pattern: ['parameters', '*', 'collectionFormat'],
+    floating: true,
+    formats: BY_PARAMETERS,
+    text: 'Determines the format of the array if type array is used. Possible values are "csv", "ssv", "tsv", "pipes" and "multi". Default value is "csv".',
+  },
+  {
+    pattern: ['parameters', '*', 'allowEmptyValue'],
+    floating: true,
+    formats: BY_PARAMETERS,
+    text: 'Sets the ability to pass empty-valued parameters. This is valid only for either query or formData parameters.',
+  },
+  {
+    pattern: ['headers', '*', 'type'],
+    floating: true,
+    formats: BY_PARAMETERS,
+    text: 'The type of the object. The value MUST be one of "string", "number", "integer", "boolean", or "array".',
   },
   {
     pattern: ['parameters', '*', 'description'],
@@ -290,36 +538,43 @@ const FLOATING: SpecAnnotation[] = [
   {
     pattern: ['securitySchemes', '*', 'type'],
     floating: true,
+    formats: PARTS_UNDER_ONE,
     text: 'The type of the security scheme. Valid values are "apiKey", "http", "mutualTLS", "oauth2", "openIdConnect".',
   },
   {
     pattern: ['securitySchemes', '*', 'name'],
     floating: true,
+    formats: PARTS_UNDER_ONE,
     text: 'The name of the header, query or cookie parameter to be used.',
   },
   {
     pattern: ['securitySchemes', '*', 'in'],
     floating: true,
+    formats: PARTS_UNDER_ONE,
     text: 'The location of the API key. Valid values are "query", "header" or "cookie".',
   },
   {
     pattern: ['securitySchemes', '*', 'scheme'],
     floating: true,
+    formats: PARTS_UNDER_ONE,
     text: 'The name of the HTTP Authorization scheme to be used, as defined in RFC 7235.',
   },
   {
     pattern: ['securitySchemes', '*', 'bearerFormat'],
     floating: true,
+    formats: PARTS_UNDER_ONE,
     text: 'A hint to the client to identify how the bearer token is formatted.',
   },
   {
     pattern: ['securitySchemes', '*', 'flows'],
     floating: true,
+    formats: PARTS_UNDER_ONE,
     text: 'Configuration information for the flow types supported by the OAuth scheme.',
   },
   {
     pattern: ['securitySchemes', '*', 'openIdConnectUrl'],
     floating: true,
+    formats: PARTS_UNDER_ONE,
     text: 'A URL to discover OpenID Connect configuration values. MUST be in the form of a URL.',
   },
   {
@@ -360,35 +615,58 @@ const FLOATING: SpecAnnotation[] = [
   {
     pattern: ['responses', '*', 'content'],
     floating: true,
+    formats: BY_CONTENT,
     text: 'A map containing descriptions of potential response payloads, keyed by media type.',
   },
   { pattern: ['responses', '*', 'headers'], floating: true, text: 'Maps a header name to its definition.' },
   {
+    pattern: ['responses', '*', 'schema'],
+    floating: true,
+    formats: BY_PARAMETERS,
+    text: 'A definition of the response structure. It can be a primitive, an array or an object. If this field does not exist, it means no content is returned as part of the response.',
+  },
+  {
+    pattern: ['responses', '*', 'examples'],
+    floating: true,
+    formats: BY_PARAMETERS,
+    text: 'An example of the response message.',
+  },
+  {
     pattern: ['requestBody', 'description'],
     floating: true,
+    formats: BY_CONTENT,
     text: 'A brief description of the request body. CommonMark syntax MAY be used.',
   },
   {
     pattern: ['requestBody', 'content'],
     floating: true,
+    formats: BY_CONTENT,
     text: 'The content of the request body, keyed by media type.',
   },
   {
     pattern: ['requestBody', 'required'],
     floating: true,
+    formats: BY_CONTENT,
     text: 'Determines if the request body is required in the request.',
   },
   {
     pattern: ['content', '*', 'schema'],
     floating: true,
+    formats: BY_CONTENT,
     text: 'The schema defining the content of the request, response, or parameter.',
   },
   {
     pattern: ['content', '*', 'example'],
     floating: true,
+    formats: BY_CONTENT,
     text: 'An example of the media type in the media type format.',
   },
-  { pattern: ['content', '*', 'examples'], floating: true, text: 'Examples of the media type, keyed by name.' },
+  {
+    pattern: ['content', '*', 'examples'],
+    floating: true,
+    formats: BY_CONTENT,
+    text: 'Examples of the media type, keyed by name.',
+  },
   {
     pattern: ['content', '*', 'itemSchema'],
     floating: true,
@@ -431,8 +709,25 @@ const FLOATING: SpecAnnotation[] = [
     formats: XML_NODE_TYPE,
     text: 'One of element, attribute, text, cdata, or none, as explained under XML Node Types.',
   },
+  {
+    pattern: ['collectionFormat'],
+    floating: true,
+    formats: BY_PARAMETERS,
+    text: 'Determines the format of the array if type array is used. Possible values are "csv", "ssv", "tsv" and "pipes". Default value is "csv".',
+  },
+  {
+    pattern: ['discriminator'],
+    floating: true,
+    formats: DECLARED_OLDER,
+    text: 'Adds support for polymorphism. The discriminator is the schema property name that is used to differentiate between other schema that inherit this schema.',
+  },
   { pattern: ['responses'], floating: true, text: 'The possible responses returned from executing this operation.' },
-  { pattern: ['requestBody'], floating: true, text: 'The request body applicable for this operation.' },
+  {
+    pattern: ['requestBody'],
+    floating: true,
+    formats: BY_CONTENT,
+    text: 'The request body applicable for this operation.',
+  },
   { pattern: ['$ref'], floating: true, text: 'The reference string.' },
   { pattern: ['type'], floating: true, text: 'The data type of the schema.' },
   { pattern: ['format'], floating: true, text: 'The extending format for the data type.' },

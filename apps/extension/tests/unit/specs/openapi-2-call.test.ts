@@ -11,7 +11,8 @@
  * fact of the operation there. A parameter and a header say their type
  * of themselves, written at their own place. A response's examples
  * stand by content type. A scheme of OAuth 2.0 says its one flow as a
- * section, under the name the text writes it by. A page writes a
+ * section, under the name the text writes it by: its addresses lines of
+ * their own over the scopes it grants. A page writes a
  * parameter and a header with their type of themselves, a content type
  * into the operation's list, an example's data, and a schema as a
  * reference into `definitions`. A 3.x text is read and written as
@@ -328,25 +329,25 @@ describe('a response of a 2.0 text', () => {
 });
 
 describe('the one flow of a 2.0 scheme', () => {
-  it('is a section under the name the text writes it by, its addresses written at the scheme’s own place', () => {
+  it('is a section under the name the text writes it by: its addresses lines of their own, written at the scheme’s own place, over its scopes', () => {
     const { sections } = cardOf(NOTES_20, 'securityScheme:oauth');
     expect(sections.map((section) => labelOf(section.heading))).toEqual(['accessCode']);
-    expect(said(fieldsUnder(sections[0]))).toEqual([
+    const [addresses, scopes] = inner(sections[0]);
+    expect(addresses).toMatchObject({ heading: null, keywords: true });
+    expect(said(fieldsUnder(addresses))).toEqual([
       [
         'authorizationUrl',
         'https://auth.openheaders.io/authorize',
         ['securityDefinitions', 'oauth', 'authorizationUrl'],
       ],
       ['tokenUrl', 'https://auth.openheaders.io/token', ['securityDefinitions', 'oauth', 'tokenUrl']],
-      ['read', '', null],
-      ['write', '', null],
     ]);
-    expect(fieldsUnder(sections[0]).map((field) => field.description)).toEqual([
-      undefined,
-      undefined,
-      'Read notes',
-      'Write notes',
+    expect(scopes.heading).toBeNull();
+    expect(fieldsUnder(scopes).map((field) => [field.name, field.description])).toEqual([
+      ['read', 'Read notes'],
+      ['write', 'Write notes'],
     ]);
+    expect(inner(sections[0])).toHaveLength(2);
   });
 
   it('leaves a scheme of another type as the text writes it', () => {

@@ -12,11 +12,12 @@
  * (`openapi-servers`), its URL as its address — and a server of a text
  * that says where it is served in parts what the text says under each
  * of those keywords, of its schemes the one this address is written
- * with — a tag the tag it stands under, the
+ * with, said as its scheme — a tag the tag it stands under, the
  * tags it holds (`openapi-tags`) and the operations that name it,
- * a schema its JSON and its fields, a security scheme its flows — the
- * one flow it says of itself, in a text whose schemes say theirs so,
- * under the name the text writes it by
+ * a schema its JSON and its fields, a security scheme its flows, each
+ * its own addresses as lines of a label and a value over the scopes it
+ * grants — the one flow it says of itself, in a text whose schemes say
+ * theirs so, under the name the text writes it by
  * (`@openheaders/core/openapi-sign-in`) — and, where
  * its text's schemes say it (`openapi-security`), that it is no longer to
  * be used, a security
@@ -32,6 +33,7 @@
 
 import { OPENAPI_SCHEMES } from '@openheaders/core/openapi-servers';
 import { openApiFlowWritten, openApiSchemeDeprecated, openApiSchemeForm } from '@openheaders/core/openapi-sign-in';
+import { OPENAPI_OLDER_VERSION_KEYWORD, OPENAPI_VERSION_KEYWORD } from '@openheaders/core/spec-version';
 import {
   authorizationSection,
   deprecatedSaidAt,
@@ -53,6 +55,7 @@ import { openApiTagListed, openApiTagsOf } from './openapi-tags';
 import {
   fieldsSection,
   linksSection,
+  partsSection,
   plainField,
   readingsSection,
   type SpecCardBody,
@@ -80,8 +83,8 @@ import { namedFields, schemaPartCard } from './spec-schema-card';
 
 const INFO_READ: ReadonlySet<string> = new Set(['title', 'version', 'description']);
 const HEAD_READ: ReadonlySet<string> = new Set([
-  'openapi',
-  'swagger',
+  OPENAPI_VERSION_KEYWORD,
+  OPENAPI_OLDER_VERSION_KEYWORD,
   'info',
   'servers',
   'tags',
@@ -99,6 +102,8 @@ const TAG_NESTED_READ: ReadonlySet<string> = new Set([...TAG_READ, TAG_PARENT]);
 const SCHEME_READ: ReadonlySet<string> = new Set(['type', 'description', 'flows']);
 const SCHEME_DEPRECATING_READ: ReadonlySet<string> = new Set([...SCHEME_READ, OPENAPI_DEPRECATED]);
 const FLOW_READ: ReadonlySet<string> = new Set(['scopes']);
+/** What a server's card says the one scheme its own address is written with by: the list's keyword says them all. */
+const SERVER_SCHEME = 'scheme';
 
 const serverCard: OpenApiPartCard = ({ reading, dialect }, base, part, read) => {
   // A text whose servers say no name reads the keyword as it reads any it has no reading of.
@@ -139,7 +144,7 @@ function addressCard(reading: OpenApiReading, base: SpecCardBody, part: OpenApiP
     const scheme = schemeAt === undefined ? undefined : text(valueAt(reading.root, schemeAt));
     if (schemeAt === undefined || scheme === undefined) return [];
     const at = reading.plainKindAt(schemeAt) !== null ? { at: schemeAt } : {};
-    return [plainField(keyword, { type: [{ text: scheme, ...at }] })];
+    return [plainField(SERVER_SCHEME, { type: [{ text: scheme, ...at }] })];
   });
   return {
     ...base,
@@ -218,7 +223,11 @@ const schemaCard: OpenApiPartCard = (reader, base, part, read) => {
   return { ...card, sections: [...said, usedBySection(reader, part)] };
 };
 
-/** A flow a scheme offers, under its name: its own addresses, then each scope it grants with what the scope is for. */
+/**
+ * A flow a scheme offers, under its name: what it says of itself — its
+ * addresses — each a line of a label and a value, then each scope it
+ * grants, by its name, with what the scope is for.
+ */
 function flowSection(reading: OpenApiReading, flow: OpenApiFollowed, name: string): SpecCardSection {
   const scopes = own(flow.value, 'scopes');
   const granted = isRecord(scopes)
@@ -227,7 +236,10 @@ function flowSection(reading: OpenApiReading, flow: OpenApiFollowed, name: strin
         return plainField(scope, description !== undefined ? { description } : {});
       })
     : [];
-  return fieldsSection({ kind: 'text', text: name }, [...unread(reading, flow, FLOW_READ).fields, ...granted]);
+  return partsSection({ kind: 'text', text: name }, [
+    ...fieldsIfAny(unread(reading, flow, FLOW_READ).fields),
+    ...(granted.length > 0 ? [fieldsSection(null, granted)] : []),
+  ]);
 }
 
 /**

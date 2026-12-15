@@ -3,10 +3,21 @@
  * older way, given in the form every newer text writes one in: basic
  * sign-in as the scheme of HTTP sign-in that goes by that name, a
  * scheme of OAuth 2.0 with its one flow under the flow's newer name.
+ * What a scheme is one of goes by the form too: its types, where a key
+ * is carried, the names of its one flow and what each flow asks.
  */
 
 import { describe, expect, it } from 'vitest';
-import { openApiFlowWritten, openApiSchemeForm, openApiSignInRule } from '../../src/openapi-sign-in';
+import {
+  OPENAPI_OWN_FLOW,
+  openApiFlowWritten,
+  openApiKeyPlaces,
+  openApiOwnFlowKeywords,
+  openApiOwnFlows,
+  openApiSchemeForm,
+  openApiSchemeTypes,
+  openApiSignInRule,
+} from '../../src/openapi-sign-in';
 import type { SpecVersion } from '../../src/spec-version';
 
 const v = (major: number, minor: number | null): SpecVersion => ({ major, minor, edition: false });
@@ -88,5 +99,36 @@ describe('the name a text writes a flow under', () => {
   it('is the name as given in a newer text, and for a flow the older form has no name for', () => {
     expect(openApiFlowWritten(rule31, 'authorizationCode')).toBe('authorizationCode');
     expect(openApiFlowWritten(rule20, 'deviceAuthorization')).toBe('deviceAuthorization');
+  });
+});
+
+describe('what a scheme is one of, by the form its text writes one in', () => {
+  it('is three types in the older form, and five in the newer', () => {
+    expect(openApiSchemeTypes(rule20)).toEqual(['basic', 'apiKey', 'oauth2']);
+    expect(openApiSchemeTypes(rule31)).toEqual(['apiKey', 'http', 'mutualTLS', 'oauth2', 'openIdConnect']);
+  });
+
+  it('carries a key in the query or in a header, and in a cookie too in the newer form', () => {
+    expect(openApiKeyPlaces(rule20)).toEqual(['query', 'header']);
+    expect(openApiKeyPlaces(rule31)).toEqual(['query', 'header', 'cookie']);
+  });
+
+  it('names its one flow by one of four names, under its own keyword, in the older form alone', () => {
+    expect(OPENAPI_OWN_FLOW).toBe('flow');
+    expect(openApiOwnFlows(rule20)).toEqual(['implicit', 'password', 'application', 'accessCode']);
+    expect(openApiOwnFlows(rule31)).toEqual([]);
+  });
+
+  it('says of its flow what the flow asks: where a person signs in, where a token is asked, or both, and its scopes', () => {
+    expect(openApiOwnFlowKeywords('implicit')).toEqual(['authorizationUrl', 'scopes']);
+    expect(openApiOwnFlowKeywords('password')).toEqual(['tokenUrl', 'scopes']);
+    expect(openApiOwnFlowKeywords('application')).toEqual(['tokenUrl', 'scopes']);
+    expect(openApiOwnFlowKeywords('accessCode')).toEqual(['authorizationUrl', 'tokenUrl', 'scopes']);
+  });
+
+  it('says nothing of a flow it does not name, or names by no name of the form', () => {
+    expect(openApiOwnFlowKeywords(undefined)).toEqual([]);
+    expect(openApiOwnFlowKeywords('authorizationCode')).toEqual([]);
+    expect(openApiOwnFlowKeywords('toString')).toEqual([]);
   });
 });

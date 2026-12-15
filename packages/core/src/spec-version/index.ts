@@ -6,7 +6,12 @@
  * parsed.
  */
 
-export { readDeclaredSpecVersion } from './read-declared-version';
+export {
+  OPENAPI_OLDER_VERSION_KEYWORD,
+  OPENAPI_VERSION_KEYWORD,
+  openApiVersionKeyword,
+  readDeclaredSpecVersion,
+} from './read-declared-version';
 export { type SpecFamily, specFamilyOf } from './spec-family';
 export {
   numberedSpecVersion,

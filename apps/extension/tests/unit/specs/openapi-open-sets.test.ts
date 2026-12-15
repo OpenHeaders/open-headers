@@ -283,7 +283,7 @@ describe('the formats that are known for a schema', () => {
 
   it('hold what More fields writes for a schema of each type, whatever the text says', () => {
     for (const type of ['string', 'integer', 'number']) {
-      const written = openApiSchemaKeywords('3.1.0', { type, says: () => false }).find(
+      const written = openApiSchemaKeywords({ major: 3, minor: 1, edition: false }, { type, says: () => false }).find(
         ({ keyword }) => keyword === 'format',
       );
       if (written === undefined) throw new Error(`a schema of type ${type} is offered no format`);

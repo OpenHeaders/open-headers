@@ -5,7 +5,15 @@
  * every reader that draws one.
  */
 
-export { openApiFlowWritten, openApiSchemeForm } from './scheme-form';
+export {
+  OPENAPI_OWN_FLOW,
+  openApiFlowWritten,
+  openApiKeyPlaces,
+  openApiOwnFlowKeywords,
+  openApiOwnFlows,
+  openApiSchemeForm,
+  openApiSchemeTypes,
+} from './scheme-form';
 export {
   OPENAPI_DEVICE_FLOW,
   OPENAPI_DEVICE_FLOW_URL,

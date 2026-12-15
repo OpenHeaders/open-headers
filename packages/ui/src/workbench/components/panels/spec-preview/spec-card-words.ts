@@ -6,7 +6,10 @@
  * and that a type is each item's of a body that is a sequence.
  *
  * A fixed heading takes the request editor's own word for that part of
- * a request where it has one; a group's name the sidebar's.
+ * a request where it has one; a group's name the sidebar's. So does the
+ * word for a keyword: the addresses a sign-in flow says read as the
+ * request editor's Authorization tab names them, and that a part is
+ * required as a field's own word says it.
  */
 
 import type { MessageKey } from '@openheaders/i18n';
@@ -60,6 +63,10 @@ const FACT_KEYS: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey>([
   ['title', 'workbench.editors.spec.preview.fact.title'],
   ['summary', 'workbench.editors.spec.preview.fact.summary'],
   ['host', 'workbench.editors.spec.preview.fact.host'],
+  ['basePath', 'workbench.editors.spec.preview.fact.basePath'],
+  ['schemes', 'workbench.editors.spec.preview.fact.schemes'],
+  ['consumes', 'workbench.editors.spec.preview.fact.consumes'],
+  ['produces', 'workbench.editors.spec.preview.fact.produces'],
   ['pathname', 'workbench.editors.spec.preview.fact.pathname'],
   ['protocol', 'workbench.editors.spec.preview.fact.protocol'],
   ['protocolVersion', 'workbench.editors.spec.preview.fact.protocolVersion'],
@@ -69,10 +76,16 @@ const FACT_KEYS: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey>([
   ['messages', 'workbench.editors.spec.preview.fact.messages'],
   ['name', 'workbench.editors.spec.preview.fact.name'],
   ['location', 'workbench.editors.spec.preview.fact.location'],
+  ['in', 'workbench.editors.spec.preview.fact.location'],
+  ['required', 'workbench.editors.spec.preview.required'],
   ['type', 'workbench.editors.spec.preview.fact.type'],
   ['scheme', 'workbench.editors.spec.preview.fact.scheme'],
   ['bearerFormat', 'workbench.editors.spec.preview.fact.bearerFormat'],
   ['openIdConnectUrl', 'workbench.editors.spec.preview.fact.openIdConnectUrl'],
+  ['authorizationUrl', 'workbench.editors.request.oauth.authUrl'],
+  ['tokenUrl', 'workbench.editors.request.oauth.accessTokenUrl'],
+  ['refreshUrl', 'workbench.editors.request.oauth.refreshTokenUrl'],
+  ['deviceAuthorizationUrl', 'workbench.editors.request.oauth.deviceAuthUrl'],
   ['url', 'workbench.editors.spec.preview.fact.url'],
   ['correlationId', 'workbench.editors.spec.preview.fact.correlationId'],
   ['scopes', 'workbench.editors.spec.preview.fact.scopes'],

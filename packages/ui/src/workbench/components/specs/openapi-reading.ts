@@ -39,6 +39,7 @@ import type { OpenApiPartRule } from '@openheaders/core/openapi-parts';
 import type { OpenApiServerRule } from '@openheaders/core/openapi-servers';
 import type { OpenApiSignInRule } from '@openheaders/core/openapi-sign-in';
 import type { OpenApiTagRule } from '@openheaders/core/openapi-tags';
+import { readDeclaredSpecVersion, type SpecVersion } from '@openheaders/core/spec-version';
 import type { Document } from 'yaml';
 import { openApiBodyRuleOf } from './openapi-bodies';
 import { openApiOperationRuleOf, openApiOperationsIn } from './openapi-operations';
@@ -91,6 +92,8 @@ export type OpenApiFollowed = SpecFollowed;
 export type OpenApiUse = SpecUse<OpenApiPart>;
 
 export interface OpenApiReading extends SpecReading<OpenApiPart> {
+  /** The version the text declares; null for a text that declares none. */
+  declared: SpecVersion | null;
   /** How the text's path items write their operations: its declared version's way. */
   operationRule: OpenApiOperationRule;
   /** What the text's tags say of themselves: its declared version's way (`openapi-tags`). */
@@ -125,6 +128,7 @@ function saidName(value: unknown): string | null {
 }
 
 class Reading extends SpecDocumentReading<OpenApiPart> implements OpenApiReading {
+  readonly declared: SpecVersion | null;
   readonly operationRule: OpenApiOperationRule;
   readonly tagRule: OpenApiTagRule;
   readonly serverRule: OpenApiServerRule;
@@ -141,6 +145,7 @@ class Reading extends SpecDocumentReading<OpenApiPart> implements OpenApiReading
 
   constructor(doc: Document, content: string, root: Json, held: ReadonlySet<string>) {
     super(doc, content, root, held);
+    this.declared = readDeclaredSpecVersion(content, 'openapi');
     this.operationRule = openApiOperationRuleOf(content);
     this.tagRule = openApiTagRuleOf(content);
     this.serverRule = openApiServerRuleOf(content);

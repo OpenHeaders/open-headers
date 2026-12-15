@@ -7,12 +7,14 @@
  * the names of entries shown one at a time says a word only under
  * names that stand down a side: a content type's examples. An item of a list of
  * parameters is worded by where a call carries it, where the page
- * lists those of one place apart: a header, or a parameter. What names
+ * lists those of one place apart: a header, a field of a form, or a
+ * parameter. What names
  * a reusable part has one wording, in a list and at the foot of a
  * schema written in place; what makes a reusable schema of that one has
  * its own.
  */
 
+import { OPENAPI_FORM_PLACE } from '@openheaders/core/openapi-bodies';
 import type { MessageKey } from '@openheaders/i18n';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
 
@@ -46,12 +48,16 @@ export function moreEntryText(at: readonly string[], t: Translate): string | nul
   return key !== undefined ? t(key) : null;
 }
 
+/** The words for the places whose items a page lists apart; an item of any other is a parameter. */
+const ITEM_KEYS: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey>([
+  [HEADER_PLACE, 'workbench.editors.spec.visual.another.header'],
+  [OPENAPI_FORM_PLACE, 'workbench.editors.spec.visual.another.field'],
+]);
+
 /** What a press that writes another item of a list says, by which of the list's items it stands under. */
 export function anotherItemText(carried: string | undefined, t: Translate): string {
   return t(
-    carried === HEADER_PLACE
-      ? 'workbench.editors.spec.visual.another.header'
-      : 'workbench.editors.spec.visual.another.parameter',
+    (carried !== undefined ? ITEM_KEYS.get(carried) : undefined) ?? 'workbench.editors.spec.visual.another.parameter',
   );
 }
 

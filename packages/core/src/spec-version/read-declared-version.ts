@@ -12,10 +12,20 @@
 import { protoDeclaredVersion } from './proto-declaration';
 import { rootMemberReader } from './root-member';
 import type { SpecFamily } from './spec-family';
-import { numberedSpecVersion, type SpecVersion } from './spec-version';
+import { numberedSpecVersion, type SpecVersion, specVersionBefore } from './spec-version';
 
-const openapi = rootMemberReader('openapi');
-const swagger = rootMemberReader('swagger');
+/** The keyword an OpenAPI document declares its version under. */
+export const OPENAPI_VERSION_KEYWORD = 'openapi';
+/** The keyword a 2.0 one declares its under. */
+export const OPENAPI_OLDER_VERSION_KEYWORD = 'swagger';
+
+/** The keyword an OpenAPI document of a version declares it under; the newer one's for a text that declares none. */
+export function openApiVersionKeyword(declared: SpecVersion | null): string {
+  return declared !== null && specVersionBefore(declared, 3) ? OPENAPI_OLDER_VERSION_KEYWORD : OPENAPI_VERSION_KEYWORD;
+}
+
+const openapi = rootMemberReader(OPENAPI_VERSION_KEYWORD);
+const swagger = rootMemberReader(OPENAPI_OLDER_VERSION_KEYWORD);
 const asyncapi = rootMemberReader('asyncapi');
 
 function numbered(declaration: string | null): SpecVersion | null {

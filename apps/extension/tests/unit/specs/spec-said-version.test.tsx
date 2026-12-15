@@ -14,8 +14,8 @@
  *   - a document's head card says the version of the text it was read
  *     from;
  *   - the editor's annotations are those of the declared version: 3.0's
- *     for a 3.0 text, 3.1's for every later 3.x, the spec's own where
- *     the text declares no 3.x.
+ *     for a 3.0 text, 3.1's for every later 3.x, 2.0's for a text
+ *     older than 3, the spec's own where the text declares none of them.
  */
 
 import type { SpecVersion } from '@openheaders/core/spec-version';
@@ -196,9 +196,13 @@ describe('the editor’s annotations', () => {
     expect(annotatedFormatOf(v(3, 3), 'openapi-3.0')).toBe('openapi-3.2');
   });
 
-  it('are the spec’s own where the text declares no 3.x', () => {
+  it('are a 2.0 text’s for a text older than 3, whatever the spec was made as', () => {
+    expect(annotatedFormatOf(v(2, 0), 'openapi-3.1')).toBe('openapi-2.0');
+    expect(annotatedFormatOf(v(2, null), 'openapi-3.0')).toBe('openapi-2.0');
+  });
+
+  it('are the spec’s own where the text declares no version, or a 3 with no number after it', () => {
     expect(annotatedFormatOf(null, 'openapi-3.0')).toBe('openapi-3.0');
-    expect(annotatedFormatOf(v(2, 0), 'openapi-3.1')).toBe('openapi-3.1');
     expect(annotatedFormatOf(v(3, null), 'openapi-3.0')).toBe('openapi-3.0');
   });
 });

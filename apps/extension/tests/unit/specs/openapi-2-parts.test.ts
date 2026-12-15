@@ -310,12 +310,12 @@ describe('the cards of a 2.0 text', () => {
     expect(said(fieldsOf(NOTES_20, 'server:1'))).toEqual([
       ['host', 'api.openheaders.io', ['host']],
       ['basePath', '/v1', ['basePath']],
-      ['schemes', 'http', ['schemes', '1']],
+      ['scheme', 'http', ['schemes', '1']],
     ]);
     expect(said(fieldsOf(ONE_SCHEME, 'server:0'))).toEqual([
       ['host', 'api.openheaders.io', ['host']],
       ['basePath', '/v1', ['basePath']],
-      ['schemes', 'https', ['schemes', '0']],
+      ['scheme', 'https', ['schemes', '0']],
     ]);
     expect(said(fieldsOf(NO_HOST, 'server:0'))).toEqual([['basePath', '/v1', ['basePath']]]);
   });

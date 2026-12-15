@@ -18,6 +18,9 @@
  */
 
 import {
+  OPENAPI_OLDER_VERSION_KEYWORD,
+  OPENAPI_VERSION_KEYWORD,
+  openApiVersionKeyword,
   readDeclaredSpecVersion,
   type SpecVersion,
   sameSpecVersion,
@@ -53,6 +56,15 @@ describe('the version an OpenAPI text declares', () => {
   it('is a 2.0 document’s `swagger`', () => {
     expect(openapi('swagger: "2.0"\ninfo:\n  title: Notes\n')).toBe('2.0');
     expect(openapi('{ "swagger": "2.0", "info": { "title": "Notes" } }')).toBe('2.0');
+  });
+
+  it('is declared under `swagger` by a text older than 3, and under `openapi` by every other', () => {
+    const keyword = (text: string) => openApiVersionKeyword(readDeclaredSpecVersion(text, 'openapi'));
+    expect(keyword('swagger: "2.0"\n')).toBe(OPENAPI_OLDER_VERSION_KEYWORD);
+    expect(keyword('openapi: 3.0.3\n')).toBe(OPENAPI_VERSION_KEYWORD);
+    expect(keyword('openapi: 3.2.0\n')).toBe(OPENAPI_VERSION_KEYWORD);
+    expect(keyword('info:\n  title: Notes\n')).toBe(OPENAPI_VERSION_KEYWORD);
+    expect([OPENAPI_VERSION_KEYWORD, OPENAPI_OLDER_VERSION_KEYWORD]).toEqual(['openapi', 'swagger']);
   });
 
   it('is its `openapi` in JSON, wherever the root writes it, a number or a string', () => {

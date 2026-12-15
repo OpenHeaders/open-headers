@@ -758,11 +758,15 @@ describe('the other OpenAPI cards', () => {
       { name: 'in', type: [{ text: 'header' }] },
     ]);
     const login = notesCard('components', 'components:securitySchemes', 'securityScheme:Login');
-    expect(login.sections[0].heading).toEqual({ kind: 'text', text: 'implicit' });
-    expect(fieldsOf(login.sections[0])).toMatchObject([
+    const [flow] = login.sections;
+    expect(flow.heading).toEqual({ kind: 'text', text: 'implicit' });
+    // Its address is a line of a label and a value; the scopes it grants stand under it by their names.
+    const [addresses, scopes] = flow.kind === 'parts' ? flow.sections : [];
+    expect(addresses).toMatchObject({ keywords: true });
+    expect(fieldsOf(addresses)).toMatchObject([
       { name: 'authorizationUrl', type: [{ text: 'https://auth.openheaders.io/authorize' }] },
-      { name: 'notes:read', description: 'Read notes' },
     ]);
+    expect(fieldsOf(scopes)).toMatchObject([{ name: 'notes:read', description: 'Read notes' }]);
   });
 
   it('gives a server its variables, a tag its operations, a requirement the one way it is', () => {

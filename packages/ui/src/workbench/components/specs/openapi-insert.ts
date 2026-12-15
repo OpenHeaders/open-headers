@@ -56,6 +56,7 @@
 import type { OpenApiBodyRule } from '@openheaders/core/openapi-bodies';
 import type { OpenApiOperationRule } from '@openheaders/core/openapi-operations';
 import type { OpenApiServerRule } from '@openheaders/core/openapi-servers';
+import type { SpecVersion } from '@openheaders/core/spec-version';
 import type { YAMLMap } from 'yaml';
 import { isMap, isScalar, isSeq } from 'yaml';
 import { openApiFieldSnippet } from './openapi-fields';
@@ -246,10 +247,15 @@ export function openApiInsertPlan(
 /**
  * A field a part of the text does not say yet, written as the part's
  * last: the part's own mapping is the section it lands in. Null
- * wherever the part takes no such field (`openapi-fields`).
+ * wherever the part takes no such field (`openapi-fields`), by the
+ * version the text declares.
  */
-export function openApiFieldPlan(root: YAMLMap, field: SpecPartField): YamlInsertPlan | null {
-  const snippet = openApiFieldSnippet(root, field);
+export function openApiFieldPlan(
+  root: YAMLMap,
+  field: SpecPartField,
+  declared: SpecVersion | null,
+): YamlInsertPlan | null {
+  const snippet = openApiFieldSnippet(root, field, declared);
   return snippet === null ? null : { snippet, section: { path: [...field.path], seq: false } };
 }
 
