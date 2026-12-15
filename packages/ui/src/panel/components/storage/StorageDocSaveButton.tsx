@@ -2,9 +2,10 @@
  * StorageDocSaveButton — the shared Save affordance of the storage
  * document editors. Same grammar as the workbench editors' Save: a
  * SaveOutlined prefix, a tooltip leading with the ⌘S / Ctrl+S chord,
- * and this module also OWNS the binding — preventDefault keeps the
- * browser's own save dialog suppressed, and the handler is scoped to
- * the visible, focused document, so the hint is never a lie. The
+ * and this module also OWNS the binding — a layer of the page's keymap
+ * for the visible, focused document, ahead of the page's own Save, so
+ * one press saves the document once and the browser's save dialog
+ * never opens; the hint is never a lie. The
  * wrapper span keeps the tooltip reachable while the button is
  * disabled (native disabled buttons swallow hover events).
  */
@@ -13,28 +14,12 @@ import { SaveOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { ShortcutHintTitle } from '@openheaders/ui/components/ShortcutKbd';
 import { useTabActive } from '@openheaders/ui/shared/awareness/TabActiveContext';
+import { useFixedSaveKey } from '@openheaders/ui/shared/hooks/dom/useFixedSaveKey';
 import { isMac } from '@openheaders/ui/shared/platform';
 import { Tooltip } from 'antd';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 
 export const SAVE_SHORTCUT_LABEL = isMac ? '⌘S' : 'Ctrl+S';
-
-function useSaveShortcut(enabled: boolean, onSave: () => void): void {
-  const onSaveRef = useRef(onSave);
-  onSaveRef.current = onSave;
-  const tabActive = useTabActive();
-  useEffect(() => {
-    if (!enabled || !tabActive) return;
-    const handler = (event: KeyboardEvent) => {
-      if (!(isMac ? event.metaKey : event.ctrlKey) || event.shiftKey || event.altKey) return;
-      if (event.key.toLowerCase() !== 's') return;
-      event.preventDefault();
-      onSaveRef.current();
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [enabled, tabActive]);
-}
 
 interface StorageDocSaveButtonProps {
   /** Committable right now — enables the button and arms the chord. */
@@ -73,9 +58,10 @@ export function StorageDocSaveButton({
   const t = useT();
   const savableRef = useRef(offered && savable && !saving);
   savableRef.current = offered && savable && !saving;
-  useSaveShortcut(isActiveDocument, () => {
+  const tabActive = useTabActive();
+  useFixedSaveKey(() => {
     if (savableRef.current) onSave();
-  });
+  }, isActiveDocument && tabActive);
   if (!offered) return null;
   const noChanges = t('panel.storage.save.noChanges');
   const hint = savable ? saveHint : dirty ? (blockedHint ?? noChanges) : noChanges;

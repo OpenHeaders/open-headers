@@ -17,6 +17,7 @@ import { App, Button, Modal, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { useFixedSaveKey } from '@openheaders/ui/shared/hooks/dom/useFixedSaveKey';
 import CodeEditor from '../shared/CodeEditor';
 import { EditorModalFooter } from './EditorModalFooter';
 import { PairGridEditor } from './PairGridEditor';
@@ -85,15 +86,7 @@ const EncodedValueModal: React.FC<EncodedValueModalProps> = ({
     onSave?.(text);
   }, [saveDisabled, text, onSave]);
 
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault();
-        handleSave();
-      }
-    },
-    [handleSave],
-  );
+  useFixedSaveKey(handleSave, open);
 
   const copyEncoded = useCallback(async () => {
     if (encoded === null) return;
@@ -121,7 +114,7 @@ const EncodedValueModal: React.FC<EncodedValueModalProps> = ({
       centered
       destroyOnHidden
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }} onKeyDown={handleKeyDown}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div>
           <Text strong style={{ fontSize: 12, display: 'inline-block', marginBottom: 4 }}>
             {t('shared.valueEditors.decoded')}

@@ -20,6 +20,7 @@ import { Alert, App, Button, Input, Modal, Segmented, Space, Tag, Tooltip, Typog
 import type React from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { useFixedSaveKey } from '@openheaders/ui/shared/hooks/dom/useFixedSaveKey';
 import CodeEditor from '../shared/CodeEditor';
 import { EditorModalFooter } from './EditorModalFooter';
 import { decodeJWT, encodeJWT, formatJSON, getJWTExpiration, JWT_CLAIM_DESCRIPTIONS, type JWTExpirationInfo, signableJwtAlgorithm, signJWT, validateJSON } from '@openheaders/ui/shared/value-detection';
@@ -258,17 +259,9 @@ const JWTEditorModal: React.FC<JWTEditorModalProps> = ({
     onSave?.(displayToken);
   }, [saveDisabled, displayToken, onSave]);
 
-  // ⌘S / Ctrl+S saves from anywhere inside the modal — matches the
-  // shortcut hint on the Save button's tooltip.
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault();
-        handleSave();
-      }
-    },
-    [handleSave],
-  );
+  // ⌘S / Ctrl+S saves while the modal is open — matches the shortcut
+  // hint on the Save button's tooltip.
+  useFixedSaveKey(handleSave, open);
 
   const segmentColors = [token.colorError, token.colorSuccess, token.colorPrimary];
   const previewParts = displayToken.split('.');
@@ -336,7 +329,7 @@ const JWTEditorModal: React.FC<JWTEditorModalProps> = ({
         />
       )}
 
-      <div style={{ display: 'flex', gap: 16 }} onKeyDown={handleKeyDown}>
+      <div style={{ display: 'flex', gap: 16 }}>
         {/* Left pane — editors */}
         <div style={{ flex: 11, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <Segmented

@@ -12,7 +12,10 @@ import type { Collection, CollectionTree, Rule } from '@openheaders/core/types';
 import { Button, Input, type InputRef, Modal, Tooltip, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { FIXED_SAVE_CHORD } from '@openheaders/ui/shared/hooks/dom/useFixedSaveKey';
+import { useLayerKeymapBindings } from '@openheaders/ui/shared/keyboard';
 import { uniqueName } from '@openheaders/ui/shared/naming';
+import { isMac } from '@openheaders/ui/shared/platform';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useUiTheme } from '@openheaders/ui/context/ui-theme';
 import { useShortcutLabel } from '../../hooks/useWorkspaceShortcuts';
@@ -20,6 +23,10 @@ import { renderCollectionRows, renderNodeRows } from './save-browser-rows';
 import { useSaveBrowser } from './use-save-browser';
 
 const { Text } = Typography;
+
+// Control with Shift on every platform: on a Mac, Control is a modifier
+// of its own, apart from the command key.
+const NEW_CONTAINER_CHORD = isMac ? 'ctrl+shift+n' : 'mod+shift+n';
 
 interface SaveToCollectionModalProps {
   open: boolean;
@@ -185,30 +192,30 @@ const SaveToCollectionModal: React.FC<SaveToCollectionModalProps> = ({
     [selectedCollectionId, effectiveFocusId, canSave, handleSave, handleNavKeyDown],
   );
 
-  // Global key handling while modal is open:
-  //   Cmd/Ctrl+S — save
-  //   Alt+N      — start creating a folder (inside a collection) or collection (at root).
-  //                Cmd/Ctrl+N can't be used; the browser reserves it for new-window.
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: KeyboardEvent) => {
-      const k = e.key.toLowerCase();
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && k === 's') {
-        e.preventDefault();
-        e.stopPropagation();
-        if (canSave) handleSave();
-        return;
-      }
-      if (e.ctrlKey && e.shiftKey && !e.metaKey && !e.altKey && k === 'n') {
-        e.preventDefault();
-        e.stopPropagation();
-        if (selectedCollectionId) setCreatingFolder(true);
-        else setCreatingCollection(true);
-      }
-    };
-    window.addEventListener('keydown', handler, true);
-    return () => window.removeEventListener('keydown', handler, true);
-  }, [open, canSave, handleSave, selectedCollectionId]);
+  // The dialog's own chords while it is open, as a layer of the page's
+  // keymap:
+  //   Cmd/Ctrl+S   — save
+  //   Ctrl+Shift+N — start creating a folder (inside a collection) or
+  //                  collection (at root). Cmd/Ctrl+N can't be used; the
+  //                  browser reserves it for new-window.
+  useLayerKeymapBindings(
+    [
+      {
+        chord: () => FIXED_SAVE_CHORD,
+        run: () => {
+          if (canSave) handleSave();
+        },
+      },
+      {
+        chord: () => NEW_CONTAINER_CHORD,
+        run: () => {
+          if (selectedCollectionId) setCreatingFolder(true);
+          else setCreatingCollection(true);
+        },
+      },
+    ],
+    open,
+  );
 
   const saveTooltip = !selectedCollectionId
     ? t('workbench.save.selectCollectionFirst')

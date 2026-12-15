@@ -14,6 +14,7 @@ import { ExportOutlined, SaveOutlined } from '@ant-design/icons';
 import { ShortcutHintTitle } from '@openheaders/ui/components/ShortcutKbd';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useUiTheme } from '@openheaders/ui/context/ui-theme';
+import { useFixedSaveKey } from '@openheaders/ui/shared/hooks/dom/useFixedSaveKey';
 import { claimEscape } from '@openheaders/ui/shared/popover';
 import { Button, Tooltip, Typography, theme } from 'antd';
 import type React from 'react';
@@ -85,17 +86,18 @@ export const CompactValueEditor: React.FC<CompactValueEditorProps> = ({
     onSave(text);
   }, [saveDisabled, text, onSave]);
 
+  // Shown over the popover that hosts it, this editor's Save is asked
+  // ahead of the popover's: the press saves the value being edited.
+  useFixedSaveKey(handleSave);
+
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault();
-        handleSave();
-      } else if (e.key === 'Escape') {
+      if (e.key === 'Escape') {
         e.stopPropagation();
         onCancel();
       }
     },
-    [handleSave, onCancel],
+    [onCancel],
   );
 
   return (

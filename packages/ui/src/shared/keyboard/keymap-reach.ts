@@ -1,8 +1,9 @@
 /**
- * The bindings a press reaches, nearest the focus first: the fields the
- * focus is inside, innermost first, then the page's in the order its
- * surfaces declared them. Under a modal dialog the page is inert, so a
- * press there reaches the fields alone.
+ * The bindings a press reaches, nearest first: the fields the focus is
+ * inside, innermost first; then the layers shown over the page, the one
+ * declared last first; then the page's in the order its surfaces
+ * declared them. Under a modal dialog the page is inert, so a press
+ * there reaches the fields and the layers alone.
  */
 
 import type { KeymapBinding } from './keymap-resolver';
@@ -34,6 +35,9 @@ function fieldsAround(sources: readonly KeymapSource[], focus: Element | null): 
 
 export function* bindingsInReach(sources: readonly KeymapSource[], focus: Element | null): Generator<KeymapBinding> {
   for (const { source } of fieldsAround(sources, focus)) yield* source.read();
+  for (let at = sources.length - 1; at >= 0; at--) {
+    if (sources[at].scope.kind === 'layer') yield* sources[at].read();
+  }
   if (isInModalDialog(focus)) return;
   for (const source of sources) {
     if (source.scope.kind === 'page') yield* source.read();

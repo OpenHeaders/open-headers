@@ -9,6 +9,7 @@ import {
   runKeymapPress,
   useFieldKeymapBindings,
   useKeymapBindings,
+  useLayerKeymapBindings,
 } from '@openheaders/ui/shared/keyboard';
 import { cleanup, render, screen } from '@testing-library/react';
 import { useRef } from 'react';
@@ -24,6 +25,11 @@ function pressShiftD(from?: EventTarget): boolean {
 
 function Surface({ bindings }: { bindings: readonly KeymapBinding[] }): null {
   useKeymapBindings(bindings);
+  return null;
+}
+
+function Layer({ bindings, shown }: { bindings: readonly KeymapBinding[]; shown?: boolean }): null {
+  useLayerKeymapBindings(bindings, shown);
   return null;
 }
 
@@ -200,6 +206,90 @@ describe('the page’s keymap', () => {
     expect(runKeymapPress(kept, (owner) => owner.alwaysAnswers === true)).toBe(false);
     expect(kept.defaultPrevented).toBe(false);
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it('gives a press to a layer shown over the page, ahead of the page’s binding', () => {
+    const pageSave = vi.fn();
+    const popoverSave = vi.fn();
+    const view = render(
+      <>
+        <Layer bindings={[{ chord: () => 'mod+s', run: popoverSave }]} />
+        <Surface bindings={[{ chord: () => 'mod+s', run: pageSave }]} />
+      </>,
+    );
+
+    expect(press({ key: 's', code: 'KeyS', metaKey: true })).toBe(false);
+    expect(popoverSave).toHaveBeenCalledTimes(1);
+    expect(pageSave).not.toHaveBeenCalled();
+
+    view.rerender(<Surface bindings={[{ chord: () => 'mod+s', run: pageSave }]} />);
+    press({ key: 's', code: 'KeyS', metaKey: true });
+    expect(popoverSave).toHaveBeenCalledTimes(1);
+    expect(pageSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks the layer shown last first, and one that is hidden not at all', () => {
+    const form = vi.fn();
+    const dialog = vi.fn();
+    const formKeys = [{ chord: () => 'mod+s', run: form }];
+    const dialogKeys = [{ chord: () => 'mod+s', run: dialog }];
+    const view = render(
+      <>
+        <Layer bindings={formKeys} />
+        <Layer bindings={dialogKeys} />
+      </>,
+    );
+
+    press({ key: 's', code: 'KeyS', metaKey: true });
+    expect(dialog).toHaveBeenCalledTimes(1);
+    expect(form).not.toHaveBeenCalled();
+
+    // The form is hidden and shown again: it is now the one on top.
+    view.rerender(
+      <>
+        <Layer bindings={formKeys} shown={false} />
+        <Layer bindings={dialogKeys} />
+      </>,
+    );
+    view.rerender(
+      <>
+        <Layer bindings={formKeys} />
+        <Layer bindings={dialogKeys} />
+      </>,
+    );
+    press({ key: 's', code: 'KeyS', metaKey: true });
+    expect(form).toHaveBeenCalledTimes(1);
+    expect(dialog).toHaveBeenCalledTimes(1);
+
+    view.rerender(
+      <>
+        <Layer bindings={formKeys} shown={false} />
+        <Layer bindings={dialogKeys} />
+      </>,
+    );
+    press({ key: 's', code: 'KeyS', metaKey: true });
+    expect(form).toHaveBeenCalledTimes(1);
+    expect(dialog).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives a dialog’s own layer the press under the dialog, where the page is quiet', () => {
+    const pageSave = vi.fn();
+    const dialogSave = vi.fn();
+    render(
+      <>
+        <Surface bindings={[{ chord: () => 'mod+s', run: pageSave }]} />
+        <Layer bindings={[{ chord: () => 'mod+s', run: dialogSave }]} />
+        <div role="dialog" aria-modal="true">
+          <button type="button" data-testid="confirm" />
+        </div>
+      </>,
+    );
+    const confirm = screen.getByTestId('confirm');
+    confirm.focus();
+
+    expect(press({ key: 's', code: 'KeyS', metaKey: true }, confirm)).toBe(false);
+    expect(dialogSave).toHaveBeenCalledTimes(1);
+    expect(pageSave).not.toHaveBeenCalled();
   });
 
   it('listens only while a binding is declared', () => {

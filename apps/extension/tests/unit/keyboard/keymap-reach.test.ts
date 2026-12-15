@@ -2,7 +2,13 @@
  * The bindings a press reaches, nearest the focus first.
  */
 
-import { bindingsInReach, type KeymapBinding, type KeymapSource, PAGE_SCOPE } from '@openheaders/ui/shared/keyboard';
+import {
+  bindingsInReach,
+  type KeymapBinding,
+  type KeymapSource,
+  LAYER_SCOPE,
+  PAGE_SCOPE,
+} from '@openheaders/ui/shared/keyboard';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 function binding(): KeymapBinding {
@@ -11,6 +17,10 @@ function binding(): KeymapBinding {
 
 function pageSource(...bindings: KeymapBinding[]): KeymapSource {
   return { scope: PAGE_SCOPE, read: () => bindings };
+}
+
+function layerSource(...bindings: KeymapBinding[]): KeymapSource {
+  return { scope: LAYER_SCOPE, read: () => bindings };
 }
 
 function fieldSource(element: Element | null, ...bindings: KeymapBinding[]): KeymapSource {
@@ -71,6 +81,30 @@ describe('the bindings a press reaches', () => {
 
     expect([...bindingsInReach(sources, at('#dialog-box'))]).toEqual([dialogBox]);
     expect([...bindingsInReach([pageSource(page)], at('#dialog-box'))]).toEqual([]);
+  });
+
+  it('hold the layers ahead of the page, the one declared last first', () => {
+    const page = binding();
+    const popover = binding();
+    const dialog = binding();
+    const sources = [layerSource(popover), pageSource(page), layerSource(dialog)];
+
+    expect([...bindingsInReach(sources, at('#row'))]).toEqual([dialog, popover, page]);
+  });
+
+  it('hold a field’s own ahead of the layers', () => {
+    const popover = binding();
+    const box = binding();
+    const sources = [fieldSource(at('#box'), box), layerSource(popover)];
+
+    expect([...bindingsInReach(sources, at('#box'))]).toEqual([box, popover]);
+  });
+
+  it('still hold the layers under a modal dialog, where the page is quiet', () => {
+    const page = binding();
+    const dialog = binding();
+
+    expect([...bindingsInReach([pageSource(page), layerSource(dialog)], at('#dialog-box'))]).toEqual([dialog]);
   });
 
   it('are the page’s when nothing has the focus', () => {

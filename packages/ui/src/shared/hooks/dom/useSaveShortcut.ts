@@ -1,28 +1,25 @@
 /**
- * Save-shortcut listener for layered editing surfaces — Cmd/Ctrl+S
- * saves regardless of focused element while the surface is mounted.
- * The caller assigns `handleSaveRef` each render: the current save
- * closure when saveable, null otherwise.
+ * The Save of a layered editing surface — the Keymap's Save chord saves
+ * regardless of the focused element while the surface is shown. The
+ * caller assigns `handleSaveRef` each render: the current save closure
+ * when saveable, null otherwise.
  *
  * Surfaces stack (a rule quick-editor popover with a variable popover
- * on top), and each used to attach its own window listener — one
- * keystroke then saved EVERY layer at once. A module-level claim stack
- * fixes that: every mounted hook registers, and only the most recently
- * mounted claimant receives the chord. It owns the chord outright —
- * an unsaveable top layer swallows the keystroke rather than letting
- * it fall through and save a layer the user isn't looking at.
+ * on top), and one press must save one of them: each declares its Save
+ * as a layer of the page's keymap, where the layer shown last is asked
+ * first. It owns the chord outright — an unsaveable top layer takes the
+ * press rather than letting it fall through and save a layer the user
+ * isn't looking at.
  *
  * A surface that stays mounted while it is not shown (a form kept for
- * its unsaved fields) passes `active`: it claims the chord only while
- * it is on screen.
+ * its unsaved fields) passes `active`: it is a layer only while it is
+ * on screen.
  */
 
-import { buildChordsFromEvent } from '@openheaders/ui/shared/keyboard';
+import { type KeymapBinding, useLayerKeymapBindings } from '@openheaders/ui/shared/keyboard';
 import { useShortcutLabel } from '@openheaders/ui/workbench/hooks/useWorkspaceShortcuts';
-import { useSettingValue } from '@openheaders/ui/workbench/settings/hooks';
-import { type RefObject, useEffect, useRef } from 'react';
-
-const claimants: RefObject<(() => void) | null>[] = [];
+import { get as getSetting } from '@openheaders/ui/workbench/settings/store';
+import { type RefObject, useMemo, useRef } from 'react';
 
 export interface SaveShortcutApi {
   saveLabel: string;
@@ -30,31 +27,15 @@ export interface SaveShortcutApi {
   handleSaveRef: RefObject<(() => void) | null>;
 }
 
+function saveChord(): string {
+  const chord = getSetting('keyboard.save');
+  return typeof chord === 'string' ? chord : '';
+}
+
 export function useSaveShortcut(active = true): SaveShortcutApi {
   const saveLabel = useShortcutLabel('save');
-  const saveChord = useSettingValue('keyboard.save');
   const handleSaveRef = useRef<(() => void) | null>(null);
-  useEffect(() => {
-    if (!active) return;
-    claimants.push(handleSaveRef);
-    return () => {
-      const i = claimants.indexOf(handleSaveRef);
-      if (i !== -1) claimants.splice(i, 1);
-    };
-  }, [active]);
-  useEffect(() => {
-    if (typeof saveChord !== 'string' || !saveChord) return;
-    const onKey = (e: KeyboardEvent) => {
-      const chords = buildChordsFromEvent(e);
-      if (!chords.includes(saveChord)) return;
-      // A later-mounted layer owns the chord — leave the event to it.
-      if (claimants[claimants.length - 1] !== handleSaveRef) return;
-      e.preventDefault();
-      e.stopPropagation();
-      handleSaveRef.current?.();
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [saveChord]);
+  const bindings = useMemo<KeymapBinding[]>(() => [{ chord: saveChord, run: () => handleSaveRef.current?.() }], []);
+  useLayerKeymapBindings(bindings, active);
   return { saveLabel, handleSaveRef };
 }
