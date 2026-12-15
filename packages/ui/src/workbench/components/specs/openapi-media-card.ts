@@ -1,0 +1,181 @@
+/**
+ * What a holder of an OpenAPI document says by content type, as its
+ * cards say it: the schema of what it carries under each content type
+ * it is offered in, and the examples a content type gives. A request
+ * body and a response say so (`openapi-content-card`), and so does a
+ * parameter that is the whole query string of a call
+ * (`openapi-parameter-card`).
+ *
+ * The schema and the examples are the kinds of thing one entry says, so
+ * they stand in for one another (`alternatives`). The content types
+ * stand one under another, under the schema and under the examples,
+ * each an entry under its name (`entry`) with the type of its schema in
+ * a word. A body that is a sequence of items says the schema of each
+ * (`@openheaders/core/openapi-bodies`), in a text whose bodies can be
+ * one: it stands where the body's own would, and the content type's
+ * line says that the type is each item's. Under a content type that
+ * says both, each item's stands under the whole body's, under a heading
+ * of its own.
+ *
+ * The content types together say where their map is written, where the
+ * text takes one more, on the section that lists their schemas: the map
+ * may not be written yet, and the section then stands as its place
+ * alone, for a page that writes a first. A holder the format has offer
+ * its value in one content type says that place while it says none.
+ *
+ * What a content type's examples say, and where the text takes one
+ * more, is theirs to read (`openapi-example-card`): a content type that
+ * gives none yet, or its one with no name, stands among the examples
+ * all the same, as the place a page writes a first at. The examples a
+ * holder gives itself, beside those of its content types, stand after
+ * them; a content type that gives none is then no place among them: the
+ * holder's own list is where a page writes one more.
+ */
+
+import {
+  OPENAPI_BODY_SCHEMA_KEYWORD,
+  OPENAPI_ITEM_SCHEMA_KEYWORD,
+  type OpenApiBodySchemas,
+  openApiBodySchemaKeywords,
+  openApiBodySchemas,
+} from '@openheaders/core/openapi-bodies';
+import { entriesAt, type OpenApiCardReader, schemaSection } from './openapi-card-readings';
+import { EXAMPLES_HEADING, examplesByName, type GivenExamples, givenExamples } from './openapi-example-card';
+import type { OpenApiFollowed } from './openapi-reading';
+import { alternativesSection, partsSection, type SpecCardHeading, type SpecCardSection } from './spec-card-shapes';
+import { isRecord, own, resolved } from './spec-doc-values';
+import { schemaTypeWord } from './spec-json';
+import { heldBy, placeUnder } from './spec-reading';
+import { unread } from './spec-reading-card';
+
+export const SCHEMA_HEADING: SpecCardHeading = { kind: 'label', label: 'schema' };
+/** The heading each item's schema goes by, where its content type's line does not say whose the type is. */
+const EACH_ITEM_HEADING: SpecCardHeading = { kind: 'label', label: 'eachItem' };
+
+/** What the card reads of a content type beside the schemas it says its body by. */
+const MEDIA_READ: readonly string[] = ['example', 'examples'];
+
+/**
+ * A content type a holder offers a body in: the entry written under it,
+ * and what its section says as one entry of the holder's content — its
+ * name as a label, which says where the entry is written, where the
+ * holder writes it itself and the text takes another name for it, and
+ * the type of its schema in a word — each item's, said so, where it
+ * says that schema alone.
+ */
+interface Media {
+  entry: OpenApiFollowed;
+  heading: SpecCardHeading;
+  /** The schemas it says its body by, by the text's rule. */
+  schemas: OpenApiBodySchemas;
+  said: Pick<SpecCardSection, 'headingAt' | 'entry' | 'typed' | 'each'>;
+}
+
+function mediaOf({ reading }: OpenApiCardReader, holder: OpenApiFollowed): Media[] {
+  const content = own(holder.value, 'content');
+  if (!isRecord(content)) return [];
+  return Object.keys(content).map((mediaType) => {
+    const at = placeUnder(holder, 'content', mediaType);
+    const entry = heldBy(holder, reading.follow(own(content, mediaType), [...holder.path, 'content', mediaType]));
+    const schemas = openApiBodySchemas(reading.bodyRule, entry.value);
+    const each = schemas.whole === undefined && schemas.item !== undefined;
+    const type = schemaTypeWord(resolved(reading.root, each ? schemas.item : schemas.whole).value);
+    return {
+      entry,
+      heading: { kind: 'text', text: mediaType },
+      schemas,
+      said: {
+        entry: true,
+        ...(at !== undefined && reading.takesNameAt(at) ? { headingAt: at } : {}),
+        ...(type !== undefined ? { typed: type, ...(each ? { each: true as const } : {}) } : {}),
+      },
+    };
+  });
+}
+
+/**
+ * A body's schema under its content type. A schema written in place
+ * says where, for a page that writes its values anew. What else the
+ * content type says stands under the schema, as written.
+ *
+ * One schema stands under the content type itself: the whole body's,
+ * or each item's where the content type's line says the type is each
+ * item's. Each item's stands under a heading of its own anywhere else:
+ * under the whole body's, and where its type has no word for the line.
+ */
+function mediaSchema(reader: OpenApiCardReader, { entry, heading, schemas, said }: Media): SpecCardSection {
+  const { reading } = reader;
+  const { lines } = unread(reading, entry, new Set([...openApiBodySchemaKeywords(reading.bodyRule), ...MEDIA_READ]));
+  const wholeAt = placeUnder(entry, OPENAPI_BODY_SCHEMA_KEYWORD);
+  const itemAt = placeUnder(entry, OPENAPI_ITEM_SCHEMA_KEYWORD);
+  const alone =
+    schemas.item === undefined
+      ? { schema: schemas.whole, at: wholeAt }
+      : said.each === true
+        ? { schema: schemas.item, at: itemAt }
+        : null;
+  if (alone !== null) {
+    if (lines.length === 0) return { ...schemaSection(reader, heading, alone.schema, alone.at), ...said };
+    return { ...partsSection(heading, [schemaSection(reader, null, alone.schema, alone.at), ...lines]), ...said };
+  }
+  const whole = schemas.whole !== undefined ? [schemaSection(reader, null, schemas.whole, wholeAt)] : [];
+  const item = schemaSection(reader, EACH_ITEM_HEADING, schemas.item, itemAt);
+  return { ...partsSection(heading, [...whole, item, ...lines]), ...said };
+}
+
+/** What a holder says by content type, a kind of thing apart: its schema under every type, the examples of each type that gives one. */
+export interface ContentAspects {
+  schema: SpecCardSection[];
+  examples: SpecCardSection[];
+}
+
+/** What a holder says of its content beside what it writes under `content`. */
+interface ContentOf {
+  /** The format has the holder offer its value in one content type: the text takes a first, and none beside it. */
+  one?: boolean;
+  /** The examples the holder gives itself, where it gives any beside those of its content types. */
+  examples?: GivenExamples;
+}
+
+export function contentAspects(
+  reader: OpenApiCardReader,
+  holder: OpenApiFollowed,
+  { one = false, examples: ownExamples }: ContentOf = {},
+): ContentAspects {
+  const offered = mediaOf(reader, holder);
+  const at = one && offered.length > 0 ? undefined : entriesAt(reader, holder, 'content');
+  const itsOwn = ownExamples !== undefined && ownExamples.examples.length > 0 ? ownExamples : undefined;
+  // A content type stands among the examples where it gives one, and where the text takes a first under it —
+  // which a holder that gives its examples itself has a place for already.
+  const given = offered.flatMap((media) => {
+    const said = givenExamples(reader, media.entry);
+    return said.examples.length > 0 || (itsOwn === undefined && said.more !== undefined) ? [{ media, said }] : [];
+  });
+  // A content type's examples go by their names, one shown at a time.
+  const byType = given.map(({ media, said }) => ({
+    ...partsSection(media.heading, [examplesByName(said)]),
+    ...media.said,
+  }));
+  const count = given.reduce((sum, { said }) => sum + said.examples.length, itsOwn?.examples.length ?? 0);
+  const listed = [...byType, ...(itsOwn !== undefined ? [examplesByName(itsOwn)] : [])];
+  // The content types stand one under another, each under its name.
+  return {
+    schema:
+      offered.length > 0 || at !== undefined
+        ? [
+            partsSection(
+              SCHEMA_HEADING,
+              offered.map((media) => mediaSchema(reader, media)),
+              at !== undefined ? { at } : {},
+            ),
+          ]
+        : [],
+    // With no example yet, the places of their maps alone: uncounted, for a page that writes a first.
+    examples: listed.length > 0 ? [{ ...partsSection(EXAMPLES_HEADING, listed), ...(count > 0 ? { count } : {}) }] : [],
+  };
+}
+
+/** The kinds of thing an entry says, one shown at a time; none where it says none. */
+export function aspects(sections: SpecCardSection[]): SpecCardSection[] {
+  return sections.length > 0 ? [alternativesSection(sections)] : [];
+}

@@ -41,7 +41,9 @@
  * says another way is none it lacks (`unless`). Nor is the value of a
  * reusable example that says its value another way its text's examples
  * do, by the version the text declares
- * (`@openheaders/core/openapi-bodies`).
+ * (`@openheaders/core/openapi-bodies`); nor, by the same, a schema of
+ * its own and how its value is written out for a parameter that is the
+ * whole query string, which says its value under a content type.
  *
  * Any other part is known by where it is written: an item of `servers`
  * or of `tags`, an entry of a section of `components`, and an operation
@@ -50,7 +52,12 @@
  * (`yaml-mapping`).
  */
 
-import { openApiBodyRule, openApiExampleSaysValue } from '@openheaders/core/openapi-bodies';
+import {
+  type OpenApiBodyRule,
+  openApiBodyRule,
+  openApiExampleSaysValue,
+  openApiWholeQueryPlace,
+} from '@openheaders/core/openapi-bodies';
 import { numberedSpecVersion } from '@openheaders/core/spec-version';
 import type { YAMLMap } from 'yaml';
 import { isScalar } from 'yaml';
@@ -111,13 +118,23 @@ const SCHEMA = under('schema', 'string', ['type: string']);
 const CONTENT = under('content', 'application/json', ['application/json:', '  schema:', '    type: object']);
 /** The one example a parameter and a header give with no name, where they name none. */
 const EXAMPLE: Field = { ...plain(OPENAPI_EXAMPLE, 'value'), unless: ({ says }) => says(OPENAPI_EXAMPLES) };
+
+/** What the bodies of a text say, by the version the text says it is of. */
+function bodyRuleOf(version: string | undefined): OpenApiBodyRule {
+  return openApiBodyRule(version === undefined ? null : numberedSpecVersion(version));
+}
+
 /** The value of a reusable example, where it says its value no other way its text's examples say one. */
 const EXAMPLE_VALUE: Field = {
   ...plain('value', 'value'),
-  unless: ({ says, version }) =>
-    openApiExampleSaysValue(openApiBodyRule(version === undefined ? null : numberedSpecVersion(version)), says),
+  unless: ({ says, version }) => openApiExampleSaysValue(bodyRuleOf(version), says),
 };
-const EXPLODE = plain('explode', 'true');
+
+/** Whether a parameter is the whole query string, which says its value under a content type and no other way. */
+const wholeQuery = ({ place, version }: Written) => openApiWholeQueryPlace(bodyRuleOf(version), place);
+/** The schema a parameter is of, where it is one name and its value. */
+const PARAMETER_SCHEMA: Field = { ...SCHEMA, unless: wholeQuery };
+const EXPLODE: Field = { ...plain('explode', 'true'), unless: wholeQuery };
 
 /**
  * How a parameter's value is written out: its style, where the place it
@@ -137,7 +154,7 @@ function parameterFields(place: string | undefined): readonly Field[] {
     description('Parameter'),
     REQUIRED,
     ...writtenOut(place),
-    SCHEMA,
+    PARAMETER_SCHEMA,
     EXAMPLE,
   ];
 }

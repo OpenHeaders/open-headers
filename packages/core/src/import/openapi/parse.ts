@@ -1,11 +1,15 @@
 import * as v from 'valibot';
 import { parse as parseYaml, YAMLParseError } from 'yaml';
 import {
+  OPENAPI_WHOLE_QUERY_PLACE,
   type OpenApiBodyRule,
   type OpenApiExampleFault,
+  type OpenApiWholeQueryFault,
   openApiBodyRule,
   openApiExampleFaults,
   openApiExampleValue,
+  openApiWholeQuery,
+  openApiWholeQueryFaults,
 } from '../../openapi-bodies';
 import {
   OPENAPI_ADDITIONAL_OPERATIONS,
@@ -40,6 +44,7 @@ import { createReport, type ImportReport, recordDrop, recordTransform } from '..
 import { buildOpenApiBody } from './body';
 import { type ResolvedSpecGenerationChoices, resolveSpecGenerationChoices } from './choices';
 import { buildResponseExamples } from './examples';
+import { buildWholeQueryRows } from './query';
 import { createRefResolver, type RefFailure, type RefResolver } from './ref';
 import { buildSecuritySchemes, resolveSecurityRequirements, type SecuritySchemeTable } from './security';
 import type {
@@ -55,7 +60,7 @@ import type {
   OpenApiSpecFormat,
 } from './types';
 import { OpenApiParseError } from './types';
-import { openApiExamplesWritten } from './written';
+import { openApiExamplesWritten, openApiParameterListsWritten } from './written';
 
 /**
  * Path of the schema-only-responses aggregate drop. Exported so
@@ -87,7 +92,8 @@ export const SCHEMA_ONLY_RESPONSES_DROP_PATH = 'paths[operations with schema-onl
  * `options.responseExamples` (`examples.ts`). An example gives a body,
  * a row and a response its one value, by the version the document
  * declares (`openapi-bodies`); so is a body that is a sequence of JSON
- * texts a text body of them. `options.choices`
+ * texts a text body of them, and a parameter that is the whole query
+ * string the request's query rows (`query.ts`). `options.choices`
  * reshapes the names, the folders, the optional rows, the deprecated
  * operations and where the authorization sits (`choices.ts`). What the
  * document says that it cannot mean is listed beside the collection
@@ -182,7 +188,12 @@ export function parseOpenApi(input: string, options: OpenApiParseOptions = {}): 
     folders: assembly.folders,
     requests: assembly.requests,
     report,
-    faults: [...servers.faults.map(serverFault), ...tags.faults.map(tagFault), ...exampleFaults(doc, assembly)],
+    faults: [
+      ...servers.faults.map(serverFault),
+      ...tags.faults.map(tagFault),
+      ...exampleFaults(doc, assembly),
+      ...wholeQueryFaults(doc, assembly),
+    ],
   };
 }
 
@@ -321,6 +332,54 @@ function exampleFaults(doc: Record<string, unknown>, { operationRule, bodyRule }
   );
 }
 
+// ── The whole query string ─────────────────────────────────────────
+
+/**
+ * What a whole query string says that the format has it not, as the
+ * document's fault: where the parameter is written — the list, for one
+ * the list's path item shares — and what is wrong there.
+ */
+function wholeQueryFault(list: string, fault: OpenApiWholeQueryFault): OpenApiDocumentFault {
+  const called = fault.name !== undefined ? `Parameter "${fault.name}"` : 'A parameter';
+  const said = `${called}${fault.at === undefined ? ' the path item shares' : ''} is the whole query string`;
+  const path = fault.at !== undefined ? `${list}[${fault.at}]` : list;
+  switch (fault.kind) {
+    case 'said-with':
+      return {
+        path,
+        reason: `${said} and says ${fault.keywords.map((keyword) => `\`${keyword}\``).join(', ')} — the format has it say its value under \`content\` alone.`,
+      };
+    case 'more-than-one':
+      return { path, reason: `${said}, and so is one before it — the format has an operation say one.` };
+    case 'beside-query':
+      return {
+        path,
+        reason: `${said} beside the query parameter${fault.beside.length === 1 ? '' : 's'} ${fault.beside.map((name) => `"${name}"`).join(', ')} — the format has an operation say its query one way.`,
+      };
+  }
+}
+
+/**
+ * What the whole query strings the document writes say that the format
+ * has them not, in every list of parameters it writes (`written.ts`),
+ * each read through the reference it may be written as — none in a
+ * document whose parameters are each a name and its value.
+ */
+function wholeQueryFaults(
+  doc: Record<string, unknown>,
+  { operationRule, bodyRule, resolver }: Assembly,
+): OpenApiDocumentFault[] {
+  if (!bodyRule.wholeQuery) return [];
+  const read = (list: readonly unknown[]) =>
+    list.map((entry) => {
+      const resolved = resolver.resolve(entry);
+      return resolved.ok ? resolved.value : undefined;
+    });
+  return openApiParameterListsWritten(doc, operationRule).flatMap(({ path, parameters, shared }) =>
+    openApiWholeQueryFaults(bodyRule, read(parameters), read(shared)).map((fault) => wholeQueryFault(path, fault)),
+  );
+}
+
 // ── Paths × operations ─────────────────────────────────────────────
 
 interface Assembly {
@@ -424,7 +483,9 @@ function walkPathItem(pathKey: string, rawItem: unknown, assembly: Assembly): vo
 /**
  * Resolve a parameter list. Entries that fail to resolve or carry no
  * usable `name`/`in` drop with a reason; everything else returns as a
- * concrete parameter for the merge step.
+ * concrete parameter for the merge step. A parameter that is the whole
+ * query string (`openapi-bodies`) is read with no name too: its name is
+ * no part of what a call carries.
  */
 function readParameters(raw: unknown, jsonPath: string, assembly: Assembly): OpenApiParameter[] {
   if (!Array.isArray(raw)) return [];
@@ -436,7 +497,11 @@ function readParameters(raw: unknown, jsonPath: string, assembly: Assembly): Ope
       return;
     }
     const param = resolved.value;
-    if (!isRecord(param) || typeof param.name !== 'string' || param.name === '' || typeof param.in !== 'string') {
+    if (
+      !isRecord(param) ||
+      typeof param.in !== 'string' ||
+      (!openApiWholeQuery(assembly.bodyRule, param) && (typeof param.name !== 'string' || param.name === ''))
+    ) {
       recordDrop(assembly.report, {
         path: `${jsonPath}[${i}]`,
         reason: 'Parameter has no usable `name`/`in` — skipped.',
@@ -448,11 +513,20 @@ function readParameters(raw: unknown, jsonPath: string, assembly: Assembly): Ope
   return parameters;
 }
 
-/** Operation-level parameters override path-level ones by `name` + `in` (the spec's merge rule). */
-function mergeParameters(pathLevel: OpenApiParameter[], opLevel: OpenApiParameter[]): OpenApiParameter[] {
+/**
+ * Operation-level parameters override path-level ones by `name` + `in`
+ * (the spec's merge rule). A call has one query string: of the
+ * parameters that are the whole of it (`openapi-bodies`), the last said
+ * stands for the call.
+ */
+function mergeParameters(
+  pathLevel: OpenApiParameter[],
+  opLevel: OpenApiParameter[],
+  rule: OpenApiBodyRule,
+): OpenApiParameter[] {
   const byIdentity = new Map<string, OpenApiParameter>();
   for (const param of [...pathLevel, ...opLevel]) {
-    byIdentity.set(`${param.in}\0${param.name}`, param);
+    byIdentity.set(openApiWholeQuery(rule, param) ? OPENAPI_WHOLE_QUERY_PLACE : `${param.in}\0${param.name}`, param);
   }
   return [...byIdentity.values()];
 }
@@ -551,11 +625,20 @@ function convertOperation(
     });
   }
 
-  const merged = mergeParameters(pathParameters, readParameters(op.parameters, `${jsonPath}.parameters`, assembly));
+  const merged = mergeParameters(
+    pathParameters,
+    readParameters(op.parameters, `${jsonPath}.parameters`, assembly),
+    assembly.bodyRule,
+  );
   const params: QueryParam[] = [];
   const headers: RequestHeader[] = [];
   const pathDeclarations = new Map<string, OpenApiParameter>();
   for (const param of merged) {
+    const sent = param.required === true || assembly.choices.optionalParameters === 'on';
+    if (openApiWholeQuery(assembly.bodyRule, param)) {
+      params.push(...buildWholeQueryRows(param, `${jsonPath}.parameters`, sent, resolver, report, assembly.bodyRule));
+      continue;
+    }
     const paramName = param.name as string;
     const value = exampleValue(param, assembly);
     const rowDescription =
@@ -565,7 +648,7 @@ function convertOperation(
       key: paramName,
       value,
       ...(rowDescription !== undefined ? { description: rowDescription } : {}),
-      ...(param.required === true || assembly.choices.optionalParameters === 'on' ? {} : { enabled: false }),
+      ...(sent ? {} : { enabled: false }),
     };
     switch (param.in) {
       case 'path':

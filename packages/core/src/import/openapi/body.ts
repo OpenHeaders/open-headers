@@ -260,13 +260,22 @@ function xmlBody(
  */
 function formBody(entry: Record<string, unknown>, resolver: RefResolver, rule: OpenApiBodyRule): RequestBody {
   const example = mediaTypeExample(entry, resolver, rule, false);
-  const source = isRecord(example) ? example : scaffoldObject(entry.schema, resolver);
-  const formParts: FormField[] = Object.entries(source).map(([key, value]) => ({
+  const formParts: FormField[] = formFields(example, entry.schema, resolver).map(([key, value]) => ({
     uid: generateUid(),
     key,
-    value: fieldText(value),
+    value,
   }));
   return formParts.length > 0 ? { type: 'form', formParts } : { type: 'form', formParts: [] };
+}
+
+/**
+ * The fields a form says, each a name and the text of its value: those
+ * of a concrete example object, verbatim; otherwise one for each
+ * property of the schema.
+ */
+export function formFields(example: unknown, schema: unknown, resolver: RefResolver): Array<[string, string]> {
+  const source = isRecord(example) ? example : scaffoldObject(schema, resolver);
+  return Object.entries(source).map(([key, value]) => [key, fieldText(value)]);
 }
 
 /**

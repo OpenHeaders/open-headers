@@ -160,6 +160,49 @@ describe('readSpecProblems — OpenAPI', () => {
   it('says nothing of an example’s keywords in a text before 3.2, which reads `value` alone', () => {
     expect(readSpecProblems(exampled('3.1.0'), 'openapi-3.1')).toEqual([]);
   });
+
+  const queried = (version: string) =>
+    JSON.stringify({
+      openapi: version,
+      info: { title: 'Shop API', version: '1.0.0' },
+      paths: {
+        '/orders/search': {
+          get: {
+            parameters: [
+              { name: 'q', in: 'query', schema: { type: 'string' } },
+              { name: 'raw', in: 'querystring', content: { 'application/json': { schema: { type: 'object' } } } },
+            ],
+            responses: { '200': { description: 'OK' } },
+          },
+        },
+      },
+    });
+
+  it('lists a whole query string beside a named query parameter as the document’s own warning, then why it is no rows', () => {
+    expect(
+      readSpecProblems(queried('3.2.0'), 'openapi-3.1').map((problem) => [problem.source, problem.message]),
+    ).toEqual([
+      [
+        'document',
+        'paths./orders/search.get.parameters[1]: Parameter "raw" is the whole query string beside the query parameter "q" — the format has an operation say its query one way.',
+      ],
+      [
+        'conversion',
+        'paths./orders/search.get.parameters: Whole query string "raw" is said as application/json — a request\'s query is rows of a name and a value, and only a form\'s fields (application/x-www-form-urlencoded) are such rows; not imported.',
+      ],
+    ]);
+  });
+
+  it('says a whole query string is carried in no place it knows in a text before 3.2', () => {
+    expect(
+      readSpecProblems(queried('3.1.0'), 'openapi-3.1').map((problem) => [problem.source, problem.message]),
+    ).toEqual([
+      [
+        'conversion',
+        'paths./orders/search.get.parameters: Parameter "raw" has unknown location "querystring" — skipped.',
+      ],
+    ]);
+  });
 });
 
 describe('readSpecProblems — GraphQL', () => {

@@ -18,6 +18,7 @@ import type { SpecCardReading } from './spec-card-reading';
 const HEADING_KEYS: Record<SpecCardHeadingLabel, MessageKey> = {
   authorization: 'workbench.editors.request.tab.authorization',
   parameters: 'workbench.editors.spec.preview.heading.parameters',
+  queryString: 'workbench.editors.spec.preview.heading.queryString',
   headerParameters: 'workbench.editors.request.tab.headers',
   body: 'workbench.editors.request.tab.body',
   schema: 'workbench.editors.spec.preview.heading.schema',

@@ -349,6 +349,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.heading.data': 'Données',
   'workbench.editors.spec.preview.heading.asSent': 'Tel qu’envoyé',
   'workbench.editors.spec.preview.heading.eachItem': 'Chaque élément',
+  'workbench.editors.spec.preview.heading.queryString': 'Chaîne de requête',
   'workbench.editors.spec.preview.typedEach': 'chaque {type}',
   'workbench.editors.spec.preview.heading.reply': 'Réponse',
   'workbench.editors.spec.preview.note.everyServer': 'Sur tous les serveurs du document.',

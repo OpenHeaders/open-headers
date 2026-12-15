@@ -29,6 +29,15 @@
  * shared. A reference that leads to no parameter in this text is named
  * as written.
  *
+ * A parameter that is the whole query string of a call, in a text whose
+ * parameters can be one (`@openheaders/core/openapi-bodies`), is no
+ * name and value of the list: it stands after the list under a heading
+ * of its own, the name it goes by its mark, and says what a body does —
+ * its own plain facts, then its schema and its examples by content type
+ * (`openapi-media-card`), the examples it gives itself after those. An
+ * operation that says one takes none from its path item: a call has one
+ * query string.
+ *
  * The two lists a part writes itself say where its parameters are
  * written, each which of them it lists, where the text takes one more
  * there — the list written yet or not: each then stands with no
@@ -36,9 +45,12 @@
  * first. What a path item shares says no place.
  *
  * Also the cards of the two as reusable parts: what the part says of
- * itself, its schema's fields, and what refers to it.
+ * itself, its schema's fields, and what refers to it. A reusable
+ * parameter that is the whole query string says its schema and its
+ * examples by content type, as it does where an operation writes it.
  */
 
+import { openApiWholeQuery } from '@openheaders/core/openapi-bodies';
 import {
   deprecatedSaidAt,
   type OpenApiCardReader,
@@ -49,6 +61,7 @@ import {
 import { EXAMPLES_HEADING, examplesByName, givenExamples } from './openapi-example-card';
 import { OPENAPI_EXAMPLE, OPENAPI_EXAMPLES } from './openapi-examples';
 import { OPENAPI_REQUIRED } from './openapi-flags';
+import { aspects, contentAspects } from './openapi-media-card';
 import { OPENAPI_HEADER_PLACE, OPENAPI_PATH_PLACE } from './openapi-parameters';
 import type { OpenApiFollowed } from './openapi-reading';
 import { schemaFacts, schemaType } from './schema-fields';
@@ -67,6 +80,7 @@ import { heldBy, placeUnder, takesItemAt } from './spec-reading';
 import { describedAt, fieldsIfAny, lineFields, standsFor, unread, writtenAt } from './spec-reading-card';
 
 const PARAMETERS_HEADING: SpecCardHeading = { kind: 'label', label: 'parameters' };
+const QUERY_STRING_HEADING: SpecCardHeading = { kind: 'label', label: 'queryString' };
 const HEADERS_HEADING: SpecCardHeading = { kind: 'label', label: 'headerParameters' };
 
 /** The place whose parameters are a list of their own. */
@@ -82,6 +96,19 @@ const ENTRY_READ: ReadonlySet<string> = new Set([
   OPENAPI_EXAMPLE,
   OPENAPI_EXAMPLES,
 ]);
+
+/** What the card reads of a whole query string beside its own plain facts: its mark, its words, and what it says by content type. */
+const WHOLE_QUERY_READ: ReadonlySet<string> = new Set([
+  'name',
+  'in',
+  'description',
+  'content',
+  OPENAPI_EXAMPLE,
+  OPENAPI_EXAMPLES,
+]);
+
+/** What a reusable parameter's card reads of one that is the whole query string: what it reads of any, and its content. */
+const WHOLE_QUERY_PART_READ: ReadonlySet<string> = new Set([...ENTRY_READ, 'content']);
 
 /** The keywords a parameter says how its value is written out under. */
 const WRITTEN_OUT: readonly string[] = ['style', 'explode'];
@@ -163,17 +190,53 @@ function entryField(reader: OpenApiCardReader, name: string, entry: OpenApiFollo
   };
 }
 
-/** The parameters a part writes, by place then by name, and the references among them that lead to none. */
+/**
+ * What a whole query string says by content type, one kind shown at a
+ * time: its schema, and its examples — those of its content type, then
+ * those it gives itself. The format has it say its value in one content
+ * type.
+ */
+function wholeQueryContent(reader: OpenApiCardReader, entry: OpenApiFollowed): SpecCardSection[] {
+  const { schema, examples } = contentAspects(reader, entry, { one: true, examples: givenExamples(reader, entry) });
+  return aspects([...schema, ...examples]);
+}
+
+/**
+ * A parameter that is the whole query string, under the heading it has:
+ * the name it goes by as its mark, the reusable part it stands for, its
+ * description, its own plain facts, then what it says by content type.
+ */
+function wholeQuerySection(reader: OpenApiCardReader, entry: OpenApiFollowed): SpecCardSection {
+  const { reading } = reader;
+  const name = text(own(entry.value, 'name'));
+  const { fields, lines } = unread(reading, entry, WHOLE_QUERY_READ);
+  return partsSection(QUERY_STRING_HEADING, [...fieldsIfAny(fields), ...wholeQueryContent(reader, entry), ...lines], {
+    ...(name !== undefined ? { chips: [name] } : {}),
+    ...standsFor(reading, entry, reader.namesAt),
+    ...describedAt(reading, entry),
+  });
+}
+
+/**
+ * The parameters a part writes, by place then by name, those that are
+ * the whole query string, and the references among them that lead to
+ * none.
+ */
 interface Parameters {
   byPlace: Map<string, Map<string, SpecCardField>>;
+  whole: SpecCardSection[];
   unread: SpecCardField[];
 }
 
 function parametersOf(reader: OpenApiCardReader, holder: OpenApiFollowed): Parameters {
   const { reading } = reader;
-  const parameters: Parameters = { byPlace: new Map(), unread: [] };
+  const parameters: Parameters = { byPlace: new Map(), whole: [], unread: [] };
   list(own(holder.value, 'parameters')).forEach((raw, index) => {
     const entry = heldBy(holder, reading.follow(raw, [...holder.path, 'parameters', String(index)]));
+    if (openApiWholeQuery(reading.bodyRule, entry.value)) {
+      parameters.whole.push(wholeQuerySection(reader, entry));
+      return;
+    }
     const name = text(own(entry.value, 'name'));
     if (name === undefined) {
       const { ref } = standsFor(reading, entry, reader.namesAt);
@@ -199,12 +262,13 @@ function listAt({ reading }: OpenApiCardReader, holder: OpenApiFollowed): readon
 
 /**
  * The parameters as their lists: one of those carried anywhere but in a
- * header, each saying its place, then one of those a header carries.
- * `at` is where their list is written, where a page writes one more:
- * each of the two then says it, and stands with no parameter too.
+ * header, each saying its place, then what is the whole query string,
+ * then one of those a header carries. `at` is where their list is
+ * written, where a page writes one more: each of the two lists then
+ * says it, and stands with no parameter too.
  */
 function listSections(
-  { byPlace }: Parameters,
+  { byPlace, whole }: Parameters,
   more: { note?: SpecCardNote; at?: readonly string[] } = {},
 ): SpecCardSection[] {
   const { note, at } = more;
@@ -224,7 +288,11 @@ function listSections(
     );
     return [note !== undefined ? { ...section, note } : section];
   };
-  return [...under(PARAMETERS_HEADING, listed), ...under(HEADERS_HEADING, headers, HEADER_PLACE)];
+  return [
+    ...under(PARAMETERS_HEADING, listed),
+    ...whole.map((section) => (note !== undefined ? { ...section, note } : section)),
+    ...under(HEADERS_HEADING, headers, HEADER_PLACE),
+  ];
 }
 
 function unreadSection(fields: SpecCardField[]): SpecCardSection[] {
@@ -253,6 +321,8 @@ export function operationParameterSections(
   for (const [place, fields] of shared.byPlace) {
     for (const name of written.byPlace.get(place)?.keys() ?? []) fields.delete(name);
   }
+  // A call has one query string: an operation that says it takes none from its path item.
+  if (written.whole.length > 0) shared.whole = [];
   return [
     ...lists,
     ...listSections(shared, { note: 'sharedParameters' }),
@@ -283,9 +353,11 @@ export function headerFields(reader: OpenApiCardReader, holder: OpenApiFollowed)
 export const parameterCard: OpenApiPartCard = (reader, base, part, read) => {
   const { reading } = reader;
   const place = text(own(read.value, 'in'));
-  const { fields, lines } = unread(reading, read, ENTRY_READ);
+  const whole = openApiWholeQuery(reading.bodyRule, read.value);
+  const { fields, lines } = unread(reading, read, whole ? WHOLE_QUERY_PART_READ : ENTRY_READ);
   const schema = own(read.value, 'schema');
-  const examples = exampleSections(reader, read);
+  // The examples a whole query string gives itself stand among those of its content type.
+  const examples = whole ? [] : exampleSections(reader, read);
   return {
     ...base,
     ...(place !== undefined ? { chip: place } : {}),
@@ -298,6 +370,7 @@ export const parameterCard: OpenApiPartCard = (reader, base, part, read) => {
       ...(schema !== undefined
         ? [schemaSection(reader, { kind: 'text', text: 'schema' }, schema, placeUnder(read, 'schema'))]
         : []),
+      ...(whole ? wholeQueryContent(reader, read) : []),
       ...(examples.length > 0 ? [partsSection(EXAMPLES_HEADING, examples)] : []),
       ...lines,
       usedBySection(reader, part),

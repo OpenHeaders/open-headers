@@ -1576,6 +1576,212 @@ describe('a body that is a sequence of JSON texts', () => {
   });
 });
 
+describe('a parameter that is the whole query string', () => {
+  const FIELDS = { type: 'object', properties: { status: { type: 'string' }, since: { type: 'string' } } };
+  const PAID = { status: 'paid', since: '2026-12-14' };
+  const FORM = 'application/x-www-form-urlencoded';
+
+  /** A document of the version whose one operation is called with the parameters, its path item with `shared`. */
+  const called = (openapi: string, parameters: unknown[], shared?: unknown[], more: Record<string, unknown> = {}) =>
+    doc({
+      openapi,
+      paths: {
+        '/orders': { ...(shared !== undefined ? { parameters: shared } : {}), get: { parameters, responses: {} } },
+      },
+      ...more,
+    });
+
+  const imported = (parameters: unknown[], shared?: unknown[]) => parseOpenApi(called('3.2.0', parameters, shared));
+  const rows = (parameters: unknown[], shared?: unknown[]) =>
+    stripUids(imported(parameters, shared).requests[0].request.params);
+
+  const LIST = 'paths./orders.get.parameters';
+
+  it('imports into a 3.2 request as a row for each field of a form, from the example its content type gives', () => {
+    const result = imported([
+      {
+        name: 'filter',
+        in: 'querystring',
+        required: true,
+        content: {
+          [FORM]: {
+            schema: FIELDS,
+            examples: { paidToday: { dataValue: PAID, serializedValue: 'status=paid&since=2026-12-14' } },
+          },
+        },
+      },
+    ]);
+    expect(stripUids(result.requests[0].request.params)).toEqual([
+      { key: 'status', value: 'paid' },
+      { key: 'since', value: '2026-12-14' },
+    ]);
+    expect(result.report.drops).toEqual([]);
+    expect(result.report.transforms).toContainEqual({
+      path: LIST,
+      from: `whole query string (${FORM})`,
+      to: '2 query parameter rows',
+      reason: 'Whole query string "filter" is a form — each of its fields became a query parameter row.',
+    });
+  });
+
+  it('takes the example the parameter gives itself where its content type gives none, then its schema’s properties', () => {
+    expect(
+      rows([
+        {
+          in: 'querystring',
+          required: true,
+          content: { [FORM]: { schema: FIELDS } },
+          examples: { one: { dataValue: PAID } },
+        },
+      ]),
+    ).toEqual([
+      { key: 'status', value: 'paid' },
+      { key: 'since', value: '2026-12-14' },
+    ]);
+    expect(rows([{ in: 'querystring', required: true, content: { [FORM]: { schema: FIELDS } } }])).toEqual([
+      { key: 'status', value: 'string' },
+      { key: 'since', value: 'string' },
+    ]);
+  });
+
+  it('is read with no name: its name is no part of what a call carries', () => {
+    const result = imported([{ in: 'querystring', required: true, content: { [FORM]: { example: { level: 3 } } } }]);
+    expect(stripUids(result.requests[0].request.params)).toEqual([{ key: 'level', value: '3' }]);
+    expect(result.report.drops).toEqual([]);
+    expect(result.report.transforms.map((transform) => transform.reason)).toContain(
+      'Whole query string is a form — each of its fields became a query parameter row.',
+    );
+  });
+
+  it('lands its rows disabled where it is optional, as a named parameter’s row does', () => {
+    const optional = [{ name: 'filter', in: 'querystring', content: { [FORM]: { example: PAID } } }];
+    expect(rows(optional)).toEqual([
+      { key: 'status', value: 'paid', enabled: false },
+      { key: 'since', value: '2026-12-14', enabled: false },
+    ]);
+    const on = parseOpenApi(called('3.2.0', optional), { choices: { optionalParameters: 'on' } });
+    expect(stripUids(on.requests[0].request.params)).toEqual([
+      { key: 'status', value: 'paid' },
+      { key: 'since', value: '2026-12-14' },
+    ]);
+  });
+
+  it('says why one in any other content type is no rows, and one that says no content type or no field', () => {
+    const reasons = (parameter: Record<string, unknown>) => {
+      const result = imported([{ name: 'raw', in: 'querystring', ...parameter }]);
+      expect(result.requests[0].request.params).toEqual([]);
+      return result.report.drops.map((drop) => [drop.path, drop.reason]);
+    };
+    expect(reasons({ content: { 'application/json': { schema: { type: 'object' } } } })).toEqual([
+      [
+        LIST,
+        'Whole query string "raw" is said as application/json — a request\'s query is rows of a name and a value, and only a form\'s fields (application/x-www-form-urlencoded) are such rows; not imported.',
+      ],
+    ]);
+    expect(reasons({ schema: { type: 'object' } })).toEqual([
+      [
+        LIST,
+        'Whole query string "raw" says no content type — the format has it say its value under `content`; not imported.',
+      ],
+    ]);
+    expect(reasons({ content: { [FORM]: {} } })).toEqual([
+      [
+        LIST,
+        'Whole query string "raw" says no field — it gives no example and its schema no property to make a row of; not imported.',
+      ],
+    ]);
+  });
+
+  it('is the last one said where a call is said more than one: the operation’s over its path item’s', () => {
+    const ofPath = { name: 'filter', in: 'querystring', required: true, content: { [FORM]: { example: { a: 1 } } } };
+    const ofOperation = { name: 'raw', in: 'querystring', required: true, content: { [FORM]: { example: { b: 2 } } } };
+    expect(rows([ofOperation], [ofPath])).toEqual([{ key: 'b', value: '2' }]);
+    expect(rows([{ name: 'q', in: 'query', required: true, example: 'x' }], [ofPath])).toEqual([
+      { key: 'a', value: '1' },
+      { key: 'q', value: 'x' },
+    ]);
+  });
+
+  describe('what the format has it not say', () => {
+    const WRONG = [
+      { name: 'q', in: 'query' },
+      { name: 'raw', in: 'querystring', schema: { type: 'object' }, explode: true },
+      { $ref: '#/components/parameters/Filter' },
+    ];
+    const COMPONENTS = {
+      components: { parameters: { Filter: { name: 'filter', in: 'querystring', content: { [FORM]: {} } } } },
+    };
+
+    it('is said of each list a 3.2 text writes one in, a reference read through', () => {
+      const result = parseOpenApi(called('3.2.0', WRONG, [{ name: 'page', in: 'query' }], COMPONENTS));
+      expect(result.faults).toEqual([
+        {
+          path: `${LIST}[1]`,
+          reason:
+            'Parameter "raw" is the whole query string and says `schema`, `explode` — the format has it say its value under `content` alone.',
+        },
+        {
+          path: `${LIST}[1]`,
+          reason:
+            'Parameter "raw" is the whole query string beside the query parameters "page", "q" — the format has an operation say its query one way.',
+        },
+        {
+          path: `${LIST}[2]`,
+          reason:
+            'Parameter "filter" is the whole query string, and so is one before it — the format has an operation say one.',
+        },
+        {
+          path: `${LIST}[2]`,
+          reason:
+            'Parameter "filter" is the whole query string beside the query parameters "page", "q" — the format has an operation say its query one way.',
+        },
+      ]);
+    });
+
+    it('is said of an operation’s list for the one its path item shares, and of a list no request is made from', () => {
+      const result = parseOpenApi(
+        doc({
+          openapi: '3.2.0',
+          paths: {
+            '/orders': {
+              parameters: [{ in: 'querystring', content: { [FORM]: {} } }],
+              get: { parameters: [{ name: 'q', in: 'query' }], responses: {} },
+              post: { deprecated: true, parameters: [{ name: 'page', in: 'query' }], responses: {} },
+            },
+          },
+        }),
+        { choices: { deprecatedOperations: 'left-out' } },
+      );
+      expect(result.requests).toHaveLength(1);
+      expect(result.faults).toEqual([
+        {
+          path: LIST,
+          reason:
+            'A parameter the path item shares is the whole query string beside the query parameter "q" — the format has an operation say its query one way.',
+        },
+        {
+          path: 'paths./orders.post.parameters',
+          reason:
+            'A parameter the path item shares is the whole query string beside the query parameter "page" — the format has an operation say its query one way.',
+        },
+      ]);
+    });
+
+    it('is nothing in the same text before 3.2, which drops the parameter as one carried in no place it knows', () => {
+      const result = parseOpenApi(called('3.1.0', WRONG, undefined, COMPONENTS));
+      expect(result.faults).toEqual([]);
+      expect(result.report.drops.map((drop) => drop.reason)).toEqual([
+        'Parameter "raw" has unknown location "querystring" — skipped.',
+        'Parameter "filter" has unknown location "querystring" — skipped.',
+      ]);
+      const nameless = parseOpenApi(called('3.1.0', [{ in: 'querystring', content: { [FORM]: {} } }]));
+      expect(nameless.report.drops.map((drop) => drop.reason)).toEqual([
+        'Parameter has no usable `name`/`in` — skipped.',
+      ]);
+    });
+  });
+});
+
 // ── Document-level drops ───────────────────────────────────────────
 
 describe('document-level drops', () => {

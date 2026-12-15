@@ -327,6 +327,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.heading.data': '데이터',
   'workbench.editors.spec.preview.heading.asSent': '전송 형식',
   'workbench.editors.spec.preview.heading.eachItem': '각 항목',
+  'workbench.editors.spec.preview.heading.queryString': '쿼리 문자열',
   'workbench.editors.spec.preview.typedEach': '각 {type}',
   'workbench.editors.spec.preview.heading.reply': '응답',
   'workbench.editors.spec.preview.note.everyServer': '문서의 모든 서버에 해당합니다.',

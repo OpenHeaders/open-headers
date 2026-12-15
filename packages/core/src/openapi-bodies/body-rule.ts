@@ -11,6 +11,10 @@
  * another as they come: its content type then says the schema of each
  * (`body-sequence`).
  *
+ * Every 3.x text has a parameter be one name and its value. A 3.2 text
+ * has a parameter be the whole query string of a call too, which says
+ * its value as a body does: under a content type (`whole-query`).
+ *
  * A text that declares no version is read by the newest rule: nothing
  * says it is an older one's.
  */
@@ -22,12 +26,14 @@ export interface OpenApiBodyRule {
   readonly exampleWays: boolean;
   /** Whether a body can be a sequence of items, each of a schema its content type says under a keyword of its own. */
   readonly sequences: boolean;
+  /** Whether a parameter can be the whole query string of a call, its value said under a content type. */
+  readonly wholeQuery: boolean;
 }
 
-const BEFORE_3_2: OpenApiBodyRule = { exampleWays: false, sequences: false };
+const BEFORE_3_2: OpenApiBodyRule = { exampleWays: false, sequences: false, wholeQuery: false };
 
 /** Everything a body of any version's text says. */
-export const OPENAPI_NEWEST_BODY_RULE: OpenApiBodyRule = { exampleWays: true, sequences: true };
+export const OPENAPI_NEWEST_BODY_RULE: OpenApiBodyRule = { exampleWays: true, sequences: true, wholeQuery: true };
 
 export function openApiBodyRule(declared: SpecVersion | null): OpenApiBodyRule {
   return declared === null || specVersionAtLeast(declared, 3, 2) ? OPENAPI_NEWEST_BODY_RULE : BEFORE_3_2;

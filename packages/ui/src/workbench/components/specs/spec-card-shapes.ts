@@ -32,7 +32,9 @@
  *
  * An entry a part writes in place that is no part of the document — a
  * response, a request body — has no card to lead to: the card says it
- * under a heading of its own, with sections of its own (`parts`). A
+ * under a heading of its own, with sections of its own (`parts`). So
+ * is a parameter that is all of a call's query and no name and value of
+ * it said, the name it goes by a mark beside the heading. A
  * field written as a reference says the reusable part it stands for,
  * as a card and a section do (`ref`).
  *
@@ -279,6 +281,7 @@ export type SpecCardWaysOf = 'document' | 'own' | 'none';
 export type SpecCardHeadingLabel =
   | 'authorization'
   | 'parameters'
+  | 'queryString'
   | 'headerParameters'
   | 'body'
   | 'schema'

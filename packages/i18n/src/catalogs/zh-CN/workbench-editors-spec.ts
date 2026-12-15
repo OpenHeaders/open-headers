@@ -311,6 +311,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.heading.data': '数据',
   'workbench.editors.spec.preview.heading.asSent': '发送形式',
   'workbench.editors.spec.preview.heading.eachItem': '每一项',
+  'workbench.editors.spec.preview.heading.queryString': '查询字符串',
   'workbench.editors.spec.preview.typedEach': '每项 {type}',
   'workbench.editors.spec.preview.heading.reply': '回复',
   'workbench.editors.spec.preview.note.everyServer': '适用于文档中的每个服务器。',
