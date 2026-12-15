@@ -1,8 +1,12 @@
 export { buildChordsFromEvent } from './chord-reader';
 export { isFieldPress } from './field-press';
+export type { KeymapSource } from './keymap-reach';
+export { bindingsInReach } from './keymap-reach';
 export type { KeymapBinding, KeymapPress } from './keymap-resolver';
 export { resolveKeymapPress } from './keymap-resolver';
-export type { KeymapBindingSource } from './page-keymap';
+export type { KeymapScope } from './keymap-scope';
+export { PAGE_SCOPE } from './keymap-scope';
+export { isInModalDialog } from './modal-dialog';
 export { registerKeymapBindings } from './page-keymap';
 export { isTypingTarget } from './typing-target';
-export { useKeymapBindings } from './use-keymap-bindings';
+export { useFieldKeymapBindings, useKeymapBindings } from './use-keymap-bindings';

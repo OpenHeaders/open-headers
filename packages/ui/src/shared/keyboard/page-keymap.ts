@@ -3,29 +3,26 @@
  * its surfaces declare.
  *
  * A surface never listens for its chords itself. It declares bindings
- * (`useKeymapBindings`), and each press is read once here and handed to
- * the resolver, which names its one owner. The listener is attached
- * while any binding is declared.
+ * (`useKeymapBindings`, `useFieldKeymapBindings`), and each press is
+ * read once here and handed to the resolver, which names its one owner
+ * among the bindings the press reaches. The listener is attached while
+ * any binding is declared.
  */
 
 import { buildChordsFromEvent } from './chord-reader';
 import { isFieldPress } from './field-press';
+import { bindingsInReach, type KeymapSource } from './keymap-reach';
 import { type KeymapBinding, resolveKeymapPress } from './keymap-resolver';
+import { type KeymapScope, PAGE_SCOPE } from './keymap-scope';
 import { isTypingTarget } from './typing-target';
 
-/** A surface's bindings, read at the press. */
-export type KeymapBindingSource = () => readonly KeymapBinding[];
-
-const sources: KeymapBindingSource[] = [];
-
-function* declaredBindings(): Generator<KeymapBinding> {
-  for (const read of sources) yield* read();
-}
+const sources: KeymapSource[] = [];
 
 function onKeyDown(event: KeyboardEvent): void {
-  const owner = resolveKeymapPress(declaredBindings(), {
+  const focus = document.activeElement;
+  const owner = resolveKeymapPress(bindingsInReach(sources, focus), {
     chords: buildChordsFromEvent(event),
-    heldByField: isFieldPress(event) && isTypingTarget(document.activeElement),
+    heldByField: isFieldPress(event) && isTypingTarget(focus),
   });
   if (owner === null) return;
   event.preventDefault();
@@ -33,11 +30,15 @@ function onKeyDown(event: KeyboardEvent): void {
 }
 
 /** Declare bindings on the page's keymap; the return takes them back. */
-export function registerKeymapBindings(read: KeymapBindingSource): () => void {
+export function registerKeymapBindings(
+  read: () => readonly KeymapBinding[],
+  scope: KeymapScope = PAGE_SCOPE,
+): () => void {
+  const source: KeymapSource = { scope, read };
   if (sources.length === 0) window.addEventListener('keydown', onKeyDown);
-  sources.push(read);
+  sources.push(source);
   return () => {
-    const at = sources.indexOf(read);
+    const at = sources.indexOf(source);
     if (at !== -1) sources.splice(at, 1);
     if (sources.length === 0) window.removeEventListener('keydown', onKeyDown);
   };

@@ -3,8 +3,14 @@
  * declare, one owner a press.
  */
 
-import { type KeymapBinding, registerKeymapBindings, useKeymapBindings } from '@openheaders/ui/shared/keyboard';
+import {
+  type KeymapBinding,
+  registerKeymapBindings,
+  useFieldKeymapBindings,
+  useKeymapBindings,
+} from '@openheaders/ui/shared/keyboard';
 import { cleanup, render, screen } from '@testing-library/react';
+import { useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 function press(init: KeyboardEventInit, from: EventTarget = document): boolean {
@@ -18,6 +24,12 @@ function pressShiftD(from?: EventTarget): boolean {
 function Surface({ bindings }: { bindings: readonly KeymapBinding[] }): null {
   useKeymapBindings(bindings);
   return null;
+}
+
+function Box({ bindings }: { bindings: readonly KeymapBinding[] }) {
+  const box = useRef<HTMLInputElement>(null);
+  useFieldKeymapBindings(box, bindings);
+  return <input ref={box} data-testid="box" />;
 }
 
 afterEach(() => {
@@ -120,6 +132,47 @@ describe('the page’s keymap', () => {
 
     view.unmount();
     expect(pressShiftD()).toBe(true);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('gives a press in a field to the field’s own binding, ahead of the page’s', () => {
+    const closeTab = vi.fn();
+    const wholeWord = vi.fn();
+    render(
+      <>
+        <Surface bindings={[{ chord: () => 'alt+w', run: closeTab }]} />
+        <Box bindings={[{ chord: () => 'alt+w', run: wholeWord }]} />
+        <button type="button" data-testid="row" />
+      </>,
+    );
+
+    const box = screen.getByTestId('box');
+    box.focus();
+    expect(press({ key: 'w', code: 'KeyW', altKey: true }, box)).toBe(false);
+    expect(wholeWord).toHaveBeenCalledTimes(1);
+    expect(closeTab).not.toHaveBeenCalled();
+
+    const row = screen.getByTestId('row');
+    row.focus();
+    press({ key: 'w', code: 'KeyW', altKey: true }, row);
+    expect(wholeWord).toHaveBeenCalledTimes(1);
+    expect(closeTab).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the page’s bindings quiet under a modal dialog', () => {
+    const run = vi.fn();
+    render(
+      <>
+        <Surface bindings={[{ chord: () => 'mod+k', run }]} />
+        <div role="dialog" aria-modal="true">
+          <button type="button" data-testid="confirm" />
+        </div>
+      </>,
+    );
+    const confirm = screen.getByTestId('confirm');
+    confirm.focus();
+
+    expect(press({ key: 'k', code: 'KeyK', metaKey: true }, confirm)).toBe(true);
     expect(run).not.toHaveBeenCalled();
   });
 

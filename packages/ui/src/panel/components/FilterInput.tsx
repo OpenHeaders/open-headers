@@ -1,11 +1,12 @@
 import { useMemo, useRef } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { InfoTrigger } from '@openheaders/ui/shared/info-popover';
+import { useFieldKeymapBindings } from '@openheaders/ui/shared/keyboard';
 import { TEXT_MATCH_GLYPHS } from '@openheaders/ui/shared/search';
 import type { TextMatchConfig } from '../data/text-match';
 import { getFilterInputInfo } from './filter-input-info';
 import { useFilterSyntaxDocs } from './filter-syntax-docs';
-import { filterToggleForKey, useFilterToggleShortcuts } from './filter-toggle-shortcuts';
+import { filterToggleBindings, useFilterToggleShortcuts } from './filter-toggle-shortcuts';
 
 /**
  * The one filter input every panel surface renders — text field with
@@ -34,7 +35,7 @@ interface FilterInputProps<C extends TextMatchConfig> {
   /** One more line for the `(i)` card — what this surface's filter
    *  takes beyond plain text. */
   syntaxNote?: string;
-  /** Optional additional keydown handler — runs after the toggles' chords. */
+  /** Optional additional keydown handler, beside the toggles' chords. */
   onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
 }
 
@@ -73,15 +74,7 @@ export function FilterInput<C extends TextMatchConfig>({
     inputRef.current?.focus();
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    const asked = filterToggleForKey(e.nativeEvent);
-    if (asked !== null) {
-      e.preventDefault();
-      toggle(asked);
-      return;
-    }
-    onKeyDown?.(e);
-  };
+  useFieldKeymapBindings(inputRef, filterToggleBindings(toggle));
 
   // A toggle's name carries its chord; left unbound it is the name the
   // Keymap lists it under.
@@ -107,7 +100,7 @@ export function FilterInput<C extends TextMatchConfig>({
         aria-label={ariaLabel}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        onKeyDown={handleKeyDown}
+        onKeyDown={onKeyDown}
       />
       <div className="dt-filter-input-toggles">
         {value && (

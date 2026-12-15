@@ -3,11 +3,12 @@
  * (the devtools panel's filters, the Traffic Monitor's, the tabs they
  * open).
  *
- * They are field-scoped: the focused filter box reads its chords from
- * here at event time and takes the press, so a rebind in Settings →
- * Keymap is live without a reload, and the workbench's and the popup's
- * own bindings never see a press a box consumed — the three are their
- * own conflict scope (see `components/keymap/keymap-conflicts.ts`).
+ * They are field-scoped: the focused filter box declares them on the
+ * page's keymap as its own, read from here at event time, so a rebind
+ * in Settings → Keymap is live without a reload, and a press in the box
+ * is offered to them ahead of the workbench's and the popup's own
+ * bindings — the three are their own conflict scope (see
+ * `components/keymap/keymap-conflicts.ts`).
  *
  * The defaults are the Alt cluster on every host and platform: no
  * browser or system reserves Alt with C, W or R (`keymap-reserved.ts`).

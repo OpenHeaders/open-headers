@@ -14,6 +14,7 @@ import { FilterInput } from '@openheaders/ui/panel/components/FilterInput';
 import { FilterSyntaxDocsProvider } from '@openheaders/ui/panel/components/filter-syntax-docs';
 import { DEFAULT_TEXT_MATCH_CONFIG, type TextMatchConfig } from '@openheaders/ui/panel/data/text-match';
 import { HoverNames } from '@openheaders/ui/shared/hover-name';
+import { registerKeymapBindings } from '@openheaders/ui/shared/keyboard';
 import type { DictStorage, SettingScope } from '@openheaders/ui/workbench/settings/storage/adapter';
 import {
   __resetStoreForTests,
@@ -93,6 +94,13 @@ function openCard(): HTMLElement {
   return card;
 }
 
+/** The filter box, with the focus in it: where its chords are live. */
+function focusedBox(): HTMLElement {
+  const box = screen.getByRole('textbox');
+  box.focus();
+  return box;
+}
+
 function shownNames(): string[] {
   return [...document.querySelectorAll('[role="tooltip"]')].map((el) => el.textContent ?? '');
 }
@@ -155,7 +163,7 @@ describe('FilterInput — the toggles’ chords', () => {
 
   it('flips each toggle on Alt with its letter while the box has focus', () => {
     render(<Surface />);
-    const box = screen.getByRole('textbox');
+    const box = focusedBox();
     fireEvent.keyDown(box, { altKey: true, key: 'c', code: 'KeyC' });
     fireEvent.keyDown(box, { altKey: true, key: 'w', code: 'KeyW' });
     fireEvent.keyDown(box, { altKey: true, key: 'r', code: 'KeyR' });
@@ -166,7 +174,7 @@ describe('FilterInput — the toggles’ chords', () => {
 
   it('reads the press by the key’s place: a Mac’s Option with a letter types another character', () => {
     render(<Surface />);
-    const box = screen.getByRole('textbox');
+    const box = focusedBox();
     // Option+C, Option+W and Option+R as a Mac reports them.
     expect(fireEvent.keyDown(box, { altKey: true, key: 'ç', code: 'KeyC' })).toBe(false);
     fireEvent.keyDown(box, { altKey: true, key: '∑', code: 'KeyW' });
@@ -185,7 +193,7 @@ describe('FilterInput — the toggles’ chords', () => {
         hasError={false}
       />,
     );
-    const box = screen.getByRole('textbox');
+    const box = focusedBox();
     expect(fireEvent.keyDown(box, { key: 'c', code: 'KeyC' })).toBe(true);
     expect(fireEvent.keyDown(box, { altKey: true, shiftKey: true, key: 'C', code: 'KeyC' })).toBe(true);
     expect(fireEvent.keyDown(box, { altKey: true, metaKey: true, key: 'c', code: 'KeyC' })).toBe(true);
@@ -200,11 +208,34 @@ describe('FilterInput — the toggles’ chords', () => {
     act(() => storeSet('keyboard.filter.matchCase', 'alt+k'));
     const toggle = screen.getByRole('button', { name: 'Match Case (Alt+K)' });
     expect(toggle.getAttribute('data-hover-name')).toBe('Match Case (Alt+K)');
-    const box = screen.getByRole('textbox');
+    const box = focusedBox();
     fireEvent.keyDown(box, { altKey: true, key: 'c', code: 'KeyC' });
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     fireEvent.keyDown(box, { altKey: true, key: 'k', code: 'KeyK' });
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('leaves its chords to the page while the focus is elsewhere', () => {
+    render(<Surface />);
+    const toggle = screen.getByRole('button', { name: NAMES[1] });
+    toggle.focus();
+    expect(fireEvent.keyDown(toggle, { altKey: true, key: 'w', code: 'KeyW' })).toBe(true);
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('takes a press in the box ahead of a page binding on the same chord', () => {
+    const closeTab = vi.fn();
+    const takeBack = registerKeymapBindings(() => [{ chord: () => 'alt+w', run: closeTab }]);
+    render(<Surface />);
+
+    fireEvent.keyDown(focusedBox(), { altKey: true, key: 'w', code: 'KeyW' });
+    expect(pressed(NAMES[1])).toBe('true');
+    expect(closeTab).not.toHaveBeenCalled();
+
+    screen.getByRole('button', { name: NAMES[1] }).focus();
+    fireEvent.keyDown(document.activeElement as Element, { altKey: true, key: 'w', code: 'KeyW' });
+    expect(closeTab).toHaveBeenCalledTimes(1);
+    takeBack();
   });
 
   it('says a toggle left unbound by its name alone, and no press flips it', async () => {
@@ -214,7 +245,7 @@ describe('FilterInput — the toggles’ chords', () => {
     render(<Surface />);
     act(() => storeSet('keyboard.filter.regex', ''));
     const toggle = screen.getByRole('button', { name: 'Use Regular Expression' });
-    fireEvent.keyDown(screen.getByRole('textbox'), { altKey: true, key: 'r', code: 'KeyR' });
+    fireEvent.keyDown(focusedBox(), { altKey: true, key: 'r', code: 'KeyR' });
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
