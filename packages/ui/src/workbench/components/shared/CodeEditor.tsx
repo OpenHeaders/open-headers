@@ -41,7 +41,7 @@ import { useSettingValue } from '../../settings/hooks';
 // `loader.init`.
 import '../monaco/bootstrap';
 import { ensureEditorFontReadiness } from '../monaco/editor-font-readiness';
-import { applyExternalValue } from '../monaco/external-value-sync';
+import { applyExternalValue, createExternalValueEchoes } from '../monaco/external-value-sync';
 import { registerEditorFormatHandler } from '../monaco/format-command';
 import { declareScriptGlobals } from '../monaco/script-globals';
 import { detectStructuredLanguage } from '../monaco/structured-text-detection';
@@ -218,19 +218,23 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
   // that changed, the user's selections carried across — never the
   // wrapper's full-buffer replace that parks the caret at the end.
   // The edit's own content event is the host's echo, not a user edit,
-  // so `onChange` stays quiet for it.
+  // so `onChange` stays quiet for it. A `value` that is a text this
+  // editor handed up, come back a render behind newer keys, is no write
+  // at all: the buffer already holds what was typed since.
   const syncingRef = useRef(false);
+  const [echoes] = useState(createExternalValueEchoes);
   useEffect(() => {
     const editor = mountedEditor;
     const monacoApi = monacoApiRef.current;
     if (!editor || !monacoApi) return;
+    if (echoes.takes(value)) return;
     syncingRef.current = true;
     try {
       applyExternalValue(editor, monacoApi, value, readOnly);
     } finally {
       syncingRef.current = false;
     }
-  }, [mountedEditor, value, readOnly]);
+  }, [mountedEditor, value, readOnly, echoes]);
 
   // Inline Format notice — a parse failure or a language without a
   // formatter; cleared the moment the user edits the buffer or a
@@ -536,6 +540,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
         onChange={(next) => {
           if (syncingRef.current) return;
           if (formatNotice) setFormatNotice(null);
+          echoes.said(next ?? '');
           onChange?.(next ?? '');
         }}
         options={options}

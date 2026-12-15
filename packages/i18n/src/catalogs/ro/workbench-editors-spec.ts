@@ -38,6 +38,26 @@ export const workbenchEditorsSpec = {
         'Acest YAML conține {count} de comentarii. JSON nu poate conține comentarii, așa că nu vor fi păstrate. Anularea readuce YAML-ul.',
     }),
   'workbench.editors.spec.convert.confirmOk': 'Conversie',
+  'workbench.editors.spec.upgrade.pick': 'Actualizare la {format}',
+  'workbench.editors.spec.upgrade.refused': 'Textul nu a putut fi actualizat: {reason}',
+  'workbench.editors.spec.upgrade.confirmTitle': 'Actualizare la {format}?',
+  'workbench.editors.spec.upgrade.confirmLead': 'Întregul text este rescris ca {format}. Anularea îl readuce.',
+  'workbench.editors.spec.upgrade.confirmLeft': 'Noul text nu are loc pentru:',
+  'workbench.editors.spec.upgrade.confirmOk': 'Actualizare',
+  'workbench.editors.spec.upgrade.left.socketSchemes': 'Scheme prin care nu se trimite nicio cerere: {schemes}',
+  'workbench.editors.spec.upgrade.left.listFormat': 'Cum este scrisă o listă: {format} ({place})',
+  'workbench.editors.spec.upgrade.left.emptyValue': 'O valoare goală permisă într-un câmp de formular ({place})',
+  'workbench.editors.spec.upgrade.left.bodyName': 'Numele unui corp: „{name}” ({place})',
+  'workbench.editors.spec.upgrade.left.contentTypes':
+    'Tipuri de conținut listate fără nimic de purtat: {keyword} ({place})',
+  'workbench.editors.spec.upgrade.left.unusedBody':
+    'Un corp reutilizabil pe care nu îl folosește nicio operație ({place})',
+  'workbench.editors.spec.upgrade.left.comments': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} comentariu',
+      few: '{count} comentarii',
+      other: '{count} de comentarii',
+    }),
   'workbench.editors.spec.nameKept':
     'Fișierul păstrează numele {name}: această specificație are deja un fișier numit {taken}.',
   'workbench.editors.spec.outline.renameHoldsYaml':

@@ -48,9 +48,12 @@ function renderToolbar(overrides: Partial<React.ComponentProps<typeof SpecEditor
   const onWrapChange = vi.fn();
   const onGoToSymbol = vi.fn();
   const onConvert = vi.fn();
+  const onUpgrade = vi.fn();
   const view = render(
     <SpecEditorToolbar
       formatLabel="OpenAPI 3.1"
+      upgradeTo={null}
+      onUpgrade={onUpgrade}
       syntaxLabel="YAML"
       syntax="yaml"
       onConvert={onConvert}
@@ -63,7 +66,7 @@ function renderToolbar(overrides: Partial<React.ComponentProps<typeof SpecEditor
       {...overrides}
     />,
   );
-  return { view, target, onWrapChange, onGoToSymbol, onConvert };
+  return { view, target, onWrapChange, onGoToSymbol, onConvert, onUpgrade };
 }
 
 /** The picker's rows — the glyph's own letters (the SVG's text, a prefix) stripped. */
@@ -104,6 +107,34 @@ describe('SpecEditorToolbar', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'YAML' }));
     expect(onConvert).toHaveBeenCalledTimes(1);
     expect(onConvert).toHaveBeenCalledWith('yaml');
+  });
+
+  it('the format is a plain mark on a text no upgrade is offered for, at the picker’s size as the syntax mark is', () => {
+    renderToolbar({ formatLabel: 'Protobuf 3', syntaxLabel: 'PROTO', syntax: null, language: 'protobuf' });
+    const format = screen.getByTestId('spec-format');
+    const syntax = screen.getByTestId('spec-syntax');
+    expect(format.tagName).not.toBe('BUTTON');
+    expect(format.style.height).not.toBe('');
+    expect(format.style.height).toBe(syntax.style.height);
+    expect(format.style.fontSize).toBe('12px');
+    expect(syntax.style.fontSize).toBe('12px');
+  });
+
+  it('the format is a picker on a text that can be upgraded: what the text is, marked, over the upgrade', async () => {
+    const { onUpgrade } = renderToolbar({ formatLabel: 'OpenAPI 2.0', upgradeTo: 'OpenAPI 3.1' });
+    const format = screen.getByTestId('spec-format');
+    expect(format.tagName).toBe('BUTTON');
+    expect(screen.getByTestId('spec-format-label').textContent).toBe('OpenAPI 2.0');
+    fireEvent.click(format);
+    await waitFor(() => expect(document.querySelector('.ant-dropdown-menu')).not.toBeNull());
+    expect(pickerRows()).toEqual([
+      { name: 'OpenAPI 2.0', current: true },
+      { name: 'Upgrade to OpenAPI 3.1', current: false },
+    ]);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'OpenAPI 2.0' }));
+    expect(onUpgrade).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Upgrade to OpenAPI 3.1' }));
+    expect(onUpgrade).toHaveBeenCalledTimes(1);
   });
 
   it('picking the syntax the text already is asks for nothing', async () => {

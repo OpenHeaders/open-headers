@@ -376,6 +376,8 @@ interface SpecVisualPageProps {
   onGrouping: (grouping: SpecGrouping) => void;
   /** The name a document with no title goes by: the spec's. */
   fallbackTitle: string;
+  /** The mark that says what the text is, where the head draws one: on a text that can be upgraded, its press. */
+  formatMark?: React.ReactNode;
   added: SpecVisualAdded | null;
   revealed: SpecVisualRevealed | null;
   /** Moves the caret of the spec's tab to the part with this outline key. */
@@ -422,6 +424,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   grouping,
   onGrouping,
   fallbackTitle,
+  formatMark,
   added,
   revealed,
   onReveal,
@@ -1099,6 +1102,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
                     {headValue(page.head.subtitleAt, page.head.subtitle)}
                   </span>
                 )}
+                {formatMark}
               </div>
               <SpecCardText card={page.head} drawText={drawText} />
             </div>

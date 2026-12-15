@@ -108,7 +108,7 @@ function commentLines(comment: string | null | undefined): number {
 }
 
 /** How many comment lines a document holds — read off its nodes, so a `#` inside a string is not one. */
-function countComments(doc: Document): number {
+export function countSpecComments(doc: Document): number {
   let count = commentLines(doc.commentBefore) + commentLines(doc.comment);
   visit(doc, {
     Node(_key, node) {
@@ -121,7 +121,7 @@ function countComments(doc: Document): number {
 function toJson(text: string, doc: Document, indent: SpecConvertIndent): SpecConversion {
   const unit = indent.insertSpaces ? ' '.repeat(indent.tabSize) : '\t';
   const body = jsonNode(doc.contents, { text, doc, unit, open: new Set() }, '');
-  return { ok: true, text: `${body}\n`, commentsLost: countComments(doc) };
+  return { ok: true, text: `${body}\n`, commentsLost: countSpecComments(doc) };
 }
 
 function toYaml(doc: Document, indent: SpecConvertIndent): SpecConversion {
@@ -130,17 +130,30 @@ function toYaml(doc: Document, indent: SpecConvertIndent): SpecConversion {
 }
 
 /** The parser's sentence without the excerpt it draws under it. */
-function parseSentence(message: string): string {
+export function specParseSentence(message: string): string {
   return message.split('\n', 1)[0].replace(/:$/, '');
 }
 
-export function convertSpecText(text: string, to: SpecTextSyntax, indent: SpecConvertIndent): SpecConversion {
-  const doc = parseDocument(text, { intAsBigInt: true });
-  if (doc.errors.length > 0) return { ok: false, message: parseSentence(doc.errors[0].message) };
+/**
+ * A document written in a syntax. `text` is what the document was read
+ * from, for the line a refusal names; empty for one read from no text.
+ */
+export function writeSpecDocument(
+  text: string,
+  doc: Document,
+  to: SpecTextSyntax,
+  indent: SpecConvertIndent,
+): SpecConversion {
   try {
     return to === 'json' ? toJson(text, doc, indent) : toYaml(doc, indent);
   } catch (err) {
     if (err instanceof Refusal) return { ok: false, message: err.message };
     throw err;
   }
+}
+
+export function convertSpecText(text: string, to: SpecTextSyntax, indent: SpecConvertIndent): SpecConversion {
+  const doc = parseDocument(text, { intAsBigInt: true });
+  if (doc.errors.length > 0) return { ok: false, message: specParseSentence(doc.errors[0].message) };
+  return writeSpecDocument(text, doc, to, indent);
 }

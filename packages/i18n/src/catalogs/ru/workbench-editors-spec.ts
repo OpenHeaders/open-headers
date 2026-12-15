@@ -38,6 +38,27 @@ export const workbenchEditorsSpec = {
         'В этом YAML {count} комментариев. JSON не может содержать комментарии, поэтому они не сохранятся. Отмена вернёт YAML.',
     }),
   'workbench.editors.spec.convert.confirmOk': 'Преобразовать',
+  'workbench.editors.spec.upgrade.pick': 'Обновить до {format}',
+  'workbench.editors.spec.upgrade.refused': 'Не удалось обновить текст: {reason}',
+  'workbench.editors.spec.upgrade.confirmTitle': 'Обновить до {format}?',
+  'workbench.editors.spec.upgrade.confirmLead': 'Весь текст будет переписан как {format}. Отмена вернёт его.',
+  'workbench.editors.spec.upgrade.confirmLeft': 'В новом тексте нет места для:',
+  'workbench.editors.spec.upgrade.confirmOk': 'Обновить',
+  'workbench.editors.spec.upgrade.left.socketSchemes': 'Схемы, по которым запросы не отправляются: {schemes}',
+  'workbench.editors.spec.upgrade.left.listFormat': 'Способ записи списка: {format} ({place})',
+  'workbench.editors.spec.upgrade.left.emptyValue': 'Пустое значение, разрешённое в поле формы ({place})',
+  'workbench.editors.spec.upgrade.left.bodyName': 'Имя тела: «{name}» ({place})',
+  'workbench.editors.spec.upgrade.left.contentTypes':
+    'Перечисленные типы содержимого, которым нечего нести: {keyword} ({place})',
+  'workbench.editors.spec.upgrade.left.unusedBody':
+    'Переиспользуемое тело, которое не использует ни одна операция ({place})',
+  'workbench.editors.spec.upgrade.left.comments': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} комментарий',
+      few: '{count} комментария',
+      many: '{count} комментариев',
+      other: '{count} комментариев',
+    }),
   'workbench.editors.spec.nameKept': 'Файл сохраняет имя {name}: в этой спецификации уже есть файл с именем {taken}.',
   'workbench.editors.spec.outline.renameHoldsYaml':
     'Этот файл содержит YAML, поэтому его имя не может оканчиваться на .json.',

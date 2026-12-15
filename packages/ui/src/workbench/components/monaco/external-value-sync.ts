@@ -126,3 +126,44 @@ function rangeOfEdit(model: monaco.editor.ITextModel, edit: TextSpanEdit): monac
     endColumn: end.column,
   };
 }
+
+/**
+ * The texts an editor has handed its host and has not been handed back.
+ *
+ * A host that holds the editor's text hands each one back as `value`,
+ * in the order the editor said them, a render behind the keys or more.
+ * One that comes back while newer keys stand in the buffer is the
+ * editor's own echo, not a write: applied, it would take the newer keys
+ * out, and the next echo would put them back behind the caret. So an
+ * echo is told from a write by what the editor itself said: a `value`
+ * it handed up is taken off the ledger with every text said before it,
+ * and is no write; any other `value` is the host's own, and what the
+ * editor said before it no longer stands to come back.
+ *
+ * The ledger keeps the last few texts said. A host that never hands a
+ * text back leaves them there, so the ledger is bounded; an echo older
+ * than that is a write again.
+ */
+export interface ExternalValueEchoes {
+  /** The editor hands its host a text. */
+  said(text: string): void;
+  /** Whether a `value` the host hands down is one the editor said, come back. */
+  takes(value: string): boolean;
+}
+
+const ECHOES_KEPT = 16;
+
+export function createExternalValueEchoes(kept = ECHOES_KEPT): ExternalValueEchoes {
+  let said: string[] = [];
+  return {
+    said(text) {
+      said.push(text);
+      if (said.length > kept) said = said.slice(-kept);
+    },
+    takes(value) {
+      const at = said.lastIndexOf(value);
+      said = at === -1 ? [] : said.slice(at + 1);
+      return at !== -1;
+    },
+  };
+}

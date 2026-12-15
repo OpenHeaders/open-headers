@@ -34,6 +34,23 @@ export const workbenchEditorsSpec = {
         'この YAML には {count} 件のコメントがあります。JSON はコメントを保持できないため、コメントは残りません。元に戻すと YAML に戻ります。',
     }),
   'workbench.editors.spec.convert.confirmOk': '変換',
+  'workbench.editors.spec.upgrade.pick': '{format} にアップグレード',
+  'workbench.editors.spec.upgrade.refused': 'テキストをアップグレードできませんでした: {reason}',
+  'workbench.editors.spec.upgrade.confirmTitle': '{format} にアップグレードしますか？',
+  'workbench.editors.spec.upgrade.confirmLead':
+    'テキスト全体が {format} として書き直されます。元に戻すと元のテキストに戻ります。',
+  'workbench.editors.spec.upgrade.confirmLeft': '新しいテキストには次のものを書く場所がありません:',
+  'workbench.editors.spec.upgrade.confirmOk': 'アップグレード',
+  'workbench.editors.spec.upgrade.left.socketSchemes': 'リクエストが送信されないスキーム: {schemes}',
+  'workbench.editors.spec.upgrade.left.listFormat': 'リストの書き出し方: {format}（{place}）',
+  'workbench.editors.spec.upgrade.left.emptyValue': 'フォームのフィールドで許可された空の値（{place}）',
+  'workbench.editors.spec.upgrade.left.bodyName': 'ボディの名前: 「{name}」（{place}）',
+  'workbench.editors.spec.upgrade.left.contentTypes': '対象のないコンテンツタイプの一覧: {keyword}（{place}）',
+  'workbench.editors.spec.upgrade.left.unusedBody': 'どのオペレーションも使用しない再利用可能なボディ（{place}）',
+  'workbench.editors.spec.upgrade.left.comments': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other: '{count} 件のコメント',
+    }),
   'workbench.editors.spec.nameKept':
     'ファイル名は {name} のままです。この仕様には {taken} という名前のファイルが既にあります。',
   'workbench.editors.spec.outline.renameHoldsYaml':

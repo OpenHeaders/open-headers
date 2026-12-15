@@ -36,6 +36,25 @@ export const workbenchEditorsSpec = {
         'Dieses YAML enthält {count} Kommentare. JSON kann keine Kommentare enthalten, sie bleiben daher nicht erhalten. Rückgängig stellt das YAML wieder her.',
     }),
   'workbench.editors.spec.convert.confirmOk': 'Konvertieren',
+  'workbench.editors.spec.upgrade.pick': 'Auf {format} aktualisieren',
+  'workbench.editors.spec.upgrade.refused': 'Text konnte nicht aktualisiert werden: {reason}',
+  'workbench.editors.spec.upgrade.confirmTitle': 'Auf {format} aktualisieren?',
+  'workbench.editors.spec.upgrade.confirmLead':
+    'Der gesamte Text wird als {format} neu geschrieben. Rückgängig stellt ihn wieder her.',
+  'workbench.editors.spec.upgrade.confirmLeft': 'Der neue Text hat keinen Platz für:',
+  'workbench.editors.spec.upgrade.confirmOk': 'Aktualisieren',
+  'workbench.editors.spec.upgrade.left.socketSchemes': 'Schemata, über die keine Anfrage gesendet wird: {schemes}',
+  'workbench.editors.spec.upgrade.left.listFormat': 'Wie eine Liste geschrieben wird: {format} ({place})',
+  'workbench.editors.spec.upgrade.left.emptyValue': 'Ein leerer Wert, der in einem Formularfeld erlaubt ist ({place})',
+  'workbench.editors.spec.upgrade.left.bodyName': 'Der Name eines Bodys: „{name}“ ({place})',
+  'workbench.editors.spec.upgrade.left.contentTypes':
+    'Aufgelistete Inhaltstypen ohne etwas, das sie tragen: {keyword} ({place})',
+  'workbench.editors.spec.upgrade.left.unusedBody': 'Ein wiederverwendbarer Body, den keine Operation nutzt ({place})',
+  'workbench.editors.spec.upgrade.left.comments': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} Kommentar',
+      other: '{count} Kommentare',
+    }),
   'workbench.editors.spec.nameKept':
     'Die Datei behält den Namen {name}: Diese Spezifikation hat bereits eine Datei namens {taken}.',
   'workbench.editors.spec.outline.renameHoldsYaml':

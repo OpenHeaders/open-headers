@@ -28,6 +28,25 @@ export const workbenchEditorsSpec = {
         "Ce YAML contient {count} commentaires. JSON n'accepte pas les commentaires : ils ne seront pas conservés. Annuler rétablit le YAML.",
     }),
   'workbench.editors.spec.convert.confirmOk': 'Convertir',
+  'workbench.editors.spec.upgrade.pick': 'Mettre à niveau vers {format}',
+  'workbench.editors.spec.upgrade.refused': 'Impossible de mettre à niveau le texte : {reason}',
+  'workbench.editors.spec.upgrade.confirmTitle': 'Mettre à niveau vers {format} ?',
+  'workbench.editors.spec.upgrade.confirmLead': 'Tout le texte est réécrit en {format}. Annuler le rétablit.',
+  'workbench.editors.spec.upgrade.confirmLeft': "Le nouveau texte n'a pas de place pour :",
+  'workbench.editors.spec.upgrade.confirmOk': 'Mettre à niveau',
+  'workbench.editors.spec.upgrade.left.socketSchemes': "Schémas sur lesquels aucune requête n'est envoyée : {schemes}",
+  'workbench.editors.spec.upgrade.left.listFormat': 'La façon dont une liste est écrite : {format} ({place})',
+  'workbench.editors.spec.upgrade.left.emptyValue': 'Une valeur vide autorisée dans un champ de formulaire ({place})',
+  'workbench.editors.spec.upgrade.left.bodyName': "Le nom d'un corps : « {name} » ({place})",
+  'workbench.editors.spec.upgrade.left.contentTypes':
+    'Types de contenu listés sans rien à porter : {keyword} ({place})',
+  'workbench.editors.spec.upgrade.left.unusedBody': "Un corps réutilisable qu'aucune opération n'utilise ({place})",
+  'workbench.editors.spec.upgrade.left.comments': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} commentaire',
+      many: '{count} commentaires',
+      other: '{count} commentaires',
+    }),
   'workbench.editors.spec.nameKept':
     'Le fichier garde le nom {name} : cette spécification contient déjà un fichier nommé {taken}.',
   'workbench.editors.spec.outline.renameHoldsYaml':

@@ -1,6 +1,7 @@
 /**
  * SpecEditorToolbar — the row between a spec tab's header and its text:
- * the format and syntax marks on the left; on the right Go to symbol,
+ * the format and syntax marks on the left, both at the picker's size in
+ * every spec (`SpecFormatMark`); on the right Go to symbol,
  * then the buttons every text's row holds (`TextToolbarButtons`: the
  * shared Find / Replace / Format cluster, the Editor menu and Copy),
  * each an icon and a name (the Response body row's shape). Nothing here
@@ -9,20 +10,20 @@
  *
  * On a text that says its own syntax (YAML or JSON) the syntax mark is
  * the compose bars' picker: it shows what the text is, and picking the
- * other one converts the text.
+ * other one converts the text. On a text that can be upgraded the format
+ * mark is that picker too: its other line asks for the upgrade.
  */
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { GoToIcon } from '@openheaders/ui/shared/icons';
-import { Button, Tag } from 'antd';
+import { Button } from 'antd';
 import type React from 'react';
 import type { LanguageId } from '../../languages/registry';
 import type { CodeEditorActionsTarget } from '../shared/CodeEditorActions';
 import { EncodingPicker, type EncodingPickerOption } from '../shared/EncodingPicker';
+import { SpecFormatMark, SpecPlainMark } from './SpecFormatMark';
 import { SPEC_TEXT_SYNTAX_LABELS, type SpecTextSyntax } from './spec-text-syntax';
 import TextToolbarButtons from './TextToolbarButtons';
-
-const MARK_STYLE: React.CSSProperties = { fontSize: 10, lineHeight: '16px', marginInlineEnd: 0 };
 
 const SYNTAX_OPTIONS: ReadonlyArray<EncodingPickerOption<SpecTextSyntax>> = [
   { value: 'yaml', label: SPEC_TEXT_SYNTAX_LABELS.yaml, icon: 'yaml' },
@@ -32,6 +33,9 @@ const SYNTAX_OPTIONS: ReadonlyArray<EncodingPickerOption<SpecTextSyntax>> = [
 interface SpecEditorToolbarProps {
   /** The spec's format as its text says it: its family's name and the version the text declares. */
   formatLabel: string;
+  /** The format the text can be upgraded to, as a mark says it; null for a text no upgrade is offered for. */
+  upgradeTo: string | null;
+  onUpgrade: () => void;
   /** The plain syntax mark — a root whose syntax is its file's. */
   syntaxLabel: string;
   /** What the text is written in, where the text says: the mark is then
@@ -51,6 +55,8 @@ interface SpecEditorToolbarProps {
 
 const SpecEditorToolbar: React.FC<SpecEditorToolbarProps> = ({
   formatLabel,
+  upgradeTo,
+  onUpgrade,
   syntaxLabel,
   syntax,
   onConvert,
@@ -68,13 +74,9 @@ const SpecEditorToolbar: React.FC<SpecEditorToolbarProps> = ({
       style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, rowGap: 4, paddingBottom: 6 }}
       data-testid="spec-toolbar"
     >
-      <Tag style={MARK_STYLE} data-testid="spec-format">
-        {formatLabel}
-      </Tag>
+      <SpecFormatMark label={formatLabel} upgradeTo={upgradeTo} onUpgrade={onUpgrade} testId="spec-format" />
       {syntax === null ? (
-        <Tag style={MARK_STYLE} data-testid="spec-syntax">
-          {syntaxLabel}
-        </Tag>
+        <SpecPlainMark testId="spec-syntax">{syntaxLabel}</SpecPlainMark>
       ) : (
         <EncodingPicker
           value={syntax}

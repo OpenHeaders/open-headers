@@ -23,6 +23,23 @@ export const workbenchEditorsSpec = {
         'This YAML holds {count} comments. JSON cannot hold comments, so they will not be kept. Undo brings the YAML back.',
     }),
   'workbench.editors.spec.convert.confirmOk': 'Convert',
+  'workbench.editors.spec.upgrade.pick': 'Upgrade to {format}',
+  'workbench.editors.spec.upgrade.refused': 'Could not upgrade the text: {reason}',
+  'workbench.editors.spec.upgrade.confirmTitle': 'Upgrade to {format}?',
+  'workbench.editors.spec.upgrade.confirmLead': 'The whole text is rewritten as {format}. Undo brings it back.',
+  'workbench.editors.spec.upgrade.confirmLeft': 'The new text has no place for:',
+  'workbench.editors.spec.upgrade.confirmOk': 'Upgrade',
+  'workbench.editors.spec.upgrade.left.socketSchemes': 'Schemes no request is sent over: {schemes}',
+  'workbench.editors.spec.upgrade.left.listFormat': 'How a list is written out: {format} ({place})',
+  'workbench.editors.spec.upgrade.left.emptyValue': 'An empty value allowed in a form’s field ({place})',
+  'workbench.editors.spec.upgrade.left.bodyName': 'The name of a body: “{name}” ({place})',
+  'workbench.editors.spec.upgrade.left.contentTypes': 'Content types listed with nothing to carry: {keyword} ({place})',
+  'workbench.editors.spec.upgrade.left.unusedBody': 'A reusable body no operation uses ({place})',
+  'workbench.editors.spec.upgrade.left.comments': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} comment',
+      other: '{count} comments',
+    }),
   'workbench.editors.spec.nameKept':
     'The file keeps the name {name}: this specification already has a file named {taken}.',
   'workbench.editors.spec.outline.renameHoldsYaml': 'This file holds YAML, so its name cannot end in .json.',

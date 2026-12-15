@@ -6,6 +6,7 @@
 
 import {
   applyExternalValue,
+  createExternalValueEchoes,
   type ExternalValueEditor,
   type ExternalValueMonaco,
   minimalTextEdit,
@@ -174,5 +175,52 @@ describe('applyExternalValue', () => {
     expect(applyExternalValue(editor, monacoApi, 'new', true)).toBe(true);
     expect(editor.setValueCalls).toEqual(['new']);
     expect(editor.edits).toHaveLength(0);
+  });
+});
+
+describe('the texts an editor said, come back from its host', () => {
+  it('takes a text the editor said for its echo, once', () => {
+    const echoes = createExternalValueEchoes();
+    echoes.said("openapi: '3.2'");
+    expect(echoes.takes("openapi: '3.2'")).toBe(true);
+    expect(echoes.takes("openapi: '3.2'")).toBe(false);
+  });
+
+  it('takes each text typed since as it comes back a render behind, in order', () => {
+    const echoes = createExternalValueEchoes();
+    for (const text of ['3.2', '3.2.', '3.2.0']) echoes.said(text);
+    expect(echoes.takes('3.2')).toBe(true);
+    expect(echoes.takes('3.2.')).toBe(true);
+    expect(echoes.takes('3.2.0')).toBe(true);
+  });
+
+  it('takes the last of several the host hands back as one, and with it those said before', () => {
+    const echoes = createExternalValueEchoes();
+    for (const text of ['a', 'ab', 'abc']) echoes.said(text);
+    expect(echoes.takes('abc')).toBe(true);
+    expect(echoes.takes('ab')).toBe(false);
+  });
+
+  it('takes the latest saying of a text said twice, and leaves what was said after it', () => {
+    const echoes = createExternalValueEchoes();
+    for (const text of ['a', 'ab', 'a', 'ac']) echoes.said(text);
+    expect(echoes.takes('a')).toBe(true);
+    expect(echoes.takes('ab')).toBe(false);
+  });
+
+  it('is a write for a text the editor never said, after which nothing said before comes back', () => {
+    const echoes = createExternalValueEchoes();
+    echoes.said('typed');
+    expect(echoes.takes('handed by another device')).toBe(false);
+    expect(echoes.takes('typed')).toBe(false);
+  });
+
+  it('keeps the last few texts said: an echo older than that is a write again', () => {
+    const echoes = createExternalValueEchoes(2);
+    for (const text of ['a', 'ab', 'abc']) echoes.said(text);
+    expect(echoes.takes('a')).toBe(false);
+    for (const text of ['a', 'ab', 'abc']) echoes.said(text);
+    expect(echoes.takes('ab')).toBe(true);
+    expect(echoes.takes('abc')).toBe(true);
   });
 });

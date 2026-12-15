@@ -110,6 +110,8 @@ import {
 import { attachSpecEditorServices } from './spec-editor-services';
 import SpecEditorToolbar from './SpecEditorToolbar';
 import SpecFaceSwitch from './SpecFaceSwitch';
+import { SpecFormatMark } from './SpecFormatMark';
+import SpecUpgradeNotice from './SpecUpgradeNotice';
 import { setSpecFace, specFormatHasVisual, useSpecFace } from './spec-face';
 import { specFormatLabel } from './spec-format-labels';
 import { setSpecGrouping, useSpecGrouping } from './spec-grouping';
@@ -156,6 +158,7 @@ import {
   specTextSyntax,
 } from './spec-text-syntax';
 import { specFileLanguage, specFileSyntaxLabel, useSpecAnalysis } from './spec-validation';
+import { specUpgradeLabel, specUpgradeLeftLine, upgradeSpecText } from './spec-version-upgrade';
 import UpdateCollectionModal from './UpdateCollectionModal';
 import { useHistoryCarets } from './use-history-carets';
 import { useSpecSourceHash } from './use-spec-drift';
@@ -833,6 +836,75 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   const faceRef = useRef(face);
   faceRef.current = face;
   const [revealed, setRevealed] = useState<SpecVisualRevealed | null>(null);
+
+  // The format mark's other line → the whole text rewritten as the newer
+  // version's, in the syntax it is in, as ONE edit between two undo
+  // stops: undo brings the text back, and the mark, which follows the
+  // text, with it. Upgraded off the LIVE model text. What the newer text
+  // has no place for, and the comments a text written anew cannot keep,
+  // are said first: a text that would lose any asks, and is read again
+  // at the yes. The press stands on both faces: under the page the
+  // editor is hidden, so the caret a step of undo brings back is kept
+  // here as around every change the page asks for.
+  const upgradeTo = specUpgradeLabel(specFormat, version);
+  const handleUpgrade = useCallback(() => {
+    const editor = editorRef.current;
+    const monacoApi = monacoRef.current;
+    const model = editor?.getModel();
+    if (!editor || !monacoApi || !model || upgradeTo === null) return;
+    const upgrade = () => {
+      const text = model.getValue();
+      const { tabSize, insertSpaces } = model.getOptions();
+      const result = upgradeSpecText(text, specTextSyntax(text, syntaxRef.current), { tabSize, insertSpaces });
+      if (result === null || result.ok) return result;
+      message.error(t('workbench.editors.spec.upgrade.refused', { reason: result.message }));
+      return null;
+    };
+    const apply = (text: string) => {
+      awaitedReadRef.current = { add: null };
+      readNext();
+      navHighlightRef.current?.clear();
+      keepCaret(editor);
+      editor.pushUndoStop();
+      editor.executeEdits(
+        'spec-upgrade',
+        [{ range: model.getFullModelRange(), text }],
+        [new monacoApi.Selection(1, 1, 1, 1)],
+      );
+      editor.pushUndoStop();
+      keepCaret(editor);
+      editor.revealLine(1);
+      if (faceRef.current !== 'visual') editor.focus();
+    };
+    const result = upgrade();
+    if (result === null) return;
+    const lines = [
+      ...result.left.map((left) => specUpgradeLeftLine(left, t)),
+      ...(result.commentsLost > 0
+        ? [t('workbench.editors.spec.upgrade.left.comments', { count: result.commentsLost })]
+        : []),
+    ];
+    if (lines.length === 0) {
+      apply(result.text);
+      return;
+    }
+    modal.confirm({
+      title: t('workbench.editors.spec.upgrade.confirmTitle', { format: upgradeTo }),
+      content: (
+        <SpecUpgradeNotice
+          lead={t('workbench.editors.spec.upgrade.confirmLead', { format: upgradeTo })}
+          leftLead={t('workbench.editors.spec.upgrade.confirmLeft')}
+          lines={lines}
+        />
+      ),
+      okText: t('workbench.editors.spec.upgrade.confirmOk'),
+      cancelText: t('shared.action.cancel'),
+      onOk: () => {
+        const again = upgrade();
+        if (again !== null) apply(again.text);
+      },
+    });
+  }, [upgradeTo, readNext, keepCaret, message, modal, t]);
   const analysisRan = readProblems !== null;
   useEffect(() => {
     if (!editorMounted || !analysisRan) return;
@@ -1270,6 +1342,8 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
           {face !== 'visual' && (
             <SpecEditorToolbar
               formatLabel={specFormatLabel(spec.format, version)}
+              upgradeTo={upgradeTo}
+              onUpgrade={handleUpgrade}
               syntaxLabel={syntaxLabel}
               syntax={textSyntax}
               onConvert={handleConvert}
@@ -1288,6 +1362,16 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
                 grouping={grouping}
                 onGrouping={(next) => setSpecGrouping(specUid, next)}
                 fallbackTitle={spec.name}
+                formatMark={
+                  upgradeTo !== null && (
+                    <SpecFormatMark
+                      label={specFormatLabel(spec.format, version)}
+                      upgradeTo={upgradeTo}
+                      onUpgrade={handleUpgrade}
+                      testId="spec-visual-format"
+                    />
+                  )
+                }
                 added={added}
                 revealed={revealed}
                 onReveal={handleReveal}

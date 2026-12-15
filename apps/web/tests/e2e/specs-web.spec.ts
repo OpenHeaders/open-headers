@@ -5251,3 +5251,138 @@ test('T31 — a spec says the version its text declares: its tab, its sidebar ro
   await expect(markOn(tab)).toHaveText('OAS3.0');
   await expect(markOn(row)).toHaveText('OAS3.0');
 });
+
+// ── T32: an OpenAPI 2.0 text is upgraded to 3.1 at the press of its format mark ──
+
+const NOTES_2_0 = [
+  "swagger: '2.0'",
+  'info:',
+  '  title: Notes Upgrade',
+  "  version: '1.0'",
+  'host: api.openheaders.io',
+  'basePath: /v1',
+  'schemes:',
+  '  - https',
+  '# The calls',
+  'paths:',
+  '  /notes:',
+  '    post:',
+  '      summary: Write a note',
+  '      consumes:',
+  '        - application/json',
+  '      parameters:',
+  '        - name: note',
+  '          in: body',
+  '          schema:',
+  "            $ref: '#/definitions/Note'",
+  '      responses:',
+  "        '201':",
+  '          description: Written',
+  'definitions:',
+  '  Note:',
+  '    type: object',
+  '',
+].join('\n');
+
+test('T32 — an OpenAPI 2.0 text is upgraded to 3.1 at the press of its format mark, on the text and on the page: what the new text has no place for is said first, Cancel writes nothing, and one step of undo brings the 2.0 text back', async () => {
+  const NAME = 'Notes Upgrade';
+  await createSpec(/OpenAPI 3\.1/, NAME);
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  const toolbar = page.getByTestId('spec-toolbar').filter({ visible: true });
+  const format = toolbar.getByTestId('spec-format');
+  // The editor draws the lines in view: the text's top is brought there before its first line is read.
+  const toTop = () => page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowUp' : 'Control+Home');
+  // The tab's own text: the editor that stands under the row, whatever box another window shows.
+  const lines = toolbar.locator('..').locator('.monaco-editor .view-lines');
+  const tabMark = page.locator('.rules-tab.active').filter({ visible: true }).getByTestId('spec-format-tag');
+  const upgradeLine = page
+    .locator('.ant-dropdown')
+    .filter({ visible: true })
+    .getByRole('menuitem', { name: 'Upgrade to OpenAPI 3.1' });
+  const confirm = page.locator('.ant-modal-confirm').filter({ visible: true });
+  // A click while the confirm still moves in lands on the moving layer.
+  const answer = async (name: string) => {
+    await expect(page.locator('.ant-modal[class*="zoom-"]')).toHaveCount(0);
+    await confirm.getByRole('button', { name }).click();
+    await expect(confirm).toHaveCount(0);
+  };
+  /** The format mark's tag and the heights of the row's two marks. */
+  const marks = () =>
+    toolbar.evaluate((row) => {
+      const mark = (testId: string) => row.querySelector(`[data-testid="${testId}"]`);
+      return {
+        press: mark('spec-format')?.tagName === 'BUTTON',
+        heights: ['spec-format', 'spec-syntax'].map((testId) => mark(testId)?.getBoundingClientRect().height),
+      };
+    });
+
+  // A text no upgrade is offered for: the mark says the format, at the syntax picker's height, and is no press.
+  await expect(format).toHaveText('OpenAPI 3.1');
+  const plain = await marks();
+  expect(plain.press).toBe(false);
+  expect(plain.heights[0]).toBe(plain.heights[1]);
+
+  // The 2.0 text, put in as one paste: the mark is the picker.
+  await lines.click();
+  await page.keyboard.press(`${mod}+A`);
+  await page.evaluate((pasted) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', pasted);
+    document.activeElement?.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+    );
+  }, NOTES_2_0);
+  await toTop();
+  await expect(format).toHaveText('OpenAPI 2.0');
+  await expect(tabMark).toHaveText('OAS2.0');
+  const picker = await marks();
+  expect(picker.press).toBe(true);
+  expect(picker.heights[0]).toBe(picker.heights[1]);
+
+  // The press says first what the new text has no place for; Cancel writes nothing.
+  await format.click();
+  await upgradeLine.click();
+  await expect(confirm.getByTestId('spec-upgrade-left').locator('li')).toHaveText([
+    'The name of a body: “note” (POST /notes)',
+    '1 comment',
+  ]);
+  await answer('Cancel');
+  await expect(format).toHaveText('OpenAPI 2.0');
+  await expect(lines).toContainText("swagger: '2.0'");
+
+  // Upgrade writes the whole text as 3.1: every place that names the format follows, and the mark is no press.
+  await format.click();
+  await upgradeLine.click();
+  await answer('Upgrade');
+  await expect(format).toHaveText('OpenAPI 3.1');
+  await expect(tabMark).toHaveText('OAS3.1');
+  await expect(lines).toContainText('openapi: 3.1.0');
+  await expect(lines).toContainText('- url: https://api.openheaders.io/v1');
+  expect((await marks()).press).toBe(false);
+
+  // One step of undo brings the 2.0 text back, and the picker with it.
+  await lines.click();
+  await page.keyboard.press(`${mod}+Z`);
+  await expect(format).toHaveText('OpenAPI 2.0');
+  await toTop();
+  await expect(lines).toContainText("swagger: '2.0'");
+
+  // On the page the mark stands in the head, beside the document's version, and asks the same way.
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const headMark = visual.getByTestId('spec-visual-format');
+  await expect(headMark).toHaveText('OpenAPI 2.0');
+  await headMark.click();
+  await upgradeLine.click();
+  await answer('Upgrade');
+  await expect(headMark).toHaveCount(0);
+  await expect(tabMark).toHaveText('OAS3.1');
+  await expect(visual.getByTestId('spec-visual-servers')).toContainText('https://api.openheaders.io/v1');
+
+  // The page's own undo key brings the 2.0 text back, and the mark into the head.
+  await visual.getByTestId('spec-visual-title').click();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press(`${mod}+Z`);
+  await expect(headMark).toHaveText('OpenAPI 2.0');
+  await expect(tabMark).toHaveText('OAS2.0');
+});

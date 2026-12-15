@@ -34,6 +34,23 @@ export const workbenchEditorsSpec = {
         '이 YAML 문서에는 주석이 {count}개 있습니다. JSON 형식은 주석을 담을 수 없어 주석이 유지되지 않습니다. 실행 취소하면 YAML 문서로 돌아갑니다.',
     }),
   'workbench.editors.spec.convert.confirmOk': '변환',
+  'workbench.editors.spec.upgrade.pick': '{format} 버전으로 업그레이드',
+  'workbench.editors.spec.upgrade.refused': '텍스트를 업그레이드할 수 없습니다: {reason}',
+  'workbench.editors.spec.upgrade.confirmTitle': '{format} 버전으로 업그레이드할까요?',
+  'workbench.editors.spec.upgrade.confirmLead':
+    '텍스트 전체가 {format} 형식으로 다시 작성됩니다. 실행 취소하면 원래 텍스트로 돌아갑니다.',
+  'workbench.editors.spec.upgrade.confirmLeft': '새 텍스트에는 다음 항목을 쓸 자리가 없습니다:',
+  'workbench.editors.spec.upgrade.confirmOk': '업그레이드',
+  'workbench.editors.spec.upgrade.left.socketSchemes': '요청이 전송되지 않는 스킴: {schemes}',
+  'workbench.editors.spec.upgrade.left.listFormat': '목록을 쓰는 방식: {format} ({place})',
+  'workbench.editors.spec.upgrade.left.emptyValue': '폼 필드에 허용된 빈 값 ({place})',
+  'workbench.editors.spec.upgrade.left.bodyName': '본문의 이름: “{name}” ({place})',
+  'workbench.editors.spec.upgrade.left.contentTypes': '대상이 없는 콘텐츠 유형 목록: {keyword} ({place})',
+  'workbench.editors.spec.upgrade.left.unusedBody': '어떤 오퍼레이션도 사용하지 않는 재사용 본문 ({place})',
+  'workbench.editors.spec.upgrade.left.comments': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other: '주석 {count}개',
+    }),
   'workbench.editors.spec.nameKept': '파일은 {name} 이름을 유지합니다. 이 사양에 {taken} 이름의 파일이 이미 있습니다.',
   'workbench.editors.spec.outline.renameHoldsYaml':
     '이 파일의 내용은 YAML 형식이므로 이름이 .json 확장자로 끝날 수 없습니다.',

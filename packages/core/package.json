@@ -300,6 +300,10 @@
       "import": "./src/openapi-words/index.ts",
       "default": "./dist/openapi-words/index.js"
     },
+    "./openapi-upgrade": {
+      "import": "./src/openapi-upgrade/index.ts",
+      "default": "./dist/openapi-upgrade/index.js"
+    },
     "./cli-config": {
       "import": "./src/cli-config/index.ts",
       "default": "./dist/cli-config/index.js"
