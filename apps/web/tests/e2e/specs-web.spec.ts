@@ -5506,3 +5506,42 @@ test('T33 — Visual reads an AsyncAPI 2.x text as a page: the sections a 3.x te
   await expect(scheme).toHaveAttribute('data-open', 'true');
   await expect(scheme.getByTestId('spec-visual-row-body').getByTestId('spec-card-go')).toHaveText(['production']);
 });
+
+// ── T34: the create menu lists a spec type's versions ───────────────
+
+test('T34 — the create menu lists each spec type’s versions, the newest first, and a row makes a spec of its own version: its toolbar and its sidebar row say it, its row ends with the kind it feeds, and it opens with no problem', async () => {
+  await page.getByTestId('sidebar-create-spec').filter({ visible: true }).first().click();
+  const menu = page.locator('.ant-dropdown').filter({ visible: true });
+  await expect(menu.getByRole('menuitem')).toHaveText([
+    'OAS3.2OpenAPI 3.2HTTP',
+    'OAS3.1OpenAPI 3.1HTTP',
+    'OAS3.0OpenAPI 3.0HTTP',
+    'OAS2.0OpenAPI 2.0HTTP',
+    'PROTO3Protobuf 3gRPC',
+    'ASYNC3.0AsyncAPI 3.0WS',
+    'ASYNC3.0AsyncAPI 3.0MQTT',
+    'ASYNC2.6AsyncAPI 2.6WS',
+    'ASYNC2.6AsyncAPI 2.6MQTT',
+    'GQLGraphQLGQL',
+  ]);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+
+  const format = page.getByTestId('spec-toolbar').filter({ visible: true }).getByTestId('spec-format');
+  const rowOf = (name: string) =>
+    page.locator('[data-item-id^="spec-"]').filter({ hasText: name }).filter({ visible: true }).first();
+  // A row the menu did not hold before: each makes a spec that reads, and says its own version.
+  const made: [menuRow: RegExp, name: string, label: string, mark: string, kind: string][] = [
+    [/OpenAPI 3\.2/, 'Notes Newest', 'OpenAPI 3.2', 'OAS3.2', 'HTTP'],
+    [/OpenAPI 3\.0/, 'Notes Earlier', 'OpenAPI 3.0', 'OAS3.0', 'HTTP'],
+    [/OpenAPI 2\.0/, 'Notes Oldest', 'OpenAPI 2.0', 'OAS2.0', 'HTTP'],
+    [/AsyncAPI 2\.6\s*WS/, 'Note Events Older', 'AsyncAPI 2.6', 'ASYNC2.6', 'WS'],
+    [/AsyncAPI 2\.6\s*MQTT/, 'Note Topics Older', 'AsyncAPI 2.6', 'ASYNC2.6', 'MQTT'],
+  ];
+  for (const [menuRow, name, label, mark, kind] of made) {
+    const { feeds } = await createSpec(menuRow, name);
+    await expect(format).toHaveText(label);
+    await expect(rowOf(name).getByTestId('spec-format-tag')).toHaveText(mark);
+    await expect(feeds).toHaveText(kind);
+  }
+});

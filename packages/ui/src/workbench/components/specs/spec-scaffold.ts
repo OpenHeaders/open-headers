@@ -1,21 +1,26 @@
 /**
  * Blank "New Specification" scaffolds — the seed content for a spec
- * created from the sidebar, one per request kind a spec feeds, all on
- * one sample subject (notes).
+ * created from the sidebar, one per request kind a spec feeds and per
+ * version of its format the create menu offers (`SPEC_STARTERS`), all
+ * on one sample subject (notes).
  *
  * Each demonstrates its format on a fresh spec: it opens with no
  * problems, fills every outline group, and generates a collection.
  * The OpenAPI and AsyncAPI templates keep the built-in rules a host
  * checks a spec against (a contact, an id and a description on every
  * operation, and for AsyncAPI a license and tags); the AsyncAPI ones
- * stay on 3.0.0, the version the create menu names, which those rules
- * note as not the latest.
- * The OpenAPI template is a 3.1 notes API whose request body and
+ * declare the version their menu row names, which those rules note as
+ * not the latest.
+ * The OpenAPI template is a notes API whose request body and
  * responses carry concrete examples, so generated requests arrive
- * with a body and saved response examples. The Protobuf template is a
+ * with a body and saved response examples; its 3.x text is one for
+ * 3.0, 3.1 and 3.2, and its 2.0 text and the AsyncAPI 2.6 texts, each
+ * written its version's own way, have files of their own
+ * (`spec-scaffold-openapi-20`, `spec-scaffold-asyncapi-26`). The
+ * Protobuf template is a
  * proto3 notes service covering all four rpc call shapes plus
  * enum/map/oneof anatomy. AsyncAPI feeds two kinds and a document is
- * written for one transport, so it has two 3.0 note-events templates:
+ * written for one transport, so a version has two note-events templates:
  * the WebSocket one names ws servers and addresses that are URL
  * paths, the MQTT one a broker and addresses that are topics; both
  * carry send+receive operations and component messages and schemas
@@ -35,13 +40,14 @@ import {
 import type { Spec, SpecFormat } from '@openheaders/core/types';
 import { generateUid } from '@openheaders/core/utils';
 import type { RequestKind } from '../../request-kind-menu';
+import { ASYNCAPI_26_MQTT_SCAFFOLD, ASYNCAPI_26_WEBSOCKET_SCAFFOLD } from './spec-scaffold-asyncapi-26';
+import { OPENAPI_20_SCAFFOLD } from './spec-scaffold-openapi-20';
 
 export const SPEC_ROOT_FILE_NAME = 'index.yaml';
 export const JSON_SPEC_ROOT_FILE_NAME = 'index.json';
 export const PROTO_SPEC_ROOT_FILE_NAME = 'index.proto';
 
-export const OPENAPI_31_SCAFFOLD = `openapi: '3.1.0'
-info:
+const OPENAPI_3_NOTES = `info:
   version: '1.0.0'
   title: 'Notes API'
   description: Write, tag and find notes
@@ -222,6 +228,13 @@ components:
 security:
   - BearerAuth: []
 `;
+
+/** The notes API as a 3.x text of one version: it says nothing a 3.0 text cannot, so the three differ in their first line. */
+const openApi3Notes = (version: string) => `openapi: '${version}'\n${OPENAPI_3_NOTES}`;
+
+export const OPENAPI_32_SCAFFOLD = openApi3Notes('3.2.0');
+export const OPENAPI_31_SCAFFOLD = openApi3Notes('3.1.0');
+export const OPENAPI_30_SCAFFOLD = openApi3Notes('3.0.0');
 
 export const PROTO3_SCAFFOLD = `syntax = "proto3";
 
@@ -627,32 +640,83 @@ directive @cost(weight: Int! = 1) on FIELD_DEFINITION
  *  Socket.IO request links the WebSocket kind's spec. */
 export type SpecCreateKind = Exclude<RequestKind, 'socketio'>;
 
-/** Each kind's blank root file, in the format that feeds the kind. */
-export const BLANK_ROOTS: Record<SpecCreateKind, { format: SpecFormat; fileName: string; content: string }> = {
-  http: { format: 'openapi-3.1', fileName: SPEC_ROOT_FILE_NAME, content: OPENAPI_31_SCAFFOLD },
-  grpc: { format: 'protobuf', fileName: PROTO_SPEC_ROOT_FILE_NAME, content: PROTO3_SCAFFOLD },
-  websocket: { format: 'asyncapi', fileName: SPEC_ROOT_FILE_NAME, content: ASYNCAPI_30_WEBSOCKET_SCAFFOLD },
-  mqtt: { format: 'asyncapi', fileName: SPEC_ROOT_FILE_NAME, content: ASYNCAPI_30_MQTT_SCAFFOLD },
-  graphql: { format: 'graphql', fileName: GRAPHQL_SDL_ROOT_FILE_NAME, content: GRAPHQL_SDL_SCAFFOLD },
+/**
+ * A text a new spec starts from: the request kind it feeds, the format
+ * its record is kept under and its root file. Its version is its text's
+ * own to say.
+ */
+export interface SpecStarter {
+  kind: SpecCreateKind;
+  format: SpecFormat;
+  fileName: string;
+  content: string;
+}
+
+const openApiStarter = (format: Extract<SpecFormat, 'openapi-3.0' | 'openapi-3.1'>, content: string): SpecStarter => ({
+  kind: 'http',
+  format,
+  fileName: SPEC_ROOT_FILE_NAME,
+  content,
+});
+
+const asyncApiStarter = (kind: Extract<SpecCreateKind, 'websocket' | 'mqtt'>, content: string): SpecStarter => ({
+  kind,
+  format: 'asyncapi',
+  fileName: SPEC_ROOT_FILE_NAME,
+  content,
+});
+
+/** The starter a kind's spec is made from where no version is picked. */
+export const KIND_STARTERS: Record<SpecCreateKind, SpecStarter> = {
+  http: openApiStarter('openapi-3.1', OPENAPI_31_SCAFFOLD),
+  grpc: { kind: 'grpc', format: 'protobuf', fileName: PROTO_SPEC_ROOT_FILE_NAME, content: PROTO3_SCAFFOLD },
+  websocket: asyncApiStarter('websocket', ASYNCAPI_30_WEBSOCKET_SCAFFOLD),
+  mqtt: asyncApiStarter('mqtt', ASYNCAPI_30_MQTT_SCAFFOLD),
+  graphql: { kind: 'graphql', format: 'graphql', fileName: GRAPHQL_SDL_ROOT_FILE_NAME, content: GRAPHQL_SDL_SCAFFOLD },
 };
 
 /**
- * Seed for `applySpecCreate`: a named spec for the chosen request kind
- * holding the one root file. Mints the file uid and marks it as the
- * document root.
+ * Every starter, as the create menu lists them: a spec type's together,
+ * its newest version first, a version's transports side by side. A
+ * record's format has no value for OpenAPI 2.0 or 3.2: each is kept
+ * under the one an imported text of its version is.
  */
-export function createBlankSpecSeed(
+export const SPEC_STARTERS: readonly SpecStarter[] = [
+  openApiStarter('openapi-3.1', OPENAPI_32_SCAFFOLD),
+  KIND_STARTERS.http,
+  openApiStarter('openapi-3.0', OPENAPI_30_SCAFFOLD),
+  openApiStarter('openapi-3.0', OPENAPI_20_SCAFFOLD),
+  KIND_STARTERS.grpc,
+  KIND_STARTERS.websocket,
+  KIND_STARTERS.mqtt,
+  asyncApiStarter('websocket', ASYNCAPI_26_WEBSOCKET_SCAFFOLD),
+  asyncApiStarter('mqtt', ASYNCAPI_26_MQTT_SCAFFOLD),
+  KIND_STARTERS.graphql,
+];
+
+/**
+ * Seed for `applySpecCreate`: a named spec holding a starter's one root
+ * file. Mints the file uid and marks it as the document root.
+ */
+export function createStarterSpecSeed(
   name: string,
-  kind: SpecCreateKind = 'http',
+  { format, fileName, content }: SpecStarter,
 ): Omit<Spec, 'uid' | 'path' | 'schemaVersion'> {
   const rootFileUid = generateUid();
-  const { format, fileName, content } = BLANK_ROOTS[kind];
   return {
     name,
     format,
     rootFileUid,
     files: [{ uid: rootFileUid, fileName, content }],
   };
+}
+
+/** The seed of a request kind's spec, from the kind's own starter. */
+export function createBlankSpecSeed(
+  name: string,
+  kind: SpecCreateKind = 'http',
+): Omit<Spec, 'uid' | 'path' | 'schemaVersion'> {
+  return createStarterSpecSeed(name, KIND_STARTERS[kind]);
 }
 
 function isJsonDocument(content: string): boolean {

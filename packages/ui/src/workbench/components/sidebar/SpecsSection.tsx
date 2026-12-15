@@ -1,11 +1,11 @@
 /**
  * SpecsSection — the `api-requests` view's SPECS group, listing the
  * workspace's API specification documents. Header `+` opens a menu
- * with one row per request kind a spec feeds, read as the sidebar row
- * it makes — the format's mark, its name, and at the row's end the kind
- * it feeds (AsyncAPI 3.0 twice: WebSocket and MQTT) — and creates a new
- * spec from that kind's blank scaffold. Rows of one spec type stand
- * together, set off from the other types by a divider. The body
+ * with one row per starter text, read as the sidebar row it makes — the
+ * format's mark, its name, and at the row's end the kind it feeds (an
+ * AsyncAPI version twice: WebSocket and MQTT) — and creates a new spec
+ * from that starter. Rows of one spec type stand together, its newest
+ * version first, set off from the other types by a divider. The body
  * lists the workspace's rules file first, then the spec nodes. While that
  * row shows, the section draws no empty state: the header's `+` is the
  * road to a first spec, as under System Templates.
@@ -21,51 +21,48 @@ import { readDeclaredSpecVersion, specFamilyOf } from '@openheaders/core/spec-ve
 import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import { requestKindMeta } from '../../request-kind-menu';
 import { specFormatLabel, specFormatMark } from '../specs/spec-format-labels';
-import { BLANK_ROOTS, type SpecCreateKind } from '../specs/spec-scaffold';
+import { SPEC_STARTERS, type SpecStarter } from '../specs/spec-scaffold';
 import { specFormatTag } from './icons';
 import { SectionHeader } from './SectionHeader';
 import type { TreeNode } from './types';
 import type { SidebarNodeRenderers } from './useSidebarNodeRenderers';
 
-/** One row per request kind a spec feeds, in the New Request menu's order. */
-const CREATE_KINDS: readonly SpecCreateKind[] = ['http', 'grpc', 'websocket', 'mqtt', 'graphql'];
+const familyOf = (starter: SpecStarter) => specFamilyOf(starter.format);
 
-const familyOf = (kind: SpecCreateKind) => specFamilyOf(BLANK_ROOTS[kind].format);
+/** The version a starter's spec is written in: its text's own declaration. */
+const versionOf = (starter: SpecStarter) => readDeclaredSpecVersion(starter.content, familyOf(starter));
 
-/** The version a kind's blank spec is written in: its scaffold's own declaration. */
-const versionOf = (kind: SpecCreateKind) => readDeclaredSpecVersion(BLANK_ROOTS[kind].content, familyOf(kind));
-
-/** The kinds, neighbours of one spec type together: a type is a family, whatever its version. */
-const CREATE_GROUPS = CREATE_KINDS.reduce<SpecCreateKind[][]>((groups, kind) => {
+/** The starters, neighbours of one spec type together: a type is a family, whatever its version. */
+const CREATE_GROUPS = SPEC_STARTERS.reduce<SpecStarter[][]>((groups, starter) => {
   const last = groups.at(-1);
-  if (last !== undefined && familyOf(last[0]) === familyOf(kind)) last.push(kind);
-  else groups.push([kind]);
+  if (last !== undefined && familyOf(last[0]) === familyOf(starter)) last.push(starter);
+  else groups.push([starter]);
   return groups;
 }, []);
 
-function createMenuItems(create: (kind: SpecCreateKind) => void, t: Translate): NonNullable<MenuProps['items']> {
+function createMenuItems(create: (starter: SpecStarter) => void, t: Translate): NonNullable<MenuProps['items']> {
   return CREATE_GROUPS.flatMap((group, at) => {
-    const rows: NonNullable<MenuProps['items']> = group.map((kind) => {
-      const { format } = BLANK_ROOTS[kind];
-      const mark = specFormatMark(format, versionOf(kind));
-      const feeds = requestKindMeta(kind);
+    const rows: NonNullable<MenuProps['items']> = group.map((starter) => {
+      const label = specFormatLabel(starter.format, versionOf(starter));
+      const mark = specFormatMark(starter.format, versionOf(starter));
+      const feeds = requestKindMeta(starter.kind);
       return {
-        key: kind,
+        key: `${label} ${starter.kind}`,
         icon: specFormatTag(mark.word, mark.version, null),
-        label: specFormatLabel(format, versionOf(kind)),
+        label,
         extra: <span title={t(feeds.labelKey)}>{feeds.code}</span>,
-        onClick: () => create(kind),
+        onClick: () => create(starter),
       };
     });
     const setOff = at > 0 && (group.length > 1 || CREATE_GROUPS[at - 1].length > 1);
-    return setOff ? [{ type: 'divider', key: `before-${group[0]}` }, ...rows] : rows;
+    return setOff ? [{ type: 'divider', key: `before-${familyOf(group[0])}` }, ...rows] : rows;
   });
 }
 
 interface SpecsSectionProps {
   sectionsExpanded: Record<string, boolean>;
   toggleSection: (key: string) => void;
-  createNewSpec?: (kind?: SpecCreateKind) => Promise<void>;
+  createNewSpec?: (starter?: SpecStarter) => Promise<void>;
   /** The rules file's row; null where it is not shown (no workspace, or a filter that leaves it out). */
   rulesFileNode: TreeNode | null;
   specNodes: TreeNode[];
@@ -96,7 +93,7 @@ const SpecsSection: React.FC<SpecsSectionProps> = ({
           <Dropdown
             trigger={['click']}
             onOpenChange={setCreateMenuOpen}
-            menu={{ items: createMenuItems((kind) => void createNewSpec(kind), t) }}
+            menu={{ items: createMenuItems((starter) => void createNewSpec(starter), t) }}
           >
             <Tooltip
               title={t('workbench.sidebar.header.createNewSpec')}

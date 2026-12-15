@@ -14,6 +14,12 @@
  * schema with all three roots; an imported schema file keeps its own
  * name when its extension names the syntax, else the sniffed
  * canonical root name.
+ *
+ * The create menu's other versions (`SPEC_STARTERS`): each OpenAPI
+ * starter's record is kept under the format an imported text of its
+ * version is; the 3.x ones are one text bar the line that declares the
+ * version; the 2.0 one and the AsyncAPI 2.6 ones, written their
+ * version's own way, generate what their newer twins do.
  */
 
 import { parseAsyncApi } from '@openheaders/core/asyncapi';
@@ -27,12 +33,23 @@ import {
   ASYNCAPI_30_WEBSOCKET_SCAFFOLD,
   createBlankSpecSeed,
   createImportedGraphqlSpecSeed,
+  createStarterSpecSeed,
   GRAPHQL_SDL_SCAFFOLD,
+  KIND_STARTERS,
+  OPENAPI_30_SCAFFOLD,
   OPENAPI_31_SCAFFOLD,
+  OPENAPI_32_SCAFFOLD,
   PROTO_SPEC_ROOT_FILE_NAME,
   PROTO3_SCAFFOLD,
   SPEC_ROOT_FILE_NAME,
+  SPEC_STARTERS,
+  type SpecStarter,
 } from '@openheaders/ui/workbench/components/specs/spec-scaffold';
+import {
+  ASYNCAPI_26_MQTT_SCAFFOLD,
+  ASYNCAPI_26_WEBSOCKET_SCAFFOLD,
+} from '@openheaders/ui/workbench/components/specs/spec-scaffold-asyncapi-26';
+import { OPENAPI_20_SCAFFOLD } from '@openheaders/ui/workbench/components/specs/spec-scaffold-openapi-20';
 import { buildWsCollectionPlan } from '@openheaders/ui/workbench/components/specs/ws-collection-plan';
 import * as v from 'valibot';
 import { describe, expect, it } from 'vitest';
@@ -232,4 +249,111 @@ describe('createBlankSpecSeed', () => {
       'bidi-streaming',
     ]);
   });
+});
+
+describe('the starters of the create menu', () => {
+  const starterOf = (content: string): SpecStarter => {
+    const starter = SPEC_STARTERS.find((one) => one.content === content);
+    if (starter === undefined) throw new Error('no starter holds this text');
+    return starter;
+  };
+  const planOf = (content: string) =>
+    buildWsCollectionPlan({
+      ...createStarterSpecSeed('My Events Spec', starterOf(content)),
+      schemaVersion: 5,
+      uid: 'spec0006',
+      path: 'specs/my-events-spec-spec0006',
+    });
+  /** A plan's requests without what is minted anew at each build. */
+  const planned = (content: string) => {
+    const plan = planOf(content);
+    return {
+      requests: plan.requests,
+      mqttRequests: plan.mqttRequests.map(({ name, seed: { topics, ...seed } }) => ({
+        name,
+        seed,
+        filters: topics?.map((topic) => topic.topicFilter),
+      })),
+      server: plan.server?.host,
+      mqttServer: plan.mqttServer?.host,
+    };
+  };
+
+  it('lists every text once, each kind’s own among them, and seeds a spec from the one picked', () => {
+    expect(new Set(SPEC_STARTERS.map((starter) => starter.content)).size).toBe(SPEC_STARTERS.length);
+    for (const starter of Object.values(KIND_STARTERS)) expect(SPEC_STARTERS).toContain(starter);
+    const seed = createStarterSpecSeed('My Older Spec', starterOf(OPENAPI_20_SCAFFOLD));
+    expect(seed.name).toBe('My Older Spec');
+    expect(seed.files).toEqual([
+      { uid: seed.rootFileUid, fileName: SPEC_ROOT_FILE_NAME, content: OPENAPI_20_SCAFFOLD },
+    ]);
+    const spec = { ...seed, schemaVersion: 5, uid: 'spec0007', path: 'specs/my-older-spec-spec0007' };
+    expect(() => v.parse(SpecSchema, spec)).not.toThrow();
+  });
+
+  it.each([
+    ['3.2', OPENAPI_32_SCAFFOLD],
+    ['3.1', OPENAPI_31_SCAFFOLD],
+    ['3.0', OPENAPI_30_SCAFFOLD],
+    ['2.0', OPENAPI_20_SCAFFOLD],
+  ])(
+    'the OpenAPI %s starter’s record is kept under the format an imported text of its version is',
+    (_version, text) => {
+      expect(starterOf(text).kind).toBe('http');
+      expect(starterOf(text).format).toBe(parseOpenApi(text).specFormat);
+    },
+  );
+
+  it.each([
+    ['3.2', OPENAPI_32_SCAFFOLD],
+    ['3.0', OPENAPI_30_SCAFFOLD],
+  ])('the OpenAPI %s starter is the 3.1 one bar the line that declares its version', (version, text) => {
+    const [declared, ...rest] = text.split('\n');
+    expect(declared).toBe(`openapi: '${version}.0'`);
+    expect(rest).toEqual(OPENAPI_31_SCAFFOLD.split('\n').slice(1));
+  });
+
+  it('the OpenAPI 2.0 starter generates the 3.x one’s collection: base URL, folder, a body and response examples', () => {
+    const result = parseOpenApi(OPENAPI_20_SCAFFOLD, { responseExamples: true });
+    const newer = parseOpenApi(OPENAPI_31_SCAFFOLD, { responseExamples: true });
+    expect(result.report.drops).toEqual([]);
+    expect(result.collectionName).toBe(newer.collectionName);
+    expect(result.collectionVariables).toEqual(newer.collectionVariables);
+    expect(result.folders.map((f) => f.path)).toEqual(newer.folders.map((f) => f.path));
+    expect(result.requests.map((r) => `${r.request.method} ${r.request.url}`)).toEqual(
+      newer.requests.map((r) => `${r.request.method} ${r.request.url}`),
+    );
+    expect(result.requests.map((r) => r.request.body)).toEqual(newer.requests.map((r) => r.request.body));
+    expect(result.requests.map((r) => (r.examples ?? []).map((e) => [e.response.status, e.response.body]))).toEqual(
+      newer.requests.map((r) => (r.examples ?? []).map((e) => [e.response.status, e.response.body])),
+    );
+    // A 2.0 text has no bearer scheme and no example on a path's parameter.
+    expect(result.collectionAuth).toEqual({ type: 'api-key', key: 'X-API-Key', value: '', in: 'header' });
+    expect(result.requests[2].request.pathParams?.map((p) => [p.key, p.value])).toEqual([['noteId', '']]);
+  });
+
+  it.each([
+    ['WebSocket', ASYNCAPI_26_WEBSOCKET_SCAFFOLD, ASYNCAPI_30_WEBSOCKET_SCAFFOLD, 'websocket'],
+    ['MQTT', ASYNCAPI_26_MQTT_SCAFFOLD, ASYNCAPI_30_MQTT_SCAFFOLD, 'mqtt'],
+  ] as const)(
+    'the AsyncAPI 2.6 %s starter censuses issue-free and plans what the 3.0 one does',
+    (_kind, text, newer, kind) => {
+      expect(starterOf(text)).toMatchObject({ kind, format: 'asyncapi', fileName: SPEC_ROOT_FILE_NAME });
+      const census = parseAsyncApi(text);
+      const twin = parseAsyncApi(newer);
+      expect(census.issues).toEqual([]);
+      expect(census.title).toBe(twin.title);
+      expect(census.servers.map((s) => [s.name, s.host, s.protocol])).toEqual(
+        twin.servers.map((s) => [s.name, s.host, s.protocol]),
+      );
+      expect(census.channels.map((c) => c.address)).toEqual(twin.channels.map((c) => c.address));
+      expect(census.operations.map((o) => [o.name, o.action, o.summary])).toEqual(
+        twin.operations.map((o) => [o.name, o.action, o.summary]),
+      );
+      expect(census.componentMessages.map((m) => m.name)).toEqual(twin.componentMessages.map((m) => m.name));
+      expect(census.componentSchemas.map((s) => s.name)).toEqual(twin.componentSchemas.map((s) => s.name));
+      expect(planOf(text)).toMatchObject({ parseError: null, issues: [], skipped: [] });
+      expect(planned(text)).toEqual(planned(newer));
+    },
+  );
 });

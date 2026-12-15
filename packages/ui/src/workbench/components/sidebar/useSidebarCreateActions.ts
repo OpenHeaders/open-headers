@@ -21,7 +21,7 @@ import type { App } from 'antd';
 import type React from 'react';
 import { useCallback } from 'react';
 import type { CreateOffers } from '../../offers/create-offers';
-import type { SpecCreateKind } from '../specs/spec-scaffold';
+import { KIND_STARTERS, type SpecStarter } from '../specs/spec-scaffold';
 import { specNodeId } from './spec-outline-rows';
 
 /** Antd `message` API handed down from the sidebar's `App.useApp()` context. */
@@ -39,7 +39,7 @@ export interface UseSidebarCreateActionsParams {
   createRequestCollectionRpc: (name: string) => Promise<Collection | null>;
   createTemplateCollection: (name: string) => Promise<Collection | null>;
   createEnvironment: (name: string) => Promise<Environment | null>;
-  createSpec: (name: string, kind: SpecCreateKind) => Promise<Spec | null>;
+  createSpec: (name: string, starter: SpecStarter) => Promise<Spec | null>;
   createMock: (name: string) => Promise<Mock | null>;
   setSectionsExpanded: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
   setExpandedKeys: React.Dispatch<React.SetStateAction<Set<string>>>;
@@ -56,7 +56,7 @@ export interface SidebarCreateActions {
   createNewRequestCollection?: () => Promise<void>;
   createNewTemplateCollection?: () => Promise<void>;
   createNewEnvironment?: () => Promise<void>;
-  createNewSpec?: (kind?: SpecCreateKind) => Promise<void>;
+  createNewSpec?: (starter?: SpecStarter) => Promise<void>;
   createNewMock?: () => Promise<void>;
 }
 
@@ -129,9 +129,9 @@ export function useSidebarCreateActions({
   }, [createEnvironment, environments, onSelectEnvironment, message, t, setSectionsExpanded]);
 
   const createNewSpec = useCallback(
-    async (kind: SpecCreateKind = 'http') => {
+    async (starter: SpecStarter = KIND_STARTERS.http) => {
       const name = uniqueName(t('shared.defaults.newSpec'), new Set(specs.map((s) => s.name)));
-      const spec = await createSpec(name, kind);
+      const spec = await createSpec(name, starter);
       if (spec) {
         setSectionsExpanded((prev) => ({ ...prev, specs: true }));
         // A new spec shows its outline: the scaffold is the first thing to read.
