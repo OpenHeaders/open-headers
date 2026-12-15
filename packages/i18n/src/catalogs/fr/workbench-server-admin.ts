@@ -71,8 +71,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.kindService': 'Compte de service',
   'workbench.serverAdmin.users.serviceExplainer':
     "Un compte de service détient des autorisations d'espace de travail et des jetons liés pour " +
-    "l'automatisation — il ne peut jamais se connecter et n'occupe aucun siège. Créez son jeton dans la " +
-    'section Appareils ci-dessous.',
+    "l'automatisation — il ne peut jamais se connecter et n'occupe aucun siège. Générez son jeton sur la " +
+    'page Appareils appairés.',
   'workbench.serverAdmin.users.serviceNamePlaceholder': 'Nom du compte de service (p. ex. déploiement CI)',
   'workbench.serverAdmin.users.addService': 'Ajouter un compte de service',
   'workbench.serverAdmin.users.serviceTag': 'Service',
@@ -264,4 +264,45 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.exportJsonl': 'Exporter en JSONL',
   'workbench.serverAdmin.audit.emptyText': "Aucune ligne d'audit ne correspond.",
   'workbench.serverAdmin.audit.loadMore': 'Charger plus',
+
+  // ── Paired devices page ────────────────────────────────────────────
+  'workbench.serverAdmin.devices.description':
+    'Les appareils qui peuvent se connecter et les sessions de connexion ouvertes.',
+  'workbench.serverAdmin.devices.searchPlaceholder': 'Rechercher par libellé ou utilisateur',
+  'workbench.serverAdmin.devices.countConnected': 'Connectés maintenant',
+  'workbench.serverAdmin.devices.groupDevices': 'Appareils',
+  'workbench.serverAdmin.devices.groupSessions': 'Sessions de connexion',
+  'workbench.serverAdmin.devices.countEnded': 'Révoqués ou expirés',
+  'workbench.serverAdmin.devices.devicesHint': "Chacun se connecte avec son propre jeton d'accès.",
+  'workbench.serverAdmin.devices.sessionsHint':
+    "Une connexion en ouvre une ; elle se termine d'elle-même ou lorsqu'elle est révoquée.",
+  'workbench.serverAdmin.devices.columnDevice': 'Appareil',
+  'workbench.serverAdmin.devices.columnStatus': 'État',
+  'workbench.serverAdmin.devices.columnLastUsed': 'Dernière utilisation',
+  'workbench.serverAdmin.devices.stateConnected': 'Connecté',
+  'workbench.serverAdmin.devices.stateNotConnected': 'Non connecté',
+  'workbench.serverAdmin.devices.stateRevoked': 'Révoqué',
+  'workbench.serverAdmin.devices.stateExpired': 'Expiré',
+  'workbench.serverAdmin.devices.neverUsed': 'Jamais utilisé',
+  'workbench.serverAdmin.devices.neverSeen': 'Jamais vue',
+  'workbench.serverAdmin.devices.noUser': 'Aucun utilisateur',
+  'workbench.serverAdmin.devices.noLabel': 'Sans libellé',
+  'workbench.serverAdmin.devices.kind.extension': 'Extension de navigateur',
+  'workbench.serverAdmin.devices.kind.desktop': 'Application de bureau',
+  'workbench.serverAdmin.devices.kind.web': 'Onglet du navigateur',
+  'workbench.serverAdmin.devices.kind.cli': 'Ligne de commande',
+  'workbench.serverAdmin.devices.kind.daemon': 'Serveur',
+  'workbench.serverAdmin.devices.kind.agent': 'Agent',
+  'workbench.serverAdmin.devices.runsOn': '{what} sur {os}',
+  'workbench.serverAdmin.devices.signedInOn': 'connecté le {date}',
+  'workbench.serverAdmin.devices.expiresOn': 'expire le {date}',
+  'workbench.serverAdmin.devices.cardLabel': 'Libellé',
+  'workbench.serverAdmin.devices.cardId': 'ID',
+  'workbench.serverAdmin.devices.empty':
+    'Aucun appareil pour le moment. Générez un jeton et collez-le dans un appareil, ou appairez un appareil et faites-lui saisir le code.',
+  'workbench.serverAdmin.devices.noMatch': 'Aucun appareil ni session ne correspond.',
+  'workbench.serverAdmin.devices.generateSays':
+    "Le jeton est affiché une seule fois, pour que vous le copiiez et le colliez dans l'appareil.",
+  'workbench.serverAdmin.devices.revokeSessionBody':
+    "L'utilisateur est déconnecté immédiatement. Il se reconnecte pour revenir.",
 } as const satisfies Catalog;

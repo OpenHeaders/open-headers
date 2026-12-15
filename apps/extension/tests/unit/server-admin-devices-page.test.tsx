@@ -1,0 +1,454 @@
+/**
+ * The Paired devices page: the head counts the devices that may still
+ * connect, four counts narrow the two lists and a search narrows them
+ * further, each list is a bordered box of lines newest first, and a
+ * line says its state in the Status column. Generate token is a dialog
+ * whose made secret is shown once; Rotate and Revoke each ask first, a
+ * sign-in by its own words. The card over a name holds the token's ID
+ * and the client's version. Nothing waits for a Save.
+ */
+
+import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
+import ServerAdminTab from '@openheaders/ui/workbench/components/server-admin/ServerAdminTab';
+import { __resetServerAdminStatusForTests } from '@openheaders/ui/workbench/components/server-admin/use-server-admin-status';
+import type { DirectoryUser } from '@openheaders/ui/workbench/components/server-admin/use-server-directory';
+import type { TokenRow } from '@openheaders/ui/workbench/settings/components/backend-tokens/use-token-ledger';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { App as AntApp } from 'antd';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeDirectoryUser } from '../helpers/directory-user';
+import { makeTokenRow } from '../helpers/token-row';
+import '../helpers/resize-observer';
+// The editors' header reads the save shortcut's label from the settings registry: the schema is imported for its effect.
+import '@openheaders/ui/workbench/settings/schema';
+
+// Ant's responsive observer probes matchMedia, which jsdom lacks; its Table measures itself by the helper above.
+window.matchMedia = ((query: string) => ({
+  matches: false,
+  media: query,
+  onchange: null,
+  addListener: () => undefined,
+  removeListener: () => undefined,
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+  dispatchEvent: () => false,
+})) as typeof window.matchMedia;
+
+const { mockCall, mockSubscribe } = vi.hoisted(() => ({
+  mockCall: vi.fn(),
+  mockSubscribe: vi.fn(),
+}));
+
+vi.mock('@openheaders/core/bridge', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@openheaders/core/bridge')>();
+  return {
+    ...actual,
+    hostBridge: { call: mockCall, subscribe: mockSubscribe, broadcast: vi.fn(), presence: vi.fn() },
+  };
+});
+
+vi.mock('@openheaders/ui/workbench/settings/components/pair-device-modal', () => ({
+  default: ({ open }: { open: boolean }) => (open ? <div data-testid="pair-device-open" /> : null),
+}));
+vi.mock('@openheaders/ui/workbench/settings/components/git/git-workspace-card', () => ({ default: () => null }));
+vi.mock('@openheaders/ui/workbench/components/server-admin/ServerAuditReports', () => ({ default: () => null }));
+vi.mock('@openheaders/ui/workbench/components/server-admin/ServerBuildSection', () => ({ default: () => null }));
+
+const DAY = 86_400_000;
+
+let ledger: TokenRow[];
+let connected: string[];
+let directory: DirectoryUser[];
+/** Channels the stand-in server refuses, for a case that needs one. */
+let refusals: Set<string>;
+
+function standingLedger(): TokenRow[] {
+  const now = Date.now();
+  return [
+    makeTokenRow({
+      id: 'tok-laptop',
+      label: "Jane's MacBook",
+      userId: 'u-jane',
+      createdAt: now - 9 * DAY,
+      lastUsedAt: now - 60_000,
+      client: {
+        kind: 'desktop',
+        version: '2026.11.3',
+        platform: 'macos',
+        deviceName: 'Janes-MacBook-Pro.local',
+        saidAt: now,
+      },
+    }),
+    makeTokenRow({ id: 'tok-plain', createdAt: now - 8 * DAY }),
+    makeTokenRow({
+      id: 'tok-nm',
+      label: 'NM: Chrome · ab12',
+      kind: 'nmSession',
+      createdAt: now - 7 * DAY,
+      lastUsedAt: now - 2 * DAY,
+      client: { kind: 'extension', browser: 'chrome', platform: 'macos', saidAt: now },
+    }),
+    makeTokenRow({
+      id: 'tok-old',
+      label: 'Old laptop',
+      createdAt: now - 30 * DAY,
+      lastUsedAt: now - 20 * DAY,
+      revokedAt: now - 10 * DAY,
+    }),
+    makeTokenRow({
+      id: 'ses-jane',
+      label: 'password:jane.doe@openheaders.io',
+      userId: 'u-jane',
+      kind: 'session',
+      createdAt: now - 2 * DAY,
+      expiresAt: now + 28 * DAY,
+      lastUsedAt: now - 5_000,
+      client: { kind: 'web', version: '2026.11.3', browser: 'firefox', platform: 'windows', saidAt: now },
+    }),
+    makeTokenRow({
+      id: 'ses-richard',
+      label: 'password:richard.roe@openheaders.io',
+      userId: 'u-richard',
+      kind: 'session',
+      createdAt: now - 40 * DAY,
+      expiresAt: now - DAY,
+      lastUsedAt: now - 3 * DAY,
+    }),
+  ];
+}
+
+function standingDirectory(): DirectoryUser[] {
+  return [
+    makeDirectoryUser({ userId: 'u-jane', displayName: 'Jane Doe', email: 'jane.doe@openheaders.io' }),
+    makeDirectoryUser({ userId: 'u-richard', displayName: 'Richard Roe', email: 'richard.roe@openheaders.io' }),
+    makeDirectoryUser({
+      userId: 'u-gone',
+      displayName: 'Mary Major',
+      email: 'mary.major@openheaders.io',
+      deactivatedAt: 900,
+    }),
+  ];
+}
+
+function calls(channel: string): unknown[] {
+  return mockCall.mock.calls.filter(([called]) => called === channel).map(([, message]) => message);
+}
+
+function rowIds(group: 'device' | 'session'): Array<string | null> {
+  return within(screen.getByTestId(`server-admin-devices-group-${group}`))
+    .getAllByTestId(/^server-admin-device-row-/)
+    .map((row) => row.getAttribute('data-testid'));
+}
+
+function row(id: string): ReturnType<typeof within> {
+  return within(screen.getByTestId(`server-admin-device-row-${id}`));
+}
+
+function stateOf(id: string): string | null {
+  return screen.getByTestId(`server-admin-device-state-${id}`).getAttribute('data-state');
+}
+
+function count(of: string): HTMLElement {
+  return screen.getByTestId(`server-admin-devices-count-${of}`);
+}
+
+function renderPage(): void {
+  // A write's toast rides antd's App context, which the tab expects its shell to provide.
+  render(
+    <AntApp>
+      <ServerAdminTab section="devices" />
+    </AntApp>,
+  );
+}
+
+/** The page once its lists are drawn. */
+async function drawnPage(): Promise<void> {
+  renderPage();
+  await screen.findByTestId('server-admin-device-row-tok-laptop');
+}
+
+/** The confirm a press opened, found by its question. */
+async function confirmBox(question: string): Promise<HTMLElement> {
+  const asked = await screen.findByText(question);
+  const box = asked.closest('.ant-popconfirm');
+  if (!(box instanceof HTMLElement)) throw new Error(`no confirm asks "${question}"`);
+  return box;
+}
+
+beforeEach(() => {
+  __resetServerAdminStatusForTests();
+  registerCapability('serverAdmin', () => true);
+  ledger = standingLedger();
+  connected = ['tok-laptop', 'ses-jane'];
+  directory = standingDirectory();
+  refusals = new Set();
+  let minted = 0;
+  mockSubscribe.mockReset();
+  mockSubscribe.mockReturnValue(() => {});
+  mockCall.mockReset();
+  mockCall.mockImplementation((channel: string, message: { label?: string; userId?: string; tokenId?: string }) => {
+    if (refusals.has(channel)) return Promise.resolve({ ok: false, error: 'refused by the server' });
+    switch (channel) {
+      case 'oh.daemon.admin.status':
+        return Promise.resolve({ admin: true, user: { displayName: 'John Doe', email: 'john.doe@openheaders.io' } });
+      case 'oh.daemon.users.list':
+        return Promise.resolve({ users: directory });
+      case 'oh.daemon.workspaces.list':
+        return Promise.resolve({ workspaces: [] });
+      case 'oh.daemon.auth.meta':
+        return Promise.resolve({ passwordLogin: true, ssoProvider: null });
+      case 'oh.daemon.tokens.list':
+        return Promise.resolve({ tokens: ledger });
+      case 'oh.daemon.tokens.connected':
+        return Promise.resolve({ tokenIds: connected });
+      case 'oh.daemon.tokens.mint': {
+        const tokenId = `tok-new-${++minted}`;
+        ledger = [
+          ...ledger,
+          makeTokenRow({ id: tokenId, label: message.label, userId: message.userId, createdAt: Date.now() }),
+        ];
+        return Promise.resolve({ ok: true, tokenId, secret: `oh_secret_${minted}` });
+      }
+      case 'oh.daemon.tokens.revoke':
+        ledger = ledger.map((held) => (held.id === message.tokenId ? { ...held, revokedAt: Date.now() } : held));
+        return Promise.resolve({ ok: true });
+      default:
+        return Promise.resolve({ ok: true });
+    }
+  });
+});
+
+afterEach(() => {
+  unregisterCapability('serverAdmin');
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('the Paired devices page — what it lists', () => {
+  it('counts in its head the devices that may still connect, and draws each list in a box, newest first', async () => {
+    await drawnPage();
+    expect(screen.getByTestId('administration-page-count').textContent).toBe('3');
+    expect(rowIds('device')).toEqual([
+      'server-admin-device-row-tok-nm',
+      'server-admin-device-row-tok-plain',
+      'server-admin-device-row-tok-laptop',
+      'server-admin-device-row-tok-old',
+    ]);
+    expect(rowIds('session')).toEqual(['server-admin-device-row-ses-jane', 'server-admin-device-row-ses-richard']);
+    const devices = within(screen.getByTestId('server-admin-devices-group-device'));
+    expect(devices.getByText('Each connects with an access token of its own.')).toBeTruthy();
+    const sessions = within(screen.getByTestId('server-admin-devices-group-session'));
+    expect(sessions.getByText('Sign-in sessions')).toBeTruthy();
+    expect(sessions.getByText('A sign-in starts one; it ends on its own, or when it is revoked.')).toBeTruthy();
+  });
+
+  it('names a device by its label with its facts under it, and a sign-in by its user', async () => {
+    await drawnPage();
+    const laptop = row('tok-laptop');
+    expect(laptop.getByText("Jane's MacBook")).toBeTruthy();
+    expect(laptop.getByText('Desktop app')).toBeTruthy();
+    expect(laptop.getByText('Janes-MacBook-Pro.local')).toBeTruthy();
+    // The bound user stands in the User column.
+    expect(laptop.getByText('Jane Doe')).toBeTruthy();
+    expect(row('tok-plain').getByText('No label')).toBeTruthy();
+    expect(row('tok-plain').getByText('No user')).toBeTruthy();
+    expect(row('tok-plain').getByText('Never used')).toBeTruthy();
+
+    const jane = row('ses-jane');
+    expect(jane.getByText('Jane Doe')).toBeTruthy();
+    expect(jane.getByText('Firefox on Windows')).toBeTruthy();
+    // A sign-in's label is the hover card's, never the line's.
+    expect(jane.queryByText('password:jane.doe@openheaders.io')).toBeNull();
+  });
+
+  it('says each state in the Status column: connected, not connected, revoked, expired', async () => {
+    await drawnPage();
+    expect(stateOf('tok-laptop')).toBe('connected');
+    expect(row('tok-laptop').getByText('Connected')).toBeTruthy();
+    expect(stateOf('tok-plain')).toBe('idle');
+    expect(row('tok-plain').getByText('Not connected')).toBeTruthy();
+    expect(stateOf('tok-old')).toBe('revoked');
+    expect(row('tok-old').getByText('Revoked')).toBeTruthy();
+    expect(stateOf('ses-richard')).toBe('expired');
+    expect(row('ses-richard').getByText('Expired')).toBeTruthy();
+  });
+
+  it('offers Rotate on every device that is not revoked, a same-machine browser included, and on no sign-in', async () => {
+    await drawnPage();
+    expect(screen.getByTestId('server-admin-device-rotate-tok-nm')).toBeTruthy();
+    expect(screen.getByTestId('server-admin-device-rotate-tok-plain')).toBeTruthy();
+    expect(screen.queryByTestId('server-admin-device-rotate-tok-old')).toBeNull();
+    expect(screen.queryByTestId('server-admin-device-revoke-tok-old')).toBeNull();
+    expect(screen.queryByTestId('server-admin-device-rotate-ses-jane')).toBeNull();
+    expect(screen.getByTestId('server-admin-device-revoke-ses-jane')).toBeTruthy();
+    expect(screen.getByTestId('server-admin-device-revoke-ses-richard')).toBeTruthy();
+  });
+
+  it("holds the token's ID and the client's version on the card over the name", async () => {
+    await drawnPage();
+    expect(screen.queryByText('tok-laptop')).toBeNull();
+    fireEvent.mouseEnter(screen.getByTestId('server-admin-device-said-tok-laptop'));
+    expect(await screen.findByText('tok-laptop')).toBeTruthy();
+    expect(screen.getByText('2026.11.3')).toBeTruthy();
+  });
+
+  it('draws no list and says nothing of the ledger until it has answered', async () => {
+    const answer = mockCall.getMockImplementation();
+    mockCall.mockImplementation((channel: string, message: unknown) =>
+      channel === 'oh.daemon.tokens.list' ? new Promise(() => {}) : answer?.(channel, message),
+    );
+    renderPage();
+    const page = await screen.findByTestId('server-admin-devices');
+    await waitFor(() => expect(calls('oh.daemon.users.list').length).toBeGreaterThan(0));
+    expect(page.querySelector('.ant-spin')).not.toBeNull();
+    expect(screen.queryByText(/^No devices yet\./)).toBeNull();
+    expect(screen.queryByTestId('administration-page-count')).toBeNull();
+  });
+
+  it('says so on a ledger with no token, and draws no count over it', async () => {
+    ledger = [];
+    renderPage();
+    expect(await screen.findByText(/^No devices yet\./)).toBeTruthy();
+    expect(screen.queryByTestId('server-admin-devices-count-connected')).toBeNull();
+    expect(screen.getByTestId('administration-page-count').textContent).toBe('0');
+  });
+});
+
+describe('the Paired devices page — what narrows it', () => {
+  it('narrows by the search, and says so when nothing is left; the counts stay of the whole ledger', async () => {
+    await drawnPage();
+    const search = screen.getByTestId('server-admin-devices-search');
+    fireEvent.change(search, { target: { value: 'jane' } });
+    expect(rowIds('device')).toEqual(['server-admin-device-row-tok-laptop']);
+    expect(rowIds('session')).toEqual(['server-admin-device-row-ses-jane']);
+    expect(screen.getByTestId('administration-page-count').textContent).toBe('3');
+    expect(within(count('devices')).getByText('3')).toBeTruthy();
+
+    fireEvent.change(search, { target: { value: 'nobody' } });
+    expect(screen.queryAllByTestId(/^server-admin-device-row-/)).toEqual([]);
+    expect(screen.queryByTestId('server-admin-devices-group-device')).toBeNull();
+    expect(screen.getByText('No device or session matches.')).toBeTruthy();
+  });
+
+  it('counts what is connected, the devices, the sign-ins and the ended; a press narrows to one, a press again shows all', async () => {
+    await drawnPage();
+    expect(within(count('connected')).getByText('2')).toBeTruthy();
+    expect(within(count('devices')).getByText('3')).toBeTruthy();
+    expect(within(count('sessions')).getByText('1')).toBeTruthy();
+    expect(within(count('ended')).getByText('2')).toBeTruthy();
+
+    fireEvent.click(count('ended'));
+    expect(count('ended').getAttribute('aria-pressed')).toBe('true');
+    expect(rowIds('device')).toEqual(['server-admin-device-row-tok-old']);
+    expect(rowIds('session')).toEqual(['server-admin-device-row-ses-richard']);
+
+    fireEvent.click(count('sessions'));
+    expect(count('ended').getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryByTestId('server-admin-devices-group-device')).toBeNull();
+    expect(rowIds('session')).toEqual(['server-admin-device-row-ses-jane']);
+
+    fireEvent.click(count('sessions'));
+    expect(count('sessions').getAttribute('aria-pressed')).toBe('false');
+    expect(rowIds('device')).toHaveLength(4);
+    expect(rowIds('session')).toHaveLength(2);
+  });
+});
+
+describe('the Paired devices page — its writes', () => {
+  it('generates a token from a dialog, under the label typed, trimmed, and shows its secret once', async () => {
+    await drawnPage();
+    expect(screen.queryByTestId('server-admin-generate-label')).toBeNull();
+    fireEvent.click(screen.getByTestId('server-admin-devices-generate'));
+    fireEvent.change(await screen.findByTestId('server-admin-generate-label'), { target: { value: '  build box  ' } });
+    expect(screen.getByText('The token is shown once, for you to copy and paste into the device.')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('server-admin-generate-submit'));
+
+    const secret = await screen.findByTestId('backend-tokens-secret');
+    expect(calls('oh.daemon.tokens.mint')).toEqual([{ label: 'build box', userId: undefined }]);
+    expect((secret as HTMLTextAreaElement).value).toBe('oh_secret_1');
+    expect(screen.getByText('Copy this token now')).toBeTruthy();
+    expect(await screen.findByTestId('server-admin-device-row-tok-new-1')).toBeTruthy();
+    expect(row('tok-new-1').getByText('build box')).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId('administration-page-count').textContent).toBe('4'));
+  });
+
+  it('offers only the users who are still active to bind a new token to', async () => {
+    await drawnPage();
+    fireEvent.click(screen.getByTestId('server-admin-devices-generate'));
+    const picker = (await screen.findByTestId('server-admin-generate-label'))
+      .closest('.ant-modal')
+      ?.querySelector('.ant-select');
+    if (!(picker instanceof HTMLElement)) throw new Error('the dialog offers no user to bind to');
+    fireEvent.mouseDown(picker.querySelector('.ant-select-selector') ?? picker);
+    expect(await screen.findByText('Richard Roe', { selector: '.ant-select-item-option-content' })).toBeTruthy();
+    expect(screen.queryByText('Mary Major')).toBeNull();
+  });
+
+  it('keeps the dialog on a refused generate, says why, and shows no secret', async () => {
+    refusals.add('oh.daemon.tokens.mint');
+    await drawnPage();
+    fireEvent.click(screen.getByTestId('server-admin-devices-generate'));
+    fireEvent.change(await screen.findByTestId('server-admin-generate-label'), { target: { value: 'build box' } });
+    fireEvent.click(screen.getByTestId('server-admin-generate-submit'));
+
+    expect(await screen.findByText('Failed to mint token: refused by the server')).toBeTruthy();
+    expect(screen.queryByTestId('backend-tokens-secret')).toBeNull();
+    expect((screen.getByTestId('server-admin-generate-label') as HTMLInputElement).value).toBe('build box');
+  });
+
+  it('rotates by making the new token with the same label and user, then revoking the old one', async () => {
+    await drawnPage();
+    fireEvent.click(screen.getByTestId('server-admin-device-rotate-tok-laptop'));
+    fireEvent.click(within(await confirmBox('Rotate this token?')).getByRole('button', { name: 'Rotate' }));
+
+    expect(((await screen.findByTestId('backend-tokens-secret')) as HTMLTextAreaElement).value).toBe('oh_secret_1');
+    expect(screen.getByText('Copy the rotated token now')).toBeTruthy();
+    expect(calls('oh.daemon.tokens.mint')).toEqual([{ label: "Jane's MacBook", userId: 'u-jane' }]);
+    expect(calls('oh.daemon.tokens.revoke')).toEqual([{ tokenId: 'tok-laptop' }]);
+    const order = mockCall.mock.calls.map(([channel]) => channel).filter((channel) => /mint|revoke/.test(channel));
+    expect(order).toEqual(['oh.daemon.tokens.mint', 'oh.daemon.tokens.revoke']);
+    await waitFor(() => expect(stateOf('tok-laptop')).toBe('revoked'));
+  });
+
+  it('revokes a device only after its confirm, and the line then reads revoked', async () => {
+    await drawnPage();
+    fireEvent.click(screen.getByTestId('server-admin-device-revoke-tok-plain'));
+    expect(calls('oh.daemon.tokens.revoke')).toEqual([]);
+    fireEvent.click(within(await confirmBox('Revoke this token?')).getByRole('button', { name: 'Revoke' }));
+
+    await waitFor(() => expect(calls('oh.daemon.tokens.revoke')).toEqual([{ tokenId: 'tok-plain' }]));
+    await waitFor(() => expect(stateOf('tok-plain')).toBe('revoked'));
+    expect(await screen.findByText('Token revoked. Any device using it was disconnected.')).toBeTruthy();
+    expect(screen.queryByTestId('server-admin-device-revoke-tok-plain')).toBeNull();
+  });
+
+  it('revokes a sign-in by its own confirm and its own words, true of any way of signing in', async () => {
+    await drawnPage();
+    fireEvent.click(screen.getByTestId('server-admin-device-revoke-ses-jane'));
+    const box = within(await confirmBox('Revoke this session?'));
+    expect(
+      box.getByText('The user is signed out and disconnected at once. They sign in again to come back.'),
+    ).toBeTruthy();
+    fireEvent.click(box.getByRole('button', { name: 'Revoke' }));
+
+    await waitFor(() => expect(calls('oh.daemon.tokens.revoke')).toEqual([{ tokenId: 'ses-jane' }]));
+    expect(await screen.findByText('Session revoked. The user was signed out.')).toBeTruthy();
+  });
+
+  it('says why a refused revoke failed and leaves the line as it was', async () => {
+    refusals.add('oh.daemon.tokens.revoke');
+    await drawnPage();
+    fireEvent.click(screen.getByTestId('server-admin-device-revoke-tok-plain'));
+    fireEvent.click(within(await confirmBox('Revoke this token?')).getByRole('button', { name: 'Revoke' }));
+
+    expect(await screen.findByText('Failed to revoke: refused by the server')).toBeTruthy();
+    expect(stateOf('tok-plain')).toBe('idle');
+  });
+
+  it('opens the pairing dialog from the header row', async () => {
+    await drawnPage();
+    expect(screen.queryByTestId('pair-device-open')).toBeNull();
+    fireEvent.click(screen.getByTestId('server-admin-devices-pair'));
+    expect(screen.getByTestId('pair-device-open')).toBeTruthy();
+  });
+});

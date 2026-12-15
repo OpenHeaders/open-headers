@@ -17,7 +17,7 @@
  * Either way the secret NEVER reaches this modal — the daemon-side
  * ledger records only the hash (same path as the manual "Generate
  * token" flow); the admin sees the new token row appear in
- * `BackendTokensSection` once polling reports `confirmed`/`consumed`.
+ * the ledger once polling reports `confirmed`/`consumed`.
  */
 
 import { App as AntApp, Alert, Button, Divider, Input, Modal, QRCode, Space, Tag, Typography, theme } from 'antd';

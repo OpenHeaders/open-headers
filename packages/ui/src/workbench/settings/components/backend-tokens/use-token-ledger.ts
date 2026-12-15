@@ -18,6 +18,7 @@
  */
 
 import { hostBridge } from '@openheaders/core/bridge';
+import type { DaemonAuthTokenKind, DaemonClientFacts } from '@openheaders/core/types';
 import { useCallback, useEffect, useState } from 'react';
 
 /** How often the ledger + connected-peer set are re-polled while a surface is open. */
@@ -28,11 +29,13 @@ export interface TokenRow {
   id: string;
   label?: string;
   userId?: string;
-  kind?: 'session' | 'apiToken' | 'nmSession';
+  kind?: DaemonAuthTokenKind;
   expiresAt?: number;
   createdAt: number;
   lastUsedAt: number | null;
   revokedAt: number | null;
+  /** What the client presenting the token last said of itself; absent where it said nothing. */
+  client?: DaemonClientFacts;
 }
 
 /** Active directory users offered by the bind-to-user select. */
@@ -46,6 +49,8 @@ export type RevokeOutcome = { ok: true } | { ok: false; error: string };
 
 export interface TokenLedger {
   tokens: readonly TokenRow[];
+  /** Whether the list has answered once: until then `tokens` is empty for want of a read. */
+  loaded: boolean;
   /** The tokens a peer is connected with right now. */
   connectedIds: ReadonlySet<string>;
   bindableUsers: readonly BindableUser[];
@@ -64,13 +69,19 @@ function refused(err: unknown): { ok: false; error: string } {
 
 export function useTokenLedger(): TokenLedger {
   const [tokens, setTokens] = useState<readonly TokenRow[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [connectedIds, setConnectedIds] = useState<ReadonlySet<string>>(new Set());
   const [bindableUsers, setBindableUsers] = useState<readonly BindableUser[]>([]);
 
+  const takeList = useCallback((rows: readonly TokenRow[]) => {
+    setTokens(rows);
+    setLoaded(true);
+  }, []);
+
   const refresh = useCallback(async () => {
     const resp = await hostBridge.call('oh.daemon.tokens.list');
-    setTokens(resp.tokens);
-  }, []);
+    takeList(resp.tokens);
+  }, [takeList]);
 
   const loadBindableUsers = useCallback(async () => {
     try {
@@ -107,7 +118,7 @@ export function useTokenLedger(): TokenLedger {
       void hostBridge
         .call('oh.daemon.tokens.list')
         .then((resp) => {
-          if (!cancelled) setTokens(resp.tokens);
+          if (!cancelled) takeList(resp.tokens);
         })
         .catch(() => undefined);
     };
@@ -117,7 +128,7 @@ export function useTokenLedger(): TokenLedger {
       cancelled = true;
       window.clearInterval(interval);
     };
-  }, []);
+  }, [takeList]);
 
   const mint = useCallback(
     async (input: { label?: string; userId?: string }): Promise<MintOutcome> => {
@@ -164,5 +175,5 @@ export function useTokenLedger(): TokenLedger {
     [refresh],
   );
 
-  return { tokens, connectedIds, bindableUsers, loadBindableUsers, refresh, mint, revoke, rotate };
+  return { tokens, loaded, connectedIds, bindableUsers, loadBindableUsers, refresh, mint, revoke, rotate };
 }

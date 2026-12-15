@@ -73,7 +73,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.kindService': 'Cuenta de servicio',
   'workbench.serverAdmin.users.serviceExplainer':
     'Una cuenta de servicio posee permisos de espacios de trabajo y tokens vinculados para automatización — ' +
-    'nunca puede iniciar sesión y no ocupa ningún asiento. Crea su token en la sección de dispositivos de abajo.',
+    'nunca puede iniciar sesión y no ocupa ningún asiento. Genera su token en la página Dispositivos emparejados.',
   'workbench.serverAdmin.users.serviceNamePlaceholder': 'Nombre de la cuenta de servicio (p. ej. CI deploy)',
   'workbench.serverAdmin.users.addService': 'Añadir cuenta de servicio',
   'workbench.serverAdmin.users.serviceTag': 'Servicio',
@@ -264,4 +264,44 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.exportJsonl': 'Exportar JSONL',
   'workbench.serverAdmin.audit.emptyText': 'Ninguna fila de auditoría coincide.',
   'workbench.serverAdmin.audit.loadMore': 'Cargar más',
+
+  // ── Paired devices page ────────────────────────────────────────────
+  'workbench.serverAdmin.devices.description':
+    'Los dispositivos que pueden conectarse y las sesiones iniciadas que siguen abiertas.',
+  'workbench.serverAdmin.devices.searchPlaceholder': 'Buscar por etiqueta o usuario',
+  'workbench.serverAdmin.devices.countConnected': 'Conectados ahora',
+  'workbench.serverAdmin.devices.groupDevices': 'Dispositivos',
+  'workbench.serverAdmin.devices.groupSessions': 'Sesiones iniciadas',
+  'workbench.serverAdmin.devices.countEnded': 'Revocados o caducados',
+  'workbench.serverAdmin.devices.devicesHint': 'Cada uno se conecta con un token de acceso propio.',
+  'workbench.serverAdmin.devices.sessionsHint': 'Un inicio de sesión abre una; termina sola o cuando se revoca.',
+  'workbench.serverAdmin.devices.columnDevice': 'Dispositivo',
+  'workbench.serverAdmin.devices.columnStatus': 'Estado',
+  'workbench.serverAdmin.devices.columnLastUsed': 'Último uso',
+  'workbench.serverAdmin.devices.stateConnected': 'Conectado',
+  'workbench.serverAdmin.devices.stateNotConnected': 'No conectado',
+  'workbench.serverAdmin.devices.stateRevoked': 'Revocado',
+  'workbench.serverAdmin.devices.stateExpired': 'Caducado',
+  'workbench.serverAdmin.devices.neverUsed': 'Nunca usado',
+  'workbench.serverAdmin.devices.neverSeen': 'Nunca vista',
+  'workbench.serverAdmin.devices.noUser': 'Sin usuario',
+  'workbench.serverAdmin.devices.noLabel': 'Sin etiqueta',
+  'workbench.serverAdmin.devices.kind.extension': 'Extensión del navegador',
+  'workbench.serverAdmin.devices.kind.desktop': 'Aplicación de escritorio',
+  'workbench.serverAdmin.devices.kind.web': 'Pestaña del navegador',
+  'workbench.serverAdmin.devices.kind.cli': 'Línea de comandos',
+  'workbench.serverAdmin.devices.kind.daemon': 'Servidor',
+  'workbench.serverAdmin.devices.kind.agent': 'Agente',
+  'workbench.serverAdmin.devices.runsOn': '{what} en {os}',
+  'workbench.serverAdmin.devices.signedInOn': 'sesión iniciada el {date}',
+  'workbench.serverAdmin.devices.expiresOn': 'caduca el {date}',
+  'workbench.serverAdmin.devices.cardLabel': 'Etiqueta',
+  'workbench.serverAdmin.devices.cardId': 'ID',
+  'workbench.serverAdmin.devices.empty':
+    'Aún no hay dispositivos. Genera un token y pégalo en un dispositivo, o empareja un dispositivo y haz que introduzca el código.',
+  'workbench.serverAdmin.devices.noMatch': 'Ningún dispositivo ni sesión coincide.',
+  'workbench.serverAdmin.devices.generateSays':
+    'El token se muestra una sola vez, para que lo copies y lo pegues en el dispositivo.',
+  'workbench.serverAdmin.devices.revokeSessionBody':
+    'El usuario cierra sesión y se desconecta de inmediato. Vuelve a iniciar sesión para regresar.',
 } as const satisfies Catalog;

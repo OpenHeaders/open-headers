@@ -6,9 +6,9 @@
  * honesty only; the server re-gates every call as the caller per frame,
  * so a revoked admin sees in-band errors here, never a bypass.
  *
- * The Devices domain mounts the self-contained `BackendTokensSection`
- * (it polls its own ledger); Users, Git, Audit and Server have their
- * own section components on the shared directory spine.
+ * Users and Paired devices lay themselves out, the editors' header
+ * over a scrolling column of their own; Git, Audit and Server are read
+ * in the tab's centred column.
  *
  * A host with no server-admin plane has nothing to probe: a server
  * domain's page leads to the desktop app.
@@ -22,7 +22,6 @@
 import { Empty, Spin } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import BackendTokensSection from '../../settings/components/backend-tokens-section';
 import RolesPage from '../../settings/components/roles/RolesPage';
 import type { AdministrationSection, WorkspaceAdminSection } from '../../types';
 import AdministrationGate from './AdministrationGate';
@@ -30,6 +29,7 @@ import { isServerAdminSection, serverAdministrationGated } from './administratio
 import { PageColumn, SectionHeader } from './section-chrome';
 import type { ServerAdminSection } from './sections';
 import ServerAdminAuditSection from './ServerAdminAuditSection';
+import ServerAdminDevicesSection from './ServerAdminDevicesSection';
 import ServerAdminGitSection from './ServerAdminGitSection';
 import ServerAdminUsersSection from './ServerAdminUsersSection';
 import ServerBuildSection from './ServerBuildSection';
@@ -37,8 +37,7 @@ import { type ServerAdminStatus, useServerAdminStatus } from './use-server-admin
 import { type TabSaveGate, UsersModelProvider } from './users/UsersModel';
 import { WORKSPACE_ADMIN_SECTION_MAP } from './workspace-sections';
 
-const SECTION_BODIES: Record<Exclude<ServerAdminSection, 'users'>, React.FC> = {
-  devices: BackendTokensSection,
+const SECTION_BODIES: Record<Exclude<ServerAdminSection, 'users' | 'devices'>, React.FC> = {
   git: ServerAdminGitSection,
   audit: ServerAdminAuditSection,
   server: ServerBuildSection,
@@ -69,8 +68,9 @@ const ServerDomainPage: React.FC<{ section: ServerAdminSection }> = ({ section }
     );
   }
 
-  // The Users page lays itself out: the editors' header over its own scrolling column.
+  // These two lay themselves out: the editors' header over a scrolling column of their own.
   if (section === 'users') return <ServerAdminUsersSection />;
+  if (section === 'devices') return <ServerAdminDevicesSection />;
   const Body = SECTION_BODIES[section];
   return (
     <PageColumn maxWidth={PAGE_WIDTH}>

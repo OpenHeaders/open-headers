@@ -73,7 +73,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.kindService': 'Dienstkonto',
   'workbench.serverAdmin.users.serviceExplainer':
     'Ein Dienstkonto hält Arbeitsbereichs-Berechtigungen und gebundene Token für Automatisierung — es kann ' +
-    'sich nie anmelden und belegt keinen Platz. Sein Token wird unten im Geräte-Abschnitt erstellt.',
+    'sich nie anmelden und belegt keinen Platz. Sein Token wird auf der Seite „Gekoppelte Geräte“ erzeugt.',
   'workbench.serverAdmin.users.serviceNamePlaceholder': 'Name des Dienstkontos (z. B. CI-Deploy)',
   'workbench.serverAdmin.users.addService': 'Dienstkonto hinzufügen',
   'workbench.serverAdmin.users.serviceTag': 'Dienst',
@@ -265,4 +265,45 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.exportJsonl': 'JSONL exportieren',
   'workbench.serverAdmin.audit.emptyText': 'Keine Audit-Zeilen passen.',
   'workbench.serverAdmin.audit.loadMore': 'Mehr laden',
+
+  // ── Paired devices page ────────────────────────────────────────────
+  'workbench.serverAdmin.devices.description':
+    'Die Geräte, die sich verbinden dürfen, und die offenen Anmeldesitzungen.',
+  'workbench.serverAdmin.devices.searchPlaceholder': 'Nach Beschriftung oder Benutzer suchen',
+  'workbench.serverAdmin.devices.countConnected': 'Jetzt verbunden',
+  'workbench.serverAdmin.devices.groupDevices': 'Geräte',
+  'workbench.serverAdmin.devices.groupSessions': 'Anmeldesitzungen',
+  'workbench.serverAdmin.devices.countEnded': 'Widerrufen oder abgelaufen',
+  'workbench.serverAdmin.devices.devicesHint': 'Jedes verbindet sich mit einem eigenen Zugriffstoken.',
+  'workbench.serverAdmin.devices.sessionsHint':
+    'Eine Anmeldung beginnt eine Sitzung; sie endet von selbst oder wenn sie widerrufen wird.',
+  'workbench.serverAdmin.devices.columnDevice': 'Gerät',
+  'workbench.serverAdmin.devices.columnStatus': 'Status',
+  'workbench.serverAdmin.devices.columnLastUsed': 'Zuletzt genutzt',
+  'workbench.serverAdmin.devices.stateConnected': 'Verbunden',
+  'workbench.serverAdmin.devices.stateNotConnected': 'Nicht verbunden',
+  'workbench.serverAdmin.devices.stateRevoked': 'Widerrufen',
+  'workbench.serverAdmin.devices.stateExpired': 'Abgelaufen',
+  'workbench.serverAdmin.devices.neverUsed': 'Nie verwendet',
+  'workbench.serverAdmin.devices.neverSeen': 'Nie gesehen',
+  'workbench.serverAdmin.devices.noUser': 'Kein Benutzer',
+  'workbench.serverAdmin.devices.noLabel': 'Ohne Beschriftung',
+  'workbench.serverAdmin.devices.kind.extension': 'Browser-Erweiterung',
+  'workbench.serverAdmin.devices.kind.desktop': 'Desktop-App',
+  'workbench.serverAdmin.devices.kind.web': 'Browser-Tab',
+  'workbench.serverAdmin.devices.kind.cli': 'Kommandozeile',
+  'workbench.serverAdmin.devices.kind.daemon': 'Server',
+  'workbench.serverAdmin.devices.kind.agent': 'Agent',
+  'workbench.serverAdmin.devices.runsOn': '{what} unter {os}',
+  'workbench.serverAdmin.devices.signedInOn': 'angemeldet am {date}',
+  'workbench.serverAdmin.devices.expiresOn': 'läuft ab am {date}',
+  'workbench.serverAdmin.devices.cardLabel': 'Beschriftung',
+  'workbench.serverAdmin.devices.cardId': 'ID',
+  'workbench.serverAdmin.devices.empty':
+    'Noch keine Geräte. Erzeuge einen Token und füge ihn auf einem Gerät ein, oder kopple ein Gerät und lass es den Code eingeben.',
+  'workbench.serverAdmin.devices.noMatch': 'Kein Gerät und keine Sitzung passt.',
+  'workbench.serverAdmin.devices.generateSays':
+    'Der Token wird einmal angezeigt, damit du ihn kopieren und auf dem Gerät einfügen kannst.',
+  'workbench.serverAdmin.devices.revokeSessionBody':
+    'Der Benutzer wird sofort abgemeldet und getrennt. Er meldet sich erneut an, um zurückzukommen.',
 } as const satisfies Catalog;

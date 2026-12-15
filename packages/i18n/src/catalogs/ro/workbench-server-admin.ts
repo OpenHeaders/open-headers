@@ -89,7 +89,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.kindUser': 'Utilizator',
   'workbench.serverAdmin.users.kindService': 'Cont de serviciu',
   'workbench.serverAdmin.users.serviceExplainer':
-    'Un cont de serviciu deține acordări de acces la spații de lucru și tokenuri legate pentru automatizare — nu se poate conecta niciodată și nu ocupă niciun loc. Emiteți-i tokenul în secțiunea de dispozitive de mai jos.',
+    'Un cont de serviciu deține acordări de acces la spații de lucru și tokenuri legate pentru automatizare — nu se poate conecta niciodată și nu ocupă niciun loc. Generați-i tokenul pe pagina Dispozitive asociate.',
   'workbench.serverAdmin.users.serviceNamePlaceholder': 'Nume cont de serviciu (de ex. CI deploy)',
   'workbench.serverAdmin.users.addService': 'Adăugare cont de serviciu',
   'workbench.serverAdmin.users.serviceTag': 'Serviciu',
@@ -270,4 +270,44 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.exportJsonl': 'Export JSONL',
   'workbench.serverAdmin.audit.emptyText': 'Niciun rând de audit nu se potrivește.',
   'workbench.serverAdmin.audit.loadMore': 'Încărcare mai multe',
+
+  // ── Paired devices page ────────────────────────────────────────────
+  'workbench.serverAdmin.devices.description': 'Dispozitivele care se pot conecta și sesiunile de conectare deschise.',
+  'workbench.serverAdmin.devices.searchPlaceholder': 'Căutare după etichetă sau utilizator',
+  'workbench.serverAdmin.devices.countConnected': 'Conectate acum',
+  'workbench.serverAdmin.devices.groupDevices': 'Dispozitive',
+  'workbench.serverAdmin.devices.groupSessions': 'Sesiuni de conectare',
+  'workbench.serverAdmin.devices.countEnded': 'Revocate sau expirate',
+  'workbench.serverAdmin.devices.devicesHint': 'Fiecare se conectează cu un token de acces propriu.',
+  'workbench.serverAdmin.devices.sessionsHint':
+    'O conectare deschide o sesiune; aceasta se încheie singură sau când este revocată.',
+  'workbench.serverAdmin.devices.columnDevice': 'Dispozitiv',
+  'workbench.serverAdmin.devices.columnStatus': 'Stare',
+  'workbench.serverAdmin.devices.columnLastUsed': 'Ultima utilizare',
+  'workbench.serverAdmin.devices.stateConnected': 'Conectat',
+  'workbench.serverAdmin.devices.stateNotConnected': 'Neconectat',
+  'workbench.serverAdmin.devices.stateRevoked': 'Revocat',
+  'workbench.serverAdmin.devices.stateExpired': 'Expirat',
+  'workbench.serverAdmin.devices.neverUsed': 'Nefolosit niciodată',
+  'workbench.serverAdmin.devices.neverSeen': 'Nevăzută niciodată',
+  'workbench.serverAdmin.devices.noUser': 'Niciun utilizator',
+  'workbench.serverAdmin.devices.noLabel': 'Fără etichetă',
+  'workbench.serverAdmin.devices.kind.extension': 'Extensie de browser',
+  'workbench.serverAdmin.devices.kind.desktop': 'Aplicația desktop',
+  'workbench.serverAdmin.devices.kind.web': 'Filă de browser',
+  'workbench.serverAdmin.devices.kind.cli': 'Linie de comandă',
+  'workbench.serverAdmin.devices.kind.daemon': 'Server',
+  'workbench.serverAdmin.devices.kind.agent': 'Agent',
+  'workbench.serverAdmin.devices.runsOn': '{what} pe {os}',
+  'workbench.serverAdmin.devices.signedInOn': 'conectat la {date}',
+  'workbench.serverAdmin.devices.expiresOn': 'expiră la {date}',
+  'workbench.serverAdmin.devices.cardLabel': 'Etichetă',
+  'workbench.serverAdmin.devices.cardId': 'ID',
+  'workbench.serverAdmin.devices.empty':
+    'Niciun dispozitiv încă. Generați un token și lipiți-l într-un dispozitiv sau asociați un dispozitiv și puneți-l să introducă codul.',
+  'workbench.serverAdmin.devices.noMatch': 'Niciun dispozitiv și nicio sesiune nu corespunde.',
+  'workbench.serverAdmin.devices.generateSays':
+    'Tokenul este afișat o singură dată, pentru a-l copia și lipi în dispozitiv.',
+  'workbench.serverAdmin.devices.revokeSessionBody':
+    'Utilizatorul este deconectat imediat. Se conectează din nou pentru a reveni.',
 } as const satisfies Catalog;

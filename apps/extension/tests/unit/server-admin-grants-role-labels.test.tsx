@@ -43,7 +43,9 @@ vi.mock('@openheaders/core/bridge', async (importOriginal) => {
 // The console's sibling sections (tokens, git, audit, release notes)
 // drive their own channels; the grants seam under test needs none of
 // them mounted.
-vi.mock('@openheaders/ui/workbench/settings/components/backend-tokens-section', () => ({ default: () => null }));
+vi.mock('@openheaders/ui/workbench/components/server-admin/ServerAdminDevicesSection', () => ({
+  default: () => null,
+}));
 vi.mock('@openheaders/ui/workbench/settings/components/git/git-workspace-card', () => ({ default: () => null }));
 vi.mock('@openheaders/ui/workbench/components/server-admin/ServerAuditReports', () => ({ default: () => null }));
 vi.mock('@openheaders/ui/workbench/components/server-admin/ServerBuildSection', () => ({ default: () => null }));

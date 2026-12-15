@@ -886,21 +886,25 @@ test('admin console: the server projection feeds the invite, and users and devic
   await openServerAdminSection(operatorPage, 'git');
   await expect(operatorPage.locator('[data-testid=server-admin-git-workspace]')).toContainText(seededName);
 
-  // Device management on the Paired devices domain: mint a token in
-  // the UI — the secret surfaces exactly once — then revoke it and
-  // watch the daemon evict the live peer riding it.
+  // Device management on the Paired devices page: generate a token
+  // from its dialog — the secret surfaces exactly once — then revoke it
+  // and watch the daemon evict the live peer riding it.
   await openServerAdminSection(operatorPage, 'devices');
-  await operatorPage.fill(
-    'input[data-testid=backend-tokens-mint-label], [data-testid=backend-tokens-mint-label] input',
-    'console device',
+  await expect(operatorPage.locator('[data-testid=server-admin-devices]')).toBeVisible();
+  await operatorPage.click('[data-testid=server-admin-devices-generate]');
+  const generateLabel = operatorPage.locator(
+    'input[data-testid=server-admin-generate-label], [data-testid=server-admin-generate-label] input',
   );
-  await operatorPage.click('[data-testid=backend-tokens-mint]');
+  await generateLabel.fill('console device');
+  await operatorPage.click('[data-testid=server-admin-generate-submit]');
   const secretField = operatorPage.locator('[data-testid=backend-tokens-secret]');
   await expect(secretField).toBeVisible();
   const consoleSecret = await secretField.inputValue();
   expect(consoleSecret.length).toBeGreaterThan(0);
   await operatorPage.click('[data-testid=backend-tokens-secret-saved]');
   await expect(secretField).not.toBeVisible();
+  // The dialog that made it closed behind the secret's.
+  await expect(generateLabel).toBeHidden();
 
   // The UI-minted secret admits a real peer over a raw wire.
   const [consoleTokens] = await adminOverWire([{ type: 'oh.daemon.tokens.list' }]);
@@ -935,12 +939,23 @@ test('admin console: the server projection feeds the invite, and users and devic
     deviceSocket.addEventListener('close', () => resolve(), { once: true });
   });
 
-  // Revoke from the console — the row flips to Revoked and the live
-  // socket is evicted (persist-before-evict on the daemon side).
-  await operatorPage.click(`[data-testid=backend-token-revoke-${consoleRow?.id}]`);
+  // The page's next read of the ledger has the peer: its line under
+  // Devices says it is connected, and what its hello said it is.
+  const consoleLine = operatorPage.locator(
+    `[data-testid=server-admin-devices-group-device] [data-testid=server-admin-device-row-${consoleRow?.id}]`,
+  );
+  const consoleState = operatorPage.locator(`[data-testid=server-admin-device-state-${consoleRow?.id}]`);
+  await expect(consoleState).toHaveAttribute('data-state', 'connected', { timeout: 8_000 });
+  await expect(consoleLine).toContainText('console device');
+  await expect(consoleLine).toContainText('Browser tab');
+
+  // Revoke from the page — the line reads Revoked and the live socket
+  // is evicted (persist-before-evict on the daemon side).
+  await operatorPage.click(`[data-testid=server-admin-device-revoke-${consoleRow?.id}]`);
   await operatorPage.click('.ant-popconfirm button:has-text("Revoke")');
   await deviceClosed;
-  await expect(operatorPage.locator(`[data-testid=backend-token-row-${consoleRow?.id}]`)).toContainText('Revoked');
+  await expect(consoleState).toHaveAttribute('data-state', 'revoked');
+  await expect(consoleLine).toContainText('Revoked');
 
   // The Audit domain: the operator's own admin calls above are
   // enforcement rows, and each gated connect (this tab's join included)
