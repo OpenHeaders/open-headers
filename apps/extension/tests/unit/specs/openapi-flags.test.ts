@@ -5,7 +5,8 @@
  * Pins the contract: that a call must carry a parameter or a header is
  * such a word wherever the document writes one — in an operation's
  * list, a path's, a response's headers, a reusable part — and that a
- * part is no longer to be used is one for those two, an operation and a
+ * part is no longer to be used is one for those two, an operation, a
+ * security scheme and a
  * schema, a property and a reusable one alike; no other keyword or
  * place is, a property that goes by the keyword's name among them.
  * Asked for, it is written as the entry's last
@@ -51,6 +52,8 @@ describe('a word an OpenAPI text says by reading true', () => {
     expect(openApiFlagAt([...DELETE, 'deprecated'])).toBe(true);
     expect(openApiFlagAt(['components', 'schemas', 'Note', 'deprecated'])).toBe(true);
     expect(openApiFlagAt([...TITLE, 'deprecated'])).toBe(true);
+    expect(openApiFlagAt(['components', 'securitySchemes', 'oauth2', 'deprecated'])).toBe(true);
+    expect(openApiFlagAt(['components', 'securitySchemes', 'oauth2', 'required'])).toBe(false);
     // A property that goes by the keyword's name is a schema, and no word of the one that holds it.
     expect(openApiFlagAt(['components', 'schemas', 'Note', 'properties', 'deprecated'])).toBe(false);
     expect(openApiFlagAt([...DELETE, 'required'])).toBe(false);

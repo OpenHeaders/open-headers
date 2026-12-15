@@ -39,8 +39,16 @@
  * scheme of the type `oauth2`. A scheme of the type `openIdConnect`
  * takes scopes and declares none in the document; a scheme of any other
  * type, and a name the document defines no scheme by, takes none.
+ *
+ * What a scheme says of itself beside its type is the format's to say
+ * by the version the text declares
+ * (`@openheaders/core/openapi-sign-in`); this asks it of a text. A way
+ * says of each scheme it names that the scheme is no longer to be used,
+ * where the scheme says so.
  */
 
+import { type OpenApiSignInRule, openApiSchemeDeprecated, openApiSignInRule } from '@openheaders/core/openapi-sign-in';
+import { readDeclaredSpecVersion } from '@openheaders/core/spec-version';
 import { openApiComponentKey } from './openapi-part-keys';
 import { openApiHeldAt } from './openapi-places';
 import type { OpenApiReading } from './openapi-reading';
@@ -51,6 +59,11 @@ const SECURITY = 'security';
 const SCHEMES = 'securitySchemes';
 /** The types of scheme a way asks scopes of. */
 const TAKES_SCOPES: ReadonlySet<string> = new Set(['oauth2', 'openIdConnect']);
+
+/** What the security schemes of a text say of themselves: its declared version's way. */
+export function openApiSignInRuleOf(content: string): OpenApiSignInRule {
+  return openApiSignInRule(readDeclaredSpecVersion(content, 'openapi'));
+}
 
 /** The requirements a list writes, in its order. */
 function requirements(security: unknown): Json[] {
@@ -91,10 +104,12 @@ export function openApiSecurityNamed(security: unknown): OpenApiSecurityNamed[][
 export function openApiSecurityWay(reading: OpenApiReading, requirement: Json, at?: readonly string[]): SpecCardWay {
   const schemes = named(requirement).map(({ name, scopes }): SpecCardScheme => {
     const scheme = reading.partOf(openApiComponentKey(SCHEMES, name));
+    const deprecated = scheme !== undefined && openApiSchemeDeprecated(reading.signInRule, reading.read(scheme).value);
     return {
       name,
       ...(scheme !== undefined ? { outlineKey: scheme.outlineKey } : {}),
       ...(defines(reading.root, name) ? {} : { unknown: true }),
+      ...(deprecated ? { deprecated: true } : {}),
       scopes,
     };
   });

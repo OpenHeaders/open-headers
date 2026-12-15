@@ -32,6 +32,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NOTE_SCHEMAS } from '../__fixtures__/asyncapi-note-schemas';
 import { NOTE_TOPICS } from '../__fixtures__/asyncapi-note-topics';
 import { NOTES_HTTP } from '../__fixtures__/openapi-notes';
+import { ORDER_SIGN_IN_31, ORDER_SIGN_IN_32 } from '../__fixtures__/openapi-order-sign-in';
 
 // The code view is the app's Monaco host: here a field that holds what it was given.
 vi.mock('@openheaders/ui/workbench/components/shared/CodeEditor', () => ({
@@ -728,6 +729,44 @@ describe('SpecPreviewPanel', () => {
       expect(ways()).toEqual([{ or: null, schemes: 'oauth2', scopesOf: ['Scopes'], scopes: ['notes:read'] }]);
       expect(screen.queryByTestId('spec-card-ways-from')).toBeNull();
       expect(screen.queryByTestId('spec-card-link')).toBeNull();
+    });
+
+    it('strikes the name of a scheme that is no longer to be used, in a text whose schemes say it, and the scheme’s own title', () => {
+      const struck = () =>
+        screen
+          .getAllByTestId('spec-card-scheme')
+          .map((chip) => [
+            chip.getAttribute('data-scheme'),
+            within(chip).queryByTestId('spec-card-scheme-deprecated')?.textContent ?? null,
+          ]);
+      sayOutline(false, ORDER_SIGN_IN_32);
+      publishSpecLiveCaret('spc00001', ['paths', 'path:/orders', 'operation:/orders:get']);
+      renderPanel(SPEC_TAB);
+      expect(struck()).toEqual([
+        ['legacy', 'legacy'],
+        ['device', null],
+      ]);
+      // It leads to its scheme all the same.
+      const [legacy] = screen.getAllByTestId('spec-card-scheme');
+      fireEvent.click(within(legacy).getByTestId('spec-card-go'));
+      expect(takeSpecEditorCommand('spc00001')).toEqual({ kind: 'reveal', outlineKey: 'securityScheme:legacy' });
+
+      act(() =>
+        publishSpecLiveCaret('spc00001', ['components', 'components:securitySchemes', 'securityScheme:legacy']),
+      );
+      expect(screen.getByTestId('spec-card-title').style.textDecoration).toBe('line-through');
+      act(() =>
+        publishSpecLiveCaret('spc00001', ['components', 'components:securitySchemes', 'securityScheme:device']),
+      );
+      expect(screen.getByTestId('spec-card-title').style.textDecoration).toBe('');
+
+      // A text of an older version has no scheme say it.
+      act(() => sayOutline(false, ORDER_SIGN_IN_31));
+      act(() => publishSpecLiveCaret('spc00001', ['paths', 'path:/orders', 'operation:/orders:get']));
+      expect(struck()).toEqual([
+        ['legacy', null],
+        ['device', null],
+      ]);
     });
 
     it('draws no choice of whose the ways are, and nothing of a sign-in where an operation writes no list and the document asks for none', () => {

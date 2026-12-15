@@ -11,13 +11,29 @@
  * (`info.title`), floating patterns match the path's tail wherever the
  * object appears (`$ref`, parameter fields, response fields). First
  * match wins — the catalog orders specific before generic.
+ *
+ * A field a later version adds is of the formats whose texts say it,
+ * asked of the format's own rule for it by the version
+ * (`@openheaders/core/openapi-*`): no entry names a version itself.
  */
 
 import {
-  OPENAPI_ADDITIONAL_OPERATIONS,
-  type OpenApiOperationRule,
-  openApiOperationRule,
-} from '@openheaders/core/openapi-operations';
+  OPENAPI_EXAMPLE_SENT_KEYWORD,
+  OPENAPI_REUSABLE_CONTENT_SECTION,
+  OPENAPI_WHOLE_QUERY_PLACE,
+  openApiBodyRule,
+} from '@openheaders/core/openapi-bodies';
+import { OPENAPI_ADDITIONAL_OPERATIONS, openApiOperationRule } from '@openheaders/core/openapi-operations';
+import { openApiServerRule } from '@openheaders/core/openapi-servers';
+import {
+  OPENAPI_DEVICE_FLOW,
+  OPENAPI_DEVICE_FLOW_URL,
+  OPENAPI_OAUTH_METADATA,
+  OPENAPI_SCHEME_DEPRECATED,
+  openApiSignInRule,
+} from '@openheaders/core/openapi-sign-in';
+import { openApiTagRule } from '@openheaders/core/openapi-tags';
+import { openApiWordRule } from '@openheaders/core/openapi-words';
 import type { SpecVersion } from '@openheaders/core/spec-version';
 import type { SpecDocSegment } from './spec-doc-path';
 
@@ -49,10 +65,28 @@ const VERSIONS: Readonly<Record<AnnotatedSpecFormat, SpecVersion>> = {
 const FORMATS = Object.keys(VERSIONS) as AnnotatedSpecFormat[];
 const FROM_3_1 = FORMATS.filter((format) => format !== 'openapi-3.0');
 
-/** The formats whose path items write their operations a given way. */
-function formatsWhere(writes: (rule: OpenApiOperationRule) => boolean): AnnotatedSpecFormat[] {
-  return FORMATS.filter((format) => writes(openApiOperationRule(VERSIONS[format])));
+/** The formats whose texts say a thing, by the format's rule for it by the version. */
+function formatsWhere<Rule>(
+  ruleOf: (declared: SpecVersion) => Rule,
+  says: (rule: Rule) => boolean,
+): AnnotatedSpecFormat[] {
+  return FORMATS.filter((format) => says(ruleOf(VERSIONS[format])));
 }
+
+const SERVER_NAMES = formatsWhere(openApiServerRule, (rule) => rule.names);
+const TAGS_NEST = formatsWhere(openApiTagRule, (rule) => rule.nests);
+const EXAMPLE_WAYS = formatsWhere(openApiBodyRule, (rule) => rule.exampleWays);
+const SEQUENCES = formatsWhere(openApiBodyRule, (rule) => rule.sequences);
+const WHOLE_QUERY = formatsWhere(openApiBodyRule, (rule) => rule.wholeQuery);
+const REUSABLE_CONTENT = formatsWhere(openApiBodyRule, (rule) => rule.reusableContent);
+const DEVICE_FLOW = formatsWhere(openApiSignInRule, (rule) => rule.deviceFlow);
+const SERVER_METADATA = formatsWhere(openApiSignInRule, (rule) => rule.serverMetadata);
+const SCHEMES_DEPRECATE = formatsWhere(openApiSignInRule, (rule) => rule.deprecates);
+const OWN_ADDRESS = formatsWhere(openApiWordRule, (rule) => rule.ownAddress);
+const RESPONSE_SUMMARY = formatsWhere(openApiWordRule, (rule) => rule.responseSummary);
+const POSITIONAL_ENCODING = formatsWhere(openApiWordRule, (rule) => rule.positionalEncoding);
+const DEFAULT_MAPPING = formatsWhere(openApiWordRule, (rule) => rule.defaultMapping);
+const XML_NODE_TYPE = formatsWhere(openApiWordRule, (rule) => rule.xmlNodeType);
 
 interface SpecAnnotation {
   /** Path segments; `'*'` matches any single key or index. */
@@ -80,12 +114,12 @@ const OPERATION_FIELDS: readonly (readonly [keyword: string, text: string])[] = 
  * `additionalOperations`.
  */
 function operationEntries(): SpecAnnotation[] {
-  const additional = formatsWhere((rule) => rule.additional);
+  const additional = formatsWhere(openApiOperationRule, (rule) => rule.additional);
   const other = ['paths', '*', OPENAPI_ADDITIONAL_OPERATIONS];
   return [
     ...openApiOperationRule(null).verbs.map((verb) => ({
       pattern: ['paths', '*', verb],
-      formats: formatsWhere((rule) => rule.verbs.includes(verb)),
+      formats: formatsWhere(openApiOperationRule, (rule) => rule.verbs.includes(verb)),
       text: `A definition of a ${verb.toUpperCase()} operation on this path.`,
     })),
     {
@@ -106,6 +140,11 @@ function operationEntries(): SpecAnnotation[] {
 /** Root-anchored entries — document positions. */
 const ANCHORED: SpecAnnotation[] = [
   { pattern: ['openapi'], text: 'The version number of the OpenAPI Specification that this document uses.' },
+  {
+    pattern: ['$self'],
+    formats: OWN_ADDRESS,
+    text: 'The self-assigned URI of this document, which also serves as its base URI. MUST be in the form of a URI reference.',
+  },
   { pattern: ['info'], text: 'Metadata about the API, available for tooling and display.' },
   { pattern: ['info', 'title'], text: 'The title of the API.' },
   { pattern: ['info', 'summary'], formats: FROM_3_1, text: 'A short summary of the API.' },
@@ -135,6 +174,11 @@ const ANCHORED: SpecAnnotation[] = [
   { pattern: ['servers'], text: 'An array of Server Objects providing connectivity information to a target server.' },
   { pattern: ['servers', '*', 'url'], text: 'A URL to the target host. Supports server variables.' },
   { pattern: ['servers', '*', 'description'], text: 'An optional string describing the host designated by the URL.' },
+  {
+    pattern: ['servers', '*', 'name'],
+    formats: SERVER_NAMES,
+    text: 'An optional unique string to refer to the host designated by the URL.',
+  },
   { pattern: ['servers', '*', 'variables'], text: 'A map of variables for substitution in the server URL template.' },
   { pattern: ['paths'], text: 'The available paths and operations for the API.' },
   { pattern: ['paths', '*'], text: 'A relative path to an individual endpoint, appended to the server URL.' },
@@ -164,12 +208,42 @@ const ANCHORED: SpecAnnotation[] = [
     text: 'An object to hold reusable Path Item Objects.',
   },
   {
+    pattern: ['components', OPENAPI_REUSABLE_CONTENT_SECTION],
+    formats: REUSABLE_CONTENT,
+    text: 'An object to hold reusable Media Type Objects.',
+  },
+  {
+    pattern: ['components', OPENAPI_REUSABLE_CONTENT_SECTION, '*', 'schema'],
+    formats: REUSABLE_CONTENT,
+    text: 'The schema defining the content of the request, response, or parameter.',
+  },
+  {
+    pattern: ['components', OPENAPI_REUSABLE_CONTENT_SECTION, '*', 'itemSchema'],
+    formats: REUSABLE_CONTENT,
+    text: 'A schema describing each item within a sequential media type.',
+  },
+  {
     pattern: ['security'],
     text: 'A declaration of which security mechanisms can be used across the API. Individual operations can override it.',
   },
   { pattern: ['tags'], text: 'A list of tags used by the document with additional metadata.' },
   { pattern: ['tags', '*', 'name'], text: 'The name of the tag.' },
   { pattern: ['tags', '*', 'description'], text: 'A description for the tag. CommonMark syntax MAY be used.' },
+  {
+    pattern: ['tags', '*', 'summary'],
+    formats: TAGS_NEST,
+    text: 'A short summary of the tag, used for display purposes.',
+  },
+  {
+    pattern: ['tags', '*', 'parent'],
+    formats: TAGS_NEST,
+    text: 'The name of a tag that this tag is nested under. The named tag MUST exist in the API description.',
+  },
+  {
+    pattern: ['tags', '*', 'kind'],
+    formats: TAGS_NEST,
+    text: 'A machine-readable string to categorize what sort of tag it is. Common uses are "nav", "badge" and "audience".',
+  },
   { pattern: ['externalDocs'], text: 'Additional external documentation.' },
 ];
 
@@ -181,6 +255,12 @@ const FLOATING: SpecAnnotation[] = [
     pattern: ['parameters', '*', 'name'],
     floating: true,
     text: 'The name of the parameter. Parameter names are case sensitive.',
+  },
+  {
+    pattern: ['parameters', '*', 'in'],
+    floating: true,
+    formats: WHOLE_QUERY,
+    text: `The location of the parameter. Possible values are "query", "${OPENAPI_WHOLE_QUERY_PLACE}", "header", "path" or "cookie".`,
   },
   {
     pattern: ['parameters', '*', 'in'],
@@ -243,6 +323,36 @@ const FLOATING: SpecAnnotation[] = [
     text: 'A URL to discover OpenID Connect configuration values. MUST be in the form of a URL.',
   },
   {
+    pattern: ['securitySchemes', '*', OPENAPI_OAUTH_METADATA],
+    floating: true,
+    formats: SERVER_METADATA,
+    text: 'URL to the OAuth2 authorization server metadata (RFC 8414). TLS is required.',
+  },
+  {
+    pattern: ['securitySchemes', '*', OPENAPI_SCHEME_DEPRECATED],
+    floating: true,
+    formats: SCHEMES_DEPRECATE,
+    text: 'Declares this security scheme to be deprecated. Consumers SHOULD refrain from usage of the declared scheme.',
+  },
+  {
+    pattern: ['securitySchemes', '*', 'flows', OPENAPI_DEVICE_FLOW],
+    floating: true,
+    formats: DEVICE_FLOW,
+    text: 'Configuration for the OAuth Device Authorization flow.',
+  },
+  {
+    pattern: ['securitySchemes', '*', 'flows', OPENAPI_DEVICE_FLOW, OPENAPI_DEVICE_FLOW_URL],
+    floating: true,
+    formats: DEVICE_FLOW,
+    text: 'The device authorization URL to be used for this flow. This MUST be in the form of a URL.',
+  },
+  {
+    pattern: ['responses', '*', 'summary'],
+    floating: true,
+    formats: RESPONSE_SUMMARY,
+    text: 'A short summary of the meaning of the response.',
+  },
+  {
     pattern: ['responses', '*', 'description'],
     floating: true,
     text: 'A description of the response. CommonMark syntax MAY be used.',
@@ -279,6 +389,48 @@ const FLOATING: SpecAnnotation[] = [
     text: 'An example of the media type in the media type format.',
   },
   { pattern: ['content', '*', 'examples'], floating: true, text: 'Examples of the media type, keyed by name.' },
+  {
+    pattern: ['content', '*', 'itemSchema'],
+    floating: true,
+    formats: SEQUENCES,
+    text: 'A schema describing each item within a sequential media type.',
+  },
+  {
+    pattern: ['content', '*', 'prefixEncoding'],
+    floating: true,
+    formats: POSITIONAL_ENCODING,
+    text: 'An array of positional encoding information. Applies only when the media type is multipart.',
+  },
+  {
+    pattern: ['content', '*', 'itemEncoding'],
+    floating: true,
+    formats: POSITIONAL_ENCODING,
+    text: 'A single Encoding Object that provides encoding information for multiple array items. Applies only when the media type is multipart.',
+  },
+  {
+    pattern: ['examples', '*', 'dataValue'],
+    floating: true,
+    formats: EXAMPLE_WAYS,
+    text: 'An example of the data structure that MUST be valid according to the relevant Schema Object.',
+  },
+  {
+    pattern: ['examples', '*', OPENAPI_EXAMPLE_SENT_KEYWORD],
+    floating: true,
+    formats: EXAMPLE_WAYS,
+    text: 'An example of the serialized form of the value, including encoding and escaping.',
+  },
+  {
+    pattern: ['discriminator', 'defaultMapping'],
+    floating: true,
+    formats: DEFAULT_MAPPING,
+    text: 'The schema name or URI reference to a schema that is expected to validate the structure of the model when the discriminating property is not present.',
+  },
+  {
+    pattern: ['xml', 'nodeType'],
+    floating: true,
+    formats: XML_NODE_TYPE,
+    text: 'One of element, attribute, text, cdata, or none, as explained under XML Node Types.',
+  },
   { pattern: ['responses'], floating: true, text: 'The possible responses returned from executing this operation.' },
   { pattern: ['requestBody'], floating: true, text: 'The request body applicable for this operation.' },
   { pattern: ['$ref'], floating: true, text: 'The reference string.' },

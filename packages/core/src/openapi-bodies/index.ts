@@ -24,7 +24,7 @@ export {
   type OpenApiExampleSaid,
   openApiExampleFaults,
   openApiExampleSaid,
-  openApiExampleSaysValue,
+  openApiExampleTakes,
   openApiExampleValue,
 } from './example-value';
 export { OPENAPI_REUSABLE_CONTENT_SECTION, openApiContentReference } from './reusable-content';

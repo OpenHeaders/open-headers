@@ -1069,6 +1069,149 @@ describe('security schemes → auth', () => {
     expect(mtls.report.drops.some((d) => d.tracking === 'PERMANENT: mTLS is a request setting')).toBe(true);
   });
 
+  describe('what a 3.2 text has a scheme say more', () => {
+    const DEVICE = {
+      type: 'oauth2',
+      flows: {
+        deviceAuthorization: {
+          deviceAuthorizationUrl: 'https://auth.openheaders.io/device',
+          tokenUrl: 'https://auth.openheaders.io/token',
+          scopes: { 'read:notes': 'Read notes' },
+        },
+      },
+    };
+    const BASIC = { type: 'http', scheme: 'basic' };
+    const BEARER = { type: 'http', scheme: 'bearer' };
+
+    it('maps the device flow onto the device-code arm with its own endpoint', () => {
+      const result = parseOpenApi(securedDoc(DEVICE, { openapi: '3.2.0' }));
+      expect(result.collectionAuth).toMatchObject({
+        type: 'oauth2',
+        flow: 'device-code',
+        deviceAuthorizationEndpoint: 'https://auth.openheaders.io/device',
+        tokenEndpoint: 'https://auth.openheaders.io/token',
+        clientId: '{{clientId}}',
+        scopes: ['read:notes'],
+      });
+      expect(result.report.drops).toEqual([]);
+    });
+
+    it('leaves the device flow unread in a text of an older version', () => {
+      const result = parseOpenApi(securedDoc(DEVICE, { openapi: '3.1.0' }));
+      expect(result.collectionAuth).toEqual({ type: 'none' });
+      expect(result.report.drops.some((d) => d.reason.includes('no mappable flow'))).toBe(true);
+    });
+
+    it('drops a device flow that says no device authorization URL', () => {
+      const result = parseOpenApi(
+        securedDoc(
+          { type: 'oauth2', flows: { deviceAuthorization: { tokenUrl: 'https://auth.openheaders.io/token' } } },
+          { openapi: '3.2.0' },
+        ),
+      );
+      expect(result.collectionAuth).toEqual({ type: 'none' });
+      expect(result.report.drops.some((d) => d.reason.includes('device authorization URL is missing'))).toBe(true);
+    });
+
+    it('imports the device flow only where a scheme offers none of the others', () => {
+      const result = parseOpenApi(
+        securedDoc(
+          {
+            type: 'oauth2',
+            flows: {
+              ...DEVICE.flows,
+              password: { tokenUrl: 'https://auth.openheaders.io/token', scopes: {} },
+            },
+          },
+          { openapi: '3.2.0' },
+        ),
+      );
+      expect(result.collectionAuth).toMatchObject({ type: 'oauth2', flow: 'password-credentials' });
+      expect(result.report.transforms.find((t) => t.to === 'password')?.reason).toContain('deviceAuthorization');
+    });
+
+    it('lands the address of the authorization server metadata as the issuer', () => {
+      const result = parseOpenApi(
+        securedDoc(
+          { ...DEVICE, oauth2MetadataUrl: 'https://auth.openheaders.io/.well-known/oauth-authorization-server/oh' },
+          { openapi: '3.2.0' },
+        ),
+      );
+      expect(result.collectionAuth).toMatchObject({ flow: 'device-code', issuer: 'https://auth.openheaders.io/oh' });
+      expect(
+        result.report.transforms.some(
+          (t) =>
+            t.path === 'components.securitySchemes.main.oauth2MetadataUrl' &&
+            t.to === 'issuer https://auth.openheaders.io/oh',
+        ),
+      ).toBe(true);
+    });
+
+    it('says a metadata address no issuer can be told from, and imports the flow all the same', () => {
+      const result = parseOpenApi(
+        securedDoc({ ...DEVICE, oauth2MetadataUrl: 'https://auth.openheaders.io/metadata.json' }, { openapi: '3.2.0' }),
+      );
+      expect(result.collectionAuth).toMatchObject({ type: 'oauth2', flow: 'device-code' });
+      expect(result.collectionAuth).not.toHaveProperty('issuer');
+      expect(result.report.drops.map((d) => d.path)).toEqual(['components.securitySchemes.main.oauth2MetadataUrl']);
+    });
+
+    it('reads no metadata address in a text of an older version', () => {
+      const result = parseOpenApi(
+        securedDoc(
+          {
+            type: 'oauth2',
+            oauth2MetadataUrl: 'https://auth.openheaders.io/.well-known/oauth-authorization-server',
+            flows: { clientCredentials: { tokenUrl: 'https://auth.openheaders.io/token', scopes: {} } },
+          },
+          { openapi: '3.1.0' },
+        ),
+      );
+      expect(result.collectionAuth).not.toHaveProperty('issuer');
+      expect(result.report.transforms.some((t) => t.path.endsWith('oauth2MetadataUrl'))).toBe(false);
+    });
+
+    it('passes over a requirement that names a deprecated scheme where the list offers one that names none', () => {
+      const result = parseOpenApi(
+        doc({
+          openapi: '3.2.0',
+          components: { securitySchemes: { old: { ...BASIC, deprecated: true }, current: BEARER } },
+          security: [{ old: [] }, { current: [] }],
+        }),
+      );
+      expect(result.collectionAuth).toEqual({ type: 'bearer', token: '' });
+      const said = result.report.transforms.find((t) => t.path === 'security');
+      expect(said?.to).toBe('requirement current');
+      expect(said?.reason).toContain('deprecated scheme (old)');
+      expect(said?.reason).toContain('alternatives: old');
+    });
+
+    it('imports a deprecated scheme where the list offers no other way, and says so', () => {
+      const result = parseOpenApi(
+        doc({
+          openapi: '3.2.0',
+          components: { securitySchemes: { old: { ...BASIC, deprecated: true }, mtls: { type: 'mutualTLS' } } },
+          security: [{ old: [] }, { mtls: [] }, {}],
+        }),
+      );
+      expect(result.collectionAuth).toEqual({ type: 'basic', username: '', password: '' });
+      expect(result.report.transforms.some((t) => t.from === 'deprecated scheme old')).toBe(true);
+      expect(result.report.transforms.some((t) => t.to === 'first requirement')).toBe(true);
+    });
+
+    it('reads no scheme as deprecated in a text of an older version', () => {
+      const result = parseOpenApi(
+        doc({
+          openapi: '3.1.0',
+          components: { securitySchemes: { old: { ...BASIC, deprecated: true }, current: BEARER } },
+          security: [{ old: [] }, { current: [] }],
+        }),
+      );
+      expect(result.collectionAuth).toEqual({ type: 'basic', username: '', password: '' });
+      expect(result.report.transforms.some((t) => t.from.startsWith('deprecated scheme'))).toBe(false);
+    });
+  });
+
   it('requests without their own security import as inherit; overrides map; [] opts out', () => {
     const result = parseOpenApi(
       securedDoc(

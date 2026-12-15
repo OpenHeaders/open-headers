@@ -92,14 +92,25 @@ export function openApiExampleValue(rule: OpenApiBodyRule, example: unknown, tex
   return text ? sent : undefined;
 }
 
+/** The keywords an example says its value under, by its document's rule, in the order the format lists them. */
+function valueKeywords(rule: OpenApiBodyRule): readonly string[] {
+  return rule.exampleWays ? ['dataValue', OPENAPI_EXAMPLE_SENT_KEYWORD, 'value'] : ['value'];
+}
+
 /**
- * Whether an example says its value, by the keywords it writes
- * (`says`) and its document's rule: one that does takes no `value`
- * beside it.
+ * Whether an example takes a keyword it says its value under, by the
+ * keywords it writes (`says`) and its document's rule: one its text's
+ * examples say, that it does not write, and that the format has it say
+ * apart from none it writes.
  */
-export function openApiExampleSaysValue(rule: OpenApiBodyRule, says: (keyword: string) => boolean): boolean {
-  if (says('value')) return true;
-  return rule.exampleWays && (says('dataValue') || says(OPENAPI_EXAMPLE_SENT_KEYWORD));
+export function openApiExampleTakes(
+  rule: OpenApiBodyRule,
+  keyword: string,
+  says: (keyword: string) => boolean,
+): boolean {
+  if (!valueKeywords(rule).includes(keyword) || says(keyword)) return false;
+  if (!rule.exampleWays) return true;
+  return !APART.some(([one, other]) => (one === keyword && says(other)) || (other === keyword && says(one)));
 }
 
 /** What an example says together that the format has it say apart, by its document's rule. */

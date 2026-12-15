@@ -12,7 +12,8 @@
  * and each item's of a body that is a sequence — and inside a schema
  * wherever the dialect writes one; an example stands by its name under
  * a content type, a parameter and a header, and a link under a
- * response. A reusable part of each kind stands under its section. A
+ * response. A reusable part of each kind stands under its section, a
+ * security scheme among them, which holds none of these. A
  * keyword or a value of an object is no object, what an example says is
  * data, and a place reached another way holds none. A map says what
  * every entry of it is, whatever name the entry goes by, and a place
@@ -116,6 +117,7 @@ describe('what stands at a place of an OpenAPI document', () => {
     expect(held('components examples notePage')).toBe('example');
     expect(held('paths /notes post responses 201 links readCreatedNote')).toBe('link');
     expect(held('components links readNote')).toBe('link');
+    expect(held('components securitySchemes bearerAuth')).toBe('securityScheme');
     // What an example says is data, and the one example a content type writes itself has no name.
     expect(held('components examples notePage value schema')).toBeNull();
     expect(held('paths /notes get responses 200 content application/json example')).toBeNull();
@@ -129,7 +131,9 @@ describe('what stands at a place of an OpenAPI document', () => {
     expect(held('components schemas Note properties')).toBeNull();
     expect(held('components schemas Note required')).toBeNull();
     expect(held('components schemas')).toBeNull();
-    expect(held('components securitySchemes bearerAuth')).toBeNull();
+    expect(held('components securitySchemes')).toBeNull();
+    expect(held('components securitySchemes oauth2 flows')).toBeNull();
+    expect(held('components securitySchemes oauth2 flows authorizationCode')).toBeNull();
     expect(held('paths /notes get x-meta schema')).toBeNull();
     expect(held('paths')).toBeNull();
     expect(held('info')).toBeNull();

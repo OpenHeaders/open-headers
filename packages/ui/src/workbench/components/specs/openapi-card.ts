@@ -11,7 +11,9 @@
  * the rest: a server its variables and, where it goes by a name
  * (`openapi-servers`), its URL as its address, a tag the tag it stands under, the
  * tags it holds (`openapi-tags`) and the operations that name it,
- * a schema its JSON and its fields, a security scheme its flows, a security
+ * a schema its JSON and its fields, a security scheme its flows and, where
+ * its text's schemes say it (`openapi-security`), that it is no longer to
+ * be used, a security
  * requirement the one way to sign in it is (`openapi-security`).
  *
  * The readings every format shares are `spec-reading-card`'s and
@@ -22,8 +24,16 @@
  * reusable part it stands for.
  */
 
-import { authorizationSection, type OpenApiPartCard, openApiCardReader, usedBySection } from './openapi-card-readings';
+import { openApiSchemeDeprecated } from '@openheaders/core/openapi-sign-in';
+import {
+  authorizationSection,
+  deprecatedSaidAt,
+  type OpenApiPartCard,
+  openApiCardReader,
+  usedBySection,
+} from './openapi-card-readings';
 import { exampleCard, linkCard, mediaTypeCard, requestBodyCard, responseCard } from './openapi-content-card';
+import { OPENAPI_DEPRECATED } from './openapi-flags';
 import { openApiOperationLink, openApiOperationsTagged } from './openapi-links';
 import { callbackCard, operationCard, pathItemCard } from './openapi-operation-card';
 import { parameterCard } from './openapi-parameter-card';
@@ -76,6 +86,7 @@ const TAG_PARENT = 'parent';
 const TAG_READ: ReadonlySet<string> = new Set(['name', 'description']);
 const TAG_NESTED_READ: ReadonlySet<string> = new Set([...TAG_READ, TAG_PARENT]);
 const SCHEME_READ: ReadonlySet<string> = new Set(['type', 'description', 'flows']);
+const SCHEME_DEPRECATING_READ: ReadonlySet<string> = new Set([...SCHEME_READ, OPENAPI_DEPRECATED]);
 const FLOW_READ: ReadonlySet<string> = new Set(['scopes']);
 
 const serverCard: OpenApiPartCard = ({ reading, dialect }, base, part, read) => {
@@ -179,13 +190,19 @@ function flowSection(reading: OpenApiReading, flow: OpenApiFollowed, name: strin
   return fieldsSection({ kind: 'text', text: name }, [...unread(reading, flow, FLOW_READ).fields, ...granted]);
 }
 
-const securitySchemeCard: OpenApiPartCard = ({ reading }, base, _part, read) => {
+const securitySchemeCard: OpenApiPartCard = (reader, base, _part, read) => {
+  const { reading } = reader;
   const chip = text(own(read.value, 'type'));
-  const { fields, lines } = unread(reading, read, SCHEME_READ);
+  // A text whose schemes do not say they are no longer to be used reads the keyword as it reads any it has no reading of.
+  const { deprecates } = reading.signInRule;
+  const { fields, lines } = unread(reading, read, deprecates ? SCHEME_DEPRECATING_READ : SCHEME_READ);
   const flows = own(read.value, 'flows');
   return {
     ...base,
     ...(chip !== undefined ? { chip } : {}),
+    ...(deprecates
+      ? { deprecated: openApiSchemeDeprecated(reading.signInRule, read.value), ...deprecatedSaidAt(reader, read) }
+      : {}),
     ...lineFields(reading, read, ['type']),
     ...describedAt(reading, read),
     sections: [

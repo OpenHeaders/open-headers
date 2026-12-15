@@ -12,7 +12,7 @@ import {
   openApiBodyRule,
   openApiExampleFaults,
   openApiExampleSaid,
-  openApiExampleSaysValue,
+  openApiExampleTakes,
   openApiExampleValue,
 } from '../../src/openapi-bodies';
 import type { SpecVersion } from '../../src/spec-version';
@@ -101,22 +101,46 @@ describe('the one value an example of a 3.2 text gives', () => {
   });
 });
 
-describe('whether an example says its value, by the keywords it writes', () => {
+describe('whether an example takes a keyword it says its value under, by the keywords it writes', () => {
   const says =
     (...written: string[]) =>
     (keyword: string) =>
       written.includes(keyword);
 
-  it('is so in a 3.2 text under any of the three', () => {
-    expect(openApiExampleSaysValue(rule32, says('summary', 'value'))).toBe(true);
-    expect(openApiExampleSaysValue(rule32, says('dataValue'))).toBe(true);
-    expect(openApiExampleSaysValue(rule32, says('serializedValue'))).toBe(true);
-    expect(openApiExampleSaysValue(rule32, says('summary', 'externalValue'))).toBe(false);
+  it('is `value` in a 3.2 text where it writes none of the three', () => {
+    expect(openApiExampleTakes(rule32, 'value', says('summary'))).toBe(true);
+    expect(openApiExampleTakes(rule32, 'value', says('summary', 'externalValue'))).toBe(true);
+    expect(openApiExampleTakes(rule32, 'value', says('summary', 'value'))).toBe(false);
+    expect(openApiExampleTakes(rule32, 'value', says('dataValue'))).toBe(false);
+    expect(openApiExampleTakes(rule32, 'value', says('serializedValue'))).toBe(false);
   });
 
-  it('is so before 3.2 under `value` alone', () => {
-    expect(openApiExampleSaysValue(rule31, says('value'))).toBe(true);
-    expect(openApiExampleSaysValue(rule31, says('dataValue', 'serializedValue'))).toBe(false);
+  it('is its data and what a call carries in a 3.2 text, each beside the other and neither beside `value`', () => {
+    expect(openApiExampleTakes(rule32, 'dataValue', says('summary'))).toBe(true);
+    expect(openApiExampleTakes(rule32, 'dataValue', says('serializedValue'))).toBe(true);
+    expect(openApiExampleTakes(rule32, 'dataValue', says('dataValue'))).toBe(false);
+    expect(openApiExampleTakes(rule32, 'dataValue', says('value'))).toBe(false);
+    expect(openApiExampleTakes(rule32, 'serializedValue', says('dataValue'))).toBe(true);
+    expect(openApiExampleTakes(rule32, 'serializedValue', says('value'))).toBe(false);
+    expect(openApiExampleTakes(rule32, 'serializedValue', says('serializedValue'))).toBe(false);
+  });
+
+  it('is not what a call carries beside an address the value is kept at', () => {
+    expect(openApiExampleTakes(rule32, 'serializedValue', says('externalValue'))).toBe(false);
+    expect(openApiExampleTakes(rule32, 'dataValue', says('externalValue'))).toBe(true);
+  });
+
+  it('is `value` alone before 3.2, whatever else it writes', () => {
+    expect(openApiExampleTakes(rule31, 'value', says('summary'))).toBe(true);
+    expect(openApiExampleTakes(rule31, 'value', says('dataValue', 'serializedValue'))).toBe(true);
+    expect(openApiExampleTakes(rule31, 'value', says('value'))).toBe(false);
+    expect(openApiExampleTakes(rule31, 'dataValue', says('summary'))).toBe(false);
+    expect(openApiExampleTakes(rule31, 'serializedValue', says('summary'))).toBe(false);
+  });
+
+  it('is no keyword an example says no value under', () => {
+    expect(openApiExampleTakes(rule32, 'summary', says())).toBe(false);
+    expect(openApiExampleTakes(rule32, 'externalValue', says())).toBe(false);
   });
 });
 

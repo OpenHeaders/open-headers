@@ -5,9 +5,11 @@
  *
  * A parameter and a header say so that a call must carry them
  * (`required`), wherever the document writes one (`openapi-places`);
- * they, an operation and a schema say so that they are no longer to be
- * used (`deprecated`). That a parameter carried in the path must say
- * the first is the card's to know, which draws no tick there
+ * they, an operation, a schema and a security scheme say so that they
+ * are no longer to be used (`deprecated`) — a scheme in a text whose
+ * schemes say it, which is its card's to ask
+ * (`@openheaders/core/openapi-sign-in`). That a parameter carried in the
+ * path must say the first is the card's to know, which draws no tick there
  * (`openapi-parameter-card`); how the keyword's line is written and
  * taken out is the text's syntax's (`yaml-entry-lines`).
  */
@@ -26,6 +28,7 @@ const FLAGS: Partial<Record<OpenApiHeld, readonly string[]>> = {
   parameter: [OPENAPI_REQUIRED, OPENAPI_DEPRECATED],
   header: [OPENAPI_REQUIRED, OPENAPI_DEPRECATED],
   schema: [OPENAPI_DEPRECATED],
+  securityScheme: [OPENAPI_DEPRECATED],
 };
 
 /** Whether a place is a flag's: a keyword of an object that says one under it. */

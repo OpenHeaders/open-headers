@@ -288,6 +288,14 @@
       "import": "./src/openapi-bodies/index.ts",
       "default": "./dist/openapi-bodies/index.js"
     },
+    "./openapi-sign-in": {
+      "import": "./src/openapi-sign-in/index.ts",
+      "default": "./dist/openapi-sign-in/index.js"
+    },
+    "./openapi-words": {
+      "import": "./src/openapi-words/index.ts",
+      "default": "./dist/openapi-words/index.js"
+    },
     "./cli-config": {
       "import": "./src/cli-config/index.ts",
       "default": "./dist/cli-config/index.js"

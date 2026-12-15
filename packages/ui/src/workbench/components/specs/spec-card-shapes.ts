@@ -253,6 +253,8 @@ export interface SpecCardScheme {
   outlineKey?: string;
   /** The document defines no scheme by the name: it reads as written. */
   unknown?: true;
+  /** The scheme says it is no longer to be used. */
+  deprecated?: true;
   /** The scopes asked of it, as the document wrote them. */
   scopes: string[];
 }

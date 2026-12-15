@@ -16,7 +16,8 @@
  * says its body by — the whole body's, and each item's of a body that
  * is a sequence (`@openheaders/core/openapi-bodies`). A reusable part
  * of each kind stands under its section of `components`, a content
- * type kept as one among them.
+ * type kept as one among them; a security scheme stands there alone,
+ * and holds none of these.
  * Inside a schema, a schema stands where the dialect writes one
  * (`schema-places`). A place reached any other way holds none of these
  * — what an example says is data, whatever its keys say.
@@ -50,7 +51,8 @@ export type OpenApiHeld =
   | 'callback'
   | 'schema'
   | 'example'
-  | 'link';
+  | 'link'
+  | 'securityScheme';
 
 /** A step of the way: how many names it takes, and what stands at its end. */
 interface Step {
@@ -69,6 +71,7 @@ const REUSABLE: Readonly<Record<string, OpenApiHeld>> = {
   pathItems: 'pathItem',
   examples: 'example',
   links: 'link',
+  securitySchemes: 'securityScheme',
   [OPENAPI_REUSABLE_CONTENT_SECTION]: 'mediaType',
 };
 
@@ -124,6 +127,7 @@ function next(held: OpenApiHeld, names: readonly string[]): Step | null {
     case 'schema':
     case 'example':
     case 'link':
+    case 'securityScheme':
       return null;
   }
 }

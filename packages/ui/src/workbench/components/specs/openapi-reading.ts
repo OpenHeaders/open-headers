@@ -30,6 +30,7 @@
 import type { OpenApiBodyRule } from '@openheaders/core/openapi-bodies';
 import type { OpenApiOperationRule } from '@openheaders/core/openapi-operations';
 import type { OpenApiServerRule } from '@openheaders/core/openapi-servers';
+import type { OpenApiSignInRule } from '@openheaders/core/openapi-sign-in';
 import type { OpenApiTagRule } from '@openheaders/core/openapi-tags';
 import type { Document } from 'yaml';
 import { openApiBodyRuleOf } from './openapi-bodies';
@@ -46,6 +47,7 @@ import {
   openApiWebhookKey,
   openApiWebhookOperationKey,
 } from './openapi-part-keys';
+import { openApiSignInRuleOf } from './openapi-security';
 import { openApiServerRuleOf, openApiServersOf } from './openapi-servers';
 import { openApiTagRuleOf } from './openapi-tags';
 import { isRecord, type Json, list, own, valueAt } from './spec-doc-values';
@@ -89,6 +91,8 @@ export interface OpenApiReading extends SpecReading<OpenApiPart> {
   serverRule: OpenApiServerRule;
   /** What the text's bodies say beside their schema: its declared version's way (`openapi-bodies`). */
   bodyRule: OpenApiBodyRule;
+  /** What the text's security schemes say of themselves: its declared version's way (`openapi-security`). */
+  signInRule: OpenApiSignInRule;
   servers: readonly OpenApiPart[];
   /** The tags, in the order the document's list writes them. */
   tags: readonly OpenApiPart[];
@@ -115,6 +119,7 @@ class Reading extends SpecDocumentReading<OpenApiPart> implements OpenApiReading
   readonly tagRule: OpenApiTagRule;
   readonly serverRule: OpenApiServerRule;
   readonly bodyRule: OpenApiBodyRule;
+  readonly signInRule: OpenApiSignInRule;
   readonly servers: OpenApiPart[] = [];
   readonly tags: OpenApiPart[] = [];
   readonly paths: OpenApiPart[] = [];
@@ -129,6 +134,7 @@ class Reading extends SpecDocumentReading<OpenApiPart> implements OpenApiReading
     this.tagRule = openApiTagRuleOf(content);
     this.serverRule = openApiServerRuleOf(content);
     this.bodyRule = openApiBodyRuleOf(content);
+    this.signInRule = openApiSignInRuleOf(content);
     const named = openApiServersOf(this).names;
     list(root.servers).forEach((server, index) => {
       const name = named.get(index) ?? saidName(own(server, 'url')) ?? `servers[${index}]`;

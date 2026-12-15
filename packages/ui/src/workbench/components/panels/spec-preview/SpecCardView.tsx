@@ -300,7 +300,8 @@ const LinkRow: React.FC<{ link: SpecCardLink; onReveal: Reveal }> = ({ link, onR
 
 /**
  * A scheme a way needs, as a chip: the link to its own part, or its
- * name as written where the document defines none by it. `at` is where
+ * name as written where the document defines none by it; struck where
+ * the scheme says it is no longer to be used. `at` is where
  * its way is written, where a host draws the chip of a way a scheme is
  * taken out of.
  */
@@ -315,7 +316,13 @@ const SchemeChip: React.FC<{
   const reads =
     scheme.outlineKey !== undefined ? (
       <PartLink outlineKey={scheme.outlineKey} onReveal={onReveal}>
-        {scheme.name}
+        {scheme.deprecated === true ? (
+          <span style={STRUCK} data-testid="spec-card-scheme-deprecated">
+            {scheme.name}
+          </span>
+        ) : (
+          scheme.name
+        )}
       </PartLink>
     ) : (
       <span style={unknown ? { fontFamily: MONO, color: token.colorWarningText } : undefined}>{scheme.name}</span>

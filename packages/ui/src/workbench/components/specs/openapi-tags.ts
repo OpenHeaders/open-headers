@@ -87,22 +87,34 @@ export function openApiTagsStanding(reading: OpenApiReading): OpenApiTagStanding
 }
 
 /**
- * The tags the parent written at a place can name, the one it names
- * marked: every tag the document lists but the tag itself and the tags
- * it holds, which would lead back to it. Null for a place that is no
- * tag's parent, and in a text whose tags say none.
+ * The tags the tag listed at an index can stand under, each by its
+ * name, in the order the document lists them: every tag but the tag
+ * itself and the tags it holds, which would lead back to it. Null for an
+ * index no tag is listed at.
  */
-export function openApiTagParentsAt(reading: OpenApiReading, at: readonly string[]): readonly SpecValuePart[] | null {
-  if (at.length !== 3 || at[0] !== TAGS || at[2] !== PARENT || !reading.tagRule.nests) return null;
-  const tags = openApiTagsOf(reading);
-  const tag = tags.places.find((place) => String(place.at) === at[1]);
+export function openApiTagParentsOf(tags: OpenApiTags, at: number): string[] | null {
+  const tag = tags.places.find((place) => place.at === at);
   if (tag === undefined) return null;
-  const said = text(own(list(reading.root[TAGS])[tag.at], PARENT));
   const under = new Set([tag.name, ...openApiTagsUnder(tags, tag.name)]);
   return [...tags.places]
     .sort((a, b) => a.at - b.at)
     .filter((place) => !under.has(place.name))
-    .map((place) => ({ written: place.name, name: place.name, said: place.name === said }));
+    .map((place) => place.name);
+}
+
+/**
+ * The tags the parent written at a place can name, the one it names
+ * marked (`openApiTagParentsOf`). Null for a place that is no tag's
+ * parent, and in a text whose tags say none.
+ */
+export function openApiTagParentsAt(reading: OpenApiReading, at: readonly string[]): readonly SpecValuePart[] | null {
+  if (at.length !== 3 || at[0] !== TAGS || at[2] !== PARENT || !reading.tagRule.nests) return null;
+  const index = Number(at[1]);
+  if (String(index) !== at[1]) return null;
+  const parents = openApiTagParentsOf(openApiTagsOf(reading), index);
+  if (parents === null) return null;
+  const said = text(own(list(reading.root[TAGS])[index], PARENT));
+  return parents.map((name) => ({ written: name, name, said: name === said }));
 }
 
 /** Every tag a text says: the names its document lists a tag by, and the words its operations name. */

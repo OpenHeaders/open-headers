@@ -110,6 +110,24 @@ export function planDiscovery(input: string): OAuth2DiscoveryPlan {
 }
 
 /**
+ * The issuer a metadata document's own address is of: the address with
+ * its well-known segment taken out, in either layout. Null for an
+ * address in neither, and for anything that is no http(s) URL free of a
+ * query string and a fragment — no issuer can be told from it.
+ */
+export function issuerOfMetadataUrl(input: string): string | null {
+  let url: URL;
+  try {
+    url = parseHttpUrl(input.trim());
+  } catch {
+    return null;
+  }
+  if (url.search !== '' || url.hash !== '') return null;
+  const pasted = wellKnownSplit(trimSlash(url.pathname));
+  return pasted === null ? null : `${url.origin}${pasted.issuerPath}`;
+}
+
+/**
  * Fold the metadata JSON into {@link OAuth2ServerMetadata}. The
  * document must name `issuer`, and it must be the identifier the
  * document was looked up under (compared as normalized URLs, so a bare

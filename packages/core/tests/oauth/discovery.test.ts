@@ -11,6 +11,7 @@ import {
   discoveryFacts,
   grantTypeOf,
   hasUnlistedPick,
+  issuerOfMetadataUrl,
   type OAuth2ServerMetadata,
   parseAuthorizationServerMetadata,
   planDiscovery,
@@ -91,6 +92,28 @@ describe('planDiscovery', () => {
     expect(() => planDiscovery(`${ISSUER}#frag`)).toThrow(/no query string or fragment/);
     expect(() => planDiscovery('ftp://auth.openheaders.io')).toThrow(/http\(s\) URL/);
     expect(() => planDiscovery('not a url')).toThrow(/is not a URL/);
+  });
+});
+
+describe('issuerOfMetadataUrl', () => {
+  it('is the address with its well-known segment taken out, in either layout', () => {
+    expect(issuerOfMetadataUrl(`${ISSUER}/.well-known/oauth-authorization-server`)).toBe(ISSUER);
+    expect(issuerOfMetadataUrl(`${ISSUER}/.well-known/oauth-authorization-server/realms/oh`)).toBe(
+      `${ISSUER}/realms/oh`,
+    );
+    expect(issuerOfMetadataUrl(`  ${ISSUER}/realms/oh/.well-known/openid-configuration  `)).toBe(`${ISSUER}/realms/oh`);
+  });
+
+  it('is none for an address in neither layout', () => {
+    expect(issuerOfMetadataUrl(`${ISSUER}/metadata.json`)).toBeNull();
+    expect(issuerOfMetadataUrl(ISSUER)).toBeNull();
+  });
+
+  it('is none for a query string, a fragment, a non-http scheme and a non-URL', () => {
+    expect(issuerOfMetadataUrl(`${ISSUER}/.well-known/oauth-authorization-server?x=1`)).toBeNull();
+    expect(issuerOfMetadataUrl(`${ISSUER}/.well-known/oauth-authorization-server#frag`)).toBeNull();
+    expect(issuerOfMetadataUrl('ftp://auth.openheaders.io/.well-known/oauth-authorization-server')).toBeNull();
+    expect(issuerOfMetadataUrl('not a url')).toBeNull();
   });
 });
 

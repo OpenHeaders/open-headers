@@ -24,6 +24,7 @@ import {
   openApiServerRule,
   openApiServers,
 } from '../../openapi-servers';
+import { openApiSignInRule } from '../../openapi-sign-in';
 import {
   type OpenApiTagFault,
   type OpenApiTags,
@@ -134,7 +135,7 @@ export function parseOpenApi(input: string, options: OpenApiParseOptions = {}): 
   variables.set('baseUrl', { name: 'baseUrl', value: readRootBaseUrl(doc.servers, servers, report), type: 'default' });
 
   const choices = resolveSpecGenerationChoices(options.choices);
-  const securitySchemes = buildSecuritySchemes(doc, resolver, report);
+  const securitySchemes = buildSecuritySchemes(doc, resolver, report, openApiSignInRule(declared));
   const documentAuth = Array.isArray(doc.security)
     ? resolveSecurityRequirements(doc.security, securitySchemes, 'security', report)
     : undefined;
