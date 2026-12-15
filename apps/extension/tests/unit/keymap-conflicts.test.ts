@@ -37,7 +37,7 @@ function reader(values: Record<string, string>): (key: SettingKey) => unknown {
 
 describe('scopesOf', () => {
   it('splits workbench and popup keys into separate scopes', () => {
-    expect(scopesOf(def('keyboard.save'))).toEqual(['workbench']);
+    expect(scopesOf(def('keyboard.newRule'))).toEqual(['workbench']);
     expect(scopesOf(def('keyboard.popup.addRule'))).toEqual(['popup']);
   });
 
@@ -102,6 +102,30 @@ describe('the DevTools panel’s reload chord', () => {
     expect(chord).toBe('shift+r');
     expect(reservedKindFor(chord, 'extension', true)).toBeNull();
     expect(reservedKindFor(chord, 'extension', false)).toBeNull();
+  });
+});
+
+describe('Save, the one chord of every surface that saves', () => {
+  it('counts in the workbench and in the DevTools panel', () => {
+    expect(scopesOf(def('keyboard.save'))).toEqual(['workbench', 'devpanel']);
+  });
+
+  it('collides with the panel’s reload chord: a document shown there takes the press', () => {
+    const defs = [def('keyboard.save'), def('keyboard.devpanel.reloadPage')];
+    const values = { 'keyboard.save': 'shift+r', 'keyboard.devpanel.reloadPage': 'shift+r' };
+    expect([...buildKeymapConflicts(defs, reader(values)).keys()].sort()).toEqual([
+      'keyboard.devpanel.reloadPage',
+      'keyboard.save',
+    ]);
+    expect(
+      findChordOwners(defs, def('keyboard.devpanel.reloadPage'), 'shift+r', reader(values)).map((d) => d.key),
+    ).toEqual(['keyboard.save']);
+  });
+
+  it('still shares a chord with a popup binding without colliding', () => {
+    const defs = [def('keyboard.save'), def('keyboard.popup.addRule')];
+    const values = { 'keyboard.save': 'a', 'keyboard.popup.addRule': 'a' };
+    expect(buildKeymapConflicts(defs, reader(values)).size).toBe(0);
   });
 });
 

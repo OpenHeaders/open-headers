@@ -339,6 +339,19 @@ export const workbenchSettingsPanes = {
     'El navegador reserva este atajo — puede actuar sobre él antes de que llegue a la aplicación.',
   'workbench.settings.keymapPane.reservedSystem':
     'El sistema operativo reserva este atajo — puede actuar sobre él antes de que llegue a la aplicación.',
+  'workbench.settings.keymapPane.editorKeyBadgeAria': 'Tecla del editor de código',
+  'workbench.settings.keymapPane.editorKeyTaken':
+    'En un editor de código, este atajo se ejecuta en lugar de la tecla propia del editor: {action}.',
+  'workbench.settings.keymapPane.editorKeyOwn':
+    'En un editor de código, este atajo es la tecla propia del editor: {action}.',
+  'workbench.settings.keymapPane.editorAction.twoKeyShortcuts': 'Atajos de dos teclas',
+  'workbench.settings.keymapPane.editorAction.outdentLine': 'Reducir sangría de línea',
+  'workbench.settings.keymapPane.editorAction.indentLine': 'Aumentar sangría de línea',
+  'workbench.settings.keymapPane.editorAction.blockComment': 'Alternar comentario de bloque',
+  'workbench.settings.keymapPane.alwaysAnswers':
+    'También responde en el terminal y en el cuadro de búsqueda de un editor de código.',
+  'workbench.settings.keymapPane.alwaysAnswersFindBox':
+    'También responde en el cuadro de búsqueda de un editor de código.',
   'workbench.settings.keymapPane.lookupTip': 'Encuentra acciones pulsando su atajo',
   'workbench.settings.keymapPane.lookupAria': 'Encontrar una acción por su atajo',
   'workbench.settings.keymapPane.lookupEmpty': 'Ninguna acción está asignada a {chord}.',

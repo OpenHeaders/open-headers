@@ -10,7 +10,9 @@
  * this row's conflict scope does NOT commit straight away — the row
  * expands an inline resolution strip (Reassign / Keep both / Cancel);
  * the capture hook stays pure and only reports the chord. Conflict and
- * reserved-chord warnings render as badges trailing the chord badge.
+ * reserved-chord warnings render as badges trailing the chord badge,
+ * and so does the mark of a chord that takes a code editor's own key.
+ * An action that always answers says so in its description popover.
  *
  * Carries `data-setting-key` like FieldRow, so settings-search deep
  * links scroll-and-flash to it unchanged.
@@ -32,7 +34,10 @@ import { InfoTrigger } from '@openheaders/ui/shared/info-popover';
 import { resolveLabel, resolveSettingDef } from '../../localize';
 import { get as storeGet, set as storeSet } from '../../store';
 import type { SettingDef, SettingKey, SettingsMap } from '../../types';
+import { alwaysAnswers } from './keymap-always-answers';
 import { findChordOwners } from './keymap-conflicts';
+import { editorKeyOn, runsOverCodeEditor } from './keymap-editor-keys';
+import { alwaysAnswersNote, editorKeyTakenNote } from './keymap-mark-copy';
 import { reservedKindFor } from './keymap-reserved';
 
 interface PendingChord {
@@ -76,6 +81,7 @@ const KeymapRow: React.FC<KeymapRowProps> = ({ def: rawDef, scopeDefs, conflicts
   const capabilityGated = def.requiresCapability !== undefined && !hasCapability(def.requiresCapability);
   const gateHint = def.capabilityUnavailableHint ?? t('workbench.settings.row.capabilityUnavailable');
   const reserved = reservedKindFor(chord, getCurrentHost());
+  const editorKey = runsOverCodeEditor(rawDef) ? editorKeyOn(chord) : null;
   const conflictLabels = (defs: readonly SettingDef[]): string => defs.map((d) => resolveLabel(d, t)).join(', ');
 
   const commitPending = (unbindOwners: boolean): void => {
@@ -123,7 +129,11 @@ const KeymapRow: React.FC<KeymapRowProps> = ({ def: rawDef, scopeDefs, conflicts
           {`${def.label}:`}
           {def.description && (
             <InfoTrigger
-              content={{ title: def.label, summary: def.description }}
+              content={{
+                title: def.label,
+                summary: def.description,
+                description: alwaysAnswers(rawDef) ? alwaysAnswersNote(t) : undefined,
+              }}
               ariaLabel={t('workbench.settings.row.aboutAria', { label: def.label })}
             />
           )}
@@ -162,6 +172,15 @@ const KeymapRow: React.FC<KeymapRowProps> = ({ def: rawDef, scopeDefs, conflicts
             <WarningOutlined
               role="img"
               aria-label={t('workbench.settings.keymapPane.reservedBadgeAria')}
+              style={{ fontSize: 12, color: token.colorTextTertiary }}
+            />
+          </Tooltip>
+        )}
+        {editorKey && (
+          <Tooltip title={editorKeyTakenNote(editorKey, t)}>
+            <WarningOutlined
+              role="img"
+              aria-label={t('workbench.settings.keymapPane.editorKeyBadgeAria')}
               style={{ fontSize: 12, color: token.colorTextTertiary }}
             />
           </Tooltip>

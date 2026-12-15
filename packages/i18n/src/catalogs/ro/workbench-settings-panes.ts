@@ -355,6 +355,18 @@ export const workbenchSettingsPanes = {
     'Browserul rezervă această scurtătură — poate acționa asupra ei înainte să ajungă la aplicație.',
   'workbench.settings.keymapPane.reservedSystem':
     'Sistemul de operare rezervă această scurtătură — poate acționa asupra ei înainte să ajungă la aplicație.',
+  'workbench.settings.keymapPane.editorKeyBadgeAria': 'Tastă a editorului de cod',
+  'workbench.settings.keymapPane.editorKeyTaken':
+    'Într-un editor de cod, această scurtătură rulează în locul tastei proprii a editorului: {action}.',
+  'workbench.settings.keymapPane.editorKeyOwn':
+    'Într-un editor de cod, această scurtătură este tasta proprie a editorului: {action}.',
+  'workbench.settings.keymapPane.editorAction.twoKeyShortcuts': 'Scurtături din două taste',
+  'workbench.settings.keymapPane.editorAction.outdentLine': 'Reducere indentare linie',
+  'workbench.settings.keymapPane.editorAction.indentLine': 'Indentare linie',
+  'workbench.settings.keymapPane.editorAction.blockComment': 'Comutare comentariu bloc',
+  'workbench.settings.keymapPane.alwaysAnswers':
+    'Răspunde și în terminal și în caseta de căutare a unui editor de cod.',
+  'workbench.settings.keymapPane.alwaysAnswersFindBox': 'Răspunde și în caseta de căutare a unui editor de cod.',
   'workbench.settings.keymapPane.lookupTip': 'Găsiți acțiunile apăsându-le scurtătura',
   'workbench.settings.keymapPane.lookupAria': 'Găsire acțiune după scurtătură',
   'workbench.settings.keymapPane.lookupEmpty': 'Nicio acțiune nu este asociată cu {chord}.',

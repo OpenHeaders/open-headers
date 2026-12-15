@@ -291,6 +291,16 @@ export const workbenchSettingsPanes = {
     'The browser reserves this shortcut — it may act on it before it reaches the app.',
   'workbench.settings.keymapPane.reservedSystem':
     'The operating system reserves this shortcut — it may act on it before it reaches the app.',
+  'workbench.settings.keymapPane.editorKeyBadgeAria': 'Code editor key',
+  'workbench.settings.keymapPane.editorKeyTaken':
+    "In a code editor, this shortcut runs in place of the editor's own key: {action}.",
+  'workbench.settings.keymapPane.editorKeyOwn': "In a code editor, this shortcut is the editor's own key: {action}.",
+  'workbench.settings.keymapPane.editorAction.twoKeyShortcuts': 'Two-Key Shortcuts',
+  'workbench.settings.keymapPane.editorAction.outdentLine': 'Outdent Line',
+  'workbench.settings.keymapPane.editorAction.indentLine': 'Indent Line',
+  'workbench.settings.keymapPane.editorAction.blockComment': 'Toggle Block Comment',
+  'workbench.settings.keymapPane.alwaysAnswers': "Also answers in the terminal and in a code editor's find box.",
+  'workbench.settings.keymapPane.alwaysAnswersFindBox': "Also answers in a code editor's find box.",
   'workbench.settings.keymapPane.lookupTip': 'Find actions by pressing their shortcut',
   'workbench.settings.keymapPane.lookupAria': 'Find action by shortcut',
   'workbench.settings.keymapPane.lookupEmpty': 'No action is bound to {chord}.',

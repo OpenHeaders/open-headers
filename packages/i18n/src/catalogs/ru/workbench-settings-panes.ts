@@ -345,6 +345,17 @@ export const workbenchSettingsPanes = {
     'Браузер резервирует это сочетание — он может обработать его раньше, чем оно дойдёт до приложения.',
   'workbench.settings.keymapPane.reservedSystem':
     'Операционная система резервирует это сочетание — она может обработать его раньше, чем оно дойдёт до приложения.',
+  'workbench.settings.keymapPane.editorKeyBadgeAria': 'Клавиша редактора кода',
+  'workbench.settings.keymapPane.editorKeyTaken':
+    'В редакторе кода это сочетание срабатывает вместо собственной клавиши редактора: {action}.',
+  'workbench.settings.keymapPane.editorKeyOwn':
+    'В редакторе кода это сочетание — собственная клавиша редактора: {action}.',
+  'workbench.settings.keymapPane.editorAction.twoKeyShortcuts': 'Двухклавишные сочетания',
+  'workbench.settings.keymapPane.editorAction.outdentLine': 'Уменьшить отступ строки',
+  'workbench.settings.keymapPane.editorAction.indentLine': 'Увеличить отступ строки',
+  'workbench.settings.keymapPane.editorAction.blockComment': 'Переключить блочный комментарий',
+  'workbench.settings.keymapPane.alwaysAnswers': 'Также срабатывает в терминале и в поле поиска редактора кода.',
+  'workbench.settings.keymapPane.alwaysAnswersFindBox': 'Также срабатывает в поле поиска редактора кода.',
   'workbench.settings.keymapPane.lookupTip': 'Найти действие, нажав его сочетание',
   'workbench.settings.keymapPane.lookupAria': 'Найти действие по сочетанию',
   'workbench.settings.keymapPane.lookupEmpty': 'На {chord} не назначено ни одно действие.',

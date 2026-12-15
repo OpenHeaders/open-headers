@@ -336,6 +336,18 @@ export const workbenchSettingsPanes = {
     "Le navigateur réserve ce raccourci — il peut agir dessus avant qu'il n'atteigne l'application.",
   'workbench.settings.keymapPane.reservedSystem':
     "Le système d'exploitation réserve ce raccourci — il peut agir dessus avant qu'il n'atteigne l'application.",
+  'workbench.settings.keymapPane.editorKeyBadgeAria': "Touche de l'éditeur de code",
+  'workbench.settings.keymapPane.editorKeyTaken':
+    "Dans un éditeur de code, ce raccourci s'exécute à la place de la touche propre à l'éditeur : {action}.",
+  'workbench.settings.keymapPane.editorKeyOwn':
+    "Dans un éditeur de code, ce raccourci est la touche propre à l'éditeur : {action}.",
+  'workbench.settings.keymapPane.editorAction.twoKeyShortcuts': 'Raccourcis à deux touches',
+  'workbench.settings.keymapPane.editorAction.outdentLine': 'Désindenter la ligne',
+  'workbench.settings.keymapPane.editorAction.indentLine': 'Indenter la ligne',
+  'workbench.settings.keymapPane.editorAction.blockComment': 'Basculer le commentaire de bloc',
+  'workbench.settings.keymapPane.alwaysAnswers':
+    "Répond aussi dans le terminal et dans le champ de recherche d'un éditeur de code.",
+  'workbench.settings.keymapPane.alwaysAnswersFindBox': "Répond aussi dans le champ de recherche d'un éditeur de code.",
   'workbench.settings.keymapPane.lookupTip': 'Trouvez les actions en appuyant sur leur raccourci',
   'workbench.settings.keymapPane.lookupAria': 'Trouver une action par raccourci',
   'workbench.settings.keymapPane.lookupEmpty': "Aucune action n'est assignée à {chord}.",

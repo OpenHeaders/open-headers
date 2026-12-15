@@ -13,6 +13,8 @@
  * pressed chord filters the list to the actions bound to it across
  * BOTH scopes — the scope split governs conflicts, not the factual
  * "what is bound to X" — with group headers telling the scopes apart.
+ * A line above the list says when the browser or the system reserves
+ * the chord, and when a code editor has a key of its own on it.
  * The chord shows as a dismissible chip; Escape or the chip's close
  * clears it. Text query and chord lookup are mutually exclusive:
  * arming one clears the other.
@@ -44,6 +46,8 @@ import { Pane, PaneHeader, PaneSection } from '../pane-chrome';
 import type { CategoryPaneProps } from '../../types';
 import { buildKeymapConflicts } from './keymap-conflicts';
 import { buildKeymapGroups } from './keymap-groups';
+import KeymapLookupNote from './KeymapLookupNote';
+import { editorKeyLookupNote } from './keymap-mark-copy';
 import { applyPresetSwitch, presetDomainDefs, restorePreset } from './keymap-preset-actions';
 import { reservedKindFor } from './keymap-reserved';
 import KeymapRow from './KeymapRow';
@@ -110,6 +114,11 @@ const KeymapPane: React.FC<CategoryPaneProps> = ({ category, defs }) => {
     return matched;
   }, [bindingDefs, chordValues, lookupChord]);
   const lookupReserved = lookupChord === null ? null : reservedKindFor(lookupChord, getCurrentHost());
+  const lookupEditorNote = useMemo(() => {
+    if (lookupChord === null || lookupMatches === null) return null;
+    const holders = bindingDefs.filter((def) => lookupMatches.has(def.key));
+    return editorKeyLookupNote(lookupChord, holders, t);
+  }, [bindingDefs, lookupChord, lookupMatches, t]);
 
   const restrictTo = useMemo(() => {
     if (lookupMatches) return lookupMatches;
@@ -222,13 +231,13 @@ const KeymapPane: React.FC<CategoryPaneProps> = ({ category, defs }) => {
       </div>
 
       {lookupReserved && (
-        <p style={{ margin: '0 0 10px', fontSize: 12, color: token.colorWarningText }}>
-          <WarningOutlined style={{ fontSize: 12, marginRight: 6 }} />
+        <KeymapLookupNote>
           {lookupReserved === 'browser'
             ? t('workbench.settings.keymapPane.reservedBrowser')
             : t('workbench.settings.keymapPane.reservedSystem')}
-        </p>
+        </KeymapLookupNote>
       )}
+      {lookupEditorNote && <KeymapLookupNote>{lookupEditorNote}</KeymapLookupNote>}
 
       {groups.length === 0 && (
         <p style={{ fontSize: 12, color: token.colorTextSecondary }}>

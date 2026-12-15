@@ -330,6 +330,17 @@ export const workbenchSettingsPanes = {
     'Der Browser reserviert dieses Kürzel — er kann darauf reagieren, bevor es die App erreicht.',
   'workbench.settings.keymapPane.reservedSystem':
     'Das Betriebssystem reserviert dieses Kürzel — es kann darauf reagieren, bevor es die App erreicht.',
+  'workbench.settings.keymapPane.editorKeyBadgeAria': 'Taste des Code-Editors',
+  'workbench.settings.keymapPane.editorKeyTaken':
+    'Im Code-Editor wird dieses Kürzel anstelle der eigenen Taste des Editors ausgeführt: {action}.',
+  'workbench.settings.keymapPane.editorKeyOwn':
+    'Im Code-Editor ist dieses Kürzel die eigene Taste des Editors: {action}.',
+  'workbench.settings.keymapPane.editorAction.twoKeyShortcuts': 'Zweitasten-Kürzel',
+  'workbench.settings.keymapPane.editorAction.outdentLine': 'Zeile ausrücken',
+  'workbench.settings.keymapPane.editorAction.indentLine': 'Zeile einrücken',
+  'workbench.settings.keymapPane.editorAction.blockComment': 'Blockkommentar umschalten',
+  'workbench.settings.keymapPane.alwaysAnswers': 'Reagiert auch im Terminal und im Suchfeld eines Code-Editors.',
+  'workbench.settings.keymapPane.alwaysAnswersFindBox': 'Reagiert auch im Suchfeld eines Code-Editors.',
   'workbench.settings.keymapPane.lookupTip': 'Aktionen über ihr Kürzel finden',
   'workbench.settings.keymapPane.lookupAria': 'Aktion über Kürzel finden',
   'workbench.settings.keymapPane.lookupEmpty': 'Keine Aktion ist mit {chord} belegt.',

@@ -308,6 +308,16 @@ export const workbenchSettingsPanes = {
     '브라우저가 이 단축키를 예약합니다. 앱에 도달하기 전에 브라우저가 먼저 처리할 수 있습니다.',
   'workbench.settings.keymapPane.reservedSystem':
     '운영 체제가 이 단축키를 예약합니다. 앱에 도달하기 전에 운영 체제가 먼저 처리할 수 있습니다.',
+  'workbench.settings.keymapPane.editorKeyBadgeAria': '코드 편집기 키',
+  'workbench.settings.keymapPane.editorKeyTaken':
+    '코드 편집기에서는 이 단축키가 편집기 자체 키 대신 실행됩니다: {action}.',
+  'workbench.settings.keymapPane.editorKeyOwn': '코드 편집기에서는 이 단축키가 편집기 자체 키입니다: {action}.',
+  'workbench.settings.keymapPane.editorAction.twoKeyShortcuts': '두 키 단축키',
+  'workbench.settings.keymapPane.editorAction.outdentLine': '줄 내어쓰기',
+  'workbench.settings.keymapPane.editorAction.indentLine': '줄 들여쓰기',
+  'workbench.settings.keymapPane.editorAction.blockComment': '블록 주석 전환',
+  'workbench.settings.keymapPane.alwaysAnswers': '터미널과 코드 편집기의 찾기 상자에서도 동작합니다.',
+  'workbench.settings.keymapPane.alwaysAnswersFindBox': '코드 편집기의 찾기 상자에서도 동작합니다.',
   'workbench.settings.keymapPane.lookupTip': '단축키를 눌러 작업 찾기',
   'workbench.settings.keymapPane.lookupAria': '단축키로 작업 찾기',
   'workbench.settings.keymapPane.lookupEmpty': '{chord}에 바인딩된 작업이 없습니다.',

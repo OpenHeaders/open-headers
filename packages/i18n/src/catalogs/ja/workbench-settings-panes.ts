@@ -316,6 +316,17 @@ export const workbenchSettingsPanes = {
     'ブラウザーがこのショートカットを予約しています。アプリに届く前にブラウザーが処理することがあります。',
   'workbench.settings.keymapPane.reservedSystem':
     'オペレーティングシステムがこのショートカットを予約しています。アプリに届く前にシステムが処理することがあります。',
+  'workbench.settings.keymapPane.editorKeyBadgeAria': 'コードエディターのキー',
+  'workbench.settings.keymapPane.editorKeyTaken':
+    'コードエディターでは、このショートカットがエディター独自のキーの代わりに実行されます：{action}。',
+  'workbench.settings.keymapPane.editorKeyOwn':
+    'コードエディターでは、このショートカットはエディター独自のキーです：{action}。',
+  'workbench.settings.keymapPane.editorAction.twoKeyShortcuts': '2 キーのショートカット',
+  'workbench.settings.keymapPane.editorAction.outdentLine': '行のインデント解除',
+  'workbench.settings.keymapPane.editorAction.indentLine': '行のインデント',
+  'workbench.settings.keymapPane.editorAction.blockComment': 'ブロックコメントの切り替え',
+  'workbench.settings.keymapPane.alwaysAnswers': 'ターミナルとコードエディターの検索ボックスでも動作します。',
+  'workbench.settings.keymapPane.alwaysAnswersFindBox': 'コードエディターの検索ボックスでも動作します。',
   'workbench.settings.keymapPane.lookupTip': 'ショートカットを押してアクションを探す',
   'workbench.settings.keymapPane.lookupAria': 'ショートカットでアクションを探す',
   'workbench.settings.keymapPane.lookupEmpty': '{chord} に割り当てられたアクションはありません。',
