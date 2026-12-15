@@ -82,6 +82,7 @@ import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { NOTE_SCHEMAS } from '../../__fixtures__/asyncapi-note-schemas';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
+import { NOTE_TOPICS_26 } from '../../__fixtures__/asyncapi-note-topics-26';
 import { NOTES_HTTP } from '../../__fixtures__/openapi-notes';
 import { SHOP_31, SHOP_32 } from '../../__fixtures__/openapi-shop';
 
@@ -115,7 +116,6 @@ vi.mock('@openheaders/ui/workbench/components/shared/CodeEditor', () => ({
 }));
 
 const SPEC = 'spc00001';
-const OLD_TEXT = 'asyncapi: 2.6.0\ninfo:\n  title: Old\n  version: 1.0.0\nchannels: {}\n';
 
 function sayOutline(
   text = NOTE_TOPICS,
@@ -605,12 +605,31 @@ describe('SpecVisualPage', () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 
-  it('says one quiet sentence for a text no page reads', () => {
-    sayOutline(OLD_TEXT);
+  it('reads a 2.x text as a page it writes nothing into: the text’s own word on an operation’s mark, a channel by its address', () => {
+    sayOutline(NOTE_TOPICS_26);
     renderFace();
-    expect(screen.getByTestId('spec-visual-none').textContent).toBe('Visual reads an AsyncAPI 3 document.');
-    expect(screen.queryByTestId('spec-visual-row')).toBeNull();
-    expect(screen.queryByTestId('spec-visual-strip-section')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-none')).toBeNull();
+    const marks = (outlineKey: string) => within(rowOf(outlineKey)).getByTestId('spec-visual-row-action');
+    expect(marks('asyncOperation:sendCreateNote').textContent).toBe('publish');
+    expect(marks('asyncOperation:sendCreateNote').getAttribute('data-action')).toBe('send');
+    expect(marks('asyncOperation:onNoteEvent').textContent).toBe('subscribe');
+    expect(marks('asyncOperation:onNoteEvent').getAttribute('data-action')).toBe('receive');
+    const channel = within(rowOf('channel:notes/{noteId}/events'));
+    expect(channel.getByTestId('spec-visual-row-name').textContent).toBe('notes/{noteId}/events');
+    expect(channel.queryByTestId('spec-visual-row-place')).toBeNull();
+    expect(within(rowOf('server:production')).getByTestId('spec-visual-row-place').textContent).toBe(
+      '{region}.mqtt.openheaders.io:8883',
+    );
+    // Nothing of the page writes: no Add, no part named anew or taken out, no value a press.
+    expect(screen.queryByTestId('spec-visual-add')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-more')).toBeNull();
+    fireEvent.click(within(rowOf('asyncOperation:sendCreateNote')).getByTestId('spec-visual-row-press'));
+    const open = within(rowOf('asyncOperation:sendCreateNote'));
+    expect(open.getByTestId('spec-visual-row-code')).toBeTruthy();
+    expect(open.queryByTestId('spec-visual-row-rename')).toBeNull();
+    expect(open.queryByTestId('spec-visual-row-delete')).toBeNull();
+    expect(open.queryByTestId('spec-visual-value')).toBeNull();
+    expect(open.queryByTestId('spec-visual-fields')).toBeNull();
   });
 
   it('says so over a text that no longer parses, and keeps the page of the last text that did', () => {

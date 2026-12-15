@@ -1,7 +1,8 @@
 /**
  * An AsyncAPI 3 text read as a page — the head with no list of its own,
  * the sections the text holds with their counts, a row's folded facts
- * by the kind of its part, no page for a text no reader reads, and the
+ * by the kind of its part, no page for a text of a format with none
+ * (a 2.x text's page is `asyncapi-older-form`'s), and the
  * card an open row's body draws: the part's card, with the values the
  * row's line draws as its mark and its box first among its fields, what
  * a schema's quiet line says among them.
@@ -279,10 +280,6 @@ describe('a row of an AsyncAPI page', () => {
 });
 
 describe('a text with no page', () => {
-  it('is a 2.x AsyncAPI text', () => {
-    expect(pageOf('asyncapi: 2.6.0\ninfo:\n  title: Old\n  version: 1.0.0\nchannels: {}\n')).toBeNull();
-  });
-
   it('is a text of a format with no page', () => {
     expect(pageOf('type Query {\n  note: String\n}\n', 'graphql')).toBeNull();
   });

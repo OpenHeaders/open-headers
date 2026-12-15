@@ -1,6 +1,6 @@
 /**
- * Hand-rolled AsyncAPI census parser — 3.0 first-class, 2.x
- * read-tolerant. No third-party toolchain: `yaml.parseDocument` is the
+ * Hand-rolled AsyncAPI census parser — a text of any version, read by
+ * the rule of the version it declares (`rule`). No third-party toolchain: `yaml.parseDocument` is the
  * single position source for BOTH syntaxes (YAML 1.2 is a strict
  * superset of JSON), and the census walks the AST directly so every
  * named node keeps the character offset of its declaration for outline
@@ -17,15 +17,24 @@
 
 import type { Pair, YAMLMap, YAMLSeq } from 'yaml';
 import { isMap, isNode, isScalar, isSeq, parseDocument } from 'yaml';
+import { numberedSpecVersion } from '../spec-version';
 import {
-  ASYNCAPI_NAMED_COMPONENT_KINDS,
+  ASYNCAPI_MESSAGE_CHOICE,
+  ASYNCAPI_OPERATION_ID,
+  ASYNCAPI_OPERATION_MESSAGE,
+  type AsyncApiChannelOperation,
+  asyncApiChannelOperationName,
+  asyncApiChannelOperations,
+  asyncApiOperationMessageName,
+} from './channel-operations';
+import { asyncApiRule } from './rule';
+import {
   type AsyncApiCensus,
   type AsyncApiChannel,
   type AsyncApiComponentSection,
   type AsyncApiIssue,
   type AsyncApiMessage,
   type AsyncApiOperation,
-  type AsyncApiOperationAction,
   AsyncApiParseError,
   type AsyncApiSchema,
   type AsyncApiServer,
@@ -148,7 +157,7 @@ class CensusBuilder {
 
   /** Census one message entry. `name` is the declaring map key (kept
    *  as the message's name — the vendor outline shape); pass null for
-   *  keyless entries (2.x `oneOf` items), which fall back to the
+   *  an entry no key names (a message an operation writes itself), which falls back to the
    *  `$ref` target's last segment, then `fallbackName`. */
   message(
     name: string | null,
@@ -181,7 +190,7 @@ class CensusBuilder {
   }
 }
 
-function serverFrom(pair: Pair, builder: CensusBuilder, hostKey: 'host' | 'url'): AsyncApiServer | null {
+function serverFrom(pair: Pair, builder: CensusBuilder, hostKey: string): AsyncApiServer | null {
   const name = keyString(pair);
   if (name === null) return null;
   const resolved = builder.deref(pair.value, `servers.${name}`);
@@ -195,7 +204,7 @@ function serverFrom(pair: Pair, builder: CensusBuilder, hostKey: 'host' | 'url')
   };
 }
 
-/** 3.0 channel: `address` + a `messages` map (inline or `$ref`). */
+/** A channel written under a name: its `address` and a `messages` map (inline or `$ref`). */
 function channelFrom(pair: Pair, builder: CensusBuilder): AsyncApiChannel | null {
   const name = keyString(pair);
   if (name === null) return null;
@@ -229,7 +238,7 @@ function channelFrom(pair: Pair, builder: CensusBuilder): AsyncApiChannel | null
   };
 }
 
-/** 3.0 operation: `action` + a channel `$ref` + optional `summary`. */
+/** An operation of the document's own section: `action` + a channel `$ref` + optional `summary`. */
 function operationFrom(
   pair: Pair,
   builder: CensusBuilder,
@@ -273,21 +282,19 @@ function operationFrom(
   };
 }
 
-/** One 2.x channel-inline operation (`publish` / `subscribe`) lifted
- *  into the census's operation + message lists. */
-function liftLegacyOperation(
+/** An operation a channel writes itself, with the messages it is of, taken into the census's lists. */
+function channelOperationFrom(
   channelName: string,
   operationPair: Pair,
-  action: AsyncApiOperationAction,
+  { key, action }: AsyncApiChannelOperation,
   builder: CensusBuilder,
   operations: AsyncApiOperation[],
   messages: AsyncApiMessage[],
 ): void {
-  const legacyKind = action === 'send' ? 'publish' : 'subscribe';
-  const scope = `channels.${channelName}.${legacyKind}`;
+  const scope = `channels.${channelName}.${key}`;
   const node = operationPair.value;
   operations.push({
-    name: scalarProp(node, 'operationId') ?? `${legacyKind}:${channelName}`,
+    name: asyncApiChannelOperationName(key, channelName, scalarProp(node, ASYNCAPI_OPERATION_ID)),
     action,
     channelName,
     summary: scalarProp(node, 'summary'),
@@ -295,41 +302,32 @@ function liftLegacyOperation(
     end: pairEnd(operationPair),
   });
   if (!isMap(node)) return;
-  const messagePair = findPair(node, 'message');
+  const messagePair = findPair(node, ASYNCAPI_OPERATION_MESSAGE);
   if (messagePair === null) return;
-  // `message` is one message or a `oneOf` list of them.
-  const oneOfPair = isMap(messagePair.value) ? findPair(messagePair.value, 'oneOf') : null;
+  const choicePair = isMap(messagePair.value) ? findPair(messagePair.value, ASYNCAPI_MESSAGE_CHOICE) : null;
   const candidates: { node: unknown; offset: number; end: number | null }[] =
-    oneOfPair !== null && isSeq(oneOfPair.value)
-      ? (oneOfPair.value as YAMLSeq).items.map((item) => ({
+    choicePair !== null && isSeq(choicePair.value)
+      ? (choicePair.value as YAMLSeq).items.map((item) => ({
           node: item,
           offset: nodeOffset(item) ?? pairOffset(messagePair),
           end: nodeEnd(item),
         }))
       : [{ node: messagePair.value, offset: pairOffset(messagePair), end: pairEnd(messagePair) }];
   candidates.forEach((candidate, index) => {
-    const inlineName = scalarProp(candidate.node, 'name');
-    const fallbackName = `${channelName}.message${candidates.length > 1 ? `[${index}]` : ''}`;
     const message = builder.message(
-      inlineName,
+      scalarProp(candidate.node, 'name'),
       candidate.node,
       `${scope}.message`,
       candidate.offset,
       candidate.end,
-      fallbackName,
+      asyncApiOperationMessageName(channelName, null, index, candidates.length),
     );
     if (message !== null) messages.push(message);
   });
 }
 
-/**
- * The major of an `asyncapi` version declaration — `3.0.0` is `3`. A
- * 2.x document writes its servers, channels and operations another
- * way, so what reads or writes one asks here which it is.
- */
-export function asyncApiMajorVersion(version: string): string {
-  return version.trim().split('.')[0];
-}
+/** The versions the format's rules are written for, each by the number it leads with. */
+const READ_MAJORS: readonly number[] = [2, 3];
 
 /**
  * Parse one AsyncAPI document (YAML or JSON) into its structural
@@ -352,9 +350,9 @@ export function parseAsyncApi(source: string): AsyncApiCensus {
   }
 
   const builder = new CensusBuilder(root);
-  const major = asyncApiMajorVersion(version);
-  const legacy = major === '2';
-  if (major !== '3' && major !== '2') {
+  const declared = numberedSpecVersion(version);
+  const rule = asyncApiRule(declared);
+  if (declared === null || !READ_MAJORS.includes(declared.major)) {
     builder.issues.push({ kind: 'unsupported-version', reference: version, scope: 'asyncapi' });
   }
 
@@ -368,7 +366,7 @@ export function parseAsyncApi(source: string): AsyncApiCensus {
   if (serversPair !== null && isMap(serversPair.value)) {
     sectionOffsets.servers = pairOffset(serversPair);
     for (const entry of serversPair.value.items) {
-      const server = serverFrom(entry, builder, legacy ? 'url' : 'host');
+      const server = serverFrom(entry, builder, rule.serverHost);
       if (server !== null) servers.push(server);
     }
   }
@@ -378,19 +376,18 @@ export function parseAsyncApi(source: string): AsyncApiCensus {
   const channelsPair = findPair(root, 'channels');
   if (channelsPair !== null && isMap(channelsPair.value)) {
     sectionOffsets.channels = pairOffset(channelsPair);
-    if (legacy) {
-      // 2.x: the channel key is the address; `publish`/`subscribe`
-      // ride inline and lift into the operations census.
+    if (rule.inChannels) {
+      // The channel's key is its address, and it writes its operations itself.
       for (const entry of channelsPair.value.items) {
         const name = keyString(entry);
         if (name === null) continue;
         const messages: AsyncApiMessage[] = [];
         if (isMap(entry.value)) {
-          const publishPair = findPair(entry.value, 'publish');
-          if (publishPair !== null) liftLegacyOperation(name, publishPair, 'send', builder, operations, messages);
-          const subscribePair = findPair(entry.value, 'subscribe');
-          if (subscribePair !== null)
-            liftLegacyOperation(name, subscribePair, 'receive', builder, operations, messages);
+          const written = entry.value.items.flatMap((pair) => keyString(pair) ?? []);
+          for (const operation of asyncApiChannelOperations(rule, written)) {
+            const pair = findPair(entry.value, operation.key);
+            if (pair !== null) channelOperationFrom(name, pair, operation, builder, operations, messages);
+          }
         }
         channels.push({ name, address: name, messages, offset: pairOffset(entry), end: pairEnd(entry) });
       }
@@ -402,7 +399,7 @@ export function parseAsyncApi(source: string): AsyncApiCensus {
     }
   }
 
-  if (!legacy) {
+  if (!rule.inChannels) {
     const channelNames = new Set(channels.map((channel) => channel.name));
     const operationsPair = findPair(root, 'operations');
     if (operationsPair !== null && isMap(operationsPair.value)) {
@@ -445,7 +442,7 @@ export function parseAsyncApi(source: string): AsyncApiCensus {
         componentSchemas.push({ name, body: plainOf(entry.value), offset: pairOffset(entry), end: pairEnd(entry) });
       }
     }
-    for (const kind of ASYNCAPI_NAMED_COMPONENT_KINDS) {
+    for (const kind of rule.namedKinds) {
       const sectionPair = findPair(componentsPair.value, kind);
       if (sectionPair === null || !isMap(sectionPair.value)) continue;
       sectionOffsets[`components.${kind}`] = pairOffset(sectionPair);

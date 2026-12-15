@@ -1,17 +1,37 @@
 /**
- * The reader of an AsyncAPI 3 document — which of its entries are
- * parts, read off the text and never stored. How a part is found, what
- * it names and what names it is every format's reader's
- * (`spec-reading`).
+ * The reader of an AsyncAPI document — which of its entries are parts,
+ * read off the text and never stored. How a part is found, what it
+ * names and what names it is every format's reader's (`spec-reading`).
  *
  * A part is an entry the outline has a row for: a server, a channel,
  * a channel's message, an operation, a reusable part of any kind. It is
  * known by where it is written and by its row's outline key, so a name
  * in the document leads to its part only where the outline holds one.
- * A 2.x document writes its parts another way and has no reader here.
+ *
+ * Where each is written goes by the version the text declares
+ * (`asyncapi-rule`). A text that writes its operations in a section of
+ * their own has each an entry there, and a channel lists its messages
+ * under their names. A text whose channels write their operations
+ * themselves has each written in its channel, under the word for its
+ * direction (`AsyncApiPart.written`), and says the channel it is in
+ * (`under`); a channel's messages are then the ones its operations
+ * write, each where its operation writes it. Such a text names a server
+ * and a security scheme by name where it writes no reference, and what
+ * names one so refers to it as a reference does.
  */
 
-import { asyncApiMajorVersion } from '@openheaders/core/asyncapi';
+import {
+  ASYNCAPI_MESSAGE_CHOICE,
+  ASYNCAPI_OPERATION_ID,
+  ASYNCAPI_OPERATION_MESSAGE,
+  type AsyncApiChannelOperation,
+  type AsyncApiRule,
+  asyncApiChannelOperation,
+  asyncApiChannelOperationName,
+  asyncApiChannelOperations,
+  asyncApiOperationMessageName,
+  asyncApiOperationMessageSteps,
+} from '@openheaders/core/asyncapi';
 import type { Document } from 'yaml';
 import {
   ASYNCAPI_COMPONENT_KINDS,
@@ -22,7 +42,8 @@ import {
   asyncApiOperationKey,
   asyncApiServerKey,
 } from './asyncapi-part-keys';
-import { isRecord, type Json, own, text, valueAt } from './spec-doc-values';
+import { asyncApiRuleOf } from './asyncapi-rule';
+import { isLocalRef, isRecord, type Json, list, own, pointerSegments, refOf, valueAt } from './spec-doc-values';
 import type { SpecOutlineNode } from './spec-outline';
 import {
   heldOutlineKeys,
@@ -34,30 +55,57 @@ import {
 } from './spec-reading';
 
 /** A part by the section its kind is written under — a channel's own message is of `messages`. */
-export type AsyncApiPart = SpecPart<AsyncApiComponentKind>;
+export interface AsyncApiPart extends SpecPart<AsyncApiComponentKind> {
+  /** The channel an operation is written in, where its channel writes it itself. */
+  under?: AsyncApiPart;
+  /** The word such an operation is written under, and the direction it says. */
+  written?: AsyncApiChannelOperation;
+}
 
 export type AsyncApiFollowed = SpecFollowed;
 
 export type AsyncApiUse = SpecUse<AsyncApiPart>;
 
+/** A message as a channel or an operation holds it: the name it goes by there, and where it is written. */
+export interface AsyncApiMessagePlace {
+  name: string;
+  path: readonly string[];
+}
+
 export interface AsyncApiReading extends SpecReading<AsyncApiPart> {
+  /** How the text writes its parts: its declared version's way. */
+  rule: AsyncApiRule;
   servers: readonly AsyncApiPart[];
   channels: readonly AsyncApiPart[];
   operations: readonly AsyncApiPart[];
   /** The reusable parts of one kind, in the order the document writes them. */
   componentsOf(kind: AsyncApiComponentKind): readonly AsyncApiPart[];
-  /** The messages a channel lists; `channel` is the channel as `follow` gave it. */
-  messagesOf(channel: AsyncApiFollowed): { name: string; path: readonly string[] }[];
+  /**
+   * The messages a channel holds: the ones it lists, or — where it
+   * writes its operations itself — the ones those write, in their
+   * order; `channel` is the channel as `follow` gave it.
+   */
+  messagesOf(channel: AsyncApiFollowed): AsyncApiMessagePlace[];
+  /** The messages an operation its channel writes is of, each where the operation writes it. */
+  messagesIn(operation: AsyncApiPart): AsyncApiMessagePlace[];
 }
 
 /** The sections whose entries are parts, each entry a name under the section. */
 const TOP_SECTIONS = ['servers', 'channels', 'operations'] as const;
+const REUSABLE = 'components';
+const SCHEMES: AsyncApiComponentKind = 'securitySchemes';
 
 function entryNames(value: unknown): string[] {
   return isRecord(value) ? Object.keys(value) : [];
 }
 
+/** A name a part says of itself, as the outline reads one: a word or a number. */
+function saidName(value: unknown): string | null {
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : null;
+}
+
 class Reading extends SpecDocumentReading<AsyncApiPart> implements AsyncApiReading {
+  readonly rule: AsyncApiRule;
   readonly servers: AsyncApiPart[] = [];
   readonly channels: AsyncApiPart[] = [];
   readonly operations: AsyncApiPart[] = [];
@@ -65,23 +113,48 @@ class Reading extends SpecDocumentReading<AsyncApiPart> implements AsyncApiReadi
 
   constructor(doc: Document, content: string, root: Json, held: ReadonlySet<string>) {
     super(doc, content, root, held);
+    this.rule = asyncApiRuleOf(content);
     for (const name of entryNames(root.servers)) {
-      this.add(this.servers, 'servers', name, ['servers', name], asyncApiServerKey(name));
+      this.add(this.servers, { kind: 'servers', name, path: ['servers', name], outlineKey: asyncApiServerKey(name) });
     }
     for (const name of entryNames(root.channels)) {
       const path = ['channels', name];
-      this.add(this.channels, 'channels', name, path, asyncApiChannelKey(name));
+      const channel: AsyncApiPart = { kind: 'channels', name, path, outlineKey: asyncApiChannelKey(name) };
+      this.add(this.channels, channel);
+      for (const written of asyncApiChannelOperations(this.rule, entryNames(valueAt(root, path)))) {
+        const at = [...path, written.key];
+        const said = saidName(own(valueAt(root, at), ASYNCAPI_OPERATION_ID));
+        const operation = asyncApiChannelOperationName(written.key, name, said);
+        this.add(this.operations, {
+          kind: 'operations',
+          name: operation,
+          path: at,
+          outlineKey: asyncApiOperationKey(operation),
+          under: channel,
+          written,
+        });
+      }
       for (const message of this.messagesOf(this.follow(valueAt(root, path), path))) {
-        this.add(null, 'messages', message.name, message.path, asyncApiChannelMessageKey(name, message.name));
+        this.add(null, {
+          kind: 'messages',
+          name: message.name,
+          path: message.path,
+          outlineKey: asyncApiChannelMessageKey(name, message.name),
+        });
       }
     }
     for (const name of entryNames(root.operations)) {
-      this.add(this.operations, 'operations', name, ['operations', name], asyncApiOperationKey(name));
+      this.add(this.operations, {
+        kind: 'operations',
+        name,
+        path: ['operations', name],
+        outlineKey: asyncApiOperationKey(name),
+      });
     }
     for (const kind of ASYNCAPI_COMPONENT_KINDS) {
       const listed: AsyncApiPart[] = [];
       for (const name of entryNames(own(root.components, kind))) {
-        this.add(listed, kind, name, ['components', kind, name], asyncApiComponentKey(kind, name));
+        this.add(listed, { kind, name, path: [REUSABLE, kind, name], outlineKey: asyncApiComponentKey(kind, name) });
       }
       this.components.set(kind, listed);
     }
@@ -91,36 +164,89 @@ class Reading extends SpecDocumentReading<AsyncApiPart> implements AsyncApiReadi
     return this.components.get(kind) ?? [];
   }
 
-  private add(
-    listed: AsyncApiPart[] | null,
-    kind: AsyncApiComponentKind,
-    name: string,
-    path: readonly string[],
-    outlineKey: string,
-  ): void {
-    const part: AsyncApiPart = { kind, name, path, outlineKey };
+  private add(listed: AsyncApiPart[] | null, part: AsyncApiPart): void {
     if (this.hold(part)) listed?.push(part);
   }
 
-  messagesOf(channel: AsyncApiFollowed): { name: string; path: readonly string[] }[] {
-    return entryNames(own(channel.value, 'messages')).map((name) => ({
-      name,
-      path: [...channel.path, 'messages', name],
-    }));
+  messagesOf(channel: AsyncApiFollowed): AsyncApiMessagePlace[] {
+    if (!this.rule.inChannels) {
+      return entryNames(own(channel.value, 'messages')).map((name) => ({
+        name,
+        path: [...channel.path, 'messages', name],
+      }));
+    }
+    const name = channel.path[channel.path.length - 1] ?? '';
+    return asyncApiChannelOperations(this.rule, entryNames(channel.value)).flatMap(({ key }) =>
+      this.messagesWritten(name, [...channel.path, key]),
+    );
   }
 
-  /** The part a place is inside: a reusable part, or an entry of a top section. */
+  messagesIn(operation: AsyncApiPart): AsyncApiMessagePlace[] {
+    return operation.under === undefined ? [] : this.messagesWritten(operation.under.name, operation.path);
+  }
+
+  /** The messages the operation written at a place writes itself, each by the name it goes by in its channel. */
+  private messagesWritten(channel: string, operation: readonly string[]): AsyncApiMessagePlace[] {
+    const message = own(valueAt(this.root, operation), ASYNCAPI_OPERATION_MESSAGE);
+    if (message === undefined) return [];
+    const choice = own(message, ASYNCAPI_MESSAGE_CHOICE);
+    const steps = asyncApiOperationMessageSteps(Array.isArray(choice) ? choice.length : null);
+    return steps.map((step, index) => {
+      const path = [...operation, ...step];
+      const written = valueAt(this.root, path);
+      const ref = refOf(written);
+      const named = ref !== undefined && isLocalRef(ref) ? (pointerSegments(ref).at(-1) ?? null) : null;
+      const name = asyncApiOperationMessageName(channel, saidName(own(written, 'name')) ?? named, index, steps.length);
+      return { name, path };
+    });
+  }
+
+  /**
+   * The part a place is inside: a reusable part, or an entry of a top
+   * section — and, before its channel, the operation a channel writes
+   * itself.
+   */
   protected holderOf(path: readonly string[]): AsyncApiUse {
-    const depth = path[0] === 'components' ? 3 : TOP_SECTIONS.some((section) => section === path[0]) ? 2 : 0;
-    const part = depth > 0 && path.length >= depth ? this.partAt(path.slice(0, depth)) : undefined;
+    const depth = path[0] === REUSABLE ? 3 : TOP_SECTIONS.some((section) => section === path[0]) ? 2 : 0;
+    const inner = depth === 2 && path.length > 2 ? this.partAt(path.slice(0, 3)) : undefined;
+    const part =
+      inner?.written !== undefined
+        ? inner
+        : depth > 0 && path.length >= depth
+          ? this.partAt(path.slice(0, depth))
+          : undefined;
     return part !== undefined ? { name: part.name, part } : { name: path[0] ?? '' };
+  }
+
+  /**
+   * What a mapping names by name, in a text that names so: a channel
+   * its servers, and a server, an operation and an operation's trait
+   * the security schemes they ask for.
+   */
+  protected namedBy(record: Json, path: readonly string[]): readonly (readonly string[])[] {
+    if (!this.rule.byName) return [];
+    const reusable = path[0] === REUSABLE;
+    const [section, name, key, ...deeper] = reusable ? path.slice(1) : path;
+    if (name === undefined || deeper.length > 0) return [];
+    if (section === 'channels' && key === undefined) {
+      return list(record.servers).flatMap((server) => (typeof server === 'string' ? [['servers', server]] : []));
+    }
+    const asks =
+      key === undefined
+        ? section === 'servers' || (reusable && section === 'operationTraits')
+        : section === 'channels' && asyncApiChannelOperation(this.rule, key) !== null;
+    if (!asks) return [];
+    return list(record.security).flatMap((requirement) =>
+      entryNames(requirement).map((scheme) => [REUSABLE, SCHEMES, scheme]),
+    );
   }
 }
 
 /**
  * Read an AsyncAPI document for its parts. `groups` is the outline of
  * the same text: a part is one only where the outline has its row. Null
- * for a text that is not an AsyncAPI 3 document.
+ * for a text whose root is no mapping, and for one that declares no
+ * version of the format.
  */
 export function readAsyncApiDocument(
   doc: Document,
@@ -128,8 +254,6 @@ export function readAsyncApiDocument(
   groups: readonly SpecOutlineNode[],
 ): AsyncApiReading | null {
   const root: unknown = doc.toJS();
-  if (!isRecord(root)) return null;
-  const version = text(root.asyncapi);
-  if (version === undefined || asyncApiMajorVersion(version) !== '3') return null;
+  if (!isRecord(root) || saidName(root.asyncapi) === null) return null;
   return new Reading(doc, content, root, heldOutlineKeys(groups));
 }

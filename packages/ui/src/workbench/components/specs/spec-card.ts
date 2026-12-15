@@ -3,7 +3,7 @@
  * in, derived from the text and never stored. This is the door: it
  * reads a text once for all its cards and hands a part to its format.
  *
- * Every part has a card. An OpenAPI part and an AsyncAPI 3 part read
+ * Every part has a card. An OpenAPI part and an AsyncAPI part read
  * their document's reader (`openapi-card` and `openapi-reading`,
  * `asyncapi-card` and `asyncapi-reading`); a part of the other formats,
  * and any part the document says nothing more about, reads the outline

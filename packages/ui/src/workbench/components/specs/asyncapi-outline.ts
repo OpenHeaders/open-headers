@@ -16,12 +16,13 @@
  * from its channels — stands at its first part, and a group with no
  * part has no place.
  *
- * A group of an AsyncAPI 3 document takes a new part, the one its
- * section's Add writes (`asyncapi-insert`); a 2.x document's takes
- * none — the parts an Add writes are 3's.
+ * A group takes a new part, the one its section's Add writes
+ * (`asyncapi-insert`), in a text a page writes into
+ * (`asyncapi-rule`); a 2.x document's takes none — the parts an Add
+ * writes are the newest form's.
  */
 
-import { type AsyncApiCensus, asyncApiMajorVersion, parseAsyncApi } from '@openheaders/core/asyncapi';
+import { type AsyncApiCensus, parseAsyncApi } from '@openheaders/core/asyncapi';
 import { type AsyncApiTopSection, asyncApiComponentInsert, asyncApiSectionInsert } from './asyncapi-insert';
 import {
   type AsyncApiComponentKind,
@@ -32,6 +33,7 @@ import {
   asyncApiOperationKey,
   asyncApiServerKey,
 } from './asyncapi-part-keys';
+import { asyncApiPageWrites, asyncApiRuleSaid } from './asyncapi-rule';
 import type { SpecOutlineNode } from './spec-outline';
 import type { SpecInsertTarget } from './spec-outline-insert';
 
@@ -41,7 +43,7 @@ function endOf(end: number | null): { end?: number } {
 
 /** Census → outline groups, in document-anatomy order. */
 export function asyncApiOutlineGroups(census: AsyncApiCensus): SpecOutlineNode[] {
-  const takesParts = asyncApiMajorVersion(census.version) === '3';
+  const takesParts = asyncApiPageWrites(asyncApiRuleSaid(census.version));
   const group = (
     key: string,
     label: string,

@@ -8,9 +8,10 @@
  * end of its span) so outline surfaces can navigate the editor to it —
  * the OpenAPI/Protobuf outline offset contract.
  *
- * AsyncAPI 3.0 shapes are first-class; 2.x documents are read-tolerant
- * (server `url` read as host, channel-inline `publish`/`subscribe`
- * lifted into operations). Structural problems inside a parseable
+ * A text is read by the rule of the version it declares (`rule`): a
+ * 2.x text's server says its `url` where a 3.x one says its `host`,
+ * and its operations are the ones its channels write themselves
+ * (`channel-operations`). Structural problems inside a parseable
  * document are REPORTED on `issues`, never thrown — only a document
  * that is not an AsyncAPI mapping at all fails the parse.
  */
@@ -63,7 +64,8 @@ export interface AsyncApiSchema {
 /**
  * The sections of `components` the census reads for their names alone —
  * every kind of reusable part but a message and a schema, which it
- * reads whole. In the order their groups are listed.
+ * reads whole. In the order their groups are listed. A text keeps the
+ * ones its version has a section for (`AsyncApiRule.namedKinds`).
  */
 export const ASYNCAPI_NAMED_COMPONENT_KINDS = [
   'securitySchemes',

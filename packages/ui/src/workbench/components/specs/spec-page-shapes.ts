@@ -32,6 +32,11 @@ export interface SpecPageRow {
   method?: string;
   /** An operation's direction, where it has one in place of a method. */
   action?: AsyncApiOperationAction;
+  /**
+   * The word the text writes an operation's direction as, where that is
+   * a word of its own and not the page's: its mark reads it as written.
+   */
+  said?: string;
   /** The operation says what answers it: a request and its reply. */
   reply?: true;
   /** A server's protocol, as the document wrote it: its row says it after its name. */

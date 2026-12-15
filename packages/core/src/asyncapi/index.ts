@@ -5,7 +5,21 @@
  * `@openheaders/core/asyncapi`.
  */
 
-export { asyncApiMajorVersion, parseAsyncApi } from './parse';
+export {
+  ASYNCAPI_MESSAGE_CHOICE,
+  ASYNCAPI_OPERATION_ID,
+  ASYNCAPI_OPERATION_MESSAGE,
+  type AsyncApiChannelOperation,
+  type AsyncApiChannelOperationKey,
+  asyncApiChannelOperation,
+  asyncApiChannelOperationKeys,
+  asyncApiChannelOperationName,
+  asyncApiChannelOperations,
+  asyncApiOperationMessageName,
+  asyncApiOperationMessageSteps,
+} from './channel-operations';
+export { parseAsyncApi } from './parse';
+export { ASYNCAPI_NEWEST_RULE, ASYNCAPI_RULES, type AsyncApiRule, asyncApiRule } from './rule';
 export { type SynthesizedPayload, synthesizeExamplePayload } from './synthesize';
 export {
   ASYNCAPI_NAMED_COMPONENT_KINDS,

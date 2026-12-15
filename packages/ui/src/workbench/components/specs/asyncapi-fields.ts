@@ -34,7 +34,9 @@
  *
  * A field is listed only where the text takes one: under a mapping in
  * block style (`yaml-mapping`). What is written in flow style, and a
- * text in JSON, would have to be written anew.
+ * text in JSON, would have to be written anew. A text a page writes
+ * nothing into (`asyncapi-rule`) lists none: its parts say what they
+ * do by other keywords.
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
@@ -42,6 +44,7 @@ import type { YAMLMap } from 'yaml';
 import { isMap, isScalar } from 'yaml';
 import { ASYNCAPI_COMPONENT_KINDS, type AsyncApiComponentKind } from './asyncapi-part-keys';
 import type { AsyncApiReading } from './asyncapi-reading';
+import { asyncApiPageWrites } from './asyncapi-rule';
 import { type AsyncApiSchemaFormatAt, asyncApiSchemaAt, asyncApiSchemaFormatRead } from './asyncapi-schemas';
 import { lastChannelRef, newBindingKey, newChannelAddress, newServerProtocol, scalarString } from './asyncapi-snippets';
 import { type SchemaKeyword, type SchemaSaid, schemaKeywords } from './schema-keywords';
@@ -269,6 +272,7 @@ function fieldsAt(path: readonly string[], said: Written): readonly Field[] {
  */
 export function asyncApiLackedFields(reading: AsyncApiReading, at: readonly string[]): SpecPartField[] {
   const written = valueAt(reading.root, at);
+  if (!asyncApiPageWrites(reading.rule)) return [];
   if (!isRecord(written) || refOf(written) !== undefined || !reading.takesFieldsAt(at)) return [];
   const says = (keyword: string) => Object.hasOwn(written, keyword);
   const said: Written = { type: text(own(written, 'type')), says, formatAt: asyncApiSchemaFormatRead(reading) };
@@ -286,7 +290,7 @@ export function asyncApiFieldValues(reading: AsyncApiReading, at: readonly strin
   const path = at.slice(0, -1);
   const kind = kindAt(path);
   const written = valueAt(reading.root, path);
-  if (kind === null || !isRecord(written)) return null;
+  if (kind === null || !isRecord(written) || !asyncApiPageWrites(reading.rule)) return null;
   const field = fieldsOf(kind, text(own(written, 'type'))).find((known) => known.keyword === at[at.length - 1]);
   return field?.oneOf ?? null;
 }

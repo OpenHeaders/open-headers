@@ -235,7 +235,6 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.messageBinding': 'Añadir binding de mensaje',
   'workbench.editors.spec.face.code': 'Código',
   'workbench.editors.spec.face.visual': 'Visual',
-  'workbench.editors.spec.visual.none': 'Visual lee un documento AsyncAPI 3.',
   'workbench.editors.spec.visual.unread': 'Visual no puede leer este documento.',
   'workbench.editors.spec.visual.behind':
     'Este texto no se puede analizar. La página es del último texto que sí se pudo analizar.',

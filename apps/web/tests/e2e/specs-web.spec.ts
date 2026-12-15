@@ -5386,3 +5386,123 @@ test('T32 — an OpenAPI 2.0 text is upgraded to 3.1 at the press of its format 
   await expect(headMark).toHaveText('OpenAPI 2.0');
   await expect(tabMark).toHaveText('OAS2.0');
 });
+
+// ── T33: an AsyncAPI 2.x text reads as a page ───────────────────────
+
+const NOTE_TOPICS_2_6 = [
+  'asyncapi: 2.6.0',
+  'info:',
+  '  title: Note Topics Older',
+  '  version: 1.0.0',
+  'tags:',
+  '  - name: notes',
+  'servers:',
+  '  production:',
+  '    url: mqtt.openheaders.io:8883',
+  '    protocol: mqtts',
+  '    security:',
+  '      - userPassword: []',
+  'channels:',
+  '  notes/{noteId}/events:',
+  '    servers:',
+  '      - production',
+  '    subscribe:',
+  '      operationId: onNoteEvent',
+  '      message:',
+  "        $ref: '#/components/messages/NoteEvent'",
+  '  notes/commands:',
+  '    publish:',
+  '      operationId: sendCreateNote',
+  '      summary: Create a note',
+  '      message:',
+  '        name: createNote',
+  '        payload:',
+  '          type: object',
+  '          properties:',
+  '            title:',
+  '              type: string',
+  'components:',
+  '  messages:',
+  '    NoteEvent:',
+  '      payload:',
+  '        type: object',
+  '  securitySchemes:',
+  '    userPassword:',
+  '      type: userPassword',
+  '',
+].join('\n');
+
+test('T33 — Visual reads an AsyncAPI 2.x text as a page: the sections a 3.x text has, a channel named by the address it is written under, an operation’s mark the word the text writes, its channel a name that leads there, its own message; a scheme says what names it by name; and the page writes nothing into the text', async () => {
+  const NAME = 'Note Topics Older';
+  await createSpec(/AsyncAPI 3\.0/, NAME);
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  const toolbar = page.getByTestId('spec-toolbar').filter({ visible: true });
+  // The tab's own text: the editor that stands under the row, whatever box another window shows.
+  const lines = toolbar.locator('..').locator('.monaco-editor .view-lines');
+  await lines.click();
+  await page.keyboard.press(`${mod}+A`);
+  await page.evaluate((pasted) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', pasted);
+    document.activeElement?.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+    );
+  }, NOTE_TOPICS_2_6);
+  // The editor takes a paste a moment after it is handed one, and a caret key pressed before then takes it back:
+  // the pasted text's last lines stand in view first.
+  await expect(lines).toContainText('type: userPassword');
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowUp' : 'Control+Home');
+  await expect(toolbar.getByTestId('spec-format')).toHaveText('AsyncAPI 2.6');
+
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const rowOf = (key: string) => visual.locator(`[data-testid="spec-visual-row"][data-part-key="${key}"]`);
+  await expect(visual.getByTestId('spec-visual-title')).toHaveText('Note Topics Older');
+  await expect(visual.getByTestId('spec-visual-none')).toHaveCount(0);
+  await expect(visual.getByTestId('spec-visual-strip-section')).toHaveText([
+    'Servers1',
+    'Channels2',
+    'Operations2',
+    'Components2',
+  ]);
+
+  // A server its one URL; a channel the address it is written under, once.
+  await expect(rowOf('server:production').getByTestId('spec-visual-row-place')).toHaveText('mqtt.openheaders.io:8883');
+  const channel = rowOf('channel:notes/{noteId}/events');
+  await expect(channel.getByTestId('spec-visual-row-name')).toHaveText('notes/{noteId}/events');
+  await expect(channel.getByTestId('spec-visual-row-place')).toHaveCount(0);
+
+  // An operation's mark is the word the text writes, in the tone of its direction.
+  const sends = rowOf('asyncOperation:sendCreateNote');
+  const arrives = rowOf('asyncOperation:onNoteEvent');
+  await expect(sends.getByTestId('spec-visual-row-action')).toHaveText('publish');
+  await expect(sends.getByTestId('spec-visual-row-action')).toHaveAttribute('data-action', 'send');
+  await expect(arrives.getByTestId('spec-visual-row-action')).toHaveText('subscribe');
+  await expect(arrives.getByTestId('spec-visual-row-action')).toHaveAttribute('data-action', 'receive');
+  await expect(sends.getByTestId('spec-visual-row-place')).toHaveText('notes/commands');
+
+  // Open, it names the channel it is written in and draws its own message; nothing in it is a press that writes.
+  await sends.getByTestId('spec-visual-row-press').click();
+  await expect(sends).toHaveAttribute('data-open', 'true');
+  const body = sends.getByTestId('spec-visual-row-body');
+  await expect(body.locator('[data-field="channel"]').getByTestId('spec-card-go')).toHaveText('notes/commands');
+  await expect(body.locator('[data-field="action"]')).toHaveCount(0);
+  await expect(body.getByTestId('spec-card-heading').filter({ hasText: 'createNote' })).toHaveCount(1);
+  await expect(body.getByTestId('spec-visual-list')).toHaveCount(0);
+  await expect(sends.getByTestId('spec-visual-row-code')).toHaveCount(1);
+  await expect(sends.getByTestId('spec-visual-row-rename')).toHaveCount(0);
+  await expect(sends.getByTestId('spec-visual-row-delete')).toHaveCount(0);
+  await expect(visual.getByTestId('spec-visual-value')).toHaveCount(0);
+  await expect(visual.getByTestId('spec-visual-add')).toHaveCount(0);
+  await expect(visual.getByTestId('spec-visual-more')).toHaveCount(0);
+
+  // The name leads to the channel's own row.
+  await body.locator('[data-field="channel"]').getByTestId('spec-card-go').click();
+  await expect(rowOf('channel:notes/commands')).toHaveAttribute('data-open', 'true');
+
+  // A security scheme says the server that names it by name.
+  const scheme = rowOf('component:securitySchemes:userPassword');
+  await scheme.getByTestId('spec-visual-row-press').click();
+  await expect(scheme).toHaveAttribute('data-open', 'true');
+  await expect(scheme.getByTestId('spec-visual-row-body').getByTestId('spec-card-go')).toHaveText(['production']);
+});

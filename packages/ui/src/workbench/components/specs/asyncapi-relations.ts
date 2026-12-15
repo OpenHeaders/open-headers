@@ -22,9 +22,13 @@
  * names none of the parts it can is said as the text writes it, with
  * whether the format rules it out. An item that is no reference names
  * no part and is not said.
+ *
+ * A text a page writes nothing into (`asyncapi-rule`) is asked nothing
+ * here: its places name their parts its own way.
  */
 
 import type { AsyncApiPart, AsyncApiReading } from './asyncapi-reading';
+import { asyncApiPageWrites } from './asyncapi-rule';
 import { isLocalRef, list, own, pointerOf, pointerSegments, refOf, text, valueAt } from './spec-doc-values';
 import type { SpecListPart, SpecValueList, SpecValuePart } from './spec-value-shapes';
 
@@ -79,7 +83,7 @@ function channelNamer(at: readonly string[]): { reusable: boolean } | null {
  * marked; null for a place that is no such reference.
  */
 export function asyncApiNamedAt(reading: AsyncApiReading, at: readonly string[]): readonly SpecValuePart[] | null {
-  const namer = channelNamer(at);
+  const namer = asyncApiPageWrites(reading.rule) ? channelNamer(at) : null;
   if (namer === null) return null;
   const written = text(valueAt(reading.root, at));
   const named = written !== undefined && isLocalRef(written) ? reading.partAt(pointerSegments(written)) : undefined;
@@ -141,7 +145,7 @@ function listables(reading: AsyncApiReading, at: readonly string[]): { parts: Li
  * place that is no list of names.
  */
 export function asyncApiListedAt(reading: AsyncApiReading, at: readonly string[]): SpecValueList | null {
-  const can = listables(reading, at);
+  const can = asyncApiPageWrites(reading.rule) ? listables(reading, at) : null;
   if (can === null) return null;
   const listed = list(valueAt(reading.root, at)).flatMap((entry) => refOf(entry) ?? []);
   const places = can.parts.map((part) => pointerOf(part.path));

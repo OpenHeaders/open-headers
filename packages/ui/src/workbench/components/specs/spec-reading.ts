@@ -19,6 +19,10 @@
  * `openapi-reading`): a format's reader holds each part it reads, and
  * a part is one only where the outline of the same text has its row. A
  * reference to another file is kept as written and never read.
+ *
+ * What refers to a part does so by a reference. A format whose text
+ * names a part another way too — by its name alone — says which places
+ * a mapping names so (`namedBy`), and those read as its references do.
  */
 
 import type { Document } from 'yaml';
@@ -250,6 +254,15 @@ export abstract class SpecDocumentReading<Part extends SpecPart> implements Spec
   /** The part a place is inside, for what refers from there; a place in none is named by the section it is in. */
   protected abstract holderOf(path: readonly string[]): SpecUse<Part>;
 
+  /**
+   * The places a mapping names by something other than a reference —
+   * a name its format reads as one; none in a format whose every name
+   * is a reference.
+   */
+  protected namedBy(_record: Json, _path: readonly string[]): readonly (readonly string[])[] {
+    return [];
+  }
+
   partOf(outlineKey: string): Part | undefined {
     return this.byKey.get(outlineKey);
   }
@@ -296,17 +309,20 @@ export abstract class SpecDocumentReading<Part extends SpecPart> implements Spec
     return found;
   }
 
-  /** Every reference inside the text, by the place it names, said once for each part that holds one. */
+  /** Everything the text names inside itself, by the place named, said once for each part that names it. */
   private readUses(): Map<string, SpecUse<Part>[]> {
     const uses = new Map<string, SpecUse<Part>[]>();
     eachRecord(this.root, (record, path) => {
       const ref = refOf(record);
-      if (ref === undefined || !isLocalRef(ref)) return;
-      const named = pointerOf(pointerSegments(ref));
+      const places = this.namedBy(record, path).map(pointerOf);
+      if (ref !== undefined && isLocalRef(ref)) places.unshift(pointerOf(pointerSegments(ref)));
+      if (places.length === 0) return;
       const user = this.holderOf(path);
-      const held = uses.get(named) ?? [];
-      if (!held.some((use) => use.part === user.part && use.name === user.name)) held.push(user);
-      uses.set(named, held);
+      for (const named of places) {
+        const held = uses.get(named) ?? [];
+        if (!held.some((use) => use.part === user.part && use.name === user.name)) held.push(user);
+        uses.set(named, held);
+      }
     });
     return uses;
   }

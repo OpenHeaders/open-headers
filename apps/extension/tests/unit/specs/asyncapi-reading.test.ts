@@ -1,11 +1,13 @@
 /**
- * readAsyncApiDocument — the reader of an AsyncAPI 3 document: a part is
+ * readAsyncApiDocument — the reader of an AsyncAPI document, on a 3.x
+ * text (a 2.x text's parts are `asyncapi-older-form`'s): a part is
  * one only where the outline has its row, a reference inside the text
  * is followed and one to another file is not, what refers to a part is
  * said by the part that holds the reference, and a value's lines are
  * the file's own.
  */
 
+import { ASYNCAPI_NEWEST_RULE } from '@openheaders/core/asyncapi';
 import { buildAsyncApiOutline } from '@openheaders/ui/workbench/components/specs/asyncapi-outline';
 import { ASYNCAPI_COMPONENT_KINDS } from '@openheaders/ui/workbench/components/specs/asyncapi-part-keys';
 import {
@@ -99,8 +101,9 @@ describe('the parts of an AsyncAPI document', () => {
     expect(held.componentsOf('messages')[0]).toBe(held.partOf('message:NoteEvent'));
   });
 
-  it('has no reader for a 2.x document, and none for a text that is not AsyncAPI', () => {
-    expect(read('asyncapi: 2.6.0\ninfo:\n  title: Older\nchannels: {}\n')).toBeNull();
+  it('reads a text of any version by its rule, and has no reader for a text that is not AsyncAPI', () => {
+    expect(reading().rule).toBe(ASYNCAPI_NEWEST_RULE);
+    expect(read('asyncapi: 2.6.0\ninfo:\n  title: Older\nchannels: {}\n')?.rule.inChannels).toBe(true);
     const openapi = 'openapi: 3.1.0\ninfo:\n  title: Notes\n';
     const doc = parseSpecDocument(openapi);
     if (doc === null) throw new Error('the fixture does not parse');

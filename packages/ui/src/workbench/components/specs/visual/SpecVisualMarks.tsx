@@ -2,7 +2,8 @@
  * The marks on a row's line of a spec's page that say what kind of part
  * it is before its row is opened (`spec-visual.css`): an operation's
  * direction, as a word in a wash of its tone — what is sent, what
- * arrives; that an operation says what answers it; and a server's
+ * arrives — the text's own word where it writes one (`said`); that an
+ * operation says what answers it; and a server's
  * protocol, in the colour the app gives the requests that speak it, and
  * in the line's quiet words where the app sends none of its kind.
  */
@@ -15,7 +16,7 @@ import { specOutlineActionMark } from '../../sidebar/spec-outline-rows';
 import { isMqttProtocol, isWsProtocol } from '../ws-collection-plan';
 import './spec-visual.css';
 
-export const DirectionMark: React.FC<{ action: AsyncApiOperationAction }> = ({ action }) => {
+export const DirectionMark: React.FC<{ action: AsyncApiOperationAction; said?: string }> = ({ action, said }) => {
   const t = useT();
   return (
     <span
@@ -23,7 +24,7 @@ export const DirectionMark: React.FC<{ action: AsyncApiOperationAction }> = ({ a
       data-testid="spec-visual-row-action"
       data-action={action}
     >
-      {specOutlineActionMark(action, t).label}
+      {said ?? specOutlineActionMark(action, t).label}
     </span>
   );
 };

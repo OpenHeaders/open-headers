@@ -1,5 +1,5 @@
 /**
- * AsyncAPI's page — an AsyncAPI 3 document as rows, read through its
+ * AsyncAPI's page — an AsyncAPI document as rows, read through its
  * reader (`asyncapi-reading`): its servers, channels and operations,
  * then its reusable parts, a group for each kind the text holds.
  *
@@ -12,16 +12,24 @@
  * operation's parts start folded there (`folds`), each saying how many
  * it holds: those say more than a row's body has the room to start open.
  *
+ * A channel written under its address goes by it alone: its row is
+ * named by where it is written and has no box. An operation such a
+ * channel writes says the word it is written under (`said`), which its
+ * mark then reads in place of the page's own word for its direction.
+ *
  * A section and a group say what an Add at their head writes
  * (`asyncapi-insert`); a section or a kind of reusable part the text
  * holds none of is listed as a lack, with the Add that writes its first.
+ * A text the page writes nothing into (`asyncapi-rule`) says no Add
+ * and lists no lack.
  */
 
 import { asyncApiHeadFacts } from './asyncapi-card';
 import { type AsyncApiTopSection, asyncApiComponentInsert, asyncApiSectionInsert } from './asyncapi-insert';
-import { actionOf } from './asyncapi-links';
+import { actionOf, addressOf, channelOf } from './asyncapi-links';
 import { ASYNCAPI_COMPONENT_KINDS, type AsyncApiComponentKind, asyncApiComponentGroupKey } from './asyncapi-part-keys';
 import type { AsyncApiFollowed, AsyncApiPart, AsyncApiReading } from './asyncapi-reading';
+import { asyncApiPageWrites } from './asyncapi-rule';
 import { own, text } from './spec-doc-values';
 import type { SpecInsertTarget } from './spec-outline-insert';
 import type { SpecPageBody, SpecPageGroup, SpecPageLack, SpecPageRow, SpecPageSection } from './spec-page-shapes';
@@ -31,26 +39,33 @@ const TOP_SECTIONS: readonly AsyncApiTopSection[] = ['servers', 'channels', 'ope
 
 type RowFacts = (reading: AsyncApiReading, part: AsyncApiPart, read: AsyncApiFollowed) => Partial<SpecPageRow>;
 
-const serverFacts: RowFacts = (_reading, _part, { value }) => {
-  const host = text(own(value, 'host'));
+const serverFacts: RowFacts = (reading, _part, { value }) => {
+  const { serverHost, serverPath } = reading.rule;
+  const host = text(own(value, serverHost));
+  const pathname = serverPath !== null ? text(own(value, serverPath)) : undefined;
   const protocol = text(own(value, 'protocol'));
   return {
-    ...(host !== undefined ? { place: `${host}${text(own(value, 'pathname')) ?? ''}` } : {}),
+    ...(host !== undefined ? { place: `${host}${pathname ?? ''}` } : {}),
     ...(protocol !== undefined ? { protocol } : {}),
   };
 };
 
-const channelFacts: RowFacts = (_reading, _part, { value }) => {
-  const address = text(own(value, 'address'));
-  return address !== undefined ? { place: address } : {};
+const channelFacts: RowFacts = (reading, part) => {
+  const address = addressOf(reading, part);
+  if (address === undefined) return {};
+  // A channel written under its address is named by where it is written, and says it once.
+  return address === part.name && reading.rule.inChannels ? { under: address } : { place: address };
 };
 
-const operationFacts: RowFacts = (reading, _part, { value, path }) => {
-  const action = actionOf(value);
+const operationFacts: RowFacts = (reading, part, { value, path }) => {
+  const action = actionOf(reading, part);
+  const on = channelOf(reading, part);
   const channel = reading.follow(own(value, 'channel'), [...path, 'channel']);
-  const address = text(own(channel.value, 'address'));
+  // A channel named through more than one reference is read where the references end.
+  const address = on !== undefined ? addressOf(reading, on) : text(own(channel.value, 'address'));
   return {
     ...(action !== undefined ? { action } : {}),
+    ...(part.written !== undefined ? { said: part.written.key } : {}),
     ...(own(value, 'reply') !== undefined ? { reply: true } : {}),
     ...(address !== undefined ? { place: address } : {}),
   };
@@ -70,13 +85,23 @@ const ROW_FACTS: Partial<Record<AsyncApiComponentKind, RowFacts>> = {
   operations: operationFacts,
 };
 
+/**
+ * Whether a part's name is the key it is written under, which every
+ * reference to it follows: not an operation its channel writes, which
+ * goes by a name it says; nor, in a text that names so, a server or a
+ * security scheme, which another part names by its name.
+ */
+function renames(reading: AsyncApiReading, part: AsyncApiPart): boolean {
+  if (part.written !== undefined) return false;
+  return !(reading.rule.byName && (part.kind === 'servers' || part.kind === 'securitySchemes'));
+}
+
 function rowOf(reading: AsyncApiReading, part: AsyncApiPart): SpecPageRow {
   const read = reading.read(part);
   return {
     outlineKey: part.outlineKey,
     name: part.name,
-    // Every part of the format is written under its name, and named by a reference.
-    renames: true,
+    ...(renames(reading, part) ? { renames: true } : {}),
     relations: [],
     ...(read.ref !== undefined ? { ref: namePart(reading, read.ref) } : {}),
     ...(ROW_FACTS[part.kind] !== undefined ? { folds: true } : {}),
@@ -88,7 +113,8 @@ function rowOf(reading: AsyncApiReading, part: AsyncApiPart): SpecPageRow {
 interface Listed {
   outlineKey: string;
   text: string;
-  insert: SpecInsertTarget;
+  /** What an Add at its head writes. */
+  writes: SpecInsertTarget;
   rows: SpecPageRow[];
 }
 
@@ -96,14 +122,14 @@ function listed(
   reading: AsyncApiReading,
   outlineKey: string,
   text: string,
-  insert: SpecInsertTarget,
+  writes: SpecInsertTarget,
   parts: readonly AsyncApiPart[],
 ): Listed {
-  return { outlineKey, text, insert, rows: parts.map((part) => rowOf(reading, part)) };
+  return { outlineKey, text, writes, rows: parts.map((part) => rowOf(reading, part)) };
 }
 
-function lackOf({ outlineKey, text, insert }: Listed): SpecPageLack {
-  return { outlineKey, text, insert };
+function lackOf({ outlineKey, text, writes }: Listed): SpecPageLack {
+  return { outlineKey, text, insert: writes };
 }
 
 export function asyncApiPage(reading: AsyncApiReading, label: string): SpecPageBody {
@@ -114,7 +140,9 @@ export function asyncApiPage(reading: AsyncApiReading, label: string): SpecPageB
     listed(reading, asyncApiComponentGroupKey(kind), kind, asyncApiComponentInsert(kind), reading.componentsOf(kind)),
   );
   const held = (kind: Listed) => kind.rows.length > 0;
-  const groups: SpecPageGroup[] = kinds.filter(held);
+  const takesParts = asyncApiPageWrites(reading.rule);
+  const headed = ({ writes, ...kind }: Listed) => (takesParts ? { ...kind, insert: writes } : kind);
+  const groups: SpecPageGroup[] = kinds.filter(held).map(headed);
   const components: SpecPageSection[] =
     groups.length === 0
       ? []
@@ -130,9 +158,11 @@ export function asyncApiPage(reading: AsyncApiReading, label: string): SpecPageB
   return {
     head: asyncApiHeadFacts(reading, label),
     sections: [
-      ...top.filter(held).map((section): SpecPageSection => ({ ...section, count: section.rows.length, groups: [] })),
+      ...top
+        .filter(held)
+        .map((section): SpecPageSection => ({ ...headed(section), count: section.rows.length, groups: [] })),
       ...components,
     ],
-    lacks: [...top, ...kinds].filter((kind) => !held(kind)).map(lackOf),
+    lacks: takesParts ? [...top, ...kinds].filter((kind) => !held(kind)).map(lackOf) : [],
   };
 }

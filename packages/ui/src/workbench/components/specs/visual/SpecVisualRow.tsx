@@ -269,7 +269,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
           <MethodMark method={row.method} />
         </span>
       )}
-      {row.action !== undefined && <DirectionMark action={row.action} />}
+      {row.action !== undefined && <DirectionMark action={row.action} said={row.said} />}
       {row.reply === true && <ReplyMark />}
     </>
   );

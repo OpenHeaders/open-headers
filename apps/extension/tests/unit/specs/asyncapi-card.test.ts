@@ -5,7 +5,7 @@
  * wrote it; where a schema the part writes itself writes its plain
  * values — a field's type, a fact that is one value, the schema's own —
  * where it lists the fields it requires, and where a field of it writes
- * its description. A 2.x text keeps the card the outline gives.
+ * its description. A 2.x text's cards are `asyncapi-older-form`'s.
  */
 
 import {
@@ -1699,17 +1699,18 @@ describe('every card of an AsyncAPI text', () => {
     ]);
   });
 
-  it('is the outline’s alone for a 2.x text', () => {
+  it('is read through the reader for a 2.x text too, by its own keywords', () => {
     const older =
       "asyncapi: '2.6.0'\ninfo:\n  title: Older\nservers:\n  main:\n    url: ws.openheaders.io\n    protocol: wss\n    description: The only one\n";
     const source = readSpecCardSource(older, 'asyncapi', groupsOf(older));
-    expect(source.document).toBeNull();
+    expect(source.document).not.toBeNull();
     expect(buildSpecCard(source, ['servers', 'server:main'])).toMatchObject({
       title: 'main',
       chip: 'WSS',
-      sections: [],
+      url: { path: 'ws.openheaders.io' },
+      description: 'The only one',
     });
-    expect(buildSpecCard(source, []).title).toBe('');
+    expect(buildSpecCard(source, []).title).toBe('Older');
   });
 
   it('reads a text that holds itself without going round it', () => {

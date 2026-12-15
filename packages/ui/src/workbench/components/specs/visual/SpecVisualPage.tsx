@@ -1065,11 +1065,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
           style={{ display: 'block', paddingTop: 4, fontSize: SPEC_SMALL }}
           data-testid="spec-visual-none"
         >
-          {t(
-            source.format === 'asyncapi'
-              ? 'workbench.editors.spec.visual.none'
-              : 'workbench.editors.spec.visual.unread',
-          )}
+          {t('workbench.editors.spec.visual.unread')}
         </Typography.Text>
       ) : (
         <div style={{ maxWidth: 1000, paddingTop: 4 }}>

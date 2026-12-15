@@ -246,7 +246,6 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.messageBinding': 'Добавить привязку сообщения',
   'workbench.editors.spec.face.code': 'Код',
   'workbench.editors.spec.face.visual': 'Визуально',
-  'workbench.editors.spec.visual.none': '«Визуально» читает документ AsyncAPI 3.',
   'workbench.editors.spec.visual.unread': '«Визуально» не может прочитать этот документ.',
   'workbench.editors.spec.visual.behind':
     'Этот текст не разбирается. Страница — по последнему тексту, который разобрался.',
