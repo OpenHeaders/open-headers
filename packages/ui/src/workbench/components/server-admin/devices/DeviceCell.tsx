@@ -19,7 +19,7 @@ const DeviceCell: React.FC<{ entry: DeviceEntry }> = ({ entry }) => {
   const { token } = theme.useToken();
   const t = useT();
   const line = deviceLine(entry, t);
-  const Brand = brandMark(entry.client);
+  const Brand = brandMark(entry);
   return (
     <div
       style={{

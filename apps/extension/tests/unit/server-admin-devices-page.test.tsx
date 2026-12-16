@@ -288,6 +288,14 @@ describe('the Paired devices page — what it lists', () => {
     expect(jane.queryByText('password:jane.doe@openheaders.io')).toBeNull();
   });
 
+  it('marks a browser its own machine handed a token with a key at its corner, and no other line', async () => {
+    await drawnPage();
+    expect(screen.getByTestId('server-admin-device-key-tok-nm')).toBeTruthy();
+    for (const id of ['tok-plain', 'tok-laptop', 'tok-old', 'ses-jane', 'ses-richard']) {
+      expect(screen.queryByTestId(`server-admin-device-key-${id}`)).toBeNull();
+    }
+  });
+
   it('says each state in the Status column: connected, not connected, revoked, expired', async () => {
     await drawnPage();
     expect(stateOf('tok-laptop')).toBe('connected');

@@ -12,6 +12,7 @@ export { FilesIcon } from './FilesIcon';
 export { FoldOptionsIcon } from './FoldOptionsIcon';
 export { GoToIcon } from './GoToIcon';
 export { KeyboardIcon } from './KeyboardIcon';
+export { KeyIcon } from './KeyIcon';
 export { LanguageIcon, type LanguageIconProps } from './LanguageIcon';
 export { LockIcon } from './LockIcon';
 export { MergeIcon } from './MergeIcon';

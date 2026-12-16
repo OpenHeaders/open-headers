@@ -2,18 +2,29 @@
  * The Paired devices page read with no page: how a ledger row becomes a
  * line (its list, its state, its user), which lines are listed and
  * counted, what a line says from the facts its client said — its name
- * and what it runs on, as whole parts — and what the open line lists, a
- * term a fact. A line whose client said less says less; nothing is
- * guessed.
+ * and what it runs on, as whole parts — what the open line lists, a
+ * term a fact, and the marks it is drawn with. A line whose client said
+ * less says less; nothing is guessed.
  */
 
+import { GlobalOutlined, KeyOutlined, LaptopOutlined, RobotOutlined } from '@ant-design/icons';
 import { getTranslator, loadCatalog } from '@openheaders/i18n';
+import {
+  AppleGlyph,
+  ChromeGlyph,
+  EdgeGlyph,
+  FirefoxGlyph,
+  UbuntuGlyph,
+  WindowsGlyph,
+} from '@openheaders/ui/shared/host-glyph';
+import { CliIcon } from '@openheaders/ui/shared/icons';
 import {
   type DeviceEntry,
   entriesOf,
   isEnded,
 } from '@openheaders/ui/workbench/components/server-admin/devices/device-entry';
 import { deviceLine, isPersonLine } from '@openheaders/ui/workbench/components/server-admin/devices/device-line';
+import { brandMark, lineMark } from '@openheaders/ui/workbench/components/server-admin/devices/device-marks';
 import {
   type DeviceFact,
   deviceOpenFacts,
@@ -328,5 +339,51 @@ describe('what an open line lists', () => {
       'ID: ses-jane',
     ]);
     expect(said(deviceOpenFacts(entry('ses-richard'), t, 'en').token)).toContain(`Expires: ${moment(NOW - 10 * DAY)}`);
+  });
+});
+
+describe('the marks a line is drawn with', () => {
+  const MARKED = entriesOf(
+    [
+      makeTokenRow({ id: 'tok-nm-quiet', label: 'NM: Firefox · 2858', kind: 'nmSession', createdAt: NOW - DAY }),
+      makeTokenRow({
+        id: 'tok-paired',
+        label: 'Front desk Edge',
+        createdAt: NOW - DAY,
+        client: { kind: 'extension', browser: 'edge', platform: 'windows', saidAt: NOW },
+      }),
+    ],
+    new Set(),
+    USERS,
+    NOW,
+  );
+  const marked = (id: string): DeviceEntry => MARKED.find((candidate) => candidate.id === id) ?? entry(id);
+
+  it('draws a browser by its own logo, and leads its line with the operating system', () => {
+    expect(lineMark(marked('tok-nm'))).toEqual({ Mark: ChromeGlyph, logo: true });
+    expect(brandMark(marked('tok-nm'))).toBe(AppleGlyph);
+    expect(lineMark(marked('tok-paired'))).toEqual({ Mark: EdgeGlyph, logo: true });
+    expect(brandMark(marked('tok-paired'))).toBe(WindowsGlyph);
+  });
+
+  it('draws what a thing is where it is no browser, its line led by the operating system it said', () => {
+    expect(lineMark(marked('tok-laptop'))).toEqual({ Mark: LaptopOutlined, logo: false });
+    expect(brandMark(marked('tok-laptop'))).toBe(AppleGlyph);
+    expect(lineMark(marked('tok-build'))).toEqual({ Mark: CliIcon, logo: false });
+    expect(brandMark(marked('tok-build'))).toBe(UbuntuGlyph);
+    expect(lineMark(marked('tok-agent'))).toEqual({ Mark: RobotOutlined, logo: false });
+    expect(brandMark(marked('tok-agent'))).toBeNull();
+  });
+
+  it('draws a key where nothing was said, and a globe for a browser its own machine handed a token before it said which', () => {
+    expect(lineMark(marked('tok-never'))).toEqual({ Mark: KeyOutlined, logo: false });
+    expect(brandMark(marked('tok-never'))).toBeNull();
+    expect(lineMark(marked('tok-nm-quiet'))).toEqual({ Mark: GlobalOutlined, logo: false });
+    expect(brandMark(marked('tok-nm-quiet'))).toBeNull();
+  });
+
+  it("leads a sign-in's line with its browser, since its round mark is the person", () => {
+    expect(brandMark(marked('ses-jane'))).toBe(FirefoxGlyph);
+    expect(brandMark(marked('ses-richard'))).toBe(WindowsGlyph);
   });
 });
