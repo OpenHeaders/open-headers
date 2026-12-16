@@ -68,8 +68,9 @@ jobs:
     runs-on: ${{ matrix.runner || matrix.os }}
     permissions:
       contents: read
-    # 2026.9.0: 29 min on the mac legs with every cache cold.
-    timeout-minutes: 60
+    # 2026.9.0: 29 min on the mac legs with every cache cold; 2026.12.0:
+    # the Intel mac leg 54 min to its last notarization, past 60 once.
+    timeout-minutes: 90
     # Shipped-artifact hardening (terser passes, strip-testid runtime,
     # debug-console removal, license-chunk bytecode) — release pipeline
     # only, so local production builds and the e2e target stay
