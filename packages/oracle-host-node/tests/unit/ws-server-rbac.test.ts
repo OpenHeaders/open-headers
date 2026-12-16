@@ -1352,7 +1352,7 @@ describe('server workspace projection — admin surfaces read the server set ove
     setWorkspaceOrgResolver(() => daemonOrgId);
     await bootstrapWorkspaceStore({ seedOnEmpty: true });
     await bridgeExtensionWorkspaceSyncEngine();
-    const team = await createWorkspace({ name: 'Team A', kind: 'team' });
+    const team = await createWorkspace({ name: 'Team A', kind: 'team', color: 'blue', icon: 'RocketTwoTone' });
 
     // The Q2 fixture: a directory admin with NO workspace grants — the
     // tab-local mirror holds nothing of the server's, so anything this
@@ -1367,11 +1367,14 @@ describe('server workspace projection — admin surfaces read the server set ove
     const viewerClient = await connectAs(port, viewer, 'ext-bob');
 
     const listed = await callOverWire(carolClient, { type: 'oh.daemon.workspaces.list' });
-    const rows = listed.payload?.workspaces as Array<{ id: string; name: string }>;
+    const rows = listed.payload?.workspaces as Array<{ id: string; name: string; color?: string; icon?: string }>;
     // The daemon's seeded default first (the Git card's default
     // target), then the created team workspace — store sort order.
     expect(rows.map((r) => r.name)).toEqual(['Workspace', 'Team A']);
     expect(rows.map((r) => r.id)).toContain(team.id);
+    // A workspace's prefix is drawn from what it set, and nothing is said for what it did not.
+    expect(rows[1]).toEqual({ id: team.id, name: 'Team A', color: 'blue', icon: 'RocketTwoTone' });
+    expect(rows[0]).not.toHaveProperty('icon');
 
     // Projection–validation coherence: every id the projection offers
     // is accepted by the same live set `users.grant` validates against.

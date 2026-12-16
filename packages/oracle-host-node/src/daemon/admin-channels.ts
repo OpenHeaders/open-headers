@@ -849,7 +849,12 @@ export function createAdminChannelHandlers(deps: AdminChannelDeps): ReadonlyMap<
   // this host does not hold. Pure projection over the store's sorted
   // list; the first entry doubles as the Git card's default target.
   handlers.set('oh.daemon.workspaces.list', () => ({
-    workspaces: listWorkspaces().map((w) => ({ id: w.id, name: w.name })),
+    workspaces: listWorkspaces().map((w) => ({
+      id: w.id,
+      name: w.name,
+      ...(w.color ? { color: w.color } : {}),
+      ...(w.icon ? { icon: w.icon } : {}),
+    })),
   }));
 
   handlers.set('oh.daemon.users.setEmail', async (message) => {

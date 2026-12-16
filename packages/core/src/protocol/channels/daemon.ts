@@ -501,12 +501,13 @@ export interface DaemonRpc {
 
   /**
    * Every workspace this server holds, in the store's sort order —
-   * id + name, the fields admin surfaces render. The first entry is
+   * id + name, and the colour and icon its prefix is drawn with where
+   * one is set, the fields admin surfaces render. The first entry is
    * the Git card's default target.
    */
   'oh.daemon.workspaces.list': {
     req: Record<string, never>;
-    res: { workspaces: ReadonlyArray<{ id: string; name: string }> };
+    res: { workspaces: ReadonlyArray<{ id: string; name: string; color?: string; icon?: string }> };
   };
 
   // ── Workspace grants (Phase 5 team tier, slice 2) ────────────────
