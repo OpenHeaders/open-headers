@@ -107,6 +107,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.signsInWithToken': 'Se connecte avec un jeton',
   'workbench.serverAdmin.users.noEmail': 'Aucun email',
   'workbench.serverAdmin.users.noMatch': 'Aucun utilisateur ne correspond.',
+  'workbench.serverAdmin.users.listHint': 'Les personnes se connectent par email, les comptes de service par jeton.',
   'workbench.serverAdmin.users.nameLabel': 'Nom',
   'workbench.serverAdmin.users.emailHint': 'Sert à se connecter.',
   'workbench.serverAdmin.users.accessHint': "D'autres espaces de travail peuvent être ajoutés ensuite.",

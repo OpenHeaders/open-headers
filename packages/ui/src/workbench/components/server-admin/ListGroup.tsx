@@ -1,13 +1,13 @@
 /**
- * The bordered box one of the page's lists sits in: its title led by its
- * icon in the head, and one sentence of what the list holds at the
- * head's far end.
+ * The bordered box an Administration page's list sits in: its title led
+ * by its icon in the head, and one sentence of what the list holds at
+ * the head's far end.
  */
 
 import { theme } from 'antd';
 import type React from 'react';
 
-const DevicesGroup: React.FC<{
+const ListGroup: React.FC<{
   title: string;
   hint: string;
   icon: React.ReactNode;
@@ -43,4 +43,4 @@ const DevicesGroup: React.FC<{
   );
 };
 
-export default DevicesGroup;
+export default ListGroup;

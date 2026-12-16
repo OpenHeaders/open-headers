@@ -104,6 +104,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.signsInWithToken': 'トークンでサインイン',
   'workbench.serverAdmin.users.noEmail': 'メールなし',
   'workbench.serverAdmin.users.noMatch': '一致するユーザーはいません。',
+  'workbench.serverAdmin.users.listHint': 'ユーザーはメールで、サービスアカウントはトークンでサインインします。',
   'workbench.serverAdmin.users.nameLabel': '名前',
   'workbench.serverAdmin.users.emailHint': 'このメールでサインインします。',
   'workbench.serverAdmin.users.accessHint': 'ワークスペースは後から追加できます。',

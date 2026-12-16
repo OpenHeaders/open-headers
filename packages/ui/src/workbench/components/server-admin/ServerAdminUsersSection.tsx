@@ -7,8 +7,8 @@
  * The page is laid out as an editor is: the editors' own header row —
  * what narrows the list where an editor's main field stands, Add user
  * where its main action stands, then Save and the ⋯ menu — over a
- * scrolling column that holds a table, one line a user, whose row opens
- * in place. It composes the pieces under `users/` over the page's model
+ * scrolling column that holds a bordered list, one line a user, as the
+ * Paired devices page's lists are, whose row opens in place. It composes the pieces under `users/` over the page's model
  * (`UsersModel`), which holds the directory and the draft. A user's
  * roles wait in that draft until Save, as an editor's changes do; what
  * has a dialog or a confirm of its own is written at once. Rendering is
@@ -16,12 +16,13 @@
  * call as the caller per frame.
  */
 
-import { UserAddOutlined } from '@ant-design/icons';
+import { TeamOutlined, UserAddOutlined } from '@ant-design/icons';
 import { Button, Spin, Typography, theme } from 'antd';
 import { useState } from 'react';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import EditorHeader from '../shell/EditorHeader';
+import ListGroup from './ListGroup';
 import { AdministrationPageHead } from './page-head';
 import { PageColumn } from './section-chrome';
 import { useServerAdminIdentity } from './use-server-admin-status';
@@ -86,13 +87,20 @@ const ServerAdminUsersSection: React.FC = () => {
               {t('workbench.serverAdmin.users.emptyDirectory')}
             </Typography.Text>
           ) : (
-            <UsersTable
-              users={listUsers(users, query, shown)}
-              selfEmail={selfEmail}
-              openUserId={openUserId}
-              onToggle={(userId) => setOpenUserId((open) => (open === userId ? null : userId))}
-              renderOpen={(user) => <OpenUser user={user} onOpenField={setOpenField} />}
-            />
+            <ListGroup
+              title={t('workbench.serverAdmin.users.sectionTitle')}
+              hint={t('workbench.serverAdmin.users.listHint')}
+              icon={<TeamOutlined />}
+              testId="server-admin-users-group"
+            >
+              <UsersTable
+                users={listUsers(users, query, shown)}
+                selfEmail={selfEmail}
+                openUserId={openUserId}
+                onToggle={(userId) => setOpenUserId((open) => (open === userId ? null : userId))}
+                renderOpen={(user) => <OpenUser user={user} onOpenField={setOpenField} />}
+              />
+            </ListGroup>
           )}
         </PageColumn>
       </div>

@@ -118,6 +118,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.signsInWithToken': 'Входит по токену',
   'workbench.serverAdmin.users.noEmail': 'Нет email',
   'workbench.serverAdmin.users.noMatch': 'Нет подходящих пользователей.',
+  'workbench.serverAdmin.users.listHint': 'Люди входят по email, служебные учётные записи — по токену.',
   'workbench.serverAdmin.users.nameLabel': 'Имя',
   'workbench.serverAdmin.users.emailHint': 'По нему выполняется вход.',
   'workbench.serverAdmin.users.accessHint': 'Другие рабочие пространства можно добавить позже.',

@@ -103,6 +103,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.signsInWithToken': 'Signs in with a token',
   'workbench.serverAdmin.users.noEmail': 'No email',
   'workbench.serverAdmin.users.noMatch': 'No user matches.',
+  'workbench.serverAdmin.users.listHint': 'People sign in by email, service accounts by token.',
   'workbench.serverAdmin.users.nameLabel': 'Name',
   'workbench.serverAdmin.users.emailHint': 'They sign in with it.',
   'workbench.serverAdmin.users.accessHint': 'More workspaces can be added after.',

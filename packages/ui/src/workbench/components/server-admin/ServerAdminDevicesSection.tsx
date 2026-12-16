@@ -23,7 +23,6 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import TokenSecretModal from '../../settings/components/backend-tokens/TokenSecretModal';
 import EditorHeader from '../shell/EditorHeader';
 import DevicesCounts from './devices/DevicesCounts';
-import DevicesGroup from './devices/DevicesGroup';
 import DevicesTable from './devices/DevicesTable';
 import DevicesToolbar from './devices/DevicesToolbar';
 import type { DeviceEntry } from './devices/device-entry';
@@ -31,6 +30,7 @@ import { countEntries, type DevicesShown, listEntries } from './devices/devices-
 import GenerateTokenDialog from './devices/GenerateTokenDialog';
 import PairDeviceDialog from './devices/PairDeviceDialog';
 import { useDevicesModel } from './devices/use-devices-model';
+import ListGroup from './ListGroup';
 import { AdministrationPageHead } from './page-head';
 import { PageColumn } from './section-chrome';
 
@@ -115,24 +115,24 @@ const ServerAdminDevicesSection: React.FC = () => {
               )}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 {devices.length > 0 && (
-                  <DevicesGroup
+                  <ListGroup
                     title={t('workbench.serverAdmin.devices.groupDevices')}
                     hint={t('workbench.serverAdmin.devices.devicesHint')}
                     icon={<LaptopOutlined />}
                     testId="server-admin-devices-group-device"
                   >
                     <DevicesTable group="device" entries={devices} {...tableProps} />
-                  </DevicesGroup>
+                  </ListGroup>
                 )}
                 {sessions.length > 0 && (
-                  <DevicesGroup
+                  <ListGroup
                     title={t('workbench.serverAdmin.devices.groupSessions')}
                     hint={t('workbench.serverAdmin.devices.sessionsHint')}
                     icon={<LoginOutlined />}
                     testId="server-admin-devices-group-session"
                   >
                     <DevicesTable group="session" entries={sessions} {...tableProps} />
-                  </DevicesGroup>
+                  </ListGroup>
                 )}
               </div>
             </>

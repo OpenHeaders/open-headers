@@ -109,6 +109,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.signsInWithToken': 'Meldet sich mit einem Token an',
   'workbench.serverAdmin.users.noEmail': 'Keine E-Mail',
   'workbench.serverAdmin.users.noMatch': 'Kein Benutzer passt.',
+  'workbench.serverAdmin.users.listHint': 'Personen melden sich per E-Mail an, Dienstkonten per Token.',
   'workbench.serverAdmin.users.nameLabel': 'Name',
   'workbench.serverAdmin.users.emailHint': 'Damit erfolgt die Anmeldung.',
   'workbench.serverAdmin.users.accessHint': 'Weitere Arbeitsbereiche lassen sich danach hinzufügen.',

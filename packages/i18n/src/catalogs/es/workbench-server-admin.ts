@@ -108,6 +108,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.signsInWithToken': 'Inicia sesión con un token',
   'workbench.serverAdmin.users.noEmail': 'Sin email',
   'workbench.serverAdmin.users.noMatch': 'Ningún usuario coincide.',
+  'workbench.serverAdmin.users.listHint':
+    'Las personas inician sesión con su email; las cuentas de servicio, con un token.',
   'workbench.serverAdmin.users.nameLabel': 'Nombre',
   'workbench.serverAdmin.users.emailHint': 'Inicia sesión con él.',
   'workbench.serverAdmin.users.accessHint': 'Después se pueden añadir más espacios de trabajo.',

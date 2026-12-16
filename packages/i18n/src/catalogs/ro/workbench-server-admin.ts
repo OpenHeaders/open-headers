@@ -122,6 +122,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.signsInWithToken': 'Se conectează cu un token',
   'workbench.serverAdmin.users.noEmail': 'Fără e-mail',
   'workbench.serverAdmin.users.noMatch': 'Niciun utilizator nu corespunde.',
+  'workbench.serverAdmin.users.listHint': 'Persoanele se conectează cu e-mailul, conturile de serviciu cu un token.',
   'workbench.serverAdmin.users.nameLabel': 'Nume',
   'workbench.serverAdmin.users.emailHint': 'Cu el se conectează.',
   'workbench.serverAdmin.users.accessHint': 'Alte spații de lucru pot fi adăugate ulterior.',

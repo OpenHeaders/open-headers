@@ -100,6 +100,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.signsInWithToken': '使用令牌登录',
   'workbench.serverAdmin.users.noEmail': '无邮箱',
   'workbench.serverAdmin.users.noMatch': '没有匹配的用户。',
+  'workbench.serverAdmin.users.listHint': '人员使用邮箱登录，服务账号使用令牌登录。',
   'workbench.serverAdmin.users.nameLabel': '名称',
   'workbench.serverAdmin.users.emailHint': '对方使用它登录。',
   'workbench.serverAdmin.users.accessHint': '之后可以添加更多工作区。',

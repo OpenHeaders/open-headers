@@ -109,6 +109,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.signsInWithToken': '토큰으로 로그인',
   'workbench.serverAdmin.users.noEmail': '이메일 없음',
   'workbench.serverAdmin.users.noMatch': '일치하는 사용자가 없습니다.',
+  'workbench.serverAdmin.users.listHint': '사용자는 이메일로, 서비스 계정은 토큰으로 로그인합니다.',
   'workbench.serverAdmin.users.nameLabel': '이름',
   'workbench.serverAdmin.users.emailHint': '이 이메일로 로그인합니다.',
   'workbench.serverAdmin.users.accessHint': '워크스페이스는 나중에 더 추가할 수 있습니다.',
