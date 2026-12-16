@@ -5,44 +5,45 @@
  * affordances revealed on hover, and instant enter/leave (no slide or
  * fade).
  *
- * Selectors ride antd's own wrapper chain — the library styles the
- * notice with three-class specificity, so anything weaker silently
- * loses (titles would render at the 16px default).
+ * The notice is the outer element: the wrapper inside it lays the icon
+ * beside the title and description. Selectors start at the list root's
+ * own two classes — antd styles the notice with up to four, so anything
+ * weaker silently loses (titles would render at the 16px default).
  */
 
-.ant-notification .ant-notification-notice-wrapper .ant-notification-notice {
+.ant-notification.ant-notification-list .ant-notification-notice {
   width: 380px;
   padding: 10px 14px;
+  /*
+   * Instant appear/disappear. A near-zero duration (not none): the
+   * motion-end events must still fire so notices unmount instead of
+   * waiting out the motion's deadline.
+   */
+  transition-duration: 0.01s;
 }
 
-.ant-notification .ant-notification-notice-wrapper .ant-notification-notice-message {
+.ant-notification.ant-notification-list .ant-notification-notice .ant-notification-notice-wrapper {
+  gap: 9px;
+}
+
+.ant-notification.ant-notification-list .ant-notification-notice .ant-notification-notice-section {
+  gap: 2px;
+}
+
+.ant-notification.ant-notification-list .ant-notification-notice .ant-notification-notice-title,
+.ant-notification.ant-notification-list .ant-notification-notice .ant-notification-notice-description {
   font-size: 13px;
-  line-height: 1.4;
-  margin-bottom: 2px;
+  line-height: 18px;
 }
 
-.ant-notification .ant-notification-notice-wrapper .ant-notification-notice-description {
-  font-size: 13px;
-  line-height: 1.4;
-}
-
-.ant-notification .ant-notification-notice-wrapper .ant-notification-notice-icon {
+.ant-notification.ant-notification-list .ant-notification-notice .ant-notification-notice-icon {
+  display: flex;
+  align-items: center;
+  height: 18px;
   font-size: 15px;
-  line-height: 1.4;
 }
 
-.ant-notification
-  .ant-notification-notice-wrapper
-  .ant-notification-notice-with-icon
-  .ant-notification-notice-message,
-.ant-notification
-  .ant-notification-notice-wrapper
-  .ant-notification-notice-with-icon
-  .ant-notification-notice-description {
-  margin-inline-start: 24px;
-}
-
-.ant-notification .ant-notification-notice-wrapper .ant-notification-notice-close {
+.ant-notification.ant-notification-list .ant-notification-notice .ant-notification-notice-close {
   top: 10px;
   inset-inline-end: 10px;
   width: 18px;
@@ -55,12 +56,12 @@
 /* The update balloon carries a ⋮ next to the ✕ — its title must stop
    before the two-control cluster (⋮ ends 50px from the edge, the notice
    pads 14px), where antd's default only reserves the ✕. */
-.ant-notification .ant-notification-notice-wrapper .ant-notification-notice.oh-update-toast .ant-notification-notice-message {
+.ant-notification.ant-notification-list .ant-notification-notice.oh-update-toast .ant-notification-notice-title {
   padding-inline-end: 40px;
 }
 
 /* The ⋮ options button the update balloon renders next to the ✕. */
-.ant-notification .ant-notification-notice-wrapper .oh-update-toast-menu {
+.ant-notification .ant-notification-notice .oh-update-toast-menu {
   position: absolute;
   top: 10px;
   inset-inline-end: 32px;
@@ -80,23 +81,13 @@
   transition: opacity 0.15s ease;
 }
 
-.ant-notification .ant-notification-notice-wrapper .oh-update-toast-menu:hover {
+.ant-notification .ant-notification-notice .oh-update-toast-menu:hover {
   background: rgba(128, 128, 128, 0.18);
 }
 
-.ant-notification .ant-notification-notice-wrapper .ant-notification-notice:hover .ant-notification-notice-close,
-.ant-notification .ant-notification-notice-wrapper .ant-notification-notice:hover .oh-update-toast-menu,
-.ant-notification .ant-notification-notice-wrapper .oh-update-toast-menu:focus-visible,
-.ant-notification .ant-notification-notice-wrapper .ant-notification-notice-close:focus-visible {
+.ant-notification.ant-notification-list .ant-notification-notice:hover .ant-notification-notice-close,
+.ant-notification.ant-notification-list .ant-notification-notice:hover .oh-update-toast-menu,
+.ant-notification.ant-notification-list .ant-notification-notice .oh-update-toast-menu:focus-visible,
+.ant-notification.ant-notification-list .ant-notification-notice .ant-notification-notice-close:focus-visible {
   opacity: 1;
-}
-
-/*
- * Instant appear/disappear. Near-zero durations (not none): the
- * motion-end events must still fire so notices unmount instead of
- * waiting out rc-motion's deadline.
- */
-.ant-notification .ant-notification-notice-wrapper {
-  animation-duration: 0.01s !important;
-  transition-duration: 0.01s !important;
 }
