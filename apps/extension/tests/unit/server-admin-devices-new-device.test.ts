@@ -30,10 +30,11 @@ import {
   serverAddressShown,
   serverUrlShown,
 } from '@openheaders/ui/workbench/components/server-admin/devices/server-address';
+import type { ServerWorkspace } from '@openheaders/ui/workbench/components/server-admin/use-server-directory';
 import { describe, expect, it } from 'vitest';
 import { makeDirectoryUser } from '../helpers/directory-user';
 
-const workspaceName = (id: string): string => (id === 'ws-main' ? 'Workspace' : id);
+const workspaceOf = (id: string): ServerWorkspace => ({ id, name: id === 'ws-main' ? 'Workspace' : id });
 
 const DIRECTORY = [
   makeDirectoryUser({
@@ -82,15 +83,15 @@ describe('what a new device is', () => {
 
 describe('who a new device is for', () => {
   it('offers the active people and the active service accounts apart, in the directory’s order, each with its email and workspaces', () => {
-    expect(ownersOf(DIRECTORY, workspaceName)).toEqual({
+    expect(ownersOf(DIRECTORY, workspaceOf)).toEqual({
       people: [
         {
           userId: 'u-jane',
           name: 'Jane Doe',
           email: 'jane.doe@openheaders.io',
           access: [
-            { workspace: 'Workspace', role: 'editor' },
-            { workspace: 'ws-lab', role: 'auditor' },
+            { workspace: { id: 'ws-main', name: 'Workspace' }, role: 'editor' },
+            { workspace: { id: 'ws-lab', name: 'ws-lab' }, role: 'auditor' },
           ],
         },
         { userId: 'u-richard', name: 'Richard Roe', email: 'richard.roe@openheaders.io', access: [] },
@@ -101,8 +102,8 @@ describe('who a new device is for', () => {
 
   it('has nobody to pick on a server with no directory, or with only deactivated users', () => {
     expect(hasOwners(NO_OWNERS)).toBe(false);
-    expect(hasOwners(ownersOf([makeDirectoryUser({ deactivatedAt: 900 })], workspaceName))).toBe(false);
-    expect(hasOwners(ownersOf(DIRECTORY, workspaceName))).toBe(true);
+    expect(hasOwners(ownersOf([makeDirectoryUser({ deactivatedAt: 900 })], workspaceOf))).toBe(false);
+    expect(hasOwners(ownersOf(DIRECTORY, workspaceOf))).toBe(true);
   });
 
   it('binds a token to the user picked, and to no user for nobody or for nothing picked', () => {
@@ -112,7 +113,7 @@ describe('who a new device is for', () => {
   });
 
   it('finds the user picked, and nobody for nobody, for nothing picked and for a user who is not offered', () => {
-    const owners = ownersOf(DIRECTORY, workspaceName);
+    const owners = ownersOf(DIRECTORY, workspaceOf);
     expect(ownerOf(owners, 'u-ci')?.name).toBe('CI deploy');
     expect(ownerOf(owners, 'u-richard')?.name).toBe('Richard Roe');
     expect(ownerOf(owners, NOBODY)).toBeNull();
@@ -121,7 +122,7 @@ describe('who a new device is for', () => {
   });
 
   it('leaves a search those whose name or email holds the words typed, whatever their case', () => {
-    const owners = ownersOf(DIRECTORY, workspaceName);
+    const owners = ownersOf(DIRECTORY, workspaceOf);
     expect(ownersMatching(owners, '  ')).toBe(owners);
     expect(ownersMatching(owners, 'doe')).toEqual({ people: [owners.people[0]], services: [] });
     expect(ownersMatching(owners, 'RICHARD.ROE@')).toEqual({ people: [owners.people[1]], services: [] });

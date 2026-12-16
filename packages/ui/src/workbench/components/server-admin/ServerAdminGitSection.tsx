@@ -16,6 +16,7 @@ import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWor
 import GitWorkspaceCard from '../../settings/components/git/git-workspace-card';
 import { SectionHeader } from './section-chrome';
 import { useServerDirectory } from './use-server-directory';
+import { workspaceOptionsOf } from './workspace-options';
 
 /**
  * The Git card's call seam over the admin wire: every workspace-tree
@@ -53,7 +54,7 @@ function targetWorkspaceId(
 const ServerAdminGitSection: React.FC = () => {
   const t = useT();
   const { token } = theme.useToken();
-  const { serverWorkspaces, workspaceOptions } = useServerDirectory(true);
+  const { serverWorkspaces } = useServerDirectory(true);
   const shownWorkspaceId = useWorkbenchEditingScopeWorkspaceId();
   const [pickedWorkspaceId, setPickedWorkspaceId] = useState<string | null>(null);
   const gitWorkspaceId = targetWorkspaceId(serverWorkspaces, pickedWorkspaceId, shownWorkspaceId);
@@ -73,7 +74,7 @@ const ServerAdminGitSection: React.FC = () => {
           value={gitWorkspaceId}
           onChange={(value) => setPickedWorkspaceId(value)}
           style={{ minWidth: 220 }}
-          options={[...workspaceOptions]}
+          options={workspaceOptionsOf(serverWorkspaces ?? [])}
           data-testid="server-admin-git-workspace"
         />
       </div>

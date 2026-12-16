@@ -391,6 +391,7 @@ describe('the Paired devices page — an open line', () => {
     const actions = revoke.closest('.oh-device-row-actions');
     expect(actions?.getAttribute('data-held')).toBe('false');
     expect(screen.getByTestId('server-admin-device-row-tok-plain').className).toContain('oh-device-row');
+    expect(screen.getByTestId('server-admin-device-row-tok-plain').className).toContain('oh-admin-row');
 
     fireEvent.click(revoke);
     const box = await confirmBox('Revoke this token?');

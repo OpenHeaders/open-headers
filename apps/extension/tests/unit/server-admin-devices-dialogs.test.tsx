@@ -16,6 +16,7 @@ import { type DeviceEntry, entriesOf } from '@openheaders/ui/workbench/component
 import { NOBODY, ownersOf } from '@openheaders/ui/workbench/components/server-admin/devices/device-owner';
 import GenerateTokenDialog from '@openheaders/ui/workbench/components/server-admin/devices/GenerateTokenDialog';
 import PairDeviceDialog from '@openheaders/ui/workbench/components/server-admin/devices/PairDeviceDialog';
+import type { ServerWorkspace } from '@openheaders/ui/workbench/components/server-admin/use-server-directory';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App as AntApp } from 'antd';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -43,7 +44,7 @@ vi.mock('@openheaders/core/bridge', async (importOriginal) => {
   return { ...actual, hostBridge: { call: mockCall, subscribe: vi.fn(), broadcast: vi.fn(), presence: vi.fn() } };
 });
 
-const workspaceName = (id: string): string => (id === 'ws-main' ? 'Workspace' : id);
+const workspaceOf = (id: string): ServerWorkspace => ({ id, name: id === 'ws-main' ? 'Workspace' : id });
 const OWNERS = ownersOf(
   [
     makeDirectoryUser({
@@ -64,9 +65,9 @@ const OWNERS = ownersOf(
     makeDirectoryUser({ userId: 'u-ci', displayName: 'CI deploy', kind: 'service', email: null }),
     makeDirectoryUser({ userId: 'u-gone', displayName: 'Mary Major', deactivatedAt: 900 }),
   ],
-  workspaceName,
+  workspaceOf,
 );
-const NO_DIRECTORY = ownersOf([], workspaceName);
+const NO_DIRECTORY = ownersOf([], workspaceOf);
 
 type PairStatus = 'pending' | 'confirmed' | 'expired' | 'consumed';
 

@@ -23,6 +23,9 @@ import type React from 'react';
 import { hostBridge } from '@openheaders/core/bridge';
 import { getDateTimeFormat, type MessageKey } from '@openheaders/i18n';
 import { useLocale } from '@openheaders/ui/context/LocaleContext';
+import type { ServerWorkspace } from './use-server-directory';
+import WorkspaceLabel from './WorkspaceLabel';
+import { WORKSPACE_OPTION_SEARCH, workspaceOptionsOf } from './workspace-options';
 
 type AuditRpcRequest = {
   actorUserId?: string;
@@ -107,9 +110,9 @@ function buildRequest(filters: AuditFilters, order: 'asc' | 'desc', limit: numbe
 
 const ServerAuditReports: React.FC<{
   users: ReadonlyArray<{ userId: string; displayName: string }>;
-  workspaceName: (id: string) => string;
-  workspaceOptions: ReadonlyArray<{ value: string; label: string }>;
-}> = ({ users, workspaceName, workspaceOptions }) => {
+  workspaces: readonly ServerWorkspace[];
+  workspaceOf: (id: string) => ServerWorkspace;
+}> = ({ users, workspaces, workspaceOf }) => {
   const { t, locale } = useLocale();
   const { token } = theme.useToken();
   const [filters, setFilters] = useState<AuditFilters>({});
@@ -227,7 +230,8 @@ const ServerAuditReports: React.FC<{
     {
       title: t('workbench.serverAdmin.audit.colWorkspace'),
       dataIndex: 'workspaceId',
-      render: (workspaceId: string | undefined) => (workspaceId ? workspaceName(workspaceId) : '—'),
+      render: (workspaceId: string | undefined) =>
+        workspaceId ? <WorkspaceLabel workspace={workspaceOf(workspaceId)} size={14} /> : '—',
     },
     {
       title: t('workbench.serverAdmin.audit.colActor'),
@@ -309,10 +313,10 @@ const ServerAuditReports: React.FC<{
             placeholder={t('workbench.serverAdmin.audit.filterWorkspace')}
             allowClear
             showSearch
-            optionFilterProp="label"
+            optionFilterProp={WORKSPACE_OPTION_SEARCH}
             style={{ minWidth: 150 }}
             value={filters.workspaceId}
-            options={[...workspaceOptions]}
+            options={workspaceOptionsOf(workspaces)}
             onChange={(v) => setFilters((f) => ({ ...f, workspaceId: v }))}
           />
           <Select

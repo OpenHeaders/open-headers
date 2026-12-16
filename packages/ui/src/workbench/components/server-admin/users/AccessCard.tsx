@@ -13,6 +13,8 @@ import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import ModifiedDot from '../../../../shared/settings-rows/ModifiedDot';
 import type { DirectoryUser } from '../use-server-directory';
+import WorkspaceLabel from '../WorkspaceLabel';
+import { WORKSPACE_OPTION_SEARCH, workspaceOptionsOf } from '../workspace-options';
 import { type DirectoryRole, ROLE_LABELS, ROLE_VALUES } from './directory-roles';
 import UserCard from './UserCard';
 import { useUsersModel } from './UsersModel';
@@ -24,14 +26,14 @@ const ROLE_BOX_WIDTH = 92;
 const AccessCard: React.FC<{ user: DirectoryUser }> = ({ user }) => {
   const t = useT();
   const { token } = theme.useToken();
-  const { draft, saving, workspaceName, workspaceOptions, wantRole, unwantRole } = useUsersModel();
+  const { draft, saving, serverWorkspaces, workspaceOf, wantRole, unwantRole } = useUsersModel();
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [role, setRole] = useState<DirectoryRole>('viewer');
 
   const roleOptions = ROLE_VALUES.map((value) => ({ value, label: t(ROLE_LABELS[value]) }));
   const lines = draftedGrants(draft, user);
   const taken = new Set(lines.filter((grant) => grant.state !== 'removed').map((grant) => grant.workspaceId));
-  const addable = workspaceOptions.filter((option) => !taken.has(option.value));
+  const addable = workspaceOptionsOf((serverWorkspaces ?? []).filter((workspace) => !taken.has(workspace.id)));
   const locked = saving || isDeactivated(user);
   const rule = `1px solid ${token.colorBorderSecondary}`;
 
@@ -58,14 +60,14 @@ const AccessCard: React.FC<{ user: DirectoryUser }> = ({ user }) => {
             data-draft={grant.state}
           >
             <span style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span
-                style={{
+              <WorkspaceLabel
+                workspace={workspaceOf(grant.workspaceId)}
+                size={16}
+                nameStyle={{
                   color: removed ? token.colorTextTertiary : token.colorText,
                   textDecoration: removed ? 'line-through' : undefined,
                 }}
-              >
-                {workspaceName(grant.workspaceId)}
-              </span>
+              />
               {grant.origin === 'idp' && (
                 <Tooltip title={t('workbench.serverAdmin.grants.idpTooltip')}>
                   <Tag variant="filled" color="blue" style={{ marginInlineEnd: 0 }}>
@@ -126,7 +128,7 @@ const AccessCard: React.FC<{ user: DirectoryUser }> = ({ user }) => {
           options={addable}
           onChange={(next) => setWorkspaceId(next)}
           showSearch
-          optionFilterProp="label"
+          optionFilterProp={WORKSPACE_OPTION_SEARCH}
           disabled={locked || addable.length === 0}
           data-testid={`server-admin-grant-add-workspace-${user.userId}`}
         />

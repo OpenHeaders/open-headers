@@ -420,20 +420,22 @@
   opacity: 1;
 }
 
-/* ── Administration: the Paired devices lists ────────────────────────
- * A line's Rotate and Revoke show on row hover, focus, or the open
- * row (the same reveal idiom), and stay while one of their confirms
- * is asking or a rotation is being made. The row's hover is the
- * sidebar rows' grey, painted here at once: the table's own is set by
- * script a cell at a time and faded in, which reads as a lag. */
-.ant-table-wrapper .ant-table-tbody > tr.oh-device-row > td {
+/* ── Administration: the Users and Paired devices lists ──────────────
+ * A row's hover is the sidebar rows' grey, painted here at once: the
+ * table's own is set by script a cell at a time and faded in, which
+ * reads as a lag. Written for the cells of either body, the table's
+ * rows and a list that draws only the rows in view. */
+.ant-table-wrapper .oh-admin-row > .ant-table-cell {
   transition: none;
 }
 
-.ant-table-wrapper .ant-table-tbody > tr.oh-device-row:hover > td {
+.ant-table-wrapper .oh-admin-row:hover > .ant-table-cell {
   background: rgba(128, 128, 128, 0.08);
 }
 
+/* A device's Rotate and Revoke show on row hover, focus, or the open
+ * row (the same reveal idiom), and stay while one of their confirms
+ * is asking or a rotation is being made. */
 .oh-device-row .oh-device-row-actions {
   opacity: 0;
 }

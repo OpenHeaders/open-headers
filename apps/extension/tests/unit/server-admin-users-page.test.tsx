@@ -11,6 +11,7 @@
  */
 
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
+import { personFill } from '@openheaders/ui/workbench/components/server-admin/person-colour';
 import ServerAdminTab from '@openheaders/ui/workbench/components/server-admin/ServerAdminTab';
 import { __resetServerAdminStatusForTests } from '@openheaders/ui/workbench/components/server-admin/use-server-admin-status';
 import type { DirectoryUser } from '@openheaders/ui/workbench/components/server-admin/use-server-directory';
@@ -58,8 +59,8 @@ vi.mock('@openheaders/ui/workbench/components/server-admin/ServerAuditReports', 
 vi.mock('@openheaders/ui/workbench/components/server-admin/ServerBuildSection', () => ({ default: () => null }));
 
 const WORKSPACES = [
-  { id: 'w-alpha', name: 'Alpha' },
-  { id: 'w-beta', name: 'Beta' },
+  { id: 'w-alpha', name: 'Alpha', color: 'blue', icon: 'RocketTwoTone' },
+  { id: 'w-beta', name: 'Beta', color: 'green' },
   { id: 'w-gamma', name: 'Gamma' },
 ];
 
@@ -161,6 +162,17 @@ function isOpen(userId: string): boolean {
   return part !== null && part.closest('tr')?.style.display !== 'none';
 }
 
+/** A row's cells, in the table's column order. */
+function cells(userId: string): HTMLElement[] {
+  return [...screen.getByTestId(`server-admin-user-${userId}`).querySelectorAll<HTMLElement>(':scope > td')];
+}
+
+/** A hex colour as the page's style reads it back. */
+function rgbOf(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+  return `rgb(${r},${g},${b})`;
+}
+
 async function openRow(userId: string): Promise<HTMLElement> {
   fireEvent.click(await screen.findByTestId(`server-admin-user-${userId}`));
   return screen.findByTestId(`server-admin-user-open-${userId}`);
@@ -218,6 +230,48 @@ describe('the Users page — the table', () => {
     expect(within(screen.getByTestId('server-admin-user-u-seat')).getByText('Individual seat')).toBeTruthy();
   });
 
+  it('sits in a box with its title and hint, its rows hovered as the Paired devices rows are', async () => {
+    renderPage();
+    const group = within(await screen.findByTestId('server-admin-users-group'));
+    expect(group.getByText('People sign in by email, service accounts by token.')).toBeTruthy();
+    expect(group.getByTestId('server-admin-user-u-jane').className).toContain('oh-admin-row');
+  });
+
+  it('says what stands out about a record in a column of its own, and leaves the name line to the name', async () => {
+    renderPage();
+    await screen.findByTestId('server-admin-user-u-jane');
+    expect(screen.getByRole('columnheader', { name: 'Account' })).toBeTruthy();
+    const account = (userId: string): string => cells(userId)[1].textContent ?? '';
+    const name = (userId: string): string => cells(userId)[0].textContent ?? '';
+    expect(account('u-seat')).toBe('Individual seat');
+    expect(account('svc-deploy')).toBe('Service account');
+    expect(account('u-gone')).toBe('Deactivated');
+    expect(account('u-jane')).toBe('');
+    for (const userId of ['u-seat', 'svc-deploy', 'u-gone']) expect(name(userId)).not.toContain(account(userId));
+  });
+
+  it('draws a person in their own colour, and a service account or a deactivated record in grey', async () => {
+    renderPage();
+    await screen.findByTestId('server-admin-user-u-jane');
+    const fill = (userId: string): string =>
+      (cells(userId)[0].querySelector<HTMLElement>('.ant-avatar')?.style.background ?? '').replace(/\s/g, '');
+    expect(fill('u-jane')).toBe(rgbOf(personFill('u-jane')));
+    expect(fill('u-seat')).toBe(rgbOf(personFill('u-seat')));
+    expect(cells('svc-deploy')[0].querySelector('.ant-avatar-square .anticon-api')).not.toBeNull();
+    expect(fill('svc-deploy')).not.toBe(rgbOf(personFill('svc-deploy')));
+    expect(fill('u-gone')).not.toBe(rgbOf(personFill('u-gone')));
+  });
+
+  it('leads each workspace in the access column with its prefix: its icon, or its colour where it set none', async () => {
+    renderPage();
+    const jane = within(await screen.findByTestId('server-admin-user-u-jane'));
+    const alpha = jane.getByText('Alpha · Editor').closest('.ant-tag');
+    expect(alpha?.querySelector('.anticon-rocket')).not.toBeNull();
+    const beta = jane.getByText('Beta · Viewer').closest('.ant-tag');
+    expect(beta?.querySelector('.anticon')).toBeNull();
+    expect(beta?.querySelector('span[aria-hidden="true"] > span')).not.toBeNull();
+  });
+
   it('narrows by the search, and says so when no one is left', async () => {
     renderPage();
     const search = await screen.findByTestId('server-admin-users-search');
@@ -238,8 +292,8 @@ describe('the Users page — the table', () => {
     ];
     renderPage();
     const own = await screen.findByTestId('server-admin-user-u-self');
-    expect(within(own).getByText('You')).toBeTruthy();
-    expect(screen.getAllByText('You')).toHaveLength(1);
+    expect(within(own).getByText('(you)')).toBeTruthy();
+    expect(screen.getAllByText('(you)')).toHaveLength(1);
   });
 
   it('opens one user at a time under their row, by a press or by the keyboard, and closes on a second', async () => {
@@ -286,6 +340,27 @@ describe('the Users page — an open row', () => {
     expect(jane.queryByTestId('oh-setting-unsaved-dot')).toBeNull();
     expect(saveButton().textContent).toBe('Saved');
     expect(mockCall.mock.calls.every(([channel]) => !WRITES.includes(channel))).toBe(true);
+  });
+
+  it('leads each workspace with its prefix, in its line and in the picker that adds one, struck through when removed', async () => {
+    renderPage();
+    const open = within(await openRow('u-seat'));
+    const alpha = open.getByTestId('server-admin-grant-u-seat-w-alpha');
+    expect(alpha.querySelector('.anticon-rocket')).not.toBeNull();
+    fireEvent.click(open.getByTestId('server-admin-grant-remove-u-seat-w-alpha'));
+    expect(within(alpha).getByText('Alpha').style.textDecoration).toBe('line-through');
+
+    const picker = open.getByTestId('server-admin-grant-add-workspace-u-seat');
+    const combobox = picker.matches('[role="combobox"]') ? picker : picker.querySelector('[role="combobox"]');
+    if (combobox === null) throw new Error('the picker holds no combobox');
+    fireEvent.mouseDown(combobox);
+    fireEvent.click(combobox);
+    const beta = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.ant-select-item-option[title="Beta"]');
+      if (found === null) throw new Error('the picker offers no Beta');
+      return found;
+    });
+    expect(beta.querySelector('span[aria-hidden="true"] > span')).not.toBeNull();
   });
 
   it('a switch moved waits too, under its own unsaved dot, with each role said beside its switch', async () => {
@@ -403,6 +478,24 @@ describe('the Users page — the admission dialog', () => {
     fireEvent.change(await screen.findByTestId('server-admin-add-name'), { target: { value: name } });
     fireEvent.change(screen.getByTestId('server-admin-add-email'), { target: { value: email } });
   }
+
+  it('offers each workspace with its prefix, and shows the one picked with it', async () => {
+    renderPage();
+    await admit('Joe Bloggs', 'joe.bloggs@openheaders.io');
+    const picker = screen.getByTestId('server-admin-add-workspace');
+    const combobox = picker.matches('[role="combobox"]') ? picker : picker.querySelector('[role="combobox"]');
+    if (combobox === null) throw new Error('the picker holds no combobox');
+    fireEvent.mouseDown(combobox);
+    fireEvent.click(combobox);
+    const option = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.ant-select-item-option[title="Alpha"]');
+      if (found === null) throw new Error('the picker offers no Alpha');
+      return found;
+    });
+    expect(option.querySelector('.anticon-rocket')).not.toBeNull();
+    fireEvent.click(option);
+    await waitFor(() => expect(picker.closest('.ant-select')?.querySelector('.anticon-rocket')).not.toBeNull());
+  });
 
   it('refuses an admission that names no workspace, and calls nothing', async () => {
     renderPage();

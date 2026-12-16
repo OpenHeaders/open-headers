@@ -112,6 +112,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.shownServices': 'Служебные учётные записи',
   'workbench.serverAdmin.users.shownDeactivated': 'Деактивированные',
   'workbench.serverAdmin.users.columnUser': 'Пользователь',
+  'workbench.serverAdmin.users.columnAccount': 'Учётная запись',
+  'workbench.serverAdmin.users.youMark': '(вы)',
   'workbench.serverAdmin.users.columnAccess': 'Доступ к рабочим пространствам',
   'workbench.serverAdmin.users.columnLastSeen': 'Последний вход',
   'workbench.serverAdmin.users.deactivatedTag': 'Деактивирован',

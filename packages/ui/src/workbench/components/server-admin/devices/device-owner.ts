@@ -6,14 +6,14 @@
  * user may work in, which is what the device will be able to do.
  */
 
-import type { DirectoryUser } from '../use-server-directory';
+import type { DirectoryUser, ServerWorkspace } from '../use-server-directory';
 import { isDeactivated, isServiceAccount } from '../users/user-facts';
 
 /** The field's value for nobody; a user is its own id. */
 export const NOBODY = 'oh:nobody';
 
 export interface OwnerAccess {
-  workspace: string;
+  workspace: ServerWorkspace;
   /** The role as the server says it: one a newer server names is shown as said. */
   role: string;
 }
@@ -32,13 +32,13 @@ export interface DeviceOwners {
 
 export const NO_OWNERS: DeviceOwners = { people: [], services: [] };
 
-export function ownersOf(users: readonly DirectoryUser[], workspaceName: (id: string) => string): DeviceOwners {
+export function ownersOf(users: readonly DirectoryUser[], workspaceOf: (id: string) => ServerWorkspace): DeviceOwners {
   const active = users.filter((user) => !isDeactivated(user));
   const optionOf = (user: DirectoryUser): OwnerOption => ({
     userId: user.userId,
     name: user.displayName,
     email: user.email,
-    access: user.grants.map((grant) => ({ workspace: workspaceName(grant.workspaceId), role: grant.role })),
+    access: user.grants.map((grant) => ({ workspace: workspaceOf(grant.workspaceId), role: grant.role })),
   });
   return {
     people: active.filter((user) => !isServiceAccount(user)).map(optionOf),

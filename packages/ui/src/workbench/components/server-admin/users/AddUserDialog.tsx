@@ -12,7 +12,8 @@ import type React from 'react';
 import { FREE_SERVICE_ACCOUNT_LIMIT } from '@openheaders/core/licensing';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { noteUpgradeCtaShown, trackProductTelemetryEvent } from '../../../../shared/product-telemetry';
-import type { ServerAuthMeta } from '../use-server-directory';
+import type { ServerAuthMeta, ServerWorkspace } from '../use-server-directory';
+import { WORKSPACE_OPTION_SEARCH, workspaceOptionsOf } from '../workspace-options';
 import { type DirectoryRole, ROLE_LABELS, ROLE_VALUES } from './directory-roles';
 import type { AddUserOutcome, UserInvite } from './use-user-actions';
 
@@ -48,10 +49,10 @@ const PricingLine: React.FC<{ says: string; surface: 'seat-gate' | 'service-gate
 const AddUserDialog: React.FC<{
   open: boolean;
   authMeta: ServerAuthMeta | null;
-  workspaceOptions: ReadonlyArray<{ value: string; label: string }>;
+  workspaces: readonly ServerWorkspace[];
   onAdd: (invite: UserInvite) => Promise<AddUserOutcome>;
   onClose: () => void;
-}> = ({ open, authMeta, workspaceOptions, onAdd, onClose }) => {
+}> = ({ open, authMeta, workspaces, onAdd, onClose }) => {
   const t = useT();
   const { token } = theme.useToken();
   const [form] = Form.useForm<AddUserValues>();
@@ -210,9 +211,9 @@ const AddUserDialog: React.FC<{
             >
               <Select
                 placeholder={t('workbench.serverAdmin.grants.workspacePlaceholder')}
-                options={[...workspaceOptions]}
+                options={workspaceOptionsOf(workspaces)}
                 showSearch
-                optionFilterProp="label"
+                optionFilterProp={WORKSPACE_OPTION_SEARCH}
                 data-testid="server-admin-add-workspace"
               />
             </Form.Item>

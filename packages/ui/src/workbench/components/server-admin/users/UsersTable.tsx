@@ -1,8 +1,8 @@
 /**
- * The directory as a table, one line a user: who it is, what they can
- * open at a glance, and when they were last seen. A press anywhere on a
- * row opens that user under it, and a press again closes it; one user is
- * open at a time.
+ * The directory as a table, one line a user: who it is, what stands out
+ * about the record, what they can open at a glance, and when they were
+ * last seen. A press anywhere on a row opens that user under it, and a
+ * press again closes it; one user is open at a time.
  */
 
 import { ConfigProvider, Table, theme } from 'antd';
@@ -11,6 +11,7 @@ import { useLocale } from '@openheaders/ui/context/LocaleContext';
 import { formatDay } from '../section-chrome';
 import type { DirectoryUser } from '../use-server-directory';
 import AccessSummary from './AccessSummary';
+import AccountTags from './AccountTags';
 import UserCell from './UserCell';
 import { isSelf, isServiceAccount, sentenceCase } from './user-facts';
 import { useUsersModel } from './UsersModel';
@@ -19,8 +20,9 @@ import { compareLastSeen } from './users-view';
 
 type RowProps = React.HTMLAttributes<HTMLElement> & { 'data-testid': string };
 
-// The head carries no band and no dividers. The table's own ground is left as it is: the
-// row under the pointer and a sorted column are tinted over it, and over nothing they go black.
+// The head carries no band and no dividers. The table's own ground is left as it is: a sorted
+// column is tinted over it, and over nothing it goes black. The row under the pointer is the
+// Paired devices rows' grey (`.oh-admin-row` in editor.less).
 const TABLE_LOOK = {
   components: { Table: { headerBg: 'transparent', headerSplitColor: 'transparent' } },
 };
@@ -53,6 +55,7 @@ const UsersTable: React.FC<{
 
   function rowProps(user: DirectoryUser): RowProps {
     return {
+      className: 'oh-admin-row',
       tabIndex: 0,
       'aria-expanded': user.userId === openUserId,
       style: { cursor: 'pointer' },
@@ -72,6 +75,7 @@ const UsersTable: React.FC<{
       <Table<DirectoryUser>
         size="middle"
         rowKey="userId"
+        rowHoverable={false}
         pagination={false}
         dataSource={[...users]}
         locale={{ emptyText: t('workbench.serverAdmin.users.noMatch') }}
@@ -88,6 +92,12 @@ const UsersTable: React.FC<{
             render: (_, user) => (
               <UserCell user={user} isSelf={isSelf(user, selfEmail)} unsaved={isUserDrafted(draft, user.userId)} />
             ),
+          },
+          {
+            key: 'account',
+            title: heading(t('workbench.serverAdmin.users.columnAccount')),
+            width: 200,
+            render: (_, user) => <AccountTags user={user} />,
           },
           {
             key: 'access',

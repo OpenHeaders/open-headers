@@ -758,9 +758,9 @@ test('admin console: the server projection feeds the invite, and users and devic
   // row, the administrator's, is the one that says so.
   await expect(operatorPage.locator('[data-testid=server-admin-add-name]')).toBeHidden();
   await expect(operatorPage.locator('[data-testid^=server-admin-user-]', { hasText: ADMIN_EMAIL })).toContainText(
-    'You',
+    '(you)',
   );
-  await expect(aliceRow).not.toContainText('You');
+  await expect(aliceRow).not.toContainText('(you)');
   // The row under the pointer, and the column the list is sorted by, are
   // tinted over the page's own ground — never painted over it. A row's
   // colour fades in, so each is read once it has stopped changing.

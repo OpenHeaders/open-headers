@@ -7,11 +7,11 @@
  */
 
 import { SearchOutlined, WarningOutlined } from '@ant-design/icons';
-import { Input, Typography, theme } from 'antd';
+import { Avatar, Input, Typography, theme } from 'antd';
 import { useState } from 'react';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { initialsOf } from '../users/user-facts';
+import PersonAvatar from '../PersonAvatar';
 import { type DeviceOwners, NOBODY, type OwnerOption, ownerOf, ownersMatching } from './device-owner';
 import OwnerLine from './OwnerLine';
 
@@ -38,7 +38,7 @@ const OwnerPicker: React.FC<{
 
   const lineOf = (option: OwnerOption, service: boolean): React.ReactNode => (
     <OwnerLine
-      mark={initialsOf(option.name)}
+      avatar={<PersonAvatar userId={option.userId} name={option.name} size={32} service={service} />}
       name={option.name}
       under={service || option.email === null ? t('workbench.serverAdmin.users.signsInWithToken') : option.email}
       access={option.access}
@@ -46,7 +46,13 @@ const OwnerPicker: React.FC<{
   );
   const nobodyLine = (trailing?: React.ReactNode): React.ReactNode => (
     <OwnerLine
-      mark={<WarningOutlined />}
+      avatar={
+        <Avatar
+          size={32}
+          icon={<WarningOutlined />}
+          style={{ flex: 'none', background: token.colorFillSecondary, color: token.colorTextSecondary }}
+        />
+      }
       name={t('workbench.serverAdmin.devices.new.ownerNobody')}
       under={t('workbench.serverAdmin.devices.new.ownerNobodyUnder')}
       trailing={trailing}

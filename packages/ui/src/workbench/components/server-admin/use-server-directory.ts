@@ -53,19 +53,27 @@ export interface ServerAuthMeta {
   ssoProvider: string | null;
 }
 
+/** A workspace of the server's projection: its colour and icon are said where one is set. */
+export interface ServerWorkspace {
+  id: string;
+  name: string;
+  color?: string;
+  icon?: string;
+}
+
 export interface UseServerDirectoryApi {
   users: readonly DirectoryUser[] | null;
-  serverWorkspaces: ReadonlyArray<{ id: string; name: string }> | null;
+  serverWorkspaces: readonly ServerWorkspace[] | null;
   authMeta: ServerAuthMeta | null;
   refresh: () => Promise<void>;
-  workspaceName: (id: string) => string;
-  workspaceOptions: ReadonlyArray<{ value: string; label: string }>;
+  /** The workspace an id names; one the projection does not hold is named by its id. */
+  workspaceOf: (id: string) => ServerWorkspace;
 }
 
 export function useServerDirectory(enabled: boolean): UseServerDirectoryApi {
   const t = useT();
   const { message } = AntApp.useApp();
-  const [serverWorkspaces, setServerWorkspaces] = useState<ReadonlyArray<{ id: string; name: string }> | null>(null);
+  const [serverWorkspaces, setServerWorkspaces] = useState<readonly ServerWorkspace[] | null>(null);
   const [users, setUsers] = useState<readonly DirectoryUser[] | null>(null);
   const [authMeta, setAuthMeta] = useState<ServerAuthMeta | null>(null);
 
@@ -95,11 +103,10 @@ export function useServerDirectory(enabled: boolean): UseServerDirectoryApi {
     if (enabled) void refresh();
   }, [enabled, refresh]);
 
-  const workspaceName = useCallback(
-    (id: string): string => serverWorkspaces?.find((w) => w.id === id)?.name ?? id,
+  const workspaceOf = useCallback(
+    (id: string): ServerWorkspace => serverWorkspaces?.find((w) => w.id === id) ?? { id, name: id },
     [serverWorkspaces],
   );
-  const workspaceOptions = (serverWorkspaces ?? []).map((w) => ({ value: w.id, label: w.name }));
 
-  return { users, serverWorkspaces, authMeta, refresh, workspaceName, workspaceOptions };
+  return { users, serverWorkspaces, authMeta, refresh, workspaceOf };
 }

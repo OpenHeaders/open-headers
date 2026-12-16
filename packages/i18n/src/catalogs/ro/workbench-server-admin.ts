@@ -116,6 +116,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.shownServices': 'Conturi de serviciu',
   'workbench.serverAdmin.users.shownDeactivated': 'Dezactivați',
   'workbench.serverAdmin.users.columnUser': 'Utilizator',
+  'workbench.serverAdmin.users.columnAccount': 'Cont',
+  'workbench.serverAdmin.users.youMark': '(tu)',
   'workbench.serverAdmin.users.columnAccess': 'Acces la spații de lucru',
   'workbench.serverAdmin.users.columnLastSeen': 'Ultima vizită',
   'workbench.serverAdmin.users.deactivatedTag': 'Dezactivat',

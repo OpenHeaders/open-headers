@@ -45,6 +45,9 @@ const PALETTE: Record<Exclude<WorkspaceColorKey, 'neutral'>, string> = {
   yellow: '#faad14',
 };
 
+/** The palette's colours in its order, for a mark that picks one by a key of its own. */
+export const WORKSPACE_PALETTE: readonly string[] = Object.values(PALETTE);
+
 /**
  * Resolve a workspace color key (may be undefined / unknown) to a CSS
  * color string. Falls back to a subtle border-secondary token so

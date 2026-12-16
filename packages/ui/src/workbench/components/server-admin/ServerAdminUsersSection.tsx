@@ -39,7 +39,7 @@ const PAGE_WIDTH = 960;
 const ServerAdminUsersSection: React.FC = () => {
   const t = useT();
   const { token } = theme.useToken();
-  const { users, authMeta, workspaceOptions, actions, header } = useUsersModel();
+  const { users, authMeta, serverWorkspaces, actions, header } = useUsersModel();
   // Who the server says the reader is: a desktop app's operator is no
   // directory user, and no row is theirs.
   const selfEmail = useServerAdminIdentity()?.email ?? null;
@@ -107,7 +107,7 @@ const ServerAdminUsersSection: React.FC = () => {
       <AddUserDialog
         open={adding}
         authMeta={authMeta}
-        workspaceOptions={workspaceOptions}
+        workspaces={serverWorkspaces ?? []}
         onAdd={actions.addUser}
         onClose={() => setAdding(false)}
       />

@@ -1,11 +1,13 @@
-import { Tag, Tooltip } from 'antd';
+import { Tooltip, theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import type { DirectoryUser } from '../use-server-directory';
+import { outlinePill } from './outline-pill';
 
 /** Provenance tag for a personal-seat admission — status derived server-side at projection time. */
 const PersonalSeatTag: React.FC<{ admission: NonNullable<DirectoryUser['admission']> }> = ({ admission }) => {
   const t = useT();
+  const { token } = theme.useToken();
   const healthy = admission.status === 'licensed' || admission.status === 'grace';
   return (
     <Tooltip
@@ -15,10 +17,10 @@ const PersonalSeatTag: React.FC<{ admission: NonNullable<DirectoryUser['admissio
           : t('workbench.serverAdmin.seat.lapsedTooltip', { id: admission.licenseId, status: admission.status })
       }
     >
-      <Tag color={healthy ? 'purple' : 'orange'} style={{ marginInlineEnd: 0 }}>
+      <span style={outlinePill(token)}>
         {t('workbench.serverAdmin.seat.tag')}
         {healthy ? '' : ` · ${admission.status}`}
-      </Tag>
+      </span>
     </Tooltip>
   );
 };
