@@ -13,6 +13,7 @@
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import { personFill } from '@openheaders/ui/workbench/components/server-admin/person-colour';
 import ServerAdminTab from '@openheaders/ui/workbench/components/server-admin/ServerAdminTab';
+import { formatDay } from '@openheaders/ui/workbench/components/server-admin/section-chrome';
 import { __resetServerAdminStatusForTests } from '@openheaders/ui/workbench/components/server-admin/use-server-admin-status';
 import type { DirectoryUser } from '@openheaders/ui/workbench/components/server-admin/use-server-directory';
 import type { TabSaveGate } from '@openheaders/ui/workbench/components/server-admin/users/UsersModel';
@@ -237,17 +238,34 @@ describe('the Users page — the table', () => {
     expect(group.getByTestId('server-admin-user-u-jane').className).toContain('oh-admin-row');
   });
 
-  it('says what stands out about a record in a column of its own, and leaves the name line to the name', async () => {
+  it('says what stands out about a record on the name line, after the name, in no column of its own', async () => {
     renderPage();
     await screen.findByTestId('server-admin-user-u-jane');
-    expect(screen.getByRole('columnheader', { name: 'Account' })).toBeTruthy();
-    const account = (userId: string): string => cells(userId)[1].textContent ?? '';
-    const name = (userId: string): string => cells(userId)[0].textContent ?? '';
-    expect(account('u-seat')).toBe('Individual seat');
-    expect(account('svc-deploy')).toBe('Service account');
-    expect(account('u-gone')).toBe('Deactivated');
-    expect(account('u-jane')).toBe('');
-    for (const userId of ['u-seat', 'svc-deploy', 'u-gone']) expect(name(userId)).not.toContain(account(userId));
+    expect(screen.getAllByRole('columnheader').map((head) => head.textContent)).toEqual([
+      'User',
+      'Workspace access',
+      'Last seen',
+    ]);
+    const nameLine = (userId: string): string =>
+      within(cells(userId)[0]).getByText(directory.find((user) => user.userId === userId)?.displayName ?? '')
+        .parentElement?.textContent ?? '';
+    expect(nameLine('u-seat')).toBe('Mary MajorIndividual seat');
+    expect(nameLine('svc-deploy')).toBe('CI deployService account');
+    expect(nameLine('u-gone')).toBe('Richard RoeDeactivated');
+    expect(nameLine('u-jane')).toBe('Jane Doe');
+  });
+
+  it('says when a person was last seen as how long ago over the day', async () => {
+    const seenAt = Date.now() - 2 * 60 * 60 * 1000;
+    directory = [
+      ...directory,
+      makeDirectoryUser({ userId: 'u-seen', displayName: 'Sam Seen', createdAt: 500, lastSeenAt: seenAt }),
+    ];
+    renderPage();
+    await screen.findByTestId('server-admin-user-u-seen');
+    const lastSeen = within(cells('u-seen')[2]);
+    expect(lastSeen.getByText('2h ago')).toBeTruthy();
+    expect(lastSeen.getByText(formatDay('en', seenAt))).toBeTruthy();
   });
 
   it('draws a person in their own colour, and a service account or a deactivated record in grey', async () => {
@@ -292,8 +310,9 @@ describe('the Users page — the table', () => {
     ];
     renderPage();
     const own = await screen.findByTestId('server-admin-user-u-self');
-    expect(within(own).getByText('(you)')).toBeTruthy();
-    expect(screen.getAllByText('(you)')).toHaveLength(1);
+    // After the name, a pill whose border is dashed: it reads apart from a fact about the record.
+    expect(within(own).getByText('You').style.borderStyle).toBe('dashed');
+    expect(screen.getAllByText('You')).toHaveLength(1);
   });
 
   it('opens one user at a time under their row, by a press or by the keyboard, and closes on a second', async () => {

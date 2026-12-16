@@ -1,17 +1,19 @@
 /**
- * The directory as a table, one line a user: who it is, what stands out
- * about the record, what they can open at a glance, and when they were
- * last seen. A press anywhere on a row opens that user under it, and a
- * press again closes it; one user is open at a time.
+ * The directory as a table, one line a user: who it is and what stands
+ * out about the record, what they can open at a glance, and when they
+ * were last seen — how long ago over the day, as a device line says it
+ * was last used. The columns keep their widths. A press anywhere on a
+ * row opens that user under it, and a press again closes it; one user
+ * is open at a time.
  */
 
 import { ConfigProvider, Table, theme } from 'antd';
 import type React from 'react';
 import { useLocale } from '@openheaders/ui/context/LocaleContext';
+import { formatAgo } from '../../../../shared/awareness/format-ago';
 import { formatDay } from '../section-chrome';
 import type { DirectoryUser } from '../use-server-directory';
 import AccessSummary from './AccessSummary';
-import AccountTags from './AccountTags';
 import UserCell from './UserCell';
 import { isSelf, isServiceAccount, sentenceCase } from './user-facts';
 import { useUsersModel } from './UsersModel';
@@ -39,17 +41,20 @@ const UsersTable: React.FC<{
   const { token } = theme.useToken();
   const heading = (text: string): React.ReactNode => <span style={{ fontWeight: 500 }}>{text}</span>;
 
-  function lastSeen(user: DirectoryUser): string {
+  function lastSeen(user: DirectoryUser): React.ReactNode {
     // An older server's projection has no last-seen field: nothing is said rather than guessed.
-    if (user.lastSeenAt === undefined) return '—';
-    if (user.lastSeenAt !== null) return formatDay(locale, user.lastSeenAt);
-    return sentenceCase(
-      t(
-        isServiceAccount(user)
-          ? 'workbench.serverAdmin.users.neverSeenService'
-          : 'workbench.serverAdmin.users.neverSeen',
-      ),
-      locale,
+    if (user.lastSeenAt === undefined) return <span style={{ color: token.colorTextSecondary }}>—</span>;
+    if (user.lastSeenAt === null) {
+      const never = isServiceAccount(user)
+        ? 'workbench.serverAdmin.users.neverSeenService'
+        : 'workbench.serverAdmin.users.neverSeen';
+      return <span style={{ color: token.colorTextSecondary }}>{sentenceCase(t(never), locale)}</span>;
+    }
+    return (
+      <div>
+        <div style={{ color: token.colorText }}>{formatAgo(Date.now() - user.lastSeenAt, locale)}</div>
+        <div style={{ fontSize: 12, color: token.colorTextSecondary }}>{formatDay(locale, user.lastSeenAt)}</div>
+      </div>
     );
   }
 
@@ -75,6 +80,7 @@ const UsersTable: React.FC<{
       <Table<DirectoryUser>
         size="middle"
         rowKey="userId"
+        tableLayout="fixed"
         rowHoverable={false}
         pagination={false}
         dataSource={[...users]}
@@ -94,23 +100,18 @@ const UsersTable: React.FC<{
             ),
           },
           {
-            key: 'account',
-            title: heading(t('workbench.serverAdmin.users.columnAccount')),
-            width: 200,
-            render: (_, user) => <AccountTags user={user} />,
-          },
-          {
             key: 'access',
             title: heading(t('workbench.serverAdmin.users.columnAccess')),
+            width: 230,
             render: (_, user) => <AccessSummary user={user} />,
           },
           {
             key: 'lastSeen',
             title: heading(t('workbench.serverAdmin.users.columnLastSeen')),
-            width: 170,
+            width: 120,
             sorter: compareLastSeen,
             sortDirections: ['ascend', 'descend'],
-            render: (_, user) => <span style={{ color: token.colorTextSecondary }}>{lastSeen(user)}</span>,
+            render: (_, user) => lastSeen(user),
           },
         ]}
       />
