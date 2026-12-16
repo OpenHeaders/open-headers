@@ -2038,18 +2038,25 @@ button.oh-wf-steps-grip {
   min-width: 0;
 }
 
-// A step beside another in the graph is set in, past a rail the row's whole height.
-.oh-wf-steps-name--set-in {
-  padding-left: 16px;
+// A step beside another in the graph is set in, every line of its row, past a rail the row's whole height.
+.oh-wf-steps-open--set-in {
+  position: relative;
 
+  // Placed out of the grid's flow, the rail takes no cell; it stands 16px into the row's words.
   &::before {
     content: '';
-    flex: none;
-    align-self: stretch;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 21px;
     width: 2px;
-    margin: -5px 0;
     border-radius: 1px;
     background: var(--oh-wf-card-border);
+  }
+
+  > .oh-wf-steps-name,
+  > .oh-wf-row-line {
+    padding-left: 24px;
   }
 }
 
@@ -2288,6 +2295,10 @@ button.oh-wf-steps-grip {
   .oh-wf-steps-line {
     grid-column-start: 1;
     grid-column-end: -1;
+  }
+
+  .oh-wf-steps-open--set-in > .oh-wf-steps-line {
+    padding-left: 24px;
   }
 
   // Two lines a row — the environment, then how it stands.

@@ -213,6 +213,15 @@ const liveWorkflows: LiveWorkflow[] = [
   workflow('e2ewxwf5', 'Device reboot over tcp', [listen('e2ewxmq3'), REBOOT, STATUS]),
   workflow('e2ewxwf6', 'Device reboot scripted', [listen('e2ewxmq4', { runScripts: true }), REBOOT, STATUS]),
   workflow('e2ewxwf7', 'Device reboot unsigned', [listen('e2ewxmq5', { runScripts: true }), REBOOT, STATUS]),
+  // Three steps share the first level, two the last; the reboot stands alone between them.
+  workflow('e2ewxwf8', 'Device reboot side by side', [
+    listen('e2ewxmq1', { dependsOn: [] }),
+    { uid: 'e2ewxsb1', id: 'device', requestUid: 'e2ewxget', captures: [], dependsOn: [] },
+    { uid: 'e2ewxsb2', id: 'ping', requestUid: 'e2ewxget', captures: [], dependsOn: [] },
+    { ...REBOOT, dependsOn: ['probe', 'device', 'ping'] },
+    STATUS,
+    { uid: 'e2ewxsb3', id: 'recheck', requestUid: 'e2ewxget', captures: [], dependsOn: ['reboot'] },
+  ]),
 ];
 
 const values: Record<string, unknown> = {

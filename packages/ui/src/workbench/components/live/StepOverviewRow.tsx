@@ -61,7 +61,7 @@ interface Props {
   lead?: React.ReactNode;
   /** The step's place in a list of every step: it stands where the state mark does until a run reaches the step. */
   place?: number;
-  /** The row's name is set in past a rail — a step beside another, in a list that shows it. */
+  /** Every line of the row is set in past a rail — a step beside another, in a list that shows it. */
   setIn?: boolean;
   /** The row's own element and what moves it, where a list drags its rows. */
   rowRef?: React.Ref<HTMLDivElement>;
@@ -95,12 +95,14 @@ const StepOverviewRow: React.FC<Props> = ({
       {lead}
       <button
         type="button"
-        className="oh-wf-steps-open oh-wf-steps-grid"
+        className={
+          setIn ? 'oh-wf-steps-open oh-wf-steps-open--set-in oh-wf-steps-grid' : 'oh-wf-steps-open oh-wf-steps-grid'
+        }
         data-testid={testId}
         data-run-state={step.mark.kind}
         onClick={() => onOpen(step.uid)}
       >
-        <span className={setIn ? 'oh-wf-steps-name oh-wf-steps-name--set-in' : 'oh-wf-steps-name'}>
+        <span className="oh-wf-steps-name">
           {showsPlace ? (
             <span className="oh-wf-steps-place">{place}</span>
           ) : (

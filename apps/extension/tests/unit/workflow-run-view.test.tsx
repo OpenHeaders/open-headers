@@ -359,7 +359,7 @@ describe('a run in the workflow view', () => {
     };
     render(<SavedWorkflowView workflow={branched} />);
     const setIn = (stepId: string) =>
-      screen.getByTestId(`wf-run-row-${stepId}`).querySelector('.oh-wf-steps-name--set-in') !== null;
+      screen.getByTestId(`wf-run-row-${stepId}`).classList.contains('oh-wf-steps-open--set-in');
 
     expect(['login', 'profile', 'team'].map(setIn)).toEqual([false, true, true]);
     // The grip keeps its place at the row's start, outside what is set in.

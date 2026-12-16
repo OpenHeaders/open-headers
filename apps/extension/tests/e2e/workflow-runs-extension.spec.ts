@@ -25,13 +25,19 @@
  *       do cleanly.
  *   X7  A Before connect that throws fails the listen before the dial;
  *       nothing after it runs.
+ *   X8  Steps that share a level of the graph are set in, every line of
+ *       their rows, past a rail the row's height — the panel wide, a row
+ *       a line, and narrow, a row two lines.
  *
  * Every call goes to the playground's one origin, and the worker holds a
- * sixth start to an origin inside a minute: X1, X2 and X6 are the three
- * that call. A leg added here that calls counts against the five.
+ * sixth start to an origin inside a minute: X1, X2, X6 and X8 are the
+ * four that call. A leg added here that calls counts against the five.
  *
  * Requires the extension `dist/chrome` build; the playground boots as
  * Playwright's webServer.
+ *
+ * `OH_E2E_HOLD=1` keeps the window open after the legs, on X8's steps
+ * side by side, the panel narrow, for a look.
  *
  * Seeding: the extension boots once to mint its default workspace, its
  * `chrome.storage` gains the collection, the requests and the workflows
@@ -94,6 +100,71 @@ async function runWorkflow(uid: string): Promise<void> {
 
 async function expectVerdict(verdict: 'passed' | 'failed' | 'cannot-run'): Promise<void> {
   await expect(workflowView()).toHaveAttribute('data-run-verdict', verdict, { timeout: 10_000 });
+}
+
+function workflowPanel(): Locator {
+  return page.getByTestId('wf-panel').filter({ visible: true }).first();
+}
+
+/** Drag the workflow panel's divider; a positive `by` widens the panel, as far as the view lets it. */
+async function dragPanel(by: number): Promise<void> {
+  const sash = (await workflowPanel().locator('.oh-sash--x').boundingBox())!;
+  const x = sash.x + sash.width / 2;
+  const y = sash.y + sash.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - by, y, { steps: 8 });
+  await page.mouse.up();
+}
+
+interface RowLines {
+  /** Where the step's mark begins. */
+  mark: number;
+  /** Where the row's line begins, and each sentence under the row. */
+  line: number;
+  subs: number[];
+  /** The rail's height, null where the row has none, and the row's own. */
+  rail: number | null;
+  height: number;
+}
+
+/** Where each line of a step's row begins and how far its rail runs, read in one pass. */
+function rowLines(stepId: string): Promise<RowLines> {
+  return runRow(stepId).evaluate((row) => {
+    const textLeft = (element: Element): number => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getBoundingClientRect().left;
+    };
+    const rail = getComputedStyle(row, '::before');
+    return {
+      mark: row.querySelector('.oh-wf-steps-name')!.firstElementChild!.getBoundingClientRect().left,
+      line: textLeft(row.querySelector(':scope > .oh-wf-steps-line')!),
+      subs: Array.from(row.querySelectorAll(':scope > .oh-wf-row-line'), textLeft),
+      rail: rail.content === 'none' ? null : Number.parseFloat(rail.height),
+      height: row.getBoundingClientRect().height,
+    };
+  });
+}
+
+/** The side-by-side workflow's rows: reboot alone on its level, every other step beside another. */
+async function expectSetIn(lineUnderName: boolean): Promise<void> {
+  const alone = await rowLines('reboot');
+  // The listen's sentence under its row is one of the lines read.
+  expect((await rowLines('probe')).subs).toHaveLength(1);
+  for (const stepId of ['probe', 'device', 'ping', 'reboot', 'status', 'recheck']) {
+    const row = await rowLines(stepId);
+    if (stepId === 'reboot') {
+      expect(row.rail, 'reboot has no rail').toBeNull();
+    } else {
+      expect(Math.abs(row.mark - alone.mark - 24), `${stepId}'s mark is set in`).toBeLessThan(1);
+      expect(Math.abs((row.rail ?? 0) - row.height), `${stepId}'s rail runs its row's height`).toBeLessThan(1);
+    }
+    const under = lineUnderName ? [row.line, ...row.subs] : row.subs;
+    for (const left of under) {
+      expect(Math.abs(left - row.mark), `${stepId}'s lines begin at its mark`).toBeLessThan(1);
+    }
+  }
 }
 
 test.describe.configure({ mode: 'serial' });
@@ -229,4 +300,29 @@ test('X7 — a Before connect that throws fails the listen before the dial; noth
   await expect(runRow('probe')).toContainText('Before connect script failed at Request: no key');
   await expect(runRow('reboot')).toContainText('Not run');
   await expect(runRow('status')).toContainText('Not run');
+});
+
+test('X8 — steps side by side are set in, every line of their rows, past a rail the row’s height, at either width of the panel', async () => {
+  await runWorkflow('e2ewxwf8');
+  await expectVerdict('passed');
+  const stepsHead = page.locator('.oh-wf-steps-head').filter({ visible: true });
+
+  // Wide, a row is one line under its column heads: the sentence under it is set in with its name.
+  await dragPanel(600);
+  await expect(stepsHead).toHaveCount(1);
+  await expectSetIn(false);
+
+  // Narrow, a row takes two lines: its line under its name is set in too.
+  await dragPanel(420 - (await workflowPanel().boundingBox())!.width);
+  await expect(stepsHead).toHaveCount(0);
+  await expectSetIn(true);
+});
+
+test('hold X8’s steps side by side open, the panel narrow, for a look', async () => {
+  test.skip(process.env.OH_E2E_HOLD !== '1', 'set OH_E2E_HOLD=1 to keep the window open after the run');
+  test.setTimeout(0);
+  await page.locator('[data-item-id="workflow-e2ewxwf8"]').click();
+  const width = Math.round((await workflowPanel().boundingBox())!.width);
+  console.log(`[workflow-runs] holding steps side by side, the panel ${width} px wide — stop the runner to tear down`);
+  await new Promise(() => {});
 });
