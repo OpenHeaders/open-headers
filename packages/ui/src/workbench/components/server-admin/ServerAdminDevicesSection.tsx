@@ -124,7 +124,7 @@ const ServerAdminDevicesSection: React.FC = () => {
                     icon={<LaptopOutlined />}
                     testId="server-admin-devices-group-device"
                   >
-                    <DevicesTable group="device" entries={devices} {...tableProps} />
+                    <DevicesTable entries={devices} {...tableProps} />
                   </ListGroup>
                 )}
                 {sessions.length > 0 && (
@@ -134,7 +134,7 @@ const ServerAdminDevicesSection: React.FC = () => {
                     icon={<LoginOutlined />}
                     testId="server-admin-devices-group-session"
                   >
-                    <DevicesTable group="session" entries={sessions} {...tableProps} />
+                    <DevicesTable entries={sessions} {...tableProps} />
                   </ListGroup>
                 )}
                 {ended.length > 0 && (
@@ -144,7 +144,7 @@ const ServerAdminDevicesSection: React.FC = () => {
                     icon={<StopOutlined />}
                     testId="server-admin-devices-group-ended"
                   >
-                    <DevicesTable group="device" entries={ended} {...tableProps} />
+                    <DevicesTable entries={ended} {...tableProps} />
                   </ListGroup>
                 )}
               </div>

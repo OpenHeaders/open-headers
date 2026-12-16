@@ -1,9 +1,12 @@
 /**
  * What a line of the Paired devices page says, from its facts alone: its
- * name, and under it what the thing runs on, as whole parts. Nothing is
- * guessed — a line whose client said less says less, and one whose
- * client said nothing says its name alone. When a line was made and when
- * it ends are the open line's to say (`device-open-facts`).
+ * name, and under it what the thing runs on, as whole parts. A device is
+ * named by its label; a sign-in by what it signed in from, as its client
+ * said it — its person stands in the User column, as a device's does.
+ * Nothing is guessed — a line whose client said less says less; a device
+ * whose client said nothing says its label alone, and such a sign-in
+ * nothing, since its label is the open line's. When a line was made and
+ * when it ends are the open line's to say too (`device-open-facts`).
  */
 
 import type { DaemonClientFacts } from '@openheaders/core/types';
@@ -22,15 +25,10 @@ export const CLIENT_KIND_WORDS: Record<DaemonClientFacts['kind'], MessageKey> = 
 };
 
 export interface DeviceLine {
-  /** A sign-in's user, else the label; null where neither was said. */
+  /** What a sign-in signed in from, or a device's label; null where neither was said. */
   readonly name: string | null;
   /** The line under the name, in order; a part is shown whole or not at all. */
   readonly parts: readonly string[];
-}
-
-/** A sign-in whose user the directory knows: the line is that person's. */
-export function isPersonLine(entry: DeviceEntry): boolean {
-  return entry.tokenKind === 'session' && entry.userName !== null;
 }
 
 function runsInBrowser(client: DaemonClientFacts): boolean {
@@ -62,14 +60,16 @@ function deviceRunsOn(client: DaemonClientFacts, t: Translate): string[] {
   return [kind, where, client.deviceName].filter((part): part is string => Boolean(part));
 }
 
+/** What a sign-in signed in from, under its name: the kind where the name said a browser instead, and the machine. */
+function signInRunsOn(client: DaemonClientFacts, t: Translate): string[] {
+  const kind = runsInBrowser(client) && browserWord(client) !== null ? t(CLIENT_KIND_WORDS[client.kind]) : null;
+  return [kind, client.deviceName].filter((part): part is string => Boolean(part));
+}
+
 export function deviceLine(entry: DeviceEntry, t: Translate): DeviceLine {
-  const person = isPersonLine(entry);
   const { client } = entry;
-  const parts =
-    client === null
-      ? []
-      : person
-        ? [clientPhrase(client, t), client.deviceName].filter((part): part is string => Boolean(part))
-        : deviceRunsOn(client, t);
-  return { name: person ? entry.userName : entry.label, parts };
+  const signIn = entry.tokenKind === 'session';
+  if (client === null) return { name: signIn ? null : entry.label, parts: [] };
+  if (signIn) return { name: clientPhrase(client, t), parts: signInRunsOn(client, t) };
+  return { name: entry.label, parts: deviceRunsOn(client, t) };
 }

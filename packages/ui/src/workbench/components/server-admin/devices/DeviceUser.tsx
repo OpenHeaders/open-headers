@@ -1,31 +1,42 @@
-/** The user a device's token is bound to: their initials and name, or that it has none. */
+/**
+ * The user a line is bound to, drawn as the Users list draws them
+ * (`PersonAvatar`): their initials on their own colour and their name —
+ * a service account or a deactivated record in grey — or that it has
+ * none. A revoked line's user fades with the rest of the line.
+ */
 
-import { Avatar, theme } from 'antd';
+import { theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { initialsOf } from '../users/user-facts';
+import PersonAvatar from '../PersonAvatar';
+import { isDeactivated, isServiceAccount } from '../users/user-facts';
 import type { DeviceEntry } from './device-entry';
 
 const DeviceUser: React.FC<{ entry: DeviceEntry }> = ({ entry }) => {
   const { token } = theme.useToken();
   const t = useT();
-  if (entry.userName === null) {
+  const { userName, user } = entry;
+  const userId = entry.row.userId;
+  if (userName === null || userId === undefined) {
     return <span style={{ color: token.colorTextTertiary }}>{t('workbench.serverAdmin.devices.noUser')}</span>;
   }
   return (
-    <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-      <Avatar
+    <span
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
+        minWidth: 0,
+        opacity: entry.state === 'revoked' ? 0.55 : 1,
+      }}
+    >
+      <PersonAvatar
+        userId={userId}
+        name={userName}
         size={20}
-        style={{
-          flex: 'none',
-          background: token.colorFillSecondary,
-          color: token.colorTextSecondary,
-          fontSize: 10,
-          fontWeight: 600,
-        }}
-      >
-        {initialsOf(entry.userName)}
-      </Avatar>
+        service={user !== null && isServiceAccount(user)}
+        deactivated={user !== null && isDeactivated(user)}
+      />
       <span
         style={{
           minWidth: 0,
@@ -35,7 +46,7 @@ const DeviceUser: React.FC<{ entry: DeviceEntry }> = ({ entry }) => {
           color: token.colorText,
         }}
       >
-        {entry.userName}
+        {userName}
       </span>
     </span>
   );

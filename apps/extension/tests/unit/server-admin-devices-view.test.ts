@@ -23,7 +23,7 @@ import {
   entriesOf,
   isEnded,
 } from '@openheaders/ui/workbench/components/server-admin/devices/device-entry';
-import { deviceLine, isPersonLine } from '@openheaders/ui/workbench/components/server-admin/devices/device-line';
+import { deviceLine } from '@openheaders/ui/workbench/components/server-admin/devices/device-line';
 import { brandMark, lineMark } from '@openheaders/ui/workbench/components/server-admin/devices/device-marks';
 import {
   type DeviceFact,
@@ -38,15 +38,17 @@ import {
 import { formatDayTime } from '@openheaders/ui/workbench/components/server-admin/section-chrome';
 import type { TokenRow } from '@openheaders/ui/workbench/settings/components/backend-tokens/use-token-ledger';
 import { describe, expect, it } from 'vitest';
+import { makeDirectoryUser } from '../helpers/directory-user';
 import { makeTokenRow } from '../helpers/token-row';
 
 const NOW = 1_760_000_000_000;
 const DAY = 86_400_000;
 const t = getTranslator('en');
 
+const JANE = makeDirectoryUser({ userId: 'u-jane', displayName: 'Jane Doe' });
 const USERS = new Map([
-  ['u-jane', 'Jane Doe'],
-  ['u-richard', 'Richard Roe'],
+  ['u-jane', JANE],
+  ['u-richard', makeDirectoryUser({ userId: 'u-richard', displayName: 'Richard Roe' })],
 ]);
 
 const LAPTOP = makeTokenRow({
@@ -193,6 +195,13 @@ describe('a ledger row as a line', () => {
     expect(entry('tok-build').userName).toBeNull();
     expect(entry('tok-laptop').row).toBe(LAPTOP);
   });
+
+  it("carries the bound user's directory record, for their colour and kind, and none where it is not known", () => {
+    expect(entry('tok-laptop').user).toBe(JANE);
+    expect(entry('ses-jane').user).toBe(JANE);
+    expect(entry('tok-revoked').user).toBeNull();
+    expect(entry('tok-build').user).toBeNull();
+  });
 });
 
 describe('which lines are listed and counted', () => {
@@ -285,15 +294,13 @@ describe('what a line says from its facts', () => {
     expect(deviceLine(entry('tok-never'), t)).toEqual({ name: null, parts: [] });
   });
 
-  it('names a sign-in by its user and says the client in one phrase, never when it was made', () => {
-    expect(isPersonLine(entry('ses-jane'))).toBe(true);
-    expect(deviceLine(entry('ses-jane'), t)).toEqual({ name: 'Jane Doe', parts: ['Firefox on Windows'] });
-    expect(deviceLine(entry('ses-richard'), t).parts).toEqual(['Desktop app on Windows', 'Richards-PC']);
+  it('names a sign-in by what it signed in from, the kind under it where the name said a browser, and the machine', () => {
+    expect(deviceLine(entry('ses-jane'), t)).toEqual({ name: 'Firefox on Windows', parts: ['Browser tab'] });
+    expect(deviceLine(entry('ses-richard'), t)).toEqual({ name: 'Desktop app on Windows', parts: ['Richards-PC'] });
   });
 
-  it('names a sign-in bound to no user by its label, as a device is', () => {
-    expect(isPersonLine(entry('ses-nobody'))).toBe(false);
-    expect(deviceLine(entry('ses-nobody'), t)).toEqual({ name: 'sso:john.doe@openheaders.io', parts: [] });
+  it('names a sign-in whose client said nothing by nothing: its label is the open line’s, never the line’s', () => {
+    expect(deviceLine(entry('ses-nobody'), t)).toEqual({ name: null, parts: [] });
   });
 
   it('says the line in the reader’s language', async () => {
@@ -397,8 +404,11 @@ describe('the marks a line is drawn with', () => {
     expect(brandMark(marked('tok-nm-quiet'))).toBeNull();
   });
 
-  it("leads a sign-in's line with its browser, since its round mark is the person", () => {
-    expect(brandMark(marked('ses-jane'))).toBe(FirefoxGlyph);
+  it('draws a sign-in as a device is drawn: by its browser or what it is, its line led by the operating system', () => {
+    expect(lineMark(marked('ses-jane'))).toEqual({ Mark: FirefoxGlyph, logo: true });
+    expect(brandMark(marked('ses-jane'))).toBe(WindowsGlyph);
+    expect(lineMark(marked('ses-richard'))).toEqual({ Mark: LaptopOutlined, logo: false });
     expect(brandMark(marked('ses-richard'))).toBe(WindowsGlyph);
+    expect(lineMark(marked('ses-nobody'))).toEqual({ Mark: KeyOutlined, logo: false });
   });
 });

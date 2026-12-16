@@ -381,7 +381,7 @@ describe('Pair a device', () => {
         }),
       ],
       new Set(['tok-paired']),
-      new Map([['u-jane', 'Jane Doe']]),
+      new Map([['u-jane', makeDirectoryUser({ userId: 'u-jane', displayName: 'Jane Doe' })]]),
       now,
     );
   }

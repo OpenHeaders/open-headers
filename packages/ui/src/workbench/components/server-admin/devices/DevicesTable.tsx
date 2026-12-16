@@ -1,12 +1,12 @@
 /**
- * One of the page's two lists as a table, a line a token: who or what
- * it is, the user a device is bound to, whether it is connected, when it
- * was last used, and what can be done to it. A press anywhere on a row
+ * One of the page's lists as a table, a line a token: what it is, the
+ * user it is bound to, whether it is connected, when it was last used,
+ * and what can be done to it — the same columns at the same widths on
+ * every list, a sign-in's as a device's. A press anywhere on a row
  * opens that line under it, and a press again closes it, as a Users row
- * does. The columns keep their widths so the lists stand in line. A list
- * is at most ten rows tall and scrolls inside, and only the rows in view
- * are drawn, however long the ledger grows; a shorter list is as tall as
- * its rows.
+ * does. A list is at most ten rows tall and scrolls inside, and only
+ * the rows in view are drawn, however long the ledger grows; a shorter
+ * list is as tall as its rows.
  */
 
 import { ConfigProvider, Table } from 'antd';
@@ -19,7 +19,7 @@ import DeviceLastUsed from './DeviceLastUsed';
 import DeviceStatus from './DeviceStatus';
 import DeviceUser from './DeviceUser';
 import OpenDevice from './OpenDevice';
-import type { DeviceEntry, DeviceGroup } from './device-entry';
+import type { DeviceEntry } from './device-entry';
 import { compareLastUsed } from './devices-view';
 
 type RowProps = React.HTMLAttributes<HTMLElement> & { 'data-testid': string };
@@ -35,7 +35,6 @@ const TABLE_LOOK = {
 };
 
 const DevicesTable: React.FC<{
-  group: DeviceGroup;
   entries: readonly DeviceEntry[];
   /** The line that is open, if one is: one at a time on the whole page. */
   openId: string | null;
@@ -44,7 +43,7 @@ const DevicesTable: React.FC<{
   rotatingId: string | null;
   onRotate: (entry: DeviceEntry) => void;
   onRevoke: (entry: DeviceEntry) => void;
-}> = ({ group, entries, openId, onToggle, rotatingId, onRotate, onRevoke }) => {
+}> = ({ entries, openId, onToggle, rotatingId, onRotate, onRevoke }) => {
   const t = useT();
 
   function rowProps(entry: DeviceEntry): RowProps {
@@ -64,19 +63,19 @@ const DevicesTable: React.FC<{
     };
   }
   const heading = (text: string): React.ReactNode => <span style={{ fontWeight: 500 }}>{text}</span>;
-  const user = heading(t('workbench.serverAdmin.users.columnUser'));
 
   const columns: ColumnsType<DeviceEntry> = [
     {
       key: 'entry',
-      title: group === 'session' ? user : heading(t('workbench.serverAdmin.devices.columnDevice')),
+      title: heading(t('workbench.serverAdmin.devices.columnDevice')),
       render: (_, entry) => <DeviceCell entry={entry} />,
     },
-  ];
-  if (group === 'device') {
-    columns.push({ key: 'user', title: user, width: 150, render: (_, entry) => <DeviceUser entry={entry} /> });
-  }
-  columns.push(
+    {
+      key: 'user',
+      title: heading(t('workbench.serverAdmin.users.columnUser')),
+      width: 150,
+      render: (_, entry) => <DeviceUser entry={entry} />,
+    },
     {
       key: 'state',
       title: heading(t('workbench.serverAdmin.devices.columnStatus')),
@@ -100,7 +99,7 @@ const DevicesTable: React.FC<{
         <DeviceActions entry={entry} rotating={rotatingId === entry.id} onRotate={onRotate} onRevoke={onRevoke} />
       ),
     },
-  );
+  ];
 
   return (
     <ConfigProvider theme={TABLE_LOOK}>

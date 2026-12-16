@@ -7,6 +7,7 @@
 import type { DaemonAuthTokenKind, DaemonClientFacts } from '@openheaders/core/types';
 import { shortenId } from '../../../settings/components/backend-tokens/token-row-format';
 import type { TokenRow } from '../../../settings/components/backend-tokens/use-token-ledger';
+import type { DirectoryUser } from '../use-server-directory';
 
 /** Which of the page's two lists a line stands in. */
 export type DeviceGroup = 'device' | 'session';
@@ -20,6 +21,8 @@ export interface DeviceEntry {
   readonly label: string | null;
   /** The bound user's name; their id cut short where the directory does not know them. */
   readonly userName: string | null;
+  /** The bound user as the directory knows them; null where it does not, or where none is bound. */
+  readonly user: DirectoryUser | null;
   readonly state: DeviceState;
   readonly createdAt: number;
   readonly lastUsedAt: number | null;
@@ -45,17 +48,19 @@ function stateOf(row: TokenRow, connectedIds: ReadonlySet<string>, now: number):
 export function entriesOf(
   rows: readonly TokenRow[],
   connectedIds: ReadonlySet<string>,
-  userNames: ReadonlyMap<string, string>,
+  users: ReadonlyMap<string, DirectoryUser>,
   now: number,
 ): DeviceEntry[] {
   return rows.map((row) => {
     const tokenKind = row.kind ?? 'apiToken';
+    const user = row.userId ? (users.get(row.userId) ?? null) : null;
     return {
       id: row.id,
       tokenKind,
       group: tokenKind === 'session' ? 'session' : 'device',
       label: row.label ?? null,
-      userName: row.userId ? (userNames.get(row.userId) ?? shortenId(row.userId)) : null,
+      userName: row.userId ? (user?.displayName ?? shortenId(row.userId)) : null,
+      user,
       state: stateOf(row, connectedIds, now),
       createdAt: row.createdAt,
       lastUsedAt: row.lastUsedAt,

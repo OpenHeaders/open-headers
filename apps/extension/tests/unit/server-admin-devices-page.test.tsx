@@ -12,6 +12,7 @@
  */
 
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
+import { personFill } from '@openheaders/ui/workbench/components/server-admin/person-colour';
 import ServerAdminTab from '@openheaders/ui/workbench/components/server-admin/ServerAdminTab';
 import { __resetServerAdminStatusForTests } from '@openheaders/ui/workbench/components/server-admin/use-server-admin-status';
 import type { DirectoryUser } from '@openheaders/ui/workbench/components/server-admin/use-server-directory';
@@ -93,6 +94,7 @@ function standingLedger(): TokenRow[] {
     makeTokenRow({
       id: 'tok-old',
       label: 'Old laptop',
+      userId: 'u-richard',
       createdAt: now - 30 * DAY,
       lastUsedAt: now - 20 * DAY,
       revokedAt: now - 10 * DAY,
@@ -158,6 +160,12 @@ function isOpen(id: string): boolean {
 
 function fact(id: string, of: string): string | null {
   return screen.getByTestId(`server-admin-device-fact-${of}-${id}`).textContent;
+}
+
+/** A hex colour as the page's style reads it back. */
+function rgbOf(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+  return `rgb(${r},${g},${b})`;
 }
 
 function count(of: string): HTMLElement {
@@ -270,7 +278,7 @@ describe('the Paired devices page — what it lists', () => {
     expect(sessions.getByText('A sign-in starts one; it ends on its own, or when it is revoked.')).toBeTruthy();
   });
 
-  it('names a device by its label with its facts under it, and a sign-in by its user', async () => {
+  it('names a device by its label and a sign-in by what it signed in from, each one’s person under User', async () => {
     await drawnPage();
     const laptop = row('tok-laptop');
     expect(laptop.getByText("Jane's MacBook")).toBeTruthy();
@@ -285,11 +293,38 @@ describe('the Paired devices page — what it lists', () => {
     expect(row('tok-plain').getByText('Never used')).toBeTruthy();
 
     const jane = row('ses-jane');
-    expect(jane.getByText('Jane Doe')).toBeTruthy();
     expect(jane.getByText('Firefox on Windows')).toBeTruthy();
+    expect(jane.getByText('Browser tab')).toBeTruthy();
+    expect(jane.getByText('Jane Doe')).toBeTruthy();
     // A sign-in's label and its dates are the open line's, never the line's.
     expect(jane.queryByText(/signed in|expires/i)).toBeNull();
     expect(jane.queryByText('password:jane.doe@openheaders.io')).toBeNull();
+  });
+
+  it('heads every list with the same columns: Device, User, Status, Last used', async () => {
+    await drawnPage();
+    for (const group of ['device', 'session', 'ended']) {
+      const head = screen
+        .getByTestId(`server-admin-devices-group-${group}`)
+        .querySelector<HTMLElement>('.ant-table-thead');
+      if (head === null) throw new Error(`the ${group} list has no head`);
+      for (const column of ['Device', 'User', 'Status', 'Last used']) {
+        expect(within(head).getByText(column)).toBeTruthy();
+      }
+    }
+  });
+
+  it('draws each line’s person in their own colour, and fades them with a revoked line', async () => {
+    await drawnPage();
+    const line = (id: string): HTMLElement => screen.getByTestId(`server-admin-device-row-${id}`);
+    const avatar = (id: string, initials: string): HTMLElement | null =>
+      within(line(id)).getByText(initials).closest<HTMLElement>('.ant-avatar');
+    expect((avatar('ses-jane', 'JD')?.style.background ?? '').replace(/\s/g, '')).toBe(rgbOf(personFill('u-jane')));
+    expect((avatar('tok-laptop', 'JD')?.style.background ?? '').replace(/\s/g, '')).toBe(rgbOf(personFill('u-jane')));
+    const userCell = (id: string): HTMLElement | null => within(line(id)).getByText('Richard Roe').parentElement;
+    expect(userCell('tok-old')?.style.opacity).toBe('0.55');
+    // An expired line is not faded, as its other cells are not.
+    expect(userCell('ses-richard')?.style.opacity).toBe('1');
   });
 
   it('marks a browser its own machine handed a token with a key at its corner, and no other line', async () => {

@@ -29,8 +29,7 @@ export function useDevicesModel(): DevicesModel {
 
   const entries = useMemo(() => {
     if (!loaded || users === null) return null;
-    const userNames = new Map(users.map((user) => [user.userId, user.displayName]));
-    return entriesOf(tokens, connectedIds, userNames, Date.now());
+    return entriesOf(tokens, connectedIds, new Map(users.map((user) => [user.userId, user])), Date.now());
   }, [tokens, loaded, connectedIds, users]);
 
   const owners = useMemo(() => (users === null ? NO_OWNERS : ownersOf(users, workspaceOf)), [users, workspaceOf]);
