@@ -6,9 +6,10 @@
  * `desktop/<channel>/windows-package.json`, written by the release
  * workflow — and downloads nothing. Asking Windows for a package stages
  * it at once, and a staged package is the app at its next start with no
- * way to withdraw it. So that ask is `download()`, reached only through
- * the user's Update & Restart (the service's `onRequest` capability),
- * and `quitAndInstall()` follows it in the same motion.
+ * way to withdraw it. So that ask is `download()`, reached only when the
+ * user asks for the update (the service's `onRequest` capability).
+ * `quitAndInstall()` follows at once on Update & Restart, and on the
+ * user's restart after a download alone.
  *
  * Both asks go through the package-update addon, which hears the
  * percentage Windows reports while it fetches. Where the addon did not

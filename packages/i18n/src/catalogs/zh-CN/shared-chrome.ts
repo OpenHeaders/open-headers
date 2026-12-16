@@ -123,28 +123,17 @@ export const sharedChrome = {
   'shared.chrome.status.coldStartTooltip':
     '连续三次冷唤醒超出基线 ≥20%。最近的 boot.interactive 样本（ms）：{samples}。',
 
-  // ── Update dialog ──────────────────────────────────────────────────
-  'shared.chrome.updates.title': '更新',
-  'shared.chrome.updates.downloading': '下载中…',
-  'shared.chrome.updates.downloadingPercent': '下载中… {percent}%',
-  'shared.chrome.updates.updateAndRestart': '更新并重启',
-  'shared.chrome.updates.ignore': '忽略此更新',
-  'shared.chrome.updates.remindLater': '稍后提醒我',
-  'shared.chrome.updates.nowAvailableSuffix': '现已发布！',
-  'shared.chrome.updates.moreDetailsPrefix': '如需了解更多详情，请参阅',
-  'shared.chrome.updates.releaseNotes': '发行说明',
-  'shared.chrome.updates.updatingTo': '正在从 {from} 更新到 {to}。',
-  'shared.chrome.updates.configure': '配置更新…',
-
   // ── Settings gear menu ─────────────────────────────────────────────
   'shared.chrome.gearMenu.downloadVersion': '下载 {version}',
   'shared.chrome.gearMenu.versionAvailable': '{version} 可用…',
-  'shared.chrome.gearMenu.updateAndRestartVersion': '更新到 {version} 并重启',
-  'shared.chrome.gearMenu.downloadingVersion': '正在下载 {version}…',
-  'shared.chrome.gearMenu.restartToInstallVersion': '重启以安装 {version}',
+  'shared.chrome.gearMenu.updateAndRestart': '更新并重启',
+  'shared.chrome.gearMenu.downloading': '下载中…',
+  'shared.chrome.gearMenu.restartToInstall': '重启以安装',
   'shared.chrome.gearMenu.settings': '设置…',
   'shared.chrome.gearMenu.keyboardShortcuts': '键盘快捷键…',
   'shared.chrome.gearMenu.appearance': '外观…',
+  'shared.chrome.gearMenu.checkForUpdates': '检查更新…',
+  'shared.chrome.gearMenu.checkingForUpdates': '正在检查更新…',
   'shared.chrome.gearMenu.about': '关于 Open Headers',
   'shared.chrome.gearMenu.tourGuide': '导览',
   'shared.chrome.gearMenu.signOut': '退出登录',

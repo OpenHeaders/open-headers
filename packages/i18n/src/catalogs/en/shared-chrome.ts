@@ -2,8 +2,8 @@
  * Shared chrome family — the footer / topbar controls mounted by every
  * surface from `packages/ui/src/shared/`: the Debug mode pill and its
  * dormant-notice chip, the System Status pill (+ product extras), the
- * update dialog, the settings gear menu, the background-tasks
- * (Processes) slot, the layout-donor pill, and the lifecycle pill.
+ * settings gear menu, the background-tasks (Processes) slot, the
+ * layout-donor pill, and the lifecycle pill.
  *
  * Raw by design inside keyed sentences: browser + brand proper nouns
  * (Chrome / Edge / DevTools / Open Headers), the browser's own banner
@@ -126,28 +126,17 @@ export const sharedChrome = {
   'shared.chrome.status.coldStartTooltip':
     'Three consecutive cold wakes exceeded baseline by ≥20%. Recent boot.interactive samples (ms): {samples}.',
 
-  // ── Update dialog ──────────────────────────────────────────────────
-  'shared.chrome.updates.title': 'Update',
-  'shared.chrome.updates.downloading': 'Downloading…',
-  'shared.chrome.updates.downloadingPercent': 'Downloading… {percent}%',
-  'shared.chrome.updates.updateAndRestart': 'Update & Restart',
-  'shared.chrome.updates.ignore': 'Ignore This Update',
-  'shared.chrome.updates.remindLater': 'Remind Me Later',
-  'shared.chrome.updates.nowAvailableSuffix': 'is now available!',
-  'shared.chrome.updates.moreDetailsPrefix': 'For more details, see the',
-  'shared.chrome.updates.releaseNotes': 'release notes',
-  'shared.chrome.updates.updatingTo': 'Updating {from} to {to}.',
-  'shared.chrome.updates.configure': 'Configure updates…',
-
   // ── Settings gear menu ─────────────────────────────────────────────
   'shared.chrome.gearMenu.downloadVersion': 'Download {version}',
   'shared.chrome.gearMenu.versionAvailable': '{version} Available…',
-  'shared.chrome.gearMenu.updateAndRestartVersion': 'Update to {version} & Restart',
-  'shared.chrome.gearMenu.downloadingVersion': 'Downloading {version}…',
-  'shared.chrome.gearMenu.restartToInstallVersion': 'Restart to Install {version}',
+  'shared.chrome.gearMenu.updateAndRestart': 'Update & Restart',
+  'shared.chrome.gearMenu.downloading': 'Downloading…',
+  'shared.chrome.gearMenu.restartToInstall': 'Restart to Install',
   'shared.chrome.gearMenu.settings': 'Settings…',
   'shared.chrome.gearMenu.keyboardShortcuts': 'Keyboard Shortcuts…',
   'shared.chrome.gearMenu.appearance': 'Appearance…',
+  'shared.chrome.gearMenu.checkForUpdates': 'Check for Updates…',
+  'shared.chrome.gearMenu.checkingForUpdates': 'Checking for Updates…',
   'shared.chrome.gearMenu.about': 'About Open Headers',
   'shared.chrome.gearMenu.tourGuide': 'Tour guide',
   'shared.chrome.gearMenu.signOut': 'Sign out',

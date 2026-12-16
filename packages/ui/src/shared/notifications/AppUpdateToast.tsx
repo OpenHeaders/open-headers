@@ -3,14 +3,15 @@
  *
  * Live mirror, not a one-shot announcement: on hosts with an in-app
  * updater (bridge `oh.updates.*`) the balloon follows the phase —
- * "available" with an Update… link, then "ready to install" with a
- * Restart action — so it can never contradict what the native menus /
+ * "available" with Download and the release notes, then "ready to
+ * install" with a Restart action — so it can never contradict what the native menus /
  * Settings row show. Hosts that only report a download URL (no
  * updater) get the plain "available" balloon.
  *
  * Appearance rules:
  *   - "available" shows once per offered version (localStorage ack), so
- *     re-mounts and later sessions stay quiet.
+ *     re-mounts and later sessions stay quiet — except to a check the
+ *     user asked for, which always gets its answer.
  *   - the download phase shows NO toast — the footer's background-task
  *     bar owns that progress; an open balloon closes when the download
  *     starts.
@@ -28,7 +29,6 @@ import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { readIgnoredVersion, releasePageUrl, writeIgnoredVersion } from '../updates/release-notes';
-import { openUpdateDialog } from '../updates/store';
 import './corner-notifications.css';
 import { pushNotification } from './store';
 
@@ -60,6 +60,7 @@ function writeAck(version: string): void {
 // instant motion) lives in `corner-notifications.css` and applies to
 // every corner notice, not just the update balloons.
 const LINK_STYLE: React.CSSProperties = { padding: 0, height: 'auto', fontSize: 13 };
+const LINK_ROW_STYLE: React.CSSProperties = { display: 'flex', gap: 16 };
 
 // The ⋮ next to the ✕ — Settings… plus a per-version mute, so the
 // balloon can be tamed without hunting through Settings. Own component
@@ -175,19 +176,17 @@ const AppUpdateToast: React.FC<AppUpdateToastProps> = ({ onOpenUpdateSettings, o
       });
     };
 
-    const updateLink = (label: string, run: () => void): React.ReactNode => (
-      <Button
-        type="link"
-        size="small"
-        style={LINK_STYLE}
-        onClick={() => {
-          close();
-          run();
-        }}
-      >
+    const link = (label: string, run: () => void): React.ReactNode => (
+      <Button type="link" size="small" style={LINK_STYLE} onClick={run}>
         {label}
       </Button>
     );
+
+    const updateLink = (label: string, run: () => void): React.ReactNode =>
+      link(label, () => {
+        close();
+        run();
+      });
 
     const bridge = getHostBridge();
     // Previous phase — a manual check's settle (checking → idle/error)
@@ -238,31 +237,37 @@ const AppUpdateToast: React.FC<AppUpdateToastProps> = ({ onOpenUpdateSettings, o
       }
       const marker = `${version}:${state.phase}`;
       const isOpen = shownMarkerRef.current !== null;
-      if (dismissedRef.current === marker) return;
+      // The answer to a check the user just asked for: what was seen,
+      // closed or ignored before does not silence it.
+      const askedFor = settledFrom === 'checking' && state.lastCheckReason === 'manual';
+      if (dismissedRef.current === marker && !askedFor) return;
 
       switch (state.phase) {
-        case 'available':
+        case 'available': {
           // Announce once per version, ever — and never for a version
-          // the user chose to ignore in the update dialog.
-          if (readIgnoredVersion() === version) return;
-          if (!isOpen && (announcedRef.current.has(marker) || readAck() === version)) return;
+          // the user chose not to be shown again.
+          if (!askedFor) {
+            if (readIgnoredVersion() === version) return;
+            if (!isOpen && (announcedRef.current.has(marker) || readAck() === version)) return;
+          }
           announcedRef.current.add(marker);
           writeAck(version);
+          const openNotes = (): void => {
+            const notesUrl = state.releaseNotesUrl ?? releasePageUrl(version);
+            const openUrl = getCapability('openExternalUrl');
+            if (openUrl) void openUrl(notesUrl);
+            else window.open(notesUrl, '_blank', 'noopener');
+          };
           if (state.installMethod === 'packageManager') {
             // deb/rpm installs: the package manager owns the install,
-            // so the balloon informs and links the notes — no consent
-            // dialog to open.
-            const notesUrl = state.releaseNotesUrl ?? releasePageUrl(version);
+            // so the balloon informs and links the notes — nothing to
+            // download here.
             show(
               marker,
               t('shared.notifications.toast.available', { version }),
               <>
                 <div>{t('shared.notifications.toast.packageManager')}</div>
-                {updateLink(t('shared.notifications.toast.releaseNotes'), () => {
-                  const openUrl = getCapability('openExternalUrl');
-                  if (openUrl) void openUrl(notesUrl);
-                  else window.open(notesUrl, '_blank', 'noopener');
-                })}
+                {updateLink(t('shared.notifications.toast.releaseNotes'), openNotes)}
               </>,
               version,
             );
@@ -271,10 +276,17 @@ const AppUpdateToast: React.FC<AppUpdateToastProps> = ({ onOpenUpdateSettings, o
           show(
             marker,
             t('shared.notifications.toast.available', { version }),
-            updateLink(t('shared.notifications.toast.update'), openUpdateDialog),
+            <div style={LINK_ROW_STYLE}>
+              {updateLink(t('shared.notifications.toast.download'), () => {
+                void bridge?.call('oh.updates.download');
+              })}
+              {/* Reading the notes leaves the offer up. */}
+              {link(t('shared.notifications.toast.releaseNotes'), openNotes)}
+            </div>,
             version,
           );
           break;
+        }
         case 'downloading':
           // The footer's background-task bar owns download progress —
           // an open "available" balloon closes when the download

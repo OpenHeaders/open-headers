@@ -87,6 +87,7 @@ export const sharedNotifications = {
   'shared.notifications.toast.downloadFailed': 'Update-Download fehlgeschlagen',
   'shared.notifications.toast.available': 'Open Headers {version} verfügbar',
   'shared.notifications.toast.update': 'Aktualisieren…',
+  'shared.notifications.toast.download': 'Herunterladen',
   'shared.notifications.toast.packageManager': 'Aktualisiere über deinen Linux-Paketmanager.',
   'shared.notifications.toast.releaseNotes': 'Versionshinweise',
   'shared.notifications.toast.readyToInstall': 'Open Headers {version} bereit zur Installation',

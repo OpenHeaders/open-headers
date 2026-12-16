@@ -415,16 +415,49 @@ describe('update service state machine', () => {
     expect(h.updater.downloadCalls).toBe(0);
   });
 
-  it('onRequest capability refuses a download on its own, and an install with nothing staged', async () => {
+  it('onRequest capability refuses an install with nothing staged', async () => {
     const h = makeHarness({
       capability: 'onRequest',
       checkResult: { version: '2026.8.0', releaseNotesUrl: null },
     });
     await h.service.dispatchRpc('oh.updates.checkNow');
-    expect((await h.service.dispatchRpc('oh.updates.download'))?.phase).toBe('available');
     expect((await h.service.dispatchRpc('oh.updates.install'))?.phase).toBe('available');
-    expect(h.updater.downloadCalls).toBe(0);
     expect(h.updater.installCalls).toBe(0);
+  });
+
+  it('onRequest capability downloads when asked, and waits for the restart to be asked too', async () => {
+    const h = makeHarness({
+      capability: 'onRequest',
+      checkResult: { version: '2026.8.0', releaseNotesUrl: null },
+    });
+    await h.service.dispatchRpc('oh.updates.checkNow');
+    expect((await h.service.dispatchRpc('oh.updates.download'))?.phase).toBe('downloaded');
+    expect(h.updater.downloadCalls).toBe(1);
+    expect(h.updater.installCalls).toBe(0);
+    expect(h.broadcasts.some((b) => b.restartsWhenDownloaded)).toBe(false);
+
+    await h.service.dispatchRpc('oh.updates.install');
+    expect(h.updater.installCalls).toBe(1);
+  });
+
+  it('says through an Update & Restart download that the app restarts when it ends, and not after', async () => {
+    const h = makeHarness({ checkResult: { version: '2026.8.0', releaseNotesUrl: null } });
+    await h.service.dispatchRpc('oh.updates.checkNow');
+    await h.service.dispatchRpc('oh.updates.updateAndRestart');
+    const downloading = h.broadcasts.filter((b) => b.phase === 'downloading');
+    expect(downloading.length).toBeGreaterThan(0);
+    expect(downloading.every((b) => b.restartsWhenDownloaded)).toBe(true);
+    expect(h.service.state()).toMatchObject({ phase: 'downloaded', restartsWhenDownloaded: false });
+  });
+
+  it('forgets the restart when the download fails', async () => {
+    const h = makeHarness({
+      checkResult: { version: '2026.8.0', releaseNotesUrl: null },
+      downloadResult: new Error('offline'),
+    });
+    await h.service.dispatchRpc('oh.updates.checkNow');
+    await h.service.dispatchRpc('oh.updates.updateAndRestart');
+    expect(h.service.state()).toMatchObject({ phase: 'error', restartsWhenDownloaded: false });
   });
 
   it('onRequest capability downloads and installs in one motion on updateAndRestart', async () => {

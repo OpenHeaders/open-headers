@@ -87,6 +87,7 @@ export const sharedNotifications = {
   'shared.notifications.toast.downloadFailed': 'Descărcarea actualizării a eșuat',
   'shared.notifications.toast.available': '{version} este disponibilă',
   'shared.notifications.toast.update': 'Actualizare…',
+  'shared.notifications.toast.download': 'Descărcare',
   'shared.notifications.toast.packageManager': 'Actualizați prin managerul de pachete Linux.',
   'shared.notifications.toast.releaseNotes': 'Note de lansare',
   'shared.notifications.toast.readyToInstall': '{version} este gata de instalare',

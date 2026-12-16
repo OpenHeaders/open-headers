@@ -1307,11 +1307,11 @@ export interface Capabilities {
   packageDataMove?: () => PackageDataMove;
 
   /**
-   * Declares that this install downloads an update only together with
-   * installing it, on the person's Update & Restart. Registered only by
-   * the desktop app installed as a Windows package, where Windows cannot
-   * withdraw a downloaded update. Where it is present the setting that
-   * downloads updates ahead is not offered. Presence is the whole signal.
+   * Declares that this install downloads an update only when the person
+   * asks for it, never ahead by itself. Registered only by the desktop
+   * app installed as a Windows package, where Windows cannot withdraw a
+   * downloaded update. Where it is present the setting that downloads
+   * updates ahead is not offered. Presence is the whole signal.
    */
   updatesOnRequest?: () => boolean;
 

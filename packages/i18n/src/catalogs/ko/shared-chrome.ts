@@ -127,28 +127,17 @@ export const sharedChrome = {
   'shared.chrome.status.coldStartTooltip':
     '연속 세 번의 콜드 웨이크가 기준선을 20% 이상 넘었습니다. 최근 boot.interactive 샘플 (ms): {samples}.',
 
-  // ── Update dialog ──────────────────────────────────────────────────
-  'shared.chrome.updates.title': '업데이트',
-  'shared.chrome.updates.downloading': '다운로드 중…',
-  'shared.chrome.updates.downloadingPercent': '다운로드 중… {percent}%',
-  'shared.chrome.updates.updateAndRestart': '업데이트 후 다시 시작',
-  'shared.chrome.updates.ignore': '이 업데이트 무시',
-  'shared.chrome.updates.remindLater': '나중에 알림',
-  'shared.chrome.updates.nowAvailableSuffix': '버전을 지금 사용할 수 있습니다!',
-  'shared.chrome.updates.moreDetailsPrefix': '자세한 내용은 다음을 참조하세요:',
-  'shared.chrome.updates.releaseNotes': '릴리스 노트',
-  'shared.chrome.updates.updatingTo': '{from} 버전에서 {to} 버전으로 업데이트하는 중입니다.',
-  'shared.chrome.updates.configure': '업데이트 구성…',
-
   // ── Settings gear menu ─────────────────────────────────────────────
   'shared.chrome.gearMenu.downloadVersion': '{version} 버전 다운로드',
   'shared.chrome.gearMenu.versionAvailable': '{version} 버전 사용 가능…',
-  'shared.chrome.gearMenu.updateAndRestartVersion': '{version} 버전으로 업데이트 후 다시 시작',
-  'shared.chrome.gearMenu.downloadingVersion': '{version} 버전 다운로드 중…',
-  'shared.chrome.gearMenu.restartToInstallVersion': '다시 시작하여 {version} 버전 설치',
+  'shared.chrome.gearMenu.updateAndRestart': '업데이트 후 다시 시작',
+  'shared.chrome.gearMenu.downloading': '다운로드 중…',
+  'shared.chrome.gearMenu.restartToInstall': '다시 시작하여 설치',
   'shared.chrome.gearMenu.settings': '설정…',
   'shared.chrome.gearMenu.keyboardShortcuts': '키보드 단축키…',
   'shared.chrome.gearMenu.appearance': '모양…',
+  'shared.chrome.gearMenu.checkForUpdates': '업데이트 확인…',
+  'shared.chrome.gearMenu.checkingForUpdates': '업데이트 확인 중…',
   'shared.chrome.gearMenu.about': 'Open Headers 정보',
   'shared.chrome.gearMenu.tourGuide': '투어 가이드',
   'shared.chrome.gearMenu.signOut': '로그아웃',

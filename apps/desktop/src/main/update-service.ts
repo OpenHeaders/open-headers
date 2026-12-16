@@ -31,8 +31,7 @@
  * A Windows package runs it under `onRequest`: Windows cannot withdraw
  * an update once it is staged — a staged package is the app at its next
  * start — so nothing is ever staged ahead of the user. `autoDownload`
- * is inert and a lone DOWNLOAD refuses; UPDATE & RESTART is the one way
- * in, and it downloads and installs in one motion.
+ * is inert; only the user's own DOWNLOAD or UPDATE & RESTART stages.
  */
 
 import type { AppUpdateState } from '@openheaders/core/bridge';
@@ -51,9 +50,8 @@ export interface AvailableUpdate {
  * AppImage). `notify` — check-and-notify only: Linux deb/rpm installs,
  * where the package manager owns updates and the machine structurally
  * refuses download/install. `onRequest` — a Windows package: checks run
- * as under `self`, but an update is downloaded and installed only
- * together, on the user's Update & Restart; the machine never stages by
- * itself and refuses a download on its own. `none` — no service at all
+ * as under `self`, but an update is downloaded only when the user asks;
+ * the machine never stages by itself. `none` — no service at all
  * (dev/unpackaged runs, `OH_DISABLE_UPDATE_CHECKS`); every other
  * capability dials the feed, so the escape hatch maps to `none`.
  */
@@ -212,15 +210,12 @@ export function createUpdateService(deps: UpdateServiceDeps): UpdateService {
     lastCheckReason: null,
     severity: null,
     belowSafeFloor: false,
+    restartsWhenDownloaded: false,
     supported: deps.capability !== 'none',
     installMethod: deps.capability === 'notify' ? 'packageManager' : 'builtin',
   };
   let timer: NodeJS.Timeout | null = null;
   let disposed = false;
-  // Armed by updateAndRestart when a download is (or ends up) in
-  // flight: the completing download installs instead of parking in
-  // `downloaded`. Cleared on failure — an error never restarts the app.
-  let installAfterDownload = false;
   // Version currently staged on disk (null when nothing is). Checks
   // compare the feed's offer against it: same version → stay
   // `downloaded` without re-downloading; different or gone → the stale
@@ -231,7 +226,7 @@ export function createUpdateService(deps: UpdateServiceDeps): UpdateService {
   let installOnQuit = true;
   let installOnQuitHeld = false;
   // Whether an update is ever downloaded and installed here; `onRequest`
-  // adds that the two only happen together.
+  // adds that neither happens before the user asks.
   const installs = deps.capability === 'self' || deps.capability === 'onRequest';
 
   function transition(next: Partial<AppUpdateState>): AppUpdateState {
@@ -339,34 +334,40 @@ export function createUpdateService(deps: UpdateServiceDeps): UpdateService {
   }
 
   async function download(): Promise<AppUpdateState> {
-    // Never-self-apply on deb/rpm holds structurally: without the
-    // `self` capability the machine can never leave `available` by a
-    // download alone — and under `onRequest` only Update & Restart
-    // reaches the stage below.
-    if (deps.capability !== 'self') return state;
+    // Never-self-apply on deb/rpm holds structurally: there the machine
+    // can never leave `available`.
+    if (!installs) return state;
     return stage();
   }
 
-  async function stage(): Promise<AppUpdateState> {
+  // `restartsWhenDownloaded` is armed by updateAndRestart: the completing
+  // download installs instead of parking in `downloaded`. Cleared on
+  // failure — an error never restarts the app.
+  async function stage(restartsWhenDownloaded = false): Promise<AppUpdateState> {
     if (state.phase !== 'available') return state;
-    transition({ phase: 'downloading', progressPercent: deps.updater.reportsDownloadProgress === false ? null : 0 });
+    transition({
+      phase: 'downloading',
+      progressPercent: deps.updater.reportsDownloadProgress === false ? null : 0,
+      restartsWhenDownloaded,
+    });
     try {
       await deps.updater.download((percent) => {
         const rounded = Math.max(0, Math.min(100, Math.round(percent)));
         if (rounded !== state.progressPercent) transition({ progressPercent: rounded });
       });
-      transition({ phase: 'downloaded', progressPercent: 100 });
+      const restarts = state.restartsWhenDownloaded;
+      transition({ phase: 'downloaded', progressPercent: 100, restartsWhenDownloaded: false });
       stagedVersion = state.availableVersion;
       setInstallOnQuit(true);
       deps.log.info(`update ${state.availableVersion} downloaded — installs on restart`);
-      if (installAfterDownload) {
-        installAfterDownload = false;
-        install();
-      }
+      if (restarts) install();
     } catch (err) {
-      installAfterDownload = false;
       deps.log.warn('update download failed', err);
-      transition({ phase: 'error', errorMessage: err instanceof Error ? err.message : String(err) });
+      transition({
+        phase: 'error',
+        errorMessage: err instanceof Error ? err.message : String(err),
+        restartsWhenDownloaded: false,
+      });
     }
     return state;
   }
@@ -376,12 +377,9 @@ export function createUpdateService(deps: UpdateServiceDeps): UpdateService {
     if (state.phase === 'downloaded') return install();
     if (state.phase === 'downloading') {
       // A download (auto or manual) is already running — arm it.
-      installAfterDownload = true;
-      return state;
+      return transition({ restartsWhenDownloaded: true });
     }
-    if (state.phase !== 'available') return state;
-    installAfterDownload = true;
-    return stage();
+    return stage(true);
   }
 
   function install(): AppUpdateState {

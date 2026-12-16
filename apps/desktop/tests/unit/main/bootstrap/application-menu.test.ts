@@ -21,6 +21,9 @@ vi.mock('@/main/bootstrap/renderer-broadcast', () => ({
   sendToRendererWindow: vi.fn(),
 }));
 
+const update = vi.hoisted(() => ({ capability: 'none' }));
+vi.mock('@/main/electron-updater-port', () => ({ updateCapability: () => update.capability }));
+
 const isMac = process.platform === 'darwin';
 
 type BuildTemplateSpy = MockInstance<typeof Menu.buildFromTemplate>;
@@ -156,6 +159,38 @@ describe('application menu labels', () => {
       vi.mocked(showMainWindow).mockClear();
       clickActivityMonitor();
       expect(showMainWindow).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('Check for Updates…', () => {
+    function templateOn(platform: NodeJS.Platform): TemplateEntry[] {
+      const real = process.platform;
+      Object.defineProperty(process, 'platform', { value: platform, configurable: true });
+      update.capability = 'self';
+      try {
+        const spy = vi.spyOn(Menu, 'buildFromTemplate');
+        installApplicationMenu();
+        return capturedTemplate(spy);
+      } finally {
+        Object.defineProperty(process, 'platform', { value: real, configurable: true });
+        update.capability = 'none';
+      }
+    }
+
+    it.each<NodeJS.Platform>(['win32', 'linux'])('is the menu’s own last item on %s, and not in Help', (platform) => {
+      const template = templateOn(platform);
+      expect(template.slice(-3).map((entry) => entry.label ?? entry.type)).toEqual([
+        'Help',
+        'separator',
+        'Check for Updates…',
+      ]);
+      expect(submenuLabels(template, 'Help')).not.toContain('Check for Updates…');
+    });
+
+    it('stays in the app menu on macOS', () => {
+      const template = templateOn('darwin');
+      expect(submenuLabels(template, 'OpenHeaders')).toContain('Check for Updates…');
+      expect(template.at(-1)?.label).toBe('Help');
     });
   });
 

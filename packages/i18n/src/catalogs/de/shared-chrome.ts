@@ -124,28 +124,17 @@ export const sharedChrome = {
     'Drei aufeinanderfolgende kalte Aufwachvorgänge lagen ≥20 % über der Basislinie. Aktuelle ' +
     'boot.interactive-Messwerte (ms): {samples}.',
 
-  // ── Update dialog ──────────────────────────────────────────────────
-  'shared.chrome.updates.title': 'Open Headers Update',
-  'shared.chrome.updates.downloading': 'Wird heruntergeladen…',
-  'shared.chrome.updates.downloadingPercent': 'Wird heruntergeladen… {percent} %',
-  'shared.chrome.updates.updateAndRestart': 'Aktualisieren und neu starten',
-  'shared.chrome.updates.ignore': 'Dieses Update ignorieren',
-  'shared.chrome.updates.remindLater': 'Später erinnern',
-  'shared.chrome.updates.nowAvailableSuffix': 'ist jetzt verfügbar!',
-  'shared.chrome.updates.moreDetailsPrefix': 'Mehr Details stehen in den',
-  'shared.chrome.updates.releaseNotes': 'Versionshinweisen',
-  'shared.chrome.updates.updatingTo': 'Aktualisierung von {from} auf {to}.',
-  'shared.chrome.updates.configure': 'Updates konfigurieren…',
-
   // ── Settings gear menu ─────────────────────────────────────────────
   'shared.chrome.gearMenu.downloadVersion': '{version} herunterladen',
   'shared.chrome.gearMenu.versionAvailable': '{version} verfügbar…',
-  'shared.chrome.gearMenu.updateAndRestartVersion': 'Auf {version} aktualisieren und neu starten',
-  'shared.chrome.gearMenu.downloadingVersion': '{version} wird heruntergeladen…',
-  'shared.chrome.gearMenu.restartToInstallVersion': 'Zum Installieren von {version} neu starten',
+  'shared.chrome.gearMenu.updateAndRestart': 'Aktualisieren und neu starten',
+  'shared.chrome.gearMenu.downloading': 'Wird heruntergeladen…',
+  'shared.chrome.gearMenu.restartToInstall': 'Zum Installieren neu starten',
   'shared.chrome.gearMenu.settings': 'Einstellungen…',
   'shared.chrome.gearMenu.keyboardShortcuts': 'Tastenkürzel…',
   'shared.chrome.gearMenu.appearance': 'Erscheinungsbild…',
+  'shared.chrome.gearMenu.checkForUpdates': 'Nach Updates suchen…',
+  'shared.chrome.gearMenu.checkingForUpdates': 'Suche nach Updates…',
   'shared.chrome.gearMenu.about': 'Über Open Headers',
   'shared.chrome.gearMenu.tourGuide': 'Rundgang',
   'shared.chrome.gearMenu.signOut': 'Abmelden',

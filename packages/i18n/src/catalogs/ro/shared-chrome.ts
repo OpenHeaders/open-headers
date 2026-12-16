@@ -141,28 +141,17 @@ export const sharedChrome = {
   'shared.chrome.status.coldStartTooltip':
     'Trei treziri la rece consecutive au depășit nivelul de referință cu ≥20%. Eșantioane boot.interactive recente (ms): {samples}.',
 
-  // ── Update dialog ──────────────────────────────────────────────────
-  'shared.chrome.updates.title': 'Actualizare',
-  'shared.chrome.updates.downloading': 'Se descarcă…',
-  'shared.chrome.updates.downloadingPercent': 'Se descarcă… {percent}%',
-  'shared.chrome.updates.updateAndRestart': 'Actualizare și repornire',
-  'shared.chrome.updates.ignore': 'Ignorare această actualizare',
-  'shared.chrome.updates.remindLater': 'Reamintire mai târziu',
-  'shared.chrome.updates.nowAvailableSuffix': 'este acum disponibilă!',
-  'shared.chrome.updates.moreDetailsPrefix': 'Pentru mai multe detalii, consultați',
-  'shared.chrome.updates.releaseNotes': 'notele de lansare',
-  'shared.chrome.updates.updatingTo': 'Actualizare de la versiunea {from} la versiunea {to}.',
-  'shared.chrome.updates.configure': 'Configurare actualizări…',
-
   // ── Settings gear menu ─────────────────────────────────────────────
   'shared.chrome.gearMenu.downloadVersion': 'Descărcare versiunea {version}',
   'shared.chrome.gearMenu.versionAvailable': 'Versiunea {version} este disponibilă…',
-  'shared.chrome.gearMenu.updateAndRestartVersion': 'Actualizare la versiunea {version} și repornire',
-  'shared.chrome.gearMenu.downloadingVersion': 'Se descarcă versiunea {version}…',
-  'shared.chrome.gearMenu.restartToInstallVersion': 'Repornire pentru instalarea versiunii {version}',
+  'shared.chrome.gearMenu.updateAndRestart': 'Actualizare și repornire',
+  'shared.chrome.gearMenu.downloading': 'Se descarcă…',
+  'shared.chrome.gearMenu.restartToInstall': 'Repornire pentru instalare',
   'shared.chrome.gearMenu.settings': 'Setări…',
   'shared.chrome.gearMenu.keyboardShortcuts': 'Scurtături de tastatură…',
   'shared.chrome.gearMenu.appearance': 'Aspect vizual…',
+  'shared.chrome.gearMenu.checkForUpdates': 'Căutare actualizări…',
+  'shared.chrome.gearMenu.checkingForUpdates': 'Se caută actualizări…',
   'shared.chrome.gearMenu.about': 'Despre Open Headers',
   'shared.chrome.gearMenu.tourGuide': 'Tur ghidat',
   'shared.chrome.gearMenu.signOut': 'Deconectare',

@@ -81,6 +81,7 @@ export const sharedNotifications = {
   'shared.notifications.toast.downloadFailed': 'アップデートのダウンロードに失敗しました',
   'shared.notifications.toast.available': '{version} が利用可能',
   'shared.notifications.toast.update': '更新…',
+  'shared.notifications.toast.download': 'ダウンロード',
   'shared.notifications.toast.packageManager': 'Linux のパッケージマネージャーから更新してください。',
   'shared.notifications.toast.releaseNotes': 'リリースノート',
   'shared.notifications.toast.readyToInstall': '{version} をインストールする準備ができました',

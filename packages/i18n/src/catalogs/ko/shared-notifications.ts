@@ -81,6 +81,7 @@ export const sharedNotifications = {
   'shared.notifications.toast.downloadFailed': '업데이트 다운로드 실패',
   'shared.notifications.toast.available': '{version} 사용 가능',
   'shared.notifications.toast.update': '업데이트…',
+  'shared.notifications.toast.download': '다운로드',
   'shared.notifications.toast.packageManager': 'Linux 패키지 관리자를 통해 업데이트하세요.',
   'shared.notifications.toast.releaseNotes': '릴리스 노트',
   'shared.notifications.toast.readyToInstall': '{version} 설치 준비 완료',

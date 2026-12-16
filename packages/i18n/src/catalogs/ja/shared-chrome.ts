@@ -126,28 +126,17 @@ export const sharedChrome = {
   'shared.chrome.status.coldStartTooltip':
     '3 回連続のコールドウェイクがベースラインを 20% 以上上回りました。最近の boot.interactive サンプル（ms）：{samples}。',
 
-  // ── Update dialog ──────────────────────────────────────────────────
-  'shared.chrome.updates.title': '更新',
-  'shared.chrome.updates.downloading': 'ダウンロード中…',
-  'shared.chrome.updates.downloadingPercent': 'ダウンロード中… {percent}%',
-  'shared.chrome.updates.updateAndRestart': '更新して再起動',
-  'shared.chrome.updates.ignore': 'この更新を無視',
-  'shared.chrome.updates.remindLater': '後で通知',
-  'shared.chrome.updates.nowAvailableSuffix': 'が利用可能になりました！',
-  'shared.chrome.updates.moreDetailsPrefix': '詳しくは次を参照してください：',
-  'shared.chrome.updates.releaseNotes': 'リリースノート',
-  'shared.chrome.updates.updatingTo': '{from} から {to} に更新しています。',
-  'shared.chrome.updates.configure': '更新を設定…',
-
   // ── Settings gear menu ─────────────────────────────────────────────
   'shared.chrome.gearMenu.downloadVersion': '{version} をダウンロード',
   'shared.chrome.gearMenu.versionAvailable': '{version} が利用可能…',
-  'shared.chrome.gearMenu.updateAndRestartVersion': '{version} に更新して再起動',
-  'shared.chrome.gearMenu.downloadingVersion': '{version} をダウンロード中…',
-  'shared.chrome.gearMenu.restartToInstallVersion': '再起動して {version} をインストール',
+  'shared.chrome.gearMenu.updateAndRestart': '更新して再起動',
+  'shared.chrome.gearMenu.downloading': 'ダウンロード中…',
+  'shared.chrome.gearMenu.restartToInstall': '再起動してインストール',
   'shared.chrome.gearMenu.settings': '設定…',
   'shared.chrome.gearMenu.keyboardShortcuts': 'キーボードショートカット…',
   'shared.chrome.gearMenu.appearance': '外観…',
+  'shared.chrome.gearMenu.checkForUpdates': 'アップデートを確認…',
+  'shared.chrome.gearMenu.checkingForUpdates': 'アップデートを確認中…',
   'shared.chrome.gearMenu.about': 'Open Headers について',
   'shared.chrome.gearMenu.tourGuide': 'ツアーガイド',
   'shared.chrome.gearMenu.signOut': 'サインアウト',

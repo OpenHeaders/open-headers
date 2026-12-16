@@ -21,6 +21,7 @@ function makeState(overrides: Partial<AppUpdateState> = {}): AppUpdateState {
     lastCheckReason: null,
     severity: null,
     belowSafeFloor: false,
+    restartsWhenDownloaded: false,
     supported: true,
     installMethod: 'builtin',
     ...overrides,

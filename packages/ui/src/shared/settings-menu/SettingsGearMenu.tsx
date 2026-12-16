@@ -8,7 +8,8 @@
  * build, a "Download …" item leads the menu and the gear carries an
  * attention dot. Opening the menu acknowledges the dot (persisted per
  * version), the item stays until the user updates. Below the published
- * security floor the dot turns red and ignores the ack.
+ * security floor the dot turns red and ignores the ack. While no update
+ * is known, a host with an in-app updater offers the check beside About.
  *
  * Type-to-search: typing while the menu is open swaps the header to a
  * search field and filters the items live — Esc clears back to the
@@ -70,7 +71,7 @@ interface MenuItem {
   key: string;
   label: string;
   icon?: React.ReactNode;
-  /** Right-aligned hint (shortcut label). */
+  /** Right-aligned hint (shortcut label, an update's version). */
   hint?: string;
   /** Tinted accent item (the update entry). */
   accent?: boolean;
@@ -93,6 +94,8 @@ const SettingsGearMenu: React.FC<SettingsGearMenuProps> = ({ onOpenSettings, ope
   const [searching, setSearching] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [update, setUpdate] = useState<PendingUpdate | null>(null);
+  // Whether this host can look for updates, and whether it is looking.
+  const [updateCheck, setUpdateCheck] = useState<'ready' | 'checking' | null>(null);
   const [acked, setAcked] = useState<string | null>(() => readAck());
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<InputRef>(null);
@@ -103,12 +106,14 @@ const SettingsGearMenu: React.FC<SettingsGearMenuProps> = ({ onOpenSettings, ope
     let cancelled = false;
     const applyState = (state: {
       phase: string;
+      supported: boolean;
       availableVersion: string | null;
       releaseNotesUrl?: string | null;
       belowSafeFloor?: boolean;
       installMethod?: 'builtin' | 'packageManager';
     }): void => {
       const { phase } = state;
+      setUpdateCheck(state.supported ? (phase === 'checking' ? 'checking' : 'ready') : null);
       if ((phase === 'available' || phase === 'downloading' || phase === 'downloaded') && state.availableVersion) {
         // Package-manager installs reuse the URL-item mechanics: the
         // entry opens the release notes, never a download/install verb.
@@ -165,8 +170,8 @@ const SettingsGearMenu: React.FC<SettingsGearMenuProps> = ({ onOpenSettings, ope
     const close = () => setOpen(false);
     const out: MenuItem[][] = [];
     if (update) {
-      // Version-only labels — the popover is narrow and the product
-      // name adds nothing the surrounding chrome doesn't already say.
+      // The in-app updater's labels say the step alone; the version
+      // stands in the hint, where a long one never cuts the step short.
       const byPhase = {
         // A URL-reporting host's item opens a download page, a
         // package-manager install's opens the release notes — only the
@@ -180,23 +185,25 @@ const SettingsGearMenu: React.FC<SettingsGearMenuProps> = ({ onOpenSettings, ope
               icon: update.external ? <InfoCircleOutlined /> : <DownloadOutlined />,
             }
           : {
-              label: t('shared.chrome.gearMenu.updateAndRestartVersion', { version: update.version }),
+              label: t('shared.chrome.gearMenu.updateAndRestart'),
+              hint: update.version,
               icon: <ReloadOutlined />,
             },
         downloading: {
-          label: t('shared.chrome.gearMenu.downloadingVersion', { version: update.version }),
+          label: t('shared.chrome.gearMenu.downloading'),
+          hint: update.version,
           icon: <SyncOutlined spin />,
         },
         downloaded: {
-          label: t('shared.chrome.gearMenu.restartToInstallVersion', { version: update.version }),
+          label: t('shared.chrome.gearMenu.restartToInstall'),
+          hint: update.version,
           icon: <ReloadOutlined />,
         },
-      } as const;
+      } satisfies Record<PendingUpdate['phase'], Pick<MenuItem, 'label' | 'icon' | 'hint'>>;
       out.push([
         {
           key: 'update',
-          label: byPhase[update.phase].label,
-          icon: byPhase[update.phase].icon,
+          ...byPhase[update.phase],
           accent: true,
           run: () => {
             close();
@@ -257,6 +264,24 @@ const SettingsGearMenu: React.FC<SettingsGearMenuProps> = ({ onOpenSettings, ope
       ]);
     }
     out.push([
+      // A known update leads the menu instead, with its own next step.
+      ...(updateCheck !== null && !update
+        ? [
+            {
+              key: 'check-updates',
+              label: t(
+                updateCheck === 'checking'
+                  ? 'shared.chrome.gearMenu.checkingForUpdates'
+                  : 'shared.chrome.gearMenu.checkForUpdates',
+              ),
+              // The footer shows the check, the corner balloon its answer.
+              run: () => {
+                close();
+                if (updateCheck === 'ready') void getHostBridge()?.call('oh.updates.checkNow');
+              },
+            },
+          ]
+        : []),
       {
         key: 'about',
         label: t('shared.chrome.gearMenu.about'),
@@ -282,7 +307,7 @@ const SettingsGearMenu: React.FC<SettingsGearMenuProps> = ({ onOpenSettings, ope
       ]);
     }
     return out;
-  }, [update, onOpenSettings, openSettingsLabel, onOpenOnboarding, t]);
+  }, [update, updateCheck, onOpenSettings, openSettingsLabel, onOpenOnboarding, t]);
 
   const flat = useMemo(() => groups.flat(), [groups]);
   const trimmed = query.trim().toLowerCase();
@@ -386,7 +411,7 @@ const SettingsGearMenu: React.FC<SettingsGearMenuProps> = ({ onOpenSettings, ope
 
   const content = (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: the menu container owns keyboard navigation
-    <div ref={listRef} tabIndex={-1} onKeyDown={handleKeyDown} style={{ width: 250, outline: 'none' }}>
+    <div ref={listRef} tabIndex={-1} onKeyDown={handleKeyDown} style={{ width: 'max-content', minWidth: 250, maxWidth: 360, outline: 'none' }}>
       {searching && (
         <Input
           ref={inputRef}

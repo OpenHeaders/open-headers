@@ -120,28 +120,17 @@ export const sharedChrome = {
     'Trois réveils à froid consécutifs ont dépassé la référence de ≥20%. Échantillons boot.interactive ' +
     'récents (ms) : {samples}.',
 
-  // ── Update dialog ──────────────────────────────────────────────────
-  'shared.chrome.updates.title': 'Mise à jour Open Headers',
-  'shared.chrome.updates.downloading': 'Téléchargement…',
-  'shared.chrome.updates.downloadingPercent': 'Téléchargement… {percent} %',
-  'shared.chrome.updates.updateAndRestart': 'Mettre à jour et redémarrer',
-  'shared.chrome.updates.ignore': 'Ignorer cette mise à jour',
-  'shared.chrome.updates.remindLater': 'Me le rappeler plus tard',
-  'shared.chrome.updates.nowAvailableSuffix': 'est maintenant disponible !',
-  'shared.chrome.updates.moreDetailsPrefix': 'Pour plus de détails, consultez les',
-  'shared.chrome.updates.releaseNotes': 'notes de version',
-  'shared.chrome.updates.updatingTo': 'Mise à jour de {from} vers {to}.',
-  'shared.chrome.updates.configure': 'Configurer les mises à jour…',
-
   // ── Settings gear menu ─────────────────────────────────────────────
   'shared.chrome.gearMenu.downloadVersion': 'Télécharger {version}',
   'shared.chrome.gearMenu.versionAvailable': '{version} disponible…',
-  'shared.chrome.gearMenu.updateAndRestartVersion': 'Mettre à jour vers {version} et redémarrer',
-  'shared.chrome.gearMenu.downloadingVersion': 'Téléchargement de {version}…',
-  'shared.chrome.gearMenu.restartToInstallVersion': 'Redémarrer pour installer {version}',
+  'shared.chrome.gearMenu.updateAndRestart': 'Mettre à jour et redémarrer',
+  'shared.chrome.gearMenu.downloading': 'Téléchargement…',
+  'shared.chrome.gearMenu.restartToInstall': 'Redémarrer pour installer',
   'shared.chrome.gearMenu.settings': 'Paramètres…',
   'shared.chrome.gearMenu.keyboardShortcuts': 'Raccourcis clavier…',
   'shared.chrome.gearMenu.appearance': 'Apparence…',
+  'shared.chrome.gearMenu.checkForUpdates': 'Rechercher des mises à jour…',
+  'shared.chrome.gearMenu.checkingForUpdates': 'Recherche de mises à jour…',
   'shared.chrome.gearMenu.about': "À propos d'Open Headers",
   'shared.chrome.gearMenu.tourGuide': 'Visite guidée',
   'shared.chrome.gearMenu.signOut': 'Se déconnecter',

@@ -139,7 +139,6 @@ import {
   SecurityUpdateBanner,
   useUpdatedNotification,
 } from '@openheaders/ui/shared/notifications';
-import { UpdateDialog } from '@openheaders/ui/shared/updates';
 import { TEMPLATES_BY_TYPE } from './rule-templates';
 import { ConnectionProvider } from './settings/ConnectionContext';
 import { BackendRowOutcomeToast, SettingsModal } from './settings/ui';
@@ -1576,7 +1575,6 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
           />
           <DownloadFeedbackToast />
           <BackendRowOutcomeToast />
-          <UpdateDialog onConfigureUpdates={() => openSettings({ categoryId: 'updates' })} />
           <ReportIssueDialog />
 
           <ShellLayout

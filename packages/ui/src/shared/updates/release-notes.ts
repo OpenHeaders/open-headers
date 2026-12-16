@@ -1,8 +1,8 @@
 /**
  * Version-ignore persistence + release-page fallback shared by the
- * update dialog, the corner toast, and the gear menu.
+ * corner toast and the gear menu.
  *
- * "Ignore This Update" is a notification preference, not updater state:
+ * "Don't Show Again" is a notification preference, not updater state:
  * the ignored version stays visible in Settings and the native menus,
  * but the toast stays quiet and the gear drops its dot. A newer offer
  * (different version) speaks again; a security-floor release always

@@ -3,8 +3,8 @@
  * A classic Windows install may switch to the Windows package in the
  * place of an update its person restarts into — the host's doing alone.
  * No surface that offers the update says so or asks: the Settings row,
- * the Update dialog, the toast and the gear menu each restart in one
- * click, as on any install.
+ * the toast and the gear menu each restart in one click, as on any
+ * install.
  *
  * The one thing that install's page does of its own: the button that
  * restarts is busy from the click until the host answers, which may read
@@ -18,7 +18,6 @@ import { type AppUpdateState, type HostBridge, setHostBridge } from '@openheader
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import { AppUpdateToast } from '@openheaders/ui/shared/notifications';
 import { SettingsGearMenu } from '@openheaders/ui/shared/settings-menu';
-import { closeUpdateDialog, openUpdateDialog, UpdateDialog, useUpdateDialogOpen } from '@openheaders/ui/shared/updates';
 import AppUpdateRow from '@openheaders/ui/workbench/settings/components/app-update-row';
 import { byCategory, getDef } from '@openheaders/ui/workbench/settings/registry';
 import type { DictStorage, SettingScope } from '@openheaders/ui/workbench/settings/storage/adapter';
@@ -29,7 +28,6 @@ import {
 } from '@openheaders/ui/workbench/settings/store';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from 'antd';
-import type React from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 class NoopDictStorage implements DictStorage {
@@ -58,6 +56,7 @@ function makeState(overrides: Partial<AppUpdateState> = {}): AppUpdateState {
     lastCheckReason: null,
     severity: null,
     belowSafeFloor: false,
+    restartsWhenDownloaded: false,
     supported: true,
     installMethod: 'builtin',
     ...overrides,
@@ -110,12 +109,6 @@ function renderRow(): void {
   render(<AppUpdateRow def={def} />);
 }
 
-const DialogOpen: React.FC = () => <span data-testid="dialog-open">{String(useUpdateDialogOpen())}</span>;
-
-function dialogIsOpen(): boolean {
-  return screen.getByTestId('dialog-open').textContent === 'true';
-}
-
 function buttonOf(label: string): HTMLButtonElement {
   const button = screen.getByText(label).closest('button');
   if (!button) throw new Error(`no button reads "${label}"`);
@@ -147,7 +140,6 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup();
-  closeUpdateDialog();
   unregisterCapability('packageSwitch');
   unregisterCapability('getAppUpdate');
   __resetStoreForTests();
@@ -184,21 +176,6 @@ describe('the button that restarts into an update, on a classic Windows install'
     await waitFor(() => expect(isBusy('Restart to install')).toBe(false));
   });
 
-  it('is busy in the dialog from the click until the host answers', async () => {
-    const host = installHost(makeState());
-    registerSwitch();
-    render(<UpdateDialog onConfigureUpdates={() => {}} />);
-    act(() => openUpdateDialog());
-    await screen.findByText('Update & Restart');
-
-    fireEvent.click(buttonOf('Update & Restart'));
-    await waitFor(() => expect(isBusy('Update & Restart')).toBe(true));
-    expect(host.restarts).toEqual(['oh.updates.updateAndRestart']);
-
-    await host.answerRestart();
-    await waitFor(() => expect(isBusy('Update & Restart')).toBe(false));
-  });
-
   it('is as it was on every other install: asked, and never busy', async () => {
     const host = installHost(makeState());
     renderRow();
@@ -217,23 +194,17 @@ describe('a restart into an update, on a classic Windows install', () => {
     render(
       <App>
         <AppUpdateToast onOpenUpdateSettings={() => {}} />
-        <DialogOpen />
       </App>,
     );
   }
 
   async function openGearMenu(): Promise<void> {
     registerCapability('getAppUpdate', async () => null);
-    render(
-      <>
-        <SettingsGearMenu onOpenSettings={() => {}} />
-        <DialogOpen />
-      </>,
-    );
+    render(<SettingsGearMenu onOpenSettings={() => {}} />);
     fireEvent.click(screen.getByLabelText('Settings menu'));
   }
 
-  it('the toast: "Restart to install" restarts in one click, and opens no dialog', async () => {
+  it('the toast: "Restart to install" restarts in one click', async () => {
     const host = installHost(DOWNLOADED);
     registerSwitch();
     renderToast();
@@ -241,14 +212,13 @@ describe('a restart into an update, on a classic Windows install', () => {
     fireEvent.click(await screen.findByText('Restart to install'));
 
     await waitFor(() => expect(host.restarts).toEqual(['oh.updates.install']));
-    expect(dialogIsOpen()).toBe(false);
     await host.answerRestart();
   });
 
   it.each<[string, AppUpdateState, string, RestartCall]>([
-    ['an update that is found', makeState(), `Update to ${UPDATE} & Restart`, 'oh.updates.updateAndRestart'],
-    ['a downloaded update', DOWNLOADED, `Restart to Install ${UPDATE}`, 'oh.updates.install'],
-  ])('the gear menu: the item of %s restarts in one click, and opens no dialog', async (_name, state, label, call) => {
+    ['an update that is found', makeState(), 'Update & Restart', 'oh.updates.updateAndRestart'],
+    ['a downloaded update', DOWNLOADED, 'Restart to Install', 'oh.updates.install'],
+  ])('the gear menu: the item of %s restarts in one click', async (_name, state, label, call) => {
     const host = installHost(state);
     registerSwitch();
     await openGearMenu();
@@ -256,20 +226,7 @@ describe('a restart into an update, on a classic Windows install', () => {
     fireEvent.click(await screen.findByText(label));
 
     await waitFor(() => expect(host.restarts).toEqual([call]));
-    expect(dialogIsOpen()).toBe(false);
     await host.answerRestart();
-  });
-});
-
-describe('the Update dialog', () => {
-  it('opens over a dialog that is already up: the toast summons it while Settings may be open', async () => {
-    installHost(makeState());
-    render(<UpdateDialog onConfigureUpdates={() => {}} />);
-    act(() => openUpdateDialog());
-
-    await screen.findByText('Update & Restart');
-    // Dialogs stack at 1000 in the order they first opened; this one is told to stand above.
-    expect(document.querySelector<HTMLElement>('.ant-modal-wrap')?.style.zIndex).toBe('1100');
   });
 });
 

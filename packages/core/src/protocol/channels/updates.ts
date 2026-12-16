@@ -57,6 +57,12 @@ export interface AppUpdateState {
    */
   belowSafeFloor: boolean;
   /**
+   * True while a download runs that restarts the app into the update as
+   * soon as it ends (Update & Restart); false for a download that then
+   * waits for the user's restart.
+   */
+  restartsWhenDownloaded: boolean;
+  /**
    * False where the update service cannot run at all: dev builds and
    * unpackaged runs. The UI hides update affordances entirely when
    * unsupported.

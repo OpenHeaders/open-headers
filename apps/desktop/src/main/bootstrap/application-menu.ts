@@ -8,8 +8,8 @@
  * Update + Settings affordances follow the platform convention:
  *   - macOS: both live in the app menu (About → Check for Updates… →
  *     Settings…), the standard system layout.
- *   - Windows / Linux: Settings… under File, Check for Updates… under
- *     Help.
+ *   - Windows / Linux: Settings… under File, Check for Updates… as the
+ *     menu's own last item, one press from the top bar's menu button.
  * The update item is state-driven — the menu registers with
  * `update-menus` and rebuilds on every updater transition.
  *
@@ -277,9 +277,8 @@ function template(): MenuItemConstructorOptions[] {
       ],
     },
     diagnosticsMenu(t),
-    // Three groups, one job each: learn, ask or tell us, legal —
-    // Windows / Linux add the update items where macOS keeps them in
-    // the app menu. The help role gives macOS its menu search field.
+    // Three groups, one job each: learn, ask or tell us, legal. The
+    // help role gives macOS its menu search field.
     {
       label: t('desktop.menu.help'),
       ...(isMac ? { role: 'help' as const } : {}),
@@ -296,11 +295,11 @@ function template(): MenuItemConstructorOptions[] {
         { type: 'separator' },
         { label: t('desktop.menu.licenseAgreement'), click: () => void shell.openExternal(EULA_URL) },
         { label: t('desktop.menu.privacyPolicy'), click: () => void shell.openExternal(PRIVACY_URL) },
-        ...(!isMac && updateItems.length > 0
-          ? ([{ type: 'separator' }, ...updateItems] as MenuItemConstructorOptions[])
-          : []),
       ],
     },
+    ...(!isMac && updateItems.length > 0
+      ? ([{ type: 'separator' }, ...updateItems] as MenuItemConstructorOptions[])
+      : []),
   ];
 }
 

@@ -10,11 +10,11 @@
  * goes indeterminate — never a bar standing at zero.
  *
  * And the setting that downloads updates ahead: not offered where an
- * update is downloaded only together with its install.
+ * update is downloaded only when asked for.
  *
- * And the button that starts or finishes an update, on the row and in
- * the update dialog: a colour of its own, never the theme's primary —
- * the selected options beside it are the primary's.
+ * And the button that starts or finishes an update, on the row: a colour
+ * of its own, never the theme's primary — the selected options beside it
+ * are the primary's.
  */
 
 import '@openheaders/ui/workbench/settings/categories';
@@ -27,7 +27,7 @@ import {
   useBackgroundTasks,
 } from '@openheaders/ui/shared/background-tasks';
 import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
-import { closeUpdateDialog, openUpdateDialog, UPDATE_ACTION_COLOR, UpdateDialog } from '@openheaders/ui/shared/updates';
+import { UPDATE_ACTION_COLOR } from '@openheaders/ui/shared/updates';
 import AppUpdateRow from '@openheaders/ui/workbench/settings/components/app-update-row';
 import { getCategory, getDef } from '@openheaders/ui/workbench/settings/registry';
 import type { DictStorage, SettingScope } from '@openheaders/ui/workbench/settings/storage/adapter';
@@ -76,6 +76,7 @@ function makeState(overrides: Partial<AppUpdateState> = {}): AppUpdateState {
     lastCheckReason: null,
     severity: null,
     belowSafeFloor: false,
+    restartsWhenDownloaded: false,
     supported: true,
     installMethod: 'builtin',
     ...overrides,
@@ -184,10 +185,6 @@ describe('the button that starts or finishes an update', () => {
     return <AppUpdateRow def={def} />;
   }
 
-  afterEach(() => {
-    closeUpdateDialog();
-  });
-
   it('is not the theme primary on the row, where an update is on offer', async () => {
     installBridge(makeState({ phase: 'available', ...OFFERED }));
     renderInTheme(row());
@@ -204,17 +201,6 @@ describe('the button that starts or finishes an update', () => {
     await screen.findByText('Restart to install');
     expect(primaryOf('Restart to install')).toBe(UPDATE_ACTION_COLOR);
   });
-
-  it('is the same colour in the update dialog', async () => {
-    installBridge(makeState({ phase: 'available', ...OFFERED }));
-    renderInTheme(<UpdateDialog onConfigureUpdates={() => {}} />);
-    act(() => openUpdateDialog());
-
-    await screen.findByText('Update & Restart');
-    expect(primaryOf('Update & Restart')).toBe(UPDATE_ACTION_COLOR);
-    // The dialog's other buttons stay the theme's.
-    expect(primaryOf('Remind Me Later')).toBe(THEME_PRIMARY);
-  });
 });
 
 describe('the Updates page', () => {
@@ -230,7 +216,7 @@ describe('the setting that downloads updates ahead', () => {
     setCurrentHost('extension');
   });
 
-  it('is offered by the desktop app, and not where an update is downloaded only with its install', () => {
+  it('is offered by the desktop app, and not where an update is downloaded only when asked for', () => {
     const def = getDef('updates.autoDownload');
     expect(def?.when?.(readSetting)).toBe(false);
     setCurrentHost('desktop');
@@ -273,6 +259,17 @@ describe('the footer update task while a download runs', () => {
 
     await waitFor(() => expect(tasks.result.current).toHaveLength(1));
     expect(tasks.result.current[0]).toMatchObject({ title: 'Downloading 2026.12.0-beta.2', percent: null });
+  });
+
+  it.each([
+    [false, 'Installs when you restart'],
+    [true, 'Restarts when downloaded'],
+  ])('says what follows the download (restarts by itself: %s)', async (restartsWhenDownloaded, detail) => {
+    installBridge(makeState({ ...DOWNLOADING, restartsWhenDownloaded }));
+    renderHook(() => useAppUpdateTask());
+    const tasks = renderHook(() => useBackgroundTasks());
+
+    await waitFor(() => expect(tasks.result.current[0]?.detail).toBe(detail));
   });
 
   it('goes when the download ends', async () => {

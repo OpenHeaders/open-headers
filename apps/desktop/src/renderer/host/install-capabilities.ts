@@ -271,7 +271,7 @@ if (window.oh.startupData.windowsPackage) {
     openSettings: () => void window.oh.packageAliases.openSettings(),
   }));
   // Windows fetches a package's update and cannot withdraw it, so it is
-  // fetched only with its install: nothing is downloaded ahead here.
+  // fetched only when the person asks: nothing is downloaded ahead here.
   registerCapability('updatesOnRequest', () => true);
 }
 

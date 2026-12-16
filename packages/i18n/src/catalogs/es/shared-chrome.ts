@@ -124,28 +124,17 @@ export const sharedChrome = {
     'Tres reactivaciones en frío consecutivas superaron la línea base en ≥20%. Muestras recientes de ' +
     'boot.interactive (ms): {samples}.',
 
-  // ── Update dialog ──────────────────────────────────────────────────
-  'shared.chrome.updates.title': 'Actualización de Open Headers',
-  'shared.chrome.updates.downloading': 'Descargando…',
-  'shared.chrome.updates.downloadingPercent': 'Descargando… {percent}%',
-  'shared.chrome.updates.updateAndRestart': 'Actualizar y reiniciar',
-  'shared.chrome.updates.ignore': 'Ignorar esta actualización',
-  'shared.chrome.updates.remindLater': 'Recordármelo más tarde',
-  'shared.chrome.updates.nowAvailableSuffix': 'ya está disponible.',
-  'shared.chrome.updates.moreDetailsPrefix': 'Para más detalles, consulta las',
-  'shared.chrome.updates.releaseNotes': 'notas de la versión',
-  'shared.chrome.updates.updatingTo': 'Actualizando de {from} a {to}.',
-  'shared.chrome.updates.configure': 'Configurar las actualizaciones…',
-
   // ── Settings gear menu ─────────────────────────────────────────────
   'shared.chrome.gearMenu.downloadVersion': 'Descargar {version}',
   'shared.chrome.gearMenu.versionAvailable': '{version} disponible…',
-  'shared.chrome.gearMenu.updateAndRestartVersion': 'Actualizar a {version} y reiniciar',
-  'shared.chrome.gearMenu.downloadingVersion': 'Descargando {version}…',
-  'shared.chrome.gearMenu.restartToInstallVersion': 'Reiniciar para instalar {version}',
+  'shared.chrome.gearMenu.updateAndRestart': 'Actualizar y reiniciar',
+  'shared.chrome.gearMenu.downloading': 'Descargando…',
+  'shared.chrome.gearMenu.restartToInstall': 'Reiniciar para instalar',
   'shared.chrome.gearMenu.settings': 'Configuración…',
   'shared.chrome.gearMenu.keyboardShortcuts': 'Atajos de teclado…',
   'shared.chrome.gearMenu.appearance': 'Apariencia…',
+  'shared.chrome.gearMenu.checkForUpdates': 'Buscar actualizaciones…',
+  'shared.chrome.gearMenu.checkingForUpdates': 'Buscando actualizaciones…',
   'shared.chrome.gearMenu.about': 'Acerca de Open Headers',
   'shared.chrome.gearMenu.tourGuide': 'Visita guiada',
   'shared.chrome.gearMenu.signOut': 'Cerrar sesión',

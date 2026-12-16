@@ -141,28 +141,17 @@ export const sharedChrome = {
   'shared.chrome.status.coldStartTooltip':
     'Три холодных пробуждения подряд превысили базовый уровень на ≥20%. Последние значения boot.interactive (ms): {samples}.',
 
-  // ── Update dialog ──────────────────────────────────────────────────
-  'shared.chrome.updates.title': 'Обновление',
-  'shared.chrome.updates.downloading': 'Скачивание…',
-  'shared.chrome.updates.downloadingPercent': 'Скачивание… {percent}%',
-  'shared.chrome.updates.updateAndRestart': 'Обновить и перезапустить',
-  'shared.chrome.updates.ignore': 'Пропустить это обновление',
-  'shared.chrome.updates.remindLater': 'Напомнить позже',
-  'shared.chrome.updates.nowAvailableSuffix': 'уже доступна!',
-  'shared.chrome.updates.moreDetailsPrefix': 'Подробнее см.',
-  'shared.chrome.updates.releaseNotes': 'примечания к выпуску',
-  'shared.chrome.updates.updatingTo': 'Обновление с версии {from} до версии {to}.',
-  'shared.chrome.updates.configure': 'Настроить обновления…',
-
   // ── Settings gear menu ─────────────────────────────────────────────
   'shared.chrome.gearMenu.downloadVersion': 'Скачать версию {version}',
   'shared.chrome.gearMenu.versionAvailable': 'Доступна версия {version}…',
-  'shared.chrome.gearMenu.updateAndRestartVersion': 'Обновить до версии {version} и перезапустить',
-  'shared.chrome.gearMenu.downloadingVersion': 'Скачивание версии {version}…',
-  'shared.chrome.gearMenu.restartToInstallVersion': 'Перезапустить для установки версии {version}',
+  'shared.chrome.gearMenu.updateAndRestart': 'Обновить и перезапустить',
+  'shared.chrome.gearMenu.downloading': 'Скачивание…',
+  'shared.chrome.gearMenu.restartToInstall': 'Перезапустить для установки',
   'shared.chrome.gearMenu.settings': 'Настройки…',
   'shared.chrome.gearMenu.keyboardShortcuts': 'Сочетания клавиш…',
   'shared.chrome.gearMenu.appearance': 'Оформление…',
+  'shared.chrome.gearMenu.checkForUpdates': 'Проверить обновления…',
+  'shared.chrome.gearMenu.checkingForUpdates': 'Проверка обновлений…',
   'shared.chrome.gearMenu.about': 'О программе Open Headers',
   'shared.chrome.gearMenu.tourGuide': 'Экскурсия',
   'shared.chrome.gearMenu.signOut': 'Выйти из учётной записи',

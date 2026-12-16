@@ -19,7 +19,12 @@ export function useAppUpdateTask(): void {
   useEffect(() => {
     const bridge = getHostBridge();
     if (!bridge) return;
-    const apply = (state: { phase: string; availableVersion: string | null; progressPercent: number | null }): void => {
+    const apply = (state: {
+      phase: string;
+      availableVersion: string | null;
+      progressPercent: number | null;
+      restartsWhenDownloaded: boolean;
+    }): void => {
       switch (state.phase) {
         case 'checking':
           upsertBackgroundTask({ id: TASK_ID, title: 'Checking for updates', percent: null });
@@ -28,7 +33,7 @@ export function useAppUpdateTask(): void {
           upsertBackgroundTask({
             id: TASK_ID,
             title: `Downloading ${state.availableVersion ?? 'update'}`,
-            detail: 'Installs when you restart',
+            detail: state.restartsWhenDownloaded ? 'Restarts when downloaded' : 'Installs when you restart',
             percent: state.progressPercent,
           });
           break;
