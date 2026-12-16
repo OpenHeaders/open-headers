@@ -262,6 +262,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.countEnded': 'Revoked or expired',
   'workbench.serverAdmin.devices.devicesHint': 'Each connects with an access token of its own.',
   'workbench.serverAdmin.devices.sessionsHint': 'A sign-in starts one; it ends on its own, or when it is revoked.',
+  'workbench.serverAdmin.devices.endedHint': 'They can no longer connect; kept for the record.',
   'workbench.serverAdmin.devices.columnDevice': 'Device',
   'workbench.serverAdmin.devices.columnStatus': 'Status',
   'workbench.serverAdmin.devices.columnLastUsed': 'Last used',

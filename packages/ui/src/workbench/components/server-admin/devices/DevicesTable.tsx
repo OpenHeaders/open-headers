@@ -3,7 +3,10 @@
  * it is, the user a device is bound to, whether it is connected, when it
  * was last used, and what can be done to it. A press anywhere on a row
  * opens that line under it, and a press again closes it, as a Users row
- * does. The columns keep their widths so the two lists stand in line.
+ * does. The columns keep their widths so the lists stand in line. A list
+ * is at most ten rows tall and scrolls inside, and only the rows in view
+ * are drawn, however long the ledger grows; a shorter list is as tall as
+ * its rows.
  */
 
 import { ConfigProvider, Table } from 'antd';
@@ -20,6 +23,11 @@ import type { DeviceEntry, DeviceGroup } from './device-entry';
 import { compareLastUsed } from './devices-view';
 
 type RowProps = React.HTMLAttributes<HTMLElement> & { 'data-testid': string };
+
+/** A list is never taller than this many rows: a longer one scrolls inside its box, its head standing. */
+const ROWS_SHOWN = 10;
+/** A line's height, a mark and two lines of text with the table's padding: the box is ten of them tall. */
+const ROW_HEIGHT = 66;
 
 // The head carries no band and no dividers, as the Users table's.
 const TABLE_LOOK = {
@@ -102,6 +110,8 @@ const DevicesTable: React.FC<{
         tableLayout="fixed"
         rowHoverable={false}
         pagination={false}
+        virtual
+        scroll={{ y: ROWS_SHOWN * ROW_HEIGHT }}
         dataSource={[...entries]}
         columns={columns}
         onRow={rowProps}

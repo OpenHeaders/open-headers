@@ -30,6 +30,7 @@ import {
   deviceOpenFacts,
 } from '@openheaders/ui/workbench/components/server-admin/devices/device-open-facts';
 import {
+  compareEnded,
   compareLastUsed,
   countEntries,
   listEntries,
@@ -245,6 +246,20 @@ describe('which lines are listed and counted', () => {
     expect(ids(order).slice(0, 2).sort()).toEqual(['tok-early', 'tok-never']);
     expect(ids(order).slice(2)).toEqual(['tok-revoked', 'tok-build', 'tok-older', 'tok-agent', 'tok-laptop', 'tok-nm']);
     expect(compareLastUsed(entry('tok-never'), entry('tok-early'))).toBe(0);
+  });
+
+  it('orders the ended lines the last to end first, a revoke by its day and an expiry by its own', () => {
+    const ended = entriesOf(
+      [
+        makeTokenRow({ id: 'tok-revoked-5d', createdAt: NOW - 9 * DAY, revokedAt: NOW - 5 * DAY }),
+        makeTokenRow({ id: 'ses-expired-1d', kind: 'session', createdAt: NOW - 3 * DAY, expiresAt: NOW - DAY }),
+        makeTokenRow({ id: 'tok-revoked-2d', createdAt: NOW - 8 * DAY, revokedAt: NOW - 2 * DAY }),
+      ],
+      new Set(),
+      USERS,
+      NOW,
+    );
+    expect(ids([...ended].sort(compareEnded))).toEqual(['ses-expired-1d', 'tok-revoked-2d', 'tok-revoked-5d']);
   });
 });
 

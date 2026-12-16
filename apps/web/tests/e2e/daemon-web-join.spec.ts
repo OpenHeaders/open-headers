@@ -963,13 +963,19 @@ test('admin console: the server projection feeds the invite, and users and devic
   await expect(consoleLine).toContainText('console device');
   await expect(consoleLine).toContainText('Browser tab');
 
-  // Revoke from the page — the line reads Revoked and the live socket
-  // is evicted (persist-before-evict on the daemon side).
+  // Revoke from the page — the live socket is evicted (persist-before-
+  // evict on the daemon side), and the line leaves Devices for the list
+  // of the lines that ended, where it reads Revoked.
   await operatorPage.click(`[data-testid=server-admin-device-revoke-${consoleRow?.id}]`);
   await operatorPage.click('.ant-popconfirm button:has-text("Revoke")');
   await deviceClosed;
   await expect(consoleState).toHaveAttribute('data-state', 'revoked');
-  await expect(consoleLine).toContainText('Revoked');
+  await expect(consoleLine).toHaveCount(0);
+  await expect(
+    operatorPage.locator(
+      `[data-testid=server-admin-devices-group-ended] [data-testid=server-admin-device-row-${consoleRow?.id}]`,
+    ),
+  ).toContainText('Revoked');
 
   // The Audit domain: the operator's own admin calls above are
   // enforcement rows, and each gated connect (this tab's join included)

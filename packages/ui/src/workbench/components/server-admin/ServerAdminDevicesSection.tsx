@@ -7,7 +7,8 @@
  * row — the search where an editor's main field stands, Generate token
  * and Pair a device where its main action stands — over a scrolling
  * column that holds the four counts and a bordered list for each of the
- * two kinds, whose row opens in place. It composes the pieces under `devices/` over the page's
+ * two kinds that may still connect, then one of the lines that ended,
+ * whose row opens in place. It composes the pieces under `devices/` over the page's
  * model (`use-devices-model`). Nothing here waits for a Save: a token is
  * made, rotated or revoked at once, each behind a dialog or a confirm of
  * its own, so the header carries no shell wiring. Rendering is
@@ -15,7 +16,7 @@
  * call as the caller per frame.
  */
 
-import { KeyOutlined, LaptopOutlined, LinkOutlined, LoginOutlined } from '@ant-design/icons';
+import { KeyOutlined, LaptopOutlined, LinkOutlined, LoginOutlined, StopOutlined } from '@ant-design/icons';
 import { Button, Spin, Typography, theme } from 'antd';
 import { useState } from 'react';
 import type React from 'react';
@@ -25,8 +26,8 @@ import EditorHeader from '../shell/EditorHeader';
 import DevicesCounts from './devices/DevicesCounts';
 import DevicesTable from './devices/DevicesTable';
 import DevicesToolbar from './devices/DevicesToolbar';
-import type { DeviceEntry } from './devices/device-entry';
-import { countEntries, type DevicesShown, listEntries } from './devices/devices-view';
+import { type DeviceEntry, isEnded } from './devices/device-entry';
+import { compareEnded, countEntries, type DevicesShown, listEntries } from './devices/devices-view';
 import GenerateTokenDialog from './devices/GenerateTokenDialog';
 import PairDeviceDialog from './devices/PairDeviceDialog';
 import { useDevicesModel } from './devices/use-devices-model';
@@ -48,8 +49,10 @@ const ServerAdminDevicesSection: React.FC = () => {
 
   const counts = entries === null ? null : countEntries(entries);
   const listed = entries === null ? [] : listEntries(entries, query, shown);
-  const devices = listed.filter((entry) => entry.group === 'device');
-  const sessions = listed.filter((entry) => entry.group === 'session');
+  const live = listed.filter((entry) => !isEnded(entry));
+  const devices = live.filter((entry) => entry.group === 'device');
+  const sessions = live.filter((entry) => entry.group === 'session');
+  const ended = listed.filter(isEnded).sort(compareEnded);
   const tableProps = {
     openId,
     onToggle: (id: string) => setOpenId((open) => (open === id ? null : id)),
@@ -132,6 +135,16 @@ const ServerAdminDevicesSection: React.FC = () => {
                     testId="server-admin-devices-group-session"
                   >
                     <DevicesTable group="session" entries={sessions} {...tableProps} />
+                  </ListGroup>
+                )}
+                {ended.length > 0 && (
+                  <ListGroup
+                    title={t('workbench.serverAdmin.devices.countEnded')}
+                    hint={t('workbench.serverAdmin.devices.endedHint')}
+                    icon={<StopOutlined />}
+                    testId="server-admin-devices-group-ended"
+                  >
+                    <DevicesTable group="device" entries={ended} {...tableProps} />
                   </ListGroup>
                 )}
               </div>

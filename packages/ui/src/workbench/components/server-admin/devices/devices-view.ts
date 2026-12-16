@@ -1,6 +1,7 @@
 /**
  * Which of the ledger's lines the page lists, and in what order: newest
- * first, narrowed by the search box and by the count the reader pressed.
+ * first, narrowed by the search box and by the count the reader pressed;
+ * the ended lines, which list apart, the last to end first.
  * The counts are of the whole ledger, never of what a search left.
  */
 
@@ -40,6 +41,16 @@ export function countEntries(entries: readonly DeviceEntry[]): Record<DevicesCou
     }
   }
   return counts;
+}
+
+/** When a line ended: the moment it was revoked, else the one it expired. */
+function endedAt(entry: DeviceEntry): number {
+  return entry.revokedAt ?? entry.expiresAt ?? 0;
+}
+
+/** The ended lines, the last to end first: what was just revoked heads its list. */
+export function compareEnded(a: DeviceEntry, b: DeviceEntry): number {
+  return endedAt(b) - endedAt(a);
 }
 
 /** Never used first, then the stalest: a review of what to revoke is a glance. */

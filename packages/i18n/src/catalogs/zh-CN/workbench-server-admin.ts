@@ -257,6 +257,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.countEnded': '已吊销或已过期',
   'workbench.serverAdmin.devices.devicesHint': '每台设备都使用自己的访问令牌连接。',
   'workbench.serverAdmin.devices.sessionsHint': '登录即开始一个会话；会话会自行结束，或在被吊销时结束。',
+  'workbench.serverAdmin.devices.endedHint': '它们已无法连接；保留以备记录。',
   'workbench.serverAdmin.devices.columnDevice': '设备',
   'workbench.serverAdmin.devices.columnStatus': '状态',
   'workbench.serverAdmin.devices.columnLastUsed': '最近使用',

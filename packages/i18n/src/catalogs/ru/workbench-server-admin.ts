@@ -278,6 +278,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.countEnded': 'Отозванные или истёкшие',
   'workbench.serverAdmin.devices.devicesHint': 'Каждое подключается со своим токеном доступа.',
   'workbench.serverAdmin.devices.sessionsHint': 'Сеанс начинается со входа и завершается сам или при отзыве.',
+  'workbench.serverAdmin.devices.endedHint': 'Они больше не могут подключиться; хранятся для истории.',
   'workbench.serverAdmin.devices.columnDevice': 'Устройство',
   'workbench.serverAdmin.devices.columnStatus': 'Состояние',
   'workbench.serverAdmin.devices.columnLastUsed': 'Последнее использование',

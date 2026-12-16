@@ -279,6 +279,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.countEnded': 'Revocados o caducados',
   'workbench.serverAdmin.devices.devicesHint': 'Cada uno se conecta con un token de acceso propio.',
   'workbench.serverAdmin.devices.sessionsHint': 'Un inicio de sesión abre una; termina sola o cuando se revoca.',
+  'workbench.serverAdmin.devices.endedHint': 'Ya no pueden conectarse; se conservan como registro.',
   'workbench.serverAdmin.devices.columnDevice': 'Dispositivo',
   'workbench.serverAdmin.devices.columnStatus': 'Estado',
   'workbench.serverAdmin.devices.columnLastUsed': 'Último uso',

@@ -280,6 +280,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.devicesHint': 'Jedes verbindet sich mit einem eigenen Zugriffstoken.',
   'workbench.serverAdmin.devices.sessionsHint':
     'Eine Anmeldung beginnt eine Sitzung; sie endet von selbst oder wenn sie widerrufen wird.',
+  'workbench.serverAdmin.devices.endedHint':
+    'Sie können sich nicht mehr verbinden; sie bleiben zur Nachverfolgung erhalten.',
   'workbench.serverAdmin.devices.columnDevice': 'Gerät',
   'workbench.serverAdmin.devices.columnStatus': 'Status',
   'workbench.serverAdmin.devices.columnLastUsed': 'Zuletzt genutzt',

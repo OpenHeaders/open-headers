@@ -264,6 +264,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.countEnded': '取り消しまたは期限切れ',
   'workbench.serverAdmin.devices.devicesHint': 'それぞれが自身のアクセス token で接続します。',
   'workbench.serverAdmin.devices.sessionsHint': 'サインインで開始され、自動的に、または取り消されたときに終了します。',
+  'workbench.serverAdmin.devices.endedHint': 'もう接続できません。記録として残されます。',
   'workbench.serverAdmin.devices.columnDevice': 'デバイス',
   'workbench.serverAdmin.devices.columnStatus': '状態',
   'workbench.serverAdmin.devices.columnLastUsed': '最終使用',

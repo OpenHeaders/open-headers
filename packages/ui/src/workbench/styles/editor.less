@@ -447,6 +447,12 @@
   opacity: 1;
 }
 
+/* A device list draws only the rows in view, as blocks rather than
+ * table cells: a cell centres its content as a table cell does. */
+.ant-table-wrapper .ant-table-tbody-virtual .oh-device-row > .ant-table-cell {
+  align-content: center;
+}
+
 /* The two dialogs that add a device. A kind's tile and an owner's line
  * are pressed like a row: the fills live here, not inline, so hover and
  * focus out-rank them, and the one picked keeps the primary colour. */

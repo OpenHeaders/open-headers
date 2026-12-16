@@ -284,6 +284,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.devicesHint': 'Fiecare se conectează cu un token de acces propriu.',
   'workbench.serverAdmin.devices.sessionsHint':
     'O conectare deschide o sesiune; aceasta se încheie singură sau când este revocată.',
+  'workbench.serverAdmin.devices.endedHint': 'Nu se mai pot conecta; sunt păstrate pentru evidență.',
   'workbench.serverAdmin.devices.columnDevice': 'Dispozitiv',
   'workbench.serverAdmin.devices.columnStatus': 'Stare',
   'workbench.serverAdmin.devices.columnLastUsed': 'Ultima utilizare',

@@ -268,6 +268,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.countEnded': '취소됨 또는 만료됨',
   'workbench.serverAdmin.devices.devicesHint': '각 기기는 자체 액세스 token 값으로 연결합니다.',
   'workbench.serverAdmin.devices.sessionsHint': '로그인하면 세션이 시작되며, 자동으로 또는 취소될 때 종료됩니다.',
+  'workbench.serverAdmin.devices.endedHint': '더 이상 연결할 수 없으며, 기록으로 보관됩니다.',
   'workbench.serverAdmin.devices.columnDevice': '기기',
   'workbench.serverAdmin.devices.columnStatus': '상태',
   'workbench.serverAdmin.devices.columnLastUsed': '마지막 사용',

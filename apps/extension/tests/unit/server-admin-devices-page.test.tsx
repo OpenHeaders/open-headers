@@ -136,7 +136,7 @@ function calls(channel: string): unknown[] {
   return mockCall.mock.calls.filter(([called]) => called === channel).map(([, message]) => message);
 }
 
-function rowIds(group: 'device' | 'session'): Array<string | null> {
+function rowIds(group: 'device' | 'session' | 'ended'): Array<string | null> {
   return within(screen.getByTestId(`server-admin-devices-group-${group}`))
     .getAllByTestId(/^server-admin-device-row-/)
     .map((row) => row.getAttribute('data-testid'));
@@ -249,16 +249,20 @@ afterEach(() => {
 });
 
 describe('the Paired devices page — what it lists', () => {
-  it('counts in its head the devices that may still connect, and draws each list in a box, newest first', async () => {
+  it('counts in its head the devices that may still connect, and draws each list in a box, newest first, the ended in a third, the last to end first', async () => {
     await drawnPage();
     expect(screen.getByTestId('administration-page-count').textContent).toBe('3');
     expect(rowIds('device')).toEqual([
       'server-admin-device-row-tok-nm',
       'server-admin-device-row-tok-plain',
       'server-admin-device-row-tok-laptop',
-      'server-admin-device-row-tok-old',
     ]);
-    expect(rowIds('session')).toEqual(['server-admin-device-row-ses-jane', 'server-admin-device-row-ses-richard']);
+    expect(rowIds('session')).toEqual(['server-admin-device-row-ses-jane']);
+    // The sign-in expired a day ago, the laptop was revoked ten days ago.
+    expect(rowIds('ended')).toEqual(['server-admin-device-row-ses-richard', 'server-admin-device-row-tok-old']);
+    const ended = within(screen.getByTestId('server-admin-devices-group-ended'));
+    expect(ended.getByText('Revoked or expired')).toBeTruthy();
+    expect(ended.getByText('They can no longer connect; kept for the record.')).toBeTruthy();
     const devices = within(screen.getByTestId('server-admin-devices-group-device'));
     expect(devices.getByText('Each connects with an access token of its own.')).toBeTruthy();
     const sessions = within(screen.getByTestId('server-admin-devices-group-session'));
@@ -415,7 +419,7 @@ describe('the Paired devices page — an open line', () => {
   it('leaves a row’s hover to the stylesheet: the pointer over a row marks no cell by script', async () => {
     await drawnPage();
     const laptop = screen.getByTestId('server-admin-device-row-tok-laptop');
-    fireEvent.mouseEnter(laptop.querySelector('td') ?? laptop);
+    fireEvent.mouseEnter(laptop.querySelector('.ant-table-cell') ?? laptop);
     expect(document.querySelectorAll('.ant-table-cell-row-hover').length).toBe(0);
   });
 });
@@ -445,18 +449,21 @@ describe('the Paired devices page — what narrows it', () => {
 
     fireEvent.click(count('ended'));
     expect(count('ended').getAttribute('aria-pressed')).toBe('true');
-    expect(rowIds('device')).toEqual(['server-admin-device-row-tok-old']);
-    expect(rowIds('session')).toEqual(['server-admin-device-row-ses-richard']);
+    expect(screen.queryByTestId('server-admin-devices-group-device')).toBeNull();
+    expect(screen.queryByTestId('server-admin-devices-group-session')).toBeNull();
+    expect(rowIds('ended')).toEqual(['server-admin-device-row-ses-richard', 'server-admin-device-row-tok-old']);
 
     fireEvent.click(count('sessions'));
     expect(count('ended').getAttribute('aria-pressed')).toBe('false');
     expect(screen.queryByTestId('server-admin-devices-group-device')).toBeNull();
+    expect(screen.queryByTestId('server-admin-devices-group-ended')).toBeNull();
     expect(rowIds('session')).toEqual(['server-admin-device-row-ses-jane']);
 
     fireEvent.click(count('sessions'));
     expect(count('sessions').getAttribute('aria-pressed')).toBe('false');
-    expect(rowIds('device')).toHaveLength(4);
-    expect(rowIds('session')).toHaveLength(2);
+    expect(rowIds('device')).toHaveLength(3);
+    expect(rowIds('session')).toHaveLength(1);
+    expect(rowIds('ended')).toHaveLength(2);
   });
 });
 

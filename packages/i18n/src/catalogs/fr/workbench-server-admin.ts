@@ -279,6 +279,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.devicesHint': "Chacun se connecte avec son propre jeton d'accès.",
   'workbench.serverAdmin.devices.sessionsHint':
     "Une connexion en ouvre une ; elle se termine d'elle-même ou lorsqu'elle est révoquée.",
+  'workbench.serverAdmin.devices.endedHint': 'Ils ne peuvent plus se connecter ; ils sont conservés pour mémoire.',
   'workbench.serverAdmin.devices.columnDevice': 'Appareil',
   'workbench.serverAdmin.devices.columnStatus': 'État',
   'workbench.serverAdmin.devices.columnLastUsed': 'Dernière utilisation',
