@@ -1,16 +1,17 @@
 /**
- * The directory as a table, one line a user: who it is and what stands
- * out about the record, what they can open at a glance, and when they
- * were last seen — how long ago over the day, as a device line says it
- * was last used. The columns keep their widths. A press anywhere on a
- * row opens that user under it, and a press again closes it; one user
- * is open at a time.
+ * The directory in the Administration table (`AdminTable`), one line a
+ * user: who it is and what stands out about the record, what they can
+ * open at a glance, and when they were last seen — how long ago over
+ * the day, as a device line says it was last used. The columns keep
+ * their widths. A press anywhere on a row opens that user under it, and
+ * a press again closes it; one user is open at a time.
  */
 
-import { ConfigProvider, Table, theme } from 'antd';
+import { theme } from 'antd';
 import type React from 'react';
 import { useLocale } from '@openheaders/ui/context/LocaleContext';
 import { formatAgo } from '../../../../shared/awareness/format-ago';
+import AdminTable, { type AdminColumn, type AdminRowAttributes } from '../AdminTable';
 import { formatDay } from '../section-chrome';
 import type { DirectoryUser } from '../use-server-directory';
 import AccessSummary from './AccessSummary';
@@ -20,14 +21,7 @@ import { useUsersModel } from './UsersModel';
 import { isUserDrafted } from './users-draft';
 import { compareLastSeen } from './users-view';
 
-type RowProps = React.HTMLAttributes<HTMLElement> & { 'data-testid': string };
-
-// The head carries no band and no dividers. The table's own ground is left as it is: a sorted
-// column is tinted over it, and over nothing it goes black. The row under the pointer is the
-// Paired devices rows' grey (`.oh-admin-row` in editor.less).
-const TABLE_LOOK = {
-  components: { Table: { headerBg: 'transparent', headerSplitColor: 'transparent' } },
-};
+const userKey = (user: DirectoryUser): string => user.userId;
 
 const UsersTable: React.FC<{
   users: readonly DirectoryUser[];
@@ -39,7 +33,6 @@ const UsersTable: React.FC<{
   const { t, locale } = useLocale();
   const { draft } = useUsersModel();
   const { token } = theme.useToken();
-  const heading = (text: string): React.ReactNode => <span style={{ fontWeight: 500 }}>{text}</span>;
 
   function lastSeen(user: DirectoryUser): React.ReactNode {
     // An older server's projection has no last-seen field: nothing is said rather than guessed.
@@ -58,7 +51,7 @@ const UsersTable: React.FC<{
     );
   }
 
-  function rowProps(user: DirectoryUser): RowProps {
+  function rowProps(user: DirectoryUser): AdminRowAttributes {
     return {
       className: 'oh-admin-row',
       tabIndex: 0,
@@ -75,47 +68,39 @@ const UsersTable: React.FC<{
     };
   }
 
+  const columns: AdminColumn<DirectoryUser>[] = [
+    {
+      key: 'user',
+      title: t('workbench.serverAdmin.users.columnUser'),
+      render: (user) => (
+        <UserCell user={user} isSelf={isSelf(user, selfEmail)} unsaved={isUserDrafted(draft, user.userId)} />
+      ),
+    },
+    {
+      key: 'access',
+      title: t('workbench.serverAdmin.users.columnAccess'),
+      width: 230,
+      render: (user) => <AccessSummary user={user} />,
+    },
+    {
+      key: 'lastSeen',
+      title: t('workbench.serverAdmin.users.columnLastSeen'),
+      width: 120,
+      sorter: compareLastSeen,
+      render: (user) => lastSeen(user),
+    },
+  ];
+
   return (
-    <ConfigProvider theme={TABLE_LOOK}>
-      <Table<DirectoryUser>
-        size="middle"
-        rowKey="userId"
-        tableLayout="fixed"
-        rowHoverable={false}
-        pagination={false}
-        dataSource={[...users]}
-        locale={{ emptyText: t('workbench.serverAdmin.users.noMatch') }}
-        onRow={rowProps}
-        expandable={{
-          showExpandColumn: false,
-          expandedRowKeys: openUserId === null ? [] : [openUserId],
-          expandedRowRender: renderOpen,
-        }}
-        columns={[
-          {
-            key: 'user',
-            title: heading(t('workbench.serverAdmin.users.columnUser')),
-            render: (_, user) => (
-              <UserCell user={user} isSelf={isSelf(user, selfEmail)} unsaved={isUserDrafted(draft, user.userId)} />
-            ),
-          },
-          {
-            key: 'access',
-            title: heading(t('workbench.serverAdmin.users.columnAccess')),
-            width: 230,
-            render: (_, user) => <AccessSummary user={user} />,
-          },
-          {
-            key: 'lastSeen',
-            title: heading(t('workbench.serverAdmin.users.columnLastSeen')),
-            width: 120,
-            sorter: compareLastSeen,
-            sortDirections: ['ascend', 'descend'],
-            render: (_, user) => lastSeen(user),
-          },
-        ]}
-      />
-    </ConfigProvider>
+    <AdminTable<DirectoryUser>
+      rows={users}
+      rowKey={userKey}
+      columns={columns}
+      onRow={rowProps}
+      openKey={openUserId}
+      renderOpen={renderOpen}
+      empty={t('workbench.serverAdmin.users.noMatch')}
+    />
   );
 };
 

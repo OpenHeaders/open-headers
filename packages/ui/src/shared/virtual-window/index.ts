@@ -22,7 +22,9 @@ import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState
 export {
   computeFixedRowWindow,
   type FixedRowGeometry,
+  type FixedRowOpen,
   type FixedRowWindow,
+  fixedRowListPx,
   fixedRowSpacerPx,
   MAX_SPACER_PX,
   scrollTopForRow,

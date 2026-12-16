@@ -158,14 +158,14 @@ function land(channel: string, message: { userId: string; workspaceId?: string; 
 }
 
 /** Whether a user's open part shows: the table keeps a closed one mounted, and hides its line. */
+/** Whether a user's open part shows: the table draws the open one alone. */
 function isOpen(userId: string): boolean {
-  const part = screen.queryByTestId(`server-admin-user-open-${userId}`);
-  return part !== null && part.closest('tr')?.style.display !== 'none';
+  return screen.queryByTestId(`server-admin-user-open-${userId}`) !== null;
 }
 
 /** A row's cells, in the table's column order. */
 function cells(userId: string): HTMLElement[] {
-  return [...screen.getByTestId(`server-admin-user-${userId}`).querySelectorAll<HTMLElement>(':scope > td')];
+  return [...screen.getByTestId(`server-admin-user-${userId}`).querySelectorAll<HTMLElement>(':scope > [role="cell"]')];
 }
 
 /** A hex colour as the page's style reads it back. */

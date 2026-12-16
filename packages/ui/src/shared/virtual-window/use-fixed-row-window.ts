@@ -14,6 +14,8 @@
  * every time, so an engine that clamps lower than the one asked for is
  * followed, not assumed. A scroller with no height yet (an unlaid-out
  * mount, jsdom) mounts the list's first rows, and has them all in view.
+ * A row's open block, measured by its caller, stands the rows after it
+ * that much lower (`FixedRowOpen`).
  */
 
 import { type RefObject, useCallback, useLayoutEffect, useState } from 'react';
@@ -21,7 +23,9 @@ import { flushSync } from 'react-dom';
 import {
   computeFixedRowWindow,
   type FixedRowGeometry,
+  type FixedRowOpen,
   type FixedRowWindow,
+  fixedRowListPx,
   fixedRowSpacerPx,
   scrollTopForRow,
   visibleFixedRows,
@@ -71,19 +75,31 @@ export interface FixedRowWindowApi extends FixedRowWindow {
   scrollTopFor: (row: number, align: 'center' | 'nearest') => number | null;
 }
 
-export function useFixedRowWindow(ref: RefObject<HTMLElement | null>, count: number, rowPx: number): FixedRowWindowApi {
+export function useFixedRowWindow(
+  ref: RefObject<HTMLElement | null>,
+  count: number,
+  rowPx: number,
+  open: FixedRowOpen | null = null,
+): FixedRowWindowApi {
   const [measured, setMeasured] = useState<Measured>(NOTHING_MEASURED);
-  const spacerPx = fixedRowSpacerPx(count, rowPx);
+  // The open block as two numbers, so the window is made again when it moves or grows, never for a new object alone.
+  const openRow = open?.row ?? -1;
+  const openPx = open?.px ?? 0;
+  const spacerPx = fixedRowSpacerPx(count, rowPx, openRow < 0 ? null : { row: openRow, px: openPx });
 
   const geometryOf = useCallback(
-    (el: HTMLElement): FixedRowGeometry => ({
-      count,
-      rowPx,
-      viewportPx: el.clientHeight,
-      // What the engine gave the spacer — less than asked where its own clamp is lower.
-      heightPx: Math.min(el.scrollHeight, count * rowPx),
-    }),
-    [count, rowPx],
+    (el: HTMLElement): FixedRowGeometry => {
+      const block = openRow < 0 ? null : { row: openRow, px: openPx };
+      return {
+        count,
+        rowPx,
+        viewportPx: el.clientHeight,
+        // What the engine gave the spacer — less than asked where its own clamp is lower.
+        heightPx: Math.min(el.scrollHeight, fixedRowListPx(count, rowPx, block)),
+        open: block,
+      };
+    },
+    [count, rowPx, openRow, openPx],
   );
 
   const recompute = useCallback(() => {

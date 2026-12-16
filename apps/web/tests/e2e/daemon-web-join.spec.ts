@@ -761,12 +761,14 @@ test('admin console: the server projection feeds the invite, and users and devic
   await expect(ownRow.getByText('You', { exact: true })).toBeVisible();
   await expect(aliceRow.getByText('You', { exact: true })).toHaveCount(0);
   // The row under the pointer, and the column the list is sorted by, are
-  // tinted over the page's own ground — never painted over it. A row's
-  // colour fades in, so each is read once it has stopped changing.
+  // tinted over the page's own ground — never painted over it. Each is
+  // read once it has stopped changing.
   const aliceGround = (): Promise<string> =>
-    aliceRow
-      .locator('td')
-      .evaluateAll((cells) => cells.map((cell) => getComputedStyle(cell).backgroundColor).join(' | '));
+    aliceRow.evaluate((row) =>
+      [row, ...row.querySelectorAll(':scope > [role=cell]')]
+        .map((part) => getComputedStyle(part).backgroundColor)
+        .join(' | '),
+    );
   const settledGround = async (): Promise<string> => {
     let last = await aliceGround();
     for (let read = 0; read < 30; read++) {
@@ -777,7 +779,9 @@ test('admin console: the server projection feeds the invite, and users and devic
     }
     return last;
   };
-  const lastSeenHead = operatorPage.locator('[data-testid=server-admin-tab] th', { hasText: 'Last seen' });
+  const lastSeenHead = operatorPage.locator('[data-testid=server-admin-tab] [role=columnheader]', {
+    hasText: 'Last seen',
+  });
   const atRest = await settledGround();
   await aliceRow.hover();
   await expect.poll(aliceGround).not.toBe(atRest);

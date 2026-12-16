@@ -152,10 +152,9 @@ function stateOf(id: string): string | null {
   return screen.getByTestId(`server-admin-device-state-${id}`).getAttribute('data-state');
 }
 
-/** Whether a line's open part shows: the table keeps a closed one mounted, and hides its row. */
+/** Whether a line's open part shows: the table draws the open one alone. */
 function isOpen(id: string): boolean {
-  const part = screen.queryByTestId(`server-admin-device-open-${id}`);
-  return part !== null && part.closest('tr')?.style.display !== 'none';
+  return screen.queryByTestId(`server-admin-device-open-${id}`) !== null;
 }
 
 function fact(id: string, of: string): string | null {
@@ -304,13 +303,8 @@ describe('the Paired devices page — what it lists', () => {
   it('heads every list with the same columns: Device, User, Status, Last used', async () => {
     await drawnPage();
     for (const group of ['device', 'session', 'ended']) {
-      const head = screen
-        .getByTestId(`server-admin-devices-group-${group}`)
-        .querySelector<HTMLElement>('.ant-table-thead');
-      if (head === null) throw new Error(`the ${group} list has no head`);
-      for (const column of ['Device', 'User', 'Status', 'Last used']) {
-        expect(within(head).getByText(column)).toBeTruthy();
-      }
+      const heads = within(screen.getByTestId(`server-admin-devices-group-${group}`)).getAllByRole('columnheader');
+      expect(heads.map((head) => head.textContent)).toEqual(['Device', 'User', 'Status', 'Last used', '']);
     }
   });
 
@@ -454,8 +448,11 @@ describe('the Paired devices page — an open line', () => {
   it('leaves a row’s hover to the stylesheet: the pointer over a row marks no cell by script', async () => {
     await drawnPage();
     const laptop = screen.getByTestId('server-admin-device-row-tok-laptop');
-    fireEvent.mouseEnter(laptop.querySelector('.ant-table-cell') ?? laptop);
-    expect(document.querySelectorAll('.ant-table-cell-row-hover').length).toBe(0);
+    const before = laptop.getAttribute('style');
+    const cells = within(laptop).getAllByRole('cell');
+    fireEvent.mouseEnter(cells[0]);
+    expect(laptop.getAttribute('style')).toBe(before);
+    for (const cell of cells) expect(cell.style.background).toBe('');
   });
 });
 

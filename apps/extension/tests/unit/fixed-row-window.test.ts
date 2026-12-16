@@ -3,12 +3,15 @@
  * rows to mount for a scroll position and where to draw them — a pixel
  * scrolled a pixel of rows while the list fits the engine's tallest
  * spacer, the scrollbar's travel standing for the whole list once it
- * does not — and the scroll position that brings a row into view.
+ * does not — and the scroll position that brings a row into view; and
+ * the same with one row standing open, its block pushing the rows after
+ * it down.
  */
 
 import {
   computeFixedRowWindow,
   type FixedRowGeometry,
+  fixedRowListPx,
   fixedRowSpacerPx,
   MAX_SPACER_PX,
   scrollTopForRow,
@@ -176,5 +179,54 @@ describe('the scroll position that brings a row into view', () => {
     expect(scrollTopForRow(list, 99, 'nearest', scrollTop)).toBe(99 * ROW);
     expect(scrollTopForRow(list, 120, 'nearest', scrollTop)).toBe(121 * ROW - VIEWPORT);
     expect(scrollTopForRow(list, 400, 'nearest', scrollTop)).toBe(401 * ROW - VIEWPORT);
+  });
+});
+
+describe('a row standing open', () => {
+  const OPEN = { row: 10, px: 300 };
+  /** A list laid out with row 10 open under a block 300 px tall. */
+  const opened = (count: number): FixedRowGeometry => ({
+    ...laidOut(count, fixedRowSpacerPx(count, ROW, OPEN)),
+    open: OPEN,
+  });
+
+  it('asks a spacer as tall as the rows and the open block, and none for a row the list does not hold', () => {
+    expect(fixedRowListPx(100, ROW, OPEN)).toBe(100 * ROW + 300);
+    expect(fixedRowSpacerPx(100, ROW, OPEN)).toBe(100 * ROW + 300);
+    expect(fixedRowSpacerPx(5, ROW, OPEN)).toBe(5 * ROW);
+    expect(fixedRowSpacerPx(100, ROW, null)).toBe(fixedRowSpacerPx(100, ROW));
+  });
+
+  it('answers as a list of rows alone where none is open', () => {
+    for (const scrollTop of [0, 1_000, 13_000]) {
+      expect(computeFixedRowWindow({ ...laidOut(1_000), open: null }, scrollTop)).toEqual(
+        computeFixedRowWindow(laidOut(1_000), scrollTop),
+      );
+    }
+  });
+
+  it('draws the rows after the open one lower by its height', () => {
+    // Scrolled past the block: the window's first row stands the block's height lower than a row alone would.
+    const { start, offsetPx } = computeFixedRowWindow(opened(1_000), 2_000);
+    expect(start).toBe(Math.floor((2_000 - OVERSCAN - 300) / ROW));
+    expect(offsetPx).toBe(start * ROW + 300);
+    // Above the block, the rows stand where they always do.
+    expect(computeFixedRowWindow(opened(1_000), 0)).toMatchObject({ start: 0, offsetPx: 0 });
+  });
+
+  it('counts the open block’s pixels as its row’s, and the rows under it from where they stand', () => {
+    // The viewport's top inside the block: its first row is the open one.
+    expect(visibleFixedRows(opened(1_000), 300)).toEqual({
+      first: 10,
+      last: Math.ceil((300 + VIEWPORT - 300) / ROW) - 1,
+    });
+    // At the top the block fills the viewport under its row: the open row is the last in view.
+    expect(visibleFixedRows(opened(1_000), 0)).toEqual({ first: 0, last: 10 });
+  });
+
+  it('brings a row under the block into view where it stands', () => {
+    const rowTop = 20 * ROW + 300;
+    expect(scrollTopForRow(opened(1_000), 20, 'center', 0)).toBe(rowTop - (VIEWPORT - ROW) / 2);
+    expect(scrollTopForRow(opened(1_000), 20, 'nearest', rowTop)).toBe(rowTop);
   });
 });

@@ -1,18 +1,17 @@
 /**
- * One of the page's lists as a table, a line a token: what it is, the
- * user it is bound to, whether it is connected, when it was last used,
- * and what can be done to it — the same columns at the same widths on
- * every list, a sign-in's as a device's. A press anywhere on a row
- * opens that line under it, and a press again closes it, as a Users row
- * does. A list is at most ten rows tall and scrolls inside, and only
- * the rows in view are drawn, however long the ledger grows; a shorter
- * list is as tall as its rows.
+ * One of the page's lists, a line a token, in the Administration table
+ * (`AdminTable`): what it is, the user it is bound to, whether it is
+ * connected, when it was last used, and what can be done to it — the
+ * same columns at the same widths on every list, a sign-in's as a
+ * device's. A press anywhere on a row opens that line under it, and a
+ * press again closes it, as a Users row does. A list is at most ten
+ * rows tall and scrolls inside, and only the rows in view are drawn,
+ * however long the ledger grows; a shorter list is as tall as its rows.
  */
 
-import { ConfigProvider, Table } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import AdminTable, { type AdminColumn, type AdminRowAttributes } from '../AdminTable';
 import DeviceActions from './DeviceActions';
 import DeviceCell from './DeviceCell';
 import DeviceLastUsed from './DeviceLastUsed';
@@ -22,17 +21,11 @@ import OpenDevice from './OpenDevice';
 import type { DeviceEntry } from './device-entry';
 import { compareLastUsed } from './devices-view';
 
-type RowProps = React.HTMLAttributes<HTMLElement> & { 'data-testid': string };
-
 /** A list is never taller than this many rows: a longer one scrolls inside its box, its head standing. */
 const ROWS_SHOWN = 10;
-/** A line's height, a mark and two lines of text with the table's padding: the box is ten of them tall. */
-const ROW_HEIGHT = 66;
 
-// The head carries no band and no dividers, as the Users table's.
-const TABLE_LOOK = {
-  components: { Table: { headerBg: 'transparent', headerSplitColor: 'transparent' } },
-};
+const entryKey = (entry: DeviceEntry): string => entry.id;
+const renderOpen = (entry: DeviceEntry): React.ReactNode => <OpenDevice entry={entry} />;
 
 const DevicesTable: React.FC<{
   entries: readonly DeviceEntry[];
@@ -46,7 +39,7 @@ const DevicesTable: React.FC<{
 }> = ({ entries, openId, onToggle, rotatingId, onRotate, onRevoke }) => {
   const t = useT();
 
-  function rowProps(entry: DeviceEntry): RowProps {
+  function rowProps(entry: DeviceEntry): AdminRowAttributes {
     return {
       className: 'oh-admin-row oh-device-row',
       tabIndex: 0,
@@ -62,65 +55,53 @@ const DevicesTable: React.FC<{
       'data-testid': `server-admin-device-row-${entry.id}`,
     };
   }
-  const heading = (text: string): React.ReactNode => <span style={{ fontWeight: 500 }}>{text}</span>;
 
-  const columns: ColumnsType<DeviceEntry> = [
+  const columns: AdminColumn<DeviceEntry>[] = [
     {
       key: 'entry',
-      title: heading(t('workbench.serverAdmin.devices.columnDevice')),
-      render: (_, entry) => <DeviceCell entry={entry} />,
+      title: t('workbench.serverAdmin.devices.columnDevice'),
+      render: (entry) => <DeviceCell entry={entry} />,
     },
     {
       key: 'user',
-      title: heading(t('workbench.serverAdmin.users.columnUser')),
+      title: t('workbench.serverAdmin.users.columnUser'),
       width: 150,
-      render: (_, entry) => <DeviceUser entry={entry} />,
+      render: (entry) => <DeviceUser entry={entry} />,
     },
     {
       key: 'state',
-      title: heading(t('workbench.serverAdmin.devices.columnStatus')),
+      title: t('workbench.serverAdmin.devices.columnStatus'),
       width: 136,
-      render: (_, entry) => <DeviceStatus entry={entry} />,
+      render: (entry) => <DeviceStatus entry={entry} />,
     },
     {
       key: 'lastUsed',
-      title: heading(t('workbench.serverAdmin.devices.columnLastUsed')),
+      title: t('workbench.serverAdmin.devices.columnLastUsed'),
       width: 120,
       sorter: compareLastUsed,
-      sortDirections: ['ascend', 'descend'],
-      render: (_, entry) => <DeviceLastUsed entry={entry} />,
+      render: (entry) => <DeviceLastUsed entry={entry} />,
     },
     {
       key: 'actions',
       title: '',
       width: 180,
       align: 'right',
-      render: (_, entry) => (
+      render: (entry) => (
         <DeviceActions entry={entry} rotating={rotatingId === entry.id} onRotate={onRotate} onRevoke={onRevoke} />
       ),
     },
   ];
 
   return (
-    <ConfigProvider theme={TABLE_LOOK}>
-      <Table<DeviceEntry>
-        size="middle"
-        rowKey="id"
-        tableLayout="fixed"
-        rowHoverable={false}
-        pagination={false}
-        virtual
-        scroll={{ y: ROWS_SHOWN * ROW_HEIGHT }}
-        dataSource={[...entries]}
-        columns={columns}
-        onRow={rowProps}
-        expandable={{
-          showExpandColumn: false,
-          expandedRowKeys: openId !== null && entries.some((entry) => entry.id === openId) ? [openId] : [],
-          expandedRowRender: (entry) => <OpenDevice entry={entry} />,
-        }}
-      />
-    </ConfigProvider>
+    <AdminTable<DeviceEntry>
+      rows={entries}
+      rowKey={entryKey}
+      columns={columns}
+      onRow={rowProps}
+      openKey={openId !== null && entries.some((entry) => entry.id === openId) ? openId : null}
+      renderOpen={renderOpen}
+      maxRows={ROWS_SHOWN}
+    />
   );
 };
 
