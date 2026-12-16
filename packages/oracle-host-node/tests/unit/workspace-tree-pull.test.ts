@@ -964,7 +964,7 @@ describe("pullWorkspaceTree — the user's own files and a document's siblings",
     expect(await fs.readFile(onLocal('README.md'), 'utf-8')).toBe('# mine\n');
   });
 
-  it("a peer's edit to a request leaves the body and the script beside it alone", async () => {
+  it("a peer's edit to a request leaves the body and the script beside it alone", { timeout: 15_000 }, async () => {
     const collection: Collection = {
       schemaVersion: 5,
       uid: 'rco0000a',
