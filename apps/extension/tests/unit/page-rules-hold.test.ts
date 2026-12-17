@@ -20,10 +20,10 @@ import {
   PAGE_RULES_COPY_KEY,
   type PageHosts,
 } from '@openheaders/rule-engine/page-rules';
-import { COPY_ASKED, RELAY_HERE } from '@openheaders/rule-engine/page-rules/copy';
+import { PORT_OFFERED, RELAY_HERE } from '@openheaders/rule-engine/page-rules/relay';
 import { HOLD_LIMIT_MS } from '@openheaders/rule-engine/page-rules/runtime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { answerPageRules } from '@/background/page-rules-relay';
+import { relayPageRules } from '@/background/page-rules-relay';
 import { deliverList, openPage, startScript, streamWindow, type TestPage } from '../helpers/page-rules';
 
 const base = { schemaVersion: 5 as const, path: 'rules/r', name: 'R', enabled: true };
@@ -104,7 +104,7 @@ const onDisk = (rules: readonly Rule[], hosts: PageHosts = {}): Record<string, u
 const listOf = (...rules: Rule[]) => compilePageRuleList(rules, { pageUrl: document.baseURI });
 
 beforeEach(() => {
-  page = openPage();
+  page = openPage(undefined, { hasRelay: false });
   disk = diskNotReadYet();
   vi.mocked(chrome.storage.local.get).mockImplementation((() => disk.promise) as never);
 });
@@ -116,7 +116,7 @@ afterEach(() => {
 
 /** The relay and the script, as at the start of a page. */
 function openBefore(): void {
-  answerPageRules();
+  relayPageRules();
   startScript();
 }
 
@@ -441,7 +441,7 @@ describe('the wait ends', () => {
 describe('the copy', () => {
   it('is had whichever of the relay and the script comes first', async () => {
     startScript();
-    answerPageRules();
+    relayPageRules();
     const call = window.fetch(URL_, { method: 'POST', body: 'page' });
     disk.resolve(onDisk(RULES));
     await call;
@@ -456,7 +456,7 @@ describe('the copy', () => {
       [{ excludedInitiators: [hostname] }, 'page'],
     ] as const) {
       page.close();
-      page = openPage();
+      page = openPage(undefined, { hasRelay: false });
       vi.mocked(chrome.storage.local.get).mockImplementation((async () => onDisk([bodyRule], hosts)) as never);
       openBefore();
       await window.fetch(URL_, { method: 'POST', body: 'page' });
@@ -466,24 +466,31 @@ describe('the copy', () => {
 
   it('is asked for and given out of the page’s sight, and once', async () => {
     const seen: string[] = [];
-    openBefore();
-    for (const type of [COPY_ASKED, RELAY_HERE, 'message']) window.addEventListener(type, () => seen.push(type));
+    relayPageRules();
+    // A page that has been open for long can be listening when the script comes.
+    const listening = [PORT_OFFERED, RELAY_HERE, 'message'].map((type) => {
+      const see = (): void => void seen.push(type);
+      window.addEventListener(type, see, true);
+      return () => window.removeEventListener(type, see, true);
+    });
+    startScript();
     const call = window.fetch(URL_, { method: 'POST', body: 'page' });
     disk.resolve(onDisk(RULES));
     await call;
+    expect(page.fired()).toEqual(['body']);
     expect(seen).toEqual([]);
+    for (const stop of listening) stop();
     const { port1, port2 } = new MessageChannel();
     const told = vi.fn();
     port1.onmessage = told;
-    window.dispatchEvent(new MessageEvent(COPY_ASKED, { ports: [port2] }));
+    window.dispatchEvent(new MessageEvent(PORT_OFFERED, { data: true, ports: [port2] }));
     await aMoment();
     expect(told).not.toHaveBeenCalled();
-    port1.close();
   });
 
   it('is not read on a page the script is not in', () => {
     vi.mocked(chrome.storage.local.get).mockClear();
-    answerPageRules();
+    relayPageRules();
     expect(chrome.storage.local.get).not.toHaveBeenCalled();
   });
 

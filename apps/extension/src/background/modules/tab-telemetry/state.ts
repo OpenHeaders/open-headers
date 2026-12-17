@@ -29,7 +29,7 @@ export const MAX_UNIQUE_URLS_PER_RULE = 10_000;
  *   - a late observed fire is suppressed if a scriptable already won
  *   - if neither happens, the observed fire is promoted as 'matched-fallback'
  * 500ms is the smallest value that comfortably covers the MAIN→ISOLATED
- * postMessage + runtime.sendMessage hops on slow pages.
+ * port + runtime.sendMessage hops on slow pages.
  */
 export const FALLBACK_WINDOW_MS = 500;
 

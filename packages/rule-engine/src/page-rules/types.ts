@@ -20,7 +20,7 @@ export const PAGE_RULES_FORMAT = 2;
  * Name of the page-invisible fire channel. On a tab in the debugger the
  * background installs a global of this name via `Runtime.addBinding`; calling
  * it emits a `Runtime.bindingCalled` event straight to the debugger, bypassing
- * the DOM. Elsewhere fires go by `window.postMessage`. A fixed name is
+ * the DOM. Elsewhere fires go by the script's port ({@link ./relay}). A fixed name is
  * page-guessable (a page could fabricate a fire) but a page cannot OBSERVE a
  * real one.
  */

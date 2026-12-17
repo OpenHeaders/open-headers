@@ -15,12 +15,6 @@ import { PAGE_RULES_FORMAT, type PageRule, type PageRuleList } from './types';
  *  in another order. */
 export const PAGE_RULES_COPY_KEY = 'oh.pageRules';
 
-/** The page's script asks for the copy with this event, a port of its own in
- *  it: what comes by the port no one else in the page sees. */
-export const COPY_ASKED = 'oh:page-rules-asked';
-/** The relay says it is there: the browser promises no order between the two. */
-export const RELAY_HERE = 'oh:page-rules-relay';
-
 /** The pages a rule may act in, by their host; absent = any. */
 export interface PageHosts {
   initiators?: readonly string[];

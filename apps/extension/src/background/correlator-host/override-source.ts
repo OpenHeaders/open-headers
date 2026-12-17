@@ -4,8 +4,8 @@
  *
  * A response/request-body rule modifies the bytes the page sees in page
  * context; the injection wrapper relays both sides over the fire bridge
- * (`window.postMessage` → `fire-bridge-content` → the `tabResponseOverride`
- * message handler), which calls {@link push} here. The heuristic correlator
+ * (the script's port → `page-rules-relay` → the `tabResponseOverride` message
+ * handler), which calls {@link push} here. The heuristic correlator
  * subscribes (wired in `lifecycle-host`) and joins each event to its webRequest
  * lifecycle by `(url, method, start)`.
  *

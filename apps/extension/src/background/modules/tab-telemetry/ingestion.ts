@@ -240,7 +240,7 @@ export function recordScriptableFire(
 /**
  * Record a scriptable fire reported by an in-page wrapper, resolving the URL
  * pattern it matched. The single intake for both delivery channels: the
- * `postMessage` fire-bridge (`tabFire`) on un-armed tabs, and the private
+ * page script's port (`tabFire`) on un-armed tabs, and the private
  * `Runtime.addBinding` channel (E4) on CDP-attached tabs. Always attributed
  * `xmlhttprequest` (these are fetch/XHR/ws/sse wrappers); a no-pattern match
  * falls back to `*`. `shadowedBy` carries the arbitration verdict computed

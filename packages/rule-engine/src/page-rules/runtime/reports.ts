@@ -1,12 +1,12 @@
 /**
  * What the page's rules tell the background: that one acted, and the side of
- * what it did the network never saw. The fire bridge (an isolated-world content
- * script) hands on what is posted; on a tab in the debugger a fire goes by the
- * debugger's binding instead, where the page cannot see it.
+ * what it did the network never saw. Both go by the script's port to the relay;
+ * on a tab in the debugger a fire goes by the debugger's binding instead.
  */
 
 import { OH_BINDING } from '../types';
 import { absoluteUrl } from './gates';
+import type { Relay } from './relay';
 
 export interface HeaderPair {
   name: string;
@@ -68,36 +68,27 @@ export interface Reports {
 
 type Binding = (payload: string) => void;
 
-export function createReports(): Reports {
+export function createReports({ tell }: Pick<Relay, 'tell'>): Reports {
   // Held here once taken: a page that puts its own function under the name
   // later is not handed the fires.
   let binding: Binding | undefined;
 
-  /** A report never stands in the page's way. */
-  const post = (message: object): void => {
-    try {
-      window.postMessage(message, '*');
-    } catch {
-      /* not cloneable, or the page is going away */
-    }
-  };
-
   return {
     fire(ruleUid, url, kind) {
-      const fire = { ruleUid, url: absoluteUrl(url), kind, t: Date.now() };
+      const fire = { ruleUid, url: absoluteUrl(url), t: Date.now() };
       if (!binding) {
-        post({ __ohFire: true, ...fire });
+        tell({ type: 'tabFire', ...fire });
         return;
       }
       try {
-        binding(JSON.stringify(fire));
+        binding(JSON.stringify({ ...fire, kind }));
       } catch {
         /* the debugger left */
       }
     },
-    captureReply: (capture) => post({ __ohResponseCapture: true, ...capture, url: absoluteUrl(capture.url) }),
-    captureRequest: (capture) => post({ __ohRequestCapture: true, ...capture, url: absoluteUrl(capture.url) }),
-    captureMessage: (capture) => post({ __ohMessageCapture: true, ...capture }),
+    captureReply: (capture) => tell({ type: 'tabResponseOverride', ...capture, url: absoluteUrl(capture.url) }),
+    captureRequest: (capture) => tell({ type: 'tabRequestOverride', ...capture, url: absoluteUrl(capture.url) }),
+    captureMessage: (capture) => tell({ type: 'tabMessageCapture', ...capture }),
     setDebugged(debugged) {
       if (!debugged) {
         binding = undefined;

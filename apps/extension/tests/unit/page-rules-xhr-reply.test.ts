@@ -309,15 +309,13 @@ describe('a rewritten XHR', () => {
   });
 
   it('the rule acts, and tells both sides, also where the page reads nothing', async () => {
-    const posted: { __ohResponseCapture?: boolean; served?: unknown; original?: unknown }[] = [];
-    vi.mocked(window.postMessage).mockImplementation((message) => {
-      posted.push(message);
-    });
     setPageRules([rewrite({ statusCode: 201 })]);
     await ask('/quote', 'json');
-    const [capture, ...more] = posted.filter((message) => message.__ohResponseCapture);
-    expect(more).toEqual([]);
-    expect(capture?.served).toMatchObject({ statusCode: 201, body: { content: '{"ran":true}' } });
-    expect(capture?.original).toMatchObject({ statusCode: 200, body: { content: REAL } });
+    expect(page.reports().filter(({ type }) => type === 'tabResponseOverride')).toEqual([
+      expect.objectContaining({
+        served: expect.objectContaining({ statusCode: 201, body: { content: '{"ran":true}', encoding: '' } }),
+        original: expect.objectContaining({ statusCode: 200, body: { content: REAL, encoding: '' } }),
+      }),
+    ]);
   });
 });

@@ -1,7 +1,7 @@
 /**
  * A page for the rules that act inside one: this jsdom window with a server of
- * the test's own behind `fetch` and XHR, sockets and streams it can drive, and
- * the browser's script injection run here.
+ * the test's own behind `fetch` and XHR, sockets and streams it can drive, the
+ * browser's script injection run here, and a relay that hears what the rules did.
  */
 
 import type { Rule } from '@openheaders/core/types';
@@ -13,12 +13,14 @@ import {
   type PageRuleListOptions,
   partsOf,
 } from '@openheaders/rule-engine/page-rules';
+import { PAGE_REPORT, type PageReport, PORT_OFFERED } from '@openheaders/rule-engine/page-rules/relay';
 import { startPageRules } from '@openheaders/rule-engine/page-rules/runtime';
 import { joinRequestRules } from '@openheaders/rule-engine/page-rules/runtime/requests';
 import { joinSocketRules } from '@openheaders/rule-engine/page-rules/runtime/sockets';
 import { joinStreamRules } from '@openheaders/rule-engine/page-rules/runtime/streams';
 import { vi } from 'vitest';
 import { PAGE_RULES_FILES } from '@/background/page-rules-script';
+import { putSharedPorts } from './shared-port';
 
 /** The packed files, as what each runs in the page. */
 const FILES: Record<string, () => void> = {
@@ -85,12 +87,18 @@ export interface TestPage {
   /** The headers the last XHR goes out with: the browser adds a value to the
    *  one a header has, and opening the XHR clears them. */
   xhrHeaders(): Record<string, string>;
+  /** What the rules told the relay, in order. */
+  reports(): PageReport[];
   /** The rules that reported they acted, in order. */
   fired(): string[];
   close(): void;
 }
 
-export function openPage(answer: typeof fetch = async () => new Response('server')): TestPage {
+/** `hasRelay: false`: the test brings the extension's own. */
+export function openPage(
+  answer: typeof fetch = async () => new Response('server'),
+  { hasRelay = true }: { hasRelay?: boolean } = {},
+): TestPage {
   const pristine = {
     fetch: window.fetch,
     open: XMLHttpRequest.prototype.open,
@@ -101,7 +109,7 @@ export function openPage(answer: typeof fetch = async () => new Response('server
   const server = vi.fn<typeof fetch>(answer);
   const xhrSent: unknown[] = [];
   let xhrHeaders: Record<string, string> = {};
-  const fired: string[] = [];
+  const reports: PageReport[] = [];
   window.fetch = server;
   XMLHttpRequest.prototype.send = (sent?: unknown) => {
     xhrSent.push(sent);
@@ -115,11 +123,13 @@ export function openPage(answer: typeof fetch = async () => new Response('server
   };
   streamWindow.WebSocket = FakeWebSocket;
   streamWindow.EventSource = FakeEventSource;
-  const post = vi
-    .spyOn(window, 'postMessage')
-    .mockImplementation((message: { __ohFire?: boolean; ruleUid?: string }) => {
-      if (message.__ohFire) fired.push(message.ruleUid ?? '');
-    });
+  const takeSharedPortsAway = putSharedPorts();
+  const onOffer = (event: Event): void => {
+    const [port] = (event as MessageEvent).ports;
+    port?.addEventListener(PAGE_REPORT, (told) => reports.push((told as MessageEvent<PageReport>).data));
+    if (hasRelay) event.preventDefault();
+  };
+  window.addEventListener(PORT_OFFERED, onOffer, true);
   // jsdom runs a script tag in a window of its own, not in this one.
   const { appendChild } = document.head;
   const append = vi.spyOn(document.head, 'appendChild').mockImplementation(<T extends Node>(node: T): T => {
@@ -141,9 +151,11 @@ export function openPage(answer: typeof fetch = async () => new Response('server
     server,
     xhrSent: () => xhrSent,
     xhrHeaders: () => xhrHeaders,
-    fired: () => fired,
+    reports: () => reports,
+    fired: () => reports.filter(({ type }) => type === 'tabFire').map(({ ruleUid }) => ruleUid),
     close() {
-      post.mockRestore();
+      window.removeEventListener(PORT_OFFERED, onOffer, true);
+      takeSharedPortsAway();
       append.mockRestore();
       inject.mockImplementation((() => Promise.resolve([])) as never);
       window.fetch = pristine.fetch;

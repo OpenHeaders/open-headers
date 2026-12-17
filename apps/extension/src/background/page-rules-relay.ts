@@ -1,15 +1,19 @@
 /**
- * Hands the page's script the rules kept on disk. It runs in every page before
- * the page's own code, and reads nothing unless the script is there and asks.
+ * The page's script's way to the background. The script offers a port, and by it
+ * the relay hands over the rules kept on disk and hears what the rules did. It
+ * runs in every page before the page's own code: it reads nothing unless the
+ * script asks, and nothing the page posts to itself reaches it.
  */
 
+import { listFromCopy, PAGE_RULES_COPY_KEY, type PageRulesCopy } from '@openheaders/rule-engine/page-rules/copy';
 import {
-  COPY_ASKED,
-  listFromCopy,
-  PAGE_RULES_COPY_KEY,
-  type PageRulesCopy,
+  PAGE_REPORT,
+  PAGE_REPORTS,
+  type PageReport,
+  PORT_OFFERED,
   RELAY_HERE,
-} from '@openheaders/rule-engine/page-rules/copy';
+} from '@openheaders/rule-engine/page-rules/relay';
+import { tellWorker } from '@utils/bridge/tell-worker';
 import { getBrowserAPI } from '@/types/browser';
 
 async function readCopy(): Promise<PageRulesCopy | undefined> {
@@ -23,16 +27,27 @@ async function readCopy(): Promise<PageRulesCopy | undefined> {
   }
 }
 
-/** Answers once: what the page itself asks later is not heard. */
-export function answerPageRules(): void {
-  const answer = (event: Event): void => {
-    const [port] = (event as MessageEvent).ports ?? [];
+/** Whoever has the port may say these and nothing else: the background takes
+ *  far more from the extension's own scripts. */
+function handOn(event: Event): void {
+  const { data: report } = event as MessageEvent<PageReport>;
+  if (PAGE_REPORTS.includes(report.type)) tellWorker(report.type, report);
+}
+
+/** Takes one port: what the page itself offers later is not taken. */
+export function relayPageRules(): void {
+  const take = (event: Event): void => {
+    const { data: isCopyWanted, ports } = event as MessageEvent<boolean>;
+    const [port] = ports ?? [];
     if (!port) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    window.removeEventListener(COPY_ASKED, answer);
-    void readCopy().then((copy) => port.postMessage(listFromCopy(copy, location.hostname)));
+    window.removeEventListener(PORT_OFFERED, take, true);
+    port.addEventListener(PAGE_REPORT, handOn);
+    if (isCopyWanted) void readCopy().then((copy) => port.postMessage(listFromCopy(copy, location.hostname)));
   };
-  window.addEventListener(COPY_ASKED, answer);
+  // Capturing, so ahead of every listener of the page's: the script may come to
+  // a page that has been open for long.
+  window.addEventListener(PORT_OFFERED, take, true);
   window.dispatchEvent(new Event(RELAY_HERE));
 }

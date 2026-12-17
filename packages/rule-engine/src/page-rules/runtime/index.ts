@@ -24,9 +24,9 @@ import {
   type PageRulesHandle,
   type WaitingPageRules,
 } from '../types';
-import { askForCopy } from './ask-copy';
 import { createHold } from './hold';
 import type { JoinPageRules, RulePart } from './part';
+import { createRelay } from './relay';
 import { createReports } from './reports';
 import { createPageScripts } from './scripts';
 
@@ -40,7 +40,8 @@ export function startPageRules(): void {
   if (before?.format === PAGE_RULES_FORMAT) return;
 
   const hold = createHold();
-  const tools = { reports: createReports(), scripts: createPageScripts(), hold };
+  const relay = createRelay();
+  const tools = { reports: createReports(relay), scripts: createPageScripts(), hold };
   const parts = new Map<PagePart, RulePart>();
   let standing: PageRuleList | undefined;
 
@@ -71,12 +72,9 @@ export function startPageRules(): void {
   };
   Object.defineProperty(window, PAGE_RULES_SLOT, { value: handle, configurable: true });
 
-  if (before?.waiting) {
-    handle.setRules(before.waiting);
-    return;
-  }
+  if (before?.waiting) handle.setRules(before.waiting);
   const isAwaited = (): boolean => standing === undefined;
-  askForCopy(isAwaited, (copy) => {
+  relay.meet(isAwaited, (copy) => {
     // The background's own list came first: it is the newer one.
     if (isAwaited()) handle.setRules(copy);
   });

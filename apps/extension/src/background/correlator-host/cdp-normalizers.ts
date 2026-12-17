@@ -386,7 +386,7 @@ export function normalizeAuthRequired(tabId: number, sessionId: string, p: RawAu
  * is malformed. A page CAN call the fixed-name binding (the v1 fabrication gap),
  * so the payload is validated, never trusted blindly. `kind` is parsed but
  * dropped — the fire plane keys on `(tabId, ruleUid, url, t)`, mirroring the
- * un-armed postMessage path that relays only those to `tabFire`.
+ * un-armed path, whose `tabFire` has only those.
  */
 export function parseBindingFire(tabId: number, payload: string): CdpBindingFire | null {
   let parsed: unknown;

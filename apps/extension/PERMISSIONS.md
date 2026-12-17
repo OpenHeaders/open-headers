@@ -79,7 +79,7 @@ Injected at `document_start` on every page, via `matches: ["<all_urls>"]`, in th
 
 | Script | What it does |
 |---|---|
-| `fire-bridge` | Listens for what the `page-rules` script below posts when a rule of the user's acted, and forwards it to the service worker as typed messages. The other way, when that script asks, it hands over the copy of the user's own rules kept in `chrome.storage.local`; on a page without the script nothing is read. Does NOT access page DOM, does NOT touch page `window` globals, does NOT read page content. It is a typed message bus between the two JavaScript worlds on the same tab, about 2 KB. |
+| `fire-bridge` | Takes one private `MessagePort` from the `page-rules` script below. By it that script reports when a rule of the user's acted, and the four kinds of report it may make are forwarded to the service worker as typed messages; the other way, when the script asks, it is handed the copy of the user's own rules kept in `chrome.storage.local`. On a page without the script nothing is read and nothing is listened to but the offer of that port: messages a page posts to itself are not seen. Does NOT access page DOM, does NOT touch page `window` globals, does NOT read page content. About 1.2 KB. |
 | `perf-observer` | Subscribes to `PerformanceObserver` entries for resource timings so we can detect cached / bfcache-served responses (which don't trigger webRequest). Resource URLs + timing numbers only; no bodies, no headers, no page content. |
 
 ### On-demand (injected by `chrome.scripting`, not manifest-declared)

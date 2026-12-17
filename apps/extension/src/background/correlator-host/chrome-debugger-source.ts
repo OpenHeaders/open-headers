@@ -212,8 +212,8 @@ export class ChromeDebuggerEventSource implements CdpEventSource {
   /**
    * Subscribe to private fire-bridge events (E4) — a residual wrapper's fire on
    * any session of a CDP-attached tab, delivered via `Runtime.bindingCalled`
-   * instead of `window.postMessage`. Page-invisible: the page can neither read
-   * nor forge these (a forged DOM message never reaches the debugger). NOT part
+   * instead of the script's port. Page-invisible: the page can neither read
+   * nor forge these (what it says elsewhere never reaches the debugger). NOT part
    * of the oracle `CdpEventSource` interface — rule fires are a host concern, so
    * the pipeline consumes this directly off the chrome adapter.
    */
@@ -495,7 +495,7 @@ export class ChromeDebuggerEventSource implements CdpEventSource {
     await this.seedFrames(tabId, { tabId }, true);
     await this.enableAutoAttach({ tabId });
     // Private fire-bridge (E4): a Runtime binding the in-page wrappers report
-    // through instead of window.postMessage — page-invisible. Fanned to kept
+    // through instead of the script's port — page-invisible. Fanned to kept
     // children too (handleTargetAttached) so an OOPIF wrapper's fire reaches us.
     await this.enableRuntimeBinding({ tabId });
     // Console capture, browser plane (Phase G): the Log domain carries the

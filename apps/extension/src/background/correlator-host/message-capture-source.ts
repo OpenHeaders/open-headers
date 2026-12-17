@@ -3,8 +3,8 @@
  * channel — sibling of {@link ../correlator-host/override-source}.
  *
  * A ws rule's MAIN-world wrapper relays each frame it acted on
- * (`window.postMessage` → `fire-bridge-content` → the `tabMessageCapture`
- * message handler), which calls {@link push} here. The lifecycle pipeline
+ * (the script's port → `page-rules-relay` → the `tabMessageCapture` message
+ * handler), which calls {@link push} here. The lifecycle pipeline
  * subscribes and joins each capture to the open WebSocket lifecycle by
  * `(tabId, url, time window)` — the page never knows the requestId.
  *

@@ -20,7 +20,7 @@
  *        realizes in scope exactly as it does out of scope
  *   PA1  a scheme-specific ws:// url-filter matches a RELATIVE socket endpoint
  *   PA2  injected WS frames / SSE events carry the endpoint ORIGIN, not the URL
- *   PE1  a mid-page arm swaps the fire dispatcher page-invisible (control first)
+ *   PE1  a fire reaches the extension and not the page, before a mid-page arm and after
  *   PE2  bypassCSP is URL-gated per navigation (matched → unmatched → back)
  *   PF1  worker interception survives page-only Emulation overrides
  *   PF2  a mid-session cache-disable flip takes effect without a re-attach
@@ -242,7 +242,7 @@ interface FrameProbe {
 
 declare global {
   interface Window {
-    __ohAuditFires?: unknown[];
+    __ohAuditHeard?: unknown[];
     __ohAuditPe2?: number;
     /** The face of the extension's script, once it is in the page. */
     __ohRules?: { setRules?: unknown };
@@ -277,6 +277,16 @@ async function waitAttached(tabId: number): Promise<void> {
 async function pin(tabId: number, pinned: boolean): Promise<void> {
   const res = await workbench.rpc<{ success: boolean }>('setCdpTabPin', { tabId, pinned });
   expect(res.success).toBe(true);
+}
+
+/** How often a rule's fire was counted for the tab at `url`. */
+async function firesOf(url: string, rule: string): Promise<number | undefined> {
+  const fires = await sw.evaluate(async (u) => {
+    const seam = (globalThis as Record<string, unknown>).__OH_PARITY_GET_FIRES__;
+    if (typeof seam !== 'function') return { ok: false, error: '__OH_PARITY_GET_FIRES__ not installed' };
+    return (seam as (url: string) => Promise<unknown>)(u);
+  }, url);
+  return (fires as ParityFiresResult).counters?.[ruleUids.get(rule) ?? ''];
 }
 
 /** Fetch `/echo` from a page and reflect what the server received plus the
@@ -459,14 +469,7 @@ test('PD2 + X2 — a CDP fire carries its matched pattern onto the panel "Patter
   // X2 fire-uniqueness: the single fetch minted exactly ONE fire record.
   // Telemetry intake is async (MAIN→ISOLATED→SW + a 500ms observed-fire
   // buffer), so poll rather than read-once.
-  const readF1Counter = async (): Promise<number | undefined> => {
-    const fires = await sw.evaluate(async (u) => {
-      const seam = (globalThis as Record<string, unknown>).__OH_PARITY_GET_FIRES__;
-      if (typeof seam !== 'function') return { ok: false, error: '__OH_PARITY_GET_FIRES__ not installed' };
-      return (seam as (url: string) => Promise<unknown>)(u);
-    }, IN_URL);
-    return (fires as ParityFiresResult).counters?.[ruleUids.get(F1_RULE) ?? ''];
-  };
+  const readF1Counter = () => firesOf(IN_URL, F1_RULE);
   await expect.poll(readF1Counter, { timeout: 5_000 }).toBe(1);
   // Settled — the count must hold at exactly one (no late double-report).
   await inScopePage.waitForTimeout(1_000);
@@ -576,55 +579,41 @@ test('PA1 + PA2 — a ws:// url-filter matches a relative socket; injected frame
   expect(sse.origin).toBe('http://127.0.0.1:3000');
 });
 
-test('PE1 — a mid-page arm makes the next wrapper fire invisible to a page message listener', async () => {
+test('PE1 — a fire reaches the extension and no listener of the page, before a mid-page arm and after', async () => {
   const pe1Page = await context.newPage();
   await pe1Page.goto(PE1_URL);
 
-  // Record every FIRE postMessage the PAGE can see. Only `__ohFire` is the
-  // criterion's subject — the `__ohMessageCapture` frames ride postMessage
-  // by design on every tab (the fire dispatch is what the binding hides).
+  // Everything posted to the page: it posts nothing itself.
   await pe1Page.evaluate(() => {
-    window.__ohAuditFires = [];
-    window.addEventListener('message', (ev) => {
-      const d = ev.data as Record<string, unknown> | null;
-      if (d && typeof d === 'object' && d.__ohFire === true) {
-        window.__ohAuditFires?.push(d);
-      }
-    });
+    window.__ohAuditHeard = [];
+    window.addEventListener('message', (ev) => window.__ohAuditHeard?.push(ev.data));
   });
+  const heard = () => pe1Page.evaluate(() => window.__ohAuditHeard);
+  const counted = () => firesOf(PE1_URL, PA_WS_RULE);
 
   // Out of scope the rules reach a page after its navigation commits, so a
   // loaded page may not have them yet.
   await pe1Page.waitForFunction(() => window.__ohRules?.setRules !== undefined, undefined, { timeout: 5_000 });
 
-  // Control (out of scope): the wrapper fire IS page-visible postMessage.
-  const control = await wsProbe(pe1Page, '/net/ws-echo?case=audit-pa&leg=pe1-control');
-  expect(control.data).toBe('{"auditInjected":true}');
-  await expect
-    .poll(() => pe1Page.evaluate(() => window.__ohAuditFires?.length ?? 0), { timeout: 5_000 })
-    .toBeGreaterThan(0);
+  const before = await wsProbe(pe1Page, '/net/ws-echo?case=audit-pa&leg=pe1-before');
+  expect(before.data).toBe('{"auditInjected":true}');
+  await expect.poll(counted, { timeout: 5_000 }).toBe(1);
 
-  // Mid-page arm: pin the loaded tab — the reset path must re-capture the
-  // dispatcher onto the page-invisible binding without a navigation.
+  // Mid-page arm: pin the loaded tab — from here on a fire goes by the
+  // debugger's binding, without a navigation.
   const pe1TabId = await workbench.tabIdForUrl(PE1_URL);
   await pin(pe1TabId, true);
   await waitAttached(pe1TabId);
 
-  // The re-arm (reset + re-inject) is async after attach; poll until a fresh
-  // fire is provably page-invisible: the injected frame still arrives, and
-  // the page listener records NOTHING new for it.
-  let socketSeq = 0;
-  await expect(async () => {
-    socketSeq += 1;
-    await pe1Page.evaluate(() => {
-      window.__ohAuditFires = [];
-    });
-    const frame = await wsProbe(pe1Page, `/net/ws-echo?case=audit-pa&leg=pe1-armed-${socketSeq}`);
+  for (const [leg, expected] of [
+    ['first', 2],
+    ['second', 3],
+  ] as const) {
+    const frame = await wsProbe(pe1Page, `/net/ws-echo?case=audit-pa&leg=pe1-armed-${leg}`);
     expect(frame.data).toBe('{"auditInjected":true}');
-    // Give a stray postMessage dispatch a beat to land before reading.
-    await pe1Page.waitForTimeout(500);
-    expect(await pe1Page.evaluate(() => window.__ohAuditFires?.length ?? 0)).toBe(0);
-  }).toPass({ timeout: 15_000 });
+    await expect.poll(counted, { timeout: 5_000 }).toBe(expected);
+  }
+  expect(await heard()).toEqual([]);
 
   await pin(pe1TabId, false);
   await pe1Page.close();

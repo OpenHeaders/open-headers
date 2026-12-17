@@ -44,13 +44,13 @@ export interface KeptChildSession {
 
 /**
  * A residual in-page wrapper's fire, delivered over the private
- * `Runtime.addBinding` channel (E4) instead of `window.postMessage` — the page
- * can neither observe nor forge it (a forged DOM message never enters this
+ * `Runtime.addBinding` channel (E4) instead of the script's port — the page
+ * can neither observe nor forge it (what it says elsewhere never enters this
  * channel). Routed by `tabId` only: a worker/OOPIF wrapper's fire belongs to
  * its owning tab, so child sessions are not filtered out (unlike page-timing).
- * The payload mirrors the un-armed postMessage one; `kind` is parsed but
+ * The payload is the un-armed report's and `kind`, which is parsed but
  * dropped, since the fire plane keys on `(tabId, ruleUid, url, t)` — exactly
- * what `fire-bridge-content.ts` relays to `tabFire`.
+ * what `page-rules-relay.ts` hands on as `tabFire`.
  */
 export interface CdpBindingFire {
   readonly tabId: number;

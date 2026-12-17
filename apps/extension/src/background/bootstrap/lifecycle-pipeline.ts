@@ -354,9 +354,9 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
       lifecycleHost.store.apply({ kind: 'request-override-attached', tabId, requestId, override }),
   });
   // Private fire-bridge (E4): residual in-page wrappers on a CDP-attached tab
-  // report via Runtime.addBinding (page-invisible) instead of window.postMessage.
+  // report via Runtime.addBinding (page-invisible) instead of the script's port.
   // Route those binding fires into the SAME tab-telemetry plane the un-armed
-  // postMessage path (`tabFire`) feeds — keyed by the tab the binding fired on.
+  // path (`tabFire`) feeds — keyed by the tab the binding fired on.
   lifecycleHost.debuggerSource.subscribeBinding((fire) =>
     recordFiresForReport(fire.tabId, fire.ruleUid, fire.url, fire.t),
   );

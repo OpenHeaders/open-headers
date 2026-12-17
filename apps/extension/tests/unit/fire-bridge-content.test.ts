@@ -1,55 +1,80 @@
 /**
- * The always-on relay: what a page's rules post reaches the background as a
- * message, whatever else the page posts does not, and a background that is gone
- * is no error of the page's.
+ * The always-on relay: it takes one port, the page's script's, and hands on by
+ * the background's own names what is told on it. Nothing else a page says
+ * reaches the background, and a background that is gone is no error of the
+ * page's.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import '@/background/fire-bridge-content';
+import { PAGE_REPORT, type PageReport, PORT_OFFERED } from '@openheaders/rule-engine/page-rules/relay';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { relayPageRules } from '@/background/page-rules-relay';
+import { putSharedPorts } from '../helpers/shared-port';
 
 const send = vi.mocked(chrome.runtime.sendMessage) as unknown as ReturnType<typeof vi.fn>;
+const said = (): unknown[] => send.mock.calls.map(([message]) => message);
 
-function post(data: unknown): void {
-  window.dispatchEvent(new MessageEvent('message', { data, source: window }));
+/** A port offered as the page's script does; whether it was taken. */
+function offer(): { port: MessagePort; isTaken: boolean } {
+  const { port2: port } = new MessageChannel();
+  const event = new MessageEvent(PORT_OFFERED, { cancelable: true, data: false, ports: [port] });
+  return { port, isTaken: !window.dispatchEvent(event) };
 }
+const tell = (port: MessagePort, data: unknown): boolean => port.dispatchEvent(new MessageEvent(PAGE_REPORT, { data }));
+
+const takeSharedPortsAway = putSharedPorts();
+relayPageRules();
+const { port, isTaken } = offer();
 
 beforeEach(() => {
   send.mockReset();
   send.mockResolvedValue({ success: true });
 });
-
-afterEach(() => {
+afterAll(() => {
   send.mockReset();
+  takeSharedPortsAway();
 });
 
-describe('the relay', () => {
-  it('hands on a fire and each capture, under the background’s own names', () => {
-    const at = { ruleUid: 'r1', url: 'https://openheaders.io/x' };
-    post({ __ohFire: true, ...at, kind: 'delay', t: 1 });
-    post({ __ohResponseCapture: true, ...at, method: 'GET', startedAt: 2, served: {} });
-    post({ __ohRequestCapture: true, ...at, method: 'POST', startedAt: 3, sent: {}, original: {} });
-    post({ __ohMessageCapture: true, ...at, t: 4, direction: 'send', op: 'dropped', original: 'm' });
+const at = { ruleUid: 'r1', url: 'https://openheaders.io/x' };
 
-    expect(send.mock.calls.map(([message]) => message)).toEqual([
+describe('the relay', () => {
+  it('hands on a fire and each capture, at once', () => {
+    expect(isTaken).toBe(true);
+    const reports: PageReport[] = [
       { type: 'tabFire', ...at, t: 1 },
       { type: 'tabResponseOverride', ...at, method: 'GET', startedAt: 2, served: {} },
       { type: 'tabRequestOverride', ...at, method: 'POST', startedAt: 3, sent: {}, original: {} },
       { type: 'tabMessageCapture', ...at, t: 4, direction: 'send', op: 'dropped', original: 'm' },
-    ]);
+    ];
+    for (const report of reports) tell(port, report);
+    expect(said()).toEqual(reports);
   });
 
-  it('leaves the page’s own messages alone', () => {
-    for (const data of [null, undefined, 'text', 7, { type: 'tabFire' }, { __ohFire: 'yes' }]) post(data);
+  it('hands on nothing but those: the background takes more from the extension’s own scripts', () => {
+    for (const type of ['deleteLocalCollection', 'constructor', undefined]) tell(port, { ...at, type });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('does not hear what the page posts to itself', () => {
+    for (const data of [{ type: 'tabFire', ...at, t: 1 }, { __ohFire: true, ...at, t: 1 }, 'text', null]) {
+      window.dispatchEvent(new MessageEvent('message', { data, source: window }));
+    }
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('takes one port: what the page offers later is the page’s own', () => {
+    const later = offer();
+    expect(later.isTaken).toBe(false);
+    tell(later.port, { type: 'tabFire', ...at, t: 1 });
     expect(send).not.toHaveBeenCalled();
   });
 
   it('is quiet when the background does not answer, or the extension is gone', async () => {
     send.mockRejectedValueOnce(new Error('Could not establish connection'));
-    post({ __ohFire: true, ruleUid: 'r1', url: 'u', t: 1 });
+    tell(port, { type: 'tabFire', ...at, t: 1 });
     send.mockImplementationOnce(() => {
       throw new Error('Extension context invalidated.');
     });
-    expect(() => post({ __ohFire: true, ruleUid: 'r1', url: 'u', t: 2 })).not.toThrow();
+    expect(() => tell(port, { type: 'tabFire', ...at, t: 2 })).not.toThrow();
     await Promise.resolve();
   });
 });
