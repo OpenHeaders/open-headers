@@ -3,19 +3,34 @@
 
 import { doesGraphqlBodyGatePass } from '@openheaders/core/utils/graphql-body-gate';
 import type { RequestBodyPageRule } from '../types';
-import { bodyText, type PageRequest, type PageTools, type RequestActions } from './request-actions';
-import { bodyMade, parsedOrNull } from './scripts';
+import {
+  bodyText,
+  type FetchArgs,
+  type PageRequest,
+  type PageTools,
+  type RequestActions,
+  requestWithBody,
+  takesNoBody,
+  textOf,
+} from './request-actions';
+import { bodyMadeBy, parsedOrNull } from './scripts';
+
+/** The same request with another body. Its options would take the referrer back to the page. */
+function withBody(request: Request, body: string): Request {
+  const { referrer, referrerPolicy } = request;
+  return new Request(request, { referrer, referrerPolicy, body });
+}
 
 export function requestBodyActions(rule: RequestBodyPageRule, { reports, scripts }: PageTools): RequestActions {
   const acts = (text: string): boolean => !rule.filter || doesGraphqlBodyGatePass(rule.filter, text);
+  const fire = ({ url }: PageRequest): void => reports.fire(rule.uid, url, 'request-body');
 
-  const capture = ({ url, method }: PageRequest, original: string, sent: string): void =>
+  const capture = ({ url, method }: PageRequest, original: string, sent: string, startedAt = Date.now()): void =>
     reports.captureRequest({
       ruleUid: rule.uid,
       url,
       method,
-      // Not sent yet: now is when it starts.
-      startedAt: Date.now(),
+      startedAt,
       sent: { method, body: { content: sent, encoding: '' } },
       original: { method, body: { content: original, encoding: '' } },
     });
@@ -25,7 +40,7 @@ export function requestBodyActions(rule: RequestBodyPageRule, { reports, scripts
     if (rule.script === undefined) {
       const text = bodyText(body);
       if (!acts(text)) return undefined;
-      reports.fire(rule.uid, request.url, 'request-body');
+      fire(request);
       capture(request, text, rule.body);
       return rule.body;
     }
@@ -34,26 +49,48 @@ export function requestBodyActions(rule: RequestBodyPageRule, { reports, scripts
     if (!modify) return undefined;
     const text = typeof body === 'string' ? body : JSON.stringify(body);
     if (!acts(text)) return undefined;
-    reports.fire(rule.uid, request.url, 'request-body');
-    try {
-      const { method, url } = request;
-      const sent = bodyMade(modify({ method, url, body: text, bodyAsJson: parsedOrNull(text) }));
-      capture(request, text, sent);
-      return sent;
-    } catch (error) {
-      console.error('[Open Headers] modifyRequestBody() error:', error);
-      return undefined;
+    fire(request);
+    const { method, url } = request;
+    const sent = bodyMadeBy(modify, { method, url, body: text, bodyAsJson: parsedOrNull(text) }, 'modifyRequestBody');
+    if (sent !== undefined) capture(request, text, sent);
+    return sent;
+  };
+
+  const fetchRequest = (
+    request: PageRequest,
+    args: FetchArgs,
+    next: (args: FetchArgs) => Promise<Response>,
+  ): Promise<Response> => {
+    // The page's own is spent here, as the browser's call would spend it.
+    const own = new Request(...args);
+    const original = textOf(own);
+    if (rule.script === undefined && !rule.filter) {
+      // Nothing in the body decides: a page on its way out is not kept for it.
+      const { body } = rule;
+      const startedAt = Date.now();
+      fire(request);
+      original.then(
+        (text) => capture(request, text, body, startedAt),
+        () => undefined,
+      );
+      return next([withBody(own, body)]);
     }
+    return original.then((text) => {
+      const body = replacement(request, text || own.body ? text : null);
+      return next([body === undefined ? own : withBody(own, body)]);
+    });
   };
 
   return {
     fetch(request, args, next) {
+      if (takesNoBody(request)) return next(args);
+      if (requestWithBody(args)) return fetchRequest(request, args, next);
       const [input, init] = args;
-      const body = init ? replacement(request, init.body) : undefined;
+      const body = replacement(request, init?.body);
       return next(body === undefined ? args : [input, { ...init, body }]);
     },
     send(request, body, next) {
-      next(replacement(request, body) ?? body);
+      next(takesNoBody(request) ? body : (replacement(request, body) ?? body));
     },
   };
 }

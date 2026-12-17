@@ -50,9 +50,15 @@ function runAsPageScript(text: string): void {
   script.remove();
 }
 
-/** What a person's function handed back, as a body. */
-export function bodyMade(made: unknown): string {
-  return typeof made === 'object' ? JSON.stringify(made) : String(made);
+/** What a person's function hands back, as a body; `undefined` when it threw. */
+export function bodyMadeBy(make: PageScriptFunction, args: object, name: string): string | undefined {
+  try {
+    const made = make(args);
+    return typeof made === 'object' ? JSON.stringify(made) : String(made);
+  } catch (error) {
+    console.error(`[Open Headers] ${name}() error:`, error);
+    return undefined;
+  }
 }
 
 export function parsedOrNull(text: string): unknown {

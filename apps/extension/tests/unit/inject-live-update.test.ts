@@ -82,7 +82,7 @@ describe('a rule edit on an open page', () => {
     const xhr = new XMLHttpRequest();
     xhr.open('GET', URL_);
     xhr.send();
-    expect(xhr.responseText).toBe('new');
+    await expect.poll(() => xhr.responseText).toBe('new');
   });
 
   it('leaves what the page put around `fetch`', async () => {

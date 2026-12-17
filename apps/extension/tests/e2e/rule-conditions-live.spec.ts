@@ -12,6 +12,9 @@
  *   - what a rule asks of the reply is judged on the reply, and a rule that
  *     acts before there is one never applies.
  *
+ * What a rule does reaches the page in each way a page asks and reads: an XHR
+ * by its events and in its types, a `fetch` of a `Request`.
+ *
  * And a rule edit changes the rules of an open page and nothing else in it:
  * the page's own hold on `fetch` stays the page's.
  *
@@ -206,7 +209,30 @@ const CONDITION_RULES = PROBES.flatMap((probe) => [
     action: probe.action,
   })),
 ]);
-const RULES = [...ADDRESS_RULES, ...CONDITION_RULES];
+
+/** One rule per thing a page may send or read in more than one way. */
+const WAYS_RULES = [
+  {
+    name: 'mock',
+    type: 'response',
+    action: { ...ACTIONS.response, responseSource: 'mock', responseBody: '{"ran":true}' },
+  },
+  { name: 'rewrite', type: 'response', action: { ...ACTIONS.response, responseBody: '{"ran":true}' } },
+  { name: 'body', type: 'request-body', action: ACTIONS['request-body'] },
+  {
+    name: 'merge',
+    type: 'header',
+    action: {
+      requestHeaders: [{ operation: 'merge', headerName: 'X-Sent', value: 'ran' }],
+      responseHeaders: [],
+    },
+  },
+].map((rule) => ({
+  ...rule,
+  enabled: true,
+  conditions: [{ type: 'url-filter', values: [`/ways/${rule.name}`] }],
+}));
+const RULES = [...ADDRESS_RULES, ...CONDITION_RULES, ...WAYS_RULES];
 
 interface ImportResult {
   ok: boolean;
@@ -243,6 +269,11 @@ function startServer(): Server {
     });
     req.on('end', () => {
       if (req.url?.startsWith('/page')) res.setHeader('Content-Type', 'text/html');
+      if (req.url?.startsWith('/ways')) {
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ body, sent: req.headers['x-sent'], kept: req.headers['x-kept'] }));
+        return;
+      }
       res.end(body === 'ran' || req.headers['x-oh-ran'] === 'yes' ? 'ran' : 'plain');
     });
   });
@@ -401,6 +432,53 @@ for (const debugMode of [false, true]) {
       }
       expect.soft(actual, probe.name).toEqual(expected);
     }
+    await page.close();
+  });
+
+  test(`a page sends and reads in its own way what a rule changes, ${mode}`, async () => {
+    const { page } = await openPage(debugMode, 'ways');
+    await waitUntilActive(page, 'request-body', `page.${DOMAIN}/request-body/control`);
+    const seen = await page.evaluate(async () => {
+      const headers = { 'X-Sent': 'page', 'X-Kept': 'kept' };
+      const xhr = (rule: string, type: XMLHttpRequestResponseType) =>
+        new Promise((resolve) => {
+          const x = new XMLHttpRequest();
+          const events: string[] = [];
+          for (const name of ['loadstart', 'readystatechange', 'progress', 'load', 'loadend']) {
+            x.addEventListener(name, () => events.push(name === 'readystatechange' ? `${x.readyState}` : name));
+          }
+          x.open('POST', `/ways/${rule}`);
+          x.responseType = type;
+          for (const [name, value] of Object.entries(headers)) x.setRequestHeader(name, value);
+          const answer = (): void =>
+            resolve({ events, status: x.status, type: x.getResponseHeader('content-type'), response: x.response });
+          x.onloadend = () => setTimeout(answer, 0);
+          x.send('plain');
+          setTimeout(answer, 4_000);
+        });
+      const request = async (rule: string) =>
+        (await fetch(new Request(`/ways/${rule}`, { method: 'POST', body: 'plain', headers }))).json();
+      return {
+        mocked: await xhr('mock', 'json'),
+        rewritten: await xhr('rewrite', 'json'),
+        'merged, XHR': await xhr('merge', 'json'),
+        'merged, Request': await request('merge'),
+        'body, Request': await request('body'),
+      };
+    });
+    const answered = {
+      events: ['1', 'loadstart', '2', '3', 'progress', '4', 'load', 'loadend'],
+      status: 200,
+      type: 'application/json',
+    };
+    const merged = { body: 'plain', sent: 'page, ran', kept: 'kept' };
+    expect(seen).toEqual({
+      mocked: { ...answered, response: { ran: true } },
+      rewritten: { ...answered, response: { ran: true } },
+      'merged, XHR': { ...answered, response: merged },
+      'merged, Request': merged,
+      'body, Request': { body: 'ran', sent: 'page', kept: 'kept' },
+    });
     await page.close();
   });
 

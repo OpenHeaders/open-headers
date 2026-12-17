@@ -63,6 +63,12 @@ export function replyMatches(
   );
 }
 
+/** A reply the page may not look into, such as a `no-cors` one: none can be
+ *  made in its place, and the page would not see what changed. */
+export function isHidden(reply: Response): boolean {
+  return reply.status === 0;
+}
+
 function isCrossOrigin(url: string): boolean {
   try {
     return new URL(url, document.baseURI).origin !== window.location.origin;

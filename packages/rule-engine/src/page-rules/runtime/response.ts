@@ -6,52 +6,57 @@
 
 import { doesGraphqlBodyGatePass } from '@openheaders/core/utils/graphql-body-gate';
 import type { PageScriptFunction, ResponsePageRule } from '../types';
-import { replyMatches } from './gates';
+import { isHidden, replyMatches } from './gates';
 import type { HeaderPair, ReplySide } from './reports';
 import {
   bodyText,
   type FetchArgs,
   type PageRequest,
   type PageTools,
+  type ReplyHead,
   type RequestActions,
-  type XhrBody,
-  type XhrRequest,
+  requestIn,
+  requestWithBody,
+  takesNoBody,
+  textOf,
 } from './request-actions';
-import { bodyMade, parsedOrNull } from './scripts';
+import { bodyMadeBy, parsedOrNull } from './scripts';
 
 /** They describe the real bytes, not the body put in their place. */
 const FRAMING_HEADERS = ['content-encoding', 'content-length', 'transfer-encoding'];
 
-/** How long a mocked XHR takes to answer: its page has set its handlers by then. */
-const MOCK_XHR_ANSWER_MS = 10;
+/** A `Response` of these may have no body at all. */
+const BODILESS_STATUSES = [204, 205, 304];
+
+/** What a person's `modifyResponse()` is told of the request. */
+interface Sent {
+  requestHeaders: object;
+  requestData: unknown;
+}
 
 function headerPairs(headers: Headers): HeaderPair[] {
-  const pairs: HeaderPair[] = [];
-  headers.forEach((value, name) => {
-    pairs.push({ name, value });
-  });
-  return pairs;
+  return [...headers].map(([name, value]) => ({ name, value }));
 }
 
-function xhrHeaderPairs(raw: string): HeaderPair[] {
-  return raw
-    .trim()
-    .split(/\r?\n/)
-    .flatMap((line) => {
-      const colon = line.indexOf(':');
-      return colon > 0 ? [{ name: line.slice(0, colon).trim(), value: line.slice(colon + 1).trim() }] : [];
-    });
+function sideOf({ status, statusText, headers }: ReplyHead, content: string): ReplySide {
+  return { statusCode: status, statusText, headers: headerPairs(headers), body: { content, encoding: '' } };
 }
 
-/** What a mocked or rewritten XHR says in place of its own. */
-function answerAs(xhr: XMLHttpRequest, answer: Partial<Record<keyof XMLHttpRequest, unknown>>): void {
-  for (const [name, value] of Object.entries(answer)) {
-    Object.defineProperty(xhr, name, { get: () => value, configurable: true });
-  }
+function responseOf(head: ReplyHead, body: string): Response {
+  return new Response(BODILESS_STATUSES.includes(head.status) ? null : body, head);
+}
+
+function sentBy(args: FetchArgs, requestText: string): Sent {
+  const request = requestIn(args);
+  const headers = args[1]?.headers ?? request?.headers ?? {};
+  return {
+    requestHeaders: headers instanceof Headers ? Object.fromEntries(headers.entries()) : headers,
+    requestData: args[1]?.body || requestText || null,
+  };
 }
 
 export function responseActions(rule: ResponsePageRule, { reports, scripts }: PageTools): RequestActions {
-  const { uid, statusCode, reply: replyGate } = rule;
+  const { uid, reply: replyGate } = rule;
   const fire = (url: string): void => reports.fire(uid, url, 'response');
 
   /** The person's function of a scripted rule; `false` where it did not come to be, and the rule stands down. */
@@ -62,20 +67,21 @@ export function responseActions(rule: ResponsePageRule, { reports, scripts }: Pa
 
   /** Whether the real reply is one the rule replaces. A rule that asks something
    *  of it acts, and reports, only from here. */
-  const replaces = (url: string, header: (name: string) => string | null): boolean => {
+  const replaces = (url: string, headers: Headers): boolean => {
     if (!replyGate) return true;
-    if (!replyMatches(replyGate, url, header)) return false;
+    if (!replyMatches(replyGate, url, (name) => headers.get(name))) return false;
     fire(url);
     return true;
   };
 
-  const servedHeaders = (real?: Headers): Headers => {
-    const headers = new Headers(real);
-    if (real) for (const name of FRAMING_HEADERS) headers.delete(name);
+  const servedHead = (real?: ReplyHead): ReplyHead => {
+    const headers = new Headers(real?.headers);
+    for (const name of FRAMING_HEADERS) headers.delete(name);
     const contentType = rule.contentType || (real ? '' : 'application/json');
     if (contentType) headers.set('Content-Type', contentType);
     for (const [name, value] of Object.entries(rule.responseHeaders)) headers.set(name, value);
-    return headers;
+    const status = rule.statusCode || real?.status || 200;
+    return { status, statusText: real ? real.statusText : status === 200 ? 'OK' : '', headers };
   };
 
   /** The mock's body; `undefined` when the person's function threw. */
@@ -83,187 +89,119 @@ export function responseActions(rule: ResponsePageRule, { reports, scripts }: Pa
     build: PageScriptFunction | undefined,
     { method, url }: PageRequest,
     requestBody: string,
-  ): string | undefined => {
-    if (!build) return rule.body;
-    try {
-      return bodyMade(build({ method, url, requestBody }));
-    } catch (error) {
-      console.error('[Open Headers] buildResponse() error:', error);
-      return undefined;
-    }
-  };
+  ): string | undefined => (build ? bodyMadeBy(build, { method, url, requestBody }, 'buildResponse') : rule.body);
 
-  const fetchScripted = async (
+  /** The body in place of the real one; `undefined` when the person's function threw. */
+  const modifiedBody = (
     modify: PageScriptFunction,
+    { method, url }: PageRequest,
+    sent: Sent,
+    { headers }: ReplyHead,
+    text: string,
+  ): string | undefined => {
+    const responseType = headers.get('content-type') ?? '';
+    const args = { method, url, response: text, responseType, ...sent, responseJSON: parsedOrNull(text) };
+    return bodyMadeBy(modify, args, 'modifyResponse');
+  };
+
+  const capture = (
     { url, method }: PageRequest,
-    init: FetchArgs[1],
     startedAt: number,
-    real: Response,
-  ): Promise<Response> => {
-    const text = await real.clone().text();
-    try {
-      const requestHeaders = init?.headers ?? {};
-      const body = bodyMade(
-        modify({
-          method,
-          url,
-          response: text,
-          responseType: real.headers.get('content-type') ?? '',
-          requestHeaders:
-            requestHeaders instanceof Headers ? Object.fromEntries(requestHeaders.entries()) : requestHeaders,
-          requestData: init?.body || null,
-          responseJSON: parsedOrNull(text),
-        }),
-      );
-      const headers = servedHeaders(real.headers);
-      const { status, statusText } = real;
-      reports.captureReply({
-        ruleUid: uid,
-        url,
-        method,
-        startedAt,
-        served: sideOf(statusCode || status, statusText, headerPairs(headers), body),
-        original: sideOf(status, statusText, headerPairs(real.headers), text),
-      });
-      return new Response(body, { status: statusCode || status, statusText, headers });
-    } catch (error) {
-      console.error('[Open Headers] modifyResponse() error:', error);
-      return real;
-    }
-  };
-
-  const fetchStatic = (body: string, { url, method }: PageRequest, startedAt: number, real: Response): Response => {
-    const { status, statusText } = real;
-    const headers = servedHeaders(real.headers);
-    const served = sideOf(statusCode || status, statusText, headerPairs(headers), body);
-    const relay = (original?: ReplySide): void =>
-      reports.captureReply({ ruleUid: uid, url, method, startedAt, served, ...(original ? { original } : {}) });
-    // The real body is read off a copy, in its own time: the page is not kept
-    // waiting. One that cannot be read leaves the served side alone.
-    try {
-      real
-        .clone()
-        .text()
-        .then(
-          (text) => relay(sideOf(status, statusText, headerPairs(real.headers), text)),
-          () => relay(),
-        );
-    } catch {
-      relay();
-    }
-    return new Response(body, { status: statusCode || status, statusText, headers });
-  };
-
-  /** Never sent: the XHR is made to say it is done. */
-  const answerXhr = (xhr: XMLHttpRequest, body: string): void => {
-    answerAs(xhr, { status: statusCode || 200, statusText: 'OK', responseText: body, response: body, readyState: 4 });
-    setTimeout(() => {
-      xhr.onreadystatechange?.call(xhr, new Event('readystatechange'));
-      xhr.onload?.call(xhr, new ProgressEvent('load'));
-    }, MOCK_XHR_ANSWER_MS);
-  };
-
-  /** Puts the rewritten reply in the XHR's own place, and says what both were. */
-  const rewriteXhr = (
-    { xhr, url, method }: XhrRequest,
-    sentBody: XhrBody,
-    modify: PageScriptFunction | undefined,
-    startedAt: number,
-  ): void => {
-    const text = xhr.responseText;
-    const { status, statusText } = xhr;
-    let body: string;
-    if (modify) {
-      try {
-        body = bodyMade(
-          modify({
-            method,
-            url,
-            response: text,
-            responseType: xhr.getResponseHeader('content-type') ?? '',
-            requestHeaders: {},
-            requestData: sentBody,
-            responseJSON: parsedOrNull(text),
-          }),
-        );
-      } catch (error) {
-        console.error('[Open Headers] modifyResponse() error:', error);
-        return;
-      }
-    } else {
-      body = rule.body ?? '';
-    }
-    answerAs(xhr, { responseText: body, response: body, ...(statusCode ? { status: statusCode } : {}) });
-    const headers = xhrHeaderPairs(xhr.getAllResponseHeaders() || '');
+    served: [head: ReplyHead, body: string],
+    original?: [head: ReplyHead, body: string],
+  ): void =>
     reports.captureReply({
       ruleUid: uid,
       url,
       method,
       startedAt,
-      served: sideOf(statusCode || status, statusText, headers, body),
-      original: sideOf(status, statusText, headers, text),
+      served: sideOf(...served),
+      ...(original ? { original: sideOf(...original) } : {}),
     });
+
+  const fetchScripted = async (
+    modify: PageScriptFunction,
+    request: PageRequest,
+    sent: Sent,
+    startedAt: number,
+    real: Response,
+  ): Promise<Response> => {
+    const text = await real.clone().text();
+    const body = modifiedBody(modify, request, sent, real, text);
+    if (body === undefined) return real;
+    const head = servedHead(real);
+    capture(request, startedAt, [head, body], [real, text]);
+    return responseOf(head, body);
+  };
+
+  const fetchStatic = (body: string, request: PageRequest, startedAt: number, real: Response): Response => {
+    const head = servedHead(real);
+    // The real body is read off a copy, in its own time: the page is not kept
+    // waiting. One that cannot be read leaves the served side alone.
+    textOf(real).then(
+      (text) => capture(request, startedAt, [head, body], [real, text]),
+      () => capture(request, startedAt, [head, body]),
+    );
+    return responseOf(head, body);
   };
 
   return {
     fetch(request, args, next) {
       const script = scriptFunction();
-      const requestText = bodyText(args[1]?.body);
-      if (script === false || !takesBody(requestText)) return next(args);
-      if (!replyGate) fire(request.url);
+      if (script === false) return next(args);
 
-      if (rule.source === 'mock') {
-        const body = mockBody(script, request, requestText);
-        if (body === undefined) return next(args);
-        return Promise.resolve(new Response(body, { status: statusCode || 200, headers: servedHeaders() }));
-      }
+      const answer = (requestText: string): Promise<Response> => {
+        if (!takesBody(requestText)) return next(args);
+        if (!replyGate) fire(request.url);
 
-      const startedAt = Date.now();
-      return next(args).then((real) => {
-        if (!replaces(request.url, (name) => real.headers.get(name))) return real;
-        return script
-          ? fetchScripted(script, request, args[1], startedAt, real)
-          : fetchStatic(rule.body ?? '', request, startedAt, real);
-      });
+        if (rule.source === 'mock') {
+          const body = mockBody(script, request, requestText);
+          return body === undefined ? next(args) : Promise.resolve(responseOf(servedHead(), body));
+        }
+
+        const startedAt = Date.now();
+        const sent = sentBy(args, requestText);
+        return next(args).then((real) => {
+          if (isHidden(real) || !replaces(request.url, real.headers)) return real;
+          return script
+            ? fetchScripted(script, request, sent, startedAt, real)
+            : fetchStatic(rule.body ?? '', request, startedAt, real);
+        });
+      };
+
+      // Only a rule that reads the request's body waits for it.
+      const held = (script || rule.filter) && !takesNoBody(request) ? requestWithBody(args) : undefined;
+      return held && !held.bodyUsed ? textOf(held).then(answer) : answer(bodyText(args[1]?.body));
     },
 
     send(request, sentBody, next) {
-      const { xhr, url } = request;
       const script = scriptFunction();
       const requestText = bodyText(sentBody);
       if (script === false || !takesBody(requestText)) {
         next(sentBody);
         return;
       }
-      if (!replyGate) fire(url);
+      if (!replyGate) fire(request.url);
 
       if (rule.source === 'mock') {
         const body = mockBody(script, request, requestText);
         if (body === undefined) next(sentBody);
-        else answerXhr(xhr, body);
+        else request.mock({ ...servedHead(), text: body });
         return;
       }
 
-      // The page's own handlers wait until the reply is rewritten. Header
-      // overrides are fetch's alone: an XHR's reply headers cannot be changed.
-      const { onload, onreadystatechange } = xhr;
-      xhr.onload = null;
-      xhr.onreadystatechange = null;
       const startedAt = Date.now();
-      xhr.addEventListener(
-        'load',
-        () => {
-          if (replaces(url, (name) => xhr.getResponseHeader(name))) rewriteXhr(request, sentBody, script, startedAt);
-          onreadystatechange?.call(xhr, new Event('readystatechange'));
-          onload?.call(xhr, new ProgressEvent('load'));
-        },
-        { once: true },
-      );
+      request.change((real) => {
+        if (!replaces(request.url, real.headers)) return undefined;
+        const { text } = real;
+        const sent = { requestHeaders: {}, requestData: sentBody };
+        const body = script ? modifiedBody(script, request, sent, real, text) : (rule.body ?? '');
+        if (body === undefined) return undefined;
+        const head = servedHead(real);
+        capture(request, startedAt, [head, body], [real, text]);
+        return { ...head, text: body };
+      });
       next(sentBody);
     },
   };
-}
-
-function sideOf(statusCode: number, statusText: string, headers: HeaderPair[], content: string): ReplySide {
-  return { statusCode, statusText, headers, body: { content, encoding: '' } };
 }

@@ -10,7 +10,11 @@ export function delayActions(rule: DelayPageRule, { reports }: PageTools): Reque
         setTimeout(() => resolve(next(args)), rule.delayMs);
       });
     },
-    send({ url }, body, next) {
+    send({ url, async }, body, next) {
+      if (!async) {
+        next(body);
+        return;
+      }
       reports.fire(rule.uid, url, 'delay');
       setTimeout(() => next(body), rule.delayMs);
     },

@@ -1,10 +1,11 @@
 /** The page's `fetch`, looking up the standing rules at each call. */
 
-import type { FetchArgs, PageRequest } from './request-actions';
+import { type FetchArgs, type PageRequest, requestIn } from './request-actions';
 import type { RequestRules } from './request-rules';
 
-function requestOf([input, init]: FetchArgs): PageRequest {
-  const request = typeof input === 'object' && input !== null && 'url' in input ? input : undefined;
+function requestOf(args: FetchArgs): PageRequest {
+  const [input, init] = args;
+  const request = requestIn(args);
   return { url: String(request?.url ?? input ?? ''), method: String(init?.method ?? request?.method ?? 'GET') };
 }
 

@@ -144,11 +144,7 @@ describe('several rules on one request', () => {
     xhr.setRequestHeader('X-Sent', 'page');
     xhr.send('page');
     await expect.poll(() => page.xhrSent()).toEqual(['page>body-2>body-1']);
-    expect(page.xhrHeaders()).toEqual([
-      ['X-Sent', 'page'],
-      ['X-Sent', 'page, merge-2'],
-      ['X-Sent', 'page, merge-2, merge-1'],
-    ]);
+    expect(page.xhrHeaders()).toEqual({ 'X-Sent': 'page, merge-2, merge-1' });
     expect(page.fired()).toEqual(['merge-2', 'merge-1', 'reply-2', 'body-2', 'delay-1', 'body-1', 'reply-1']);
   });
 

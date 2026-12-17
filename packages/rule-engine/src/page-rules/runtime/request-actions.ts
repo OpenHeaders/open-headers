@@ -2,6 +2,7 @@
 
 import type { Reports } from './reports';
 import type { PageScripts } from './scripts';
+import type { HeldReply } from './xhr-reply';
 
 export type FetchArgs = Parameters<typeof fetch>;
 export type XhrBody = Parameters<XMLHttpRequest['send']>[0];
@@ -12,10 +13,19 @@ export interface PageRequest {
   readonly method: string;
 }
 
-export interface XhrRequest extends PageRequest {
-  readonly xhr: XMLHttpRequest;
-  /** What the page, then the rules, last set a request header to. */
+/** What a reply says of itself before its body: a `Response`'s own part of it. */
+export interface ReplyHead {
+  readonly status: number;
+  readonly statusText: string;
+  readonly headers: Headers;
+}
+
+export interface XhrRequest extends PageRequest, Pick<HeldReply, 'change' | 'mock'> {
+  /** The page waits inside `send` for a synchronous one: it cannot be held. */
+  readonly async: boolean;
+  /** What the page, then the rules, set a request header to. */
   header(name: string): string;
+  /** The header's whole value, in place of what it was set to. */
   setHeader(name: string, value: string): void;
 }
 
@@ -36,4 +46,24 @@ export interface PageTools {
 
 export function bodyText(body: unknown): string {
   return typeof body === 'string' ? body : body == null ? '' : String(body);
+}
+
+/** The `Request` the page called `fetch` with, where it made one. */
+export function requestIn([input]: FetchArgs): Request | undefined {
+  return typeof input === 'object' && input !== null && 'url' in input ? input : undefined;
+}
+
+/** The `Request` whose own body is sent; the options may carry another. */
+export function requestWithBody(args: FetchArgs): Request | undefined {
+  return args[1]?.body == null ? requestIn(args) : undefined;
+}
+
+/** A body is read later, and off a copy: its first reader has it. */
+export async function textOf(request: Request | Response): Promise<string> {
+  return request.clone().text();
+}
+
+/** The browser sends no body with these, and refuses a `fetch` that has one. */
+export function takesNoBody({ method }: PageRequest): boolean {
+  return /^(get|head)$/i.test(method);
 }

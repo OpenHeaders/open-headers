@@ -64,8 +64,9 @@ export interface TestPage {
   readonly server: ReturnType<typeof vi.fn<typeof fetch>>;
   /** Bodies handed to the browser's own XHR `send`. */
   xhrSent(): unknown[];
-  /** Headers handed to the browser's own XHR `setRequestHeader`, in order. */
-  xhrHeaders(): [string, string][];
+  /** The headers the last XHR goes out with: the browser adds a value to the
+   *  one a header has, and opening the XHR clears them. */
+  xhrHeaders(): Record<string, string>;
   /** The rules that reported they acted, in order. */
   fired(): string[];
   close(): void;
@@ -80,14 +81,18 @@ export function openPage(answer: typeof fetch = async () => new Response('server
   };
   const server = vi.fn<typeof fetch>(answer);
   const xhrSent: unknown[] = [];
-  const xhrHeaders: [string, string][] = [];
+  let xhrHeaders: Record<string, string> = {};
   const fired: string[] = [];
   window.fetch = server;
   XMLHttpRequest.prototype.send = (sent?: unknown) => {
     xhrSent.push(sent);
   };
+  XMLHttpRequest.prototype.open = function (this: XMLHttpRequest, ...args: unknown[]) {
+    xhrHeaders = {};
+    Reflect.apply(pristine.open, this, args);
+  };
   XMLHttpRequest.prototype.setRequestHeader = (name: string, value: string) => {
-    xhrHeaders.push([name, value]);
+    xhrHeaders[name] = name in xhrHeaders ? `${xhrHeaders[name]}, ${value}` : value;
   };
   streamWindow.WebSocket = FakeWebSocket;
   streamWindow.EventSource = FakeEventSource;
