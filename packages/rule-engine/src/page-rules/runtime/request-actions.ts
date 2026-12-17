@@ -1,5 +1,6 @@
 /** What one rule does to a request, whichever way the page sends it. */
 
+import type { Hold } from './hold';
 import type { Reports } from './reports';
 import type { PageScripts } from './scripts';
 import type { HeldReply } from './xhr-reply';
@@ -27,6 +28,9 @@ export interface XhrRequest extends PageRequest, Pick<HeldReply, 'change' | 'moc
   header(name: string): string;
   /** The header's whole value, in place of what it was set to. */
   setHeader(name: string, value: string): void;
+  /** Goes on when `until` says so, unless the page has given the request up or
+   *  opened the XHR for another by then. */
+  hold(until: (go: () => void) => void, goOn: () => void): void;
 }
 
 /**
@@ -42,6 +46,8 @@ export interface RequestActions {
 export interface PageTools {
   readonly reports: Reports;
   readonly scripts: PageScripts;
+  /** On until the page has its first list. */
+  readonly hold: Hold;
 }
 
 export function bodyText(body: unknown): string {
@@ -51,6 +57,11 @@ export function bodyText(body: unknown): string {
 /** The `Request` the page called `fetch` with, where it made one. */
 export function requestIn([input]: FetchArgs): Request | undefined {
   return typeof input === 'object' && input !== null && 'url' in input ? input : undefined;
+}
+
+/** What the page gives the call up by; the options' own wins over the `Request`'s. */
+export function signalOf(args: FetchArgs): AbortSignal | null | undefined {
+  return args[1]?.signal ?? requestIn(args)?.signal;
 }
 
 /** The `Request` whose own body is sent; the options may carry another. */

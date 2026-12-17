@@ -130,8 +130,12 @@ describe('compileBootstrapScripts', () => {
     expect(compileBootstrapScripts([])).toEqual([]);
   });
 
-  it('returns no scripts when every rule is Fetch-realizable (network plane owns them)', () => {
-    expect(compileBootstrapScripts([realizableResponseRule()])).toEqual([]);
+  it.each([
+    ['is Fetch-realizable (network plane owns it)', () => realizableResponseRule()],
+    ['names its pages (kept on the onCommitted path)', () => wsRule({ conditions: [urlFilter, initiatorDomains] })],
+  ])('tells the page it has no rules where every rule %s: the copy on disk has them', (_which, rule) => {
+    expect(compileBootstrapScripts([rule()]).map((s) => s.key)).toEqual(['page-rules']);
+    expect(listOf([rule()])).toMatchObject({ debugged: true, rules: [] });
   });
 
   it('returns none until the page’s script has been read', () => {
@@ -142,7 +146,7 @@ describe('compileBootstrapScripts', () => {
     const rules = [delayRule({ action: { delayMs: 1234 } }), sseRule(), xhrResponseRule(), wsRule()];
     const scripts = compileBootstrapScripts(rules);
     expect(scripts.map((s) => s.key)).toEqual(['page-script', 'page-rules']);
-    expect(scripts[0]!.source).toBe(PAGE_SCRIPT);
+    expect(scripts[0]!.source.endsWith(`\n${PAGE_SCRIPT}`)).toBe(true);
     expect(listOf(rules)).toMatchObject({
       debugged: true,
       rules: [
@@ -185,10 +189,6 @@ describe('compileBootstrapScripts', () => {
       action: { injectType: 'script', source: 'code', code: 'void 0;', position: 'head' },
     };
     expect(compileBootstrapScripts([inject])).toEqual([]);
-  });
-
-  it('excludes an initiator-domain-gated wrapper (kept on the onCommitted path)', () => {
-    expect(compileBootstrapScripts([wsRule({ conditions: [urlFilter, initiatorDomains] })])).toEqual([]);
   });
 
   it('excludes a domain-type-gated wrapper: the page it runs in decides the party', () => {

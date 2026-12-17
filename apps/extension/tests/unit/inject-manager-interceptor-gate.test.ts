@@ -14,6 +14,7 @@
  */
 
 import type { DelayRule, InjectRule, RequestBodyRule, ResponseRule } from '@openheaders/core/types';
+import type { PageScriptFiles } from '@openheaders/rule-engine/inject';
 import type { PageRuleList } from '@openheaders/rule-engine/page-rules';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -22,8 +23,8 @@ vi.mock('@utils/logger', () => ({
 }));
 
 const spies = vi.hoisted(() => ({
-  installPageRules: vi.fn((_tabId: number, _list: PageRuleList, _script: string) => Promise.resolve()),
-  updatePageRules: vi.fn((_tabId: number, _list: PageRuleList, _script: string) => Promise.resolve()),
+  installPageRules: vi.fn((_tabId: number, _list: PageRuleList, _files: PageScriptFiles) => Promise.resolve()),
+  updatePageRules: vi.fn((_tabId: number, _list: PageRuleList, _files: PageScriptFiles) => Promise.resolve()),
   injectScript: vi.fn(() => Promise.resolve()),
   injectCSS: vi.fn(() => Promise.resolve()),
   injectScriptUrl: vi.fn(() => Promise.resolve()),
@@ -34,6 +35,11 @@ const spies = vi.hoisted(() => ({
 const { installPageRules, updatePageRules, injectScript, injectScriptCspExempt, canExecuteCspExempt } = spies;
 
 vi.mock('@openheaders/rule-engine/inject', () => spies);
+// What the browser keeps for the pages to come: `page-rules-keeper.test.ts`.
+vi.mock('@/background/page-rules-keeper', () => ({
+  keepPageRules: vi.fn(() => Promise.resolve(false)),
+  startedFromCopy: vi.fn(() => false),
+}));
 
 import {
   __testInjectForUrl,
@@ -42,7 +48,7 @@ import {
   setupInjectListener,
   updateScriptableRules,
 } from '@/background/inject-manager';
-import { PAGE_RULES_SCRIPT } from '@/background/page-rules-script';
+import { PAGE_RULES_FILES } from '@/background/page-rules-script';
 
 /** The uids a page was given by the `at`th call. */
 const given = (how: typeof installPageRules, at = 0): string[] => how.mock.calls[at]![1].rules.map((rule) => rule.uid);
@@ -83,7 +89,7 @@ describe('what a page is given', () => {
     await __testInjectForUrl(1, PLAYGROUND_PAGE);
 
     expect(installPageRules).toHaveBeenCalledTimes(1);
-    expect(installPageRules).toHaveBeenCalledWith(1, expect.anything(), PAGE_RULES_SCRIPT);
+    expect(installPageRules).toHaveBeenCalledWith(1, expect.anything(), PAGE_RULES_FILES);
     expect(given(installPageRules)).toEqual([rule.uid]);
   });
 

@@ -13,6 +13,7 @@ import {
   type PageRequestGate,
   type PageRequestKind,
 } from '@openheaders/core/utils';
+import type { CopiedRule, PageHosts, PageRulesCopy } from './copy';
 import {
   type HeaderMergePageRule,
   PAGE_RULES_FORMAT,
@@ -176,8 +177,9 @@ export function compileBlockGates(rules: readonly Rule[]): PageRequestGate[] {
 // ── The list ─────────────────────────────────────────────────────
 
 /** Header merges meet a request before everything else (see {@link PageRuleList.rules}). */
-function standsOutside(rule: PageRule): boolean {
-  return rule.kind === 'header-merge';
+function inListOrder<T>(entries: readonly T[], ruleOf: (entry: T) => PageRule): T[] {
+  const standsOutside = (entry: T): boolean => ruleOf(entry).kind === 'header-merge';
+  return [...entries.filter((entry) => !standsOutside(entry)), ...entries.filter(standsOutside)];
 }
 
 export interface PageRuleListOptions {
@@ -191,8 +193,29 @@ export function compilePageRuleList(rules: readonly Rule[], options: PageRuleLis
   const compiled = rules.flatMap((rule) => compilePageRule(rule, options.pageUrl) ?? []);
   return {
     format: PAGE_RULES_FORMAT,
-    rules: [...compiled.filter((rule) => !standsOutside(rule)), ...compiled.filter(standsOutside)],
+    rules: inListOrder(compiled, (rule) => rule),
     blocks: [...(options.blocks ?? [])],
     debugged: options.debugged ?? false,
   };
+}
+
+/** A rule and the pages it may act in. */
+export interface RuleOnPages extends PageHosts {
+  rule: Rule;
+}
+
+/**
+ * What a page starts from before the background has given it its own list. A rule
+ * about the request's party is judged against the page's site, so it has no place
+ * here and waits for that list.
+ */
+export function compilePageRulesCopy(
+  entries: readonly RuleOnPages[],
+  blocks: readonly PageRequestGate[] = [],
+): PageRulesCopy {
+  const copied = entries.flatMap(({ rule, ...hosts }): CopiedRule[] => {
+    const compiled = compilePageRule(rule);
+    return compiled === null ? [] : [{ ...hosts, rule: compiled }];
+  });
+  return { format: PAGE_RULES_FORMAT, rules: inListOrder(copied, ({ rule }) => rule), blocks: [...blocks] };
 }

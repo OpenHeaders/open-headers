@@ -197,11 +197,11 @@ describe('page rules stand down on a block’s request', () => {
     await expect(p).resolves.toBeInstanceOf(Response);
   });
 
-  it('delay: a non-blocked request still waits the configured delay', () => {
+  it('delay: a non-blocked request still waits the configured delay', async () => {
     setPageRules([delayRule()], blocked());
     void window.fetch(OPEN_URL);
     expect(page.server).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1000);
+    await vi.advanceTimersByTimeAsync(1000);
     expect(page.server).toHaveBeenCalledTimes(1);
   });
 

@@ -11,9 +11,27 @@ import {
   PAGE_RULES_SLOT,
   type PageRuleList,
   type PageRuleListOptions,
+  partsOf,
 } from '@openheaders/rule-engine/page-rules';
 import { startPageRules } from '@openheaders/rule-engine/page-rules/runtime';
+import { joinRequestRules } from '@openheaders/rule-engine/page-rules/runtime/requests';
+import { joinSocketRules } from '@openheaders/rule-engine/page-rules/runtime/sockets';
+import { joinStreamRules } from '@openheaders/rule-engine/page-rules/runtime/streams';
 import { vi } from 'vitest';
+import { PAGE_RULES_FILES } from '@/background/page-rules-script';
+
+/** The packed files, as what each runs in the page. */
+const FILES: Record<string, () => void> = {
+  [PAGE_RULES_FILES.list]: startPageRules,
+  [PAGE_RULES_FILES.requests]: joinRequestRules,
+  [PAGE_RULES_FILES.sockets]: joinSocketRules,
+  [PAGE_RULES_FILES.streams]: joinStreamRules,
+};
+
+/** The page's script with all its parts, as at the start of a page. */
+export function startScript(): void {
+  for (const run of Object.values(FILES)) run();
+}
 
 /** jsdom ships neither WebSocket nor EventSource. */
 export class FakeWebSocket extends EventTarget {
@@ -78,6 +96,7 @@ export function openPage(answer: typeof fetch = async () => new Response('server
     open: XMLHttpRequest.prototype.open,
     send: XMLHttpRequest.prototype.send,
     setHeader: XMLHttpRequest.prototype.setRequestHeader,
+    abort: XMLHttpRequest.prototype.abort,
   };
   const server = vi.fn<typeof fetch>(answer);
   const xhrSent: unknown[] = [];
@@ -114,7 +133,7 @@ export function openPage(answer: typeof fetch = async () => new Response('server
     func?: (...args: unknown[]) => unknown;
     args?: unknown[];
   }) => {
-    if (injection.files) startPageRules();
+    for (const file of injection.files ?? []) FILES[file]!();
     return [{ result: injection.func?.(...(injection.args ?? [])) }];
   }) as never);
 
@@ -131,6 +150,7 @@ export function openPage(answer: typeof fetch = async () => new Response('server
       XMLHttpRequest.prototype.open = pristine.open;
       XMLHttpRequest.prototype.send = pristine.send;
       XMLHttpRequest.prototype.setRequestHeader = pristine.setHeader;
+      XMLHttpRequest.prototype.abort = pristine.abort;
       Reflect.deleteProperty(window, PAGE_RULES_SLOT);
     },
   };
@@ -144,6 +164,12 @@ export function deliverList(list: PageRuleList): unknown {
 
 /** The page's script, and these rules as all it acts on — the first time and at every edit. */
 export function setPageRules(rules: readonly Rule[], options: PageRuleListOptions = {}): void {
-  startPageRules();
-  deliverList(compilePageRuleList(rules, { pageUrl: document.baseURI, ...options }));
+  const list = compilePageRuleList(rules, { pageUrl: document.baseURI, ...options });
+  if (!deliverList(list)) putScript(list);
+}
+
+/** The script with the parts a list asks for, as the background puts it there. */
+export function putScript(list: PageRuleList): void {
+  FILES[PAGE_RULES_FILES.list]!();
+  for (const part of partsOf(list.rules)) FILES[PAGE_RULES_FILES[part]]!();
 }

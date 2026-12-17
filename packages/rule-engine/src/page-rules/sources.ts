@@ -6,7 +6,7 @@
  */
 
 import { buildRuleDelivery } from './deliver';
-import type { PageRuleList } from './types';
+import { PAGE_RULES_SLOT, type PageRuleList } from './types';
 import { isScripted, scriptText } from './user-script';
 
 export interface PageRuleSource {
@@ -15,17 +15,30 @@ export interface PageRuleSource {
   source: string;
 }
 
+function deliverySource(list: PageRuleList): string {
+  const { func, args } = buildRuleDelivery(list);
+  return `(${func.toString()})(${JSON.stringify(args[0])});`;
+}
+
+/** Where the page has no list yet, the script starts from an empty one: it holds
+ *  nothing and asks for no copy. */
+function emptyListSource(list: PageRuleList): string {
+  const slot = JSON.stringify(PAGE_RULES_SLOT);
+  const waiting = JSON.stringify({ ...list, rules: [], blocks: [] });
+  return `${slot} in window || Object.defineProperty(window, ${slot}, { value: { waiting: ${waiting} }, configurable: true });`;
+}
+
 /**
- * The script comes first and never changes, so whatever is put in anew after
- * an edit still finds it. None where the list has no rule: nothing is put into
- * the page.
+ * The script, all its parts with it, never changes, so whatever is put in anew
+ * after an edit still finds it. Where the list has no rule the list alone goes
+ * in, for the script the browser itself may put there.
  */
 export function renderPageRuleSources(script: string, list: PageRuleList): PageRuleSource[] {
-  if (list.rules.length === 0) return [];
-  const { func, args } = buildRuleDelivery(list);
+  const given = { key: 'page-rules', source: deliverySource(list) };
+  if (list.rules.length === 0) return [given];
   return [
-    { key: 'page-script', source: script },
-    { key: 'page-rules', source: `(${func.toString()})(${JSON.stringify(args[0])});` },
+    { key: 'page-script', source: `${emptyListSource(list)}\n${script}` },
+    given,
     ...list.rules.filter(isScripted).map((rule) => ({ key: `script:${rule.uid}`, source: scriptText(rule) })),
   ];
 }

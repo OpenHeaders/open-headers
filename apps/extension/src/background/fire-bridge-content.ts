@@ -11,6 +11,9 @@
  * tabs is one message listener + one cheap Map lookup per fire. It runs on
  * every page: what it imports is paid there (see `tellWorker`).
  *
+ * The other way it hands the same script the rules it starts from
+ * (`./page-rules-relay`).
+ *
  * Why postMessage and not CustomEvent: Chrome MV3 content scripts run in
  * isolated JS realms. `CustomEvent.detail` is an opaque cross-realm JS
  * object — even when the event bubbles through the shared DOM, the detail
@@ -22,6 +25,7 @@
 
 import type { InspectorRequestSnapshot, InspectorResponseSnapshot } from '@openheaders/core/request-lifecycle';
 import { tellWorker } from '@utils/bridge/tell-worker';
+import { answerPageRules } from './page-rules-relay';
 
 interface OhFirePayload {
   __ohFire: true;
@@ -62,6 +66,8 @@ interface OhMessageCapturePayload {
   original?: string;
   delivered?: string;
 }
+
+answerPageRules();
 
 (() => {
   window.addEventListener('message', (ev: MessageEvent) => {

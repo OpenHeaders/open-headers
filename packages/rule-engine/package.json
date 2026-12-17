@@ -36,9 +36,25 @@
       "import": "./src/page-rules/index.ts",
       "default": "./dist/page-rules/index.js"
     },
+    "./page-rules/copy": {
+      "import": "./src/page-rules/copy.ts",
+      "default": "./dist/page-rules/copy.js"
+    },
     "./page-rules/runtime": {
       "import": "./src/page-rules/runtime/index.ts",
       "default": "./dist/page-rules/runtime/index.js"
+    },
+    "./page-rules/runtime/requests": {
+      "import": "./src/page-rules/runtime/requests.ts",
+      "default": "./dist/page-rules/runtime/requests.js"
+    },
+    "./page-rules/runtime/sockets": {
+      "import": "./src/page-rules/runtime/sockets.ts",
+      "default": "./dist/page-rules/runtime/sockets.js"
+    },
+    "./page-rules/runtime/streams": {
+      "import": "./src/page-rules/runtime/streams.ts",
+      "default": "./dist/page-rules/runtime/streams.js"
     },
     "./rule-validator": {
       "import": "./src/rule-validator.ts",

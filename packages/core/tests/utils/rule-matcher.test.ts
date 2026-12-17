@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { HeaderRule, RuleCondition } from '../../src/types/rule';
+import { doesHostMatchDomains } from '../../src/utils/host-match';
 import {
   compilePageReplyGate,
   compilePageRequestGate,
   compilePatternToRegexSource,
   doesDomainTypeMatchRule,
-  doesHostMatchDomains,
   doesInitiatorMatchRule,
   doesMethodMatchRule,
   doesResourceTypeMatchRule,

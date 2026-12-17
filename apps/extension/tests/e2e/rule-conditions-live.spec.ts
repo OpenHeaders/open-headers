@@ -18,6 +18,9 @@
  * And a rule edit changes the rules of an open page and nothing else in it:
  * the page's own hold on `fetch` stays the page's.
  *
+ * All of it from the page's first line of code on: what it asks for at once
+ * meets its rules too, each rule once.
+ *
  * The spec serves its own hosts (mapped to a local port): the conditions are
  * about host names, which the playground has one of.
  */
@@ -232,7 +235,58 @@ const WAYS_RULES = [
   enabled: true,
   conditions: [{ type: 'url-filter', values: [`/ways/${rule.name}`] }],
 }));
-const RULES = [...ADDRESS_RULES, ...CONDITION_RULES, ...WAYS_RULES];
+
+/** What a page asks for in its first script. A body that went through its rule twice says so. */
+const FIRST_RULES = [
+  {
+    name: 'first body',
+    type: 'request-body',
+    conditions: [{ type: 'url-filter', values: ['/first/body'] }],
+    action: {
+      bodyType: 'dynamic',
+      resourceType: 'rest',
+      requestBody: 'function modifyRequestBody(args) { return args.body + ">ran"; }',
+    },
+  },
+  {
+    name: 'first body, xhr alone',
+    type: 'request-body',
+    conditions: [
+      { type: 'url-filter', values: ['/first/page-body'] },
+      { type: 'resource-types', values: ['xhr'] },
+    ],
+    action: { ...ACTIONS['request-body'], requestBody: 'plain>ran' },
+  },
+  {
+    name: 'first socket',
+    type: 'ws',
+    conditions: [{ type: 'url-filter', values: ['/first/socket'] }],
+    action: ACTIONS.ws,
+  },
+  {
+    name: 'first stream',
+    type: 'sse',
+    conditions: [{ type: 'url-filter', values: ['/first/stream'] }],
+    action: ACTIONS.sse,
+  },
+].map((rule) => ({ ...rule, enabled: true }));
+
+const FIRST_PAGE = `<!doctype html><html><head><script>
+window.first = {};
+for (const path of ['body', 'page-body']) {
+  fetch('/first/' + path, { method: 'POST', body: 'plain' }).then((r) => r.text()).then((t) => { first[path] = t; });
+  const x = new XMLHttpRequest();
+  x.open('POST', '/first/' + path);
+  x.onload = () => { first[path + ', XHR'] = x.responseText; };
+  x.send('plain');
+}
+const socket = new WebSocket('ws://' + location.host + '/first/socket');
+socket.onmessage = (event) => { first.socket = event.data; socket.close(); };
+const stream = new EventSource('/first/stream');
+stream.onmessage = (event) => { first.stream = event.data; stream.close(); };
+</script></head><body></body></html>`;
+
+const RULES = [...ADDRESS_RULES, ...CONDITION_RULES, ...WAYS_RULES, ...FIRST_RULES];
 
 interface ImportResult {
   ok: boolean;
@@ -269,6 +323,14 @@ function startServer(): Server {
     });
     req.on('end', () => {
       if (req.url?.startsWith('/page')) res.setHeader('Content-Type', 'text/html');
+      if (req.url?.startsWith('/page-first')) {
+        res.end(FIRST_PAGE);
+        return;
+      }
+      if (req.url?.startsWith('/first/')) {
+        res.end(body);
+        return;
+      }
       if (req.url?.startsWith('/ways')) {
         res.setHeader('Content-Type', 'application/json');
         res.end(JSON.stringify({ body, sent: req.headers['x-sent'], kept: req.headers['x-kept'] }));
@@ -373,8 +435,8 @@ test.afterAll(async () => {
 
 /** A page of its own; in Debug mode the tab is taken while its scripts are still
  *  going in, as a user's click does. */
-async function openPage(debugMode: boolean, name: string): Promise<{ page: Page; url: string }> {
-  const url = `http://page.${DOMAIN}/page?${name}&debug=${debugMode}`;
+async function openPage(debugMode: boolean, name: string, path = '/page'): Promise<{ page: Page; url: string }> {
+  const url = `http://page.${DOMAIN}${path}?${name}&debug=${debugMode}`;
   const page = await context.newPage();
   await page.goto(url);
   if (!debugMode) return { page, url };
@@ -479,6 +541,24 @@ for (const debugMode of [false, true]) {
       'merged, Request': merged,
       'body, Request': { body: 'ran', sent: 'page', kept: 'kept' },
     });
+    await page.close();
+  });
+
+  test(`what a page asks for in its first script meets its rules once, ${mode}`, async () => {
+    const { page } = await openPage(debugMode, 'first', '/page-first');
+    for (let load = 0; load < 5; load++) {
+      await page.reload();
+      await expect
+        .poll(() => page.evaluate(() => (window as unknown as { first: object }).first), { timeout: 10_000 })
+        .toEqual({
+          body: 'plain>ran',
+          'body, XHR': 'plain>ran',
+          'page-body': 'plain>ran',
+          'page-body, XHR': 'plain>ran',
+          socket: 'ran',
+          stream: 'ran',
+        });
+    }
     await page.close();
   });
 

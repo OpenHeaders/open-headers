@@ -496,7 +496,7 @@ async function rebuildAll(rawRules: Rule[], retryFailedSecrets: boolean): Promis
   // pages' lists too — a request a live block owns is never delayed /
   // rewritten / mocked first.
   const liveBlockRules = rules.filter((r) => r.type === 'block' && liveUids.has(r.uid));
-  for (const uid of updateScriptableRules(scriptables, liveBlockRules)) liveUids.add(uid);
+  for (const uid of updateScriptableRules(scriptables, liveBlockRules, sessionOnlyUids)) liveUids.add(uid);
 
   // ── Layer 2: session rules ──
   // Delay redirect rules — emitted by compileRuleSet as `session` rules,

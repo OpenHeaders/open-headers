@@ -79,14 +79,14 @@ Injected at `document_start` on every page, via `matches: ["<all_urls>"]`, in th
 
 | Script | What it does |
 |---|---|
-| `fire-bridge` | Listens for what the `page-rules` script below posts when a rule of the user's acted, and forwards it to the service worker as typed messages. Does NOT access page DOM, does NOT touch page `window` globals, does NOT read page content. It is a typed message bus between the two JavaScript worlds on the same tab, about 1 KB. |
+| `fire-bridge` | Listens for what the `page-rules` script below posts when a rule of the user's acted, and forwards it to the service worker as typed messages. The other way, when that script asks, it hands over the copy of the user's own rules kept in `chrome.storage.local`; on a page without the script nothing is read. Does NOT access page DOM, does NOT touch page `window` globals, does NOT read page content. It is a typed message bus between the two JavaScript worlds on the same tab, about 2 KB. |
 | `perf-observer` | Subscribes to `PerformanceObserver` entries for resource timings so we can detect cached / bfcache-served responses (which don't trigger webRequest). Resource URLs + timing numbers only; no bodies, no headers, no page content. |
 
 ### On-demand (injected by `chrome.scripting`, not manifest-declared)
 
 | Script | When it runs |
 |---|---|
-| `page-rules` | Only where an enabled rule of the user's may act inside the page: delay, request body, response, header merge, WebSocket, server-sent events. One bundled script in the page's **MAIN** world, about 13 KB, given those rules as data; it stands in front of `fetch`, XHR, `WebSocket` or `EventSource` — only those a rule is about — and changes only the requests the rules take. Nothing is put into a page no rule may act in. |
+| `page-rules` | Only while an enabled rule of the user's acts inside pages: delay, request body, response, header merge, WebSocket, server-sent events. While one stands it is registered with the browser (`registerContentScripts`) and runs in the page's **MAIN** world before the page's own code, in the pages the rules name or, where a rule names none, in all; a tab already open is given it by `executeScript`. It is 2.5 KB and one part for each thing the rules are about — requests 13 KB, sockets 3 KB, event streams 2 KB — and is given the rules as data. It stands in front of `fetch`, XHR, `WebSocket` or `EventSource`, only those a rule is about, and changes only the requests the rules take. With no such rule, or rules paused, it is unregistered and nothing is put into any page. |
 | User inject-rule code | Only when the user created an inject-rule and a matching URL loads. Runs in whichever world (ISOLATED or MAIN) the user's rule specifies. |
 
 ---

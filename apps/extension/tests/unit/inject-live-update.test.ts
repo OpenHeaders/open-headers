@@ -7,9 +7,18 @@
 
 import type { DelayRule, ResponseRule, Rule, WsRule } from '@openheaders/core/types';
 import { compilePageRuleList, PAGE_RULES_SLOT } from '@openheaders/rule-engine/page-rules';
-import { startPageRules } from '@openheaders/rule-engine/page-rules/runtime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { deliverList, FakeWebSocket, openPage, setPageRules, streamWindow, type TestPage } from '../helpers/page-rules';
+import {
+  deliverList,
+  FakeEventSource,
+  FakeWebSocket,
+  openPage,
+  putScript,
+  setPageRules,
+  startScript,
+  streamWindow,
+  type TestPage,
+} from '../helpers/page-rules';
 
 const base = { schemaVersion: 5 as const, path: 'rules/r', name: 'R', enabled: true };
 const URL_ = new URL('/echo/mocked', document.baseURI).href;
@@ -149,7 +158,7 @@ describe('the script in the page', () => {
 
   it('takes a list that came before it', async () => {
     expect(deliverList(list(mockRule('early')))).toBe(false);
-    startPageRules();
+    putScript(list(mockRule('early')));
     expect(await textOf(window.fetch(URL_))).toBe('early');
     expect(deliverList(list(mockRule('late')))).toBe(true);
     expect(await textOf(window.fetch(URL_))).toBe('late');
@@ -158,7 +167,7 @@ describe('the script in the page', () => {
   it('goes in once, however often it is put there', async () => {
     setPageRules([mockRule('once')]);
     const { fetch } = window;
-    startPageRules();
+    startScript();
     expect(window.fetch).toBe(fetch);
     await window.fetch(URL_);
     expect(page.fired()).toEqual(['mck00088']);
@@ -173,6 +182,7 @@ describe('the script in the page', () => {
     expect(window.fetch).toBe(page.server);
     expect(XMLHttpRequest.prototype.open).toBe(open);
     expect(streamWindow.WebSocket).not.toBe(FakeWebSocket);
+    expect(streamWindow.EventSource).toBe(FakeEventSource);
 
     setPageRules([delayRule]);
     expect(window.fetch).not.toBe(page.server);

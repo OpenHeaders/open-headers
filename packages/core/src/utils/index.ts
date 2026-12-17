@@ -83,6 +83,7 @@ export {
   PLATFORM_KINDS,
   readHostProbe,
 } from './host-detect';
+export { doesHostMatchDomains } from './host-match';
 export type { BuildEmptyLiveVariableArgs, LiveVariableSeed, LiveWorkflowSeed } from './live-defaults';
 export { buildEmptyLiveVariable, buildEmptyLiveWorkflow } from './live-defaults';
 export type { LogLevel } from './logger';
@@ -151,7 +152,6 @@ export {
   compilePageRequestGate,
   compilePatternToRegexSource,
   doesDomainTypeMatchRule,
-  doesHostMatchDomains,
   doesInitiatorMatchRule,
   doesMethodMatchRule,
   doesResourceTypeMatchRule,

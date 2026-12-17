@@ -108,10 +108,11 @@ describe('deriveTabControlState', () => {
     expect(state).not.toBe(EMPTY_TAB_CONTROL_STATE);
   });
 
-  it('carries fetch patterns with NO bootstrap scripts for a realizable-only tab', () => {
+  it('carries fetch patterns and, for the page, no rule at all for a realizable-only tab', () => {
     const state = deriveTabControlState([responseRule()], { pageScript });
     expect(state.fetchPatterns).toEqual([{ urlPattern: '*://api.openheaders.io/*' }]);
-    expect(state.bootstrapScripts).toEqual([]);
+    expect(state.bootstrapScripts.map((s) => s.key)).toEqual(['page-rules']);
+    expect(state.bootstrapScripts[0]!.source).toContain('"rules":[]');
   });
 
   it('carries BOTH planes for a tab with a realizable rule and a residual wrapper', () => {

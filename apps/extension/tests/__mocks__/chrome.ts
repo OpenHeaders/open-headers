@@ -225,6 +225,10 @@ export const chrome = {
   windows: windowsMock,
   scripting: {
     executeScript: vi.fn(() => Promise.resolve([])),
+    getRegisteredContentScripts: vi.fn(async (): Promise<chrome.scripting.RegisteredContentScript[]> => []),
+    registerContentScripts: vi.fn(async (_scripts: chrome.scripting.RegisteredContentScript[]) => {}),
+    updateContentScripts: vi.fn(async (_scripts: chrome.scripting.RegisteredContentScript[]) => {}),
+    unregisterContentScripts: vi.fn(async (_filter?: chrome.scripting.ContentScriptFilter) => {}),
   },
   browsingData: {
     remove: vi.fn(() => Promise.resolve()),

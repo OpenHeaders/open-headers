@@ -34,6 +34,12 @@ vi.mock('@openheaders/rule-engine/inject', () => ({
   injectCSSUrl: vi.fn(() => Promise.resolve()),
 }));
 
+// What the browser keeps for the pages to come: `page-rules-keeper.test.ts`.
+vi.mock('@/background/page-rules-keeper', () => ({
+  keepPageRules: vi.fn(() => Promise.resolve(false)),
+  startedFromCopy: vi.fn(() => true),
+}));
+
 import { compileBootstrapScripts } from '@/background/correlator-host/cdp-bootstrap-scripts';
 import {
   __testInjectForUrl,

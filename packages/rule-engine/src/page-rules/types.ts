@@ -14,7 +14,7 @@ export const PAGE_RULES_SLOT = '__ohRules';
  * leaves its old script in the pages open by then: that one is told to stand
  * down and the new one goes in beside it.
  */
-export const PAGE_RULES_FORMAT = 1;
+export const PAGE_RULES_FORMAT = 2;
 
 /**
  * Name of the page-invisible fire channel. On a tab in the debugger the
@@ -112,10 +112,28 @@ export interface PageRuleList {
   debugged: boolean;
 }
 
+/**
+ * The parts of the page's script, each a file of its own beside the one that
+ * keeps the list: a page is given those its rules ask for, so a rule on
+ * requests puts nothing in front of the page's sockets.
+ */
+export const PAGE_PARTS = ['requests', 'sockets', 'streams'] as const;
+export type PagePart = (typeof PAGE_PARTS)[number];
+
+function partOf({ kind }: PageRule): PagePart {
+  if (kind === 'ws') return 'sockets';
+  return kind === 'sse' ? 'streams' : 'requests';
+}
+
+export function partsOf(rules: readonly PageRule[]): PagePart[] {
+  return PAGE_PARTS.filter((part) => rules.some((rule) => partOf(rule) === part));
+}
+
 /** The script's own face in the page, at {@link PAGE_RULES_SLOT}. */
 export interface PageRulesHandle {
   readonly format: number;
   setRules(list: PageRuleList): void;
+  has(part: PagePart): boolean;
   /** Take what makes a scripted rule's function, under the rule's
    *  {@link ./user-script.scriptKey}. It is run when a request first needs it. */
   learn(key: string, make: () => PageScriptFunction): void;

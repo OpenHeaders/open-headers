@@ -1,22 +1,24 @@
 import type { DelayPageRule } from '../types';
-import type { PageTools, RequestActions } from './request-actions';
+import { heldWhileWanted } from './hold';
+import { type PageTools, type RequestActions, signalOf } from './request-actions';
 
 /** Holds the request, then lets it go on its way. */
 export function delayActions(rule: DelayPageRule, { reports }: PageTools): RequestActions {
+  const wait = (go: () => void): void => {
+    setTimeout(go, rule.delayMs);
+  };
   return {
     fetch({ url }, args, next) {
       reports.fire(rule.uid, url, 'delay');
-      return new Promise((resolve) => {
-        setTimeout(() => resolve(next(args)), rule.delayMs);
-      });
+      return heldWhileWanted(signalOf(args), wait).then(() => next(args));
     },
-    send({ url, async }, body, next) {
-      if (!async) {
+    send(request, body, next) {
+      if (!request.async) {
         next(body);
         return;
       }
-      reports.fire(rule.uid, url, 'delay');
-      setTimeout(() => next(body), rule.delayMs);
+      reports.fire(rule.uid, request.url, 'delay');
+      request.hold(wait, () => next(body));
     },
   };
 }

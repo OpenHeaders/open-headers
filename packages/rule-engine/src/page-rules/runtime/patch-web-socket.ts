@@ -2,15 +2,20 @@
  * The page's `WebSocket`, looking up the standing rules when one is opened. A
  * socket keeps the rules it was opened under.
  *
- * What the server sends is met by a listener added before the page has the
- * socket, so its `stopImmediatePropagation()` runs ahead of every listener of
- * the page's. Each action also reports the side of it the network never saw.
+ * What the server sends is met by a listener ahead of every listener of the
+ * page's ({@link ./stand-ahead}). Each action also reports the side of it the
+ * network never saw.
+ *
+ * While the rules are awaited the page is not told that its socket is open, so
+ * it has nothing to send yet: what it sends on being told meets the rules.
  */
 
-import type { PageRuleList, WsPageRule } from '../types';
+import type { WsPageRule } from '../types';
 import { absoluteUrl, compileGate, type RequestTest } from './gates';
 import { compileMessageTest, deliver, isMadeHere, textOnly, watchConstructor } from './messages';
+import { once, type RulePart } from './part';
 import type { PageTools } from './request-actions';
+import { type ListenAhead, standAhead } from './stand-ahead';
 
 /** A relative endpoint resolves to the page's http(s) scheme; the wire, and a
  *  rule's conditions, are ws(s). */
@@ -18,7 +23,9 @@ function socketUrl(url: string): string {
   return absoluteUrl(url).replace(/^http/, 'ws');
 }
 
-function attach(rule: WsPageRule, ws: WebSocket, url: string, { reports }: PageTools): void {
+const SAID = ['open', 'message', 'error', 'close'];
+
+function attach(rule: WsPageRule, ws: WebSocket, url: string, listen: ListenAhead, { reports }: PageTools): void {
   const { uid, operation, direction, payload } = rule;
   const actsOn = compileMessageTest(rule.filter);
   const fire = (): void => reports.fire(uid, url, 'ws');
@@ -39,9 +46,9 @@ function attach(rule: WsPageRule, ws: WebSocket, url: string, { reports }: PageT
         }
       }, 0);
     };
-    if (rule.injectTrigger === 'open') ws.addEventListener('open', injectSoon);
+    if (rule.injectTrigger === 'open') listen('open', injectSoon);
     else {
-      ws.addEventListener('message', (event) => {
+      listen('message', (event) => {
         if (!isMadeHere(event) && actsOn(event.data)) injectSoon();
       });
     }
@@ -66,7 +73,7 @@ function attach(rule: WsPageRule, ws: WebSocket, url: string, { reports }: PageT
     return;
   }
 
-  ws.addEventListener('message', (event) => {
+  listen('message', (event) => {
     if (isMadeHere(event) || !actsOn(event.data)) return;
     fire();
     event.stopImmediatePropagation();
@@ -79,13 +86,7 @@ function attach(rule: WsPageRule, ws: WebSocket, url: string, { reports }: PageT
   });
 }
 
-export interface StreamRules {
-  replace(list: PageRuleList): void;
-  any(): boolean;
-  patch(): void;
-}
-
-export function createSocketRules(tools: PageTools): StreamRules {
+export function createSocketRules(tools: PageTools): RulePart {
   let standing: readonly { rule: WsPageRule; takes: RequestTest }[] = [];
   return {
     replace(list) {
@@ -94,12 +95,14 @@ export function createSocketRules(tools: PageTools): StreamRules {
         .map((rule) => ({ rule, takes: compileGate(rule.gate) }));
     },
     any: () => standing.length > 0,
-    patch() {
+    patch: once(() => {
       window.WebSocket = watchConstructor(window.WebSocket, (ws, url) => {
-        if (standing.length === 0) return;
+        if (standing.length === 0 && !tools.hold.isOn()) return;
         const absolute = socketUrl(url);
-        for (const { rule, takes } of standing) if (takes(absolute, 'GET')) attach(rule, ws, url, tools);
+        standAhead(ws, SAID, tools.hold, (listen) => {
+          for (const { rule, takes } of standing) if (takes(absolute, 'GET')) attach(rule, ws, url, listen, tools);
+        });
       });
-    },
+    }),
   };
 }

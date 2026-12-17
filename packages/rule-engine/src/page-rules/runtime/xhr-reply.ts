@@ -21,6 +21,8 @@ export interface HeldReply {
   change(change: ReplyChange): void;
   /** The request is not sent: this is its reply, as the rules above then change it. */
   mock(reply: XhrReply): void;
+  /** The page gave the request up before it was sent: the browser, which knows of none, tells nothing. */
+  giveUp(): void;
   /** Opens the XHR for another request, its own again. */
   release(reopen: () => void): void;
 }
@@ -205,6 +207,10 @@ export function holdReply(xhr: XMLHttpRequest, url: string, async: boolean): Hel
       mockState = own('readyState');
       if (!async) play(ANSWER_AT_ONCE);
       else if (play(['loadstart'])) timer = setTimeout(play, MOCK_ANSWER_MS, ANSWER);
+    },
+    giveUp() {
+      mockState = OPENED;
+      if (play(['loadstart', ...GIVEN_UP])) mockState = 0;
     },
     release(reopen) {
       clearTimeout(timer);

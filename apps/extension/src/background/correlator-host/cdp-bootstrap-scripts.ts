@@ -18,13 +18,19 @@
 import type { Rule } from '@openheaders/core/types';
 import { isBootstrapEligible } from '@openheaders/core/utils';
 import type { CdpBootstrapScript } from '@openheaders/oracle/correlator-cdp';
-import { compileBlockGates, compilePageRuleList, renderPageRuleSources } from '@openheaders/rule-engine/page-rules';
+import {
+  compileBlockGates,
+  compilePageRule,
+  compilePageRuleList,
+  renderPageRuleSources,
+} from '@openheaders/rule-engine/page-rules';
 
 /**
  * `rules` is the tab's full effective set, block rules included; `pageScript`
  * the text of the page's script, empty until it has been read. `[]` when no
- * rule acts in a page, so a tab with only network-realized rules carries no
- * bootstrap.
+ * rule acts in a page. Where the network layer has all that do, a page is told
+ * it has no rules: else it would start from the copy on disk, and they would
+ * act twice.
  */
 export function compileBootstrapScripts(rules: readonly Rule[], pageScript: string): CdpBootstrapScript[] {
   if (pageScript === '') return [];
@@ -32,5 +38,6 @@ export function compileBootstrapScripts(rules: readonly Rule[], pageScript: stri
     blocks: compileBlockGates(rules),
     debugged: true,
   });
-  return renderPageRuleSources(pageScript, list);
+  const startsFromCopy = rules.some((rule) => compilePageRule(rule) !== null);
+  return list.rules.length > 0 || startsFromCopy ? renderPageRuleSources(pageScript, list) : [];
 }

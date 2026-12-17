@@ -7,10 +7,12 @@
  *     act inside a page, on what the page itself sends and receives
  *     (`@openheaders/rule-engine/page-rules`)
  *
- * The second kind is ONE script per page and one list of rules as data. The
- * background keeps the rules; a page that opens is given the script and its
- * list, and a rule edit gives the open pages another list. A page no rule may
- * act in is given nothing.
+ * The second kind is ONE script per page and one list of rules as data. While
+ * such a rule stands the browser itself puts the script into a page before the
+ * page's own code, and it starts from a copy of the rules on disk
+ * (`page-rules-keeper`). A page that opens is given here what the copy does not
+ * have — or script and list, where the browser could not — and a rule edit
+ * gives the open pages another list. A page no rule may act in is given nothing.
  *
  * Debug mode: on a tab in the debugger the network layer has the rules it can
  * realize there, and the page's list leaves them out, so a rule acts once. A
@@ -23,7 +25,6 @@ declare const browser: typeof chrome | undefined;
 
 import type { InjectRule, Rule } from '@openheaders/core/types';
 import {
-  doesHostMatchDomains,
   doesUrlMatchRule,
   isCdpEvaluable,
   isFetchRealizableNow,
@@ -41,13 +42,17 @@ import {
   updatePageRules,
 } from '@openheaders/rule-engine/inject';
 import {
+  actsOnHost,
   compileBlockGates,
   compilePageRuleList,
+  compilePageRulesCopy,
   extractHeaderMerges,
   type PageRuleList,
+  type RuleOnPages,
 } from '@openheaders/rule-engine/page-rules';
 import { logger } from '@utils/logger';
-import { PAGE_RULES_SCRIPT } from './page-rules-script';
+import { keepPageRules, startedFromCopy } from './page-rules-keeper';
+import { PAGE_RULES_FILES } from './page-rules-script';
 
 const browserAPI = typeof browser !== 'undefined' ? browser : chrome;
 
@@ -58,10 +63,10 @@ const browserAPI = typeof browser !== 'undefined' ? browser : chrome;
  * fetch/XHR/WebSocket/EventSource issued by a page, the initiator IS the page
  * origin.
  */
-interface PageRuleEntry {
-  rule: Rule;
-  initiatorDomains: string[];
-  excludedInitiatorDomains: string[];
+interface PageRuleEntry extends RuleOnPages {
+  /** Its values may not be written to disk, or only the page it is for can judge
+   *  it: a page has it from the worker alone. */
+  waitsForWorker: boolean;
 }
 
 let activeInjectRules: InjectRule[] = [];
@@ -69,12 +74,14 @@ let activePageRules: PageRuleEntry[] = [];
 // Gates of the live block rules: a page's rules stand down on requests a block
 // rule owns, as the browser's own priority ladder has it.
 let activeBlocks: PageRequestGate[] = [];
+/** A block rule carries a secret manager's value: no copy on disk has its gate. */
+let isABlockSecret = false;
 
 // Signature of the rules that act inside pages (NOT inject, which is
 // navigation-only). When it changes after the first load, the open tabs are
 // given the new list, so rule edits and deletes apply without a page reload.
-// `null` until the first `updateScriptableRules` so boot doesn't trigger a
-// mass push — pages that open from then on are given the current list anyway.
+// `null` until the first `updateScriptableRules`: then what the pages started
+// from decides (see `refreshPagesFromBefore`).
 let lastPageRulesSignature: string | null = null;
 
 /**
@@ -99,18 +106,19 @@ export function setCdpControlQuery(query: (tabId: number) => boolean): void {
 }
 
 /** Pair a rule with the pages it may act in (see PageRuleEntry). */
-function pageRuleEntry(rule: Rule): PageRuleEntry {
-  const initiatorDomains: string[] = [];
-  const excludedInitiatorDomains: string[] = [];
-  for (const cond of rule.conditions) {
-    if (cond.type !== 'initiator-domains' && cond.type !== 'exclude-initiator-domains') continue;
-    const target = cond.type === 'initiator-domains' ? initiatorDomains : excludedInitiatorDomains;
-    for (const v of cond.values) {
-      const trimmed = v.trim();
-      if (trimmed) target.push(trimmed);
-    }
-  }
-  return { rule, initiatorDomains, excludedInitiatorDomains };
+function pageRuleEntry(rule: Rule, isSecret: boolean): PageRuleEntry {
+  const hostsOf = (type: 'initiator-domains' | 'exclude-initiator-domains'): string[] | undefined => {
+    const hosts = rule.conditions.flatMap((c) =>
+      c.type === type ? c.values.map((v) => v.trim()).filter(Boolean) : [],
+    );
+    return hosts.length > 0 ? hosts : undefined;
+  };
+  return {
+    rule,
+    initiators: hostsOf('initiator-domains'),
+    excludedInitiators: hostsOf('exclude-initiator-domains'),
+    waitsForWorker: isSecret || rule.conditions.some((c) => c.type === 'domain-type' && c.values.length > 0),
+  };
 }
 
 /** A rule that asks something of the reply but acts before there is one can
@@ -129,22 +137,28 @@ function asksReplyTooLate(rule: Rule): boolean {
  *
  * `blockRules` carries the LIVE block rules alongside — compiled into the
  * gates a page consults so a request a block owns is never delayed / rewritten
- * / mocked first.
+ * / mocked first. `secretUids` names the rules that carry a secret manager's
+ * value: those are never written to disk.
  *
  * Returns the uids that act somewhere in a page — a header rule without merge
  * operations does not. dnr-manager folds the set into its effective-fire-uid
  * snapshot.
  */
-export function updateScriptableRules(rules: Rule[], blockRules: readonly Rule[] = []): ReadonlySet<string> {
+export function updateScriptableRules(
+  rules: Rule[],
+  blockRules: readonly Rule[] = [],
+  secretUids: ReadonlySet<string> = new Set(),
+): ReadonlySet<string> {
   const injectRules: InjectRule[] = [];
   const pageRules: PageRuleEntry[] = [];
   for (const rule of rules) {
     if (rule.type === 'inject') injectRules.push(rule);
-    else if (actsInPage(rule)) pageRules.push(pageRuleEntry(rule));
+    else if (actsInPage(rule)) pageRules.push(pageRuleEntry(rule, secretUids.has(rule.uid)));
   }
   activeInjectRules = injectRules;
   activePageRules = pageRules;
   activeBlocks = compileBlockGates(blockRules);
+  isABlockSecret = blockRules.some((rule) => secretUids.has(rule.uid));
   const names = [...injectRules, ...pageRules.map((e) => e.rule)].map((r) => `${r.type}:${r.name}`);
   if (names.length > 0) {
     logger.info('InjectManager', `Updated scriptable rules: ${names.length} active (${names.join(', ')})`);
@@ -152,13 +166,35 @@ export function updateScriptableRules(rules: Rule[], blockRules: readonly Rule[]
     logger.debug('InjectManager', 'Updated scriptable rules: 0 active');
   }
 
-  // Skip the first call (boot): pages are given the current list as they load,
-  // so there's nothing stale to refresh.
   const signature = pageRulesSignature(activePageRules, activeBlocks);
-  if (lastPageRulesSignature !== null && signature !== lastPageRulesSignature) void pushPageRules();
-  lastPageRulesSignature = signature;
+  if (signature !== lastPageRulesSignature) {
+    const isFirst = lastPageRulesSignature === null;
+    lastPageRulesSignature = signature;
+    const onDisk = compilePageRulesCopy(
+      pageRules.filter((entry) => !entry.waitsForWorker).map(({ waitsForWorker: _, ...entry }) => entry),
+      compileBlockGates(blockRules.filter((rule) => !secretUids.has(rule.uid))),
+    );
+    const kept = keepPageRules(onDisk);
+    if (!isFirst) void pushPageRules();
+    else void refreshPagesFromBefore(kept);
+  }
 
   return new Set([...injectRules, ...pageRules.map((e) => e.rule)].map((rule) => rule.uid));
+}
+
+/**
+ * The worker's first rules of its life. The pages open by then started from the
+ * copy, also those the browser opened with; they are given a list only where the
+ * copy was another, or could not have all of it.
+ */
+async function refreshPagesFromBefore(kept: Promise<boolean>): Promise<void> {
+  const haveThem = await kept;
+  if (!haveThem || activePageRules.some(lacksInCopy)) await pushPageRules();
+}
+
+/** Whether a page that started from the copy is still without something of the rule's. */
+function lacksInCopy(entry: PageRuleEntry): boolean {
+  return entry.waitsForWorker || isABlockSecret;
 }
 
 function actsInPage(rule: Rule): boolean {
@@ -183,13 +219,16 @@ function actsInPage(rule: Rule): boolean {
  */
 function pageRulesSignature(entries: readonly PageRuleEntry[], blocks: readonly PageRequestGate[]): string {
   return JSON.stringify({
-    w: entries.map(({ rule }) => ({
+    w: entries.map(({ rule, waitsForWorker }) => ({
       u: rule.uid,
+      // The same value may have moved into a secret manager: off the disk with it.
+      d: waitsForWorker,
       c: rule.conditions,
       // A header rule's other operations are pure DNR.
       a: rule.type === 'header' ? extractHeaderMerges(rule) : rule.action,
     })),
     t: blocks,
+    s: isABlockSecret,
   });
 }
 
@@ -212,7 +251,10 @@ export function setupInjectListener(): void {
       const mayHaveList = details.transitionQualifiers?.includes('forward_back') ?? false;
       if (activeInjectRules.length === 0 && activePageRules.length === 0 && !mayHaveList) return;
 
-      void injectForUrl(details.tabId, details.url, mayHaveList);
+      void injectForUrl(details.tabId, details.url, {
+        mayHaveList,
+        hasCopy: !mayHaveList && startedFromCopy(details.timeStamp),
+      });
     },
   );
 
@@ -230,19 +272,13 @@ export function setupInjectListener(): void {
  * gating on the page host mirrors Chrome's initiatorDomains semantics exactly.
  */
 function mayActInPage(entry: PageRuleEntry, pageUrl: string): boolean {
-  let host: string | null;
+  let host = '';
   try {
     host = new URL(pageUrl).hostname;
   } catch {
-    host = null;
+    // No page of the web: no named one either.
   }
-  if (entry.excludedInitiatorDomains.length > 0 && host !== null) {
-    if (doesHostMatchDomains(host, entry.excludedInitiatorDomains)) return false;
-  }
-  if (entry.initiatorDomains.length > 0) {
-    return host !== null && doesHostMatchDomains(host, entry.initiatorDomains);
-  }
-  return true;
+  return actsOnHost(entry, host);
 }
 
 /**
@@ -277,14 +313,28 @@ function logInjectFailure(what: string, tabId: number, error: unknown): void {
   }
 }
 
-/** A page that has just been opened; `mayHaveList` where it can come with the
- *  script and a list already. */
-async function injectForUrl(tabId: number, url: string, mayHaveList = false): Promise<void> {
+interface OpenedPage {
+  /** It can come with the script and a list already. */
+  mayHaveList?: boolean;
+  /** It started from the rules that stand now, as far as the copy has them. */
+  hasCopy?: boolean;
+}
+
+/** A page that has just been opened. */
+async function injectForUrl(
+  tabId: number,
+  url: string,
+  { mayHaveList = false, hasCopy = false }: OpenedPage = {},
+): Promise<void> {
   const list = listForPage(tabId, url);
+  const isWaiting = activePageRules.some((entry) => lacksInCopy(entry) && mayActInPage(entry, url));
   let givingRules: Promise<void> | undefined;
+  if (hasCopy && !list.debugged) {
+    if (isWaiting) givingRules = updatePageRules(tabId, list, PAGE_RULES_FILES);
+  }
   // In the debugger the script is there before the page's own code.
-  if (list.rules.length > 0 && !list.debugged) givingRules = installPageRules(tabId, list, PAGE_RULES_SCRIPT);
-  else if (list.debugged || mayHaveList) givingRules = updatePageRules(tabId, list, PAGE_RULES_SCRIPT);
+  else if (list.rules.length > 0 && !list.debugged) givingRules = installPageRules(tabId, list, PAGE_RULES_FILES);
+  else if (list.debugged || mayHaveList) givingRules = updatePageRules(tabId, list, PAGE_RULES_FILES);
   givingRules = givingRules?.catch((error: unknown) => logInjectFailure('the page’s rules', tabId, error));
 
   // Inject rules target the PAGE itself (page-url match, one-shot DOM
@@ -350,7 +400,7 @@ export async function refreshPageRulesForTab(tabId: number): Promise<void> {
   }
   if (!tab?.url || !/^https?:/.test(tab.url)) return;
   try {
-    await updatePageRules(tabId, listForPage(tabId, tab.url), PAGE_RULES_SCRIPT);
+    await updatePageRules(tabId, listForPage(tabId, tab.url), PAGE_RULES_FILES);
   } catch (error) {
     logInjectFailure('the page’s rules', tabId, error);
   }

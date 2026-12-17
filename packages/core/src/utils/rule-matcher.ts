@@ -34,6 +34,7 @@
 
 import type { Rule, RuleCondition } from '../types';
 import { applyDomainValueCleanup, validateDomainValues } from './condition-validation';
+import { doesHostMatchDomains } from './host-match';
 import { registrableDomain } from './registrable-domain';
 
 // ── Types ────────────────────────────────────────────────────────
@@ -360,22 +361,6 @@ export function doesResourceTypeMatchRule(resourceType: string, rule: Rule): boo
 }
 
 // ── Initiator-domain matching ────────────────────────────────────
-
-/**
- * Test a hostname against a DNR-style domain list: a domain matches the
- * host itself and every subdomain (`openheaders.com` matches both
- * `openheaders.com` and `app.openheaders.com`). Mirrors Chrome's
- * `initiatorDomains` / `excludedInitiatorDomains` semantics.
- */
-export function doesHostMatchDomains(host: string, domains: string[]): boolean {
-  const h = host.toLowerCase();
-  for (const d of domains) {
-    const domain = d.trim().toLowerCase();
-    if (!domain) continue;
-    if (h === domain || h.endsWith(`.${domain}`)) return true;
-  }
-  return false;
-}
 
 /**
  * Test a request's initiator hostname against a rule's
