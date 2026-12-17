@@ -373,26 +373,45 @@ function copyAssetsPlugin() {
 }
 
 /**
- * Build the always-on ISOLATED-world fire bridge content script as a
- * self-contained IIFE. Registered via manifest.json content_scripts for
- * `<all_urls>` at document_start, so it runs on every page the extension
- * has host access to. Listens for `oh:fire` CustomEvents dispatched from
- * MAIN-world generated scripts and forwards them to the background as
- * `tabFire` messages. The background filters by per-tab tracking state.
+ * The scripts the extension runs inside pages, each a self-contained IIFE at
+ * `js/content/<name>/index.js`.
+ *
+ *   - `fire-bridge`: hands the background what the page scripts report.
+ *   - `perf-observer`: reports subresources `webRequest` cannot see — memory
+ *     cache hits, bfcache restores.
+ *
+ * They run on the pages the person opens, so what one weighs is paid there,
+ * each time. One import of a shared module can bring the app's packages in:
+ * a script over its limit fails the build.
  */
-function buildFireBridgePlugin() {
+const PAGE_SCRIPTS = [
+  { name: 'fire-bridge', entry: 'src/background/fire-bridge-content.ts', maxBytes: 4 * 1024 },
+  { name: 'perf-observer', entry: 'src/background/perf-observer-content.ts', maxBytes: 4 * 1024 },
+];
+
+function buildPageScriptPlugin({ name, entry, maxBytes }: (typeof PAGE_SCRIPTS)[number]): Plugin {
+  const weighIn: Plugin = {
+    name: 'page-script-weight',
+    generateBundle(_options, bundle) {
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== 'chunk' || isDev || Buffer.byteLength(chunk.code) <= maxBytes) continue;
+        const heaviest = Object.entries(chunk.modules).sort(([, a], [, b]) => b.renderedLength - a.renderedLength)[0];
+        this.error(
+          `${name} runs inside pages and may weigh ${maxBytes} bytes; it weighs ${Buffer.byteLength(chunk.code)}. ` +
+            `Its heaviest module is ${heaviest?.[0]}.`,
+        );
+      }
+    },
+  };
   return {
-    name: 'build-fire-bridge',
+    name: `build-${name}`,
     async writeBundle() {
       await viteBuild({
         configFile: false,
         // Standalone sub-build must not re-copy the main app's publicDir
-        // into its own nested outDir — doing so would shove every asset
-        // (including the pre-mount theme initializer) inside the content
-        // script's JS output directory for no reason.
+        // into its own nested outDir.
         publicDir: false,
-        // Match the main build's aliases so this standalone bundle can
-        // import shared modules (e.g. @utils/bridge) by name.
+        plugins: [weighIn],
         resolve: {
           alias: {
             '@': path.resolve(__dirname, 'src'),
@@ -400,60 +419,16 @@ function buildFireBridgePlugin() {
           },
         },
         build: {
-          outDir: `dist/${browser}/js/content/fire-bridge`,
+          outDir: `dist/${browser}/js/content/${name}`,
           emptyOutDir: false,
           minify: isDev ? false : 'terser',
           sourcemap: false,
           lib: {
-            entry: path.resolve(__dirname, 'src/background/fire-bridge-content.ts'),
+            entry: path.resolve(__dirname, entry),
             formats: ['iife'],
-            name: 'OhFireBridge',
+            name: 'OpenHeadersPageScript',
             fileName: () => 'index.js',
           },
-          rollupOptions: {},
-        },
-        define: {
-          globalThis: 'globalThis',
-        },
-      });
-    },
-  };
-}
-
-/**
- * Build the ISOLATED-world Resource-Timing observer content script as a
- * self-contained IIFE. Registered via manifest.json content_scripts for
- * `<all_urls>` at document_start. Uses PerformanceObserver to report
- * subresource URLs — including memory-cache hits and bfcache restores
- * that webRequest can't see — to the background as `perfResourceEntries`
- * batch messages. Covers the observability gap that leaves rules
- * appearing "not firing" on cached reloads.
- */
-function buildPerfObserverPlugin() {
-  return {
-    name: 'build-perf-observer',
-    async writeBundle() {
-      await viteBuild({
-        configFile: false,
-        publicDir: false,
-        resolve: {
-          alias: {
-            '@': path.resolve(__dirname, 'src'),
-            '@utils': path.resolve(__dirname, 'src/utils'),
-          },
-        },
-        build: {
-          outDir: `dist/${browser}/js/content/perf-observer`,
-          emptyOutDir: false,
-          minify: isDev ? false : 'terser',
-          sourcemap: false,
-          lib: {
-            entry: path.resolve(__dirname, 'src/background/perf-observer-content.ts'),
-            formats: ['iife'],
-            name: 'OhPerfObserver',
-            fileName: () => 'index.js',
-          },
-          rollupOptions: {},
         },
         define: {
           globalThis: 'globalThis',
@@ -592,8 +567,7 @@ export default defineConfig({
     whatsNewEntryPlugin(),
     chromeSafePlugin(),
     copyAssetsPlugin(),
-    buildFireBridgePlugin(),
-    buildPerfObserverPlugin(),
+    ...PAGE_SCRIPTS.map(buildPageScriptPlugin),
     rulesEngineWallPlugin(),
     buildRulesRoomPlugin(),
     // The script rooms' worker as one text, and the wall that keeps the
