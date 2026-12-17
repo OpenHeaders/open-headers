@@ -1,5 +1,5 @@
 /**
- * What a page reads off an XHR a rule mocks or rewrites. The reference is the
+ * What a page reads off an XHR a rule mocks, rewrites or adds headers to. The reference is the
  * browser's own reply: the same rule on a tab in Debug mode is answered below
  * the page. Real replies come from a server of the test's own, through jsdom's
  * own XHR.
@@ -7,11 +7,13 @@
 
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { ResponseAction, ResponseRule, RuleCondition } from '@openheaders/core/types';
+import type { HeaderRule, ResponseAction, ResponseRule, RuleCondition } from '@openheaders/core/types';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openPage, setPageRules, type TestPage } from '../helpers/page-rules';
 
 const REAL = '{"real":true}';
+/** No text: read as such and written again it would be other bytes. */
+const BYTES = Buffer.from([0xff, 0x00, 0xfe]);
 const EVENTS = ['readystatechange', 'loadstart', 'progress', 'load', 'loadend', 'error', 'abort'] as const;
 const browserSend = XMLHttpRequest.prototype.send;
 
@@ -29,6 +31,15 @@ beforeAll(async () => {
     res.setHeader('Access-Control-Expose-Headers', '*');
     res.setHeader('Content-Type', req.url?.includes('xml') ? 'application/xml' : 'application/json');
     res.setHeader('X-Real', 'yes');
+    if (req.url?.includes('slow')) {
+      res.write(REAL.slice(0, 5));
+      setTimeout(() => res.end(REAL.slice(5)), 60);
+      return;
+    }
+    if (req.url?.includes('bytes')) {
+      res.end(BYTES);
+      return;
+    }
     res.end(req.url?.includes('xml') ? '<real/>' : REAL);
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -69,6 +80,19 @@ function rule(uid: string, action: Partial<ResponseAction>, ...more: RuleConditi
 }
 const mock = (action: Partial<ResponseAction> = {}) => rule('mock', { responseSource: 'mock', ...action });
 const rewrite = (action: Partial<ResponseAction> = {}) => rule('rewrite', action);
+const merge = (uid: string, value: string, ...more: RuleCondition[]): HeaderRule => ({
+  schemaVersion: 5,
+  uid,
+  path: `rules/${uid}`,
+  name: uid,
+  type: 'header',
+  enabled: true,
+  conditions: [{ uid: 'c0', type: 'url-filter', values: ['/quote'] }, ...more],
+  action: {
+    requestHeaders: [],
+    responseHeaders: [{ uid: 'h0', operation: 'merge', headerName: 'X-Real', value }],
+  },
+});
 const scripted = (uid: string, returns: string) =>
   rule(uid, { bodyType: 'dynamic', responseBody: `function modifyResponse(args) { ${returns} }` });
 
@@ -317,5 +341,73 @@ describe('a rewritten XHR', () => {
         original: expect.objectContaining({ statusCode: 200, body: { content: REAL, encoding: '' } }),
       }),
     ]);
+  });
+});
+
+describe('an XHR whose reply a rule adds headers to', () => {
+  const realHeader = (xhr: XMLHttpRequest): (string | null)[] => [
+    xhr.getResponseHeader('x-real'),
+    /x-real: (.*)\r\n/.exec(xhr.getAllResponseHeaders())?.[1] ?? null,
+  ];
+
+  it('has them from when the browser has its headers, and the rule acts once', async () => {
+    setPageRules([merge('merge', 'm')]);
+    const seen: unknown[] = [];
+    const xhr = new XMLHttpRequest();
+    xhr.onreadystatechange = () => seen.push([xhr.readyState, ...realHeader(xhr)]);
+    await ask('/quote', 'json', xhr);
+    expect(seen.filter((entry, at) => JSON.stringify(entry) !== JSON.stringify(seen[at - 1]))).toEqual([
+      [1, null, null],
+      [2, 'yes, m', 'yes, m'],
+      [3, 'yes, m', 'yes, m'],
+      [4, 'yes, m', 'yes, m'],
+    ]);
+    expect(xhr.response).toEqual({ real: true });
+    expect(page.fired()).toEqual(['merge']);
+  });
+
+  it('is read as it comes in, and its bytes are the server’s', async () => {
+    setPageRules([merge('merge', 'm')]);
+    const parts = new Set<string>();
+    const slow = new XMLHttpRequest();
+    slow.onprogress = () => parts.add(slow.responseText);
+    await ask('/quote/slow', '', slow);
+    expect([...parts][0]).toBe(REAL.slice(0, 5));
+    const { response } = await ask('/quote/bytes', 'arraybuffer');
+    expect([...new Uint8Array(response)]).toEqual([...BYTES]);
+  });
+
+  it('several add in turn, over a mock and a rewritten reply too', async () => {
+    const both = [merge('first', '1'), merge('second', '2')];
+    setPageRules(both);
+    expect(realHeader(await ask('/quote'))).toEqual(['yes, 1, 2', 'yes, 1, 2']);
+    setPageRules([mock({ responseHeaders: { 'X-Real': 'mocked' } }), ...both]);
+    expect(realHeader(await ask('/quote'))).toEqual(['mocked, 1, 2', 'mocked, 1, 2']);
+    setPageRules([rewrite(), ...both]);
+    const rewritten = await ask('/quote', 'json');
+    expect([...realHeader(rewritten), rewritten.response]).toEqual(['yes, 1, 2', 'yes, 1, 2', { ran: true }]);
+  });
+
+  it('keeps its bytes also where a rule beside it leaves the body as it is', async () => {
+    setPageRules([scripted('throws', 'throw new Error()'), merge('merge', 'm')]);
+    const xhr = await ask('/quote/bytes', 'arraybuffer');
+    expect([...new Uint8Array(xhr.response)]).toEqual([...BYTES]);
+    expect(realHeader(xhr)).toEqual(['yes, m', 'yes, m']);
+  });
+
+  it('stays the browser’s where the rule does not take the reply, where it fails, and when opened anew', async () => {
+    setPageRules([
+      merge('merge', 'm', { uid: 'c1', type: 'response-header', headerName: 'X-Absent', values: [] } as RuleCondition),
+    ]);
+    expect(realHeader(await ask('/quote'))).toEqual(['yes', 'yes']);
+    expect(page.fired()).toEqual([]);
+
+    setPageRules([merge('merge', 'm')]);
+    const { xhr, heard } = listen();
+    await ask('/quote/gone', '', xhr);
+    expect(heard.slice(-3)).toEqual(['readystatechange 4', 'error', 'loadend']);
+    expect(realHeader(xhr)).toEqual([null, null]);
+    expect(realHeader(await ask('/other', '', xhr))).toEqual(['yes', 'yes']);
+    expect(Object.hasOwn(xhr, 'getResponseHeader')).toBe(false);
   });
 });

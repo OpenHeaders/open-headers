@@ -30,6 +30,13 @@ export function headerMergeActions(rule: HeaderMergePageRule, { reports }: PageT
     return [input, { ...init, headers: mergeInto(new Headers(init?.headers), requestMerges) }];
   };
 
+  /** The reply's headers with the rule's own added; `undefined` where it does not take the reply. */
+  const replyHeaders = (url: string, real: Headers): Headers | undefined => {
+    if (!replyMatches(rule.reply, url, (name) => real.get(name))) return undefined;
+    fire(url);
+    return mergeInto(new Headers(real), responseMerges);
+  };
+
   return {
     async fetch({ url }, args, next) {
       let out = args;
@@ -39,20 +46,18 @@ export function headerMergeActions(rule: HeaderMergePageRule, { reports }: PageT
       }
       const reply = await next(out);
       if (responseMerges.length === 0 || isHidden(reply)) return reply;
-      if (!replyMatches(rule.reply, url, (name) => reply.headers.get(name))) return reply;
-      fire(url);
       const { status, statusText } = reply;
-      const headers = mergeInto(new Headers(reply.headers), responseMerges);
-      return new Response(reply.body, { status, statusText, headers });
+      const headers = replyHeaders(url, reply.headers);
+      return headers ? new Response(reply.body, { status, statusText, headers }) : reply;
     },
     send(request, body, next) {
-      // An XHR's reply is left alone: the request's merges only.
       if (requestMerges.length > 0) {
         fire(request.url);
         for (const merge of requestMerges) {
           request.setHeader(merge.headerName, merged(request.header(merge.headerName), merge));
         }
       }
+      if (responseMerges.length > 0) request.changeHeaders((real) => replyHeaders(request.url, real));
       next(body);
     },
   };

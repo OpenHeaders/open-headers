@@ -10,7 +10,7 @@ interface Opened {
   args: [method: string, url: string, ...rest: unknown[]];
   /** The headers set so far, by name in lower case; kept only where a rule reads them. */
   headers?: Map<string, { name: string; value: string }>;
-  /** Held where a rule mocks or rewrites it. */
+  /** Held where a rule mocks or changes it. */
   reply?: HeldReply;
   /** Sent by the page and not by the browser yet; `over` once the page has given it up. */
   held?: 'waiting' | 'over';
@@ -91,6 +91,7 @@ export function patchXhr(rules: RequestRules, awaited: Hold): void {
       header: (name) => opened.headers?.get(name.toLowerCase())?.value ?? '',
       setHeader: (name, value) => setHeader(xhr, opened, name, value),
       change: (change) => replyOf(xhr, opened).change(change),
+      changeHeaders: (change) => replyOf(xhr, opened).changeHeaders(change),
       mock: (mocked) => replyOf(xhr, opened).mock(mocked),
       hold: (until, goOn) => hold(xhr, opened, until, goOn),
     };

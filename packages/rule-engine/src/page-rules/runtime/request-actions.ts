@@ -21,7 +21,7 @@ export interface ReplyHead {
   readonly headers: Headers;
 }
 
-export interface XhrRequest extends PageRequest, Pick<HeldReply, 'change' | 'mock'> {
+export interface XhrRequest extends PageRequest, Pick<HeldReply, 'change' | 'changeHeaders' | 'mock'> {
   /** The page waits inside `send` for a synchronous one: it cannot be held. */
   readonly async: boolean;
   /** What the page, then the rules, set a request header to. */
