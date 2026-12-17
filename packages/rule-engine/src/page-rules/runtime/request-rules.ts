@@ -2,10 +2,11 @@
 
 import type { PageRuleList, RequestPageRule } from '../types';
 import { delayActions } from './delay';
-import { absoluteUrl, compileGate, type RequestTest } from './gates';
+import { absoluteUrl } from './gates';
 import { headerMergeActions } from './header-merge';
 import type { PageTools, RequestActions } from './request-actions';
 import { requestBodyActions } from './request-body';
+import type { RequestTest } from './request-test';
 import { responseActions } from './response';
 
 interface StandingRule {
@@ -48,11 +49,11 @@ export function createRequestRules(tools: PageTools): RequestRules {
     replace(list) {
       const rules = list.rules.filter((rule): rule is RequestPageRule => rule.kind !== 'ws' && rule.kind !== 'sse');
       standing = rules.map((rule) => ({
-        takes: compileGate(rule.gate),
+        takes: tools.testOf(rule.gate),
         yieldsToBlock: rule.kind !== 'header-merge',
         actions: actionsOf(rule, tools),
       }));
-      blocks = list.blocks.map(compileGate);
+      blocks = list.blocks.map(({ gate }) => tools.testOf(gate));
       mergesHeaders = rules.some((rule) => rule.kind === 'header-merge' && rule.requestMerges.length > 0);
     },
     any: () => standing.length > 0,

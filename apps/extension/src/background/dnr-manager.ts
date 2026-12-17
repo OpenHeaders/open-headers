@@ -55,7 +55,7 @@ import { updateScriptableRules } from './inject-manager';
 import { recordLog } from './modules/observability-log';
 import { trackProductTelemetryEvent } from './modules/product-telemetry';
 import { observeRuleState } from './modules/rules/rule-state-observer';
-import { prepareCompileSecretManagerScope, secretBearingRuleUids } from './modules/secret-manager/compile-secret-scope';
+import { prepareCompileSecretManagerScope, secretBearingRules } from './modules/secret-manager/compile-secret-scope';
 import { refreshCachedTotpCodes } from './modules/totp-scheduler';
 
 // ── Paused state ─────────────────────────────────────────────────
@@ -358,7 +358,7 @@ async function rebuildAll(rawRules: Rule[], retryFailedSecrets: boolean): Promis
   // caused. The referencing rules compile into the session layer below
   // — never the dynamic layer Chrome writes to disk (L2).
   await prepareCompileSecretManagerScope(rawRules, { retryFailed: retryFailedSecrets });
-  const sessionOnlyUids = secretBearingRuleUids(rawRules);
+  const secretBearing = secretBearingRules(rawRules);
 
   // Live-bypass map: `ruleUid → Set<workflowUid>` so each emitted DnrRule
   // carries an `excludedRequestHeaders` clause matching the bypass tag its
@@ -441,7 +441,7 @@ async function rebuildAll(rawRules: Rule[], retryFailedSecrets: boolean): Promis
     dynamic: globalDynamic,
     session: globalSessionUntagged,
     scriptables,
-  } = compileRuleSet(rules, getPausedUids(), 1, engineSettings, sessionOnlyUids);
+  } = compileRuleSet(rules, getPausedUids(), 1, engineSettings, new Set(secretBearing.keys()));
 
   // ── Capacity enforcement ───────────────────────────────────────
   //
@@ -492,18 +492,18 @@ async function rebuildAll(rawRules: Rule[], retryFailedSecrets: boolean): Promis
   }
 
   const dynamicPromise = applyDynamicRules(declarativeNetRequest, dynamicToApply);
-  // Block rules that made it into the dynamic layer (post-cap) go into the
-  // pages' lists too — a request a live block owns is never delayed /
-  // rewritten / mocked first.
-  const liveBlockRules = rules.filter((r) => r.type === 'block' && liveUids.has(r.uid));
-  for (const uid of updateScriptableRules(scriptables, liveBlockRules, sessionOnlyUids)) liveUids.add(uid);
+  // Block rules that made it into the dynamic layer (post-cap), or are in the
+  // session layer for a secret's sake, go into the pages' lists too — a request
+  // a live block owns is never delayed / rewritten / mocked first.
+  const liveBlockRules = rules.filter((r) => r.type === 'block' && (liveUids.has(r.uid) || secretBearing.has(r.uid)));
+  for (const uid of updateScriptableRules(scriptables, liveBlockRules, secretBearing)) liveUids.add(uid);
 
   // ── Layer 2: session rules ──
   // Delay redirect rules — emitted by compileRuleSet as `session` rules,
   // stamped with excludedTabIds for any tabs currently in the delay-bypass
   // set (so the delay page's follow-up navigation passes through without
   // re-triggering the delay) — and every rule carrying a secret
-  // manager's value, routed here by `sessionOnlyUids` so it never
+  // manager's value, routed here by `secretBearing` so it never
   // reaches the disk-backed dynamic layer.
 
   const sessionToApply: DnrRule[] = [];

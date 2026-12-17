@@ -12,7 +12,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { mockPrepare, mockSecretBearing } = vi.hoisted(() => ({
   mockPrepare: vi.fn<(rules: readonly Rule[], options: { retryFailed: boolean }) => Promise<void> | null>(() => null),
-  mockSecretBearing: vi.fn<(rules: readonly Rule[]) => Set<string>>(() => new Set()),
+  mockSecretBearing: vi.fn<(rules: readonly Rule[]) => Map<string, 'conditions' | 'action'>>(() => new Map()),
 }));
 
 vi.mock('@utils/browser-api', () => ({
@@ -60,7 +60,7 @@ vi.mock('@openheaders/oracle/entity/rule-store', () => ({ getRules: vi.fn(() => 
 vi.mock('@/background/inject-manager', () => ({ updateScriptableRules: vi.fn(() => new Set<string>()) }));
 vi.mock('@/background/modules/secret-manager/compile-secret-scope', () => ({
   prepareCompileSecretManagerScope: mockPrepare,
-  secretBearingRuleUids: mockSecretBearing,
+  secretBearingRules: mockSecretBearing,
 }));
 
 import { getRules } from '@openheaders/oracle/entity/rule-store';
@@ -103,7 +103,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   setRulesPaused(false);
   mockPrepare.mockReturnValue(null);
-  mockSecretBearing.mockReturnValue(new Set());
+  mockSecretBearing.mockReturnValue(new Map());
 });
 
 describe('dnr-manager — rules carrying a secret manager’s value', () => {
@@ -121,7 +121,7 @@ describe('dnr-manager — rules carrying a secret manager’s value', () => {
   it('a secret-bearing rule compiles into the session layer only; its neighbour stays dynamic', async () => {
     const secret = headerRule('r-secret', 'Bearer resolved-secret');
     const plain = headerRule('r-plain', 'Bearer plain');
-    mockSecretBearing.mockReturnValue(new Set(['r-secret']));
+    mockSecretBearing.mockReturnValue(new Map([['r-secret', 'action']]));
     await rebuilt([secret, plain]);
     const dynamic = addedRules(mockUpdateDynamicRules);
     const session = addedRules(mockUpdateSessionRules);

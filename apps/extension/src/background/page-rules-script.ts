@@ -5,6 +5,7 @@ import { runtime } from '@utils/browser-runtime';
 
 export const PAGE_RULES_FILES: PageScriptFiles = {
   relay: 'js/content/fire-bridge/index.js',
+  lateRelay: 'js/content/fire-bridge-late/index.js',
   list: 'js/content/page-rules/index.js',
   requests: 'js/content/page-rules-requests/index.js',
   sockets: 'js/content/page-rules-sockets/index.js',

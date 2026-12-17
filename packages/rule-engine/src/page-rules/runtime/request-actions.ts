@@ -1,7 +1,8 @@
 /** What one rule does to a request, whichever way the page sends it. */
 
-import type { Hold } from './hold';
+import type { Hold, Wait } from './hold';
 import type { Reports } from './reports';
+import type { ThisPage } from './request-test';
 import type { PageScripts } from './scripts';
 import type { HeldReply } from './xhr-reply';
 
@@ -28,9 +29,9 @@ export interface XhrRequest extends PageRequest, Pick<HeldReply, 'change' | 'cha
   header(name: string): string;
   /** The header's whole value, in place of what it was set to. */
   setHeader(name: string, value: string): void;
-  /** Goes on when `until` says so, unless the page has given the request up or
+  /** Goes on when `wait` says so, unless the page has given the request up or
    *  opened the XHR for another by then. */
-  hold(until: (go: () => void) => void, goOn: () => void): void;
+  hold(wait: Wait, goOn: () => void): void;
 }
 
 /**
@@ -46,8 +47,8 @@ export interface RequestActions {
 export interface PageTools {
   readonly reports: Reports;
   readonly scripts: PageScripts;
-  /** On until the page has its first list. */
   readonly hold: Hold;
+  readonly testOf: ThisPage['testOf'];
 }
 
 export function bodyText(body: unknown): string {

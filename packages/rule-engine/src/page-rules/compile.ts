@@ -13,14 +13,17 @@ import {
   type PageRequestGate,
   type PageRequestKind,
 } from '@openheaders/core/utils';
-import type { CopiedRule, PageHosts, PageRulesCopy } from './copy';
 import {
+  type AwaitedPageRule,
   type HeaderMergePageRule,
   PAGE_RULES_FORMAT,
+  type PageBlock,
   type PageHeaderMerge,
+  type PageHosts,
   type PageRule,
   type PageRuleBody,
   type PageRuleList,
+  partOf,
 } from './types';
 
 /** The longest a page's own request is held. */
@@ -30,41 +33,61 @@ const MAX_DELAY_MS = 5000;
  * The gate of a rule that acts BEFORE the request is sent: one that asks
  * something of the reply can never prove itself there, so it has none.
  */
-function gateBeforeSend(rule: Rule, kind: PageRequestKind, pageUrl?: string): PageRequestGate | null {
-  return isResponseGatedRule(rule) ? null : compilePageRequestGate(rule, kind, pageUrl);
+function gateBeforeSend(rule: Rule, kind: PageRequestKind): PageRequestGate | null {
+  return isResponseGatedRule(rule) ? null : compilePageRequestGate(rule, kind);
 }
 
 /**
- * One rule as a page acts on it, or `null` when it has nothing to do there: not
- * a type that acts in a page, no URL conditions, or conditions no request of a
- * page can meet. `pageUrl` is absent for a list that outlives one page, where a
- * rule about the page itself has no place.
+ * The pages a rule is for. Its other conditions are about REQUESTS, and say
+ * nothing about which pages can make one; what a page sends has its origin as
+ * initiator, so the initiator domains alone do.
  */
-export function compilePageRule(rule: Rule, pageUrl?: string): PageRule | null {
+function pagesOf(rule: Rule): PageHosts {
+  const hostsIn = (type: 'initiator-domains' | 'exclude-initiator-domains'): string[] =>
+    rule.conditions.flatMap((c) => (c.type === type ? c.values.map((v) => v.trim()).filter(Boolean) : []));
+  const initiators = hostsIn('initiator-domains');
+  const excludedInitiators = hostsIn('exclude-initiator-domains');
+  return {
+    ...(initiators.length > 0 ? { initiators } : {}),
+    ...(excludedInitiators.length > 0 ? { excludedInitiators } : {}),
+  };
+}
+
+/**
+ * One rule as a page acts on it, the same for every page, or `null` when it has
+ * nothing to do in one: not a type that acts in a page, no URL conditions, or
+ * conditions no request of a page can meet.
+ */
+export function compilePageRule(rule: Rule): PageRule | null {
+  const base = { uid: rule.uid, ...pagesOf(rule) };
   switch (rule.type) {
     case 'delay': {
-      const gate = gateBeforeSend(rule, 'xmlhttprequest', pageUrl);
+      const gate = gateBeforeSend(rule, 'xmlhttprequest');
       const delayMs = Math.max(0, Math.min(rule.action.delayMs, MAX_DELAY_MS));
-      return gate && { kind: 'delay', uid: rule.uid, gate, delayMs };
+      return gate && { ...base, kind: 'delay', gate, delayMs };
     }
     case 'request-body': {
-      const gate = gateBeforeSend(rule, 'xmlhttprequest', pageUrl);
-      return gate && { kind: 'request-body', uid: rule.uid, gate, filter: bodyFilter(rule), ...requestBodyOf(rule) };
+      const gate = gateBeforeSend(rule, 'xmlhttprequest');
+      return gate && { ...base, kind: 'request-body', gate, filter: bodyFilter(rule), ...requestBodyOf(rule) };
     }
-    case 'response':
-      return compileResponse(rule, pageUrl);
-    case 'header':
-      return compileHeaderMerge(rule, pageUrl);
+    case 'response': {
+      const response = compileResponse(rule);
+      return response && { ...base, ...response };
+    }
+    case 'header': {
+      const merge = compileHeaderMerge(rule);
+      return merge && { ...base, ...merge };
+    }
     case 'ws': {
-      const gate = gateBeforeSend(rule, 'websocket', pageUrl);
+      const gate = gateBeforeSend(rule, 'websocket');
       const { operation, direction, messageFilter: filter, payload = '', injectTrigger = 'open' } = rule.action;
-      return gate && { kind: 'ws', uid: rule.uid, gate, operation, direction, filter, payload, injectTrigger };
+      return gate && { ...base, kind: 'ws', gate, operation, direction, filter, payload, injectTrigger };
     }
     case 'sse': {
-      const gate = gateBeforeSend(rule, 'xmlhttprequest', pageUrl);
+      const gate = gateBeforeSend(rule, 'xmlhttprequest');
       const { operation, messageFilter: filter, payload = '', injectTrigger = 'open' } = rule.action;
       const eventName = rule.action.eventName || 'message';
-      return gate && { kind: 'sse', uid: rule.uid, gate, operation, eventName, filter, payload, injectTrigger };
+      return gate && { ...base, kind: 'sse', gate, operation, eventName, filter, payload, injectTrigger };
     }
     default:
       return null;
@@ -82,16 +105,13 @@ function requestBodyOf({ action }: RequestBodyRule): PageRuleBody {
 
 /** A rule on the network's reply waits for it, so it may ask something of it; a
  *  mock answers before there is one. */
-function compileResponse(rule: ResponseRule, pageUrl?: string): PageRule | null {
+function compileResponse(rule: ResponseRule) {
   const { responseSource: source, statusCode, contentType, responseHeaders, responseBody, bodyType } = rule.action;
   const gate =
-    source === 'network'
-      ? compilePageRequestGate(rule, 'xmlhttprequest', pageUrl)
-      : gateBeforeSend(rule, 'xmlhttprequest', pageUrl);
+    source === 'network' ? compilePageRequestGate(rule, 'xmlhttprequest') : gateBeforeSend(rule, 'xmlhttprequest');
   if (gate === null) return null;
   return {
-    kind: 'response',
-    uid: rule.uid,
+    kind: 'response' as const,
     gate,
     source,
     reply: compilePageReplyGate(rule) ?? undefined,
@@ -137,85 +157,71 @@ export function extractHeaderMerges(
 
 /** A rule that asks something of the reply merges into the reply alone: its
  *  request is gone before the rule can prove itself. */
-function compileHeaderMerge(rule: HeaderRule, pageUrl?: string): HeaderMergePageRule | null {
+function compileHeaderMerge(rule: HeaderRule) {
   const merges = extractHeaderMerges(rule);
-  const gate = compilePageRequestGate(rule, 'xmlhttprequest', pageUrl);
+  const gate = compilePageRequestGate(rule, 'xmlhttprequest');
   if (merges === null || gate === null) return null;
   const reply = compilePageReplyGate(rule) ?? undefined;
   const requestMerges = reply ? [] : merges.requestMerges;
   if (requestMerges.length === 0 && merges.responseMerges.length === 0) return null;
-  return { kind: 'header-merge', uid: rule.uid, gate, reply, requestMerges, responseMerges: merges.responseMerges };
+  return { kind: 'header-merge' as const, gate, reply, requestMerges, responseMerges: merges.responseMerges };
 }
 
 // ── Block rules ──────────────────────────────────────────────────
 
-function namesInitiators(rule: Rule): boolean {
-  return rule.conditions.some(
-    (c) => (c.type === 'initiator-domains' || c.type === 'exclude-initiator-domains') && c.values.some((v) => v.trim()),
-  );
-}
-
 /**
- * The gates of the effective block rules. The browser's rule engine lets a
- * block win over every other rule on a request; what acts in the page acts
- * before that engine, so it is told which requests are a block's and stands
- * down — else a delay holds a request its block will kill, and a mock answers
- * one that was to be blocked.
+ * The effective block rules, as a page is told of them. The browser's rule
+ * engine lets a block win over every other rule on a request; what acts in the
+ * page acts before that engine, so it is told which requests are a block's and
+ * stands down — else a delay holds a request its block will kill, and a mock
+ * answers one that was to be blocked.
  *
- * A block a page cannot judge whole is left out (it names initiator domains,
- * asks something of the reply, or has a domain type): the worst case is a rule
+ * A block that asks something of the reply is left out: the worst case is a rule
  * acting before the browser blocks, never one standing down for a request the
  * block would not have taken.
  */
-export function compileBlockGates(rules: readonly Rule[]): PageRequestGate[] {
+export function compilePageBlocks(rules: readonly Rule[]): PageBlock[] {
   return rules.flatMap((rule) => {
-    if (rule.type !== 'block' || namesInitiators(rule)) return [];
-    return gateBeforeSend(rule, 'xmlhttprequest') ?? [];
+    const gate = rule.type === 'block' ? gateBeforeSend(rule, 'xmlhttprequest') : null;
+    return gate ? [{ ...pagesOf(rule), gate }] : [];
   });
+}
+
+// ── What may not be on disk ──────────────────────────────────────
+
+const ANY_REQUEST: PageRequestGate = { regexSources: [''] };
+
+/**
+ * Of a rule with a value that may not be on disk, what may: which requests it
+ * takes. Where its conditions hold such a value (`isGateSecret`), that may not
+ * be said either, and it can be any request.
+ */
+export function compileAwaited(rule: Rule, isGateSecret: boolean): AwaitedPageRule[] {
+  const acting = compilePageRule(rule);
+  const { gate } = acting ?? compilePageBlocks([rule])[0] ?? {};
+  if (!gate) return [];
+  const part = acting ? partOf(acting) : 'requests';
+  return [isGateSecret ? { part, gate: ANY_REQUEST } : { ...pagesOf(rule), part, gate }];
 }
 
 // ── The list ─────────────────────────────────────────────────────
 
-/** Header merges meet a request before everything else (see {@link PageRuleList.rules}). */
-function inListOrder<T>(entries: readonly T[], ruleOf: (entry: T) => PageRule): T[] {
-  const standsOutside = (entry: T): boolean => ruleOf(entry).kind === 'header-merge';
-  return [...entries.filter((entry) => !standsOutside(entry)), ...entries.filter(standsOutside)];
-}
-
 export interface PageRuleListOptions {
-  /** The page the list is for; absent for one that outlives a page. */
-  pageUrl?: string;
-  blocks?: readonly PageRequestGate[];
+  blocks?: readonly PageBlock[];
+  awaited?: readonly AwaitedPageRule[];
   debugged?: boolean;
 }
 
+/** One list for every page: {@link ./copy.listForHost} leaves out what is not for one. */
 export function compilePageRuleList(rules: readonly Rule[], options: PageRuleListOptions = {}): PageRuleList {
-  const compiled = rules.flatMap((rule) => compilePageRule(rule, options.pageUrl) ?? []);
+  const compiled = rules.flatMap((rule) => compilePageRule(rule) ?? []);
+  const isOutside = ({ kind }: PageRule): boolean => kind === 'header-merge';
   return {
     format: PAGE_RULES_FORMAT,
-    rules: inListOrder(compiled, (rule) => rule),
+    // A header merge meets a request before everything else (see {@link PageRuleList.rules}).
+    rules: [...compiled.filter((rule) => !isOutside(rule)), ...compiled.filter(isOutside)],
     blocks: [...(options.blocks ?? [])],
+    awaited: [...(options.awaited ?? [])],
     debugged: options.debugged ?? false,
   };
-}
-
-/** A rule and the pages it may act in. */
-export interface RuleOnPages extends PageHosts {
-  rule: Rule;
-}
-
-/**
- * What a page starts from before the background has given it its own list. A rule
- * about the request's party is judged against the page's site, so it has no place
- * here and waits for that list.
- */
-export function compilePageRulesCopy(
-  entries: readonly RuleOnPages[],
-  blocks: readonly PageRequestGate[] = [],
-): PageRulesCopy {
-  const copied = entries.flatMap(({ rule, ...hosts }): CopiedRule[] => {
-    const compiled = compilePageRule(rule);
-    return compiled === null ? [] : [{ ...hosts, rule: compiled }];
-  });
-  return { format: PAGE_RULES_FORMAT, rules: inListOrder(copied, ({ rule }) => rule), blocks: [...blocks] };
 }

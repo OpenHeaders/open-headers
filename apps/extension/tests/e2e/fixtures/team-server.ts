@@ -63,6 +63,8 @@ export interface TeamServer {
   readonly port: number;
   readonly dataDir: string;
   readonly mcpUrl: string;
+  /** The seeded token, for a browser that joins as the operator's own. */
+  readonly token: string;
   /** `host:port` on the machine's LAN address — one string, as an admin would say it. */
   readonly lanAddress: string;
   /** One JSON-RPC call to `/mcp`, with the seeded token unless `overrides` says otherwise. */
@@ -237,6 +239,7 @@ export async function startTeamServer({ port, label }: TeamServerOptions): Promi
     port,
     dataDir,
     mcpUrl,
+    token,
     lanAddress: `${lanIpv4()}:${port}`,
     rpc,
     callTool,

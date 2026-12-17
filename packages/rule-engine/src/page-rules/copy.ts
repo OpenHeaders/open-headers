@@ -1,49 +1,33 @@
 /**
- * The rules a page starts from before the background has said a word: a copy
- * the background keeps on disk and the relay reads for the
- * page's script. The background's own list stands in for it.
+ * The rules a page starts from before the background has said a word: the list,
+ * kept on disk. The relay beside the page's script reads it. A rule with a value
+ * that may not be there is only announced in it ({@link AwaitedPageRule}).
  *
- * The relay runs in every page a rule may act in: this module imports types and
- * modules with nothing behind them.
+ * The relay runs in every page a rule may act in, and the page's script too:
+ * this module imports types and modules with nothing behind them.
  */
 
-import type { PageRequestGate } from '@openheaders/core/utils';
 import { doesHostMatchDomains } from '@openheaders/core/utils/host-match';
-import { PAGE_RULES_FORMAT, type PageRule, type PageRuleList } from './types';
+import { PAGE_RULES_FORMAT, type PageHosts, type PageRuleList } from './types';
 
-/** Where the copy is kept, as text: kept as an object its keys would come back
+/** Where the list is kept, as text: kept as an object its keys would come back
  *  in another order. */
 export const PAGE_RULES_COPY_KEY = 'oh.pageRules';
 
-/** The pages a rule may act in, by their host; absent = any. */
-export interface PageHosts {
-  initiators?: readonly string[];
-  excludedInitiators?: readonly string[];
-}
-
-export interface CopiedRule extends PageHosts {
-  rule: PageRule;
-}
-
-export interface PageRulesCopy {
-  format: number;
-  /** In the order of {@link PageRuleList.rules}. */
-  rules: CopiedRule[];
-  blocks: PageRequestGate[];
-}
-
-export function actsOnHost({ initiators, excludedInitiators }: PageHosts, host: string): boolean {
+export function isForHost({ initiators, excludedInitiators }: PageHosts, host: string): boolean {
   if (excludedInitiators && doesHostMatchDomains(host, excludedInitiators)) return false;
   return !initiators || doesHostMatchDomains(host, initiators);
 }
 
-/** What a page on `host` starts from; of another version's copy, nothing. */
-export function listFromCopy(copy: PageRulesCopy | undefined, host: string): PageRuleList {
-  const own = copy?.format === PAGE_RULES_FORMAT ? copy : undefined;
+/** What of a list is for the pages of `host`; of another version's, nothing. */
+export function listForHost(list: PageRuleList | undefined, host: string): PageRuleList {
+  const own = list?.format === PAGE_RULES_FORMAT ? list : undefined;
+  const isOwn = (entry: PageHosts): boolean => isForHost(entry, host);
   return {
     format: PAGE_RULES_FORMAT,
-    rules: own?.rules.filter((entry) => actsOnHost(entry, host)).map(({ rule }) => rule) ?? [],
-    blocks: own?.blocks ?? [],
-    debugged: false,
+    rules: own?.rules.filter(isOwn) ?? [],
+    blocks: own?.blocks.filter(isOwn) ?? [],
+    awaited: own?.awaited.filter(isOwn) ?? [],
+    debugged: list?.debugged ?? false,
   };
 }

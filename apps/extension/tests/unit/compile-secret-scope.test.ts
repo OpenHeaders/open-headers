@@ -32,7 +32,7 @@ import {
   installCompileSecretManagerLifecycle,
   prepareCompileSecretManagerScope,
   resetCompileSecretManagerScope,
-  secretBearingRuleUids,
+  secretBearingRules,
 } from '@/background/modules/secret-manager/compile-secret-scope';
 
 function smEntry(name: string, field = 'token'): VaultSecret {
@@ -73,21 +73,32 @@ beforeEach(() => {
   resetCompileSecretManagerScope();
 });
 
-describe('secretBearingRuleUids', () => {
+describe('secretBearingRules', () => {
   it('names the rules whose templates reach a secret-manager entry — explicit or flat — and no other', () => {
-    const uids = secretBearingRuleUids([
+    const bearing = secretBearingRules([
       headerRule('r-explicit', 'Bearer {{vault.ApiToken}}'),
       headerRule('r-flat', 'Bearer {{ApiToken}}'),
       headerRule('r-plain', 'Bearer {{vault.Plain}}'),
       headerRule('r-env', 'Bearer {{env.ApiToken}}'),
       headerRule('r-none', 'Bearer literal'),
     ]);
-    expect([...uids].sort()).toEqual(['r-explicit', 'r-flat']);
+    expect([...bearing.keys()].sort()).toEqual(['r-explicit', 'r-flat']);
+  });
+
+  it('says whether it is in what the rule asks, or in what it does alone', () => {
+    const inAction = headerRule('r-action', 'Bearer {{vault.ApiToken}}');
+    const inBoth = headerRule('r-both', 'Bearer {{vault.ApiToken}}');
+    inAction.conditions = [{ uid: 'c', type: 'url-filter', values: ['{{vault.Plain}}/quote'] }];
+    inBoth.conditions = [{ uid: 'c', type: 'url-filter', values: ['/quote?key={{vault.ApiToken}}'] }];
+    expect([...secretBearingRules([inAction, inBoth])]).toEqual([
+      ['r-action', 'action'],
+      ['r-both', 'conditions'],
+    ]);
   });
 
   it('is empty when the vault holds no secret-manager row', () => {
     vaultRef.current = { schemaVersion: 5, secrets: [] };
-    expect(secretBearingRuleUids([headerRule('r1', '{{vault.ApiToken}}')]).size).toBe(0);
+    expect(secretBearingRules([headerRule('r1', '{{vault.ApiToken}}')]).size).toBe(0);
   });
 });
 

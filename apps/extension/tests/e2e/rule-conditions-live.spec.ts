@@ -288,6 +288,16 @@ const FIRST_RULES = [
     ],
     action: { ...ACTIONS['request-body'], requestBody: 'plain>ran' },
   },
+  // What a rule asks of the page is judged there: it waits for nothing more than the others.
+  ...[
+    { path: 'own-site', condition: { type: 'domain-type', values: ['firstParty'] } },
+    { path: 'own-page', condition: { type: 'initiator-domains', values: [`page.${DOMAIN}`] } },
+  ].map(({ path: name, condition }) => ({
+    name: `first ${name}`,
+    type: 'request-body',
+    conditions: [{ type: 'url-filter', values: [`/first/${name}`] }, condition],
+    action: { ...ACTIONS['request-body'], requestBody: 'plain>ran' },
+  })),
   {
     name: 'first socket',
     type: 'ws',
@@ -304,7 +314,7 @@ const FIRST_RULES = [
 
 const FIRST_PAGE = `<!doctype html><html><head><script>
 window.first = {};
-for (const path of ['body', 'page-body']) {
+for (const path of ['body', 'page-body', 'own-site', 'own-page']) {
   fetch('/first/' + path, { method: 'POST', body: 'plain' }).then((r) => r.text()).then((t) => { first[path] = t; });
   const x = new XMLHttpRequest();
   x.open('POST', '/first/' + path);
@@ -732,6 +742,10 @@ for (const debugMode of [false, true]) {
           'body, XHR': 'plain>ran',
           'page-body': 'plain>ran',
           'page-body, XHR': 'plain>ran',
+          'own-site': 'plain>ran',
+          'own-site, XHR': 'plain>ran',
+          'own-page': 'plain>ran',
+          'own-page, XHR': 'plain>ran',
           socket: 'ran',
           stream: 'ran',
         });

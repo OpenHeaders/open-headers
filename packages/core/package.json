@@ -48,6 +48,10 @@
       "import": "./src/utils/host-match.ts",
       "default": "./dist/utils/host-match.js"
     },
+    "./utils/party": {
+      "import": "./src/utils/party.ts",
+      "default": "./dist/utils/party.js"
+    },
     "./utils/graphql-body-gate": {
       "import": "./src/utils/graphql-body-gate.ts",
       "default": "./dist/utils/graphql-body-gate.js"

@@ -40,6 +40,10 @@
       "import": "./src/page-rules/copy.ts",
       "default": "./dist/page-rules/copy.js"
     },
+    "./page-rules/types": {
+      "import": "./src/page-rules/types.ts",
+      "default": "./dist/page-rules/types.js"
+    },
     "./page-rules/relay": {
       "import": "./src/page-rules/relay.ts",
       "default": "./dist/page-rules/relay.js"

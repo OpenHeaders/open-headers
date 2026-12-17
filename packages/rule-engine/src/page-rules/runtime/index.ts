@@ -11,11 +11,15 @@
  * `WebSocket`. Only until the first list is there, a part that is in the page
  * stands in front all the same and holds what is asked of it ({@link ./hold}).
  *
+ * A list is the same for every page. What of it is for this one, by the hosts a
+ * rule names, is told apart here, as is each request's party.
+ *
  * It runs in every page a rule may act in. What it costs there is the point:
  * nothing at all while the page loads but the list, and one address against the
  * rules' conditions per request.
  */
 
+import { listForHost } from '../copy';
 import {
   PAGE_RULES_FORMAT,
   PAGE_RULES_SLOT,
@@ -28,6 +32,7 @@ import { createHold } from './hold';
 import type { JoinPageRules, RulePart } from './part';
 import { createRelay } from './relay';
 import { createReports } from './reports';
+import { readThisPage } from './request-test';
 import { createPageScripts } from './scripts';
 
 export { HOLD_LIMIT_MS } from './hold';
@@ -41,7 +46,8 @@ export function startPageRules(): void {
 
   const hold = createHold();
   const relay = createRelay();
-  const tools = { reports: createReports(relay), scripts: createPageScripts(), hold };
+  const { host, testOf } = readThisPage();
+  const tools = { reports: createReports(relay), scripts: createPageScripts(), hold, testOf };
   const parts = new Map<PagePart, RulePart>();
   let standing: PageRuleList | undefined;
 
@@ -50,15 +56,24 @@ export function startPageRules(): void {
     if (part.any()) part.patch();
   };
 
+  const stand = (list: PageRuleList): void => {
+    // One in another shape is for another version's script, on its way: of it, nothing.
+    const own = listForHost(list, host);
+    standing = own;
+    tools.reports.setDebugged(own.debugged);
+    for (const part of parts.values()) give(part, own);
+    hold.narrow(own.awaited.map(({ part, gate }) => ({ part, takes: testOf(gate) })));
+  };
+
+  /** The background has handed the page a list itself: what comes by the relay
+   *  was said before it, and is no news. */
+  let isGiven = false;
+
   const handle: PageRulesHandle & { join: JoinPageRules } = {
     format: PAGE_RULES_FORMAT,
     setRules(list) {
-      // A list in another shape is for another version's script, on its way.
-      const own = list.format === PAGE_RULES_FORMAT ? list : { ...list, rules: [], blocks: [] };
-      standing = own;
-      tools.reports.setDebugged(own.debugged);
-      for (const part of parts.values()) give(part, own);
-      hold.end();
+      isGiven = true;
+      stand(list);
     },
     learn: tools.scripts.learn,
     has: (name) => parts.has(name),
@@ -74,9 +89,10 @@ export function startPageRules(): void {
   Object.defineProperty(window, PAGE_RULES_SLOT, { value: handle, configurable: true });
 
   if (before?.waiting) handle.setRules(before.waiting);
-  const isAwaited = (): boolean => standing === undefined;
-  relay.meet(isAwaited, (copy) => {
-    // The background's own list came first: it is the newer one.
-    if (isAwaited()) handle.setRules(copy);
-  });
+  relay.meet(
+    () => !isGiven,
+    (list) => {
+      if (!isGiven) stand(list);
+    },
+  );
 }

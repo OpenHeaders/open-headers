@@ -8,9 +8,9 @@
  * response, and any rule with a condition no Fetch stage can evaluate
  * (initiator domains, domain type), which would otherwise act nowhere.
  *
- * Those no page condition holds back also go in by a bootstrap source before
- * the page's own code (E1b). The list given on commit stands in for that one,
- * so a rule in both acts once.
+ * The very same also go in by a bootstrap source before the page's own code
+ * (E1b). The list given on commit stands in for that one, so a rule in both acts
+ * once.
  */
 
 import type { DelayRule, RequestBodyRule, ResponseRule } from '@openheaders/core/types';
@@ -37,7 +37,7 @@ vi.mock('@openheaders/rule-engine/inject', () => ({
 // What the browser keeps for the pages to come: `page-rules-keeper.test.ts`.
 vi.mock('@/background/page-rules-keeper', () => ({
   keepPageRules: vi.fn(() => Promise.resolve(false)),
-  startedFromCopy: vi.fn(() => true),
+  startedFromKept: vi.fn(() => true),
 }));
 
 import { compileBootstrapScripts } from '@/background/correlator-host/cdp-bootstrap-scripts';
@@ -92,8 +92,7 @@ function responseRule(action: Partial<ResponseRule['action']> = {}): ResponseRul
   };
 }
 
-/** A delay rule — never Fetch-capable, so a residual wrapper (bootstrap-eligible
- *  unless initiator-gated). */
+/** A delay rule — never Fetch-capable, so a residual wrapper. */
 function delayRule(overrides: Partial<DelayRule> = {}): DelayRule {
   return {
     schemaVersion: 5,
@@ -196,7 +195,7 @@ describe('D4 precedence — CDP owns realizable debug-tier rules exclusively', (
     expect(bootstrapList!.source).not.toContain('rb111111');
   });
 
-  it('keeps an initiator-domain-gated delay on injection (a page-origin gate bootstrap cannot enforce)', async () => {
+  it('gives the page an initiator-domain-gated delay', async () => {
     const rule = delayRule({
       conditions: [
         { uid: 'tcd00064', type: 'url-filter', values: ['*://api.openheaders.io/*'] },

@@ -101,6 +101,8 @@ export {
   ORG_LOGO_MIME_TYPES,
   validateOrgLogoDataUri,
 } from './org-logo';
+export type { Party } from './party';
+export { partyFrom } from './party';
 export type {
   PausedUids,
   PauseMarker,

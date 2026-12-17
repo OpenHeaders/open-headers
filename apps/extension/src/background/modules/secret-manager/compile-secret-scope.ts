@@ -89,22 +89,27 @@ export function getCompileSecretManagerSnapshot(): CompileSecretManagerSnapshot 
   return snapshot;
 }
 
+/** Where a rule names a secret-manager entry: its conditions, or what it does alone. */
+export type SecretPlace = 'conditions' | 'action';
+
 /**
- * The uids of the rules whose templates name a secret-manager entry of
- * the vault — the rules that compile into the session layer only. Read
- * off the RAW rules: after resolve the reference is gone.
+ * The rules whose templates name a secret-manager entry of the vault — the
+ * rules that compile into the session layer only — by uid. Read off the RAW
+ * rules: after resolve the reference is gone.
  */
-export function secretBearingRuleUids(rules: readonly Rule[], vault: Vault = getVault()): Set<string> {
+export function secretBearingRules(
+  rules: readonly Rule[],
+  vault: Vault = getVault(),
+): ReadonlyMap<string, SecretPlace> {
   const names = new Set(secretManagerRows(vault).map((row) => row.name));
-  const out = new Set<string>();
+  const out = new Map<string, SecretPlace>();
   if (names.size === 0) return out;
+  const namesOne = (texts: string[]): boolean =>
+    [...collectTemplateVariableNames(texts)].some((name) => names.has(name));
   for (const rule of rules) {
-    for (const name of collectTemplateVariableNames(collectRuleTemplateStrings(rule))) {
-      if (names.has(name)) {
-        out.add(rule.uid);
-        break;
-      }
-    }
+    if (!namesOne(collectRuleTemplateStrings(rule))) continue;
+    const asked = rule.conditions.flatMap(({ values, headerName = '' }) => [...values, headerName]);
+    out.set(rule.uid, namesOne(asked) ? 'conditions' : 'action');
   }
   return out;
 }

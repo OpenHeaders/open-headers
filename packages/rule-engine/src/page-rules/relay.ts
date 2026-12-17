@@ -10,10 +10,14 @@
 import type { BridgeRpcRequest } from '@openheaders/core/bridge';
 
 /** The page's script offers the relay a port; the event's `data` says whether
- *  the script waits for the copy of the rules. */
+ *  the script waits for its rules. */
 export const PORT_OFFERED = 'oh:page-rules-port';
 /** The relay says it is there: the browser promises no order between the two. */
 export const RELAY_HERE = 'oh:page-rules-relay';
+
+/** What the relay asks the background by: the whole list, for a page whose list
+ *  on disk lacks a rule. */
+export const WHOLE_RULES_WANTED = 'getPageRules';
 
 /** What a page may tell the background: that a rule acted, and the side of what
  *  it did the network never saw. */

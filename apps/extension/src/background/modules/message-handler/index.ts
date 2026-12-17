@@ -17,6 +17,7 @@
 
 import type { ScriptHostRequest } from '@openheaders/core/scripts';
 import { dispatchSyncRpc } from '@openheaders/oracle/rpc';
+import { WHOLE_RULES_WANTED } from '@openheaders/rule-engine/page-rules/relay';
 import { runtime } from '@utils/browser-runtime';
 import { logger } from '@utils/logger';
 import type { RoomCallAnswer } from '@/shared/script-rooms-wire';
@@ -48,6 +49,7 @@ const TAB_ORIGINATED_TYPES: ReadonlySet<string> = new Set([
   'tabResponseOverride',
   'tabRequestOverride',
   'tabMessageCapture',
+  WHOLE_RULES_WANTED,
   'getWorkspaceTabOrdinal',
 ]);
 

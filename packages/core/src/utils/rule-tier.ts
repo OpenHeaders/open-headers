@@ -178,42 +178,20 @@ const BOOTSTRAP_WRAPPER_TYPES: ReadonlySet<ExtensionRuleType> = new Set<Extensio
   'request-body',
 ]);
 
-/** Conditions on the page a request comes from. */
-const PAGE_CONDITIONS: ReadonlySet<ConditionType> = new Set<ConditionType>([
-  'initiator-domains',
-  'exclude-initiator-domains',
-  'domain-type',
-]);
-
-/** True iff the rule asks something of the PAGE, with at least one value. */
-function hasPageCondition(rule: Rule): boolean {
-  return rule.conditions.some(
-    (cond) => PAGE_CONDITIONS.has(cond.type) && cond.values.some((value) => value.trim().length > 0),
-  );
-}
-
 /**
  * True iff the rule's in-page wrapper should be DELIVERED via a CDP document-
- * bootstrap script on an in-scope tab (Phase E1b) — the delivery-precedence
- * twin of {@link isFetchRealizableNow}'s modification precedence:
+ * bootstrap script on an in-scope tab (Phase E1b) — the delivery twin of
+ * {@link actsAtNetworkLayer}:
  *
- *   - {@link isFetchRealizableNow} → realized at the NETWORK layer (CDP `Fetch`),
- *     with NO in-page wrapper (D4a suppresses injection for it).
+ *   - {@link actsAtNetworkLayer} → realized at the NETWORK layer (CDP `Fetch`),
+ *     with NO in-page wrapper (D4a takes it out of the page's list).
  *   - `isBootstrapEligible` → the COMPLEMENT among in-page wrappers, delivered
- *     race-free BEFORE page scripts via `Page.addScriptToEvaluateOnNewDocument`
- *     instead of racing the page on `webNavigation.onCommitted`.
+ *     race-free BEFORE page scripts via `Page.addScriptToEvaluateOnNewDocument`.
  *
- * One partition line, two precedence axes. Three gates:
- *   1. a residual wrapper (NOT network-realized) — else the network owns it;
- *   2. a wrapper TYPE (not `inject`, which is page-DOM / navigation-only);
- *   3. NO condition on the page (initiator domains, domain type) — the
- *      per-document `onCommitted` path judges the page precisely, but a
- *      bootstrap script (which persists across navigations) cannot, so
- *      page-gated wrappers stay on the `onCommitted` path.
+ * One partition line: a rule of a wrapper TYPE (not `inject`, which is page-DOM /
+ * navigation-only) is on exactly one side of it. What a rule asks of the page —
+ * initiator domains, domain type — the wrapper judges in the page it runs in.
  */
 export function isBootstrapEligible(rule: Rule): boolean {
-  if (!BOOTSTRAP_WRAPPER_TYPES.has(rule.type)) return false;
-  if (isFetchRealizableNow(rule)) return false;
-  if (hasPageCondition(rule)) return false;
-  return true;
+  return BOOTSTRAP_WRAPPER_TYPES.has(rule.type) && !actsAtNetworkLayer(rule);
 }

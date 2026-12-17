@@ -6,10 +6,10 @@
  * `compileFetchPatterns` turns the Fetch-realizable rules into `Fetch.enable`
  * patterns; this turns the COMPLEMENT, gated by {@link isBootstrapEligible},
  * into `Page.addScriptToEvaluateOnNewDocument` sources, which run BEFORE any
- * script of the page instead of racing it on `webNavigation.onCommitted`. A
- * rule about the page itself is left out: these sources outlive one page. The
- * list `inject-manager` gives the page on commit has it, and stands in for this
- * one.
+ * script of the page instead of racing it on `webNavigation.onCommitted`. These
+ * sources outlive one page, as a list does: what a rule asks of the page is
+ * judged in it. The list `inject-manager` gives the page on commit stands in for
+ * this one.
  *
  * The output is consumed by `reconcileTabControl` (E1a), which diffs it by the
  * stable `key`: an edit replaces the list and leaves the page's script alone.
@@ -19,7 +19,7 @@ import type { Rule } from '@openheaders/core/types';
 import { isBootstrapEligible } from '@openheaders/core/utils';
 import type { CdpBootstrapScript } from '@openheaders/oracle/correlator-cdp';
 import {
-  compileBlockGates,
+  compilePageBlocks,
   compilePageRule,
   compilePageRuleList,
   renderPageRuleSources,
@@ -35,7 +35,7 @@ import {
 export function compileBootstrapScripts(rules: readonly Rule[], pageScript: string): CdpBootstrapScript[] {
   if (pageScript === '') return [];
   const list = compilePageRuleList(rules.filter(isBootstrapEligible), {
-    blocks: compileBlockGates(rules),
+    blocks: compilePageBlocks(rules),
     debugged: true,
   });
   const startsFromCopy = rules.some((rule) => compilePageRule(rule) !== null);

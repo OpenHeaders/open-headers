@@ -1,7 +1,8 @@
 /** The page's `fetch`, looking up the standing rules at each call. */
 
+import { absoluteUrl } from './gates';
 import { argsNow } from './held-args';
-import { type Hold, heldWhileWanted } from './hold';
+import { type Hold, heldWhileWanted, type Wait } from './hold';
 import { type FetchArgs, type PageRequest, requestIn, signalOf } from './request-actions';
 import type { RequestRules } from './request-rules';
 
@@ -19,6 +20,16 @@ function taken(rules: RequestRules, args: FetchArgs) {
     const request = requestOf(args);
     const actions = rules.takenBy(request.url, request.method);
     return actions.length > 0 && !signalOf(args)?.aborted ? { request, actions } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** As {@link taken}: what cannot be read does not wait. */
+function waitOf(hold: Hold, args: FetchArgs): Wait | undefined {
+  try {
+    const { url, method } = requestOf(args);
+    return hold.waitFor('requests', absoluteUrl(url), method.toUpperCase());
   } catch {
     return undefined;
   }
@@ -46,10 +57,11 @@ export function patchFetch(rules: RequestRules, hold: Hold): void {
   window.fetch = function fetch(this: unknown, ...args: FetchArgs): Promise<Response> {
     // A call that asks for nothing is the browser's to refuse.
     const { length }: { length: number } = args;
-    if (!hold.isOn() || length === 0) return call(this, args);
+    const wait = length > 0 && hold.isOn() ? waitOf(hold, args) : undefined;
+    if (!wait) return call(this, args);
     try {
       const later = argsNow(args);
-      return heldWhileWanted(signalOf(args), hold.until).then(() => call(this, later()));
+      return heldWhileWanted(signalOf(args), wait).then(() => call(this, later()));
     } catch (error) {
       return Promise.reject(error);
     }

@@ -1,19 +1,24 @@
 /**
  * What pages start from before the worker has said a word: the browser runs the
- * page's script and its relay in every page that opens, and the script reads a
- * copy of the rules on disk. All are kept here, and all stand exactly as long
- * as the rules do — the same rebuild writes them that writes the browser's own
- * rules to disk, a pause or the last rule's end takes them away, and a page
- * then has nothing of ours.
+ * page's script and its relay in every page that opens, and the script reads the
+ * rules kept here. All stand exactly as long as the rules do — the same rebuild
+ * writes them that writes the browser's own rules, a pause or the last rule's end
+ * takes them away, and a page then has nothing of ours.
  *
- * A browser that runs no such script, or a copy that does not fit on disk,
+ * The list is kept as the browser keeps its own rules, in two layers. On disk:
+ * every rule that may be there, and of a rule with a secret manager's value only
+ * which requests it takes. In memory, for the browser's session: the whole, for
+ * the pages whose list on disk lacks a rule. A worker that has just woken
+ * answers from there, before it knows a rule itself.
+ *
+ * A browser that runs no such script, or a list that does not fit on disk,
  * leaves pages to what they are given when they open (`inject-manager`).
  */
 
 declare const browser: typeof chrome | undefined;
 
-import { registerPageScripts } from '@openheaders/rule-engine/inject';
-import { PAGE_RULES_COPY_KEY, type PageHosts, type PageRulesCopy, partsOf } from '@openheaders/rule-engine/page-rules';
+import { registerPageScript } from '@openheaders/rule-engine/inject';
+import { PAGE_RULES_COPY_KEY, type PageHosts, type PageRuleList, partsOf } from '@openheaders/rule-engine/page-rules';
 import { logger } from '@utils/logger';
 import { PAGE_RULES_FILES } from './page-rules-script';
 
@@ -24,10 +29,10 @@ const ANY_PAGE = '<all_urls>';
 /** A bare host: the only value that reads the same as a match pattern. */
 const PLAIN_HOST = /^[a-z0-9-]+(\.[a-z0-9-]+)*$/i;
 
-/** The pages these rules may act in: where each names some, no other page is
+/** The pages the list may act in: where each rule names some, no other page is
  *  given anything. */
-function matchesFor(rules: readonly PageHosts[]): string[] {
-  const named = rules.map(({ initiators }) => initiators);
+function matchesFor({ rules, awaited }: PageRuleList): string[] {
+  const named = [...rules, ...awaited].map(({ initiators }: PageHosts) => initiators);
   const isNamed = (hosts: (typeof named)[number]): hosts is readonly string[] =>
     hosts?.every((host) => PLAIN_HOST.test(host)) ?? false;
   if (!named.every(isNamed)) return [ANY_PAGE];
@@ -36,29 +41,38 @@ function matchesFor(rules: readonly PageHosts[]): string[] {
 
 /** Writes wait for one another; only the newest of those waiting is written. */
 let writing: Promise<unknown> = Promise.resolve();
-let wanted: PageRulesCopy | undefined;
+let wanted: PageRuleList | undefined;
 
 /** When what stands now was in place, in the clock of a navigation's own time. */
 let standsSince = Number.POSITIVE_INFINITY;
 
 /** Whether a page that opened at `time` started from the rules that stand now. */
-export function startedFromCopy(time: number | undefined): boolean {
+export function startedFromKept(time: number | undefined): boolean {
   return time !== undefined && time >= standsSince;
 }
 
+/** The whole list, once this life of the worker has one. */
+let whole: PageRuleList | undefined;
+let onFirst: (list: PageRuleList) => void = () => undefined;
+const firstWhole = new Promise<PageRuleList>((resolve) => {
+  onFirst = resolve;
+});
+
 /**
- * Keep `copy` for the pages to come, and a relay in every page one of `rules`
- * may act in: those the copy lacks come from the worker, and are heard too.
- * Hands back whether the pages opened so far started from the very same,
- * kept by an earlier life of the worker.
+ * Keep `onDisk` for the pages to come, and `all` for those it lacks a rule for.
+ * Hands back whether the pages opened so far started from the very same list on
+ * disk, kept by an earlier life of the worker.
  */
-export function keepPageRules(copy: PageRulesCopy, rules: readonly PageHosts[]): Promise<boolean> {
+export function keepPageRules(onDisk: PageRuleList, all: PageRuleList): Promise<boolean> {
   standsSince = Number.POSITIVE_INFINITY;
-  wanted = copy;
+  wanted = onDisk;
+  whole = all;
+  onFirst(all);
   const written = writing.then(async () => {
-    if (wanted !== copy) return false;
+    if (wanted !== onDisk) return false;
+    await keepInMemory(onDisk.awaited.length > 0 ? all : undefined);
     try {
-      return await write(copy, rules);
+      return await write(onDisk);
     } catch (error) {
       logger.info('PageRulesKeeper', 'Pages are given their rules as they open:', (error as Error).message);
       await takeAway().catch(() => undefined);
@@ -69,28 +83,42 @@ export function keepPageRules(copy: PageRulesCopy, rules: readonly PageHosts[]):
   return written;
 }
 
-async function write(copy: PageRulesCopy, rules: readonly PageHosts[]): Promise<boolean> {
-  if (rules.length === 0) return takeAway();
-  const { local } = browserAPI.storage;
-  const hasCopy = copy.rules.length > 0;
-  const text = hasCopy ? JSON.stringify(copy) : undefined;
-  const isSameCopy = (await local.get(PAGE_RULES_COPY_KEY))[PAGE_RULES_COPY_KEY] === text;
-  if (!isSameCopy) {
-    await (hasCopy ? local.set({ [PAGE_RULES_COPY_KEY]: text }) : local.remove(PAGE_RULES_COPY_KEY));
-  }
-  const script = { parts: partsOf(copy.rules.map(({ rule }) => rule)), matches: matchesFor(copy.rules) };
-  const relay = { matches: matchesFor(rules) };
-  const isSameScript = await registerPageScripts(hasCopy ? { script, relay } : { relay }, PAGE_RULES_FILES);
-  if (hasCopy && wanted === copy) standsSince = Date.now();
-  return isSameCopy && isSameScript;
+/** Every rule that acts inside pages. A worker that has not compiled them yet
+ *  has what the life before it left; the first of a browser's session waits. */
+export async function readWholeRules(): Promise<PageRuleList> {
+  if (whole) return whole;
+  const kept = await browserAPI.storage.session?.get(PAGE_RULES_COPY_KEY).catch(() => undefined);
+  const text: unknown = kept?.[PAGE_RULES_COPY_KEY];
+  return whole ?? (typeof text === 'string' ? JSON.parse(text) : firstWhole);
 }
 
-/** Each goes whether or not the other does: a script without a copy finds no
- *  rule, and no rule that is gone acts from a copy left behind. Hands back
+async function keepInMemory(list: PageRuleList | undefined): Promise<void> {
+  const { session } = browserAPI.storage;
+  const kept = list
+    ? session?.set({ [PAGE_RULES_COPY_KEY]: JSON.stringify(list) })
+    : session?.remove(PAGE_RULES_COPY_KEY);
+  // Without it, a worker that wakes answers once it has compiled the rules.
+  await kept?.catch(() => undefined);
+}
+
+async function write(list: PageRuleList): Promise<boolean> {
+  if (list.rules.length === 0 && list.awaited.length === 0) return takeAway();
+  const { local } = browserAPI.storage;
+  const text = JSON.stringify(list);
+  const isSameList = (await local.get(PAGE_RULES_COPY_KEY))[PAGE_RULES_COPY_KEY] === text;
+  if (!isSameList) await local.set({ [PAGE_RULES_COPY_KEY]: text });
+  const registration = { parts: partsOf(list), matches: matchesFor(list) };
+  const isSameScript = await registerPageScript(registration, PAGE_RULES_FILES);
+  if (wanted === list) standsSince = Date.now();
+  return isSameList && isSameScript;
+}
+
+/** Each goes whether or not the other does: a script without a list finds no
+ *  rule, and no rule that is gone acts from a list left behind. Hands back
  *  whether the browser had no script to begin with. */
 async function takeAway(): Promise<boolean> {
   const [hadNone] = await Promise.all([
-    registerPageScripts({}, PAGE_RULES_FILES),
+    registerPageScript(undefined, PAGE_RULES_FILES),
     browserAPI.storage.local.remove(PAGE_RULES_COPY_KEY),
   ]);
   return hadNone;

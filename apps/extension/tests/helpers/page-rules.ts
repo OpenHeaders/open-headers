@@ -26,6 +26,7 @@ import { putSharedPorts } from './shared-port';
 /** The packed files, as what each runs in the page. The relay is this page's own listener, or the test's. */
 const FILES: Record<string, () => void> = {
   [PAGE_RULES_FILES.relay]: () => undefined,
+  [PAGE_RULES_FILES.lateRelay]: () => undefined,
   [PAGE_RULES_FILES.list]: startPageRules,
   [PAGE_RULES_FILES.requests]: joinRequestRules,
   [PAGE_RULES_FILES.sockets]: joinSocketRules,
@@ -179,12 +180,12 @@ export function deliverList(list: PageRuleList): DeliveryResult {
 
 /** The page's script, and these rules as all it acts on — the first time and at every edit. */
 export function setPageRules(rules: readonly Rule[], options: PageRuleListOptions = {}): void {
-  const list = compilePageRuleList(rules, { pageUrl: document.baseURI, ...options });
+  const list = compilePageRuleList(rules, options);
   if (!deliverList(list).isTaken) putScript(list);
 }
 
 /** The script with the parts a list asks for, as the background puts it there. */
 export function putScript(list: PageRuleList): void {
   FILES[PAGE_RULES_FILES.list]!();
-  for (const part of partsOf(list.rules)) FILES[PAGE_RULES_FILES[part]]!();
+  for (const part of partsOf(list)) FILES[PAGE_RULES_FILES[part]]!();
 }

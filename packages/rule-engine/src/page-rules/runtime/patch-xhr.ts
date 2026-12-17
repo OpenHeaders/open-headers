@@ -1,7 +1,8 @@
 /** The page's XHR, looking up the standing rules when a request is sent. */
 
+import { absoluteUrl } from './gates';
 import { bodyNow } from './held-args';
-import type { Hold } from './hold';
+import type { Hold, Wait } from './hold';
 import type { XhrBody, XhrRequest } from './request-actions';
 import type { RequestRules } from './request-rules';
 import { type HeldReply, holdReply } from './xhr-reply';
@@ -31,9 +32,9 @@ export function patchXhr(rules: RequestRules, awaited: Hold): void {
     opened.reply ??= holdReply(xhr, opened.args[1], isAsync(opened));
     return opened.reply;
   };
-  const hold = (xhr: XMLHttpRequest, opened: Opened, until: (go: () => void) => void, goOn: () => void): void => {
+  const hold = (xhr: XMLHttpRequest, opened: Opened, wait: Wait, goOn: () => void): void => {
     opened.held = 'waiting';
-    until(() => {
+    wait(() => {
       if (openedAs.get(xhr) !== opened || opened.held !== 'waiting') return;
       opened.held = undefined;
       goOn();
@@ -93,7 +94,7 @@ export function patchXhr(rules: RequestRules, awaited: Hold): void {
       change: (change) => replyOf(xhr, opened).change(change),
       changeHeaders: (change) => replyOf(xhr, opened).changeHeaders(change),
       mock: (mocked) => replyOf(xhr, opened).mock(mocked),
-      hold: (until, goOn) => hold(xhr, opened, until, goOn),
+      hold: (wait, goOn) => hold(xhr, opened, wait, goOn),
     };
     const from = (at: number, body: XhrBody): void => {
       const acting = actions[at];
@@ -103,16 +104,23 @@ export function patchXhr(rules: RequestRules, awaited: Hold): void {
     from(actions.length - 1, args[0]);
   };
 
+  const waitOf = (opened: Opened): Wait | undefined => {
+    // The page waits inside `send` for a synchronous one: it cannot be held.
+    if (!awaited.isOn() || !isAsync(opened)) return undefined;
+    const [method, url] = opened.args;
+    return awaited.waitFor('requests', absoluteUrl(url), method.toUpperCase());
+  };
+
   page.send = function (this: XMLHttpRequest, ...args: [XhrBody?]): void {
     const opened = openedAs.get(this);
     refuseOnceSent(opened);
-    // The page waits inside `send` for a synchronous one: it cannot be held.
-    if (!opened || !awaited.isOn() || !isAsync(opened)) {
+    const wait = opened && waitOf(opened);
+    if (!opened || !wait) {
       sendNow(this, args);
       return;
     }
     const body = bodyNow(args[0]);
-    hold(this, opened, awaited.until, () => sendNow(this, [body]));
+    hold(this, opened, wait, () => sendNow(this, [body]));
   };
 
   page.abort = function (this: XMLHttpRequest): void {

@@ -154,7 +154,7 @@ describe('a rule edit on an open page', () => {
 });
 
 describe('the script in the page', () => {
-  const list = (...rules: Rule[]) => compilePageRuleList(rules, { pageUrl: document.baseURI });
+  const list = (...rules: Rule[]) => compilePageRuleList(rules);
 
   it('takes a list that came before it', async () => {
     expect(deliverList(list(mockRule('early'))).isTaken).toBe(false);

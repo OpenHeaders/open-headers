@@ -5,7 +5,7 @@
  * rules act BEFORE DNR, so their list carries the effective block rules' gates
  * and they stand down on requests a block owns (no action, no fire). Pins:
  *
- *   - compileBlockGates folds only block rules a page can judge
+ *   - compilePageBlocks folds only block rules a page can judge
  *     (URL, method; resource-types only when it takes xhr);
  *   - a delay does not hold a blocked request;
  *   - a mock response does not serve a body for a blocked
@@ -16,14 +16,13 @@
  */
 
 import type { BlockRule, DelayRule, RequestBodyRule, ResponseRule, Rule, RuleCondition } from '@openheaders/core/types';
-import type { PageRequestGate } from '@openheaders/core/utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@utils/logger', () => ({
   logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-import { compileBlockGates } from '@openheaders/rule-engine/page-rules';
+import { compilePageBlocks, type PageBlock } from '@openheaders/rule-engine/page-rules';
 import { openPage, setPageRules, type TestPage } from '../helpers/page-rules';
 
 const BLOCKED_URL = 'https://api.openheaders.io/blocked/data';
@@ -94,13 +93,13 @@ function requestBodyRule(): RequestBodyRule {
 }
 
 /** Whether any gate's URL part takes `url`. */
-function takes(gates: PageRequestGate[], url: string): boolean {
-  return gates.some((g) => g.regexSources.some((source) => new RegExp(source, 'i').test(url)));
+function takes(blocks: PageBlock[], url: string): boolean {
+  return blocks.some(({ gate }) => gate.regexSources.some((source) => new RegExp(source, 'i').test(url)));
 }
 
-describe('compileBlockGates — eligibility', () => {
+describe('compilePageBlocks — eligibility', () => {
   it('folds URL-conditioned block rules and ignores non-block types', () => {
-    const gates = compileBlockGates([blockRule(), delayRule() as Rule]);
+    const gates = compilePageBlocks([blockRule(), delayRule() as Rule]);
     expect(gates).toHaveLength(1);
     expect(takes(gates, BLOCKED_URL)).toBe(true);
     expect(takes(gates, OPEN_URL)).toBe(false);
@@ -119,13 +118,13 @@ describe('compileBlockGates — eligibility', () => {
         { uid: 'bcd00002', type: 'resource-types', values: ['image'] },
       ],
     });
-    expect(compileBlockGates([withXhr])).toHaveLength(1);
-    expect(compileBlockGates([withoutXhr])).toHaveLength(0);
+    expect(compilePageBlocks([withXhr])).toHaveLength(1);
+    expect(compilePageBlocks([withoutXhr])).toHaveLength(0);
   });
 
-  it('skips block rules with conditions a page cannot evaluate', () => {
+  it('carries what a block asks of the page, and skips one that asks something of the reply', () => {
     const gatedBy = (condition: RuleCondition) =>
-      compileBlockGates([
+      compilePageBlocks([
         blockRule({
           conditions: [
             { uid: 'bcd00001', type: 'url-filter', values: ['*://api.openheaders.io/blocked/*'] },
@@ -133,13 +132,17 @@ describe('compileBlockGates — eligibility', () => {
           ],
         }),
       ]);
-    expect(gatedBy({ uid: 'c', type: 'initiator-domains', values: ['app.openheaders.io'] })).toEqual([]);
-    expect(gatedBy({ uid: 'c', type: 'domain-type', values: ['thirdParty'] })).toEqual([]);
+    expect(gatedBy({ uid: 'c', type: 'initiator-domains', values: ['app.openheaders.io'] })).toMatchObject([
+      { initiators: ['app.openheaders.io'] },
+    ]);
+    expect(gatedBy({ uid: 'c', type: 'domain-type', values: ['thirdParty'] })).toMatchObject([
+      { gate: { party: 'thirdParty' } },
+    ]);
     expect(gatedBy({ uid: 'c', type: 'response-header', headerName: 'X-Flag', values: [] })).toEqual([]);
   });
 
   it('carries the block rule’s methods', () => {
-    const [gate] = compileBlockGates([
+    const [block] = compilePageBlocks([
       blockRule({
         conditions: [
           { uid: 'bcd00001', type: 'url-filter', values: ['*://api.openheaders.io/blocked/*'] },
@@ -147,11 +150,11 @@ describe('compileBlockGates — eligibility', () => {
         ],
       }),
     ]);
-    expect(gate?.methods).toEqual(['POST']);
+    expect(block?.gate.methods).toEqual(['POST']);
   });
 
   it('folds excluded domains — the page’s rule still acts on a request the block leaves alone', () => {
-    const gates = compileBlockGates([
+    const gates = compilePageBlocks([
       blockRule({
         conditions: [
           { uid: 'bcd00001', type: 'url-filter', values: ['/blocked/'] },
@@ -170,7 +173,7 @@ describe('compileBlockGates — eligibility', () => {
         { uid: 'bcd00002', type: 'exclude-resource-types', values: ['xhr'] },
       ],
     });
-    expect(compileBlockGates([excludesXhr])).toHaveLength(0);
+    expect(compilePageBlocks([excludesXhr])).toHaveLength(0);
   });
 });
 
@@ -187,7 +190,7 @@ describe('page rules stand down on a block’s request', () => {
     page.close();
   });
 
-  const blocked = () => ({ blocks: compileBlockGates([blockRule()]) });
+  const blocked = () => ({ blocks: compilePageBlocks([blockRule()]) });
 
   it('delay: a blocked request passes through with no timer', async () => {
     setPageRules([delayRule()], blocked());
@@ -232,6 +235,22 @@ describe('page rules stand down on a block’s request', () => {
     await window.fetch(OPEN_URL, { method: 'POST', body: '{"original":true}' });
     const init = page.server.mock.calls[0]![1];
     expect(init?.body).toBe('{"rewritten":true}');
+  });
+
+  it('a block that is for other pages, or for the other party, is not this page’s', async () => {
+    const [block] = compilePageBlocks([blockRule()]);
+    const { gate } = block!;
+    const { hostname } = new URL(document.baseURI);
+    for (const [other, isBlocked] of [
+      [{ gate, initiators: ['elsewhere.openheaders.io'] }, false],
+      [{ gate, excludedInitiators: [hostname] }, false],
+      [{ gate: { ...gate, party: 'firstParty' } }, false],
+      [{ gate: { ...gate, party: 'thirdParty' }, initiators: [hostname] }, true],
+    ] as [PageBlock, boolean][]) {
+      setPageRules([mockResponseRule()], { blocks: [other] });
+      const reply = await window.fetch(BLOCKED_URL);
+      expect(await reply.text()).toBe(isBlocked ? 'PASSTHROUGH' : '{"mocked":true}');
+    }
   });
 
   it('with no block rule the rule acts', async () => {

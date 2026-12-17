@@ -175,6 +175,41 @@ describe('the reply', () => {
   });
 });
 
+describe('what a rule asks of the page', () => {
+  const OTHER_SITE = 'https://elsewhere.dev/quote';
+  const { hostname } = new URL(document.baseURI);
+  const only = (party: string): RuleCondition => ({ uid: 'c7', type: 'domain-type', values: [party] });
+  const from = (type: 'initiator-domains' | 'exclude-initiator-domains', host: string): RuleCondition => ({
+    uid: 'c8',
+    type,
+    values: [host],
+  });
+
+  it.each([
+    ['firstParty', [OWN_URL]],
+    ['thirdParty', [OTHER_SITE]],
+  ])('%s: judged from the page it is in, per request', async (party, taken) => {
+    install(responseRule('mock', false, only(party)));
+    const replaced: string[] = [];
+    for (const url of [OWN_URL, OTHER_SITE]) {
+      if ((await (await window.fetch(url)).text()) === 'ran') replaced.push(url);
+    }
+    expect(replaced).toEqual(taken);
+  });
+
+  it('a rule that names its pages acts in those alone', async () => {
+    for (const [condition, expected] of [
+      [from('initiator-domains', hostname), 'ran'],
+      [from('initiator-domains', 'app.openheaders.io'), 'plain'],
+      [from('exclude-initiator-domains', hostname), 'plain'],
+      [from('exclude-initiator-domains', 'app.openheaders.io'), 'ran'],
+    ] as const) {
+      install(responseRule('mock', false, condition));
+      expect(await (await window.fetch(OWN_URL)).text(), condition.values[0]).toBe(expected);
+    }
+  });
+});
+
 describe('what no page can judge', () => {
   it('gives a page no rule that acts before the reply it asks about', () => {
     expect(compilePageRule(bodyRule(false, flag()))).toBeNull();

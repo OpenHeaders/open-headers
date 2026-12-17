@@ -380,7 +380,8 @@ function copyAssetsPlugin() {
  *     with those of its parts the rules ask for: `-requests`, `-sockets`,
  *     `-streams`.
  *   - `fire-bridge`: its relay, in the extension's own world. Hands the
- *     background what the page's rules report, and them the copy they start from.
+ *     background what the page's rules report, and them the list they start
+ *     from. `-late`: the same for a page that is open already.
  *
  * None is in the manifest: they go only where a rule may act, and a person
  * without such a rule has none in any page. Where they go, what one weighs is
@@ -389,10 +390,11 @@ function copyAssetsPlugin() {
  */
 const PAGE_SCRIPTS = [
   { name: 'fire-bridge', entry: 'src/background/fire-bridge-content.ts', maxBytes: 2 * 1024 },
-  { name: 'page-rules', entry: 'src/background/page-rules-content.ts', maxBytes: 3 * 1024 },
-  { name: 'page-rules-requests', entry: 'src/background/page-rules-requests-content.ts', maxBytes: 14 * 1024 },
-  { name: 'page-rules-sockets', entry: 'src/background/page-rules-sockets-content.ts', maxBytes: 3 * 1024 },
-  { name: 'page-rules-streams', entry: 'src/background/page-rules-streams-content.ts', maxBytes: 3 * 1024 },
+  { name: 'fire-bridge-late', entry: 'src/background/fire-bridge-late-content.ts', maxBytes: 2 * 1024 },
+  { name: 'page-rules', entry: 'src/background/page-rules-content.ts', maxBytes: 4.5 * 1024 },
+  { name: 'page-rules-requests', entry: 'src/background/page-rules-requests-content.ts', maxBytes: 13.5 * 1024 },
+  { name: 'page-rules-sockets', entry: 'src/background/page-rules-sockets-content.ts', maxBytes: 2.5 * 1024 },
+  { name: 'page-rules-streams', entry: 'src/background/page-rules-streams-content.ts', maxBytes: 2.5 * 1024 },
 ];
 
 function buildPageScriptPlugin({ name, entry, maxBytes }: (typeof PAGE_SCRIPTS)[number]): Plugin {

@@ -23,6 +23,7 @@ import { mockHandlers } from './handlers/mocks';
 import { navigationHandlers } from './handlers/navigation';
 import { oauthHandlers } from './handlers/oauth';
 import { observabilityHandlers } from './handlers/observability';
+import { pageRulesHandlers } from './handlers/page-rules';
 import { productTelemetryHandlers } from './handlers/product-telemetry';
 import { requestHandlers } from './handlers/requests';
 import { ruleHandlers } from './handlers/rules';
@@ -48,6 +49,7 @@ export const registry: HandlerMap = {
   ...secretManagerHandlers,
   ...totpHandlers,
   ...telemetryHandlers,
+  ...pageRulesHandlers,
   ...templateHandlers,
   ...observabilityHandlers,
   ...productTelemetryHandlers,

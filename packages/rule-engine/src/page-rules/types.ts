@@ -14,7 +14,7 @@ export const PAGE_RULES_SLOT = '__ohRules';
  * leaves its old script in the pages open by then: that one is told to stand
  * down and the new one goes in beside it.
  */
-export const PAGE_RULES_FORMAT = 2;
+export const PAGE_RULES_FORMAT = 3;
 
 /**
  * Name of the page-invisible fire channel. On a tab in the debugger the
@@ -26,7 +26,15 @@ export const PAGE_RULES_FORMAT = 2;
  */
 export const OH_BINDING = '__ohb';
 
-interface PageRuleBase {
+/** The pages something is for, by their host; absent = any. */
+export interface PageHosts {
+  initiators?: readonly string[];
+  excludedInitiators?: readonly string[];
+}
+
+/** A rule is the same for every page: what it asks of the page goes with it, and
+ *  is judged there. */
+interface PageRuleBase extends PageHosts {
   uid: string;
   gate: PageRequestGate;
 }
@@ -96,7 +104,21 @@ export interface SsePageRule extends MessagePageRule {
 export type RequestPageRule = DelayPageRule | RequestBodyPageRule | ResponsePageRule | HeaderMergePageRule;
 export type PageRule = RequestPageRule | WsPageRule | SsePageRule;
 
-/** Everything one page is told: it stands in for whatever the page had before. */
+/** The requests of a live block rule. */
+export interface PageBlock extends PageHosts {
+  gate: PageRequestGate;
+}
+
+/**
+ * A rule the list lacks, for it carries what may not be written to disk: only
+ * which requests it takes is said, and those wait for it.
+ */
+export interface AwaitedPageRule extends PageHosts {
+  part: PagePart;
+  gate: PageRequestGate;
+}
+
+/** Everything a page is told: it stands in for whatever the page had before. */
 export interface PageRuleList {
   format: typeof PAGE_RULES_FORMAT;
   /**
@@ -105,9 +127,11 @@ export interface PageRuleList {
    * server sends in the list's order.
    */
   rules: PageRule[];
-  /** Gates of the live block rules: a request one of them takes is the block's,
-   *  and only header merges still act on it. */
-  blocks: PageRequestGate[];
+  /** A request one of them takes is the block's, and only header merges still
+   *  act on it. */
+  blocks: PageBlock[];
+  /** Empty but in the copy on disk. */
+  awaited: AwaitedPageRule[];
   /** The tab is in the debugger: fires go by its binding. */
   debugged: boolean;
 }
@@ -120,13 +144,14 @@ export interface PageRuleList {
 export const PAGE_PARTS = ['requests', 'sockets', 'streams'] as const;
 export type PagePart = (typeof PAGE_PARTS)[number];
 
-function partOf({ kind }: PageRule): PagePart {
+export function partOf({ kind }: PageRule): PagePart {
   if (kind === 'ws') return 'sockets';
   return kind === 'sse' ? 'streams' : 'requests';
 }
 
-export function partsOf(rules: readonly PageRule[]): PagePart[] {
-  return PAGE_PARTS.filter((part) => rules.some((rule) => partOf(rule) === part));
+export function partsOf({ rules, awaited }: Pick<PageRuleList, 'rules' | 'awaited'>): PagePart[] {
+  const asked = new Set([...rules.map(partOf), ...awaited.map(({ part }) => part)]);
+  return PAGE_PARTS.filter((part) => asked.has(part));
 }
 
 /** The script's own face in the page, at {@link PAGE_RULES_SLOT}. */

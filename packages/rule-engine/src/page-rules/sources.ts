@@ -24,7 +24,7 @@ function deliverySource(list: PageRuleList): string {
  *  nothing and asks for no copy. */
 function emptyListSource(list: PageRuleList): string {
   const slot = JSON.stringify(PAGE_RULES_SLOT);
-  const waiting = JSON.stringify({ ...list, rules: [], blocks: [] });
+  const waiting = JSON.stringify({ ...list, rules: [], blocks: [], awaited: [] });
   return `${slot} in window || Object.defineProperty(window, ${slot}, { value: { waiting: ${waiting} }, configurable: true });`;
 }
 

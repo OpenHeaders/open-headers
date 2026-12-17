@@ -38,7 +38,7 @@ vi.mock('@openheaders/rule-engine/inject', () => spies);
 // What the browser keeps for the pages to come: `page-rules-keeper.test.ts`.
 vi.mock('@/background/page-rules-keeper', () => ({
   keepPageRules: vi.fn(() => Promise.resolve(false)),
-  startedFromCopy: vi.fn(() => false),
+  startedFromKept: vi.fn(() => false),
 }));
 
 import {

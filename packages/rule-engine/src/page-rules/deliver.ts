@@ -30,7 +30,7 @@ export interface DeliveryResult {
 
 /** Hands back a {@link DeliveryResult}. */
 export function buildRuleDelivery(list: PageRuleList): FuncInjection {
-  const delivery: Delivery = { slot: PAGE_RULES_SLOT, format: PAGE_RULES_FORMAT, list, parts: partsOf(list.rules) };
+  const delivery: Delivery = { slot: PAGE_RULES_SLOT, format: PAGE_RULES_FORMAT, list, parts: partsOf(list) };
   return { kind: 'func', func: deliverFunc as unknown as (cfg: never) => void, args: [delivery] };
 }
 

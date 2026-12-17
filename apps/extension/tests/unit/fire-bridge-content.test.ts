@@ -22,7 +22,7 @@ function offer(): { port: MessagePort; isTaken: boolean } {
 const tell = (port: MessagePort, data: unknown): boolean => port.dispatchEvent(new MessageEvent(PAGE_REPORT, { data }));
 
 const takeSharedPortsAway = putSharedPorts();
-relayPageRules();
+relayPageRules({ isAtStart: true });
 const { port, isTaken } = offer();
 
 beforeEach(() => {
@@ -69,7 +69,7 @@ describe('the relay', () => {
   });
 
   it('stands once in a page: put there again, it takes no port of the page’s', () => {
-    relayPageRules();
+    relayPageRules({ isAtStart: true });
     expect(offer().isTaken).toBe(false);
   });
 

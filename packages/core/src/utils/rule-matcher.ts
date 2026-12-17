@@ -15,9 +15,8 @@
  *      Returns the pattern that admitted the URL, for annotation;
  *      `doesUrlMatchRule` is its boolean form.
  *
- *   2. `compilePageRequestGate(rule, kind, pageUrl)` — the same decision, with
- *      the rule's other request conditions, as plain data a page script can
- *      carry; `compilePageReplyGate(rule)` is its twin for the reply.
+ *   2. `compilePageRequestGate(rule, kind)` — the same decision, with the
+ *      rule's other request conditions, as plain data a page script can carry; `compilePageReplyGate(rule)` is its twin for the reply.
  *
  * Note: none of this depends on the Chrome APIs. All inputs are raw
  * strings and typed rule objects. Perfect-fit for core.
@@ -26,7 +25,7 @@
 import type { Rule, RuleCondition } from '../types';
 import { applyDomainValueCleanup, validateDomainValues } from './condition-validation';
 import { doesHostMatchDomains } from './host-match';
-import { registrableDomain } from './registrable-domain';
+import { type Party, partyFrom } from './party';
 import { escapeRegex, hostOf, urlPatternRegexSource } from './url-pattern';
 
 // ── Types ────────────────────────────────────────────────────────
@@ -103,17 +102,16 @@ interface UrlAlternative {
 /**
  * Compile a rule's URL conditions into alternatives — a URL matches the rule
  * when it matches any one. The domain conditions sit inside every alternative
- * as lookaheads, with any `extraGates` of the caller's. A regex that does not
- * compile admits nothing.
+ * as lookaheads. A regex that does not compile admits nothing.
  */
-function compileAlternatives(rule: RuleUrlConditions, extraGates = ''): readonly UrlAlternative[] {
+function compileAlternatives(rule: RuleUrlConditions): readonly UrlAlternative[] {
   const patterns = getRuleUrlPatterns(rule);
   const domains = getRuleRequestDomains(rule);
   const excluded = domainValues(rule, 'exclude-request-domains');
   const anyOf = (values: string[]): string => values.map(domainRegexSource).join('|');
   const excludedGate = excluded.length > 0 ? `(?!${anyOf(excluded)})` : '';
   const domainGate = patterns.length > 0 && domains.length > 0 ? `(?=${anyOf(domains)})` : '';
-  const gates = extraGates + excludedGate + domainGate;
+  const gates = excludedGate + domainGate;
 
   const sources = patterns.length
     ? patterns.map(({ pattern, kind }) => {
@@ -251,22 +249,18 @@ export function doesInitiatorMatchRule(initiatorHost: string, rule: Rule): boole
 
 // ── Domain-type matching ─────────────────────────────────────────
 
-/** The rule's domain-type as a lookahead over the request URL, for requests
- *  `initiatorUrl` makes: first party is that URL's own site. `''` = the rule
- *  has no domain-type. */
-function partyGate(rule: RuleUrlConditions, initiatorUrl: string): string {
+/** The party the rule is limited to; `undefined` takes both. */
+function partyOf(rule: RuleUrlConditions): Party | undefined {
   const [party] = conditionValues(rule, 'domain-type');
-  if (!party) return '';
-  const site = registrableDomain(initiatorUrl);
-  // An initiator with no site of its own is nobody's first party.
-  const ownSite = site === null ? '[]' : domainRegexSource(site);
-  return party === 'firstParty' ? `(?=${ownSite})` : `(?!${ownSite})`;
+  if (!party) return undefined;
+  return party === 'firstParty' ? 'firstParty' : 'thirdParty';
 }
 
 /** Test a request against a rule's `domain-type` condition: whether the URL is
  *  on the initiator's own site (its registrable domain). */
 export function doesDomainTypeMatchRule(url: string, initiatorUrl: string, rule: RuleUrlConditions): boolean {
-  return new RegExp(`^${partyGate(rule, initiatorUrl)}`, 'i').test(url);
+  const party = partyOf(rule);
+  return party === undefined || partyFrom(initiatorUrl)(url) === party;
 }
 
 // ── Response-header matching ─────────────────────────────────────
@@ -391,24 +385,28 @@ export interface PageRequestGate {
   /** Upper-case; absent = every method. */
   methods?: string[];
   excludedMethods?: string[];
+  /** Judged from the page that asks ({@link partyFrom}); absent = either. */
+  party?: Party;
 }
 
 /**
  * A rule's request conditions as a page script's gate, or `null` when the rule
- * takes no request of that kind from a page. `pageUrl` is the page the script
- * runs in; a rule with a domain-type means nothing without one. Initiator
- * domains are not here: they decide whether the script is installed at all.
+ * takes no request of that kind from a page. It is the same for every page: what
+ * depends on the page is judged there. Initiator domains are not here: they say
+ * which pages the rule is for, not which of their requests.
  */
-export function compilePageRequestGate(rule: Rule, kind: PageRequestKind, pageUrl?: string): PageRequestGate | null {
+export function compilePageRequestGate(rule: Rule, kind: PageRequestKind): PageRequestGate | null {
   if (!doesResourceTypeMatchRule(kind, rule)) return null;
-  const hasParty = conditionValues(rule, 'domain-type').length > 0;
-  if (hasParty && pageUrl === undefined) return null;
-  const alternatives = hasParty ? compileAlternatives(rule, partyGate(rule, pageUrl ?? '')) : alternativesOf(rule);
+  const alternatives = alternativesOf(rule);
   if (alternatives.length === 0) return null;
 
   const methods = conditionValues(rule, 'request-methods').map((m) => m.toUpperCase());
   const excludedMethods = conditionValues(rule, 'exclude-request-methods').map((m) => m.toUpperCase());
-  const gate: PageRequestGate = { regexSources: alternatives.map((alternative) => alternative.source) };
+  const party = partyOf(rule);
+  const gate: PageRequestGate = {
+    regexSources: alternatives.map((alternative) => alternative.source),
+    ...(party ? { party } : {}),
+  };
   if (kind === 'websocket') {
     // A socket has no method: Chrome leaves it out of any rule that names some.
     return methods.length > 0 ? null : gate;

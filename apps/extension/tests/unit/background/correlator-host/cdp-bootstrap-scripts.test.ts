@@ -2,9 +2,8 @@
  * `compileBootstrapScripts` — the page's script and the residual rules of an
  * in-scope tab, rendered as CDP document-bootstrap sources (Phase E1b), the
  * delivery-plane twin of `compileFetchPatterns`. Only the bootstrap-eligible
- * rules are in the list: Fetch-realizable ones ride the network plane, `inject`
- * is page-DOM, and a rule about the page itself waits for the list the page is
- * given on commit.
+ * rules are in the list: Fetch-realizable ones ride the network plane, and
+ * `inject` is page-DOM. What a rule asks of the page goes with it, judged there.
  */
 
 import type {
@@ -130,13 +129,13 @@ describe('compileBootstrapScripts', () => {
     expect(compileBootstrapScripts([])).toEqual([]);
   });
 
-  it.each([
-    ['is Fetch-realizable (network plane owns it)', () => realizableResponseRule()],
-    ['names its pages (kept on the onCommitted path)', () => wsRule({ conditions: [urlFilter, initiatorDomains] })],
-  ])('tells the page it has no rules where every rule %s: the copy on disk has them', (_which, rule) => {
-    expect(compileBootstrapScripts([rule()]).map((s) => s.key)).toEqual(['page-rules']);
-    expect(listOf([rule()])).toMatchObject({ debugged: true, rules: [] });
-  });
+  it.each([['is Fetch-realizable (network plane owns it)', () => realizableResponseRule()]])(
+    'tells the page it has no rules where every rule %s: the copy on disk has them',
+    (_which, rule) => {
+      expect(compileBootstrapScripts([rule()]).map((s) => s.key)).toEqual(['page-rules']);
+      expect(listOf([rule()])).toMatchObject({ debugged: true, rules: [] });
+    },
+  );
 
   it('returns none until the page’s script has been read', () => {
     expect(compile([wsRule()], '')).toEqual([]);
@@ -191,9 +190,14 @@ describe('compileBootstrapScripts', () => {
     expect(compileBootstrapScripts([inject])).toEqual([]);
   });
 
-  it('excludes a domain-type-gated wrapper: the page it runs in decides the party', () => {
+  it('brings what a rule asks of the page with it, also of a response no Fetch stage can judge by that', () => {
     const thirdParty: RuleCondition = { uid: 'cnd-dt', type: 'domain-type', values: ['thirdParty'] };
-    expect(compileBootstrapScripts([delayRule({ conditions: [urlFilter, thirdParty] })])).toEqual([]);
+    const response = { ...realizableResponseRule(), conditions: [urlFilter, thirdParty] };
+    const socket = wsRule({ conditions: [urlFilter, initiatorDomains] });
+    expect(listOf([response, socket]).rules).toMatchObject([
+      { uid: 'rs000001', gate: { party: 'thirdParty' } },
+      { uid: 'ws000001', initiators: ['app.openheaders.io'] },
+    ]);
   });
 
   it('carries a wrapper’s methods, and none that takes no fetch/XHR', () => {

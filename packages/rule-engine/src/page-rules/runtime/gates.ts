@@ -1,21 +1,9 @@
 /**
- * The page's one test of what a rule asks of a request and of its reply. The
- * conditions are compiled in core (`compilePageRequestGate`,
- * `compilePageReplyGate`); here they are only run.
+ * What a rule asks of a reply: compiled in core (`compilePageReplyGate`), here
+ * only run. Its twin for the request is {@link ./request-test}.
  */
 
-import type { PageHeaderTest, PageReplyGate, PageRequestGate } from '@openheaders/core/utils';
-
-/** Takes the ABSOLUTE address and the method in capitals. */
-export type RequestTest = (url: string, method: string) => boolean;
-
-export function compileGate(gate: PageRequestGate): RequestTest {
-  const regexes = gate.regexSources.map((source) => new RegExp(source, 'i'));
-  return (url, method) =>
-    (!gate.methods || gate.methods.includes(method)) &&
-    !gate.excludedMethods?.includes(method) &&
-    regexes.some((regex) => regex.test(url));
-}
+import type { PageHeaderTest, PageReplyGate } from '@openheaders/core/utils';
 
 /** The address the network sees: `fetch('/api/x')` against the page's base. */
 export function absoluteUrl(url: string): string {

@@ -2,7 +2,8 @@
  * What a page asks for before its rules are there. The script runs before the
  * page's own code and the rules come a moment later, by the relay: until then a
  * call is held, then goes on as if it had just been made, and what the page
- * wishes of it meanwhile holds. Nothing waits for good.
+ * wishes of it meanwhile holds. A rule that is only announced on disk is waited
+ * for by its own requests, and by no other. Nothing waits for good.
  */
 
 import type {
@@ -15,12 +16,12 @@ import type {
   WsRule,
 } from '@openheaders/core/types';
 import {
+  compileAwaited,
   compilePageRuleList,
-  compilePageRulesCopy,
   PAGE_RULES_COPY_KEY,
-  type PageHosts,
+  type PageRuleList,
 } from '@openheaders/rule-engine/page-rules';
-import { PORT_OFFERED, RELAY_HERE } from '@openheaders/rule-engine/page-rules/relay';
+import { PORT_OFFERED, RELAY_HERE, WHOLE_RULES_WANTED } from '@openheaders/rule-engine/page-rules/relay';
 import { HOLD_LIMIT_MS } from '@openheaders/rule-engine/page-rules/runtime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { relayPageRules } from '@/background/page-rules-relay';
@@ -98,10 +99,13 @@ function diskNotReadYet(): Disk {
 
 let page: TestPage;
 
-const onDisk = (rules: readonly Rule[], hosts: PageHosts = {}): Record<string, unknown> => ({
-  [PAGE_RULES_COPY_KEY]: JSON.stringify(compilePageRulesCopy(rules.map((rule) => ({ rule, ...hosts })))),
+/** `announced`: the rules the list on disk lacks. */
+const onDisk = (rules: readonly Rule[], announced: readonly Rule[] = []): Record<string, unknown> => ({
+  [PAGE_RULES_COPY_KEY]: JSON.stringify(
+    compilePageRuleList(rules, { awaited: announced.flatMap((rule) => compileAwaited(rule, false)) }),
+  ),
 });
-const listOf = (...rules: Rule[]) => compilePageRuleList(rules, { pageUrl: document.baseURI });
+const listOf = (...rules: Rule[]) => compilePageRuleList(rules);
 
 beforeEach(() => {
   page = openPage(undefined, { hasRelay: false });
@@ -116,7 +120,7 @@ afterEach(() => {
 
 /** The relay and the script, as at the start of a page. */
 function openBefore(): void {
-  relayPageRules();
+  relayPageRules({ isAtStart: true });
   startScript();
 }
 
@@ -438,10 +442,135 @@ describe('the wait ends', () => {
   });
 });
 
+describe('a rule that is only announced on disk', () => {
+  /** What the background answers the relay's question by. */
+  let answer: (whole: PageRuleList | undefined) => void;
+  const send = vi.mocked(chrome.runtime.sendMessage) as unknown as ReturnType<typeof vi.fn>;
+  const asked = (): number => send.mock.calls.filter(([message]) => message.type === WHOLE_RULES_WANTED).length;
+
+  beforeEach(() => {
+    send.mockReset();
+    send.mockImplementation(({ type }: { type: string }) =>
+      type === WHOLE_RULES_WANTED ? new Promise((resolve) => (answer = resolve)) : Promise.resolve(),
+    );
+  });
+  afterEach(() => send.mockReset());
+
+  it('is waited for by the requests it takes, and by no other', async () => {
+    openBefore();
+    const waits = window.fetch(URL_, { method: 'POST', body: 'page' });
+    const mocked = window.fetch('https://api.openheaders.io/mocked');
+    const other = window.fetch('/other');
+    disk.resolve(onDisk([mockRule], [bodyRule]));
+    expect(await (await mocked).text()).toBe('mocked');
+    await other;
+    const later = window.fetch(URL_, { method: 'POST', body: 'later' });
+    await window.fetch('/another');
+    expect(page.server.mock.calls.map(([url]) => url)).toEqual(['/other', '/another']);
+
+    answer(listOf(bodyRule, mockRule));
+    await Promise.all([waits, later]);
+    expect([await sent(2).text(), await sent(3).text()]).toEqual(['page>ran', 'later>ran']);
+    expect(asked()).toBe(1);
+  });
+
+  it('holds an XHR, a socket and a stream of its own alike', async () => {
+    openBefore();
+    disk.resolve(onDisk([], [bodyRule, socketRule(), streamRule]));
+    await aMoment();
+    const [xhr, free] = [new XMLHttpRequest(), new XMLHttpRequest()];
+    xhr.open('POST', URL_);
+    xhr.send('page');
+    free.open('POST', '/other');
+    free.send('free');
+    expect(page.xhrSent()).toEqual(['free']);
+    const heard: unknown[] = [];
+    const ws = new streamWindow.WebSocket('wss://stream.openheaders.io/feed');
+    const es = new streamWindow.EventSource('https://api.openheaders.io/events');
+    const own = new streamWindow.WebSocket('wss://other.openheaders.io/feed');
+    for (const [target, type] of [
+      [ws, 'message'],
+      [es, 'tick'],
+      [own, 'message'],
+    ] as const) {
+      target.addEventListener(type, (event) => heard.push((event as MessageEvent).data));
+      target.dispatchEvent(new MessageEvent(type, { data: `server ${type}` }));
+    }
+    expect(heard).toEqual(['server message']);
+
+    answer(listOf(bodyRule, socketRule(), streamRule));
+    await expect.poll(() => page.xhrSent()).toEqual(['free', 'page>ran']);
+    expect(heard).toEqual(['server message', 'ran', 'ran']);
+  });
+
+  it('is not waited for past the longest, and acts from when it comes', async () => {
+    openBefore();
+    disk.resolve(onDisk([], [bodyRule]));
+    const startedAt = performance.now();
+    await window.fetch(URL_, { method: 'POST', body: 'page' });
+    expect(performance.now() - startedAt).toBeGreaterThan(HOLD_LIMIT_MS - 50);
+    expect(await sent().text()).toBe('page');
+    await window.fetch(URL_, { method: 'POST', body: 'page' });
+
+    answer(listOf(bodyRule));
+    await aMoment();
+    await window.fetch(URL_, { method: 'POST', body: 'page' });
+    expect([await sent(1).text(), await sent(2).text()]).toEqual(['page', 'page>ran']);
+  });
+
+  it.each([
+    ['answers nothing', () => answer(undefined)],
+    ['has it no longer', () => answer(listOf())],
+  ])('is waited for no more where the background %s', async (_what, say) => {
+    openBefore();
+    disk.resolve(onDisk([mockRule], [bodyRule]));
+    const call = window.fetch(URL_, { method: 'POST', body: 'page' });
+    await aMoment();
+    say();
+    await call;
+    expect(await sent().text()).toBe('page');
+  });
+
+  it('a list the background hands the page meanwhile stands, and its answer changes nothing', async () => {
+    openBefore();
+    disk.resolve(onDisk([], [bodyRule]));
+    const call = window.fetch(URL_, { method: 'POST', body: 'page' });
+    await aMoment();
+    deliverList(listOf(mockRule));
+    await call;
+    answer(listOf(bodyRule));
+    await aMoment();
+    await window.fetch(URL_, { method: 'POST', body: 'page' });
+    expect([await sent(0).text(), await sent(1).text()]).toEqual(['page', 'page']);
+  });
+
+  it('is asked for only where one is, and for no page that is open already', async () => {
+    openBefore();
+    disk.resolve(onDisk([bodyRule]));
+    await window.fetch('/other');
+    expect(asked()).toBe(0);
+
+    page.close();
+    page = openPage(undefined, { hasRelay: false });
+    vi.mocked(chrome.storage.local.get).mockClear();
+    relayPageRules({ isAtStart: false });
+    startScript();
+    await aMoment();
+    // The page's own code may be who asks here.
+    expect(chrome.storage.local.get).not.toHaveBeenCalled();
+    expect(asked()).toBe(0);
+  });
+
+  it('whose address itself may not be said is waited for by every request', async () => {
+    expect(compileAwaited(bodyRule, true)).toEqual([{ part: 'requests', gate: { regexSources: [''] } }]);
+    expect(compileAwaited({ ...bodyRule, conditions: [] }, true)).toEqual([]);
+  });
+});
+
 describe('the copy', () => {
   it('is had whichever of the relay and the script comes first', async () => {
     startScript();
-    relayPageRules();
+    relayPageRules({ isAtStart: true });
     const call = window.fetch(URL_, { method: 'POST', body: 'page' });
     disk.resolve(onDisk(RULES));
     await call;
@@ -450,14 +579,15 @@ describe('the copy', () => {
 
   it('has for a page only the rules that may act there', async () => {
     const { hostname } = new URL(document.baseURI);
-    for (const [hosts, expected] of [
-      [{ initiators: ['app.openheaders.io'] }, 'page'],
-      [{ initiators: [hostname] }, 'page>ran'],
-      [{ excludedInitiators: [hostname] }, 'page'],
+    for (const [type, host, expected] of [
+      ['initiator-domains', 'app.openheaders.io', 'page'],
+      ['initiator-domains', hostname, 'page>ran'],
+      ['exclude-initiator-domains', hostname, 'page'],
     ] as const) {
+      const rule = { ...bodyRule, conditions: [...bodyRule.conditions, { uid: 'i', type, values: [host] }] };
       page.close();
       page = openPage(undefined, { hasRelay: false });
-      vi.mocked(chrome.storage.local.get).mockImplementation((async () => onDisk([bodyRule], hosts)) as never);
+      vi.mocked(chrome.storage.local.get).mockImplementation((async () => onDisk([rule])) as never);
       openBefore();
       await window.fetch(URL_, { method: 'POST', body: 'page' });
       expect(await sent().text()).toBe(expected);
@@ -466,7 +596,7 @@ describe('the copy', () => {
 
   it('is asked for and given out of the page’s sight, and once', async () => {
     const seen: string[] = [];
-    relayPageRules();
+    relayPageRules({ isAtStart: true });
     // A page that has been open for long can be listening when the script comes.
     const listening = [PORT_OFFERED, RELAY_HERE, 'message'].map((type) => {
       const see = (): void => void seen.push(type);
@@ -490,7 +620,7 @@ describe('the copy', () => {
 
   it('is not read on a page the script is not in', () => {
     vi.mocked(chrome.storage.local.get).mockClear();
-    relayPageRules();
+    relayPageRules({ isAtStart: true });
     expect(chrome.storage.local.get).not.toHaveBeenCalled();
   });
 

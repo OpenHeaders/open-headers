@@ -209,18 +209,10 @@ describe('compilePageRequestGate', () => {
     expect(socket(filter('/a'), notMethods('POST'))).toEqual({ regexSources: ['/a'] });
   });
 
-  it('judges the domain type from the page, and is null where there is none to judge from', () => {
-    const PAGE = 'https://app.openheaders.io/';
-    const takes = (value: string, url: string): boolean =>
-      (compilePageRequestGate(ruleWith(filter('/a'), party(value)), 'xmlhttprequest', PAGE)?.regexSources ?? []).some(
-        (s) => new RegExp(s, 'i').test(url),
-      );
-    expect(takes('firstParty', 'https://api.openheaders.io/a')).toBe(true);
-    expect(takes('firstParty', 'https://openheaders.dev/a')).toBe(false);
-    expect(takes('thirdParty', 'https://api.openheaders.io/a')).toBe(false);
-    expect(takes('thirdParty', 'https://openheaders.dev/a')).toBe(true);
-    expect(takes('thirdParty', 'https://openheaders.dev/other')).toBe(false);
-    expect(fetchGate(filter('/a'), party('thirdParty'))).toBeNull();
+  it('carries the domain type for the page to judge: the gate is the same for every page', () => {
+    expect(fetchGate(filter('/a'), party('thirdParty'))).toEqual({ regexSources: ['/a'], party: 'thirdParty' });
+    expect(fetchGate(filter('/a'), party('firstParty'))?.party).toBe('firstParty');
+    expect(fetchGate(filter('/a'), party(' '))).toEqual({ regexSources: ['/a'] });
   });
 });
 

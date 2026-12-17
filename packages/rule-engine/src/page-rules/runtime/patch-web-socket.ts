@@ -11,10 +11,11 @@
  */
 
 import type { WsPageRule } from '../types';
-import { absoluteUrl, compileGate, type RequestTest } from './gates';
+import { absoluteUrl } from './gates';
 import { compileMessageTest, deliver, isMadeHere, textOnly, watchConstructor } from './messages';
 import { once, type RulePart } from './part';
 import type { PageTools } from './request-actions';
+import type { RequestTest } from './request-test';
 import { type ListenAhead, standAhead } from './stand-ahead';
 
 /** A relative endpoint resolves to the page's http(s) scheme; the wire, and a
@@ -92,14 +93,15 @@ export function createSocketRules(tools: PageTools): RulePart {
     replace(list) {
       standing = list.rules
         .filter((rule): rule is WsPageRule => rule.kind === 'ws')
-        .map((rule) => ({ rule, takes: compileGate(rule.gate) }));
+        .map((rule) => ({ rule, takes: tools.testOf(rule.gate) }));
     },
     any: () => standing.length > 0,
     patch: once(() => {
       window.WebSocket = watchConstructor(window.WebSocket, (ws, url) => {
         if (standing.length === 0 && !tools.hold.isOn()) return;
         const absolute = socketUrl(url);
-        standAhead(ws, SAID, tools.hold, (listen) => {
+        const wait = tools.hold.waitFor('sockets', absolute, 'GET');
+        standAhead(ws, SAID, wait, (listen) => {
           for (const { rule, takes } of standing) if (takes(absolute, 'GET')) attach(rule, ws, url, listen, tools);
         });
       });

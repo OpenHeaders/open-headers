@@ -20,10 +20,10 @@ const rule: DelayRule = {
   conditions: [{ uid: 'c0', type: 'url-filter', values: ['api.openheaders.io/'] }],
   action: { delayMs: 5 },
 };
-const listOf = (...rules: Rule[]) => compilePageRuleList(rules, { pageUrl: 'https://app.openheaders.io/' });
+const listOf = (...rules: Rule[]) => compilePageRuleList(rules);
 
 const executeScript = vi.mocked(chrome.scripting.executeScript) as unknown as ReturnType<typeof vi.fn>;
-const RELAY = [PAGE_RULES_FILES.relay];
+const RELAY = [PAGE_RULES_FILES.lateRelay];
 const SCRIPT = [PAGE_RULES_FILES.list, PAGE_RULES_FILES.requests];
 
 /** What went into the page, in order; a file is there a moment after it was asked for. */
@@ -63,6 +63,6 @@ it('a page that opens is given the script after its relay', async () => {
   await installPageRules(1, listOf(rule), PAGE_RULES_FILES);
   expect(given.filter((each) => each !== 'list')).toEqual([RELAY, SCRIPT]);
   const worlds = executeScript.mock.calls.map(([{ files, world }]) => [files?.[0], world]);
-  expect(worlds).toContainEqual([PAGE_RULES_FILES.relay, undefined]);
+  expect(worlds).toContainEqual([PAGE_RULES_FILES.lateRelay, undefined]);
   expect(worlds).toContainEqual([PAGE_RULES_FILES.list, 'MAIN']);
 });

@@ -5,21 +5,22 @@
  * page's listeners do, whenever the page added those.
  */
 
-import type { Hold } from './hold';
+import type { Wait } from './hold';
 
 type Act = (event: MessageEvent) => void;
 export type ListenAhead = (type: string, act: Act) => void;
 
-/** `types`: what it may say without being asked. `attach` adds what the rules do. */
+/** `types`: what it may say without being asked. `wait`: absent where its rules
+ *  are there. `attach` adds what they do. */
 export function standAhead(
   target: EventTarget,
   types: readonly string[],
-  awaited: Hold,
+  wait: Wait | undefined,
   attach: (listen: ListenAhead) => void,
 ): void {
   const { addEventListener } = target;
   const listen = (type: string, listener: Act): void => addEventListener.call(target, type, listener as EventListener);
-  if (!awaited.isOn()) {
+  if (!wait) {
     attach(listen);
     return;
   }
@@ -46,7 +47,7 @@ export function standAhead(
     placeFor(args[0]);
     Reflect.apply(addEventListener, target, args);
   };
-  awaited.until(() => {
+  wait(() => {
     Reflect.deleteProperty(target, 'addEventListener');
     attach((type, act) => placeFor(type).push(act));
     isKeeping = false;
