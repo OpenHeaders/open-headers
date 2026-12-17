@@ -1552,12 +1552,12 @@ test('oh login: a headless shell prints the link and the code, a signed-in tab a
   // The device grant's two lines: the verification link complete with
   // the user code, and the code the card will show for the person to
   // compare (RFC 8628 §3.3.1).
-  await expect.poll(() => new RegExp(`approve code ${USER_CODE_SHAPE} `).test(stderr), { timeout: 5_000 }).toBe(true);
+  // Waited for by the last line printed: each is a write of its own, and may arrive alone.
+  await expect.poll(() => stderr, { timeout: 5_000 }).toContain('Waiting for you to approve this device…');
   const link = /^! Open (\S+) in a browser and sign in there$/m.exec(stderr)?.[1] ?? '';
   const code = new RegExp(`approve code (${USER_CODE_SHAPE}) `).exec(stderr)?.[1] ?? '';
   expect(link).toBe(`${ORIGIN}/auth/oauth/device/verify?user_code=${encodeURIComponent(code)}`);
   expect(stderr).not.toContain('Opened it in your browser.');
-  expect(stderr).toContain('Waiting for you to approve this device…');
 
   // The signed-in person opens the printed link: the card names the
   // tool by its --label and shows the same code.
