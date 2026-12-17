@@ -156,6 +156,51 @@ describe('fetch(new Request(…)): a request body rule', () => {
   });
 });
 
+describe('a page on its way out', () => {
+  const slow = { ...base, uid: 'slow', type: 'delay' as const, action: { delayMs: 5_000 } };
+
+  afterEach(() => void window.dispatchEvent(new Event('pageshow')));
+
+  it.each([
+    ['a scripted body', scriptedBody],
+    ['a body by its GraphQL operation', bodyRule(byOperation)],
+    ['a reply by its GraphQL operation', replyRule({ ...byOperation, responseSource: 'network' })],
+    [
+      'a scripted reply',
+      replyRule({
+        responseSource: 'network',
+        bodyType: 'dynamic',
+        responseBody: 'function modifyResponse(args) { return args.response; }',
+      }),
+    ],
+    ['a delay', slow],
+  ])('what it sends then is sent at once, not kept for %s', async (_, rule) => {
+    setPageRules([rule]);
+    window.dispatchEvent(new Event('pagehide'));
+    const request = post({ body: GET_USERS, keepalive: true });
+    void window.fetch(request);
+    expect(page.server).toHaveBeenCalledTimes(1);
+    expect(await sent().text()).toBe(GET_USERS);
+  });
+
+  it('a body the rule need not read is changed all the same', async () => {
+    setPageRules([bodyRule()]);
+    window.dispatchEvent(new Event('pagehide'));
+    void window.fetch(post());
+    expect(await sent().text()).toBe('ran');
+    void window.fetch(URL_, { method: 'POST', body: 'page' });
+    expect(await sent().text()).toBe('ran');
+  });
+
+  it('brought back by the browser it is a page as before', async () => {
+    setPageRules([scriptedBody]);
+    window.dispatchEvent(new Event('pagehide'));
+    window.dispatchEvent(new Event('pageshow'));
+    await window.fetch(post());
+    expect(await sent().text()).toBe('page>ran');
+  });
+});
+
 describe('a request that can have no body', () => {
   it.each(['GET', 'get', 'HEAD'])('%s goes on as it came', async (method) => {
     setPageRules([bodyRule()]);

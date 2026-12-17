@@ -27,6 +27,8 @@ export interface Hold {
   isOn(): boolean;
   /** How this one waits; `undefined` where every rule that may take it is there. */
   waitFor(part: PagePart, url: string, method: string): Wait | undefined;
+  /** The page is on its way out: what is asked now is sent now, or never. */
+  isLeaving(): boolean;
   /** The rules are there, all but the ones that take these. */
   narrow(awaited: readonly AwaitedRequests[]): void;
 }
@@ -42,6 +44,7 @@ export function createHold(): Hold {
   let waiting: readonly Waiting[] = [];
   let isWatched = false;
   let isOver = false;
+  let isLeaving = false;
   const now = Promise.resolve();
 
   const narrow = (rest: readonly AwaitedRequests[]): void => {
@@ -54,8 +57,22 @@ export function createHold(): Hold {
   };
   const end = (): void => narrow([]);
 
+  // Heard before the page's own listeners are: what those send cannot wait, and
+  // what is still held goes now.
+  window.addEventListener(
+    'pagehide',
+    () => {
+      isLeaving = true;
+      end();
+    },
+    true,
+  );
+  // Back from the browser's cache it is a page as before.
+  window.addEventListener('pageshow', () => (isLeaving = false), true);
+
   return {
     isOn: () => !isOver,
+    isLeaving: () => isLeaving,
     waitFor(part, url, method) {
       const isHeld = (): boolean => !awaited || awaited.some((each) => each.part === part && each.takes(url, method));
       if (isOver || !isHeld()) return undefined;
@@ -63,8 +80,6 @@ export function createHold(): Hold {
         if (!isWatched) {
           isWatched = true;
           setTimeout(end, HOLD_LIMIT_MS);
-          // A page on its way out sends now what it still holds.
-          window.addEventListener('pagehide', end, { once: true });
         }
         waiting = [...waiting, { isHeld, go }];
       };

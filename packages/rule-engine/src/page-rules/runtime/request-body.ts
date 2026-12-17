@@ -21,7 +21,7 @@ function withBody(request: Request, body: string): Request {
   return new Request(request, { referrer, referrerPolicy, body });
 }
 
-export function requestBodyActions(rule: RequestBodyPageRule, { reports, scripts }: PageTools): RequestActions {
+export function requestBodyActions(rule: RequestBodyPageRule, { reports, scripts, hold }: PageTools): RequestActions {
   const acts = (text: string): boolean => !rule.filter || doesGraphqlBodyGatePass(rule.filter, text);
   const fire = ({ url }: PageRequest): void => reports.fire(rule.uid, url, 'request-body');
 
@@ -61,10 +61,12 @@ export function requestBodyActions(rule: RequestBodyPageRule, { reports, scripts
     args: FetchArgs,
     next: (args: FetchArgs) => Promise<Response>,
   ): Promise<Response> => {
+    const isBodyAsked = rule.script !== undefined || rule.filter;
+    if (isBodyAsked && hold.isLeaving()) return next(args);
     // The page's own is spent here, as the browser's call would spend it.
     const own = new Request(...args);
     const original = textOf(own);
-    if (rule.script === undefined && !rule.filter) {
+    if (!isBodyAsked) {
       // Nothing in the body decides: a page on its way out is not kept for it.
       const { body } = rule;
       const startedAt = Date.now();

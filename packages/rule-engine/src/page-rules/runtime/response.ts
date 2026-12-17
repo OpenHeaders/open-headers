@@ -55,7 +55,7 @@ function sentBy(args: FetchArgs, requestText: string): Sent {
   };
 }
 
-export function responseActions(rule: ResponsePageRule, { reports, scripts }: PageTools): RequestActions {
+export function responseActions(rule: ResponsePageRule, { reports, scripts, hold }: PageTools): RequestActions {
   const { uid, reply: replyGate } = rule;
   const fire = (url: string): void => reports.fire(uid, url, 'response');
 
@@ -170,7 +170,8 @@ export function responseActions(rule: ResponsePageRule, { reports, scripts }: Pa
       };
 
       // Only a rule that reads the request's body waits for it.
-      const held = (script || rule.filter) && !takesNoBody(request) ? requestWithBody(args) : undefined;
+      const isBodyAsked = (script || rule.filter) && !takesNoBody(request) && !hold.isLeaving();
+      const held = isBodyAsked ? requestWithBody(args) : undefined;
       return held && !held.bodyUsed ? textOf(held).then(answer) : answer(bodyText(args[1]?.body));
     },
 
