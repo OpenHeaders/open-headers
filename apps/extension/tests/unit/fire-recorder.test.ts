@@ -123,7 +123,7 @@ describe('fire-recorder — effective-uid gate', () => {
     recordFiresForObservation(INPUT);
 
     expect(mockArbitrate).toHaveBeenCalledTimes(1);
-    expect((mockArbitrate.mock.calls[0]?.[0] as MatchingRule[]).map((m) => m.uid)).toEqual(['bb222222']);
+    expect((mockArbitrate.mock.calls[0]![0] as MatchingRule[]).map((m) => m.uid)).toEqual(['bb222222']);
   });
 
   it('never records observed fires for ws/sse rules — the wrapper relay is their only fire source', () => {
@@ -137,7 +137,7 @@ describe('fire-recorder — effective-uid gate', () => {
 
     // ws/sse still reach arbitration (they can be shadowed parties) but
     // never claim an observed fire off the stream request itself.
-    expect((mockArbitrate.mock.calls[0]?.[0] as MatchingRule[]).map((m) => m.uid)).toEqual([
+    expect((mockArbitrate.mock.calls[0]![0] as MatchingRule[]).map((m) => m.uid)).toEqual([
       'aa111111',
       'bb222222',
       'cc333333',
@@ -166,7 +166,7 @@ describe('fire-recorder — effective-uid gate', () => {
 
     recordFiresForObservation(INPUT);
 
-    expect((mockArbitrate.mock.calls[0]?.[0] as MatchingRule[]).map((m) => m.uid)).toEqual(['bb222222']);
+    expect((mockArbitrate.mock.calls[0]![0] as MatchingRule[]).map((m) => m.uid)).toEqual(['bb222222']);
   });
 
   it.each(['response', 'request-body'] as const)('a %s rule claims only what a page script can change', (type) => {
@@ -325,7 +325,7 @@ describe('fire-recorder — reported (wrapper) fires', () => {
 
     recordFiresForReport(1, 'aa111111', URL, 100);
 
-    expect((mockArbitrate.mock.calls[0]?.[0] as MatchingRule[]).map((m) => m.uid)).toEqual(['aa111111']);
+    expect((mockArbitrate.mock.calls[0]![0] as MatchingRule[]).map((m) => m.uid)).toEqual(['aa111111']);
     expect(mockRecordReported).toHaveBeenCalledWith(1, 'aa111111', URL, 100, undefined);
   });
 });
@@ -341,7 +341,7 @@ describe('fire-recorder — response-gated deferred judgment', () => {
 
     recordFiresForObservation(INPUT);
 
-    expect((mockArbitrate.mock.calls[0]?.[0] as MatchingRule[]).map((m) => m.uid)).toEqual(['bb222222']);
+    expect((mockArbitrate.mock.calls[0]![0] as MatchingRule[]).map((m) => m.uid)).toEqual(['bb222222']);
     expect(mockRecord).toHaveBeenCalledTimes(1);
     expect(mockRecord.mock.calls[0]?.[1]).toBe('bb222222');
   });
@@ -413,7 +413,7 @@ describe('fire-recorder — response-gated deferred judgment', () => {
     mockGateApprove.mockReturnValue(true);
     judgeResponseGatedCandidates(1, 'req-1', HEADERS);
 
-    expect((mockArbitrate.mock.calls[0]?.[0] as MatchingRule[]).map((m) => m.uid)).toEqual(['aa111111', 'bb222222']);
+    expect((mockArbitrate.mock.calls[0]![0] as MatchingRule[]).map((m) => m.uid)).toEqual(['aa111111', 'bb222222']);
     // The plain rule already recorded at observation time — only the
     // approved gated rule records here.
     expect(mockRecord).toHaveBeenCalledTimes(1);
@@ -499,6 +499,6 @@ describe('fire-recorder — response-gated deferred judgment', () => {
 
     recordFiresForReport(1, 'aa111111', 'https://api.openheaders.io/x', 100);
 
-    expect((mockArbitrate.mock.calls[0]?.[0] as MatchingRule[]).map((m) => m.uid)).toEqual(['aa111111']);
+    expect((mockArbitrate.mock.calls[0]![0] as MatchingRule[]).map((m) => m.uid)).toEqual(['aa111111']);
   });
 });
