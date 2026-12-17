@@ -9,11 +9,11 @@
  * charter names this plane as its second consumer), so semantics are
  * identical to the extension by construction:
  *
- *  - URL conditions walk `getRuleMatchPatterns` + `doesUrlMatchEntry`;
+ *  - URL and request-domain conditions are judged by `doesUrlMatchRule`;
  *    a rule with no URL conditions never matches (the extension law).
- *  - Method / request-domain conditions gate through the shared
- *    predicates. Resource-type conditions judge against the proxy's
- *    `other` classification (wire traffic carries no browser type).
+ *  - Method conditions gate through the shared predicate. Resource-type
+ *    conditions judge against the proxy's `other` classification (wire
+ *    traffic carries no browser type).
  *  - Initiator conditions are skipped — the wire plane has no initiator
  *    evidence, mirroring the extension matcher's absent-context skip.
  *  - A response-gated rule (`response-header` conditions) participates
@@ -46,12 +46,10 @@ import type { HeaderModification, QueryParamEntry, Rule } from '@openheaders/cor
 import {
   doesGraphqlBodyGatePass,
   doesMethodMatchRule,
-  doesRequestDomainMatchRule,
   doesResourceTypeMatchRule,
   doesResponseHeaderMatchRule,
-  doesUrlMatchEntry,
+  doesUrlMatchRule,
   getHeaderOperationCapability,
-  getRuleMatchPatterns,
   isResponseGatedRule,
 } from '@openheaders/core/utils';
 import type { ProxyHeader } from './mitm-types';
@@ -171,10 +169,7 @@ export interface ProxyRuleEnforcer {
 function matchesRequest(rule: Rule, url: string, method: string): boolean {
   if (!doesMethodMatchRule(method, rule)) return false;
   if (!doesResourceTypeMatchRule(PROXY_RESOURCE_TYPE, rule)) return false;
-  if (!doesRequestDomainMatchRule(url, rule)) return false;
-  const patterns = getRuleMatchPatterns(rule);
-  if (patterns.length === 0) return false;
-  return patterns.some((entry) => doesUrlMatchEntry(url, entry));
+  return doesUrlMatchRule(url, rule);
 }
 
 /**

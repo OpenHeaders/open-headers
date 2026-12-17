@@ -4,7 +4,7 @@
  * tab-telemetry, and runs the verdict engine per rule.
  */
 
-import { getActionDetail, getRuleMatchPatterns, isRuleComplete } from '@openheaders/core/utils';
+import { getActionDetail, isRuleComplete } from '@openheaders/core/utils';
 import { getUnresolvableRuleUids } from '@openheaders/oracle/rule-engine/variables-resolver';
 import { getTrackedResourceMap } from '@openheaders/oracle/tracking/tab-tracking-store';
 import { computeVerdict } from '@openheaders/oracle/tracking/verdict-engine';
@@ -79,10 +79,8 @@ export function getActiveRulesForTab(tabId: number | undefined, tabUrl: string):
     // explains their absence to the user.
     if (unresolvable.has(rule.uid)) continue;
 
-    const patterns = getRuleMatchPatterns(rule);
     const result = computeVerdict({
       rule,
-      patterns,
       normalizedTabUrl,
       trackedResources,
       firing: firingUids.has(rule.uid),

@@ -123,6 +123,18 @@ describe('proxy rule enforcement planner', () => {
     ]);
   });
 
+  it('requires a URL pattern and a request domain to both match', () => {
+    const rule = headerRule(
+      [urlCondition('/v1/items'), { uid: uid(), type: 'request-domains', values: ['openheaders.io'] }],
+      [{ operation: 'override', headerName: 'X-Test', value: 'v' }],
+    );
+    const applied = (url: string) =>
+      enforcerOf([rule]).planRequest({ url, method: 'GET', headers: [] }).appliedRuleUids.length;
+    expect(applied(URL)).toBe(1);
+    expect(applied('https://api.openheaders.io/v2')).toBe(0);
+    expect(applied('https://openheaders.dev/v1/items')).toBe(0);
+  });
+
   it('gates on request-methods conditions', () => {
     const conditions = [urlCondition('*://api.openheaders.io/*')];
     const rule = {

@@ -5,9 +5,8 @@
  */
 
 import type { HeaderRule, Rule, RuleCondition } from '@openheaders/core/types';
-import { getRuleMatchPatterns } from '@openheaders/core/utils';
-import { describe, expect, it } from 'vitest';
 import { computeVerdict, registrableDomainOf } from '@openheaders/oracle/tracking/verdict-engine';
+import { describe, expect, it } from 'vitest';
 import type { ObservationSource, TrackedResource } from '@/types/browser';
 
 function hostConditions(domains: string[]): RuleCondition[] {
@@ -56,7 +55,6 @@ const identityNormalize = (u: string) => u;
 function callEngine(rule: Rule, tabUrl: string, tracked: Map<string, TrackedResource>, firing = false) {
   return computeVerdict({
     rule,
-    patterns: getRuleMatchPatterns(rule),
     normalizedTabUrl: tabUrl,
     trackedResources: tracked,
     firing,

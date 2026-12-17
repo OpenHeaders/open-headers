@@ -8,8 +8,7 @@
  *   - Reused by the DevTools inspector panel and any future workspace
  *     "rules-on-this-page" view without duplicating the ranking logic.
  *
- * Input is fully explicit: callers pass the rule, its compiled match
- * patterns, the tab URL, the observed resources, and the "did this rule
+ * Input is fully explicit: callers pass the rule, the tab URL, the observed resources, and the "did this rule
  * already fire on this tab?" boolean. No global state is touched here.
  *
  * See `RuleVerdict` in `@openheaders/core/types` for the semantic
@@ -17,7 +16,7 @@
  */
 
 import type { Rule, RuleVerdict, SilentMatchRecord, TrackedResource } from '@openheaders/core/types';
-import { doesUrlMatchEntry, type MatchPattern } from '@openheaders/core/utils';
+import { doesUrlMatchRule, matchRuleUrl } from '@openheaders/core/utils';
 
 /**
  * Result of the verdict engine's evaluation.
@@ -70,7 +69,6 @@ export function registrableDomainOf(url: string): string | null {
 
 export interface VerdictInput {
   rule: Rule;
-  patterns: MatchPattern[];
   /** Pre-normalized tab URL — caller owns normalization. */
   normalizedTabUrl: string;
   /**
@@ -108,7 +106,7 @@ export interface VerdictInput {
  * debug view may want to render idle rules explicitly.
  */
 export function computeVerdict(input: VerdictInput): VerdictResult | null {
-  const { rule, patterns, normalizedTabUrl, trackedResources, firing, normalizeUrl } = input;
+  const { rule, normalizedTabUrl, trackedResources, firing, normalizeUrl } = input;
 
   // Walk every tracked URL once, collecting:
   //   - `anyUrlMatch`   — whether any tracked URL matched the pattern
@@ -119,28 +117,21 @@ export function computeVerdict(input: VerdictInput): VerdictResult | null {
   //                       show them in the sub-table.
   //
   // Walking once up front (instead of short-circuiting the first
-  // silent match) is O(trackedResources × patterns) regardless, and
-  // the walk lets the popup render the full list of silently-matched
+  // silent match) lets the popup render the full list of silently-matched
   // URLs per rule.
   const silentRecords: SilentMatchRecord[] = [];
   let anyUrlMatch = false;
   for (const [url, resource] of trackedResources) {
     const normalized = normalizeUrl(url);
-    let matchedPattern: MatchPattern | null = null;
-    for (const entry of patterns) {
-      if (doesUrlMatchEntry(normalized, entry)) {
-        matchedPattern = entry;
-        break;
-      }
-    }
-    if (!matchedPattern) continue;
+    const pattern = matchRuleUrl(normalized, rule);
+    if (pattern === null) continue;
     anyUrlMatch = true;
     const perfOnly = resource.sources.size === 1 && resource.sources.has('perfObserver');
     const servedFromCache = resource.servedFromCache ?? false;
     if (servedFromCache || perfOnly) {
       silentRecords.push({
         url: normalized,
-        pattern: matchedPattern.pattern,
+        pattern,
         resourceType: resource.resourceType,
         t: resource.lastSeenTs,
         servedFromCache,
@@ -165,13 +156,11 @@ export function computeVerdict(input: VerdictInput): VerdictResult | null {
   }
 
   // Tab URL itself matches — classic "this rule targets this page".
-  for (const entry of patterns) {
-    if (doesUrlMatchEntry(normalizedTabUrl, entry)) {
-      if (anyUrlMatch) {
-        return { verdict: 'page', reason: 'Matches this page — requests in flight', silentRecords };
-      }
-      return { verdict: 'page', reason: 'Matches this page URL — no subresources yet', silentRecords };
+  if (doesUrlMatchRule(normalizedTabUrl, rule)) {
+    if (anyUrlMatch) {
+      return { verdict: 'page', reason: 'Matches this page — requests in flight', silentRecords };
     }
+    return { verdict: 'page', reason: 'Matches this page URL — no subresources yet', silentRecords };
   }
 
   // Any subresource match we didn't classify as silent still counts as

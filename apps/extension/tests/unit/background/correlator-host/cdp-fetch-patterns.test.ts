@@ -126,8 +126,16 @@ describe('compileFetchPatterns', () => {
     ];
     const missed: string[] = [];
     const idle: string[] = [];
-    for (const pattern of patterns) {
-      const rule = mockRule([urlFilter(pattern)]);
+    const scopes: [string, RuleCondition[]][] = [
+      ...patterns.map((p): [string, RuleCondition[]] => [p, [urlFilter(p)]]),
+      ['a domain', [requestDomains('openheaders.io')]],
+      ['a domain with a port', [requestDomains('localhost:8080')]],
+      ['a domain and a pattern', [requestDomains('openheaders.io'), urlFilter('/API/quote')]],
+      ['a domain and a regex', [requestDomains('openheaders.io'), urlRegex('quote$')]],
+      ['a pattern and a regex', [urlFilter('/search'), urlRegex('quote$')]],
+    ];
+    for (const [pattern, conditions] of scopes) {
+      const rule = mockRule(conditions);
       const accepted = urls.filter((url) => doesUrlMatchRule(url, rule));
       if (accepted.length === 0) idle.push(pattern);
       missed.push(...accepted.filter((url) => !pauses(rule, url)).map((url) => `${pattern} -> ${url}`));
@@ -143,10 +151,16 @@ describe('compileFetchPatterns', () => {
     expect(pauses(rule, 'https://openheaders.io/quote')).toBe(false);
   });
 
-  it('normalizes a request-domains condition through formatUrlPattern', () => {
-    expect(compileFetchPatterns([mockRule([requestDomains('api.openheaders.io')])])).toEqual([
-      { urlPattern: '*://api.openheaders.io/*' },
-    ]);
+  it('a domain covers its host and subdomains, whatever pattern stands beside it', () => {
+    const domainPatterns = [
+      { urlPattern: '*://openheaders.io*' },
+      { urlPattern: '*://*@openheaders.io*' },
+      { urlPattern: '*://*.openheaders.io*' },
+    ];
+    expect(compileFetchPatterns([mockRule([requestDomains('openheaders.io')])])).toEqual(domainPatterns);
+    expect(compileFetchPatterns([mockRule([urlFilter('/api'), requestDomains('openheaders.io')])])).toEqual(
+      domainPatterns,
+    );
   });
 
   it('skips standard-tier rules (header / a mock confined to xhr)', () => {
@@ -178,7 +192,7 @@ describe('compileFetchPatterns', () => {
 
   it('de-duplicates identical patterns across rules', () => {
     const a = mockRule([urlFilter('*://api.openheaders.io/v1/*')]);
-    const b = mockRule([requestDomains('api.openheaders.io'), urlFilter('*://api.openheaders.io/v1/*')]);
+    const b = mockRule([urlFilter('*://api.openheaders.io/v1/*', '*://api.openheaders.io/*')]);
     expect(compileFetchPatterns([a, b])).toEqual([
       { urlPattern: '*://api.openheaders.io/?1/*' },
       { urlPattern: '*://api.openheaders.io/*' },

@@ -124,6 +124,21 @@ describe('resolveFetchReaction', () => {
     expect(reaction.kind).toBe('pass-through');
   });
 
+  it('requires a URL pattern and a domain to both match', () => {
+    const rule = mock([{ uid: 'c0', type: 'url-filter', values: ['/api/quote'] }, domain('openheaders.io')]);
+    const kind = (url: string) => resolveFetchReaction(paused({ request: { url, method: 'GET' } }), [rule]).kind;
+    expect(kind('https://shop.openheaders.io/api/quote')).toBe('fulfill');
+    expect(kind('https://shop.openheaders.io/other')).toBe('pass-through');
+    expect(kind('https://openheaders.dev/api/quote')).toBe('pass-through');
+  });
+
+  it('a rule scoped by excluded domains alone takes every other URL', () => {
+    const rule = mock([{ uid: 'c1', type: 'exclude-request-domains', values: ['openheaders.io'] }]);
+    expect(resolveFetchReaction(paused(), [rule]).kind).toBe('pass-through');
+    const other = paused({ request: { url: 'https://openheaders.dev/', method: 'GET' } });
+    expect(resolveFetchReaction(other, [rule]).kind).toBe('fulfill');
+  });
+
   it('passes through a rule with a condition the request stage cannot evaluate', () => {
     const reaction = resolveFetchReaction(paused(), [
       mock([domain('api.openheaders.io'), { uid: 'c2', type: 'initiator-domains', values: ['app.openheaders.io'] }]),

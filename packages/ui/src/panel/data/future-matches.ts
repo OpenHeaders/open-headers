@@ -16,10 +16,10 @@
  */
 
 import type { Collection, Rule, RuleCondition } from '@openheaders/core/types';
-import { doesHostMatchDomains, doesUrlMatchEntry, getRuleMatchPatterns } from '@openheaders/core/utils';
+import { hasUrlScope, isUrlDomainExcluded, matchRuleUrl } from '@openheaders/core/utils';
 import { resolveRuleConditions, type VariableResolver } from '@openheaders/core/variables';
-import { useVariableResolver } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
+import { useVariableResolver } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
 import { useMemo } from 'react';
 import type { InspectorRowWithFires } from './inspector-row-projection';
 import { findRuleCollectionId } from './rule-create/rule-collection';
@@ -62,19 +62,16 @@ export function computeFutureMatches({
     if (!methodAllowed(rule.conditions, method)) continue;
     const collectionId = findRuleCollectionId(rule, localCollections);
     const ctx = collectionId ? { collectionId } : undefined;
-    const resolved = resolveRuleConditions(rule.conditions, resolver, ctx);
-    if (excludedByDomain(resolved, url)) continue;
-    // No URL conditions = the wire plane matches every URL; with
-    // conditions, the row's URL must hit one of them — the hit becomes
-    // the row's pattern line.
-    const patterns = getRuleMatchPatterns({ ...rule, conditions: resolved });
-    if (patterns.length === 0) {
-      out.push({ rule, pattern: null });
+    const resolved = { conditions: resolveRuleConditions(rule.conditions, resolver, ctx) };
+    // No URL scope = the wire plane matches every URL but the excluded
+    // domains; with one, the row's URL must match it — what admits the URL
+    // becomes the row's pattern line.
+    if (!hasUrlScope(resolved)) {
+      if (!isUrlDomainExcluded(url, resolved)) out.push({ rule, pattern: null });
       continue;
     }
-    const hit = patterns.find((p) => doesUrlMatchEntry(url, p));
-    if (!hit) continue;
-    out.push({ rule, pattern: hit.pattern });
+    const pattern = matchRuleUrl(url, resolved);
+    if (pattern !== null) out.push({ rule, pattern });
   }
   return out;
 }
@@ -86,16 +83,6 @@ function methodAllowed(conditions: readonly RuleCondition[], method: string): bo
     if (c.type === 'exclude-request-methods' && c.values.some((v) => v.toLowerCase() === m)) return false;
   }
   return true;
-}
-
-function excludedByDomain(conditions: readonly RuleCondition[], url: string): boolean {
-  const excluded = conditions.filter((c) => c.type === 'exclude-request-domains').flatMap((c) => c.values);
-  if (excluded.length === 0) return false;
-  try {
-    return doesHostMatchDomains(new URL(url).hostname, excluded);
-  } catch {
-    return false;
-  }
 }
 
 /** Reactive projection for the selected row — recomputes as rules,

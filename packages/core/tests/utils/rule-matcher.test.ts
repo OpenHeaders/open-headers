@@ -1,19 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import type { HeaderRule } from '../../src/types/rule';
+import type { HeaderRule, RuleCondition } from '../../src/types/rule';
 import {
   compilePatternToRegexSource,
   compileRuleForInjection,
   doesHostMatchDomains,
   doesInitiatorMatchRule,
   doesMethodMatchRule,
-  doesRequestDomainMatchRule,
   doesResourceTypeMatchRule,
   doesResponseHeaderMatchRule,
-  doesUrlMatchEntry,
   doesUrlMatchRule,
   formatUrlPattern,
-  getRuleMatchPatterns,
+  getRuleRequestDomains,
+  getRuleUrlPatterns,
+  hasUrlScope,
   isResponseGatedRule,
+  isUrlDomainExcluded,
+  matchRuleUrl,
   normalizeUrlFilter,
 } from '../../src/utils/rule-matcher';
 
@@ -128,7 +130,7 @@ describe('normalizeUrlFilter', () => {
   });
 });
 
-// ── getRuleMatchPatterns ─────────────────────────────────────────
+// ── Rule conditions → URL parts ──────────────────────────────────
 
 const baseRule: Omit<HeaderRule, 'conditions'> = {
   schemaVersion: 5,
@@ -143,123 +145,118 @@ const baseRule: Omit<HeaderRule, 'conditions'> = {
   },
 };
 
-describe('getRuleMatchPatterns', () => {
-  it('normalizes request-domains to urlFilter form', () => {
-    const rule: HeaderRule = {
-      ...baseRule,
-      conditions: [{ uid: 'cnd00001', type: 'request-domains', values: ['openheaders.io'] }],
-    };
-    const patterns = getRuleMatchPatterns(rule);
-    expect(patterns).toEqual([{ pattern: '*://openheaders.io/*', kind: 'url-filter' }]);
+const filter = (...values: string[]): RuleCondition => ({ uid: 'cnd-uf', type: 'url-filter', values });
+const regex = (...values: string[]): RuleCondition => ({ uid: 'cnd-rx', type: 'url-regex', values });
+const domains = (...values: string[]): RuleCondition => ({ uid: 'cnd-rd', type: 'request-domains', values });
+const notDomains = (...values: string[]): RuleCondition => ({
+  uid: 'cnd-xd',
+  type: 'exclude-request-domains',
+  values,
+});
+const methods = (...values: string[]): RuleCondition => ({ uid: 'cnd-rm', type: 'request-methods', values });
+
+describe('getRuleUrlPatterns / getRuleRequestDomains', () => {
+  it('lists url-filter and url-regex values as authored, without blanks', () => {
+    const conditions = [filter('*://openheaders.io/*', '  '), regex('^https://openheaders\\.io/'), methods('GET')];
+    expect(getRuleUrlPatterns({ conditions })).toEqual([
+      { pattern: '*://openheaders.io/*', kind: 'url-filter' },
+      { pattern: '^https://openheaders\\.io/', kind: 'url-regex' },
+    ]);
   });
 
-  it('takes url-filter patterns as authored', () => {
-    const rule: HeaderRule = {
-      ...baseRule,
-      conditions: [{ uid: 'cnd00002', type: 'url-filter', values: ['*://openheaders.io/*'] }],
-    };
-    const patterns = getRuleMatchPatterns(rule);
-    expect(patterns).toEqual([{ pattern: '*://openheaders.io/*', kind: 'url-filter' }]);
+  it('keeps domains apart from the patterns, in the form that reaches Chrome', () => {
+    const conditions = [domains('*.OpenHeaders.io', 'https://openheaders.dev:8443', '')];
+    expect(getRuleUrlPatterns({ conditions })).toEqual([]);
+    expect(getRuleRequestDomains({ conditions })).toEqual(['openheaders.io', 'openheaders.dev']);
   });
 
-  it('takes url-regex patterns as-authored', () => {
-    const rule: HeaderRule = {
-      ...baseRule,
-      conditions: [{ uid: 'cnd00003', type: 'url-regex', values: ['^https://openheaders\\.io/api/.*$'] }],
-    };
-    const patterns = getRuleMatchPatterns(rule);
-    expect(patterns).toEqual([{ pattern: '^https://openheaders\\.io/api/.*$', kind: 'url-regex' }]);
-  });
-
-  it('ignores non-URL condition types', () => {
-    const rule: HeaderRule = {
-      ...baseRule,
-      conditions: [
-        { uid: 'cnd00004', type: 'request-methods', values: ['GET'] },
-        { uid: 'cnd00005', type: 'resource-types', values: ['xmlhttprequest'] },
-      ],
-    };
-    expect(getRuleMatchPatterns(rule)).toEqual([]);
-  });
-
-  it('combines patterns from multiple URL condition types', () => {
-    const rule: HeaderRule = {
-      ...baseRule,
-      conditions: [
-        { uid: 'cnd00006', type: 'request-domains', values: ['openheaders.io'] },
-        { uid: 'cnd00007', type: 'url-filter', values: ['*://staging.openheaders.io/*'] },
-      ],
-    };
-    const patterns = getRuleMatchPatterns(rule);
-    expect(patterns).toHaveLength(2);
-    expect(patterns[0]).toEqual({ pattern: '*://openheaders.io/*', kind: 'url-filter' });
-    expect(patterns[1]).toEqual({ pattern: '*://staging.openheaders.io/*', kind: 'url-filter' });
-  });
-
-  it('skips empty / whitespace-only values', () => {
-    const rule: HeaderRule = {
-      ...baseRule,
-      conditions: [{ uid: 'cnd00008', type: 'request-domains', values: ['', '   ', 'openheaders.io'] }],
-    };
-    expect(getRuleMatchPatterns(rule)).toHaveLength(1);
+  it('hasUrlScope: a pattern or a domain scopes the rule, an excluded domain does not', () => {
+    expect(hasUrlScope({ conditions: [filter('/api')] })).toBe(true);
+    expect(hasUrlScope({ conditions: [domains('openheaders.io')] })).toBe(true);
+    expect(hasUrlScope({ conditions: [notDomains('openheaders.io'), methods('GET')] })).toBe(false);
   });
 });
 
-// ── doesUrlMatchEntry ────────────────────────────────────────────
+// ── matchRuleUrl / doesUrlMatchRule ──────────────────────────────
 
-describe('doesUrlMatchEntry', () => {
-  it('matches url-filter entries via the compiled regex', () => {
-    expect(
-      doesUrlMatchEntry('https://openheaders.io/api', { pattern: '*://openheaders.io/*', kind: 'url-filter' }),
-    ).toBe(true);
-    expect(doesUrlMatchEntry('https://evil.com/', { pattern: '*://openheaders.io/*', kind: 'url-filter' })).toBe(false);
+describe('matchRuleUrl', () => {
+  const match = (url: string, ...conditions: RuleCondition[]): string | null => matchRuleUrl(url, { conditions });
+
+  it('names the value that admitted the URL', () => {
+    expect(match('https://openheaders.io/b', filter('/a', '/b'))).toBe('/b');
+    expect(match('https://openheaders.io/b', regex('/b$'))).toBe('/b$');
+    expect(match('https://openheaders.io/b', domains('openheaders.dev', 'openheaders.io'))).toBe('openheaders.io');
+    expect(match('https://openheaders.io/b', filter('/b'), domains('openheaders.io'))).toBe('/b');
   });
 
-  it('matches url-regex entries via native RegExp', () => {
-    expect(
-      doesUrlMatchEntry('https://openheaders.io/api/v2', {
-        pattern: '^https://openheaders\\.io/api/.*$',
-        kind: 'url-regex',
-      }),
-    ).toBe(true);
-    expect(
-      doesUrlMatchEntry('https://openheaders.io/web', {
-        pattern: '^https://openheaders\\.io/api/.*$',
-        kind: 'url-regex',
-      }),
-    ).toBe(false);
+  it('a pattern AND a domain must both match', () => {
+    const rule = [filter('/api/quote'), domains('openheaders.io')];
+    expect(match('https://openheaders.io/api/quote', ...rule)).toBe('/api/quote');
+    expect(match('https://openheaders.io/other', ...rule)).toBeNull();
+    expect(match('https://openheaders.dev/api/quote', ...rule)).toBeNull();
   });
 
-  it('returns false for invalid regex rather than throwing', () => {
-    expect(doesUrlMatchEntry('https://openheaders.io/', { pattern: '[unclosed', kind: 'url-regex' })).toBe(false);
+  it('a regex AND a domain must both match, anchored or not, with an alternation', () => {
+    const rule = [regex('^https://api|/quote$'), domains('openheaders.io')];
+    expect(match('https://api.openheaders.io/x', ...rule)).not.toBeNull();
+    expect(match('http://openheaders.io/quote', ...rule)).not.toBeNull();
+    expect(match('http://openheaders.io/x', ...rule)).toBeNull();
+    expect(match('https://api.openheaders.dev/quote', ...rule)).toBeNull();
+  });
+
+  it('a domain takes its subdomains on every port, and no look-alike', () => {
+    const rule = domains('openheaders.io');
+    expect(match('https://openheaders.io/', rule)).not.toBeNull();
+    expect(match('http://deep.app.openheaders.io:8080/x', rule)).not.toBeNull();
+    expect(match('wss://stream.openheaders.io/feed', rule)).not.toBeNull();
+    expect(match('https://evilopenheaders.io/', rule)).toBeNull();
+    expect(match('https://openheaders.io.evil.dev/', rule)).toBeNull();
+    expect(match('https://evil.dev/?next=https://openheaders.io/', rule)).toBeNull();
+    expect(match('https://evil.dev/openheaders.io/', rule)).toBeNull();
+  });
+
+  it('an excluded domain rejects, beside a pattern or a domain', () => {
+    const cdn = notDomains('cdn.openheaders.io');
+    expect(match('https://cdn.openheaders.io/a', domains('openheaders.io'), cdn)).toBeNull();
+    expect(match('https://x.cdn.openheaders.io/a', filter('/a'), cdn)).toBeNull();
+    expect(match('https://api.openheaders.io/a', domains('openheaders.io'), cdn)).not.toBeNull();
+    expect(match('https://api.openheaders.io/a', filter('/a'), cdn)).not.toBeNull();
+  });
+
+  it('a raw domain value means what its cleaned form means', () => {
+    for (const raw of ['*.openheaders.io', 'https://openheaders.io', 'openheaders.io:3000', 'OpenHeaders.io']) {
+      expect(match('https://openheaders.io/', domains(raw)), raw).toBe('openheaders.io');
+      expect(match('https://api.openheaders.io/', domains(raw)), raw).toBe('openheaders.io');
+    }
+    expect(match('https://xn--bcher-kva.openheaders.io/', domains('bücher.openheaders.io'))).not.toBeNull();
+  });
+
+  it('takes no URL without URL conditions, nor on a regex that does not compile', () => {
+    expect(match('https://openheaders.io/', methods('GET'))).toBeNull();
+    expect(match('https://openheaders.io/', notDomains('openheaders.dev'))).toBeNull();
+    expect(match('https://openheaders.io/', regex('[unclosed'))).toBeNull();
+    expect(match('https://openheaders.io/', regex('[unclosed'), domains('openheaders.io'))).toBeNull();
+  });
+
+  it('doesUrlMatchRule is its boolean form', () => {
+    const conditions = [domains('openheaders.io')];
+    expect(doesUrlMatchRule('https://api.openheaders.io/', { conditions })).toBe(true);
+    expect(doesUrlMatchRule('https://openheaders.dev/', { conditions })).toBe(false);
+  });
+
+  it('an edited rule is judged by its new conditions', () => {
+    const rule: HeaderRule = { ...baseRule, conditions: [filter('/a')] };
+    expect(doesUrlMatchRule('https://openheaders.io/b', rule)).toBe(false);
+    expect(doesUrlMatchRule('https://openheaders.io/b', { ...rule, conditions: [filter('/b')] })).toBe(true);
   });
 });
 
-// ── doesUrlMatchRule ─────────────────────────────────────────────
-
-describe('doesUrlMatchRule', () => {
-  it('returns true when any pattern matches', () => {
-    const rule: HeaderRule = {
-      ...baseRule,
-      conditions: [{ uid: 'cnd00009', type: 'request-domains', values: ['openheaders.io'] }],
-    };
-    expect(doesUrlMatchRule('https://openheaders.io/api', rule)).toBe(true);
-  });
-
-  it('returns false when no patterns match', () => {
-    const rule: HeaderRule = {
-      ...baseRule,
-      conditions: [{ uid: 'cnd00010', type: 'request-domains', values: ['openheaders.io'] }],
-    };
-    expect(doesUrlMatchRule('https://evil.com/', rule)).toBe(false);
-  });
-
-  it('returns false for rules with no URL conditions (drafts never match)', () => {
-    const rule: HeaderRule = {
-      ...baseRule,
-      conditions: [{ uid: 'cnd00011', type: 'request-methods', values: ['GET'] }],
-    };
-    expect(doesUrlMatchRule('https://openheaders.io/', rule)).toBe(false);
+describe('isUrlDomainExcluded', () => {
+  it('covers the excluded domain and its subdomains', () => {
+    const conditions = [notDomains('openheaders.io')];
+    expect(isUrlDomainExcluded('https://openheaders.io/x', { conditions })).toBe(true);
+    expect(isUrlDomainExcluded('https://api.openheaders.io/x', { conditions })).toBe(true);
+    expect(isUrlDomainExcluded('https://openheaders.dev/x', { conditions })).toBe(false);
   });
 });
 
@@ -294,16 +291,26 @@ describe('compileRuleForInjection', () => {
     expect(sources).toEqual(['^https://openheaders\\.io/api/.*$']);
   });
 
-  it('normalizes request-domains through formatUrlPattern before compiling', () => {
-    const rule: HeaderRule = {
-      ...baseRule,
-      conditions: [{ uid: 'cnd00015', type: 'request-domains', values: ['openheaders.io'] }],
-    };
-    const sources = compileRuleForInjection(rule);
-    expect(sources).toHaveLength(1);
-    const re = new RegExp(sources[0]!, 'i');
-    expect(re.test('https://openheaders.io/')).toBe(true);
-    expect(re.test('https://api.openheaders.io/')).toBe(false);
+  it('carries the whole decision: any one source matching means the rule takes the URL', () => {
+    const conditions = [filter('/a', '/b'), domains('openheaders.io'), notDomains('cdn.openheaders.io')];
+    const sources = compileRuleForInjection({ conditions });
+    expect(sources).toHaveLength(2);
+    const takes = (url: string): boolean => sources.some((s) => new RegExp(s, 'i').test(url));
+    for (const url of [
+      'https://openheaders.io/a',
+      'https://api.openheaders.io/B',
+      'https://openheaders.io/c',
+      'https://cdn.openheaders.io/a',
+      'https://openheaders.dev/a',
+    ]) {
+      expect(takes(url), url).toBe(doesUrlMatchRule(url, { conditions }));
+    }
+    expect(takes('https://api.openheaders.io/B')).toBe(true);
+    expect(takes('https://openheaders.dev/a')).toBe(false);
+  });
+
+  it('leaves out a regex that does not compile — one would break the whole page script', () => {
+    expect(compileRuleForInjection({ conditions: [regex('[unclosed', '/ok$')] })).toEqual(['/ok$']);
   });
 
   it('uses ".*" as the regex source for match-all patterns', () => {
@@ -415,38 +422,7 @@ describe('doesResourceTypeMatchRule', () => {
   });
 });
 
-// ── doesRequestDomainMatchRule / doesInitiatorMatchRule ──────────
-
-describe('doesRequestDomainMatchRule', () => {
-  const withConditions = (conditions: HeaderRule['conditions']): HeaderRule => ({ ...baseRule, conditions });
-
-  it('matches every URL when the rule has no domain condition', () => {
-    const rule = withConditions([{ uid: 'cnd00201', type: 'url-filter', values: ['*://*/api/*'] }]);
-    expect(doesRequestDomainMatchRule('https://openheaders.io/api/x', rule)).toBe(true);
-  });
-
-  it('request-domains ANDs with the URL filter — a host outside the list rejects', () => {
-    const rule = withConditions([
-      { uid: 'cnd00202', type: 'url-filter', values: ['*://*/api/*'] },
-      { uid: 'cnd00203', type: 'request-domains', values: ['openheaders.io'] },
-    ]);
-    expect(doesRequestDomainMatchRule('https://openheaders.io/api/x', rule)).toBe(true);
-    expect(doesRequestDomainMatchRule('https://app.openheaders.io/api/x', rule)).toBe(true);
-    expect(doesRequestDomainMatchRule('https://openheaders.dev/api/x', rule)).toBe(false);
-  });
-
-  it('supports wildcard domain values via the urlFilter form', () => {
-    const rule = withConditions([{ uid: 'cnd00208', type: 'request-domains', values: ['*.openheaders.io'] }]);
-    expect(doesRequestDomainMatchRule('https://api.openheaders.io/v2', rule)).toBe(true);
-    expect(doesRequestDomainMatchRule('https://openheaders.dev/v2', rule)).toBe(false);
-  });
-
-  it('exclude-request-domains rejects listed hosts', () => {
-    const rule = withConditions([{ uid: 'cnd00204', type: 'exclude-request-domains', values: ['openheaders.io'] }]);
-    expect(doesRequestDomainMatchRule('https://openheaders.io/x', rule)).toBe(false);
-    expect(doesRequestDomainMatchRule('https://openheaders.dev/x', rule)).toBe(true);
-  });
-});
+// ── doesInitiatorMatchRule ───────────────────────────────────────
 
 describe('doesInitiatorMatchRule', () => {
   const withConditions = (conditions: HeaderRule['conditions']): HeaderRule => ({ ...baseRule, conditions });

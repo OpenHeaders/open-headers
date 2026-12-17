@@ -17,7 +17,6 @@ export {
   type MatchingRule,
   type MatchingRuleHeaderOp,
   matchRulesToRequest,
-  precompileRulePatterns,
 } from './matching';
 export { ingestPerfEntries } from './perf-ingestion';
 export { revalidateTrackedRequests } from './revalidation';

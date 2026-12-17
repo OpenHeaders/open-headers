@@ -6,7 +6,7 @@
  */
 
 import type { Evidence, RequestRecord, Rule } from '@openheaders/core/types';
-import { doesUrlMatchEntry, getRuleMatchPatterns } from '@openheaders/core/utils';
+import { matchRuleUrl } from '@openheaders/core/utils';
 import { getRules } from '@openheaders/oracle/entity/rule-store';
 import { getResolvedRules } from '@openheaders/oracle/rule-engine/variables-resolver';
 import { logger } from '@utils/logger';
@@ -256,7 +256,7 @@ export function recordReportedFire(
 ): void {
   logger.info('TabFire', `tab ${tabId} scriptable ${ruleUid} ${url}`);
   const rule = findReportedRule(ruleUid);
-  const pattern = (rule && findMatchingPattern(rule, url)) ?? '*';
+  const pattern = (rule && matchRuleUrl(url, rule)) ?? '*';
   // A delay wrapper fires when the page issues the request but holds it
   // back for delayMs before the network layer can observe it — the
   // scriptable-wins suppression must span that gap. 5000 mirrors the
@@ -277,12 +277,4 @@ function findReportedRule(ruleUid: string): Rule | undefined {
   const resolved = getResolvedRules();
   const pool = resolved.length > 0 ? resolved : getRules();
   return pool.find((r) => r.uid === ruleUid);
-}
-
-/** Resolve the URL-condition pattern a scriptable rule matched against. */
-function findMatchingPattern(rule: Rule, url: string): string | undefined {
-  for (const entry of getRuleMatchPatterns(rule)) {
-    if (doesUrlMatchEntry(url, entry)) return entry.pattern;
-  }
-  return undefined;
 }

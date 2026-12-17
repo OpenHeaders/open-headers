@@ -8,8 +8,7 @@
  * conform to `chrome.browsingData.remove({ origins: [...] })` semantics:
  * scheme + host [+ optional port], no path, no trailing slash.
  *
- * Unlike `@openheaders/core/utils/getRuleMatchPatterns`, which just
- * lists the patterns, this module interprets them: walks each pattern,
+ * This module interprets the rule's patterns and domains: walks each one,
  * peels off the host and scheme, and emits concrete origin strings
  * that `browsingData.remove` will accept.
  *
@@ -20,7 +19,7 @@
  */
 
 import type { Rule } from '@openheaders/core/types';
-import { getRuleMatchPatterns } from '@openheaders/core/utils';
+import { formatUrlPattern, getRuleUrlPatterns, type MatchPattern } from '@openheaders/core/utils';
 
 export interface RuleOriginSet {
   /**
@@ -61,7 +60,12 @@ const EMPTY: RuleOriginSet = { origins: [], broad: false };
  *     more complex sets `broad: true`.
  */
 export function extractRuleOrigins(rule: Rule): RuleOriginSet {
-  const patterns = getRuleMatchPatterns(rule);
+  // Domains as authored: a `*.` one names no finite set of origins.
+  const domainPatterns = rule.conditions
+    .filter((c) => c.type === 'request-domains')
+    .flatMap((c) => c.values.filter((v) => v.trim()))
+    .map((domain): MatchPattern => ({ pattern: formatUrlPattern(domain), kind: 'url-filter' }));
+  const patterns = [...domainPatterns, ...getRuleUrlPatterns(rule)];
   if (patterns.length === 0) return EMPTY;
 
   const origins = new Set<string>();

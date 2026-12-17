@@ -38,13 +38,16 @@ import {
   getActiveRulesForTab,
   ingestPerfEntries,
   matchRulesToRequest,
-  precompileRulePatterns,
 } from '@/background/modules/request-tracker';
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
 function hostConditions(domains: string[]): RuleCondition[] {
   return domains.length > 0 ? [{ uid: 'tcd00041', type: 'request-domains', values: domains }] : [];
+}
+
+function filterConditions(...values: string[]): RuleCondition[] {
+  return [{ uid: 'tcd00046', type: 'url-filter', values }];
 }
 
 function makeHeaderRule(overrides: Partial<HeaderRule> = {}): HeaderRule {
@@ -66,7 +69,6 @@ function makeHeaderRule(overrides: Partial<HeaderRule> = {}): HeaderRule {
 
 function seedRules(rules: Rule[]): void {
   mockGetRules.mockReturnValue(rules);
-  precompileRulePatterns();
 }
 
 // ── Tests ────────────────────────────────────────────────────────────
@@ -155,7 +157,7 @@ describe('getActiveRulesForTab', () => {
     expect(result[0]!.name).toBe('Test Rule');
   });
 
-  it('returns rules with wildcard domain for any tab URL', () => {
+  it('returns match-all rules for any tab URL', () => {
     seedRules([
       makeHeaderRule({
         uid: 'rule-1',
@@ -163,7 +165,7 @@ describe('getActiveRulesForTab', () => {
           requestHeaders: [{ uid: 'thm00077', operation: 'override', headerName: 'X-Global', value: 'value' }],
           responseHeaders: [],
         },
-        conditions: hostConditions(['*']),
+        conditions: filterConditions('*'),
       }),
     ]);
 
@@ -312,7 +314,7 @@ describe('checkIfUrlMatchesAnyRule', () => {
   it('matches path-based patterns against full URLs', () => {
     seedRules([
       makeHeaderRule({
-        conditions: hostConditions(['github.githubassets.com/assets']),
+        conditions: filterConditions('github.githubassets.com/assets'),
       }),
     ]);
     expect(checkIfUrlMatchesAnyRule('https://github.githubassets.com/assets/37160-72dc5a515abc7d3b.js')).toBe(true);
@@ -345,7 +347,7 @@ describe('matchRulesToRequest', () => {
       uid: 'rule-1',
       name: 'Test Rule',
       type: 'header',
-      pattern: '*://*.openheaders.io/*',
+      pattern: 'openheaders.io',
       // Plain override header rule — no merge action, so not deferred.
       deferred: false,
       // Arbitration metadata — normalized X-Debug / override → request-side set.
@@ -487,6 +489,15 @@ describe('matchRulesToRequest', () => {
     expect(doesResponseHeaderGateApprove('rule-gone', [{ name: 'X-OH-Echo', value: 'true' }])).toBe(false);
   });
 
+  it('a URL pattern and a domain must both match', () => {
+    seedRules([
+      makeHeaderRule({ conditions: [...filterConditions('/api/quote'), ...hostConditions(['openheaders.io'])] }),
+    ]);
+    expect(matchRulesToRequest('https://shop.openheaders.io/api/quote')).toHaveLength(1);
+    expect(matchRulesToRequest('https://shop.openheaders.io/other')).toEqual([]);
+    expect(matchRulesToRequest('https://openheaders.dev/api/quote')).toEqual([]);
+  });
+
   it('excludes disabled rules from matchRulesToRequest', () => {
     seedRules([
       makeHeaderRule({
@@ -582,7 +593,7 @@ describe('ingestPerfEntries', () => {
   });
 
   it('skips non-trackable URLs (chrome://, etc.)', () => {
-    seedRules([makeHeaderRule({ conditions: hostConditions(['*']) })]);
+    seedRules([makeHeaderRule({ conditions: filterConditions('*') })]);
     const count = ingestPerfEntries(5, [
       { url: 'chrome://extensions', initiatorType: 'other', servedFromCache: false },
     ]);
@@ -590,7 +601,7 @@ describe('ingestPerfEntries', () => {
   });
 
   it('maps perf initiator types to tracked resource types', () => {
-    seedRules([makeHeaderRule({ conditions: hostConditions(['*']) })]);
+    seedRules([makeHeaderRule({ conditions: filterConditions('*') })]);
     ingestPerfEntries(5, [
       { url: 'https://a.openheaders.io/x.js', initiatorType: 'script', servedFromCache: false },
       { url: 'https://a.openheaders.io/y.png', initiatorType: 'img', servedFromCache: false },
@@ -618,7 +629,7 @@ describe('ingestPerfEntries', () => {
   });
 
   it('ignores empty input and invalid tab ids', () => {
-    seedRules([makeHeaderRule({ conditions: hostConditions(['*']) })]);
+    seedRules([makeHeaderRule({ conditions: filterConditions('*') })]);
     expect(ingestPerfEntries(0, [])).toBe(0);
     expect(
       ingestPerfEntries(-1, [{ url: 'https://openheaders.io/', initiatorType: 'script', servedFromCache: false }]),

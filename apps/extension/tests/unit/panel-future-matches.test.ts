@@ -42,7 +42,7 @@ describe('computeFutureMatches', () => {
   it('projects a published, enabled rule whose conditions match the URL, with the admitting pattern', () => {
     const matches = compute([delayRule('R1')]);
     expect(matches.map((m) => m.rule.uid)).toEqual(['R1']);
-    expect(matches[0]?.pattern).toBe('*://api.openheaders.io/*');
+    expect(matches[0]?.pattern).toBe('api.openheaders.io');
   });
 
   it('excludes rules already in the fire snapshot', () => {
@@ -89,6 +89,18 @@ describe('computeFutureMatches', () => {
     });
     expect(compute([rule])).toEqual([]);
     expect(compute([rule], { url: 'https://example.org/' }).map((m) => m.rule.uid)).toEqual(['R1']);
+  });
+
+  it('a URL pattern and a domain must both match, as they do on the wire', () => {
+    const rule = delayRule('R1', {
+      conditions: [
+        { uid: 'c1', type: 'url-filter', values: ['/v1/users'] },
+        { uid: 'c2', type: 'request-domains', values: ['openheaders.io'] },
+      ],
+    });
+    expect(compute([rule])[0]?.pattern).toBe('/v1/users');
+    expect(compute([rule], { url: 'https://api.openheaders.io/v2' })).toEqual([]);
+    expect(compute([rule], { url: 'https://example.org/v1/users' })).toEqual([]);
   });
 
   it('drops rules whose condition templates cannot resolve into a matching pattern', () => {

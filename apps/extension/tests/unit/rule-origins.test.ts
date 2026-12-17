@@ -3,9 +3,12 @@
  * does it cover and when do we fall back to a broad wipe?
  */
 import type { Rule, RuleCondition } from '@openheaders/core/types';
+import {
+  extractOriginsFromRules,
+  extractRuleOrigins,
+  originsFromUrlFilter,
+} from '@openheaders/oracle/rule-engine/rule-origins';
 import { describe, expect, it } from 'vitest';
-
-import { extractOriginsFromRules, extractRuleOrigins, originsFromUrlFilter } from '@openheaders/oracle/rule-engine/rule-origins';
 
 function rule(conditions: RuleCondition[]): Rule {
   return {
@@ -71,6 +74,11 @@ describe('extractRuleOrigins', () => {
     const result = extractRuleOrigins(r);
     expect(result.broad).toBe(false);
     expect(new Set(result.origins)).toEqual(new Set(['http://api.openheaders.io', 'https://api.openheaders.io']));
+  });
+
+  it('flags a wildcard domain as broad — its subdomains are no finite set', () => {
+    const r = rule([{ uid: 'tcd00055', type: 'request-domains', values: ['*.openheaders.io'] }]);
+    expect(extractRuleOrigins(r)).toEqual({ origins: [], broad: true });
   });
 
   it('dedupes origins across multiple conditions', () => {

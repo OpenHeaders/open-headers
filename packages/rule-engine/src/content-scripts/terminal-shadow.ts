@@ -20,14 +20,15 @@
  * wrapper can faithfully evaluate in-page are folded. The wrapper knows
  * the request URL and nothing else, so:
  *
- *   - `url-filter` / `url-regex` / `request-domains` — evaluable, they
- *     compile into the terminal sources.
+ *   - `url-filter` / `url-regex` / `request-domains` /
+ *     `exclude-request-domains` — evaluable, they compile into the
+ *     terminal sources.
  *   - `resource-types` — foldable only when it includes `xhr`: every
  *     wrapped request is fetch/XHR, so a block scoped to other resource
  *     types would never take these requests.
  *   - `exclude-resource-types` — foldable only when it does NOT list
  *     `xhr` (the block still takes fetch/XHR).
- *   - anything else (methods, headers, initiator/domain gates) — the
+ *   - anything else (methods, headers, initiator gates) — the
  *     wrapper cannot evaluate it, so the rule is skipped entirely.
  *
  * Skipping errs toward NO suppression: the worst case is today's
@@ -38,7 +39,7 @@
 import type { Rule } from '@openheaders/core/types';
 import { compileRuleForInjection } from '@openheaders/core/utils';
 
-const FOLDABLE_CONDITION_TYPES = new Set(['url-filter', 'url-regex', 'request-domains']);
+const FOLDABLE_CONDITION_TYPES = new Set(['url-filter', 'url-regex', 'request-domains', 'exclude-request-domains']);
 
 /** Can this block rule's full condition set be evaluated in-page against
  *  a fetch/XHR request URL? */

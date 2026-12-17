@@ -112,7 +112,7 @@ import { hydrateObservabilityLog, recordLog } from './modules/observability-log'
 import { openOnboardingAtInstall } from './modules/onboarding-open';
 import { auditHostPermissions } from './modules/permissions-audit';
 import { initProductTelemetry } from './modules/product-telemetry';
-import { precompileRulePatterns, rehydrateTabTracking, restoreTrackingState } from './modules/request-tracker';
+import { rehydrateTabTracking, restoreTrackingState } from './modules/request-tracker';
 import { installParityFireReadback } from './modules/rules/parity-fire-readback';
 import { installParityRuleImport } from './modules/rules/parity-rule-import';
 import { scheduleUpdate } from './modules/rules/rule-engine';
@@ -443,7 +443,6 @@ async function initializeExtension(): Promise<void> {
   let didInitialApply = false;
   if (restoredRules.length > 0) {
     logger.info('Background', `Restored ${restoredRules.length} rules from storage`);
-    precompileRulePatterns();
     scheduleUpdate('init', { immediate: true });
     didInitialApply = true;
   }

@@ -9,10 +9,10 @@ import {
   CDP_REQUEST_STAGE_CONDITIONS,
   CDP_RESPONSE_STAGE_CONDITIONS,
   doesGraphqlBodyGatePass,
-  doesHostMatchDomains,
-  doesUrlMatchEntry,
   doesUrlMatchRule,
-  getRuleMatchPatterns,
+  hasUrlScope,
+  isUrlDomainExcluded,
+  matchRuleUrl,
 } from '@openheaders/core/utils';
 import type { CdpHeaderEntry } from '@openheaders/oracle/correlator-cdp';
 
@@ -61,20 +61,17 @@ export function responseStageMatches(
   return matchesResponseHeaderConditions(rule, responseHeaders);
 }
 
-/** The URL + domain/method/resource value checks shared by both stages. */
+/** The URL + method/resource value checks shared by both stages. */
 function matchesRequestStageValues(rule: Rule, ctx: RequestStageContext): boolean {
-  // No URL conditions ⇒ match-all (the coarse `Fetch.enable` pattern was `*`).
-  if (getRuleMatchPatterns(rule).length > 0 && !doesUrlMatchRule(ctx.url, rule)) return false;
+  // No URL scope ⇒ every URL but the excluded domains (the coarse
+  // `Fetch.enable` pattern was `*`).
+  if (hasUrlScope(rule) ? !doesUrlMatchRule(ctx.url, rule) : isUrlDomainExcluded(ctx.url, rule)) return false;
 
-  const host = hostOf(ctx.url);
   const method = ctx.method.toLowerCase();
   for (const c of rule.conditions) {
     const values = c.values.map((v) => v.trim()).filter(Boolean);
     if (values.length === 0) continue;
     switch (c.type) {
-      case 'exclude-request-domains':
-        if (host !== null && doesHostMatchDomains(host, values)) return false;
-        break;
       case 'request-methods':
         if (!values.map((v) => v.toLowerCase()).includes(method)) return false;
         break;
@@ -130,10 +127,7 @@ function responseHasHeader(headers: readonly CdpHeaderEntry[], name: string, val
  * matched-records surfaces omit the annotation and show the URL alone).
  */
 export function matchedPatternFor(rule: Rule, url: string): string {
-  for (const entry of getRuleMatchPatterns(rule)) {
-    if (doesUrlMatchEntry(url, entry)) return entry.pattern;
-  }
-  return '';
+  return matchRuleUrl(url, rule) ?? '';
 }
 
 /**
@@ -150,12 +144,4 @@ export function matchedPatternFor(rule: Rule, url: string): string {
  */
 export function graphqlGate(action: ResponseAction | RequestBodyAction, postData: string | undefined): boolean {
   return doesGraphqlBodyGatePass(action, postData);
-}
-
-function hostOf(url: string): string | null {
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return null;
-  }
 }

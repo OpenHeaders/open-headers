@@ -17,42 +17,37 @@
  *      resulting regex is anchored at start only (prefix match), matching
  *      Chrome's urlFilter semantics.
  *
- *   3. `getRuleMatchPatterns(rule)` — walks a rule's conditions and
- *      produces a typed `MatchPattern[]` (covers 'request-domains',
- *      'url-filter', 'url-regex'). Domains are normalized to urlFilter
- *      form on extraction so downstream code sees one shape.
+ *   3. `matchRuleUrl(url, rule)` — THE decision. The rule's URL conditions
+ *      combine the way Chrome combines them: one of its url-filter /
+ *      url-regex values must match, AND one of its request-domains
+ *      (subdomains included), AND none of its exclude-request-domains.
+ *      Returns the pattern that admitted the URL, for annotation;
+ *      `doesUrlMatchRule` is its boolean form.
  *
- *   4. `doesUrlMatchEntry(url, entry)` — tests a normalized URL against a
- *      single `MatchPattern`. Uncached — callers that need caching (e.g.
- *      the extension's per-rule-store cache) wrap this.
- *
- *   5. `doesUrlMatchRule(url, rule)` — convenience: rule has no URL
- *      conditions → returns false (callers decide the "match everything"
- *      default). Otherwise returns true if ANY pattern matches.
- *
- *   6. `compileRuleForInjection(rule)` — returns the rule's regex sources
- *      as a `string[]` ready to be serialized into a content-script
- *      injection payload. The injection function then does
+ *   4. `compileRuleForInjection(rule)` — the same decision as regex sources,
+ *      ready to be serialized into a content-script injection payload. Each
+ *      source carries the whole decision, so the injection function only does
  *      `regexSources.map(s => new RegExp(s, 'i')).some(r => r.test(url))`.
  *
  * Note: none of this depends on the Chrome APIs. All inputs are raw
  * strings and typed rule objects. Perfect-fit for core.
  */
 
-import type { Rule } from '../types';
+import type { Rule, RuleCondition } from '../types';
+import { applyDomainValueCleanup, validateDomainValues } from './condition-validation';
+
 // ── Types ────────────────────────────────────────────────────────
 
 export type MatchPatternKind = 'url-filter' | 'url-regex';
 
 export interface MatchPattern {
-  /**
-   * For 'url-filter' kind: a canonical urlFilter string (already run
-   * through `formatUrlPattern`).
-   * For 'url-regex' kind: the raw regex source as authored.
-   */
+  /** The url-filter or the regex source, as authored. */
   pattern: string;
   kind: MatchPatternKind;
 }
+
+/** The part of a rule its URL decision reads. */
+export type RuleUrlConditions = Pick<Rule, 'conditions'>;
 
 // ── Pattern normalization ────────────────────────────────────────
 
@@ -167,81 +162,132 @@ export function compilePatternToRegexSource(pattern: string): string | null {
   return normalized.anchored ? `^${regexSource}` : regexSource;
 }
 
-// ── Rule condition → MatchPattern[] ──────────────────────────────
+// ── Rule conditions → URL parts ──────────────────────────────────
 
-/**
- * Walk a rule's conditions and extract every URL-shaped pattern as a
- * typed `MatchPattern`. Covers:
- *
- *   - 'request-domains' — each domain is normalized via `formatUrlPattern`
- *     so downstream code sees consistent urlFilter shape.
- *   - 'url-filter'      — taken as-authored (already urlFilter form).
- *   - 'url-regex'       — taken as-authored regex source.
- *
- * Empty result means "no URL conditions". Callers decide whether that
- * represents "match everything" or "match nothing" — semantics differ
- * between the badge display (match everything) and the injection
- * targeting (match nothing, to avoid injecting into every page).
- */
-export function getRuleMatchPatterns(rule: Rule): MatchPattern[] {
-  const patterns: MatchPattern[] = [];
-  for (const c of rule.conditions) {
-    if (c.type === 'request-domains') {
-      for (const v of c.values) {
-        const trimmed = v.trim();
-        if (trimmed) patterns.push({ pattern: formatUrlPattern(trimmed), kind: 'url-filter' });
-      }
-    } else if (c.type === 'url-filter') {
-      for (const v of c.values) {
-        const trimmed = v.trim();
-        if (trimmed) patterns.push({ pattern: trimmed, kind: 'url-filter' });
-      }
-    } else if (c.type === 'url-regex') {
-      for (const v of c.values) {
-        const trimmed = v.trim();
-        if (trimmed) patterns.push({ pattern: trimmed, kind: 'url-regex' });
-      }
-    }
-  }
-  return patterns;
+function conditionValues(rule: RuleUrlConditions, type: RuleCondition['type']): string[] {
+  return rule.conditions
+    .filter((c) => c.type === type)
+    .flatMap((c) => c.values.map((v) => v.trim()))
+    .filter(Boolean);
 }
 
-// ── URL matching ─────────────────────────────────────────────────
+/** The rule's url-filter and url-regex values. Only part of the URL decision —
+ *  to ask whether a URL matches, use {@link matchRuleUrl}. */
+export function getRuleUrlPatterns(rule: RuleUrlConditions): MatchPattern[] {
+  return [
+    ...conditionValues(rule, 'url-filter').map((pattern): MatchPattern => ({ pattern, kind: 'url-filter' })),
+    ...conditionValues(rule, 'url-regex').map((pattern): MatchPattern => ({ pattern, kind: 'url-regex' })),
+  ];
+}
+
+/** Domain values in the form that reaches Chrome — the resolver's own cleanup,
+ *  so a raw rule and its resolved form take the same URLs. */
+function domainValues(rule: RuleUrlConditions, type: 'request-domains' | 'exclude-request-domains'): string[] {
+  const conditions = rule.conditions.map((c) =>
+    c.type === type ? applyDomainValueCleanup(c, validateDomainValues(c)) : c,
+  );
+  return conditionValues({ conditions }, type);
+}
+
+/** The rule's request-domains, cleaned. Only part of the URL decision. */
+export function getRuleRequestDomains(rule: RuleUrlConditions): string[] {
+  return domainValues(rule, 'request-domains');
+}
 
 /**
- * Test a URL against a single MatchPattern. Uncached — callers that
- * want caching should wrap this. The URL is expected to already be
- * normalized (lowercase host, no fragment, default ports removed).
+ * True when the rule says which URLs it takes. A rule that does not matches
+ * nothing here; callers that read "no URL conditions" as "every URL" check
+ * this first, with {@link isUrlDomainExcluded} for the excluded domains.
  */
-export function doesUrlMatchEntry(url: string, entry: MatchPattern): boolean {
-  if (entry.kind === 'url-regex') {
+export function hasUrlScope(rule: RuleUrlConditions): boolean {
+  return getRuleUrlPatterns(rule).length > 0 || getRuleRequestDomains(rule).length > 0;
+}
+
+// ── The URL decision ─────────────────────────────────────────────
+
+/** The host of a cleaned domain value, IDN in punycode, or `null` for a value
+ *  that is no bare host even then (it carries a path). */
+export function plainDomainHost(domain: string): string | null {
+  const normalized = normalizeUrlFilter(domain);
+  if (normalized === null || !normalized.anchored) return null;
+  return /^\*:\/\/([^/*:?]+)\/\*$/.exec(normalized.urlFilter)?.[1] ?? null;
+}
+
+/** A domain value as a start-anchored regex source: the host and every
+ *  subdomain, on any port. A value that is no bare host matches as the
+ *  urlFilter it reads as. */
+function domainRegexSource(domain: string): string {
+  const host = plainDomainHost(domain);
+  if (host === null) return compilePatternToRegexSource(formatUrlPattern(domain)) ?? '^';
+  return `^[^:/?#]+://(?:[^/?#]*[.@])?${host.replace(/[.+?^${}()|[\]\\]/g, '\\$&')}(?::\\d*)?(?:[/?#]|$)`;
+}
+
+interface UrlAlternative {
+  /** The url-filter or url-regex as authored, or the cleaned domain. */
+  readonly pattern: string;
+  readonly source: string;
+  readonly regex: RegExp;
+}
+
+/** Keyed by the conditions array: an edited or re-resolved rule carries a new
+ *  one. Requests are matched against every rule, so compiling once matters. */
+const compiledAlternatives = new WeakMap<readonly RuleCondition[], readonly UrlAlternative[]>();
+
+/**
+ * Compile a rule's URL conditions into alternatives — a URL matches the rule
+ * when it matches any one. The domain conditions sit inside every alternative
+ * as lookaheads. A regex that does not compile admits nothing.
+ */
+function compileAlternatives(rule: RuleUrlConditions): readonly UrlAlternative[] {
+  const cached = compiledAlternatives.get(rule.conditions);
+  if (cached) return cached;
+
+  const patterns = getRuleUrlPatterns(rule);
+  const domains = getRuleRequestDomains(rule);
+  const excluded = domainValues(rule, 'exclude-request-domains');
+  const anyOf = (values: string[]): string => values.map(domainRegexSource).join('|');
+  const excludedGate = excluded.length > 0 ? `(?!${anyOf(excluded)})` : '';
+  const domainGate = patterns.length > 0 && domains.length > 0 ? `(?=${anyOf(domains)})` : '';
+  const gates = excludedGate + domainGate;
+
+  const sources = patterns.length
+    ? patterns.map(({ pattern, kind }) => {
+        const source = kind === 'url-regex' ? pattern : (compilePatternToRegexSource(pattern) ?? '.*');
+        return { pattern, source: gates ? `^${gates}[\\s\\S]*?(?:${source})` : source };
+      })
+    : domains.map((pattern) => ({ pattern, source: `${gates && `^${gates}`}${domainRegexSource(pattern)}` }));
+
+  const alternatives = sources.flatMap(({ pattern, source }): UrlAlternative[] => {
     try {
-      return new RegExp(entry.pattern, 'i').test(url);
+      return [{ pattern, source, regex: new RegExp(source, 'i') }];
     } catch {
-      return false;
+      return [];
     }
-  }
-  const source = compilePatternToRegexSource(entry.pattern);
-  if (source === null) return true; // match-all
-  try {
-    return new RegExp(source, 'i').test(url);
-  } catch {
-    return false;
-  }
+  });
+  compiledAlternatives.set(rule.conditions, alternatives);
+  return alternatives;
 }
 
 /**
- * Test a URL against a rule. Returns false for rules with no URL
- * conditions — callers that want the "no conditions = match everything"
- * semantic must check `getRuleMatchPatterns(rule).length === 0` and
- * apply their own default.
+ * The pattern that admits `url` to the rule — the url-filter or url-regex, or
+ * the domain of a rule that has no other URL condition — or `null` when the
+ * rule does not take the URL. A rule with no URL conditions takes none (see
+ * {@link hasUrlScope}). The URL is expected to be normalized already
+ * (lowercase host, no fragment, default ports removed).
  */
-export function doesUrlMatchRule(url: string, rule: Rule): boolean {
-  const patterns = getRuleMatchPatterns(rule);
-  for (const entry of patterns) {
-    if (doesUrlMatchEntry(url, entry)) return true;
-  }
-  return false;
+export function matchRuleUrl(url: string, rule: RuleUrlConditions): string | null {
+  return compileAlternatives(rule).find((alternative) => alternative.regex.test(url))?.pattern ?? null;
+}
+
+/** Whether the rule's URL conditions take `url` (see {@link matchRuleUrl}). */
+export function doesUrlMatchRule(url: string, rule: RuleUrlConditions): boolean {
+  return matchRuleUrl(url, rule) !== null;
+}
+
+/** Whether one of the rule's exclude-request-domains covers `url`. Already part
+ *  of {@link matchRuleUrl}; for rules without a URL scope of their own. */
+export function isUrlDomainExcluded(url: string, rule: RuleUrlConditions): boolean {
+  return domainValues(rule, 'exclude-request-domains').some((d) => new RegExp(domainRegexSource(d), 'i').test(url));
 }
 
 // ── Method matching ──────────────────────────────────────────────
@@ -324,41 +370,6 @@ export function doesHostMatchDomains(host: string, domains: string[]): boolean {
     if (h === domain || h.endsWith(`.${domain}`)) return true;
   }
   return false;
-}
-
-// ── Domain-condition matching ────────────────────────────────────
-
-/**
- * Test a request URL against a rule's `request-domains` /
- * `exclude-request-domains` conditions. DNR ANDs `requestDomains` with
- * the URL filter, while pattern extraction ORs them — this predicate
- * restores the AND, and enforces the exclusion the pattern walk never
- * sees. A domain value matches when the URL matches its urlFilter form
- * (which supports `*.` wildcards) or when the hostname falls under it
- * with DNR's subdomain semantics. No domain condition → matches every
- * URL.
- */
-export function doesRequestDomainMatchRule(url: string, rule: Rule): boolean {
-  let host: string | undefined;
-  try {
-    host = new URL(url).hostname;
-  } catch {
-    host = undefined;
-  }
-  const domainMatches = (v: string): boolean => {
-    const trimmed = v.trim();
-    if (!trimmed) return false;
-    if (doesUrlMatchEntry(url, { pattern: formatUrlPattern(trimmed), kind: 'url-filter' })) return true;
-    return host !== undefined && doesHostMatchDomains(host, [trimmed]);
-  };
-  for (const c of rule.conditions) {
-    if (c.type === 'request-domains') {
-      if (!c.values.some(domainMatches)) return false;
-    } else if (c.type === 'exclude-request-domains') {
-      if (c.values.some(domainMatches)) return false;
-    }
-  }
-  return true;
 }
 
 /**
@@ -503,27 +514,14 @@ export function doesGraphqlBodyGatePass(action: GraphqlBodyGate, bodyText: strin
 // ── Injection compilation ────────────────────────────────────────
 
 /**
- * Pre-compile a rule's URL conditions into regex source strings ready
- * to be serialized into a content-script injection payload.
+ * A rule's URL decision as regex source strings ready to be serialized into
+ * a content-script injection payload. Empty = the rule takes no URL.
  *
  * The in-page injection function reconstitutes them with
  *   `cfg.regexSources.map(s => new RegExp(s, 'i'))`
- * and tests each intercepted fetch/XHR URL with `r.test(url)`.
- *
- * This eliminates the need for a hand-rolled glob matcher inside every
- * injection function — Chrome's urlFilter semantics (including `|`/`||`
- * anchors as they're added) live in ONE place: this module.
+ * and tests each intercepted fetch/XHR URL with `r.test(url)` — the same
+ * regexes {@link matchRuleUrl} tests, so the page and the extension agree.
  */
-export function compileRuleForInjection(rule: Rule): string[] {
-  const sources: string[] = [];
-  for (const entry of getRuleMatchPatterns(rule)) {
-    if (entry.kind === 'url-regex') {
-      sources.push(entry.pattern);
-      continue;
-    }
-    const source = compilePatternToRegexSource(entry.pattern);
-    // Match-all ('*') compiles to null — use a regex that matches anything.
-    sources.push(source ?? '.*');
-  }
-  return sources;
+export function compileRuleForInjection(rule: RuleUrlConditions): string[] {
+  return compileAlternatives(rule).map((alternative) => alternative.source);
 }

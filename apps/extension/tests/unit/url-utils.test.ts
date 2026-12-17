@@ -1,22 +1,10 @@
-import { formatUrlPattern } from '@openheaders/core/utils';
-import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  clearPatternCache,
-  doesUrlMatchPattern,
-  isTrackableUrl,
-  normalizeUrlForTracking,
-  precompileAllPatterns,
-  precompilePattern,
-} from '@/background/modules/url-utils';
+import { doesUrlMatchRule, formatUrlPattern } from '@openheaders/core/utils';
+import { describe, expect, it } from 'vitest';
+import { isTrackableUrl, normalizeUrlForTracking } from '@/background/modules/url-utils';
 
 // ---------------------------------------------------------------------------
 //  normalizeUrlForTracking
 // ---------------------------------------------------------------------------
-
-// Clear pattern cache between test suites to avoid cross-test leakage
-beforeEach(() => {
-  clearPatternCache();
-});
 
 describe('normalizeUrlForTracking', () => {
   it('removes fragment from enterprise URL', () => {
@@ -146,10 +134,17 @@ describe('isTrackableUrl', () => {
 });
 
 // ---------------------------------------------------------------------------
-//  doesUrlMatchPattern
+//  A tracked URL against a url-filter
 // ---------------------------------------------------------------------------
 
-describe('doesUrlMatchPattern', () => {
+/** The tracker's own test: a normalized URL against a rule's url-filter. */
+function doesUrlMatchPattern(url: string, pattern: string): boolean {
+  return doesUrlMatchRule(normalizeUrlForTracking(url), {
+    conditions: [{ uid: 'cnd-uf', type: 'url-filter', values: [pattern] }],
+  });
+}
+
+describe('a tracked URL against a url-filter', () => {
   it('wildcard * matches any URL', () => {
     expect(doesUrlMatchPattern('https://api.openheaders.io/v2/config', '*')).toBe(true);
     expect(doesUrlMatchPattern('http://localhost:3000/test', '*')).toBe(true);
@@ -313,35 +308,5 @@ describe('formatUrlPattern', () => {
 
   it('trims whitespace', () => {
     expect(formatUrlPattern('  example.com  ')).toBe('*://example.com/*');
-  });
-});
-
-// ---------------------------------------------------------------------------
-//  Pattern cache
-// ---------------------------------------------------------------------------
-
-describe('pattern cache', () => {
-  it('precompilePattern makes subsequent matches work', () => {
-    precompilePattern('api.openheaders.io');
-    expect(doesUrlMatchPattern('https://api.openheaders.io/v2/config', 'api.openheaders.io')).toBe(true);
-  });
-
-  it('precompileAllPatterns compiles multiple patterns', () => {
-    precompileAllPatterns(['api.openheaders.io', '*.partner-service.io', 'localhost:3000']);
-    expect(doesUrlMatchPattern('https://api.openheaders.io/v2/config', 'api.openheaders.io')).toBe(true);
-    expect(doesUrlMatchPattern('https://staging.partner-service.io/health', '*.partner-service.io')).toBe(true);
-    expect(doesUrlMatchPattern('http://localhost:3000/api', 'localhost:3000')).toBe(true);
-  });
-
-  it('clearPatternCache forces recompilation', () => {
-    precompilePattern('api.openheaders.io');
-    clearPatternCache();
-    // Should still work — doesUrlMatchPattern lazily recompiles
-    expect(doesUrlMatchPattern('https://api.openheaders.io/v2/config', 'api.openheaders.io')).toBe(true);
-  });
-
-  it('doesUrlMatchPattern works without pre-compilation (lazy compile)', () => {
-    // No precompilePattern call — pattern should be compiled on first use
-    expect(doesUrlMatchPattern('https://example.com/page', 'example.com')).toBe(true);
   });
 });

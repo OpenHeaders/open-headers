@@ -15,7 +15,7 @@
  */
 
 import type { Rule } from '@openheaders/core/types';
-import { doesUrlMatchRule, getRuleMatchPatterns } from '@openheaders/core/utils';
+import { doesUrlMatchRule } from '@openheaders/core/utils';
 import { resolveRuleConditions, type VariableResolver } from '@openheaders/core/variables';
 import { findCurrentMod, type RuleAttributionContext } from '../headers/header-attribution';
 
@@ -85,7 +85,7 @@ export function computeRuleApplicability({
   // Conditions matcher: resolve `{{var}}` templates inside the live
   // rule's conditions BEFORE testing the URL. The condition values may
   // reference env / vault / collection / workspace variables —
-  // `getRuleMatchPatterns` would otherwise produce literal patterns
+  // the matcher would otherwise compile literal patterns
   // like `*://{{env.QA_DOMAIN}}/*` that can never match a real URL
   // and surface a misleading `conditions-mismatch` for any rule that
   // uses variables in its domain conditions.
@@ -95,9 +95,7 @@ export function computeRuleApplicability({
   // wasted work for a hover popover that fires per-row.
   const ctxArg = collectionId ? { collectionId } : undefined;
   const resolvedConditions = resolveRuleConditions(liveRule.conditions, resolver, ctxArg);
-  const ruleForMatcher = { ...liveRule, conditions: resolvedConditions };
-  if (getRuleMatchPatterns(ruleForMatcher).length === 0) return { kind: 'conditions-mismatch' };
-  if (!doesUrlMatchRule(url, ruleForMatcher)) return { kind: 'conditions-mismatch' };
+  if (!doesUrlMatchRule(url, { conditions: resolvedConditions })) return { kind: 'conditions-mismatch' };
 
   // Name / value resolution check: take the live mod's templates,
   // resolve them, and confirm no `{{}}` remains. Unresolvable refs

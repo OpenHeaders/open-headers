@@ -4,7 +4,7 @@
  * concurrent triggers coalesce.
  */
 
-import { getRuleMatchPatterns } from '@openheaders/core/utils';
+import { doesUrlMatchRule } from '@openheaders/core/utils';
 import {
   clearAllTracking as clearAllTrackingState,
   iterateTrackedEntries,
@@ -12,7 +12,7 @@ import {
 } from '@openheaders/oracle/tracking/tab-tracking-store';
 import type { TrackedResource } from '@/types/browser';
 import { normalizeUrlForTracking } from '../url-utils';
-import { doesUrlMatchEntry, getRules } from './matching';
+import { getRules } from './matching';
 
 const REVALIDATION_QUEUE = new Set<number>();
 let isRevalidating = false;
@@ -40,18 +40,8 @@ export async function revalidateTrackedRequests(): Promise<void> {
       const validUrls = new Map<string, TrackedResource>();
 
       for (const [url, res] of trackedUrls) {
-        let stillMatches = false;
         const normalizedUrl = normalizeUrlForTracking(url);
-        for (const rule of rules) {
-          for (const entry of getRuleMatchPatterns(rule)) {
-            if (doesUrlMatchEntry(normalizedUrl, entry)) {
-              stillMatches = true;
-              break;
-            }
-          }
-          if (stillMatches) break;
-        }
-        if (stillMatches) {
+        if (rules.some((rule) => doesUrlMatchRule(normalizedUrl, rule))) {
           validUrls.set(url, res);
         }
       }

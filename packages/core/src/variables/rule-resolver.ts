@@ -141,7 +141,7 @@ function dedupeErrors(errors: ResolutionError[]): ResolutionError[] {
 /**
  * Public helper for callers that need only the rule's CONDITIONS
  * resolved — the rule-applicability check in the inspector popover,
- * for instance, runs `getRuleMatchPatterns` against the resolved
+ * for instance, runs `doesUrlMatchRule` against the resolved
  * conditions but doesn't care about the action's resolved shape.
  * Walking the full action via `resolveRule` is wasted work for that
  * code path; this entry point lets the caller skip it.

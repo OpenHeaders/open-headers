@@ -133,6 +133,19 @@ describe('compileTerminalBlockSources — eligibility', () => {
     expect(compileTerminalBlockSources([methodGated])).toHaveLength(0);
   });
 
+  it('folds excluded domains — the wrapper still acts on a request the block leaves alone', () => {
+    const [source] = compileTerminalBlockSources([
+      blockRule({
+        conditions: [
+          { uid: 'bcd00001', type: 'url-filter', values: ['/blocked/'] },
+          { uid: 'bcd00002', type: 'exclude-request-domains', values: ['cdn.openheaders.io'] },
+        ],
+      }),
+    ]);
+    expect(new RegExp(source!, 'i').test(BLOCKED_URL)).toBe(true);
+    expect(new RegExp(source!, 'i').test('https://cdn.openheaders.io/blocked/data')).toBe(false);
+  });
+
   it('skips an exclude-resource-types condition that excludes xhr', () => {
     const excludesXhr = blockRule({
       conditions: [

@@ -14,16 +14,22 @@
  * conditions (domains, methods, resource-types) before acting. So a pattern
  * may be broader than the rule but never narrower — a request that does not
  * pause gets no rule at all, since injection stands down for these rules on
- * an in-scope tab. A debug-tier rule with a `url-regex` (which CDP `Fetch`
- * has no equivalent for) or no URL condition at all therefore emits a
- * match-all `*`.
+ * an in-scope tab. `url-regex` has no CDP `Fetch` equivalent, so a rule whose
+ * URL conditions are a regex alone, or none at all, emits a match-all `*`.
  */
 
 import type { Rule } from '@openheaders/core/types';
-import { getRuleMatchPatterns, isDebugTierRule, normalizeUrlFilter } from '@openheaders/core/utils';
+import {
+  formatUrlPattern,
+  getRuleRequestDomains,
+  getRuleUrlPatterns,
+  isDebugTierRule,
+  normalizeUrlFilter,
+  plainDomainHost,
+} from '@openheaders/core/utils';
 import type { CdpFetchPattern } from '@openheaders/oracle/correlator-cdp';
 
-const MATCH_ALL: CdpFetchPattern = { urlPattern: '*' };
+const MATCH_ALL = '*';
 
 /**
  * The CDP `Fetch.enable` patterns for the debug-tier rules among `rules`.
@@ -35,14 +41,26 @@ export function compileFetchPatterns(rules: readonly Rule[]): CdpFetchPattern[] 
   const byPattern = new Map<string, CdpFetchPattern>();
   for (const rule of rules) {
     if (!isDebugTierRule(rule)) continue;
-    const matchPatterns = getRuleMatchPatterns(rule);
-    const globbable = matchPatterns.length > 0 && matchPatterns.every((mp) => mp.kind === 'url-filter');
-    const contributed = globbable
-      ? matchPatterns.map((mp) => ({ urlPattern: toCdpUrlPattern(mp.pattern) }))
-      : [MATCH_ALL];
-    for (const pattern of contributed) byPattern.set(pattern.urlPattern, pattern);
+    for (const urlPattern of urlPatternsFor(rule)) byPattern.set(urlPattern, { urlPattern });
   }
   return [...byPattern.values()];
+}
+
+/** A rule's domains and URL patterns must both match, so either set alone
+ *  covers it. Domains come first: `/api` pauses every site, its domain one. */
+function urlPatternsFor(rule: Rule): string[] {
+  const domains = getRuleRequestDomains(rule);
+  if (domains.length > 0) return domains.flatMap(domainUrlPatterns);
+  const patterns = getRuleUrlPatterns(rule);
+  const globbable = patterns.length > 0 && patterns.every((p) => p.kind === 'url-filter');
+  return globbable ? patterns.map((p) => toCdpUrlPattern(p.pattern)) : [MATCH_ALL];
+}
+
+/** The host itself, behind credentials, and every subdomain — any port. */
+function domainUrlPatterns(domain: string): string[] {
+  const host = plainDomainHost(domain);
+  if (host === null) return [toCdpUrlPattern(formatUrlPattern(domain))];
+  return [`*://${host}*`, `*://*@${host}*`, `*://*.${host}*`];
 }
 
 /** Scheme and host of a normalized urlFilter, then the rest. Past a `*` other
@@ -62,7 +80,7 @@ const ORIGIN_AND_REST = /^([a-z*-]*:\/\/(?:\*\.)?[^/?*]*)(.*)$/;
  */
 function toCdpUrlPattern(pattern: string): string {
   const normalized = normalizeUrlFilter(pattern);
-  if (normalized === null) return MATCH_ALL.urlPattern;
+  if (normalized === null) return MATCH_ALL;
   const { urlFilter, anchored } = normalized;
   const [, origin, rest] = (anchored && ORIGIN_AND_REST.exec(urlFilter)) || ['', '', urlFilter];
   const glob = escapeCdp(origin) + escapeCdp(rest).replace(/[a-z]/g, '?');

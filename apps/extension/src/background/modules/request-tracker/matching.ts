@@ -1,25 +1,22 @@
 /**
- * Rule matching core — the resolved-rule view, the cached url-filter
- * matcher, pattern precompilation, and the URL→rules attribution the
- * fire-recorder and shadow arbitration consume.
+ * Rule matching core — the resolved-rule view and the URL→rules
+ * attribution the fire-recorder and shadow arbitration consume.
  */
 
 import type { HeaderOperation, HeaderRule, ResponseSource, Rule } from '@openheaders/core/types';
 import {
-  doesUrlMatchEntry as coreDoesUrlMatchEntry,
   doesInitiatorMatchRule,
   doesMethodMatchRule,
-  doesRequestDomainMatchRule,
   doesResourceTypeMatchRule,
   doesResponseHeaderMatchRule,
-  getRuleMatchPatterns,
+  doesUrlMatchRule,
   isResponseGatedRule,
   isRuleComplete,
-  type MatchPattern,
+  matchRuleUrl,
 } from '@openheaders/core/utils';
 import { getRules as getRawRules } from '@openheaders/oracle/entity/rule-store';
 import { getResolvedRules, getUnresolvableRuleUids } from '@openheaders/oracle/rule-engine/variables-resolver';
-import { clearPatternCache, doesUrlMatchPattern, normalizeUrlForTracking, precompileAllPatterns } from '../url-utils';
+import { normalizeUrlForTracking } from '../url-utils';
 
 /** Read the current rule list in resolved form, falling back to the
  *  raw rule-store view before the first compile has populated the
@@ -30,49 +27,12 @@ export function getRules(): Rule[] {
   return resolved.length > 0 ? resolved : getRawRules();
 }
 
-/**
- * Test if a URL matches a MatchPattern. Thin wrapper around core's
- * matcher that routes 'url-filter' patterns through the extension's
- * compiled-regex cache (`doesUrlMatchPattern`) for hot-path perf. The
- * match semantics are identical to core — the cache is pure memoization.
- */
-export function doesUrlMatchEntry(url: string, entry: MatchPattern): boolean {
-  if (entry.kind === 'url-filter') {
-    return doesUrlMatchPattern(url, entry.pattern);
-  }
-  return coreDoesUrlMatchEntry(url, entry);
-}
-
-// ── Pattern precompilation ────────────────────────────────────────
-
-/**
- * Precompile URL patterns from all rules for fast matching.
- * Called when rules change.
- */
-export function precompileRulePatterns(): void {
-  clearPatternCache();
-  const compilablePatterns: string[] = [];
-  for (const rule of getRules()) {
-    for (const entry of getRuleMatchPatterns(rule)) {
-      // url-regex patterns are used as-authored; only url-filter goes
-      // through the cached urlFilter compiler.
-      if (entry.kind === 'url-filter') {
-        compilablePatterns.push(entry.pattern);
-      }
-    }
-  }
-  if (compilablePatterns.length > 0) {
-    precompileAllPatterns(compilablePatterns);
-  }
-}
-
 // ── Matching ──────────────────────────────────────────────────────
 
 /**
- * Check if a URL matches any rule's URL conditions (request-domains,
- * url-filter, url-regex). A complete rule without any URL conditions
- * is never considered a match — rules that don't declare where they
- * apply don't fire anywhere.
+ * Check if a URL matches any rule's URL conditions. A complete rule
+ * without any URL conditions is never considered a match — rules that
+ * don't declare where they apply don't fire anywhere.
  */
 export function checkIfUrlMatchesAnyRule(url: string): boolean {
   const normalizedUrl = normalizeUrlForTracking(url);
@@ -80,11 +40,7 @@ export function checkIfUrlMatchesAnyRule(url: string): boolean {
   for (const rule of getRules()) {
     if (!isRuleComplete(rule)) continue;
     if (unresolvable.has(rule.uid)) continue;
-    for (const entry of getRuleMatchPatterns(rule)) {
-      if (doesUrlMatchEntry(normalizedUrl, entry)) {
-        return true;
-      }
-    }
+    if (doesUrlMatchRule(normalizedUrl, rule)) return true;
   }
   return false;
 }
@@ -221,8 +177,7 @@ function extractHeaderOps(rule: HeaderRule): MatchingRuleHeaderOp[] {
  * Return every enabled, complete rule whose URL conditions match this URL.
  * Used by the fire-recorder (rule-engine-driver) to attribute each
  * observed request to the specific rule uids that would have matched.
- * The `pattern` field is the literal pattern string from the first matching
- * condition — callers pass it through to tab-telemetry so the expand panel
+ * The `pattern` field is the authored value that admitted the URL — callers pass it through to tab-telemetry so the expand panel
  * can highlight which condition matched. `name` is included so shadow
  * arbitration can surface the shadowing rule's name in tooltips. `deferred`
  * is computed per-rule so header rules without merge operations don't end
@@ -255,7 +210,6 @@ export function matchRulesToRequest(url: string, context?: MatchRequestContext):
     if (!rule.enabled || !isRuleComplete(rule)) continue;
     if (context?.method !== undefined && !doesMethodMatchRule(context.method, rule)) continue;
     if (context?.resourceType !== undefined && !doesResourceTypeMatchRule(context.resourceType, rule)) continue;
-    if (!doesRequestDomainMatchRule(normalizedUrl, rule)) continue;
     if (initiatorHost !== undefined && !doesInitiatorMatchRule(initiatorHost, rule)) continue;
     // Rules with unresolved `{{ref}}`s aren't in Chrome's DNR set
     // (see `dnr-manager.rebuildAll`), so they don't participate in
@@ -263,28 +217,25 @@ export function matchRulesToRequest(url: string, context?: MatchRequestContext):
     // honest — we don't report a "shadowed by X" conflict against a
     // rule that isn't actually active on the wire.
     if (unresolvable.has(rule.uid)) continue;
-    for (const entry of getRuleMatchPatterns(rule)) {
-      if (doesUrlMatchEntry(normalizedUrl, entry)) {
-        const matching: MatchingRule = {
-          uid: rule.uid,
-          name: rule.name,
-          type: rule.type,
-          pattern: entry.pattern,
-          deferred: computeDeferred(rule),
-        };
-        if (rule.type === 'header') {
-          const ops = extractHeaderOps(rule);
-          if (ops.length > 0) matching.headerOps = ops;
-        }
-        if (rule.type === 'response') matching.responseSource = rule.action.responseSource;
-        if ((rule.type === 'response' || rule.type === 'request-body') && rule.action.graphqlFilter?.key) {
-          matching.contentGated = true;
-        }
-        if (isResponseGatedRule(rule)) matching.responseGated = true;
-        out.push(matching);
-        break;
-      }
+    const pattern = matchRuleUrl(normalizedUrl, rule);
+    if (pattern === null) continue;
+    const matching: MatchingRule = {
+      uid: rule.uid,
+      name: rule.name,
+      type: rule.type,
+      pattern,
+      deferred: computeDeferred(rule),
+    };
+    if (rule.type === 'header') {
+      const ops = extractHeaderOps(rule);
+      if (ops.length > 0) matching.headerOps = ops;
     }
+    if (rule.type === 'response') matching.responseSource = rule.action.responseSource;
+    if ((rule.type === 'response' || rule.type === 'request-body') && rule.action.graphqlFilter?.key) {
+      matching.contentGated = true;
+    }
+    if (isResponseGatedRule(rule)) matching.responseGated = true;
+    out.push(matching);
   }
   return out;
 }
