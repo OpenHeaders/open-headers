@@ -514,14 +514,13 @@ export const CHROMIUM_RESOURCE_VOCABULARY: ResourceTypeVocabulary = makeResource
 ] as chrome.declarativeNetRequest.ResourceType[]);
 
 /**
- * Firefox vocabulary — the Gecko DNR schema's accepted enum as of the
- * 115 ESR (our `strict_min_version`), which later releases keep
+ * Firefox vocabulary — the Gecko DNR schema's accepted enum as of
+ * Firefox 128 (our `strict_min_version`), which later releases keep
  * accepting. Two deliberate omissions from the current schema:
  *
- *   - `json` (JSON-module imports) — absent from the 115 ESR schema; an
+ *   - `json` (JSON-module imports) — in the schema since Firefox 135; an
  *     unknown member rejects the whole batch atomically on the versions
- *     we still support. Add it when `strict_min_version` crosses the
- *     release that introduced it.
+ *     we still support. Add it when `strict_min_version` crosses that one.
  *   - `object_subrequest` — accepted by the schema but annotated
  *     unsupported (the traffic class folded into `object` long ago), so
  *     omitting it exempts nothing.

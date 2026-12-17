@@ -72,7 +72,7 @@ interface ValueCellProps {
 // `-webkit-text-security` isn't in csstype yet, so React.CSSProperties
 // rejects the camelCased key. Extend locally rather than reaching for
 // `any` — the value set is closed (`disc | circle | square | none`) and
-// the property is well-defined in WebKit, Blink, and Gecko (Firefox 124+).
+// the property is well-defined in WebKit, Blink, and Gecko.
 type CSSWithTextSecurity = React.CSSProperties & {
   WebkitTextSecurity?: 'none' | 'disc' | 'circle' | 'square';
 };
@@ -89,11 +89,7 @@ function ValueCell({ value, masked, onChange, onReveal, placeholder }: ValueCell
     padding: '4px 6px',
     resize: 'none',
     width: '100%',
-    // Bullets in place of real glyphs when masked. Chromium / Safari /
-    // Edge native; Firefox 124+ (early 2024). On older Firefox the
-    // value renders unmasked — graceful degradation, not a security
-    // failure (it's the user's own machine, secrets never crossed a
-    // trust boundary anyway).
+    // Bullets in place of real glyphs when masked.
     WebkitTextSecurity: masked ? 'disc' : undefined,
   };
 

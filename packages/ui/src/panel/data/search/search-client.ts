@@ -19,7 +19,7 @@ export type { SearchHandle };
 export type SearchClient = SharedSearchClient<SearchDoc>;
 export type SearchSubmission = SharedSearchSubmission<SearchDoc>;
 
-/** Uses a module worker. Minimum-version floors (Chrome 80+, Firefox 115+,
+/** Uses a module worker. Minimum-version floors (Chrome 80+, Firefox 128+,
  *  Safari 15+, Edge 80+) all support `type: 'module'`. */
 function spawnSearchWorker(): Worker {
   return new Worker(new URL('../../workers/search.worker.ts', import.meta.url), {

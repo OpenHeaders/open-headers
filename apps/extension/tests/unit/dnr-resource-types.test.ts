@@ -162,11 +162,11 @@ describe('resource-type vocabularies', () => {
     );
   });
 
-  it('the Firefox vocabulary is the Gecko 115 ESR enum — the shared members plus the Gecko-only ones, no json / object_subrequest / Chromium-only members', () => {
+  it('the Firefox vocabulary is the Firefox 128 enum — the shared members plus the Gecko-only ones, no json / object_subrequest / Chromium-only members', () => {
     expect([...FIREFOX_RESOURCE_VOCABULARY.all].sort()).toEqual(
       [...CHROMIUM_GECKO_SHARED, 'beacon', 'imageset', 'web_manifest', 'speculative', 'xslt', 'xml_dtd'].sort(),
     );
-    // json arrived after the 115 ESR — an unknown member rejects the whole
+    // json arrived with Firefox 135 — an unknown member rejects the whole
     // batch atomically on the versions strict_min_version still allows.
     expect(FIREFOX_RESOURCE_VOCABULARY.all).not.toContain('json');
     // accepted by the schema but annotated unsupported — no traffic class.
