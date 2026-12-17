@@ -24,10 +24,9 @@
  *      Returns the pattern that admitted the URL, for annotation;
  *      `doesUrlMatchRule` is its boolean form.
  *
- *   4. `compileRuleForInjection(rule)` — the same decision as regex sources,
- *      ready to be serialized into a content-script injection payload. Each
- *      source carries the whole decision, so the injection function only does
- *      `regexSources.map(s => new RegExp(s, 'i')).some(r => r.test(url))`.
+ *   4. `compilePageRequestGate(rule, kind, pageUrl)` — the same decision, with
+ *      the rule's other request conditions, as plain data a page script can
+ *      carry; `compilePageReplyGate(rule)` is its twin for the reply.
  *
  * Note: none of this depends on the Chrome APIs. All inputs are raw
  * strings and typed rule objects. Perfect-fit for core.
@@ -35,6 +34,7 @@
 
 import type { Rule, RuleCondition } from '../types';
 import { applyDomainValueCleanup, validateDomainValues } from './condition-validation';
+import { registrableDomain } from './registrable-domain';
 
 // ── Types ────────────────────────────────────────────────────────
 
@@ -229,26 +229,20 @@ interface UrlAlternative {
   readonly regex: RegExp;
 }
 
-/** Keyed by the conditions array: an edited or re-resolved rule carries a new
- *  one. Requests are matched against every rule, so compiling once matters. */
-const compiledAlternatives = new WeakMap<readonly RuleCondition[], readonly UrlAlternative[]>();
-
 /**
  * Compile a rule's URL conditions into alternatives — a URL matches the rule
  * when it matches any one. The domain conditions sit inside every alternative
- * as lookaheads. A regex that does not compile admits nothing.
+ * as lookaheads, with any `extraGates` of the caller's. A regex that does not
+ * compile admits nothing.
  */
-function compileAlternatives(rule: RuleUrlConditions): readonly UrlAlternative[] {
-  const cached = compiledAlternatives.get(rule.conditions);
-  if (cached) return cached;
-
+function compileAlternatives(rule: RuleUrlConditions, extraGates = ''): readonly UrlAlternative[] {
   const patterns = getRuleUrlPatterns(rule);
   const domains = getRuleRequestDomains(rule);
   const excluded = domainValues(rule, 'exclude-request-domains');
   const anyOf = (values: string[]): string => values.map(domainRegexSource).join('|');
   const excludedGate = excluded.length > 0 ? `(?!${anyOf(excluded)})` : '';
   const domainGate = patterns.length > 0 && domains.length > 0 ? `(?=${anyOf(domains)})` : '';
-  const gates = excludedGate + domainGate;
+  const gates = extraGates + excludedGate + domainGate;
 
   const sources = patterns.length
     ? patterns.map(({ pattern, kind }) => {
@@ -257,14 +251,25 @@ function compileAlternatives(rule: RuleUrlConditions): readonly UrlAlternative[]
       })
     : domains.map((pattern) => ({ pattern, source: `${gates && `^${gates}`}${domainRegexSource(pattern)}` }));
 
-  const alternatives = sources.flatMap(({ pattern, source }): UrlAlternative[] => {
+  return sources.flatMap(({ pattern, source }): UrlAlternative[] => {
     try {
       return [{ pattern, source, regex: new RegExp(source, 'i') }];
     } catch {
       return [];
     }
   });
-  compiledAlternatives.set(rule.conditions, alternatives);
+}
+
+/** Keyed by the conditions array: an edited or re-resolved rule carries a new
+ *  one. Requests are matched against every rule, so compiling once matters. */
+const alternativesByConditions = new WeakMap<readonly RuleCondition[], readonly UrlAlternative[]>();
+
+function alternativesOf(rule: RuleUrlConditions): readonly UrlAlternative[] {
+  let alternatives = alternativesByConditions.get(rule.conditions);
+  if (!alternatives) {
+    alternatives = compileAlternatives(rule);
+    alternativesByConditions.set(rule.conditions, alternatives);
+  }
   return alternatives;
 }
 
@@ -276,7 +281,7 @@ function compileAlternatives(rule: RuleUrlConditions): readonly UrlAlternative[]
  * (lowercase host, no fragment, default ports removed).
  */
 export function matchRuleUrl(url: string, rule: RuleUrlConditions): string | null {
-  return compileAlternatives(rule).find((alternative) => alternative.regex.test(url))?.pattern ?? null;
+  return alternativesOf(rule).find((alternative) => alternative.regex.test(url))?.pattern ?? null;
 }
 
 /** Whether the rule's URL conditions take `url` (see {@link matchRuleUrl}). */
@@ -389,6 +394,26 @@ export function doesInitiatorMatchRule(initiatorHost: string, rule: Rule): boole
   return true;
 }
 
+// ── Domain-type matching ─────────────────────────────────────────
+
+/** The rule's domain-type as a lookahead over the request URL, for requests
+ *  `initiatorUrl` makes: first party is that URL's own site. `''` = the rule
+ *  has no domain-type. */
+function partyGate(rule: RuleUrlConditions, initiatorUrl: string): string {
+  const [party] = conditionValues(rule, 'domain-type');
+  if (!party) return '';
+  const site = registrableDomain(initiatorUrl);
+  // An initiator with no site of its own is nobody's first party.
+  const ownSite = site === null ? '[]' : domainRegexSource(site);
+  return party === 'firstParty' ? `(?=${ownSite})` : `(?!${ownSite})`;
+}
+
+/** Test a request against a rule's `domain-type` condition: whether the URL is
+ *  on the initiator's own site (its registrable domain). */
+export function doesDomainTypeMatchRule(url: string, initiatorUrl: string, rule: RuleUrlConditions): boolean {
+  return new RegExp(`^${partyGate(rule, initiatorUrl)}`, 'i').test(url);
+}
+
 // ── Response-header matching ─────────────────────────────────────
 
 /**
@@ -409,9 +434,11 @@ export function isResponseGatedRule(rule: Rule): boolean {
  * `exclude-response-header` conditions, mirroring Chrome DNR semantics:
  *
  *   - Header names compare case-insensitively; a condition with values
- *     matches when ANY instance of the header matches ANY value pattern
- *     (full-value, case-insensitive, `*` = any run, `?` = at most one
- *     character, `\` escapes). No values = presence alone matches.
+ *     matches when ANY item of the header matches ANY value pattern (the
+ *     whole item, case-insensitive, `*` = any run, `?` = at most one
+ *     character, `\` escapes). A header's items are its comma-separated
+ *     parts, over every instance of it ({@link headerItemSource}). No
+ *     values = presence alone matches.
  *   - Multiple `response-header` rows OR together (Chrome's
  *     `responseHeaders[]` array matches on any entry); any matching
  *     `exclude-response-header` row rejects.
@@ -443,12 +470,41 @@ function headerConditionMatches(
   const target = headerName.toLowerCase();
   const instances = headers.filter((h) => h.name.toLowerCase() === target);
   if (instances.length === 0) return false;
-  const patterns = values.map((v) => v.trim()).filter(Boolean);
+  const patterns = headerValueRegexSources(values).map((source) => new RegExp(source, 'i'));
   if (patterns.length === 0) return true;
-  return instances.some((h) => patterns.some((p) => matchesHeaderValuePattern(h.value, p)));
+  const itemSource = headerItemSource(target);
+  const itemsOf = (value: string): string[] =>
+    itemSource === null ? [value] : (value.match(new RegExp(itemSource, 'g')) ?? ['']).map((item) => item.trim());
+  return instances.some((h) => itemsOf(h.value).some((item) => patterns.some((p) => p.test(item))));
 }
 
-function matchesHeaderValuePattern(value: string, pattern: string): boolean {
+/** Headers whose value has commas of its own: Chrome never splits them. */
+const WHOLE_VALUE_HEADERS: ReadonlySet<string> = new Set([
+  'date',
+  'expires',
+  'last-modified',
+  'location',
+  'proxy-authenticate',
+  'retry-after',
+  'set-cookie',
+  'strict-transport-security',
+  'www-authenticate',
+]);
+
+/** A regex source for one item of the header's value — what stands between
+ *  commas, a quoted string kept whole — or `null` when the value is one item. */
+function headerItemSource(headerName: string): string | null {
+  return WHOLE_VALUE_HEADERS.has(headerName.toLowerCase()) ? null : '(?:[^,"]|"(?:\\\\.|[^"\\\\])*"?)+';
+}
+
+function headerValueRegexSources(values: string[]): string[] {
+  return values
+    .map((v) => v.trim())
+    .filter(Boolean)
+    .map(headerValueRegexSource);
+}
+
+function headerValueRegexSource(pattern: string): string {
   let source = '';
   for (let i = 0; i < pattern.length; i++) {
     const ch = pattern[i];
@@ -463,11 +519,7 @@ function matchesHeaderValuePattern(value: string, pattern: string): boolean {
       source += escapeRegexChar(ch);
     }
   }
-  try {
-    return new RegExp(`^${source}$`, 'i').test(value);
-  } catch {
-    return false;
-  }
+  return `^${source}$`;
 }
 
 function escapeRegexChar(ch: string): string {
@@ -511,17 +563,78 @@ export function doesGraphqlBodyGatePass(action: GraphqlBodyGate, bodyText: strin
   }
 }
 
-// ── Injection compilation ────────────────────────────────────────
+// ── Page scripts ─────────────────────────────────────────────────
+
+/** Which requests a page script stands in front of, in Chrome's vocabulary:
+ *  fetch, XHR and event streams are one resource type, sockets another. */
+export type PageRequestKind = 'xmlhttprequest' | 'websocket';
+
+/** What a page script is handed to tell the rule's requests from others. Plain
+ *  data: it is serialized into the page. */
+export interface PageRequestGate {
+  /** Case-insensitive; any one matching the absolute URL takes it. */
+  regexSources: string[];
+  /** Upper-case; absent = every method. */
+  methods?: string[];
+  excludedMethods?: string[];
+}
 
 /**
- * A rule's URL decision as regex source strings ready to be serialized into
- * a content-script injection payload. Empty = the rule takes no URL.
- *
- * The in-page injection function reconstitutes them with
- *   `cfg.regexSources.map(s => new RegExp(s, 'i'))`
- * and tests each intercepted fetch/XHR URL with `r.test(url)` — the same
- * regexes {@link matchRuleUrl} tests, so the page and the extension agree.
+ * A rule's request conditions as a page script's gate, or `null` when the rule
+ * takes no request of that kind from a page. `pageUrl` is the page the script
+ * runs in; a rule with a domain-type means nothing without one. Initiator
+ * domains are not here: they decide whether the script is installed at all.
  */
-export function compileRuleForInjection(rule: RuleUrlConditions): string[] {
-  return compileAlternatives(rule).map((alternative) => alternative.source);
+export function compilePageRequestGate(rule: Rule, kind: PageRequestKind, pageUrl?: string): PageRequestGate | null {
+  if (!doesResourceTypeMatchRule(kind, rule)) return null;
+  const hasParty = conditionValues(rule, 'domain-type').length > 0;
+  if (hasParty && pageUrl === undefined) return null;
+  const alternatives = hasParty ? compileAlternatives(rule, partyGate(rule, pageUrl ?? '')) : alternativesOf(rule);
+  if (alternatives.length === 0) return null;
+
+  const methods = conditionValues(rule, 'request-methods').map((m) => m.toUpperCase());
+  const excludedMethods = conditionValues(rule, 'exclude-request-methods').map((m) => m.toUpperCase());
+  const gate: PageRequestGate = { regexSources: alternatives.map((alternative) => alternative.source) };
+  if (kind === 'websocket') {
+    // A socket has no method: Chrome leaves it out of any rule that names some.
+    return methods.length > 0 ? null : gate;
+  }
+  if (methods.length > 0) gate.methods = methods;
+  if (excludedMethods.length > 0) gate.excludedMethods = excludedMethods;
+  return gate;
+}
+
+/** One header a reply must (or must not) carry. No sources = any value. */
+export interface PageHeaderTest {
+  name: string;
+  /** Case-insensitive, over one whole item; any one matching is enough. */
+  valueSources: string[];
+  /** Regex source of one item of the value; absent = the value is one item. */
+  itemSource?: string;
+}
+
+/** A rule's response-header conditions as a page script's gate on the reply. */
+export interface PageReplyGate {
+  /** Any one is enough; empty = none is asked for. */
+  include: PageHeaderTest[];
+  /** Any one rejects. */
+  exclude: PageHeaderTest[];
+}
+
+/** The page-script twin of {@link doesResponseHeaderMatchRule}, or `null` when
+ *  the rule asks nothing of the reply. */
+export function compilePageReplyGate(rule: Rule): PageReplyGate | null {
+  if (!isResponseGatedRule(rule)) return null;
+  const tests = (type: RuleCondition['type']): PageHeaderTest[] =>
+    rule.conditions
+      .filter((c) => c.type === type && (c.headerName ?? '').trim() !== '')
+      .map((c) => {
+        const name = (c.headerName ?? '').trim();
+        return {
+          name,
+          valueSources: headerValueRegexSources(c.values),
+          itemSource: headerItemSource(name) ?? undefined,
+        };
+      });
+  return { include: tests('response-header'), exclude: tests('exclude-response-header') };
 }

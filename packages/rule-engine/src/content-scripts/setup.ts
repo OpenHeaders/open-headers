@@ -2,14 +2,16 @@
  * Interceptor setup / reset + the page-invisible fire channel name.
  *
  * `oh-setup` captures the page's pristine fetch/XHR/WebSocket/EventSource once,
- * at document_start before any interceptor patches them, AND installs the one
- * fire dispatcher (`window.__ohOrig.fire`) every wrapper reports through — it
- * picks the private Runtime binding when present (a CDP-attached tab), else
- * `window.postMessage`. `oh-reset` restores the pristine references so a rule
+ * at document_start before any interceptor patches them, AND installs what every
+ * wrapper shares: the one test of a rule's request and reply conditions
+ * (`matcher`, `requestOf`, `replyMatches`) and the one fire dispatcher (`fire`),
+ * which picks the private Runtime binding when present (a CDP-attached tab),
+ * else `window.postMessage`. A wrapper without it does nothing. `oh-reset` restores the pristine references so a rule
  * edit/delete goes live without a page reload (the background re-injects the
  * current set fresh over clean originals).
  */
 
+import type { PageHeaderTest, PageRequestGate } from '@openheaders/core/utils';
 import type { FuncInjection } from '../builders/types';
 import type { OhMessageCapture, OhOriginals, OhRequestCapture, OhResponseCapture } from './types';
 
@@ -49,6 +51,59 @@ function ohSetupFunc(bindingName: string): void {
     xhrSetHeader: XMLHttpRequest.prototype.setRequestHeader,
     WebSocket: window.WebSocket,
     EventSource: window.EventSource,
+    matcher(gate, terminals) {
+      const compile = (g: PageRequestGate): ((url: string, method: string) => boolean) => {
+        const regexes = g.regexSources.map((source) => new RegExp(source, 'i'));
+        return (url, method) =>
+          (!g.methods || g.methods.includes(method)) &&
+          !g.excludedMethods?.includes(method) &&
+          regexes.some((regex) => regex.test(url));
+      };
+      const own = compile(gate);
+      const blocks = (terminals ?? []).map(compile);
+      return (url, method = 'GET') => {
+        // The gates are compiled from absolute patterns, which is also what the
+        // network layer sees: resolve `fetch('/api/x')` against the page base.
+        let abs = url;
+        try {
+          abs = new URL(url, document.baseURI).href;
+        } catch {
+          /* not resolvable — match against the raw value */
+        }
+        const verb = method.toUpperCase();
+        return own(abs, verb) && !blocks.some((takes) => takes(abs, verb));
+      };
+    },
+    requestOf(args) {
+      const input = args[0] as Partial<Request> | string | URL | undefined;
+      const init = args[1] as RequestInit | undefined;
+      const request = typeof input === 'object' && input !== null && 'url' in input ? input : undefined;
+      return { url: String(request?.url ?? input ?? ''), method: String(init?.method ?? request?.method ?? 'GET') };
+    },
+    replyMatches(gate, url, header) {
+      if (!gate) return true;
+      let crossOrigin = false;
+      try {
+        crossOrigin = new URL(url, document.baseURI).origin !== window.location.origin;
+      } catch {
+        /* not resolvable — the page's own */
+      }
+      // The headers a page may always read from a cross-origin reply.
+      const readable = 'cache-control content-language content-length content-type expires last-modified pragma';
+      const carries = (test: PageHeaderTest): boolean => {
+        const value = header(test.name);
+        if (value === null) return false;
+        if (test.valueSources.length === 0) return true;
+        const items = test.itemSource ? (value.match(new RegExp(test.itemSource, 'g')) ?? ['']) : [value];
+        return test.valueSources.some((s) => items.some((item) => new RegExp(s, 'i').test(item.trim())));
+      };
+      const hidden = (test: PageHeaderTest): boolean =>
+        crossOrigin && header(test.name) === null && !readable.split(' ').includes(test.name.toLowerCase());
+      return (
+        (gate.include.length === 0 || gate.include.some(carries)) &&
+        !gate.exclude.some((test) => carries(test) || hidden(test))
+      );
+    },
     fire(ruleUid: string, url: string, kind: string): void {
       try {
         // Resolve relative fetch/XHR/stream inputs against the page base —

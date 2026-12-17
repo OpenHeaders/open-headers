@@ -1,13 +1,12 @@
 /**
  * Header-merge wrapper — appends to (merges) request/response headers on
- * matching fetch/XHR. `extractHeaderMerges` is the producer the onCommitted
- * injector AND the CDP bootstrap compiler share, so both delivery paths read
- * one extraction with no drift.
+ * matching fetch/XHR.
  */
 
 import type { HeaderRule } from '@openheaders/core/types';
+import { compilePageReplyGate, compilePageRequestGate } from '@openheaders/core/utils';
 import type { FuncInjection } from '../builders/types';
-import type { HeaderMergeConfig, OhOriginals } from './types';
+import type { HeaderMergeConfig, OhOriginals, PageContext } from './types';
 
 function defaultSeparator(headerName: string): string {
   const lower = headerName.toLowerCase();
@@ -31,9 +30,7 @@ function isMergeModResolvable(m: { headerName: string; value?: string; mergeSepa
 /**
  * The merge operations a HeaderRule contributes to an in-page wrapper, or
  * `null` when it has none (its set/append/remove ops are pure DNR and carry no
- * wrapper). The producer half of {@link buildHeaderMergeInjection}; lives here,
- * beside the builder, so BOTH delivery paths — the `onCommitted` injector and
- * the CDP bootstrap compiler — read one extraction with no drift.
+ * wrapper). The producer half of {@link buildHeaderMergeInjection}.
  */
 export function extractHeaderMerges(
   rule: HeaderRule,
@@ -56,18 +53,17 @@ export function extractHeaderMerges(
   return { requestMerges, responseMerges };
 }
 
-export function buildHeaderMergeInjection(
-  ruleUid: string,
-  regexSources: string[],
-  requestMerges: HeaderMergeConfig['requestMerges'],
-  responseMerges: HeaderMergeConfig['responseMerges'],
-): FuncInjection {
-  const config: HeaderMergeConfig = {
-    ruleUid,
-    regexSources,
-    requestMerges,
-    responseMerges,
-  };
+/** A rule that asks something of the reply merges into the reply alone: its
+ *  request is gone before the rule can prove itself. */
+export function buildHeaderMergeInjection(rule: HeaderRule, page: PageContext = {}): FuncInjection | null {
+  const merges = extractHeaderMerges(rule);
+  const gate = compilePageRequestGate(rule, 'xmlhttprequest', page.url);
+  if (merges === null || gate === null) return null;
+  const reply = compilePageReplyGate(rule) ?? undefined;
+  const requestMerges = reply ? [] : merges.requestMerges;
+  const { responseMerges } = merges;
+  if (requestMerges.length === 0 && responseMerges.length === 0) return null;
+  const config: HeaderMergeConfig = { ruleUid: rule.uid, gate, reply, requestMerges, responseMerges };
   return {
     kind: 'func',
     func: headerMergeInjectionFunc as unknown as (cfg: never) => void,
@@ -76,26 +72,12 @@ export function buildHeaderMergeInjection(
 }
 
 function headerMergeInjectionFunc(cfg: HeaderMergeConfig): void {
-  const regexes = cfg.regexSources.map((s) => new RegExp(s, 'i'));
-  function matches(url: string): boolean {
-    // Resolve relative / scheme-relative URLs against the page base so
-    // `fetch('/api/x')` matches an absolute-URL pattern — the regexes are
-    // compiled from absolute patterns, which is also what the network
-    // layer sees. Absolute URLs resolve to themselves (idempotent).
-    let abs = url;
-    try {
-      abs = new URL(url, document.baseURI).href;
-    } catch {
-      /* not resolvable — match against the raw value */
-    }
-    for (let i = 0; i < regexes.length; i++) {
-      if (regexes[i]!.test(abs)) return true;
-    }
-    return false;
-  }
+  const oh = (window as unknown as { __ohOrig?: OhOriginals }).__ohOrig;
+  if (!oh) return;
+  const takes = oh.matcher(cfg.gate);
 
   function fire(url: string): void {
-    (window as unknown as { __ohOrig?: OhOriginals }).__ohOrig?.fire(cfg.ruleUid, url, 'header-merge');
+    oh?.fire(cfg.ruleUid, url, 'header-merge');
   }
 
   function mergeValue(existing: string, newVal: string, sep: string): string {
@@ -106,10 +88,8 @@ function headerMergeInjectionFunc(cfg: HeaderMergeConfig): void {
   if (cfg.requestMerges.length > 0) {
     const origFetch = window.fetch;
     window.fetch = function (this: typeof window, ...args: Parameters<typeof fetch>): ReturnType<typeof fetch> {
-      const input = args[0];
-      const url =
-        typeof input === 'string' ? input : input instanceof URL ? input.href : ((input as Request)?.url ?? '');
-      if (!matches(url)) return origFetch.apply(this, args);
+      const { url, method } = oh.requestOf(args);
+      if (!takes(url, method)) return origFetch.apply(this, args);
       fire(url);
       const init = args[1] || {};
       const headers = new Headers(init.headers || {});
@@ -118,21 +98,22 @@ function headerMergeInjectionFunc(cfg: HeaderMergeConfig): void {
         const existing = headers.get(m.headerName) || '';
         headers.set(m.headerName, mergeValue(existing, m.value, m.separator));
       }
-      return origFetch.call(this, input as RequestInfo, Object.assign({}, init, { headers }));
+      return origFetch.call(this, args[0], Object.assign({}, init, { headers }));
     };
 
     const origXHROpen = XMLHttpRequest.prototype.open;
     const origXHRSetHeader = XMLHttpRequest.prototype.setRequestHeader;
     const origXHRSend = XMLHttpRequest.prototype.send;
     XMLHttpRequest.prototype.open = function (
-      this: XMLHttpRequest & { __ohUrl?: string; __ohHeaders?: Record<string, string> },
+      this: XMLHttpRequest & { __ohUrl?: string; __ohMethod?: string; __ohHeaders?: Record<string, string> },
       method: string,
       url: string | URL,
       async: boolean = true,
       username?: string | null,
       password?: string | null,
     ): void {
-      this.__ohUrl = typeof url === 'string' ? url : url.href;
+      this.__ohUrl = String(url);
+      this.__ohMethod = method;
       this.__ohHeaders = {};
       origXHROpen.call(this, method, url, async, username, password);
     } as typeof XMLHttpRequest.prototype.open;
@@ -145,11 +126,11 @@ function headerMergeInjectionFunc(cfg: HeaderMergeConfig): void {
       origXHRSetHeader.call(this, name, value);
     };
     XMLHttpRequest.prototype.send = function (
-      this: XMLHttpRequest & { __ohUrl?: string; __ohHeaders?: Record<string, string> },
+      this: XMLHttpRequest & { __ohUrl?: string; __ohMethod?: string; __ohHeaders?: Record<string, string> },
       ...args: Parameters<XMLHttpRequest['send']>
     ): void {
       const url = this.__ohUrl ?? '';
-      if (url && matches(url)) {
+      if (url && takes(url, this.__ohMethod)) {
         fire(url);
         for (let i = 0; i < cfg.requestMerges.length; i++) {
           const m = cfg.requestMerges[i]!;
@@ -164,12 +145,11 @@ function headerMergeInjectionFunc(cfg: HeaderMergeConfig): void {
   if (cfg.responseMerges.length > 0) {
     const origFetchR = window.fetch;
     window.fetch = function (this: typeof window, ...args: Parameters<typeof fetch>): ReturnType<typeof fetch> {
-      const input = args[0];
-      const url =
-        typeof input === 'string' ? input : input instanceof URL ? input.href : ((input as Request)?.url ?? '');
-      if (!matches(url)) return origFetchR.apply(this, args);
-      fire(url);
+      const { url, method } = oh.requestOf(args);
+      if (!takes(url, method)) return origFetchR.apply(this, args);
       return origFetchR.apply(this, args).then((response) => {
+        if (!oh.replyMatches(cfg.reply, url, (name) => response.headers.get(name))) return response;
+        fire(url);
         const newHeaders = new Headers(response.headers);
         for (let i = 0; i < cfg.responseMerges.length; i++) {
           const m = cfg.responseMerges[i]!;

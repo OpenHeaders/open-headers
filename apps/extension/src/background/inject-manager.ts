@@ -24,39 +24,32 @@
  * suppresses both on the FRESH document so a rule is never delivered twice; the
  * current-document refresh paths keep installing them (bootstrap reaches only
  * future documents) so an arming tab never loses its wrappers mid-page.
+ *
+ * One pass at a time per tab: wrappers install one by one, and a pass that a
+ * newer one overtook (Debug mode reaching a page mid-load, a rule edit) stops
+ * there — see {@link InstallPass}.
  */
 
 declare const browser: typeof chrome | undefined;
 
-import type {
-  DelayRule,
-  HeaderRule,
-  InjectRule,
-  RequestBodyRule,
-  ResponseRule,
-  Rule,
-  SseRule,
-  WsRule,
-} from '@openheaders/core/types';
+import type { HeaderRule, InjectRule, Rule } from '@openheaders/core/types';
 import {
-  compileRuleForInjection,
   doesHostMatchDomains,
   doesUrlMatchRule,
+  hasUrlScope,
   isBootstrapEligible,
   isCdpEvaluable,
   isFetchRealizableNow,
+  isResponseGatedRule,
+  type PageRequestGate,
 } from '@openheaders/core/utils';
 import {
-  buildDelayInjection,
-  buildHeaderMergeInjection,
-  buildRequestBodyInjection,
+  buildPageInjection,
   buildResetInjection,
-  buildResponseInjection,
   buildSetupInjection,
-  buildSseInjection,
-  buildWsInjection,
-  compileTerminalBlockSources,
+  compileTerminalGates,
   extractHeaderMerges,
+  type Injection,
 } from '@openheaders/rule-engine/content-scripts';
 import {
   applyInjection,
@@ -71,54 +64,27 @@ import { logger } from '@utils/logger';
 
 const browserAPI = typeof browser !== 'undefined' ? browser : chrome;
 
-/** Response/request-body/delay rules: their URL conditions target REQUEST urls. */
-type InterceptorRule = DelayRule | RequestBodyRule | ResponseRule;
-
 /**
- * Page-install gate for rules whose URL conditions match REQUEST /
- * connection urls (tested in-page by the interceptor), not page urls.
- * Only initiator-domain conditions legitimately gate WHERE the
- * interceptor installs — for fetch/XHR/WebSocket/EventSource issued by a
- * page, the initiator IS the page origin.
+ * A rule whose wrapper stands in a page (response, request-body, delay, header
+ * merge, ws, sse). Its request conditions are judged in the page, per request;
+ * only the initiator-domain rows legitimately gate WHERE it installs — for
+ * fetch/XHR/WebSocket/EventSource issued by a page, the initiator IS the page
+ * origin.
  */
-interface PageInstallGate {
-  /**
-   * Regex sources pre-compiled from the rule's URL conditions. Empty
-   * array means the rule has no URL conditions and should not match any
-   * request.
-   */
-  regexSources: string[];
+interface WrapperEntry {
+  rule: Rule;
   initiatorDomains: string[];
   excludedInitiatorDomains: string[];
 }
 
-/** A header merge operation extracted from a HeaderRule. */
-interface HeaderMergeEntry extends PageInstallGate {
-  rule: HeaderRule;
-  requestMerges: Array<{ headerName: string; value: string; separator: string }>;
-  responseMerges: Array<{ headerName: string; value: string; separator: string }>;
-}
-
-/** A ws/sse rule paired with its pre-compiled install gate. */
-interface MessageRuleEntry extends PageInstallGate {
-  rule: WsRule | SseRule;
-}
-
-/** A response/body/delay rule paired with its pre-compiled install gate. */
-interface InterceptorRuleEntry extends PageInstallGate {
-  rule: InterceptorRule;
-}
-
 let activeInjectRules: InjectRule[] = [];
-let activeInterceptorRules: InterceptorRuleEntry[] = [];
-let activeHeaderMerges: HeaderMergeEntry[] = [];
-let activeMessageRules: MessageRuleEntry[] = [];
-// Terminal-shadow sources compiled from the live block rules — threaded
-// into every delay/request-body/response wrapper config so the wrapper
-// stands down on requests a block rule owns (cross-plane arbitration:
-// terminal DNR actions beat scriptable actions, mirroring DNR's own
-// priority ladder).
-let activeTerminalSources: string[] = [];
+/** In install order: response/request-body/delay, then header merges, then
+ *  ws/sse. */
+let activeWrappers: WrapperEntry[] = [];
+// Gates of the live block rules — threaded into every wrapper so it stands down
+// on requests a block rule owns (cross-plane arbitration: terminal DNR actions
+// beat scriptable actions, mirroring DNR's own priority ladder).
+let activeTerminals: PageRequestGate[] = [];
 
 // Signature of the live-pushable interceptor set (response/body/delay/
 // header-merge/ws/sse — NOT inject, which is navigation-only). When it
@@ -160,25 +126,18 @@ export function setCdpControlQuery(query: (tabId: number) => boolean): void {
  * must NOT install them again (the "never both" law).
  *
  * The producing requirement mirrors `compileBootstrapScripts`' skip: a wrapper
- * with no compiled URL pattern matches nothing in-page and contributes no
- * bootstrap script, so eligibility alone must not claim the document is
- * covered — a sole no-URL-condition wrapper would otherwise suppress
- * `oh-setup` on the `onCommitted` path while the bootstrap set stayed empty,
- * leaving the fresh document with no dispatcher at all. The entries' precompiled
- * `regexSources` IS `compileRuleForInjection(rule)`, and a header-merge entry
- * exists only when the rule carries merges — the same two gates the compile
- * applies.
+ * that takes no request builds no injection and contributes no bootstrap
+ * script, so eligibility alone must not claim the document is covered — a sole
+ * no-URL-condition wrapper would otherwise suppress `oh-setup` on the
+ * `onCommitted` path while the bootstrap set stayed empty, leaving the fresh
+ * document with no dispatcher at all.
  */
 function hasBootstrapEligibleWrapper(): boolean {
-  const producing = (e: PageInstallGate & { rule: Rule }): boolean =>
-    isBootstrapEligible(e.rule) && e.regexSources.length > 0;
-  return (
-    activeInterceptorRules.some(producing) || activeMessageRules.some(producing) || activeHeaderMerges.some(producing)
-  );
+  return activeWrappers.some((e) => isBootstrapEligible(e.rule) && buildPageInjection(e.rule) !== null);
 }
 
-/** Build the install gate from a rule's conditions (see PageInstallGate). */
-function extractInstallGate(rule: Rule): PageInstallGate {
+/** Pair a rule with its page-install gate (see WrapperEntry). */
+function wrapperEntry(rule: Rule): WrapperEntry {
   const initiatorDomains: string[] = [];
   const excludedInitiatorDomains: string[] = [];
   for (const cond of rule.conditions) {
@@ -189,31 +148,25 @@ function extractInstallGate(rule: Rule): PageInstallGate {
       if (trimmed) target.push(trimmed);
     }
   }
-  return {
-    regexSources: compileRuleForInjection(rule),
-    initiatorDomains,
-    excludedInitiatorDomains,
-  };
+  return { rule, initiatorDomains, excludedInitiatorDomains };
+}
+
+/** A rule that asks something of the reply but acts before there is one can
+ *  never prove itself, in the page or at the network layer: it is not active. */
+function asksReplyTooLate(rule: Rule): boolean {
+  return isResponseGatedRule(rule) && !(rule.type === 'response' && rule.action.responseSource === 'network');
 }
 
 /**
- * Pair a HeaderRule's merge operations (the shared {@link extractHeaderMerges}
- * extraction) with its page-install gate. Returns null when the rule has no
- * merges — its set/append/remove ops are pure DNR and carry no wrapper.
+ * The entry of a HeaderRule that merges. Null when the rule has no merges —
+ * its set/append/remove ops are pure DNR and carry no wrapper.
  */
-function extractHeaderMergeEntry(rule: HeaderRule): HeaderMergeEntry | null {
-  const merges = extractHeaderMerges(rule);
-  if (merges === null) return null;
-  return {
-    rule,
-    ...extractInstallGate(rule),
-    requestMerges: merges.requestMerges,
-    responseMerges: merges.responseMerges,
-  };
+function headerMergeEntry(rule: HeaderRule): WrapperEntry | null {
+  return extractHeaderMerges(rule) === null ? null : wrapperEntry(rule);
 }
 
 /** Test-only handle for the unresolved-template guard. */
-export const __testExtractHeaderMergeEntry = extractHeaderMergeEntry;
+export const __testHeaderMergeEntry = headerMergeEntry;
 
 // ── Public API ───────────────────────────────────────────────────
 
@@ -223,9 +176,9 @@ export const __testExtractHeaderMergeEntry = extractHeaderMergeEntry;
  * delay, body, response, header); header-merge entries are derived from header
  * rules internally so dnr-manager doesn't have to know about them.
  *
- * `terminalRules` carries the LIVE block rules alongside — compiled into
- * the terminal-shadow sources the interceptor wrappers consult so a
- * request a block owns is never delayed / rewritten / mocked first.
+ * `terminalRules` carries the LIVE block rules alongside — compiled into the
+ * gates the wrappers consult so a request a block owns is never delayed /
+ * rewritten / mocked first.
  *
  * Returns the uids that actually received an in-page artifact — a header
  * rule without merge operations installs nothing here. dnr-manager folds
@@ -233,9 +186,9 @@ export const __testExtractHeaderMergeEntry = extractHeaderMergeEntry;
  */
 export function updateScriptableRules(rules: Rule[], terminalRules: readonly Rule[] = []): ReadonlySet<string> {
   const injectRules: InjectRule[] = [];
-  const interceptorRules: InterceptorRuleEntry[] = [];
-  const headerMerges: HeaderMergeEntry[] = [];
-  const messageRules: MessageRuleEntry[] = [];
+  const interceptors: WrapperEntry[] = [];
+  const headerMerges: WrapperEntry[] = [];
+  const messageRules: WrapperEntry[] = [];
   const installedUids = new Set<string>();
   for (const rule of rules) {
     switch (rule.type) {
@@ -246,11 +199,12 @@ export function updateScriptableRules(rules: Rule[], terminalRules: readonly Rul
       case 'delay':
       case 'request-body':
       case 'response':
-        interceptorRules.push({ rule, ...extractInstallGate(rule) });
+        if (asksReplyTooLate(rule)) break;
+        interceptors.push(wrapperEntry(rule));
         installedUids.add(rule.uid);
         break;
       case 'header': {
-        const merge = extractHeaderMergeEntry(rule);
+        const merge = headerMergeEntry(rule);
         if (merge) {
           headerMerges.push(merge);
           installedUids.add(rule.uid);
@@ -259,24 +213,20 @@ export function updateScriptableRules(rules: Rule[], terminalRules: readonly Rul
       }
       case 'ws':
       case 'sse':
-        messageRules.push({ rule, ...extractInstallGate(rule) });
+        if (asksReplyTooLate(rule)) break;
+        messageRules.push(wrapperEntry(rule));
         installedUids.add(rule.uid);
         break;
     }
   }
   activeInjectRules = injectRules;
-  activeInterceptorRules = interceptorRules;
-  activeHeaderMerges = headerMerges;
-  activeMessageRules = messageRules;
-  activeTerminalSources = compileTerminalBlockSources(terminalRules);
-  const scriptableCount = injectRules.length + interceptorRules.length;
-  if (scriptableCount > 0 || headerMerges.length > 0 || messageRules.length > 0) {
-    const summary = [...injectRules, ...interceptorRules.map((e) => e.rule)]
-      .map((r) => `${r.type}:${r.name}`)
-      .join(', ');
+  activeWrappers = [...interceptors, ...headerMerges, ...messageRules];
+  activeTerminals = compileTerminalGates(terminalRules);
+  if (injectRules.length > 0 || activeWrappers.length > 0) {
+    const summary = [...injectRules, ...interceptors.map((e) => e.rule)].map((r) => `${r.type}:${r.name}`).join(', ');
     logger.info(
       'InjectManager',
-      `Updated scriptable rules: ${scriptableCount} active (${summary}), ${headerMerges.length} header merges, ${messageRules.length} ws/sse`,
+      `Updated scriptable rules: ${injectRules.length + interceptors.length} active (${summary}), ${headerMerges.length} header merges, ${messageRules.length} ws/sse`,
     );
   } else {
     logger.debug('InjectManager', 'Updated scriptable rules: 0 active');
@@ -285,7 +235,7 @@ export function updateScriptableRules(rules: Rule[], terminalRules: readonly Rul
   // Live-update already-open tabs when the interceptor set changes. Skip
   // the first call (boot): `null` signature means navigation will install
   // the current set as tabs load, so there's nothing stale to refresh.
-  const signature = interceptorSignature(interceptorRules, headerMerges, messageRules, activeTerminalSources);
+  const signature = wrapperSignature(activeWrappers, activeTerminals);
   if (lastInterceptorSignature !== null && signature !== lastInterceptorSignature) {
     void pushInterceptorUpdate();
   }
@@ -295,28 +245,21 @@ export function updateScriptableRules(rules: Rule[], terminalRules: readonly Rul
 }
 
 /**
- * Content-shaped fingerprint of the live-pushable interceptor set. Two
- * rebuilds with identical interceptor content produce the same string,
+ * Content-shaped fingerprint of the live-pushable wrapper set. Two
+ * rebuilds with identical wrapper content produce the same string,
  * so a DNR-only change (or a no-op rebuild) never triggers a push.
  */
-function interceptorSignature(
-  interceptors: InterceptorRuleEntry[],
-  headerMerges: HeaderMergeEntry[],
-  messageRules: MessageRuleEntry[],
-  terminalSources: string[],
-): string {
-  const gate = (e: PageInstallGate) => ({
-    r: e.regexSources,
-    i: e.initiatorDomains,
-    x: e.excludedInitiatorDomains,
-  });
+function wrapperSignature(wrappers: readonly WrapperEntry[], terminals: readonly PageRequestGate[]): string {
   return JSON.stringify({
-    i: interceptors.map((e) => ({ u: e.rule.uid, a: e.rule.action, ...gate(e) })),
-    h: headerMerges.map((e) => ({ u: e.rule.uid, q: e.requestMerges, s: e.responseMerges, ...gate(e) })),
-    m: messageRules.map((e) => ({ u: e.rule.uid, a: e.rule.action, ...gate(e) })),
-    // Terminal shadow travels inside the wrapper configs, so a block-rule
+    w: wrappers.map(({ rule }) => ({
+      u: rule.uid,
+      c: rule.conditions,
+      // A header rule's other operations are pure DNR — no wrapper carries them.
+      a: rule.type === 'header' ? extractHeaderMerges(rule) : rule.action,
+    })),
+    // The block gates travel inside the wrapper configs, so a block-rule
     // change must refresh open tabs' wrappers too.
-    t: terminalSources,
+    t: terminals,
   });
 }
 
@@ -334,13 +277,7 @@ export function setupInjectListener(): void {
     (details: chrome.webNavigation.WebNavigationTransitionCallbackDetails) => {
       // Main frame only
       if (details.frameId !== 0) return;
-      if (
-        activeInjectRules.length === 0 &&
-        activeInterceptorRules.length === 0 &&
-        activeHeaderMerges.length === 0 &&
-        activeMessageRules.length === 0
-      )
-        return;
+      if (activeInjectRules.length === 0 && activeWrappers.length === 0) return;
 
       void injectForUrl(details.tabId, details.url);
     },
@@ -352,17 +289,17 @@ export function setupInjectListener(): void {
 // ── Helpers ──────────────────────────────────────────────────────
 
 /**
- * Install-time gate for interceptor injections (header-merge, ws, sse).
- * The gate's URL conditions target REQUEST / connection urls and are
- * matched in-page by the interceptor — they say nothing about which
- * pages can originate a matching request, so they never gate
- * installation. The only page-level conditions are the initiator-domain
+ * Install-time gate for the wrappers. A rule's URL conditions target
+ * REQUEST / connection urls and are matched in-page by the wrapper —
+ * they say nothing about which pages can originate a matching request,
+ * so beyond having any at all they never gate installation. The only
+ * page-level conditions judged here are the initiator-domain
  * rows: a page's fetch/XHR/WebSocket/EventSource requests carry its
  * origin as initiator, so gating install on the page host mirrors
  * Chrome's initiatorDomains semantics exactly.
  */
-function shouldInstallForPage(gate: PageInstallGate, pageUrl: string): boolean {
-  if (gate.regexSources.length === 0) return false;
+function shouldInstallForPage(gate: WrapperEntry, pageUrl: string): boolean {
+  if (!hasUrlScope(gate.rule)) return false;
   let host: string | null;
   try {
     host = new URL(pageUrl).hostname;
@@ -394,7 +331,48 @@ function logInjectFailure(what: string, tabId: number, error: unknown): void {
   }
 }
 
+/**
+ * One round of installing a tab's wrappers. They go in one at a time, so a
+ * second round can start before the first is done — Debug mode takes the tab
+ * mid-load, a rule is edited. The newest round owns the tab: an older one
+ * installs nothing more, and the newer one's first step waits for the older
+ * one's last, so its reset clears everything the older one left. Without that,
+ * a page kept wrappers the newer round had ruled out, or the same one twice.
+ */
+interface InstallPass {
+  live: boolean;
+  /** The pass's last step; steps of one tab never overlap. */
+  lastStep: Promise<void>;
+}
+const installPasses = new Map<number, InstallPass>();
+
+function beginPass(tabId: number): InstallPass {
+  const older = installPasses.get(tabId);
+  if (older) older.live = false;
+  const pass: InstallPass = { live: true, lastStep: older?.lastStep ?? Promise.resolve() };
+  installPasses.set(tabId, pass);
+  return pass;
+}
+
+function endPass(tabId: number, pass: InstallPass): void {
+  if (installPasses.get(tabId) === pass) installPasses.delete(tabId);
+}
+
+/** Put one injection into the page, unless a newer pass has taken the tab. */
+function installStep(pass: InstallPass, tabId: number, injection: Injection, what: string): Promise<void> {
+  pass.lastStep = pass.lastStep.then(async () => {
+    if (!pass.live) return;
+    try {
+      await applyInjection(tabId, injection, what);
+    } catch (error) {
+      logInjectFailure(what, tabId, error);
+    }
+  });
+  return pass.lastStep;
+}
+
 async function injectForUrl(tabId: number, url: string): Promise<void> {
+  const pass = beginPass(tabId);
   // CDP delivery precedence (E1b): on an in-scope tab with bootstrap-eligible
   // wrappers, a document-bootstrap script already ran `oh-setup` + those
   // wrappers BEFORE any page script on THIS fresh document. So skip the
@@ -406,18 +384,13 @@ async function injectForUrl(tabId: number, url: string): Promise<void> {
   // Capture the page's pristine fetch/XHR/WebSocket/EventSource before any
   // interceptor patches them, so a later live-update reset has clean
   // references to restore to. Skipped when the bootstrap already captured them.
-  if (!bootstrapCoversDocument) {
-    try {
-      await applyInjection(tabId, buildSetupInjection(), 'oh-setup');
-    } catch (error) {
-      logInjectFailure('oh-setup', tabId, error);
-    }
-  }
+  if (!bootstrapCoversDocument) await installStep(pass, tabId, buildSetupInjection(), 'oh-setup');
 
   // Inject rules target the PAGE itself (page-url match, one-shot DOM
   // injection). Navigation-only: re-running them would double-inject, so
-  // they are deliberately excluded from the live-update push. Never
-  // bootstrapped (they are not fetch/socket wrappers) — always installed here.
+  // they are deliberately excluded from the live-update push, and no newer
+  // pass stands in for this one. Never bootstrapped (they are not fetch/socket
+  // wrappers) — always installed here.
   for (const rule of activeInjectRules) {
     if (!doesUrlMatchRule(url, rule)) continue;
 
@@ -447,13 +420,13 @@ async function injectForUrl(tabId: number, url: string): Promise<void> {
     }
   }
 
-  await injectInterceptorsForTab(tabId, url, bootstrapCoversDocument);
+  await installWrappers(pass, tabId, url, bootstrapCoversDocument);
+  endPass(tabId, pass);
 }
 
 /**
- * Inject the live-pushable interceptors — response/request-body/delay
- * (REQUEST-url matched in-page), header merges, and ws/sse wrappers. All gate
- * on the initiator-domain rule (`shouldInstallForPage`), not the page url. Used
+ * Install the live-pushable wrappers. All gate on the initiator-domain rule
+ * (`shouldInstallForPage`), not the page url. Used
  * on navigation AND on the live-update push (where the caller resets first so
  * this rebuilds a clean patch chain).
  *
@@ -464,7 +437,12 @@ async function injectForUrl(tabId: number, url: string): Promise<void> {
  * documents, so the current document's residual wrappers must still install
  * here (an arming tab never loses its wrappers mid-page).
  */
-async function injectInterceptorsForTab(tabId: number, url: string, suppressBootstrapEligible: boolean): Promise<void> {
+async function installWrappers(
+  pass: InstallPass,
+  tabId: number,
+  url: string,
+  suppressBootstrapEligible: boolean,
+): Promise<void> {
   const cdpOwned = cdpOwnsRealizableRules(tabId);
   // True when this tab's CDP delivery (network realization OR bootstrap) already
   // owns the rule for this document — so the `onCommitted` path must not also
@@ -477,59 +455,15 @@ async function injectInterceptorsForTab(tabId: number, url: string, suppressBoot
     cdpOwned &&
     ((isFetchRealizableNow(rule) && isCdpEvaluable(rule)) || (suppressBootstrapEligible && isBootstrapEligible(rule)));
 
-  for (const entry of activeInterceptorRules) {
-    if (!shouldInstallForPage(entry, url)) continue;
-    const rule = entry.rule;
+  for (const entry of activeWrappers) {
+    if (!pass.live) return;
     // Precedence (D4a / E1b): CDP realizes the realizable-now effect at the
     // network layer (visible in the Network panel), and delivers the residual
     // wrapper via the document-bootstrap script. Either way the `onCommitted`
     // wrapper would be a second delivery — suppress it so the rule fires once.
-    if (ownedByCdp(rule)) continue;
-
-    try {
-      switch (rule.type) {
-        case 'delay':
-          await applyInjection(tabId, buildDelayInjection(rule, activeTerminalSources), rule.name);
-          break;
-        case 'request-body':
-          await applyInjection(tabId, buildRequestBodyInjection(rule, activeTerminalSources), rule.name);
-          break;
-        case 'response':
-          await applyInjection(tabId, buildResponseInjection(rule, activeTerminalSources), rule.name);
-          break;
-      }
-    } catch (error) {
-      logInjectFailure(`"${rule.name}"`, tabId, error);
-    }
-  }
-
-  for (const merge of activeHeaderMerges) {
-    if (!shouldInstallForPage(merge, url)) continue;
-    if (ownedByCdp(merge.rule)) continue;
-
-    try {
-      const injection = buildHeaderMergeInjection(
-        merge.rule.uid,
-        merge.regexSources,
-        merge.requestMerges,
-        merge.responseMerges,
-      );
-      await applyInjection(tabId, injection, 'header-merge');
-    } catch (error) {
-      logInjectFailure('header merge', tabId, error);
-    }
-  }
-
-  for (const entry of activeMessageRules) {
-    if (!shouldInstallForPage(entry, url)) continue;
-    if (ownedByCdp(entry.rule)) continue;
-
-    try {
-      const injection = entry.rule.type === 'ws' ? buildWsInjection(entry.rule) : buildSseInjection(entry.rule);
-      await applyInjection(tabId, injection, entry.rule.name);
-    } catch (error) {
-      logInjectFailure(`"${entry.rule.name}"`, tabId, error);
-    }
+    if (!shouldInstallForPage(entry, url) || ownedByCdp(entry.rule)) continue;
+    const injection = buildPageInjection(entry.rule, { url, terminals: activeTerminals });
+    if (injection !== null) await installStep(pass, tabId, injection, `"${entry.rule.name}"`);
   }
 }
 
@@ -549,12 +483,9 @@ async function pushInterceptorUpdate(): Promise<void> {
   if (!Array.isArray(tabs)) return;
   for (const tab of tabs) {
     const tabId = tab.id;
-    if (typeof tabId !== 'number' || !tab.url || !/^https?:/.test(tab.url)) continue;
-    try {
-      await resetAndReinjectTab(tabId, tab.url);
-    } catch (error) {
-      logInjectFailure('interceptor update', tabId, error);
-    }
+    // Tabs are refreshed one after another: each is read afresh at its turn, so
+    // one that navigated meanwhile is not given the page it has left.
+    if (typeof tabId === 'number') await refreshInterceptorsForTab(tabId);
   }
 }
 
@@ -569,17 +500,14 @@ async function pushInterceptorUpdate(): Promise<void> {
  *  pristine references AND re-picks the fire dispatcher. On a tab armed
  *  mid-page this swaps the stale page-visible postMessage dispatcher for the
  *  Runtime-binding one the SW installed at attach — the current document goes
- *  page-invisible without waiting for a navigation. No double-fire: the
- *  wrappers read `window.__ohOrig.fire` at fire time, and there is exactly
- *  one dispatcher per capture. */
+ *  page-invisible without waiting for a navigation. No double-fire: there is
+ *  exactly one dispatcher per capture. */
 async function resetAndReinjectTab(tabId: number, url: string): Promise<void> {
-  await applyInjection(tabId, buildResetInjection(), 'oh-reset');
-  try {
-    await applyInjection(tabId, buildSetupInjection(), 'oh-setup');
-  } catch (error) {
-    logInjectFailure('oh-setup', tabId, error);
-  }
-  await injectInterceptorsForTab(tabId, url, false);
+  const pass = beginPass(tabId);
+  await installStep(pass, tabId, buildResetInjection(), 'oh-reset');
+  await installStep(pass, tabId, buildSetupInjection(), 'oh-setup');
+  await installWrappers(pass, tabId, url, false);
+  endPass(tabId, pass);
 }
 
 /**
@@ -596,11 +524,7 @@ export async function refreshInterceptorsForTab(tabId: number): Promise<void> {
     return;
   }
   if (!tab?.url || !/^https?:/.test(tab.url)) return;
-  try {
-    await resetAndReinjectTab(tabId, tab.url);
-  } catch (error) {
-    logInjectFailure('cdp scope refresh', tabId, error);
-  }
+  await resetAndReinjectTab(tabId, tab.url);
 }
 
 /** Test-only handles for the injection passes. */

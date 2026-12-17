@@ -169,15 +169,17 @@ const BOOTSTRAP_WRAPPER_TYPES: ReadonlySet<ExtensionRuleType> = new Set<Extensio
   'request-body',
 ]);
 
-/**
- * True iff the rule declares an initiator-domain condition (include or
- * exclude) with at least one non-blank value — a PAGE-origin gate.
- */
-function hasInitiatorDomainCondition(rule: Rule): boolean {
+/** Conditions on the page a request comes from. */
+const PAGE_CONDITIONS: ReadonlySet<ConditionType> = new Set<ConditionType>([
+  'initiator-domains',
+  'exclude-initiator-domains',
+  'domain-type',
+]);
+
+/** True iff the rule asks something of the PAGE, with at least one value. */
+function hasPageCondition(rule: Rule): boolean {
   return rule.conditions.some(
-    (cond) =>
-      (cond.type === 'initiator-domains' || cond.type === 'exclude-initiator-domains') &&
-      cond.values.some((value) => value.trim().length > 0),
+    (cond) => PAGE_CONDITIONS.has(cond.type) && cond.values.some((value) => value.trim().length > 0),
   );
 }
 
@@ -195,14 +197,14 @@ function hasInitiatorDomainCondition(rule: Rule): boolean {
  * One partition line, two precedence axes. Three gates:
  *   1. a residual wrapper (NOT network-realized) — else the network owns it;
  *   2. a wrapper TYPE (not `inject`, which is page-DOM / navigation-only);
- *   3. NO initiator-domain condition — a page-origin gate the per-document
- *      `onCommitted` path enforces precisely, but a bootstrap script (which
- *      persists across navigations) cannot, so initiator-gated wrappers stay
- *      on the `onCommitted` path.
+ *   3. NO condition on the page (initiator domains, domain type) — the
+ *      per-document `onCommitted` path judges the page precisely, but a
+ *      bootstrap script (which persists across navigations) cannot, so
+ *      page-gated wrappers stay on the `onCommitted` path.
  */
 export function isBootstrapEligible(rule: Rule): boolean {
   if (!BOOTSTRAP_WRAPPER_TYPES.has(rule.type)) return false;
   if (isFetchRealizableNow(rule)) return false;
-  if (hasInitiatorDomainCondition(rule)) return false;
+  if (hasPageCondition(rule)) return false;
   return true;
 }

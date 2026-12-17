@@ -5,32 +5,18 @@
  * so they live as string constants here.
  */
 
-export const TEST_BRIDGE_CODE = [
-  'function __ohFire(ruleUid, url, kind) {',
-  '  try {',
-  // Route through the one dispatcher oh-setup installed (binding on an in-scope
-  // tab, else postMessage). oh-setup always runs before any wrapper on this
-  // document, so __ohOrig.fire is present; if it somehow is not, drop the fire
-  // rather than re-deciding the channel here.
-  '    var o = window.__ohOrig;',
-  '    if (o && o.fire) o.fire(ruleUid, url, kind);',
-  '  } catch (e) {}',
-  '}',
-].join('\n');
+import type { PageRequestGate } from '@openheaders/core/utils';
 
-export const URL_MATCHER_CODE = [
-  'function __ohMatchesUrl(url, regexSources) {',
-  // Resolve relative URLs against the page base — the patterns are
-  // absolute, matching what the network layer sees. Absolute URLs are
-  // idempotent under this resolution.
-  '  var abs = url;',
-  '  try { abs = new URL(url, document.baseURI).href; } catch (e) {}',
-  '  for (var i = 0; i < regexSources.length; i++) {',
-  '    try { if (new RegExp(regexSources[i], "i").test(abs)) return true; } catch (e) {}',
-  '  }',
-  '  return false;',
-  '}',
-].join('\n');
+/** The head of a dynamic script: what oh-setup shares (`__oh`), and the test of
+ *  the rule's own requests (`__ohTakes`). Runs inside the script's function, and
+ *  ends it where oh-setup never ran. */
+export function requestMatcherCode(gate: PageRequestGate, terminals: readonly PageRequestGate[]): string {
+  return [
+    'var __oh = window.__ohOrig;',
+    'if (!__oh) return;',
+    `var __ohTakes = __oh.matcher(${JSON.stringify(gate)}, ${JSON.stringify(terminals)});`,
+  ].join('\n');
+}
 
 // GraphQL operation filter — parses the request body as JSON and tests
 // the configured field (commonly `operationName`, or `query` for substring

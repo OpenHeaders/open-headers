@@ -190,6 +190,22 @@ describe('resolveFetchReaction', () => {
     expect(reaction.kind).toBe('await-response');
   });
 
+  it('a rule that acts before the reply never applies when it asks something of the reply', () => {
+    const asks = (values: string[]): Rule['conditions'] => [
+      domain('api.openheaders.io'),
+      { uid: 'c2', type: 'response-header', headerName: 'X-Cache', values },
+    ];
+    const bodyRule = {
+      ...ruleBase,
+      type: 'request-body',
+      conditions: asks([]),
+      action: { bodyType: 'static', requestBody: '{"v":1}', resourceType: 'rest' },
+    } as Rule;
+    expect(resolveFetchReaction(paused(), [bodyRule]).kind).toBe('pass-through');
+    expect(resolveFetchReaction(paused(), [mock(asks([]))]).kind).toBe('pass-through');
+    expect(resolveFetchReaction(paused(), [mock(asks(['HIT']))]).kind).toBe('pass-through');
+  });
+
   it('sends a network-source DYNAMIC response to the Response stage too (D2b-2b)', () => {
     const reaction = resolveFetchReaction(paused(), [
       mock([domain('api.openheaders.io')], { responseSource: 'network', bodyType: 'dynamic' }),
@@ -356,6 +372,20 @@ describe('resolveResponseReaction', () => {
     expect(
       resolveResponseReaction(respPaused({ responseHeaders: [{ name: 'X-Origin', value: 'cache' }] }), [rule]).kind,
     ).toBe('pass-through');
+  });
+
+  it('a header value must match whole, with * for the rest, and any one row is enough', () => {
+    const kind = (...rows: Rule['conditions']) =>
+      resolveResponseReaction(respPaused(), [networkMock([domain('api.openheaders.io'), ...rows])]).kind;
+    const row = (headerName: string, ...values: string[]): Rule['conditions'][number] => ({
+      uid: `c-${headerName}`,
+      type: 'response-header',
+      headerName,
+      values,
+    });
+    expect(kind(row('Content-Type', 'json'))).toBe('pass-through');
+    expect(kind(row('Content-Type', '*json*'))).toBe('fulfill');
+    expect(kind(row('X-Absent'), row('X-Origin', 'REAL'))).toBe('fulfill');
   });
 
   it('honors exclude-response-header (a present-and-matching header disqualifies)', () => {

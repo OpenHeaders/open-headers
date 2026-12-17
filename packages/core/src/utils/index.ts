@@ -139,11 +139,17 @@ export type {
   MatchPattern,
   MatchPatternKind,
   NormalizedUrlFilter,
+  PageHeaderTest,
+  PageReplyGate,
+  PageRequestGate,
+  PageRequestKind,
   RuleUrlConditions,
 } from './rule-matcher';
 export {
+  compilePageReplyGate,
+  compilePageRequestGate,
   compilePatternToRegexSource,
-  compileRuleForInjection,
+  doesDomainTypeMatchRule,
   doesGraphqlBodyGatePass,
   doesHostMatchDomains,
   doesInitiatorMatchRule,

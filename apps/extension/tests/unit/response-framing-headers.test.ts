@@ -22,7 +22,11 @@ vi.mock('@utils/logger', () => ({
   logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-import { buildResponseInjection, type FuncInjection } from '@openheaders/rule-engine/content-scripts';
+import {
+  buildResponseInjection,
+  buildSetupInjection,
+  type FuncInjection,
+} from '@openheaders/rule-engine/content-scripts';
 
 interface OrigEnv {
   fetch: typeof window.fetch;
@@ -38,12 +42,14 @@ beforeEach(() => {
     xhrOpen: XMLHttpRequest.prototype.open,
     xhrSend: XMLHttpRequest.prototype.send,
   };
+  installFunc(buildSetupInjection());
 });
 
 afterEach(() => {
   window.fetch = orig.fetch;
   XMLHttpRequest.prototype.open = orig.xhrOpen;
   XMLHttpRequest.prototype.send = orig.xhrSend;
+  delete (window as unknown as { __ohOrig?: unknown }).__ohOrig;
 });
 
 const URL = 'https://openheaders.io/api/data';
@@ -142,8 +148,7 @@ describe('dynamic network response — body-framing headers', () => {
       contentType: 'application/json',
     });
     const inj = buildResponseInjection(rule);
-    expect(inj.kind).toBe('inline-script');
-    if (inj.kind !== 'inline-script') return;
+    if (inj?.kind !== 'inline-script') throw new Error('expected inline-script');
     installInline(inj.code);
 
     const res = await window.fetch(URL);

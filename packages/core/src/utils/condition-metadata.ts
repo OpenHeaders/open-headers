@@ -75,8 +75,8 @@ export type ConditionValueLogic = 'or' | 'single';
  *   - `'resource'`— Chrome resource-type tokens. Multi-select.
  *   - `'pattern'` — single URL pattern (filter or regex source).
  *   - `'header'`  — `(name, values[])` pair. Editor renders a name
- *                   field + values input; values are matched as
- *                   substrings against incoming headers.
+ *                   field + values input; each value is a pattern over
+ *                   one whole item of the header (see `rule-matcher`).
  *   - `'enum'`    — `'firstParty' | 'thirdParty'`. Single-select.
  *
  * One source of truth for editor / resolver / validator so the three

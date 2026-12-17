@@ -5,6 +5,7 @@
 
 import type { HeaderOperation, HeaderRule, ResponseSource, Rule } from '@openheaders/core/types';
 import {
+  doesDomainTypeMatchRule,
   doesInitiatorMatchRule,
   doesMethodMatchRule,
   doesResourceTypeMatchRule,
@@ -211,6 +212,7 @@ export function matchRulesToRequest(url: string, context?: MatchRequestContext):
     if (context?.method !== undefined && !doesMethodMatchRule(context.method, rule)) continue;
     if (context?.resourceType !== undefined && !doesResourceTypeMatchRule(context.resourceType, rule)) continue;
     if (initiatorHost !== undefined && !doesInitiatorMatchRule(initiatorHost, rule)) continue;
+    if (context?.initiator !== undefined && !doesDomainTypeMatchRule(normalizedUrl, context.initiator, rule)) continue;
     // Rules with unresolved `{{ref}}`s aren't in Chrome's DNR set
     // (see `dnr-manager.rebuildAll`), so they don't participate in
     // arbitration either. Skipping here means shadow-warnings stay

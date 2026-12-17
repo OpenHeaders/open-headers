@@ -15,7 +15,7 @@
 
 import { RuleSchema } from '@openheaders/core/schemas';
 import type { Environment, Rule, RuleCondition, Vault } from '@openheaders/core/types';
-import { compileRuleForInjection, doesUrlMatchRule, isRuleComplete } from '@openheaders/core/utils';
+import { doesUrlMatchRule, isRuleComplete } from '@openheaders/core/utils';
 import {
   collectRuleTemplateStrings,
   resolveRule,
@@ -35,6 +35,7 @@ import {
 import {
   buildRequestBodyInjection,
   buildResponseInjection,
+  buildSetupInjection,
   buildSseInjection,
   buildWsInjection,
   type Injection,
@@ -376,7 +377,8 @@ interface WindowWithStreams {
 
 const streams = window as unknown as WindowWithStreams;
 
-function install(injection: Injection): void {
+function install(injection: Injection | null): void {
+  if (injection === null) throw new Error('the rule installs nothing in a page');
   if (injection.kind === 'func') (injection.func as (cfg: unknown) => void)(injection.args[0]);
   else new Function(injection.code)();
 }
@@ -413,12 +415,14 @@ describe('built-in rule templates — the page examples', () => {
     window.fetch = serverFetch;
     streams.WebSocket = FakeWebSocket;
     streams.EventSource = FakeEventSource;
+    install(buildSetupInjection());
   });
 
   afterEach(() => {
     window.fetch = pristine.fetch;
     XMLHttpRequest.prototype.open = pristine.xhrOpen;
     XMLHttpRequest.prototype.send = pristine.xhrSend;
+    delete (window as unknown as { __ohOrig?: unknown }).__ohOrig;
     localStorage.clear();
     vi.restoreAllMocks();
   });
@@ -564,9 +568,9 @@ describe('built-in rule templates — the page examples', () => {
 
   it('the WebSocket examples act on the notes socket and on no other', () => {
     for (const key of ['ws-inject-open', 'ws-rewrite', 'ws-drop']) {
-      const [source] = compileRuleForInjection(ruleOf(key, 'ws'));
-      expect(new RegExp(source, 'i').test(SOCKET_URL)).toBe(true);
-      expect(new RegExp(source, 'i').test(`wss://${SITE}/other`)).toBe(false);
+      const rule = ruleOf(key, 'ws');
+      expect(doesUrlMatchRule(SOCKET_URL, rule)).toBe(true);
+      expect(doesUrlMatchRule(`wss://${SITE}/other`, rule)).toBe(false);
     }
   });
 

@@ -19,7 +19,7 @@ vi.mock('@utils/logger', () => ({
   logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-import { __testExtractHeaderMergeEntry, __testShouldInstallForPage } from '@/background/inject-manager';
+import { __testHeaderMergeEntry, __testShouldInstallForPage } from '@/background/inject-manager';
 
 function makeMergeRule(conditions: RuleCondition[], overrides: Partial<HeaderRule> = {}): HeaderRule {
   return {
@@ -39,12 +39,12 @@ function makeMergeRule(conditions: RuleCondition[], overrides: Partial<HeaderRul
 }
 
 function entryFor(conditions: RuleCondition[]) {
-  const entry = __testExtractHeaderMergeEntry(makeMergeRule(conditions));
+  const entry = __testHeaderMergeEntry(makeMergeRule(conditions));
   expect(entry).not.toBeNull();
   return entry!;
 }
 
-describe('extractHeaderMergeEntry — initiator-domain rows', () => {
+describe('headerMergeEntry — initiator-domain rows', () => {
   it('collects initiator-domains and exclude-initiator-domains values', () => {
     const entry = entryFor([
       { uid: 'tcd00040', type: 'url-filter', values: ['*://api.openheaders.io/*'] },

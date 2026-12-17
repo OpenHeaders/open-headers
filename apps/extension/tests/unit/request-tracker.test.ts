@@ -498,6 +498,17 @@ describe('matchRulesToRequest', () => {
     expect(matchRulesToRequest('https://openheaders.dev/api/quote')).toEqual([]);
   });
 
+  it('judges a domain type from the request’s initiator', () => {
+    seedRules([
+      makeHeaderRule({
+        conditions: [...filterConditions('/api'), { uid: 'tcd00047', type: 'domain-type', values: ['thirdParty'] }],
+      }),
+    ]);
+    const from = (initiator: string) => matchRulesToRequest('https://openheaders.io/api', { initiator }).length;
+    expect(from('https://app.openheaders.io')).toBe(0);
+    expect(from('https://openheaders.dev')).toBe(1);
+  });
+
   it('excludes disabled rules from matchRulesToRequest', () => {
     seedRules([
       makeHeaderRule({

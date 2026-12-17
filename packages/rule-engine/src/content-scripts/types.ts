@@ -6,21 +6,25 @@
  * self-contained `Function.prototype.toString` form.
  */
 
-/**
- * Terminal-shadow sources shared by the interceptor configs below: regex
- * sources compiled from the effective block rules (see
- * `terminal-shadow.ts`). A request the wrapper's own selector takes is
- * FIRST tested against these — a hit means a block rule owns it, so the
- * wrapper stands down (no action, no fire) and the request proceeds to
- * its DNR fate. Empty = no shadow, act unconditionally.
- */
-export interface TerminalShadow {
-  terminalRegexSources: string[];
+import type { PageReplyGate, PageRequestGate } from '@openheaders/core/utils';
+
+/** The page a wrapper is built for. */
+export interface PageContext {
+  /** Absent for a script that outlives one page (a document-bootstrap). */
+  url?: string;
+  /** Gates of the live block rules (see `terminal-shadow.ts`): a request one of
+   *  them takes is the block's, and every other wrapper stands down for it. */
+  terminals?: readonly PageRequestGate[];
 }
 
-export interface DelayConfig extends TerminalShadow {
+/** What every fetch/XHR wrapper is told about the requests it may act on. */
+export interface RequestGated {
   ruleUid: string;
-  regexSources: string[];
+  gate: PageRequestGate;
+  terminals: PageRequestGate[];
+}
+
+export interface DelayConfig extends RequestGated {
   delayMs: number;
 }
 
@@ -30,16 +34,14 @@ export interface GraphqlFilter {
   value: string;
 }
 
-export interface StaticBodyConfig extends TerminalShadow {
-  ruleUid: string;
-  regexSources: string[];
+export interface StaticBodyConfig extends RequestGated {
   body: string;
   graphqlFilter?: GraphqlFilter;
 }
 
-export interface StaticResponseConfig extends TerminalShadow {
-  ruleUid: string;
-  regexSources: string[];
+export interface StaticResponseConfig extends RequestGated {
+  /** What the real reply must carry ('network' only); absent = anything. */
+  reply?: PageReplyGate;
   // 'mock' = synthetic reply, the request never leaves the browser;
   // 'network' = the real request is sent, then its response is rewritten.
   source: 'mock' | 'network';
@@ -55,7 +57,9 @@ export interface StaticResponseConfig extends TerminalShadow {
 
 export interface HeaderMergeConfig {
   ruleUid: string;
-  regexSources: string[];
+  gate: PageRequestGate;
+  /** What the reply must carry for the response merges; absent = anything. */
+  reply?: PageReplyGate;
   requestMerges: Array<{ headerName: string; value: string; separator: string }>;
   responseMerges: Array<{ headerName: string; value: string; separator: string }>;
 }
@@ -67,7 +71,7 @@ export interface MessageFilterConfig {
 
 export interface WsConfig {
   ruleUid: string;
-  regexSources: string[];
+  gate: PageRequestGate;
   operation: 'modify' | 'inject' | 'drop';
   direction: 'send' | 'receive';
   filter?: MessageFilterConfig;
@@ -77,7 +81,7 @@ export interface WsConfig {
 
 export interface SseConfig {
   ruleUid: string;
-  regexSources: string[];
+  gate: PageRequestGate;
   operation: 'modify' | 'inject' | 'drop';
   eventName?: string;
   filter?: MessageFilterConfig;
@@ -158,6 +162,16 @@ export interface OhOriginals {
   /** The one fire dispatcher (see {@link ohSetupFunc}). Every wrapper reports
    *  through this so the binding-vs-postMessage choice lives in one place. */
   fire: (ruleUid: string, url: string, kind: string) => void;
+  /** Compile a rule's gate, and those of the block rules that go before it,
+   *  into the one test a wrapper asks: is this request the rule's? The URL may
+   *  be relative; the method defaults to GET. */
+  matcher: (gate: PageRequestGate, terminals?: readonly PageRequestGate[]) => (url: string, method?: string) => boolean;
+  /** The URL and method a page's `fetch(...)` call is for. */
+  requestOf: (args: ArrayLike<unknown>) => { url: string; method: string };
+  /** Whether a reply carries what the rule asks of it. `header` reads one of its
+   *  headers; a cross-origin reply hides most from a page, and a rule that
+   *  excludes a hidden one stands down rather than guess. */
+  replyMatches: (gate: PageReplyGate | undefined, url: string, header: (name: string) => string | null) => boolean;
   /**
    * Relay a two-sided response capture for a rule that modified the response in
    * page context (standard mode — a CDP-armed tab captures via the Fetch

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { HeaderRule, RuleCondition } from '../../src/types/rule';
 import {
+  compilePageReplyGate,
+  compilePageRequestGate,
   compilePatternToRegexSource,
-  compileRuleForInjection,
+  doesDomainTypeMatchRule,
   doesHostMatchDomains,
   doesInitiatorMatchRule,
   doesMethodMatchRule,
@@ -260,40 +262,24 @@ describe('isUrlDomainExcluded', () => {
   });
 });
 
-// ── compileRuleForInjection ──────────────────────────────────────
+// ── compilePageRequestGate ───────────────────────────────────────
 
-describe('compileRuleForInjection', () => {
-  it('returns regex sources that match the authored URL', () => {
-    const rule: HeaderRule = {
-      ...baseRule,
-      conditions: [{ uid: 'cnd00012', type: 'url-filter', values: ['*://openheaders.io/*'] }],
-    };
-    const sources = compileRuleForInjection(rule);
-    expect(sources).toHaveLength(1);
-    const re = new RegExp(sources[0]!, 'i');
-    expect(re.test('https://openheaders.io/manifest.json')).toBe(true);
+describe('compilePageRequestGate', () => {
+  const ruleWith = (...conditions: RuleCondition[]): HeaderRule => ({ ...baseRule, conditions });
+  const fetchGate = (...conditions: RuleCondition[]) =>
+    compilePageRequestGate(ruleWith(...conditions), 'xmlhttprequest');
+  const types = (...values: string[]): RuleCondition => ({ uid: 'cnd-rt', type: 'resource-types', values });
+  const notTypes = (...values: string[]): RuleCondition => ({ uid: 'cnd-xt', type: 'exclude-resource-types', values });
+  const notMethods = (...values: string[]): RuleCondition => ({
+    uid: 'cnd-xm',
+    type: 'exclude-request-methods',
+    values,
   });
+  const party = (value: string): RuleCondition => ({ uid: 'cnd-dt', type: 'domain-type', values: [value] });
 
-  it('returns empty array for rules without URL conditions (drafts)', () => {
-    const rule: HeaderRule = {
-      ...baseRule,
-      conditions: [{ uid: 'cnd00013', type: 'request-methods', values: ['GET'] }],
-    };
-    expect(compileRuleForInjection(rule)).toEqual([]);
-  });
-
-  it('passes url-regex through as-authored', () => {
-    const rule: HeaderRule = {
-      ...baseRule,
-      conditions: [{ uid: 'cnd00014', type: 'url-regex', values: ['^https://openheaders\\.io/api/.*$'] }],
-    };
-    const sources = compileRuleForInjection(rule);
-    expect(sources).toEqual(['^https://openheaders\\.io/api/.*$']);
-  });
-
-  it('carries the whole decision: any one source matching means the rule takes the URL', () => {
+  it('carries the whole URL decision: any one source matching means the rule takes the URL', () => {
     const conditions = [filter('/a', '/b'), domains('openheaders.io'), notDomains('cdn.openheaders.io')];
-    const sources = compileRuleForInjection({ conditions });
+    const sources = fetchGate(...conditions)?.regexSources ?? [];
     expect(sources).toHaveLength(2);
     const takes = (url: string): boolean => sources.some((s) => new RegExp(s, 'i').test(url));
     for (const url of [
@@ -309,33 +295,90 @@ describe('compileRuleForInjection', () => {
     expect(takes('https://openheaders.dev/a')).toBe(false);
   });
 
-  it('leaves out a regex that does not compile — one would break the whole page script', () => {
-    expect(compileRuleForInjection({ conditions: [regex('[unclosed', '/ok$')] })).toEqual(['/ok$']);
+  it('is null without URL conditions, and leaves out a regex that does not compile', () => {
+    expect(fetchGate(methods('GET'))).toBeNull();
+    expect(fetchGate(regex('[unclosed'))).toBeNull();
+    expect(fetchGate(regex('[unclosed', '/ok$'))).toEqual({ regexSources: ['/ok$'] });
+    expect(fetchGate(filter('*'))).toEqual({ regexSources: ['.*'] });
   });
 
-  it('uses ".*" as the regex source for match-all patterns', () => {
-    const rule: HeaderRule = {
-      ...baseRule,
-      conditions: [{ uid: 'cnd00016', type: 'url-filter', values: ['*'] }],
-    };
-    const sources = compileRuleForInjection(rule);
-    expect(sources).toEqual(['.*']);
+  it('carries the methods in upper case, and nothing when every method is taken', () => {
+    expect(fetchGate(filter('/a'), methods('post', 'PUT'))?.methods).toEqual(['POST', 'PUT']);
+    expect(fetchGate(filter('/a'), notMethods('delete'))?.excludedMethods).toEqual(['DELETE']);
+    expect(fetchGate(filter('/a'))).toEqual({ regexSources: ['/a'] });
   });
 
-  it('handles the real-world delay-rule case that previously broke', () => {
-    // This is the regression test for the bug that drove the refactor:
-    // rule stored as url-filter '*://github.com/*' was yielding empty
-    // patterns via the old extractPatterns → scripts never matched.
-    const rule: HeaderRule = {
+  it('is null when the rule does not take that kind of request', () => {
+    expect(fetchGate(filter('/a'), types('image'))).toBeNull();
+    expect(fetchGate(filter('/a'), notTypes('xhr'))).toBeNull();
+    expect(fetchGate(filter('/a'), types('xhr', 'image'))).not.toBeNull();
+    const socket = (...conditions: RuleCondition[]) => compilePageRequestGate(ruleWith(...conditions), 'websocket');
+    expect(socket(filter('/a'), types('xhr'))).toBeNull();
+    expect(socket(filter('/a'), types('websocket'))).not.toBeNull();
+  });
+
+  it('a socket has no method: a rule that names some does not take it, one that excludes some does', () => {
+    const socket = (...conditions: RuleCondition[]) => compilePageRequestGate(ruleWith(...conditions), 'websocket');
+    expect(socket(filter('/a'), methods('GET'))).toBeNull();
+    expect(socket(filter('/a'), notMethods('POST'))).toEqual({ regexSources: ['/a'] });
+  });
+
+  it('judges the domain type from the page, and is null where there is none to judge from', () => {
+    const PAGE = 'https://app.openheaders.io/';
+    const takes = (value: string, url: string): boolean =>
+      (compilePageRequestGate(ruleWith(filter('/a'), party(value)), 'xmlhttprequest', PAGE)?.regexSources ?? []).some(
+        (s) => new RegExp(s, 'i').test(url),
+      );
+    expect(takes('firstParty', 'https://api.openheaders.io/a')).toBe(true);
+    expect(takes('firstParty', 'https://openheaders.dev/a')).toBe(false);
+    expect(takes('thirdParty', 'https://api.openheaders.io/a')).toBe(false);
+    expect(takes('thirdParty', 'https://openheaders.dev/a')).toBe(true);
+    expect(takes('thirdParty', 'https://openheaders.dev/other')).toBe(false);
+    expect(fetchGate(filter('/a'), party('thirdParty'))).toBeNull();
+  });
+});
+
+// ── compilePageReplyGate ─────────────────────────────────────────
+
+describe('compilePageReplyGate', () => {
+  it('is null for a rule that asks nothing of the reply', () => {
+    expect(compilePageReplyGate({ ...baseRule, conditions: [filter('/a')] })).toBeNull();
+  });
+
+  it('carries each header with its value patterns, included and excluded apart', () => {
+    const gate = compilePageReplyGate({
       ...baseRule,
-      conditions: [{ uid: 'cnd00017', type: 'url-filter', values: ['*://github.com/*'] }],
-    };
-    const sources = compileRuleForInjection(rule);
-    expect(sources).toHaveLength(1);
-    const re = new RegExp(sources[0]!, 'i');
-    expect(re.test('https://github.com/manifest.json')).toBe(true);
-    expect(re.test('https://github.com/')).toBe(true);
-    expect(re.test('https://api.github.com/')).toBe(false);
+      conditions: [
+        { uid: 'c1', type: 'response-header', headerName: ' X-Flag ', values: ['on*', ' '] },
+        { uid: 'c2', type: 'response-header', values: ['nameless'] },
+        { uid: 'c3', type: 'exclude-response-header', headerName: 'X-Off', values: [] },
+      ],
+    });
+    expect(gate).toEqual({
+      include: [{ name: 'X-Flag', valueSources: ['^on.*$'], itemSource: expect.any(String) }],
+      exclude: [{ name: 'X-Off', valueSources: [], itemSource: expect.any(String) }],
+    });
+  });
+});
+
+// ── doesDomainTypeMatchRule ──────────────────────────────────────
+
+describe('doesDomainTypeMatchRule', () => {
+  const typed = (...values: string[]) => ({ conditions: [{ uid: 'c', type: 'domain-type' as const, values }] });
+  const PAGE = 'https://app.openheaders.io';
+
+  it('first party is the initiator’s own site, third party every other', () => {
+    expect(doesDomainTypeMatchRule('https://api.openheaders.io/x', PAGE, typed('firstParty'))).toBe(true);
+    expect(doesDomainTypeMatchRule('https://api.openheaders.io/x', PAGE, typed('thirdParty'))).toBe(false);
+    expect(doesDomainTypeMatchRule('https://openheaders.dev/x', PAGE, typed('thirdParty'))).toBe(true);
+    expect(doesDomainTypeMatchRule('https://shop.co.uk/x', 'https://other.co.uk', typed('firstParty'))).toBe(false);
+    expect(doesDomainTypeMatchRule('http://localhost:8080/x', 'http://localhost:3000', typed('firstParty'))).toBe(true);
+  });
+
+  it('a rule without one takes both, and an initiator without a site is nobody’s first party', () => {
+    expect(doesDomainTypeMatchRule('https://openheaders.dev/x', PAGE, typed())).toBe(true);
+    expect(doesDomainTypeMatchRule('https://openheaders.dev/x', 'null', typed('firstParty'))).toBe(false);
+    expect(doesDomainTypeMatchRule('https://openheaders.dev/x', 'null', typed('thirdParty'))).toBe(true);
   });
 });
 
@@ -573,6 +616,32 @@ describe('doesResponseHeaderMatchRule', () => {
     ]);
     const hs = headers(['Set-Cookie', 'theme=dark'], ['Set-Cookie', 'session=abc123']);
     expect(doesResponseHeaderMatchRule(hs, rule)).toBe(true);
+  });
+
+  it('a value matches one whole comma-separated item, as measured on Chrome', () => {
+    const matches = (header: [string, string][], pattern: string): boolean =>
+      doesResponseHeaderMatchRule(
+        headers(...header),
+        withConditions([{ uid: 'cnd00326', type: 'response-header', headerName: header[0]![0], values: [pattern] }]),
+      );
+    const list: [string, string][] = [['X-Flag', 'on, beta']];
+    expect(matches(list, 'beta')).toBe(true);
+    expect(matches(list, 'bet?')).toBe(true);
+    expect(matches(list, 'bet')).toBe(false);
+    expect(matches(list, 'on, beta')).toBe(false);
+    expect(matches(list, 'on*beta')).toBe(false);
+    const twice: [string, string][] = [
+      ['X-Twice', 'one'],
+      ['X-Twice', 'two'],
+    ];
+    expect(matches(twice, 'two')).toBe(true);
+    expect(matches(twice, 'one, two')).toBe(false);
+    // Commas inside quotes, and those of a date or a cookie, separate nothing.
+    expect(matches([['X-Quoted', '"a, b"']], '"a, b"')).toBe(true);
+    expect(matches([['X-Quoted', '"a, b"']], 'b"')).toBe(false);
+    expect(matches([['Expires', 'Wed, 21 Oct 2026 07:28:00 GMT']], 'Wed, 21 Oct 2026 07:28:00 GMT')).toBe(true);
+    expect(matches([['Expires', 'Wed, 21 Oct 2026 07:28:00 GMT']], 'Wed')).toBe(false);
+    expect(matches([['Set-Cookie', 'a=1, b']], 'a=1, b')).toBe(true);
   });
 
   it('multiple response-header rows OR together', () => {

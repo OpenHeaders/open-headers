@@ -183,6 +183,20 @@ describe('compileBootstrapScripts', () => {
     expect(compileBootstrapScripts([wsRule({ conditions: [urlFilter, initiatorDomains] })])).toEqual([]);
   });
 
+  it('excludes a domain-type-gated wrapper: the page it runs in decides the party', () => {
+    const thirdParty: RuleCondition = { uid: 'cnd-dt', type: 'domain-type', values: ['thirdParty'] };
+    expect(compileBootstrapScripts([delayRule({ conditions: [urlFilter, thirdParty] })])).toEqual([]);
+  });
+
+  it('carries a wrapper’s methods, and none that takes no fetch/XHR', () => {
+    const postOnly: RuleCondition = { uid: 'cnd-rm', type: 'request-methods', values: ['POST'] };
+    const images: RuleCondition = { uid: 'cnd-ri', type: 'resource-types', values: ['image'] };
+    expect(compileBootstrapScripts([delayRule({ conditions: [urlFilter, postOnly] })])[1]!.source).toContain(
+      '"methods":["POST"]',
+    );
+    expect(compileBootstrapScripts([delayRule({ conditions: [urlFilter, images] })])).toEqual([]);
+  });
+
   it('bootstraps a header-merge rule but not a merge-less (pure-DNR) header rule', () => {
     const merge = headerMergeRule();
     const dnrOnly = headerMergeRule({

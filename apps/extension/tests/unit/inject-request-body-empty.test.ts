@@ -20,7 +20,7 @@ vi.mock('@utils/logger', () => ({
   logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-import { buildRequestBodyInjection } from '@openheaders/rule-engine/content-scripts';
+import { buildRequestBodyInjection, buildSetupInjection } from '@openheaders/rule-engine/content-scripts';
 
 interface OrigEnv {
   fetch: typeof window.fetch;
@@ -45,12 +45,12 @@ beforeEach(() => {
   // — asserting the body that reaches the deepest send call site.
   sendSpy = vi.fn();
   XMLHttpRequest.prototype.send = sendSpy as unknown as typeof XMLHttpRequest.prototype.send;
-  // The wrapper routes a fire through window.__ohOrig.fire (oh-setup installs it
-  // in production); a spy here captures whether the rule fired.
+  // The wrapper reports through the dispatcher oh-setup installs; a spy in its
+  // place captures whether the rule fired.
+  const setup = buildSetupInjection();
+  (setup.func as (cfg: unknown) => void)(setup.args[0]);
   fireSpy = vi.fn();
-  (window as unknown as { __ohOrig?: { fire: (...a: unknown[]) => void } }).__ohOrig = {
-    fire: fireSpy as unknown as (...a: unknown[]) => void,
-  };
+  (window as unknown as { __ohOrig: { fire: unknown } }).__ohOrig.fire = fireSpy;
 });
 
 afterEach(() => {
@@ -102,7 +102,7 @@ const URL = 'https://openheaders.io/api';
 describe('dynamic request-body — present-but-empty outgoing body', () => {
   function installDynamic(): void {
     const inj = buildRequestBodyInjection(bodyRule({ bodyType: 'dynamic', body: ECHO_EMPTY }));
-    if (inj.kind !== 'inline-script') throw new Error('expected inline-script');
+    if (inj?.kind !== 'inline-script') throw new Error('expected inline-script');
     installInline(inj.code);
   }
 

@@ -87,16 +87,16 @@ describe('header compiler — unresolved template guard', () => {
   it('inject-manager skips a merge mod whose mergeSeparator template did not resolve', async () => {
     // merge mods don't go through the DNR header compiler (they're
     // handled by `inject-manager`). The unresolved-template guard in
-    // `extractHeaderMergeEntry` ensures unresolved separators don't
+    // `headerMergeEntry` ensures unresolved separators don't
     // reach the page injection.
-    const { __testExtractHeaderMergeEntry } = await import('@/background/inject-manager');
+    const { __testHeaderMergeEntry } = await import('@/background/inject-manager');
     const rule = baseRule({
       requestHeaders: [
         { uid: 'thm00011', operation: 'merge', headerName: 'Cookie', value: 'k=v', mergeSeparator: '{{vault.TOTP_X}}' },
       ],
       responseHeaders: [],
     });
-    expect(__testExtractHeaderMergeEntry(rule)).toBeNull();
+    expect(__testHeaderMergeEntry(rule)).toBeNull();
   });
 
   it("skips remove-op mod whose header-name template didn't resolve", () => {

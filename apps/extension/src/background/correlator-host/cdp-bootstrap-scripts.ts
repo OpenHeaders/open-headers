@@ -13,7 +13,7 @@
  * {@link CdpBootstrapScript} — so it lives in the host, not
  * `@openheaders/rule-engine` (which cannot reference oracle types). The host is
  * the meeting point of core, rule-engine, and oracle: it reuses the SAME
- * `build*Injection` wrappers `inject-manager` applies, then renders each to a
+ * `buildPageInjection` wrappers `inject-manager` applies, then renders each to a
  * source string the bootstrap channel can carry.
  *
  * The output is consumed by `reconcileTabControl` (E1a), which diffs it by the
@@ -22,18 +22,12 @@
  */
 
 import type { Rule } from '@openheaders/core/types';
-import { compileRuleForInjection, isBootstrapEligible } from '@openheaders/core/utils';
+import { isBootstrapEligible } from '@openheaders/core/utils';
 import type { CdpBootstrapScript } from '@openheaders/oracle/correlator-cdp';
 import {
-  buildDelayInjection,
-  buildHeaderMergeInjection,
-  buildRequestBodyInjection,
-  buildResponseInjection,
+  buildPageInjection,
   buildSetupInjection,
-  buildSseInjection,
-  buildWsInjection,
-  compileTerminalBlockSources,
-  extractHeaderMerges,
+  compileTerminalGates,
   type Injection,
 } from '@openheaders/rule-engine/content-scripts';
 
@@ -61,37 +55,6 @@ export function injectionToSource(injection: Injection): string {
 }
 
 /**
- * The wrapper {@link Injection} for one bootstrap-eligible rule, or `null` when
- * it carries no installable wrapper. A wrapper with no compiled URL pattern
- * matches nothing in-page (the `onCommitted` path's `shouldInstallForPage`
- * skips it for the same reason), so it produces no bootstrap script.
- */
-function bootstrapInjectionFor(rule: Rule, terminalSources: readonly string[]): Injection | null {
-  if (rule.type === 'header') {
-    const merges = extractHeaderMerges(rule);
-    if (merges === null) return null;
-    const regexSources = compileRuleForInjection(rule);
-    if (regexSources.length === 0) return null;
-    return buildHeaderMergeInjection(rule.uid, regexSources, merges.requestMerges, merges.responseMerges);
-  }
-  if (compileRuleForInjection(rule).length === 0) return null;
-  switch (rule.type) {
-    case 'delay':
-      return buildDelayInjection(rule, terminalSources);
-    case 'request-body':
-      return buildRequestBodyInjection(rule, terminalSources);
-    case 'response':
-      return buildResponseInjection(rule, terminalSources);
-    case 'ws':
-      return buildWsInjection(rule);
-    case 'sse':
-      return buildSseInjection(rule);
-    default:
-      return null;
-  }
-}
-
-/**
  * The CDP bootstrap scripts for the residual ({@link isBootstrapEligible})
  * wrappers among `rules`. Each rule's wrapper renders to a `{key, source}`
  * keyed `<type>:<uid>` (stable across re-derive); `oh-setup` is prepended so it
@@ -103,11 +66,11 @@ function bootstrapInjectionFor(rule: Rule, terminalSources: readonly string[]): 
 export function compileBootstrapScripts(rules: readonly Rule[]): CdpBootstrapScript[] {
   // `rules` is the tab's full effective set, block rules included — the
   // same terminal-shadow arbitration the onCommitted path applies.
-  const terminalSources = compileTerminalBlockSources(rules);
+  const terminals = compileTerminalGates(rules);
   const scripts: CdpBootstrapScript[] = [];
   for (const rule of rules) {
     if (!isBootstrapEligible(rule)) continue;
-    const injection = bootstrapInjectionFor(rule, terminalSources);
+    const injection = buildPageInjection(rule, { terminals });
     if (injection === null) continue;
     scripts.push({ key: `${rule.type}:${rule.uid}`, source: injectionToSource(injection) });
   }

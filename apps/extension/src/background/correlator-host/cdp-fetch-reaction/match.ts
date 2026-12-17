@@ -9,8 +9,10 @@ import {
   CDP_REQUEST_STAGE_CONDITIONS,
   CDP_RESPONSE_STAGE_CONDITIONS,
   doesGraphqlBodyGatePass,
+  doesResponseHeaderMatchRule,
   doesUrlMatchRule,
   hasUrlScope,
+  isResponseGatedRule,
   isUrlDomainExcluded,
   matchRuleUrl,
 } from '@openheaders/core/utils';
@@ -29,14 +31,14 @@ export interface RequestStageContext {
  * disqualified here.
  */
 export function requestStageMatches(rule: Rule, ctx: RequestStageContext, deferResponseHeaders = false): boolean {
+  // A rule that asks something of the reply — a header's presence included —
+  // cannot act before there is one, unless the caller judges it then.
+  if (!deferResponseHeaders && isResponseGatedRule(rule)) return false;
   for (const c of rule.conditions) {
+    if (CDP_RESPONSE_STAGE_CONDITIONS.has(c.type)) continue; // judged above
     // An unconfigured row carries no constraint (mirrors the DNR builder).
     if (c.values.length === 0 && c.type !== 'domain-type') continue;
-    if (CDP_REQUEST_STAGE_CONDITIONS.has(c.type)) continue;
-    // A deferred response-header condition is evaluated at the Response stage,
-    // so it must not disqualify the rule here.
-    if (deferResponseHeaders && CDP_RESPONSE_STAGE_CONDITIONS.has(c.type)) continue;
-    return false;
+    if (!CDP_REQUEST_STAGE_CONDITIONS.has(c.type)) return false;
   }
   return matchesRequestStageValues(rule, ctx);
 }
@@ -58,7 +60,7 @@ export function responseStageMatches(
     if (!CDP_REQUEST_STAGE_CONDITIONS.has(c.type)) return false;
   }
   if (!matchesRequestStageValues(rule, ctx)) return false;
-  return matchesResponseHeaderConditions(rule, responseHeaders);
+  return doesResponseHeaderMatchRule(responseHeaders, rule);
 }
 
 /** The URL + method/resource value checks shared by both stages. */
@@ -89,35 +91,6 @@ function matchesRequestStageValues(rule: Rule, ctx: RequestStageContext): boolea
     }
   }
   return true;
-}
-
-/**
- * Evaluate the rule's response-header / exclude-response-header conditions
- * against the real reply. A row matches when its named header is present and
- * (with values) one value is a substring of the header value — Chrome's
- * response-header semantics; empty values mean "any value". An exclude row
- * inverts: a present-and-matching header disqualifies the rule.
- */
-function matchesResponseHeaderConditions(rule: Rule, headers: readonly CdpHeaderEntry[]): boolean {
-  for (const c of rule.conditions) {
-    if (c.type !== 'response-header' && c.type !== 'exclude-response-header') continue;
-    const name = (c.headerName ?? '').trim();
-    if (!name) continue; // an unconfigured header row carries no constraint
-    const values = c.values.map((v) => v.trim()).filter(Boolean);
-    const present = responseHasHeader(headers, name, values);
-    if (c.type === 'response-header' ? !present : present) return false;
-  }
-  return true;
-}
-
-/** True iff `headers` carries `name` (case-insensitive) with a value containing
- *  any of `values` — or, with no values, the header present at all. */
-function responseHasHeader(headers: readonly CdpHeaderEntry[], name: string, values: readonly string[]): boolean {
-  const lc = name.toLowerCase();
-  const matches = headers.filter((h) => h.name.toLowerCase() === lc);
-  if (matches.length === 0) return false;
-  if (values.length === 0) return true;
-  return matches.some((h) => values.some((v) => h.value.includes(v)));
 }
 
 /**

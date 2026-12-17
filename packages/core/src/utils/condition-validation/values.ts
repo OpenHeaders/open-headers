@@ -372,7 +372,7 @@ function validateHeaderCondition(cond: RuleCondition): ConditionValueIssue[] {
       });
     }
   }
-  // Header VALUES are matched as substrings by Chrome and accept any
+  // Header VALUES are patterns Chrome matches and accept any
   // printable ASCII; nothing to validate beyond emptiness, which is
   // not actually an error here (an empty values array means "any value").
   return out;

@@ -91,7 +91,8 @@ afterEach(() => {
   delete (window as unknown as { __ohOrig?: unknown }).__ohOrig;
 });
 
-function installFunc(injection: FuncInjection): void {
+function installFunc(injection: FuncInjection | null): void {
+  if (injection === null) throw new Error('the rule installs nothing in a page');
   (injection.func as (cfg: unknown) => void)(injection.args[0]);
 }
 

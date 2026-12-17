@@ -5,14 +5,16 @@
  */
 
 import type { WsRule } from '@openheaders/core/types';
-import { compileRuleForInjection } from '@openheaders/core/utils';
 import type { FuncInjection } from '../builders/types';
-import type { OhOriginals, WsConfig } from './types';
+import { gateBeforeSend } from './request-gate';
+import type { OhOriginals, PageContext, WsConfig } from './types';
 
-export function buildWsInjection(rule: WsRule): FuncInjection {
+export function buildWsInjection(rule: WsRule, page: PageContext = {}): FuncInjection | null {
+  const gate = gateBeforeSend(rule, 'websocket', page);
+  if (gate === null) return null;
   const config: WsConfig = {
     ruleUid: rule.uid,
-    regexSources: compileRuleForInjection(rule),
+    gate,
     operation: rule.action.operation,
     direction: rule.action.direction,
     filter: rule.action.messageFilter,
@@ -46,7 +48,12 @@ export function buildWsInjection(rule: WsRule): FuncInjection {
  * frames that never crossed the wire).
  */
 function wsInjectionFunc(cfg: WsConfig): void {
-  const regexes = cfg.regexSources.map((s) => new RegExp(s, 'i'));
+  const oh = (window as unknown as { __ohOrig?: OhOriginals }).__ohOrig;
+  if (!oh) return;
+  const takes = oh.matcher(cfg.gate);
+  // A stream outlives a reset of the page's wrappers: it reports through the
+  // capture that stands when it acts, not the one it was opened under.
+  const current = (): OhOriginals => (window as unknown as { __ohOrig?: OhOriginals }).__ohOrig ?? oh;
   function resolveWsUrl(url: string): string {
     // Resolve relative / scheme-relative endpoints against the page base, then
     // map the resolved http(s) scheme to ws(s): a relative socket resolves to
@@ -58,14 +65,6 @@ function wsInjectionFunc(cfg: WsConfig): void {
     } catch {
       return url;
     }
-  }
-
-  function matches(url: string): boolean {
-    const abs = resolveWsUrl(url);
-    for (let i = 0; i < regexes.length; i++) {
-      if (regexes[i]!.test(abs)) return true;
-    }
-    return false;
   }
 
   function matchesMessage(data: unknown): boolean {
@@ -82,18 +81,16 @@ function wsInjectionFunc(cfg: WsConfig): void {
   }
 
   function fire(url: string): void {
-    (window as unknown as { __ohOrig?: OhOriginals }).__ohOrig?.fire(cfg.ruleUid, url, 'ws');
+    current().fire(cfg.ruleUid, url, 'ws');
   }
 
   // Relay the wire-invisible side of the action (see OhMessageCapture).
-  // Optional-chained end to end: a document armed by an older setup may
-  // hold an __ohOrig without captureMessage — the action still runs.
   function report(
     url: string,
     op: 'replaced' | 'dropped' | 'injected',
     sides: { original?: unknown; delivered?: string },
   ): void {
-    (window as unknown as { __ohOrig?: OhOriginals }).__ohOrig?.captureMessage?.({
+    current().captureMessage({
       ruleUid: cfg.ruleUid,
       url: resolveWsUrl(url),
       t: Date.now(),
@@ -106,7 +103,7 @@ function wsInjectionFunc(cfg: WsConfig): void {
 
   function originOf(url: string): string {
     // A real frame's MessageEvent.origin is the socket's origin, not the full
-    // endpoint URL — resolve to the ws(s) form (as matches() does), then take
+    // endpoint URL — resolve to the ws(s) form (as the match does), then take
     // the origin.
     try {
       return new URL(resolveWsUrl(url)).origin;
@@ -128,7 +125,7 @@ function wsInjectionFunc(cfg: WsConfig): void {
   function WrappedWebSocket(this: unknown, url: string | URL, protocols?: string | string[]): WebSocket {
     const ws = protocols === undefined ? new OrigWebSocket(url) : new OrigWebSocket(url, protocols);
     const urlStr = typeof url === 'string' ? url : url instanceof URL ? url.href : String(url);
-    if (!matches(urlStr)) return ws;
+    if (!takes(resolveWsUrl(urlStr))) return ws;
 
     if (cfg.direction === 'send' && (cfg.operation === 'modify' || cfg.operation === 'drop')) {
       const origSend = ws.send.bind(ws);

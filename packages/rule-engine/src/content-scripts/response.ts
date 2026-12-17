@@ -6,21 +6,31 @@
  */
 
 import type { ResponseRule } from '@openheaders/core/types';
-import { compileRuleForInjection } from '@openheaders/core/utils';
+import { compilePageReplyGate, compilePageRequestGate, type PageRequestGate } from '@openheaders/core/utils';
 import type { Injection } from '../builders/types';
-import { GRAPHQL_MATCHER_CODE, TEST_BRIDGE_CODE, URL_MATCHER_CODE } from './inline-helpers';
-import type { GraphqlFilter, OhCaptureSnapshot, OhOriginals, StaticResponseConfig } from './types';
+import { GRAPHQL_MATCHER_CODE, requestMatcherCode } from './inline-helpers';
+import { gateBeforeSend } from './request-gate';
+import type { GraphqlFilter, OhCaptureSnapshot, OhOriginals, PageContext, StaticResponseConfig } from './types';
 
-export function buildResponseInjection(rule: ResponseRule, terminalRegexSources: readonly string[] = []): Injection {
+/** A network-source rule waits for the real reply, so it may ask something of
+ *  it; a mock answers before there is one. */
+export function buildResponseInjection(rule: ResponseRule, page: PageContext = {}): Injection | null {
+  const gate =
+    rule.action.responseSource === 'network'
+      ? compilePageRequestGate(rule, 'xmlhttprequest', page.url)
+      : gateBeforeSend(rule, 'xmlhttprequest', page);
+  if (gate === null) return null;
+  const terminals = page.terminals ?? [];
   const bodyType = rule.action.bodyType || 'static';
   if (bodyType === 'dynamic') {
-    return { kind: 'inline-script', code: generateDynamicResponseScript(rule, terminalRegexSources) };
+    return { kind: 'inline-script', code: generateDynamicResponseScript(rule, gate, terminals) };
   }
   const { responseSource, statusCode, responseBody, contentType, responseHeaders } = rule.action;
   const config: StaticResponseConfig = {
     ruleUid: rule.uid,
-    regexSources: compileRuleForInjection(rule),
-    terminalRegexSources: [...terminalRegexSources],
+    gate,
+    terminals: [...terminals],
+    reply: compilePageReplyGate(rule) ?? undefined,
     source: responseSource,
     statusCode,
     body: responseBody,
@@ -37,31 +47,11 @@ export function buildResponseInjection(rule: ResponseRule, terminalRegexSources:
 }
 
 function staticResponseInjectionFunc(cfg: StaticResponseConfig): void {
-  const regexes = cfg.regexSources.map((s) => new RegExp(s, 'i'));
-  const terminals = cfg.terminalRegexSources.map((s) => new RegExp(s, 'i'));
-  function matchesAny(list: RegExp[], url: string): boolean {
-    // Resolve relative / scheme-relative URLs against the page base so
-    // `fetch('/api/x')` matches an absolute-URL pattern — the regexes are
-    // compiled from absolute patterns, which is also what the network
-    // layer sees. Absolute URLs resolve to themselves (idempotent).
-    let abs = url;
-    try {
-      abs = new URL(url, document.baseURI).href;
-    } catch {
-      /* not resolvable — match against the raw value */
-    }
-    for (let i = 0; i < list.length; i++) {
-      if (list[i]!.test(abs)) return true;
-    }
-    return false;
-  }
-  // Terminal shadow: a block rule owns this request — stand down (no
-  // mock, no rewrite, no fire) and let it proceed straight to its DNR
-  // block. Critical for mock: a mock never touches the network, so
-  // without this check it would silently defeat the block.
-  function takes(url: string): boolean {
-    return matchesAny(regexes, url) && !matchesAny(terminals, url);
-  }
+  const oh = (window as unknown as { __ohOrig?: OhOriginals }).__ohOrig;
+  if (!oh) return;
+  // Standing down for a block rule is critical for mock: it never touches the
+  // network, so it would silently defeat the block.
+  const takes = oh.matcher(cfg.gate, cfg.terminals);
 
   function matchesGraphQL(bodyStr: unknown, filter: GraphqlFilter | undefined): boolean {
     if (!filter?.key) return true;
@@ -78,12 +68,23 @@ function staticResponseInjectionFunc(cfg: StaticResponseConfig): void {
   }
 
   function fire(url: string): void {
-    (window as unknown as { __ohOrig?: OhOriginals }).__ohOrig?.fire(cfg.ruleUid, url, 'response');
+    oh?.fire(cfg.ruleUid, url, 'response');
+  }
+
+  /** Whether the real reply is one the rule replaces; a rule that asked
+   *  something of it only acts — and reports — from here. */
+  function replacesReply(url: string, header: (name: string) => string | null): boolean {
+    if (!cfg.reply) return true;
+    if (!oh?.replyMatches(cfg.reply, url, header)) return false;
+    fire(url);
+    return true;
   }
 
   function headerPairs(h: Headers): { name: string; value: string }[] {
     const out: { name: string; value: string }[] = [];
-    h.forEach((value, name) => out.push({ name, value }));
+    h.forEach((value, name) => {
+      out.push({ name, value });
+    });
     return out;
   }
 
@@ -110,7 +111,13 @@ function staticResponseInjectionFunc(cfg: StaticResponseConfig): void {
   // blocked. A clone-read failure (binary / already-consumed) relays
   // served-only. The inspector joins this to the request by (url, method,
   // start) — `startedAt` is the request's start instant.
-  function captureNetwork(real: Response, servedHeaders: Headers, url: string, method: string, startedAt: number): void {
+  function captureNetwork(
+    real: Response,
+    servedHeaders: Headers,
+    url: string,
+    method: string,
+    startedAt: number,
+  ): void {
     const served: OhCaptureSnapshot = {
       statusCode: cfg.statusCode || real.status,
       statusText: real.statusText,
@@ -118,7 +125,7 @@ function staticResponseInjectionFunc(cfg: StaticResponseConfig): void {
       body: { content: cfg.body, encoding: '' },
     };
     const relay = (original?: OhCaptureSnapshot): void => {
-      (window as unknown as { __ohOrig?: OhOriginals }).__ohOrig?.captureResponse({
+      oh?.captureResponse({
         ruleUid: cfg.ruleUid,
         url: absoluteUrl(url),
         method,
@@ -163,19 +170,18 @@ function staticResponseInjectionFunc(cfg: StaticResponseConfig): void {
 
   const origFetch = window.fetch;
   window.fetch = function (this: typeof window, ...args: Parameters<typeof fetch>): ReturnType<typeof fetch> {
-    const input = args[0];
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : ((input as Request)?.url ?? '');
-    if (takes(url)) {
+    const { url, method } = oh.requestOf(args);
+    if (takes(url, method)) {
       const reqBody = (args[1] as RequestInit | undefined)?.body;
       const bodyStr = typeof reqBody === 'string' ? reqBody : reqBody == null ? '' : String(reqBody);
       if (!matchesGraphQL(bodyStr, cfg.graphqlFilter)) return origFetch.apply(this, args);
-      fire(url);
+      if (!cfg.reply) fire(url);
       if (cfg.source === 'mock') {
         return Promise.resolve(new Response(cfg.body, { status: cfg.statusCode || 200, headers: buildHeaders() }));
       }
-      const method = (args[1] as RequestInit | undefined)?.method || 'GET';
       const startedAt = Date.now();
       return origFetch.apply(this, args).then((real) => {
+        if (!replacesReply(url, (name) => real.headers.get(name))) return real;
         const servedHeaders = buildHeaders(real.headers);
         captureNetwork(real, servedHeaders, url, method, startedAt);
         return new Response(cfg.body, {
@@ -198,7 +204,7 @@ function staticResponseInjectionFunc(cfg: StaticResponseConfig): void {
     username?: string | null,
     password?: string | null,
   ): void {
-    this.__ohUrl = typeof url === 'string' ? url : url.href;
+    this.__ohUrl = String(url);
     this.__ohMethod = method;
     origXHROpen.call(this, method, url, async, username, password);
   } as typeof XMLHttpRequest.prototype.open;
@@ -207,14 +213,14 @@ function staticResponseInjectionFunc(cfg: StaticResponseConfig): void {
     ...args: Parameters<XMLHttpRequest['send']>
   ): void {
     const url = this.__ohUrl ?? '';
-    if (url && takes(url)) {
+    if (url && takes(url, this.__ohMethod)) {
       const reqBody = args[0];
       const bodyStr = typeof reqBody === 'string' ? reqBody : reqBody == null ? '' : String(reqBody);
       if (!matchesGraphQL(bodyStr, cfg.graphqlFilter)) {
         origXHRSend.apply(this, args);
         return;
       }
-      fire(url);
+      if (!cfg.reply) fire(url);
       if (cfg.source === 'mock') {
         // Synthetic: never call the real send, fabricate readyState 4.
         Object.defineProperty(this, 'status', { get: () => cfg.statusCode || 200 });
@@ -241,6 +247,11 @@ function staticResponseInjectionFunc(cfg: StaticResponseConfig): void {
       this.addEventListener(
         'load',
         () => {
+          if (!replacesReply(url, (name) => this.getResponseHeader(name))) {
+            if (origOnRSC) origOnRSC.call(this, new Event('readystatechange'));
+            if (origOnLoad) origOnLoad.call(this, new ProgressEvent('load'));
+            return;
+          }
           // Capture the real reply (the `original`) before overriding the
           // getters, then relay both sides for the Served | Original view.
           const originalText = this.responseText;
@@ -252,7 +263,7 @@ function staticResponseInjectionFunc(cfg: StaticResponseConfig): void {
           if (cfg.statusCode !== 0) {
             Object.defineProperty(this, 'status', { get: () => cfg.statusCode, configurable: true });
           }
-          (window as unknown as { __ohOrig?: OhOriginals }).__ohOrig?.captureResponse({
+          oh.captureResponse({
             ruleUid: cfg.ruleUid,
             url: absoluteUrl(url),
             method,
@@ -292,10 +303,14 @@ function staticResponseInjectionFunc(cfg: StaticResponseConfig): void {
 //               nothing is fetched and a synthetic reply is built from the
 //               return value.
 
-function generateDynamicResponseScript(rule: ResponseRule, terminalRegexSources: readonly string[]): string {
+function generateDynamicResponseScript(
+  rule: ResponseRule,
+  gate: PageRequestGate,
+  terminals: readonly PageRequestGate[],
+): string {
   return rule.action.responseSource === 'mock'
-    ? dynamicMockResponseScript(rule, terminalRegexSources)
-    : dynamicNetworkResponseScript(rule, terminalRegexSources);
+    ? dynamicMockResponseScript(rule, gate, terminals)
+    : dynamicNetworkResponseScript(rule, gate, terminals);
 }
 
 /**
@@ -303,11 +318,13 @@ function generateDynamicResponseScript(rule: ResponseRule, terminalRegexSources:
  * user's modifyResponse(). CT/header overrides are merged onto the real
  * response headers (fetch only; XHR exposes no writable header surface).
  */
-function dynamicNetworkResponseScript(rule: ResponseRule, terminalRegexSources: readonly string[]): string {
-  const regexSources = compileRuleForInjection(rule);
+function dynamicNetworkResponseScript(
+  rule: ResponseRule,
+  gate: PageRequestGate,
+  terminals: readonly PageRequestGate[],
+): string {
   const { statusCode, responseBody, contentType, responseHeaders } = rule.action;
-  const regexSourcesJSON = JSON.stringify(regexSources);
-  const terminalSourcesJSON = JSON.stringify(terminalRegexSources);
+  const replyGateJSON = JSON.stringify(compilePageReplyGate(rule));
   const overrideStatus = statusCode || 0;
   const ruleUidLit = JSON.stringify(rule.uid);
   const contentTypeLit = JSON.stringify(contentType || '');
@@ -317,13 +334,10 @@ function dynamicNetworkResponseScript(rule: ResponseRule, terminalRegexSources: 
   const graphqlFilterJSON = JSON.stringify(graphqlFilter);
 
   return `(function(){
-${TEST_BRIDGE_CODE}
-${URL_MATCHER_CODE}
+${requestMatcherCode(gate, terminals)}
 ${GRAPHQL_MATCHER_CODE}
 var RULE_UID = ${ruleUidLit};
-var REGEX_SOURCES = ${regexSourcesJSON};
-var TERMINAL_SOURCES = ${terminalSourcesJSON};
-function __ohTakes(url) { return __ohMatchesUrl(url, REGEX_SOURCES) && !__ohMatchesUrl(url, TERMINAL_SOURCES); }
+var REPLY_GATE = ${replyGateJSON};
 var OVERRIDE_STATUS = ${overrideStatus};
 var CONTENT_TYPE = ${contentTypeLit};
 var EXTRA_HEADERS = ${headersJSON};
@@ -342,7 +356,15 @@ function __ohAbs(u) { try { return new URL(u, document.baseURI).href; } catch (e
 // Relay the two-sided capture (served / original) for the heuristic inspector
 // — page-invisible, never blocks the page. Mirrors the static path's capture.
 function __ohCaptureResponse(cap) {
-  try { if (window.__ohOrig && window.__ohOrig.captureResponse) window.__ohOrig.captureResponse(cap); } catch (e) {}
+  try { __oh.captureResponse(cap); } catch (e) {}
+}
+// Whether the real reply is one the rule replaces; a rule that asked something
+// of it only acts — and reports — from here.
+function __ohReplaces(url, header) {
+  if (!REPLY_GATE) return true;
+  if (!__oh.replyMatches(REPLY_GATE, url, header)) return false;
+  __oh.fire(RULE_UID, url, 'response');
+  return true;
 }
 function __ohParseXhrHeaders(raw) {
   var out = [];
@@ -359,19 +381,19 @@ var origFetch = window.fetch;
 window.fetch = function() {
   var args = arguments;
   var self = this;
-  var url = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url) || '';
-  if (!__ohTakes(url)) return origFetch.apply(self, args);
+  var request = __oh.requestOf(args), url = request.url, requestMethod = request.method;
+  if (!__ohTakes(url, requestMethod)) return origFetch.apply(self, args);
   var __reqBody = (args[1] && args[1].body) || '';
   var __reqBodyStr = typeof __reqBody === 'string' ? __reqBody : (__reqBody == null ? '' : String(__reqBody));
   if (!__ohMatchesGraphQL(__reqBodyStr, GRAPHQL_FILTER)) return origFetch.apply(self, args);
-  __ohFire(RULE_UID, url, 'response');
+  if (!REPLY_GATE) __oh.fire(RULE_UID, url, 'response');
 
-  var requestMethod = (args[1] && args[1].method) || 'GET';
   var requestHeaders = (args[1] && args[1].headers) || {};
   var requestData = (args[1] && args[1].body) || null;
   var __ohStart = Date.now();
 
   return origFetch.apply(self, args).then(function(response) {
+    if (!__ohReplaces(url, function(name) { return response.headers.get(name); })) return response;
     return response.clone().text().then(function(responseText) {
       var responseJSON = null;
       try { responseJSON = JSON.parse(responseText); } catch(e) {}
@@ -408,20 +430,20 @@ window.fetch = function() {
 var origXHROpen = XMLHttpRequest.prototype.open;
 var origXHRSend = XMLHttpRequest.prototype.send;
 XMLHttpRequest.prototype.open = function() {
-  this.__ohUrl = arguments[1] || '';
+  this.__ohUrl = String(arguments[1] || '');
   this.__ohMethod = arguments[0] || 'GET';
   return origXHROpen.apply(this, arguments);
 };
 XMLHttpRequest.prototype.send = function(body) {
   var self = this;
-  if (!this.__ohUrl || !__ohTakes(this.__ohUrl)) {
+  if (!this.__ohUrl || !__ohTakes(this.__ohUrl, this.__ohMethod)) {
     return origXHRSend.apply(this, arguments);
   }
   var __xhrBodyStr = typeof body === 'string' ? body : (body == null ? '' : String(body));
   if (!__ohMatchesGraphQL(__xhrBodyStr, GRAPHQL_FILTER)) {
     return origXHRSend.apply(this, arguments);
   }
-  __ohFire(RULE_UID, this.__ohUrl, 'response');
+  if (!REPLY_GATE) __oh.fire(RULE_UID, this.__ohUrl, 'response');
 
   var xhrUrl = this.__ohUrl;
   var xhrMethod = this.__ohMethod;
@@ -433,6 +455,11 @@ XMLHttpRequest.prototype.send = function(body) {
 
   var __ohStart = Date.now();
   var realOnLoad = function() {
+    if (!__ohReplaces(xhrUrl, function(name) { return self.getResponseHeader(name); })) {
+      if (origOnReadyStateChange) origOnReadyStateChange.call(self);
+      if (origOnLoad) origOnLoad.call(self);
+      return;
+    }
     var responseText = self.responseText;
     var __ohStatus = self.status;
     var __ohStatusText = self.statusText;
@@ -482,11 +509,12 @@ XMLHttpRequest.prototype.send = function(body) {
  * returns the body for a synthetic reply; status/CT/headers come from the
  * rule's static fields (statusCode falls back to 200, CT to JSON).
  */
-function dynamicMockResponseScript(rule: ResponseRule, terminalRegexSources: readonly string[]): string {
-  const regexSources = compileRuleForInjection(rule);
+function dynamicMockResponseScript(
+  rule: ResponseRule,
+  gate: PageRequestGate,
+  terminals: readonly PageRequestGate[],
+): string {
   const { statusCode, responseBody, contentType, responseHeaders } = rule.action;
-  const regexSourcesJSON = JSON.stringify(regexSources);
-  const terminalSourcesJSON = JSON.stringify(terminalRegexSources);
   const status = statusCode || 200;
   const ruleUidLit = JSON.stringify(rule.uid);
   const contentTypeLit = JSON.stringify(contentType || 'application/json');
@@ -496,13 +524,9 @@ function dynamicMockResponseScript(rule: ResponseRule, terminalRegexSources: rea
   const graphqlFilterJSON = JSON.stringify(graphqlFilter);
 
   return `(function(){
-${TEST_BRIDGE_CODE}
-${URL_MATCHER_CODE}
+${requestMatcherCode(gate, terminals)}
 ${GRAPHQL_MATCHER_CODE}
 var RULE_UID = ${ruleUidLit};
-var REGEX_SOURCES = ${regexSourcesJSON};
-var TERMINAL_SOURCES = ${terminalSourcesJSON};
-function __ohTakes(url) { return __ohMatchesUrl(url, REGEX_SOURCES) && !__ohMatchesUrl(url, TERMINAL_SOURCES); }
 var STATUS = ${status};
 var CONTENT_TYPE = ${contentTypeLit};
 var EXTRA_HEADERS = ${headersJSON};
@@ -521,14 +545,13 @@ var origFetch = window.fetch;
 window.fetch = function() {
   var args = arguments;
   var self = this;
-  var url = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url) || '';
-  if (!__ohTakes(url)) return origFetch.apply(self, args);
+  var request = __oh.requestOf(args), url = request.url, requestMethod = request.method;
+  if (!__ohTakes(url, requestMethod)) return origFetch.apply(self, args);
   var __reqBody = (args[1] && args[1].body) || '';
   var __reqBodyStr = typeof __reqBody === 'string' ? __reqBody : (__reqBody == null ? '' : String(__reqBody));
   if (!__ohMatchesGraphQL(__reqBodyStr, GRAPHQL_FILTER)) return origFetch.apply(self, args);
-  __ohFire(RULE_UID, url, 'response');
+  __oh.fire(RULE_UID, url, 'response');
   try {
-    var requestMethod = (args[1] && args[1].method) || 'GET';
     var built = buildResponse({ method: requestMethod, url: url, requestBody: __reqBodyStr });
     var body = typeof built === 'object' ? JSON.stringify(built) : String(built);
     return Promise.resolve(new Response(body, { status: STATUS, headers: __ohBuildHeaders() }));
@@ -541,20 +564,20 @@ window.fetch = function() {
 var origXHROpen = XMLHttpRequest.prototype.open;
 var origXHRSend = XMLHttpRequest.prototype.send;
 XMLHttpRequest.prototype.open = function() {
-  this.__ohUrl = arguments[1] || '';
+  this.__ohUrl = String(arguments[1] || '');
   this.__ohMethod = arguments[0] || 'GET';
   return origXHROpen.apply(this, arguments);
 };
 XMLHttpRequest.prototype.send = function(body) {
   var self = this;
-  if (!this.__ohUrl || !__ohTakes(this.__ohUrl)) {
+  if (!this.__ohUrl || !__ohTakes(this.__ohUrl, this.__ohMethod)) {
     return origXHRSend.apply(this, arguments);
   }
   var __xhrBodyStr = typeof body === 'string' ? body : (body == null ? '' : String(body));
   if (!__ohMatchesGraphQL(__xhrBodyStr, GRAPHQL_FILTER)) {
     return origXHRSend.apply(this, arguments);
   }
-  __ohFire(RULE_UID, this.__ohUrl, 'response');
+  __oh.fire(RULE_UID, this.__ohUrl, 'response');
   try {
     var built = buildResponse({ method: this.__ohMethod, url: this.__ohUrl, requestBody: __xhrBodyStr });
     var out = typeof built === 'object' ? JSON.stringify(built) : String(built);

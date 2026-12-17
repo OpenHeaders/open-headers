@@ -20,7 +20,11 @@ vi.mock('@utils/logger', () => ({
   logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-import { buildResponseInjection, type FuncInjection } from '@openheaders/rule-engine/content-scripts';
+import {
+  buildResponseInjection,
+  buildSetupInjection,
+  type FuncInjection,
+} from '@openheaders/rule-engine/content-scripts';
 
 const host = new URL(document.baseURI).host;
 
@@ -41,12 +45,14 @@ beforeEach(() => {
   };
   fetchSpy = vi.fn().mockResolvedValue(new Response('PASSTHROUGH', { status: 200 }));
   window.fetch = fetchSpy as unknown as typeof window.fetch;
+  install(buildSetupInjection());
 });
 
 afterEach(() => {
   window.fetch = orig.fetch;
   XMLHttpRequest.prototype.open = orig.xhrOpen;
   XMLHttpRequest.prototype.send = orig.xhrSend;
+  delete (window as unknown as { __ohOrig?: unknown }).__ohOrig;
 });
 
 function mockRuleFor(pattern: string): ResponseRule {

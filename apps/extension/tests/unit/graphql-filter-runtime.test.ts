@@ -34,6 +34,7 @@ vi.mock('@utils/logger', () => ({
 import {
   buildRequestBodyInjection,
   buildResponseInjection,
+  buildSetupInjection,
   type FuncInjection,
 } from '@openheaders/rule-engine/content-scripts';
 
@@ -59,6 +60,7 @@ beforeEach(() => {
   // wrappers stack on top. Assert via `fetchSpy.mock.calls`.
   fetchSpy = vi.fn().mockResolvedValue(new Response('PASSTHROUGH', { status: 200 }));
   window.fetch = fetchSpy as unknown as typeof window.fetch;
+  installFunc(buildSetupInjection());
 });
 
 function lastFetchBody(): string | undefined {
@@ -72,6 +74,7 @@ afterEach(() => {
   window.fetch = orig.fetch;
   XMLHttpRequest.prototype.open = orig.xhrOpen;
   XMLHttpRequest.prototype.send = orig.xhrSend;
+  delete (window as unknown as { __ohOrig?: unknown }).__ohOrig;
 });
 
 function bodyRule(opts: {
@@ -221,8 +224,7 @@ describe('dynamic body — graphql operation filter', () => {
       graphqlFilter: { key: 'operationName', operator: 'Equals', value: 'getUsers' },
     });
     const inj = buildRequestBodyInjection(rule);
-    expect(inj.kind).toBe('inline-script');
-    if (inj.kind !== 'inline-script') return;
+    if (inj?.kind !== 'inline-script') throw new Error('expected inline-script');
     installInline(inj.code);
 
     // Matching call → body swapped.
@@ -287,8 +289,7 @@ describe('dynamic response (network source) — graphql operation filter', () =>
       graphqlFilter: { key: 'operationName', operator: 'Equals', value: 'getUsers' },
     });
     const inj = buildResponseInjection(rule);
-    expect(inj.kind).toBe('inline-script');
-    if (inj.kind !== 'inline-script') return;
+    if (inj?.kind !== 'inline-script') throw new Error('expected inline-script');
 
     // Stub fetch with a JSON response so modifyResponse has data to wrap.
     window.fetch = vi.fn().mockResolvedValue(
