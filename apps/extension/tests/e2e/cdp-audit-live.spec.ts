@@ -480,7 +480,8 @@ test('PD2 + X2 — a CDP fire carries its matched pattern onto the panel "Patter
   // pattern projection, so they can't stand in for the PD2 threading).
   const row = panelPage.locator('.dt-row').filter({ hasText: 'oh=f1' }).first();
   await expect(row).toBeVisible({ timeout: 5_000 });
-  await row.click();
+  // By its name: in a narrow window the row's middle is the Initiator's link.
+  await row.locator('.dt-col-name-text').click();
   await openToolWindow('matched-rules');
   await expect(panelPage.locator('.dt-matched-rules-panel-body')).toContainText(F1_RULE, { timeout: 5_000 });
   const fireRow = panelPage
