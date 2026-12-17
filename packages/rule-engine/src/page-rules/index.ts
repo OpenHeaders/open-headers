@@ -27,6 +27,7 @@ export {
 } from './compile';
 export type { CopiedRule, PageHosts, PageRulesCopy } from './copy';
 export { actsOnHost, listFromCopy, PAGE_RULES_COPY_KEY } from './copy';
+export type { DeliveryResult } from './deliver';
 export { buildRuleDelivery } from './deliver';
 export type { PageRuleSource } from './sources';
 export { renderPageRuleSources } from './sources';

@@ -376,21 +376,19 @@ function copyAssetsPlugin() {
  * The scripts the extension runs inside pages, each a self-contained IIFE at
  * `js/content/<name>/index.js`.
  *
- *   - `fire-bridge`: hands the background what the page scripts report, and
- *     the page's rules the copy they start from.
- *   - `perf-observer`: reports subresources `webRequest` cannot see — memory
- *     cache hits, bfcache restores.
- *   - `page-rules`: the rules that act inside a page, in the page's own world.
- *     Put only where one may act, with those of its parts the rules ask for:
- *     `-requests`, `-sockets`, `-streams`.
+ *   - `page-rules`: the rules that act inside a page, in the page's own world,
+ *     with those of its parts the rules ask for: `-requests`, `-sockets`,
+ *     `-streams`.
+ *   - `fire-bridge`: its relay, in the extension's own world. Hands the
+ *     background what the page's rules report, and them the copy they start from.
  *
- * They run on the pages the person opens, so what one weighs is paid there,
- * each time. One import of a shared module can bring the app's packages in:
+ * None is in the manifest: they go only where a rule may act, and a person
+ * without such a rule has none in any page. Where they go, what one weighs is
+ * paid each time. One import of a shared module can bring the app's packages in:
  * a script over its limit fails the build.
  */
 const PAGE_SCRIPTS = [
-  { name: 'fire-bridge', entry: 'src/background/fire-bridge-content.ts', maxBytes: 4 * 1024 },
-  { name: 'perf-observer', entry: 'src/background/perf-observer-content.ts', maxBytes: 4 * 1024 },
+  { name: 'fire-bridge', entry: 'src/background/fire-bridge-content.ts', maxBytes: 2 * 1024 },
   { name: 'page-rules', entry: 'src/background/page-rules-content.ts', maxBytes: 3 * 1024 },
   { name: 'page-rules-requests', entry: 'src/background/page-rules-requests-content.ts', maxBytes: 14 * 1024 },
   { name: 'page-rules-sockets', entry: 'src/background/page-rules-sockets-content.ts', maxBytes: 3 * 1024 },

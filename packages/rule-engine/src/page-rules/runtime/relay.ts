@@ -12,6 +12,7 @@ export interface Relay {
   meet(isCopyWanted: () => boolean, take: (copy: PageRuleList) => void): void;
   /** Without a relay there is no one to tell. */
   tell(report: PageReport): void;
+  isThere(): boolean;
 }
 
 export function createRelay(): Relay {
@@ -38,5 +39,6 @@ export function createRelay(): Relay {
       window.addEventListener(RELAY_HERE, onRelay, { once: true });
     },
     tell: (report) => say?.(report),
+    isThere: () => say !== undefined,
   };
 }

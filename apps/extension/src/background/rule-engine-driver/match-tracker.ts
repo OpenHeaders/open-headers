@@ -6,11 +6,10 @@
  * any rule could have acted on it.
  */
 
-import { dropTab, dropTrackedUrl } from '@openheaders/oracle/tracking/tab-tracking-store';
-
-import { addTrackedUrl, checkIfUrlMatchesAnyRule } from '../modules/request-tracker';
-import { isTrackableUrl, normalizeUrlForTracking } from '../modules/url-utils';
+import { dropListedResources, dropTab, dropTrackedUrl } from '@openheaders/oracle/tracking/tab-tracking-store';
 import type { TrackedResourceType } from '@/types/browser';
+import { addTrackedUrl, checkIfUrlMatchesAnyRule, forgetPage } from '../modules/request-tracker';
+import { isTrackableUrl, normalizeUrlForTracking } from '../modules/url-utils';
 
 export interface ObservedMatchInput {
   tabId: number;
@@ -48,4 +47,10 @@ export function dropOnNetworkFailure({ tabId, url }: NetworkFailureInput): boole
 /** Drop every tracked URL for a tab — used on main-frame navigation. */
 export function dropTabTracking(tabId: number): void {
   dropTab(tabId);
+}
+
+/** The new page is there: nothing the one before it lists, or is yet to list, is its. */
+export function dropPageBefore(tabId: number): void {
+  forgetPage(tabId);
+  dropListedResources(tabId);
 }

@@ -1,33 +1,27 @@
 /** Per-tab telemetry + active-rules RPCs. */
 
 import type { InspectorRequestSnapshot, InspectorResponseSnapshot } from '@openheaders/core/request-lifecycle';
-import type { PerfResourceEntry } from '@/types/perf';
 import { messageCaptureSource } from '../../../correlator-host/message-capture-source';
 import { overrideEventSource } from '../../../correlator-host/override-source';
 import { recordFiresForReport } from '../../../rule-engine-driver/fire-recorder';
-import { getActiveRulesForTab, ingestPerfEntries } from '../../request-tracker';
+import { getActiveRulesForTab, readPageResources } from '../../request-tracker';
 import { getTabSnapshot } from '../../tab-telemetry';
+import { isTrackableUrl } from '../../url-utils';
 import type { HandlerMap } from '../types';
 
 export const telemetryHandlers: HandlerMap = {
-  getActiveRulesForTab: ({ message, respond }) => {
-    const result = getActiveRulesForTab(message.tabId as number, message.tabUrl as string);
-    respond({ activeRules: result.activeRules });
+  // Answered by what is known. What the page alone knows comes a moment later,
+  // and `trackedUrlsUpdated` with it.
+  getActiveRulesForTab: ({ message, respond, ctx }) => {
+    const tabId = message.tabId as number | undefined;
+    const tabUrl = message.tabUrl as string;
+    respond({ activeRules: getActiveRulesForTab(tabId, tabUrl).activeRules });
+    if (typeof tabId === 'number' && isTrackableUrl(tabUrl)) void readPageResources(tabId, ctx.updateBadgeCallback);
   },
 
   getTabTelemetry: ({ message, respond }) => {
     const tabId = message.tabId as number;
     respond(getTabSnapshot(tabId));
-  },
-
-  perfResourceEntries: ({ message, sender, respond, ctx }) => {
-    const tabId = sender.tab?.id;
-    const entries = (message.entries as PerfResourceEntry[] | undefined) ?? [];
-    if (typeof tabId === 'number' && entries.length > 0) {
-      const matched = ingestPerfEntries(tabId, entries);
-      if (matched > 0) ctx.updateBadgeCallback();
-    }
-    respond({ success: true });
   },
 
   tabFire: ({ message, sender, respond }) => {

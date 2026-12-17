@@ -53,30 +53,6 @@
   "side_panel": {
     "default_path": "sidepanel.html"
   },
-  "content_scripts": [
-    {
-      "matches": [
-        "<all_urls>"
-      ],
-      "js": [
-        "js/content/fire-bridge/index.js"
-      ],
-      "run_at": "document_start",
-      "all_frames": false,
-      "world": "ISOLATED"
-    },
-    {
-      "matches": [
-        "<all_urls>"
-      ],
-      "js": [
-        "js/content/perf-observer/index.js"
-      ],
-      "run_at": "document_start",
-      "all_frames": false,
-      "world": "ISOLATED"
-    }
-  ],
   "web_accessible_resources": [
     {
       "resources": [

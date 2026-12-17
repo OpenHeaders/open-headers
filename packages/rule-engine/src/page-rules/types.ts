@@ -134,6 +134,8 @@ export interface PageRulesHandle {
   readonly format: number;
   setRules(list: PageRuleList): void;
   has(part: PagePart): boolean;
+  /** Whether a relay hears what the rules report. */
+  isHeard(): boolean;
   /** Take what makes a scripted rule's function, under the rule's
    *  {@link ./user-script.scriptKey}. It is run when a request first needs it. */
   learn(key: string, make: () => PageScriptFunction): void;

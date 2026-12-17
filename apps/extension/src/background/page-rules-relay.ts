@@ -1,8 +1,8 @@
 /**
  * The page's script's way to the background. The script offers a port, and by it
  * the relay hands over the rules kept on disk and hears what the rules did. It
- * runs in every page before the page's own code: it reads nothing unless the
- * script asks, and nothing the page posts to itself reaches it.
+ * reads nothing unless the script asks, and nothing the page posts to itself
+ * reaches it.
  */
 
 import { listFromCopy, PAGE_RULES_COPY_KEY, type PageRulesCopy } from '@openheaders/rule-engine/page-rules/copy';
@@ -34,8 +34,15 @@ function handOn(event: Event): void {
   if (PAGE_REPORTS.includes(report.type)) tellWorker(report.type, report);
 }
 
-/** Takes one port: what the page itself offers later is not taken. */
+/** This world is the extension's own in the page: the page does not see the mark. */
+const world: Window & { ohHasRelay?: true } = window;
+
+/** Takes one port: what the page itself offers later is not taken. A page has
+ *  one relay: a second, with the script's port gone already, would stand open
+ *  to an offer of the page's. */
 export function relayPageRules(): void {
+  if (world.ohHasRelay) return;
+  world.ohHasRelay = true;
   const take = (event: Event): void => {
     const { data: isCopyWanted, ports } = event as MessageEvent<boolean>;
     const [port] = ports ?? [];

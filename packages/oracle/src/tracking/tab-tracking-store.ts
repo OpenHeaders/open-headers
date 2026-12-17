@@ -1,7 +1,7 @@
 /**
  * Tab-tracking state mirror — the per-tab set of tracked resource URLs
- * accumulated from chrome.webRequest, the in-page perf-observer, and
- * (optionally) DNR feedback. Lives in oracle so the FE-thin-subscriber
+ * accumulated from chrome.webRequest, the page's own Resource Timing
+ * list, and (optionally) DNR feedback. Lives in oracle so the FE-thin-subscriber
  * invariant holds: any UI reading "which URLs has this tab seen" reads
  * through oracle's snapshot, not through the host's chrome bindings.
  *
@@ -88,6 +88,17 @@ export function dropTrackedUrl(tabId: number, url: string): boolean {
   if (!urlMap.delete(url)) return false;
   if (urlMap.size === 0) tabsWithActiveRules.delete(tabId);
   return true;
+}
+
+/**
+ * Drop what only the page's own list told of: it was the list of the page
+ * the tab had, which another is taking the place of. What was requested
+ * stays, for the request of the new page itself is among it.
+ */
+export function dropListedResources(tabId: number): void {
+  for (const [url, { sources }] of tabsWithActiveRules.get(tabId) ?? []) {
+    if (sources.size === 1 && sources.has('resourceTiming')) dropTrackedUrl(tabId, url);
+  }
 }
 
 /**

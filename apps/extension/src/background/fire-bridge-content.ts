@@ -2,10 +2,10 @@
  * Fire bridge (ISOLATED world) — the relay between a page's rules and the
  * background (`./page-rules-relay`).
  *
- * A static content script of the manifest, on every page at document_start. A
- * page without the rules' script pays for two event names and nothing after:
- * what this file imports is paid on every page the person opens. The background
- * drops fires on the floor for tabs that aren't being tracked.
+ * It goes where the page's script goes: registered with the browser while a
+ * rule that acts inside pages stands, put beside the script into a page that is
+ * open already. What this file imports is paid in each of those pages. The
+ * background drops fires on the floor for tabs that aren't being tracked.
  */
 
 import { relayPageRules } from './page-rules-relay';

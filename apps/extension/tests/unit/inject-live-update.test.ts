@@ -157,10 +157,10 @@ describe('the script in the page', () => {
   const list = (...rules: Rule[]) => compilePageRuleList(rules, { pageUrl: document.baseURI });
 
   it('takes a list that came before it', async () => {
-    expect(deliverList(list(mockRule('early')))).toBe(false);
+    expect(deliverList(list(mockRule('early'))).isTaken).toBe(false);
     putScript(list(mockRule('early')));
     expect(await textOf(window.fetch(URL_))).toBe('early');
-    expect(deliverList(list(mockRule('late')))).toBe(true);
+    expect(deliverList(list(mockRule('late'))).isTaken).toBe(true);
     expect(await textOf(window.fetch(URL_))).toBe('late');
   });
 
@@ -175,7 +175,7 @@ describe('the script in the page', () => {
 
   it('replaces nothing no rule asks about, and nothing at all for an empty list', () => {
     const { open } = XMLHttpRequest.prototype;
-    expect(deliverList(list())).toBe(false);
+    expect(deliverList(list()).isTaken).toBe(false);
     expect(Object.hasOwn(window, PAGE_RULES_SLOT)).toBe(false);
 
     setPageRules([socketRule('one')]);

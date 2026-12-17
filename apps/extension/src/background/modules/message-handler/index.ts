@@ -48,7 +48,6 @@ const TAB_ORIGINATED_TYPES: ReadonlySet<string> = new Set([
   'tabResponseOverride',
   'tabRequestOverride',
   'tabMessageCapture',
-  'perfResourceEntries',
   'getWorkspaceTabOrdinal',
 ]);
 

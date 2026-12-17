@@ -1,8 +1,8 @@
 /**
  * What the browser and the disk keep for the pages to come: the page's script,
- * with the parts the rules ask for and in the pages they name, and a copy of
- * the rules. Both stand as long as the rules do and no longer; a value of a
- * secret manager is in neither.
+ * with the parts the rules ask for and in the pages they name, the relay beside
+ * it, and a copy of the rules. They stand as long as the rules do and no
+ * longer; a value of a secret manager is in none.
  */
 
 import type { DelayRule, HeaderRule, Rule, RuleCondition, WsRule } from '@openheaders/core/types';
@@ -54,7 +54,7 @@ const { scripting } = chrome;
 /** The profile: it outlives a life of the worker. */
 let disk: Record<string, unknown>;
 let registered: Registered[];
-/** The lists open tabs were handed. */
+/** What open tabs were handed: lists and files. */
 let pushed: number;
 
 beforeEach(() => {
@@ -67,17 +67,17 @@ beforeEach(() => {
   vi.mocked(local.remove).mockImplementation((async (key: string) => void Reflect.deleteProperty(disk, key)) as never);
   vi.mocked(scripting.getRegisteredContentScripts).mockImplementation((async () => registered) as never);
   vi.mocked(scripting.registerContentScripts).mockImplementation((async (scripts: Registered[]) => {
-    registered = scripts;
+    registered = [...registered, ...scripts];
   }) as never);
   vi.mocked(scripting.updateContentScripts).mockImplementation((async (scripts: Registered[]) => {
-    registered = scripts;
+    registered = registered.map((before) => scripts.find(({ id }) => id === before.id) ?? before);
   }) as never);
-  vi.mocked(scripting.unregisterContentScripts).mockImplementation((async () => {
-    registered = [];
+  vi.mocked(scripting.unregisterContentScripts).mockImplementation((async ({ ids }: { ids: string[] }) => {
+    registered = registered.filter(({ id }) => !ids.includes(id));
   }) as never);
   vi.mocked(scripting.executeScript).mockImplementation((async () => {
     pushed++;
-    return [{ result: true }];
+    return [{ result: { isTaken: true, isHeard: true } }];
   }) as never);
   vi.mocked(chrome.tabs.query).mockImplementation((async () => [{ id: 1, url: PAGE }]) as never);
   vi.mocked(chrome.tabs.get).mockImplementation((async () => ({ id: 1, url: PAGE })) as never);
@@ -92,7 +92,11 @@ async function wakeWorker(): Promise<Keeper & Manager> {
   };
 }
 
-const copyOf = (...entries: RuleOnPages[]) => compilePageRulesCopy(entries);
+/** The rules as the worker keeps them, all of them on disk. */
+const keep = (worker: Keeper, ...entries: RuleOnPages[]): Promise<boolean> =>
+  worker.keepPageRules(compilePageRulesCopy(entries), entries);
+const script = (): Registered | undefined => registered.find(({ id }) => id === 'page-rules');
+const relay = (): Registered | undefined => registered.find(({ id }) => id === 'page-rules-relay');
 const from = (...hosts: string[]): RuleCondition => ({ uid: 'i', type: 'initiator-domains', values: hosts });
 const keptUids = (): string[] =>
   JSON.parse(String(disk[PAGE_RULES_COPY_KEY])).rules.map((entry: { rule: { uid: string } }) => entry.rule.uid);
@@ -101,40 +105,56 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
 
 describe('the script the browser puts into pages', () => {
   it('runs before the page’s code, in its own world, over a browser restart, with the parts the rules ask for', async () => {
-    const { keepPageRules } = await wakeWorker();
-    await keepPageRules(copyOf({ rule: delayRule() }));
+    const worker = await wakeWorker();
+    await keep(worker, { rule: delayRule() });
+    const always = { runAt: 'document_start', persistAcrossSessions: true };
     expect(registered).toEqual([
+      { id: 'page-rules-relay', js: [PAGE_RULES_FILES.relay], matches: ['<all_urls>'], ...always },
       {
         id: 'page-rules',
         js: [PAGE_RULES_FILES.list, PAGE_RULES_FILES.requests],
         matches: ['<all_urls>'],
         world: 'MAIN',
-        runAt: 'document_start',
-        persistAcrossSessions: true,
+        ...always,
       },
     ]);
-    await keepPageRules(copyOf({ rule: socketRule }));
-    expect(registered[0]!.js).toEqual([PAGE_RULES_FILES.list, PAGE_RULES_FILES.sockets]);
+    await keep(worker, { rule: socketRule });
+    expect(script()!.js).toEqual([PAGE_RULES_FILES.list, PAGE_RULES_FILES.sockets]);
   });
 
   it('goes only into the pages the rules name, where each names some', async () => {
-    const { keepPageRules } = await wakeWorker();
+    const worker = await wakeWorker();
     const named = { rule: delayRule(), initiators: ['App.openheaders.io', '127.0.0.1'] };
-    await keepPageRules(copyOf(named));
-    expect(registered[0]!.matches).toEqual(['*://*.app.openheaders.io/*', '*://*.127.0.0.1/*']);
-    await keepPageRules(copyOf(named, { rule: socketRule }));
-    expect(registered[0]!.matches).toEqual(['<all_urls>']);
-    await keepPageRules(copyOf({ rule: delayRule(), initiators: ['app.openheaders.io:8080'] }));
-    expect(registered[0]!.matches).toEqual(['<all_urls>']);
+    await keep(worker, named);
+    expect(script()!.matches).toEqual(['*://*.app.openheaders.io/*', '*://*.127.0.0.1/*']);
+    await keep(worker, named, { rule: socketRule });
+    expect(script()!.matches).toEqual(['<all_urls>']);
+    await keep(worker, { rule: delayRule(), initiators: ['app.openheaders.io:8080'] });
+    expect(script()!.matches).toEqual(['<all_urls>']);
+  });
+
+  it('has its relay wherever a rule may act, also one the copy lacks', async () => {
+    const worker = await wakeWorker();
+    const copied = { rule: delayRule(), initiators: ['app.openheaders.io'] };
+    const waiting = { rule: mergeRule('s3cret'), initiators: ['admin.openheaders.io'] };
+    const copy = compilePageRulesCopy([copied]);
+    await worker.keepPageRules(copy, [copied, waiting]);
+    expect(script()!.matches).toEqual(['*://*.app.openheaders.io/*']);
+    expect(relay()!.matches).toEqual(['*://*.app.openheaders.io/*', '*://*.admin.openheaders.io/*']);
+    await worker.keepPageRules(compilePageRulesCopy([]), [waiting]);
+    expect(registered).toEqual([relay()]);
+    expect(relay()!.matches).toEqual(['*://*.admin.openheaders.io/*']);
+    expect(disk).toEqual({});
+    expect(worker.startedFromCopy(Date.now())).toBe(false);
   });
 
   it('is gone with the last rule, and the copy with it', async () => {
-    const { keepPageRules, startedFromCopy } = await wakeWorker();
-    await keepPageRules(copyOf({ rule: delayRule() }));
-    expect(startedFromCopy(Date.now())).toBe(true);
-    await keepPageRules(copyOf());
+    const worker = await wakeWorker();
+    await keep(worker, { rule: delayRule() });
+    expect(worker.startedFromCopy(Date.now())).toBe(true);
+    await keep(worker);
     expect([registered, disk]).toEqual([[], {}]);
-    expect(startedFromCopy(Date.now())).toBe(false);
+    expect(worker.startedFromCopy(Date.now())).toBe(false);
   });
 
   it.each([
@@ -142,23 +162,23 @@ describe('the script the browser puts into pages', () => {
     ['has no room for the copy', () => vi.mocked(local.set).mockRejectedValue(new Error('QUOTA_BYTES') as never)],
   ])('a browser that %s keeps neither, and pages are given their rules as they open', async (_what, fail) => {
     fail();
-    const { keepPageRules, startedFromCopy } = await wakeWorker();
-    expect(await keepPageRules(copyOf({ rule: delayRule() }))).toBe(false);
+    const worker = await wakeWorker();
+    expect(await keep(worker, { rule: delayRule() })).toBe(false);
     expect([registered, disk]).toEqual([[], {}]);
-    expect(startedFromCopy(Date.now())).toBe(false);
+    expect(worker.startedFromCopy(Date.now())).toBe(false);
   });
 
   it('a browser that does not give the script back leaves it no rule to act by', async () => {
-    const { keepPageRules } = await wakeWorker();
-    await keepPageRules(copyOf({ rule: delayRule() }));
+    const worker = await wakeWorker();
+    await keep(worker, { rule: delayRule() });
     vi.mocked(scripting.unregisterContentScripts).mockRejectedValue(new Error('busy'));
-    await keepPageRules(copyOf());
+    await keep(worker);
     expect(disk).toEqual({});
   });
 
   it('of several edits the last one stands', async () => {
-    const { keepPageRules } = await wakeWorker();
-    await Promise.all(['a', 'b', 'c'].map((uid) => keepPageRules(copyOf({ rule: delayRule(uid) }))));
+    const worker = await wakeWorker();
+    await Promise.all(['a', 'b', 'c'].map((uid) => keep(worker, { rule: delayRule(uid) })));
     expect(keptUids()).toEqual(['c']);
     expect(local.set).toHaveBeenCalledTimes(1);
   });
@@ -250,7 +270,8 @@ describe('a page that opens', () => {
     worker.updateScriptableRules([delayRule('slow', from('app.openheaders.io'))]);
     await settled();
     expect(await open(Date.now())).toBe(0);
-    expect(await open(early)).toBe(2);
+    // The relay, the script and the list.
+    expect(await open(early)).toBe(3);
   });
 
   it('is given the list alone where the copy lacks a rule of its own', async () => {

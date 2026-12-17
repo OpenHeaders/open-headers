@@ -1,9 +1,9 @@
 /**
  * The rules a page starts from before the background has said a word: a copy
- * the background keeps on disk and the relay in every page
- * reads for the page's script. The background's own list stands in for it.
+ * the background keeps on disk and the relay reads for the
+ * page's script. The background's own list stands in for it.
  *
- * The relay runs in every page the person opens: this module imports types and
+ * The relay runs in every page a rule may act in: this module imports types and
  * modules with nothing behind them.
  */
 

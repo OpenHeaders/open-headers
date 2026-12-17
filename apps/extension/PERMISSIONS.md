@@ -66,27 +66,22 @@ per-request.
 
 | Host pattern | Why we ask for it |
 |---|---|
-| `<all_urls>` | This extension is a traffic-modification + API-testing tool: users author rules that act on arbitrary third-party hosts, and they test API requests against any URL they control. Asking for per-host grants on every rule creation would be unusable. In exchange for this broad permission: browsing traffic never leaves the extension (the only analytics is the documented anonymous product-telemetry channel — typed feature counts where URLs, headers, and traffic are inexpressible, off with one switch), no other background network activity, content scripts run in the ISOLATED world only, user-triggered fetches default to `credentials: 'omit'` (no implicit cookie-jar attachment), and the `withHostAccess(url, fn)` choke point in the codebase (`apps/extension/src/shared/fetch/with-host-access.ts`) is the single place a future "request hosts on first use" mode would plug in. |
+| `<all_urls>` | This extension is a traffic-modification + API-testing tool: users author rules that act on arbitrary third-party hosts, and they test API requests against any URL they control. Asking for per-host grants on every rule creation would be unusable. In exchange for this broad permission: browsing traffic never leaves the extension (the only analytics is the documented anonymous product-telemetry channel — typed feature counts where URLs, headers, and traffic are inexpressible, off with one switch), no other background network activity, no script of ours is in any page until a rule of the user's acts inside pages (see below), user-triggered fetches default to `credentials: 'omit'` (no implicit cookie-jar attachment), and the `withHostAccess(url, fn)` choke point in the codebase (`apps/extension/src/shared/fetch/with-host-access.ts`) is the single place a future "request hosts on first use" mode would plug in. |
 | `file:///*` | So users can load + inspect rules against `file://` URLs — useful when testing a local HTML page, a locally-served API, or offline content. |
 
 ---
 
 ## Content scripts
 
-### Always-on (declared in `manifest.content_scripts`)
+The manifest declares none: with no rule of the user's, no page has a script of ours.
 
-Injected at `document_start` on every page, via `matches: ["<all_urls>"]`, in the **ISOLATED** world (cannot touch page globals or observe page DOM beyond what's explicitly listed):
-
-| Script | What it does |
-|---|---|
-| `fire-bridge` | Takes one private `MessagePort` from the `page-rules` script below. By it that script reports when a rule of the user's acted, and the four kinds of report it may make are forwarded to the service worker as typed messages; the other way, when the script asks, it is handed the copy of the user's own rules kept in `chrome.storage.local`. On a page without the script nothing is read and nothing is listened to but the offer of that port: messages a page posts to itself are not seen. Does NOT access page DOM, does NOT touch page `window` globals, does NOT read page content. About 1.2 KB. |
-| `perf-observer` | Subscribes to `PerformanceObserver` entries for resource timings so we can detect cached / bfcache-served responses (which don't trigger webRequest). Resource URLs + timing numbers only; no bodies, no headers, no page content. |
-
-### On-demand (injected by `chrome.scripting`, not manifest-declared)
+### On-demand (injected by `chrome.scripting`)
 
 | Script | When it runs |
 |---|---|
 | `page-rules` | Only while an enabled rule of the user's acts inside pages: delay, request body, response, header merge, WebSocket, server-sent events. While one stands it is registered with the browser (`registerContentScripts`) and runs in the page's **MAIN** world before the page's own code, in the pages the rules name or, where a rule names none, in all; a tab already open is given it by `executeScript`. It is 2.5 KB and one part for each thing the rules are about — requests 13 KB, sockets 3 KB, event streams 2 KB — and is given the rules as data. It stands in front of `fetch`, XHR, `WebSocket` or `EventSource`, only those a rule is about, and changes only the requests the rules take. With no such rule, or rules paused, it is unregistered and nothing is put into any page. |
+| `fire-bridge` | Exactly where and while `page-rules` does, in the extension's **ISOLATED** world. Takes one private `MessagePort` from that script. By it the script reports when a rule of the user's acted, and the four kinds of report it may make are forwarded to the service worker as typed messages; the other way, when the script asks, it is handed the copy of the user's own rules kept in `chrome.storage.local`. Messages a page posts to itself are not seen. Does NOT access page DOM, does NOT touch page `window` globals, does NOT read page content. About 1.2 KB. |
+| Resource list | One function, run once when the tab in front has loaded, when another tab comes to the front, and when the popup is opened there — and only while a rule of the user's is switched on. It hands back the page's own list of loaded resources (`performance.getEntriesByType('resource')`: URL, kind, and whether the cache served it), so the badge also counts rules on what the browser served without a request (which doesn't trigger webRequest). No bodies, no headers, no page content; nothing stays in the page. |
 | User inject-rule code | Only when the user created an inject-rule and a matching URL loads. Runs in whichever world (ISOLATED or MAIN) the user's rule specifies. |
 
 ---

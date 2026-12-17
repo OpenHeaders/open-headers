@@ -10,7 +10,7 @@ import {
 } from '@openheaders/oracle/tracking/tab-tracking-store';
 import { broadcast } from '@utils/bridge';
 import { tabs } from '@utils/browser-api';
-import type { ObservationSource, TrackedResourceType } from '@/types/browser';
+import type { TrackedResourceType } from '@/types/browser';
 import { isTrackableUrl, normalizeUrlForTracking } from '../url-utils';
 import { checkIfUrlMatchesAnyRule } from './matching';
 import { scheduleTabTrackingPersist } from './session-persistence';
@@ -28,32 +28,15 @@ export async function restoreTrackingState(updateBadgeCallback: () => void): Pro
   });
 }
 
-/**
- * Extra metadata the caller supplies when reporting an observation.
- * `source` defaults to `'webRequest'` so existing callers don't need to
- * thread a source through; `servedFromCache` is only meaningful for
- * PerformanceObserver-sourced observations.
- */
-export interface AddTrackedUrlOptions {
-  source?: ObservationSource;
-  servedFromCache?: boolean;
-}
-
-export function addTrackedUrl(
-  tabId: number,
-  url: string,
-  resourceType: TrackedResourceType = 'other',
-  options: AddTrackedUrlOptions = {},
-): void {
-  const source = options.source ?? 'webRequest';
-  const servedFromCache = options.servedFromCache ?? false;
+/** A request the network observer told of; what the page alone knows is `page-resources`'s. */
+export function addTrackedUrl(tabId: number, url: string, resourceType: TrackedResourceType = 'other'): void {
   // setTrackedResource owns the in-memory state mutation; the host-only
   // side effects (broadcast + debounced session-storage flush) stay
   // here because they reach chrome.runtime and chrome.storage.session.
   // Returns true only on first insert — re-observations don't broadcast
   // (the popup already knows about this URL; per-request broadcast
   // storms on noisy pages would wake it for no new information).
-  const inserted = setTrackedResource(tabId, url, resourceType, source, servedFromCache);
+  const inserted = setTrackedResource(tabId, url, resourceType, 'webRequest', false);
   if (inserted) {
     broadcast('trackedUrlsUpdated', { tabId });
   }

@@ -75,7 +75,7 @@ describe('computeVerdict', () => {
     const tracked = new Map<string, TrackedResource>([
       [
         'https://assets.cdn.openheaders.io/bundle.js',
-        resource({ sources: ['webRequest', 'perfObserver'], servedFromCache: true }),
+        resource({ sources: ['webRequest', 'resourceTiming'], servedFromCache: true }),
       ],
     ]);
     const result = callEngine(rule, 'https://openheaders.io/', tracked);
@@ -83,10 +83,13 @@ describe('computeVerdict', () => {
     expect(result?.reason).toMatch(/cach/i);
   });
 
-  it('returns silent when the only source is perfObserver (webRequest missed it)', () => {
+  it('returns silent when the only source is resourceTiming (webRequest missed it)', () => {
     const rule = makeRule({ conditions: hostConditions(['*.cdn.openheaders.io']) });
     const tracked = new Map<string, TrackedResource>([
-      ['https://assets.cdn.openheaders.io/bundle.js', resource({ sources: ['perfObserver'], servedFromCache: false })],
+      [
+        'https://assets.cdn.openheaders.io/bundle.js',
+        resource({ sources: ['resourceTiming'], servedFromCache: false }),
+      ],
     ]);
     const result = callEngine(rule, 'https://openheaders.io/', tracked);
     expect(result?.verdict).toBe('silent');
@@ -126,7 +129,7 @@ describe('computeVerdict', () => {
     // Silent is the stronger (more specific) signal.
     const rule = makeRule({ conditions: hostConditions(['*.openheaders.io']) });
     const tracked = new Map<string, TrackedResource>([
-      ['https://api.openheaders.io/data', resource({ sources: ['perfObserver'], servedFromCache: true })],
+      ['https://api.openheaders.io/data', resource({ sources: ['resourceTiming'], servedFromCache: true })],
     ]);
     const result = callEngine(rule, 'https://app.openheaders.io/', tracked);
     expect(result?.verdict).toBe('silent');
@@ -135,7 +138,7 @@ describe('computeVerdict', () => {
   it('prefers firing over silent when the fire flag is set and a silent match exists', () => {
     const rule = makeRule({ conditions: hostConditions(['*.openheaders.io']) });
     const tracked = new Map<string, TrackedResource>([
-      ['https://api.openheaders.io/data', resource({ sources: ['perfObserver'], servedFromCache: true })],
+      ['https://api.openheaders.io/data', resource({ sources: ['resourceTiming'], servedFromCache: true })],
     ]);
     const result = callEngine(rule, 'https://app.openheaders.io/', tracked, true);
     expect(result?.verdict).toBe('firing');
@@ -144,8 +147,8 @@ describe('computeVerdict', () => {
   it('returns all matching silent records in silentRecords, not just the first', () => {
     const rule = makeRule({ conditions: hostConditions(['*.cdn.openheaders.io']) });
     const tracked = new Map<string, TrackedResource>([
-      ['https://a.cdn.openheaders.io/x.js', resource({ sources: ['perfObserver'], servedFromCache: true })],
-      ['https://b.cdn.openheaders.io/y.js', resource({ sources: ['perfObserver'], servedFromCache: true })],
+      ['https://a.cdn.openheaders.io/x.js', resource({ sources: ['resourceTiming'], servedFromCache: true })],
+      ['https://b.cdn.openheaders.io/y.js', resource({ sources: ['resourceTiming'], servedFromCache: true })],
       ['https://unrelated.com/z.js', resource({ sources: ['webRequest'], servedFromCache: false })],
     ]);
     const result = callEngine(rule, 'https://openheaders.io/', tracked);
@@ -159,7 +162,7 @@ describe('computeVerdict', () => {
   it('includes silent records even when the rule is firing', () => {
     const rule = makeRule({ conditions: hostConditions(['*.openheaders.io']) });
     const tracked = new Map<string, TrackedResource>([
-      ['https://cdn.openheaders.io/cached.js', resource({ sources: ['perfObserver'], servedFromCache: true })],
+      ['https://cdn.openheaders.io/cached.js', resource({ sources: ['resourceTiming'], servedFromCache: true })],
     ]);
     const result = callEngine(rule, 'https://openheaders.io/', tracked, true);
     expect(result?.verdict).toBe('firing');
@@ -180,9 +183,9 @@ describe('computeVerdict', () => {
     const rule = makeRule({ conditions: hostConditions(['*.openheaders.io']) });
     const tracked = new Map<string, TrackedResource>([
       // Both perf-only AND cached
-      ['https://a.openheaders.io/', resource({ sources: ['perfObserver'], servedFromCache: true })],
+      ['https://a.openheaders.io/', resource({ sources: ['resourceTiming'], servedFromCache: true })],
       // Perf-only, not flagged as cache (SW-intercept or bfcache)
-      ['https://b.openheaders.io/', resource({ sources: ['perfObserver'], servedFromCache: false })],
+      ['https://b.openheaders.io/', resource({ sources: ['resourceTiming'], servedFromCache: false })],
     ]);
     const result = callEngine(rule, 'https://openheaders.io/', tracked);
     expect(result?.silentRecords).toHaveLength(2);

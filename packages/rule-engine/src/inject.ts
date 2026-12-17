@@ -17,27 +17,28 @@ declare const browser: typeof chrome | undefined;
 import type { InjectAction, InjectRule } from '@openheaders/core/types';
 import { logger } from '@openheaders/core/utils';
 import type { FuncInjection } from './content-scripts';
-import { buildRuleDelivery, type PagePart, type PageRuleList, partsOf } from './page-rules';
+import { buildRuleDelivery, type DeliveryResult, type PagePart, type PageRuleList, partsOf } from './page-rules';
 
 const browserAPI = typeof browser !== 'undefined' ? browser : chrome;
 
 /** The page's own world, run at once: not held for the document to load. */
 const IN_PAGE = { world: 'MAIN' as chrome.scripting.ExecutionWorld, injectImmediately: true } as const;
 
-/** Hand a page its rules; whether the page's script was there to take them. */
-async function deliverPageRules(tabId: number, list: PageRuleList): Promise<boolean> {
+/** Hand a page its rules; what was there to take them, and to hear what they do. */
+async function deliverPageRules(tabId: number, list: PageRuleList): Promise<DeliveryResult> {
   const { func, args } = buildRuleDelivery(list);
-  const results = await browserAPI.scripting.executeScript({
+  const [answer] = await browserAPI.scripting.executeScript({
     target: { tabId },
-    func: func as unknown as (cfg: unknown) => unknown,
+    func: func as unknown as (cfg: unknown) => DeliveryResult,
     args,
     ...IN_PAGE,
   });
-  return results[0]?.result === true;
+  return answer?.result ?? { isTaken: false, isHeard: false };
 }
 
-/** The host's packed copies of the page's script: the one that keeps the list, and its parts. */
-export type PageScriptFiles = Readonly<Record<'list' | PagePart, string>>;
+/** The host's packed copies of the page's script — the one that keeps the list,
+ *  and its parts — and of the relay that stands beside it. */
+export type PageScriptFiles = Readonly<Record<'relay' | 'list' | PagePart, string>>;
 
 /** The files these parts take, in the order they run. */
 function filesFor(parts: readonly PagePart[], files: PageScriptFiles): string[] {
@@ -52,69 +53,85 @@ async function putPageScript(tabId: number, list: PageRuleList, files: PageScrip
   });
 }
 
+/** In the extension's own world. Goes in ahead of the script, or the first thing
+ *  a rule does is told to no one; in a page that has one it does nothing. */
+async function putRelay(tabId: number, files: PageScriptFiles): Promise<void> {
+  await browserAPI.scripting.executeScript({ target: { tabId }, files: [files.relay], injectImmediately: true });
+}
+
 /**
  * A page that has just been opened: the script and its list go in together,
  * neither waiting for the other — whichever comes second finds the first.
  */
 export async function installPageRules(tabId: number, list: PageRuleList, files: PageScriptFiles): Promise<void> {
-  await Promise.all([putPageScript(tabId, list, files), deliverPageRules(tabId, list)]);
+  await Promise.all([
+    putRelay(tabId, files).then(() => putPageScript(tabId, list, files)),
+    deliverPageRules(tabId, list),
+  ]);
 }
 
-/** A page that may have the script already: the list alone, and the script only
- *  where it is missing and has something to do. */
+/** A page that may have the script already: the list alone, and of the script
+ *  and the relay only what is missing where there is something to do. */
 export async function updatePageRules(tabId: number, list: PageRuleList, files: PageScriptFiles): Promise<void> {
-  const taken = await deliverPageRules(tabId, list);
-  if (!taken && list.rules.length > 0) await putPageScript(tabId, list, files);
+  const { isTaken, isHeard } = await deliverPageRules(tabId, list);
+  if (list.rules.length === 0) return;
+  if (!isHeard) await putRelay(tabId, files);
+  if (!isTaken) await putPageScript(tabId, list, files);
 }
 
-// ── The script the browser puts there itself ────────────────────────
+// ── The scripts the browser puts there itself ───────────────────────
 
-const REGISTERED_ID = 'page-rules';
-
-/** The script as the browser is to put it into pages, before their own code. */
+/** What the browser is to put into pages, before their own code. A script that
+ *  is absent goes into none. `matches` are match patterns. */
 export interface PageScriptRegistration {
-  parts: readonly PagePart[];
-  /** Match patterns of the pages it goes into. */
-  matches: readonly string[];
+  script?: { parts: readonly PagePart[]; matches: readonly string[] };
+  relay?: { matches: readonly string[] };
+}
+
+type Registered = chrome.scripting.RegisteredContentScript;
+
+const SCRIPT_ID = 'page-rules';
+const RELAY_ID = 'page-rules-relay';
+
+function registrationsFor({ script, relay }: PageScriptRegistration, files: PageScriptFiles): Registered[] {
+  const always = { runAt: 'document_start', persistAcrossSessions: true } as const;
+  return [
+    ...(relay ? [{ id: RELAY_ID, js: [files.relay], matches: [...relay.matches], ...always }] : []),
+    ...(script
+      ? [
+          {
+            id: SCRIPT_ID,
+            js: filesFor(script.parts, files),
+            matches: [...script.matches],
+            world: IN_PAGE.world,
+            ...always,
+          },
+        ]
+      : []),
+  ];
 }
 
 /**
- * Have the browser run the script in every page that opens from now on, also
- * the ones it starts with: kept until it is taken back or the extension is
- * updated. Rejects where the browser cannot run one in the page's own world.
+ * Have the browser run these in every page that opens from now on, also the
+ * ones it starts with: kept until they are taken back or the extension is
+ * updated. Hands back whether the very same stood already. Rejects where the
+ * browser cannot run a script in the page's own world.
  */
-export async function registerPageScript(
-  { parts, matches }: PageScriptRegistration,
-  files: PageScriptFiles,
-): Promise<void> {
-  const script: chrome.scripting.RegisteredContentScript = {
-    id: REGISTERED_ID,
-    js: filesFor(parts, files),
-    matches: [...matches],
-    world: IN_PAGE.world,
-    runAt: 'document_start',
-    persistAcrossSessions: true,
-  };
-  const standing = await registeredPageScripts();
-  if (standing.length === 0) await browserAPI.scripting.registerContentScripts([script]);
-  else if (!standing.some((before) => isSameRegistration(before, script))) {
-    await browserAPI.scripting.updateContentScripts([script]);
-  }
-}
-
-export async function unregisterPageScript(): Promise<void> {
-  const standing = await registeredPageScripts();
-  if (standing.length > 0) await browserAPI.scripting.unregisterContentScripts({ ids: [REGISTERED_ID] });
-}
-
-export async function isPageScriptRegistered(): Promise<boolean> {
-  return (await registeredPageScripts()).length > 0;
-}
-
-type Registered = Pick<chrome.scripting.RegisteredContentScript, 'js' | 'matches'>;
-
-function registeredPageScripts(): Promise<Registered[]> {
-  return browserAPI.scripting.getRegisteredContentScripts({ ids: [REGISTERED_ID] });
+export async function registerPageScripts(wanted: PageScriptRegistration, files: PageScriptFiles): Promise<boolean> {
+  const { scripting } = browserAPI;
+  const standing = await scripting.getRegisteredContentScripts({ ids: [SCRIPT_ID, RELAY_ID] });
+  const scripts = registrationsFor(wanted, files);
+  const beforeOf = ({ id }: Registered): Registered | undefined => standing.find((before) => before.id === id);
+  const gone = standing.filter(({ id }) => !scripts.some((script) => script.id === id)).map(({ id }) => id);
+  const added = scripts.filter((script) => !beforeOf(script));
+  const changed = scripts.filter((script) => {
+    const before = beforeOf(script);
+    return before && !isSameRegistration(before, script);
+  });
+  if (gone.length > 0) await scripting.unregisterContentScripts({ ids: gone });
+  if (added.length > 0) await scripting.registerContentScripts(added);
+  if (changed.length > 0) await scripting.updateContentScripts(changed);
+  return gone.length + added.length + changed.length === 0;
 }
 
 function isSameRegistration(a: Registered, b: Registered): boolean {

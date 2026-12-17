@@ -24,6 +24,10 @@
  * All of it from the page's first line of code on: what it asks for at once
  * meets its rules too, each rule once.
  *
+ * And a person without rules has nothing of the extension's in any page; a page
+ * that is open when its first rule is made meets it all the same, each request
+ * it changes told of.
+ *
  * The spec serves its own hosts (mapped to a local port): the conditions are
  * about host names, which the playground has one of.
  */
@@ -313,6 +317,33 @@ const stream = new EventSource('/first/stream');
 stream.onmessage = (event) => { first.stream = event.data; stream.close(); };
 </script></head><body></body></html>`;
 
+/** What a page that was open before any rule was made meets. Asked of xhr alone,
+ *  so the page acts on them in Debug mode too. */
+const LATER_RULES = (['request-body', 'ws', 'sse'] as const).map((kind) => ({
+  name: `later ${kind}`,
+  type: kind,
+  enabled: true,
+  conditions: [
+    { type: 'url-filter', values: [`/later/${kind}`] },
+    ...(kind === 'request-body' ? [{ type: 'resource-types', values: ['xhr'] }] : []),
+  ],
+  action: ACTIONS[kind],
+}));
+const LATER_STILL_RULE = {
+  name: 'later still',
+  type: 'response',
+  enabled: true,
+  conditions: [
+    { type: 'url-filter', values: ['/later/reply'] },
+    { type: 'resource-types', values: ['xhr'] },
+  ],
+  action: ACTIONS.response,
+};
+
+/** A page with a picture of another site the browser keeps: loaded anew, it asks no one for it. */
+const KEPT_PICTURE_PAGE = `<!doctype html><html><body><img src="http://cdn.${OTHER_SITE}/kept/picture" alt=""></body></html>`;
+const PICTURE = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>';
+
 /** Patterns in each shape the browser reads, on a path of their own. */
 const PATTERNS = [
   (path: string) => `${path}/users`,
@@ -362,6 +393,7 @@ let server: Server;
 let context: BrowserContext;
 let sw: Worker;
 let workbench: WorkbenchPage;
+let standingUids: string[];
 
 /** Echoes `ran` when the request carries a rule's mark, `plain` otherwise —
  *  as a body, a first socket frame, or a first stream event. */
@@ -390,6 +422,16 @@ function startServer(): Server {
       if (/^\/(page|count\/page)/.test(req.url ?? '')) res.setHeader('Content-Type', 'text/html');
       if (req.url?.startsWith('/page-first')) {
         res.end(FIRST_PAGE);
+        return;
+      }
+      if (req.url?.startsWith('/page-kept-picture')) {
+        res.end(KEPT_PICTURE_PAGE);
+        return;
+      }
+      if (req.url?.startsWith('/kept/')) {
+        res.setHeader('Content-Type', 'image/svg+xml');
+        res.setHeader('Cache-Control', 'max-age=3600');
+        res.end(PICTURE);
         return;
       }
       if (req.url?.startsWith('/first/')) {
@@ -466,6 +508,15 @@ async function deleteRules(uids: string[]): Promise<void> {
   }, uids);
 }
 
+/** How often the popup says each rule acted on the page at `address`. */
+async function counted(uids: string[], address: string): Promise<number[]> {
+  const { counters } = await sw.evaluate(async (tabUrl) => {
+    const seam = (globalThis as Record<string, unknown>).__OH_PARITY_GET_FIRES__;
+    return (seam as (u: string) => Promise<{ counters?: Record<string, number> }>)(tabUrl);
+  }, address);
+  return uids.map((uid) => counters?.[uid] ?? 0);
+}
+
 test.beforeAll(async () => {
   test.setTimeout(60_000);
   server = startServer();
@@ -481,7 +532,7 @@ test.beforeAll(async () => {
   await workbenchPage.evaluate(() =>
     chrome.storage.local.set({ __oh_parity_hook__: true, 'oh.settings.user': { 'inspection.cdpEnabled': true } }),
   );
-  await importRules(RULES);
+  standingUids = await importRules(RULES);
 
   // The first compile reaches the browser's engine and the pages opened after
   // it, not a page already open: see the header rule act before any test's page.
@@ -645,13 +696,6 @@ for (const debugMode of [false, true]) {
     await page.bringToFront();
     await waitUntilActive(page, 'request-body', `page.${DOMAIN}/request-body/control`);
     const uids = await importRules(COUNT_RULES);
-    const counted = async (address: string): Promise<number[]> => {
-      const { counters } = await sw.evaluate(async (tabUrl) => {
-        const seam = (globalThis as Record<string, unknown>).__OH_PARITY_GET_FIRES__;
-        return (seam as (u: string) => Promise<{ counters?: Record<string, number> }>)(tabUrl);
-      }, address);
-      return uids.map((uid) => counters?.[uid] ?? 0);
-    };
     const ask = (path: string, body: string): Promise<string> =>
       page.evaluate(async ({ p, b }) => (await fetch(`/count/${p}`, { method: 'POST', body: b })).text(), {
         p: path,
@@ -664,7 +708,7 @@ for (const debugMode of [false, true]) {
     await Promise.all(['1', '2', '3'].map((body) => ask('reply', body)));
     expect(await ask('graphql', '{"operationName":"Other"}')).toBe('plain');
     expect(await ask('graphql', '{"operationName":"Quote"}')).toBe('ran');
-    await expect.poll(() => counted(url)).toEqual([4, 1, 0]);
+    await expect.poll(() => counted(uids, url)).toEqual([4, 1, 0]);
 
     // A page's own document is the network layer's alone.
     const own = `http://page.${DOMAIN}/count/page?debug=${debugMode}`;
@@ -672,7 +716,7 @@ for (const debugMode of [false, true]) {
     const isChanged = (await page.evaluate(() => document.body.textContent)) === 'ran';
     expect(isChanged).toBe(debugMode);
     await page.waitForTimeout(800);
-    expect(await counted(own)).toEqual([0, 0, debugMode ? 1 : 0]);
+    expect(await counted(uids, own)).toEqual([0, 0, debugMode ? 1 : 0]);
     await deleteRules(uids);
     await page.close();
   });
@@ -746,3 +790,151 @@ for (const debugMode of [false, true]) {
     await page.close();
   });
 }
+
+test.describe('a person without a rule', () => {
+  /** The captures the pages' rules sent the worker: each rule's uid, in order. */
+  const CAPTURES = ['tabResponseOverride', 'tabRequestOverride', 'tabMessageCapture'];
+
+  test.beforeAll(async () => {
+    await deleteRules(standingUids);
+    await expect
+      .poll(() => sw.evaluate(async () => (await chrome.scripting.getRegisteredContentScripts()).length), {
+        timeout: 15_000,
+      })
+      .toBe(0);
+    await sw.evaluate((types) => {
+      const captured: string[] = [];
+      chrome.runtime.onMessage.addListener((message: { type?: string; ruleUid?: string }) => {
+        if (types.includes(message?.type ?? '')) captured.push(message.ruleUid ?? '');
+      });
+      Object.assign(globalThis, { captured });
+    }, CAPTURES);
+  });
+
+  const capturesOf = (uid: string): Promise<number> =>
+    sw.evaluate(
+      (wanted) => (globalThis as unknown as { captured: string[] }).captured.filter((each) => each === wanted).length,
+      uid,
+    );
+
+  /** What of the extension's is in the page: the rules' script, and any script in a world of the extension's own. */
+  async function ourScriptsIn(page: Page): Promise<{ inPage: boolean; inOwnWorld: boolean }> {
+    const inspector = await context.newCDPSession(page);
+    const origins: string[] = [];
+    inspector.on('Runtime.executionContextCreated', ({ context: world }) => origins.push(world.origin));
+    await inspector.send('Runtime.enable');
+    await inspector.detach();
+    return {
+      inPage: await page.evaluate(() => 'setRules' in Object(Reflect.get(window, '__ohRules') ?? {})),
+      inOwnWorld: origins.some((origin) => origin.startsWith('chrome-extension://')),
+    };
+  }
+
+  for (const debugMode of [false, true]) {
+    test(`a rule made after the page has loaded changes its requests and is counted, Debug mode ${debugMode ? 'on' : 'off'}`, async () => {
+      const { page, url } = await openPage(debugMode, 'later');
+      await page.bringToFront();
+      expect(await ourScriptsIn(page)).toEqual({ inPage: false, inOwnWorld: false });
+
+      const ask = (path: string, how: 'fetch' | 'XHR' = 'fetch'): Promise<string> =>
+        page.evaluate(
+          async ({ p, h }) => {
+            if (h === 'fetch') return (await fetch(p, { method: 'POST', body: 'plain' })).text();
+            const x = new XMLHttpRequest();
+            x.open('POST', p);
+            x.send('plain');
+            await new Promise((resolve) => x.addEventListener('loadend', resolve));
+            return x.responseText;
+          },
+          { p: `/later/${path}`, h: how },
+        );
+      expect(await ask('request-body')).toBe('plain');
+
+      // The page sends all the while, so also as the rule comes in.
+      await page.evaluate(() => {
+        const replies: Promise<string>[] = [];
+        const timer = setInterval(() => {
+          replies.push(fetch('/later/request-body', { method: 'POST', body: 'plain' }).then((reply) => reply.text()));
+        }, 10);
+        Object.assign(window, {
+          stopSending: async () => {
+            clearInterval(timer);
+            return (await Promise.all(replies)).filter((reply) => reply === 'ran').length;
+          },
+        });
+      });
+      const uids = await importRules(LATER_RULES);
+      const [bodyUid, socketUid, streamUid] = uids as [string, string, string];
+      await expect.poll(() => ask('request-body'), { timeout: 10_000 }).toBe('ran');
+      await page.waitForTimeout(300);
+      const changed = await page.evaluate(() =>
+        (window as unknown as { stopSending: () => Promise<number> }).stopSending(),
+      );
+      expect(changed).toBeGreaterThan(5);
+      // The one of the poll with them: each one the rule changed was told of.
+      await expect.poll(() => capturesOf(bodyUid)).toBe(changed + 1);
+
+      // What was sent before is settled; from here each request counts once.
+      await page.waitForTimeout(800);
+      const [before] = await counted([bodyUid], url);
+      expect([await ask('request-body'), await ask('request-body', 'XHR')]).toEqual(['ran', 'ran']);
+      expect(await didRun(page, 'ws', `page.${DOMAIN}/later/ws`)).toBe(true);
+      expect(await didRun(page, 'sse', `page.${DOMAIN}/later/sse`)).toBe(true);
+      await page.waitForTimeout(800);
+      expect(await counted(uids, url)).toEqual([before! + 2, 1, 1]);
+      expect([await capturesOf(bodyUid), await capturesOf(socketUid), await capturesOf(streamUid)]).toEqual([
+        changed + 3,
+        1,
+        1,
+      ]);
+
+      const [stillUid] = (await importRules([LATER_STILL_RULE])) as [string];
+      expect(await ask('request-body')).toBe('ran');
+      await expect.poll(() => ask('reply'), { timeout: 10_000 }).toBe('ran');
+      expect(await ask('reply', 'XHR')).toBe('ran');
+      await expect.poll(() => capturesOf(stillUid)).toBe(2);
+
+      await deleteRules([...uids, stillUid]);
+      await expect.poll(() => ask('request-body'), { timeout: 10_000 }).toBe('plain');
+      expect(await ask('reply')).toBe('plain');
+      expect(await ask('request-body', 'XHR')).toBe('plain');
+      await page.close();
+    });
+  }
+
+  test('a rule on what the browser kept is counted on the page, though no request was made', async () => {
+    const uids = await importRules([
+      {
+        name: 'kept picture',
+        type: 'header',
+        enabled: true,
+        conditions: [{ type: 'url-filter', values: ['/kept/picture'] }],
+        action: ACTIONS.header,
+      },
+    ]);
+    const { page, url } = await openPage(false, 'kept', '/page-kept-picture');
+    await page.bringToFront();
+    const tabId = await workbench.tabIdForUrl(url);
+    const verdict = async (): Promise<string | undefined> => {
+      const { activeRules } = await workbench.rpc<{ activeRules: { id: string; verdict: string }[] }>(
+        'getActiveRulesForTab',
+        { tabId, tabUrl: page.url() },
+      );
+      return activeRules.find(({ id }) => id === uids[0])?.verdict;
+    };
+    const badge = (): Promise<string> => sw.evaluate(() => chrome.action.getBadgeText({}));
+    // Asked for over the network once, with the rule standing; then not again.
+    await expect(async () => {
+      await page.goto(`${url}&at=${Date.now()}`);
+      await expect.poll(verdict, { timeout: 2_000 }).toBe('silent');
+    }).toPass({ timeout: 15_000 });
+    await expect.poll(badge, { timeout: 10_000 }).toBe('1');
+    // The page goes on as another one by its own script: that one has not asked for it.
+    await page.evaluate(() => history.pushState(null, '', '/page-after'));
+    await expect.poll(badge).toBe('');
+    await page.waitForTimeout(1_500);
+    expect([await badge(), await verdict()]).toEqual(['', undefined]);
+    await deleteRules(uids);
+    await page.close();
+  });
+});

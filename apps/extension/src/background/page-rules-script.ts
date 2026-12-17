@@ -1,9 +1,10 @@
-/** Where the build puts the page's script (`vite.config.ts`, `PAGE_SCRIPTS`). */
+/** Where the build puts the page's script and its relay (`vite.config.ts`, `PAGE_SCRIPTS`). */
 
 import type { PageScriptFiles } from '@openheaders/rule-engine/inject';
 import { runtime } from '@utils/browser-runtime';
 
 export const PAGE_RULES_FILES: PageScriptFiles = {
+  relay: 'js/content/fire-bridge/index.js',
   list: 'js/content/page-rules/index.js',
   requests: 'js/content/page-rules-requests/index.js',
   sockets: 'js/content/page-rules-sockets/index.js',

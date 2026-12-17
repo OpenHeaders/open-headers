@@ -12,17 +12,17 @@ import type { TrackedResourceType } from './telemetry';
  * sources may co-attribute the same URL on a single tab — the set is
  * union-merged on each new observation.
  *
- *   `webRequest`   — the network observer. The most authoritative
- *                    signal: the network actually went out and the rule
- *                    engine had a chance to modify it.
- *   `perfObserver` — Resource Timing entries observed by the in-page
- *                    perf-observer content script. Catches cached + SW-
- *                    shortcutted responses that the network observer
- *                    misses.
- *   `dnrFeedback`  — rule-match debug feedback (optional surface, only
- *                    wired in packaged builds for now).
+ *   `webRequest`     — the network observer. The most authoritative
+ *                      signal: the network actually went out and the rule
+ *                      engine had a chance to modify it.
+ *   `resourceTiming` — the page's own list of what it has loaded, read
+ *                      when someone looks at the tab. Has the cached and
+ *                      SW-shortcutted responses that the network observer
+ *                      misses.
+ *   `dnrFeedback`    — rule-match debug feedback (optional surface, only
+ *                      wired in packaged builds for now).
  */
-export type ObservationSource = 'webRequest' | 'perfObserver' | 'dnrFeedback';
+export type ObservationSource = 'webRequest' | 'resourceTiming' | 'dnrFeedback';
 
 /**
  * Tracked resource stored per-tab — URL + metadata. Provenance is

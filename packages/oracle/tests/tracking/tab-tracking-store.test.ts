@@ -8,10 +8,9 @@
  */
 
 import type { TrackedResource } from '@openheaders/core/types';
-import { beforeEach, describe, expect, it } from 'vitest';
-
 import {
   clearAllTracking,
+  dropListedResources,
   dropTab,
   dropTrackedUrl,
   getTrackedResourceMap,
@@ -25,6 +24,7 @@ import {
   snapshotTrackedTabs,
   transferTabTracking,
 } from '@openheaders/oracle/tracking/tab-tracking-store';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 function makeResource(overrides: Partial<TrackedResource> = {}): TrackedResource {
   const now = Date.now();
@@ -53,11 +53,11 @@ describe('setTrackedResource', () => {
 
   it('merges sources on re-insert and returns false', () => {
     setTrackedResource(1, 'https://openheaders.io/a', 'xmlhttprequest', 'webRequest', false);
-    const inserted = setTrackedResource(1, 'https://openheaders.io/a', 'xmlhttprequest', 'perfObserver', true);
+    const inserted = setTrackedResource(1, 'https://openheaders.io/a', 'xmlhttprequest', 'resourceTiming', true);
     expect(inserted).toBe(false);
     const res = getTrackedResourceMap(1)!.get('https://openheaders.io/a')!;
     expect(res.sources.has('webRequest')).toBe(true);
-    expect(res.sources.has('perfObserver')).toBe(true);
+    expect(res.sources.has('resourceTiming')).toBe(true);
     // servedFromCache was false from the first insert — second observation
     // (cache hit) must not flip it to true.
     expect(res.servedFromCache).toBe(false);
@@ -96,6 +96,22 @@ describe('dropTrackedUrl', () => {
     expect(dropTrackedUrl(1, 'https://openheaders.io/a')).toBe(false);
     setTrackedResource(1, 'https://openheaders.io/a', 'xmlhttprequest', 'webRequest', false);
     expect(dropTrackedUrl(1, 'https://openheaders.io/other')).toBe(false);
+  });
+});
+
+describe('dropListedResources', () => {
+  it('drops what only the page listed, and keeps what was requested', () => {
+    setTrackedResource(1, 'https://openheaders.io/', 'main_frame', 'webRequest', false);
+    setTrackedResource(1, 'https://openheaders.io/a', 'script', 'webRequest', false);
+    setTrackedResource(1, 'https://openheaders.io/a', 'script', 'resourceTiming', true);
+    setTrackedResource(1, 'https://openheaders.io/b', 'image', 'resourceTiming', true);
+    setTrackedResource(2, 'https://openheaders.io/b', 'image', 'resourceTiming', true);
+    dropListedResources(1);
+    expect([...getTrackedResourceMap(1)!.keys()]).toEqual(['https://openheaders.io/', 'https://openheaders.io/a']);
+    expect(hasTrackedTab(2)).toBe(true);
+    dropListedResources(2);
+    expect(hasTrackedTab(2)).toBe(false);
+    expect(() => dropListedResources(3)).not.toThrow();
   });
 });
 

@@ -62,6 +62,7 @@ export function startPageRules(): void {
     },
     learn: tools.scripts.learn,
     has: (name) => parts.has(name),
+    isHeard: relay.isThere,
     join(name, make) {
       if (parts.has(name)) return;
       const part = make(tools);

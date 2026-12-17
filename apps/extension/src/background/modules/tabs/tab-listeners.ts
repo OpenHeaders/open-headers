@@ -18,7 +18,7 @@ import { logger } from '@utils/logger';
 import { isMainFrame } from '../../correlator-host/main-frame-registry';
 import { listenForPorts } from '../../early-ports';
 import { mainFrameRequestIdsMatchingCommit } from '../../tab-telemetry-source/main-frame-chain';
-import { checkIfUrlMatchesAnyRule } from '../request-tracker';
+import { checkIfUrlMatchesAnyRule, readPageResources, startPageAnew } from '../request-tracker';
 import {
   onPageCommit as tabTelemetryOnPageCommit,
   startTracking as tabTelemetryStartTracking,
@@ -99,15 +99,19 @@ export interface SetupTabListenersOptions {
  */
 export function setupTabListeners(options: SetupTabListenersOptions): void {
   const { updateBadge: updateBadgeCallback, lifecycleStore } = options;
+  /** The badge for a tab in front: by what is known, and again by what its page alone knows. */
+  const showBadgeFor = (tabId: number): void => {
+    updateBadgeCallback();
+    void readPageResources(tabId, updateBadgeCallback);
+  };
+
   // Listen for tab updates and activations
   tabs.onActivated?.addListener((activeInfo: { tabId: number; windowId: number }) => {
     // Hand telemetry tracking to the newly-active tab in this window.
     setActiveTabForWindow(activeInfo.tabId, activeInfo.windowId);
 
     // Update badge when user switches tabs
-    setTimeout(() => {
-      updateBadgeCallback();
-    }, 100);
+    setTimeout(() => showBadgeFor(activeInfo.tabId), 100);
   });
 
   tabs.onUpdated?.addListener((tabId: number, changeInfo: chrome.tabs.OnUpdatedInfo, tab: chrome.tabs.Tab) => {
@@ -146,11 +150,11 @@ export function setupTabListeners(options: SetupTabListenersOptions): void {
                 'TabListeners',
                 `Significant SPA navigation detected, clearing tracked requests for tab ${tabId}`,
               );
-              dropTab(tabId);
+              startPageAnew(tabId);
             }
           } catch (_e) {
             // If URL parsing fails, clear to be safe
-            dropTab(tabId);
+            startPageAnew(tabId);
           }
         }
       }
@@ -178,20 +182,22 @@ export function setupTabListeners(options: SetupTabListenersOptions): void {
 
             if (differentOrigin) {
               logger.info('TabListeners', `Tab ${tabId} navigated to different origin, clearing tracked requests`);
-              dropTab(tabId);
+              startPageAnew(tabId);
             }
           } catch (_e) {
             // Invalid URL, clear tracking to be safe
-            dropTab(tabId);
+            startPageAnew(tabId);
           }
         }
       }
     }
 
-    // Update badge when tab URL changes or completes loading
+    // Update badge when tab URL changes or completes loading. A page that only
+    // starts to load has nothing to list yet.
     if ((changeInfo.url || changeInfo.status === 'complete') && tab.active) {
       setTimeout(() => {
-        updateBadgeCallback();
+        if (changeInfo.status === 'loading') updateBadgeCallback();
+        else showBadgeFor(tabId);
       }, 100);
     }
   });
@@ -242,9 +248,10 @@ export function setupTabListeners(options: SetupTabListenersOptions): void {
 
     // When window focus changes, update badge for the active tab in that window
     tabs.query({ active: true, windowId: windowId }, (tabsList: chrome.tabs.Tab[]) => {
-      if (tabsList[0]) {
-        logger.info('TabListeners', `Window focus changed, updating badge for tab ${tabsList[0].id}`);
-        updateBadgeCallback();
+      const tabId = tabsList[0]?.id;
+      if (typeof tabId === 'number') {
+        logger.info('TabListeners', `Window focus changed, updating badge for tab ${tabId}`);
+        showBadgeFor(tabId);
       }
     });
   });

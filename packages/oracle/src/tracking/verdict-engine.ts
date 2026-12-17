@@ -1,7 +1,7 @@
 /**
  * Verdict engine — pure function that renders a categorical verdict on
  * whether a rule is active on a tab, aggregating every observation
- * source (webRequest, PerformanceObserver, tab-telemetry counters).
+ * source (webRequest, Resource Timing, tab-telemetry counters).
  *
  * Extracted from request-tracker so it can be:
  *   - Unit-tested in isolation (no tab-telemetry / rule-store mocks needed).
@@ -95,7 +95,7 @@ export interface VerdictInput {
  *   1. `firing`   — telemetry already counts a fire for this rule.
  *   2. `silent`   — pattern matches an observed URL AND that URL was
  *                   either cache-served or observed only via
- *                   PerformanceObserver (webRequest missed it).
+ *                   the page's own list (webRequest told of none).
  *   3. `page`     — pattern matches the tab URL directly.
  *   4. `related`  — pattern's registrable domain equals the tab's.
  *   5. `null`     — no signal; caller decides whether to emit an `idle`
@@ -126,7 +126,7 @@ export function computeVerdict(input: VerdictInput): VerdictResult | null {
     const pattern = matchRuleUrl(normalized, rule);
     if (pattern === null) continue;
     anyUrlMatch = true;
-    const perfOnly = resource.sources.size === 1 && resource.sources.has('perfObserver');
+    const perfOnly = resource.sources.size === 1 && resource.sources.has('resourceTiming');
     const servedFromCache = resource.servedFromCache ?? false;
     if (servedFromCache || perfOnly) {
       silentRecords.push({
@@ -151,7 +151,7 @@ export function computeVerdict(input: VerdictInput): VerdictResult | null {
     const cached = silentRecords.find((r) => r.servedFromCache);
     const reason = cached
       ? "Matched cached subresource — DNR can't modify cache-served responses"
-      : 'Matched a subresource observed only via Resource Timing (webRequest missed it — likely SW-intercepted or bfcache)';
+      : 'Matched a subresource known only from Resource Timing (no request was seen — SW-intercepted, bfcache, or loaded before the rule)';
     return { verdict: 'silent', reason, silentRecords };
   }
 

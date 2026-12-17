@@ -10,7 +10,6 @@ import type {
   Collection,
   CollectionTree,
   NetworkThrottleConditions,
-  PerfResourceEntry,
   Rule,
   RuleDraft,
   TabSystemOverrides,
@@ -177,10 +176,6 @@ export interface RuleRpc {
       original?: string;
       delivered?: string;
     };
-    res: { success: boolean };
-  };
-  perfResourceEntries: {
-    req: { entries: PerfResourceEntry[] };
     res: { success: boolean };
   };
 }

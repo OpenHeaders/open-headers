@@ -7,10 +7,10 @@
  *     act inside a page, on what the page itself sends and receives
  *     (`@openheaders/rule-engine/page-rules`)
  *
- * The second kind is ONE script per page and one list of rules as data. While
- * such a rule stands the browser itself puts the script into a page before the
- * page's own code, and it starts from a copy of the rules on disk
- * (`page-rules-keeper`). A page that opens is given here what the copy does not
+ * The second kind is ONE script per page and one list of rules as data, with a
+ * relay beside it that hears what the rules did. While such a rule stands the
+ * browser itself puts both into a page before the page's own code, and the
+ * script starts from a copy of the rules on disk (`page-rules-keeper`). A page that opens is given here what the copy does not
  * have — or script and list, where the browser could not — and a rule edit
  * gives the open pages another list. A page no rule may act in is given nothing.
  *
@@ -178,7 +178,7 @@ export function updateScriptableRules(
       pageRules.filter((entry) => !entry.waitsForWorker).map(({ waitsForWorker: _, ...entry }) => entry),
       compileBlockGates(blockRules.filter((rule) => !secretUids.has(rule.uid))),
     );
-    const kept = keepPageRules(onDisk);
+    const kept = keepPageRules(onDisk, pageRules);
     if (!isFirst) void pushPageRules();
     else void refreshPagesFromBefore(kept);
   }

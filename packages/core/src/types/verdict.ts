@@ -62,10 +62,10 @@ export interface SilentMatchRecord {
   /** True when the resource was observed to be served from cache. */
   servedFromCache: boolean;
   /**
-   * True when the only observation source for this URL was the
-   * perf-observer content script (webRequest never fired). Typically
-   * means the subresource was served by a service worker or restored
-   * from bfcache.
+   * True when the only observation source for this URL is the page's own
+   * list of resources: the network observer told of no request while the
+   * rule stood. The subresource was served by a service worker, restored
+   * from bfcache, or loaded before the rule was made.
    */
   perfOnly: boolean;
 }

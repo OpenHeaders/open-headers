@@ -1,10 +1,10 @@
 /**
  * What the page's script and the relay agree on. The relay is the extension's
- * own script in every page, in a world of its own: the page's script has no
- * other way to the background. They meet once, by an event, and from then on
+ * own script beside it, in a world of its own: the page's script has no other
+ * way to the background. They meet once, by an event, and from then on
  * both have the port that came with it, which no one else in the page has.
  *
- * The relay runs in every page the person opens: this module imports types alone.
+ * The relay runs in every page a rule may act in: this module imports types alone.
  */
 
 import type { BridgeRpcRequest } from '@openheaders/core/bridge';

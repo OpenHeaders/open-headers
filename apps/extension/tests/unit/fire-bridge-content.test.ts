@@ -1,5 +1,5 @@
 /**
- * The always-on relay: it takes one port, the page's script's, and hands on by
+ * The relay beside the page's script: it takes one port, the page's script's, and hands on by
  * the background's own names what is told on it. Nothing else a page says
  * reaches the background, and a background that is gone is no error of the
  * page's.
@@ -66,6 +66,11 @@ describe('the relay', () => {
     expect(later.isTaken).toBe(false);
     tell(later.port, { type: 'tabFire', ...at, t: 1 });
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it('stands once in a page: put there again, it takes no port of the page’s', () => {
+    relayPageRules();
+    expect(offer().isTaken).toBe(false);
   });
 
   it('is quiet when the background does not answer, or the extension is gone', async () => {

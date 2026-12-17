@@ -8,6 +8,7 @@ import type { Rule } from '@openheaders/core/types';
 import {
   buildRuleDelivery,
   compilePageRuleList,
+  type DeliveryResult,
   PAGE_RULES_SLOT,
   type PageRuleList,
   type PageRuleListOptions,
@@ -22,8 +23,9 @@ import { vi } from 'vitest';
 import { PAGE_RULES_FILES } from '@/background/page-rules-script';
 import { putSharedPorts } from './shared-port';
 
-/** The packed files, as what each runs in the page. */
+/** The packed files, as what each runs in the page. The relay is this page's own listener, or the test's. */
 const FILES: Record<string, () => void> = {
+  [PAGE_RULES_FILES.relay]: () => undefined,
   [PAGE_RULES_FILES.list]: startPageRules,
   [PAGE_RULES_FILES.requests]: joinRequestRules,
   [PAGE_RULES_FILES.sockets]: joinSocketRules,
@@ -164,20 +166,21 @@ export function openPage(
       XMLHttpRequest.prototype.setRequestHeader = pristine.setHeader;
       XMLHttpRequest.prototype.abort = pristine.abort;
       Reflect.deleteProperty(window, PAGE_RULES_SLOT);
+      Reflect.deleteProperty(window, 'ohHasRelay');
     },
   };
 }
 
-/** Hand this page a list, as the background's delivery does; whether its script took it. */
-export function deliverList(list: PageRuleList): unknown {
+/** Hand this page a list, as the background's delivery does; what it had for it. */
+export function deliverList(list: PageRuleList): DeliveryResult {
   const { func, args } = buildRuleDelivery(list);
-  return (func as unknown as (cfg: unknown) => unknown)(args[0]);
+  return (func as unknown as (cfg: unknown) => DeliveryResult)(args[0]);
 }
 
 /** The page's script, and these rules as all it acts on — the first time and at every edit. */
 export function setPageRules(rules: readonly Rule[], options: PageRuleListOptions = {}): void {
   const list = compilePageRuleList(rules, { pageUrl: document.baseURI, ...options });
-  if (!deliverList(list)) putScript(list);
+  if (!deliverList(list).isTaken) putScript(list);
 }
 
 /** The script with the parts a list asks for, as the background puts it there. */

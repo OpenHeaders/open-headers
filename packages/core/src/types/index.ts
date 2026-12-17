@@ -254,8 +254,6 @@ export type {
 export type { LogEntry, LogEntryContext, LogLevel, LogSubsystem } from './observability';
 // ── People (who a workspace's work is by) ──────────────────────────
 export { EMPTY_PEOPLE, type People, type Person } from './people';
-// ── Resource-timing wire projection ────────────────────────────────
-export type { PerfResourceEntry } from './perf';
 export type {
   ProxyCaptureSettings,
   ProxyCaptureStatus,

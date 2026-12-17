@@ -18,12 +18,7 @@ export {
   type MatchingRuleHeaderOp,
   matchRulesToRequest,
 } from './matching';
-export { ingestPerfEntries } from './perf-ingestion';
+export { forgetPage, readPageResources, startPageAnew } from './page-resources';
 export { revalidateTrackedRequests } from './revalidation';
 export { rehydrateTabTracking, scheduleTabTrackingPersist } from './session-persistence';
-export {
-  type AddTrackedUrlOptions,
-  addTrackedUrl,
-  clearAllTracking,
-  restoreTrackingState,
-} from './tracking';
+export { addTrackedUrl, clearAllTracking, restoreTrackingState } from './tracking';

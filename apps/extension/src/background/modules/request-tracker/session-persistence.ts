@@ -18,10 +18,8 @@ import type { ObservationSource, TrackedResource, TrackedResourceType } from '@/
 // with a debounced writer so noisy pages don't spam the store. On SW
 // wake we rehydrate BEFORE any popup query could observe an empty map,
 // then reconcile against the current tab set so closed-tab entries
-// don't leak. The fire-bridge and perf-observer content scripts are
-// already persisted across the SW's lifetime, so new observations
-// after wake arrive naturally; session persistence only backfills what
-// we learned before the worker slept.
+// don't leak. New observations after wake arrive naturally; session
+// persistence only backfills what we learned before the worker slept.
 //
 // Bounds: we keep at most 500 URLs per tab in the persisted payload
 // (LRU by lastSeenTs). This caps storage at ~5MB even with 50 active
@@ -47,9 +45,10 @@ type PersistedPayload = Record<string /* tabId */, Record<string /* url */, Pers
 interface SessionStorageApi {
   get(key: string): Promise<Record<string, unknown>>;
   set(items: Record<string, unknown>): Promise<void>;
+  remove(key: string): Promise<void>;
 }
 
-function getSessionStorage(): SessionStorageApi | null {
+export function getSessionStorage(): SessionStorageApi | null {
   const c = globalThis as unknown as {
     chrome?: { storage?: { session?: SessionStorageApi } };
     browser?: { storage?: { session?: SessionStorageApi } };
