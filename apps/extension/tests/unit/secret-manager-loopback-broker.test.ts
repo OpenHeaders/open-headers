@@ -15,21 +15,31 @@ import type { SecretLocator } from '@openheaders/core/secret-providers';
 import type { InitiatorState } from '@openheaders/oracle/sync/client/sync-handshake-initiator';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { mockWsRequest, wires } = vi.hoisted(() => ({
+const { mockWsRequest, wires, paired, dialFailed } = vi.hoisted(() => ({
   mockWsRequest: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => undefined),
   wires: [] as Array<{ backendId: string; url: string }>,
+  /** The records a wire is wanted for, connected or not. */
+  paired: [] as Array<{ backendId: string; url: string }>,
+  dialFailed: new Set<(wire: unknown) => void>(),
 }));
 
 vi.mock('@/background/ws-request', () => ({ wsRequest: mockWsRequest }));
 vi.mock('@openheaders/oracle/sync/client/backend-connection-manager', () => ({
   listConnectedWires: () => wires.map((w) => ({ backendId: w.backendId, record: () => ({ url: w.url }) })),
+  subscribeOnDialFailed: (cb: (wire: unknown) => void) => {
+    dialFailed.add(cb);
+    return () => dialFailed.delete(cb);
+  },
 }));
 vi.mock('@openheaders/core/backends', () => ({
   getBackend: (id: string) => {
-    const wire = wires.find((w) => w.backendId === id);
+    const wire = [...wires, ...paired].find((w) => w.backendId === id);
     return wire ? { id, url: wire.url } : null;
   },
-  getBackends: () => wires.map((w) => ({ id: w.backendId, url: w.url })),
+  getBackends: () => [
+    ...wires.map((w) => ({ id: w.backendId, url: w.url })),
+    ...paired.map((w) => ({ id: w.backendId, url: w.url, enabled: true, autoConnect: true })),
+  ],
 }));
 
 import { secretManagerHandlers } from '@/background/modules/message-handler/handlers/secret-managers';
@@ -39,6 +49,7 @@ import {
   createLoopbackSecretManagerBroker,
   DESKTOP_APP_AWAY_DETAIL,
   desktopAppBackendId,
+  FIRST_WORD_LIMIT_MS,
   installDesktopWireWatch,
   PROMPT_CEILING_MS,
   subscribeDesktopWireReady,
@@ -124,6 +135,7 @@ function connect(wire: { backendId: string; url: string }): void {
 beforeEach(() => {
   mockWsRequest.mockReset();
   wires.length = 0;
+  paired.length = 0;
   __resetDesktopWireReadinessForTests();
   __resetSecretValueRegistryForTests();
   lifecycleSubscribers.clear();
@@ -244,6 +256,55 @@ describe('the loopback broker', () => {
       { name: 'Gone', locator: LOCATOR },
     ]);
     expect([...knownSecretValues()]).toEqual(['tok_live']);
+  });
+});
+
+describe('a worker that has just started', () => {
+  const failDial = (url: string): void => {
+    for (const cb of dialFailed) cb({ record: () => ({ url }) });
+  };
+  const ask = () => createLoopbackSecretManagerBroker().resolveBatch([{ name: 'ApiToken', locator: LOCATOR }]);
+  const isAnswered = async (asked: Promise<unknown>): Promise<boolean> =>
+    Promise.race([asked.then(() => true), new Promise<boolean>((resolve) => setTimeout(resolve, 5, false))]);
+
+  it('waits for the desktop app’s wire before it says anything, and then asks by it', async () => {
+    paired.push(DESKTOP);
+    emit('created', 'b-desktop');
+    const asked = ask();
+    wires.push(DESKTOP);
+    setState('b-desktop', 'hello-sent');
+    expect(await isAnswered(asked)).toBe(false);
+    mockWsRequest.mockResolvedValueOnce({ results: { ApiToken: { ok: true, value: 'v' } } });
+    setState('b-desktop', 'welcomed');
+    expect((await asked).get('ApiToken')).toEqual({ ok: true, value: 'v' });
+  });
+
+  it.each<[string, () => void]>([
+    ['its dial fails', () => failDial(DESKTOP.url)],
+    ['it refuses this browser', () => setState('b-desktop', 'rejected')],
+  ])('says it is away once %s, and from then on at once', async (_what, happen) => {
+    paired.push(DESKTOP);
+    emit('created', 'b-desktop');
+    const asked = ask();
+    failDial(SERVER.url);
+    expect(await isAnswered(asked)).toBe(false);
+    happen();
+    expect((await asked).get('ApiToken')).toMatchObject({ reason: 'broker-unreachable' });
+    expect(await isAnswered(ask())).toBe(true);
+  });
+
+  it('does not wait for good, nor for an app it is not paired with', async () => {
+    paired.push(SERVER);
+    expect(await isAnswered(ask())).toBe(true);
+    paired.push(DESKTOP);
+    vi.useFakeTimers();
+    const answered = vi.fn();
+    void ask().then(answered);
+    await vi.advanceTimersByTimeAsync(FIRST_WORD_LIMIT_MS - 1);
+    expect(answered).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(answered).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
   });
 });
 

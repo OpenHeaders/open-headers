@@ -188,6 +188,18 @@ export function subscribeOnWebSocketClose(cb: (wire: BackendWireHandle) => void)
   return () => onCloseSubscribers.delete(cb);
 }
 
+/**
+ * Subscribers fired when a dial ended without an open wire — the probe found no
+ * one, or the socket never opened; the next one waits for its backoff. Until a
+ * wire's first open or this, nothing is known of its backend.
+ */
+const onDialFailedSubscribers = new Set<(wire: BackendWireHandle) => void>();
+
+export function subscribeOnDialFailed(cb: (wire: BackendWireHandle) => void): () => void {
+  onDialFailedSubscribers.add(cb);
+  return () => onDialFailedSubscribers.delete(cb);
+}
+
 function fireSubscribers<T>(subscribers: Set<(arg: T) => void>, arg: T, label: string): void {
   for (const cb of [...subscribers]) {
     try {
@@ -333,7 +345,10 @@ function createWire(rec: BackendConnection): ManagedWire {
       }
       managed.inboundTail = managed.inboundTail.then(() => routeInboundFrame(parsed, handle));
     },
-    onStateChange: () => reportWireStatus(managed),
+    onStateChange: (state) => {
+      reportWireStatus(managed);
+      if (state === 'backoff') fireSubscribers(onDialFailedSubscribers, handle, 'onDialFailed');
+    },
   });
   managed = {
     handle,

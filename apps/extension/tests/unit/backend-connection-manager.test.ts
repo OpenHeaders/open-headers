@@ -288,6 +288,21 @@ describe('backend connection manager — N-socket reconcile', () => {
     });
   });
 
+  it('tells of a dial that ended without an open wire, and of no other', async () => {
+    backends = [makeRecord('a', { url: 'ws://127.0.0.1:59210' }), makeRecord('b', { url: 'ws://192.168.1.50:59210' })];
+    const ws = await loadManager();
+    await withFakeSockets(async () => {
+      const failed: string[] = [];
+      ws.subscribeOnDialFailed((wire) => failed.push(wire.backendId));
+      await ws.connectWebSocket();
+      await flush();
+      expect(failed).toEqual([]);
+      socketFor('ws://127.0.0.1:59210')!.open();
+      socketFor('ws://192.168.1.50:59210')!.close();
+      expect(failed).toEqual(['b']);
+    });
+  });
+
   it('open/close subscribers receive the wire that transitioned', async () => {
     backends = [makeRecord('a', { url: 'ws://127.0.0.1:59210' }), makeRecord('b', { url: 'ws://192.168.1.50:59210' })];
     const ws = await loadManager();

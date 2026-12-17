@@ -17,6 +17,11 @@
  * every six seconds for `pre-handshake message`), so every verb here
  * rides a READY wire, and the readiness watch is what the compile's
  * strip / re-ask and the pages' refetch key on.
+ *
+ * A worker that has just started does not know yet whether the app is
+ * there: its wire dials only then. What is asked by then waits for the
+ * first word — read as "away" it would take the values out of rules that
+ * stand, at every start of the worker.
  */
 
 import { getBackend, getBackends } from '@openheaders/core/backends';
@@ -24,7 +29,11 @@ import type { BridgeRpcRequest, BridgeRpcResponse } from '@openheaders/core/brid
 import { providingBackendKind } from '@openheaders/core/identity';
 import type { SecretBrokerEntry, SecretManagerBroker, SecretResolution } from '@openheaders/core/secret-providers';
 import { setSecretManagerBroker } from '@openheaders/oracle/live/request-exec/secret-manager-broker';
-import { type BackendWireHandle, listConnectedWires } from '@openheaders/oracle/sync/client/backend-connection-manager';
+import {
+  type BackendWireHandle,
+  listConnectedWires,
+  subscribeOnDialFailed,
+} from '@openheaders/oracle/sync/client/backend-connection-manager';
 import type { SyncWiring } from '@openheaders/oracle/sync/client/backend-sync-plane';
 import type { SyncHandshakeHandles } from '@openheaders/oracle/sync/client/backend-wire-handshake';
 import type { InitiatorState } from '@openheaders/oracle/sync/client/sync-handshake-initiator';
@@ -56,6 +65,33 @@ function entersReady(state: InitiatorState): boolean {
  *  after WELCOME are catch-up outcomes on a wire the peer still answers. */
 function leavesReady(state: InitiatorState): boolean {
   return state === 'idle' || state === 'hello-sent' || state === 'rejected' || state === 'aborted';
+}
+
+// ── The first word of the desktop app ──────────────────────────────
+
+/** The longest an ask waits for it: a dial that neither opens nor fails. */
+export const FIRST_WORD_LIMIT_MS = 3_000;
+
+let hasFirstWord = false;
+const firstWordWaiters = new Set<() => void>();
+
+function noteFirstWord(): void {
+  hasFirstWord = true;
+  for (const go of firstWordWaiters) go();
+  firstWordWaiters.clear();
+}
+
+/** Resolves once this worker knows whether the app is there: its HELLO was
+ *  accepted or refused, the dial failed, or no browser here is paired with it. */
+function firstWord(): Promise<void> {
+  const isWanted = getBackends().some(
+    ({ id, enabled, autoConnect }) => enabled && autoConnect && isDesktopAppBackend(id),
+  );
+  if (hasFirstWord || !isWanted) return Promise.resolve();
+  return new Promise((resolve) => {
+    firstWordWaiters.add(resolve);
+    setTimeout(resolve, FIRST_WORD_LIMIT_MS);
+  });
 }
 
 function setReady(backendId: string, ready: boolean): void {
@@ -91,7 +127,12 @@ export function installDesktopWireWatch(
   const apply = (backendId: string, state: InitiatorState): void => {
     if (entersReady(state)) setReady(backendId, true);
     else if (leavesReady(state)) setReady(backendId, false);
+    // `idle` and `hello-sent` are a wire that has not been answered yet.
+    if (entersReady(state) || state === 'rejected' || state === 'aborted') noteFirstWord();
   };
+  const unsubscribeDialFailed = subscribeOnDialFailed((wire) => {
+    if (isDesktopAppWire(wire)) noteFirstWord();
+  });
   const watch = (backendId: string, handles: SyncHandshakeHandles): void => {
     if (!isDesktopAppBackend(backendId)) return;
     unsubscribers.get(backendId)?.();
@@ -116,6 +157,7 @@ export function installDesktopWireWatch(
   });
   return () => {
     unsubscribeLifecycle();
+    unsubscribeDialFailed();
     for (const unsubscribe of unsubscribers.values()) unsubscribe();
     unsubscribers.clear();
   };
@@ -125,6 +167,8 @@ export function installDesktopWireWatch(
 export function __resetDesktopWireReadinessForTests(): void {
   readyDesktopWires.clear();
   readySubscribers.clear();
+  hasFirstWord = false;
+  firstWordWaiters.clear();
 }
 
 /** The desktop app's READY wire on this device (connected and past HELLO); null while it is away. */
@@ -162,6 +206,7 @@ export async function askDesktopApp<T extends SecretManagerVerb>(
   type: T,
   payload: BridgeRpcRequest<T>,
 ): Promise<BridgeRpcResponse<T> | null> {
+  if (desktopAppBackendId() === null) await firstWord();
   const backendId = desktopAppBackendId();
   if (backendId === null) return null;
   const options = PROMPTING_VERBS.has(type) ? { backendId, timeoutMs: PROMPT_CEILING_MS } : { backendId };
