@@ -11,6 +11,7 @@ import type {
   CdpHeaderEntry,
   CdpRequestPaused,
 } from '@openheaders/oracle/correlator-cdp';
+import { readableByPage } from './cors';
 import type { CdpNetworkEvalPlan, CdpRequestBodyEvalPlan, CdpResponseEvalPlan } from './types';
 
 /** Response headers describing the original body's framing — dropped when we
@@ -26,13 +27,8 @@ function fulfillHeaders(contentType: string, extra: Readonly<Record<string, stri
   return [...headerMap].map(([name, value]) => ({ name, value }));
 }
 
-export function buildFulfill(requestId: string, action: ResponseAction): CdpFulfillResponse {
-  return {
-    requestId,
-    responseCode: action.statusCode || 200,
-    responseHeaders: fulfillHeaders(action.contentType || 'application/json', action.responseHeaders),
-    body: toBase64(action.responseBody),
-  };
+export function buildFulfill(event: CdpRequestPaused, action: ResponseAction): CdpFulfillResponse {
+  return buildEvalFulfill(event, buildResponseEvalPlan(action), action.responseBody);
 }
 
 /** The static reply envelope for a `mock`+dynamic rule — defaults applied here
@@ -69,11 +65,15 @@ export function buildRequestBodyEvalPlan(action: RequestBodyAction): CdpRequestB
 
 /** Fulfill a `mock`+dynamic match with the eval's returned body under the
  *  rule's static envelope (status/CT/headers from {@link buildResponseEvalPlan}). */
-export function buildEvalFulfill(requestId: string, plan: CdpResponseEvalPlan, body: string): CdpFulfillResponse {
+export function buildEvalFulfill(
+  { requestId, request }: CdpRequestPaused,
+  plan: CdpResponseEvalPlan,
+  body: string,
+): CdpFulfillResponse {
   return {
     requestId,
     responseCode: plan.statusCode,
-    responseHeaders: fulfillHeaders(plan.contentType, plan.responseHeaders),
+    responseHeaders: readableByPage(request, fulfillHeaders(plan.contentType, plan.responseHeaders)),
     body: toBase64(body),
   };
 }

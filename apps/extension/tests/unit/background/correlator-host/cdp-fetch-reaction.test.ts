@@ -298,6 +298,107 @@ describe('resolveFetchReaction', () => {
   });
 });
 
+describe('a made-up reply to a page of another origin', () => {
+  const api = [domain('api.openheaders.io')];
+  const asked = (method: string, headers: Record<string, string> = {}, frameId = 'F1'): CdpRequestPaused =>
+    paused({
+      frameId,
+      resourceType: 'XHR',
+      request: {
+        url: 'https://api.openheaders.io/users',
+        method,
+        headers: { Origin: 'https://app.openheaders.io', ...headers },
+      },
+    });
+  const answerTo = (event: CdpRequestPaused, rules: Rule[]): Record<string, string> => {
+    const reaction = resolveFetchReaction(event, rules);
+    if (reaction.kind !== 'fulfill' && reaction.kind !== 'leave') throw new Error(`it was ${reaction.kind}`);
+    return Object.fromEntries((reaction.response.responseHeaders ?? []).map(({ name, value }) => [name, value]));
+  };
+
+  it('says that the page may read it, all of its headers, with credentials or without', () => {
+    expect(answerTo(asked('POST'), [mock(api, { responseHeaders: { 'X-Made': 'ran' } })])).toEqual({
+      'Content-Type': 'text/plain',
+      'X-Made': 'ran',
+      'Access-Control-Allow-Origin': 'https://app.openheaders.io',
+      'Access-Control-Allow-Credentials': 'true',
+      'Access-Control-Expose-Headers': 'Content-Type, X-Made',
+    });
+  });
+
+  it('leaves what the rule says of it itself', () => {
+    const headers = answerTo(asked('GET'), [mock(api, { responseHeaders: { 'access-control-allow-origin': '*' } })]);
+    expect(headers['access-control-allow-origin']).toBe('*');
+    expect(headers['Access-Control-Allow-Origin']).toBeUndefined();
+  });
+
+  it('says nothing of it to the API’s own page', () => {
+    const own = asked('POST', { Origin: 'https://api.openheaders.io' });
+    expect(Object.keys(answerTo(own, [mock(api)]))).toEqual(['Content-Type']);
+  });
+
+  describe('the question the browser asks before it', () => {
+    const question = asked('OPTIONS', {
+      'Access-Control-Request-Method': 'PUT',
+      'Access-Control-Request-Headers': 'content-type,x-own',
+    });
+    const methods = (...values: string[]): Rule['conditions'][number] => ({
+      uid: 'm',
+      type: 'request-methods',
+      values,
+    });
+
+    it.each([
+      ['every method', mock(api)],
+      ['the one asked for', mock([...api, methods('PUT')])],
+      ['it by a script', mock(api, { bodyType: 'dynamic', responseBody: 'function buildResponse() {}' })],
+    ])('is given leave where a mock takes %s', (_, rule) => {
+      expect(resolveFetchReaction(question, [rule]).kind).toBe('leave');
+      expect(answerTo(question, [rule])).toEqual({
+        'Access-Control-Allow-Origin': 'https://app.openheaders.io',
+        'Access-Control-Allow-Credentials': 'true',
+        'Access-Control-Allow-Methods': 'PUT',
+        'Access-Control-Allow-Headers': 'content-type,x-own',
+      });
+    });
+
+    it.each([
+      ['a mock of another method', mock([...api, methods('POST')])],
+      ['a mock of another address', mock([domain('other.openheaders.io')])],
+      [
+        'a mock that asks for a GraphQL operation',
+        mock(api, {
+          resourceType: 'graphql',
+          graphqlFilter: { key: 'operationName', operator: 'Equals', value: 'Quote' },
+        }),
+      ],
+      ['a rule on the server’s own reply', mock(api, { responseSource: 'network' })],
+      [
+        'a request body',
+        {
+          ...ruleBase,
+          type: 'request-body',
+          conditions: api,
+          action: { bodyType: 'static', requestBody: 'ran', resourceType: 'rest' },
+        } as Rule,
+      ],
+    ])('is the server’s where the request will reach it: %s', (_, rule) => {
+      expect(resolveFetchReaction(question, [rule]).kind).toBe('pass-through');
+    });
+
+    it('is a rule’s own where the rule names OPTIONS', () => {
+      const rule = mock([...api, methods('OPTIONS')], { statusCode: 200 });
+      expect(resolveFetchReaction(question, [rule]).kind).toBe('fulfill');
+    });
+
+    it('is the server’s where a script would have no page to run in', () => {
+      const { frameId: _, ...fromWorker } = question;
+      const scripted = mock(api, { bodyType: 'dynamic', responseBody: 'function buildResponse() {}' });
+      expect(resolveFetchReaction(fromWorker, [scripted]).kind).toBe('pass-through');
+    });
+  });
+});
+
 describe('resolveResponseReaction', () => {
   const networkMock = (conditions: Rule['conditions'], action?: Record<string, unknown>): Rule =>
     mock(conditions, { responseSource: 'network', ...action });
@@ -558,7 +659,7 @@ describe('mock+dynamic eval helpers (D2b-2a)', () => {
 
   it('buildEvalFulfill lays the plan envelope (status/CT/headers) over the eval body', () => {
     const fulfill = buildEvalFulfill(
-      'req-1',
+      paused({ requestId: 'req-1' }),
       { userCode: '', statusCode: 201, contentType: 'application/json', responseHeaders: { 'X-Mock': 'yes' } },
       '{"ok":1}',
     );

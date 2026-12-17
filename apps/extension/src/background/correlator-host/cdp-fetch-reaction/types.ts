@@ -98,6 +98,9 @@ export type CdpFetchReaction =
       readonly pattern: string;
       readonly plan: CdpRequestBodyEvalPlan;
     }
+  // The browser asks leave for a request that will be answered here: it is given,
+  // and no rule has acted on anything yet.
+  | { readonly kind: 'leave'; readonly response: CdpFulfillResponse }
   | { readonly kind: 'pass-through' };
 
 /** The answer the interceptor gives a paused request at the RESPONSE stage. */

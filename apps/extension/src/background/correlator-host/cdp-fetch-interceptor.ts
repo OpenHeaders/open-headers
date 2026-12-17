@@ -257,14 +257,14 @@ function handleRequestStage(
   }
 
   const command =
-    reaction.kind === 'fulfill'
+    reaction.kind === 'fulfill' || reaction.kind === 'leave'
       ? requestControlPort.fulfill(target, reaction.response)
       : reaction.kind === 'continue'
         ? requestControlPort.continueRequest(target, reaction.request)
         : requestControlPort.continueRequest(target, { requestId: event.requestId });
 
   const settled = command.then(() => {
-    if (reaction.kind !== 'pass-through') {
+    if (reaction.kind !== 'pass-through' && reaction.kind !== 'leave') {
       reportFire(event.tabId, buildFireRecord(event, reaction.ruleUid, reaction.pattern));
     }
     // A static `request-body` rewrite (continue with new postData) — relay the
@@ -316,12 +316,10 @@ function handleEvalFulfill(
     .callInIsolatedWorld(target, event.frameId, fn, mockResponseEvalArg(event))
     .then((outcome) => {
       if (outcome.ok) {
-        return requestControlPort
-          .fulfill(target, buildEvalFulfill(event.requestId, reaction.plan, outcome.value))
-          .then(() => {
-            reportFire(event.tabId, buildFireRecord(event, reaction.ruleUid, reaction.pattern));
-            emitPauseIfMaterial(event, receivedAtMs, 0, reportPause);
-          });
+        return requestControlPort.fulfill(target, buildEvalFulfill(event, reaction.plan, outcome.value)).then(() => {
+          reportFire(event.tabId, buildFireRecord(event, reaction.ruleUid, reaction.pattern));
+          emitPauseIfMaterial(event, receivedAtMs, 0, reportPause);
+        });
       }
       // Eval error / timeout / unreachable world → clean release, no fire.
       return requestControlPort

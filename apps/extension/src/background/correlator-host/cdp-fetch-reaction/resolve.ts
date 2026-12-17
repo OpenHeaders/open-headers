@@ -7,6 +7,7 @@
 import type { Rule } from '@openheaders/core/types';
 import { isFetchRealizableNow } from '@openheaders/core/utils';
 import type { CdpAuthRequired, CdpRequestPaused } from '@openheaders/oracle/correlator-cdp';
+import { buildLeave, methodAskedLeaveFor } from './cors';
 import {
   buildFulfill,
   buildNetworkEvalPlan,
@@ -27,6 +28,28 @@ import type { CdpAuthReaction, CdpFetchReaction, CdpResponseReaction } from './t
 
 /** The first realizable debug-tier rule's request-stage answer, or pass-through. */
 export function resolveFetchReaction(event: CdpRequestPaused, rules: readonly Rule[]): CdpFetchReaction {
+  const method = methodAskedLeaveFor(event.request);
+  return method === undefined ? resolveOwn(event, rules) : resolveLeave(event, method, rules);
+}
+
+/** The question before a request is for the server, but where a rule names its
+ *  method, or the request itself will not reach the server: then leave is given. */
+function resolveLeave(event: CdpRequestPaused, method: string, rules: readonly Rule[]): CdpFetchReaction {
+  const named = resolveOwn(event, rules.filter(namesOptions));
+  if (named.kind !== 'pass-through') return named;
+  const { kind } = resolveOwn({ ...event, request: { ...event.request, method } }, rules);
+  const isAnsweredHere = kind === 'fulfill' || (kind === 'eval-fulfill' && event.frameId !== undefined);
+  return isAnsweredHere ? { kind: 'leave', response: buildLeave(event) } : { kind: 'pass-through' };
+}
+
+function namesOptions({ conditions }: Rule): boolean {
+  return conditions.some(
+    ({ type, values }) =>
+      type === 'request-methods' && values.some((value) => value.trim().toUpperCase() === 'OPTIONS'),
+  );
+}
+
+function resolveOwn(event: CdpRequestPaused, rules: readonly Rule[]): CdpFetchReaction {
   const ctx: RequestStageContext = {
     url: event.request.url,
     method: event.request.method,
@@ -71,7 +94,7 @@ export function resolveFetchReaction(event: CdpRequestPaused, rules: readonly Ru
         kind: 'fulfill',
         ruleUid: rule.uid,
         pattern: matchedPatternFor(rule, ctx.url),
-        response: buildFulfill(event.requestId, rule.action),
+        response: buildFulfill(event, rule.action),
       };
     }
     // A dynamic `request-body` is `modifyRequestBody` user JS over the outgoing
