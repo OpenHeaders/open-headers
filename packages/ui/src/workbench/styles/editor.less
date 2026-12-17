@@ -427,6 +427,41 @@
   background: rgba(128, 128, 128, 0.08);
 }
 
+/* A head's name outlasts its icons: in a column too narrow for all of
+ * them the carets go — the head still sorts, and is tinted when it does —
+ * and the funnel stands over the name's end only when it is wanted. */
+.oh-admin-head {
+  container-type: inline-size;
+  position: relative;
+}
+
+.oh-admin-head-carets {
+  display: inline-flex;
+}
+
+@container (max-width: 100px) {
+  .oh-admin-head-carets {
+    display: none;
+  }
+
+  .oh-admin-head-funnel {
+    position: absolute;
+    inset-inline-end: 0;
+    opacity: 0;
+  }
+
+  .oh-admin-head-funnel .ant-btn {
+    background: var(--ant-color-bg-container);
+  }
+
+  .oh-admin-head:hover .oh-admin-head-funnel,
+  .oh-admin-head-funnel:focus-within,
+  .oh-admin-head-funnel:has(.ant-dropdown-open),
+  .oh-admin-head-funnel[data-on='true'] {
+    opacity: 1;
+  }
+}
+
 /* A row's actions stand on a ground of their own, tinted as their row is. */
 .oh-admin-row:hover .oh-device-row-actions {
   background-image: linear-gradient(rgba(128, 128, 128, 0.08), rgba(128, 128, 128, 0.08));

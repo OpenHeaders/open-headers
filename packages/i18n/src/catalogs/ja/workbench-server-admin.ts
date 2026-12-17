@@ -93,7 +93,6 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.addFailed': 'ユーザーの追加に失敗しました：{message}',
   'workbench.serverAdmin.users.description': 'この組織にサインインできるユーザーと、それぞれが開けるものです。',
   'workbench.serverAdmin.users.searchPlaceholder': '名前またはメールで検索',
-  'workbench.serverAdmin.users.shownEveryone': 'すべて',
   'workbench.serverAdmin.users.shownPeople': 'ユーザーのみ',
   'workbench.serverAdmin.users.shownServices': 'サービスアカウント',
   'workbench.serverAdmin.users.shownDeactivated': '無効化済み',
@@ -253,9 +252,20 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.emptyText': '一致する監査行はありません。',
   'workbench.serverAdmin.audit.loadMore': 'さらに読み込む',
 
+  // ── What narrows a list, on every Administration page that is one ──
+  'workbench.serverAdmin.list.countShown': '{total} 件中 {shown} 件',
+  'workbench.serverAdmin.list.filterBy': 'フィルター：{column}',
+  'workbench.serverAdmin.list.clear': 'クリア',
+  'workbench.serverAdmin.list.clearFilters': 'フィルターをクリア',
+  'workbench.serverAdmin.list.last24Hours': '過去 24 時間',
+  'workbench.serverAdmin.list.last7Days': '過去 7 日間',
+  'workbench.serverAdmin.list.over30Days': '30 日以上前',
+  'workbench.serverAdmin.list.never': 'なし',
+  'workbench.serverAdmin.list.unknownType': '不明',
+  'workbench.serverAdmin.list.noAccess': 'アクセスなし',
+
   // ── Paired devices page ────────────────────────────────────────────
   'workbench.serverAdmin.devices.searchPlaceholder': 'ラベルまたはユーザーで検索',
-  'workbench.serverAdmin.devices.countConnected': '現在接続中',
   'workbench.serverAdmin.devices.groupDevices': 'デバイス',
   'workbench.serverAdmin.devices.groupSessions': 'サインインセッション',
   'workbench.serverAdmin.devices.countEnded': '取り消しまたは期限切れ',

@@ -89,7 +89,6 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.addFailed': '添加用户失败：{message}',
   'workbench.serverAdmin.users.description': '谁可以登录此组织，以及每个人可以打开什么。',
   'workbench.serverAdmin.users.searchPlaceholder': '按名称或邮箱搜索',
-  'workbench.serverAdmin.users.shownEveryone': '全部',
   'workbench.serverAdmin.users.shownPeople': '人员',
   'workbench.serverAdmin.users.shownServices': '服务账号',
   'workbench.serverAdmin.users.shownDeactivated': '已停用',
@@ -246,9 +245,20 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.emptyText': '没有匹配的审计行。',
   'workbench.serverAdmin.audit.loadMore': '加载更多',
 
+  // ── What narrows a list, on every Administration page that is one ──
+  'workbench.serverAdmin.list.countShown': '{shown} / {total}',
+  'workbench.serverAdmin.list.filterBy': '筛选：{column}',
+  'workbench.serverAdmin.list.clear': '清除',
+  'workbench.serverAdmin.list.clearFilters': '清除筛选',
+  'workbench.serverAdmin.list.last24Hours': '最近 24 小时',
+  'workbench.serverAdmin.list.last7Days': '最近 7 天',
+  'workbench.serverAdmin.list.over30Days': '30 天以前',
+  'workbench.serverAdmin.list.never': '从未',
+  'workbench.serverAdmin.list.unknownType': '未知',
+  'workbench.serverAdmin.list.noAccess': '无访问权限',
+
   // ── Paired devices page ────────────────────────────────────────────
   'workbench.serverAdmin.devices.searchPlaceholder': '按标签或用户搜索',
-  'workbench.serverAdmin.devices.countConnected': '当前已连接',
   'workbench.serverAdmin.devices.groupDevices': '设备',
   'workbench.serverAdmin.devices.groupSessions': '登录会话',
   'workbench.serverAdmin.devices.countEnded': '已吊销或已过期',

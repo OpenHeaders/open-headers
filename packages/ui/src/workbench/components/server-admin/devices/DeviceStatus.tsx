@@ -5,17 +5,10 @@
 
 import { Badge, theme } from 'antd';
 import type React from 'react';
-import type { MessageKey } from '@openheaders/i18n';
 import { useLocale } from '@openheaders/ui/context/LocaleContext';
 import { formatDay } from '../section-chrome';
-import type { DeviceEntry, DeviceState } from './device-entry';
-
-const STATE_WORDS: Record<DeviceState, MessageKey> = {
-  connected: 'workbench.serverAdmin.devices.stateConnected',
-  idle: 'workbench.serverAdmin.devices.stateNotConnected',
-  revoked: 'workbench.serverAdmin.devices.stateRevoked',
-  expired: 'workbench.serverAdmin.devices.stateExpired',
-};
+import type { DeviceEntry } from './device-entry';
+import { STATE_WORDS } from './device-state-words';
 
 const DeviceStatus: React.FC<{ entry: DeviceEntry }> = ({ entry }) => {
   const { token } = theme.useToken();

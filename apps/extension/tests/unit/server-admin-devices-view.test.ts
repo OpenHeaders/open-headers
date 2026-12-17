@@ -23,6 +23,7 @@ import {
   entriesOf,
   isEnded,
 } from '@openheaders/ui/workbench/components/server-admin/devices/device-entry';
+import { deviceFilters, deviceType } from '@openheaders/ui/workbench/components/server-admin/devices/device-filters';
 import { deviceLine } from '@openheaders/ui/workbench/components/server-admin/devices/device-line';
 import { brandMark, lineMark } from '@openheaders/ui/workbench/components/server-admin/devices/device-marks';
 import {
@@ -30,11 +31,13 @@ import {
   deviceOpenFacts,
 } from '@openheaders/ui/workbench/components/server-admin/devices/device-open-facts';
 import {
+  compareDevice,
   compareLastUsed,
-  countConnected,
+  compareState,
   countEntries,
   listEntries,
   listOf,
+  searchEntries,
 } from '@openheaders/ui/workbench/components/server-admin/devices/devices-view';
 import { formatDayTime } from '@openheaders/ui/workbench/components/server-admin/section-chrome';
 import type { TokenRow } from '@openheaders/ui/workbench/settings/components/backend-tokens/use-token-ledger';
@@ -206,8 +209,6 @@ describe('a ledger row as a line', () => {
 });
 
 describe('which lines are listed and counted', () => {
-  const all = { query: '', connectedOnly: false };
-
   it('stands each line in one list: what ended apart, then a sign-in or a device', () => {
     expect(listOf(entry('tok-laptop'))).toBe('devices');
     expect(listOf(entry('ses-jane'))).toBe('sessions');
@@ -216,7 +217,7 @@ describe('which lines are listed and counted', () => {
   });
 
   it('lists the newest first, and the ended the last to end first', () => {
-    expect(ids(listEntries(ENTRIES, 'devices', all))).toEqual([
+    expect(ids(listEntries(ENTRIES, 'devices'))).toEqual([
       'tok-nm',
       'tok-never',
       'tok-older',
@@ -225,7 +226,7 @@ describe('which lines are listed and counted', () => {
       'tok-laptop',
       'tok-early',
     ]);
-    expect(ids(listEntries(ENTRIES, 'sessions', all))).toEqual(['ses-nobody', 'ses-jane']);
+    expect(ids(listEntries(ENTRIES, 'sessions'))).toEqual(['ses-nobody', 'ses-jane']);
     const ended = entriesOf(
       [
         makeTokenRow({ id: 'tok-revoked-5d', createdAt: NOW - 9 * DAY, revokedAt: NOW - 5 * DAY }),
@@ -236,26 +237,17 @@ describe('which lines are listed and counted', () => {
       USERS,
       NOW,
     );
-    expect(ids(listEntries(ended, 'ended', all))).toEqual(['ses-expired-1d', 'tok-revoked-2d', 'tok-revoked-5d']);
+    expect(ids(listEntries(ended, 'ended'))).toEqual(['ses-expired-1d', 'tok-revoked-2d', 'tok-revoked-5d']);
   });
 
   it('narrows by a label, a user or a machine name, in any case, within the list', () => {
     const sought = (list: 'devices' | 'sessions' | 'ended', query: string): string[] =>
-      ids(listEntries(ENTRIES, list, { query, connectedOnly: false }));
+      ids(searchEntries(listEntries(ENTRIES, list), query));
     expect(sought('devices', '  BUILD ')).toEqual(['tok-build']);
     expect(sought('devices', 'jane doe')).toEqual(['tok-laptop']);
     expect(sought('sessions', 'jane doe')).toEqual(['ses-jane']);
     expect(sought('ended', 'richards-pc')).toEqual(['ses-richard']);
     expect(sought('devices', 'nobody at all')).toEqual([]);
-  });
-
-  it('narrows to what is connected now, with the search or without', () => {
-    expect(ids(listEntries(ENTRIES, 'devices', { query: '', connectedOnly: true }))).toEqual(['tok-nm', 'tok-laptop']);
-    expect(ids(listEntries(ENTRIES, 'devices', { query: 'jane', connectedOnly: true }))).toEqual(['tok-laptop']);
-    expect(countConnected(ENTRIES, 'devices')).toBe(2);
-    expect(countConnected(ENTRIES, 'sessions')).toBe(1);
-    // Both ended lines are in the connected set: an ended line is never connected.
-    expect(countConnected(ENTRIES, 'ended')).toBe(0);
   });
 
   it('counts the whole ledger, each line once', () => {
@@ -268,6 +260,49 @@ describe('which lines are listed and counted', () => {
     expect(ids(order).slice(0, 2).sort()).toEqual(['tok-early', 'tok-never']);
     expect(ids(order).slice(2)).toEqual(['tok-revoked', 'tok-build', 'tok-older', 'tok-agent', 'tok-laptop', 'tok-nm']);
     expect(compareLastUsed(entry('tok-never'), entry('tok-early'))).toBe(0);
+  });
+
+  it('orders the Device column by the name each line is drawn with, and Status connected first', () => {
+    const devices = listEntries(ENTRIES, 'devices');
+    expect(ids([...devices].sort((a, b) => compareDevice(a, b, t, 'en')))).toEqual([
+      'tok-build',
+      'tok-laptop',
+      'tok-agent',
+      'tok-nm',
+      'tok-older',
+      // Two with no name, in the list's own order.
+      'tok-never',
+      'tok-early',
+    ]);
+    expect(ids([...devices].sort(compareState)).slice(0, 2)).toEqual(['tok-nm', 'tok-laptop']);
+    expect(compareState(entry('ses-richard'), entry('tok-revoked'))).toBeLessThan(0);
+  });
+});
+
+describe('what the columns filter by', () => {
+  const filters = deviceFilters(ENTRIES, NOW, t, 'en');
+  const held = (column: string, value: string): string[] =>
+    ids(ENTRIES.filter((listed) => filters[column].has(listed, value)));
+
+  it('tells a line’s type from its client, and a same-machine browser’s before its client said any', () => {
+    expect(deviceType(entry('tok-laptop'))).toBe('desktop');
+    expect(deviceType(entry('tok-never'))).toBe('unknown');
+    const quiet = entriesOf([makeTokenRow({ id: 'tok-quiet', kind: 'nmSession' })], new Set(), USERS, NOW)[0];
+    expect(deviceType(quiet)).toBe('extension');
+    expect(held('entry', 'cli')).toEqual(['tok-build']);
+    expect(held('entry', 'unknown')).toEqual(['tok-never', 'tok-revoked', 'tok-early', 'ses-nobody']);
+  });
+
+  it('offers each user the ledger names once, by name, one the directory lost by their cut id, and no user last', () => {
+    expect(filters.user.values.map(({ label }) => label)).toEqual(['Jane Doe', 'Richard Roe', 'u-gone', 'No user']);
+    expect(held('user', 'u-jane')).toEqual(['tok-laptop', 'ses-jane']);
+    expect(held('user', 'oh:nobody')).toHaveLength(7);
+  });
+
+  it('holds what is connected now, an ended line never', () => {
+    expect(held('state', 'connected')).toEqual(['tok-laptop', 'tok-nm', 'ses-jane']);
+    expect(held('state', 'expired')).toEqual(['ses-richard']);
+    expect(held('lastUsed', 'never')).toEqual(['tok-never', 'tok-early', 'ses-nobody']);
   });
 });
 

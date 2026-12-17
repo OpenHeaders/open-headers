@@ -3,13 +3,17 @@
  * (`AdminTable`): what it is, the user it is bound to, whether it is
  * connected, when it was last used, and what can be done to it — the
  * same columns at the same widths on every list, a sign-in's as a
- * device's. A press anywhere on a row opens that line under it, and a
- * press again closes it, as a Users row does.
+ * device's, and each but the last sorts and filters. A press anywhere
+ * on a row opens that line under it, and a press again closes it, as a
+ * Users row does.
  */
 
 import type React from 'react';
-import { useT } from '@openheaders/ui/context/LocaleContext';
-import AdminTable, { type AdminColumn, type AdminRowAttributes } from '../AdminTable';
+import { useLocale } from '@openheaders/ui/context/LocaleContext';
+import AdminTable, { type AdminRowAttributes } from '../AdminTable';
+import type { AdminColumn } from '../admin-columns';
+import { compareNames } from '../compare-names';
+import type { ColumnFilter } from '../list-filter';
 import DeviceActions from './DeviceActions';
 import DeviceCell from './DeviceCell';
 import DeviceLastUsed from './DeviceLastUsed';
@@ -17,7 +21,7 @@ import DeviceStatus from './DeviceStatus';
 import DeviceUser from './DeviceUser';
 import OpenDevice from './OpenDevice';
 import type { DeviceEntry } from './device-entry';
-import { compareLastUsed } from './devices-view';
+import { compareDevice, compareLastUsed, compareState } from './devices-view';
 
 const entryKey = (entry: DeviceEntry): string => entry.id;
 const renderOpen = (entry: DeviceEntry): React.ReactNode => <OpenDevice entry={entry} />;
@@ -31,8 +35,11 @@ const DevicesTable: React.FC<{
   rotatingId: string | null;
   onRotate: (entry: DeviceEntry) => void;
   onRevoke: (entry: DeviceEntry) => void;
-}> = ({ entries, openId, onToggle, rotatingId, onRotate, onRevoke }) => {
-  const t = useT();
+  filterOf: (column: string) => ColumnFilter | undefined;
+  /** What the list says when it holds no line. */
+  empty: React.ReactNode;
+}> = ({ entries, openId, onToggle, rotatingId, onRotate, onRevoke, filterOf, empty }) => {
+  const { t, locale } = useLocale();
 
   function rowProps(entry: DeviceEntry): AdminRowAttributes {
     return {
@@ -55,25 +62,32 @@ const DevicesTable: React.FC<{
     {
       key: 'entry',
       title: t('workbench.serverAdmin.devices.columnDevice'),
+      sorter: (a, b) => compareDevice(a, b, t, locale),
+      filter: filterOf('entry'),
       render: (entry) => <DeviceCell entry={entry} />,
     },
     {
       key: 'user',
       title: t('workbench.serverAdmin.users.columnUser'),
       width: 150,
+      sorter: (a, b) => compareNames(a.userName, b.userName, locale),
+      filter: filterOf('user'),
       render: (entry) => <DeviceUser entry={entry} />,
     },
     {
       key: 'state',
       title: t('workbench.serverAdmin.devices.columnStatus'),
       width: 136,
+      sorter: compareState,
+      filter: filterOf('state'),
       render: (entry) => <DeviceStatus entry={entry} />,
     },
     {
       key: 'lastUsed',
       title: t('workbench.serverAdmin.devices.columnLastUsed'),
-      width: 120,
+      width: 128,
       sorter: compareLastUsed,
+      filter: filterOf('lastUsed'),
       render: (entry) => <DeviceLastUsed entry={entry} />,
     },
     {
@@ -96,7 +110,7 @@ const DevicesTable: React.FC<{
       onRow={rowProps}
       openKey={openId !== null && entries.some((entry) => entry.id === openId) ? openId : null}
       renderOpen={renderOpen}
-      empty={t('workbench.serverAdmin.devices.noMatch')}
+      empty={empty}
     />
   );
 };

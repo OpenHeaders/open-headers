@@ -1,6 +1,6 @@
 /**
  * The Users page as a table whose row opens in place: the head counts
- * the directory, the search and the kind shown narrow it, a press opens
+ * the directory, the search and the columns' filters narrow it, a press opens
  * one user at a time, and the open row's cards hold every change. A
  * user's roles wait in the page's draft, marked unsaved, until the
  * Save of the editors' own header row sends them; the tab is told of
@@ -20,6 +20,7 @@ import type { TabSaveGate } from '@openheaders/ui/workbench/components/server-ad
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App as AntApp } from 'antd';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { funnel, pickValues, valuesOffered } from '../helpers/column-filter';
 import { makeDirectoryUser } from '../helpers/directory-user';
 import '../helpers/resize-observer';
 // The page's Save names the save shortcut, read from the settings registry: the schema is imported for its effect.
@@ -123,7 +124,7 @@ function calls(channel: string): unknown[] {
 }
 
 function rowIds(): Array<string | null> {
-  return screen.getAllByTestId(/^server-admin-user-(?!open-)/).map((row) => row.getAttribute('data-testid'));
+  return screen.queryAllByTestId(/^server-admin-user-(?!open-)/).map((row) => row.getAttribute('data-testid'));
 }
 
 function renderPage(gate: TabSaveGate = {}): void {
@@ -296,11 +297,42 @@ describe('the Users page — the table', () => {
     const search = await screen.findByTestId('server-admin-users-search');
     fireEvent.change(search, { target: { value: 'major' } });
     expect(rowIds()).toEqual(['server-admin-user-u-seat']);
-    // The head still counts the whole directory.
-    expect(screen.getByTestId('administration-page-count').textContent).toBe('4');
+    expect(screen.getByTestId('administration-page-count').textContent).toBe('1 of 4');
     fireEvent.change(search, { target: { value: 'nobody' } });
     expect(screen.queryAllByTestId(/^server-admin-user-/)).toEqual([]);
     expect(screen.getByText('No user matches.')).toBeTruthy();
+  });
+
+  it('filters by the kind of record and by the role, and lets both go at once where no one is left', async () => {
+    renderPage();
+    await screen.findByTestId('server-admin-user-u-jane');
+    fireEvent.click(funnel('user'));
+    expect(valuesOffered('user')).toEqual(['People 2', 'Service accounts 1', 'Deactivated 1']);
+    fireEvent.click(screen.getByTestId('server-admin-filter-user-value-services'));
+    expect(rowIds()).toEqual(['server-admin-user-svc-deploy']);
+    fireEvent.click(funnel('user'));
+    pickValues('access', 'editor');
+    expect(rowIds()).toEqual([]);
+    fireEvent.click(screen.getByTestId('server-admin-clear-filters'));
+    expect(rowIds()).toHaveLength(4);
+    expect(screen.getByTestId('administration-page-count').textContent).toBe('4');
+  });
+
+  it('orders by the name, and by the highest role a user has', async () => {
+    renderPage();
+    await screen.findByTestId('server-admin-user-u-jane');
+    const heads = screen.getAllByRole('columnheader');
+    fireEvent.click(heads[0]);
+    expect(rowIds()).toEqual([
+      'server-admin-user-svc-deploy',
+      'server-admin-user-u-jane',
+      'server-admin-user-u-seat',
+      'server-admin-user-u-gone',
+    ]);
+    fireEvent.click(heads[1]);
+    expect(rowIds()[0]).toBe('server-admin-user-u-jane');
+    expect(heads[1].getAttribute('aria-sort')).toBe('ascending');
+    expect(heads[0].getAttribute('aria-sort')).toBeNull();
   });
 
   it("marks the reader's own row, and no other — not a deactivated record that once held their email", async () => {

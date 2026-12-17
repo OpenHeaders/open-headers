@@ -107,7 +107,6 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.addFailed': 'Не удалось добавить пользователя: {message}',
   'workbench.serverAdmin.users.description': 'Кто может войти в эту организацию и что каждый может открыть.',
   'workbench.serverAdmin.users.searchPlaceholder': 'Поиск по имени или email',
-  'workbench.serverAdmin.users.shownEveryone': 'Все',
   'workbench.serverAdmin.users.shownPeople': 'Люди',
   'workbench.serverAdmin.users.shownServices': 'Служебные учётные записи',
   'workbench.serverAdmin.users.shownDeactivated': 'Деактивированные',
@@ -267,9 +266,20 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.emptyText': 'Ни одна запись аудита не совпадает.',
   'workbench.serverAdmin.audit.loadMore': 'Загрузить ещё',
 
+  // ── What narrows a list, on every Administration page that is one ──
+  'workbench.serverAdmin.list.countShown': '{shown} из {total}',
+  'workbench.serverAdmin.list.filterBy': 'Фильтр: {column}',
+  'workbench.serverAdmin.list.clear': 'Очистить',
+  'workbench.serverAdmin.list.clearFilters': 'Очистить фильтры',
+  'workbench.serverAdmin.list.last24Hours': 'Последние 24 часа',
+  'workbench.serverAdmin.list.last7Days': 'Последние 7 дней',
+  'workbench.serverAdmin.list.over30Days': 'Более 30 дней назад',
+  'workbench.serverAdmin.list.never': 'Никогда',
+  'workbench.serverAdmin.list.unknownType': 'Неизвестно',
+  'workbench.serverAdmin.list.noAccess': 'Нет доступа',
+
   // ── Paired devices page ────────────────────────────────────────────
   'workbench.serverAdmin.devices.searchPlaceholder': 'Поиск по метке или пользователю',
-  'workbench.serverAdmin.devices.countConnected': 'Подключено сейчас',
   'workbench.serverAdmin.devices.groupDevices': 'Устройства',
   'workbench.serverAdmin.devices.groupSessions': 'Сеансы входа',
   'workbench.serverAdmin.devices.countEnded': 'Отозванные или истёкшие',

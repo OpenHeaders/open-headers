@@ -97,7 +97,6 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.description':
     'Quién puede iniciar sesión en esta organización y qué puede abrir cada uno.',
   'workbench.serverAdmin.users.searchPlaceholder': 'Buscar por nombre o email',
-  'workbench.serverAdmin.users.shownEveryone': 'Todos',
   'workbench.serverAdmin.users.shownPeople': 'Personas',
   'workbench.serverAdmin.users.shownServices': 'Cuentas de servicio',
   'workbench.serverAdmin.users.shownDeactivated': 'Desactivados',
@@ -266,9 +265,20 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.emptyText': 'Ninguna fila de auditoría coincide.',
   'workbench.serverAdmin.audit.loadMore': 'Cargar más',
 
+  // ── What narrows a list, on every Administration page that is one ──
+  'workbench.serverAdmin.list.countShown': '{shown} de {total}',
+  'workbench.serverAdmin.list.filterBy': 'Filtro: {column}',
+  'workbench.serverAdmin.list.clear': 'Borrar',
+  'workbench.serverAdmin.list.clearFilters': 'Borrar filtros',
+  'workbench.serverAdmin.list.last24Hours': 'Últimas 24 horas',
+  'workbench.serverAdmin.list.last7Days': 'Últimos 7 días',
+  'workbench.serverAdmin.list.over30Days': 'Hace más de 30 días',
+  'workbench.serverAdmin.list.never': 'Nunca',
+  'workbench.serverAdmin.list.unknownType': 'Desconocido',
+  'workbench.serverAdmin.list.noAccess': 'Sin acceso',
+
   // ── Paired devices page ────────────────────────────────────────────
   'workbench.serverAdmin.devices.searchPlaceholder': 'Buscar por etiqueta o usuario',
-  'workbench.serverAdmin.devices.countConnected': 'Conectados ahora',
   'workbench.serverAdmin.devices.groupDevices': 'Dispositivos',
   'workbench.serverAdmin.devices.groupSessions': 'Sesiones iniciadas',
   'workbench.serverAdmin.devices.countEnded': 'Revocados o caducados',

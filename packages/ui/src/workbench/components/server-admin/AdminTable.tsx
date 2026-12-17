@@ -9,9 +9,11 @@
  *
  * One row at a time may stand OPEN, its line drawn under it as tall as
  * it measures; the rows after it stand that much lower. A press on a
- * column's head that sorts orders the rows by it, a press again the
- * other way, a third back to their own order; the column sorted by is
- * tinted. The columns keep their widths, and the one given none — what
+ * column's head that sorts (`AdminTableHead`) orders the rows by it, a
+ * press again the other way, a third back to their own order; the
+ * column sorted by is tinted. What a head's funnel narrows, the page
+ * has already left out of the rows it hands over. The columns keep
+ * their widths (`admin-columns`), and the one given none — what
  * a row is — takes the room the others leave: in a narrow pane it keeps
  * enough to be read, the column that yields gives up its own first and
  * the rest give way after it, so a row never outgrows its box. The list
@@ -20,66 +22,18 @@
  * standing.
  */
 
-import { CaretDownOutlined, CaretUpOutlined } from '@ant-design/icons';
 import { theme } from 'antd';
 import type React from 'react';
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFixedRowWindow } from '../../../shared/virtual-window';
+import AdminTableHead from './AdminTableHead';
+import { type AdminColumn, CELL_INLINE_PX, cellStyle, nextSort, type Sorted } from './admin-columns';
 
 /** A row's height with its divider: a mark and two lines of text, with the cells' padding. */
 export const ADMIN_ROW_PX = 67;
 
-/** The least the column that says what a row is keeps, in a pane too narrow for every width. */
-const NAME_MIN_PX = 200;
-
-/** The cells' padding across, as the list's head and its open line have it too. */
-const CELL_INLINE_PX = 8;
-
-export interface AdminColumn<T> {
-  key: string;
-  title: string;
-  /** Its width; the one column without takes the room the others leave. */
-  width?: number;
-  /** Gives up its width first in a narrow pane; what it holds then stands over the end of the cell before it. */
-  yields?: boolean;
-  align?: 'right';
-  render(row: T): React.ReactNode;
-  /** The order a press on its head puts the rows in. */
-  sorter?(a: T, b: T): number;
-}
-
 /** What a row is given besides its cells: its press, its keys, its look and its test id. */
 export type AdminRowAttributes = React.HTMLAttributes<HTMLDivElement> & { 'data-testid': string };
-
-type SortOrder = 'ascend' | 'descend';
-interface Sorted {
-  key: string;
-  order: SortOrder;
-}
-
-/** The next order a press on a column's head asks for: its own order, then ascending, descending and back. */
-function nextSort(sorted: Sorted | null, key: string): Sorted | null {
-  if (sorted === null || sorted.key !== key) return { key, order: 'ascend' };
-  return sorted.order === 'ascend' ? { key, order: 'descend' } : null;
-}
-
-/** How much sooner the column that yields gives up its width than the others do. */
-const YIELDS_FIRST = 1000;
-
-function cellStyle<T>(column: AdminColumn<T>): React.CSSProperties {
-  return {
-    flex: column.width === undefined ? '1 1 0px' : `0 ${column.yields ? YIELDS_FIRST : 1} ${column.width}px`,
-    minWidth: column.width === undefined ? NAME_MIN_PX : 0,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: column.align === 'right' ? 'flex-end' : 'flex-start',
-    // A row keeps its height: a line too long for its cell is cut, never broken into two.
-    whiteSpace: 'nowrap',
-    overflow: column.yields ? undefined : 'clip',
-    padding: `0 ${CELL_INLINE_PX}px`,
-    boxSizing: 'border-box',
-  };
-}
 
 interface RowViewProps<T> {
   row: T;
@@ -234,68 +188,12 @@ function AdminTable<T>({
 
   return (
     <div role="table" style={{ display: 'flex', flexDirection: 'column', flex: '0 1 auto', minHeight: 0 }}>
-      <div
-        role="row"
-        style={{
-          display: 'flex',
-          flex: 'none',
-          borderBottom: `1px solid ${divider}`,
-          overflow: 'hidden',
-          // The gutter the rows' scrollbar takes, kept here too, so the head stands over its columns.
-          scrollbarGutter: 'stable',
-        }}
-      >
-        {columns.map((column) => {
-          const sortable = column.sorter !== undefined;
-          const here = sortedKey === column.key ? sorted?.order : undefined;
-          const press = (): void => setSorted((prev) => nextSort(prev, column.key));
-          return (
-            <div
-              key={column.key}
-              role="columnheader"
-              aria-sort={here === 'ascend' ? 'ascending' : here === 'descend' ? 'descending' : undefined}
-              tabIndex={sortable ? 0 : undefined}
-              onClick={sortable ? press : undefined}
-              onKeyDown={
-                sortable
-                  ? (event) => {
-                      if (event.key !== 'Enter' && event.key !== ' ') return;
-                      event.preventDefault();
-                      press();
-                    }
-                  : undefined
-              }
-              style={{
-                ...cellStyle(column),
-                padding: `12px ${CELL_INLINE_PX}px`,
-                lineHeight: '22px',
-                fontWeight: 500,
-                color: token.colorTextHeading,
-                cursor: sortable ? 'pointer' : undefined,
-                background: here === undefined ? undefined : token.colorFillSecondary,
-              }}
-            >
-              <span style={{ flex: 1, minWidth: 0, overflow: 'clip' }}>{column.title}</span>
-              {sortable && (
-                <span
-                  aria-hidden
-                  style={{ display: 'inline-flex', flexDirection: 'column', fontSize: 12, lineHeight: 0 }}
-                >
-                  <CaretUpOutlined
-                    style={{ color: here === 'ascend' ? token.colorPrimary : token.colorTextQuaternary }}
-                  />
-                  <CaretDownOutlined
-                    style={{
-                      marginTop: '-0.3em',
-                      color: here === 'descend' ? token.colorPrimary : token.colorTextQuaternary,
-                    }}
-                  />
-                </span>
-              )}
-            </div>
-          );
-        })}
-      </div>
+      <AdminTableHead
+        columns={columns}
+        sorted={sortedKey === null ? null : sorted}
+        onSort={(key) => setSorted((prev) => nextSort(prev, key))}
+        divider={divider}
+      />
       {shown.length === 0 ? (
         <div style={{ padding: '24px 8px', textAlign: 'center', color: token.colorTextTertiary }}>{empty}</div>
       ) : (

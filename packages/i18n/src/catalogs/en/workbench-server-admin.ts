@@ -92,7 +92,6 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.addFailed': 'Failed to add user: {message}',
   'workbench.serverAdmin.users.description': 'Who can sign in to this organization, and what each one can open.',
   'workbench.serverAdmin.users.searchPlaceholder': 'Search by name or email',
-  'workbench.serverAdmin.users.shownEveryone': 'Everyone',
   'workbench.serverAdmin.users.shownPeople': 'People',
   'workbench.serverAdmin.users.shownServices': 'Service accounts',
   'workbench.serverAdmin.users.shownDeactivated': 'Deactivated',
@@ -251,9 +250,20 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.emptyText': 'No audit rows match.',
   'workbench.serverAdmin.audit.loadMore': 'Load more',
 
+  // ── What narrows a list, on every Administration page that is one ──
+  'workbench.serverAdmin.list.countShown': '{shown} of {total}',
+  'workbench.serverAdmin.list.filterBy': 'Filter: {column}',
+  'workbench.serverAdmin.list.clear': 'Clear',
+  'workbench.serverAdmin.list.clearFilters': 'Clear filters',
+  'workbench.serverAdmin.list.last24Hours': 'Last 24 hours',
+  'workbench.serverAdmin.list.last7Days': 'Last 7 days',
+  'workbench.serverAdmin.list.over30Days': 'Over 30 days ago',
+  'workbench.serverAdmin.list.never': 'Never',
+  'workbench.serverAdmin.list.unknownType': 'Unknown',
+  'workbench.serverAdmin.list.noAccess': 'No access',
+
   // ── Paired devices page ────────────────────────────────────────────
   'workbench.serverAdmin.devices.searchPlaceholder': 'Search by label or user',
-  'workbench.serverAdmin.devices.countConnected': 'Connected now',
   'workbench.serverAdmin.devices.groupDevices': 'Devices',
   'workbench.serverAdmin.devices.groupSessions': 'Sign-in sessions',
   'workbench.serverAdmin.devices.countEnded': 'Revoked or expired',

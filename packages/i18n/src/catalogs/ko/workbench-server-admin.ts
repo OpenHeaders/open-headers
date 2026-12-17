@@ -98,7 +98,6 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.addFailed': '사용자를 추가하지 못했습니다: {message}',
   'workbench.serverAdmin.users.description': '이 조직에 로그인할 수 있는 사용자와 각자가 열 수 있는 항목입니다.',
   'workbench.serverAdmin.users.searchPlaceholder': '이름 또는 이메일로 검색',
-  'workbench.serverAdmin.users.shownEveryone': '전체',
   'workbench.serverAdmin.users.shownPeople': '사용자만',
   'workbench.serverAdmin.users.shownServices': '서비스 계정',
   'workbench.serverAdmin.users.shownDeactivated': '비활성화됨',
@@ -257,9 +256,20 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.emptyText': '일치하는 감사 행이 없습니다.',
   'workbench.serverAdmin.audit.loadMore': '더 불러오기',
 
+  // ── What narrows a list, on every Administration page that is one ──
+  'workbench.serverAdmin.list.countShown': '{total}개 중 {shown}개',
+  'workbench.serverAdmin.list.filterBy': '필터: {column}',
+  'workbench.serverAdmin.list.clear': '지우기',
+  'workbench.serverAdmin.list.clearFilters': '필터 지우기',
+  'workbench.serverAdmin.list.last24Hours': '최근 24시간',
+  'workbench.serverAdmin.list.last7Days': '최근 7일',
+  'workbench.serverAdmin.list.over30Days': '30일 이전',
+  'workbench.serverAdmin.list.never': '없음',
+  'workbench.serverAdmin.list.unknownType': '알 수 없음',
+  'workbench.serverAdmin.list.noAccess': '접근 권한 없음',
+
   // ── Paired devices page ────────────────────────────────────────────
   'workbench.serverAdmin.devices.searchPlaceholder': '레이블 또는 사용자로 검색',
-  'workbench.serverAdmin.devices.countConnected': '현재 연결됨',
   'workbench.serverAdmin.devices.groupDevices': '기기',
   'workbench.serverAdmin.devices.groupSessions': '로그인 세션',
   'workbench.serverAdmin.devices.countEnded': '취소됨 또는 만료됨',

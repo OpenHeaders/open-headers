@@ -3,7 +3,7 @@
  * user: who it is and what stands out about the record, what they can
  * open at a glance, and when they were last seen — how long ago over
  * the day, as a device line says it was last used. The columns keep
- * their widths. A press anywhere on a row opens that user under it, and
+ * their widths, and each sorts and filters. A press anywhere on a row opens that user under it, and
  * a press again closes it; one user is open at a time.
  */
 
@@ -11,7 +11,10 @@ import { theme } from 'antd';
 import type React from 'react';
 import { useLocale } from '@openheaders/ui/context/LocaleContext';
 import { formatAgo } from '../../../../shared/awareness/format-ago';
-import AdminTable, { type AdminColumn, type AdminRowAttributes } from '../AdminTable';
+import AdminTable, { type AdminRowAttributes } from '../AdminTable';
+import type { AdminColumn } from '../admin-columns';
+import { compareNames } from '../compare-names';
+import type { ColumnFilter } from '../list-filter';
 import { formatDay } from '../section-chrome';
 import type { DirectoryUser } from '../use-server-directory';
 import AccessSummary from './AccessSummary';
@@ -19,7 +22,7 @@ import UserCell from './UserCell';
 import { isSelf, isServiceAccount, sentenceCase } from './user-facts';
 import { useUsersModel } from './UsersModel';
 import { isUserDrafted } from './users-draft';
-import { compareLastSeen } from './users-view';
+import { compareAccess, compareLastSeen } from './users-view';
 
 const userKey = (user: DirectoryUser): string => user.userId;
 
@@ -29,7 +32,10 @@ const UsersTable: React.FC<{
   openUserId: string | null;
   onToggle: (userId: string) => void;
   renderOpen: (user: DirectoryUser) => React.ReactNode;
-}> = ({ users, selfEmail, openUserId, onToggle, renderOpen }) => {
+  filterOf: (column: string) => ColumnFilter | undefined;
+  /** What the list says when it holds no user. */
+  empty: React.ReactNode;
+}> = ({ users, selfEmail, openUserId, onToggle, renderOpen, filterOf, empty }) => {
   const { t, locale } = useLocale();
   const { draft } = useUsersModel();
   const { token } = theme.useToken();
@@ -72,6 +78,8 @@ const UsersTable: React.FC<{
     {
       key: 'user',
       title: t('workbench.serverAdmin.users.columnUser'),
+      sorter: (a, b) => compareNames(a.displayName, b.displayName, locale),
+      filter: filterOf('user'),
       render: (user) => (
         <UserCell user={user} isSelf={isSelf(user, selfEmail)} unsaved={isUserDrafted(draft, user.userId)} />
       ),
@@ -80,13 +88,16 @@ const UsersTable: React.FC<{
       key: 'access',
       title: t('workbench.serverAdmin.users.columnAccess'),
       width: 230,
+      sorter: (a, b) => compareAccess(a, b, draft),
+      filter: filterOf('access'),
       render: (user) => <AccessSummary user={user} />,
     },
     {
       key: 'lastSeen',
       title: t('workbench.serverAdmin.users.columnLastSeen'),
-      width: 120,
+      width: 128,
       sorter: compareLastSeen,
+      filter: filterOf('lastSeen'),
       render: (user) => lastSeen(user),
     },
   ];
@@ -99,7 +110,7 @@ const UsersTable: React.FC<{
       onRow={rowProps}
       openKey={openUserId}
       renderOpen={renderOpen}
-      empty={t('workbench.serverAdmin.users.noMatch')}
+      empty={empty}
     />
   );
 };

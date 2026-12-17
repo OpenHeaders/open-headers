@@ -2,8 +2,8 @@
  * The three Paired devices pages — Devices, Sign-in sessions, Revoked or
  * expired: each is one list in a bordered box, its head the list's name,
  * how many lines it holds and one sentence of it. A search narrows a
- * list, and on the two whose lines may connect so does a press on how
- * many are connected now. A line says its state in the Status column. A
+ * list, and so does each column's filter, whose values say how many
+ * lines they would list. A line says its state in the Status column. A
  * press on a line opens it under its row, one at a time, with what its
  * client said and what the ledger keeps of its token. Generate token and Pair a device are dialogs
  * that ask first who the device is for, from the directory's active
@@ -23,6 +23,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { App as AntApp } from 'antd';
 import type React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { funnel, pickValues, valuesOffered } from '../helpers/column-filter';
 import { makeDirectoryUser } from '../helpers/directory-user';
 import { fieldAt } from '../helpers/form-fields';
 import { ownersOffered, pickKind, pickOwner } from '../helpers/new-device-form';
@@ -174,13 +175,11 @@ function total(): string | null {
   return screen.getByTestId('administration-page-count').textContent;
 }
 
-function connectedFilter(): HTMLElement {
-  return screen.getByTestId('server-admin-devices-connected');
-}
-
-function connectedFilterOn(list: PairedDevicesSection): HTMLElement {
-  show(list);
-  return connectedFilter();
+/** The funnels that narrow the list in front, by their columns. */
+function narrowedBy(): string[] {
+  return ['entry', 'user', 'state', 'lastUsed'].filter(
+    (column) => funnel(column).getAttribute('aria-pressed') === 'true',
+  );
 }
 
 const pageOf = (list: PairedDevicesSection): React.ReactElement => (
@@ -507,45 +506,83 @@ describe('the Paired devices page — an open line', () => {
 });
 
 describe('the Paired devices page — what narrows it', () => {
-  it('narrows by the search, and says so when nothing is left; the head still counts the whole list', async () => {
+  it('narrows by the search, and says so when nothing is left; the head says how many of the whole', async () => {
     await drawnPage();
     const search = screen.getByTestId('server-admin-devices-search');
     fireEvent.change(search, { target: { value: 'jane' } });
     expect(rowIds()).toEqual(['server-admin-device-row-tok-laptop']);
-    expect(total()).toBe('3');
+    expect(total()).toBe('1 of 3');
     fireEvent.change(search, { target: { value: 'nobody' } });
     expect(rowIds()).toEqual([]);
+    expect(total()).toBe('0 of 3');
     expect(screen.getByText('No device or session matches.')).toBeTruthy();
   });
 
-  it('says how many of the list are connected now; a press lists them alone, a press again all', async () => {
+  it('filters by a column’s values, each said with how many lines it would list', async () => {
     await drawnPage();
-    expect(connectedFilter().textContent).toBe('Connected now · 1');
-    expect(connectedFilter().getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(connectedFilter());
-    expect(connectedFilter().getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(funnel('state'));
+    expect(valuesOffered('state')).toEqual(['Connected 1', 'Not connected 2']);
+    fireEvent.click(screen.getByTestId('server-admin-filter-state-value-connected'));
     expect(rowIds()).toEqual(['server-admin-device-row-tok-laptop']);
+    expect(total()).toBe('1 of 3');
+    expect(narrowedBy()).toEqual(['state']);
+    fireEvent.click(funnel('state'));
+
+    // Another column counts what is left beside it.
+    fireEvent.click(funnel('entry'));
+    expect(valuesOffered('entry')).toEqual(['Browser extension 0', 'Desktop app 1', 'Unknown 0']);
+    fireEvent.click(screen.getByTestId('server-admin-filter-entry-value-extension'));
+    expect(rowIds()).toEqual([]);
+    expect(narrowedBy()).toEqual(['entry', 'state']);
+    expect(screen.getByTestId('server-admin-devices-list-devices')).toBeTruthy();
+  });
+
+  it('lets one column go by its Clear, and everything by the press a list with no match offers', async () => {
+    await drawnPage();
+    fireEvent.click(funnel('user'));
+    expect(valuesOffered('user')).toEqual(['Jane Doe 1', 'No user 2']);
+    fireEvent.click(screen.getByTestId('server-admin-filter-user-value-u-jane'));
+    expect(rowIds()).toHaveLength(1);
+    fireEvent.click(screen.getByTestId('server-admin-filter-user-clear'));
+    expect(rowIds()).toHaveLength(3);
     expect(total()).toBe('3');
 
-    // A line that ended is never connected: its page offers no such press, and lists every line.
-    show('ended');
-    expect(screen.queryByTestId('server-admin-devices-connected')).toBeNull();
-    expect(rowIds()).toHaveLength(2);
-
-    fireEvent.click(connectedFilterOn('devices'));
-    expect(rowIds()).toHaveLength(1);
-    fireEvent.click(connectedFilter());
+    pickValues('lastUsed', 'never');
+    expect(rowIds()).toEqual(['server-admin-device-row-tok-plain']);
+    fireEvent.change(screen.getByTestId('server-admin-devices-search'), { target: { value: 'jane' } });
+    expect(rowIds()).toEqual([]);
+    fireEvent.click(screen.getByTestId('server-admin-clear-filters'));
     expect(rowIds()).toHaveLength(3);
+    expect(fieldAt('server-admin-devices-search').value).toBe('');
+    expect(narrowedBy()).toEqual([]);
+  });
+
+  it('offers on the ended their own two states, and sorts by every column', async () => {
+    await drawnPage('ended');
+    fireEvent.click(funnel('state'));
+    expect(valuesOffered('state')).toEqual(['Expired 1', 'Revoked 1']);
+    fireEvent.click(funnel('state'));
+    show('devices');
+    const heads = screen.getAllByRole('columnheader');
+    const firstBy = (column: number): string | null => {
+      fireEvent.click(heads[column]);
+      return rowIds()[0];
+    };
+    expect(firstBy(0)).toBe('server-admin-device-row-tok-laptop');
+    expect(firstBy(1)).toBe('server-admin-device-row-tok-laptop');
+    expect(firstBy(2)).toBe('server-admin-device-row-tok-laptop');
+    expect(firstBy(3)).toBe('server-admin-device-row-tok-plain');
+    expect(heads.map((head) => head.getAttribute('aria-sort'))).toEqual([null, null, null, 'ascending', null]);
   });
 
   it('opens each page as it is: what narrowed the last one, and the line open on it, stay behind', async () => {
     await drawnPage('sessions');
-    fireEvent.click(connectedFilter());
+    pickValues('state', 'connected');
     fireEvent.change(screen.getByTestId('server-admin-devices-search'), { target: { value: 'jane' } });
     fireEvent.click(screen.getByTestId('server-admin-device-row-ses-jane'));
     show('devices');
     expect(rowIds()).toHaveLength(3);
-    expect(connectedFilter().getAttribute('aria-pressed')).toBe('false');
+    expect(narrowedBy()).toEqual([]);
     expect(fieldAt('server-admin-devices-search').value).toBe('');
     show('sessions');
     expect(isOpen('ses-jane')).toBe(false);

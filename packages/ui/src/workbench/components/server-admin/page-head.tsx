@@ -1,20 +1,25 @@
 /**
  * The head of an Administration page: where the page stands in the nav,
- * its name with how many it lists, one sentence of what it is for, and
- * the page's one main action at the far end.
+ * its name with how many it lists — "3 of 15" while a search or a filter
+ * leaves some out — one sentence of what it is for, and the page's one
+ * main action at the far end.
  */
 
 import { theme } from 'antd';
 import type React from 'react';
+import { useT } from '@openheaders/ui/context/LocaleContext';
 
 export const AdministrationPageHead: React.FC<{
   /** The nav's way down to this page, the section first. */
   trail: readonly string[];
   title: string;
   count?: number;
+  /** How many of them are listed now, where something may narrow the list. */
+  shown?: number;
   description: string;
   action?: React.ReactNode;
-}> = ({ trail, title, count, description, action }) => {
+}> = ({ trail, title, count, shown = count, description, action }) => {
+  const t = useT();
   const { token } = theme.useToken();
   return (
     <header style={{ marginBottom: 16 }}>
@@ -36,7 +41,9 @@ export const AdministrationPageHead: React.FC<{
                 }}
                 data-testid="administration-page-count"
               >
-                {count}
+                {shown === count
+                  ? count
+                  : t('workbench.serverAdmin.list.countShown', { shown: String(shown), total: String(count) })}
               </span>
             )}
           </div>

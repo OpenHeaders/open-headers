@@ -1,36 +1,41 @@
 /**
  * Which of the directory's records the table lists, and in what order:
- * newest admission first, narrowed by the search box and by the kind the
- * reader chose. The "Last seen" column sorts never seen first, then the
- * stalest, so a review of who to offboard is a glance.
+ * newest admission first, narrowed by the search box, and by the
+ * columns' filters after it (`user-filters`). The "Last seen" column
+ * sorts never seen first, then the stalest, so a review of who to
+ * offboard is a glance; "Workspace access" sorts by the highest role a
+ * user has, as the page's draft leaves it, the owners first.
  */
 
 import type { DirectoryUser } from '../use-server-directory';
-import { isDeactivated, isServiceAccount } from './user-facts';
+import { isDirectoryRole, ROLE_VALUES } from './directory-roles';
+import { draftedGrants, type UsersDraft } from './users-draft';
 
-export type UsersShown = 'everyone' | 'people' | 'services' | 'deactivated';
-
-export const USERS_SHOWN: readonly UsersShown[] = ['everyone', 'people', 'services', 'deactivated'];
-
-export function isUsersShown(value: string): value is UsersShown {
-  return (USERS_SHOWN as readonly string[]).includes(value);
+export function listUsers(users: readonly DirectoryUser[]): DirectoryUser[] {
+  return [...users].sort((a, b) => b.createdAt - a.createdAt);
 }
 
-function isShown(user: DirectoryUser, shown: UsersShown): boolean {
-  if (shown === 'people') return !isServiceAccount(user) && !isDeactivated(user);
-  if (shown === 'services') return isServiceAccount(user);
-  if (shown === 'deactivated') return isDeactivated(user);
-  return true;
-}
-
-function matches(user: DirectoryUser, query: string): boolean {
+/** The records a search finds, by name or email, whatever the case and the spaces around. */
+export function searchUsers(users: readonly DirectoryUser[], query: string): readonly DirectoryUser[] {
   const sought = query.trim().toLocaleLowerCase();
-  if (sought === '') return true;
-  return `${user.displayName} ${user.email ?? ''}`.toLocaleLowerCase().includes(sought);
+  if (sought === '') return users;
+  return users.filter((user) => `${user.displayName} ${user.email ?? ''}`.toLocaleLowerCase().includes(sought));
 }
 
-export function listUsers(users: readonly DirectoryUser[], query: string, shown: UsersShown): DirectoryUser[] {
-  return users.filter((user) => isShown(user, shown) && matches(user, query)).sort((a, b) => b.createdAt - a.createdAt);
+/** The roles a user has across their workspaces as the draft leaves them, as the server says them. */
+export function rolesOf(user: DirectoryUser, draft: UsersDraft): string[] {
+  return draftedGrants(draft, user)
+    .filter((grant) => grant.state !== 'removed')
+    .map((grant) => grant.role);
+}
+
+/** How high a user's highest role stands: none lowest, then a role only a newer server knows, then viewer to owner. */
+function highestRole(user: DirectoryUser, draft: UsersDraft): number {
+  return Math.max(-2, ...rolesOf(user, draft).map((role) => (isDirectoryRole(role) ? ROLE_VALUES.indexOf(role) : -1)));
+}
+
+export function compareAccess(a: DirectoryUser, b: DirectoryUser, draft: UsersDraft): number {
+  return highestRole(b, draft) - highestRole(a, draft);
 }
 
 export function compareLastSeen(a: DirectoryUser, b: DirectoryUser): number {

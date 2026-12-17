@@ -4,10 +4,10 @@
  * sign-in sessions that are open; or the lines that ended.
  *
  * It is laid out as the Users page is: the editors' own header row —
- * the search where an editor's main field stands, what is connected now
- * beside it, and on Devices, where a device is added, Generate token
- * and Pair a device where its main action stands — over the page's head
- * and the list, whose row opens in place. The three pages stand over
+ * the search where an editor's main field stands, and on Devices, where
+ * a device is added, Generate token and Pair a device where its main
+ * action stands — over the page's head and the list, whose columns sort
+ * and filter it and whose row opens in place. The three pages stand over
  * one model (`use-devices-model`), so a move between them reads nothing
  * again; each opens as it is, what narrowed the last one gone. Nothing here
  * waits for a Save: a token is made, rotated or revoked at once, each
@@ -16,25 +16,30 @@
  * — the server re-gates every call as the caller per frame.
  */
 
-import { KeyOutlined, LinkOutlined } from '@ant-design/icons';
+import { KeyOutlined, LaptopOutlined } from '@ant-design/icons';
 import { Button, Spin, Typography, theme } from 'antd';
 import { useState } from 'react';
 import type React from 'react';
 import type { MessageKey } from '@openheaders/i18n';
-import { useT } from '@openheaders/ui/context/LocaleContext';
+import { useLocale } from '@openheaders/ui/context/LocaleContext';
+import { useUiTheme } from '@openheaders/ui/context/ui-theme';
 import TokenSecretModal from '../../settings/components/backend-tokens/TokenSecretModal';
 import type { PairedDevicesSection } from '../../types';
 import EditorHeader from '../shell/EditorHeader';
 import DevicesTable from './devices/DevicesTable';
-import DevicesToolbar from './devices/DevicesToolbar';
 import type { DeviceEntry } from './devices/device-entry';
-import { countConnected, countEntries, listEntries } from './devices/devices-view';
+import { deviceFilters } from './devices/device-filters';
+import { countEntries, listEntries, searchEntries } from './devices/devices-view';
+import { generateAccent } from './devices/generate-accent';
 import GenerateTokenDialog from './devices/GenerateTokenDialog';
 import PairDeviceDialog from './devices/PairDeviceDialog';
 import { type DevicesModel, useDevicesModel } from './devices/use-devices-model';
 import ListBox from './ListBox';
+import ListSearch from './ListSearch';
+import NoMatch from './NoMatch';
 import { AdministrationPageHead } from './page-head';
 import { ListPage } from './section-chrome';
+import { useListFilters } from './use-list-filters';
 
 interface ListWords {
   readonly title: MessageKey;
@@ -63,20 +68,25 @@ const LIST_WORDS: Record<PairedDevicesSection, ListWords> = {
 };
 
 const DevicesPage: React.FC<{ list: PairedDevicesSection; model: DevicesModel }> = ({ list, model }) => {
-  const t = useT();
+  const { t, locale } = useLocale();
   const { token } = theme.useToken();
+  const { isDarkMode } = useUiTheme();
   const { entries, writes, owners, refresh } = model;
   const [query, setQuery] = useState('');
-  const [connectedOnly, setConnectedOnly] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [pairing, setPairing] = useState(false);
 
   const words = LIST_WORDS[list];
-  const mayConnect = list !== 'ended';
+  const ledger = entries ?? [];
   const total = entries === null ? undefined : countEntries(entries)[list];
-  const listed =
-    entries === null ? [] : listEntries(entries, list, { query, connectedOnly: connectedOnly && mayConnect });
+  const whole = listEntries(ledger, list);
+  const { shown, filterOf, clear } = useListFilters(
+    whole,
+    searchEntries(whole, query),
+    deviceFilters(ledger, Date.now(), t, locale),
+  );
+  const accent = generateAccent(isDarkMode);
 
   return (
     <div
@@ -85,14 +95,11 @@ const DevicesPage: React.FC<{ list: PairedDevicesSection; model: DevicesModel }>
     >
       <EditorHeader
         title={
-          <DevicesToolbar
+          <ListSearch
             query={query}
             onQuery={setQuery}
-            connected={
-              mayConnect
-                ? { count: countConnected(entries ?? [], list), only: connectedOnly, onOnly: setConnectedOnly }
-                : null
-            }
+            placeholder={t('workbench.serverAdmin.devices.searchPlaceholder')}
+            testId="server-admin-devices-search"
           />
         }
         actions={
@@ -100,8 +107,9 @@ const DevicesPage: React.FC<{ list: PairedDevicesSection; model: DevicesModel }>
             <>
               <Button
                 size="small"
+                type="primary"
                 icon={<KeyOutlined />}
-                style={{ fontSize: 11 }}
+                style={{ fontSize: 11, background: accent, borderColor: accent }}
                 onClick={() => setGenerating(true)}
                 data-testid="server-admin-devices-generate"
               >
@@ -110,7 +118,7 @@ const DevicesPage: React.FC<{ list: PairedDevicesSection; model: DevicesModel }>
               <Button
                 size="small"
                 type="primary"
-                icon={<LinkOutlined />}
+                icon={<LaptopOutlined />}
                 style={{ fontSize: 11 }}
                 onClick={() => setPairing(true)}
                 data-testid="server-admin-devices-pair"
@@ -130,6 +138,7 @@ const DevicesPage: React.FC<{ list: PairedDevicesSection; model: DevicesModel }>
           ]}
           title={t(words.title)}
           count={total}
+          shown={total === undefined ? undefined : shown.length}
           description={t(words.hint)}
         />
         {total === undefined ? (
@@ -143,12 +152,22 @@ const DevicesPage: React.FC<{ list: PairedDevicesSection; model: DevicesModel }>
         ) : (
           <ListBox testId={`server-admin-devices-list-${list}`}>
             <DevicesTable
-              entries={listed}
+              entries={shown}
               openId={openId}
               onToggle={(id: string) => setOpenId((open) => (open === id ? null : id))}
               rotatingId={writes.rotatingId}
               onRotate={(entry: DeviceEntry) => void writes.rotate(entry.row)}
               onRevoke={(entry: DeviceEntry) => void writes.revoke(entry.id, entry.group)}
+              filterOf={filterOf}
+              empty={
+                <NoMatch
+                  says={t('workbench.serverAdmin.devices.noMatch')}
+                  onClear={() => {
+                    setQuery('');
+                    clear();
+                  }}
+                />
+              }
             />
           </ListBox>
         )}

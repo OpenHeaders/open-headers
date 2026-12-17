@@ -1,15 +1,20 @@
 /**
  * Which of the directory's records the Users table lists, and in what
- * order: newest admission first, narrowed by the search and by the kind
- * shown; the Last seen column's own order puts the never seen first,
- * then the stalest.
+ * order: newest admission first, narrowed by the search and by what its
+ * columns filter by; the Last seen column's own order puts the never
+ * seen first, then the stalest, and Workspace access the owners first.
  */
 
+import { getTranslator } from '@openheaders/i18n';
+import { offeredValues } from '@openheaders/ui/workbench/components/server-admin/list-filter';
 import { initialsOf, isSelf, sentenceCase } from '@openheaders/ui/workbench/components/server-admin/users/user-facts';
+import { userFilters } from '@openheaders/ui/workbench/components/server-admin/users/user-filters';
+import { draftRole, EMPTY_DRAFT } from '@openheaders/ui/workbench/components/server-admin/users/users-draft';
 import {
+  compareAccess,
   compareLastSeen,
-  isUsersShown,
   listUsers,
+  searchUsers,
 } from '@openheaders/ui/workbench/components/server-admin/users/users-view';
 import { describe, expect, it } from 'vitest';
 import { makeDirectoryUser } from '../helpers/directory-user';
@@ -44,31 +49,62 @@ function ids(users: ReadonlyArray<{ userId: string }>): string[] {
 
 describe('the Users table — who is listed', () => {
   it('lists everyone, the newest admission first, and leaves the directory as it was handed', () => {
-    expect(ids(listUsers(EVERYONE, '', 'everyone'))).toEqual(['svc-deploy', 'u-richard', 'u-jane', 'u-john']);
+    expect(ids(listUsers(EVERYONE))).toEqual(['svc-deploy', 'u-richard', 'u-jane', 'u-john']);
     expect(ids(EVERYONE)).toEqual(['u-john', 'u-jane', 'u-richard', 'svc-deploy']);
   });
 
-  it('narrows by the kind shown: people are the active human records', () => {
-    expect(ids(listUsers(EVERYONE, '', 'people'))).toEqual(['u-jane', 'u-john']);
-    expect(ids(listUsers(EVERYONE, '', 'services'))).toEqual(['svc-deploy']);
-    expect(ids(listUsers(EVERYONE, '', 'deactivated'))).toEqual(['u-richard']);
-  });
-
   it('searches the name and the email, whatever the case and the spaces around', () => {
-    expect(ids(listUsers(EVERYONE, '  DOE ', 'everyone'))).toEqual(['u-jane', 'u-john']);
-    expect(ids(listUsers(EVERYONE, 'richard.roe@', 'everyone'))).toEqual(['u-richard']);
-    expect(ids(listUsers(EVERYONE, 'deploy', 'people'))).toEqual([]);
+    expect(ids(searchUsers(EVERYONE, '  DOE '))).toEqual(['u-john', 'u-jane']);
+    expect(ids(searchUsers(EVERYONE, 'richard.roe@'))).toEqual(['u-richard']);
+    expect(searchUsers(EVERYONE, '  ')).toBe(EVERYONE);
+  });
+});
+
+describe('the Users table — what its columns filter by', () => {
+  const t = getTranslator('en');
+  const held = (users: typeof EVERYONE, column: string, value: string, draft = EMPTY_DRAFT): string[] => {
+    const filter = userFilters(users, draft, 1_000, t)[column];
+    return ids(users.filter((user) => filter.has(user, value)));
+  };
+
+  it('tells the kinds apart: people are the active human records', () => {
+    expect(held(EVERYONE, 'user', 'people')).toEqual(['u-john', 'u-jane']);
+    expect(held(EVERYONE, 'user', 'services')).toEqual(['svc-deploy']);
+    expect(held(EVERYONE, 'user', 'deactivated')).toEqual(['u-richard']);
   });
 
   it('reads an unknown kind from a newer server as a person, never as a service account', () => {
     const future = makeDirectoryUser({ userId: 'u-future', kind: 'automation' });
-    expect(ids(listUsers([future], '', 'people'))).toEqual(['u-future']);
-    expect(ids(listUsers([future], '', 'services'))).toEqual([]);
+    expect(held([future], 'user', 'people')).toEqual(['u-future']);
+    expect(held([future], 'user', 'services')).toEqual([]);
   });
 
-  it('knows its own kinds', () => {
-    expect(isUsersShown('deactivated')).toBe(true);
-    expect(isUsersShown('admins')).toBe(false);
+  const OWNER = makeDirectoryUser({
+    userId: 'u-owner',
+    grants: [
+      { workspaceId: 'w-a', role: 'viewer' },
+      { workspaceId: 'w-b', role: 'owner' },
+    ],
+  });
+  const EDITOR = makeDirectoryUser({ userId: 'u-editor', grants: [{ workspaceId: 'w-a', role: 'editor' }] });
+  const NEWER = makeDirectoryUser({ userId: 'u-newer', grants: [{ workspaceId: 'w-a', role: 'auditor' }] });
+  const NONE = makeDirectoryUser({ userId: 'u-none' });
+  const GRANTED = [NONE, NEWER, EDITOR, OWNER];
+
+  it('offers the roles users have, a newer server’s in its own word, and no access where one has none', () => {
+    const filters = userFilters(GRANTED, EMPTY_DRAFT, 1_000, t);
+    expect(
+      offeredValues(GRANTED, GRANTED, filters, {}, 'access').map(({ label, count }) => `${label} ${count}`),
+    ).toEqual(['Owner 1', 'Editor 1', 'Viewer 1', 'auditor 1', 'No access 1']);
+  });
+
+  it('reads the roles as the draft leaves them, in the filter and in the order alike', () => {
+    const order = (draft = EMPTY_DRAFT) => ids([...GRANTED].sort((a, b) => compareAccess(a, b, draft)));
+    expect(order()).toEqual(['u-owner', 'u-editor', 'u-newer', 'u-none']);
+    const draft = draftRole(EMPTY_DRAFT, OWNER, 'w-b', null);
+    expect(held(GRANTED, 'access', 'owner', draft)).toEqual([]);
+    expect(held(GRANTED, 'access', 'viewer', draft)).toEqual(['u-owner']);
+    expect(order(draft)).toEqual(['u-editor', 'u-owner', 'u-newer', 'u-none']);
   });
 });
 

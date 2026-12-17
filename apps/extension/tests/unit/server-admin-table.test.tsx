@@ -4,12 +4,16 @@
  * column's head orders the rows by it, again the other way, a third
  * time back to their own order; one row stands open with its line right
  * under it; a list with no row says so; the rows scroll under a head
- * that stands; and only a window of a long list is mounted.
+ * that stands; only a window of a long list is mounted; and a press on
+ * a column's funnel, or in its menu, is the filter's, never a sort.
  */
 
-import AdminTable, { type AdminColumn } from '@openheaders/ui/workbench/components/server-admin/AdminTable';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import AdminTable from '@openheaders/ui/workbench/components/server-admin/AdminTable';
+import type { AdminColumn } from '@openheaders/ui/workbench/components/server-admin/admin-columns';
+import type { ColumnFilter } from '@openheaders/ui/workbench/components/server-admin/list-filter';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { funnel, valuesOffered } from '../helpers/column-filter';
 import '../helpers/resize-observer';
 
 interface Item {
@@ -29,12 +33,14 @@ const COLUMNS: AdminColumn<Item>[] = [
   { key: 'seen', title: 'Seen', width: 80, sorter: (a, b) => a.seen - b.seen, render: (item) => String(item.seen) },
 ];
 
-function draw(overrides: { rows?: readonly Item[]; openKey?: string | null; empty?: string } = {}): void {
+function draw(
+  overrides: { rows?: readonly Item[]; openKey?: string | null; empty?: string; filter?: ColumnFilter } = {},
+): void {
   render(
     <AdminTable<Item>
       rows={overrides.rows ?? ITEMS}
       rowKey={(item) => item.id}
-      columns={COLUMNS}
+      columns={COLUMNS.map((column) => (column.key === 'seen' ? { ...column, filter: overrides.filter } : column))}
       onRow={(item) => ({ 'data-testid': `row-${item.id}` })}
       openKey={overrides.openKey ?? null}
       renderOpen={(item) => <div data-testid={`open-${item.id}`}>{item.name} open</div>}
@@ -117,5 +123,41 @@ describe('the Administration table', () => {
     const mounted = screen.getAllByTestId(/^row-/).length;
     expect(mounted).toBeGreaterThan(0);
     expect(mounted).toBeLessThan(many.length);
+  });
+
+  it('keeps a press on a funnel and in its menu from sorting, and the menu open for the next value', async () => {
+    const onPick = vi.fn();
+    const offered = [
+      { value: 'old', label: 'Old', count: 2 },
+      { value: 'new', label: 'New', count: 1 },
+    ];
+    draw({ filter: { picked: ['old'], single: false, offered: () => offered, onPick } });
+    const head = screen.getAllByRole('columnheader')[1];
+    expect(funnel('seen').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(funnel('seen'));
+    expect(valuesOffered('seen')).toEqual(['Old 2', 'New 1']);
+    fireEvent.click(screen.getByTestId('server-admin-filter-seen-value-new'));
+    expect(onPick).toHaveBeenLastCalledWith(['old', 'new']);
+    fireEvent.click(screen.getByTestId('server-admin-filter-seen-value-old'));
+    expect(onPick).toHaveBeenLastCalledWith([]);
+    fireEvent.keyDown(funnel('seen'), { key: 'Enter' });
+    // Escape pressed in the menu reaches what closes it.
+    const value = screen.getByTestId('server-admin-filter-seen-value-old');
+    const menu = value.closest('.ant-dropdown');
+    expect(menu?.className).not.toMatch(/ant-dropdown-hidden|-leave/);
+    fireEvent.keyDown(value, { key: 'Escape', keyCode: 27 });
+    await waitFor(() => expect(menu?.className).toMatch(/ant-dropdown-hidden|-leave/));
+    expect(document.activeElement).toBe(funnel('seen'));
+    expect(head.getAttribute('aria-sort')).toBeNull();
+    expect(order()).toEqual(['row-a', 'row-b', 'row-c']);
+  });
+
+  it('counts a column’s values while its menu is open alone', () => {
+    const offered = vi.fn(() => []);
+    draw({ filter: { picked: [], single: true, offered, onPick: () => undefined } });
+    expect(offered).not.toHaveBeenCalled();
+    expect(funnel('seen').getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(funnel('seen'));
+    expect(offered).toHaveBeenCalled();
   });
 });

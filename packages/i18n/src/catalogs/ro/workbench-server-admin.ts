@@ -111,7 +111,6 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.description':
     'Cine se poate conecta la această organizație și ce poate deschide fiecare.',
   'workbench.serverAdmin.users.searchPlaceholder': 'Căutare după nume sau e-mail',
-  'workbench.serverAdmin.users.shownEveryone': 'Toți',
   'workbench.serverAdmin.users.shownPeople': 'Persoane',
   'workbench.serverAdmin.users.shownServices': 'Conturi de serviciu',
   'workbench.serverAdmin.users.shownDeactivated': 'Dezactivați',
@@ -272,9 +271,20 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.emptyText': 'Niciun rând de audit nu se potrivește.',
   'workbench.serverAdmin.audit.loadMore': 'Încărcare mai multe',
 
+  // ── What narrows a list, on every Administration page that is one ──
+  'workbench.serverAdmin.list.countShown': '{shown} din {total}',
+  'workbench.serverAdmin.list.filterBy': 'Filtru: {column}',
+  'workbench.serverAdmin.list.clear': 'Golește',
+  'workbench.serverAdmin.list.clearFilters': 'Golește filtrele',
+  'workbench.serverAdmin.list.last24Hours': 'Ultimele 24 de ore',
+  'workbench.serverAdmin.list.last7Days': 'Ultimele 7 zile',
+  'workbench.serverAdmin.list.over30Days': 'Acum peste 30 de zile',
+  'workbench.serverAdmin.list.never': 'Niciodată',
+  'workbench.serverAdmin.list.unknownType': 'Necunoscut',
+  'workbench.serverAdmin.list.noAccess': 'Fără acces',
+
   // ── Paired devices page ────────────────────────────────────────────
   'workbench.serverAdmin.devices.searchPlaceholder': 'Căutare după etichetă sau utilizator',
-  'workbench.serverAdmin.devices.countConnected': 'Conectate acum',
   'workbench.serverAdmin.devices.groupDevices': 'Dispozitive',
   'workbench.serverAdmin.devices.groupSessions': 'Sesiuni de conectare',
   'workbench.serverAdmin.devices.countEnded': 'Revocate sau expirate',
