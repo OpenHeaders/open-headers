@@ -98,22 +98,20 @@ export function formatUrlPattern(domain: string): string {
 
 // ── Pattern → regex source ───────────────────────────────────────
 
+/** A urlFilter in the one form every compiler builds from: lowercase, scheme
+ *  filled in, IDN host in punycode, default ports dropped. */
+export interface NormalizedUrlFilter {
+  urlFilter: string;
+  /** True → matches from the start of the URL; false → a path fragment that
+   *  matches anywhere in it. Either way the end is open. */
+  anchored: boolean;
+}
+
 /**
- * Compile a urlFilter pattern into a regex source string (no flags)
- * whose semantics match Chrome's declarativeNetRequest urlFilter:
- *
- *   - `*` wildcards become `.*`
- *   - Special regex characters are escaped
- *   - Anchored at start only (`^`) — urlFilter is a prefix match, not
- *     a full match: '*://example.com/api' matches
- *     'https://example.com/api/v2/users'
- *   - Case-insensitive matching is the caller's responsibility via the
- *     'i' flag on `new RegExp(src, 'i')`
- *
- * Returns `null` for the match-all `'*'` sentinel — callers should
- * treat null as "matches every URL".
+ * Normalize an authored urlFilter pattern for compilation. Returns `null`
+ * for the match-all `'*'` sentinel.
  */
-export function compilePatternToRegexSource(pattern: string): string | null {
+export function normalizeUrlFilter(pattern: string): NormalizedUrlFilter | null {
   const trimmed = pattern.trim().toLowerCase();
   if (trimmed === '*') return null;
 
@@ -121,11 +119,9 @@ export function compilePatternToRegexSource(pattern: string): string | null {
   // starting with '/' is a path fragment ('/api/echo') — the domain
   // normalization below would mint '*:///api/echo', which no URL
   // contains, so the wire plane (raw urlFilter → DNR) would match while
-  // every projection built on this compiler denied it. Compile path
+  // every projection built on this normalization denied it. Keep path
   // fragments as the unanchored substring Chrome matches.
-  if (trimmed.startsWith('/')) {
-    return trimmed.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
-  }
+  if (trimmed.startsWith('/')) return { urlFilter: trimmed, anchored: false };
 
   let urlFilter = formatUrlPattern(trimmed);
 
@@ -145,9 +141,30 @@ export function compilePatternToRegexSource(pattern: string): string | null {
   // being tested, so a pattern with :80 still matches a URL stripped of :80).
   urlFilter = urlFilter.replace(/:80\//, '/').replace(/:443\//, '/');
 
+  return { urlFilter, anchored: true };
+}
+
+/**
+ * Compile a urlFilter pattern into a regex source string (no flags)
+ * whose semantics match Chrome's declarativeNetRequest urlFilter:
+ *
+ *   - `*` wildcards become `.*`
+ *   - Special regex characters are escaped
+ *   - Anchored at start only (`^`) — urlFilter is a prefix match, not
+ *     a full match: '*://example.com/api' matches
+ *     'https://example.com/api/v2/users'
+ *   - Case-insensitive matching is the caller's responsibility via the
+ *     'i' flag on `new RegExp(src, 'i')`
+ *
+ * Returns `null` for the match-all `'*'` sentinel — callers should
+ * treat null as "matches every URL".
+ */
+export function compilePatternToRegexSource(pattern: string): string | null {
+  const normalized = normalizeUrlFilter(pattern);
+  if (normalized === null) return null;
   // Escape regex specials, then expand `*` to `.*`.
-  const regexSource = urlFilter.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
-  return `^${regexSource}`;
+  const regexSource = normalized.urlFilter.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+  return normalized.anchored ? `^${regexSource}` : regexSource;
 }
 
 // ── Rule condition → MatchPattern[] ──────────────────────────────

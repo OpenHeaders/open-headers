@@ -134,7 +134,7 @@ export type { ActionDetail } from './rule-display';
 export { DNR_PRIORITY, getActionDetail } from './rule-display';
 export type { DraftUrlStrategy } from './rule-draft';
 export { DRAFT_URL_STRATEGIES, deriveUrlFilter } from './rule-draft';
-export type { GraphqlBodyGate, MatchPattern, MatchPatternKind } from './rule-matcher';
+export type { GraphqlBodyGate, MatchPattern, MatchPatternKind, NormalizedUrlFilter } from './rule-matcher';
 export {
   compilePatternToRegexSource,
   compileRuleForInjection,
@@ -151,6 +151,7 @@ export {
   getRuleMatchPatterns,
   isResponseGatedRule,
   MODEL_TO_DNR_RESOURCE_TYPE,
+  normalizeUrlFilter,
 } from './rule-matcher';
 export {
   CDP_REQUEST_STAGE_CONDITIONS,

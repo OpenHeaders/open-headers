@@ -14,6 +14,7 @@ import {
   formatUrlPattern,
   getRuleMatchPatterns,
   isResponseGatedRule,
+  normalizeUrlFilter,
 } from '../../src/utils/rule-matcher';
 
 // ── formatUrlPattern ─────────────────────────────────────────────
@@ -98,6 +99,32 @@ describe('compilePatternToRegexSource', () => {
     const re = new RegExp(src!, 'i');
     expect(re.test('https://openheaders.io/api/v2/echo')).toBe(true);
     expect(re.test('https://openheaders.io/api/echo')).toBe(false);
+  });
+});
+
+// ── normalizeUrlFilter ───────────────────────────────────────────
+
+describe('normalizeUrlFilter', () => {
+  it('returns null for match-all', () => {
+    expect(normalizeUrlFilter(' * ')).toBeNull();
+  });
+
+  it('lowercases, fills in the scheme and drops a default port', () => {
+    expect(normalizeUrlFilter('OpenHeaders.io:443/Api')).toEqual({
+      urlFilter: '*://openheaders.io/api',
+      anchored: true,
+    });
+  });
+
+  it('re-emits an IDN host in punycode', () => {
+    expect(normalizeUrlFilter('bücher.openheaders.io')).toEqual({
+      urlFilter: '*://xn--bcher-kva.openheaders.io/*',
+      anchored: true,
+    });
+  });
+
+  it('keeps a path fragment as it is, unanchored', () => {
+    expect(normalizeUrlFilter('/Api/echo')).toEqual({ urlFilter: '/api/echo', anchored: false });
   });
 });
 

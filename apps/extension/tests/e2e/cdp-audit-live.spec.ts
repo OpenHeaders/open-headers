@@ -16,6 +16,8 @@
  *   PD1  an empty-string body transforms out of scope; in scope it ANSWERS the
  *        carried postData:'' reachability question (either way is a pass — the
  *        observed plane behavior is recorded as a test annotation)
+ *   PU1  a URL Pattern typed without a scheme, or as a path in other capitals,
+ *        realizes in scope exactly as it does out of scope
  *   PA1  a scheme-specific ws:// url-filter matches a RELATIVE socket endpoint
  *   PA2  injected WS frames / SSE events carry the endpoint ORIGIN, not the URL
  *   PE1  a mid-page arm swaps the fire dispatcher page-invisible (control first)
@@ -55,6 +57,8 @@ const CSP_PATH = '/src/combinations/csp-bypass.html';
 const F1_RULE = 'Audit · f1 · network response substitution';
 const X1_RULE = 'Audit · x1 · initiator-gated mock';
 const PD1_RULE = 'Audit · pd1 · empty-body dynamic';
+const PU1_HOST_RULE = 'Audit · pu1 · pattern without a scheme';
+const PU1_PATH_RULE = 'Audit · pu1 · path pattern';
 const PA_WS_RULE = 'Audit · pa · ws inject on open';
 const SSE_RULE = 'Audit · pa2 · sse inject on open';
 const PE2_RULE = 'Audit · pe2 · bypassCSP inject';
@@ -115,6 +119,34 @@ const AUDIT_RULES: AuditRuleSpec[] = [
       requestBody: `function modifyRequestBody(args) {
   return 'pd1-saw:' + JSON.stringify(args.body);
 }`,
+    },
+  },
+  {
+    name: PU1_HOST_RULE,
+    type: 'request-body',
+    enabled: true,
+    conditions: [{ type: 'url-filter', values: ['127.0.0.1:3000/echo?oh=pu1-host'] }],
+    action: {
+      bodyType: 'dynamic',
+      resourceType: 'rest',
+      requestBody: `function modifyRequestBody(args) {
+  return 'pu1-saw:' + args.body;
+}`,
+    },
+  },
+  {
+    name: PU1_PATH_RULE,
+    type: 'response',
+    enabled: true,
+    conditions: [{ type: 'url-filter', values: ['/Echo?oh=PU1-path'] }],
+    action: {
+      responseSource: 'network',
+      statusCode: 0,
+      contentType: '',
+      bodyType: 'static',
+      responseBody: '{"oh":"pu1-sub"}',
+      responseHeaders: {},
+      resourceType: 'rest',
     },
   },
   {
@@ -212,6 +244,8 @@ declare global {
   interface Window {
     __ohAuditFires?: unknown[];
     __ohAuditPe2?: number;
+    /** The page's own constructors, kept by the extension's setup script. */
+    __ohOrig?: { WebSocket: typeof WebSocket };
   }
 }
 
@@ -500,6 +534,18 @@ test('PD1 — an empty-string body transforms out of scope; in scope answers the
   });
 });
 
+test('PU1 — a URL Pattern without a scheme, or a path in other capitals, realizes in AND out of scope', async () => {
+  for (const [label, page] of [
+    ['in-scope (CDP)', inScopePage],
+    ['out-of-scope (page injection)', outScopePage],
+  ] as const) {
+    const sent = await echoProbe(page, 'oh=pu1-host&more=1', { method: 'POST', body: 'quote' });
+    expect(JSON.parse(sent.body).body, label).toBe('pu1-saw:quote');
+    const answered = await echoProbe(page, 'oh=pu1-path&more=1');
+    expect(JSON.parse(answered.body), label).toEqual({ oh: 'pu1-sub' });
+  }
+});
+
 test('PA1 + PA2 — a ws:// url-filter matches a relative socket; injected frames carry the ORIGIN', async () => {
   // Relative endpoint: only the S47 scheme-faithful resolution lets the
   // scheme-specific ws:// filter match at all — the inject firing IS PA1.
@@ -546,6 +592,14 @@ test('PE1 — a mid-page arm makes the next wrapper fire invisible to a page mes
       }
     });
   });
+
+  // Out of scope the wrappers land after the navigation commits, one rule at a
+  // time, so a loaded page may not carry the ws one yet.
+  await pe1Page.waitForFunction(
+    () => window.__ohOrig !== undefined && window.WebSocket !== window.__ohOrig.WebSocket,
+    undefined,
+    { timeout: 5_000 },
+  );
 
   // Control (out of scope): the wrapper fire IS page-visible postMessage.
   const control = await wsProbe(pe1Page, '/net/ws-echo?case=audit-pa&leg=pe1-control');
