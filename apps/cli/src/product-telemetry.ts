@@ -441,16 +441,22 @@ export async function bootCliProductTelemetry(deps: CliProductTelemetryDeps = {}
       .then(() => usageController?.flush())
       .catch(() => undefined);
 
+    // The command's own events and reports, joined at exit: a track ends
+    // with its state record's write to cli.json.
+    const recorded: Promise<unknown>[] = [];
+
     return {
       track: (event) => {
-        void usageController?.track(event).catch(() => undefined);
+        if (!usageController) return;
+        recorded.push(usageController.track(event).catch(() => undefined));
       },
       reportError: (input) => {
         if (!errorController) return;
-        void errorController.report(toErrorReport(input, context)).catch(() => undefined);
+        recorded.push(errorController.report(toErrorReport(input, context)).catch(() => undefined));
       },
       finish: async () => {
         await bootDelivery;
+        await Promise.all(recorded);
         await usageController?.flush().catch(() => undefined);
         await errorController?.flush().catch(() => undefined);
         await outbox.settle();
