@@ -56,7 +56,6 @@ vi.mock('@utils/logger', () => ({
   },
 }));
 
-import { formatUrlPattern } from '@openheaders/core/utils';
 import { declarativeNetRequest } from '@utils/browser-api';
 import { setRulesPaused, updateNetworkRules } from '@/background/dnr-manager';
 
@@ -504,42 +503,6 @@ describe('header-manager', () => {
 
       const rules = getRulesFromLastCall();
       expect(rules).toHaveLength(0);
-    });
-  });
-
-  // ── formatUrlPattern ──
-
-  describe('formatUrlPattern', () => {
-    it('wraps plain domain with protocol wildcard and path', () => {
-      expect(formatUrlPattern('openheaders.io')).toBe('*://openheaders.io/*');
-    });
-
-    it('preserves explicit protocol', () => {
-      expect(formatUrlPattern('https://openheaders.io')).toBe('https://openheaders.io/*');
-    });
-
-    it('preserves explicit protocol with path', () => {
-      expect(formatUrlPattern('https://openheaders.io/api')).toBe('https://openheaders.io/api');
-    });
-
-    it('handles wildcard subdomain', () => {
-      expect(formatUrlPattern('*.openheaders.io')).toBe('*://*.openheaders.io/*');
-    });
-
-    it('handles IP address', () => {
-      expect(formatUrlPattern('192.168.1.1')).toBe('*://192.168.1.1/*');
-    });
-
-    it('handles IP address with port', () => {
-      expect(formatUrlPattern('192.168.1.1:8080')).toBe('*://192.168.1.1:8080/*');
-    });
-
-    it('handles localhost', () => {
-      expect(formatUrlPattern('localhost')).toBe('*://localhost/*');
-    });
-
-    it('handles localhost with port', () => {
-      expect(formatUrlPattern('localhost:3000')).toBe('*://localhost:3000/*');
     });
   });
 });

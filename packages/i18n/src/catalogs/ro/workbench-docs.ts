@@ -511,11 +511,12 @@ export const workbenchDocs = {
   'workbench.docs.body.conditions.hostVsOriginCaption':
     'Adresa URL a paginii și adresa URL de destinație a apelului fetch sunt urmărite separat — de aceea există două condiții de domeniu.',
   'workbench.docs.body.conditions.urlPatternTitle': 'Model URL',
-  'workbench.docs.body.conditions.urlPattern1Prefix': 'Model cu metacaractere pe adresa URL completă. Folosiți',
-  'workbench.docs.body.conditions.urlPattern1Middle':
-    'pentru a potrivi orice caractere. Protocolul trebuie specificat:',
+  'workbench.docs.body.conditions.urlPattern1Prefix': 'Model cu metacaractere, căutat oriunde în adresa URL. Folosiți',
+  'workbench.docs.body.conditions.urlPattern1Middle': 'pentru a potrivi orice caractere. Protocolul este opțional:',
   'workbench.docs.body.conditions.urlPattern1Middle2': 'pentru oricare,',
   'workbench.docs.body.conditions.urlPattern1Suffix': 'doar pentru HTTPS.',
+  'workbench.docs.body.conditions.urlPatternDomainAnchor':
+    'cuprinde acel domeniu și subdomeniile lui, și niciun alt site.',
   'workbench.docs.body.conditions.urlPatternCaption':
     'Auriu = metacaracter, verde = literal. Fiecare adresă URL de test de mai jos arată dacă modelul se potrivește cu ea.',
   'workbench.docs.body.conditions.urlRegexTitle': 'Regex URL',

@@ -409,10 +409,11 @@ export const workbenchDocs = {
   'workbench.docs.body.conditions.hostVsOriginCaption':
     '页面 URL 与 fetch 的目标 URL 分开跟踪——这就是为什么有两个域名条件。',
   'workbench.docs.body.conditions.urlPatternTitle': 'URL 模式',
-  'workbench.docs.body.conditions.urlPattern1Prefix': '针对完整 URL 的通配符模式。用',
-  'workbench.docs.body.conditions.urlPattern1Middle': '匹配任意字符。协议必须写明：',
+  'workbench.docs.body.conditions.urlPattern1Prefix': '在 URL 任意位置查找的通配符模式。用',
+  'workbench.docs.body.conditions.urlPattern1Middle': '匹配任意字符。协议可以省略：',
   'workbench.docs.body.conditions.urlPattern1Middle2': '表示任意协议，',
   'workbench.docs.body.conditions.urlPattern1Suffix': '表示仅 HTTPS。',
+  'workbench.docs.body.conditions.urlPatternDomainAnchor': '只匹配该域名及其子域名，不匹配其他网站。',
   'workbench.docs.body.conditions.urlPatternCaption':
     '金色 = 通配符，绿色 = 字面量。下方每个测试 URL 都标出模式是否匹配它。',
   'workbench.docs.body.conditions.urlRegexTitle': 'URL 正则',
@@ -572,8 +573,7 @@ export const workbenchDocs = {
   'workbench.docs.body.roadmap.importers1':
     '在 cURL / HAR / Postman 导入器之外：Insomnia 集合、OpenAPI 规范和完整的 HAR 请求导入（不只是标头）——今天全部可用。导入器的对等能力是 Open Headers 赢得已投入其他工具的用户的方式——一步把你的集合带过来，继续干活。',
   'workbench.docs.body.roadmap.cloudCalloutTitle': '托管的云后端呢？',
-  'workbench.docs.body.roadmap.cloudCallout1':
-    '暂不提供——想要云托管的后端，可以在你自己的 VM 上自托管（见上文）。',
+  'workbench.docs.body.roadmap.cloudCallout1': '暂不提供——想要云托管的后端，可以在你自己的 VM 上自托管（见上文）。',
 
   // ── Docs sub-anchor (i) popovers (DOC_ANCHOR_INFO) ──────────────────
   'workbench.docs.anchor.override.title': '添加 / 覆盖',

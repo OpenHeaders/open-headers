@@ -41,6 +41,12 @@ describe('validateDomainValues', () => {
     expect(issues[0]).toMatchObject({ kind: 'scheme', cleaned: 'api.openheaders.io' });
   });
 
+  it('flags a path alone: Chrome takes the value and matches nothing by it', () => {
+    expect(validateDomainValues(cond('request-domains', ['openheaders.io/v1']))).toEqual([
+      expect.objectContaining({ kind: 'path', cleaned: 'openheaders.io' }),
+    ]);
+  });
+
   it('flags uppercase and lowercases the hostname', () => {
     const issues = validateDomainValues(cond('request-domains', ['Foo.COM']));
     expect(issues).toHaveLength(1);

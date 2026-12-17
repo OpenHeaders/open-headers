@@ -570,10 +570,12 @@ export const workbenchDocs = {
     'URL-адрес страницы и URL-адрес назначения fetch отслеживаются отдельно — поэтому условий по домену ' + 'два.',
   'workbench.docs.body.conditions.urlPatternTitle': 'URL-шаблон',
   'workbench.docs.body.conditions.urlPattern1Prefix':
-    'Шаблон с подстановочными знаками по полному URL-адресу. Используйте',
-  'workbench.docs.body.conditions.urlPattern1Middle': 'для любых символов. Протокол нужно указать:',
+    'Шаблон с подстановочными знаками, который ищется в любом месте URL-адреса. Используйте',
+  'workbench.docs.body.conditions.urlPattern1Middle': 'для любых символов. Протокол указывать необязательно:',
   'workbench.docs.body.conditions.urlPattern1Middle2': 'для любого,',
   'workbench.docs.body.conditions.urlPattern1Suffix': 'только для HTTPS.',
+  'workbench.docs.body.conditions.urlPatternDomainAnchor':
+    'охватывает этот домен и его поддомены, но никакой другой сайт.',
   'workbench.docs.body.conditions.urlPatternCaption':
     'Золотое = подстановочный знак, зелёное = литерал. Каждый тестовый URL-адрес ниже показывает, совпадает ли с ним шаблон.',
   'workbench.docs.body.conditions.urlRegexTitle': 'URL-регулярное выражение',

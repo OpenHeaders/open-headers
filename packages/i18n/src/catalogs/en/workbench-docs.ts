@@ -524,10 +524,11 @@ export const workbenchDocs = {
     "The page URL and the fetch's destination URL are tracked separately — that's why there are two domain " +
     'conditions.',
   'workbench.docs.body.conditions.urlPatternTitle': 'URL Pattern',
-  'workbench.docs.body.conditions.urlPattern1Prefix': 'Wildcard pattern on the full URL. Use',
-  'workbench.docs.body.conditions.urlPattern1Middle': 'to match any characters. The protocol must be specified:',
+  'workbench.docs.body.conditions.urlPattern1Prefix': 'Wildcard pattern, found anywhere in the URL. Use',
+  'workbench.docs.body.conditions.urlPattern1Middle': 'to match any characters. The protocol is optional:',
   'workbench.docs.body.conditions.urlPattern1Middle2': 'for any,',
   'workbench.docs.body.conditions.urlPattern1Suffix': 'for HTTPS only.',
+  'workbench.docs.body.conditions.urlPatternDomainAnchor': 'takes that domain and its subdomains, and no other site.',
   'workbench.docs.body.conditions.urlPatternCaption':
     'Gold = wildcard, green = literal. Each test URL below shows whether the pattern matches it.',
   'workbench.docs.body.conditions.urlRegexTitle': 'URL Regex',

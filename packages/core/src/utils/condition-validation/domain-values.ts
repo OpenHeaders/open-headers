@@ -1,7 +1,15 @@
 import type { RuleCondition } from '../../types/rule';
 import { isDomainListConditionType } from '../condition-metadata';
 
-export type DomainIssueKind = 'wildcard' | 'port' | 'scheme' | 'uppercase' | 'non-ascii' | 'empty' | 'whitespace';
+export type DomainIssueKind =
+  | 'wildcard'
+  | 'port'
+  | 'path'
+  | 'scheme'
+  | 'uppercase'
+  | 'non-ascii'
+  | 'empty'
+  | 'whitespace';
 
 /**
  * One-line phrase describing each domain issue kind, suitable for
@@ -15,6 +23,7 @@ export const DOMAIN_ISSUE_SUMMARY: Readonly<Record<DomainIssueKind, string>> = O
   scheme: 'contains a scheme — drop the protocol prefix',
   wildcard: 'contains a wildcard — requestDomains auto-matches subdomains',
   port: 'contains a port — requestDomains matches by hostname only',
+  path: 'contains a path — requestDomains matches by hostname only',
   uppercase: 'contains uppercase characters — requestDomains is lowercase ASCII',
   'non-ascii': 'contains characters Chrome rejects (use punycode for IDN names)',
   empty: 'is empty after sanitization',
@@ -29,7 +38,16 @@ export const DOMAIN_ISSUE_SUMMARY: Readonly<Record<DomainIssueKind, string>> = O
  */
 export function dominantDomainIssueKind(issues: ReadonlyArray<{ kind: DomainIssueKind }>): DomainIssueKind | null {
   const kinds = new Set(issues.map((i) => i.kind));
-  const order: DomainIssueKind[] = ['whitespace', 'scheme', 'wildcard', 'port', 'uppercase', 'non-ascii', 'empty'];
+  const order: DomainIssueKind[] = [
+    'whitespace',
+    'scheme',
+    'wildcard',
+    'port',
+    'path',
+    'uppercase',
+    'non-ascii',
+    'empty',
+  ];
   for (const k of order) {
     if (kinds.has(k)) return k;
   }
@@ -153,10 +171,12 @@ function inspectDomainValue(raw: string, valueIndex: number): DomainValueIssue |
     message = "Drop the scheme — Chrome's requestDomains takes hostnames only, not URLs.";
   }
 
-  // 2. Path — silently strip; not technically an error but no part of
-  // a hostname. Done after scheme so `https://foo/bar` → `foo`.
+  // 2. Path — no part of a hostname: Chrome takes such a value and then
+  // matches nothing by it. Said only where nothing else is wrong. Done after
+  // scheme so `https://foo/bar` → `foo`.
   const slashIdx = working.indexOf('/');
-  if (slashIdx >= 0) working = working.slice(0, slashIdx);
+  const hasPath = slashIdx >= 0;
+  if (hasPath) working = working.slice(0, slashIdx);
 
   // 3. Wildcard — `*.foo.com` is the most common mistake; the leading
   // `*.` is always redundant because requestDomains auto-matches
@@ -205,6 +225,11 @@ function inspectDomainValue(raw: string, valueIndex: number): DomainValueIssue |
         'Hostname contains characters Chrome rejects in requestDomains (likely a non-ASCII / IDN entry). Use the punycode (xn--…) form.';
     }
     // No automatic fix — punycode encoding lives outside this layer.
+  }
+
+  if (hasPath && kind === null) {
+    kind = 'path';
+    message = 'Drop the path — requestDomains matches by hostname only. Use a URL Pattern to match a path.';
   }
 
   // 7. Anything left after cleanup must not be empty (`*.` alone, for

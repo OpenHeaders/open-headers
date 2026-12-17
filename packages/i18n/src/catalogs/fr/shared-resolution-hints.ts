@@ -65,6 +65,8 @@ export const sharedResolutionHints = {
   'shared.resolutionHint.invalidDomain.port':
     'La variable se résout en une valeur que Chrome rejette à cet endroit — elle contient un port — ' +
     "requestDomains ne compare que le nom d'hôte. Utilisez des noms d'hôte nus séparés par des virgules.",
+  'shared.resolutionHint.invalidDomain.path':
+    "La variable se résout en une valeur que Chrome rejette à cet endroit — elle contient un chemin — requestDomains ne compare que le nom d'hôte. Utilisez des noms d'hôte nus séparés par des virgules.",
   'shared.resolutionHint.invalidDomain.uppercase':
     'La variable se résout en une valeur que Chrome rejette à cet endroit — elle contient des majuscules — ' +
     "requestDomains est en ASCII minuscule. Utilisez des noms d'hôte nus séparés par des virgules.",

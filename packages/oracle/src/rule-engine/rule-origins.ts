@@ -19,7 +19,7 @@
  */
 
 import type { Rule } from '@openheaders/core/types';
-import { formatUrlPattern, getRuleUrlPatterns, type MatchPattern } from '@openheaders/core/utils';
+import { getRuleUrlPatterns, type MatchPattern, parseUrlFilter, urlFilterOf } from '@openheaders/core/utils';
 
 export interface RuleOriginSet {
   /**
@@ -64,7 +64,7 @@ export function extractRuleOrigins(rule: Rule): RuleOriginSet {
   const domainPatterns = rule.conditions
     .filter((c) => c.type === 'request-domains')
     .flatMap((c) => c.values.filter((v) => v.trim()))
-    .map((domain): MatchPattern => ({ pattern: formatUrlPattern(domain), kind: 'url-filter' }));
+    .map((domain): MatchPattern => ({ pattern: `*://${domain.trim()}/`, kind: 'url-filter' }));
   const patterns = [...domainPatterns, ...getRuleUrlPatterns(rule)];
   if (patterns.length === 0) return EMPTY;
 
@@ -112,46 +112,21 @@ export function extractOriginsFromRules(rules: readonly Rule[]): RuleOriginSet {
 // ── url-filter origin extraction ─────────────────────────────────
 
 /**
- * Parse a `urlFilter` pattern (Chrome MV3 DNR form) and return the set
- * of origin strings it covers. Returns `'broad'` when the pattern is
- * too permissive to enumerate.
+ * The origins a URL Pattern names, or `'broad'` where its text names none: it
+ * starts with no scheme and host, or the host has a wildcard in it.
  *
- * Recognized shapes (after `formatUrlPattern` normalization has already
- * run):
- *
- *   `*`                          — match-all, broad.
  *   `*://host[:port]/...`        — both http and https variants.
- *   `https://host[:port]/...`    — single scheme.
- *   `http://host[:port]/...`     — single scheme.
- *   wildcard-subdomain form     — broad.
- *   wildcard-host form           — broad.
+ *   `https://host[:port]/...`    — single scheme, `|` before it or not.
  *
  * Path / query parts are ignored — origin is scheme + host[:port] only.
  */
 export function originsFromUrlFilter(pattern: string): string[] | 'broad' {
-  const trimmed = pattern.trim();
-  if (!trimmed || trimmed === '*') return 'broad';
-
-  // Split scheme :// rest. Accept *, http, https, or anything else with ://.
-  const schemeIdx = trimmed.indexOf('://');
-  if (schemeIdx < 0) return 'broad';
-
-  const schemePart = trimmed.substring(0, schemeIdx);
-  const afterScheme = trimmed.substring(schemeIdx + 3);
-
-  // Take up to the first `/` or `?` as the authority.
-  const authorityEnd = afterScheme.search(/[/?]/);
-  const authority = authorityEnd >= 0 ? afterScheme.substring(0, authorityEnd) : afterScheme;
-
-  if (!authority) return 'broad';
-  if (authority === '*' || authority.startsWith('*.')) return 'broad';
-  if (authority.includes('*')) return 'broad';
-
-  // Port is allowed (numeric after the last colon). Host must otherwise
-  // be a bare dotted name or IP.
-  if (!isPlausibleHost(authority)) return 'broad';
-
-  const schemes = schemePart === '*' ? ['http', 'https'] : [schemePart];
+  const { start, text } = parseUrlFilter(urlFilterOf(pattern));
+  // No cache holds what a socket said.
+  if (/^wss?:\/\//i.test(text)) return [];
+  const [, scheme = '', authority = ''] = /^(https?)?:\/\/([^/?^]*)/i.exec(text) ?? [];
+  if (start === 'host' || !isPlausibleHost(authority)) return 'broad';
+  const schemes = scheme ? [scheme.toLowerCase()] : ['http', 'https'];
   return schemes.map((s) => `${s}://${authority}`);
 }
 

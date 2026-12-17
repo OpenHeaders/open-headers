@@ -11,6 +11,7 @@ import {
   CONDITION_META,
   logger,
   MODEL_TO_DNR_RESOURCE_TYPE,
+  urlFilterOf,
   validateConditionStructure,
 } from '@openheaders/core/utils';
 
@@ -242,7 +243,7 @@ export function buildDnrCondition(conditions: RuleCondition[]): {
     switch (cond.type) {
       // ── URL matching (one slot, mutex between url-filter / url-regex) ──
       case 'url-filter':
-        urlPattern = vals[0];
+        urlPattern = urlFilterOf(vals[0]);
         useRegex = false;
         break;
       case 'url-regex':

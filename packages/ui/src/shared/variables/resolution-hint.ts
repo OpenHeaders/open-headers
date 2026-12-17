@@ -20,6 +20,7 @@ const DOMAIN_ISSUE_HINT_KEY: Record<DomainIssueKind, MessageKey> = {
   scheme: 'shared.resolutionHint.invalidDomain.scheme',
   wildcard: 'shared.resolutionHint.invalidDomain.wildcard',
   port: 'shared.resolutionHint.invalidDomain.port',
+  path: 'shared.resolutionHint.invalidDomain.path',
   uppercase: 'shared.resolutionHint.invalidDomain.uppercase',
   'non-ascii': 'shared.resolutionHint.invalidDomain.nonAscii',
   empty: 'shared.resolutionHint.invalidDomain.empty',

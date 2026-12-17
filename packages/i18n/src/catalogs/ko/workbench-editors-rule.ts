@@ -160,6 +160,8 @@ export const workbenchEditorsRule = {
     "와일드카드를 제거하세요. requestDomains 조건은 하위 도메인을 자동으로 일치시키므로 '*.foo.com'은 곧 'foo.com'입니다.",
   'workbench.editors.rule.issue.domain.port':
     '포트를 제거하세요. requestDomains 조건은 호스트 이름으로만 일치시키며, 규칙은 모든 포트를 자동으로 포함합니다.',
+  'workbench.editors.rule.issue.domain.path':
+    '경로를 제거하세요. requestDomains 조건은 호스트 이름으로만 일치시킵니다. 경로에 일치시키려면 URL 패턴을 사용하세요.',
   'workbench.editors.rule.issue.domain.uppercase':
     '호스트 이름을 소문자로 바꾸세요. Chrome 브라우저는 requestDomains 조건에 소문자 ASCII 문자만 허용합니다.',
   'workbench.editors.rule.issue.domain.nonAscii':

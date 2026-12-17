@@ -165,6 +165,8 @@ export const workbenchEditorsRule = {
     'simplement « foo.com ».',
   'workbench.editors.rule.issue.domain.port':
     "Retirez le port — requestDomains ne compare que le nom d'hôte ; la règle couvre automatiquement tous les ports.",
+  'workbench.editors.rule.issue.domain.path':
+    "Retirez le chemin — requestDomains ne compare que le nom d'hôte. Pour un chemin, utilisez un motif d'URL.",
   'workbench.editors.rule.issue.domain.uppercase':
     "Mettez le nom d'hôte en minuscules — Chrome n'accepte que l'ASCII minuscule dans requestDomains.",
   'workbench.editors.rule.issue.domain.nonAscii':

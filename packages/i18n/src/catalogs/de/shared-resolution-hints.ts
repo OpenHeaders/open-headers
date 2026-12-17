@@ -65,6 +65,8 @@ export const sharedResolutionHints = {
   'shared.resolutionHint.invalidDomain.port':
     'Die Variable ergibt einen Wert, den Chrome an dieser Stelle ablehnt — enthält einen Port — requestDomains ' +
     'vergleicht nur den Hostnamen. Verwende einfache Hostnamen, durch Kommas getrennt.',
+  'shared.resolutionHint.invalidDomain.path':
+    'Die Variable ergibt einen Wert, den Chrome an dieser Stelle ablehnt — enthält einen Pfad — requestDomains vergleicht nur den Hostnamen. Verwende einfache Hostnamen, durch Kommas getrennt.',
   'shared.resolutionHint.invalidDomain.uppercase':
     'Die Variable ergibt einen Wert, den Chrome an dieser Stelle ablehnt — enthält Großbuchstaben — ' +
     'requestDomains ist ASCII in Kleinbuchstaben. Verwende einfache Hostnamen, durch Kommas getrennt.',

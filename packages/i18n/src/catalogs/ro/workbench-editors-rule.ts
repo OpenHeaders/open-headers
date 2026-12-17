@@ -163,6 +163,8 @@ export const workbenchEditorsRule = {
     'Eliminați metacaracterul — condiția requestDomains se potrivește automat cu toate subdomeniile, așa că „*.foo.com” este pur și simplu „foo.com”.',
   'workbench.editors.rule.issue.domain.port':
     'Eliminați portul — condiția requestDomains se potrivește doar după numele de gazdă; regula acoperă automat fiecare port.',
+  'workbench.editors.rule.issue.domain.path':
+    'Eliminați calea — condiția requestDomains se potrivește doar după numele de gazdă. Pentru o cale, folosiți un model URL.',
   'workbench.editors.rule.issue.domain.uppercase':
     'Scrieți numele de gazdă cu minuscule — Chrome acceptă doar ASCII cu minuscule în requestDomains.',
   'workbench.editors.rule.issue.domain.nonAscii':

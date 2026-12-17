@@ -591,11 +591,13 @@ export const workbenchDocs = {
     'La URL de la página y la URL de destino del fetch se rastrean por separado — por eso hay dos ' +
     'condiciones de dominio.',
   'workbench.docs.body.conditions.urlPatternTitle': 'Patrón de URL',
-  'workbench.docs.body.conditions.urlPattern1Prefix': 'Patrón con comodines sobre la URL completa. Usa',
+  'workbench.docs.body.conditions.urlPattern1Prefix':
+    'Patrón con comodines que se busca en cualquier parte de la URL. Usa',
   'workbench.docs.body.conditions.urlPattern1Middle':
-    'para coincidir con cualquier carácter. El protocolo debe especificarse:',
+    'para coincidir con cualquier carácter. El protocolo es opcional:',
   'workbench.docs.body.conditions.urlPattern1Middle2': 'para cualquiera,',
   'workbench.docs.body.conditions.urlPattern1Suffix': 'para HTTPS únicamente.',
+  'workbench.docs.body.conditions.urlPatternDomainAnchor': 'abarca ese dominio y sus subdominios, y ningún otro sitio.',
   'workbench.docs.body.conditions.urlPatternCaption':
     'Dorado = comodín, verde = literal. Cada URL de prueba de abajo muestra si el patrón coincide con ' + 'ella.',
   'workbench.docs.body.conditions.urlRegexTitle': 'Regex de URL',

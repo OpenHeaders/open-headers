@@ -20,12 +20,12 @@
 
 import type { Rule } from '@openheaders/core/types';
 import {
-  formatUrlPattern,
   getRuleRequestDomains,
   getRuleUrlPatterns,
+  hostOf,
   isDebugTierRule,
-  normalizeUrlFilter,
-  plainDomainHost,
+  parseUrlFilter,
+  urlFilterOf,
 } from '@openheaders/core/utils';
 import type { CdpFetchPattern } from '@openheaders/oracle/correlator-cdp';
 
@@ -53,38 +53,47 @@ function urlPatternsFor(rule: Rule): string[] {
   if (domains.length > 0) return domains.flatMap(domainUrlPatterns);
   const patterns = getRuleUrlPatterns(rule);
   const globbable = patterns.length > 0 && patterns.every((p) => p.kind === 'url-filter');
-  return globbable ? patterns.map((p) => toCdpUrlPattern(p.pattern)) : [MATCH_ALL];
+  return globbable ? patterns.flatMap((p) => cdpUrlPatterns(p.pattern)) : [MATCH_ALL];
 }
 
 /** The host itself, behind credentials, and every subdomain — any port. */
 function domainUrlPatterns(domain: string): string[] {
-  const host = plainDomainHost(domain);
-  if (host === null) return [toCdpUrlPattern(formatUrlPattern(domain))];
-  return [`*://${host}*`, `*://*@${host}*`, `*://*.${host}*`];
+  const host = hostOf(domain);
+  return host === null ? [] : atHost(`${host}*`);
 }
 
-/** Scheme and host of a normalized urlFilter, then the rest. Past a `*` other
- *  than a leading `*.` the text may sit in the path, so the host ends there. */
-const ORIGIN_AND_REST = /^([a-z*-]*:\/\/(?:\*\.)?[^/?*]*)(.*)$/;
+function atHost(glob: string): string[] {
+  return [`*://${glob}`, `*://*@${glob}`, `*://*.${glob}`];
+}
+
+/** Scheme and host a pattern's text may begin with, then the rest. Past a `*`
+ *  or a `^` the text may sit in the path, so the host ends there. */
+const HOST_AND_REST = /^((?:[^*^/?]*:\/\/)?[^*^/?]*)(.*)$/;
 
 /**
- * An authored `urlFilter` → a CDP `Fetch` `urlPattern` that pauses every
- * request the rule matcher accepts. The two grammars differ in three ways:
+ * A URL Pattern → the CDP `Fetch` `urlPattern`s that between them pause every
+ * request the rule matcher accepts. The two grammars differ in these ways:
  *
- *   - CDP matches the WHOLE URL, so the open end (and a path fragment's open
- *     start) is spelled out with `*`.
+ *   - CDP matches the WHOLE address, so an open start or end is a `*`.
  *   - CDP is case-sensitive and the matcher is not. The browser lowercases
  *     scheme and host; a letter anywhere else becomes `?`, which CDP reads as
- *     any one character or none.
+ *     any one character or none. Text that may stand in the host or after it
+ *     takes one pattern for each.
+ *   - A separator is one character or the address's end: again `?`.
  *   - A literal `?` / `\` is escaped, being a CDP metacharacter.
  */
-function toCdpUrlPattern(pattern: string): string {
-  const normalized = normalizeUrlFilter(pattern);
-  if (normalized === null) return MATCH_ALL;
-  const { urlFilter, anchored } = normalized;
-  const [, origin, rest] = (anchored && ORIGIN_AND_REST.exec(urlFilter)) || ['', '', urlFilter];
-  const glob = escapeCdp(origin) + escapeCdp(rest).replace(/[a-z]/g, '?');
-  return `${anchored ? '' : '*'}${glob}*`.replace(/\*{2,}/g, '*');
+function cdpUrlPatterns(pattern: string): string[] {
+  const { start, text } = parseUrlFilter(urlFilterOf(pattern).toLowerCase());
+  if (text === '') return [MATCH_ALL];
+  const [, host = '', rest = ''] = HOST_AND_REST.exec(text) ?? [];
+  const inHost = `${escapeCdp(host)}${anyCase(rest)}*`;
+  if (start === 'address') return [inHost];
+  if (start === 'host') return atHost(inHost);
+  return /[a-z]/.test(host) ? [`*${inHost}`, `*://*/*${anyCase(text)}*`] : [`*${inHost}`];
+}
+
+function anyCase(text: string): string {
+  return escapeCdp(text).replace(/[a-z^]/g, '?');
 }
 
 function escapeCdp(literal: string): string {

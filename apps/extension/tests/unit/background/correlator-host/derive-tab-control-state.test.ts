@@ -16,9 +16,12 @@ import type { AuthRule, InjectRule, ResponseRule, RuleCondition, WsRule } from '
 import { EMPTY_TAB_CONTROL_STATE } from '@openheaders/oracle/correlator-cdp';
 import { describe, expect, it } from 'vitest';
 
+import { compileFetchPatterns } from '@/background/correlator-host/cdp-fetch-patterns';
 import { deriveTabControlState } from '@/background/correlator-host/derive-tab-control-state';
 
 const urlFilter: RuleCondition = { uid: 'cnd-uf', type: 'url-filter', values: ['*://api.openheaders.io/*'] };
+/** What pauses for it: see `cdp-fetch-patterns.test.ts`. */
+const FETCH_PATTERNS = compileFetchPatterns([responseRule()]);
 
 function wsRule(): WsRule {
   return {
@@ -110,14 +113,14 @@ describe('deriveTabControlState', () => {
 
   it('carries fetch patterns and, for the page, no rule at all for a realizable-only tab', () => {
     const state = deriveTabControlState([responseRule()], { pageScript });
-    expect(state.fetchPatterns).toEqual([{ urlPattern: '*://api.openheaders.io/*' }]);
+    expect(state.fetchPatterns).toEqual(FETCH_PATTERNS);
     expect(state.bootstrapScripts.map((s) => s.key)).toEqual(['page-rules']);
     expect(state.bootstrapScripts[0]!.source).toContain('"rules":[]');
   });
 
   it('carries BOTH planes for a tab with a realizable rule and a residual wrapper', () => {
     const state = deriveTabControlState([responseRule(), wsRule()], { pageScript });
-    expect(state.fetchPatterns).toEqual([{ urlPattern: '*://api.openheaders.io/*' }]);
+    expect(state.fetchPatterns).toEqual(FETCH_PATTERNS);
     expect(state.bootstrapScripts.map((s) => s.key)).toEqual(['page-script', 'page-rules']);
   });
 
@@ -191,7 +194,7 @@ describe('deriveTabControlState', () => {
 
   it('carries cacheDisabled alongside a non-empty rule-derived state', () => {
     const state = deriveTabControlState([responseRule()], { cacheDisabled: true });
-    expect(state.fetchPatterns).toEqual([{ urlPattern: '*://api.openheaders.io/*' }]);
+    expect(state.fetchPatterns).toEqual(FETCH_PATTERNS);
     expect(state.cacheDisabled).toBe(true);
   });
 
@@ -225,7 +228,7 @@ describe('deriveTabControlState', () => {
 
   it('carries networkConditions alongside a non-empty rule-derived state', () => {
     const state = deriveTabControlState([responseRule()], { networkConditions: slow3g });
-    expect(state.fetchPatterns).toEqual([{ urlPattern: '*://api.openheaders.io/*' }]);
+    expect(state.fetchPatterns).toEqual(FETCH_PATTERNS);
     expect(state.networkConditions).toEqual(slow3g);
   });
 
@@ -255,7 +258,7 @@ describe('deriveTabControlState', () => {
 
   it('carries overrides alongside a non-empty rule-derived state', () => {
     const state = deriveTabControlState([responseRule()], { overrides: uaOverride });
-    expect(state.fetchPatterns).toEqual([{ urlPattern: '*://api.openheaders.io/*' }]);
+    expect(state.fetchPatterns).toEqual(FETCH_PATTERNS);
     expect(state.overrides).toEqual(uaOverride);
   });
 
@@ -273,7 +276,7 @@ describe('deriveTabControlState', () => {
     // An auth rule is unconditionally debug-tier, so it also contributes a Fetch
     // pattern today — but the all-empty guard tests the opt-in directly, so the
     // tab survives on its auth facet rather than leaning on that coupling.
-    expect(state.fetchPatterns).toEqual([{ urlPattern: '*://api.openheaders.io/*' }]);
+    expect(state.fetchPatterns).toEqual(FETCH_PATTERNS);
     expect(state.fetchHandleAuthRequests).toBe(true);
     expect(state).not.toBe(EMPTY_TAB_CONTROL_STATE);
   });

@@ -58,6 +58,8 @@ export const sharedResolutionHints = {
     'Variable resolved to a value Chrome rejects in this slot — contains a wildcard — requestDomains auto-matches subdomains. Use bare hostnames separated by commas.',
   'shared.resolutionHint.invalidDomain.port':
     'Variable resolved to a value Chrome rejects in this slot — contains a port — requestDomains matches by hostname only. Use bare hostnames separated by commas.',
+  'shared.resolutionHint.invalidDomain.path':
+    'Variable resolved to a value Chrome rejects in this slot — contains a path — requestDomains matches by hostname only. Use bare hostnames separated by commas.',
   'shared.resolutionHint.invalidDomain.uppercase':
     'Variable resolved to a value Chrome rejects in this slot — contains uppercase characters — requestDomains is lowercase ASCII. Use bare hostnames separated by commas.',
   'shared.resolutionHint.invalidDomain.nonAscii':

@@ -6,25 +6,16 @@
  * desktop app's proxy/rule engine should use these primitives so a rule
  * authored in either UI has identical matching semantics everywhere.
  *
- * Layers:
+ * A URL Pattern is read by `./url-pattern`. Layers:
  *
- *   1. `formatUrlPattern(raw)` — normalizes user-entered patterns (e.g.
- *      'example.com' → '*://example.com/*') into canonical Chrome MV3
- *      `urlFilter` form. Matches chrome.declarativeNetRequest semantics.
- *
- *   2. `compilePatternToRegexSource(pattern)` — turns a urlFilter into a
- *      plain regex source string suitable for `new RegExp(src, 'i')`. The
- *      resulting regex is anchored at start only (prefix match), matching
- *      Chrome's urlFilter semantics.
- *
- *   3. `matchRuleUrl(url, rule)` — THE decision. The rule's URL conditions
+ *   1. `matchRuleUrl(url, rule)` — THE decision. The rule's URL conditions
  *      combine the way Chrome combines them: one of its url-filter /
  *      url-regex values must match, AND one of its request-domains
  *      (subdomains included), AND none of its exclude-request-domains.
  *      Returns the pattern that admitted the URL, for annotation;
  *      `doesUrlMatchRule` is its boolean form.
  *
- *   4. `compilePageRequestGate(rule, kind, pageUrl)` — the same decision, with
+ *   2. `compilePageRequestGate(rule, kind, pageUrl)` — the same decision, with
  *      the rule's other request conditions, as plain data a page script can
  *      carry; `compilePageReplyGate(rule)` is its twin for the reply.
  *
@@ -36,6 +27,7 @@ import type { Rule, RuleCondition } from '../types';
 import { applyDomainValueCleanup, validateDomainValues } from './condition-validation';
 import { doesHostMatchDomains } from './host-match';
 import { registrableDomain } from './registrable-domain';
+import { escapeRegex, hostOf, urlPatternRegexSource } from './url-pattern';
 
 // ── Types ────────────────────────────────────────────────────────
 
@@ -49,119 +41,6 @@ export interface MatchPattern {
 
 /** The part of a rule its URL decision reads. */
 export type RuleUrlConditions = Pick<Rule, 'conditions'>;
-
-// ── Pattern normalization ────────────────────────────────────────
-
-/**
- * Convert a user-entered domain/URL pattern into the canonical MV3
- * declarativeNetRequest urlFilter string. This is the single
- * normalization function — both DNR rule construction and in-memory
- * matching use it so they stay in sync.
- *
- * Supported inputs:
- *   "example.com"             → "*://example.com/*"
- *   "*.example.com"           → "*://*.example.com/*"
- *   "example.com/api"         → "*://example.com/api"
- *   "example.com/api/*"       → "*://example.com/api/*"
- *   "localhost:3000"          → "*://localhost:3000/*"
- *   "192.168.1.1:8080"        → "*://192.168.1.1:8080/*"
- *   "https://example.com/*"   → "https://example.com/*"
- *   "*"                       → "*"
- */
-export function formatUrlPattern(domain: string): string {
-  let urlFilter = domain.trim();
-
-  if (urlFilter === '*') return '*';
-
-  if (urlFilter.includes('://')) {
-    const protocolEnd = urlFilter.indexOf('://') + 3;
-    const afterProtocol = urlFilter.substring(protocolEnd);
-    if (!afterProtocol.includes('/')) {
-      urlFilter = `${urlFilter}/*`;
-    }
-    return urlFilter;
-  }
-
-  urlFilter = `*://${urlFilter}`;
-  const protocolEnd = urlFilter.indexOf('://') + 3;
-  const afterProtocol = urlFilter.substring(protocolEnd);
-  if (!afterProtocol.includes('/')) {
-    urlFilter = `${urlFilter}/*`;
-  }
-
-  return urlFilter;
-}
-
-// ── Pattern → regex source ───────────────────────────────────────
-
-/** A urlFilter in the one form every compiler builds from: lowercase, scheme
- *  filled in, IDN host in punycode, default ports dropped. */
-export interface NormalizedUrlFilter {
-  urlFilter: string;
-  /** True → matches from the start of the URL; false → a path fragment that
-   *  matches anywhere in it. Either way the end is open. */
-  anchored: boolean;
-}
-
-/**
- * Normalize an authored urlFilter pattern for compilation. Returns `null`
- * for the match-all `'*'` sentinel.
- */
-export function normalizeUrlFilter(pattern: string): NormalizedUrlFilter | null {
-  const trimmed = pattern.trim().toLowerCase();
-  if (trimmed === '*') return null;
-
-  // Chrome's urlFilter is a SUBSTRING match unless anchored. A pattern
-  // starting with '/' is a path fragment ('/api/echo') — the domain
-  // normalization below would mint '*:///api/echo', which no URL
-  // contains, so the wire plane (raw urlFilter → DNR) would match while
-  // every projection built on this normalization denied it. Keep path
-  // fragments as the unanchored substring Chrome matches.
-  if (trimmed.startsWith('/')) return { urlFilter: trimmed, anchored: false };
-
-  let urlFilter = formatUrlPattern(trimmed);
-
-  // IDN normalization — if pattern contains non-ASCII, parse it as a
-  // URL and re-emit the normalized hostname.
-  try {
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional — detecting non-ASCII for IDN normalization
-    if (/[^\x00-\x7F]/.test(urlFilter)) {
-      const patternUrl = new URL(urlFilter.replace('*://', 'http://'));
-      urlFilter = formatUrlPattern(patternUrl.hostname.toLowerCase());
-    }
-  } catch {
-    // Pattern is not a valid URL — fall through with original.
-  }
-
-  // Normalize default ports (match the normalization applied to URLs
-  // being tested, so a pattern with :80 still matches a URL stripped of :80).
-  urlFilter = urlFilter.replace(/:80\//, '/').replace(/:443\//, '/');
-
-  return { urlFilter, anchored: true };
-}
-
-/**
- * Compile a urlFilter pattern into a regex source string (no flags)
- * whose semantics match Chrome's declarativeNetRequest urlFilter:
- *
- *   - `*` wildcards become `.*`
- *   - Special regex characters are escaped
- *   - Anchored at start only (`^`) — urlFilter is a prefix match, not
- *     a full match: '*://example.com/api' matches
- *     'https://example.com/api/v2/users'
- *   - Case-insensitive matching is the caller's responsibility via the
- *     'i' flag on `new RegExp(src, 'i')`
- *
- * Returns `null` for the match-all `'*'` sentinel — callers should
- * treat null as "matches every URL".
- */
-export function compilePatternToRegexSource(pattern: string): string | null {
-  const normalized = normalizeUrlFilter(pattern);
-  if (normalized === null) return null;
-  // Escape regex specials, then expand `*` to `.*`.
-  const regexSource = normalized.urlFilter.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
-  return normalized.anchored ? `^${regexSource}` : regexSource;
-}
 
 // ── Rule conditions → URL parts ──────────────────────────────────
 
@@ -206,21 +85,12 @@ export function hasUrlScope(rule: RuleUrlConditions): boolean {
 
 // ── The URL decision ─────────────────────────────────────────────
 
-/** The host of a cleaned domain value, IDN in punycode, or `null` for a value
- *  that is no bare host even then (it carries a path). */
-export function plainDomainHost(domain: string): string | null {
-  const normalized = normalizeUrlFilter(domain);
-  if (normalized === null || !normalized.anchored) return null;
-  return /^\*:\/\/([^/*:?]+)\/\*$/.exec(normalized.urlFilter)?.[1] ?? null;
-}
-
-/** A domain value as a start-anchored regex source: the host and every
- *  subdomain, on any port. A value that is no bare host matches as the
- *  urlFilter it reads as. */
+/** A cleaned domain value as a start-anchored regex source: the host and every
+ *  subdomain, on any port. One that is no host takes nothing, as in Chrome. */
 function domainRegexSource(domain: string): string {
-  const host = plainDomainHost(domain);
-  if (host === null) return compilePatternToRegexSource(formatUrlPattern(domain)) ?? '^';
-  return `^[^:/?#]+://(?:[^/?#]*[.@])?${host.replace(/[.+?^${}()|[\]\\]/g, '\\$&')}(?::\\d*)?(?:[/?#]|$)`;
+  const host = hostOf(domain);
+  if (host === null) return '(?!)';
+  return `^[^:/?#]+://(?:[^/?#]*[.@])?${escapeRegex(host)}(?::\\d*)?(?:[/?#]|$)`;
 }
 
 interface UrlAlternative {
@@ -247,7 +117,7 @@ function compileAlternatives(rule: RuleUrlConditions, extraGates = ''): readonly
 
   const sources = patterns.length
     ? patterns.map(({ pattern, kind }) => {
-        const source = kind === 'url-regex' ? pattern : (compilePatternToRegexSource(pattern) ?? '.*');
+        const source = kind === 'url-regex' ? pattern : urlPatternRegexSource(pattern);
         return { pattern, source: gates ? `^${gates}[\\s\\S]*?(?:${source})` : source };
       })
     : domains.map((pattern) => ({ pattern, source: `${gates && `^${gates}`}${domainRegexSource(pattern)}` }));
@@ -494,21 +364,17 @@ function headerValueRegexSource(pattern: string): string {
   for (let i = 0; i < pattern.length; i++) {
     const ch = pattern[i];
     if (ch === '\\' && i + 1 < pattern.length) {
-      source += escapeRegexChar(pattern[i + 1]);
+      source += escapeRegex(pattern[i + 1]);
       i++;
     } else if (ch === '*') {
       source += '.*';
     } else if (ch === '?') {
       source += '.?';
     } else {
-      source += escapeRegexChar(ch);
+      source += escapeRegex(ch);
     }
   }
   return `^${source}$`;
-}
-
-function escapeRegexChar(ch: string): string {
-  return /[.*+?^${}()|[\]\\]/.test(ch) ? `\\${ch}` : ch;
 }
 
 // ── Page scripts ─────────────────────────────────────────────────

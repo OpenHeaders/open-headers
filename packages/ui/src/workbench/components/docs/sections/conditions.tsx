@@ -61,7 +61,8 @@ export const ConditionsSection: React.FC = () => {
           {t('workbench.docs.body.conditions.urlPattern1Prefix')} <code>*</code>{' '}
           {t('workbench.docs.body.conditions.urlPattern1Middle')} <code>*://</code>{' '}
           {t('workbench.docs.body.conditions.urlPattern1Middle2')} <code>https://</code>{' '}
-          {t('workbench.docs.body.conditions.urlPattern1Suffix')}
+          {t('workbench.docs.body.conditions.urlPattern1Suffix')} <code>||openheaders.com^</code>{' '}
+          {t('workbench.docs.body.conditions.urlPatternDomainAnchor')}
           <DiagramFrame caption={t('workbench.docs.body.conditions.urlPatternCaption')}>
             <UrlPatternDiagram />
           </DiagramFrame>

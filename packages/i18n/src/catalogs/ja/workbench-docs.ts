@@ -477,10 +477,12 @@ export const workbenchDocs = {
     'ページ URL と fetch の宛先 URL は別々に追跡されます。ドメインの条件が 2 つあるのはそのためです。',
   'workbench.docs.body.conditions.urlPatternTitle': 'URL パターン',
   'workbench.docs.body.conditions.urlPattern1Prefix':
-    '完全な URL に対するワイルドカードのパターンです。任意の文字に一致させるには',
-  'workbench.docs.body.conditions.urlPattern1Middle': 'を使います。プロトコルは指定が必要です：',
+    'URL のどこかに一致するワイルドカードのパターンです。任意の文字に一致させるには',
+  'workbench.docs.body.conditions.urlPattern1Middle': 'を使います。プロトコルは省略できます：',
   'workbench.docs.body.conditions.urlPattern1Middle2': 'は任意、',
   'workbench.docs.body.conditions.urlPattern1Suffix': 'は HTTPS のみです。',
+  'workbench.docs.body.conditions.urlPatternDomainAnchor':
+    'はそのドメインとサブドメインだけに一致し、ほかのサイトには一致しません。',
   'workbench.docs.body.conditions.urlPatternCaption':
     '金色 = ワイルドカード、緑 = リテラル。下の各テスト URL は、パターンが一致するかどうかを示します。',
   'workbench.docs.body.conditions.urlRegexTitle': 'URL 正規表現',

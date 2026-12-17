@@ -159,6 +159,8 @@ export const workbenchEditorsRule = {
     "ワイルドカードを外してください。requestDomains は自動的にすべてのサブドメインに一致するため、'*.foo.com' は 'foo.com' と同じです。",
   'workbench.editors.rule.issue.domain.port':
     'ポートを外してください。requestDomains はホスト名だけで一致し、ルールは自動的にすべてのポートを対象にします。',
+  'workbench.editors.rule.issue.domain.path':
+    'パスを外してください。requestDomains はホスト名だけで一致します。パスに一致させるには URL パターンを使ってください。',
   'workbench.editors.rule.issue.domain.uppercase':
     'ホスト名を小文字にしてください。Chrome は requestDomains で小文字の ASCII だけを受け付けます。',
   'workbench.editors.rule.issue.domain.nonAscii':

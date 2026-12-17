@@ -256,6 +256,7 @@ const DOMAIN_ISSUE_KEY: Record<DomainIssueKind, MessageKey> = {
   scheme: 'workbench.editors.rule.issue.domain.scheme',
   wildcard: 'workbench.editors.rule.issue.domain.wildcard',
   port: 'workbench.editors.rule.issue.domain.port',
+  path: 'workbench.editors.rule.issue.domain.path',
   uppercase: 'workbench.editors.rule.issue.domain.uppercase',
   'non-ascii': 'workbench.editors.rule.issue.domain.nonAscii',
   empty: 'workbench.editors.rule.issue.domain.empty',

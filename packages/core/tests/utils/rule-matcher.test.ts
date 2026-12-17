@@ -4,133 +4,19 @@ import { doesHostMatchDomains } from '../../src/utils/host-match';
 import {
   compilePageReplyGate,
   compilePageRequestGate,
-  compilePatternToRegexSource,
   doesDomainTypeMatchRule,
   doesInitiatorMatchRule,
   doesMethodMatchRule,
   doesResourceTypeMatchRule,
   doesResponseHeaderMatchRule,
   doesUrlMatchRule,
-  formatUrlPattern,
   getRuleRequestDomains,
   getRuleUrlPatterns,
   hasUrlScope,
   isResponseGatedRule,
   isUrlDomainExcluded,
   matchRuleUrl,
-  normalizeUrlFilter,
 } from '../../src/utils/rule-matcher';
-
-// ── formatUrlPattern ─────────────────────────────────────────────
-
-describe('formatUrlPattern', () => {
-  it('adds wildcard protocol and path to bare domain', () => {
-    expect(formatUrlPattern('openheaders.io')).toBe('*://openheaders.io/*');
-  });
-
-  it('preserves explicit protocol', () => {
-    expect(formatUrlPattern('https://openheaders.io')).toBe('https://openheaders.io/*');
-  });
-
-  it('preserves explicit path when present', () => {
-    expect(formatUrlPattern('https://openheaders.io/api')).toBe('https://openheaders.io/api');
-  });
-
-  it('handles wildcard subdomain', () => {
-    expect(formatUrlPattern('*.openheaders.io')).toBe('*://*.openheaders.io/*');
-  });
-
-  it('handles localhost with port', () => {
-    expect(formatUrlPattern('localhost:3000')).toBe('*://localhost:3000/*');
-  });
-
-  it('passes match-all through unchanged', () => {
-    expect(formatUrlPattern('*')).toBe('*');
-  });
-
-  it('trims whitespace', () => {
-    expect(formatUrlPattern('  openheaders.io  ')).toBe('*://openheaders.io/*');
-  });
-});
-
-// ── compilePatternToRegexSource ──────────────────────────────────
-
-describe('compilePatternToRegexSource', () => {
-  it('returns null for match-all', () => {
-    expect(compilePatternToRegexSource('*')).toBeNull();
-  });
-
-  it('compiles bare domain to prefix-anchored regex', () => {
-    const src = compilePatternToRegexSource('openheaders.io');
-    expect(src).toBeTruthy();
-    const re = new RegExp(src!, 'i');
-    expect(re.test('https://openheaders.io/anything')).toBe(true);
-    expect(re.test('http://openheaders.io/')).toBe(true);
-    expect(re.test('https://evil.com/openheaders.io')).toBe(false);
-  });
-
-  it('compiles wildcard subdomain pattern', () => {
-    const src = compilePatternToRegexSource('*.openheaders.io');
-    const re = new RegExp(src!, 'i');
-    expect(re.test('https://api.openheaders.io/v2')).toBe(true);
-    expect(re.test('https://openheaders.io/')).toBe(false);
-  });
-
-  it('compiles explicit urlFilter pattern', () => {
-    const src = compilePatternToRegexSource('*://openheaders.io/*');
-    const re = new RegExp(src!, 'i');
-    expect(re.test('https://openheaders.io/manifest.json')).toBe(true);
-    expect(re.test('http://openheaders.io/')).toBe(true);
-    expect(re.test('https://api.openheaders.io/')).toBe(false);
-  });
-
-  it('is case-insensitive via the i flag', () => {
-    const src = compilePatternToRegexSource('openheaders.io');
-    const re = new RegExp(src!, 'i');
-    expect(re.test('HTTPS://OpenHeaders.io/')).toBe(true);
-  });
-
-  it('compiles a path fragment as an unanchored substring (Chrome urlFilter parity)', () => {
-    const src = compilePatternToRegexSource('/api/echo');
-    const re = new RegExp(src!, 'i');
-    expect(re.test('http://openheaders.io/api/echo')).toBe(true);
-    expect(re.test('https://openheaders.io/api/echo?x=1')).toBe(true);
-    expect(re.test('https://openheaders.io/api/other')).toBe(false);
-  });
-
-  it('expands wildcards inside a path fragment', () => {
-    const src = compilePatternToRegexSource('/api/*/echo');
-    const re = new RegExp(src!, 'i');
-    expect(re.test('https://openheaders.io/api/v2/echo')).toBe(true);
-    expect(re.test('https://openheaders.io/api/echo')).toBe(false);
-  });
-});
-
-// ── normalizeUrlFilter ───────────────────────────────────────────
-
-describe('normalizeUrlFilter', () => {
-  it('returns null for match-all', () => {
-    expect(normalizeUrlFilter(' * ')).toBeNull();
-  });
-
-  it('lowercases, fills in the scheme and drops a default port', () => {
-    expect(normalizeUrlFilter('OpenHeaders.io:443/Api')).toEqual({
-      urlFilter: '*://openheaders.io/api',
-      anchored: true,
-    });
-  });
-
-  it('re-emits an IDN host in punycode', () => {
-    expect(normalizeUrlFilter('bücher.openheaders.io')).toEqual({
-      urlFilter: '*://xn--bcher-kva.openheaders.io/*',
-      anchored: true,
-    });
-  });
-
-  it('keeps a path fragment as it is, unanchored', () => {
-    expect(normalizeUrlFilter('/Api/echo')).toEqual({ urlFilter: '/api/echo', anchored: false });
-  });
-});
 
 // ── Rule conditions → URL parts ──────────────────────────────────
 

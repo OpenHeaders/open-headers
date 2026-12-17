@@ -55,6 +55,8 @@ export const sharedResolutionHints = {
     'Variabila s-a rezolvat la o valoare pe care Chrome o respinge în acest câmp — conține un metacaracter — requestDomains potrivește automat subdomeniile. Folosiți nume de gazdă simple, separate prin virgule.',
   'shared.resolutionHint.invalidDomain.port':
     'Variabila s-a rezolvat la o valoare pe care Chrome o respinge în acest câmp — conține un port — requestDomains potrivește doar după numele de gazdă. Folosiți nume de gazdă simple, separate prin virgule.',
+  'shared.resolutionHint.invalidDomain.path':
+    'Variabila s-a rezolvat la o valoare pe care Chrome o respinge în acest câmp — conține o cale — requestDomains potrivește doar după numele de gazdă. Folosiți nume de gazdă simple, separate prin virgule.',
   'shared.resolutionHint.invalidDomain.uppercase':
     'Variabila s-a rezolvat la o valoare pe care Chrome o respinge în acest câmp — conține majuscule — requestDomains este ASCII cu minuscule. Folosiți nume de gazdă simple, separate prin virgule.',
   'shared.resolutionHint.invalidDomain.nonAscii':

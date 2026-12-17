@@ -139,6 +139,8 @@ export const workbenchEditorsRule = {
     "Drop the wildcard — requestDomains matches all subdomains automatically, so '*.foo.com' is just 'foo.com'.",
   'workbench.editors.rule.issue.domain.port':
     'Drop the port — requestDomains matches by hostname only; the rule covers every port automatically.',
+  'workbench.editors.rule.issue.domain.path':
+    'Drop the path — requestDomains matches by hostname only. Use a URL Pattern to match a path.',
   'workbench.editors.rule.issue.domain.uppercase':
     'Lowercase the hostname — Chrome only accepts lowercase ASCII in requestDomains.',
   'workbench.editors.rule.issue.domain.nonAscii':

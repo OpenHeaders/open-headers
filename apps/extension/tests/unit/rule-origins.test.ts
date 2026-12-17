@@ -39,6 +39,16 @@ describe('originsFromUrlFilter', () => {
     expect(originsFromUrlFilter('https://api.openheaders.io:8443/*')).toEqual(['https://api.openheaders.io:8443']);
   });
 
+  it('reads the anchors: a tied scheme names one origin, a tied domain has subdomains without end', () => {
+    expect(originsFromUrlFilter('|https://api.openheaders.io/*')).toEqual(['https://api.openheaders.io']);
+    expect(originsFromUrlFilter('||api.openheaders.io^')).toBe('broad');
+    expect(originsFromUrlFilter('http*://api.openheaders.io/*')).toBe('broad');
+  });
+
+  it('a socket has nothing in the cache', () => {
+    expect(originsFromUrlFilter('wss://api.openheaders.io/events')).toEqual([]);
+  });
+
   it('flags wildcard host as broad', () => {
     expect(originsFromUrlFilter('*')).toBe('broad');
   });
@@ -69,7 +79,7 @@ describe('extractRuleOrigins', () => {
     expect(extractRuleOrigins(rule([]))).toEqual({ origins: [], broad: false });
   });
 
-  it('extracts from request-domains (normalized via formatUrlPattern)', () => {
+  it('extracts from request-domains (both schemes)', () => {
     const r = rule([{ uid: 'tcd00043', type: 'request-domains', values: ['api.openheaders.io'] }]);
     const result = extractRuleOrigins(r);
     expect(result.broad).toBe(false);

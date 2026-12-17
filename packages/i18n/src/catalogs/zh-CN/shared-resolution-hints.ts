@@ -36,8 +36,7 @@ export const sharedResolutionHints = {
     '存放此条目的机密管理器需要授权。请在管理器中解锁或批准访问后重试。',
   'shared.resolutionHint.secretNotFound': '机密管理器未在此引用处找到机密。请检查 Vault 条目中的引用字段。',
   'shared.resolutionHint.secretUnavailable': '此条目对应的机密管理器在此设备上不可用。请先安装或配置后重试。',
-  'shared.resolutionHint.secretBrokerUnreachable':
-    '此条目通过本机的桌面应用解析。请连接桌面应用后重试。',
+  'shared.resolutionHint.secretBrokerUnreachable': '此条目通过本机的桌面应用解析。请连接桌面应用后重试。',
   'shared.resolutionHint.invalidDomain.whitespace':
     '变量解析出的值被 Chrome 在此槽位拒绝——包含空白字符（请用逗号分隔主机名）。请使用以逗号分隔的裸主机名。',
   'shared.resolutionHint.invalidDomain.scheme':
@@ -46,6 +45,8 @@ export const sharedResolutionHints = {
     '变量解析出的值被 Chrome 在此槽位拒绝——包含通配符——requestDomains 会自动匹配子域。请使用以逗号分隔的裸主机名。',
   'shared.resolutionHint.invalidDomain.port':
     '变量解析出的值被 Chrome 在此槽位拒绝——包含端口——requestDomains 只按主机名匹配。请使用以逗号分隔的裸主机名。',
+  'shared.resolutionHint.invalidDomain.path':
+    '变量解析出的值被 Chrome 在此槽位拒绝——包含路径——requestDomains 只按主机名匹配。请使用以逗号分隔的裸主机名。',
   'shared.resolutionHint.invalidDomain.uppercase':
     '变量解析出的值被 Chrome 在此槽位拒绝——包含大写字符——requestDomains 只接受小写 ASCII。请使用以逗号分隔的裸主机名。',
   'shared.resolutionHint.invalidDomain.nonAscii':

@@ -1,5 +1,4 @@
 import type { HeaderRule, Rule, RuleCondition } from '@openheaders/core/types';
-import { formatUrlPattern } from '@openheaders/core/utils';
 import { normalizeHeaderName } from '@utils/utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { debounce, generateRulesHash } from '@/background/modules/utils';
@@ -24,7 +23,8 @@ function makeHeaderRule(overrides: Partial<HeaderRule> = {}): HeaderRule {
     action: {
       requestHeaders: [
         {
-          uid: 'thm00101', operation: 'override',
+          uid: 'thm00101',
+          operation: 'override',
           headerName: 'Authorization',
           value: 'Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyQGFjbWUuY29tIn0.sig',
         },
@@ -223,53 +223,5 @@ describe('debounce', () => {
     debounced();
     vi.advanceTimersByTime(50);
     expect(fn).toHaveBeenCalledTimes(2);
-  });
-});
-
-// ---------------------------------------------------------------------------
-//  formatUrlPattern
-// ---------------------------------------------------------------------------
-
-describe('formatUrlPattern', () => {
-  it('adds protocol and path to bare domains', () => {
-    expect(formatUrlPattern('openheaders.io')).toBe('*://openheaders.io/*');
-  });
-
-  it('preserves full URL patterns', () => {
-    expect(formatUrlPattern('https://openheaders.io/path')).toBe('https://openheaders.io/path');
-  });
-
-  it('adds path to URL patterns without path', () => {
-    expect(formatUrlPattern('https://openheaders.io')).toBe('https://openheaders.io/*');
-  });
-
-  it('handles IP addresses', () => {
-    expect(formatUrlPattern('192.168.1.1')).toBe('*://192.168.1.1/*');
-    expect(formatUrlPattern('192.168.1.1:8080')).toBe('*://192.168.1.1:8080/*');
-  });
-
-  it('handles localhost', () => {
-    expect(formatUrlPattern('localhost')).toBe('*://localhost/*');
-    expect(formatUrlPattern('localhost:3000')).toBe('*://localhost:3000/*');
-  });
-
-  it('handles wildcard subdomains', () => {
-    expect(formatUrlPattern('*.openheaders.io')).toBe('*://*.openheaders.io/*');
-  });
-
-  it('trims whitespace', () => {
-    expect(formatUrlPattern('  openheaders.io  ')).toBe('*://openheaders.io/*');
-  });
-
-  it('handles enterprise domain patterns', () => {
-    expect(formatUrlPattern('api.openheaders.io')).toBe('*://api.openheaders.io/*');
-    expect(formatUrlPattern('*.partner-service.io')).toBe('*://*.partner-service.io/*');
-  });
-
-  it('handles bare single-label domains from env vars', () => {
-    // Real-world: CORP_DOMAIN_LIST includes bare intranet hosts like "intranet" and "portal.corp"
-    expect(formatUrlPattern('intranet')).toBe('*://intranet/*');
-    expect(formatUrlPattern('portal.corp')).toBe('*://portal.corp/*');
-    expect(formatUrlPattern('development.api.openheaders.io')).toBe('*://development.api.openheaders.io/*');
   });
 });

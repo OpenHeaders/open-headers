@@ -140,7 +140,6 @@ export { DRAFT_URL_STRATEGIES, deriveUrlFilter } from './rule-draft';
 export type {
   MatchPattern,
   MatchPatternKind,
-  NormalizedUrlFilter,
   PageHeaderTest,
   PageReplyGate,
   PageRequestGate,
@@ -150,14 +149,12 @@ export type {
 export {
   compilePageReplyGate,
   compilePageRequestGate,
-  compilePatternToRegexSource,
   doesDomainTypeMatchRule,
   doesInitiatorMatchRule,
   doesMethodMatchRule,
   doesResourceTypeMatchRule,
   doesResponseHeaderMatchRule,
   doesUrlMatchRule,
-  formatUrlPattern,
   getRuleRequestDomains,
   getRuleUrlPatterns,
   hasUrlScope,
@@ -165,8 +162,6 @@ export {
   isUrlDomainExcluded,
   MODEL_TO_DNR_RESOURCE_TYPE,
   matchRuleUrl,
-  normalizeUrlFilter,
-  plainDomainHost,
 } from './rule-matcher';
 export {
   CDP_REQUEST_STAGE_CONDITIONS,
@@ -204,6 +199,8 @@ export {
   splitUrlPath,
   substitutePathParams,
 } from './url';
+export type { UrlFilterParts } from './url-pattern';
+export { hostOf, parseUrlFilter, urlFilterOf, urlPatternRegexSource } from './url-pattern';
 export { productUserAgent } from './user-agent';
 export { isUuidV7, UUIDV7_LENGTH, uuidV7Timestamp, uuidv7 } from './uuidv7';
 export type { BuildEmptyWebSocketRequestInput } from './websocket-request-defaults';

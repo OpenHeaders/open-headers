@@ -470,10 +470,12 @@ export const workbenchDocs = {
     '페이지 URL 주소와 fetch 요청의 목적지 URL 주소는 따로 추적됩니다. 도메인 조건이 둘인 이유입니다.',
   'workbench.docs.body.conditions.urlPatternTitle': 'URL 패턴',
   'workbench.docs.body.conditions.urlPattern1Prefix':
-    '전체 URL 주소에 대한 와일드카드 패턴입니다. 임의의 문자에 일치시키려면',
-  'workbench.docs.body.conditions.urlPattern1Middle': '문자를 쓰세요. 프로토콜은 반드시 지정해야 합니다:',
+    'URL 주소의 어느 위치에서든 찾는 와일드카드 패턴입니다. 임의의 문자에 일치시키려면',
+  'workbench.docs.body.conditions.urlPattern1Middle': '문자를 쓰세요. 프로토콜은 생략할 수 있습니다:',
   'workbench.docs.body.conditions.urlPattern1Middle2': '형식은 아무 프로토콜,',
   'workbench.docs.body.conditions.urlPattern1Suffix': '형식은 HTTPS 연결만입니다.',
+  'workbench.docs.body.conditions.urlPatternDomainAnchor':
+    '형식은 해당 도메인과 하위 도메인에만 일치하고 다른 사이트에는 일치하지 않습니다.',
   'workbench.docs.body.conditions.urlPatternCaption':
     '금색 = 와일드카드, 초록 = 리터럴. 아래 각 테스트 URL 주소는 패턴이 일치하는지 보여 줍니다.',
   'workbench.docs.body.conditions.urlRegexTitle': 'URL 정규식',

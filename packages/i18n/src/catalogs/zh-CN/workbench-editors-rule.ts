@@ -148,6 +148,7 @@ export const workbenchEditorsRule = {
   'workbench.editors.rule.issue.domain.wildcard':
     "去掉通配符——requestDomains 会自动匹配所有子域名，因此 '*.foo.com' 就是 'foo.com'。",
   'workbench.editors.rule.issue.domain.port': '去掉端口——requestDomains 只按主机名匹配；规则自动覆盖所有端口。',
+  'workbench.editors.rule.issue.domain.path': '去掉路径——requestDomains 只按主机名匹配。要匹配路径，请使用 URL 模式。',
   'workbench.editors.rule.issue.domain.uppercase': '把主机名改为小写——Chrome 在 requestDomains 中只接受小写 ASCII。',
   'workbench.editors.rule.issue.domain.nonAscii':
     '主机名包含 Chrome 在 requestDomains 中拒绝的字符（可能是非 ASCII / IDN 条目）。请使用 punycode（xn--…）形式。',

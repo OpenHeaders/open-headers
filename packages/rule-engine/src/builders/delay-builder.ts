@@ -27,7 +27,7 @@
 declare const browser: typeof chrome | undefined;
 
 import type { DelayRule } from '@openheaders/core/types';
-import { logger } from '@openheaders/core/utils';
+import { logger, urlPatternRegexSource } from '@openheaders/core/utils';
 import type { CompilationPlan, CompilerContext, DnrCondition, DnrRule, RuleCompiler } from './types';
 import { buildDnrCondition, resolveResourceTypes, stripResourceTypeFields } from './types';
 
@@ -51,36 +51,6 @@ function getDelayPageUrl(): string {
   } catch {
     return 'delay.html';
   }
-}
-
-/** Escape a literal string so it can be embedded in an RE2 regex. */
-function escapeRegex(input: string): string {
-  return input.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-/**
- * Convert a Chrome DNR `urlFilter` glob into a regex fragment.
- * Supports `*` (any) and `|` at start / end as anchors; everything else is
- * treated as a literal. Best-effort conversion — `||host` subdomain anchors
- * are treated as literals and may under-match.
- */
-function urlFilterToRegex(filter: string): string {
-  let pattern = filter;
-  let anchorStart = false;
-  let anchorEnd = false;
-  if (pattern.startsWith('|')) {
-    anchorStart = true;
-    pattern = pattern.slice(1);
-  }
-  if (pattern.endsWith('|')) {
-    anchorEnd = true;
-    pattern = pattern.slice(0, -1);
-  }
-  const escaped = pattern
-    .split('*')
-    .map((seg) => escapeRegex(seg))
-    .join('.*');
-  return (anchorStart ? '^' : '') + escaped + (anchorEnd ? '$' : '');
 }
 
 export const delayCompiler: RuleCompiler<DelayRule> = {
@@ -136,7 +106,7 @@ export const delayCompiler: RuleCompiler<DelayRule> = {
     const makeFullMatchRegex = (innerRegex: string): string => `^.*(?:${innerRegex}).*$`;
 
     if (urlPattern) {
-      const innerRegex = useRegex ? urlPattern : urlFilterToRegex(urlPattern);
+      const innerRegex = useRegex ? urlPattern : urlPatternRegexSource(urlPattern);
       const condition: DnrCondition = {
         ...cleanBase,
         regexFilter: makeFullMatchRegex(innerRegex),

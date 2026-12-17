@@ -51,6 +51,8 @@ export const sharedResolutionHints = {
     '변수가 이 슬롯에서 Chrome 브라우저가 거부하는 값으로 해결되었습니다. 와일드카드가 포함되어 있습니다. requestDomains 조건은 하위 도메인을 자동으로 일치시킵니다. 쉼표로 구분한 순수 호스트 이름을 사용하세요.',
   'shared.resolutionHint.invalidDomain.port':
     '변수가 이 슬롯에서 Chrome 브라우저가 거부하는 값으로 해결되었습니다. 포트가 포함되어 있습니다. requestDomains 조건은 호스트 이름으로만 일치시킵니다. 쉼표로 구분한 순수 호스트 이름을 사용하세요.',
+  'shared.resolutionHint.invalidDomain.path':
+    '변수가 이 슬롯에서 Chrome 브라우저가 거부하는 값으로 해결되었습니다. 경로가 포함되어 있습니다. requestDomains 조건은 호스트 이름으로만 일치시킵니다. 쉼표로 구분한 순수 호스트 이름을 사용하세요.',
   'shared.resolutionHint.invalidDomain.uppercase':
     '변수가 이 슬롯에서 Chrome 브라우저가 거부하는 값으로 해결되었습니다. 대문자가 포함되어 있습니다. requestDomains 조건은 소문자 ASCII 문자만 허용합니다. 쉼표로 구분한 순수 호스트 이름을 사용하세요.',
   'shared.resolutionHint.invalidDomain.nonAscii':

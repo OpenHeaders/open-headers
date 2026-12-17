@@ -597,11 +597,13 @@ export const workbenchDocs = {
     "L'URL de la page et l'URL de destination du fetch sont suivies séparément — voilà pourquoi il y a " +
     'deux conditions de domaine.',
   'workbench.docs.body.conditions.urlPatternTitle': "Motif d'URL",
-  'workbench.docs.body.conditions.urlPattern1Prefix': "Motif à jokers sur l'URL complète. Utilisez",
+  'workbench.docs.body.conditions.urlPattern1Prefix': "Motif à jokers, recherché n'importe où dans l'URL. Utilisez",
   'workbench.docs.body.conditions.urlPattern1Middle':
-    "pour correspondre à n'importe quels caractères. Le protocole doit être précisé :",
+    "pour correspondre à n'importe quels caractères. Le protocole est facultatif :",
   'workbench.docs.body.conditions.urlPattern1Middle2': 'pour tous,',
   'workbench.docs.body.conditions.urlPattern1Suffix': 'pour HTTPS uniquement.',
+  'workbench.docs.body.conditions.urlPatternDomainAnchor':
+    'couvre ce domaine et ses sous-domaines, et aucun autre site.',
   'workbench.docs.body.conditions.urlPatternCaption':
     'Or = joker, vert = littéral. Chaque URL de test ci-dessous montre si le motif lui correspond.',
   'workbench.docs.body.conditions.urlRegexTitle': "Regex d'URL",

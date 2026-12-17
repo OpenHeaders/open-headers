@@ -49,6 +49,8 @@ export const sharedResolutionHints = {
     '変数の解決結果はこのスロットで Chrome に拒否される値です。ワイルドカードが含まれています。requestDomains はサブドメインに自動的に一致します。コンマ区切りの素のホスト名を使ってください。',
   'shared.resolutionHint.invalidDomain.port':
     '変数の解決結果はこのスロットで Chrome に拒否される値です。ポートが含まれています。requestDomains はホスト名のみで一致します。コンマ区切りの素のホスト名を使ってください。',
+  'shared.resolutionHint.invalidDomain.path':
+    '変数の解決結果はこのスロットで Chrome に拒否される値です。パスが含まれています。requestDomains はホスト名のみで一致します。コンマ区切りの素のホスト名を使ってください。',
   'shared.resolutionHint.invalidDomain.uppercase':
     '変数の解決結果はこのスロットで Chrome に拒否される値です。大文字が含まれています。requestDomains は小文字の ASCII です。コンマ区切りの素のホスト名を使ってください。',
   'shared.resolutionHint.invalidDomain.nonAscii':

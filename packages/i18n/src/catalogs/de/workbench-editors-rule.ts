@@ -171,6 +171,8 @@ export const workbenchEditorsRule = {
     'einfach „foo.com“.',
   'workbench.editors.rule.issue.domain.port':
     'Lass den Port weg — requestDomains gleicht nur nach Hostname ab; die Regel deckt automatisch jeden Port ' + 'ab.',
+  'workbench.editors.rule.issue.domain.path':
+    'Lass den Pfad weg — requestDomains gleicht nur nach Hostname ab. Für einen Pfad verwende ein URL-Muster.',
   'workbench.editors.rule.issue.domain.uppercase':
     'Schreibe den Hostnamen klein — Chrome akzeptiert in requestDomains nur kleingeschriebenes ASCII.',
   'workbench.editors.rule.issue.domain.nonAscii':

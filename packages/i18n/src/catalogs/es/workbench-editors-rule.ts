@@ -173,6 +173,8 @@ export const workbenchEditorsRule = {
   'workbench.editors.rule.issue.domain.port':
     'Quita el puerto — requestDomains compara solo por nombre de host; la regla cubre todos los puertos ' +
     'automáticamente.',
+  'workbench.editors.rule.issue.domain.path':
+    'Quita la ruta — requestDomains compara solo por nombre de host. Para una ruta usa un patrón de URL.',
   'workbench.editors.rule.issue.domain.uppercase':
     'Pon el nombre de host en minúsculas — Chrome solo acepta ASCII en minúsculas en requestDomains.',
   'workbench.editors.rule.issue.domain.nonAscii':

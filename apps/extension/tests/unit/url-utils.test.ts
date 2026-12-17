@@ -1,4 +1,4 @@
-import { doesUrlMatchRule, formatUrlPattern } from '@openheaders/core/utils';
+import { doesUrlMatchRule } from '@openheaders/core/utils';
 import { describe, expect, it } from 'vitest';
 import { isTrackableUrl, normalizeUrlForTracking } from '@/background/modules/url-utils';
 
@@ -176,19 +176,16 @@ describe('a tracked URL against a url-filter', () => {
     expect(doesUrlMatchPattern('http://localhost:3000/api/test', 'localhost:4000')).toBe(false);
   });
 
-  it('bare localhost pattern does not match localhost with port', () => {
-    // "localhost" compiles to *://localhost/* which should NOT match localhost:3000
-    // because :3000 sits between the hostname and the / path separator
-    expect(doesUrlMatchPattern('http://localhost:3000/api/test', 'localhost')).toBe(false);
+  it('bare localhost pattern matches localhost on any port', () => {
+    expect(doesUrlMatchPattern('http://localhost:3000/api/test', 'localhost')).toBe(true);
   });
 
   it('bare localhost pattern matches localhost without port', () => {
     expect(doesUrlMatchPattern('http://localhost/api/test', 'localhost')).toBe(true);
   });
 
-  it('bare domain does not match same domain on non-default port', () => {
-    // "intranet" should NOT match "http://intranet:8080/api"
-    expect(doesUrlMatchPattern('http://intranet:8080/api', 'intranet')).toBe(false);
+  it('bare domain matches the same domain on any port', () => {
+    expect(doesUrlMatchPattern('http://intranet:8080/api', 'intranet')).toBe(true);
   });
 
   it('matches IPv4 address pattern', () => {
@@ -254,59 +251,5 @@ describe('a tracked URL against a url-filter', () => {
 
   it('path pattern with trailing wildcard matches subpaths', () => {
     expect(doesUrlMatchPattern('https://api.openheaders.io/v2/config/deep', 'api.openheaders.io/v2/*')).toBe(true);
-  });
-});
-
-// ---------------------------------------------------------------------------
-//  formatUrlPattern (canonical MV3 urlFilter normalization)
-// ---------------------------------------------------------------------------
-
-describe('formatUrlPattern', () => {
-  it('adds wildcard protocol and path to bare domain', () => {
-    expect(formatUrlPattern('example.com')).toBe('*://example.com/*');
-  });
-
-  it('adds path to domain with explicit protocol', () => {
-    expect(formatUrlPattern('https://example.com')).toBe('https://example.com/*');
-  });
-
-  it('preserves explicit path with protocol', () => {
-    expect(formatUrlPattern('https://example.com/api')).toBe('https://example.com/api');
-  });
-
-  it('adds wildcard protocol to wildcard subdomain', () => {
-    expect(formatUrlPattern('*.example.com')).toBe('*://*.example.com/*');
-  });
-
-  it('handles localhost', () => {
-    expect(formatUrlPattern('localhost')).toBe('*://localhost/*');
-  });
-
-  it('handles localhost with port', () => {
-    expect(formatUrlPattern('localhost:3000')).toBe('*://localhost:3000/*');
-  });
-
-  it('handles IP address', () => {
-    expect(formatUrlPattern('192.168.1.1')).toBe('*://192.168.1.1/*');
-  });
-
-  it('handles IP address with port', () => {
-    expect(formatUrlPattern('192.168.1.1:8080')).toBe('*://192.168.1.1:8080/*');
-  });
-
-  it('handles domain with path (no trailing wildcard)', () => {
-    expect(formatUrlPattern('github.githubassets.com/assets')).toBe('*://github.githubassets.com/assets');
-  });
-
-  it('preserves trailing wildcard', () => {
-    expect(formatUrlPattern('example.com/api/*')).toBe('*://example.com/api/*');
-  });
-
-  it('returns * for wildcard input', () => {
-    expect(formatUrlPattern('*')).toBe('*');
-  });
-
-  it('trims whitespace', () => {
-    expect(formatUrlPattern('  example.com  ')).toBe('*://example.com/*');
   });
 });

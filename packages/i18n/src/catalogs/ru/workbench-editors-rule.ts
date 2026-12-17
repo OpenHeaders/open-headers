@@ -162,6 +162,8 @@ export const workbenchEditorsRule = {
     'Уберите подстановочный знак — условие requestDomains автоматически совпадает со всеми поддоменами, так что «*.foo.com» — это просто «foo.com».',
   'workbench.editors.rule.issue.domain.port':
     'Уберите порт — условие requestDomains сопоставляет только имя хоста; правило автоматически охватывает все порты.',
+  'workbench.editors.rule.issue.domain.path':
+    'Уберите путь — условие requestDomains сопоставляет только имя хоста. Для пути используйте URL-шаблон.',
   'workbench.editors.rule.issue.domain.uppercase':
     'Переведите имя хоста в нижний регистр — Chrome принимает в requestDomains только строчные символы ASCII.',
   'workbench.editors.rule.issue.domain.nonAscii':

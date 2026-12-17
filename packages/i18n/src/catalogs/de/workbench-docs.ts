@@ -595,10 +595,12 @@ export const workbenchDocs = {
     'Die Seiten-URL und die Ziel-URL des fetch werden getrennt verfolgt — deshalb gibt es zwei ' +
     'Domain-Bedingungen.',
   'workbench.docs.body.conditions.urlPatternTitle': 'URL-Muster',
-  'workbench.docs.body.conditions.urlPattern1Prefix': 'Wildcard-Muster auf der vollständigen URL. Verwende',
-  'workbench.docs.body.conditions.urlPattern1Middle': 'für beliebige Zeichen. Das Protokoll muss angegeben sein:',
+  'workbench.docs.body.conditions.urlPattern1Prefix': 'Wildcard-Muster, das überall in der URL gefunden wird. Verwende',
+  'workbench.docs.body.conditions.urlPattern1Middle': 'für beliebige Zeichen. Das Protokoll ist optional:',
   'workbench.docs.body.conditions.urlPattern1Middle2': 'für jedes,',
   'workbench.docs.body.conditions.urlPattern1Suffix': 'nur für HTTPS.',
+  'workbench.docs.body.conditions.urlPatternDomainAnchor':
+    'erfasst diese Domain und ihre Subdomains, aber keine andere Website.',
   'workbench.docs.body.conditions.urlPatternCaption':
     'Gold = Wildcard, Grün = wörtlich. Jede Test-URL unten zeigt, ob das Muster sie trifft.',
   'workbench.docs.body.conditions.urlRegexTitle': 'URL-Regex',
