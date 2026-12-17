@@ -123,7 +123,6 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.signsInWithToken': 'Se conectează cu un token',
   'workbench.serverAdmin.users.noEmail': 'Fără e-mail',
   'workbench.serverAdmin.users.noMatch': 'Niciun utilizator nu corespunde.',
-  'workbench.serverAdmin.users.listHint': 'Persoanele se conectează cu e-mailul, conturile de serviciu cu un token.',
   'workbench.serverAdmin.users.nameLabel': 'Nume',
   'workbench.serverAdmin.users.emailHint': 'Cu el se conectează.',
   'workbench.serverAdmin.users.accessHint': 'Alte spații de lucru pot fi adăugate ulterior.',
@@ -274,7 +273,6 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.loadMore': 'Încărcare mai multe',
 
   // ── Paired devices page ────────────────────────────────────────────
-  'workbench.serverAdmin.devices.description': 'Dispozitivele care se pot conecta și sesiunile de conectare deschise.',
   'workbench.serverAdmin.devices.searchPlaceholder': 'Căutare după etichetă sau utilizator',
   'workbench.serverAdmin.devices.countConnected': 'Conectate acum',
   'workbench.serverAdmin.devices.groupDevices': 'Dispozitive',
@@ -306,6 +304,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.factId': 'ID',
   'workbench.serverAdmin.devices.empty':
     'Niciun dispozitiv încă. Generați un token și lipiți-l într-un dispozitiv sau asociați un dispozitiv și puneți-l să introducă codul.',
+  'workbench.serverAdmin.devices.emptySessions': 'Nicio sesiune de conectare nu este deschisă.',
+  'workbench.serverAdmin.devices.emptyEnded': 'Nimic nu a fost revocat și nimic nu a expirat.',
   'workbench.serverAdmin.devices.noMatch': 'Niciun dispozitiv și nicio sesiune nu corespunde.',
   'workbench.serverAdmin.devices.generateSays':
     'Un token este un secret pe care îl lipiți chiar dvs. într-un dispozitiv sau îl dați unui script. Este afișat o singură dată.',

@@ -19,10 +19,11 @@ import {
 } from '@openheaders/ui/context';
 import {
   administrationNav,
-  administrationSectionLabelKey,
+  administrationTrail,
   isServerAdminSection,
 } from '@openheaders/ui/workbench/components/server-admin/administration-nav';
 import { administrationOffered } from '@openheaders/ui/workbench/components/server-admin/administration-offered';
+import { __resetLedgerCountsForTests } from '@openheaders/ui/workbench/components/server-admin/devices/ledger-counts';
 import ServerAdminPanel from '@openheaders/ui/workbench/components/server-admin/ServerAdminPanel';
 import { visibleServerAdminSections } from '@openheaders/ui/workbench/components/server-admin/sections';
 import {
@@ -35,6 +36,7 @@ import { availableToolWindows, isToolWindowTeased } from '@openheaders/ui/workbe
 import type { AdministrationSection } from '@openheaders/ui/workbench/types';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeTokenRow } from '../helpers/token-row';
 
 const { mockCall } = vi.hoisted(() => ({ mockCall: vi.fn() }));
 
@@ -50,6 +52,7 @@ const PANEL_INFO = { title: 'Administration', summary: 'test' };
 
 beforeEach(() => {
   __resetServerAdminStatusForTests();
+  __resetLedgerCountsForTests();
   registerCapability('serverAdmin', () => true);
   disposeActiveExtensionWorkspaceSyncMirror();
   mockCall.mockReset();
@@ -109,8 +112,52 @@ describe('ServerAdminPanel on a host with the server-admin plane', () => {
     const users = screen.getByTestId('server-admin-panel-users');
     expect(users.textContent).toBe('Users');
     expect(users.classList.contains('rules-sidebar-item')).toBe(true);
-    expect(screen.getByTestId('server-admin-panel-devices').textContent).toBe('Paired devices');
+    expect(screen.getByTestId('server-admin-panel-devices-fold').textContent).toBe('Paired devices');
     expect(screen.queryByTestId('desktop-app-badge')).toBeNull();
+  });
+
+  it('folds Paired devices over its three lists, each a page one level in; its own row opens none', () => {
+    const onOpenSection = renderPanel('sessions');
+    const fold = screen.getByTestId('server-admin-panel-devices-fold');
+    const pages = ['devices', 'sessions', 'ended'].map((id) => screen.getByTestId(`server-admin-panel-${id}`));
+    expect(pages.map((page) => page.textContent)).toEqual(['Devices', 'Sign-in sessions', 'Revoked or expired']);
+    expect(pages.map((page) => page.querySelectorAll('.rules-sidebar-item-guide').length)).toEqual([1, 1, 1]);
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    expect(fold.classList.contains('selected')).toBe(false);
+    expect(pages[1].classList.contains('selected')).toBe(true);
+    fireEvent.click(pages[2]);
+    expect(onOpenSection).toHaveBeenLastCalledWith('ended');
+
+    fireEvent.click(fold);
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByTestId('server-admin-panel-sessions')).toBeNull();
+    fireEvent.keyDown(fold, { key: 'Enter' });
+    expect(screen.getByTestId('server-admin-panel-sessions')).toBeTruthy();
+    expect(onOpenSection).toHaveBeenCalledTimes(1);
+  });
+
+  it('says beside each list how many lines it holds, once the ledger has answered', async () => {
+    renderPanel(null);
+    expect(screen.queryByTestId('server-admin-panel-devices-count')).toBeNull();
+    cleanup();
+    mockCall.mockImplementation((type: string) =>
+      type === 'oh.daemon.tokens.list'
+        ? Promise.resolve({
+            tokens: [
+              makeTokenRow({ id: 'a' }),
+              makeTokenRow({ id: 'b' }),
+              makeTokenRow({ id: 'c', kind: 'session' }),
+              makeTokenRow({ id: 'd', revokedAt: 5 }),
+              makeTokenRow({ id: 'e', kind: 'session', expiresAt: 5 }),
+              makeTokenRow({ id: 'f', revokedAt: 5 }),
+            ],
+          })
+        : Promise.resolve({ entries: [{ workspaces: [], activeWorkspaceId: null, orderKeys: {} }] }),
+    );
+    render(<ServerAdminPanel info={PANEL_INFO} activeSection={null} onClose={() => {}} onOpenSection={vi.fn()} />);
+    expect((await screen.findByTestId('server-admin-panel-devices-count')).textContent).toBe('2');
+    expect(screen.getByTestId('server-admin-panel-sessions-count').textContent).toBe('1');
+    expect(screen.getByTestId('server-admin-panel-ended-count').textContent).toBe('3');
   });
 
   it('marks the row whose page is in front, and no other', () => {
@@ -175,6 +222,10 @@ describe('ServerAdminPanel on a host with no server-admin plane', () => {
     expect(screen.getByTestId('server-admin-panel-group-heading-organization').contains(marks[0])).toBe(true);
     // The Server domain is a standalone server's alone: the desktop app has none to lead to.
     expect(screen.queryByTestId('server-admin-panel-server')).toBeNull();
+    // Paired devices is one row here, its three lists being the desktop app's to open: no ledger is read.
+    expect(screen.getByTestId('server-admin-panel-devices').textContent).toBe('Paired devices');
+    expect(screen.queryByTestId('server-admin-panel-sessions')).toBeNull();
+    expect(mockCall.mock.calls.some(([type]) => type === 'oh.daemon.tokens.list')).toBe(false);
     fireEvent.click(screen.getByTestId('server-admin-panel-git'));
     expect(onOpenSection).toHaveBeenCalledWith('git');
   });
@@ -214,8 +265,13 @@ describe('administrationNav', () => {
   });
 
   it('names every page for the trail', () => {
-    expect(administrationSectionLabelKey('roles')).toBe('workbench.settings.category.backendRoles.label');
-    expect(administrationSectionLabelKey('audit')).toBe('workbench.serverAdmin.panel.audit');
+    expect(administrationTrail('roles')).toEqual(['workbench.settings.category.backendRoles.label']);
+    expect(administrationTrail('audit')).toEqual(['workbench.serverAdmin.panel.audit']);
+    expect(administrationTrail('ended')).toEqual([
+      'workbench.serverAdmin.panel.devices',
+      'workbench.serverAdmin.devices.countEnded',
+    ]);
+    expect(isServerAdminSection('sessions')).toBe(true);
     expect(isServerAdminSection('roles')).toBe(false);
     expect(isServerAdminSection('server')).toBe(true);
   });

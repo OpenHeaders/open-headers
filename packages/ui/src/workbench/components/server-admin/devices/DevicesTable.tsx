@@ -4,9 +4,7 @@
  * connected, when it was last used, and what can be done to it — the
  * same columns at the same widths on every list, a sign-in's as a
  * device's. A press anywhere on a row opens that line under it, and a
- * press again closes it, as a Users row does. A list is at most ten
- * rows tall and scrolls inside, and only the rows in view are drawn,
- * however long the ledger grows; a shorter list is as tall as its rows.
+ * press again closes it, as a Users row does.
  */
 
 import type React from 'react';
@@ -21,15 +19,12 @@ import OpenDevice from './OpenDevice';
 import type { DeviceEntry } from './device-entry';
 import { compareLastUsed } from './devices-view';
 
-/** A list is never taller than this many rows: a longer one scrolls inside its box, its head standing. */
-const ROWS_SHOWN = 10;
-
 const entryKey = (entry: DeviceEntry): string => entry.id;
 const renderOpen = (entry: DeviceEntry): React.ReactNode => <OpenDevice entry={entry} />;
 
 const DevicesTable: React.FC<{
   entries: readonly DeviceEntry[];
-  /** The line that is open, if one is: one at a time on the whole page. */
+  /** The line that is open, if one is: one at a time. */
   openId: string | null;
   onToggle: (id: string) => void;
   /** The token a rotation is being made for, if one is. */
@@ -85,6 +80,7 @@ const DevicesTable: React.FC<{
       key: 'actions',
       title: '',
       width: 180,
+      yields: true,
       align: 'right',
       render: (entry) => (
         <DeviceActions entry={entry} rotating={rotatingId === entry.id} onRotate={onRotate} onRevoke={onRevoke} />
@@ -100,7 +96,7 @@ const DevicesTable: React.FC<{
       onRow={rowProps}
       openKey={openId !== null && entries.some((entry) => entry.id === openId) ? openId : null}
       renderOpen={renderOpen}
-      maxRows={ROWS_SHOWN}
+      empty={t('workbench.serverAdmin.devices.noMatch')}
     />
   );
 };

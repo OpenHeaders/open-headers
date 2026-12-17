@@ -231,11 +231,12 @@ describe('the Users page — the table', () => {
     expect(within(screen.getByTestId('server-admin-user-u-seat')).getByText('Individual seat')).toBeTruthy();
   });
 
-  it('sits in a box with its title and hint, its rows hovered as the Paired devices rows are', async () => {
+  it('sits in a box the page’s head names, its rows hovered as the Paired devices rows are', async () => {
     renderPage();
-    const group = within(await screen.findByTestId('server-admin-users-group'));
-    expect(group.getByText('People sign in by email, service accounts by token.')).toBeTruthy();
-    expect(group.getByTestId('server-admin-user-u-jane').className).toContain('oh-admin-row');
+    const box = within(await screen.findByTestId('server-admin-users-list'));
+    expect(box.queryByRole('heading')).toBeNull();
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Users');
+    expect(box.getByTestId('server-admin-user-u-jane').className).toContain('oh-admin-row');
   });
 
   it('says what stands out about a record on the name line, after the name, in no column of its own', async () => {

@@ -110,7 +110,6 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.signsInWithToken': 'Meldet sich mit einem Token an',
   'workbench.serverAdmin.users.noEmail': 'Keine E-Mail',
   'workbench.serverAdmin.users.noMatch': 'Kein Benutzer passt.',
-  'workbench.serverAdmin.users.listHint': 'Personen melden sich per E-Mail an, Dienstkonten per Token.',
   'workbench.serverAdmin.users.nameLabel': 'Name',
   'workbench.serverAdmin.users.emailHint': 'Damit erfolgt die Anmeldung.',
   'workbench.serverAdmin.users.accessHint': 'Weitere Arbeitsbereiche lassen sich danach hinzufügen.',
@@ -269,8 +268,6 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.loadMore': 'Mehr laden',
 
   // ── Paired devices page ────────────────────────────────────────────
-  'workbench.serverAdmin.devices.description':
-    'Die Geräte, die sich verbinden dürfen, und die offenen Anmeldesitzungen.',
   'workbench.serverAdmin.devices.searchPlaceholder': 'Nach Beschriftung oder Benutzer suchen',
   'workbench.serverAdmin.devices.countConnected': 'Jetzt verbunden',
   'workbench.serverAdmin.devices.groupDevices': 'Geräte',
@@ -303,6 +300,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.factId': 'ID',
   'workbench.serverAdmin.devices.empty':
     'Noch keine Geräte. Erzeuge einen Token und füge ihn auf einem Gerät ein, oder kopple ein Gerät und lass es den Code eingeben.',
+  'workbench.serverAdmin.devices.emptySessions': 'Keine Anmeldesitzung ist offen.',
+  'workbench.serverAdmin.devices.emptyEnded': 'Nichts wurde widerrufen oder ist abgelaufen.',
   'workbench.serverAdmin.devices.noMatch': 'Kein Gerät und keine Sitzung passt.',
   'workbench.serverAdmin.devices.generateSays':
     'Ein Token ist ein Geheimnis, das du selbst in ein Gerät einfügst oder einem Skript gibst. Er wird einmal angezeigt.',

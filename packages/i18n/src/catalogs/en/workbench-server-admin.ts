@@ -104,7 +104,6 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.signsInWithToken': 'Signs in with a token',
   'workbench.serverAdmin.users.noEmail': 'No email',
   'workbench.serverAdmin.users.noMatch': 'No user matches.',
-  'workbench.serverAdmin.users.listHint': 'People sign in by email, service accounts by token.',
   'workbench.serverAdmin.users.nameLabel': 'Name',
   'workbench.serverAdmin.users.emailHint': 'They sign in with it.',
   'workbench.serverAdmin.users.accessHint': 'More workspaces can be added after.',
@@ -253,7 +252,6 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.loadMore': 'Load more',
 
   // ── Paired devices page ────────────────────────────────────────────
-  'workbench.serverAdmin.devices.description': 'The devices that may connect, and the sign-in sessions that are open.',
   'workbench.serverAdmin.devices.searchPlaceholder': 'Search by label or user',
   'workbench.serverAdmin.devices.countConnected': 'Connected now',
   'workbench.serverAdmin.devices.groupDevices': 'Devices',
@@ -284,6 +282,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.factId': 'ID',
   'workbench.serverAdmin.devices.empty':
     'No devices yet. Generate a token and paste it into a device, or pair a device and have it enter the code.',
+  'workbench.serverAdmin.devices.emptySessions': 'No sign-in session is open.',
+  'workbench.serverAdmin.devices.emptyEnded': 'Nothing has been revoked or has expired.',
   'workbench.serverAdmin.devices.noMatch': 'No device or session matches.',
   'workbench.serverAdmin.devices.generateSays':
     'A token is a secret you paste into a device or give to a script yourself. It is shown once.',

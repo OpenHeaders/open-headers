@@ -6,9 +6,9 @@
  * honesty only; the server re-gates every call as the caller per frame,
  * so a revoked admin sees in-band errors here, never a bypass.
  *
- * Users and Paired devices lay themselves out, the editors' header
- * over a scrolling column of their own; Git, Audit and Server are read
- * in the tab's centred column.
+ * Users and the three Paired devices pages lay themselves out, the
+ * editors' header over a list that fills the page; Git, Audit and
+ * Server are read in the tab's centred column.
  *
  * A host with no server-admin plane has nothing to probe: a server
  * domain's page leads to the desktop app.
@@ -23,11 +23,11 @@ import { Empty, Spin } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import RolesPage from '../../settings/components/roles/RolesPage';
-import type { AdministrationSection, WorkspaceAdminSection } from '../../types';
+import type { AdministrationSection, PairedDevicesSection, WorkspaceAdminSection } from '../../types';
 import AdministrationGate from './AdministrationGate';
 import { isServerAdminSection, serverAdministrationGated } from './administration-nav';
 import { PageColumn, SectionHeader } from './section-chrome';
-import type { ServerAdminSection } from './sections';
+import { isPairedDevicesSection, type ServerAdminSection } from './sections';
 import ServerAdminAuditSection from './ServerAdminAuditSection';
 import ServerAdminDevicesSection from './ServerAdminDevicesSection';
 import ServerAdminGitSection from './ServerAdminGitSection';
@@ -37,7 +37,7 @@ import { type ServerAdminStatus, useServerAdminStatus } from './use-server-admin
 import { type TabSaveGate, UsersModelProvider } from './users/UsersModel';
 import { WORKSPACE_ADMIN_SECTION_MAP } from './workspace-sections';
 
-const SECTION_BODIES: Record<Exclude<ServerAdminSection, 'users' | 'devices'>, React.FC> = {
+const SECTION_BODIES: Record<Exclude<ServerAdminSection, 'users' | PairedDevicesSection>, React.FC> = {
   git: ServerAdminGitSection,
   audit: ServerAdminAuditSection,
   server: ServerBuildSection,
@@ -68,9 +68,9 @@ const ServerDomainPage: React.FC<{ section: ServerAdminSection }> = ({ section }
     );
   }
 
-  // These two lay themselves out: the editors' header over a scrolling column of their own.
+  // These lay themselves out: the editors' header over a list that fills the page.
   if (section === 'users') return <ServerAdminUsersSection />;
-  if (section === 'devices') return <ServerAdminDevicesSection />;
+  if (isPairedDevicesSection(section)) return <ServerAdminDevicesSection list={section} />;
   const Body = SECTION_BODIES[section];
   return (
     <PageColumn maxWidth={PAGE_WIDTH}>

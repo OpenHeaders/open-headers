@@ -3,14 +3,11 @@
  * cells in the columns' order and at their widths; a press on a sorting
  * column's head orders the rows by it, again the other way, a third
  * time back to their own order; one row stands open with its line right
- * under it; a list with no row says so; a cap makes the list scroll
- * inside; and only a window of a long list is mounted.
+ * under it; a list with no row says so; the rows scroll under a head
+ * that stands; and only a window of a long list is mounted.
  */
 
-import AdminTable, {
-  ADMIN_ROW_PX,
-  type AdminColumn,
-} from '@openheaders/ui/workbench/components/server-admin/AdminTable';
+import AdminTable, { type AdminColumn } from '@openheaders/ui/workbench/components/server-admin/AdminTable';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import '../helpers/resize-observer';
@@ -32,9 +29,7 @@ const COLUMNS: AdminColumn<Item>[] = [
   { key: 'seen', title: 'Seen', width: 80, sorter: (a, b) => a.seen - b.seen, render: (item) => String(item.seen) },
 ];
 
-function draw(
-  overrides: { rows?: readonly Item[]; openKey?: string | null; maxRows?: number; empty?: string } = {},
-): void {
+function draw(overrides: { rows?: readonly Item[]; openKey?: string | null; empty?: string } = {}): void {
   render(
     <AdminTable<Item>
       rows={overrides.rows ?? ITEMS}
@@ -43,7 +38,6 @@ function draw(
       onRow={(item) => ({ 'data-testid': `row-${item.id}` })}
       openKey={overrides.openKey ?? null}
       renderOpen={(item) => <div data-testid={`open-${item.id}`}>{item.name} open</div>}
-      maxRows={overrides.maxRows}
       empty={overrides.empty}
     />,
   );
@@ -71,8 +65,10 @@ describe('the Administration table', () => {
     draw();
     const [nameHead, seenHead] = screen.getAllByRole('columnheader');
     const [nameCell, seenCell] = within(screen.getByTestId('row-a')).getAllByRole('cell');
-    expect([seenHead.style.flex, seenCell.style.flex]).toEqual(['0 0 80px', '0 0 80px']);
+    expect([seenHead.style.flex, seenCell.style.flex]).toEqual(['0 1 80px', '0 1 80px']);
     expect([nameHead.style.flex, nameCell.style.flex]).toEqual(['1 1 0px', '1 1 0px']);
+    // What a row is stays readable in a pane too narrow for every width.
+    expect([nameHead.style.minWidth, nameCell.style.minWidth]).toEqual(['200px', '200px']);
   });
 
   it('orders the rows by a sorting column: ascending, then descending, then their own order again', () => {
@@ -107,10 +103,12 @@ describe('the Administration table', () => {
     expect(screen.queryAllByTestId(/^row-/)).toEqual([]);
   });
 
-  it('is at most the rows it is given tall, and scrolls inside past them', () => {
-    draw({ maxRows: 2 });
+  it('gives way to the room its box has: the rows scroll inside, and the head does not shrink', () => {
+    draw();
     const scroller = screen.getByTestId('row-a').closest<HTMLElement>('[style*="overflow-y"]');
-    expect(scroller?.style.maxHeight).toBe(`${2 * ADMIN_ROW_PX}px`);
+    expect([scroller?.style.flex, scroller?.style.minHeight]).toEqual(['0 1 auto', '0px']);
+    expect(scroller?.contains(screen.getAllByRole('columnheader')[0])).toBe(false);
+    expect(screen.getAllByRole('columnheader')[0].parentElement?.style.flex).toBe('0 0 auto');
   });
 
   it('mounts a window of a long list, never the whole of it', () => {

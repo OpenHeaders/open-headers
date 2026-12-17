@@ -1,10 +1,11 @@
 /**
- * The Paired devices page: the head counts the devices that may still
- * connect, four counts narrow the two lists and a search narrows them
- * further, each list is a bordered box of lines newest first, and a
- * line says its state in the Status column. A press on a line opens it
- * under its row, one at a time, with what its client said and what the
- * ledger keeps of its token. Generate token and Pair a device are dialogs
+ * The three Paired devices pages — Devices, Sign-in sessions, Revoked or
+ * expired: each is one list in a bordered box, its head the list's name,
+ * how many lines it holds and one sentence of it. A search narrows a
+ * list, and on the two whose lines may connect so does a press on how
+ * many are connected now. A line says its state in the Status column. A
+ * press on a line opens it under its row, one at a time, with what its
+ * client said and what the ledger keeps of its token. Generate token and Pair a device are dialogs
  * that ask first who the device is for, from the directory's active
  * users; Rotate and Revoke each ask first, a sign-in by its own words,
  * and a press on them is not a press on the row. Nothing waits for a
@@ -17,8 +18,10 @@ import ServerAdminTab from '@openheaders/ui/workbench/components/server-admin/Se
 import { __resetServerAdminStatusForTests } from '@openheaders/ui/workbench/components/server-admin/use-server-admin-status';
 import type { DirectoryUser } from '@openheaders/ui/workbench/components/server-admin/use-server-directory';
 import type { TokenRow } from '@openheaders/ui/workbench/settings/components/backend-tokens/use-token-ledger';
+import type { PairedDevicesSection } from '@openheaders/ui/workbench/types';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App as AntApp } from 'antd';
+import type React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeDirectoryUser } from '../helpers/directory-user';
 import { fieldAt } from '../helpers/form-fields';
@@ -138,10 +141,9 @@ function calls(channel: string): unknown[] {
   return mockCall.mock.calls.filter(([called]) => called === channel).map(([, message]) => message);
 }
 
-function rowIds(group: 'device' | 'session' | 'ended'): Array<string | null> {
-  return within(screen.getByTestId(`server-admin-devices-group-${group}`))
-    .getAllByTestId(/^server-admin-device-row-/)
-    .map((row) => row.getAttribute('data-testid'));
+/** The page in front's lines, in order. */
+function rowIds(): Array<string | null> {
+  return screen.queryAllByTestId(/^server-admin-device-row-/).map((row) => row.getAttribute('data-testid'));
 }
 
 function row(id: string): ReturnType<typeof within> {
@@ -167,23 +169,39 @@ function rgbOf(hex: string): string {
   return `rgb(${r},${g},${b})`;
 }
 
-function count(of: string): HTMLElement {
-  return screen.getByTestId(`server-admin-devices-count-${of}`);
+/** How many the page's head says its list holds. */
+function total(): string | null {
+  return screen.getByTestId('administration-page-count').textContent;
 }
 
-function renderPage(): void {
+function connectedFilter(): HTMLElement {
+  return screen.getByTestId('server-admin-devices-connected');
+}
+
+function connectedFilterOn(list: PairedDevicesSection): HTMLElement {
+  show(list);
+  return connectedFilter();
+}
+
+const pageOf = (list: PairedDevicesSection): React.ReactElement => (
   // A write's toast rides antd's App context, which the tab expects its shell to provide.
-  render(
-    <AntApp>
-      <ServerAdminTab section="devices" />
-    </AntApp>,
-  );
+  <AntApp>
+    <ServerAdminTab section={list} />
+  </AntApp>
+);
+
+/** Moves the one tab to another of the three pages. */
+let show: (list: PairedDevicesSection) => void;
+
+function renderPage(list: PairedDevicesSection = 'devices'): void {
+  const { rerender } = render(pageOf(list));
+  show = (next) => rerender(pageOf(next));
 }
 
-/** The page once its lists are drawn. */
-async function drawnPage(): Promise<void> {
-  renderPage();
-  await screen.findByTestId('server-admin-device-row-tok-laptop');
+/** The page once its list is drawn. */
+async function drawnPage(list: PairedDevicesSection = 'devices'): Promise<void> {
+  renderPage(list);
+  await screen.findByTestId(`server-admin-devices-list-${list}`);
 }
 
 /** The confirm a press opened, found by its question. */
@@ -256,25 +274,43 @@ afterEach(() => {
 });
 
 describe('the Paired devices page — what it lists', () => {
-  it('counts in its head the devices that may still connect, and draws each list in a box, newest first, the ended in a third, the last to end first', async () => {
+  it('is one list a page: its name, how many lines it holds and one sentence of it, the newest first', async () => {
     await drawnPage();
-    expect(screen.getByTestId('administration-page-count').textContent).toBe('3');
-    expect(rowIds('device')).toEqual([
+    const said = (): Array<string | null> => {
+      const head = screen.getByRole('heading', { level: 2 }).closest('header');
+      return [head?.firstElementChild?.textContent ?? null, head?.querySelector('h2')?.textContent ?? null, total()];
+    };
+    expect(said()).toEqual(['Organization › Paired devices › Devices', 'Devices', '3']);
+    expect(screen.getByText('Each connects with an access token of its own.')).toBeTruthy();
+    expect(rowIds()).toEqual([
       'server-admin-device-row-tok-nm',
       'server-admin-device-row-tok-plain',
       'server-admin-device-row-tok-laptop',
     ]);
-    expect(rowIds('session')).toEqual(['server-admin-device-row-ses-jane']);
-    // The sign-in expired a day ago, the laptop was revoked ten days ago.
-    expect(rowIds('ended')).toEqual(['server-admin-device-row-ses-richard', 'server-admin-device-row-tok-old']);
-    const ended = within(screen.getByTestId('server-admin-devices-group-ended'));
-    expect(ended.getByText('Revoked or expired')).toBeTruthy();
-    expect(ended.getByText('They can no longer connect; kept for the record.')).toBeTruthy();
-    const devices = within(screen.getByTestId('server-admin-devices-group-device'));
-    expect(devices.getByText('Each connects with an access token of its own.')).toBeTruthy();
-    const sessions = within(screen.getByTestId('server-admin-devices-group-session'));
-    expect(sessions.getByText('Sign-in sessions')).toBeTruthy();
-    expect(sessions.getByText('A sign-in starts one; it ends on its own, or when it is revoked.')).toBeTruthy();
+
+    show('sessions');
+    expect(said()).toEqual(['Organization › Paired devices › Sign-in sessions', 'Sign-in sessions', '1']);
+    expect(screen.getByText('A sign-in starts one; it ends on its own, or when it is revoked.')).toBeTruthy();
+    expect(rowIds()).toEqual(['server-admin-device-row-ses-jane']);
+
+    show('ended');
+    expect(said()).toEqual(['Organization › Paired devices › Revoked or expired', 'Revoked or expired', '2']);
+    expect(screen.getByText('They can no longer connect; kept for the record.')).toBeTruthy();
+    // The last to end first: the sign-in expired a day ago, the laptop was revoked ten days ago.
+    expect(rowIds()).toEqual(['server-admin-device-row-ses-richard', 'server-admin-device-row-tok-old']);
+  });
+
+  it('adds a device from Devices alone, and a move between the pages reads the directory no second time', async () => {
+    await drawnPage();
+    expect(screen.getByTestId('server-admin-devices-generate')).toBeTruthy();
+    expect(screen.getByTestId('server-admin-devices-pair')).toBeTruthy();
+    const reads = calls('oh.daemon.users.list').length;
+    for (const list of ['sessions', 'ended'] as const) {
+      show(list);
+      expect(screen.queryByTestId('server-admin-devices-generate')).toBeNull();
+      expect(screen.queryByTestId('server-admin-devices-pair')).toBeNull();
+    }
+    expect(calls('oh.daemon.users.list')).toHaveLength(reads);
   });
 
   it('names a device by its label and a sign-in by what it signed in from, each one’s person under User', async () => {
@@ -291,6 +327,7 @@ describe('the Paired devices page — what it lists', () => {
     expect(row('tok-plain').getByText('No user')).toBeTruthy();
     expect(row('tok-plain').getByText('Never used')).toBeTruthy();
 
+    show('sessions');
     const jane = row('ses-jane');
     expect(jane.getByText('Firefox on Windows')).toBeTruthy();
     expect(jane.getByText('Browser tab')).toBeTruthy();
@@ -302,8 +339,9 @@ describe('the Paired devices page — what it lists', () => {
 
   it('heads every list with the same columns: Device, User, Status, Last used', async () => {
     await drawnPage();
-    for (const group of ['device', 'session', 'ended']) {
-      const heads = within(screen.getByTestId(`server-admin-devices-group-${group}`)).getAllByRole('columnheader');
+    for (const list of ['devices', 'sessions', 'ended'] as const) {
+      show(list);
+      const heads = within(screen.getByTestId(`server-admin-devices-list-${list}`)).getAllByRole('columnheader');
       expect(heads.map((head) => head.textContent)).toEqual(['Device', 'User', 'Status', 'Last used', '']);
     }
   });
@@ -313,8 +351,10 @@ describe('the Paired devices page — what it lists', () => {
     const line = (id: string): HTMLElement => screen.getByTestId(`server-admin-device-row-${id}`);
     const avatar = (id: string, initials: string): HTMLElement | null =>
       within(line(id)).getByText(initials).closest<HTMLElement>('.ant-avatar');
-    expect((avatar('ses-jane', 'JD')?.style.background ?? '').replace(/\s/g, '')).toBe(rgbOf(personFill('u-jane')));
     expect((avatar('tok-laptop', 'JD')?.style.background ?? '').replace(/\s/g, '')).toBe(rgbOf(personFill('u-jane')));
+    show('sessions');
+    expect((avatar('ses-jane', 'JD')?.style.background ?? '').replace(/\s/g, '')).toBe(rgbOf(personFill('u-jane')));
+    show('ended');
     const userCell = (id: string): HTMLElement | null => within(line(id)).getByText('Richard Roe').parentElement;
     expect(userCell('tok-old')?.style.opacity).toBe('0.55');
     // An expired line is not faded, as its other cells are not.
@@ -324,8 +364,10 @@ describe('the Paired devices page — what it lists', () => {
   it('marks a browser its own machine handed a token with a key at its corner, and no other line', async () => {
     await drawnPage();
     expect(screen.getByTestId('server-admin-device-key-tok-nm')).toBeTruthy();
-    for (const id of ['tok-plain', 'tok-laptop', 'tok-old', 'ses-jane', 'ses-richard']) {
-      expect(screen.queryByTestId(`server-admin-device-key-${id}`)).toBeNull();
+    expect(screen.getAllByTestId(/^server-admin-device-key-/)).toHaveLength(1);
+    for (const list of ['sessions', 'ended'] as const) {
+      show(list);
+      expect(screen.queryAllByTestId(/^server-admin-device-key-/)).toEqual([]);
     }
   });
 
@@ -335,6 +377,7 @@ describe('the Paired devices page — what it lists', () => {
     expect(row('tok-laptop').getByText('Connected')).toBeTruthy();
     expect(stateOf('tok-plain')).toBe('idle');
     expect(row('tok-plain').getByText('Not connected')).toBeTruthy();
+    show('ended');
     expect(stateOf('tok-old')).toBe('revoked');
     expect(row('tok-old').getByText('Revoked')).toBeTruthy();
     expect(stateOf('ses-richard')).toBe('expired');
@@ -345,10 +388,12 @@ describe('the Paired devices page — what it lists', () => {
     await drawnPage();
     expect(screen.getByTestId('server-admin-device-rotate-tok-nm')).toBeTruthy();
     expect(screen.getByTestId('server-admin-device-rotate-tok-plain')).toBeTruthy();
-    expect(screen.queryByTestId('server-admin-device-rotate-tok-old')).toBeNull();
-    expect(screen.queryByTestId('server-admin-device-revoke-tok-old')).toBeNull();
+    show('sessions');
     expect(screen.queryByTestId('server-admin-device-rotate-ses-jane')).toBeNull();
     expect(screen.getByTestId('server-admin-device-revoke-ses-jane')).toBeTruthy();
+    show('ended');
+    expect(screen.queryByTestId('server-admin-device-rotate-tok-old')).toBeNull();
+    expect(screen.queryByTestId('server-admin-device-revoke-tok-old')).toBeNull();
     expect(screen.getByTestId('server-admin-device-revoke-ses-richard')).toBeTruthy();
   });
 
@@ -365,17 +410,21 @@ describe('the Paired devices page — what it lists', () => {
     expect(screen.queryByTestId('administration-page-count')).toBeNull();
   });
 
-  it('says so on a ledger with no token, and draws no count over it', async () => {
+  it('says so on a list that holds no line, each in its own words, and draws no list', async () => {
     ledger = [];
     renderPage();
     expect(await screen.findByText(/^No devices yet\./)).toBeTruthy();
-    expect(screen.queryByTestId('server-admin-devices-count-connected')).toBeNull();
-    expect(screen.getByTestId('administration-page-count').textContent).toBe('0');
+    expect(total()).toBe('0');
+    show('sessions');
+    expect(screen.getByText('No sign-in session is open.')).toBeTruthy();
+    show('ended');
+    expect(screen.getByText('Nothing has been revoked or has expired.')).toBeTruthy();
+    expect(screen.queryByTestId(/^server-admin-devices-list-/)).toBeNull();
   });
 });
 
 describe('the Paired devices page — an open line', () => {
-  it('opens one line at a time under its row, across both lists, by a press or the keyboard, and closes on a second', async () => {
+  it('opens one line at a time under its row, by a press or the keyboard, and closes on a second', async () => {
     await drawnPage();
     const laptop = screen.getByTestId('server-admin-device-row-tok-laptop');
     expect(laptop.getAttribute('aria-expanded')).toBe('false');
@@ -383,14 +432,14 @@ describe('the Paired devices page — an open line', () => {
     expect(await screen.findByTestId('server-admin-device-open-tok-laptop')).toBeTruthy();
     expect(laptop.getAttribute('aria-expanded')).toBe('true');
 
-    fireEvent.keyDown(screen.getByTestId('server-admin-device-row-ses-jane'), { key: 'Enter' });
-    expect(await screen.findByTestId('server-admin-device-open-ses-jane')).toBeTruthy();
-    expect(isOpen('ses-jane')).toBe(true);
+    fireEvent.keyDown(screen.getByTestId('server-admin-device-row-tok-nm'), { key: 'Enter' });
+    expect(await screen.findByTestId('server-admin-device-open-tok-nm')).toBeTruthy();
+    expect(isOpen('tok-nm')).toBe(true);
     expect(isOpen('tok-laptop')).toBe(false);
     expect(laptop.getAttribute('aria-expanded')).toBe('false');
 
-    fireEvent.keyDown(screen.getByTestId('server-admin-device-row-ses-jane'), { key: ' ' });
-    expect(isOpen('ses-jane')).toBe(false);
+    fireEvent.keyDown(screen.getByTestId('server-admin-device-row-tok-nm'), { key: ' ' });
+    expect(isOpen('tok-nm')).toBe(false);
   });
 
   it("lists what a device's client said and what the ledger keeps: its label, when it was added, its whole ID", async () => {
@@ -411,7 +460,7 @@ describe('the Paired devices page — an open line', () => {
   });
 
   it("lists a sign-in's label and when it was made and ends, and says so of a client that said nothing", async () => {
-    await drawnPage();
+    await drawnPage('sessions');
     fireEvent.click(screen.getByTestId('server-admin-device-row-ses-jane'));
     const jane = within(await screen.findByTestId('server-admin-device-open-ses-jane'));
     expect(jane.getByText('Session')).toBeTruthy();
@@ -420,6 +469,7 @@ describe('the Paired devices page — an open line', () => {
     expect(jane.getByText('Signed in')).toBeTruthy();
     expect(jane.getByText('Expires')).toBeTruthy();
 
+    show('devices');
     fireEvent.click(screen.getByTestId('server-admin-device-row-tok-plain'));
     const plain = within(await screen.findByTestId('server-admin-device-open-tok-plain'));
     expect(plain.getByText('Its client has not said what it is.')).toBeTruthy();
@@ -457,45 +507,48 @@ describe('the Paired devices page — an open line', () => {
 });
 
 describe('the Paired devices page — what narrows it', () => {
-  it('narrows by the search, and says so when nothing is left; the counts stay of the whole ledger', async () => {
+  it('narrows by the search, and says so when nothing is left; the head still counts the whole list', async () => {
     await drawnPage();
     const search = screen.getByTestId('server-admin-devices-search');
     fireEvent.change(search, { target: { value: 'jane' } });
-    expect(rowIds('device')).toEqual(['server-admin-device-row-tok-laptop']);
-    expect(rowIds('session')).toEqual(['server-admin-device-row-ses-jane']);
-    expect(screen.getByTestId('administration-page-count').textContent).toBe('3');
-    expect(within(count('devices')).getByText('3')).toBeTruthy();
-
+    expect(rowIds()).toEqual(['server-admin-device-row-tok-laptop']);
+    expect(total()).toBe('3');
     fireEvent.change(search, { target: { value: 'nobody' } });
-    expect(screen.queryAllByTestId(/^server-admin-device-row-/)).toEqual([]);
-    expect(screen.queryByTestId('server-admin-devices-group-device')).toBeNull();
+    expect(rowIds()).toEqual([]);
     expect(screen.getByText('No device or session matches.')).toBeTruthy();
   });
 
-  it('counts what is connected, the devices, the sign-ins and the ended; a press narrows to one, a press again shows all', async () => {
+  it('says how many of the list are connected now; a press lists them alone, a press again all', async () => {
     await drawnPage();
-    expect(within(count('connected')).getByText('2')).toBeTruthy();
-    expect(within(count('devices')).getByText('3')).toBeTruthy();
-    expect(within(count('sessions')).getByText('1')).toBeTruthy();
-    expect(within(count('ended')).getByText('2')).toBeTruthy();
+    expect(connectedFilter().textContent).toBe('Connected now · 1');
+    expect(connectedFilter().getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(connectedFilter());
+    expect(connectedFilter().getAttribute('aria-pressed')).toBe('true');
+    expect(rowIds()).toEqual(['server-admin-device-row-tok-laptop']);
+    expect(total()).toBe('3');
 
-    fireEvent.click(count('ended'));
-    expect(count('ended').getAttribute('aria-pressed')).toBe('true');
-    expect(screen.queryByTestId('server-admin-devices-group-device')).toBeNull();
-    expect(screen.queryByTestId('server-admin-devices-group-session')).toBeNull();
-    expect(rowIds('ended')).toEqual(['server-admin-device-row-ses-richard', 'server-admin-device-row-tok-old']);
+    // A line that ended is never connected: its page offers no such press, and lists every line.
+    show('ended');
+    expect(screen.queryByTestId('server-admin-devices-connected')).toBeNull();
+    expect(rowIds()).toHaveLength(2);
 
-    fireEvent.click(count('sessions'));
-    expect(count('ended').getAttribute('aria-pressed')).toBe('false');
-    expect(screen.queryByTestId('server-admin-devices-group-device')).toBeNull();
-    expect(screen.queryByTestId('server-admin-devices-group-ended')).toBeNull();
-    expect(rowIds('session')).toEqual(['server-admin-device-row-ses-jane']);
+    fireEvent.click(connectedFilterOn('devices'));
+    expect(rowIds()).toHaveLength(1);
+    fireEvent.click(connectedFilter());
+    expect(rowIds()).toHaveLength(3);
+  });
 
-    fireEvent.click(count('sessions'));
-    expect(count('sessions').getAttribute('aria-pressed')).toBe('false');
-    expect(rowIds('device')).toHaveLength(3);
-    expect(rowIds('session')).toHaveLength(1);
-    expect(rowIds('ended')).toHaveLength(2);
+  it('opens each page as it is: what narrowed the last one, and the line open on it, stay behind', async () => {
+    await drawnPage('sessions');
+    fireEvent.click(connectedFilter());
+    fireEvent.change(screen.getByTestId('server-admin-devices-search'), { target: { value: 'jane' } });
+    fireEvent.click(screen.getByTestId('server-admin-device-row-ses-jane'));
+    show('devices');
+    expect(rowIds()).toHaveLength(3);
+    expect(connectedFilter().getAttribute('aria-pressed')).toBe('false');
+    expect(fieldAt('server-admin-devices-search').value).toBe('');
+    show('sessions');
+    expect(isOpen('ses-jane')).toBe(false);
   });
 });
 
@@ -516,7 +569,7 @@ describe('the Paired devices page — its writes', () => {
     expect(await screen.findByTestId('server-admin-device-row-tok-new-1')).toBeTruthy();
     expect(row('tok-new-1').getByText('build box')).toBeTruthy();
     expect(row('tok-new-1').getByText('Richard Roe')).toBeTruthy();
-    await waitFor(() => expect(screen.getByTestId('administration-page-count').textContent).toBe('4'));
+    await waitFor(() => expect(total()).toBe('4'));
   });
 
   it('offers the directory’s users who are still active for a new token, and nobody', async () => {
@@ -551,23 +604,29 @@ describe('the Paired devices page — its writes', () => {
     expect(calls('oh.daemon.tokens.revoke')).toEqual([{ tokenId: 'tok-laptop' }]);
     const order = mockCall.mock.calls.map(([channel]) => channel).filter((channel) => /mint|revoke/.test(channel));
     expect(order).toEqual(['oh.daemon.tokens.mint', 'oh.daemon.tokens.revoke']);
-    await waitFor(() => expect(stateOf('tok-laptop')).toBe('revoked'));
+    // The old line leaves Devices for the list of what ended.
+    await waitFor(() => expect(screen.queryByTestId('server-admin-device-row-tok-laptop')).toBeNull());
+    show('ended');
+    expect(stateOf('tok-laptop')).toBe('revoked');
   });
 
-  it('revokes a device only after its confirm, and the line then reads revoked', async () => {
+  it('revokes a device only after its confirm, and the line leaves for the ended, at their head', async () => {
     await drawnPage();
     fireEvent.click(screen.getByTestId('server-admin-device-revoke-tok-plain'));
     expect(calls('oh.daemon.tokens.revoke')).toEqual([]);
     fireEvent.click(within(await confirmBox('Revoke this token?')).getByRole('button', { name: 'Revoke' }));
 
     await waitFor(() => expect(calls('oh.daemon.tokens.revoke')).toEqual([{ tokenId: 'tok-plain' }]));
-    await waitFor(() => expect(stateOf('tok-plain')).toBe('revoked'));
     expect(await screen.findByText('Token revoked. Any device using it was disconnected.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByTestId('server-admin-device-row-tok-plain')).toBeNull());
+    show('ended');
+    expect(stateOf('tok-plain')).toBe('revoked');
+    expect(rowIds()[0]).toBe('server-admin-device-row-tok-plain');
     expect(screen.queryByTestId('server-admin-device-revoke-tok-plain')).toBeNull();
   });
 
   it('revokes a sign-in by its own confirm and its own words, true of any way of signing in', async () => {
-    await drawnPage();
+    await drawnPage('sessions');
     fireEvent.click(screen.getByTestId('server-admin-device-revoke-ses-jane'));
     const box = within(await confirmBox('Revoke this session?'));
     expect(

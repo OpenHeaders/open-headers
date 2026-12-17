@@ -11,9 +11,13 @@
  * it measures; the rows after it stand that much lower. A press on a
  * column's head that sorts orders the rows by it, a press again the
  * other way, a third back to their own order; the column sorted by is
- * tinted. The columns keep their widths, and the one given none takes
- * the room the others leave. The list is as tall as its rows — at most
- * `maxRows` of them where it is given, and past that it scrolls inside.
+ * tinted. The columns keep their widths, and the one given none — what
+ * a row is — takes the room the others leave: in a narrow pane it keeps
+ * enough to be read, the column that yields gives up its own first and
+ * the rest give way after it, so a row never outgrows its box. The list
+ * is as tall as its rows and at
+ * most the room its box has: past that it scrolls inside, its head
+ * standing.
  */
 
 import { CaretDownOutlined, CaretUpOutlined } from '@ant-design/icons';
@@ -25,6 +29,9 @@ import { useFixedRowWindow } from '../../../shared/virtual-window';
 /** A row's height with its divider: a mark and two lines of text, with the cells' padding. */
 export const ADMIN_ROW_PX = 67;
 
+/** The least the column that says what a row is keeps, in a pane too narrow for every width. */
+const NAME_MIN_PX = 200;
+
 /** The cells' padding across, as the list's head and its open line have it too. */
 const CELL_INLINE_PX = 8;
 
@@ -33,6 +40,8 @@ export interface AdminColumn<T> {
   title: string;
   /** Its width; the one column without takes the room the others leave. */
   width?: number;
+  /** Gives up its width first in a narrow pane; what it holds then stands over the end of the cell before it. */
+  yields?: boolean;
   align?: 'right';
   render(row: T): React.ReactNode;
   /** The order a press on its head puts the rows in. */
@@ -54,13 +63,19 @@ function nextSort(sorted: Sorted | null, key: string): Sorted | null {
   return sorted.order === 'ascend' ? { key, order: 'descend' } : null;
 }
 
+/** How much sooner the column that yields gives up its width than the others do. */
+const YIELDS_FIRST = 1000;
+
 function cellStyle<T>(column: AdminColumn<T>): React.CSSProperties {
   return {
-    flex: column.width === undefined ? '1 1 0px' : `0 0 ${column.width}px`,
-    minWidth: 0,
+    flex: column.width === undefined ? '1 1 0px' : `0 ${column.yields ? YIELDS_FIRST : 1} ${column.width}px`,
+    minWidth: column.width === undefined ? NAME_MIN_PX : 0,
     display: 'flex',
     alignItems: 'center',
     justifyContent: column.align === 'right' ? 'flex-end' : 'flex-start',
+    // A row keeps its height: a line too long for its cell is cut, never broken into two.
+    whiteSpace: 'nowrap',
+    overflow: column.yields ? undefined : 'clip',
     padding: `0 ${CELL_INLINE_PX}px`,
     boxSizing: 'border-box',
   };
@@ -119,8 +134,6 @@ interface AdminTableProps<T> {
   /** The row that stands open, if one does. */
   openKey: string | null;
   renderOpen: (row: T) => React.ReactNode;
-  /** The most rows the list is tall before it scrolls inside; none for a list as tall as its rows. */
-  maxRows?: number;
   /** What the list says when it holds no row. */
   empty?: React.ReactNode;
 }
@@ -132,7 +145,6 @@ function AdminTable<T>({
   onRow,
   openKey,
   renderOpen,
-  maxRows,
   empty,
 }: AdminTableProps<T>): React.ReactElement {
   const { token } = theme.useToken();
@@ -221,11 +233,12 @@ function AdminTable<T>({
   }
 
   return (
-    <div role="table">
+    <div role="table" style={{ display: 'flex', flexDirection: 'column', flex: '0 1 auto', minHeight: 0 }}>
       <div
         role="row"
         style={{
           display: 'flex',
+          flex: 'none',
           borderBottom: `1px solid ${divider}`,
           overflow: 'hidden',
           // The gutter the rows' scrollbar takes, kept here too, so the head stands over its columns.
@@ -262,7 +275,7 @@ function AdminTable<T>({
                 background: here === undefined ? undefined : token.colorFillSecondary,
               }}
             >
-              <span style={{ flex: 1, minWidth: 0 }}>{column.title}</span>
+              <span style={{ flex: 1, minWidth: 0, overflow: 'clip' }}>{column.title}</span>
               {sortable && (
                 <span
                   aria-hidden
@@ -289,11 +302,7 @@ function AdminTable<T>({
         <div
           ref={listRef}
           onScroll={handleScroll}
-          style={{
-            maxHeight: maxRows === undefined ? undefined : maxRows * ADMIN_ROW_PX,
-            overflowY: 'auto',
-            scrollbarGutter: 'stable',
-          }}
+          style={{ flex: '0 1 auto', minHeight: 0, overflowY: 'auto', scrollbarGutter: 'stable' }}
         >
           <div style={{ height: rowWindow.spacerPx }}>
             {/* The holder keeps to the viewport wherever the scroller stands, and shows no row past its edges. It

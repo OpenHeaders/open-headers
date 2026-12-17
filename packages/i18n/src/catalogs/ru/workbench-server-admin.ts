@@ -119,7 +119,6 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.signsInWithToken': 'Входит по токену',
   'workbench.serverAdmin.users.noEmail': 'Нет email',
   'workbench.serverAdmin.users.noMatch': 'Нет подходящих пользователей.',
-  'workbench.serverAdmin.users.listHint': 'Люди входят по email, служебные учётные записи — по токену.',
   'workbench.serverAdmin.users.nameLabel': 'Имя',
   'workbench.serverAdmin.users.emailHint': 'По нему выполняется вход.',
   'workbench.serverAdmin.users.accessHint': 'Другие рабочие пространства можно добавить позже.',
@@ -269,7 +268,6 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.loadMore': 'Загрузить ещё',
 
   // ── Paired devices page ────────────────────────────────────────────
-  'workbench.serverAdmin.devices.description': 'Устройства, которые могут подключаться, и открытые сеансы входа.',
   'workbench.serverAdmin.devices.searchPlaceholder': 'Поиск по метке или пользователю',
   'workbench.serverAdmin.devices.countConnected': 'Подключено сейчас',
   'workbench.serverAdmin.devices.groupDevices': 'Устройства',
@@ -300,6 +298,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.factId': 'ID',
   'workbench.serverAdmin.devices.empty':
     'Устройств пока нет. Создайте токен и вставьте его на устройстве или сопрягите устройство и введите на нём код.',
+  'workbench.serverAdmin.devices.emptySessions': 'Нет открытых сеансов входа.',
+  'workbench.serverAdmin.devices.emptyEnded': 'Ничего не отозвано и не истекло.',
   'workbench.serverAdmin.devices.noMatch': 'Нет подходящих устройств и сеансов.',
   'workbench.serverAdmin.devices.generateSays':
     'Токен — это секрет, который вы сами вставляете на устройстве или передаёте скрипту. Он показывается один раз.',

@@ -3,9 +3,13 @@
  * every other tool panel has them. The Workspace section lists the
  * pages that speak of the shown workspace; the Organization section
  * lists a server's domains. A click shows that page in the one
- * Administration tab. The panel itself holds no admin data: it is pure
- * navigation, so it renders instantly and the pages own their loading
- * states.
+ * Administration tab. The panel is navigation, so it renders instantly
+ * and the pages own their loading states; the one thing it says of what
+ * a page holds is how many lines each Paired devices list has, once
+ * that is known (`devices/ledger-counts`).
+ *
+ * Paired devices opens no page of its own: its row folds over its three
+ * lists, each a page one level in, as a folder does in a tree.
  *
  * A row is its icon and its name on one line, a tree row's own look —
  * what each domain covers lives in the title bar's `(i)`. The row whose
@@ -22,6 +26,7 @@
  * denied state.
  */
 
+import { CaretRightOutlined } from '@ant-design/icons';
 import { theme } from 'antd';
 import { useMemo, useState } from 'react';
 import type React from 'react';
@@ -33,8 +38,10 @@ import { useServerSpeaksFor } from '@openheaders/ui/shared/permissions/useServer
 import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
 import type { AdministrationSection } from '../../types';
 import { SectionHeader } from '../sidebar/SectionHeader';
-import { rowPaddingLeft } from '../sidebar/tree-geometry';
+import { rowGuideOffsets, rowPaddingLeft } from '../sidebar/tree-geometry';
 import { type AdministrationNavGroup, type AdministrationNavRow, administrationNav } from './administration-nav';
+import { useLedgerCounts } from './devices/ledger-counts';
+import { isPairedDevicesSection } from './sections';
 
 interface ServerAdminPanelProps {
   /** Title-bar `(i)` popover copy. */
@@ -45,13 +52,28 @@ interface ServerAdminPanelProps {
   onOpenSection: (section: AdministrationSection) => void;
 }
 
-const ServerAdminNavRow: React.FC<{
-  row: AdministrationNavRow;
-  active: boolean;
-  focused: boolean;
-  onFocusSection: (section: AdministrationSection) => void;
+/** What a row of the nav is told: the page in front, the row that holds the keyboard, and where a press goes. */
+interface NavProps {
+  activeSection: AdministrationSection | null;
+  /** The test id of the row the keyboard last stood on. */
+  focusedRow: string | null;
+  onFocusRow: (testId: string) => void;
   onOpenSection: (section: AdministrationSection) => void;
-}> = ({ row, active, focused, onFocusSection, onOpenSection }) => {
+}
+
+/** One row's look and its press: its guides and caret slot, its icon, its name and, at the far end, its count. */
+const NavRowView: React.FC<{
+  row: AdministrationNavRow;
+  testId: string;
+  depth?: number;
+  active?: boolean;
+  focused: boolean;
+  /** Whether a row that folds stands open; none for a row that opens a page. */
+  expanded?: boolean;
+  count?: number;
+  onFocus: () => void;
+  onPress: () => void;
+}> = ({ row, testId, depth = 0, active = false, focused, expanded, count, onFocus, onPress }) => {
   const t = useT();
   const { token } = theme.useToken();
   return (
@@ -60,33 +82,104 @@ const ServerAdminNavRow: React.FC<{
       role="button"
       tabIndex={0}
       aria-current={active ? 'true' : undefined}
-      style={{ color: token.colorText, paddingLeft: rowPaddingLeft(0) }}
-      onFocus={() => onFocusSection(row.id)}
-      onClick={() => onOpenSection(row.id)}
+      aria-expanded={expanded}
+      style={{ color: token.colorText, paddingLeft: rowPaddingLeft(depth) }}
+      onFocus={onFocus}
+      onClick={onPress}
       onKeyDown={(e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
-        onOpenSection(row.id);
+        onPress();
       }}
-      data-testid={`server-admin-panel-${row.id}`}
+      data-testid={testId}
     >
+      {rowGuideOffsets(depth).map((left, level) => (
+        <span key={left} className="rules-sidebar-item-guide" data-guide-level={level} style={{ left }} aria-hidden />
+      ))}
       {/* The fold-mark slot every tree row keeps, empty on a leaf: the icon stands where a request's does. */}
-      <span className="rules-sidebar-item-caret" />
+      <span className="rules-sidebar-item-caret">
+        {expanded !== undefined && (
+          <CaretRightOutlined
+            style={{
+              color: token.colorTextTertiary,
+              fontSize: 10,
+              transition: 'transform 0.2s',
+              transform: expanded ? 'rotate(90deg)' : 'rotate(0deg)',
+            }}
+          />
+        )}
+      </span>
       <span aria-hidden style={{ flex: 'none', display: 'inline-flex', color: token.colorTextSecondary }}>
         {row.icon}
       </span>
       <span className="rules-sidebar-item-label">{t(row.labelKey)}</span>
+      {count !== undefined && (
+        <span style={{ flex: 'none', paddingRight: 6, color: token.colorTextTertiary }} data-testid={`${testId}-count`}>
+          {count}
+        </span>
+      )}
     </div>
   );
 };
 
-const ServerAdminNavSection: React.FC<{
-  group: AdministrationNavGroup;
-  activeSection: AdministrationSection | null;
-  focusedSection: AdministrationSection | null;
-  onFocusSection: (section: AdministrationSection) => void;
-  onOpenSection: (section: AdministrationSection) => void;
-}> = ({ group, activeSection, focusedSection, onFocusSection, onOpenSection }) => {
+const rowTestId = (section: AdministrationSection): string => `server-admin-panel-${section}`;
+
+const ServerAdminNavRow: React.FC<{ row: AdministrationNavRow; depth?: number; count?: number } & NavProps> = ({
+  row,
+  depth,
+  count,
+  activeSection,
+  focusedRow,
+  onFocusRow,
+  onOpenSection,
+}) => {
+  const testId = rowTestId(row.id);
+  return (
+    <NavRowView
+      row={row}
+      testId={testId}
+      depth={depth}
+      count={count}
+      active={row.id === activeSection}
+      focused={testId === focusedRow}
+      onFocus={() => onFocusRow(testId)}
+      onPress={() => onOpenSection(row.id)}
+    />
+  );
+};
+
+/** A row that folds over its pages, each one level in with how many lines it holds. */
+const ServerAdminNavFold: React.FC<
+  { row: AdministrationNavRow; pages: readonly AdministrationNavRow[] } & NavProps
+> = ({ row, pages, ...nav }) => {
+  const [expanded, setExpanded] = useState(true);
+  const counts = useLedgerCounts(nav.activeSection);
+  const testId = `${rowTestId(row.id)}-fold`;
+  return (
+    <>
+      <NavRowView
+        row={row}
+        testId={testId}
+        expanded={expanded}
+        focused={testId === nav.focusedRow}
+        onFocus={() => nav.onFocusRow(testId)}
+        onPress={() => setExpanded((open) => !open)}
+      />
+      {expanded &&
+        pages.map((page) => (
+          <ServerAdminNavRow
+            key={page.id}
+            row={page}
+            depth={1}
+            count={counts !== null && isPairedDevicesSection(page.id) ? counts[page.id] : undefined}
+            {...nav}
+          />
+        ))}
+    </>
+  );
+};
+
+const ServerAdminNavSection: React.FC<{ group: AdministrationNavGroup } & NavProps> = ({ group, ...nav }) => {
   const t = useT();
   const [expanded, setExpanded] = useState(true);
   return (
@@ -99,16 +192,13 @@ const ServerAdminNavSection: React.FC<{
         testid={`server-admin-panel-group-heading-${group.id}`}
       />
       {expanded &&
-        group.rows.map((row) => (
-          <ServerAdminNavRow
-            key={row.id}
-            row={row}
-            active={row.id === activeSection}
-            focused={row.id === focusedSection}
-            onFocusSection={onFocusSection}
-            onOpenSection={onOpenSection}
-          />
-        ))}
+        group.rows.map((row) =>
+          row.pages === undefined ? (
+            <ServerAdminNavRow key={row.id} row={row} {...nav} />
+          ) : (
+            <ServerAdminNavFold key={row.id} row={row} pages={row.pages} {...nav} />
+          ),
+        )}
     </section>
   );
 };
@@ -119,7 +209,7 @@ const ServerAdminPanel: React.FC<ServerAdminPanelProps> = ({ info, activeSection
   const title = t('workbench.toolWindows.serverAdmin');
   const serverSpeaksForWorkspace = useServerSpeaksFor(useWorkbenchEditingScopeWorkspaceId());
   // The row the keyboard last stood on. It shows only while the nav holds focus, as a tree's cursor does.
-  const [focusedSection, setFocusedSection] = useState<AdministrationSection | null>(null);
+  const [focusedRow, setFocusedRow] = useState<string | null>(null);
 
   return (
     <div
@@ -134,8 +224,8 @@ const ServerAdminPanel: React.FC<ServerAdminPanelProps> = ({ info, activeSection
             key={group.id}
             group={group}
             activeSection={activeSection}
-            focusedSection={focusedSection}
-            onFocusSection={setFocusedSection}
+            focusedRow={focusedRow}
+            onFocusRow={setFocusedRow}
             onOpenSection={onOpenSection}
           />
         ))}

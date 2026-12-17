@@ -5,14 +5,23 @@
  * lists the domains of the organization the workspace is in — a desktop
  * app's or a server's: a host with a server-admin plane opens them, a
  * host with none lists the ones the desktop app runs and each row leads
- * there.
+ * there. Where the pages open, Paired devices is a row that folds over
+ * its three; a host that only leads to the desktop app keeps it one row.
  */
 
 import { hasCapability } from '@openheaders/core/capabilities';
 import type { MessageKey } from '@openheaders/i18n';
 import type React from 'react';
 import type { AdministrationSection, ServerAdminSection } from '../../types';
-import { DESKTOP_APP_SERVER_ADMIN_SECTIONS, SERVER_ADMIN_SECTION_MAP, visibleServerAdminSections } from './sections';
+import {
+  DESKTOP_APP_SERVER_ADMIN_SECTIONS,
+  isPairedDevicesSection,
+  PAIRED_DEVICES_PAGES,
+  SERVER_ADMIN_SECTION_MAP,
+  SERVER_ADMIN_SECTIONS,
+  serverAdminDomain,
+  visibleServerAdminSections,
+} from './sections';
 import { WORKSPACE_ADMIN_SECTION_MAP, WORKSPACE_ADMIN_SECTIONS } from './workspace-sections';
 
 export interface AdministrationNavRow {
@@ -21,6 +30,8 @@ export interface AdministrationNavRow {
   readonly icon: React.ReactNode;
   /** The desktop app runs this page: here the row leads to it. */
   readonly gated: boolean;
+  /** The pages it folds over: such a row opens no page of its own. */
+  readonly pages?: readonly AdministrationNavRow[];
 }
 
 export interface AdministrationNavGroup {
@@ -35,14 +46,16 @@ export function serverAdministrationGated(): boolean {
 }
 
 export function isServerAdminSection(section: AdministrationSection): section is ServerAdminSection {
-  return SERVER_ADMIN_SECTION_MAP.has(section as ServerAdminSection);
+  return isPairedDevicesSection(section) || SERVER_ADMIN_SECTIONS.some((def) => def.id === section);
 }
 
-/** The name a page goes by, in the nav and in the trail. */
-export function administrationSectionLabelKey(section: AdministrationSection): MessageKey | undefined {
-  return isServerAdminSection(section)
-    ? SERVER_ADMIN_SECTION_MAP.get(section)?.labelKey
-    : WORKSPACE_ADMIN_SECTION_MAP.get(section)?.labelKey;
+/** The nav's way down to a page, its own name last: what the trail says of it. */
+export function administrationTrail(section: AdministrationSection): readonly MessageKey[] {
+  const named = isServerAdminSection(section)
+    ? SERVER_ADMIN_SECTION_MAP.get(serverAdminDomain(section))
+    : WORKSPACE_ADMIN_SECTION_MAP.get(section);
+  const page = serverAdministrationGated() ? undefined : PAIRED_DEVICES_PAGES.find((def) => def.id === section);
+  return [named, page].flatMap((def) => (def === undefined ? [] : [def.labelKey]));
 }
 
 export function administrationNav(serverSpeaksForWorkspace: boolean): readonly AdministrationNavGroup[] {
@@ -63,6 +76,15 @@ export function administrationNav(serverSpeaksForWorkspace: boolean): readonly A
       labelKey,
       icon,
       gated,
+      pages:
+        id === 'devices' && !gated
+          ? PAIRED_DEVICES_PAGES.map((page) => ({
+              id: page.id,
+              labelKey: page.labelKey,
+              icon: page.icon,
+              gated,
+            }))
+          : undefined,
     })),
   });
   return groups;

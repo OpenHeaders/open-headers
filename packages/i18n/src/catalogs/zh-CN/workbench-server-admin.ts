@@ -101,7 +101,6 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.signsInWithToken': '使用令牌登录',
   'workbench.serverAdmin.users.noEmail': '无邮箱',
   'workbench.serverAdmin.users.noMatch': '没有匹配的用户。',
-  'workbench.serverAdmin.users.listHint': '人员使用邮箱登录，服务账号使用令牌登录。',
   'workbench.serverAdmin.users.nameLabel': '名称',
   'workbench.serverAdmin.users.emailHint': '对方使用它登录。',
   'workbench.serverAdmin.users.accessHint': '之后可以添加更多工作区。',
@@ -248,7 +247,6 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.loadMore': '加载更多',
 
   // ── Paired devices page ────────────────────────────────────────────
-  'workbench.serverAdmin.devices.description': '可以连接的设备，以及当前打开的登录会话。',
   'workbench.serverAdmin.devices.searchPlaceholder': '按标签或用户搜索',
   'workbench.serverAdmin.devices.countConnected': '当前已连接',
   'workbench.serverAdmin.devices.groupDevices': '设备',
@@ -278,6 +276,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.factLabel': '标签',
   'workbench.serverAdmin.devices.factId': 'ID',
   'workbench.serverAdmin.devices.empty': '还没有设备。生成一个令牌并粘贴到设备中，或配对一台设备并让它输入配对码。',
+  'workbench.serverAdmin.devices.emptySessions': '没有打开的登录会话。',
+  'workbench.serverAdmin.devices.emptyEnded': '没有已吊销或已过期的项目。',
   'workbench.serverAdmin.devices.noMatch': '没有匹配的设备或会话。',
   'workbench.serverAdmin.devices.generateSays': '令牌是一段密文，由你自己粘贴到设备中或交给脚本。它只显示一次。',
   'workbench.serverAdmin.devices.generateNamePlaceholder': '例如 CI deploy',

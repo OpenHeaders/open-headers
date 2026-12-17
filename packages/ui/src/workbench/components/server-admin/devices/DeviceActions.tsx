@@ -10,7 +10,7 @@
  */
 
 import { StopOutlined, SyncOutlined } from '@ant-design/icons';
-import { Button, Popconfirm } from 'antd';
+import { Button, Popconfirm, theme } from 'antd';
 import { useState } from 'react';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -26,6 +26,7 @@ const DeviceActions: React.FC<{
   onRevoke: (entry: DeviceEntry) => void;
 }> = ({ entry, rotating, onRotate, onRevoke }) => {
   const t = useT();
+  const { token } = theme.useToken();
   const [asking, setAsking] = useState<Asking>(null);
   if (entry.state === 'revoked') return null;
   const session = entry.group === 'session';
@@ -34,7 +35,17 @@ const DeviceActions: React.FC<{
     <span
       className="oh-device-row-actions"
       data-held={asking !== null || rotating}
-      style={{ display: 'inline-flex', gap: 2, whiteSpace: 'nowrap' }}
+      // On the page's own ground, the row's height: in a narrow pane they stand over the end of the cell before them.
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        alignSelf: 'stretch',
+        position: 'relative',
+        zIndex: 1,
+        gap: 2,
+        whiteSpace: 'nowrap',
+        backgroundColor: token.colorBgContainer,
+      }}
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}
     >

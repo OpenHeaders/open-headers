@@ -1,23 +1,18 @@
 /**
- * Which of the ledger's lines the page lists, and in what order: newest
- * first, narrowed by the search box and by the count the reader pressed;
- * the ended lines, which list apart, the last to end first.
- * The counts are of the whole ledger, never of what a search left.
+ * Which of the ledger's lines a Paired devices page lists, and in what
+ * order: the devices and the sign-ins that may still connect newest
+ * first, the ended lines the last to end first; narrowed by the search
+ * box and to what is connected now. The counts are of a whole list,
+ * never of what a search left.
  */
 
+import type { PairedDevicesSection } from '../../../types';
 import { type DeviceEntry, isEnded } from './device-entry';
 
-/** What a pressed count narrows the lists to. */
-export type DevicesCount = 'connected' | 'devices' | 'sessions' | 'ended';
-
-export type DevicesShown = 'everything' | DevicesCount;
-
-export const DEVICES_COUNTS: readonly DevicesCount[] = ['connected', 'devices', 'sessions', 'ended'];
-
-function isCounted(entry: DeviceEntry, count: DevicesCount): boolean {
-  if (count === 'connected') return entry.state === 'connected';
-  if (count === 'ended') return isEnded(entry);
-  return entry.group === (count === 'devices' ? 'device' : 'session') && !isEnded(entry);
+/** The one list a line stands in: a line that ended leaves the one it was in. */
+export function listOf(entry: DeviceEntry): PairedDevicesSection {
+  if (isEnded(entry)) return 'ended';
+  return entry.group === 'session' ? 'sessions' : 'devices';
 }
 
 function matches(entry: DeviceEntry, query: string): boolean {
@@ -27,20 +22,26 @@ function matches(entry: DeviceEntry, query: string): boolean {
   return said.toLocaleLowerCase().includes(sought);
 }
 
-export function listEntries(entries: readonly DeviceEntry[], query: string, shown: DevicesShown): DeviceEntry[] {
+export function listEntries(
+  entries: readonly DeviceEntry[],
+  list: PairedDevicesSection,
+  { query, connectedOnly }: { query: string; connectedOnly: boolean },
+): DeviceEntry[] {
   return entries
-    .filter((entry) => (shown === 'everything' || isCounted(entry, shown)) && matches(entry, query))
-    .sort((a, b) => b.createdAt - a.createdAt);
+    .filter((entry) => listOf(entry) === list)
+    .filter((entry) => (!connectedOnly || entry.state === 'connected') && matches(entry, query))
+    .sort(list === 'ended' ? compareEnded : (a, b) => b.createdAt - a.createdAt);
 }
 
-export function countEntries(entries: readonly DeviceEntry[]): Record<DevicesCount, number> {
-  const counts: Record<DevicesCount, number> = { connected: 0, devices: 0, sessions: 0, ended: 0 };
-  for (const entry of entries) {
-    for (const count of DEVICES_COUNTS) {
-      if (isCounted(entry, count)) counts[count] += 1;
-    }
-  }
+export function countEntries(entries: readonly DeviceEntry[]): Record<PairedDevicesSection, number> {
+  const counts: Record<PairedDevicesSection, number> = { devices: 0, sessions: 0, ended: 0 };
+  for (const entry of entries) counts[listOf(entry)] += 1;
   return counts;
+}
+
+/** How many lines of a list have their peer connected now. */
+export function countConnected(entries: readonly DeviceEntry[], list: PairedDevicesSection): number {
+  return entries.filter((entry) => entry.state === 'connected' && listOf(entry) === list).length;
 }
 
 /** When a line ended: the moment it was revoked, else the one it expired. */
@@ -49,7 +50,7 @@ function endedAt(entry: DeviceEntry): number {
 }
 
 /** The ended lines, the last to end first: what was just revoked heads its list. */
-export function compareEnded(a: DeviceEntry, b: DeviceEntry): number {
+function compareEnded(a: DeviceEntry, b: DeviceEntry): number {
   return endedAt(b) - endedAt(a);
 }
 

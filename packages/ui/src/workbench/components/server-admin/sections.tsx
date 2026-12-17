@@ -13,18 +13,20 @@ import {
   BranchesOutlined,
   CloudServerOutlined,
   LaptopOutlined,
+  LoginOutlined,
+  StopOutlined,
   TeamOutlined,
 } from '@ant-design/icons';
 import { getIdentitySnapshot, orgCatalogue } from '@openheaders/core/identity';
 import type { MessageKey } from '@openheaders/i18n';
 import type React from 'react';
 import { getCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
-import type { ServerAdminSection } from '../../types';
+import type { AdministrationSection, PairedDevicesSection, ServerAdminDomain, ServerAdminSection } from '../../types';
 
 export type { ServerAdminSection };
 
 export interface ServerAdminSectionDef {
-  readonly id: ServerAdminSection;
+  readonly id: ServerAdminDomain;
   readonly labelKey: MessageKey;
   readonly hintKey: MessageKey;
   readonly icon: React.ReactNode;
@@ -63,9 +65,47 @@ export const SERVER_ADMIN_SECTIONS: readonly ServerAdminSectionDef[] = [
   },
 ];
 
-export const SERVER_ADMIN_SECTION_MAP: ReadonlyMap<ServerAdminSection, ServerAdminSectionDef> = new Map(
+export const SERVER_ADMIN_SECTION_MAP: ReadonlyMap<ServerAdminDomain, ServerAdminSectionDef> = new Map(
   SERVER_ADMIN_SECTIONS.map((def) => [def.id, def]),
 );
+
+export interface PairedDevicesPageDef {
+  readonly id: PairedDevicesSection;
+  readonly labelKey: MessageKey;
+  readonly hintKey: MessageKey;
+  readonly icon: React.ReactNode;
+}
+
+/** The Paired devices domain is read as three lists, each a page of its own. */
+export const PAIRED_DEVICES_PAGES: readonly PairedDevicesPageDef[] = [
+  {
+    id: 'devices',
+    labelKey: 'workbench.serverAdmin.devices.groupDevices',
+    hintKey: 'workbench.serverAdmin.devices.devicesHint',
+    icon: <LaptopOutlined />,
+  },
+  {
+    id: 'sessions',
+    labelKey: 'workbench.serverAdmin.devices.groupSessions',
+    hintKey: 'workbench.serverAdmin.devices.sessionsHint',
+    icon: <LoginOutlined />,
+  },
+  {
+    id: 'ended',
+    labelKey: 'workbench.serverAdmin.devices.countEnded',
+    hintKey: 'workbench.serverAdmin.devices.endedHint',
+    icon: <StopOutlined />,
+  },
+];
+
+export function isPairedDevicesSection(section: AdministrationSection): section is PairedDevicesSection {
+  return PAIRED_DEVICES_PAGES.some((page) => page.id === section);
+}
+
+/** The domain a page belongs to. */
+export function serverAdminDomain(section: ServerAdminSection): ServerAdminDomain {
+  return isPairedDevicesSection(section) ? 'devices' : section;
+}
 
 /** The domains a desktop app's own administration lists. */
 export const DESKTOP_APP_SERVER_ADMIN_SECTIONS: readonly ServerAdminSectionDef[] = SERVER_ADMIN_SECTIONS.filter(

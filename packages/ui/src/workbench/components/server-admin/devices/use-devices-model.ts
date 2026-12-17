@@ -5,12 +5,13 @@
  * a list drawn before the directory would name its users by their ids.
  */
 
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useTokenLedger } from '../../../settings/components/backend-tokens/use-token-ledger';
 import { type TokenWrites, useTokenWrites } from '../../../settings/components/backend-tokens/use-token-writes';
 import { useServerDirectory } from '../use-server-directory';
 import { type DeviceEntry, entriesOf } from './device-entry';
 import { type DeviceOwners, NO_OWNERS, ownersOf } from './device-owner';
+import { publishLedger } from './ledger-counts';
 
 export interface DevicesModel {
   entries: readonly DeviceEntry[] | null;
@@ -26,6 +27,11 @@ export function useDevicesModel(): DevicesModel {
   const writes = useTokenWrites(ledger);
   const { users, workspaceOf } = useServerDirectory(true);
   const { tokens, loaded, connectedIds } = ledger;
+
+  // The nav's counts are the page's own while it is open.
+  useEffect(() => {
+    if (loaded) publishLedger(tokens);
+  }, [tokens, loaded]);
 
   const entries = useMemo(() => {
     if (!loaded || users === null) return null;

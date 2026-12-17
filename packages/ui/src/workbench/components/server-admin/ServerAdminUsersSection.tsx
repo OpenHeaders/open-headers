@@ -6,9 +6,10 @@
  *
  * The page is laid out as an editor is: the editors' own header row —
  * what narrows the list where an editor's main field stands, Add user
- * where its main action stands, then Save and the ⋯ menu — over a
- * scrolling column that holds a bordered list, one line a user, as the
- * Paired devices page's lists are, whose row opens in place. It composes the pieces under `users/` over the page's model
+ * where its main action stands, then Save and the ⋯ menu — over the
+ * page's head and a bordered list that takes the height left, one line
+ * a user, as a Paired devices page is, whose row opens in place. It
+ * composes the pieces under `users/` over the page's model
  * (`UsersModel`), which holds the directory and the draft. A user's
  * roles wait in that draft until Save, as an editor's changes do; what
  * has a dialog or a confirm of its own is written at once. Rendering is
@@ -16,15 +17,15 @@
  * call as the caller per frame.
  */
 
-import { TeamOutlined, UserAddOutlined } from '@ant-design/icons';
+import { UserAddOutlined } from '@ant-design/icons';
 import { Button, Spin, Typography, theme } from 'antd';
 import { useState } from 'react';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import EditorHeader from '../shell/EditorHeader';
-import ListGroup from './ListGroup';
+import ListBox from './ListBox';
 import { AdministrationPageHead } from './page-head';
-import { PageColumn } from './section-chrome';
+import { ListPage } from './section-chrome';
 import { useServerAdminIdentity } from './use-server-admin-status';
 import AddUserDialog from './users/AddUserDialog';
 import OpenUser from './users/OpenUser';
@@ -33,8 +34,6 @@ import { useUsersModel } from './users/UsersModel';
 import UsersTable from './users/UsersTable';
 import UsersToolbar from './users/UsersToolbar';
 import { listUsers, type UsersShown } from './users/users-view';
-
-const PAGE_WIDTH = 960;
 
 const ServerAdminUsersSection: React.FC = () => {
   const t = useT();
@@ -70,40 +69,33 @@ const ServerAdminUsersSection: React.FC = () => {
         }
         shell={header}
       />
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
-        <PageColumn maxWidth={PAGE_WIDTH}>
-          <AdministrationPageHead
-            trail={[t('workbench.serverAdmin.nav.organizationGroup'), t('workbench.serverAdmin.panel.users')]}
-            title={t('workbench.serverAdmin.users.sectionTitle')}
-            count={users?.length}
-            description={t('workbench.serverAdmin.users.description')}
-          />
-          {users === null ? (
-            <div style={{ display: 'flex', justifyContent: 'center', padding: 24 }}>
-              <Spin size="small" />
-            </div>
-          ) : users.length === 0 ? (
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {t('workbench.serverAdmin.users.emptyDirectory')}
-            </Typography.Text>
-          ) : (
-            <ListGroup
-              title={t('workbench.serverAdmin.users.sectionTitle')}
-              hint={t('workbench.serverAdmin.users.listHint')}
-              icon={<TeamOutlined />}
-              testId="server-admin-users-group"
-            >
-              <UsersTable
-                users={listUsers(users, query, shown)}
-                selfEmail={selfEmail}
-                openUserId={openUserId}
-                onToggle={(userId) => setOpenUserId((open) => (open === userId ? null : userId))}
-                renderOpen={(user) => <OpenUser user={user} onOpenField={setOpenField} />}
-              />
-            </ListGroup>
-          )}
-        </PageColumn>
-      </div>
+      <ListPage>
+        <AdministrationPageHead
+          trail={[t('workbench.serverAdmin.nav.organizationGroup'), t('workbench.serverAdmin.panel.users')]}
+          title={t('workbench.serverAdmin.users.sectionTitle')}
+          count={users?.length}
+          description={t('workbench.serverAdmin.users.description')}
+        />
+        {users === null ? (
+          <div style={{ display: 'flex', justifyContent: 'center', padding: 24 }}>
+            <Spin size="small" />
+          </div>
+        ) : users.length === 0 ? (
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            {t('workbench.serverAdmin.users.emptyDirectory')}
+          </Typography.Text>
+        ) : (
+          <ListBox testId="server-admin-users-list">
+            <UsersTable
+              users={listUsers(users, query, shown)}
+              selfEmail={selfEmail}
+              openUserId={openUserId}
+              onToggle={(userId) => setOpenUserId((open) => (open === userId ? null : userId))}
+              renderOpen={(user) => <OpenUser user={user} onOpenField={setOpenField} />}
+            />
+          </ListBox>
+        )}
+      </ListPage>
       <AddUserDialog
         open={adding}
         authMeta={authMeta}

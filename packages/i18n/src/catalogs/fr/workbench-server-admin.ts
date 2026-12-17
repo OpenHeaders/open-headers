@@ -108,7 +108,6 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.signsInWithToken': 'Se connecte avec un jeton',
   'workbench.serverAdmin.users.noEmail': 'Aucun email',
   'workbench.serverAdmin.users.noMatch': 'Aucun utilisateur ne correspond.',
-  'workbench.serverAdmin.users.listHint': 'Les personnes se connectent par email, les comptes de service par jeton.',
   'workbench.serverAdmin.users.nameLabel': 'Nom',
   'workbench.serverAdmin.users.emailHint': 'Sert à se connecter.',
   'workbench.serverAdmin.users.accessHint': "D'autres espaces de travail peuvent être ajoutés ensuite.",
@@ -268,8 +267,6 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.loadMore': 'Charger plus',
 
   // ── Paired devices page ────────────────────────────────────────────
-  'workbench.serverAdmin.devices.description':
-    'Les appareils qui peuvent se connecter et les sessions de connexion ouvertes.',
   'workbench.serverAdmin.devices.searchPlaceholder': 'Rechercher par libellé ou utilisateur',
   'workbench.serverAdmin.devices.countConnected': 'Connectés maintenant',
   'workbench.serverAdmin.devices.groupDevices': 'Appareils',
@@ -301,6 +298,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.factId': 'ID',
   'workbench.serverAdmin.devices.empty':
     'Aucun appareil pour le moment. Générez un jeton et collez-le dans un appareil, ou appairez un appareil et faites-lui saisir le code.',
+  'workbench.serverAdmin.devices.emptySessions': "Aucune session de connexion n'est ouverte.",
+  'workbench.serverAdmin.devices.emptyEnded': "Rien n'a été révoqué ni n'a expiré.",
   'workbench.serverAdmin.devices.noMatch': 'Aucun appareil ni session ne correspond.',
   'workbench.serverAdmin.devices.generateSays':
     'Un jeton est un secret que vous collez vous-même dans un appareil ou donnez à un script. Il est affiché une seule fois.',

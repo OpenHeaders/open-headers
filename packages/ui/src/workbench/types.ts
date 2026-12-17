@@ -44,11 +44,16 @@ export interface WorkflowSeedStep {
 
 /**
  * The server-admin domains — one per row of the Administration panel's
- * Server group, each a page of the one Administration tab. The
- * presentation registry (icons, copy keys) lives in
- * `components/server-admin/sections.tsx`.
+ * Organization group. The presentation registry (icons, copy keys) lives
+ * in `components/server-admin/sections.tsx`.
  */
-export type ServerAdminSection = 'users' | 'devices' | 'git' | 'audit' | 'server';
+export type ServerAdminDomain = 'users' | 'devices' | 'git' | 'audit' | 'server';
+
+/** The lists of a server's token ledger, each a page under the nav's Paired devices row. */
+export type PairedDevicesSection = 'devices' | 'sessions' | 'ended';
+
+/** The organization's pages: one a domain, and Paired devices' three. */
+export type ServerAdminSection = ServerAdminDomain | PairedDevicesSection;
 
 /** The pages of the Administration panel's Workspace group — they speak of the shown workspace. */
 export type WorkspaceAdminSection = 'roles';

@@ -707,7 +707,7 @@ async function openBackendSettings(target: Page): Promise<void> {
  * devices, Git, Audit, Server) is a page of the same one tab, named by
  * its row in the Administration tool window — no everything-page.
  */
-async function openServerAdminSection(target: Page, section: 'devices' | 'git' | 'audit'): Promise<void> {
+async function openServerAdminSection(target: Page, section: 'devices' | 'ended' | 'git' | 'audit'): Promise<void> {
   const strip = target.locator('[data-tool-window="server-admin"]').first();
   if ((await strip.getAttribute('aria-selected')) !== 'true') await strip.click();
   await target.click(`[data-testid=server-admin-panel-${section}]`);
@@ -959,7 +959,7 @@ test('admin console: the server projection feeds the invite, and users and devic
   // The page's next read of the ledger has the peer: its line under
   // Devices says it is connected, and what its hello said it is.
   const consoleLine = operatorPage.locator(
-    `[data-testid=server-admin-devices-group-device] [data-testid=server-admin-device-row-${consoleRow?.id}]`,
+    `[data-testid=server-admin-devices-list-devices] [data-testid=server-admin-device-row-${consoleRow?.id}]`,
   );
   const consoleState = operatorPage.locator(`[data-testid=server-admin-device-state-${consoleRow?.id}]`);
   await expect(consoleState).toHaveAttribute('data-state', 'connected', { timeout: 8_000 });
@@ -967,16 +967,20 @@ test('admin console: the server projection feeds the invite, and users and devic
   await expect(consoleLine).toContainText('Browser tab');
 
   // Revoke from the page — the live socket is evicted (persist-before-
-  // evict on the daemon side), and the line leaves Devices for the list
-  // of the lines that ended, where it reads Revoked.
+  // evict on the daemon side), and the line leaves Devices for the page
+  // of the lines that ended, one more in the nav, where it reads Revoked.
+  const endedCount = operatorPage.locator('[data-testid=server-admin-panel-ended-count]');
+  const endedBefore = Number(await endedCount.textContent());
   await operatorPage.click(`[data-testid=server-admin-device-revoke-${consoleRow?.id}]`);
   await operatorPage.click('.ant-popconfirm button:has-text("Revoke")');
   await deviceClosed;
-  await expect(consoleState).toHaveAttribute('data-state', 'revoked');
   await expect(consoleLine).toHaveCount(0);
+  await expect(endedCount).toHaveText(String(endedBefore + 1));
+  await openServerAdminSection(operatorPage, 'ended');
+  await expect(consoleState).toHaveAttribute('data-state', 'revoked');
   await expect(
     operatorPage.locator(
-      `[data-testid=server-admin-devices-group-ended] [data-testid=server-admin-device-row-${consoleRow?.id}]`,
+      `[data-testid=server-admin-devices-list-ended] [data-testid=server-admin-device-row-${consoleRow?.id}]`,
     ),
   ).toContainText('Revoked');
 

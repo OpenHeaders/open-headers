@@ -10,12 +10,18 @@ import { theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { DesktopAppBadge, DesktopTeaserActions } from '@openheaders/ui/shared/desktop-teaser';
-import { DESKTOP_APP_SERVER_ADMIN_SECTIONS, SERVER_ADMIN_SECTION_MAP, type ServerAdminSection } from './sections';
+import {
+  DESKTOP_APP_SERVER_ADMIN_SECTIONS,
+  SERVER_ADMIN_SECTION_MAP,
+  type ServerAdminSection,
+  serverAdminDomain,
+} from './sections';
 
 const AdministrationGate: React.FC<{ section: ServerAdminSection }> = ({ section }) => {
   const t = useT();
   const { token } = theme.useToken();
-  const def = SERVER_ADMIN_SECTION_MAP.get(section);
+  const domain = serverAdminDomain(section);
+  const def = SERVER_ADMIN_SECTION_MAP.get(domain);
   return (
     <div
       data-testid="administration-desktop-gate"
@@ -67,7 +73,7 @@ const AdministrationGate: React.FC<{ section: ServerAdminSection }> = ({ section
         {DESKTOP_APP_SERVER_ADMIN_SECTIONS.map((each) => (
           <li key={each.id} style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '4px 0', fontSize: 13 }}>
             <CheckOutlined aria-hidden style={{ flex: 'none', fontSize: 12, color: token.colorPrimary }} />
-            <span style={{ color: token.colorText, fontWeight: each.id === section ? 600 : 400 }}>
+            <span style={{ color: token.colorText, fontWeight: each.id === domain ? 600 : 400 }}>
               {t(each.labelKey)}
             </span>
             <span style={{ color: token.colorTextSecondary }}>{t(each.hintKey)}</span>

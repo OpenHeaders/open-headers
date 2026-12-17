@@ -109,8 +109,6 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.signsInWithToken': 'Inicia sesión con un token',
   'workbench.serverAdmin.users.noEmail': 'Sin email',
   'workbench.serverAdmin.users.noMatch': 'Ningún usuario coincide.',
-  'workbench.serverAdmin.users.listHint':
-    'Las personas inician sesión con su email; las cuentas de servicio, con un token.',
   'workbench.serverAdmin.users.nameLabel': 'Nombre',
   'workbench.serverAdmin.users.emailHint': 'Inicia sesión con él.',
   'workbench.serverAdmin.users.accessHint': 'Después se pueden añadir más espacios de trabajo.',
@@ -269,8 +267,6 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.loadMore': 'Cargar más',
 
   // ── Paired devices page ────────────────────────────────────────────
-  'workbench.serverAdmin.devices.description':
-    'Los dispositivos que pueden conectarse y las sesiones iniciadas que siguen abiertas.',
   'workbench.serverAdmin.devices.searchPlaceholder': 'Buscar por etiqueta o usuario',
   'workbench.serverAdmin.devices.countConnected': 'Conectados ahora',
   'workbench.serverAdmin.devices.groupDevices': 'Dispositivos',
@@ -301,6 +297,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.factId': 'ID',
   'workbench.serverAdmin.devices.empty':
     'Aún no hay dispositivos. Genera un token y pégalo en un dispositivo, o empareja un dispositivo y haz que introduzca el código.',
+  'workbench.serverAdmin.devices.emptySessions': 'No hay ninguna sesión iniciada.',
+  'workbench.serverAdmin.devices.emptyEnded': 'Nada se ha revocado ni ha caducado.',
   'workbench.serverAdmin.devices.noMatch': 'Ningún dispositivo ni sesión coincide.',
   'workbench.serverAdmin.devices.generateSays':
     'Un token es un secreto que pegas tú mismo en un dispositivo o das a un script. Se muestra una sola vez.',

@@ -110,7 +110,6 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.signsInWithToken': '토큰으로 로그인',
   'workbench.serverAdmin.users.noEmail': '이메일 없음',
   'workbench.serverAdmin.users.noMatch': '일치하는 사용자가 없습니다.',
-  'workbench.serverAdmin.users.listHint': '사용자는 이메일로, 서비스 계정은 토큰으로 로그인합니다.',
   'workbench.serverAdmin.users.nameLabel': '이름',
   'workbench.serverAdmin.users.emailHint': '이 이메일로 로그인합니다.',
   'workbench.serverAdmin.users.accessHint': '워크스페이스는 나중에 더 추가할 수 있습니다.',
@@ -259,7 +258,6 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.loadMore': '더 불러오기',
 
   // ── Paired devices page ────────────────────────────────────────────
-  'workbench.serverAdmin.devices.description': '연결할 수 있는 기기와 열려 있는 로그인 세션입니다.',
   'workbench.serverAdmin.devices.searchPlaceholder': '레이블 또는 사용자로 검색',
   'workbench.serverAdmin.devices.countConnected': '현재 연결됨',
   'workbench.serverAdmin.devices.groupDevices': '기기',
@@ -290,6 +288,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.factId': 'ID',
   'workbench.serverAdmin.devices.empty':
     '아직 기기가 없습니다. token 값을 생성해 기기에 붙여넣거나, 기기를 페어링하여 코드를 입력하게 하세요.',
+  'workbench.serverAdmin.devices.emptySessions': '열려 있는 로그인 세션이 없습니다.',
+  'workbench.serverAdmin.devices.emptyEnded': '취소되었거나 만료된 항목이 없습니다.',
   'workbench.serverAdmin.devices.noMatch': '일치하는 기기나 세션이 없습니다.',
   'workbench.serverAdmin.devices.generateSays':
     'token 값은 기기에 직접 붙여넣거나 스크립트에 넘겨주는 비밀 값입니다. 한 번만 표시됩니다.',

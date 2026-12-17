@@ -427,6 +427,11 @@
   background: rgba(128, 128, 128, 0.08);
 }
 
+/* A row's actions stand on a ground of their own, tinted as their row is. */
+.oh-admin-row:hover .oh-device-row-actions {
+  background-image: linear-gradient(rgba(128, 128, 128, 0.08), rgba(128, 128, 128, 0.08));
+}
+
 /* A device's Rotate and Revoke show on row hover, focus, or the open
  * row (the same reveal idiom), and stay while one of their confirms
  * is asking or a rotation is being made. */

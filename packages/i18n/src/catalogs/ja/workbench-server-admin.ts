@@ -105,7 +105,6 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.signsInWithToken': 'トークンでサインイン',
   'workbench.serverAdmin.users.noEmail': 'メールなし',
   'workbench.serverAdmin.users.noMatch': '一致するユーザーはいません。',
-  'workbench.serverAdmin.users.listHint': 'ユーザーはメールで、サービスアカウントはトークンでサインインします。',
   'workbench.serverAdmin.users.nameLabel': '名前',
   'workbench.serverAdmin.users.emailHint': 'このメールでサインインします。',
   'workbench.serverAdmin.users.accessHint': 'ワークスペースは後から追加できます。',
@@ -255,7 +254,6 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.loadMore': 'さらに読み込む',
 
   // ── Paired devices page ────────────────────────────────────────────
-  'workbench.serverAdmin.devices.description': '接続できるデバイスと、開いているサインインセッション。',
   'workbench.serverAdmin.devices.searchPlaceholder': 'ラベルまたはユーザーで検索',
   'workbench.serverAdmin.devices.countConnected': '現在接続中',
   'workbench.serverAdmin.devices.groupDevices': 'デバイス',
@@ -286,6 +284,8 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.factId': 'ID',
   'workbench.serverAdmin.devices.empty':
     'デバイスはまだありません。token を生成してデバイスに貼り付けるか、デバイスをペアリングしてコードを入力させてください。',
+  'workbench.serverAdmin.devices.emptySessions': '開いているサインインセッションはありません。',
+  'workbench.serverAdmin.devices.emptyEnded': '取り消されたもの、期限切れのものはありません。',
   'workbench.serverAdmin.devices.noMatch': '一致するデバイスやセッションはありません。',
   'workbench.serverAdmin.devices.generateSays':
     'token は、デバイスに自分で貼り付けるか、スクリプトに渡す秘密の値です。表示されるのは一度だけです。',

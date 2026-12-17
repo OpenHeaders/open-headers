@@ -22,7 +22,7 @@ import type {
   WebSocketRequest,
 } from '@openheaders/core/types';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
-import { administrationSectionLabelKey } from './components/server-admin/administration-nav';
+import { administrationTrail } from './components/server-admin/administration-nav';
 import type { WorkbenchTab } from './types';
 
 /**
@@ -67,11 +67,9 @@ export function computeBreadcrumbs(
 
   if (tab.mode === 'workspace-manager') return [t('workbench.shell.breadcrumbs.workspaces')];
   if (tab.mode === 'server-admin') {
-    // Root noun + the page the Administration tab shows.
-    const labelKey = administrationSectionLabelKey(tab.serverAdminSection ?? 'users');
-    return labelKey
-      ? [t('workbench.shell.breadcrumbs.serverAdmin'), t(labelKey)]
-      : [t('workbench.shell.breadcrumbs.serverAdmin')];
+    // Root noun + the nav's way down to the page the Administration tab shows.
+    const trail = administrationTrail(tab.serverAdminSection ?? 'users');
+    return [t('workbench.shell.breadcrumbs.serverAdmin'), ...trail.map((key) => t(key))];
   }
   if (tab.mode === 'env-edit') return [t('workbench.shell.breadcrumbs.environments'), displayLabel];
   if (tab.mode === 'spec-edit') return [t('workbench.shell.breadcrumbs.specs'), displayLabel];
