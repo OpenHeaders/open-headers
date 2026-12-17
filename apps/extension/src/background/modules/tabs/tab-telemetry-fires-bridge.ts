@@ -18,7 +18,10 @@
  * (or `(ruleUid, t)` for scriptable), merges evidence, and broadcasts the
  * merged record on the `oh-fires:<tabId>` port.
  *
- * Authoritative fires carry the WEBREQUEST request id. On a heuristic
+ * The debugger's interception names a request by the row's own key, so its
+ * fires bind exactly.
+ *
+ * The DNR listener's fires carry the WEBREQUEST request id. On a heuristic
  * tab that id is the row key, so the exact-key ingest converges the
  * authoritative and driver arrivals into one record. On a CDP-owned tab
  * the rows (and driver fires) are keyed by the CDP store id — the exact
@@ -40,6 +43,8 @@ export interface RuleFiresBridge {
   /** Authoritative-side ingress — called by the DNR-debug listener with
    *  the engine-built `RequestRecord`. */
   notifyAuthoritativeFire(tabId: number, record: RequestRecord): void;
+  /** The interception's ingress: a record keyed by its row, where it has one. */
+  notifyNetworkFire(tabId: number, record: RequestRecord): void;
   dispose(): void;
 }
 
@@ -67,15 +72,14 @@ export function startTabTelemetryFiresBridge(options: RuleFiresBridgeOptions): R
   const unsubscribe = subscribeFiresAll((tabId, record) => {
     hub.notifyHeuristicFire(tabId, enrich(record));
   });
+  const notifyAuthoritativeFire = (tabId: number, record: RequestRecord, isRowKey: boolean): void => {
+    const enriched = enrich(record);
+    if (isRowKey) hub.notifyAuthoritativeFire(tabId, enriched);
+    else hub.notifyAuthoritativeFireTranslated(tabId, enriched, normalizeUrlForTracking(record.url));
+  };
   return {
-    notifyAuthoritativeFire(tabId: number, record: RequestRecord): void {
-      const enriched = enrich(record);
-      if (isCdpOwned(tabId)) {
-        hub.notifyAuthoritativeFireTranslated(tabId, enriched, normalizeUrlForTracking(record.url));
-      } else {
-        hub.notifyAuthoritativeFire(tabId, enriched);
-      }
-    },
+    notifyAuthoritativeFire: (tabId, record) => notifyAuthoritativeFire(tabId, record, !isCdpOwned(tabId)),
+    notifyNetworkFire: (tabId, record) => notifyAuthoritativeFire(tabId, record, record.requestId !== undefined),
     dispose: unsubscribe,
   };
 }

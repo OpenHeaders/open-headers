@@ -25,9 +25,8 @@ declare const browser: typeof chrome | undefined;
 
 import type { InjectRule, Rule } from '@openheaders/core/types';
 import {
+  actsAtNetworkLayer,
   doesUrlMatchRule,
-  isCdpEvaluable,
-  isFetchRealizableNow,
   isResponseGatedRule,
   type PageRequestGate,
 } from '@openheaders/core/utils';
@@ -91,7 +90,7 @@ let lastPageRulesSignature: string | null = null;
  * without CDP (or before the pipeline wires it).
  *
  * When it returns true for a tab, that tab's `response`/`request-body` rules
- * that are realizable now over Fetch (`isFetchRealizableNow`) are realized by
+ * that CDP can judge and realize (`actsAtNetworkLayer`) are realized by
  * CDP EXCLUSIVELY: the page is not given them, so the request reaches the
  * network where CDP fulfils / rewrites it — which makes the modification
  * visible in the Network panel — and the rule fires exactly once, never on both
@@ -103,6 +102,11 @@ let cdpOwnsRealizableRules: (tabId: number) => boolean = () => false;
 /** Wire the CDP-ownership query (see {@link cdpOwnsRealizableRules}). */
 export function setCdpControlQuery(query: (tabId: number) => boolean): void {
   cdpOwnsRealizableRules = query;
+}
+
+/** Whether the tab is in the debugger, which has {@link actsAtNetworkLayer} rules there. */
+export function isInDebugger(tabId: number): boolean {
+  return cdpOwnsRealizableRules(tabId);
 }
 
 /** Pair a rule with the pages it may act in (see PageRuleEntry). */
@@ -289,11 +293,11 @@ function mayActInPage(entry: PageRuleEntry, pageUrl: string): boolean {
  * rather than act nowhere.
  */
 function listForPage(tabId: number, url: string): PageRuleList {
-  const debugged = cdpOwnsRealizableRules(tabId);
+  const debugged = isInDebugger(tabId);
   const rules = activePageRules
     .filter((entry) => mayActInPage(entry, url))
     .map((entry) => entry.rule)
-    .filter((rule) => !(debugged && isFetchRealizableNow(rule) && isCdpEvaluable(rule)));
+    .filter((rule) => !(debugged && actsAtNetworkLayer(rule)));
   return compilePageRuleList(rules, { pageUrl: url, blocks: activeBlocks, debugged });
 }
 

@@ -8,6 +8,10 @@
  * `returnByValue` — the wrapper returns a string). Never throws: a fault,
  * timeout, or unreachable world resolves to `{ok:false}` so the interceptor
  * releases the paused request instead of hanging it.
+ *
+ * The argument travels as text: the browser hands an object to the debugger
+ * with its keys in alphabetical order, and a script would see another JSON than
+ * the one that was sent.
  */
 
 import type { CdpEvalArg, CdpEvalOutcome, CdpEvalPort, CdpSessionTarget } from '@openheaders/oracle/correlator-cdp';
@@ -96,9 +100,9 @@ export class ChromeCdpEvalPort implements CdpEvalPort {
     arg: CdpEvalArg,
   ): Promise<CdpEvalOutcome> {
     const res = await this.sender.sendOnSession(target.tabId, target.sessionId, 'Runtime.callFunctionOn', {
-      functionDeclaration,
+      functionDeclaration: `function(text){ return (${functionDeclaration})(JSON.parse(text)); }`,
       executionContextId: contextId,
-      arguments: [{ value: arg }],
+      arguments: [{ value: JSON.stringify(arg) }],
       awaitPromise: true,
       returnByValue: true,
     });

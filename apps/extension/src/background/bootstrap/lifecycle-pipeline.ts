@@ -65,7 +65,7 @@ import { startCdpPageBridge, startDevtoolsPageNavBridge, startPagePortHost } fro
 import { readPageRulesScript } from '../page-rules-script';
 import { startResourceTimingRelay } from '../resource-timing-relay';
 import { startRuleEngineDriver } from '../rule-engine-driver';
-import { recordFiresForReport } from '../rule-engine-driver/fire-recorder';
+import { recordFireAtNetworkLayer, recordFiresForReport } from '../rule-engine-driver/fire-recorder';
 import { startRuleFirePortHost } from '../rule-fire-port-host';
 import { createDebuggerWorldRunner } from '../send-again/debugger-world';
 import { createEditAndSend, type EditAndSend } from '../send-again/edit-and-send';
@@ -585,7 +585,11 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     isCdpOwned: (tabId) => lifecycleHost.router.ownerOf(tabId) === 'cdp',
     secretValues: knownSecretValues,
   });
-  reportFire = (tabId, record) => firesBridge.notifyAuthoritativeFire(tabId, record);
+  // Counted for the popup first: the panel's hub then has the record to mark.
+  reportFire = (tabId, record) => {
+    recordFireAtNetworkLayer(tabId, record);
+    firesBridge.notifyNetworkFire(tabId, record);
+  };
 
   // The body a request was sent with, asked of the debugger that watched it.
   const heldBody = async (tabId: number, requestId: string): Promise<InspectorOverrideBody | null> => {

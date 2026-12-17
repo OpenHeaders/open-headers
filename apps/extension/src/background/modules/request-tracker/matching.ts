@@ -5,6 +5,7 @@
 
 import type { HeaderOperation, HeaderRule, ResponseSource, Rule } from '@openheaders/core/types';
 import {
+  actsAtNetworkLayer,
   doesDomainTypeMatchRule,
   doesInitiatorMatchRule,
   doesMethodMatchRule,
@@ -115,6 +116,9 @@ export interface MatchingRule {
    * headers at the headers-received phase (promote or drop).
    */
   responseGated?: boolean;
+  /** On a tab in the debugger the network layer has the rule, and reports each
+   *  request it acts on: there, an observed address proves nothing. */
+  actsAtNetworkLayer?: boolean;
 }
 
 /**
@@ -237,6 +241,7 @@ export function matchRulesToRequest(url: string, context?: MatchRequestContext):
       matching.contentGated = true;
     }
     if (isResponseGatedRule(rule)) matching.responseGated = true;
+    if (actsAtNetworkLayer(rule)) matching.actsAtNetworkLayer = true;
     out.push(matching);
   }
   return out;

@@ -52,6 +52,8 @@ export interface TabState {
   tabId: number;
   reasons: Set<TrackingReason>;
   currentPageUrl: string | null;
+  /** The navigation that brought the page, by every request id of its chain. */
+  pageRequestIds: ReadonlySet<string>;
   fires: RequestRecord[];
   counters: Map<string, number>;
   uniquesByRule: Map<string, Map<string, RequestRecord>>;
@@ -79,6 +81,7 @@ function emptyState(tabId: number): TabState {
     tabId,
     reasons: new Set(),
     currentPageUrl: null,
+    pageRequestIds: new Set(),
     fires: [],
     counters: new Map(),
     uniquesByRule: new Map(),

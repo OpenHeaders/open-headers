@@ -157,6 +157,28 @@ export function recordObservedFire(
 }
 
 /**
+ * Record a fire the debugger's interception reports: it carries the request's
+ * own identity, so it waits for no second opinion. One per (rule, request), as
+ * an observed fire. A page's own document waits for its commit, which may also
+ * have come first. No-op for untracked tabs.
+ */
+export function recordNetworkFire(tabId: number, record: RequestRecord): void {
+  const state = tabs.get(tabId);
+  if (!state) return;
+  const { requestId, ruleUid, resourceType } = record;
+  if (requestId !== undefined) {
+    const dedupKey = `${ruleUid}:${requestId}`;
+    if (state.seen.has(dedupKey)) return;
+    state.seen.add(dedupKey);
+    if (resourceType === 'main_frame' && !state.pageRequestIds.has(requestId)) {
+      state.pendingFires.push({ requestId, record });
+      return;
+    }
+  }
+  appendFire(state, record);
+}
+
+/**
  * Network identity for a scriptable fire — the `requestId` (and the
  * observed resource type) of the webRequest/CDP observation the in-page
  * confirmation corresponds to. Looked up in adoption order: the drained

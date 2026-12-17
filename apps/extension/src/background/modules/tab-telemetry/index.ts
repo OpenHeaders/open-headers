@@ -31,8 +31,9 @@
  *
  * ── Evidence tiers ─────────────────────────────────────────────────
  *
- *   - `confirmed`       — fire-bridge reported from the in-page MAIN world.
- *                         Ground truth for the scriptable action having run.
+ *   - `confirmed`       — fire-bridge reported from the in-page MAIN world, or
+ *                         the debugger's interception reported the request it
+ *                         changed. Ground truth for the action having run.
  *   - `matched`         — webRequest observed a URL that satisfies the rule's
  *                         conditions. For pure DNR rules this is the best
  *                         evidence available (Chrome does not tell extensions
@@ -51,7 +52,7 @@
  */
 
 export type { DeliveryMode, Evidence, RequestRecord, TabTelemetrySnapshot } from '@openheaders/core/types';
-export { recordObservedFire, recordReportedFire, recordScriptableFire } from './ingestion';
+export { recordNetworkFire, recordObservedFire, recordReportedFire, recordScriptableFire } from './ingestion';
 export { onMainFrameError, onPageCommit, updateRequestDeliveryMode } from './page-context';
 export { getTabSnapshot } from './reads';
 export {

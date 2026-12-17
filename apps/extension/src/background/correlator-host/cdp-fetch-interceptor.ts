@@ -49,6 +49,7 @@ import type {
 } from '@openheaders/oracle/correlator-cdp';
 import { cdpStoreRequestId } from '@openheaders/oracle/correlator-cdp';
 import { logger } from '@utils/logger';
+import type { TrackedResourceType } from '@/types/browser';
 import type { CdpFetchReaction, CdpResponseReaction } from './cdp-fetch-reaction';
 import {
   buildEvalFulfill,
@@ -66,6 +67,7 @@ import {
   wrapNetworkResponseFn,
   wrapRequestBodyFn,
 } from './cdp-fetch-reaction';
+import { isMainFrame } from './main-frame-registry';
 
 export interface CdpFetchInterceptorOptions {
   /** The `Fetch.*` control-input stream — `ChromeDebuggerEventSource.subscribeFetch`. */
@@ -599,12 +601,18 @@ function answer(command: Promise<void>, event: CdpRequestPaused | CdpAuthRequire
   });
 }
 
+/** CDP has one type for every document; a frame's is not the page's own. */
+function trackedTypeOf({ tabId, frameId, resourceType }: CdpRequestPaused | CdpAuthRequired): TrackedResourceType {
+  const tracked = cdpResourceTypeToTracked(resourceType);
+  return tracked === 'main_frame' && !isMainFrame(tabId, frameId) ? 'sub_frame' : tracked;
+}
+
 function buildFireRecord(event: CdpRequestPaused, ruleUid: string, pattern: string): RequestRecord {
   return {
     ruleUid,
     url: event.request.url,
     pattern,
-    resourceType: cdpResourceTypeToTracked(event.resourceType),
+    resourceType: trackedTypeOf(event),
     t: Date.now(),
     evidence: 'confirmed',
     // Session-namespaced CDP id — the lifecycle row's key on the CDP path.
@@ -619,7 +627,7 @@ function buildAuthFireRecord(event: CdpAuthRequired, ruleUid: string, pattern: s
     ruleUid,
     url: event.request.url,
     pattern,
-    resourceType: cdpResourceTypeToTracked(event.resourceType),
+    resourceType: trackedTypeOf(event),
     t: Date.now(),
     evidence: 'confirmed',
   };

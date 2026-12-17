@@ -60,13 +60,29 @@ describe('ChromeCdpEvalPort', () => {
       sessionId: 'page',
       method: 'Runtime.callFunctionOn',
       params: {
-        functionDeclaration: 'function(a){return "x"}',
+        functionDeclaration: 'function(text){ return (function(a){return "x"})(JSON.parse(text)); }',
         executionContextId: 42,
-        arguments: [{ value: { url: 'u' } }],
+        arguments: [{ value: '{"url":"u"}' }],
         awaitPromise: true,
         returnByValue: true,
       },
     });
+  });
+
+  it('hands the fn its argument as it was: the browser sorts the keys of an object, not of a text', async () => {
+    const { sender, calls } = fakeSender((call) =>
+      call.method === 'Page.createIsolatedWorld' ? { executionContextId: 42 } : { result: { value: '' } },
+    );
+    const declared = 'function(a){\n// the person’s code may end in a comment\nreturn JSON.stringify(a.json); }';
+    await new ChromeCdpEvalPort(sender).callInIsolatedWorld(TARGET, 'frame-1', declared, {
+      json: { z: 1, a: ['\u2028"'] },
+    });
+    const { functionDeclaration, arguments: args } = calls[1]!.params as {
+      functionDeclaration: string;
+      arguments: [{ value: string }];
+    };
+    const run = new Function(`return ${functionDeclaration}`)() as (text: string) => string;
+    expect(run(args[0].value)).toBe('{"z":1,"a":["\u2028\\""]}');
   });
 
   it('reuses the cached isolated world across calls in the same frame', async () => {

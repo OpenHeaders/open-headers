@@ -164,6 +164,7 @@ export {
   matchRuleUrl,
 } from './rule-matcher';
 export {
+  actsAtNetworkLayer,
   CDP_REQUEST_STAGE_CONDITIONS,
   CDP_RESPONSE_STAGE_CONDITIONS,
   isBootstrapEligible,

@@ -74,6 +74,16 @@ describe('startTabTelemetryFiresBridge — authoritative routing by tab ownershi
     expect(matchUrl).toBe('https://openheaders.io/api');
   });
 
+  it('the interception names the row itself: exact on a CDP-owned tab, and paired by address without one', () => {
+    const hub = makeHub();
+    const bridge = startTabTelemetryFiresBridge({ hub: hub as unknown as RuleFireHub, isCdpOwned: () => true });
+    bridge.notifyNetworkFire(7, rec({ requestId: 'cdp-1' }));
+    expect(hub.notifyAuthoritativeFire.mock.calls[0]![1].requestId).toBe('cdp-1');
+    const { requestId: _, ...unnamed } = rec();
+    bridge.notifyNetworkFire(7, unnamed);
+    expect(hub.notifyAuthoritativeFireTranslated.mock.calls[0]![2]).toBe('https://openheaders.io/api');
+  });
+
   it('ownership is read per arrival, not captured at bridge start', () => {
     const hub = makeHub();
     let owner: 'heuristic' | 'cdp' = 'heuristic';

@@ -16,6 +16,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 import { startCdpFetchInterceptor } from '@/background/correlator-host/cdp-fetch-interceptor';
+import { setMainFrameId } from '@/background/correlator-host/main-frame-registry';
 
 function makePaused(overrides: Partial<CdpRequestPaused> = {}): CdpRequestPaused {
   return {
@@ -131,7 +132,8 @@ describe('startCdpFetchInterceptor (D2)', () => {
   it('fulfills a matching static mock and reports an authoritative fire', async () => {
     const { stream, port, fires } = harness([mockRule()]);
 
-    stream.emit(makePaused({ requestId: 'fx', networkId: 'net-9' }));
+    setMainFrameId(7, 'top');
+    stream.emit(makePaused({ requestId: 'fx', networkId: 'net-9', frameId: 'top' }));
     await Promise.resolve();
 
     expect(port.reactions).toHaveLength(1);
@@ -157,6 +159,10 @@ describe('startCdpFetchInterceptor (D2)', () => {
       },
     });
     expect(fires[0]?.record.resourceType).toBe('main_frame');
+
+    stream.emit(makePaused({ requestId: 'fy', networkId: 'net-10', frameId: 'a frame' }));
+    await Promise.resolve();
+    expect(fires[1]?.record.resourceType).toBe('sub_frame');
   });
 
   it('rewrites the request body for a matching static request-body rule', async () => {

@@ -6,6 +6,7 @@
  * judges it); the others are judged by the extension — in the page on a plain
  * tab, at the network layer on a tab in Debug mode — and must agree:
  *
+ *   - a URL pattern is found where the browser finds it, anchors and all;
  *   - a URL pattern and a request domain must BOTH match, a domain takes its
  *     subdomains, and an excluded one is left alone;
  *   - methods, resource types and first or third party are respected;
@@ -17,6 +18,8 @@
  *
  * And a rule edit changes the rules of an open page and nothing else in it:
  * the page's own hold on `fetch` stays the page's.
+ *
+ * What the popup counts is what the rules did: each request they changed, once.
  *
  * All of it from the page's first line of code on: what it asks for at once
  * meets its rules too, each rule once.
@@ -227,7 +230,16 @@ const WAYS_RULES = [
     type: 'header',
     action: {
       requestHeaders: [{ operation: 'merge', headerName: 'X-Sent', value: 'ran' }],
-      responseHeaders: [],
+      responseHeaders: [{ operation: 'merge', headerName: 'X-Flag', value: 'ran' }],
+    },
+  },
+  {
+    name: 'keys',
+    type: 'request-body',
+    action: {
+      ...ACTIONS['request-body'],
+      bodyType: 'dynamic',
+      requestBody: 'function modifyRequestBody(args) { return Object.keys(args.bodyAsJson).join(); }',
     },
   },
 ].map((rule) => ({
@@ -235,6 +247,21 @@ const WAYS_RULES = [
   enabled: true,
   conditions: [{ type: 'url-filter', values: [`/ways/${rule.name}`] }],
 }));
+
+/** What each is asked for, and how often that is its own. */
+const COUNT_RULES = [
+  { name: 'reply', type: 'response', action: ACTIONS.response },
+  {
+    name: 'graphql',
+    type: 'response',
+    action: {
+      ...ACTIONS.response,
+      resourceType: 'graphql',
+      graphqlFilter: { key: 'operationName', operator: 'Equals', value: 'Quote' },
+    },
+  },
+  { name: 'page', type: 'response', action: { ...ACTIONS.response, responseBody: '<!doctype html>ran' } },
+].map((rule) => ({ ...rule, enabled: true, conditions: [{ type: 'url-filter', values: [`/count/${rule.name}`] }] }));
 
 /** What a page asks for in its first script. A body that went through its rule twice says so. */
 const FIRST_RULES = [
@@ -286,7 +313,44 @@ const stream = new EventSource('/first/stream');
 stream.onmessage = (event) => { first.stream = event.data; stream.close(); };
 </script></head><body></body></html>`;
 
-const RULES = [...ADDRESS_RULES, ...CONDITION_RULES, ...WAYS_RULES, ...FIRST_RULES];
+/** Patterns in each shape the browser reads, on a path of their own. */
+const PATTERNS = [
+  (path: string) => `${path}/users`,
+  (path: string) => `/${path}/`,
+  (path: string) => `API.${DOMAIN}/${path}`,
+  (path: string) => `*://api.${DOMAIN}/${path}/*`,
+  (path: string) => `http://api.${DOMAIN}:80/${path}`,
+  (path: string) => `${DOMAIN}/${path}`,
+  (path: string) => `||api.${DOMAIN}/${path}`,
+  (path: string) => `||${DOMAIN}^${path}^users^`,
+  (path: string) => `|http://api.${DOMAIN}/${path}`,
+  (path: string) => `|https://api.${DOMAIN}/${path}`,
+  (path: string) => `/${path}/users|`,
+  (path: string) => `${path}*page=2`,
+  (path: string) => `${path}/users?page`,
+].map((write, at) => ({ path: `shape-${at}`, pattern: write(`shape-${at}`) }));
+
+const PATTERN_ADDRESSES = (path: string): string[] => [
+  `api.${DOMAIN}/${path}/users`,
+  `api.${DOMAIN}/${path}/users?page=2`,
+  `api.${DOMAIN}/${path.toUpperCase()}/Users`,
+  `api.${DOMAIN}/${path}/user`,
+  `eu.api.${DOMAIN}/${path}/users`,
+  `myapi.${DOMAIN}/${path}/users`,
+  `cdn.${OTHER_SITE}/r?to=api.${DOMAIN}/${path}/users`,
+  `cdn.${OTHER_SITE}/r?to=HTTP://API.${DOMAIN.toUpperCase()}/${path}/users`,
+];
+
+/** Each on a header rule, the browser's own answer, and on a rule the extension judges. */
+const PATTERN_RULES = PATTERNS.flatMap(({ pattern }) => {
+  const rule = { name: pattern, enabled: true, conditions: [{ type: 'url-filter', values: [pattern] }] };
+  return [
+    { ...rule, type: 'header', action: ACTIONS.header },
+    { ...rule, type: 'response', action: { ...ACTIONS.response, responseBody: 'judged' } },
+  ];
+});
+
+const RULES = [...ADDRESS_RULES, ...CONDITION_RULES, ...WAYS_RULES, ...FIRST_RULES, ...PATTERN_RULES];
 
 interface ImportResult {
   ok: boolean;
@@ -308,6 +372,7 @@ function startServer(): Server {
     res.setHeader('Access-Control-Allow-Methods', '*');
     res.setHeader('Access-Control-Expose-Headers', '*');
     res.setHeader('X-Flag', 'on, beta');
+    if (req.headers['x-oh-ran'] === 'yes') res.setHeader('X-Saw', 'yes');
     if (req.method === 'OPTIONS') {
       res.end();
       return;
@@ -322,7 +387,7 @@ function startServer(): Server {
       body += chunk.toString();
     });
     req.on('end', () => {
-      if (req.url?.startsWith('/page')) res.setHeader('Content-Type', 'text/html');
+      if (/^\/(page|count\/page)/.test(req.url ?? '')) res.setHeader('Content-Type', 'text/html');
       if (req.url?.startsWith('/page-first')) {
         res.end(FIRST_PAGE);
         return;
@@ -477,6 +542,25 @@ for (const debugMode of [false, true]) {
     await page.close();
   });
 
+  test(`a URL pattern takes what the browser takes by it, ${mode}`, async () => {
+    const { page } = await openPage(debugMode, 'patterns');
+    await waitUntilActive(page, 'request-body', `page.${DOMAIN}/request-body/control`);
+    for (const { path, pattern } of PATTERNS) {
+      const seen = await page.evaluate(async (list) => {
+        const taken: Record<'browser' | 'judged', string[]> = { browser: [], judged: [] };
+        for (const address of list) {
+          const reply = await fetch(`http://${address}`);
+          if (reply.headers.get('x-saw') === 'yes') taken.browser.push(address);
+          if ((await reply.text()) === 'judged') taken.judged.push(address);
+        }
+        return taken;
+      }, PATTERN_ADDRESSES(path));
+      expect.soft(seen.judged, pattern).toEqual(seen.browser);
+      if (!pattern.startsWith('|https:')) expect.soft(seen.browser, pattern).not.toEqual([]);
+    }
+    await page.close();
+  });
+
   test(`every rule type respects the same request and reply conditions, ${mode}`, async () => {
     const { page } = await openPage(debugMode, 'conditions');
     for (const { name, kind, via } of PROBES) {
@@ -513,19 +597,30 @@ for (const debugMode of [false, true]) {
           x.responseType = type;
           for (const [name, value] of Object.entries(headers)) x.setRequestHeader(name, value);
           const answer = (): void =>
-            resolve({ events, status: x.status, type: x.getResponseHeader('content-type'), response: x.response });
+            resolve({
+              events,
+              status: x.status,
+              type: x.getResponseHeader('content-type'),
+              flag: x.getResponseHeader('x-flag'),
+              response: x.response,
+            });
           x.onloadend = () => setTimeout(answer, 0);
           x.send('plain');
           setTimeout(answer, 4_000);
         });
-      const request = async (rule: string) =>
-        (await fetch(new Request(`/ways/${rule}`, { method: 'POST', body: 'plain', headers }))).json();
+      const request = async (rule: string) => {
+        const reply = await fetch(new Request(`/ways/${rule}`, { method: 'POST', body: 'plain', headers }));
+        return { flag: reply.headers.get('x-flag'), ...(await reply.json()) };
+      };
       return {
         mocked: await xhr('mock', 'json'),
         rewritten: await xhr('rewrite', 'json'),
         'merged, XHR': await xhr('merge', 'json'),
         'merged, Request': await request('merge'),
         'body, Request': await request('body'),
+        'keys a script sees': (
+          await (await fetch('/ways/keys', { method: 'POST', body: '{"z":1,"b":2,"a":3}' })).json()
+        ).body,
       };
     });
     const answered = {
@@ -535,12 +630,50 @@ for (const debugMode of [false, true]) {
     };
     const merged = { body: 'plain', sent: 'page, ran', kept: 'kept' };
     expect(seen).toEqual({
-      mocked: { ...answered, response: { ran: true } },
-      rewritten: { ...answered, response: { ran: true } },
-      'merged, XHR': { ...answered, response: merged },
-      'merged, Request': merged,
-      'body, Request': { body: 'ran', sent: 'page', kept: 'kept' },
+      mocked: { ...answered, flag: null, response: { ran: true } },
+      rewritten: { ...answered, flag: 'on, beta', response: { ran: true } },
+      'merged, XHR': { ...answered, flag: 'on, beta, ran', response: merged },
+      'merged, Request': { ...merged, flag: 'on, beta, ran' },
+      'body, Request': { body: 'ran', sent: 'page', kept: 'kept', flag: 'on, beta' },
+      'keys a script sees': 'z,b,a',
     });
+    await page.close();
+  });
+
+  test(`the popup counts each request a rule changed, once, ${mode}`, async () => {
+    const { page, url } = await openPage(debugMode, 'count');
+    await page.bringToFront();
+    await waitUntilActive(page, 'request-body', `page.${DOMAIN}/request-body/control`);
+    const uids = await importRules(COUNT_RULES);
+    const counted = async (address: string): Promise<number[]> => {
+      const { counters } = await sw.evaluate(async (tabUrl) => {
+        const seam = (globalThis as Record<string, unknown>).__OH_PARITY_GET_FIRES__;
+        return (seam as (u: string) => Promise<{ counters?: Record<string, number> }>)(tabUrl);
+      }, address);
+      return uids.map((uid) => counters?.[uid] ?? 0);
+    };
+    const ask = (path: string, body: string): Promise<string> =>
+      page.evaluate(async ({ p, b }) => (await fetch(`/count/${p}`, { method: 'POST', body: b })).text(), {
+        p: path,
+        b: body,
+      });
+    await expect.poll(() => ask('reply', 'x'), { timeout: 10_000 }).toBe('ran');
+    // A fresh page, and nothing counted yet.
+    await page.reload();
+    await expect.poll(() => ask('reply', 'x')).toBe('ran');
+    await Promise.all(['1', '2', '3'].map((body) => ask('reply', body)));
+    expect(await ask('graphql', '{"operationName":"Other"}')).toBe('plain');
+    expect(await ask('graphql', '{"operationName":"Quote"}')).toBe('ran');
+    await expect.poll(() => counted(url)).toEqual([4, 1, 0]);
+
+    // A page's own document is the network layer's alone.
+    const own = `http://page.${DOMAIN}/count/page?debug=${debugMode}`;
+    await page.goto(own);
+    const isChanged = (await page.evaluate(() => document.body.textContent)) === 'ran';
+    expect(isChanged).toBe(debugMode);
+    await page.waitForTimeout(800);
+    expect(await counted(own)).toEqual([0, 0, debugMode ? 1 : 0]);
+    await deleteRules(uids);
     await page.close();
   });
 

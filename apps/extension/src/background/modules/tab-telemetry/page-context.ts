@@ -69,6 +69,7 @@ export function onPageCommit(tabId: number, committedUrl: string, matchingReques
     clearTimeout(entry.timer);
   }
   state.currentPageUrl = normalized;
+  state.pageRequestIds = matchingRequestIds;
   state.fires = [];
   state.counters.clear();
   state.uniquesByRule.clear();

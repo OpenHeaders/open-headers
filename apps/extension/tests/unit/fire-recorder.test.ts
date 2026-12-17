@@ -1,3 +1,4 @@
+import type { RequestRecord } from '@openheaders/core/types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@openheaders/ui/workbench/settings/store', () => ({
@@ -8,6 +9,8 @@ vi.mock('@/background/dnr-manager', () => ({
   getEffectiveFireUids: vi.fn(() => null),
   isDelayRedelivery: vi.fn(() => false),
 }));
+
+vi.mock('@/background/inject-manager', () => ({ isInDebugger: vi.fn(() => false) }));
 
 vi.mock('@/background/modules/request-tracker', () => ({
   matchRulesToRequest: vi.fn(() => []),
@@ -20,20 +23,28 @@ vi.mock('@/background/modules/rules/shadow-arbitration', () => ({
 
 vi.mock('@/background/modules/tab-telemetry', () => ({
   isTracked: vi.fn(() => true),
+  recordNetworkFire: vi.fn(),
   recordObservedFire: vi.fn(),
   recordReportedFire: vi.fn(),
 }));
 
 import { getEffectiveFireUids, isDelayRedelivery } from '@/background/dnr-manager';
+import { isInDebugger } from '@/background/inject-manager';
 import type { MatchingRule } from '@/background/modules/request-tracker';
 import { doesResponseHeaderGateApprove, matchRulesToRequest } from '@/background/modules/request-tracker';
 import { arbitrateWithStrategy } from '@/background/modules/rules/shadow-arbitration';
-import { isTracked, recordObservedFire, recordReportedFire } from '@/background/modules/tab-telemetry';
+import {
+  isTracked,
+  recordNetworkFire,
+  recordObservedFire,
+  recordReportedFire,
+} from '@/background/modules/tab-telemetry';
 import {
   __resetFireRecorderForTests,
   dropResponseGatedCandidates,
   dropResponseGatedTab,
   judgeResponseGatedCandidates,
+  recordFireAtNetworkLayer,
   recordFiresForObservation,
   recordFiresForReport,
 } from '@/background/rule-engine-driver/fire-recorder';
@@ -75,6 +86,7 @@ beforeEach(() => {
   mockArbitrate.mockImplementation((matches: unknown[]) => matches);
   mockIsTracked.mockReturnValue(true);
   mockIsDelayRedelivery.mockReturnValue(false);
+  vi.mocked(isInDebugger).mockReturnValue(false);
 });
 
 describe('fire-recorder — effective-uid gate', () => {
@@ -155,6 +167,42 @@ describe('fire-recorder — effective-uid gate', () => {
     recordFiresForObservation(INPUT);
 
     expect((mockArbitrate.mock.calls[0]?.[0] as MatchingRule[]).map((m) => m.uid)).toEqual(['bb222222']);
+  });
+
+  it.each(['response', 'request-body'] as const)('a %s rule claims only what a page script can change', (type) => {
+    mockMatch.mockReturnValue([makeMatch('aa111111', { type, deferred: true, actsAtNetworkLayer: true })]);
+    for (const resourceType of ['main_frame', 'sub_frame', 'image', 'script'] as const) {
+      recordFiresForObservation({ ...INPUT, resourceType });
+    }
+    expect(mockRecord).not.toHaveBeenCalled();
+    recordFiresForObservation(INPUT);
+    expect(mockRecord).toHaveBeenCalledTimes(1);
+  });
+
+  it('a rule the debugger has is not guessed at on a tab of its own, one left to the page is', () => {
+    vi.mocked(isInDebugger).mockImplementation((tabId) => tabId === INPUT.tabId);
+    mockMatch.mockReturnValue([
+      makeMatch('aa111111', { type: 'response', deferred: true, actsAtNetworkLayer: true }),
+      makeMatch('bb222222', { type: 'response', deferred: true }),
+    ]);
+    recordFiresForObservation(INPUT);
+    expect(mockRecord.mock.calls.map(([, uid]) => uid)).toEqual(['bb222222']);
+    recordFiresForObservation({ ...INPUT, tabId: 2 });
+    expect(mockRecord.mock.calls.map(([, uid]) => uid)).toEqual(['bb222222', 'aa111111', 'bb222222']);
+  });
+
+  it('a fire of the debugger’s interception is counted as it is, by its address without the fragment', () => {
+    const record: RequestRecord = {
+      ruleUid: 'aa111111',
+      url: 'https://api.openheaders.io/x#top',
+      pattern: '/x',
+      resourceType: 'image',
+      t: 100,
+      evidence: 'confirmed',
+      requestId: 'cdp-1',
+    };
+    recordFireAtNetworkLayer(1, record);
+    expect(recordNetworkFire).toHaveBeenCalledWith(1, { ...record, url: 'https://api.openheaders.io/x' });
   });
 
   it('delay never claims observed fires off sub-resources — frames are its only DNR plane', () => {

@@ -1,3 +1,4 @@
+import type { RequestRecord } from '@openheaders/core/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -8,6 +9,7 @@ import {
   isTracked,
   onMainFrameError,
   onPageCommit,
+  recordNetworkFire,
   recordObservedFire,
   recordScriptableFire,
   startTracking,
@@ -608,5 +610,43 @@ describe('delivery mode + updateRequestDeliveryMode', () => {
     onPageCommit(1, 'https://openheaders.io/', new Set(['req-mf']));
 
     expect(getTabSnapshot(1).fires[0]?.deliveryMode).toBe('network');
+  });
+});
+
+describe('tab-telemetry — fires of the debugger’s interception', () => {
+  const fire = (requestId: string | undefined, overrides: Partial<RequestRecord> = {}): RequestRecord => ({
+    ruleUid: 'rule-mock',
+    url: 'https://api.openheaders.io/x',
+    pattern: '/x',
+    resourceType: 'xmlhttprequest',
+    t: 100,
+    evidence: 'confirmed',
+    ...(requestId === undefined ? {} : { requestId }),
+    ...overrides,
+  });
+
+  it('counts each request once, also several to one address at a time', () => {
+    recordNetworkFire(1, fire('cdp-1'));
+    expect(isTracked(1)).toBe(false);
+    startTracking(1, 'active-popup');
+    for (const id of ['cdp-1', 'cdp-2', 'cdp-2', 'cdp-3']) recordNetworkFire(1, fire(id));
+    // An auth challenge names no request.
+    recordNetworkFire(1, fire(undefined, { ruleUid: 'rule-auth' }));
+    expect(getTabSnapshot(1).counters).toEqual({ 'rule-mock': 3, 'rule-auth': 1 });
+    expect(getTabSnapshot(1).fires.map((f) => f.requestId)).toEqual(['cdp-1', 'cdp-2', 'cdp-3', undefined]);
+  });
+
+  it.each(['before', 'after'])('the page’s own document counts on that page, reported %s its commit', (when) => {
+    startTracking(1, 'active-popup');
+    const own = fire('cdp-doc', { resourceType: 'main_frame' });
+    if (when === 'before') {
+      recordNetworkFire(1, own);
+      expect(getTabSnapshot(1).fires).toEqual([]);
+    }
+    onPageCommit(1, own.url, new Set(['cdp-doc']));
+    if (when === 'after') recordNetworkFire(1, own);
+    expect(getTabSnapshot(1).counters).toEqual({ 'rule-mock': 1 });
+    onPageCommit(1, 'https://openheaders.io/', new Set(['cdp-next']));
+    expect(getTabSnapshot(1).counters).toEqual({});
   });
 });

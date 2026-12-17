@@ -19,16 +19,23 @@
  * timestamp, or drop.
  */
 
+import type { RequestRecord } from '@openheaders/core/types';
 import { get as getSetting } from '@openheaders/ui/workbench/settings/store';
 import type { TrackedResourceType } from '@/types/browser';
 import { getEffectiveFireUids, isDelayRedelivery } from '../dnr-manager';
+import { isInDebugger } from '../inject-manager';
 import { doesResponseHeaderGateApprove, matchRulesToRequest } from '../modules/request-tracker';
 import {
   type ArbitratedRule,
   arbitrateWithStrategy,
   type ShadowAttribution,
 } from '../modules/rules/shadow-arbitration';
-import { isTracked as isTabTracked, recordObservedFire, recordReportedFire } from '../modules/tab-telemetry';
+import {
+  isTracked as isTabTracked,
+  recordNetworkFire,
+  recordObservedFire,
+  recordReportedFire,
+} from '../modules/tab-telemetry';
 import { isTrackableUrl, normalizeUrlForTracking } from '../modules/url-utils';
 
 export interface FireRecorderInput {
@@ -117,6 +124,13 @@ function recordArbitratedFire(input: FireRecorderInput, normalizedUrl: string, r
   // window. The wrapper relay is their only fire source
   // (evidence=confirmed).
   if (r.type === 'ws' || r.type === 'sse') return;
+  // A response or a request body is changed by the page's script, which takes
+  // fetch and XHR alone, or on a tab in the debugger by the interception, which
+  // reports each request it changed.
+  if (r.type === 'response' || r.type === 'request-body') {
+    if (input.resourceType !== 'xmlhttprequest') return;
+    if (r.actsAtNetworkLayer && isInDebugger(input.tabId)) return;
+  }
   // Delay acts on frames through the DNR waiting page and on fetch/XHR
   // through the wrapper (which reports its own confirmed fires). A
   // sub-resource observation with no wrapper report means the delay had
@@ -220,6 +234,14 @@ export function __resetFireRecorderForTests(): void {
 export function recordFiresForReport(tabId: number, ruleUid: string, url: string, timestampMs: number): void {
   const shadowedBy = isTabTracked(tabId) ? computeReportShadow(ruleUid, url) : undefined;
   recordReportedFire(tabId, ruleUid, url, timestampMs, shadowedBy);
+}
+
+/**
+ * Record a fire of the interception on a tab in the debugger: the request it
+ * changed is known by its row, so nothing is inferred from its address.
+ */
+export function recordFireAtNetworkLayer(tabId: number, record: RequestRecord): void {
+  recordNetworkFire(tabId, { ...record, url: normalizeUrlForTracking(record.url) });
 }
 
 function computeReportShadow(ruleUid: string, url: string): ShadowAttribution | undefined {

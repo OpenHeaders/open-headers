@@ -152,6 +152,15 @@ export function isCdpEvaluable(rule: Rule): boolean {
 }
 
 /**
+ * Whether a tab in the debugger has the rule at its NETWORK layer, there and
+ * nowhere else: its page is not given the rule, and only the interception knows
+ * which requests it acted on.
+ */
+export function actsAtNetworkLayer(rule: Rule): boolean {
+  return isFetchRealizableNow(rule) && isCdpEvaluable(rule);
+}
+
+/**
  * Rule types delivered as an in-page wrapper that can ride a document-bootstrap
  * script (CDP Control Plane, Phase E1). The script-based wrapper set minus
  * `inject` (a one-shot page-DOM injection at a configured position, not a
