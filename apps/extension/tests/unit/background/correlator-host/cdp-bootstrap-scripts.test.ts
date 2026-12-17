@@ -1,12 +1,10 @@
 /**
- * `compileBootstrapScripts` — the residual in-page wrappers of in-scope rules
- * rendered as CDP document-bootstrap sources (Phase E1b), the delivery-plane
- * twin of `compileFetchPatterns`. Only the bootstrap-eligible wrappers
- * contribute: Fetch-realizable rules ride the network plane (excluded),
- * `inject` is page-DOM (excluded), and initiator-domain-gated wrappers stay on
- * the per-document `onCommitted` path (excluded). `oh-setup` is always first so
- * it captures the page's pristine references before any wrapper runs; keys are
- * `<type>:<uid>`, stable across re-derive.
+ * `compileBootstrapScripts` — the page's script and the residual rules of an
+ * in-scope tab, rendered as CDP document-bootstrap sources (Phase E1b), the
+ * delivery-plane twin of `compileFetchPatterns`. Only the bootstrap-eligible
+ * rules are in the list: Fetch-realizable ones ride the network plane, `inject`
+ * is page-DOM, and a rule about the page itself waits for the list the page is
+ * given on commit.
  */
 
 import type {
@@ -14,13 +12,24 @@ import type {
   HeaderRule,
   InjectRule,
   ResponseRule,
+  Rule,
   RuleCondition,
   SseRule,
   WsRule,
 } from '@openheaders/core/types';
+import type { PageRuleList } from '@openheaders/rule-engine/page-rules';
 import { describe, expect, it } from 'vitest';
 
-import { compileBootstrapScripts, injectionToSource } from '@/background/correlator-host/cdp-bootstrap-scripts';
+import { compileBootstrapScripts as compile } from '@/background/correlator-host/cdp-bootstrap-scripts';
+
+const PAGE_SCRIPT = 'window.started = true;';
+const compileBootstrapScripts = (rules: readonly Rule[]) => compile(rules, PAGE_SCRIPT);
+
+/** The list the `page-rules` source hands the page. */
+function listOf(rules: readonly Rule[]): PageRuleList {
+  const source = compileBootstrapScripts(rules).find(({ key }) => key === 'page-rules')!.source;
+  return JSON.parse(source.slice(source.lastIndexOf('})(') + 3, source.lastIndexOf(')'))).list;
+}
 
 const urlFilter: RuleCondition = { uid: 'cnd-uf', type: 'url-filter', values: ['*://api.openheaders.io/*'] };
 const initiatorDomains: RuleCondition = { uid: 'cnd-id', type: 'initiator-domains', values: ['app.openheaders.io'] };
@@ -125,27 +134,27 @@ describe('compileBootstrapScripts', () => {
     expect(compileBootstrapScripts([realizableResponseRule()])).toEqual([]);
   });
 
-  it('bootstraps a ws wrapper, with oh-setup always first', () => {
-    const scripts = compileBootstrapScripts([wsRule()]);
-    expect(scripts.map((s) => s.key)).toEqual(['oh-setup', 'ws:ws000001']);
-    // Setup captures the pristine originals before any wrapper patches them.
-    expect(scripts[0]!.source).toContain('__ohOrig');
+  it('returns none until the page’s script has been read', () => {
+    expect(compile([wsRule()], '')).toEqual([]);
   });
 
-  it('bootstraps delay / sse / xhr-confined response wrappers (the residual set)', () => {
-    const scripts = compileBootstrapScripts([delayRule(), sseRule(), xhrResponseRule()]);
-    expect(scripts.map((s) => s.key)).toEqual(['oh-setup', 'delay:dl000001', 'sse:ss000001', 'response:rs000002']);
+  it('brings the page’s script first, then one list of the residual rules', () => {
+    const rules = [delayRule({ action: { delayMs: 1234 } }), sseRule(), xhrResponseRule(), wsRule()];
+    const scripts = compileBootstrapScripts(rules);
+    expect(scripts.map((s) => s.key)).toEqual(['page-script', 'page-rules']);
+    expect(scripts[0]!.source).toBe(PAGE_SCRIPT);
+    expect(listOf(rules)).toMatchObject({
+      debugged: true,
+      rules: [
+        { kind: 'delay', uid: 'dl000001', delayMs: 1234 },
+        { kind: 'sse', uid: 'ss000001' },
+        { kind: 'response', uid: 'rs000002' },
+        { kind: 'ws', uid: 'ws000001' },
+      ],
+    });
   });
 
-  it('renders a func wrapper as an immediately-invoked source carrying its config', () => {
-    const [, delay] = compileBootstrapScripts([delayRule({ action: { delayMs: 1234 } })]);
-    // func.toString() IIFE invoked with the JSON config — the delayMs rides inline.
-    expect(delay!.source).toMatch(/^\(function/);
-    expect(delay!.source).toContain('1234');
-    expect(delay!.source).toContain('dl000001');
-  });
-
-  it('renders a dynamic (user-JS) wrapper as its inline-script source verbatim', () => {
+  it('brings a scripted rule’s function by a source of its own, past the page’s policy', () => {
     const dyn = xhrResponseRule({
       uid: 'rs000003',
       action: {
@@ -159,10 +168,9 @@ describe('compileBootstrapScripts', () => {
       },
       conditions: [urlFilter, xhrOnly],
     });
-    const [, script] = compileBootstrapScripts([dyn]);
-    expect(script!.key).toBe('response:rs000003');
-    // Inline-script injections are already self-contained IIFEs — passed through.
-    expect(script!.source).toContain('function buildResponse');
+    const scripts = compileBootstrapScripts([dyn, delayRule()]);
+    expect(scripts.map((s) => s.key)).toEqual(['page-script', 'page-rules', 'script:rs000003']);
+    expect(scripts[2]!.source).toContain('function buildResponse');
   });
 
   it('excludes inject rules (page-DOM, not a fetch/socket wrapper)', () => {
@@ -191,9 +199,7 @@ describe('compileBootstrapScripts', () => {
   it('carries a wrapper’s methods, and none that takes no fetch/XHR', () => {
     const postOnly: RuleCondition = { uid: 'cnd-rm', type: 'request-methods', values: ['POST'] };
     const images: RuleCondition = { uid: 'cnd-ri', type: 'resource-types', values: ['image'] };
-    expect(compileBootstrapScripts([delayRule({ conditions: [urlFilter, postOnly] })])[1]!.source).toContain(
-      '"methods":["POST"]',
-    );
+    expect(listOf([delayRule({ conditions: [urlFilter, postOnly] })]).rules[0]!.gate.methods).toEqual(['POST']);
     expect(compileBootstrapScripts([delayRule({ conditions: [urlFilter, images] })])).toEqual([]);
   });
 
@@ -206,32 +212,14 @@ describe('compileBootstrapScripts', () => {
         responseHeaders: [],
       },
     });
-    expect(compileBootstrapScripts([merge, dnrOnly]).map((s) => s.key)).toEqual(['oh-setup', 'header:hd000001']);
+    expect(listOf([merge, dnrOnly]).rules.map((rule) => rule.uid)).toEqual(['hd000001']);
   });
 
-  it('keys are stable across re-derive (same rule → same key)', () => {
-    const first = compileBootstrapScripts([wsRule(), delayRule()]).map((s) => s.key);
-    const second = compileBootstrapScripts([wsRule(), delayRule()]).map((s) => s.key);
-    expect(first).toEqual(second);
-  });
-
-  it('a rule edit changes a wrapper source but keeps its key (re-add, not duplicate)', () => {
+  it('an edit changes the list alone: the script and every key stay', () => {
     const before = compileBootstrapScripts([delayRule({ action: { delayMs: 100 } })]);
     const after = compileBootstrapScripts([delayRule({ action: { delayMs: 900 } })]);
-    expect(before[1]!.key).toBe(after[1]!.key);
+    expect(before.map((s) => s.key)).toEqual(after.map((s) => s.key));
+    expect(before[0]).toEqual(after[0]);
     expect(before[1]!.source).not.toBe(after[1]!.source);
-  });
-});
-
-describe('injectionToSource', () => {
-  it('wraps a func injection as an IIFE invoked with its single config arg', () => {
-    const source = injectionToSource({ kind: 'func', func: (cfg: never) => void cfg, args: [{ a: 1 }] });
-    expect(source.startsWith('(')).toBe(true);
-    expect(source.endsWith('({"a":1});')).toBe(true);
-    expect(source).toContain('void cfg');
-  });
-
-  it('passes an inline-script injection through verbatim', () => {
-    expect(injectionToSource({ kind: 'inline-script', code: '(function(){})();' })).toBe('(function(){})();');
   });
 });

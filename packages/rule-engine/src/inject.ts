@@ -1,6 +1,6 @@
 /**
- * Rule-engine injection layer — pushes content-script injections into
- * Chrome via `chrome.scripting`.
+ * Rule-engine injection layer — puts scripts, rules and styles into pages via
+ * `chrome.scripting`.
  *
  * Pure-ish: every function takes a `tabId` + payload and calls the
  * scripting API directly. Errors that mean "the tab is gone" are
@@ -16,49 +16,44 @@ declare const browser: typeof chrome | undefined;
 
 import type { InjectAction, InjectRule } from '@openheaders/core/types';
 import { logger } from '@openheaders/core/utils';
-import type { FuncInjection, Injection } from './content-scripts';
+import type { FuncInjection } from './content-scripts';
+import { buildRuleDelivery, type PageRuleList } from './page-rules';
 
 const browserAPI = typeof browser !== 'undefined' ? browser : chrome;
 
-/**
- * Dispatch an Injection to the correct underlying injection mechanism.
- *
- * - `func` injections go through `executeScript({func, args, world:'MAIN'})`
- *   directly — the func body runs in MAIN world with extension privilege and
- *   never creates an inline <script> tag, so it bypasses the page's CSP.
- * - `inline-script` injections use the legacy `<script>` tag approach, which
- *   is subject to the page's CSP and may be blocked on strict-CSP sites. This
- *   path is only used for dynamic body/response rules that embed user JavaScript.
- */
-export async function applyInjection(tabId: number, injection: Injection, ruleName: string): Promise<void> {
-  if (injection.kind === 'func') {
-    await browserAPI.scripting.executeScript({
-      target: { tabId },
-      // Cast: Injection.func is typed as (cfg: never) => void to seal the
-      // contravariant parameter. executeScript serializes via toString() and
-      // runs it in the page — TS type of the param is meaningless at runtime.
-      func: injection.func as unknown as (cfg: unknown) => void,
-      args: injection.args,
-      world: 'MAIN' as chrome.scripting.ExecutionWorld,
-      injectImmediately: true,
-    });
-    logger.info('InjectEngine', `Injected ${ruleName} func into tab ${tabId}`);
-    return;
-  }
-  // Legacy inline-<script> path for dynamic rules with user JS.
-  await browserAPI.scripting.executeScript({
+/** The page's own world, run at once: not held for the document to load. */
+const IN_PAGE = { world: 'MAIN' as chrome.scripting.ExecutionWorld, injectImmediately: true } as const;
+
+/** Hand a page its rules; whether the page's script was there to take them. */
+async function deliverPageRules(tabId: number, list: PageRuleList): Promise<boolean> {
+  const { func, args } = buildRuleDelivery(list);
+  const results = await browserAPI.scripting.executeScript({
     target: { tabId },
-    func: (injectedCode: string) => {
-      const script = document.createElement('script');
-      script.textContent = injectedCode;
-      (document.head || document.documentElement).appendChild(script);
-      script.remove();
-    },
-    args: [injection.code],
-    world: 'MAIN' as chrome.scripting.ExecutionWorld,
-    injectImmediately: true,
+    func: func as unknown as (cfg: unknown) => unknown,
+    args,
+    ...IN_PAGE,
   });
-  logger.debug('InjectEngine', `Injected ${ruleName} (inline) into tab ${tabId}`);
+  return results[0]?.result === true;
+}
+
+async function putPageScript(tabId: number, scriptFile: string): Promise<void> {
+  await browserAPI.scripting.executeScript({ target: { tabId }, files: [scriptFile], ...IN_PAGE });
+}
+
+/**
+ * A page that has just been opened: the script and its list go in together,
+ * neither waiting for the other — whichever comes second finds the first.
+ * `scriptFile` is the host's packed copy of the page's script.
+ */
+export async function installPageRules(tabId: number, list: PageRuleList, scriptFile: string): Promise<void> {
+  await Promise.all([putPageScript(tabId, scriptFile), deliverPageRules(tabId, list)]);
+}
+
+/** A page that may have the script already: the list alone, and the script only
+ *  where it is missing and has something to do. */
+export async function updatePageRules(tabId: number, list: PageRuleList, scriptFile: string): Promise<void> {
+  const taken = await deliverPageRules(tabId, list);
+  if (!taken && list.rules.length > 0) await putPageScript(tabId, scriptFile);
 }
 
 /**

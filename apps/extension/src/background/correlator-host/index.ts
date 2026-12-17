@@ -29,7 +29,7 @@ export type {
   CdpControlReplay,
 } from './cdp-attach-controller';
 export { CdpAttachController } from './cdp-attach-controller';
-export { compileBootstrapScripts, injectionToSource } from './cdp-bootstrap-scripts';
+export { compileBootstrapScripts } from './cdp-bootstrap-scripts';
 export type { CdpControlReplayOptions } from './cdp-control-replay';
 export { createCdpControlReplay } from './cdp-control-replay';
 export type { CdpFetchInterceptorOptions } from './cdp-fetch-interceptor';

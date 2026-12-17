@@ -45,7 +45,7 @@ import type {
   CdpPageEvent,
   CdpResponseBody,
 } from '@openheaders/oracle/correlator-cdp';
-import { OH_BINDING } from '@openheaders/rule-engine/content-scripts';
+import { OH_BINDING } from '@openheaders/rule-engine/page-rules';
 import { logger } from '@utils/logger';
 import { type BrowserAPI, getBrowserAPI } from '@/types/browser';
 import {

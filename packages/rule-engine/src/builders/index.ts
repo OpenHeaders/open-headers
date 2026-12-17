@@ -13,8 +13,6 @@ export type {
   DnrRule,
   EngineCompileSettings,
   FuncInjection,
-  Injection,
-  InlineScriptInjection,
   ResourceTypeVocabulary,
   RuleCompiler,
 } from './types';

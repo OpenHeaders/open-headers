@@ -1,8 +1,7 @@
 /**
  * GraphQL operation filter — runtime contract for body and mock rules.
  *
- * Asserts that the fetch/XHR monkey-patches installed by
- * content-scripts.ts honor `action.graphqlFilter` when
+ * Asserts that the rules a page acts on honor `action.graphqlFilter` when
  * `action.resourceType === 'graphql'`:
  *
  *   - Filter MATCHES → rule fires (body/mock applied).
@@ -31,51 +30,20 @@ vi.mock('@utils/logger', () => ({
   logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-import {
-  buildRequestBodyInjection,
-  buildResponseInjection,
-  buildSetupInjection,
-  type FuncInjection,
-} from '@openheaders/rule-engine/content-scripts';
+import { openPage, setPageRules, type TestPage } from '../helpers/page-rules';
 
-interface OrigEnv {
-  fetch: typeof window.fetch;
-  xhrOpen: typeof XMLHttpRequest.prototype.open;
-  xhrSend: typeof XMLHttpRequest.prototype.send;
-}
-
-let orig: OrigEnv;
-let fetchSpy: ReturnType<typeof vi.fn>;
+let page: TestPage;
 
 beforeEach(() => {
-  orig = {
-    fetch: window.fetch,
-    xhrOpen: XMLHttpRequest.prototype.open,
-    xhrSend: XMLHttpRequest.prototype.send,
-  };
-  // Stub fetch so non-overridden requests resolve to a sentinel — lets
-  // tests assert "passed through" vs "overridden" deterministically.
-  // The patch chain captures `window.fetch` as `origFetch` at install
-  // time, so the spy stays the deepest call site no matter how many
-  // wrappers stack on top. Assert via `fetchSpy.mock.calls`.
-  fetchSpy = vi.fn().mockResolvedValue(new Response('PASSTHROUGH', { status: 200 }));
-  window.fetch = fetchSpy as unknown as typeof window.fetch;
-  installFunc(buildSetupInjection());
+  // A sentinel for what reached the server: "passed through" vs "overridden".
+  page = openPage(async () => new Response('PASSTHROUGH', { status: 200 }));
 });
 
-function lastFetchBody(): string | undefined {
-  const last = fetchSpy.mock.calls[fetchSpy.mock.calls.length - 1];
-  if (!last) return undefined;
-  const init = last[1] as RequestInit | undefined;
-  return init?.body as string | undefined;
+afterEach(() => page.close());
+
+function lastFetchBody(): BodyInit | null | undefined {
+  return page.server.mock.calls.at(-1)?.[1]?.body;
 }
-
-afterEach(() => {
-  window.fetch = orig.fetch;
-  XMLHttpRequest.prototype.open = orig.xhrOpen;
-  XMLHttpRequest.prototype.send = orig.xhrSend;
-  delete (window as unknown as { __ohOrig?: unknown }).__ohOrig;
-});
 
 function bodyRule(opts: {
   bodyType: RequestBodyType;
@@ -128,17 +96,6 @@ function responseRule(opts: {
   };
 }
 
-/** Install the monkey-patches by invoking the func directly (the same
- *  thing chrome.scripting.executeScript does in production). */
-function installFunc(injection: FuncInjection): void {
-  (injection.func as (cfg: unknown) => void)(injection.args[0]);
-}
-
-function installInline(code: string): void {
-  // eslint-disable-next-line no-new-func
-  new Function(code)();
-}
-
 const URL = 'https://openheaders.io/graphql';
 
 describe('static body — graphql operation filter', () => {
@@ -149,7 +106,7 @@ describe('static body — graphql operation filter', () => {
       resourceType: 'graphql',
       graphqlFilter: { key: 'operationName', operator: 'Equals', value: 'getUsers' },
     });
-    installFunc(buildRequestBodyInjection(rule) as FuncInjection);
+    setPageRules([rule]);
 
     await window.fetch(URL, {
       method: 'POST',
@@ -165,7 +122,7 @@ describe('static body — graphql operation filter', () => {
       resourceType: 'graphql',
       graphqlFilter: { key: 'operationName', operator: 'Equals', value: 'getUsers' },
     });
-    installFunc(buildRequestBodyInjection(rule) as FuncInjection);
+    setPageRules([rule]);
 
     const original = JSON.stringify({ operationName: 'getPosts', query: '...' });
     await window.fetch(URL, { method: 'POST', body: original });
@@ -179,7 +136,7 @@ describe('static body — graphql operation filter', () => {
       resourceType: 'graphql',
       graphqlFilter: { key: 'query', operator: 'Contains', value: 'users {' },
     });
-    installFunc(buildRequestBodyInjection(rule) as FuncInjection);
+    setPageRules([rule]);
 
     await window.fetch(URL, {
       method: 'POST',
@@ -195,7 +152,7 @@ describe('static body — graphql operation filter', () => {
       resourceType: 'graphql',
       graphqlFilter: { key: 'operationName', operator: 'Equals', value: 'getUsers' },
     });
-    installFunc(buildRequestBodyInjection(rule) as FuncInjection);
+    setPageRules([rule]);
 
     const original = 'not-json-at-all';
     await window.fetch(URL, { method: 'POST', body: original });
@@ -208,7 +165,7 @@ describe('static body — graphql operation filter', () => {
       body: '{"replaced":true}',
       resourceType: 'rest',
     });
-    installFunc(buildRequestBodyInjection(rule) as FuncInjection);
+    setPageRules([rule]);
 
     await window.fetch(URL, { method: 'POST', body: 'anything' });
     expect(lastFetchBody()).toBe('{"replaced":true}');
@@ -223,9 +180,7 @@ describe('dynamic body — graphql operation filter', () => {
       resourceType: 'graphql',
       graphqlFilter: { key: 'operationName', operator: 'Equals', value: 'getUsers' },
     });
-    const inj = buildRequestBodyInjection(rule);
-    if (inj?.kind !== 'inline-script') throw new Error('expected inline-script');
-    installInline(inj.code);
+    setPageRules([rule]);
 
     // Matching call → body swapped.
     await window.fetch(URL, {
@@ -250,7 +205,7 @@ describe('static response (mock source) — graphql operation filter', () => {
       resourceType: 'graphql',
       graphqlFilter: { key: 'operationName', operator: 'Equals', value: 'getUsers' },
     });
-    installFunc(buildResponseInjection(rule) as FuncInjection);
+    setPageRules([rule]);
 
     const res = await window.fetch(URL, {
       method: 'POST',
@@ -268,7 +223,7 @@ describe('static response (mock source) — graphql operation filter', () => {
       resourceType: 'graphql',
       graphqlFilter: { key: 'operationName', operator: 'Equals', value: 'getUsers' },
     });
-    installFunc(buildResponseInjection(rule) as FuncInjection);
+    setPageRules([rule]);
 
     const res = await window.fetch(URL, {
       method: 'POST',
@@ -288,17 +243,15 @@ describe('dynamic response (network source) — graphql operation filter', () =>
       resourceType: 'graphql',
       graphqlFilter: { key: 'operationName', operator: 'Equals', value: 'getUsers' },
     });
-    const inj = buildResponseInjection(rule);
-    if (inj?.kind !== 'inline-script') throw new Error('expected inline-script');
-
-    // Stub fetch with a JSON response so modifyResponse has data to wrap.
-    window.fetch = vi.fn().mockResolvedValue(
-      new Response('{"users":[{"id":1}]}', {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      }),
+    // A JSON response so modifyResponse has data to wrap.
+    page.server.mockImplementation(
+      async () =>
+        new Response('{"users":[{"id":1}]}', {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
     );
-    installInline(inj.code);
+    setPageRules([rule]);
 
     const matched = await window.fetch(URL, {
       method: 'POST',

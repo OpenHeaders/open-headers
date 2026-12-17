@@ -12,9 +12,10 @@
  *
  *   import { compileRuleSet } from '@openheaders/rule-engine/compile'
  *   import { applyDynamicRules, type DnrClient } from '@openheaders/rule-engine/apply'
- *   import { applyInjection } from '@openheaders/rule-engine/inject'
+ *   import { installPageRules } from '@openheaders/rule-engine/inject'
  *   import { headerCompiler, type CompilerContext } from '@openheaders/rule-engine/builders'
- *   import type { Injection } from '@openheaders/rule-engine/content-scripts'
+ *   import { compilePageRuleList } from '@openheaders/rule-engine/page-rules'
+ *   import { buildSendAgainInjection } from '@openheaders/rule-engine/content-scripts'
  *   import { isValidHeaderValue } from '@openheaders/rule-engine/rule-validator'
  *
  * The root barrel exports `CACHE_BYPASS_ID_BASE` — the only host-facing

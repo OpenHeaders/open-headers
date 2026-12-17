@@ -345,11 +345,10 @@ export function setupTabListeners(options: SetupTabListenersOptions): void {
           // window.
           //
           // We deliberately do NOT re-run the script injection path on
-          // SPA nav: the document is the same DOM realm, the MAIN-world
-          // monkey-patch installed on the initial onCommitted is still
-          // live, and a second executeScript would wrap it a second time
-          // (leaking a chained origFetch reference and producing double
-          // fires). Inject-once-per-document is the correct model.
+          // SPA nav: the document is the same DOM realm, the page still has
+          // its rules from the initial onCommitted, and a second run would
+          // run the person's inject rules twice. Inject-once-per-document is
+          // the correct model.
           const previousUrl = lastMainFrameUrlByTab.get(details.tabId);
           if (previousUrl !== details.url) {
             lastMainFrameUrlByTab.set(details.tabId, details.url);

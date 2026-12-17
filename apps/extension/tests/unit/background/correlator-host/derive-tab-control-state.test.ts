@@ -92,29 +92,32 @@ function authRule(): AuthRule {
   };
 }
 
+/** The text of the page's script, as the host reads it at boot. */
+const pageScript = 'void 0;';
+
 describe('deriveTabControlState', () => {
   it('is EMPTY when neither plane contributes', () => {
     expect(deriveTabControlState([])).toBe(EMPTY_TAB_CONTROL_STATE);
   });
 
   it('carries bootstrap scripts with NO fetch patterns for a wrapper-only tab (the early-return trap)', () => {
-    const state = deriveTabControlState([wsRule()]);
+    const state = deriveTabControlState([wsRule()], { pageScript });
     expect(state.fetchPatterns).toEqual([]);
-    expect(state.bootstrapScripts.map((s) => s.key)).toEqual(['oh-setup', 'ws:ws000001']);
+    expect(state.bootstrapScripts.map((s) => s.key)).toEqual(['page-script', 'page-rules']);
     // Not the EMPTY singleton — the lone ws rule produced a non-empty state.
     expect(state).not.toBe(EMPTY_TAB_CONTROL_STATE);
   });
 
   it('carries fetch patterns with NO bootstrap scripts for a realizable-only tab', () => {
-    const state = deriveTabControlState([responseRule()]);
+    const state = deriveTabControlState([responseRule()], { pageScript });
     expect(state.fetchPatterns).toEqual([{ urlPattern: '*://api.openheaders.io/*' }]);
     expect(state.bootstrapScripts).toEqual([]);
   });
 
   it('carries BOTH planes for a tab with a realizable rule and a residual wrapper', () => {
-    const state = deriveTabControlState([responseRule(), wsRule()]);
+    const state = deriveTabControlState([responseRule(), wsRule()], { pageScript });
     expect(state.fetchPatterns).toEqual([{ urlPattern: '*://api.openheaders.io/*' }]);
-    expect(state.bootstrapScripts.map((s) => s.key)).toEqual(['oh-setup', 'ws:ws000001']);
+    expect(state.bootstrapScripts.map((s) => s.key)).toEqual(['page-script', 'page-rules']);
   });
 
   const matchedTabUrl = 'https://api.openheaders.io/v1/users';

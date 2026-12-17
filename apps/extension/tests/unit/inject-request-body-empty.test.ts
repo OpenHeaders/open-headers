@@ -1,5 +1,5 @@
 /**
- * Dynamic `request-body` wrapper — a present-but-empty outgoing body is still a
+ * A scripted `request-body` rule — a present-but-empty outgoing body is still a
  * body (PD1).
  *
  * A page that sends `fetch(url, { body: '' })` / `xhr.send('')` has explicitly
@@ -20,56 +20,18 @@ vi.mock('@utils/logger', () => ({
   logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-import { buildRequestBodyInjection, buildSetupInjection } from '@openheaders/rule-engine/content-scripts';
+import { openPage, setPageRules, type TestPage } from '../helpers/page-rules';
 
-interface OrigEnv {
-  fetch: typeof window.fetch;
-  xhrOpen: typeof XMLHttpRequest.prototype.open;
-  xhrSend: typeof XMLHttpRequest.prototype.send;
-}
-
-let orig: OrigEnv;
-let fetchSpy: ReturnType<typeof vi.fn>;
-let sendSpy: ReturnType<typeof vi.fn>;
-let fireSpy: ReturnType<typeof vi.fn>;
+let page: TestPage;
 
 beforeEach(() => {
-  orig = {
-    fetch: window.fetch,
-    xhrOpen: XMLHttpRequest.prototype.open,
-    xhrSend: XMLHttpRequest.prototype.send,
-  };
-  fetchSpy = vi.fn().mockResolvedValue(new Response('PASSTHROUGH', { status: 200 }));
-  window.fetch = fetchSpy as unknown as typeof window.fetch;
-  // Replaced BEFORE install so the wrapper captures the spy as its origXHRSend
-  // — asserting the body that reaches the deepest send call site.
-  sendSpy = vi.fn();
-  XMLHttpRequest.prototype.send = sendSpy as unknown as typeof XMLHttpRequest.prototype.send;
-  // The wrapper reports through the dispatcher oh-setup installs; a spy in its
-  // place captures whether the rule fired.
-  const setup = buildSetupInjection();
-  (setup.func as (cfg: unknown) => void)(setup.args[0]);
-  fireSpy = vi.fn();
-  (window as unknown as { __ohOrig: { fire: unknown } }).__ohOrig.fire = fireSpy;
+  page = openPage(async () => new Response('PASSTHROUGH', { status: 200 }));
 });
 
-afterEach(() => {
-  window.fetch = orig.fetch;
-  XMLHttpRequest.prototype.open = orig.xhrOpen;
-  XMLHttpRequest.prototype.send = orig.xhrSend;
-  (window as unknown as { __ohOrig?: unknown }).__ohOrig = undefined;
-});
+afterEach(() => page.close());
 
-function lastFetchBody(): string | undefined {
-  const last = fetchSpy.mock.calls[fetchSpy.mock.calls.length - 1];
-  if (!last) return undefined;
-  const init = last[1] as RequestInit | undefined;
-  return init?.body as string | undefined;
-}
-
-function lastSendBody(): unknown {
-  const last = sendSpy.mock.calls[sendSpy.mock.calls.length - 1];
-  return last?.[0];
+function lastFetchBody(): BodyInit | null | undefined {
+  return page.server.mock.calls.at(-1)?.[1]?.body;
 }
 
 function bodyRule(opts: { bodyType: RequestBodyType; body: string; resourceType?: ApiResourceType }): RequestBodyRule {
@@ -89,10 +51,6 @@ function bodyRule(opts: { bodyType: RequestBodyType; body: string; resourceType?
   };
 }
 
-function installInline(code: string): void {
-  new Function(code)();
-}
-
 // Echoes whether the transform saw an empty body — proves both that the
 // transform ran AND that it received the page's empty string.
 const ECHO_EMPTY = 'function modifyRequestBody(args){ return JSON.stringify({ wasEmpty: args.body === "" }); }';
@@ -101,9 +59,7 @@ const URL = 'https://openheaders.io/api';
 
 describe('dynamic request-body — present-but-empty outgoing body', () => {
   function installDynamic(): void {
-    const inj = buildRequestBodyInjection(bodyRule({ bodyType: 'dynamic', body: ECHO_EMPTY }));
-    if (inj?.kind !== 'inline-script') throw new Error('expected inline-script');
-    installInline(inj.code);
+    setPageRules([bodyRule({ bodyType: 'dynamic', body: ECHO_EMPTY })]);
   }
 
   it('transforms and fires on fetch(url, { body: "" })', async () => {
@@ -112,8 +68,7 @@ describe('dynamic request-body — present-but-empty outgoing body', () => {
     await window.fetch(URL, { method: 'POST', body: '' });
 
     expect(lastFetchBody()).toBe('{"wasEmpty":true}');
-    expect(fireSpy).toHaveBeenCalledTimes(1);
-    expect(fireSpy).toHaveBeenCalledWith('bdy00009', URL, 'request-body');
+    expect(page.fired()).toEqual(['bdy00009']);
   });
 
   it('transforms and fires on xhr.send("")', () => {
@@ -123,9 +78,8 @@ describe('dynamic request-body — present-but-empty outgoing body', () => {
     xhr.open('POST', URL);
     xhr.send('');
 
-    expect(lastSendBody()).toBe('{"wasEmpty":true}');
-    expect(fireSpy).toHaveBeenCalledTimes(1);
-    expect(fireSpy).toHaveBeenCalledWith('bdy00009', URL, 'request-body');
+    expect(page.xhrSent().at(-1)).toBe('{"wasEmpty":true}');
+    expect(page.fired()).toEqual(['bdy00009']);
   });
 
   it('passes a fetch with NO body through untouched — no transform, no fire', async () => {
@@ -134,7 +88,7 @@ describe('dynamic request-body — present-but-empty outgoing body', () => {
     await window.fetch(URL, { method: 'POST' });
 
     expect(lastFetchBody()).toBeUndefined();
-    expect(fireSpy).not.toHaveBeenCalled();
+    expect(page.fired()).toEqual([]);
   });
 
   it('passes a fetch with body: null through untouched — no transform, no fire', async () => {
@@ -143,7 +97,7 @@ describe('dynamic request-body — present-but-empty outgoing body', () => {
     await window.fetch(URL, { method: 'POST', body: null });
 
     expect(lastFetchBody()).toBeNull();
-    expect(fireSpy).not.toHaveBeenCalled();
+    expect(page.fired()).toEqual([]);
   });
 
   it('passes xhr.send() (no body) through untouched — no transform, no fire', () => {
@@ -153,7 +107,7 @@ describe('dynamic request-body — present-but-empty outgoing body', () => {
     xhr.open('POST', URL);
     xhr.send();
 
-    expect(lastSendBody()).toBeUndefined();
-    expect(fireSpy).not.toHaveBeenCalled();
+    expect(page.xhrSent().at(-1)).toBeUndefined();
+    expect(page.fired()).toEqual([]);
   });
 });

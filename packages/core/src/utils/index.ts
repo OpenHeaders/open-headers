@@ -46,6 +46,8 @@ export {
 } from './condition-validation';
 export { ensureScheme, inferSchemeForBareHost, needsSchemeNormalization } from './ensure-scheme';
 export { type ExecutionPlacesRecord, readExecutionPlace, withExecutionPlace } from './execution-places';
+export type { GraphqlBodyGate } from './graphql-body-gate';
+export { doesGraphqlBodyGatePass } from './graphql-body-gate';
 export type { BuildEmptyGraphqlRequestInput } from './graphql-request-defaults';
 export { buildEmptyGraphqlRequest } from './graphql-request-defaults';
 export type { BuildEmptyGrpcRequestInput } from './grpc-request-defaults';
@@ -135,7 +137,6 @@ export { DNR_PRIORITY, getActionDetail } from './rule-display';
 export type { DraftUrlStrategy } from './rule-draft';
 export { DRAFT_URL_STRATEGIES, deriveUrlFilter } from './rule-draft';
 export type {
-  GraphqlBodyGate,
   MatchPattern,
   MatchPatternKind,
   NormalizedUrlFilter,
@@ -150,7 +151,6 @@ export {
   compilePageRequestGate,
   compilePatternToRegexSource,
   doesDomainTypeMatchRule,
-  doesGraphqlBodyGatePass,
   doesHostMatchDomains,
   doesInitiatorMatchRule,
   doesMethodMatchRule,

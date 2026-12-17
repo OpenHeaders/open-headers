@@ -3,111 +3,93 @@
  *
  * Handles the rule types that can't use declarativeNetRequest:
  *   - inject: user-authored JS/CSS injection
- *   - delay: monkey-patches fetch/XHR with setTimeout
- *   - request-body: monkey-patches fetch/XHR to rewrite request bodies
- *   - response: monkey-patches fetch/XHR to synthesize or rewrite responses
- *   - header (merge): monkey-patches fetch/XHR to merge into request/response headers
- *   - ws: wraps the WebSocket constructor to modify/inject/drop frames
- *   - sse: wraps the EventSource constructor to modify/inject/drop events
+ *   - delay, request-body, response, header (merge), ws, sse: the rules that
+ *     act inside a page, on what the page itself sends and receives
+ *     (`@openheaders/rule-engine/page-rules`)
  *
- * Architecture:
- * - Keeps the current set of scriptable rules in memory
- * - Listens to webNavigation.onCommitted for main frame navigations
- * - For each navigation, checks URL matches and injects appropriate scripts
- * - the interceptor wrappers inject at document_start (before page JS runs)
- * - inject rules respect their configured position
+ * The second kind is ONE script per page and one list of rules as data. The
+ * background keeps the rules; a page that opens is given the script and its
+ * list, and a rule edit gives the open pages another list. A page no rule may
+ * act in is given nothing.
  *
- * CDP delivery precedence (Phase D4a / E1b): when a tab is under CDP control,
- * its Fetch-realizable rules are realized at the network layer (no in-page
- * wrapper) and its residual wrappers ({@link isBootstrapEligible}) are delivered
- * before page scripts via a document-bootstrap script. The `onCommitted` path
- * suppresses both on the FRESH document so a rule is never delivered twice; the
- * current-document refresh paths keep installing them (bootstrap reaches only
- * future documents) so an arming tab never loses its wrappers mid-page.
- *
- * One pass at a time per tab: wrappers install one by one, and a pass that a
- * newer one overtook (Debug mode reaching a page mid-load, a rule edit) stops
- * there — see {@link InstallPass}.
+ * Debug mode: on a tab in the debugger the network layer has the rules it can
+ * realize there, and the page's list leaves them out, so a rule acts once. A
+ * script the debugger runs before the page's own code brings the page's script
+ * and the rules no page condition holds back; the list given here on commit is
+ * the whole one and stands in for it.
  */
 
 declare const browser: typeof chrome | undefined;
 
-import type { HeaderRule, InjectRule, Rule } from '@openheaders/core/types';
+import type { InjectRule, Rule } from '@openheaders/core/types';
 import {
   doesHostMatchDomains,
   doesUrlMatchRule,
-  hasUrlScope,
-  isBootstrapEligible,
   isCdpEvaluable,
   isFetchRealizableNow,
   isResponseGatedRule,
   type PageRequestGate,
 } from '@openheaders/core/utils';
 import {
-  buildPageInjection,
-  buildResetInjection,
-  buildSetupInjection,
-  compileTerminalGates,
-  extractHeaderMerges,
-  type Injection,
-} from '@openheaders/rule-engine/content-scripts';
-import {
-  applyInjection,
   canExecuteCspExempt,
   injectCSS,
   injectCSSUrl,
   injectScript,
   injectScriptCspExempt,
   injectScriptUrl,
+  installPageRules,
+  updatePageRules,
 } from '@openheaders/rule-engine/inject';
+import {
+  compileBlockGates,
+  compilePageRuleList,
+  extractHeaderMerges,
+  type PageRuleList,
+} from '@openheaders/rule-engine/page-rules';
 import { logger } from '@utils/logger';
+import { PAGE_RULES_SCRIPT } from './page-rules-script';
 
 const browserAPI = typeof browser !== 'undefined' ? browser : chrome;
 
 /**
- * A rule whose wrapper stands in a page (response, request-body, delay, header
- * merge, ws, sse). Its request conditions are judged in the page, per request;
- * only the initiator-domain rows legitimately gate WHERE it installs — for
+ * A rule that acts inside a page (response, request-body, delay, header merge,
+ * ws, sse). Its request conditions are judged in the page, per request; only
+ * the initiator-domain rows legitimately gate WHICH pages have it — for
  * fetch/XHR/WebSocket/EventSource issued by a page, the initiator IS the page
  * origin.
  */
-interface WrapperEntry {
+interface PageRuleEntry {
   rule: Rule;
   initiatorDomains: string[];
   excludedInitiatorDomains: string[];
 }
 
 let activeInjectRules: InjectRule[] = [];
-/** In install order: response/request-body/delay, then header merges, then
- *  ws/sse. */
-let activeWrappers: WrapperEntry[] = [];
-// Gates of the live block rules — threaded into every wrapper so it stands down
-// on requests a block rule owns (cross-plane arbitration: terminal DNR actions
-// beat scriptable actions, mirroring DNR's own priority ladder).
-let activeTerminals: PageRequestGate[] = [];
+let activePageRules: PageRuleEntry[] = [];
+// Gates of the live block rules: a page's rules stand down on requests a block
+// rule owns, as the browser's own priority ladder has it.
+let activeBlocks: PageRequestGate[] = [];
 
-// Signature of the live-pushable interceptor set (response/body/delay/
-// header-merge/ws/sse — NOT inject, which is navigation-only). When it
-// changes after the first load, already-open tabs are refreshed in place
-// (reset + re-inject) so rule edits/deletes apply without a page reload.
-// `null` until the first `updateScriptableRules` so boot doesn't trigger
-// a mass push — fresh navigations install the current set anyway.
-let lastInterceptorSignature: string | null = null;
+// Signature of the rules that act inside pages (NOT inject, which is
+// navigation-only). When it changes after the first load, the open tabs are
+// given the new list, so rule edits and deletes apply without a page reload.
+// `null` until the first `updateScriptableRules` so boot doesn't trigger a
+// mass push — pages that open from then on are given the current list anyway.
+let lastPageRulesSignature: string | null = null;
 
 /**
  * Whether CDP `Fetch` is the live owner of a tab's realizable debug-tier
  * rules. Injected by the lifecycle pipeline as
- * `(tabId) => router.ownerOf(tabId) === 'cdp'`; defaults to "never" so a
- * host without CDP (or before the pipeline wires it) keeps the unchanged
- * injection-only behaviour.
+ * `(tabId) => router.ownerOf(tabId) === 'cdp'`; defaults to "never" for a host
+ * without CDP (or before the pipeline wires it).
  *
  * When it returns true for a tab, that tab's `response`/`request-body` rules
  * that are realizable now over Fetch (`isFetchRealizableNow`) are realized by
- * CDP EXCLUSIVELY: the page-context interceptor is suppressed for them so the
- * request reaches the network where CDP fulfils / rewrites it — which (unlike
- * the in-page wrapper) makes the modification visible in the Network panel —
- * and so the rule fires exactly once, never on both planes. The decision is
- * derived per-request from tier + ownership; nothing is stored on the rule.
+ * CDP EXCLUSIVELY: the page is not given them, so the request reaches the
+ * network where CDP fulfils / rewrites it — which makes the modification
+ * visible in the Network panel — and the rule fires exactly once, never on both
+ * planes. The decision is derived from tier + ownership; nothing is stored on
+ * the rule.
  */
 let cdpOwnsRealizableRules: (tabId: number) => boolean = () => false;
 
@@ -116,28 +98,8 @@ export function setCdpControlQuery(query: (tabId: number) => boolean): void {
   cdpOwnsRealizableRules = query;
 }
 
-/**
- * Whether the active rule set contains at least one bootstrap-eligible wrapper
- * ({@link isBootstrapEligible}) that actually PRODUCES a bootstrap injection —
- * i.e. a residual, page-independent wrapper that a CDP-owned tab delivers via a
- * document-bootstrap script (`oh-setup` + the wrapper) instead of the
- * `onCommitted` path. When true for an in-scope tab, the bootstrap supplies
- * `oh-setup` and those wrappers on a fresh document, so the `onCommitted` path
- * must NOT install them again (the "never both" law).
- *
- * The producing requirement mirrors `compileBootstrapScripts`' skip: a wrapper
- * that takes no request builds no injection and contributes no bootstrap
- * script, so eligibility alone must not claim the document is covered — a sole
- * no-URL-condition wrapper would otherwise suppress `oh-setup` on the
- * `onCommitted` path while the bootstrap set stayed empty, leaving the fresh
- * document with no dispatcher at all.
- */
-function hasBootstrapEligibleWrapper(): boolean {
-  return activeWrappers.some((e) => isBootstrapEligible(e.rule) && buildPageInjection(e.rule) !== null);
-}
-
-/** Pair a rule with its page-install gate (see WrapperEntry). */
-function wrapperEntry(rule: Rule): WrapperEntry {
+/** Pair a rule with the pages it may act in (see PageRuleEntry). */
+function pageRuleEntry(rule: Rule): PageRuleEntry {
   const initiatorDomains: string[] = [];
   const excludedInitiatorDomains: string[] = [];
   for (const cond of rule.conditions) {
@@ -157,109 +119,77 @@ function asksReplyTooLate(rule: Rule): boolean {
   return isResponseGatedRule(rule) && !(rule.type === 'response' && rule.action.responseSource === 'network');
 }
 
-/**
- * The entry of a HeaderRule that merges. Null when the rule has no merges —
- * its set/append/remove ops are pure DNR and carry no wrapper.
- */
-function headerMergeEntry(rule: HeaderRule): WrapperEntry | null {
-  return extractHeaderMerges(rule) === null ? null : wrapperEntry(rule);
-}
-
-/** Test-only handle for the unresolved-template guard. */
-export const __testHeaderMergeEntry = headerMergeEntry;
-
 // ── Public API ───────────────────────────────────────────────────
 
 /**
  * Update the set of active scriptable rules. Called by dnr-manager whenever
  * rules change. Accepts every rule with any in-page side effect (inject,
- * delay, body, response, header); header-merge entries are derived from header
- * rules internally so dnr-manager doesn't have to know about them.
+ * delay, body, response, header, ws, sse); a header rule counts only by its
+ * merges, so dnr-manager doesn't have to know about them.
  *
- * `terminalRules` carries the LIVE block rules alongside — compiled into the
- * gates the wrappers consult so a request a block owns is never delayed /
- * rewritten / mocked first.
+ * `blockRules` carries the LIVE block rules alongside — compiled into the
+ * gates a page consults so a request a block owns is never delayed / rewritten
+ * / mocked first.
  *
- * Returns the uids that actually received an in-page artifact — a header
- * rule without merge operations installs nothing here. dnr-manager folds
- * the set into its effective-fire-uid snapshot.
+ * Returns the uids that act somewhere in a page — a header rule without merge
+ * operations does not. dnr-manager folds the set into its effective-fire-uid
+ * snapshot.
  */
-export function updateScriptableRules(rules: Rule[], terminalRules: readonly Rule[] = []): ReadonlySet<string> {
+export function updateScriptableRules(rules: Rule[], blockRules: readonly Rule[] = []): ReadonlySet<string> {
   const injectRules: InjectRule[] = [];
-  const interceptors: WrapperEntry[] = [];
-  const headerMerges: WrapperEntry[] = [];
-  const messageRules: WrapperEntry[] = [];
-  const installedUids = new Set<string>();
+  const pageRules: PageRuleEntry[] = [];
   for (const rule of rules) {
-    switch (rule.type) {
-      case 'inject':
-        injectRules.push(rule);
-        installedUids.add(rule.uid);
-        break;
-      case 'delay':
-      case 'request-body':
-      case 'response':
-        if (asksReplyTooLate(rule)) break;
-        interceptors.push(wrapperEntry(rule));
-        installedUids.add(rule.uid);
-        break;
-      case 'header': {
-        const merge = headerMergeEntry(rule);
-        if (merge) {
-          headerMerges.push(merge);
-          installedUids.add(rule.uid);
-        }
-        break;
-      }
-      case 'ws':
-      case 'sse':
-        if (asksReplyTooLate(rule)) break;
-        messageRules.push(wrapperEntry(rule));
-        installedUids.add(rule.uid);
-        break;
-    }
+    if (rule.type === 'inject') injectRules.push(rule);
+    else if (actsInPage(rule)) pageRules.push(pageRuleEntry(rule));
   }
   activeInjectRules = injectRules;
-  activeWrappers = [...interceptors, ...headerMerges, ...messageRules];
-  activeTerminals = compileTerminalGates(terminalRules);
-  if (injectRules.length > 0 || activeWrappers.length > 0) {
-    const summary = [...injectRules, ...interceptors.map((e) => e.rule)].map((r) => `${r.type}:${r.name}`).join(', ');
-    logger.info(
-      'InjectManager',
-      `Updated scriptable rules: ${injectRules.length + interceptors.length} active (${summary}), ${headerMerges.length} header merges, ${messageRules.length} ws/sse`,
-    );
+  activePageRules = pageRules;
+  activeBlocks = compileBlockGates(blockRules);
+  const names = [...injectRules, ...pageRules.map((e) => e.rule)].map((r) => `${r.type}:${r.name}`);
+  if (names.length > 0) {
+    logger.info('InjectManager', `Updated scriptable rules: ${names.length} active (${names.join(', ')})`);
   } else {
     logger.debug('InjectManager', 'Updated scriptable rules: 0 active');
   }
 
-  // Live-update already-open tabs when the interceptor set changes. Skip
-  // the first call (boot): `null` signature means navigation will install
-  // the current set as tabs load, so there's nothing stale to refresh.
-  const signature = wrapperSignature(activeWrappers, activeTerminals);
-  if (lastInterceptorSignature !== null && signature !== lastInterceptorSignature) {
-    void pushInterceptorUpdate();
-  }
-  lastInterceptorSignature = signature;
+  // Skip the first call (boot): pages are given the current list as they load,
+  // so there's nothing stale to refresh.
+  const signature = pageRulesSignature(activePageRules, activeBlocks);
+  if (lastPageRulesSignature !== null && signature !== lastPageRulesSignature) void pushPageRules();
+  lastPageRulesSignature = signature;
 
-  return installedUids;
+  return new Set([...injectRules, ...pageRules.map((e) => e.rule)].map((rule) => rule.uid));
+}
+
+function actsInPage(rule: Rule): boolean {
+  switch (rule.type) {
+    case 'delay':
+    case 'request-body':
+    case 'response':
+    case 'ws':
+    case 'sse':
+      return !asksReplyTooLate(rule);
+    case 'header':
+      return extractHeaderMerges(rule) !== null;
+    default:
+      return false;
+  }
 }
 
 /**
- * Content-shaped fingerprint of the live-pushable wrapper set. Two
- * rebuilds with identical wrapper content produce the same string,
- * so a DNR-only change (or a no-op rebuild) never triggers a push.
+ * Content-shaped fingerprint of the rules that act inside pages. Two rebuilds
+ * with identical content produce the same string, so a DNR-only change (or a
+ * no-op rebuild) never reaches a page.
  */
-function wrapperSignature(wrappers: readonly WrapperEntry[], terminals: readonly PageRequestGate[]): string {
+function pageRulesSignature(entries: readonly PageRuleEntry[], blocks: readonly PageRequestGate[]): string {
   return JSON.stringify({
-    w: wrappers.map(({ rule }) => ({
+    w: entries.map(({ rule }) => ({
       u: rule.uid,
       c: rule.conditions,
-      // A header rule's other operations are pure DNR — no wrapper carries them.
+      // A header rule's other operations are pure DNR.
       a: rule.type === 'header' ? extractHeaderMerges(rule) : rule.action,
     })),
-    // The block gates travel inside the wrapper configs, so a block-rule
-    // change must refresh open tabs' wrappers too.
-    t: terminals,
+    t: blocks,
   });
 }
 
@@ -277,9 +207,12 @@ export function setupInjectListener(): void {
     (details: chrome.webNavigation.WebNavigationTransitionCallbackDetails) => {
       // Main frame only
       if (details.frameId !== 0) return;
-      if (activeInjectRules.length === 0 && activeWrappers.length === 0) return;
+      // A page brought back from the back/forward cache comes with the list it
+      // left with: it is given the current one, even where that is empty.
+      const mayHaveList = details.transitionQualifiers?.includes('forward_back') ?? false;
+      if (activeInjectRules.length === 0 && activePageRules.length === 0 && !mayHaveList) return;
 
-      void injectForUrl(details.tabId, details.url);
+      void injectForUrl(details.tabId, details.url, mayHaveList);
     },
   );
 
@@ -289,34 +222,47 @@ export function setupInjectListener(): void {
 // ── Helpers ──────────────────────────────────────────────────────
 
 /**
- * Install-time gate for the wrappers. A rule's URL conditions target
- * REQUEST / connection urls and are matched in-page by the wrapper —
- * they say nothing about which pages can originate a matching request,
- * so beyond having any at all they never gate installation. The only
- * page-level conditions judged here are the initiator-domain
- * rows: a page's fetch/XHR/WebSocket/EventSource requests carry its
- * origin as initiator, so gating install on the page host mirrors
- * Chrome's initiatorDomains semantics exactly.
+ * Whether a rule may act in a page. A rule's URL conditions target REQUEST /
+ * connection urls and are judged in the page — they say nothing about which
+ * pages can originate a matching request. The only page-level conditions judged
+ * here are the initiator-domain rows: a page's
+ * fetch/XHR/WebSocket/EventSource requests carry its origin as initiator, so
+ * gating on the page host mirrors Chrome's initiatorDomains semantics exactly.
  */
-function shouldInstallForPage(gate: WrapperEntry, pageUrl: string): boolean {
-  if (!hasUrlScope(gate.rule)) return false;
+function mayActInPage(entry: PageRuleEntry, pageUrl: string): boolean {
   let host: string | null;
   try {
     host = new URL(pageUrl).hostname;
   } catch {
     host = null;
   }
-  if (gate.excludedInitiatorDomains.length > 0 && host !== null) {
-    if (doesHostMatchDomains(host, gate.excludedInitiatorDomains)) return false;
+  if (entry.excludedInitiatorDomains.length > 0 && host !== null) {
+    if (doesHostMatchDomains(host, entry.excludedInitiatorDomains)) return false;
   }
-  if (gate.initiatorDomains.length > 0) {
-    return host !== null && doesHostMatchDomains(host, gate.initiatorDomains);
+  if (entry.initiatorDomains.length > 0) {
+    return host !== null && doesHostMatchDomains(host, entry.initiatorDomains);
   }
   return true;
 }
 
-/** Test-only handle for the install gate. */
-export const __testShouldInstallForPage = shouldInstallForPage;
+/**
+ * Everything a tab's page at `url` acts on, whatever it had before. On a tab in
+ * the debugger it leaves out what the network layer has: the rules CDP `Fetch`
+ * realizes there, where it can evaluate their conditions. One gated on the
+ * initiator or the document's party it cannot, so that one stays with the page
+ * rather than act nowhere.
+ */
+function listForPage(tabId: number, url: string): PageRuleList {
+  const debugged = cdpOwnsRealizableRules(tabId);
+  const rules = activePageRules
+    .filter((entry) => mayActInPage(entry, url))
+    .map((entry) => entry.rule)
+    .filter((rule) => !(debugged && isFetchRealizableNow(rule) && isCdpEvaluable(rule)));
+  return compilePageRuleList(rules, { pageUrl: url, blocks: activeBlocks, debugged });
+}
+
+/** Test-only handle for the list a page is given. */
+export const __testListForPage = listForPage;
 
 // ── Injection logic ──────────────────────────────────────────────
 
@@ -331,66 +277,19 @@ function logInjectFailure(what: string, tabId: number, error: unknown): void {
   }
 }
 
-/**
- * One round of installing a tab's wrappers. They go in one at a time, so a
- * second round can start before the first is done — Debug mode takes the tab
- * mid-load, a rule is edited. The newest round owns the tab: an older one
- * installs nothing more, and the newer one's first step waits for the older
- * one's last, so its reset clears everything the older one left. Without that,
- * a page kept wrappers the newer round had ruled out, or the same one twice.
- */
-interface InstallPass {
-  live: boolean;
-  /** The pass's last step; steps of one tab never overlap. */
-  lastStep: Promise<void>;
-}
-const installPasses = new Map<number, InstallPass>();
-
-function beginPass(tabId: number): InstallPass {
-  const older = installPasses.get(tabId);
-  if (older) older.live = false;
-  const pass: InstallPass = { live: true, lastStep: older?.lastStep ?? Promise.resolve() };
-  installPasses.set(tabId, pass);
-  return pass;
-}
-
-function endPass(tabId: number, pass: InstallPass): void {
-  if (installPasses.get(tabId) === pass) installPasses.delete(tabId);
-}
-
-/** Put one injection into the page, unless a newer pass has taken the tab. */
-function installStep(pass: InstallPass, tabId: number, injection: Injection, what: string): Promise<void> {
-  pass.lastStep = pass.lastStep.then(async () => {
-    if (!pass.live) return;
-    try {
-      await applyInjection(tabId, injection, what);
-    } catch (error) {
-      logInjectFailure(what, tabId, error);
-    }
-  });
-  return pass.lastStep;
-}
-
-async function injectForUrl(tabId: number, url: string): Promise<void> {
-  const pass = beginPass(tabId);
-  // CDP delivery precedence (E1b): on an in-scope tab with bootstrap-eligible
-  // wrappers, a document-bootstrap script already ran `oh-setup` + those
-  // wrappers BEFORE any page script on THIS fresh document. So skip the
-  // `onCommitted` setup + those wrappers here, or the rule installs twice.
-  // (Reaches only fresh documents — the refresh/push paths still install,
-  // since bootstrap never touched the current document; see resetAndReinjectTab.)
-  const bootstrapCoversDocument = cdpOwnsRealizableRules(tabId) && hasBootstrapEligibleWrapper();
-
-  // Capture the page's pristine fetch/XHR/WebSocket/EventSource before any
-  // interceptor patches them, so a later live-update reset has clean
-  // references to restore to. Skipped when the bootstrap already captured them.
-  if (!bootstrapCoversDocument) await installStep(pass, tabId, buildSetupInjection(), 'oh-setup');
+/** A page that has just been opened; `mayHaveList` where it can come with the
+ *  script and a list already. */
+async function injectForUrl(tabId: number, url: string, mayHaveList = false): Promise<void> {
+  const list = listForPage(tabId, url);
+  let givingRules: Promise<void> | undefined;
+  // In the debugger the script is there before the page's own code.
+  if (list.rules.length > 0 && !list.debugged) givingRules = installPageRules(tabId, list, PAGE_RULES_SCRIPT);
+  else if (list.debugged || mayHaveList) givingRules = updatePageRules(tabId, list, PAGE_RULES_SCRIPT);
+  givingRules = givingRules?.catch((error: unknown) => logInjectFailure('the page’s rules', tabId, error));
 
   // Inject rules target the PAGE itself (page-url match, one-shot DOM
   // injection). Navigation-only: re-running them would double-inject, so
-  // they are deliberately excluded from the live-update push, and no newer
-  // pass stands in for this one. Never bootstrapped (they are not fetch/socket
-  // wrappers) — always installed here.
+  // they are deliberately excluded from the live-update push.
   for (const rule of activeInjectRules) {
     if (!doesUrlMatchRule(url, rule)) continue;
 
@@ -420,60 +319,12 @@ async function injectForUrl(tabId: number, url: string): Promise<void> {
     }
   }
 
-  await installWrappers(pass, tabId, url, bootstrapCoversDocument);
-  endPass(tabId, pass);
+  await givingRules;
 }
 
-/**
- * Install the live-pushable wrappers. All gate on the initiator-domain rule
- * (`shouldInstallForPage`), not the page url. Used
- * on navigation AND on the live-update push (where the caller resets first so
- * this rebuilds a clean patch chain).
- *
- * `suppressBootstrapEligible` is true ONLY on the fresh-document `onCommitted`
- * path of a CDP-owned tab, where a bootstrap script already delivered the
- * residual wrappers: those rules are skipped here so they install once, not
- * twice. The refresh/push paths pass false — bootstrap reaches only FUTURE
- * documents, so the current document's residual wrappers must still install
- * here (an arming tab never loses its wrappers mid-page).
- */
-async function installWrappers(
-  pass: InstallPass,
-  tabId: number,
-  url: string,
-  suppressBootstrapEligible: boolean,
-): Promise<void> {
-  const cdpOwned = cdpOwnsRealizableRules(tabId);
-  // True when this tab's CDP delivery (network realization OR bootstrap) already
-  // owns the rule for this document — so the `onCommitted` path must not also
-  // install its in-page wrapper. `isBootstrapEligible` is the complement of
-  // `isFetchRealizableNow`, so the two clauses never overlap. A realizable rule
-  // is only network-owned when CDP can actually evaluate its conditions
-  // (`isCdpEvaluable`); one gated on initiator/document-party (which the reaction
-  // resolvers decline) stays on injection rather than realizing nowhere.
-  const ownedByCdp = (rule: Rule): boolean =>
-    cdpOwned &&
-    ((isFetchRealizableNow(rule) && isCdpEvaluable(rule)) || (suppressBootstrapEligible && isBootstrapEligible(rule)));
-
-  for (const entry of activeWrappers) {
-    if (!pass.live) return;
-    // Precedence (D4a / E1b): CDP realizes the realizable-now effect at the
-    // network layer (visible in the Network panel), and delivers the residual
-    // wrapper via the document-bootstrap script. Either way the `onCommitted`
-    // wrapper would be a second delivery — suppress it so the rule fires once.
-    if (!shouldInstallForPage(entry, url) || ownedByCdp(entry.rule)) continue;
-    const injection = buildPageInjection(entry.rule, { url, terminals: activeTerminals });
-    if (injection !== null) await installStep(pass, tabId, injection, `"${entry.rule.name}"`);
-  }
-}
-
-/**
- * Apply an interceptor-set change to already-open tabs without a reload:
- * restore the pristine references (drop every chained OH patch), then
- * re-inject the current interceptor set. Inject rules are excluded — they
- * already ran on load and re-running would double-inject.
- */
-async function pushInterceptorUpdate(): Promise<void> {
+/** Give every open tab the rules that stand now. No tab waits for another: one
+ *  the browser has frozen answers only when it is shown again. */
+async function pushPageRules(): Promise<void> {
   let tabs: chrome.tabs.Tab[];
   try {
     tabs = await browserAPI.tabs.query({});
@@ -481,42 +332,16 @@ async function pushInterceptorUpdate(): Promise<void> {
     return;
   }
   if (!Array.isArray(tabs)) return;
-  for (const tab of tabs) {
-    const tabId = tab.id;
-    // Tabs are refreshed one after another: each is read afresh at its turn, so
-    // one that navigated meanwhile is not given the page it has left.
-    if (typeof tabId === 'number') await refreshInterceptorsForTab(tabId);
-  }
-}
-
-/** Drop every chained OH patch on a tab, then re-inject its current
- *  (suppression-filtered) interceptor set. The shared body of the live-update
- *  push and the per-tab CDP-scope refresh — both act on the CURRENT document,
- *  which a bootstrap script never reached, so the residual wrappers install
- *  here (suppress=false); only network realization (D4a) is still suppressed.
- *
- *  `oh-setup` re-runs between the reset and the wrappers (PE1): the reset
- *  cleared `__ohOrig`, so the fresh setup re-captures the (just-restored)
- *  pristine references AND re-picks the fire dispatcher. On a tab armed
- *  mid-page this swaps the stale page-visible postMessage dispatcher for the
- *  Runtime-binding one the SW installed at attach — the current document goes
- *  page-invisible without waiting for a navigation. No double-fire: there is
- *  exactly one dispatcher per capture. */
-async function resetAndReinjectTab(tabId: number, url: string): Promise<void> {
-  const pass = beginPass(tabId);
-  await installStep(pass, tabId, buildResetInjection(), 'oh-reset');
-  await installStep(pass, tabId, buildSetupInjection(), 'oh-setup');
-  await installWrappers(pass, tabId, url, false);
-  endPass(tabId, pass);
+  await Promise.all(tabs.map(({ id }) => (typeof id === 'number' ? refreshPageRulesForTab(id) : undefined)));
 }
 
 /**
- * Re-derive one tab's interceptor set in place — driven when the tab enters
- * or leaves CDP scope so the {@link cdpOwnsRealizableRules} suppression
- * engages/disengages without a page reload (reset + re-inject the filtered
- * set). Fire-and-forget; a closed/inaccessible tab is a benign no-op.
+ * Give one tab's page the rules that stand now — after an edit, and when the
+ * tab enters or leaves the debugger, where what the network layer has and how
+ * the page reports both change. Its address is read here, at its turn. A
+ * closed or inaccessible tab is a benign no-op.
  */
-export async function refreshInterceptorsForTab(tabId: number): Promise<void> {
+export async function refreshPageRulesForTab(tabId: number): Promise<void> {
   let tab: chrome.tabs.Tab | undefined;
   try {
     tab = await browserAPI.tabs.get(tabId);
@@ -524,10 +349,13 @@ export async function refreshInterceptorsForTab(tabId: number): Promise<void> {
     return;
   }
   if (!tab?.url || !/^https?:/.test(tab.url)) return;
-  await resetAndReinjectTab(tabId, tab.url);
+  try {
+    await updatePageRules(tabId, listForPage(tabId, tab.url), PAGE_RULES_SCRIPT);
+  } catch (error) {
+    logInjectFailure('the page’s rules', tabId, error);
+  }
 }
 
-/** Test-only handles for the injection passes. */
+/** Test-only handles for the ways a page is given its rules. */
 export const __testInjectForUrl = injectForUrl;
-export const __testPushInterceptorUpdate = pushInterceptorUpdate;
-export const __testRefreshInterceptorsForTab = refreshInterceptorsForTab;
+export const __testPushPageRules = pushPageRules;

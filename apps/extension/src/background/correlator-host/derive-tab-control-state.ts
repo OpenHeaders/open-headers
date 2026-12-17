@@ -56,10 +56,12 @@ export function deriveTabControlState(
     readonly networkConditions?: CdpNetworkConditions | null;
     readonly overrides?: CdpSystemOverrides | null;
     readonly tabUrl?: string | null;
+    /** The text of the page's script, for the sources that run before a page. */
+    readonly pageScript?: string;
   } = {},
 ): CdpTabControlState {
   const fetchPatterns = compileFetchPatterns(rules);
-  const bootstrapScripts = compileBootstrapScripts(rules);
+  const bootstrapScripts = compileBootstrapScripts(rules, options.pageScript ?? '');
   // CSP bypass is a THIRD independent plane: an inject-`bypassCSP` rule is
   // page-DOM (never Fetch-realizable, never bootstrap-eligible), so a tab whose
   // only debug rule is one would have both other planes empty yet still need

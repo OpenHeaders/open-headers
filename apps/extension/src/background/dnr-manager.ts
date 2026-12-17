@@ -492,9 +492,9 @@ async function rebuildAll(rawRules: Rule[], retryFailedSecrets: boolean): Promis
   }
 
   const dynamicPromise = applyDynamicRules(declarativeNetRequest, dynamicToApply);
-  // Block rules that made it into the dynamic layer (post-cap) feed the
-  // wrappers' terminal shadow — a request a live block owns is never
-  // delayed / rewritten / mocked first.
+  // Block rules that made it into the dynamic layer (post-cap) go into the
+  // pages' lists too — a request a live block owns is never delayed /
+  // rewritten / mocked first.
   const liveBlockRules = rules.filter((r) => r.type === 'block' && liveUids.has(r.uid));
   for (const uid of updateScriptableRules(scriptables, liveBlockRules)) liveUids.add(uid);
 

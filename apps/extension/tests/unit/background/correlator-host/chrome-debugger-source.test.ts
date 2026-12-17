@@ -21,7 +21,7 @@ import type { ConsoleEntry } from '@openheaders/core/console-stream';
 import type { CdpFetchEvent, CdpNetworkEvent, CdpPageEvent } from '@openheaders/oracle/correlator-cdp';
 import { CdpCorrelator, cdpStoreRequestId } from '@openheaders/oracle/correlator-cdp';
 import { RequestLifecycleStore } from '@openheaders/oracle/request-lifecycle-store';
-import { OH_BINDING } from '@openheaders/rule-engine/content-scripts';
+import { OH_BINDING } from '@openheaders/rule-engine/page-rules';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {

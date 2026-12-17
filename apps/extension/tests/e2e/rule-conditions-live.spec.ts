@@ -12,6 +12,9 @@
  *   - what a rule asks of the reply is judged on the reply, and a rule that
  *     acts before there is one never applies.
  *
+ * And a rule edit changes the rules of an open page and nothing else in it:
+ * the page's own hold on `fetch` stays the page's.
+ *
  * The spec serves its own hosts (mapped to a local port): the conditions are
  * about host names, which the playground has one of.
  */
@@ -208,11 +211,12 @@ const RULES = [...ADDRESS_RULES, ...CONDITION_RULES];
 interface ImportResult {
   ok: boolean;
   error?: string;
-  rules?: Array<{ name: string; complete: boolean }>;
+  rules?: Array<{ uid: string; name: string; complete: boolean }>;
 }
 
 let server: Server;
 let context: BrowserContext;
+let sw: Worker;
 let workbench: WorkbenchPage;
 
 /** Echoes `ran` when the request carries a rule's mark, `plain` otherwise —
@@ -280,17 +284,28 @@ function didRun(page: Page, kind: Kind, address: string, method = 'POST'): Promi
   );
 }
 
-async function importRules(sw: Worker): Promise<void> {
+/** The uids the rules were given. */
+async function importRules(rules: unknown[]): Promise<string[]> {
+  let uids: string[] = [];
   // On a fresh profile the seam throws until the sync service is up.
   await expect(async () => {
     const result = (await sw.evaluate(async (specs) => {
       const seam = (globalThis as Record<string, unknown>).__OH_PARITY_IMPORT_RULES__;
       if (typeof seam !== 'function') return { ok: false, error: '__OH_PARITY_IMPORT_RULES__ not installed' };
       return (seam as (s: unknown[]) => Promise<unknown>)(specs);
-    }, RULES as unknown[])) as ImportResult;
+    }, rules)) as ImportResult;
     expect(result.error).toBeUndefined();
     expect(result.rules?.filter((r) => !r.complete).map((r) => r.name)).toEqual([]);
+    uids = (result.rules ?? []).map((r) => r.uid);
   }).toPass({ timeout: 20_000 });
+  return uids;
+}
+
+async function deleteRules(uids: string[]): Promise<void> {
+  await sw.evaluate(async (ids) => {
+    const seam = (globalThis as Record<string, unknown>).__OH_PARITY_DELETE_RULES__;
+    if (typeof seam === 'function') await (seam as (i: unknown[]) => Promise<unknown>)(ids);
+  }, uids);
 }
 
 test.beforeAll(async () => {
@@ -302,13 +317,13 @@ test.beforeAll(async () => {
     '--silent-debugger-extension-api',
     `--host-resolver-rules=MAP *.${DOMAIN}:80 127.0.0.1:${port}, MAP *.${OTHER_SITE}:80 127.0.0.1:${port}`,
   ]);
-  const sw = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker'));
+  sw = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker'));
   const workbenchPage = await context.newPage();
   workbench = await WorkbenchPage.open(workbenchPage, sw.url().split('/')[2]!);
   await workbenchPage.evaluate(() =>
     chrome.storage.local.set({ __oh_parity_hook__: true, 'oh.settings.user': { 'inspection.cdpEnabled': true } }),
   );
-  await importRules(sw);
+  await importRules(RULES);
 
   // The first compile reaches the browser's engine and the pages opened after
   // it, not a page already open: see the header rule act before any test's page.
@@ -386,6 +401,57 @@ for (const debugMode of [false, true]) {
       }
       expect.soft(actual, probe.name).toEqual(expected);
     }
+    await page.close();
+  });
+
+  test(`a rule edit leaves an open page’s own hold on fetch alone, ${mode}`, async () => {
+    const { page } = await openPage(debugMode, 'edit');
+    await waitUntilActive(page, 'request-body', `page.${DOMAIN}/request-body/control`);
+    // What a page does with `fetch`: keeps it, and puts its own in front.
+    await page.evaluate(() => {
+      const kept = window.fetch;
+      const calls = { own: 0 };
+      window.fetch = (...args) => {
+        calls.own++;
+        return kept(...args);
+      };
+      Object.assign(window, { kept, calls });
+    });
+    const ask = (how: 'kept' | 'own', address: string): Promise<string> =>
+      page.evaluate(
+        async ({ h, a }) => {
+          const fetcher = h === 'own' ? window.fetch : (window as unknown as { kept: typeof fetch }).kept;
+          return (await fetcher(`http://${a}`, { method: 'POST', body: 'plain' })).text();
+        },
+        { h: how, a: address },
+      );
+    const ownCalls = (): Promise<number> =>
+      page.evaluate(() => (window as unknown as { calls: { own: number } }).calls.own);
+
+    const address = `page.${DOMAIN}/added-${debugMode}/x`;
+    expect(await ask('kept', address)).toBe('plain');
+    const added = await importRules([
+      {
+        name: `added, ${mode}`,
+        type: 'request-body',
+        enabled: true,
+        // Asked of xhr alone, so the page acts on it in Debug mode too.
+        conditions: [
+          { type: 'url-filter', values: [`/added-${debugMode}/`] },
+          { type: 'resource-types', values: ['xhr'] },
+        ],
+        action: ACTIONS['request-body'],
+      },
+    ]);
+    await expect.poll(() => ask('kept', address), { timeout: 10_000 }).toBe('ran');
+    const before = await ownCalls();
+    expect(await ask('own', address)).toBe('ran');
+    expect(await ownCalls()).toBe(before + 1);
+
+    await deleteRules(added);
+    await expect.poll(() => ask('kept', address), { timeout: 10_000 }).toBe('plain');
+    expect(await ask('own', address)).toBe('plain');
+    expect(await ownCalls()).toBe(before + 2);
     await page.close();
   });
 }

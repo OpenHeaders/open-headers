@@ -32,6 +32,14 @@
       "import": "./src/content-scripts/index.ts",
       "default": "./dist/content-scripts/index.js"
     },
+    "./page-rules": {
+      "import": "./src/page-rules/index.ts",
+      "default": "./dist/page-rules/index.js"
+    },
+    "./page-rules/runtime": {
+      "import": "./src/page-rules/runtime/index.ts",
+      "default": "./dist/page-rules/runtime/index.js"
+    },
     "./rule-validator": {
       "import": "./src/rule-validator.ts",
       "default": "./dist/rule-validator.js"

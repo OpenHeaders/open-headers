@@ -1,8 +1,9 @@
 /**
- * Mock / body / delay install gate: these interceptors patch fetch/XHR
- * in-page and match the REQUEST url there, so they must install wherever
- * a matching request could ORIGINATE — gated only by initiator domains,
- * never by matching the page's own URL against the request conditions.
+ * What each page is given, and when: the rules that act inside a page go to
+ * every page a matching request could ORIGINATE in — gated only by initiator
+ * domains, never by matching the page's own URL against the request conditions
+ * — and to the open tabs at an edit; a page no rule may act in is given
+ * nothing.
  *
  * Regression: a static mock scoped to `*://127.0.0.1:3000/echo/mocked*`
  * never intercepted from a playground page at
@@ -13,6 +14,7 @@
  */
 
 import type { DelayRule, InjectRule, RequestBodyRule, ResponseRule } from '@openheaders/core/types';
+import type { PageRuleList } from '@openheaders/rule-engine/page-rules';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@utils/logger', () => ({
@@ -20,41 +22,30 @@ vi.mock('@utils/logger', () => ({
 }));
 
 const spies = vi.hoisted(() => ({
-  applyInjection: vi.fn(() => Promise.resolve()),
+  installPageRules: vi.fn((_tabId: number, _list: PageRuleList, _script: string) => Promise.resolve()),
+  updatePageRules: vi.fn((_tabId: number, _list: PageRuleList, _script: string) => Promise.resolve()),
   injectScript: vi.fn(() => Promise.resolve()),
   injectCSS: vi.fn(() => Promise.resolve()),
   injectScriptUrl: vi.fn(() => Promise.resolve()),
   injectCSSUrl: vi.fn(() => Promise.resolve()),
   injectScriptCspExempt: vi.fn(() => Promise.resolve()),
   canExecuteCspExempt: vi.fn(() => false),
-  buildPageInjection: vi.fn(() => ({ kind: 'inline-script', code: '' })),
 }));
-const { injectScript, injectScriptCspExempt, canExecuteCspExempt, buildPageInjection } = spies;
+const { installPageRules, updatePageRules, injectScript, injectScriptCspExempt, canExecuteCspExempt } = spies;
 
-vi.mock('@openheaders/rule-engine/inject', () => ({
-  applyInjection: spies.applyInjection,
-  injectScript: spies.injectScript,
-  injectCSS: spies.injectCSS,
-  injectScriptUrl: spies.injectScriptUrl,
-  injectCSSUrl: spies.injectCSSUrl,
-  injectScriptCspExempt: spies.injectScriptCspExempt,
-  canExecuteCspExempt: spies.canExecuteCspExempt,
-}));
-
-vi.mock('@openheaders/rule-engine/content-scripts', () => ({
-  buildPageInjection: spies.buildPageInjection,
-  buildSetupInjection: vi.fn(),
-  buildResetInjection: vi.fn(),
-  compileTerminalGates: vi.fn(() => []),
-  extractHeaderMerges: vi.fn(() => null),
-}));
+vi.mock('@openheaders/rule-engine/inject', () => spies);
 
 import {
   __testInjectForUrl,
-  __testPushInterceptorUpdate,
-  __testRefreshInterceptorsForTab,
+  __testPushPageRules,
+  setCdpControlQuery,
+  setupInjectListener,
   updateScriptableRules,
 } from '@/background/inject-manager';
+import { PAGE_RULES_SCRIPT } from '@/background/page-rules-script';
+
+/** The uids a page was given by the `at`th call. */
+const given = (how: typeof installPageRules, at = 0): string[] => how.mock.calls[at]![1].rules.map((rule) => rule.uid);
 
 const PLAYGROUND_PAGE = 'http://127.0.0.1:3000/src/rules/response/index.html';
 
@@ -85,14 +76,15 @@ beforeEach(() => {
   updateScriptableRules([]);
 });
 
-describe('mock/body/delay interceptor install gate', () => {
+describe('what a page is given', () => {
   it('installs the mock on a page whose URL does NOT match the request conditions (the standard-mode bug)', async () => {
     const rule = mockRule();
     updateScriptableRules([rule]);
     await __testInjectForUrl(1, PLAYGROUND_PAGE);
 
-    expect(buildPageInjection).toHaveBeenCalledWith(rule, { url: PLAYGROUND_PAGE, terminals: [] });
-    expect(buildPageInjection).toHaveBeenCalledTimes(1);
+    expect(installPageRules).toHaveBeenCalledTimes(1);
+    expect(installPageRules).toHaveBeenCalledWith(1, expect.anything(), PAGE_RULES_SCRIPT);
+    expect(given(installPageRules)).toEqual([rule.uid]);
   });
 
   it('honours initiator-domains: skips a page outside the allowed initiator', async () => {
@@ -105,13 +97,13 @@ describe('mock/body/delay interceptor install gate', () => {
     updateScriptableRules([rule]);
 
     await __testInjectForUrl(1, PLAYGROUND_PAGE);
-    expect(buildPageInjection).not.toHaveBeenCalled();
+    expect(installPageRules).not.toHaveBeenCalled();
 
     await __testInjectForUrl(1, 'https://app.openheaders.io/dashboard');
-    expect(buildPageInjection).toHaveBeenCalledTimes(1);
+    expect(installPageRules).toHaveBeenCalledTimes(1);
   });
 
-  it('installs body and delay interceptors on a non-matching page too', async () => {
+  it('hands body and delay rules to a non-matching page too, all in one list', async () => {
     const bodyRule: RequestBodyRule = {
       schemaVersion: 5,
       uid: 'bd111111',
@@ -135,11 +127,11 @@ describe('mock/body/delay interceptor install gate', () => {
     updateScriptableRules([bodyRule, delayRule]);
     await __testInjectForUrl(1, PLAYGROUND_PAGE);
 
-    expect(buildPageInjection).toHaveBeenCalledWith(bodyRule, { url: PLAYGROUND_PAGE, terminals: [] });
-    expect(buildPageInjection).toHaveBeenCalledWith(delayRule, { url: PLAYGROUND_PAGE, terminals: [] });
+    expect(installPageRules).toHaveBeenCalledTimes(1);
+    expect(given(installPageRules)).toEqual([bodyRule.uid, delayRule.uid]);
   });
 
-  it('pushes interceptor updates to open tabs: reset then re-inject, inject rules excluded', async () => {
+  it('gives the open tabs the new list at an edit, inject rules excluded, no tab waiting for another', async () => {
     const injectRule: InjectRule = {
       schemaVersion: 5,
       uid: 'in222222',
@@ -150,51 +142,60 @@ describe('mock/body/delay interceptor install gate', () => {
       conditions: [{ uid: 'tcd00066', type: 'url-filter', values: ['*://127.0.0.1:3000/*'] }],
       action: { injectType: 'script', source: 'code', code: 'void 0;', position: 'head' },
     };
-    const rule = mockRule();
     // Seed the active set (this auto-push runs against the default tabs
     // mock, which returns undefined → no-op).
-    updateScriptableRules([rule, injectRule]);
-    spies.applyInjection.mockClear();
-    buildPageInjection.mockClear();
-    injectScript.mockClear();
+    updateScriptableRules([mockRule(), injectRule]);
 
-    // Now an open tab exists — drive the push explicitly.
-    (chrome.tabs.query as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
-      { id: 7, url: 'http://127.0.0.1:3000/app' },
-    ]);
-    (chrome.tabs.get as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ id: 7, url: 'http://127.0.0.1:3000/app' });
-    await __testPushInterceptorUpdate();
+    const tabs = [7, 8].map((id) => ({ id, url: `http://127.0.0.1:3000/app/${id}` }));
+    (chrome.tabs.query as ReturnType<typeof vi.fn>).mockResolvedValueOnce(tabs);
+    (chrome.tabs.get as ReturnType<typeof vi.fn>).mockImplementation(async (id: number) =>
+      tabs.find((tab) => tab.id === id),
+    );
+    // A frozen tab answers only when it is shown again.
+    updatePageRules.mockImplementation((tabId) => (tabId === 7 ? new Promise(() => {}) : Promise.resolve()));
+    void __testPushPageRules();
 
-    // Reset fires first, then the interceptor re-injects.
-    expect(spies.applyInjection).toHaveBeenCalledWith(7, undefined, 'oh-reset');
-    expect(buildPageInjection).toHaveBeenCalledWith(rule, { url: 'http://127.0.0.1:3000/app', terminals: [] });
+    await expect.poll(() => updatePageRules.mock.calls.map(([tabId]) => tabId)).toEqual([7, 8]);
+    expect(given(updatePageRules)).toEqual(['mk111111']);
     // Inject rules are navigation-only — never part of the push.
     expect(injectScript).not.toHaveBeenCalled();
+    updatePageRules.mockImplementation(() => Promise.resolve());
+    (chrome.tabs.get as ReturnType<typeof vi.fn>).mockReset();
   });
 
-  it('a newer pass takes the tab: the older one installs nothing more, and steps never overlap', async () => {
-    const rules = ['a', 'b', 'c'].map((uid) => mockRule({ uid, name: uid }));
-    updateScriptableRules(rules);
-    (chrome.tabs.get as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ id: 1, url: PLAYGROUND_PAGE });
-    const steps: string[] = [];
-    let running = 0;
-    let refresh: Promise<void> | undefined;
-    const step = async (_tabId: number, _injection: unknown, what: string): Promise<void> => {
-      expect(running++).toBe(0);
-      steps.push(what);
-      // Debug mode reaches the page while its first wrapper is going in.
-      if (what === '"a"' && !refresh) refresh = __testRefreshInterceptorsForTab(1);
-      await new Promise((resolve) => setTimeout(resolve, 1));
-      running--;
-    };
-    (spies.applyInjection as ReturnType<typeof vi.fn>).mockImplementation(step);
-
+  it('gives nothing to a page no rule may act in', async () => {
+    updateScriptableRules([
+      mockRule({ conditions: [...mockRule().conditions, { uid: 'i', type: 'initiator-domains', values: ['a.io'] }] }),
+    ]);
     await __testInjectForUrl(1, PLAYGROUND_PAGE);
-    await refresh;
+    expect(installPageRules).not.toHaveBeenCalled();
+    expect(updatePageRules).not.toHaveBeenCalled();
+  });
 
-    expect(steps.slice(steps.indexOf('oh-reset'))).toEqual(['oh-reset', 'oh-setup', '"a"', '"b"', '"c"']);
-    expect(steps.slice(0, steps.indexOf('oh-reset'))).not.toContain('"c"');
-    (spies.applyInjection as ReturnType<typeof vi.fn>).mockImplementation(() => Promise.resolve());
+  it('gives a page that may have a list already the current one, even an empty one', async () => {
+    const commit = (details: object): void => {
+      const [listener] = vi.mocked(chrome.webNavigation.onCommitted.addListener).mock.calls.at(-1)!;
+      listener({ tabId: 1, frameId: 0, url: PLAYGROUND_PAGE, ...details } as never);
+    };
+    setupInjectListener();
+    commit({ transitionQualifiers: [] });
+    expect(updatePageRules).not.toHaveBeenCalled();
+    // Back from the back/forward cache.
+    commit({ transitionQualifiers: ['forward_back'] });
+    await expect.poll(() => updatePageRules.mock.calls.length).toBe(1);
+    expect(given(updatePageRules)).toEqual([]);
+    updateScriptableRules([mockRule()]);
+    commit({ transitionQualifiers: ['forward_back'] });
+    await expect.poll(() => installPageRules.mock.calls.length).toBe(1);
+    expect(updatePageRules).toHaveBeenCalledTimes(1);
+
+    // In Debug mode the debugger has put one in before the page's own code.
+    setCdpControlQuery(() => true);
+    updateScriptableRules([mockRule()]);
+    await __testInjectForUrl(1, PLAYGROUND_PAGE);
+    expect(updatePageRules).toHaveBeenCalledTimes(2);
+    expect(updatePageRules.mock.calls[1]![1]).toMatchObject({ rules: [], debugged: true });
+    setCdpControlQuery(() => false);
   });
 
   it('a rule that asks something of the reply it acts before is not active', () => {

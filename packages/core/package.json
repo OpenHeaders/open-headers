@@ -44,6 +44,10 @@
       "import": "./src/utils/index.ts",
       "default": "./dist/utils/index.js"
     },
+    "./utils/graphql-body-gate": {
+      "import": "./src/utils/graphql-body-gate.ts",
+      "default": "./dist/utils/graphql-body-gate.js"
+    },
     "./variables": {
       "import": "./src/variables/index.ts",
       "default": "./dist/variables/index.js"

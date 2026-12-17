@@ -13,6 +13,7 @@ import { resolveRulesForCompile } from '@openheaders/oracle/rule-engine/variable
 import { RuleFireHub } from '@openheaders/oracle/rule-fire-hub';
 import { TabLifecycleBus } from '@openheaders/oracle/tab-lifecycle-bus';
 import { runInDocument } from '@openheaders/rule-engine/inject';
+import { logger } from '@utils/logger';
 import { startCaptureFeedbackHost } from '../capture-feedback-host';
 import { startConsoleStreamPortHost } from '../console-stream-port-host';
 import type { CdpAttachObservable, CdpControlReplay, InspectorWindowOpenResult } from '../correlator-host';
@@ -48,7 +49,7 @@ import { isMainFrame, mainFrameUrlOf } from '../correlator-host/main-frame-regis
 import { messageCaptureSource } from '../correlator-host/message-capture-source';
 import { startDevtoolsSessionCoordinator } from '../devtools-session-coordinator';
 import { getRulesPaused, registerCdpRulesReplay } from '../dnr-manager';
-import { refreshInterceptorsForTab, setCdpControlQuery } from '../inject-manager';
+import { refreshPageRulesForTab, setCdpControlQuery } from '../inject-manager';
 import { startJsContextPortHost } from '../js-context-port-host';
 import { createPersistentWatchSessionFloors, startLifecyclePortHost } from '../lifecycle-port-host';
 import { registerConsoleEval } from '../modules/console-eval-access';
@@ -61,6 +62,7 @@ import { registerStorageCdpAccess } from '../modules/storage-inspector';
 import { getTabOverridesForTab, registerTabOverridesReplay } from '../modules/tabs/tab-overrides';
 import { startTabTelemetryFiresBridge } from '../modules/tabs/tab-telemetry-fires-bridge';
 import { startCdpPageBridge, startDevtoolsPageNavBridge, startPagePortHost } from '../page-port-host';
+import { readPageRulesScript } from '../page-rules-script';
 import { startResourceTimingRelay } from '../resource-timing-relay';
 import { startRuleEngineDriver } from '../rule-engine-driver';
 import { recordFiresForReport } from '../rule-engine-driver/fire-recorder';
@@ -223,6 +225,9 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
   // into the derive so each joins the all-empty guard. The DNR cache rule stays
   // installed as the un-armed/detached fallback; throttle and overrides have NO
   // such fallback, so they only live while the tab is in scope.
+  // The text of the page's script (read once, below) is what a bootstrap
+  // source puts into a page before the page's own code.
+  let pageScript = '';
   // The tab's current main-frame URL rides along too: the `bypassCsp` facet
   // URL-matches against it (PE2 — `Page.setBypassCSP` is tab-wide, so the
   // gate lives in the derive), read fresh from the frame registry on every
@@ -236,6 +241,7 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
           networkConditions: getNetworkConditionsForTab(tabId),
           overrides: getTabOverridesForTab(tabId),
           tabUrl: mainFrameUrlOf(tabId) ?? null,
+          pageScript,
         })
       : EMPTY_TAB_CONTROL_STATE;
   // Authoritative fire sink for D2 fulfill/rewrite. Resolved to the fires
@@ -267,23 +273,23 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
   // would lag to the next re-attach, so re-derive + re-apply it now. Cache is
   // orthogonal to injection, so no refresh.
   registerCacheBypassReplay((tabId) => cdpControlReplay.replay(tabId));
-  // Precedence (D4): the page-context interceptor suppression reads the router
-  // (the single source of tab ownership) and re-derives a tab's injection set
-  // in lock-step with the control-plane replay/release. When a tab's ownership
-  // flips — attach commits it to 'cdp', any detach (incl. banner-cancel) routes
-  // it back to 'heuristic' — `refreshInterceptorsForTab` suppresses (or
-  // re-enables) the in-page wrapper for the realizable debug-tier rules CDP now
-  // owns, with no page reload. Child-session apply/forget never change tab
-  // ownership, so they keep using the raw replay above.
+  // Precedence (D4): the list a page is given reads the router (the single
+  // source of tab ownership), and the page is given a new one in lock-step with
+  // the control-plane replay/release. When a tab's ownership flips — attach
+  // commits it to 'cdp', any detach (incl. banner-cancel) routes it back to
+  // 'heuristic' — `refreshPageRulesForTab` takes the realizable debug-tier
+  // rules CDP now owns out of the list (or puts them back), with no page
+  // reload. Child-session apply/forget never change tab ownership, so they keep
+  // using the raw replay above.
   setCdpControlQuery((tabId) => lifecycleHost.router.ownerOf(tabId) === 'cdp');
   const replayWithInjectionRefresh: CdpControlReplay = {
     replay(tabId) {
       cdpControlReplay.replay(tabId);
-      void refreshInterceptorsForTab(tabId);
+      void refreshPageRulesForTab(tabId);
     },
     release(tabId) {
       cdpControlReplay.release(tabId);
-      void refreshInterceptorsForTab(tabId);
+      void refreshPageRulesForTab(tabId);
     },
   };
   const cdpAttachController = new CdpAttachController({
@@ -305,13 +311,23 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
   });
   // Rule changes replay the standing CDP state onto every attached tab —
   // bootstrap scripts and Fetch patterns re-derive from the new rule set.
-  // Raw replay (no injection refresh): the current document's wrappers are
-  // already live-updated by inject-manager's own interceptor push.
-  registerCdpRulesReplay(() => {
+  // Raw replay (no injection refresh): the current document is given the new
+  // list by inject-manager's own push.
+  const replayAttachedTabs = (): void => {
     for (const tabId of cdpAttachController.getState().attachedTabs) {
       cdpControlReplay.replay(tabId);
     }
-  });
+  };
+  registerCdpRulesReplay(replayAttachedTabs);
+  // Until the page's script is read, a page opened on an attached tab has it
+  // from the commit, as on any other tab.
+  void readPageRulesScript().then(
+    (text) => {
+      pageScript = text;
+      replayAttachedTabs();
+    },
+    (error: unknown) => logger.warn('LifecyclePipeline', 'the page’s script could not be read', error),
+  );
   // Rule-driven interceptor (D2): each `Fetch.requestPaused` is re-checked
   // against the live rules and answered — static `response` → fulfill, static
   // `request-body` → request-body rewrite, everything else → pass-through —

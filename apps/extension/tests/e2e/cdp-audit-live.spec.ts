@@ -244,8 +244,8 @@ declare global {
   interface Window {
     __ohAuditFires?: unknown[];
     __ohAuditPe2?: number;
-    /** The page's own constructors, kept by the extension's setup script. */
-    __ohOrig?: { WebSocket: typeof WebSocket };
+    /** The face of the extension's script, once it is in the page. */
+    __ohRules?: { setRules?: unknown };
   }
 }
 
@@ -593,13 +593,9 @@ test('PE1 — a mid-page arm makes the next wrapper fire invisible to a page mes
     });
   });
 
-  // Out of scope the wrappers land after the navigation commits, one rule at a
-  // time, so a loaded page may not carry the ws one yet.
-  await pe1Page.waitForFunction(
-    () => window.__ohOrig !== undefined && window.WebSocket !== window.__ohOrig.WebSocket,
-    undefined,
-    { timeout: 5_000 },
-  );
+  // Out of scope the rules reach a page after its navigation commits, so a
+  // loaded page may not have them yet.
+  await pe1Page.waitForFunction(() => window.__ohRules?.setRules !== undefined, undefined, { timeout: 5_000 });
 
   // Control (out of scope): the wrapper fire IS page-visible postMessage.
   const control = await wsProbe(pe1Page, '/net/ws-echo?case=audit-pa&leg=pe1-control');

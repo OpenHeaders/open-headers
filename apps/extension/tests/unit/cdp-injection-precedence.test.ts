@@ -1,36 +1,20 @@
 /**
- * D4a / E1b precedence law — one delivery per rule per request (fire-uniqueness).
+ * One delivery per rule per request in Debug mode (fire-uniqueness).
  *
- * When a tab is under CDP control, every rule it owns is delivered on EXACTLY
- * ONE plane, never two — so the rule fires once, not on both the page-context
- * interceptor and the CDP plane. Two precedence axes split on the single
- * `isFetchRealizableNow` partition line:
+ * On a tab under CDP control a realizable debug-tier `response` /
+ * `request-body` acts at the NETWORK layer (CDP `Fetch`, visible in the Network
+ * panel) and is left out of the page's list (D4a). Everything else that acts in
+ * a page stays in it: `delay`, `ws`/`sse`, header merges, an `xhr`-only
+ * response, and any rule with a condition no Fetch stage can evaluate
+ * (initiator domains, domain type), which would otherwise act nowhere.
  *
- *   - MODIFICATION (D4a): a realizable debug-tier `response` / `request-body`
- *     is realized at the NETWORK layer (CDP `Fetch`, visible in the Network
- *     panel); the `onCommitted` wrapper is suppressed for it.
- *   - DELIVERY (E1b): the COMPLEMENT — the residual, page-independent wrappers
- *     (`isBootstrapEligible`: `delay`, `ws`/`sse`, header-merge, an `xhr`-only
- *     response) — is delivered BEFORE page scripts via a CDP document-bootstrap
- *     script; the `onCommitted` wrapper is suppressed for it on the FRESH
- *     document so it installs once.
- *
- * The named regression D4a catches: a static `request-body` on an in-scope tab
- * matching a page `xhr` would otherwise be rewritten by the in-page wrapper AND
- * re-rewritten by CDP, double-firing. E1b adds: a `delay` would otherwise be
- * installed by BOTH the bootstrap and `onCommitted`, double-installing.
- *
- * Two delivery carve-outs stay on the `onCommitted` path even under CDP control:
- * an initiator-domain-gated wrapper (a page-origin gate a bootstrap script,
- * which persists across navigations, cannot enforce), and ANY wrapper on the
- * current-document refresh path (a bootstrap reaches only FUTURE documents, so
- * the current page's wrappers must still install — an arming tab never loses
- * them mid-page). Both are proven below.
+ * Those no page condition holds back also go in by a bootstrap source before
+ * the page's own code (E1b). The list given on commit stands in for that one,
+ * so a rule in both acts once.
  */
 
-import type { DelayRule, RequestBodyRule, ResponseRule, Rule } from '@openheaders/core/types';
-import type * as ContentScripts from '@openheaders/rule-engine/content-scripts';
-import type { PageContext } from '@openheaders/rule-engine/content-scripts';
+import type { DelayRule, RequestBodyRule, ResponseRule } from '@openheaders/core/types';
+import type { PageRuleList } from '@openheaders/rule-engine/page-rules';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@utils/logger', () => ({
@@ -38,39 +22,22 @@ vi.mock('@utils/logger', () => ({
 }));
 
 const spies = vi.hoisted(() => ({
-  applyInjection: vi.fn(() => Promise.resolve()),
+  installPageRules: vi.fn((_tabId: number, _list: PageRuleList) => Promise.resolve()),
+  updatePageRules: vi.fn((_tabId: number, _list: PageRuleList) => Promise.resolve()),
+}));
+
+vi.mock('@openheaders/rule-engine/inject', () => ({
+  ...spies,
   injectScript: vi.fn(() => Promise.resolve()),
   injectCSS: vi.fn(() => Promise.resolve()),
   injectScriptUrl: vi.fn(() => Promise.resolve()),
   injectCSSUrl: vi.fn(() => Promise.resolve()),
-  installed: vi.fn(),
-}));
-const { installed } = spies;
-
-vi.mock('@openheaders/rule-engine/inject', () => ({
-  applyInjection: spies.applyInjection,
-  injectScript: spies.injectScript,
-  injectCSS: spies.injectCSS,
-  injectScriptUrl: spies.injectScriptUrl,
-  injectCSSUrl: spies.injectCSSUrl,
 }));
 
-// The real builders, with a record of each one asked to install in a PAGE — the
-// injector also asks, page-less, whether a bootstrap would carry the rule.
-vi.mock('@openheaders/rule-engine/content-scripts', async (importOriginal) => {
-  const actual = await importOriginal<typeof ContentScripts>();
-  return {
-    ...actual,
-    buildPageInjection: (rule: Rule, page: PageContext = {}) => {
-      if (page.url !== undefined) spies.installed(rule, page.url);
-      return actual.buildPageInjection(rule, page);
-    },
-  };
-});
-
+import { compileBootstrapScripts } from '@/background/correlator-host/cdp-bootstrap-scripts';
 import {
   __testInjectForUrl,
-  __testRefreshInterceptorsForTab,
+  refreshPageRulesForTab,
   setCdpControlQuery,
   updateScriptableRules,
 } from '@/background/inject-manager';
@@ -135,6 +102,12 @@ function delayRule(overrides: Partial<DelayRule> = {}): DelayRule {
   };
 }
 
+/** The uids the page was given in its last list; `null` when it was given none. */
+function givenToPage(): string[] | null {
+  const calls = [...spies.installPageRules.mock.calls, ...spies.updatePageRules.mock.calls];
+  return calls.at(-1)?.[1].rules.map((rule) => rule.uid) ?? null;
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   updateScriptableRules([]);
@@ -146,7 +119,7 @@ describe('D4 precedence — CDP owns realizable debug-tier rules exclusively', (
     updateScriptableRules([requestBodyRule()]);
 
     await __testInjectForUrl(CDP_TAB, PAGE);
-    expect(installed).not.toHaveBeenCalled();
+    expect(givenToPage()).toEqual([]);
   });
 
   it('still installs the same request-body interceptor on a tab NOT under CDP control', async () => {
@@ -154,29 +127,28 @@ describe('D4 precedence — CDP owns realizable debug-tier rules exclusively', (
     updateScriptableRules([rule]);
 
     await __testInjectForUrl(PLAIN_TAB, PAGE);
-    expect(installed).toHaveBeenCalledWith(rule, PAGE);
-    expect(installed).toHaveBeenCalledTimes(1);
+    expect(givenToPage()).toEqual([rule.uid]);
   });
 
   it('suppresses a static mock response interceptor on a CDP-controlled tab', async () => {
     updateScriptableRules([responseRule()]);
 
     await __testInjectForUrl(CDP_TAB, PAGE);
-    expect(installed).not.toHaveBeenCalled();
+    expect(givenToPage()).toEqual([]);
   });
 
   it('suppresses a static network-source response on a CDP-controlled tab (D2b-1 — now realizable)', async () => {
     updateScriptableRules([responseRule({ responseSource: 'network' })]);
 
     await __testInjectForUrl(CDP_TAB, PAGE);
-    expect(installed).not.toHaveBeenCalled();
+    expect(givenToPage()).toEqual([]);
   });
 
   it('suppresses a mock+dynamic response on a CDP-controlled tab (D2b-2a — now realizable)', async () => {
     updateScriptableRules([responseRule({ bodyType: 'dynamic', responseBody: 'function buildResponse(){return {}}' })]);
 
     await __testInjectForUrl(CDP_TAB, PAGE);
-    expect(installed).not.toHaveBeenCalled();
+    expect(givenToPage()).toEqual([]);
   });
 
   it('suppresses a network+dynamic response on a CDP-controlled tab (D2b-2b — now realizable)', async () => {
@@ -188,7 +160,7 @@ describe('D4 precedence — CDP owns realizable debug-tier rules exclusively', (
     updateScriptableRules([rule]);
 
     await __testInjectForUrl(CDP_TAB, PAGE);
-    expect(installed).not.toHaveBeenCalled();
+    expect(givenToPage()).toEqual([]);
   });
 
   it('suppresses a dynamic request-body on a CDP-controlled tab (D2b-2c — now realizable)', async () => {
@@ -202,23 +174,20 @@ describe('D4 precedence — CDP owns realizable debug-tier rules exclusively', (
     updateScriptableRules([rule]);
 
     await __testInjectForUrl(CDP_TAB, PAGE);
-    expect(installed).not.toHaveBeenCalled();
+    expect(givenToPage()).toEqual([]);
   });
 
-  it('suppresses a delay wrapper on the fresh document under CDP control (E1b — bootstrap delivers it)', async () => {
-    updateScriptableRules([delayRule()]);
+  it('gives the page its residual rules on commit as well: the list stands in for the one the bootstrap brought', async () => {
+    const xhrOnly = responseRule();
+    xhrOnly.conditions = [...xhrOnly.conditions, { uid: 'tcd00063', type: 'resource-types', values: ['xhr'] }];
+    const rules = [delayRule(), xhrOnly, requestBodyRule()];
+    updateScriptableRules(rules);
 
     await __testInjectForUrl(CDP_TAB, PAGE);
-    expect(installed).not.toHaveBeenCalled();
-  });
-
-  it('suppresses an xhr-only response on the fresh document under CDP control (E1b — residual wrapper)', async () => {
-    const rule = responseRule();
-    rule.conditions = [...rule.conditions, { uid: 'tcd00063', type: 'resource-types', values: ['xhr'] }];
-    updateScriptableRules([rule]);
-
-    await __testInjectForUrl(CDP_TAB, PAGE);
-    expect(installed).not.toHaveBeenCalled();
+    expect(givenToPage()).toEqual(['dl111111', 'rs111111']);
+    const [, bootstrapList] = compileBootstrapScripts(rules, 'void 0;');
+    for (const uid of ['dl111111', 'rs111111']) expect(bootstrapList!.source).toContain(uid);
+    expect(bootstrapList!.source).not.toContain('rb111111');
   });
 
   it('keeps an initiator-domain-gated delay on injection (a page-origin gate bootstrap cannot enforce)', async () => {
@@ -231,7 +200,7 @@ describe('D4 precedence — CDP owns realizable debug-tier rules exclusively', (
     updateScriptableRules([rule]);
 
     await __testInjectForUrl(CDP_TAB, PAGE);
-    expect(installed).toHaveBeenCalledWith(rule, PAGE);
+    expect(givenToPage()).toEqual([rule.uid]);
   });
 
   // X1: a debug-tier `response`/`request-body` carrying a condition NO Fetch
@@ -249,7 +218,7 @@ describe('D4 precedence — CDP owns realizable debug-tier rules exclusively', (
     updateScriptableRules([rule]);
 
     await __testInjectForUrl(CDP_TAB, PAGE);
-    expect(installed).toHaveBeenCalledWith(rule, PAGE);
+    expect(givenToPage()).toEqual([rule.uid]);
   });
 
   it('keeps a domain-type-gated debug-tier response on injection (no Fetch stage evaluates domain-type)', async () => {
@@ -258,7 +227,7 @@ describe('D4 precedence — CDP owns realizable debug-tier rules exclusively', (
     updateScriptableRules([rule]);
 
     await __testInjectForUrl(CDP_TAB, PAGE);
-    expect(installed).toHaveBeenCalledWith(rule, PAGE);
+    expect(givenToPage()).toEqual([rule.uid]);
   });
 
   it('still installs the delay wrapper on injection on the same tab NOT under CDP control', async () => {
@@ -266,42 +235,23 @@ describe('D4 precedence — CDP owns realizable debug-tier rules exclusively', (
     updateScriptableRules([rule]);
 
     await __testInjectForUrl(PLAIN_TAB, PAGE);
-    expect(installed).toHaveBeenCalledWith(rule, PAGE);
+    expect(givenToPage()).toEqual([rule.uid]);
   });
 
-  // PE3: `bootstrapCoversDocument` must track what the bootstrap actually
-  // DELIVERS, not bare eligibility. A wrapper with no URL conditions compiles
-  // to no regex sources ("match nothing" for injection targeting), so
-  // `compileBootstrapScripts` skips it and the bootstrap set — `oh-setup`
-  // included — is empty. If it is the sole "eligible" wrapper, the
-  // `onCommitted` path must still install `oh-setup`, or a fresh document of
-  // a CDP-owned tab gets NO dispatcher from either path.
+  it('says with the list whether the tab is in the debugger, and gives it anew when that changes', async () => {
+    const rules = [delayRule(), requestBodyRule()];
+    updateScriptableRules(rules);
+    (chrome.tabs.get as ReturnType<typeof vi.fn>).mockResolvedValue({ id: CDP_TAB, url: PAGE });
 
-  it('still installs oh-setup on the fresh document when the sole eligible wrapper produces no bootstrap (PE3)', async () => {
-    updateScriptableRules([delayRule({ conditions: [] })]);
+    await refreshPageRulesForTab(CDP_TAB);
+    expect(spies.updatePageRules.mock.calls.at(-1)![1].debugged).toBe(true);
+    expect(givenToPage()).toEqual(['dl111111']);
 
-    await __testInjectForUrl(CDP_TAB, PAGE);
-    expect(spies.applyInjection).toHaveBeenCalledWith(CDP_TAB, expect.anything(), 'oh-setup');
-    // The no-condition wrapper itself installs nowhere (match-nothing gate).
-    expect(installed).not.toHaveBeenCalled();
-  });
-
-  it('skips oh-setup on the fresh document when a producing eligible wrapper exists (bootstrap covers it)', async () => {
-    updateScriptableRules([delayRule()]);
-
-    await __testInjectForUrl(CDP_TAB, PAGE);
-    expect(spies.applyInjection).not.toHaveBeenCalledWith(CDP_TAB, expect.anything(), 'oh-setup');
-  });
-
-  it('re-installs the delay wrapper on the CURRENT document refresh under CDP control (no mid-page loss)', async () => {
-    const rule = delayRule();
-    updateScriptableRules([rule]);
-    (chrome.tabs.get as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ id: CDP_TAB, url: PAGE });
-
-    // The scope-change / live-edit refresh acts on the already-loaded document,
-    // which a bootstrap script never reached — so the residual wrapper installs
-    // here even though the fresh-document path suppresses it.
-    await __testRefreshInterceptorsForTab(CDP_TAB);
-    expect(installed).toHaveBeenCalledWith(rule, PAGE);
+    // The debugger leaves: the network layer has nothing any more.
+    setCdpControlQuery(() => false);
+    await refreshPageRulesForTab(CDP_TAB);
+    expect(spies.updatePageRules.mock.calls.at(-1)![1].debugged).toBe(false);
+    expect(givenToPage()).toEqual(['dl111111', 'rb111111']);
+    (chrome.tabs.get as ReturnType<typeof vi.fn>).mockReset();
   });
 });

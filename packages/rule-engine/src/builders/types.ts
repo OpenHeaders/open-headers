@@ -107,35 +107,17 @@ export interface DnrRedirect {
 // Each DnrRule is tagged with its source uid by dnr-manager after
 // compilation so id→uid lookups stay correct for telemetry.
 
-// ── Scriptable injection shapes ──────────────────────────────────
-//
-// A scriptable injection is whatever inject-manager can apply via the
-// chrome.scripting API. Two shapes:
-//
-//   1. `func` — a real TypeScript function serialized via Function.toString,
-//      executed in the page's MAIN world by chrome.scripting.executeScript.
-//      CSP-safe because it does NOT create an inline <script> tag.
-//   2. `inline-script` — a string of JavaScript wrapped in a <script> tag
-//      injected into the page's DOM. Subject to the page's CSP — used for
-//      rules that embed arbitrary user JS (dynamic body/response) which can't
-//      be embedded inside a closed TypeScript function.
-//
-// The func signature uses `never` as the parameter type because it's
-// serialized and executed in the page; calling it directly from the
-// background would be a type error, which is what we want.
-
+/**
+ * A function run in a page: serialized by its own text, executed in the page's
+ * MAIN world by chrome.scripting.executeScript, so the page's CSP does not
+ * reach it and it can name nothing of its module's. The parameter is `never`
+ * because calling it directly from the background would be a mistake.
+ */
 export interface FuncInjection {
   kind: 'func';
   func: (cfg: never) => void;
   args: [unknown];
 }
-
-export interface InlineScriptInjection {
-  kind: 'inline-script';
-  code: string;
-}
-
-export type Injection = FuncInjection | InlineScriptInjection;
 
 /**
  * The output of compiling a single rule. All fields are arrays so

@@ -9,7 +9,7 @@
  * where a value is a secret or follows the environment.
  *
  * The examples: each one is run as written — a network rule through its
- * compiler, a page rule through the wrapper the browser installs, on the URL
+ * compiler, a page rule by the page's own script, on the URL
  * the example's own condition names.
  */
 
@@ -32,14 +32,6 @@ import {
   queryParamCompiler,
   redirectCompiler,
 } from '@openheaders/rule-engine/builders';
-import {
-  buildRequestBodyInjection,
-  buildResponseInjection,
-  buildSetupInjection,
-  buildSseInjection,
-  buildWsInjection,
-  type Injection,
-} from '@openheaders/rule-engine/content-scripts';
 import { buildRule } from '@openheaders/ui/workbench/components/rule-fields/build-rule';
 import { TWO_TONE_ICON_MAP } from '@openheaders/ui/workbench/components/shared/TwoToneIconPicker';
 import {
@@ -51,6 +43,7 @@ import {
 import { ALL_RULE_TYPES } from '@openheaders/ui/workbench/rule-type-menu';
 import * as v from 'valibot';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { openPage, setPageRules, streamWindow as streams, type TestPage } from '../helpers/page-rules';
 
 // ── The table, as rules ─────────────────────────────────────────────
 
@@ -340,48 +333,7 @@ describe('built-in rule templates — the network examples', () => {
   });
 });
 
-// ── Page rules, through the wrappers the browser installs ───────────
-
-class FakeWebSocket extends EventTarget {
-  static readonly CONNECTING = 0;
-  static readonly OPEN = 1;
-  static readonly CLOSING = 2;
-  static readonly CLOSED = 3;
-  readyState = FakeWebSocket.OPEN;
-  constructor(
-    readonly url: string | URL,
-    _protocols?: string | string[],
-  ) {
-    super();
-  }
-  send(_data: unknown): void {}
-}
-
-class FakeEventSource extends EventTarget {
-  static readonly CONNECTING = 0;
-  static readonly OPEN = 1;
-  static readonly CLOSED = 2;
-  readyState = FakeEventSource.OPEN;
-  constructor(
-    readonly url: string | URL,
-    _init?: EventSourceInit,
-  ) {
-    super();
-  }
-}
-
-interface WindowWithStreams {
-  WebSocket: typeof FakeWebSocket;
-  EventSource: typeof FakeEventSource;
-}
-
-const streams = window as unknown as WindowWithStreams;
-
-function install(injection: Injection | null): void {
-  if (injection === null) throw new Error('the rule installs nothing in a page');
-  if (injection.kind === 'func') (injection.func as (cfg: unknown) => void)(injection.args[0]);
-  else new Function(injection.code)();
-}
+// ── Page rules, as a page acts on them ──────────────────────────────
 
 /** A synthetic frame or event is delivered one tick after its trigger. */
 function nextTick(): Promise<void> {
@@ -397,32 +349,19 @@ function dataSeenBy(target: EventTarget, type: string): unknown[] {
 }
 
 describe('built-in rule templates — the page examples', () => {
-  const pristine = {
-    fetch: window.fetch,
-    xhrOpen: XMLHttpRequest.prototype.open,
-    xhrSend: XMLHttpRequest.prototype.send,
-  };
-  const serverFetch = vi.fn<typeof fetch>();
+  let page: TestPage;
 
   /** The last body that reached the server's side of `fetch`. */
   function sentBody(): unknown {
-    return serverFetch.mock.calls.at(-1)?.[1]?.body;
+    return page.server.mock.calls.at(-1)?.[1]?.body;
   }
 
   beforeEach(() => {
-    serverFetch.mockReset();
-    serverFetch.mockImplementation(async () => new Response('"from the server"', { status: 200 }));
-    window.fetch = serverFetch;
-    streams.WebSocket = FakeWebSocket;
-    streams.EventSource = FakeEventSource;
-    install(buildSetupInjection());
+    page = openPage(async () => new Response('"from the server"', { status: 200 }));
   });
 
   afterEach(() => {
-    window.fetch = pristine.fetch;
-    XMLHttpRequest.prototype.open = pristine.xhrOpen;
-    XMLHttpRequest.prototype.send = pristine.xhrSend;
-    delete (window as unknown as { __ohOrig?: unknown }).__ohOrig;
+    page.close();
     localStorage.clear();
     vi.restoreAllMocks();
   });
@@ -430,7 +369,7 @@ describe('built-in rule templates — the page examples', () => {
   // ── request body ──
 
   it('"rest-body-override" replaces the body of a call to /api/notes', async () => {
-    install(buildRequestBodyInjection(ruleOf('rest-body-override', 'request-body')));
+    setPageRules([ruleOf('rest-body-override', 'request-body')]);
 
     await window.fetch(NOTES_URL, { method: 'POST', body: '{"title":"Typed by the page"}' });
 
@@ -442,7 +381,7 @@ describe('built-in rule templates — the page examples', () => {
   });
 
   it('"graphql-override" replaces CreateNote’s body and lets another operation pass', async () => {
-    install(buildRequestBodyInjection(ruleOf('graphql-override', 'request-body')));
+    setPageRules([ruleOf('graphql-override', 'request-body')]);
     const other = '{"operationName":"ViewerNotes","query":"query ViewerNotes { viewer { id } }"}';
 
     await window.fetch(GRAPHQL_URL, { method: 'POST', body: '{"operationName":"CreateNote","variables":{}}' });
@@ -453,7 +392,7 @@ describe('built-in rule templates — the page examples', () => {
   });
 
   it('"body-add-field" adds the field to a JSON POST and to nothing else', async () => {
-    install(buildRequestBodyInjection(ruleOf('body-add-field', 'request-body')));
+    setPageRules([ruleOf('body-add-field', 'request-body')]);
 
     await window.fetch(NOTES_URL, { method: 'POST', body: '{"title":"Release checklist"}' });
     expect(JSON.parse(String(sentBody()))).toEqual({ title: 'Release checklist', draft: true });
@@ -474,18 +413,18 @@ describe('built-in rule templates — the page examples', () => {
     ['mock-429', 429, { message: 'Too many requests' }],
     ['mock-500', 500, { message: 'Something went wrong' }],
   ])('"%s" answers /api/notes with %i and the request never reaches the server', async (key, status, body) => {
-    install(buildResponseInjection(ruleOf(key, 'response')));
+    setPageRules([ruleOf(key, 'response')]);
 
     const response = await window.fetch(NOTES_URL);
 
     expect(response.status).toBe(status);
     expect(response.headers.get('content-type')).toBe('application/json');
     expect(await response.json()).toMatchObject(body);
-    expect(serverFetch).not.toHaveBeenCalled();
+    expect(page.server).not.toHaveBeenCalled();
   });
 
   it('"mock-429" carries Retry-After: 30', async () => {
-    install(buildResponseInjection(ruleOf('mock-429', 'response')));
+    setPageRules([ruleOf('mock-429', 'response')]);
 
     const response = await window.fetch(NOTES_URL);
 
@@ -493,32 +432,32 @@ describe('built-in rule templates — the page examples', () => {
   });
 
   it('"mock-graphql" answers ViewerNotes from here and lets another operation reach the server', async () => {
-    install(buildResponseInjection(ruleOf('mock-graphql', 'response')));
+    setPageRules([ruleOf('mock-graphql', 'response')]);
 
     const mocked = await window.fetch(GRAPHQL_URL, { method: 'POST', body: '{"operationName":"ViewerNotes"}' });
     expect((await mocked.json()).data.viewer.notes[0].title).toBe('Release checklist');
-    expect(serverFetch).not.toHaveBeenCalled();
+    expect(page.server).not.toHaveBeenCalled();
 
     const real = await window.fetch(GRAPHQL_URL, { method: 'POST', body: '{"operationName":"CreateNote"}' });
     expect(await real.json()).toBe('from the server');
   });
 
   it('"mock-dynamic" changes the title of the real note and leaves other JSON as the server sent it', async () => {
-    install(buildResponseInjection(ruleOf('mock-dynamic', 'response')));
+    setPageRules([ruleOf('mock-dynamic', 'response')]);
 
-    serverFetch.mockImplementation(async () => new Response('{"id":"note_1","title":"Release checklist"}'));
+    page.server.mockImplementation(async () => new Response('{"id":"note_1","title":"Release checklist"}'));
     const note = await window.fetch(NOTE_URL);
     expect(await note.json()).toEqual({ id: 'note_1', title: 'Release checklist (edited)' });
 
-    serverFetch.mockImplementation(async () => new Response('{"message":"Note not found"}', { status: 404 }));
+    page.server.mockImplementation(async () => new Response('{"message":"Note not found"}', { status: 404 }));
     const missing = await window.fetch(NOTE_URL);
     expect(missing.status).toBe(404);
     expect(await missing.json()).toEqual({ message: 'Note not found' });
   });
 
   it('"mock-dynamic-graphql" keeps the real data and reports one field in error', async () => {
-    install(buildResponseInjection(ruleOf('mock-dynamic-graphql', 'response')));
-    serverFetch.mockImplementation(
+    setPageRules([ruleOf('mock-dynamic-graphql', 'response')]);
+    page.server.mockImplementation(
       async () =>
         new Response(
           '{"data":{"viewer":{"notes":[{"id":"note_1","title":"Release checklist","body":"Tag the build."}]}}}',
@@ -558,7 +497,7 @@ describe('built-in rule templates — the page examples', () => {
     const response = await window.fetch(NOTES_URL, { method: 'POST', body: '{}' });
 
     expect(log).toHaveBeenCalledWith('[fetch]', 'POST', NOTES_URL);
-    expect(serverFetch).toHaveBeenCalledWith(NOTES_URL, { method: 'POST', body: '{}' });
+    expect(page.server).toHaveBeenCalledWith(NOTES_URL, { method: 'POST', body: '{}' });
     expect(await response.json()).toBe('from the server');
   });
 
@@ -575,7 +514,7 @@ describe('built-in rule templates — the page examples', () => {
   });
 
   it('"ws-inject-open" delivers a note event when the socket opens', async () => {
-    install(buildWsInjection(ruleOf('ws-inject-open', 'ws')));
+    setPageRules([ruleOf('ws-inject-open', 'ws')]);
     const socket = new streams.WebSocket(SOCKET_URL);
     const seen = dataSeenBy(socket, 'message');
 
@@ -588,7 +527,7 @@ describe('built-in rule templates — the page examples', () => {
   });
 
   it('"ws-rewrite" replaces an update and lets another message through', () => {
-    install(buildWsInjection(ruleOf('ws-rewrite', 'ws')));
+    setPageRules([ruleOf('ws-rewrite', 'ws')]);
     const socket = new streams.WebSocket(SOCKET_URL);
     const seen = dataSeenBy(socket, 'message');
     const created = '{"change":"created","note":{"id":"note_2","title":"Standup"},"sequence":7}';
@@ -604,7 +543,7 @@ describe('built-in rule templates — the page examples', () => {
   });
 
   it('"ws-drop" keeps a heartbeat from the page and lets another message through', () => {
-    install(buildWsInjection(ruleOf('ws-drop', 'ws')));
+    setPageRules([ruleOf('ws-drop', 'ws')]);
     const socket = new streams.WebSocket(SOCKET_URL);
     const seen = dataSeenBy(socket, 'message');
 
@@ -619,7 +558,7 @@ describe('built-in rule templates — the page examples', () => {
   const STREAM_URL = `https://${SITE}/notes/stream`;
 
   it('"sse-inject-open" delivers an event named notification when the stream opens', async () => {
-    install(buildSseInjection(ruleOf('sse-inject-open', 'sse')));
+    setPageRules([ruleOf('sse-inject-open', 'sse')]);
     const stream = new streams.EventSource(STREAM_URL);
     const seen = dataSeenBy(stream, 'notification');
 
@@ -632,7 +571,7 @@ describe('built-in rule templates — the page examples', () => {
   });
 
   it('"sse-rewrite" replaces the data of an event named update and of no other', () => {
-    install(buildSseInjection(ruleOf('sse-rewrite', 'sse')));
+    setPageRules([ruleOf('sse-rewrite', 'sse')]);
     const stream = new streams.EventSource(STREAM_URL);
     const updates = dataSeenBy(stream, 'update');
     const messages = dataSeenBy(stream, 'message');

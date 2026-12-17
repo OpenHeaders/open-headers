@@ -79,13 +79,14 @@ Injected at `document_start` on every page, via `matches: ["<all_urls>"]`, in th
 
 | Script | What it does |
 |---|---|
-| `fire-bridge` | Listens for CustomEvents dispatched by MAIN-world user scripts (inject-rule code the user themselves authored) and forwards them to the service worker as typed messages. Does NOT access page DOM, does NOT touch page `window` globals, does NOT read page content. It is a typed message bus between the two JavaScript worlds on the same tab. |
+| `fire-bridge` | Listens for what the `page-rules` script below posts when a rule of the user's acted, and forwards it to the service worker as typed messages. Does NOT access page DOM, does NOT touch page `window` globals, does NOT read page content. It is a typed message bus between the two JavaScript worlds on the same tab, about 1 KB. |
 | `perf-observer` | Subscribes to `PerformanceObserver` entries for resource timings so we can detect cached / bfcache-served responses (which don't trigger webRequest). Resource URLs + timing numbers only; no bodies, no headers, no page content. |
 
 ### On-demand (injected by `chrome.scripting`, not manifest-declared)
 
 | Script | When it runs |
 |---|---|
+| `page-rules` | Only where an enabled rule of the user's may act inside the page: delay, request body, response, header merge, WebSocket, server-sent events. One bundled script in the page's **MAIN** world, about 13 KB, given those rules as data; it stands in front of `fetch`, XHR, `WebSocket` or `EventSource` — only those a rule is about — and changes only the requests the rules take. Nothing is put into a page no rule may act in. |
 | User inject-rule code | Only when the user created an inject-rule and a matching URL loads. Runs in whichever world (ISOLATED or MAIN) the user's rule specifies. |
 
 ---

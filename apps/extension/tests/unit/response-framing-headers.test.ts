@@ -9,10 +9,7 @@
  * browser recompute framing from the new body. A page reading those headers
  * sees the same (absent) value whether the rule runs via injection or attach.
  *
- * Covers the two fetch builders that start from the real response headers:
- *   - static network  → buildHeaders(real)
- *   - dynamic network → __ohMergeHeaders(real)
- * XHR exposes no writable response-header surface, so it can't carry the fix.
+ * Covers a body the rule carries and one a script makes. XHR exposes no writable response-header surface, so it can't carry the fix.
  */
 
 import type { ResponseBodyType, ResponseRule } from '@openheaders/core/types';
@@ -22,44 +19,21 @@ vi.mock('@utils/logger', () => ({
   logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-import {
-  buildResponseInjection,
-  buildSetupInjection,
-  type FuncInjection,
-} from '@openheaders/rule-engine/content-scripts';
+import { openPage, setPageRules, type TestPage } from '../helpers/page-rules';
 
-interface OrigEnv {
-  fetch: typeof window.fetch;
-  xhrOpen: typeof XMLHttpRequest.prototype.open;
-  xhrSend: typeof XMLHttpRequest.prototype.send;
-}
-
-let orig: OrigEnv;
+let page: TestPage;
 
 beforeEach(() => {
-  orig = {
-    fetch: window.fetch,
-    xhrOpen: XMLHttpRequest.prototype.open,
-    xhrSend: XMLHttpRequest.prototype.send,
-  };
-  installFunc(buildSetupInjection());
+  page = openPage();
 });
 
-afterEach(() => {
-  window.fetch = orig.fetch;
-  XMLHttpRequest.prototype.open = orig.xhrOpen;
-  XMLHttpRequest.prototype.send = orig.xhrSend;
-  delete (window as unknown as { __ohOrig?: unknown }).__ohOrig;
-});
+afterEach(() => page.close());
 
 const URL = 'https://openheaders.io/api/data';
 
-/** Stub the deepest fetch to a real reply carrying the given headers. Must be
- *  set BEFORE installing the patch — the chain captures it as `origFetch`. */
+/** A real reply carrying the given headers. */
 function stubRealResponse(headers: Record<string, string>, body = '{"real":true}'): void {
-  window.fetch = vi
-    .fn()
-    .mockResolvedValue(new Response(body, { status: 200, headers })) as unknown as typeof window.fetch;
+  page.server.mockImplementation(async () => new Response(body, { status: 200, headers }));
 }
 
 function networkResponseRule(opts: {
@@ -89,14 +63,6 @@ function networkResponseRule(opts: {
   };
 }
 
-function installFunc(injection: FuncInjection): void {
-  (injection.func as (cfg: unknown) => void)(injection.args[0]);
-}
-
-function installInline(code: string): void {
-  new Function(code)();
-}
-
 const FRAMING = {
   'content-encoding': 'gzip',
   'content-length': '9999',
@@ -112,7 +78,7 @@ describe('static network response — body-framing headers', () => {
       responseBody: '{"swapped":true}',
       contentType: 'application/json',
     });
-    installFunc(buildResponseInjection(rule) as FuncInjection);
+    setPageRules([rule]);
 
     const res = await window.fetch(URL);
     expect(await res.text()).toBe('{"swapped":true}');
@@ -131,7 +97,7 @@ describe('static network response — body-framing headers', () => {
       responseBody: 'x',
       responseHeaders: { 'Content-Length': '42' },
     });
-    installFunc(buildResponseInjection(rule) as FuncInjection);
+    setPageRules([rule]);
 
     const res = await window.fetch(URL);
     // The stale real value is gone; the user's explicit override survives.
@@ -147,9 +113,7 @@ describe('dynamic network response — body-framing headers', () => {
       responseBody: 'function modifyResponse(args){ return JSON.stringify({ wrapped: args.responseJSON }); }',
       contentType: 'application/json',
     });
-    const inj = buildResponseInjection(rule);
-    if (inj?.kind !== 'inline-script') throw new Error('expected inline-script');
-    installInline(inj.code);
+    setPageRules([rule]);
 
     const res = await window.fetch(URL);
     expect(await res.text()).toBe('{"wrapped":{"users":[{"id":1}]}}');

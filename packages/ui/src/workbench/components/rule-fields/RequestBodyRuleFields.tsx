@@ -6,7 +6,7 @@
  *   - GraphQL Operation filter — when GraphQL is selected, fires only
  *     on requests whose JSON payload's configured field matches the
  *     user's value (Equals or Contains). Honored by the fetch/XHR
- *     monkey-patch in `content-scripts.ts` for both static and dynamic
+ *     page rules (`rule-engine/page-rules`) for both static and dynamic
  *     request-body rules.
  *   - Static Data / Dynamic (JavaScript) toggle
  *   - Code editor for request body content

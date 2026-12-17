@@ -1,18 +1,17 @@
 /**
- * Terminal-shadow arbitration — block rules beat scriptable wrappers.
+ * Block rules beat the rules that act inside a page.
  *
- * DNR resolves conflicts by priority with terminal actions winning; the
- * in-page wrappers act BEFORE DNR, so each wrapper config carries the
- * effective block rules' matchers and stands down on requests a block
- * owns (no action, no fire). Pins:
+ * DNR resolves conflicts by priority with terminal actions winning; a page's
+ * rules act BEFORE DNR, so their list carries the effective block rules' gates
+ * and they stand down on requests a block owns (no action, no fire). Pins:
  *
- *   - compileTerminalGates folds only block rules a page can judge
+ *   - compileBlockGates folds only block rules a page can judge
  *     (URL, method; resource-types only when it takes xhr);
- *   - the delay wrapper does not hold a blocked request;
- *   - the mock response wrapper does not serve a body for a blocked
+ *   - a delay does not hold a blocked request;
+ *   - a mock response does not serve a body for a blocked
  *     request (a mock never touches the network — without arbitration
  *     it silently defeats the block);
- *   - the request-body wrapper does not rewrite a blocked request;
+ *   - a request-body rule does not rewrite a blocked request;
  *   - non-blocked requests behave exactly as before.
  */
 
@@ -24,14 +23,8 @@ vi.mock('@utils/logger', () => ({
   logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-import {
-  buildDelayInjection,
-  buildRequestBodyInjection,
-  buildResponseInjection,
-  buildSetupInjection,
-  compileTerminalGates,
-  type FuncInjection,
-} from '@openheaders/rule-engine/content-scripts';
+import { compileBlockGates } from '@openheaders/rule-engine/page-rules';
+import { openPage, setPageRules, type TestPage } from '../helpers/page-rules';
 
 const BLOCKED_URL = 'https://api.openheaders.io/blocked/data';
 const OPEN_URL = 'https://api.openheaders.io/open/data';
@@ -105,9 +98,9 @@ function takes(gates: PageRequestGate[], url: string): boolean {
   return gates.some((g) => g.regexSources.some((source) => new RegExp(source, 'i').test(url)));
 }
 
-describe('compileTerminalGates — eligibility', () => {
+describe('compileBlockGates — eligibility', () => {
   it('folds URL-conditioned block rules and ignores non-block types', () => {
-    const gates = compileTerminalGates([blockRule(), delayRule() as Rule]);
+    const gates = compileBlockGates([blockRule(), delayRule() as Rule]);
     expect(gates).toHaveLength(1);
     expect(takes(gates, BLOCKED_URL)).toBe(true);
     expect(takes(gates, OPEN_URL)).toBe(false);
@@ -126,13 +119,13 @@ describe('compileTerminalGates — eligibility', () => {
         { uid: 'bcd00002', type: 'resource-types', values: ['image'] },
       ],
     });
-    expect(compileTerminalGates([withXhr])).toHaveLength(1);
-    expect(compileTerminalGates([withoutXhr])).toHaveLength(0);
+    expect(compileBlockGates([withXhr])).toHaveLength(1);
+    expect(compileBlockGates([withoutXhr])).toHaveLength(0);
   });
 
-  it('skips block rules with conditions the wrapper cannot evaluate', () => {
+  it('skips block rules with conditions a page cannot evaluate', () => {
     const gatedBy = (condition: RuleCondition) =>
-      compileTerminalGates([
+      compileBlockGates([
         blockRule({
           conditions: [
             { uid: 'bcd00001', type: 'url-filter', values: ['*://api.openheaders.io/blocked/*'] },
@@ -146,7 +139,7 @@ describe('compileTerminalGates — eligibility', () => {
   });
 
   it('carries the block rule’s methods', () => {
-    const [gate] = compileTerminalGates([
+    const [gate] = compileBlockGates([
       blockRule({
         conditions: [
           { uid: 'bcd00001', type: 'url-filter', values: ['*://api.openheaders.io/blocked/*'] },
@@ -157,8 +150,8 @@ describe('compileTerminalGates — eligibility', () => {
     expect(gate?.methods).toEqual(['POST']);
   });
 
-  it('folds excluded domains — the wrapper still acts on a request the block leaves alone', () => {
-    const gates = compileTerminalGates([
+  it('folds excluded domains — the page’s rule still acts on a request the block leaves alone', () => {
+    const gates = compileBlockGates([
       blockRule({
         conditions: [
           { uid: 'bcd00001', type: 'url-filter', values: ['/blocked/'] },
@@ -177,95 +170,74 @@ describe('compileTerminalGates — eligibility', () => {
         { uid: 'bcd00002', type: 'exclude-resource-types', values: ['xhr'] },
       ],
     });
-    expect(compileTerminalGates([excludesXhr])).toHaveLength(0);
+    expect(compileBlockGates([excludesXhr])).toHaveLength(0);
   });
 });
 
-describe('wrapper stand-down on terminal-shadowed requests', () => {
-  interface OrigEnv {
-    fetch: typeof window.fetch;
-    xhrOpen: typeof XMLHttpRequest.prototype.open;
-    xhrSend: typeof XMLHttpRequest.prototype.send;
-  }
-  let orig: OrigEnv;
-  let fetchSpy: ReturnType<typeof vi.fn>;
+describe('page rules stand down on a block’s request', () => {
+  let page: TestPage;
 
   beforeEach(() => {
-    orig = {
-      fetch: window.fetch,
-      xhrOpen: XMLHttpRequest.prototype.open,
-      xhrSend: XMLHttpRequest.prototype.send,
-    };
-    fetchSpy = vi.fn().mockResolvedValue(new Response('PASSTHROUGH', { status: 200 }));
-    window.fetch = fetchSpy as unknown as typeof window.fetch;
-    install(buildSetupInjection());
+    page = openPage(async () => new Response('PASSTHROUGH', { status: 200 }));
     vi.useFakeTimers();
   });
 
   afterEach(() => {
     vi.useRealTimers();
-    window.fetch = orig.fetch;
-    XMLHttpRequest.prototype.open = orig.xhrOpen;
-    XMLHttpRequest.prototype.send = orig.xhrSend;
-    delete (window as unknown as { __ohOrig?: unknown }).__ohOrig;
+    page.close();
   });
 
-  function install(injection: FuncInjection | null): void {
-    if (injection === null) throw new Error('the rule installs nothing in a page');
-    (injection.func as unknown as (cfg: unknown) => void)(injection.args[0]);
-  }
-
-  const blocked = () => ({ terminals: compileTerminalGates([blockRule()]) });
+  const blocked = () => ({ blocks: compileBlockGates([blockRule()]) });
 
   it('delay: a blocked request passes through with no timer', async () => {
-    install(buildDelayInjection(delayRule(), blocked()));
+    setPageRules([delayRule()], blocked());
     const p = window.fetch(BLOCKED_URL);
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(page.server).toHaveBeenCalledTimes(1);
     expect(vi.getTimerCount()).toBe(0);
     await expect(p).resolves.toBeInstanceOf(Response);
   });
 
   it('delay: a non-blocked request still waits the configured delay', () => {
-    install(buildDelayInjection(delayRule(), blocked()));
+    setPageRules([delayRule()], blocked());
     void window.fetch(OPEN_URL);
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(page.server).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1000);
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(page.server).toHaveBeenCalledTimes(1);
   });
 
   it('mock response: a blocked request reaches the network instead of the mock', async () => {
-    install(buildResponseInjection(mockResponseRule(), blocked()) as FuncInjection);
+    setPageRules([mockResponseRule()], blocked());
     const res = await window.fetch(BLOCKED_URL);
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(page.server).toHaveBeenCalledTimes(1);
     await expect(res.text()).resolves.toBe('PASSTHROUGH');
   });
 
   it('mock response: a non-blocked request is still mocked without touching the network', async () => {
-    install(buildResponseInjection(mockResponseRule(), blocked()) as FuncInjection);
+    setPageRules([mockResponseRule()], blocked());
     const res = await window.fetch(OPEN_URL);
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(page.server).not.toHaveBeenCalled();
     await expect(res.text()).resolves.toBe('{"mocked":true}');
   });
 
   it('request-body: a blocked request keeps its original body', async () => {
-    install(buildRequestBodyInjection(requestBodyRule(), blocked()) as FuncInjection);
+    setPageRules([requestBodyRule()], blocked());
     await window.fetch(BLOCKED_URL, { method: 'POST', body: '{"original":true}' });
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-    const init = fetchSpy.mock.calls[0]![1] as RequestInit;
-    expect(init.body).toBe('{"original":true}');
+    expect(page.server).toHaveBeenCalledTimes(1);
+    const init = page.server.mock.calls[0]![1];
+    expect(init?.body).toBe('{"original":true}');
   });
 
   it('request-body: a non-blocked request is still rewritten', async () => {
-    install(buildRequestBodyInjection(requestBodyRule(), blocked()) as FuncInjection);
+    setPageRules([requestBodyRule()], blocked());
     await window.fetch(OPEN_URL, { method: 'POST', body: '{"original":true}' });
-    const init = fetchSpy.mock.calls[0]![1] as RequestInit;
-    expect(init.body).toBe('{"rewritten":true}');
+    const init = page.server.mock.calls[0]![1];
+    expect(init?.body).toBe('{"rewritten":true}');
   });
 
-  it('no block rule keeps the unshadowed behavior (wrapper acts)', async () => {
-    install(buildResponseInjection(mockResponseRule()) as FuncInjection);
+  it('with no block rule the rule acts', async () => {
+    setPageRules([mockResponseRule()]);
     const res = await window.fetch(BLOCKED_URL);
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(page.server).not.toHaveBeenCalled();
     await expect(res.text()).resolves.toBe('{"mocked":true}');
   });
 });

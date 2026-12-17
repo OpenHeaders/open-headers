@@ -20,6 +20,7 @@ vi.mock('@utils/logger', () => ({
 
 import type { CompilerContext } from '@openheaders/rule-engine/builders';
 import { CHROMIUM_RESOURCE_VOCABULARY, headerCompiler } from '@openheaders/rule-engine/builders';
+import { extractHeaderMerges } from '@openheaders/rule-engine/page-rules';
 
 // Tests flip Live Rules Mode off so the synthesizer doesn't add unrelated
 // cache-bypass mods to the assertion targets.
@@ -84,19 +85,16 @@ describe('header compiler — unresolved template guard', () => {
     expect(reqMods[0]?.header).toBe('X-Foo');
   });
 
-  it('inject-manager skips a merge mod whose mergeSeparator template did not resolve', async () => {
-    // merge mods don't go through the DNR header compiler (they're
-    // handled by `inject-manager`). The unresolved-template guard in
-    // `headerMergeEntry` ensures unresolved separators don't
-    // reach the page injection.
-    const { __testHeaderMergeEntry } = await import('@/background/inject-manager');
+  it('a merge mod whose mergeSeparator template did not resolve never reaches a page', () => {
+    // merge mods don't go through the DNR header compiler: they act inside
+    // the page, by the list `extractHeaderMerges` feeds.
     const rule = baseRule({
       requestHeaders: [
         { uid: 'thm00011', operation: 'merge', headerName: 'Cookie', value: 'k=v', mergeSeparator: '{{vault.TOTP_X}}' },
       ],
       responseHeaders: [],
     });
-    expect(__testHeaderMergeEntry(rule)).toBeNull();
+    expect(extractHeaderMerges(rule)).toBeNull();
   });
 
   it("skips remove-op mod whose header-name template didn't resolve", () => {

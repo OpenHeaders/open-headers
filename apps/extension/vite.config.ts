@@ -379,6 +379,8 @@ function copyAssetsPlugin() {
  *   - `fire-bridge`: hands the background what the page scripts report.
  *   - `perf-observer`: reports subresources `webRequest` cannot see — memory
  *     cache hits, bfcache restores.
+ *   - `page-rules`: the rules that act inside a page, in the page's own world.
+ *     Put only where one may act.
  *
  * They run on the pages the person opens, so what one weighs is paid there,
  * each time. One import of a shared module can bring the app's packages in:
@@ -387,6 +389,7 @@ function copyAssetsPlugin() {
 const PAGE_SCRIPTS = [
   { name: 'fire-bridge', entry: 'src/background/fire-bridge-content.ts', maxBytes: 4 * 1024 },
   { name: 'perf-observer', entry: 'src/background/perf-observer-content.ts', maxBytes: 4 * 1024 },
+  { name: 'page-rules', entry: 'src/background/page-rules-content.ts', maxBytes: 16 * 1024 },
 ];
 
 function buildPageScriptPlugin({ name, entry, maxBytes }: (typeof PAGE_SCRIPTS)[number]): Plugin {

@@ -1,8 +1,8 @@
 /**
  * The conditions a page script judges per request — method and reply — at run
- * time, for every wrapper that stands before fetch and XHR. The URL half is
- * pinned in core (`compilePageRequestGate`); what no page can judge installs no
- * wrapper at all.
+ * time, for every rule on fetch and XHR. The URL half is pinned in core
+ * (`compilePageRequestGate`); a rule no page can judge is not in its list at
+ * all.
  */
 
 import type {
@@ -13,12 +13,14 @@ import type {
   Rule,
   RuleCondition,
 } from '@openheaders/core/types';
-import { buildPageInjection, buildSetupInjection, type Injection } from '@openheaders/rule-engine/content-scripts';
+import { compilePageRule } from '@openheaders/rule-engine/page-rules';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@utils/logger', () => ({
   logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
+
+import { openPage, setPageRules, type TestPage } from '../helpers/page-rules';
 
 const URL_ = 'https://api.openheaders.io/quote';
 const OWN_URL = new URL('/quote', document.baseURI).href;
@@ -85,45 +87,19 @@ const mergeRule = (side: 'requestHeaders' | 'responseHeaders', ...conditions: Ru
   },
 });
 
-const pristine = {
-  fetch: window.fetch,
-  xhrOpen: XMLHttpRequest.prototype.open,
-  xhrSend: XMLHttpRequest.prototype.send,
-  xhrSetHeader: XMLHttpRequest.prototype.setRequestHeader,
-};
-let server: ReturnType<typeof vi.fn<typeof fetch>>;
-let fired: string[];
+let page: TestPage;
 
-function run(injection: Injection | null): void {
-  if (injection === null) throw new Error('the rule installs nothing in a page');
-  if (injection.kind === 'func') (injection.func as (cfg: unknown) => void)(injection.args[0]);
-  else new Function(injection.code)();
-}
-
-/** Install `rule` alone over a server that answers "plain" with these headers. */
+/** `rule` alone, over a server that answers "plain" with these headers. */
 function install(rule: Rule, replyHeaders: Record<string, string> = {}): void {
-  server.mockImplementation(async () => new Response('plain', { headers: replyHeaders }));
-  run(buildPageInjection(rule, { url: document.baseURI }));
+  page.server.mockImplementation(async () => new Response('plain', { headers: replyHeaders }));
+  setPageRules([rule]);
 }
 
 beforeEach(() => {
-  server = vi.fn<typeof fetch>();
-  window.fetch = server;
-  run(buildSetupInjection());
-  fired = [];
-  vi.spyOn(window, 'postMessage').mockImplementation((message: { __ohFire?: boolean; ruleUid?: string }) => {
-    if (message.__ohFire) fired.push(message.ruleUid ?? '');
-  });
+  page = openPage();
 });
 
-afterEach(() => {
-  vi.restoreAllMocks();
-  window.fetch = pristine.fetch;
-  XMLHttpRequest.prototype.open = pristine.xhrOpen;
-  XMLHttpRequest.prototype.send = pristine.xhrSend;
-  XMLHttpRequest.prototype.setRequestHeader = pristine.xhrSetHeader;
-  delete (window as unknown as { __ohOrig?: unknown }).__ohOrig;
-});
+afterEach(() => page.close());
 
 describe('methods', () => {
   const rules: [string, (...conditions: RuleCondition[]) => Rule][] = [
@@ -143,9 +119,9 @@ describe('methods', () => {
     for (const method of ['GET', 'PUT', 'DELETE']) {
       await window.fetch(URL_, { method, ...(method === 'GET' ? {} : { body: 'plain' }) });
     }
-    expect(fired).toEqual([]);
+    expect(page.fired()).toEqual([]);
     await window.fetch(URL_, { method: 'post', body: 'plain' });
-    expect(fired).toHaveLength(1);
+    expect(page.fired()).toHaveLength(1);
   });
 
   it('reads the method and address of a Request, and the address of a URL', async () => {
@@ -156,17 +132,13 @@ describe('methods', () => {
   });
 
   it('holds for XHR', () => {
-    const sent: unknown[] = [];
-    XMLHttpRequest.prototype.send = (body?: unknown) => {
-      sent.push(body);
-    };
     install(bodyRule(false, postOnly));
     for (const method of ['PUT', 'POST']) {
       const xhr = new XMLHttpRequest();
       xhr.open(method, URL_);
       xhr.send('plain');
     }
-    expect(sent).toEqual(['plain', 'ran']);
+    expect(page.xhrSent()).toEqual(['plain', 'ran']);
   });
 });
 
@@ -176,11 +148,11 @@ describe('the reply', () => {
     async (dynamic) => {
       install(responseRule('network', dynamic, flag('bet*')), { 'X-Flag': 'on, beta' });
       expect(await (await window.fetch(OWN_URL)).text()).toBe('ran');
-      expect(fired).toEqual(['resp0001']);
+      expect(page.fired()).toEqual(['resp0001']);
 
-      server.mockImplementation(async () => new Response('plain', { headers: { 'X-Flag': 'off' } }));
+      page.server.mockImplementation(async () => new Response('plain', { headers: { 'X-Flag': 'off' } }));
       expect(await (await window.fetch(OWN_URL)).text()).toBe('plain');
-      expect(fired).toEqual(['resp0001']);
+      expect(page.fired()).toEqual(['resp0001']);
     },
   );
 
@@ -188,7 +160,7 @@ describe('the reply', () => {
     install(responseRule('network', false, notFlag), { 'X-Flag': 'on' });
     expect(await (await window.fetch(OWN_URL)).text()).toBe('plain');
 
-    server.mockImplementation(async () => new Response('plain'));
+    page.server.mockImplementation(async () => new Response('plain'));
     expect(await (await window.fetch(OWN_URL)).text()).toBe('ran');
     expect(await (await window.fetch(URL_)).text()).toBe('plain');
   });
@@ -199,20 +171,20 @@ describe('the reply', () => {
     install(rule, { 'X-Flag': 'on' });
     const reply = await window.fetch(OWN_URL);
     expect(reply.headers.get('X-Ran')).toBe('ran');
-    expect(server.mock.calls[0]![1]).toBeUndefined();
+    expect(page.server.mock.calls[0]![1]).toBeUndefined();
   });
 });
 
 describe('what no page can judge', () => {
-  it('installs nothing for a rule that acts before the reply it asks about', () => {
-    expect(buildPageInjection(bodyRule(false, flag()))).toBeNull();
-    expect(buildPageInjection(responseRule('mock', false, flag()))).toBeNull();
-    expect(buildPageInjection(delayRule(flag()))).toBeNull();
-    expect(buildPageInjection(mergeRule('requestHeaders', flag()))).toBeNull();
+  it('gives a page no rule that acts before the reply it asks about', () => {
+    expect(compilePageRule(bodyRule(false, flag()))).toBeNull();
+    expect(compilePageRule(responseRule('mock', false, flag()))).toBeNull();
+    expect(compilePageRule(delayRule(flag()))).toBeNull();
+    expect(compilePageRule(mergeRule('requestHeaders', flag()))).toBeNull();
   });
 
-  it('installs nothing for a rule that takes no fetch or XHR', () => {
-    expect(buildPageInjection(delayRule({ uid: 'c5', type: 'resource-types', values: ['image'] }))).toBeNull();
-    expect(buildPageInjection(delayRule({ uid: 'c6', type: 'exclude-resource-types', values: ['xhr'] }))).toBeNull();
+  it('gives a page no rule that takes no fetch or XHR', () => {
+    expect(compilePageRule(delayRule({ uid: 'c5', type: 'resource-types', values: ['image'] }))).toBeNull();
+    expect(compilePageRule(delayRule({ uid: 'c6', type: 'exclude-resource-types', values: ['xhr'] }))).toBeNull();
   });
 });
