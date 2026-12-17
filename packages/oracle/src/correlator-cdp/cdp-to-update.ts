@@ -89,6 +89,16 @@ export function cdpEventToUpdates(
   }
 }
 
+/** The origin of what `documentURL` names; a document of no origin of its own has none to say. */
+function originOf(documentURL: string | undefined): string | undefined {
+  try {
+    const { origin } = new URL(documentURL ?? '');
+    return origin === 'null' ? undefined : origin;
+  } catch {
+    return undefined;
+  }
+}
+
 function startedUpdate(
   event: Extract<CdpNetworkEvent, { method: 'Network.requestWillBeSent' }>,
 ): RequestLifecycleUpdate {
@@ -106,6 +116,8 @@ function startedUpdate(
     // never reads as the main document and the footer loses its redirect leg.
     resourceType: (event.type ?? 'other').toLowerCase(),
     initiator: event.initiator?.url,
+    // A document is named as its own: who asked for it is not said.
+    askedBy: event.type === 'Document' ? undefined : originOf(event.documentURL),
     // The navigation's loader id — the page-binding key, stable across this
     // request's redirect hops (the host reuses it per navigation). A worker
     // request carries an empty loader id at the wire; leave the field unset
@@ -249,6 +261,7 @@ function wsStartedUpdate(
     method: 'GET',
     resourceType: 'websocket',
     initiator: event.initiator?.url,
+    askedBy: originOf(event.documentURL),
     // Sockets carry no loaderId/frameId — page binding falls to the
     // start-time floor, the same posture as worker requests.
     phase: 'pending',

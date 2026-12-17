@@ -16,6 +16,7 @@ import {
   FALLBACK_WINDOW_MS,
   fallbackKey,
   MAX_FIRES_PER_TAB,
+  MAX_PENDING_OBSERVATIONS,
   MAX_UNIQUE_URLS_PER_RULE,
   normalizeForAttribution,
   type TabState,
@@ -87,6 +88,8 @@ function isScriptableSuppressed(state: TabState, key: string, now: number): bool
  *     matching scriptable fire drains the buffer (scriptable wins, no count).
  *     If the timer fires first, the record is promoted with
  *     evidence='matched-fallback'.
+ *   - Of a rule only the page's script can carry out, the observation is kept for
+ *     the report alone and never counted by itself.
  *
  * Deduped by `(ruleUid, requestId)` so redirect re-observation doesn't
  * double-count. No-op for untracked tabs.
@@ -144,6 +147,13 @@ export function recordObservedFire(
   const prior = state.pendingFallback.get(key);
   if (prior) clearTimeout(prior.timer);
 
+  if (meta.isProvenByReport) {
+    state.pendingFallback.delete(key);
+    state.pendingFallback.set(key, { record });
+    dropOldestObservation(state);
+    return;
+  }
+
   const timer = setTimeout(() => {
     const current = tabs.get(tabId);
     if (!current) return;
@@ -154,6 +164,15 @@ export function recordObservedFire(
   }, FALLBACK_WINDOW_MS);
 
   state.pendingFallback.set(key, { record, timer });
+}
+
+function dropOldestObservation({ pendingFallback }: TabState): void {
+  if (pendingFallback.size <= MAX_PENDING_OBSERVATIONS) return;
+  for (const [key, { timer }] of pendingFallback) {
+    if (timer !== undefined) continue;
+    pendingFallback.delete(key);
+    return;
+  }
 }
 
 /**

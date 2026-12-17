@@ -321,6 +321,36 @@ describe('checkIfUrlMatchesAnyRule', () => {
 });
 
 describe('matchRulesToRequest', () => {
+  it('a socket is in no rule that names a method, and in one that leaves some out', () => {
+    const naming = (type: RuleCondition['type'], uid: string): Rule =>
+      makeHeaderRule({
+        uid,
+        conditions: [...filterConditions('live.openheaders.io'), { uid: 'm', type, values: ['GET'] }],
+      });
+    seedRules([naming('request-methods', 'named'), naming('exclude-request-methods', 'left-out')]);
+    const takenBy = (resourceType: string): string[] =>
+      matchRulesToRequest('wss://live.openheaders.io/x', { method: 'GET', resourceType }).map(({ uid }) => uid);
+    expect(takenBy('websocket')).toEqual(['left-out']);
+    expect(takenBy('xmlhttprequest')).toEqual(['named']);
+  });
+
+  it('tells a rule only the page’s script can carry out from one the browser has a part in', () => {
+    const merge = { uid: 'h1', operation: 'merge' as const, headerName: 'X-A', value: '1' };
+    const set = { uid: 'h2', operation: 'override' as const, headerName: 'X-B', value: '2' };
+    const rule = (uid: string, requestHeaders: HeaderRule['action']['requestHeaders']): Rule =>
+      makeHeaderRule({ uid, action: { requestHeaders, responseHeaders: [] } });
+    seedRules([rule('merges', [merge]), rule('both', [merge, set]), rule('sets', [set])]);
+    const alone = matchRulesToRequest('https://api.openheaders.io/v2').map((m) => [
+      m.uid,
+      m.isPageScriptAlone === true,
+    ]);
+    expect(alone).toEqual([
+      ['merges', true],
+      ['both', false],
+      ['sets', false],
+    ]);
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockGetRules.mockReturnValue([]);

@@ -45,8 +45,12 @@ export interface PendingFire {
 
 export interface PendingFallback {
   record: RequestRecord;
-  timer: ReturnType<typeof setTimeout>;
+  /** Absent: never counted unless a report takes it. */
+  timer?: ReturnType<typeof setTimeout>;
 }
+
+/** Observations kept for a report at most; past this the oldest goes. */
+export const MAX_PENDING_OBSERVATIONS = 1000;
 
 export interface TabState {
   tabId: number;

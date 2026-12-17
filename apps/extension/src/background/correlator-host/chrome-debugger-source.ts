@@ -83,7 +83,14 @@ import type {
   RawStreamResourceContent,
 } from './cdp-raw-payloads';
 import { type CdpBindingFire, type ChildTargetKind, type KeptChildSession, ROOT_SESSION_ID } from './cdp-session';
-import { clearFrameRegistry, frameUrlOf, isMainFrame, setFrameUrl, setMainFrameId } from './main-frame-registry';
+import {
+  clearFrameRegistry,
+  frameUrlOf,
+  isMainFrame,
+  mainFrameUrlOf,
+  setFrameUrl,
+  setMainFrameId,
+} from './main-frame-registry';
 
 export type { CdpBindingFire, ChildTargetKind, KeptChildSession } from './cdp-session';
 // Re-exported for importers that consumed these from this module before the
@@ -96,6 +103,8 @@ type PageListener = (event: CdpPageEvent) => void;
 type FetchListener = (event: CdpFetchEvent) => void;
 type DetachListener = (tabId: number, reason: string) => void;
 type ChildSessionListener = (tabId: number, sessionId: string, kind: ChildTargetKind) => void;
+/** What it hands back is waited for before the child runs its first code. */
+type ChildAttachedListener = (tabId: number, sessionId: string, kind: ChildTargetKind) => void | Promise<void>;
 type BindingListener = (fire: CdpBindingFire) => void;
 type ConsoleListener = (tabId: number, entry: ConsoleEntry) => void;
 type JsContextsListener = (event: CdpJsContextEvent) => void;
@@ -130,6 +139,9 @@ const CDP_PROTOCOL_VERSION = '1.3';
 const MAX_RESPONSE_BODY_TOTAL_BUFFER_BYTES = 250 * 1024 * 1024;
 const MAX_EAGER_POST_BODY_BYTES = 64 * 1024;
 
+/** The longest a new frame or worker waits for its rules: past this the page matters more. */
+const CHILD_READY_LIMIT_MS = 500;
+
 /**
  * Map a raw CDP target type onto the {@link ChildTargetKind} we auto-attach to
  * (B1 product call) — or `undefined` for one we skip. The parity goal is
@@ -161,7 +173,7 @@ export class ChromeDebuggerEventSource implements CdpEventSource {
   private readonly pageListeners = new Set<PageListener>();
   private readonly fetchListeners = new Set<FetchListener>();
   private readonly detachListeners = new Set<DetachListener>();
-  private readonly childAttachListeners = new Set<ChildSessionListener>();
+  private readonly childAttachListeners = new Set<ChildAttachedListener>();
   private readonly childDetachListeners = new Set<ChildSessionListener>();
   private readonly bindingListeners = new Set<BindingListener>();
   private readonly consoleListeners = new Set<ConsoleListener>();
@@ -176,7 +188,12 @@ export class ChromeDebuggerEventSource implements CdpEventSource {
    */
   private readonly childSessions = new Map<
     string,
-    { readonly owner: number; readonly kind: ChildTargetKind; readonly targetId: string }
+    {
+      readonly owner: number;
+      readonly kind: ChildTargetKind;
+      readonly targetId: string;
+      readonly url: string | undefined;
+    }
   >();
   private readonly removeListeners: Array<() => void> = [];
 
@@ -413,10 +430,12 @@ export class ChromeDebuggerEventSource implements CdpEventSource {
    * released. The control plane (Phase D) listens here to fan a tab's
    * standing CDP state — `Fetch.enable` patterns above all — onto each
    * child session as it attaches, so interception reaches worker- and
-   * iframe-originated requests, not just the root page target. Detach fires
+   * iframe-originated requests, not just the root page target. The child runs
+   * no code of its own until what the listener hands back is settled, so its
+   * first requests meet that state. Detach fires
    * on the child's own teardown and when its owning tab detaches.
    */
-  onChildAttached(listener: ChildSessionListener): () => void {
+  onChildAttached(listener: ChildAttachedListener): () => void {
     this.childAttachListeners.add(listener);
     return () => {
       this.childAttachListeners.delete(listener);
@@ -575,7 +594,13 @@ export class ChromeDebuggerEventSource implements CdpEventSource {
     const tabId = source.tabId;
     // Only sessions rooted in a tab we own; flattened child events still
     // carry the root tab's `tabId` alongside their own `sessionId`.
-    if (tabId === undefined || !this.attachedTabs.has(tabId)) return;
+    if (tabId === undefined) return;
+    if (!this.attachedTabs.has(tabId)) {
+      // A worker of ours that has just woken knows no tab yet, and a child that
+      // waits for it would wait for ever.
+      if (method === 'Target.attachedToTarget') this.letGo(tabId, params as RawAttachedToTarget);
+      return;
+    }
 
     if (method === 'Target.attachedToTarget') {
       if (params !== undefined) this.handleTargetAttached(tabId, params as RawAttachedToTarget);
@@ -734,6 +759,10 @@ export class ChromeDebuggerEventSource implements CdpEventSource {
   private handleNetworkEvent(method: string, tabId: number, sessionId: string, params: object): void {
     const event = normalizeNetworkEvent(tabId, sessionId, method, params);
     if (event === null) return;
+    if (event.method === 'Network.webSocketCreated') {
+      this.fan({ ...event, documentURL: this.documentOf(tabId, sessionId) });
+      return;
+    }
     if (event.method !== 'Network.requestWillBeSent') {
       this.fan(event);
       return;
@@ -743,6 +772,12 @@ export class ChromeDebuggerEventSource implements CdpEventSource {
     // attachment's session.
     const child = this.childSessions.get(sessionId);
     this.fan(child?.kind === 'worker' ? { ...event, workerTargetId: child.targetId } : event);
+  }
+
+  /** The document, or the worker, a session is of; a frame's target is named as the frame is. */
+  private documentOf(tabId: number, sessionId: string): string | undefined {
+    const child = this.childSessions.get(sessionId);
+    return child ? (frameUrlOf(tabId, child.targetId) ?? child.url) : mainFrameUrlOf(tabId);
   }
 
   private handlePageEvent(method: string, tabId: number, params: object): void {
@@ -771,8 +806,12 @@ export class ChromeDebuggerEventSource implements CdpEventSource {
   private handleTargetAttached(tabId: number, params: RawAttachedToTarget): void {
     const childSessionId = params.sessionId;
     const kind = childTargetKind(params.targetInfo.type);
-    if (kind === undefined) return;
-    this.childSessions.set(childSessionId, { owner: tabId, kind, targetId: params.targetInfo.targetId });
+    if (kind === undefined) {
+      this.letGo(tabId, params);
+      return;
+    }
+    const { targetId, url } = params.targetInfo;
+    this.childSessions.set(childSessionId, { owner: tabId, kind, targetId, url });
     // Enable Network on the child and recurse auto-attach so nested
     // OOPIFs/workers under this child attach too (flatten only reaches
     // direct children per session).
@@ -803,7 +842,14 @@ export class ChromeDebuggerEventSource implements CdpEventSource {
     // report there, not on the root). A child type without the domain just
     // fails the enable, which `send` tolerates.
     void this.enableLog(session);
-    for (const listener of this.childAttachListeners) listener(tabId, childSessionId, kind);
+    const readied = [...this.childAttachListeners].map((listener) => listener(tabId, childSessionId, kind));
+    const limit = new Promise((resolve) => setTimeout(resolve, CHILD_READY_LIMIT_MS));
+    void Promise.race([Promise.allSettled(readied), limit]).then(() => this.letGo(tabId, params));
+  }
+
+  /** A child is taken before its first code runs, and runs on when told to. */
+  private letGo(tabId: number, { sessionId, waitingForDebugger }: RawAttachedToTarget): void {
+    if (waitingForDebugger) void this.send({ tabId, sessionId }, 'Runtime.runIfWaitingForDebugger');
   }
 
   private handleTargetDetached(params: RawDetachedFromTarget): void {
@@ -872,10 +918,12 @@ export class ChromeDebuggerEventSource implements CdpEventSource {
     await Promise.all([enabled, bound]);
   }
 
+  /** A new frame or worker waits to be let go ({@link letGo}): taken while it ran,
+   *  it would have asked for things before its rules were there. */
   private enableAutoAttach(session: chrome.debugger.DebuggerSession): Promise<void> {
     return this.send(session, 'Target.setAutoAttach', {
       autoAttach: true,
-      waitForDebuggerOnStart: false,
+      waitForDebuggerOnStart: true,
       flatten: true,
     });
   }

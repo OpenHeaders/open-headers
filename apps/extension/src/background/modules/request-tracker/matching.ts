@@ -87,6 +87,13 @@ export interface MatchingRule {
    */
   deferred: boolean;
   /**
+   * Only the page's script can carry the rule out, and it reports each request it
+   * does that to: an observed address proves nothing, and is kept for what the
+   * report does not say — which request it was. A frame or a worker the script
+   * is not in is where the two part.
+   */
+  isPageScriptAlone?: boolean;
+  /**
    * Populated only for `header` rules. Used by shadow arbitration to
    * detect header-stacking ambiguity and mock-intercept on response-side
    * modifications. Normalized away from the wire shape.
@@ -142,6 +149,13 @@ function computeDeferred(rule: Rule): boolean {
     default:
       return false;
   }
+}
+
+function isPageScriptAlone(rule: Rule): boolean {
+  if (rule.type === 'request-body' || rule.type === 'response') return true;
+  if (rule.type !== 'header') return false;
+  const { requestHeaders = [], responseHeaders = [] } = rule.action;
+  return [...requestHeaders, ...responseHeaders].every(({ operation }) => operation === 'merge');
 }
 
 function hasHeaderMergeAction(rule: HeaderRule): boolean {
@@ -206,6 +220,12 @@ function hostnameOf(url: string): string | undefined {
   }
 }
 
+/** A socket has no method: the browser leaves it out of any rule that names some. */
+function doesRuleTakeMethod(rule: Rule, method: string, resourceType: string | undefined): boolean {
+  if (resourceType !== 'websocket') return doesMethodMatchRule(method, rule);
+  return !rule.conditions.some((c) => c.type === 'request-methods' && c.values.some((value) => value.trim()));
+}
+
 export function matchRulesToRequest(url: string, context?: MatchRequestContext): MatchingRule[] {
   const normalizedUrl = normalizeUrlForTracking(url);
   const initiatorHost = context?.initiator === undefined ? undefined : hostnameOf(context.initiator);
@@ -213,7 +233,7 @@ export function matchRulesToRequest(url: string, context?: MatchRequestContext):
   const out: MatchingRule[] = [];
   for (const rule of getRules()) {
     if (!rule.enabled || !isRuleComplete(rule)) continue;
-    if (context?.method !== undefined && !doesMethodMatchRule(context.method, rule)) continue;
+    if (context?.method !== undefined && !doesRuleTakeMethod(rule, context.method, context.resourceType)) continue;
     if (context?.resourceType !== undefined && !doesResourceTypeMatchRule(context.resourceType, rule)) continue;
     if (initiatorHost !== undefined && !doesInitiatorMatchRule(initiatorHost, rule)) continue;
     if (context?.initiator !== undefined && !doesDomainTypeMatchRule(normalizedUrl, context.initiator, rule)) continue;
@@ -241,6 +261,7 @@ export function matchRulesToRequest(url: string, context?: MatchRequestContext):
       matching.contentGated = true;
     }
     if (isResponseGatedRule(rule)) matching.responseGated = true;
+    if (isPageScriptAlone(rule)) matching.isPageScriptAlone = true;
     if (actsAtNetworkLayer(rule)) matching.actsAtNetworkLayer = true;
     out.push(matching);
   }

@@ -69,6 +69,7 @@ function startedUpdate(event: Extract<WebRequestEvent, { method_kind: 'onBeforeR
     method: event.method,
     resourceType: event.type,
     initiator: event.initiator,
+    askedBy: event.initiator,
     // The page-binding stamp — only when the OUTERMOST frame's document
     // issued the request. An iframe subresource carries its own iframe
     // document's UUID, which can never equal a committed page's documentId;

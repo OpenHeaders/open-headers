@@ -146,6 +146,24 @@ describe('fire-recorder — effective-uid gate', () => {
     expect(mockRecord.mock.calls[0]?.[1]).toBe('cc333333');
   });
 
+  it('records a rule the browser acted by on a socket', () => {
+    mockMatch.mockReturnValue([makeMatch('aa111111', { type: 'block' })]);
+    recordFiresForObservation({ ...INPUT, url: 'wss://live.openheaders.io/x', resourceType: 'websocket' });
+    expect(mockRecord).toHaveBeenCalledTimes(1);
+  });
+
+  it('says of a rule only the page’s script carries out that its report alone proves it', () => {
+    mockMatch.mockReturnValue([
+      makeMatch('aa111111', { type: 'request-body', deferred: true, isPageScriptAlone: true }),
+      makeMatch('bb222222'),
+    ]);
+    recordFiresForObservation(INPUT);
+    expect(mockRecord.mock.calls.map(([, uid, , , , meta]) => [uid, meta.isProvenByReport])).toEqual([
+      ['aa111111', true],
+      ['bb222222', undefined],
+    ]);
+  });
+
   it('never records observed fires for content-gated rules — the wrapper decides per operation', () => {
     mockMatch.mockReturnValue([
       makeMatch('aa111111', { type: 'response', contentGated: true }),

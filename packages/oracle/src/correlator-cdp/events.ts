@@ -319,6 +319,9 @@ export interface CdpWebSocketCreated {
   readonly sessionId: string;
   readonly requestId: string;
   readonly url: string;
+  /** The document or the worker that opens it, stamped by the adapter: the event
+   *  itself names none. */
+  readonly documentURL?: string;
   readonly initiator?: CdpInitiator;
   /** Arrival wall-clock ms, stamped by the adapter (the event has no timestamp). */
   readonly atWallMs: number;

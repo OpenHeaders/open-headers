@@ -49,8 +49,9 @@ export interface CdpControlReplayOptions {
  */
 export interface CdpControlReplayController extends CdpControlReplay {
   /** Apply the tab's derived state to a newly-attached child session,
-   *  projected onto the worker-valid subset for a worker target. */
-  applyChild(tabId: number, sessionId: string, kind: ChildTargetKind): void;
+   *  projected onto the worker-valid subset for a worker target. Settled when the
+   *  child has it, or cannot. */
+  applyChild(tabId: number, sessionId: string, kind: ChildTargetKind): Promise<void>;
   /** Drop a detached child session's remembered applied state. */
   forgetChild(tabId: number, sessionId: string): void;
 }
@@ -58,15 +59,14 @@ export interface CdpControlReplayController extends CdpControlReplay {
 export function createCdpControlReplay(options: CdpControlReplayOptions): CdpControlReplayController {
   const { tabControlPort, deriveState, childSessionsOf } = options;
 
-  const apply = (target: CdpSessionTarget, state: CdpTabControlState, tabId: number): void => {
-    void tabControlPort.apply(target, state).catch((err: unknown) => {
+  const apply = (target: CdpSessionTarget, state: CdpTabControlState, tabId: number): Promise<void> =>
+    tabControlPort.apply(target, state).catch((err: unknown) => {
       logger.debug('CdpControlReplay', 'apply failed', {
         tabId,
         sessionId: target.sessionId,
         error: err instanceof Error ? err.message : String(err),
       });
     });
-  };
 
   // A worker child runs only the Network/Fetch planes; project its state so a
   // page-only command never reaches it (and never aborts its `Fetch.enable`).
@@ -76,17 +76,17 @@ export function createCdpControlReplay(options: CdpControlReplayOptions): CdpCon
   return {
     replay(tabId: number): void {
       const state = deriveState(tabId);
-      apply(cdpRootTarget(tabId), state, tabId);
+      void apply(cdpRootTarget(tabId), state, tabId);
       for (const { sessionId, kind } of childSessionsOf(tabId)) {
-        apply({ tabId, sessionId }, stateForChild(state, kind), tabId);
+        void apply({ tabId, sessionId }, stateForChild(state, kind), tabId);
       }
     },
     release(tabId: number): void {
       tabControlPort.forget(cdpRootTarget(tabId));
       for (const { sessionId } of childSessionsOf(tabId)) tabControlPort.forget({ tabId, sessionId });
     },
-    applyChild(tabId: number, sessionId: string, kind: ChildTargetKind): void {
-      apply({ tabId, sessionId }, stateForChild(deriveState(tabId), kind), tabId);
+    applyChild(tabId: number, sessionId: string, kind: ChildTargetKind): Promise<void> {
+      return apply({ tabId, sessionId }, stateForChild(deriveState(tabId), kind), tabId);
     },
     forgetChild(tabId: number, sessionId: string): void {
       tabControlPort.forget({ tabId, sessionId });

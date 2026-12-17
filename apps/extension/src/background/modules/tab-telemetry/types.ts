@@ -18,6 +18,12 @@ export interface ObservedFireMeta {
    */
   deferred: boolean;
   /**
+   * True if the in-page report is the rule's only proof. The observation is then
+   * never counted itself: it waits, for as long as the page stands, to tell the
+   * report which request it was.
+   */
+  isProvenByReport?: boolean;
+  /**
    * True when the rule's act is gated on the document actually committing
    * (inject — mounted by inject-manager strictly after onCommitted). A
    * failed main-frame navigation never commits, so a commit-gated record

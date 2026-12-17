@@ -378,6 +378,20 @@ describe('cdpEventToUpdates — WebSocket vocabulary', () => {
   const ctx = { tabId: TAB, requestId: 'ws-1' };
   const WS_STORE_ID = 'session-page::ws-1';
 
+  it('says who asked by the document, not by the script whose code it was', () => {
+    const askedBy = (over: Partial<CdpRequestWillBeSent>): string | undefined => {
+      const [update] = cdpEventToUpdates({ ...initialRequest, ...over }, toWallMs);
+      if (update?.kind !== 'started') throw new Error('expected started');
+      return update.lifecycle.askedBy;
+    };
+    const initiator = { type: 'script', url: 'https://cdn.openheaders.net/lib.js' } as const;
+    expect(askedBy({ initiator })).toBe('https://app.openheaders.io');
+    expect(askedBy({ initiator: undefined })).toBe('https://app.openheaders.io');
+    expect(askedBy({ documentURL: 'blob:https://app.openheaders.io/4f1c' })).toBe('https://app.openheaders.io');
+    expect(askedBy({ documentURL: 'about:srcdoc' })).toBeUndefined();
+    expect(askedBy({ type: 'Document' })).toBeUndefined();
+  });
+
   it('webSocketCreated mints the started lifecycle (GET, websocket, arrival start)', () => {
     const updates = cdpEventToUpdates(cdpWsCreated(ctx), toWallMs);
     expect(updates).toHaveLength(1);

@@ -63,7 +63,7 @@ describe('createCdpControlReplay', () => {
     ]);
   });
 
-  it('applyChild applies the derived state to one OOPIF child session', () => {
+  it('applyChild applies the derived state to one OOPIF child session, and says when it is done', async () => {
     const port = createInMemoryTabControlPort();
     const replay = createCdpControlReplay({
       tabControlPort: port,
@@ -71,7 +71,7 @@ describe('createCdpControlReplay', () => {
       childSessionsOf: () => [],
     });
 
-    replay.applyChild(5, 'iframe-1', 'iframe');
+    await replay.applyChild(5, 'iframe-1', 'iframe');
 
     expect(port.applied).toHaveLength(1);
     expect(port.applied[0]?.target).toEqual({ tabId: 5, sessionId: 'iframe-1' });
@@ -160,7 +160,7 @@ describe('createCdpControlReplay', () => {
     // lastApplied committed the worker subset → a clean re-apply is a no-op,
     // not a perpetual re-issue of a batch that keeps re-rejecting.
     chromeMock.debugger.sendCommand.mockClear();
-    replay.applyChild(9, 'worker-1', 'worker');
+    void replay.applyChild(9, 'worker-1', 'worker');
     await flushAsync();
     expect(chromeMock.debugger.sendCommand.mock.calls.filter((c) => c[0].sessionId === 'worker-1')).toHaveLength(0);
   });

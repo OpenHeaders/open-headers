@@ -41,7 +41,7 @@ function dispatch(update: RequestLifecycleUpdate, options: LifecycleSubscription
 }
 
 function onStarted(lifecycle: RequestLifecycle, options: LifecycleSubscriptionOptions): void {
-  const { tabId, requestId, url, startedAtMs, method, initiator } = lifecycle;
+  const { tabId, requestId, url, startedAtMs, method, askedBy: initiator } = lifecycle;
   const rt = trackedResourceTypeFor(lifecycle);
   const matched = ingestMatchObservation({ tabId, url, resourceType: rt });
   recordFiresForObservation({ tabId, url, requestId, timestampMs: startedAtMs, resourceType: rt, method, initiator });
@@ -64,7 +64,7 @@ function onRedirect(
     timestampMs: hop.timestampMs,
     resourceType: rt,
     method: lifecycle.method,
-    initiator: lifecycle.initiator,
+    initiator: lifecycle.askedBy,
   });
   if (matched) triggerBadgeIfActive(tabId, options.updateBadge);
 }

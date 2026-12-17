@@ -129,11 +129,11 @@ function rawConsoleApiCalled(type: string, args: object[], overrides: Record<str
   return { type, args, executionContextId: 1, timestamp: 1700, ...overrides };
 }
 
-function attachedToTarget(sessionId: string, type: string): object {
+function attachedToTarget(sessionId: string, type: string, waitingForDebugger = false): object {
   return {
     sessionId,
     targetInfo: { type, targetId: `${type}-target`, title: '', url: 'https://widgets.openheaders.io/', attached: true },
-    waitingForDebugger: false,
+    waitingForDebugger,
   };
 }
 
@@ -600,7 +600,7 @@ describe('ChromeDebuggerEventSource — attach handshake + child sessions (B1)',
     const enableCall = chromeMock.debugger.sendCommand.mock.calls.find((c) => c[1] === 'Network.enable');
     expect(enableCall?.[2]).toEqual({ maxTotalBufferSize: 250 * 1024 * 1024, maxPostDataSize: 64 * 1024 });
     const autoAttachCall = chromeMock.debugger.sendCommand.mock.calls.find((c) => c[1] === 'Target.setAutoAttach');
-    expect(autoAttachCall?.[2]).toMatchObject({ autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
+    expect(autoAttachCall?.[2]).toMatchObject({ autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
   });
 
   it('routes a page + OOPIF trace by sessionId; enables Network on the iframe child', async () => {
@@ -700,11 +700,86 @@ describe('ChromeDebuggerEventSource — attach handshake + child sessions (B1)',
   });
 });
 
+describe('ChromeDebuggerEventSource — a frame or a worker runs nothing before it has its rules', () => {
+  const letGo = (): Array<string | undefined> =>
+    chromeMock.debugger.sendCommand.mock.calls
+      .filter(([, method]) => method === 'Runtime.runIfWaitingForDebugger')
+      .map(([session]) => (session as chrome.debugger.DebuggerSession).sessionId);
+
+  it('is let go once what it was to be given has landed', async () => {
+    source = new ChromeDebuggerEventSource();
+    let giveIt = (): void => undefined;
+    const given = new Promise<void>((resolve) => {
+      giveIt = resolve;
+    });
+    source.onChildAttached(() => given);
+    await source.attach(TAB);
+
+    emitRoot('Target.attachedToTarget', attachedToTarget(CHILD_SESSION, 'iframe', true));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(letGo()).toEqual([]);
+
+    giveIt();
+    await expect.poll(letGo).toEqual([CHILD_SESSION]);
+  });
+
+  it('is let go also where that fails, and after half a second where it never lands', async () => {
+    vi.useFakeTimers();
+    source = new ChromeDebuggerEventSource();
+    source.onChildAttached((_tabId, sessionId) =>
+      sessionId === CHILD_SESSION ? Promise.reject(new Error('gone')) : new Promise<void>(() => undefined),
+    );
+    await source.attach(TAB);
+
+    emitRoot('Target.attachedToTarget', attachedToTarget(CHILD_SESSION, 'iframe', true));
+    emitRoot('Target.attachedToTarget', attachedToTarget('child-worker-1', 'worker', true));
+    await vi.advanceTimersByTimeAsync(499);
+    expect(letGo()).toEqual([CHILD_SESSION]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(letGo()).toEqual([CHILD_SESSION, 'child-worker-1']);
+    vi.useRealTimers();
+  });
+
+  it('is let go at once where it is none of ours: a kind that is not kept, a tab not known yet', async () => {
+    source = new ChromeDebuggerEventSource();
+    emitRoot('Target.attachedToTarget', attachedToTarget('early', 'iframe', true));
+    await source.attach(TAB);
+    emitRoot('Target.attachedToTarget', attachedToTarget('sw-session', 'service_worker', true));
+    expect(letGo()).toEqual(['early', 'sw-session']);
+  });
+
+  it('one that ran already is told nothing', async () => {
+    source = new ChromeDebuggerEventSource();
+    await source.attach(TAB);
+    emitRoot('Target.attachedToTarget', attachedToTarget(CHILD_SESSION, 'iframe'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(letGo()).toEqual([]);
+  });
+
+  it('a socket says which document opened it', async () => {
+    source = new ChromeDebuggerEventSource();
+    const out: CdpNetworkEvent[] = [];
+    source.subscribe((e) => out.push(e));
+    await source.attach(TAB);
+    emitRoot('Page.frameNavigated', { frame: { id: 'F1', loaderId: 'L1', url: 'https://app.openheaders.io/home' } });
+    emitRoot('Target.attachedToTarget', attachedToTarget(CHILD_SESSION, 'iframe'));
+
+    emitRoot('Network.webSocketCreated', { requestId: 's-1', url: 'wss://live.openheaders.io/a' });
+    emitChild(CHILD_SESSION, 'Network.webSocketCreated', { requestId: 's-2', url: 'wss://live.openheaders.io/b' });
+    expect(out.map((e) => ('documentURL' in e ? e.documentURL : undefined))).toEqual([
+      'https://app.openheaders.io/home',
+      'https://widgets.openheaders.io/',
+    ]);
+  });
+});
+
 describe('ChromeDebuggerEventSource — child-session control observers (D2)', () => {
   it('fires onChildAttached with the target kind and tracks it in childSessionsOf', async () => {
     source = new ChromeDebuggerEventSource();
     const attached: Array<[number, string, string]> = [];
-    source.onChildAttached((tabId, sessionId, kind) => attached.push([tabId, sessionId, kind]));
+    source.onChildAttached((tabId, sessionId, kind) => {
+      attached.push([tabId, sessionId, kind]);
+    });
     await source.attach(TAB);
 
     emitRoot('Target.attachedToTarget', attachedToTarget(CHILD_SESSION, 'worker'));
@@ -716,7 +791,9 @@ describe('ChromeDebuggerEventSource — child-session control observers (D2)', (
   it('does not fire onChildAttached for an un-kept target type (service_worker)', async () => {
     source = new ChromeDebuggerEventSource();
     const attached: Array<[number, string, string]> = [];
-    source.onChildAttached((tabId, sessionId, kind) => attached.push([tabId, sessionId, kind]));
+    source.onChildAttached((tabId, sessionId, kind) => {
+      attached.push([tabId, sessionId, kind]);
+    });
     await source.attach(TAB);
 
     emitRoot('Target.attachedToTarget', attachedToTarget('sw-session', 'service_worker'));

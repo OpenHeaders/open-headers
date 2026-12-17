@@ -354,6 +354,35 @@ describe('tab-telemetry — deferred observed + 500ms scriptable fallback', () =
 
 // ── Scriptable network-identity adoption ────────────────────────────
 
+describe('tab-telemetry — a rule whose report is its only proof', () => {
+  const PROVEN_META = { ...DEFERRED_META, isProvenByReport: true };
+  const URL_ = 'https://api.openheaders.io/x';
+
+  it('is not counted for a request no report came for, however long that is', () => {
+    startTracking(1, 't');
+    recordObservedFire(1, 'r1', URL_, 'req-1', 100, PROVEN_META);
+    vi.advanceTimersByTime(60_000);
+    expect(getTabSnapshot(1).fires).toEqual([]);
+  });
+
+  it('is counted once by a report that comes late, which says which request it was', () => {
+    startTracking(1, 't');
+    recordObservedFire(1, 'r1', URL_, 'req-1', 100, PROVEN_META);
+    vi.advanceTimersByTime(5_000);
+    recordScriptableFire(1, 'r1', URL_, 5_100, SCRIPTABLE_META);
+    vi.advanceTimersByTime(60_000);
+    expect(getTabSnapshot(1).fires).toMatchObject([{ ruleUid: 'r1', requestId: 'req-1', evidence: 'confirmed' }]);
+  });
+
+  it('keeps no more of them than it needs', () => {
+    startTracking(1, 't');
+    for (let i = 0; i < 1_200; i++) recordObservedFire(1, 'r1', `${URL_}/${i}`, `req-${i}`, i, PROVEN_META);
+    expect(__internals.getState(1)?.pendingFallback.size).toBe(1_000);
+    recordScriptableFire(1, 'r1', `${URL_}/1199`, 2_000, SCRIPTABLE_META);
+    expect(getTabSnapshot(1).fires).toMatchObject([{ requestId: 'req-1199' }]);
+  });
+});
+
 describe('tab-telemetry — scriptable fires adopt the observed network identity', () => {
   it('drained fallback: confirmed record carries the observed requestId + resourceType', () => {
     startTracking(1, 'active-popup');

@@ -256,6 +256,13 @@ export interface RequestLifecycle {
   readonly resourceType: string;
   readonly initiator?: string;
   /**
+   * Origin of the page, the frame or the worker that makes the request: what a
+   * rule's conditions about the initiator are judged by. {@link initiator} is
+   * this on the heuristic path, and on the CDP path the resource whose code
+   * asked, which can be another site's script. Unset where it is not known.
+   */
+  readonly askedBy?: string;
+  /**
    * Loader id of the navigation that issued this request — the page-binding
    * key. Identical to the issuing page's {@link Page.loaderId}; the host's
    * rule `request.loaderId !== mainFrame.loaderId` ⇒ the request belongs to a

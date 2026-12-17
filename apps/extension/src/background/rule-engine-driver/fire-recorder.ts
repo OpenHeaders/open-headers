@@ -62,13 +62,18 @@ export interface FireRecorderInput {
 const parkedObservations = new Map<string, FireRecorderInput>();
 const MAX_PARKED_OBSERVATIONS = 512;
 
+/** A socket is no page or resource of one to be listed, but a rule acts on it all the same. */
+function isCountedUrl(url: string): boolean {
+  return isTrackableUrl(url) || /^wss?:/i.test(url);
+}
+
 function parkedKey(tabId: number, requestId: string): string {
   return `${tabId}:${requestId}`;
 }
 
 export function recordFiresForObservation(input: FireRecorderInput): void {
   if (input.tabId === -1 || !isTabTracked(input.tabId)) return;
-  if (!isTrackableUrl(input.url)) return;
+  if (!isCountedUrl(input.url)) return;
   // delay.html redelivering a held navigation is the same logical request
   // the rules already attributed on the first observation — except for
   // main frames, where the first observation's commit never lands and the
@@ -147,6 +152,7 @@ function recordArbitratedFire(input: FireRecorderInput, normalizedUrl: string, r
     resourceType: input.resourceType,
     pattern: r.pattern,
     deferred: r.deferred,
+    isProvenByReport: r.isPageScriptAlone,
     shadowedBy: r.shadowedBy,
     // Inject's act happens strictly AFTER the commit; a main-frame
     // navigation that fails never commits, so its buffered record must
