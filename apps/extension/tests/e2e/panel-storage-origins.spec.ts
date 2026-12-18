@@ -304,6 +304,24 @@ function altChord(letter: string): string {
   return process.platform === 'darwin' ? `⌥${letter}` : `Alt+${letter}`;
 }
 
+/**
+ * Alt with C, in the focused field, as the keyboard sends it. On a Mac
+ * the press reports the character Option types (`ç`) at the key's place,
+ * and types it unless the page takes the press; elsewhere it reports the
+ * letter and types nothing.
+ */
+async function pressAltC(): Promise<void> {
+  if (process.platform !== 'darwin') {
+    await panelPage.keyboard.press('Alt+KeyC');
+    return;
+  }
+  const cdp = await context.newCDPSession(panelPage);
+  const press = { modifiers: 1, key: 'ç', code: 'KeyC', windowsVirtualKeyCode: 67 };
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', ...press, text: 'ç', unmodifiedText: 'c' });
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...press });
+  await cdp.detach();
+}
+
 const TWIN = 'oh_twin_cookie';
 const MOVED = 'oh_twin_moved';
 /** The name the playground's `/api/set-cookie` answers, with no `Partitioned`. */
@@ -1588,10 +1606,10 @@ test('a row’s hover buttons say their names in one quick tooltip — a cookie 
   // The chord the name says flips the toggle from the box, and types nothing into it.
   const box = storageFilter.locator('input');
   await box.focus();
-  await box.press('Alt+KeyC');
+  await pressAltC();
   await expect(matchCase).toHaveAttribute('aria-pressed', 'true');
   await expect(box).toHaveValue('');
-  await box.press('Alt+KeyC');
+  await pressAltC();
   await expect(matchCase).toHaveAttribute('aria-pressed', 'false');
 });
 
