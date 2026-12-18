@@ -11,6 +11,10 @@
  * the wire closing) detaches and releases the ref. The engine-owned
  * per-tab watch floors govern exactly as they do for the panel.
  *
+ * A session also holds, from its subscribe to its teardown, the headers
+ * the browser gives a listener only on request (`holdHeaderOptIn`): the
+ * desktop's list and a connected agent read them from these rows.
+ *
  * Privacy gate: telemetry frames are honored from SAME-DEVICE
  * (loopback) wires only. A remote daemon asking to watch live browsing
  * is claimed and dropped — streaming a user's browsing off-device is a
@@ -67,7 +71,7 @@ import {
 } from '@openheaders/oracle/sync/client/backend-connection-manager';
 import { logger } from '@utils/logger';
 import * as v from 'valibot';
-import type { LifecycleBodyFetcher, LifecycleProvenance } from '../lifecycle-port-host';
+import type { HoldHeaderOptIn, LifecycleBodyFetcher, LifecycleProvenance } from '../lifecycle-port-host';
 import { startTracking, stopTracking } from '../modules/tab-telemetry';
 import { desktopWatchAllowed, subscribeDesktopWatchConsent, watchRefusedFrame } from './consent';
 import { createFrameBatcher, type FrameBatcher } from './frame-batcher';
@@ -117,6 +121,8 @@ export interface TelemetryStreamHostOptions {
   readonly bodyFetcher?: LifecycleBodyFetcher;
   /** Debug-mode posture + controls; absent where the browser has no CDP. */
   readonly debug?: TelemetryDebugSeam;
+  /** Held by each session for as long as it stands. */
+  readonly holdHeaderOptIn?: HoldHeaderOptIn;
   /** Test seams — default to the real connection manager + chrome.tabs. */
   readonly send?: (backendId: string, frame: Record<string, unknown>) => boolean;
   /**
@@ -146,6 +152,7 @@ interface StreamSession {
   handle: AttachmentHandle | null;
   readonly batcher: FrameBatcher<LifecycleWireMessage>;
   unsubscribeProvenance: (() => void) | null;
+  releaseHeaderOptIn: (() => void) | null;
   closed: boolean;
 }
 
@@ -161,7 +168,7 @@ function sessionKey(backendId: string, tabId: number, consumerId: string): strin
 }
 
 export function startTelemetryStreamHost(options: TelemetryStreamHostOptions): TelemetryStreamHost {
-  const { hub, ready, provenance, bodyFetcher, debug } = options;
+  const { hub, ready, provenance, bodyFetcher, debug, holdHeaderOptIn } = options;
   const send = options.send ?? sendToBackend;
   const objectSeam = options.send;
   const sendSerialized =
@@ -234,6 +241,7 @@ export function startTelemetryStreamHost(options: TelemetryStreamHostOptions): T
         },
       }),
       unsubscribeProvenance: null,
+      releaseHeaderOptIn: null,
       closed: false,
     };
     session = created;
@@ -242,6 +250,7 @@ export function startTelemetryStreamHost(options: TelemetryStreamHostOptions): T
     // The watch itself is what turns webRequest ingestion on for the
     // tab — the same ref-count plane the panel's port raises.
     startTracking(tabId, created.trackingReason);
+    created.releaseHeaderOptIn = holdHeaderOptIn?.() ?? null;
     created.unsubscribeProvenance =
       provenance?.onOwnerChange((changedTabId, owner) => {
         if (changedTabId === created.tabId) enqueue(created, { kind: 'source', tabId: created.tabId, source: owner });
@@ -261,6 +270,8 @@ export function startTelemetryStreamHost(options: TelemetryStreamHostOptions): T
     session.unsubscribeProvenance?.();
     session.unsubscribeProvenance = null;
     stopTracking(session.tabId, session.trackingReason);
+    session.releaseHeaderOptIn?.();
+    session.releaseHeaderOptIn = null;
   }
 
   const whenReady = (run: () => void): void => {

@@ -18,6 +18,12 @@
  * already a watcher. The HAR-source / nav-bridge ports do NOT touch
  * tracking — they are pure data plumbing that follows the panel's
  * lifetime, not independent watchers.
+ *
+ * The same lifetime holds the headers the browser gives a listener only
+ * on request (`holdHeaderOptIn`): a Network list shows them, so they are
+ * taken while one is connected and given back when it leaves. Taken at
+ * the connect, a page that redials as the worker wakes holds them before
+ * the worker has looked at what the one before it left.
  */
 
 import {
@@ -53,6 +59,13 @@ export interface LifecycleBodyFetcher {
   requestBody(tabId: number, requestId: string, hopIndex: number): Promise<void>;
 }
 
+/**
+ * Take the headers a listener is given only on request, for a watcher
+ * that reads them; the result gives them back. Shared by every host that
+ * serves a Network list.
+ */
+export type HoldHeaderOptIn = () => () => void;
+
 const defaultTrackerDeps: PanelWatchingTrackerDeps = {
   start: startTracking,
   stop: stopTracking,
@@ -70,6 +83,8 @@ export interface AcceptLifecyclePortOptions {
   readonly provenance?: LifecycleProvenance;
   /** On-demand response-body fetch for `request-body`. Omit to disable. */
   readonly bodyFetcher?: LifecycleBodyFetcher;
+  /** Held from the connect to the disconnect. Omit where no such headers are kept back. */
+  readonly holdHeaderOptIn?: HoldHeaderOptIn;
 }
 
 export function acceptLifecyclePort(
@@ -84,6 +99,7 @@ export function acceptLifecyclePort(
   if (!isExtensionOriginPort(port, 'LifecyclePortHost')) return false;
   const sink = createPortSink(port);
   const tracker = attachPanelWatchingTracker(tabId, options.trackerDeps ?? defaultTrackerDeps);
+  const releaseHeaderOptIn = options.holdHeaderOptIn?.();
   const { ready, provenance, bodyFetcher } = options;
 
   // Provenance: post the current owner on (re)connect (driven off the
@@ -141,6 +157,7 @@ export function acceptLifecyclePort(
     disconnected = true;
     handle?.detach();
     tracker.release();
+    releaseHeaderOptIn?.();
     unsubscribeProvenance?.();
   });
   return true;

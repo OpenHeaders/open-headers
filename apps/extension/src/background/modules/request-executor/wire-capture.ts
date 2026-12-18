@@ -13,6 +13,10 @@
  * `requestId`, so the chain aggregates Set-Cookie across hops and takes
  * the remote IP from the terminal `onCompleted`. Everything degrades to
  * `undefined` — no wire fact is ever fabricated.
+ *
+ * `Set-Cookie` is among the headers the browser gives a listener only on
+ * request, at a cost to every page while they are taken. A capture holds
+ * them for its own window alone, through the seam its source registers.
  */
 
 import type { CredentialsMode, ExecutedWireCapture } from '@openheaders/core/types';
@@ -20,12 +24,23 @@ import type { WebRequestEvent } from '@openheaders/oracle/correlator-heuristic';
 
 export type ExtensionTrafficSubscribe = (listener: (event: WebRequestEvent) => void) => () => void;
 
+/** The headers a listener is given only on request, as a capture takes them for one send. */
+export interface WireHeaderOptIn {
+  /** Take them; the result gives them back. */
+  hold(): () => void;
+  /** Settles once a hold is in force. */
+  whenReady(): Promise<void>;
+}
+
 let subscribeExtensionTraffic: ExtensionTrafficSubscribe | null = null;
+let headerOptIn: WireHeaderOptIn | null = null;
 
 /** Wired once at SW boot by the lifecycle pipeline; unregistered hosts
- *  (tests, exotic platforms) simply produce snapshots without `wire`. */
-export function registerExtensionTrafficSource(subscribe: ExtensionTrafficSubscribe): void {
+ *  (tests, exotic platforms) simply produce snapshots without `wire`.
+ *  A source that keeps no header back registers without `headers`. */
+export function registerExtensionTrafficSource(subscribe: ExtensionTrafficSubscribe, headers?: WireHeaderOptIn): void {
   subscribeExtensionTraffic = subscribe;
+  headerOptIn = headers ?? null;
 }
 
 /** Chain-start events marginally older than the window mark (clock skew
@@ -121,6 +136,12 @@ export interface WireCaptureOptions {
 }
 
 export interface WireCapture {
+  /**
+   * Settles once the capture is given every header of the send; the
+   * fetch waits for it. A worker in its first moments is still dealing
+   * with what the one before it left.
+   */
+  readonly ready: Promise<void>;
   /** Resolve the capture for this fetch. Unsubscribes from the channel. */
   settle(): Promise<ExecutedWireCapture | undefined>;
   /**
@@ -136,6 +157,7 @@ export interface WireCapture {
 }
 
 const INERT_CAPTURE: WireCapture = {
+  ready: Promise.resolve(),
   settle: () => Promise.resolve(undefined),
   settleNetError: () => Promise.resolve(undefined),
   cancel: () => {},
@@ -155,6 +177,9 @@ export function startWireCapture(options: WireCaptureOptions): WireCapture {
   } catch {
     return INERT_CAPTURE;
   }
+  const releaseHeaderOptIn = headerOptIn?.hold();
+  // A capture never fails its send: without the headers it reports what it was given.
+  const ready = headerOptIn?.whenReady().catch(() => {}) ?? Promise.resolve();
   const windowStartMs = Date.now();
 
   const match: WireJoinMatch = {
@@ -165,6 +190,7 @@ export function startWireCapture(options: WireCaptureOptions): WireCapture {
   const cancel = (): void => {
     unsubscribe?.();
     unsubscribe = null;
+    releaseHeaderOptIn?.();
   };
 
   // Event delivery is a separate task from the fetch's own promise
@@ -184,6 +210,7 @@ export function startWireCapture(options: WireCaptureOptions): WireCapture {
   };
 
   return {
+    ready,
     async settle() {
       const chain = await settleChain();
       if (chain === undefined) return undefined;

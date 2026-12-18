@@ -55,6 +55,7 @@ import { updateScriptableRules } from './inject-manager';
 import { recordLog } from './modules/observability-log';
 import { trackProductTelemetryEvent } from './modules/product-telemetry';
 import { observeRuleState } from './modules/rules/rule-state-observer';
+import { followRulesInForce } from './modules/rules/set-cookie-condition-hold';
 import { prepareCompileSecretManagerScope, secretBearingRules } from './modules/secret-manager/compile-secret-scope';
 import { refreshCachedTotpCodes } from './modules/totp-scheduler';
 
@@ -407,6 +408,7 @@ async function rebuildAll(rawRules: Rule[], retryFailedSecrets: boolean): Promis
   if (isPaused) {
     logger.info('DnrManager', 'Rules execution is paused, clearing all active rules');
     effectiveFireUids = new Set();
+    followRulesInForce([]);
     clearAllDynamicRules(declarativeNetRequest);
     clearAllSessionRules(declarativeNetRequest);
     updateScriptableRules([]);
@@ -537,6 +539,8 @@ async function rebuildAll(rawRules: Rule[], retryFailedSecrets: boolean): Promis
       return;
     }
     effectiveFireUids = liveUids;
+    // What is counted from here on is judged with the headers its conditions name.
+    followRulesInForce(rules.filter((rule) => liveUids.has(rule.uid)));
     // The DNR layers committed — re-derive the CDP standing state for
     // attached tabs so bootstrap scripts / Fetch patterns follow the
     // rule change without a re-attach.

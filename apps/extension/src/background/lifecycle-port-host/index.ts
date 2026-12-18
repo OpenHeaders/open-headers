@@ -11,9 +11,14 @@
 import type { RequestLifecycleHub } from '@openheaders/oracle/request-lifecycle-hub';
 import { logger } from '@utils/logger';
 import { listenForPorts } from '../early-ports';
-import { acceptLifecyclePort, type LifecycleBodyFetcher, type LifecycleProvenance } from './accept-port';
+import {
+  acceptLifecyclePort,
+  type HoldHeaderOptIn,
+  type LifecycleBodyFetcher,
+  type LifecycleProvenance,
+} from './accept-port';
 
-export type { LifecycleBodyFetcher, LifecycleProvenance } from './accept-port';
+export type { HoldHeaderOptIn, LifecycleBodyFetcher, LifecycleProvenance } from './accept-port';
 
 export {
   createPersistentWatchSessionFloors,
@@ -33,16 +38,18 @@ export interface LifecyclePortHostOptions {
   readonly provenance?: LifecycleProvenance;
   /** On-demand response-body fetch for the `request-body` pull message. */
   readonly bodyFetcher?: LifecycleBodyFetcher;
+  /** Held by each port for as long as it is connected. */
+  readonly holdHeaderOptIn?: HoldHeaderOptIn;
 }
 
 export function startLifecyclePortHost(options: LifecyclePortHostOptions): LifecyclePortHost {
-  const { hub, ready, provenance, bodyFetcher } = options;
+  const { hub, ready, provenance, bodyFetcher, holdHeaderOptIn } = options;
   if (!chrome?.runtime?.onConnect?.addListener) {
     logger.info('LifecyclePortHost', 'runtime.onConnect unavailable — lifecycle ports disabled');
     return { dispose: () => {} };
   }
   const listener = (port: chrome.runtime.Port): void => {
-    acceptLifecyclePort(hub, port, { ready, provenance, bodyFetcher });
+    acceptLifecyclePort(hub, port, { ready, provenance, bodyFetcher, holdHeaderOptIn });
   };
   const stopListening = listenForPorts(listener);
   return {

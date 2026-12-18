@@ -486,17 +486,20 @@ export async function executeResolved(
   const exchange = startExchangeControl(req.timeoutMs, options.sendId);
   if (exchange) init.signal = exchange.signal;
 
-  const startedAt = performance.now();
-  // Window-scoped observer for this fetch's resource-timing entry —
-  // opened right at the mark so the pick can anchor on `startedAt`.
-  const capture = startTimingCapture(startedAt);
-  // Wire-layer capture (Set-Cookie, remote IP) — same window pattern,
-  // joined against the extension-traffic webRequest channel.
+  // Wire-layer capture (Set-Cookie, remote IP) — a window joined against
+  // the extension-traffic webRequest channel. Opened before the clock
+  // starts: it takes the headers the browser keeps back for its window,
+  // and the fetch waits until they are given.
   const wireCapture = startWireCapture({
     method: req.method,
     url: req.url,
     credentialsMode: req.credentialsMode,
   });
+  await wireCapture.ready;
+  const startedAt = performance.now();
+  // Window-scoped observer for this fetch's resource-timing entry —
+  // opened right at the mark so the pick can anchor on `startedAt`.
+  const capture = startTimingCapture(startedAt);
   try {
     // Every user-facing fetch routes through withHostAccess — today a
     // pass-through, tomorrow the gate for a minimal-permissions SKU.

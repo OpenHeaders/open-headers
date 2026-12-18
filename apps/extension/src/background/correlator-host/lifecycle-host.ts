@@ -72,9 +72,6 @@ export interface LifecycleHost {
  */
 export function startLifecycleHost(options: LifecycleHostOptions): LifecycleHost {
   const webRequestSource = new ChromeWebRequestEventSource();
-  // Held for the worker's whole life, as the opt-in was before it could be
-  // given back: its readers do not yet take their own holds.
-  webRequestSource.headerOptIn.hold('every reader');
   const harSource = new ChromeHarEventSource();
   const resourceTimingSource = new ChromeResourceTimingEventSource();
   const debuggerSource = new ChromeDebuggerEventSource();

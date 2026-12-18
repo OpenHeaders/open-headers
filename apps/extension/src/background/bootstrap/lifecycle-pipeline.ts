@@ -57,6 +57,7 @@ import { isCacheBypassActive, registerCacheBypassReplay } from '../modules/net/c
 import { getNetworkConditionsForTab, registerNetworkConditionsReplay } from '../modules/net/network-conditions';
 import { registerExtensionTrafficSource } from '../modules/request-executor/wire-capture';
 import { setupOnRuleMatchedDebugBridge } from '../modules/rules/on-rule-matched-debug';
+import { registerSetCookieConditionHold } from '../modules/rules/set-cookie-condition-hold';
 import { knownSecretValues } from '../modules/secret-manager/secret-value-registry';
 import { registerStorageCdpAccess } from '../modules/storage-inspector';
 import { getTabOverridesForTab, registerTabOverridesReplay } from '../modules/tabs/tab-overrides';
@@ -159,10 +160,20 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     bus: tabLifecycleBus,
     redact: (update) => scrubLifecycleUpdate(update, knownSecretValues()),
   });
+  // The headers the browser gives a listener only on request cost every
+  // page while they are taken, so nothing holds them for the worker's life.
+  // Each reader takes them for as long as it reads: a Network list while
+  // it is connected, one of our own sends for its capture's window, a rule
+  // whose reply-header condition names `Set-Cookie` while it is in force.
+  const { headerOptIn } = lifecycleHost.webRequestSource;
   // The executor's wire capture (Set-Cookie / remote IP) reads the
   // adapter's extension-traffic channel — the SW's own fetches, which
   // the lifecycle pipeline itself never consumes.
-  registerExtensionTrafficSource((listener) => lifecycleHost.webRequestSource.subscribeExtensionTraffic(listener));
+  registerExtensionTrafficSource((listener) => lifecycleHost.webRequestSource.subscribeExtensionTraffic(listener), {
+    hold: () => headerOptIn.hold('one of our own sends'),
+    whenReady: () => lifecycleHost.webRequestSource.whenHeaderOptInReady(),
+  });
+  registerSetCookieConditionHold(() => headerOptIn.hold('a rule that reads Set-Cookie'));
   // The same channel also mints lifecycle ROWS for the extension's own
   // pages: a second heuristic correlator re-keys each self-traffic event
   // (telemetry beacons, request-editor sends — `tabId === -1` on the wire)
@@ -446,6 +457,7 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     // Each instance still gates on its own attach set, so a heuristic-owned
     // tab is a clean no-op.
     bodyFetcher: lifecycleBodyFetcher,
+    holdHeaderOptIn: () => headerOptIn.hold('a Network list'),
   });
   // Console capture (Phase G): a CDP-attached tab's console output + uncaught
   // exceptions ride E4's standing Runtime.enable — already arriving, formerly
@@ -529,6 +541,7 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     provenance: lifecycleHost.router,
     bodyFetcher: lifecycleBodyFetcher,
     debug: telemetryDebugSeam,
+    holdHeaderOptIn: () => headerOptIn.hold('a desktop watch'),
   });
   // The push half of the inventory plane: while the desktop's Sources
   // rail is open the daemon holds a tabs subscription here, and every
