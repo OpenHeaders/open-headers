@@ -1,135 +1,116 @@
 /**
- * Which of two listeners on one webRequest event speaks for a request.
+ * Which of two listeners on a webRequest event speaks for a request.
  *
- * The plain listener stands for the worker's whole life. The opt-in
- * listener (`extraHeaders`) stands beside it only while its headers are
- * wanted, and while it does the browser delivers every request to both:
- * the same `requestId` and `timeStamp`, one after the other. This switch
- * lets exactly one of each such pair through.
+ * The plain listeners stand for the worker's whole life. The opt-in pair
+ * (`extraHeaders`, one listener on each event that carries headers)
+ * stands beside them only while its headers are wanted. The browser hands
+ * every event it dispatches while the pair stands to both listeners of
+ * that event: the same `requestId` and `timeStamp`, one right after the
+ * other. This switch lets exactly one of the two through.
  *
- * The first of a pair to arrive is judged by who speaks at that moment;
- * the second always gets the opposite verdict, whatever was asked in
- * between. So a rise or a fall that lands between the two loses nothing
- * and passes nothing twice.
+ * A request is judged once. It becomes the opt-in listener's at an
+ * `onBeforeRequest` the worker is handed while the pair is in force: the
+ * browser has answered a call made after the pair was registered, so the
+ * pair stood when that event was dispatched and stands for every event of
+ * the request that follows. From that event on the opt-in listener speaks
+ * for it. For what happened to it before, and for every other request,
+ * the plain one does: a request in flight when the pair is taken stays
+ * the plain listener's until it is redirected, if it is.
  *
- * Deliveries reach the worker in the order the browser sent them. A
- * request sent before the opt-in listener was live comes to the plain one
- * alone, so after a rise the plain listener goes on speaking until the
- * opt-in one delivers for the first time. And the opt-in listener is not
- * to be removed while a request whose plain delivery was dropped still
- * waits for its opt-in one: {@link HeaderOptInSwitch.isRetired} says when
- * none does.
+ * The verdict lasts as long as the pair. A removed listener is handed
+ * nothing more, so with the pair gone the plain listener speaks for every
+ * request again, and the pair is not to be removed between the two
+ * deliveries of one event: {@link HeaderOptInSwitch.isRetired} says when
+ * none is half-way. Deliveries reach the worker in the order the browser
+ * dispatched them, so a delivery waits for its twin only until the next
+ * delivery of any kind.
  */
 
-/** Backstop on deliveries whose twin never came; the oldest is forgotten. */
-const MAX_AWAITED_TWINS = 1024;
+/** The two events whose headers the opt-in completes. */
+export type HeaderEvent = 'sendHeaders' | 'headersReceived';
 
-type Speaker =
-  /** No opt-in listener stands. */
-  | 'plain'
-  /** The opt-in listener stands and is not listened to. */
-  | 'retired'
-  /** The opt-in listener is wanted and has not delivered yet. */
-  | 'rising'
-  /** The opt-in listener speaks. */
-  | 'opt-in';
+/** Which of an event's two listeners a delivery came to. */
+export type HeaderListener = 'plain' | 'opt-in';
 
-/** Which listener the first delivery of a pair came to and what became of it, kept until its twin arrives. */
-type FirstOfPair = 'plain-passed' | 'plain-dropped' | 'opt-in-passed' | 'opt-in-dropped';
+/** Most requests whose verdict is kept at once; past it the oldest goes back to the plain listener. */
+const MAX_REQUESTS_SPOKEN_FOR = 4096;
+
+type Pair =
+  /** No opt-in pair is registered. */
+  | 'absent'
+  /** Registered, and the browser has not yet answered. */
+  | 'registered'
+  /** The browser holds it: an event dispatched from now on is handed to both listeners. */
+  | 'in-force';
 
 export class HeaderOptInSwitch {
-  private speaker: Speaker = 'plain';
-  /** Whether the opt-in listener has delivered since it was registered. */
-  private isLive = false;
-  /** First deliveries of a pair, oldest first, until their twin arrives. */
-  private readonly awaited = new Map<string, FirstOfPair>();
-  /** How many of them are plain deliveries that were dropped: their opt-in twin is still to pass. */
-  private owedByOptIn = 0;
+  private pair: Pair = 'absent';
+  private isWanted = false;
+  /** The requests the opt-in listener speaks for, oldest first, each with the time of the event that made it so. */
+  private readonly spokenFor = new Map<string, number>();
+  /** The delivery whose twin is expected next, if one is. */
+  private awaited: string | undefined;
 
-  /** The opt-in listener was just registered. */
+  /** The opt-in pair was just registered, for somebody who wants its headers. */
   pairAdded(): void {
-    this.speaker = 'rising';
-    this.isLive = false;
+    this.pair = 'registered';
+    this.isWanted = true;
   }
 
-  /** The opt-in listener was just removed: a plain delivery whose twin came to it is still on its way. */
+  /** The browser answered a call made after the pair was registered. */
+  pairInForce(): void {
+    if (this.pair === 'registered') this.pair = 'in-force';
+  }
+
+  /** The opt-in pair was just removed. */
   pairRemoved(): void {
-    this.speaker = 'plain';
-    this.isLive = false;
-    for (const [key, first] of this.awaited) {
-      if (first === 'plain-passed' || first === 'plain-dropped') this.takeFirst(key);
-    }
+    this.pair = 'absent';
+    this.isWanted = false;
+    this.spokenFor.clear();
+    this.awaited = undefined;
   }
 
-  /** The opt-in headers are wanted again while the listener still stands. */
+  /** The opt-in headers are wanted again while the pair still stands. */
   rise(): void {
-    if (this.speaker === 'retired') this.speaker = this.isLive ? 'opt-in' : 'rising';
+    if (this.pair !== 'absent') this.isWanted = true;
   }
 
   /** The opt-in headers are no longer wanted. */
   fall(): void {
-    if (this.speaker === 'rising' || this.speaker === 'opt-in') this.speaker = 'retired';
+    this.isWanted = false;
   }
 
-  /** Whether the opt-in listener can be removed without losing a request. */
+  /** Whether the opt-in pair can be removed without losing a request or passing one twice. */
   get isRetired(): boolean {
-    return this.speaker === 'retired' && this.owedByOptIn === 0;
+    return this.pair !== 'absent' && !this.isWanted && this.awaited === undefined;
   }
 
-  /** Whether a delivery to the plain listener passes. */
-  admitPlain(key: string): boolean {
-    const first = this.takeFirst(key);
-    if (first !== undefined) return first !== 'opt-in-passed';
-    if (this.speaker === 'plain') return true;
-    const passes = this.speaker !== 'opt-in';
-    this.awaitTwin(key, passes ? 'plain-passed' : 'plain-dropped');
-    return passes;
+  /** The worker was handed an `onBeforeRequest`: a request starts, or goes on to where it was redirected. */
+  requestStarted(requestId: string, timeStamp: number): void {
+    this.awaited = undefined;
+    if (this.pair !== 'in-force' || !this.isWanted || this.spokenFor.has(requestId)) return;
+    this.spokenFor.set(requestId, timeStamp);
+    if (this.spokenFor.size <= MAX_REQUESTS_SPOKEN_FOR) return;
+    const oldest = this.spokenFor.keys().next().value;
+    if (oldest !== undefined) this.spokenFor.delete(oldest);
   }
 
-  /** Whether a delivery to the opt-in listener passes. */
-  admitOptIn(key: string): boolean {
-    if (this.speaker === 'plain') return false;
-    if (!this.isLive) {
-      this.isLive = true;
-      this.forgetSentBeforeLive(key);
+  /** The request completed or failed: nothing more of it is handed over. */
+  requestEnded(requestId: string): void {
+    this.awaited = undefined;
+    this.spokenFor.delete(requestId);
+  }
+
+  /** Whether a delivery of a header event passes. */
+  admit(event: HeaderEvent, listener: HeaderListener, requestId: string, timeStamp: number): boolean {
+    if (this.pair === 'absent') return listener === 'plain';
+    const since = this.spokenFor.get(requestId);
+    if (since === undefined || timeStamp < since) {
+      this.awaited = undefined;
+      return listener === 'plain';
     }
-    if (this.speaker === 'rising') this.speaker = 'opt-in';
-    this.forgetOwedBefore(key);
-    const first = this.takeFirst(key);
-    if (first !== undefined) return first !== 'plain-passed';
-    const passes = this.speaker === 'opt-in';
-    this.awaitTwin(key, passes ? 'opt-in-passed' : 'opt-in-dropped');
-    return passes;
-  }
-
-  private takeFirst(key: string): FirstOfPair | undefined {
-    const first = this.awaited.get(key);
-    if (first === undefined) return undefined;
-    this.awaited.delete(key);
-    if (first === 'plain-dropped') this.owedByOptIn--;
-    return first;
-  }
-
-  private awaitTwin(key: string, first: FirstOfPair): void {
-    this.awaited.set(key, first);
-    if (first === 'plain-dropped') this.owedByOptIn++;
-    if (this.awaited.size <= MAX_AWAITED_TWINS) return;
-    const oldest = this.awaited.keys().next().value;
-    if (oldest !== undefined) this.takeFirst(oldest);
-  }
-
-  /** What came before the opt-in listener's first delivery, this request's own twin apart, has no twin to wait for. */
-  private forgetSentBeforeLive(key: string): void {
-    for (const awaitedKey of this.awaited.keys()) {
-      if (awaitedKey !== key) this.takeFirst(awaitedKey);
-    }
-  }
-
-  /** The opt-in listener delivers in order: a dropped plain delivery older than this request's will get no twin now. */
-  private forgetOwedBefore(key: string): void {
-    for (const [awaitedKey, first] of this.awaited) {
-      if (awaitedKey === key) return;
-      if (first === 'plain-dropped') this.takeFirst(awaitedKey);
-    }
+    const delivery = `${event}:${requestId}:${timeStamp}`;
+    this.awaited = this.awaited === delivery ? undefined : delivery;
+    return listener === 'opt-in';
   }
 }

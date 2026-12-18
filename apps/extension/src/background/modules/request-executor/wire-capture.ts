@@ -138,8 +138,8 @@ export interface WireCaptureOptions {
 export interface WireCapture {
   /**
    * Settles once the capture is given every header of the send; the
-   * fetch waits for it. A worker in its first moments is still dealing
-   * with what the one before it left.
+   * fetch waits for it. The browser gives them to a request that starts
+   * after it has taken the ask, not to one already on its way.
    */
   readonly ready: Promise<void>;
   /** Resolve the capture for this fetch. Unsubscribes from the channel. */

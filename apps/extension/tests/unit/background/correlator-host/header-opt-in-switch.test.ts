@@ -1,224 +1,414 @@
 import { describe, expect, it } from 'vitest';
-import { HeaderOptInSwitch } from '@/background/correlator-host/header-opt-in-switch';
+import {
+  type HeaderEvent,
+  type HeaderListener,
+  HeaderOptInSwitch,
+} from '@/background/correlator-host/header-opt-in-switch';
 
-type Delivery = readonly [listener: 'plain' | 'opt-in', key: string];
+type Delivery = readonly [listener: HeaderListener, requestId: string, timeStamp?: number, event?: HeaderEvent];
 
-function admit(eventSwitch: HeaderOptInSwitch, [listener, key]: Delivery): boolean {
-  return listener === 'plain' ? eventSwitch.admitPlain(key) : eventSwitch.admitOptIn(key);
+function admit(speaker: HeaderOptInSwitch, [listener, requestId, timeStamp = 10, event = 'sendHeaders']: Delivery) {
+  return speaker.admit(event, listener, requestId, timeStamp);
 }
 
-function passed(eventSwitch: HeaderOptInSwitch, deliveries: readonly Delivery[]): string[] {
-  return deliveries.filter((delivery) => admit(eventSwitch, delivery)).map(([listener, key]) => `${listener} ${key}`);
+function passed(speaker: HeaderOptInSwitch, deliveries: readonly Delivery[]): string[] {
+  return deliveries.filter((delivery) => admit(speaker, delivery)).map(([listener, id]) => `${listener} ${id}`);
 }
 
-function standing(): HeaderOptInSwitch {
-  const eventSwitch = new HeaderOptInSwitch();
-  eventSwitch.pairAdded();
-  eventSwitch.admitOptIn('proof');
-  return eventSwitch;
+/** A pair registered and answered for, wanted. */
+function inForce(): HeaderOptInSwitch {
+  const speaker = new HeaderOptInSwitch();
+  speaker.pairAdded();
+  speaker.pairInForce();
+  return speaker;
 }
 
 describe('HeaderOptInSwitch', () => {
-  it('passes the plain listener alone while no opt-in listener stands', () => {
-    const eventSwitch = new HeaderOptInSwitch();
+  it('passes the plain listener alone while no opt-in pair stands', () => {
+    const speaker = new HeaderOptInSwitch();
+    speaker.requestStarted('a', 1);
     expect(
-      passed(eventSwitch, [
+      passed(speaker, [
         ['plain', 'a'],
         ['opt-in', 'a'],
         ['plain', 'b'],
       ]),
     ).toEqual(['plain a', 'plain b']);
+    expect(speaker.isRetired).toBe(false);
   });
 
-  it('passes the opt-in listener alone once it has delivered', () => {
-    const eventSwitch = standing();
+  it('leaves a request that starts before the browser answered to the plain listener', () => {
+    const speaker = new HeaderOptInSwitch();
+    speaker.pairAdded();
+    speaker.requestStarted('a', 1);
+    speaker.pairInForce();
     expect(
-      passed(eventSwitch, [
+      passed(speaker, [
         ['plain', 'a'],
         ['opt-in', 'a'],
-        ['opt-in', 'b'],
-        ['plain', 'b'],
+        ['plain', 'a', 20, 'headersReceived'],
+        ['opt-in', 'a', 20, 'headersReceived'],
       ]),
-    ).toEqual(['opt-in a', 'opt-in b']);
+    ).toEqual(['plain a', 'plain a']);
   });
 
-  it('keeps the requests sent to the plain listener alone before the opt-in one was live', () => {
-    const eventSwitch = new HeaderOptInSwitch();
-    eventSwitch.pairAdded();
-    const deliveries: Delivery[] = [
-      ['plain', 'a'],
-      ['plain', 'b'],
-      ['opt-in', 'b'],
-      ['plain', 'c'],
-      ['opt-in', 'c'],
-    ];
-    expect(passed(eventSwitch, deliveries)).toEqual(['plain a', 'plain b', 'opt-in c']);
-  });
-
-  it('takes the opt-in delivery when it is the first of a pair to arrive after a rise', () => {
-    const eventSwitch = new HeaderOptInSwitch();
-    eventSwitch.pairAdded();
+  it('gives a request that starts once the pair is in force to the opt-in listener, on both events', () => {
+    const speaker = inForce();
+    speaker.requestStarted('a', 1);
     expect(
-      passed(eventSwitch, [
-        ['opt-in', 'a'],
-        ['plain', 'a'],
-        ['opt-in', 'b'],
-      ]),
-    ).toEqual(['opt-in a', 'opt-in b']);
-  });
-
-  it('keeps a request whose plain delivery was dropped just before a fall', () => {
-    const eventSwitch = standing();
-    expect(admit(eventSwitch, ['plain', 'a'])).toBe(false);
-    eventSwitch.fall();
-    expect(
-      passed(eventSwitch, [
-        ['opt-in', 'a'],
-        ['plain', 'b'],
-        ['opt-in', 'b'],
-        ['plain', 'c'],
-      ]),
-    ).toEqual(['opt-in a', 'plain b', 'plain c']);
-    expect(eventSwitch.isRetired).toBe(true);
-  });
-
-  it('is not retired while a dropped plain delivery still waits for its opt-in twin', () => {
-    const eventSwitch = standing();
-    expect(admit(eventSwitch, ['plain', 'a'])).toBe(false);
-    eventSwitch.fall();
-    expect(eventSwitch.isRetired).toBe(false);
-    expect(admit(eventSwitch, ['opt-in', 'a'])).toBe(true);
-    expect(eventSwitch.isRetired).toBe(true);
-  });
-
-  it('passes a request once when the fall lands between its two deliveries, the opt-in one first', () => {
-    const eventSwitch = standing();
-    expect(admit(eventSwitch, ['opt-in', 'a'])).toBe(true);
-    eventSwitch.fall();
-    expect(admit(eventSwitch, ['plain', 'a'])).toBe(false);
-    expect(eventSwitch.isRetired).toBe(true);
-  });
-
-  it('stops waiting for a twin the opt-in listener has passed by', () => {
-    const eventSwitch = standing();
-    expect(admit(eventSwitch, ['plain', 'a'])).toBe(false);
-    eventSwitch.fall();
-    expect(admit(eventSwitch, ['opt-in', 'b'])).toBe(false);
-    expect(eventSwitch.isRetired).toBe(true);
-    expect(admit(eventSwitch, ['plain', 'b'])).toBe(true);
-  });
-
-  it('passes a request once when the headers are wanted again between its two deliveries', () => {
-    const eventSwitch = standing();
-    eventSwitch.fall();
-    expect(admit(eventSwitch, ['opt-in', 'a'])).toBe(false);
-    eventSwitch.rise();
-    expect(
-      passed(eventSwitch, [
-        ['plain', 'a'],
-        ['plain', 'b'],
-        ['opt-in', 'b'],
-        ['opt-in', 'c'],
-        ['plain', 'c'],
-      ]),
-    ).toEqual(['plain a', 'opt-in b', 'opt-in c']);
-  });
-
-  it('passes a request once when the headers are wanted again while the listener stands retired', () => {
-    const eventSwitch = standing();
-    eventSwitch.fall();
-    expect(
-      passed(eventSwitch, [
+      passed(speaker, [
         ['plain', 'a'],
         ['opt-in', 'a'],
-        ['plain', 'b'],
+        ['plain', 'a', 20, 'headersReceived'],
+        ['opt-in', 'a', 20, 'headersReceived'],
       ]),
-    ).toEqual(['plain a', 'plain b']);
-    eventSwitch.rise();
-    expect(
-      passed(eventSwitch, [
-        ['opt-in', 'b'],
-        ['plain', 'c'],
-        ['opt-in', 'c'],
-      ]),
-    ).toEqual(['opt-in c']);
+    ).toEqual(['opt-in a', 'opt-in a']);
   });
 
-  it('goes back to the plain listener alone when the pair is removed', () => {
-    const eventSwitch = standing();
-    eventSwitch.fall();
-    admit(eventSwitch, ['plain', 'a']);
-    eventSwitch.pairRemoved();
-    expect(eventSwitch.isRetired).toBe(false);
+  it('gives it the very first request after the answer', () => {
+    const speaker = new HeaderOptInSwitch();
+    speaker.pairAdded();
+    speaker.pairInForce();
+    speaker.requestStarted('the lone send', 1);
     expect(
-      passed(eventSwitch, [
-        ['plain', 'b'],
-        ['plain', 'c'],
+      passed(speaker, [
+        ['plain', 'the lone send'],
+        ['opt-in', 'the lone send'],
       ]),
-    ).toEqual(['plain b', 'plain c']);
+    ).toEqual(['opt-in the lone send']);
   });
 
-  it('drops the plain delivery still on its way when the pair is removed after its twin passed', () => {
-    const eventSwitch = standing();
-    expect(admit(eventSwitch, ['opt-in', 'a'])).toBe(true);
-    eventSwitch.fall();
-    expect(eventSwitch.isRetired).toBe(true);
-    eventSwitch.pairRemoved();
+  it('passes a pair once whichever listener it reaches first', () => {
+    const speaker = inForce();
+    speaker.requestStarted('a', 1);
     expect(
-      passed(eventSwitch, [
+      passed(speaker, [
+        ['opt-in', 'a'],
         ['plain', 'a'],
-        ['plain', 'b'],
       ]),
-    ).toEqual(['plain b']);
+    ).toEqual(['opt-in a']);
   });
 
-  it('passes every request exactly once, whatever the order of a pair and wherever the headers are wanted or not', () => {
+  it('leaves a request already in flight when the pair came to the plain listener', () => {
+    const speaker = inForce();
+    expect(
+      passed(speaker, [
+        ['plain', 'in flight'],
+        ['opt-in', 'in flight'],
+      ]),
+    ).toEqual(['plain in flight']);
+  });
+
+  it('keeps the verdict of a request over its hops and its retries', () => {
+    const speaker = inForce();
+    speaker.requestStarted('a', 1);
+    admit(speaker, ['plain', 'a', 10]);
+    admit(speaker, ['opt-in', 'a', 10]);
+    speaker.requestStarted('a', 20);
+    expect(
+      passed(speaker, [
+        ['plain', 'a', 30],
+        ['opt-in', 'a', 30],
+        ['plain', 'a', 40],
+        ['opt-in', 'a', 40],
+      ]),
+    ).toEqual(['opt-in a', 'opt-in a']);
+  });
+
+  it('takes a request in flight at its redirect, and leaves what happened to it before to the plain listener', () => {
+    const speaker = inForce();
+    expect(admit(speaker, ['plain', 'a', 10, 'headersReceived'])).toBe(true);
+    speaker.requestStarted('a', 20);
+    expect(admit(speaker, ['opt-in', 'a', 10, 'headersReceived'])).toBe(false);
+    expect(
+      passed(speaker, [
+        ['plain', 'a', 30],
+        ['opt-in', 'a', 30],
+      ]),
+    ).toEqual(['opt-in a']);
+  });
+
+  it('takes no request that starts after the headers are no longer wanted', () => {
+    const speaker = inForce();
+    speaker.fall();
+    speaker.requestStarted('a', 1);
+    expect(
+      passed(speaker, [
+        ['plain', 'a'],
+        ['opt-in', 'a'],
+      ]),
+    ).toEqual(['plain a']);
+  });
+
+  it('takes requests again at once when the headers are wanted again while the pair stands', () => {
+    const speaker = inForce();
+    speaker.fall();
+    speaker.rise();
+    speaker.requestStarted('a', 1);
+    expect(
+      passed(speaker, [
+        ['plain', 'a'],
+        ['opt-in', 'a'],
+      ]),
+    ).toEqual(['opt-in a']);
+  });
+
+  it('is retired at once when nobody wants a pair no event is half-way through', () => {
+    const speaker = inForce();
+    speaker.requestStarted('a', 1);
+    admit(speaker, ['plain', 'a']);
+    admit(speaker, ['opt-in', 'a']);
+    expect(speaker.isRetired).toBe(false);
+    speaker.fall();
+    expect(speaker.isRetired).toBe(true);
+  });
+
+  it('is retired at once when the pair is given back before the browser answered', () => {
+    const speaker = new HeaderOptInSwitch();
+    speaker.pairAdded();
+    speaker.fall();
+    expect(speaker.isRetired).toBe(true);
+  });
+
+  it('is not retired between the two deliveries of an event, the plain one first', () => {
+    const speaker = inForce();
+    speaker.requestStarted('a', 1);
+    expect(admit(speaker, ['plain', 'a'])).toBe(false);
+    speaker.fall();
+    expect(speaker.isRetired).toBe(false);
+    expect(admit(speaker, ['opt-in', 'a'])).toBe(true);
+    expect(speaker.isRetired).toBe(true);
+  });
+
+  it('is not retired between the two deliveries of an event, the opt-in one first', () => {
+    const speaker = inForce();
+    speaker.requestStarted('a', 1);
+    expect(admit(speaker, ['opt-in', 'a'])).toBe(true);
+    speaker.fall();
+    expect(speaker.isRetired).toBe(false);
+    expect(admit(speaker, ['plain', 'a'])).toBe(false);
+    expect(speaker.isRetired).toBe(true);
+  });
+
+  it('stops waiting for a twin once any other delivery has come', () => {
+    for (const next of ['a start', 'an end', 'another request'] as const) {
+      const speaker = inForce();
+      speaker.requestStarted('a', 1);
+      speaker.requestStarted('b', 2);
+      expect(admit(speaker, ['plain', 'a'])).toBe(false);
+      speaker.fall();
+      expect(speaker.isRetired, next).toBe(false);
+      if (next === 'a start') speaker.requestStarted('c', 3);
+      if (next === 'an end') speaker.requestEnded('b');
+      if (next === 'another request') admit(speaker, ['plain', 'in flight']);
+      expect(speaker.isRetired, next).toBe(true);
+    }
+  });
+
+  it('gives every request back to the plain listener when the pair is removed', () => {
+    const speaker = inForce();
+    speaker.requestStarted('a', 1);
+    admit(speaker, ['plain', 'a']);
+    admit(speaker, ['opt-in', 'a']);
+    speaker.fall();
+    speaker.pairRemoved();
+    expect(speaker.isRetired).toBe(false);
+    expect(passed(speaker, [['plain', 'a', 20, 'headersReceived']])).toEqual(['plain a']);
+  });
+
+  it('forgets what it took under a pair when the next one is registered', () => {
+    const speaker = inForce();
+    speaker.requestStarted('a', 1);
+    speaker.fall();
+    speaker.pairRemoved();
+    speaker.pairAdded();
+    speaker.pairInForce();
+    expect(
+      passed(speaker, [
+        ['plain', 'a'],
+        ['opt-in', 'a'],
+      ]),
+    ).toEqual(['plain a']);
+  });
+
+  it('is not put in force by an answer that comes after the pair is gone', () => {
+    const speaker = new HeaderOptInSwitch();
+    speaker.pairAdded();
+    speaker.fall();
+    speaker.pairRemoved();
+    speaker.pairInForce();
+    speaker.requestStarted('a', 1);
+    expect(passed(speaker, [['plain', 'a']])).toEqual(['plain a']);
+  });
+
+  it('forgets a request at its end', () => {
+    const speaker = inForce();
+    speaker.requestStarted('a', 1);
+    speaker.requestEnded('a');
+    expect(
+      passed(speaker, [
+        ['plain', 'a'],
+        ['opt-in', 'a'],
+      ]),
+    ).toEqual(['plain a']);
+  });
+
+  it('keeps the verdict of a bounded number of requests, and gives the oldest back to the plain listener', () => {
+    const speaker = inForce();
+    for (let request = 0; request <= 4096; request++) speaker.requestStarted(`r${request}`, 1);
+    expect(
+      passed(speaker, [
+        ['plain', 'r0'],
+        ['opt-in', 'r0'],
+        ['plain', 'r1'],
+        ['opt-in', 'r1'],
+        ['plain', 'r4096'],
+        ['opt-in', 'r4096'],
+      ]),
+    ).toEqual(['plain r0', 'opt-in r1', 'opt-in r4096']);
+  });
+
+  /**
+   * The browser, the worker and the two pipes between them, each taking
+   * its next step at random. The browser hands an event to the plain
+   * listener and to every opt-in pair it holds at that moment, one right
+   * after the other, in either order; it takes the worker's calls in the
+   * order they were made and answers the one that follows a registration.
+   * The worker is handed everything in the order it was dispatched, and a
+   * listener it has removed is handed nothing. A worker's first pair may
+   * be one the worker before it left standing in the browser.
+   */
+  it('passes every header event exactly once, wherever the pair is taken, answered for, given back and removed', () => {
+    type Moment = 'started' | 'ended' | HeaderEvent;
+    type Handed =
+      | { readonly to: 'plain'; readonly moment: Moment; readonly id: string; readonly time: number }
+      | {
+          readonly to: 'opt-in';
+          readonly pair: number;
+          readonly moment: HeaderEvent;
+          readonly id: string;
+          readonly time: number;
+        }
+      | { readonly to: 'answer'; readonly pair: number };
+    type Call = { readonly call: 'register' | 'ask' | 'unregister'; readonly pair: number };
+
     let seed = 20261218;
     const random = (below: number): number => {
       seed = (seed * 1103515245 + 12345) % 2147483648;
-      return seed % below;
+      return Math.floor(seed / 65536) % below;
     };
+    let passedByOptIn = 0;
+
     for (let run = 0; run < 3000; run++) {
-      const requests = 4 + random(12);
-      const liveFrom = random(requests);
-      const deliveries: Delivery[] = [];
-      for (let request = 0; request < requests; request++) {
-        const key = `r${request}`;
-        const pair: Delivery[] =
-          random(2) === 0
-            ? [
-                ['plain', key],
-                ['opt-in', key],
-              ]
-            : [
-                ['opt-in', key],
-                ['plain', key],
-              ];
-        deliveries.push(...(request < liveFrom ? pair.filter(([listener]) => listener === 'plain') : pair));
-      }
-      const eventSwitch = new HeaderOptInSwitch();
-      eventSwitch.pairAdded();
-      let wanted = true;
-      let pairStands = true;
+      const speaker = new HeaderOptInSwitch();
+      const toWorker: Handed[] = [];
+      const toBrowser: Call[] = [];
+      const heldByBrowser = new Set<number>(random(3) === 0 ? [1] : []);
+      let pairOfWorker: number | undefined;
+      let pairs = 0;
+      let wanted = false;
+      let clock = 0;
+      const dispatched: string[] = [];
       const counts = new Map<string, number>();
-      const removePairIfRetired = (): void => {
-        if (!pairStands || wanted || !eventSwitch.isRetired) return;
-        eventSwitch.pairRemoved();
-        pairStands = false;
-      };
-      for (const delivery of deliveries) {
-        if (pairStands && random(5) === 0) {
-          wanted = !wanted;
-          if (wanted) eventSwitch.rise();
-          else eventSwitch.fall();
-          removePairIfRetired();
+
+      const scripts = Array.from({ length: 8 + random(12) }, (_, request) => {
+        const moments: Moment[] = [];
+        for (let hop = random(3); hop >= 0; hop--) {
+          moments.push('started');
+          for (let attempt = random(2); attempt >= 0; attempt--) moments.push('sendHeaders', 'headersReceived');
         }
-        if (!pairStands && delivery[0] === 'opt-in') continue;
-        if (admit(eventSwitch, delivery)) counts.set(delivery[1], (counts.get(delivery[1]) ?? 0) + 1);
+        moments.push('ended');
+        return { id: `r${request}`, moments };
+      });
+
+      const dispatch = (): boolean => {
+        const open = scripts.filter((script) => script.moments.length > 0);
+        const script = open[random(Math.min(open.length, 3) || 1)];
+        const moment = script?.moments.shift();
+        if (script === undefined || moment === undefined) return false;
+        const time = ++clock;
+        const plain: Handed = { to: 'plain', moment, id: script.id, time };
+        if (moment === 'started' || moment === 'ended') {
+          toWorker.push(plain);
+          return true;
+        }
+        dispatched.push(`${moment}:${script.id}:${time}`);
+        const twins: Handed[] = [...heldByBrowser].map((pair) => ({ to: 'opt-in', pair, moment, id: script.id, time }));
+        twins.splice(random(twins.length + 1), 0, plain);
+        toWorker.push(...twins);
+        return true;
+      };
+
+      const takeCall = (): boolean => {
+        const call = toBrowser.shift();
+        if (call === undefined) return false;
+        if (call.call === 'register') heldByBrowser.add(call.pair);
+        if (call.call === 'unregister') heldByBrowser.delete(call.pair);
+        if (call.call === 'ask') toWorker.push({ to: 'answer', pair: call.pair });
+        return true;
+      };
+
+      const removePairIfRetired = (): void => {
+        if (pairOfWorker === undefined || wanted || !speaker.isRetired) return;
+        toBrowser.push({ call: 'unregister', pair: pairOfWorker });
+        pairOfWorker = undefined;
+        speaker.pairRemoved();
+      };
+
+      const count = (handed: { moment: Moment; id: string; time: number }, listener: HeaderListener): void => {
+        if (handed.moment === 'started' || handed.moment === 'ended') return;
+        if (!speaker.admit(handed.moment, listener, handed.id, handed.time)) return;
+        const event = `${handed.moment}:${handed.id}:${handed.time}`;
+        counts.set(event, (counts.get(event) ?? 0) + 1);
+        if (listener === 'opt-in') passedByOptIn++;
+      };
+
+      const hand = (): boolean => {
+        const handed = toWorker.shift();
+        if (handed === undefined) return false;
+        if (handed.to === 'answer') {
+          if (handed.pair === pairOfWorker) speaker.pairInForce();
+        } else if (handed.to === 'opt-in') {
+          if (handed.pair === pairOfWorker) count(handed, 'opt-in');
+        } else if (handed.moment === 'started') {
+          speaker.requestStarted(handed.id, handed.time);
+        } else if (handed.moment === 'ended') {
+          speaker.requestEnded(handed.id);
+        } else {
+          count(handed, 'plain');
+        }
         removePairIfRetired();
+        return true;
+      };
+
+      const want = (): void => {
+        wanted = !wanted;
+        if (!wanted) {
+          speaker.fall();
+          removePairIfRetired();
+        } else if (pairOfWorker !== undefined) {
+          speaker.rise();
+        } else {
+          pairOfWorker = ++pairs;
+          toBrowser.push({ call: 'register', pair: pairOfWorker }, { call: 'ask', pair: pairOfWorker });
+          speaker.pairAdded();
+        }
+      };
+
+      for (let step = 0; step < 800; step++) {
+        const turn = random(100);
+        if (turn < 20) dispatch();
+        else if (turn < 58) hand();
+        else if (turn < 97) takeCall();
+        else want();
       }
-      const once = Array.from({ length: requests }, (_, request) => counts.get(`r${request}`) ?? 0);
-      expect(once, `run ${run}`).toEqual(new Array(requests).fill(1));
+      while (dispatch() || takeCall() || hand()) {
+        // Everything still on its way arrives.
+      }
+
+      const once = dispatched.map((event) => counts.get(event) ?? 0);
+      expect(once, `run ${run}`).toEqual(new Array(dispatched.length).fill(1));
     }
+    expect(passedByOptIn).toBeGreaterThan(20_000);
   });
 });

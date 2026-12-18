@@ -43,14 +43,10 @@ import type {
 import { isChrome, isEdge, isFirefox } from '@utils/browser-api';
 import { logger } from '@utils/logger';
 import { getBrowserAPI } from '@/types/browser';
-import {
-  type HeaderEvent,
-  type HeaderListener,
-  HeaderOptInController,
-  type HeaderOptInRegistrar,
-} from './header-opt-in-controller';
+import { HeaderOptInController, type HeaderOptInRegistrar } from './header-opt-in-controller';
 import { HeaderOptInDemand } from './header-opt-in-demand';
 import { createSessionHeaderOptInLedger, type HeaderOptInLedger } from './header-opt-in-ledger';
+import type { HeaderEvent, HeaderListener } from './header-opt-in-switch';
 
 type Listener = (event: WebRequestEvent) => void;
 
@@ -89,6 +85,9 @@ interface DeliveredDetails {
 }
 
 type ChromeWebRequestEvent<D> = chrome.webRequest.WebRequestEvent<(details: D) => void, string[]>;
+
+/** What a delivery tells the opt-in's controller: a request's start, its end, or one of the two events it judges. */
+type RequestMoment = 'started' | 'ended' | HeaderEvent;
 
 export class ChromeWebRequestEventSource implements WebRequestEventSource {
   /**
@@ -145,12 +144,12 @@ export class ChromeWebRequestEventSource implements WebRequestEventSource {
   }
 
   /**
-   * Settles once a hold taken on {@link headerOptIn} is in force: what
-   * the worker before this one left has been dealt with first.
+   * Settles once a hold taken on {@link headerOptIn} is in force: the
+   * browser gives the headers to every request that starts from then on.
    */
   whenHeaderOptInReady(): Promise<void> {
     if (!this.installed) this.install();
-    return this.headerOptInController?.ready ?? Promise.resolve();
+    return this.headerOptInController?.whenInForce() ?? Promise.resolve();
   }
 
   /**
@@ -193,16 +192,16 @@ export class ChromeWebRequestEventSource implements WebRequestEventSource {
     // `onBeforeRedirect` never takes the opt-in: what it would add is
     // overwritten on the next hop's `onSendHeaders`.
     const optIn = this.headerOptInPolicy === 'always' ? ['extraHeaders'] : [];
-    this.bind(wr.onBeforeRequest, this.deliver(mapOnBeforeRequest));
+    this.bind(wr.onBeforeRequest, this.deliver(mapOnBeforeRequest, 'started'));
     this.bind(wr.onSendHeaders, this.deliver(mapOnSendHeaders, 'sendHeaders'), ['requestHeaders', ...optIn]);
     this.bind(wr.onHeadersReceived, this.deliver(mapOnHeadersReceived, 'headersReceived'), [
       'responseHeaders',
       ...optIn,
     ]);
     this.bind(wr.onBeforeRedirect, this.deliver(mapOnBeforeRedirect), ['responseHeaders']);
-    this.bind(wr.onCompleted, this.deliver(mapOnCompleted));
-    this.bind(wr.onErrorOccurred, this.deliver(mapOnErrorOccurred));
-    if (this.headerOptInPolicy === 'on-demand') this.followHeaderOptInDemand(wr);
+    this.bind(wr.onCompleted, this.deliver(mapOnCompleted, 'ended'));
+    this.bind(wr.onErrorOccurred, this.deliver(mapOnErrorOccurred, 'ended'));
+    if (this.headerOptInPolicy === 'on-demand') this.followHeaderOptInDemand(wr, browserAPI.runtime);
 
     this.installed = true;
   }
@@ -211,7 +210,7 @@ export class ChromeWebRequestEventSource implements WebRequestEventSource {
    * Hand the opt-in pair to its controller. Left out where the host lacks
    * one of the events the pair and its bookkeeping are registered on.
    */
-  private followHeaderOptInDemand(wr: typeof chrome.webRequest): void {
+  private followHeaderOptInDemand(wr: typeof chrome.webRequest, runtime: typeof chrome.runtime): void {
     const { onBeforeRequest, onSendHeaders, onHeadersReceived } = wr;
     if (!onBeforeRequest || !onSendHeaders || !onHeadersReceived) return;
     const sendHeaders = this.deliver(mapOnSendHeaders, 'sendHeaders', 'opt-in');
@@ -233,6 +232,9 @@ export class ChromeWebRequestEventSource implements WebRequestEventSource {
         removePair = [];
       },
       skip: () => this.register(onBeforeRequest, () => {})(),
+      whenTaken: async () => {
+        await runtime.getPlatformInfo();
+      },
     };
     const controller = new HeaderOptInController({
       registrar,
@@ -276,21 +278,17 @@ export class ChromeWebRequestEventSource implements WebRequestEventSource {
   }
 
   /**
-   * The callback for one listener: lets the delivery through where the
-   * event has two listeners and this one speaks, then routes it by tab.
+   * The callback for one listener: tells the opt-in's controller of the
+   * moment, lets the delivery through where the event has two listeners
+   * and this one speaks, then routes it by tab.
    */
   private deliver<D extends DeliveredDetails>(
     map: (details: D) => WebRequestEvent,
-    headerEvent?: HeaderEvent,
+    moment?: RequestMoment,
     headerListener: HeaderListener = 'plain',
   ): (details: D) => void {
     return (details) => {
-      if (
-        headerEvent !== undefined &&
-        this.headerOptInController?.admit(headerEvent, headerListener, details.requestId, details.timeStamp) === false
-      ) {
-        return;
-      }
+      if (moment !== undefined && !this.passesHeaderOptIn(moment, headerListener, details)) return;
       const tabId = details.tabId;
       if (tabId === undefined) return;
       // Events not bound to a real tab never enter the lifecycle
@@ -307,6 +305,21 @@ export class ChromeWebRequestEventSource implements WebRequestEventSource {
       }
       this.fan(map(details));
     };
+  }
+
+  /** Every request is told to the controller, whatever its tab: the browser hands the pair all of them. */
+  private passesHeaderOptIn(moment: RequestMoment, listener: HeaderListener, details: DeliveredDetails): boolean {
+    const controller = this.headerOptInController;
+    if (controller === undefined) return true;
+    if (moment === 'started') {
+      controller.requestStarted(details.requestId, details.timeStamp);
+      return true;
+    }
+    if (moment === 'ended') {
+      controller.requestEnded(details.requestId);
+      return true;
+    }
+    return controller.admit(moment, listener, details.requestId, details.timeStamp);
   }
 
   private fan(event: WebRequestEvent): void {

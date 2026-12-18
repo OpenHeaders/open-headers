@@ -1,7 +1,7 @@
 /**
  * `ChromeWebRequestEventSource` and the `extraHeaders` opt-in: what each
- * host policy registers, and that a request delivered to both listeners
- * of an event reaches the pipeline once.
+ * host policy registers, when a hold is in force, and that a request
+ * delivered to both listeners of an event reaches the pipeline once.
  */
 
 import type { WebRequestEvent } from '@openheaders/oracle/correlator-heuristic';
@@ -31,17 +31,24 @@ function ledgerWithPairLeftAt(position: number): HeaderOptInLedger {
   return { read: async () => position, record: () => {}, clear: () => {} };
 }
 
-function sendHeadersDetails(requestId: string, requestHeaders: Array<{ name: string; value: string }>): object {
+function requestDetails(requestId: string, timeStamp = 1_700_000_000_000): object {
   return {
     tabId: 7,
     requestId,
     url: 'https://api.openheaders.io/v1/users',
     method: 'GET',
     type: 'xmlhttprequest',
-    timeStamp: 1_700_000_000_000,
+    timeStamp,
     frameId: 0,
-    requestHeaders,
   };
+}
+
+function sendHeadersDetails(requestId: string, requestHeaders: Array<{ name: string; value: string }>): object {
+  return { ...requestDetails(requestId, 1_700_000_000_001), requestHeaders };
+}
+
+function callOrder(mock: unknown): number[] {
+  return (mock as ReturnType<typeof vi.fn>).mock.invocationCallOrder;
 }
 
 function startSource(headerOptIn: HeaderOptInPolicy) {
@@ -57,6 +64,7 @@ describe('ChromeWebRequestEventSource header opt-in', () => {
       (event.addListener as ReturnType<typeof vi.fn>).mockClear();
       (event.removeListener as ReturnType<typeof vi.fn>).mockClear();
     }
+    (chromeMock.runtime.getPlatformInfo as ReturnType<typeof vi.fn>).mockClear();
   });
 
   it('takes the opt-in on both header events for good where the host takes it always', () => {
@@ -140,24 +148,61 @@ describe('ChromeWebRequestEventSource header opt-in', () => {
     expect(specs(chromeMock.webRequest.onSendHeaders)).toHaveLength(2);
   });
 
-  it('passes a request delivered to both listeners once, with the headers the opt-in one was given', async () => {
-    const { source, events } = startSource('on-demand');
+  it('says a hold is in force once the browser has answered a call made after the pair was registered', async () => {
+    const { source } = startSource('on-demand');
+    source.headerOptIn.hold('one of our own sends');
     await source.whenHeaderOptInReady();
+    const [asked] = callOrder(chromeMock.runtime.getPlatformInfo);
+    expect(asked).toBeGreaterThan(callOrder(chromeMock.webRequest.onSendHeaders.addListener).at(-1) ?? 0);
+    expect(asked).toBeGreaterThan(callOrder(chromeMock.webRequest.onHeadersReceived.addListener).at(-1) ?? 0);
+    expect(specs(chromeMock.webRequest.onSendHeaders)).toHaveLength(2);
+  });
+
+  it('asks the browser nothing where no pair is registered', async () => {
+    const { source } = startSource('on-demand');
+    await source.whenHeaderOptInReady();
+    await startSource('always').source.whenHeaderOptInReady();
+    expect(chromeMock.runtime.getPlatformInfo).not.toHaveBeenCalled();
+  });
+
+  it('passes a request delivered to both listeners once: with the headers the opt-in one was given when it started under a hold in force', async () => {
+    const { source, events } = startSource('on-demand');
     source.headerOptIn.hold('a Network list');
+    const [started] = registrations(chromeMock.webRequest.onBeforeRequest);
+    started![0](requestDetails('in flight'));
+    await source.whenHeaderOptInReady();
     const [plain, optIn] = registrations(chromeMock.webRequest.onSendHeaders);
     const withheld = [{ name: 'Accept', value: '*/*' }];
     const whole = [...withheld, { name: 'Cookie', value: 'session=abc' }];
 
-    plain[0](sendHeadersDetails('1', withheld));
-    optIn[0](sendHeadersDetails('1', whole));
-    plain[0](sendHeadersDetails('2', withheld));
-    optIn[0](sendHeadersDetails('2', whole));
+    started![0](requestDetails('the first after'));
+    plain![0](sendHeadersDetails('in flight', withheld));
+    optIn![0](sendHeadersDetails('in flight', whole));
+    plain![0](sendHeadersDetails('the first after', withheld));
+    optIn![0](sendHeadersDetails('the first after', whole));
 
-    expect(events.map((event) => [event.requestId, 'requestHeaders' in event && event.requestHeaders?.length])).toEqual(
-      [
-        ['1', 1],
-        ['2', 2],
-      ],
-    );
+    const sent = events.filter((event) => event.method_kind === 'onSendHeaders');
+    expect(sent.map((event) => [event.requestId, event.requestHeaders?.length])).toEqual([
+      ['in flight', 1],
+      ['the first after', 2],
+    ]);
+  });
+
+  it('gives a request back to the plain listener when the pair is removed while it is in flight', async () => {
+    const { source, events } = startSource('on-demand');
+    const release = source.headerOptIn.hold('one of our own sends');
+    await source.whenHeaderOptInReady();
+    const [started] = registrations(chromeMock.webRequest.onBeforeRequest);
+    const [plainSend, optInSend] = registrations(chromeMock.webRequest.onSendHeaders);
+    const [plainReceived, optInReceived] = registrations(chromeMock.webRequest.onHeadersReceived);
+
+    started![0](requestDetails('a stream'));
+    plainSend![0](sendHeadersDetails('a stream', []));
+    optInSend![0](sendHeadersDetails('a stream', []));
+    release();
+    expect(chromeMock.webRequest.onHeadersReceived.removeListener).toHaveBeenCalledWith(optInReceived![0]);
+    plainReceived![0]({ ...requestDetails('a stream', 1_700_000_000_002), statusCode: 200 });
+
+    expect(events.map((event) => event.method_kind)).toEqual(['onBeforeRequest', 'onSendHeaders', 'onHeadersReceived']);
   });
 });

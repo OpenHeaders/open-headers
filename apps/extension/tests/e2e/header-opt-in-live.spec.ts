@@ -19,8 +19,9 @@
  * And over a stopped worker, whose listeners the browser keeps: the next
  * worker has the opt-in at once and at the same place in its sequence of
  * registrations, written to session storage, however often it is
- * stopped; and gives it back once its start is over when the reader did
- * not come back.
+ * stopped, for a reader that is back during its start (a rule); and gives
+ * it back once its start is over when the reader did not come back, or
+ * came back later (a list may).
  *
  * The spec serves its own hosts (mapped to a local port): a preflight
  * needs another site.
@@ -150,18 +151,36 @@ async function openNetworkList(): Promise<Page> {
   return panel;
 }
 
-/** The page asks its own site, and the list's row of that request shows the cookie it sent. */
-async function expectRowWithCookie(panel: Page, leg: string): Promise<void> {
-  const row = panel.locator('.dt-row').filter({ hasText: `leg=${leg}` });
-  // A worker that just woke lists what it is handed from then on: ask until a row comes.
-  await expect(async () => {
-    await sitePage.evaluate((url: string) => fetch(url).then((reply) => reply.text()), `/row?leg=${leg}`);
-    await expect(row.first()).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 20_000 });
-  await row.last().locator('.dt-col-name-text').click();
+/** The page asks its own site once, and the list's row of that request shows the cookie it sent. */
+async function askOnceAndExpectCookie(panel: Page, mark: string, timeout: number): Promise<void> {
+  await sitePage.evaluate((url: string) => fetch(url).then((reply) => reply.text()), `/row?${mark}`);
+  const row = panel.locator('.dt-row').filter({ hasText: mark });
+  await expect(row).toBeVisible({ timeout });
+  await row.locator('.dt-col-name-text').click();
   const headersTab = panel.getByRole('tab', { name: 'Headers', exact: true });
   if ((await headersTab.getAttribute('aria-selected')) !== 'true') await headersTab.click();
-  await expect(panel.locator('.dt-headers-pane')).toContainText(PAGE_COOKIE);
+  // The panel keeps the pane of every row it has opened: this request's own is the one that names it.
+  const headers = panel.locator('.dt-headers-pane').filter({ hasText: mark });
+  await expect(headers).toContainText(PAGE_COOKIE, { timeout });
+}
+
+/** With a list open and its worker running, the very next request of the page is listed with its cookie. */
+function expectNextRowWithCookie(panel: Page, leg: string): Promise<void> {
+  return askOnceAndExpectCookie(panel, `leg=${leg}`, 5_000);
+}
+
+/**
+ * After a worker stop. What the next worker is handed in its first
+ * moments started before its pair was in force, and is listed without the
+ * cookie if it is listed at all: the page asks until a request comes
+ * with it.
+ */
+async function expectRowWithCookieAfterAStop(panel: Page, leg: string): Promise<void> {
+  let asked = 0;
+  await expect(async () => {
+    asked += 1;
+    await askOnceAndExpectCookie(panel, `try=${asked}&leg=${leg}`, 2_000);
+  }).toPass({ timeout: 20_000 });
 }
 
 /** Stop every extension worker, as the browser does to an idle one. Its listeners stay with the browser. */
@@ -282,7 +301,7 @@ test('a Network list takes it while it is open and a row shows Cookie; closed, i
   const panel = await openNetworkList();
   await expect.poll(optInStands).toBe(true);
   expect(await standingPlace()).toEqual(expect.any(Number));
-  await expectRowWithCookie(panel, 'listed');
+  await expectNextRowWithCookie(panel, 'listed');
 
   await panel.close();
   await expectNothingStanding();
@@ -340,20 +359,25 @@ test('a rule that asks a reply for Set-Cookie takes it while the engine runs it,
   await expectNothingStanding();
 });
 
-test('a worker stopped while a list is open: the next one has it at once, at the same place, twice over', async () => {
+test('a worker stopped while a list is open: the next one has it and the list has its headers again, twice over', async () => {
   await expectNothingStanding();
   const panel = await openNetworkList();
   await expect.poll(optInStands).toBe(true);
-  const place = await standingPlace();
+  let place = await standingPlace();
   expect(place).toEqual(expect.any(Number));
 
   for (const stop of ['first', 'second']) {
     await stopEveryWorker();
-    // What the stopped worker left stands in the browser, and the next worker keeps it: never a moment without.
-    for (let reading = 0; reading < 3; reading++) expect(await optInStands(), `${stop} stop`).toBe(true);
+    // The panel dials again when its ports drop, and that is what wakes the next worker.
+    await builtExtensionWorker(context);
     // The next worker's own pair gives the list its headers.
-    await expectRowWithCookie(panel, `after-the-${stop}-stop`);
-    expect(await standingPlace(), `${stop} stop`).toBe(place);
+    await expectRowWithCookieAfterAStop(panel, `after-the-${stop}-stop`);
+    // It takes the pair over where it was left, and keeps it for a list that is back before its start is over.
+    // The list's port dials 250 ms after it drops: back a moment later than the start's end, it finds the pair
+    // given back and takes the next two places.
+    const placeNow = await standingPlace();
+    expect([place, place! + 2], `${stop} stop`).toContain(placeNow);
+    place = placeNow;
     expect(await optInStands(), `${stop} stop`).toBe(true);
   }
 
@@ -381,7 +405,7 @@ test('a worker stopped while a list is open, the list gone before the next one: 
   const again = await openNetworkList();
   await expect.poll(optInStands).toBe(true);
   expect(await standingPlace()).toBe(place! + 2);
-  await expectRowWithCookie(again, 'after-a-list-that-left');
+  await expectNextRowWithCookie(again, 'after-a-list-that-left');
   await again.close();
   await expectNothingStanding();
 });
