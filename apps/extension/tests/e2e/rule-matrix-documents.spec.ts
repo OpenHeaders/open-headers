@@ -5,7 +5,9 @@
  * on that page are read.
  *
  * What is right comes from the same table as `rule-matrix.spec.ts`, and so do
- * `OH_MATRIX_EXT` and `OH_MATRIX_OUT`. Needs the playground.
+ * `OH_MATRIX_EXT` and `OH_MATRIX_OUT`. `OH_MATRIX_ONLY=<regex>` sends the tab
+ * to the addresses of the cells whose id it finds; every rule stands all the
+ * same. Needs the playground.
  */
 
 import { expect, type Page, test } from '@playwright/test';
@@ -24,6 +26,7 @@ import {
 import { countDue, faults, rowsOf, writeDown } from './fixtures/rule-matrix-judge';
 import { forget, MatrixRig, readLog } from './fixtures/rule-matrix-rig';
 
+const ONLY = process.env.OH_MATRIX_ONLY ? new RegExp(process.env.OH_MATRIX_ONLY, 'i') : undefined;
 const MODES: Mode[] = ['plain', 'debug'];
 
 /** Says so in the page, whether it comes before the page's text or after. */
@@ -77,12 +80,25 @@ test.afterAll(async () => {
   await rig?.close();
 });
 
+/** A script put into a page comes a moment after the page has loaded, or never. */
+const INJECT_MOMENT_MS = 1_500;
+
+/** What the page says; where a script may be put into it, once that had its moment to come. */
+async function saidBy(page: Page, isAwaited: boolean): Promise<string | undefined> {
+  const until = Date.now() + (isAwaited ? INJECT_MOMENT_MS : 0);
+  for (;;) {
+    const said = await page.evaluate(() => document.getElementById('said')?.textContent ?? undefined);
+    if (said === 'ran' || Date.now() >= until) return said;
+    await page.waitForTimeout(100);
+  }
+}
+
 /** Sends the tab to the address and says what it shows there. */
-async function goTo(page: Page, { url }: Item): Promise<PageSaw> {
+async function goTo(page: Page, { url }: Item, isInjected: boolean): Promise<PageSaw> {
   const startedAt = Date.now();
   try {
     await page.goto(url);
-    const said = await page.evaluate(() => document.getElementById('said')?.textContent ?? undefined);
+    const said = await saidBy(page, isInjected);
     return { at: 0, took: Date.now() - startedAt, said };
   } catch {
     return { at: 0, took: Date.now() - startedAt, error: 'the page did not open' };
@@ -94,7 +110,7 @@ for (const mode of MODES) {
     const page = await rig.openTab(mode);
     const home = page.url();
     await page.bringToFront();
-    for (const cell of CELLS) {
+    for (const cell of CELLS.filter(({ id }) => !ONLY || ONLY.test(id))) {
       const uid = uids.get(cell.rule.name) ?? '';
       const seen: Record<string, PageSaw> = {};
       const log: Record<string, Arrival[]> = {};
@@ -103,7 +119,7 @@ for (const mode of MODES) {
       for (const { item, isTaken } of cell.probes) {
         // Each from a page that opened: a count is of the page a tab is on, and one the browser would not open is none.
         await page.goto(home);
-        const saw = await goTo(page, item);
+        const saw = await goTo(page, item, cell.variant.type === 'inject');
         seen[item.key] = saw;
         // A page the browser would not open keeps the address it was sent to.
         const at = saw.error ? item.url : page.url();
