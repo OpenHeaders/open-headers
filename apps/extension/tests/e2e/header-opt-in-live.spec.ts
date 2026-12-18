@@ -16,6 +16,11 @@
  *   - a rule that asks a reply for `Set-Cookie` takes it while the engine
  *     runs it, and is counted on a reply that has the header.
  *
+ * Taken and given back under a steady load, it loses no request: a rule
+ * judged at the reply counts every reply the browser's own engine
+ * changed, and a list opened in the middle lists every request once,
+ * with its headers, and with `Cookie` from the first row that has it on.
+ *
  * And over a stopped worker, whose listeners the browser keeps: the next
  * worker has the opt-in at once and at the same place in its sequence of
  * registrations, written to session storage, however often it is
@@ -58,6 +63,34 @@ const SET_COOKIE_RULE = {
     responseHeaders: [{ operation: 'override', headerName: 'X-OH-Ran', value: 'yes' }],
   },
 };
+
+/** A header rule the reply decides by a header any listener is given: it holds nothing, and is counted at the reply. */
+const MARKED_REPLY_RULE = {
+  name: 'a reply that carries a mark',
+  type: 'header',
+  enabled: true,
+  conditions: [
+    { type: 'url-filter', values: ['/counted/'] },
+    { type: 'response-header', headerName: 'X-OH-Mark', values: [] },
+  ],
+  action: {
+    requestHeaders: [],
+    responseHeaders: [{ operation: 'override', headerName: 'X-OH-Ran', value: 'yes' }],
+  },
+};
+
+/** How many requests a steady load is, one every few milliseconds. */
+const LOAD = 300;
+
+/** A request of a load as the list's own port told it, in the order the list was told of each. */
+interface ListedRequest {
+  url: string;
+  /** How often the list was told the request began. */
+  began: number;
+  status?: number;
+  requestHeaders: string[];
+  responseHeaders: string[];
+}
 
 interface ImportResult {
   ok: boolean;
@@ -103,6 +136,7 @@ function startServer(): Server {
       return;
     }
     if (url.includes('/cookie')) res.setHeader('Set-Cookie', REPLY_COOKIE);
+    if (url.startsWith('/counted/')) res.setHeader('X-OH-Mark', '1');
     if (url.startsWith('/held')) {
       held.push(res);
       return;
@@ -356,6 +390,182 @@ test('a rule that asks a reply for Set-Cookie takes it while the engine runs it,
   await expect.poll(optInStands, { timeout: 15_000 }).toBe(true);
 
   await deleteRules([uid, ...disabled]);
+  await expectNothingStanding();
+});
+
+/**
+ * The page asks its own site `LOAD` times, one request every few
+ * milliseconds. Resolves, once every reply is in, to how many of them the
+ * browser's own rule engine changed.
+ */
+function askSteadily(pathPrefix: string): Promise<number> {
+  return sitePage.evaluate(
+    async ({ prefix, count }) => {
+      const replies: Promise<boolean>[] = [];
+      for (let asked = 0; asked < count; asked++) {
+        replies.push(
+          fetch(`${prefix}${asked}`).then(async (reply) => {
+            await reply.text();
+            return reply.headers.get('x-oh-ran') === 'yes';
+          }),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      return (await Promise.all(replies)).filter(Boolean).length;
+    },
+    { prefix: pathPrefix, count: LOAD },
+  );
+}
+
+/** A Network list's own port on the page's tab, from the Workbench page: what a list is told, kept as it comes. */
+async function openListPort(): Promise<void> {
+  const tabId = await workbench.tabIdForUrl(PAGE_URL);
+  await workbenchPage.evaluate((id: number) => {
+    const told: unknown[] = [];
+    const port = chrome.runtime.connect({ name: `oh-lifecycle:${id}` });
+    port.onMessage.addListener((message: unknown) => told.push(message));
+    port.postMessage({ kind: 'subscribe' });
+    Object.assign(globalThis, { __ohListPort: port, __ohListTold: told });
+  }, tabId);
+}
+
+async function closeListPort(): Promise<void> {
+  await workbenchPage.evaluate(() => {
+    (globalThis as unknown as { __ohListPort: chrome.runtime.Port }).__ohListPort.disconnect();
+  });
+}
+
+/** The requests under `pathPrefix` as the list's port told them. */
+function listedRequests(pathPrefix: string): Promise<ListedRequest[]> {
+  return workbenchPage.evaluate((prefix: string) => {
+    interface Told {
+      kind: string;
+      update?: {
+        kind: string;
+        requestId?: string;
+        lifecycle?: Facts & { requestId: string; url: string };
+        patch?: Facts;
+      };
+    }
+    interface Facts {
+      statusCode?: number;
+      requestHeaders?: { name: string }[];
+      responseHeaders?: { name: string }[];
+    }
+    interface Row {
+      url: string;
+      began: number;
+      status?: number;
+      requestHeaders: string[];
+      responseHeaders: string[];
+    }
+    const rows = new Map<string, Row>();
+    const note = (row: Row, facts: Facts): void => {
+      if (facts.statusCode !== undefined) row.status = facts.statusCode;
+      if (facts.requestHeaders) row.requestHeaders = facts.requestHeaders.map((header) => header.name.toLowerCase());
+      if (facts.responseHeaders) row.responseHeaders = facts.responseHeaders.map((header) => header.name.toLowerCase());
+    };
+    for (const { kind, update } of (globalThis as unknown as { __ohListTold: Told[] }).__ohListTold) {
+      if (kind !== 'lifecycle-update' || update === undefined) continue;
+      if (update.kind === 'started' && update.lifecycle !== undefined) {
+        const { requestId, url } = update.lifecycle;
+        if (!new URL(url).pathname.startsWith(prefix)) continue;
+        const row = rows.get(requestId) ?? { url, began: 0, requestHeaders: [], responseHeaders: [] };
+        rows.set(requestId, row);
+        row.began += 1;
+        note(row, update.lifecycle);
+      } else if (update.kind === 'phase' && update.requestId !== undefined && update.patch !== undefined) {
+        const row = rows.get(update.requestId);
+        if (row !== undefined) note(row, update.patch);
+      }
+    }
+    return [...rows.values()];
+  }, pathPrefix);
+}
+
+/** The place the next pair takes: a list is opened for it and closed again. */
+async function placeOfTheNextPair(): Promise<number> {
+  const panel = await openNetworkList();
+  await expect.poll(standingPlace).toEqual(expect.any(Number));
+  const place = (await standingPlace())!;
+  await panel.close();
+  await expectNothingStanding();
+  return place;
+}
+
+test('taken and given back again and again under a steady load, a rule judged at the reply counts every reply', async () => {
+  test.setTimeout(120_000);
+  await expectNothingStanding();
+  await expect
+    .poll(async () => (await send(`http://api.${DOMAIN}/plain`)).wire !== undefined, { timeout: 20_000 })
+    .toBe(true);
+  const placeBefore = await placeOfTheNextPair();
+
+  const [uid] = (await importRules([MARKED_REPLY_RULE])) as [string];
+  await expect.poll(() => didRuleRun('/counted/first'), { timeout: 15_000 }).toBe(true);
+  // The mark is a header any listener is given: the rule holds nothing, and no pair is written down for it. The
+  // ledger is asked, not the ruler: the browser keeps its own mode while a rule waits for a reply's headers.
+  await sitePage.waitForTimeout(800);
+  expect(await standingPlace()).toBeUndefined();
+
+  // A fresh page in front, and nothing counted yet.
+  await sitePage.bringToFront();
+  await sitePage.reload();
+  let asking = true;
+  const changedByTheBrowser = askSteadily('/counted/').finally(() => {
+    asking = false;
+  });
+  // Each of our own sends takes the opt-in for itself and gives it back.
+  while (asking) await send(`http://api.${DOMAIN}/plain`);
+  expect(await changedByTheBrowser).toBe(LOAD);
+  await expect.poll(() => counted(uid), { timeout: 15_000 }).toBe(LOAD);
+
+  await deleteRules([uid]);
+  await expectNothingStanding();
+  // And it was taken again and again meanwhile: each pair took the next two places.
+  const pairsTaken = ((await placeOfTheNextPair()) - placeBefore) / 2 - 1;
+  expect(pairsTaken).toBeGreaterThanOrEqual(5);
+});
+
+test('a list opened under a steady load lists every request once with its headers, and with Cookie from the first that has it on', async () => {
+  test.setTimeout(120_000);
+  await expectNothingStanding();
+  await sitePage.bringToFront();
+  const prefix = '/listed/cookie/';
+  const numberOf = (row: ListedRequest): number => Number(row.url.slice(row.url.lastIndexOf('/') + 1));
+
+  const asked = askSteadily(prefix);
+  // The load is on its way before the list is there.
+  await expect.poll(() => wasWatcherHanded(context, 'GET', `${prefix}${LOAD / 10}`), { intervals: [20] }).toBe(true);
+  await openListPort();
+  await asked;
+  await expect
+    .poll(
+      async () => {
+        const rows = await listedRequests(prefix);
+        return rows.some((row) => numberOf(row) === LOAD - 1) && rows.every((row) => row.status === 200);
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true);
+
+  const rows = await listedRequests(prefix);
+  const firstWithCookie = rows.findIndex((row) => row.requestHeaders.includes('cookie'));
+  // The list came in the middle: the load's first request is no row with the headers the opt-in brings.
+  expect(rows.find((row) => numberOf(row) === 0)?.requestHeaders ?? []).not.toContain('cookie');
+  expect(rows.length).toBeGreaterThanOrEqual(LOAD / 2);
+  // From its first row on, every request of the load is a row, once, with what was sent and what came back.
+  const listed = rows.map(numberOf).sort((a, b) => a - b);
+  expect(listed).toEqual(Array.from({ length: LOAD - listed[0]! }, (_, at) => listed[0]! + at));
+  expect(rows.filter((row) => row.began !== 1)).toEqual([]);
+  expect(rows.filter((row) => row.requestHeaders.length === 0 || row.responseHeaders.length === 0)).toEqual([]);
+  // And from the first row the opt-in spoke for, every later one has its headers, both ways.
+  expect(firstWithCookie).toBeGreaterThanOrEqual(0);
+  const spokenFor = rows.slice(firstWithCookie);
+  expect(spokenFor.filter((row) => !row.requestHeaders.includes('cookie'))).toEqual([]);
+  expect(spokenFor.filter((row) => !row.responseHeaders.includes('set-cookie'))).toEqual([]);
+
+  await closeListPort();
   await expectNothingStanding();
 });
 
