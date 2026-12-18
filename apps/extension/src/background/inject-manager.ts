@@ -24,7 +24,12 @@
 declare const browser: typeof chrome | undefined;
 
 import type { InjectRule, Rule } from '@openheaders/core/types';
-import { actsAtNetworkLayer, doesUrlMatchRule, isResponseGatedRule } from '@openheaders/core/utils';
+import {
+  actsAtNetworkLayer,
+  doesResourceTypeMatchRule,
+  doesUrlMatchRule,
+  isResponseGatedRule,
+} from '@openheaders/core/utils';
 import {
   canExecuteCspExempt,
   injectCSS,
@@ -276,7 +281,8 @@ async function injectForUrl(
   // injection). Navigation-only: re-running them would double-inject, so
   // they are deliberately excluded from the live-update push.
   for (const rule of activeInjectRules) {
-    if (!doesUrlMatchRule(url, rule)) continue;
+    // The page is what the rule is asked of: one kept to other resource types is not about it.
+    if (!doesUrlMatchRule(url, rule) || !doesResourceTypeMatchRule('main_frame', rule)) continue;
 
     try {
       if (rule.action.source === 'url' && rule.action.sourceUrl) {

@@ -240,6 +240,30 @@ describe('what a page is given', () => {
     expect(injectScript).toHaveBeenCalledTimes(1);
   });
 
+  it('an inject rule kept to resource types runs where the page is one of them', async () => {
+    const injectRule = (uid: string, types: string[]): InjectRule => ({
+      schemaVersion: 5,
+      uid,
+      path: `rules/${uid}`,
+      name: uid,
+      type: 'inject',
+      enabled: true,
+      conditions: [
+        { uid: 'tcd00068', type: 'url-filter', values: ['*://app.openheaders.io/*'] },
+        { uid: 'tcd00069', type: 'resource-types', values: types },
+      ],
+      action: { injectType: 'script', source: 'code', code: 'void 0;', position: 'head' },
+    });
+
+    updateScriptableRules([injectRule('in222222', ['font'])]);
+    await __testInjectForUrl(1, 'https://app.openheaders.io/');
+    expect(injectScript).not.toHaveBeenCalled();
+
+    updateScriptableRules([injectRule('in333333', ['font', 'page'])]);
+    await __testInjectForUrl(1, 'https://app.openheaders.io/');
+    expect(injectScript).toHaveBeenCalledTimes(1);
+  });
+
   function bypassCspInjectRule(): InjectRule {
     return {
       schemaVersion: 5,
