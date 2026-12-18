@@ -69,6 +69,8 @@ export interface Item {
 export interface PageSaw {
   at: number;
   took: number;
+  /** From the call to the browser being handed the request; absent where it was handed none. */
+  waited?: number;
   error?: string;
   status?: number;
   headers?: { flag: string | null; made: string | null; judge: string | null; type: string | null };
@@ -167,8 +169,8 @@ export function factsOf(item: Item, page: PageSaw | undefined, arrivals: readonl
   if (item.when === 'leaving') return atServer;
   if (!page) return { ...atServer, failed: true, said: 'nothing was told of it' };
   if (page.error) return { ...atServer, failed: true, ...(page.error === 'no answer' ? { said: 'no answer' } : {}) };
-  // Sockets and what an element loads wait in queues of the browser's own.
-  const answered: Facts = { ...atServer, ...(isCall(how) ? { held: page.took >= HELD_MS } : {}) };
+  // Held is what a rule holds: the browser's own queue for a host, six at a time, comes after it was handed the call.
+  const answered: Facts = { ...atServer, ...(isCall(how) ? { held: (page.waited ?? page.took) >= HELD_MS } : {}) };
   if (isCall(how)) {
     const reply = readReply(page.text);
     return {

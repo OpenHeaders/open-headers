@@ -1,18 +1,22 @@
 /**
  * The one launch of the built extension every spec shares: real Chromium
- * (an extension needs a headed browser) with the extension loaded alone,
+ * with its window, as a person has it, and the extension loaded alone,
  * in a window that opens over the whole usable screen it is on — the page
  * follows the window, no fixed viewport. On CI the window keeps
  * Playwright's own fixed size.
  *
  * `SLOW_MO` (or `OH_E2E_SLOWMO`) slows every action by that many
  * milliseconds, for watching a spec.
+ *
+ * `OH_E2E_HEADLESS` runs it with no window at all, of the same size, for a
+ * run nobody watches: a window that opens comes to the front of the screen.
  */
 
 import { spawnSync } from 'node:child_process';
 import { type BrowserContext, chromium } from '@playwright/test';
 
 const FULL_SCREEN = !process.env.CI;
+const HEADLESS = Boolean(process.env.OH_E2E_HEADLESS);
 
 // AppKit's frame has its origin at the bottom left; a window position counts from the top.
 const MAC_USABLE_AREA_SCRIPT =
@@ -53,7 +57,9 @@ export function launchExtensionContext(
 ): Promise<BrowserContext> {
   if (FULL_SCREEN) fullScreenArgs ??= readFullScreenArgs();
   return chromium.launchPersistentContext(userDataDir, {
-    headless: false,
+    headless: HEADLESS,
+    // The headless browser that takes an extension is the whole one, by its channel.
+    ...(HEADLESS ? { channel: 'chromium' } : {}),
     slowMo: slowMo(),
     ...(FULL_SCREEN ? { viewport: null } : {}),
     args: [
