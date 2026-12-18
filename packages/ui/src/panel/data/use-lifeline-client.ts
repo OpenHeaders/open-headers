@@ -5,11 +5,18 @@
  *   - reading the inspected tab id from `hostNavigation` (`null` outside a
  *     devtools host → effect bails, hook is a safe no-op);
  *   - opening the port via `lifelineTransport.connect(portName(tabId))`;
- *   - the 250ms backoff reconnect loop on disconnect (SW eviction,
- *     background crash) and on connect throw ("Extension context
- *     invalidated" when the panel outlives an extension reload);
+ *   - dialing again when the port drops (SW eviction, background crash):
+ *     as soon as it drops when the host had answered on it, after the
+ *     250ms backoff when it had not, and after the same backoff when
+ *     the connect throws ("Extension context invalidated" when the
+ *     panel outlives an extension reload);
  *   - cleanup on unmount (cancel pending reconnect, disconnect active
  *     port).
+ *
+ * A port the host answered on drops because the host went away, and the
+ * dial is what brings it back: the channel is the next host's from its
+ * first moment, before the host has settled what the one before left.
+ * A dial that reached nobody is the one that must not spin.
  *
  * Per-channel concerns stay with the caller: the wire-message type
  * generic `TWire`, the message routing (replay-on-`ready` clears for
@@ -27,7 +34,7 @@ import { type LifelinePort, lifelineTransport } from '@openheaders/core/awarenes
 import { hostNavigation } from '@openheaders/core/navigation';
 import { useCallback, useEffect, useRef } from 'react';
 
-/** Backoff for the panel→background port reconnect loop. */
+/** Wait before dialing again after a dial that reached nobody. */
 const RECONNECT_DELAY_MS = 250;
 
 export interface UseLifelineClientOptions<TWire> {
@@ -110,13 +117,16 @@ export function useLifelineClient<TWire>(opts: UseLifelineClientOptions<TWire>):
         return;
       }
       activePortRef.current = port;
+      let answered = false;
       port.onMessage<TWire>((msg) => {
+        answered = true;
         handlerRef.current(msg);
       });
       port.onDisconnect(() => {
         activePortRef.current = null;
         if (disposed) return;
-        reconnectTimer = setTimeout(connect, RECONNECT_DELAY_MS);
+        if (answered) connect();
+        else reconnectTimer = setTimeout(connect, RECONNECT_DELAY_MS);
       });
       // Re-run the channel's connect handshake (e.g. lifecycle subscribe)
       // against the fresh port.

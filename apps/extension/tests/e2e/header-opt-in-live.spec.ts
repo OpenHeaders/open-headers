@@ -19,9 +19,9 @@
  * And over a stopped worker, whose listeners the browser keeps: the next
  * worker has the opt-in at once and at the same place in its sequence of
  * registrations, written to session storage, however often it is
- * stopped, for a reader that is back during its start (a rule); and gives
- * it back once its start is over when the reader did not come back, or
- * came back later (a list may).
+ * stopped, for a reader that is back during its start (a rule; a list,
+ * whose port dials again as soon as it drops); and gives it back once its
+ * start is over when the reader did not come back.
  *
  * The spec serves its own hosts (mapped to a local port): a preflight
  * needs another site.
@@ -359,11 +359,11 @@ test('a rule that asks a reply for Set-Cookie takes it while the engine runs it,
   await expectNothingStanding();
 });
 
-test('a worker stopped while a list is open: the next one has it and the list has its headers again, twice over', async () => {
+test('a worker stopped while a list is open: the next one has it at the same place and the list has its headers again, twice over', async () => {
   await expectNothingStanding();
   const panel = await openNetworkList();
   await expect.poll(optInStands).toBe(true);
-  let place = await standingPlace();
+  const place = await standingPlace();
   expect(place).toEqual(expect.any(Number));
 
   for (const stop of ['first', 'second']) {
@@ -372,12 +372,9 @@ test('a worker stopped while a list is open: the next one has it and the list ha
     await builtExtensionWorker(context);
     // The next worker's own pair gives the list its headers.
     await expectRowWithCookieAfterAStop(panel, `after-the-${stop}-stop`);
-    // It takes the pair over where it was left, and keeps it for a list that is back before its start is over.
-    // The list's port dials 250 ms after it drops: back a moment later than the start's end, it finds the pair
-    // given back and takes the next two places.
-    const placeNow = await standingPlace();
-    expect([place, place! + 2], `${stop} stop`).toContain(placeNow);
-    place = placeNow;
+    // It takes the pair over where it was left, and keeps it for a list that is back before its start is over:
+    // the list's port dials again as soon as it drops, so it is the next worker's from its first moment.
+    expect(await standingPlace(), `${stop} stop`).toBe(place);
     expect(await optInStands(), `${stop} stop`).toBe(true);
   }
 
