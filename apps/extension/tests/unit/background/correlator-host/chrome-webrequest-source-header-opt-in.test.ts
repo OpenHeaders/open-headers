@@ -27,6 +27,10 @@ function emptyLedger(): HeaderOptInLedger {
   return { read: async () => undefined, record: () => {}, clear: () => {} };
 }
 
+function ledgerWithPairLeftAt(position: number): HeaderOptInLedger {
+  return { read: async () => position, record: () => {}, clear: () => {} };
+}
+
 function sendHeadersDetails(requestId: string, requestHeaders: Array<{ name: string; value: string }>): object {
   return {
     tabId: 7,
@@ -97,6 +101,43 @@ describe('ChromeWebRequestEventSource header opt-in', () => {
     expect(chromeMock.webRequest.onSendHeaders.removeListener).toHaveBeenCalledWith(optInSend[0]);
     expect(chromeMock.webRequest.onHeadersReceived.removeListener).toHaveBeenCalledWith(optInReceived[0]);
     expect(chromeMock.webRequest.onSendHeaders.removeListener).not.toHaveBeenCalledWith(plainSend[0]);
+  });
+
+  it('takes over the pair a stopped worker left, and gives it back when the worker’s start is over', async () => {
+    const source = new ChromeWebRequestEventSource({
+      headerOptIn: 'on-demand',
+      headerOptInLedger: ledgerWithPairLeftAt(7),
+    });
+    source.subscribe(() => {});
+    await source.whenHeaderOptInReady();
+    expect(specs(chromeMock.webRequest.onSendHeaders)).toEqual([
+      ['requestHeaders'],
+      ['requestHeaders', 'extraHeaders'],
+    ]);
+    expect(specs(chromeMock.webRequest.onHeadersReceived)).toEqual([
+      ['responseHeaders'],
+      ['responseHeaders', 'extraHeaders'],
+    ]);
+    expect(chromeMock.webRequest.onSendHeaders.removeListener).not.toHaveBeenCalled();
+
+    source.workerStartIsOver();
+    const [, optInSend] = registrations(chromeMock.webRequest.onSendHeaders);
+    const [, optInReceived] = registrations(chromeMock.webRequest.onHeadersReceived);
+    expect(chromeMock.webRequest.onSendHeaders.removeListener).toHaveBeenCalledWith(optInSend[0]);
+    expect(chromeMock.webRequest.onHeadersReceived.removeListener).toHaveBeenCalledWith(optInReceived[0]);
+  });
+
+  it('keeps the pair it took over for a reader that holds it when the start is over', async () => {
+    const source = new ChromeWebRequestEventSource({
+      headerOptIn: 'on-demand',
+      headerOptInLedger: ledgerWithPairLeftAt(7),
+    });
+    source.subscribe(() => {});
+    await source.whenHeaderOptInReady();
+    source.headerOptIn.hold('a Network list');
+    source.workerStartIsOver();
+    expect(chromeMock.webRequest.onSendHeaders.removeListener).not.toHaveBeenCalled();
+    expect(specs(chromeMock.webRequest.onSendHeaders)).toHaveLength(2);
   });
 
   it('passes a request delivered to both listeners once, with the headers the opt-in one was given', async () => {

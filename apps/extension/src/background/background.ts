@@ -117,6 +117,7 @@ import { installParityFireReadback } from './modules/rules/parity-fire-readback'
 import { installParityRuleImport } from './modules/rules/parity-rule-import';
 import { scheduleUpdate } from './modules/rules/rule-engine';
 import { rehydrateFromStorage as rehydrateObserverFromStorage } from './modules/rules/rule-state-observer';
+import { followRestoredRules } from './modules/rules/set-cookie-condition-hold';
 import { installCompileSecretManagerLifecycle } from './modules/secret-manager/compile-secret-scope';
 import { installDesktopWireWatch } from './modules/secret-manager/loopback-broker';
 import { hydrateSyncInstallId } from './modules/sync-install-id';
@@ -216,6 +217,8 @@ const settingsReady = workspacesReady
 // ── Initialization ────────────────────────────────────────────────
 
 let extensionInitialized = false;
+/** The lifecycle pipeline's word that the start is over; nothing to tell before the pipeline runs. */
+let noteStartIsOver: () => void = () => {};
 
 async function initializeExtension(): Promise<void> {
   await settingsReady;
@@ -267,7 +270,9 @@ async function initializeExtension(): Promise<void> {
     editAndSend,
     readSentBody,
     sendStreamMessage,
+    noteStartIsOver: notePipelineStartIsOver,
   } = startLifecyclePipeline();
+  noteStartIsOver = notePipelineStartIsOver;
   installCdpMasterSwitch(setCdpEnabled);
   installCdpScopeMode(setCdpScopeMode);
   registerCdpTabControls({ pin: pinCdpTab, unpin: unpinCdpTab, resume: resumeCdpTab });
@@ -433,6 +438,9 @@ async function initializeExtension(): Promise<void> {
   });
 
   const restoredRules = getRules();
+  // A rule that reads `Set-Cookie` holds its headers from here, before the
+  // first apply: what the worker before this one left is still standing.
+  followRestoredRules(restoredRules);
   // Observer + cache-bypass + tab-tracking must rehydrate BEFORE the first
   // rebuildAll so diffs see the pre-sleep baseline rather than empty state.
   await rehydrateObserverFromStorage();
@@ -508,4 +516,7 @@ void initializeExtension()
   })
   .finally(() => {
     resolveBackgroundReady();
+    // However the start ended, it is over: nothing left by the worker
+    // before this one is kept for a reader that did not come back.
+    noteStartIsOver();
   });

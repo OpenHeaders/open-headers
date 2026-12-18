@@ -139,11 +139,59 @@ describe('HeaderOptInController', () => {
     expect(ledger.standing).toBe(9);
   });
 
-  it('removes the pair a stopped worker left when nobody wants it', async () => {
-    const { registrar, ledger, controller } = makeController(7);
+  it('takes over the pair a stopped worker left though nobody wants it yet, and keeps it for its start', async () => {
+    const { registrar, ledger, demand, controller } = makeController(7);
+    await controller.ready;
+    expect(registrar.log).toEqual(['pair at 7']);
+    expect(ledger.standing).toBe(7);
+    expect(demand.holders).toEqual(['what the worker before left']);
+  });
+
+  it('gives back what it took over when its start is over and nobody holds it', async () => {
+    const { registrar, ledger, demand, controller } = makeController(7);
+    await controller.ready;
+    controller.startIsOver();
+    expect(registrar.log).toEqual(['pair at 7', 'pair removed']);
+    expect(ledger.standing).toBeUndefined();
+    expect(demand.isHeld).toBe(false);
+  });
+
+  it('keeps what it took over, at its place, for a reader that came back during the start', async () => {
+    const { registrar, ledger, demand, controller } = makeController(7);
+    await controller.ready;
+    demand.hold('a rule that reads Set-Cookie');
+    controller.startIsOver();
+    expect(registrar.log).toEqual(['pair at 7']);
+    expect(ledger.standing).toBe(7);
+    expect(demand.holders).toEqual(['a rule that reads Set-Cookie']);
+  });
+
+  it('keeps what it took over through a hold that comes and goes during the start', async () => {
+    const { registrar, ledger, demand, controller } = makeController(7);
+    await controller.ready;
+    demand.hold('one of our own sends')();
+    expect(registrar.log).toEqual(['pair at 7']);
+    expect(ledger.standing).toBe(7);
+    controller.startIsOver();
+    expect(registrar.log).toEqual(['pair at 7', 'pair removed']);
+  });
+
+  it('removes what a stopped worker left without taking it when the start was over before it was read', async () => {
+    const { registrar, ledger, demand, controller } = makeController(7);
+    controller.startIsOver();
     await controller.ready;
     expect(registrar.log).toEqual(['skipped 7', 'skipped 8']);
     expect(ledger.standing).toBeUndefined();
+    expect(demand.isHeld).toBe(false);
+  });
+
+  it('has nothing to give back at the end of a start that found nothing left', async () => {
+    const { registrar, ledger, demand, controller } = makeController();
+    await controller.ready;
+    controller.startIsOver();
+    expect(registrar.log).toEqual([]);
+    expect(ledger.standing).toBeUndefined();
+    expect(demand.isHeld).toBe(false);
   });
 
   it('takes over the pair a stopped worker left when somebody already wants it', async () => {
@@ -157,14 +205,10 @@ describe('HeaderOptInController', () => {
   it('registers its way to a pair left further on', async () => {
     const unwanted = makeController(11);
     await unwanted.controller.ready;
-    expect(unwanted.registrar.log).toEqual([
-      'skipped 7',
-      'skipped 8',
-      'skipped 9',
-      'skipped 10',
-      'skipped 11',
-      'skipped 12',
-    ]);
+    expect(unwanted.registrar.log).toEqual(['skipped 7', 'skipped 8', 'skipped 9', 'skipped 10', 'pair at 11']);
+    unwanted.controller.startIsOver();
+    expect(unwanted.registrar.log.at(-1)).toBe('pair removed');
+    expect(unwanted.ledger.standing).toBeUndefined();
 
     const wanted = makeController(11);
     wanted.demand.hold('a Network list');
@@ -178,6 +222,15 @@ describe('HeaderOptInController', () => {
     await controller.ready;
     expect(registrar.log).toEqual([]);
     expect(ledger.standing).toBeUndefined();
+  });
+
+  it('gives back what it took over when it is disposed of during its start', async () => {
+    const { registrar, ledger, demand, controller } = makeController(7);
+    await controller.ready;
+    controller.dispose();
+    expect(registrar.log).toEqual(['pair at 7', 'pair removed']);
+    expect(ledger.standing).toBeUndefined();
+    expect(demand.isHeld).toBe(false);
   });
 
   it('removes a standing pair when it is disposed of', async () => {

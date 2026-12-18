@@ -106,6 +106,7 @@ export class ChromeWebRequestEventSource implements WebRequestEventSource {
   /** Registrations made in this worker's life. The browser counts them the same way, and never back. */
   private registrations = 0;
   private installed = false;
+  private isWorkerStartOver = false;
   private ownOrigin: string | undefined;
 
   constructor(options: ChromeWebRequestEventSourceOptions = {}) {
@@ -150,6 +151,16 @@ export class ChromeWebRequestEventSource implements WebRequestEventSource {
   whenHeaderOptInReady(): Promise<void> {
     if (!this.installed) this.install();
     return this.headerOptInController?.ready ?? Promise.resolve();
+  }
+
+  /**
+   * Told once the worker's start is over. The opt-in pair the worker
+   * before this one left is kept until then, for the readers that come
+   * back during the start, and given back if none of them holds it.
+   */
+  workerStartIsOver(): void {
+    this.isWorkerStartOver = true;
+    this.headerOptInController?.startIsOver();
   }
 
   /** Tear down all chrome listeners. Intended for tests / SW shutdown only. */
@@ -228,6 +239,7 @@ export class ChromeWebRequestEventSource implements WebRequestEventSource {
       ledger: this.headerOptInLedger ?? createSessionHeaderOptInLedger(),
       demand: this.headerOptIn,
     });
+    if (this.isWorkerStartOver) controller.startIsOver();
     this.headerOptInController = controller;
     this.unsubscribes.push(() => {
       controller.dispose();

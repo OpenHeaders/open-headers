@@ -150,6 +150,12 @@ interface LifecyclePipelineHandles {
   readSentBody: ReadSentBody;
   /** Pass a message written by hand on a listed socket: to its server, or to the page. */
   sendStreamMessage: StreamSend;
+  /**
+   * Say that the worker's start is over. What the worker before this one
+   * left of the headers opt-in is given back then, unless a reader took
+   * it again during the start.
+   */
+  noteStartIsOver: () => void;
 }
 
 export function startLifecyclePipeline(): LifecyclePipelineHandles {
@@ -753,5 +759,6 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     editAndSend,
     readSentBody,
     sendStreamMessage,
+    noteStartIsOver: () => lifecycleHost.webRequestSource.workerStartIsOver(),
   };
 }

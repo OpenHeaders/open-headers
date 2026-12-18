@@ -9,12 +9,17 @@
  *
  * The pair is removed once no request still waits for its opt-in
  * delivery, and a worker that stops while it holds the pair leaves it
- * standing in the browser. The next worker starts here: it reads where the pair
- * was left, registers its way to that place, and either takes the pair
- * over, when somebody already wants it, or removes it.
+ * standing in the browser. The next worker starts here: it reads where
+ * the pair was left, registers its way to that place and takes the pair
+ * over, whoever wants it or nobody. It keeps it for its own start: a
+ * reader that held it in the worker before (a rule, a watch) is back only
+ * once its own state is read, and a pair removed before that would be
+ * registered again further on, at a place every later worker has to
+ * register its way to. When the start is over the pair is given back
+ * unless a reader holds it by then.
  */
 
-import type { HeaderOptInDemand } from './header-opt-in-demand';
+import type { HeaderOptInDemand, ReleaseHold } from './header-opt-in-demand';
 import type { HeaderOptInLedger } from './header-opt-in-ledger';
 import { HeaderOptInSwitch } from './header-opt-in-switch';
 
@@ -41,6 +46,9 @@ export interface HeaderOptInControllerDeps {
   readonly demand: HeaderOptInDemand;
 }
 
+/** The controller's own hold on what it took over, for a log line. */
+const LEFT_BY_THE_WORKER_BEFORE = 'what the worker before left';
+
 export class HeaderOptInController {
   /** Settles once what the worker before this one left is dealt with and the first demand is met. */
   readonly ready: Promise<void>;
@@ -52,6 +60,9 @@ export class HeaderOptInController {
   private readonly stopFollowingDemand: () => void;
   private pairStands = false;
   private isReady = false;
+  private isStartOver = false;
+  /** Gives back what was taken over from the worker before, while this worker's start lasts. */
+  private releaseLeft: ReleaseHold | undefined;
 
   constructor(private readonly deps: HeaderOptInControllerDeps) {
     this.stopFollowingDemand = deps.demand.onChange(() => this.follow());
@@ -70,8 +81,21 @@ export class HeaderOptInController {
     return passes;
   }
 
+  /**
+   * The worker's start is over: every reader that outlives a worker has
+   * had its chance to hold again. What was taken over from the worker
+   * before goes the way of any pair nobody holds.
+   */
+  startIsOver(): void {
+    this.isStartOver = true;
+    this.releaseLeft?.();
+    this.releaseLeft = undefined;
+  }
+
   dispose(): void {
     this.stopFollowingDemand();
+    this.releaseLeft?.();
+    this.releaseLeft = undefined;
     if (!this.pairStands) return;
     this.removePair();
     this.deps.ledger.clear();
@@ -80,9 +104,10 @@ export class HeaderOptInController {
   /**
    * Deal with the pair a stopped worker left at `standing` and the place
    * after it. A registration replaces the one the worker before made at
-   * the same place, so the places before it are passed over, and the
-   * pair's own two are left for {@link follow} to take when it is wanted
-   * and are passed over as well when it is not.
+   * the same place, so the places before it are passed over and the
+   * pair's own two are left for {@link follow} to take: held by this
+   * controller itself while the worker's start lasts. Read after the
+   * start, a pair nobody holds has its two places passed over as well.
    */
   private reach(standing: number): void {
     const { registrar, ledger, demand } = this.deps;
@@ -91,6 +116,7 @@ export class HeaderOptInController {
       return;
     }
     while (registrar.registrations < standing - 1) registrar.skip();
+    if (!this.isStartOver) this.releaseLeft = demand.hold(LEFT_BY_THE_WORKER_BEFORE);
     if (demand.isHeld) return;
     registrar.skip();
     registrar.skip();

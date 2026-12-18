@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { HeaderOptInDemand } from '@/background/correlator-host/header-opt-in-demand';
 import {
   __resetSetCookieConditionHoldForTests,
+  followRestoredRules,
   followRulesInForce,
   readsSetCookie,
   registerSetCookieConditionHold,
@@ -77,6 +78,25 @@ describe('followRulesInForce', () => {
     followRulesInForce([makeRule('cc333333', [])]);
     expect(demand.isHeld).toBe(false);
     followRulesInForce([]);
+    expect(demand.isHeld).toBe(false);
+  });
+
+  it('holds from the rules a start restored, for an enabled rule alone', () => {
+    followRestoredRules([{ ...makeRule('aa111111', [replyHeader('Set-Cookie')]), enabled: false }]);
+    expect(demand.isHeld).toBe(false);
+    followRestoredRules([makeRule('aa111111', [replyHeader('Set-Cookie')])]);
+    expect(demand.holders).toEqual(['a rule that reads Set-Cookie']);
+  });
+
+  it('lets the engine’s first word replace what the restored rules said', () => {
+    followRestoredRules([makeRule('aa111111', [replyHeader('Set-Cookie')])]);
+    followRulesInForce([]);
+    expect(demand.isHeld).toBe(false);
+  });
+
+  it('leaves the restored rules unheard once the engine has spoken', () => {
+    followRulesInForce([]);
+    followRestoredRules([makeRule('aa111111', [replyHeader('Set-Cookie')])]);
     expect(demand.isHeld).toBe(false);
   });
 
