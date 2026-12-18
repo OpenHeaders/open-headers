@@ -160,7 +160,44 @@ describe('fire-recorder — effective-uid gate', () => {
     recordFiresForObservation(INPUT);
     expect(mockRecord.mock.calls.map(([, uid, , , , meta]) => [uid, meta.isProvenByReport])).toEqual([
       ['aa111111', true],
-      ['bb222222', undefined],
+      ['bb222222', false],
+    ]);
+  });
+
+  it('counts what was observed of a body or a reply rule that lost to a block: the page’s script stands down there', () => {
+    const shadowedBy = { uid: 'dd444444', name: 'Rule dd444444', kind: 'block-terminal' as const };
+    mockMatch.mockReturnValue([
+      makeMatch('aa111111', { type: 'request-body', deferred: true, isPageScriptAlone: true }),
+      makeMatch('bb222222', { type: 'response', deferred: true, isPageScriptAlone: true }),
+      makeMatch('cc333333', { type: 'header', deferred: true, isPageScriptAlone: true }),
+      makeMatch('dd444444', { type: 'block' }),
+    ]);
+    mockArbitrate.mockImplementation((matches: MatchingRule[]) =>
+      matches.map((m) => (m.type === 'block' ? m : { ...m, shadowedBy })),
+    );
+    recordFiresForObservation(INPUT);
+    expect(mockRecord.mock.calls.map(([, uid, , , , meta]) => [uid, meta.isProvenByReport, meta.shadowedBy])).toEqual([
+      ['aa111111', false, shadowedBy],
+      ['bb222222', false, shadowedBy],
+      // A header merge is carried out beside a block, and reported.
+      ['cc333333', true, shadowedBy],
+      ['dd444444', false, undefined],
+    ]);
+  });
+
+  it('leaves a body rule that lost to another rule than a block to its report', () => {
+    const shadowedBy = { uid: 'bb222222', name: 'Rule bb222222', kind: 'mock-intercept' as const };
+    mockMatch.mockReturnValue([
+      makeMatch('aa111111', { type: 'request-body', deferred: true, isPageScriptAlone: true }),
+      makeMatch('bb222222', { type: 'response', deferred: true, isPageScriptAlone: true }),
+    ]);
+    mockArbitrate.mockImplementation((matches: MatchingRule[]) =>
+      matches.map((m) => (m.uid === 'aa111111' ? { ...m, shadowedBy } : m)),
+    );
+    recordFiresForObservation(INPUT);
+    expect(mockRecord.mock.calls.map(([, uid, , , , meta]) => [uid, meta.isProvenByReport])).toEqual([
+      ['aa111111', true],
+      ['bb222222', true],
     ]);
   });
 

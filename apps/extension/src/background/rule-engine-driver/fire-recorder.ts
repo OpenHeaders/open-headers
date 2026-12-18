@@ -152,13 +152,24 @@ function recordArbitratedFire(input: FireRecorderInput, normalizedUrl: string, r
     resourceType: input.resourceType,
     pattern: r.pattern,
     deferred: r.deferred,
-    isProvenByReport: r.isPageScriptAlone,
+    isProvenByReport: isReportDue(r),
     shadowedBy: r.shadowedBy,
     // Inject's act happens strictly AFTER the commit; a main-frame
     // navigation that fails never commits, so its buffered record must
     // be dropped on error, not promoted (see onMainFrameError).
     commitGated: r.type === 'inject',
   });
+}
+
+/**
+ * Whether the page's script is to report the rule on this request. Where a block
+ * owns the request the script leaves body and reply alone and says nothing: what
+ * was observed is then the record of the rule that lost. A header merge is
+ * carried out all the same, and reported.
+ */
+function isReportDue(r: ArbitratedRule): boolean {
+  if (!r.isPageScriptAlone) return false;
+  return r.type === 'header' || r.shadowedBy?.kind !== 'block-terminal';
 }
 
 /**
