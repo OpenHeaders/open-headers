@@ -254,17 +254,22 @@ for (const [at, recipe] of RECIPES.entries()) {
     const url = `http://${PAGE_HOST}/matrix/page/${id}`;
     await page.goto(url);
     const as = recipe.isDebugAlone ? 'login' : recipe.how === 'ws' ? 'socket' : recipe.how === 'sse' ? 'sse' : 'echo';
-    const item: Item = {
-      key: 'hand',
-      from: 'page',
-      when: 'later',
-      how: recipe.how,
-      url: `http://${PAGE_HOST}/matrix/c/${as}/hand/${token}`,
-      method: 'POST',
-      headers: { Accept: 'text/plain' },
-      body: 'plain',
-    };
+    let asked = 0;
     const ask = async (): Promise<string | undefined> => {
+      asked += 1;
+      // A browser that was let in sends the password by itself from then on:
+      // each login is asked of a place of its own, so each is challenged.
+      const key = recipe.isDebugAlone ? `hand-${asked}` : 'hand';
+      const item: Item = {
+        key,
+        from: 'page',
+        when: 'later',
+        how: recipe.how,
+        url: `http://${PAGE_HOST}/matrix/c/${as}/${key}/${token}`,
+        method: 'POST',
+        headers: { Accept: 'text/plain' },
+        body: 'plain',
+      };
       await forget();
       const seen = await page.evaluate(async (wanted) => {
         const { matrix } = window as unknown as {
@@ -273,7 +278,7 @@ for (const [at, recipe] of RECIPES.entries()) {
         await matrix.askAll([wanted]);
         return matrix.seen;
       }, item);
-      return recipe.made({ page: seen.hand, arrivals: (await readLog()).hand ?? [] });
+      return recipe.made({ page: seen[key], arrivals: (await readLog())[key] ?? [] });
     };
     const shows = recipe.shows ?? ((value: string) => value);
     const nothing = async (): Promise<void> => {

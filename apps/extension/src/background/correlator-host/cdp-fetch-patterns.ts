@@ -19,6 +19,7 @@
  */
 
 import type { Rule } from '@openheaders/core/types';
+import type { UrlFilterParts } from '@openheaders/core/utils';
 import {
   getRuleRequestDomains,
   getRuleUrlPatterns,
@@ -75,16 +76,24 @@ const HOST_AND_REST = /^((?:[^*^/?]*:\/\/)?[^*^/?]*)(.*)$/;
  * request the rule matcher accepts. The two grammars differ in these ways:
  *
  *   - CDP matches the WHOLE address, so an open start or end is a `*`.
+ *   - CDP takes each stretch of text at its first place past a wildcard and
+ *     never tries a later one. Its `?` (one character or none) between two
+ *     texts therefore loses addresses: `/?1/` after a `*` stops at the first
+ *     `/` of `://`. So `*` is the only wildcard given: there the first place
+ *     is always right.
  *   - CDP is case-sensitive and the matcher is not. The browser lowercases
- *     scheme and host; a letter anywhere else becomes `?`, which CDP reads as
- *     any one character or none. Text that may stand in the host or after it
- *     takes one pattern for each.
- *   - A separator is one character or the address's end: again `?`.
+ *     scheme and host; a run of letters anywhere else becomes `*`. Text that
+ *     may stand in the host or after it takes one pattern for each.
+ *   - A separator is one character or the address's end: again `*`.
  *   - A literal `?` / `\` is escaped, being a CDP metacharacter.
  */
 function cdpUrlPatterns(pattern: string): string[] {
   const { start, text } = parseUrlFilter(urlFilterOf(pattern).toLowerCase());
   if (text === '') return [MATCH_ALL];
+  return patternsFrom(start, text).map((each) => each.replace(/\*{2,}/g, '*'));
+}
+
+function patternsFrom(start: UrlFilterParts['start'], text: string): string[] {
   const [, host = '', rest = ''] = HOST_AND_REST.exec(text) ?? [];
   const inHost = `${escapeCdp(host)}${anyCase(rest)}*`;
   if (start === 'address') return [inHost];
@@ -93,7 +102,7 @@ function cdpUrlPatterns(pattern: string): string[] {
 }
 
 function anyCase(text: string): string {
-  return escapeCdp(text).replace(/[a-z^]/g, '?');
+  return escapeCdp(text).replace(/[a-z^]+/g, '*');
 }
 
 function escapeCdp(literal: string): string {

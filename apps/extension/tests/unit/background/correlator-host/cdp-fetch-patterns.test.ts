@@ -50,15 +50,26 @@ function mockRule(conditions: RuleCondition[]): Rule {
 
 /**
  * Chrome's own `urlPattern` test, as measured on Chrome 151: the whole URL,
- * case-sensitive, `*` = any run, `?` = one character or none, `\` escapes.
+ * case-sensitive, `\` escapes. After each run of wildcards the next stretch of
+ * text is taken at its FIRST place within reach (anywhere after a `*`, n
+ * characters on after n `?`) and never at a later one; the last stretch must
+ * end the URL.
  */
 function chromePauses(urlPattern: string, url: string): boolean {
-  const source = urlPattern.replace(/\\(.)|([*?])|([.+^${}()|[\]])/g, (_all, escaped, wildcard, special) => {
-    if (escaped !== undefined) return /\w/.test(escaped) ? escaped : `\\${escaped}`;
-    if (wildcard !== undefined) return wildcard === '*' ? '.*' : '.?';
-    return `\\${special}`;
+  let at = 0;
+  const stretches = [...urlPattern.matchAll(/([*?]*)((?:\\.|[^*?])*)/g)].filter(([all]) => all !== '');
+  return stretches.every(([, wildcards = '', escaped = ''], index) => {
+    const text = escaped.replace(/\\(.)/g, '$1');
+    const isLast = index === stretches.length - 1;
+    const furthest = wildcards.includes('*') ? url.length : at + wildcards.length;
+    for (let from = at; from <= furthest; from++) {
+      if (url.startsWith(text, from) && (!isLast || from + text.length === url.length)) {
+        at = from + text.length;
+        return true;
+      }
+    }
+    return false;
   });
-  return new RegExp(`^${source}$`).test(url);
 }
 
 function pauses(rule: Rule, url: string): boolean {
@@ -69,7 +80,7 @@ describe('compileFetchPatterns', () => {
   it('looks for the text in the host as the browser writes it, and past it in any capitals', () => {
     expect(compileFetchPatterns([mockRule([urlFilter('API.openheaders.io/1/2')])])).toEqual([
       { urlPattern: '*api.openheaders.io/1/2*' },
-      { urlPattern: '*://*/*???.???????????.??/1/2*' },
+      { urlPattern: '*://*/*.*.*/1/2*' },
     ]);
   });
 
@@ -77,18 +88,25 @@ describe('compileFetchPatterns', () => {
     expect(compileFetchPatterns([mockRule([urlFilter('/1/2')])])).toEqual([{ urlPattern: '*/1/2*' }]);
   });
 
-  it('keeps host letters and turns path letters into ?, since CDP is case-sensitive', () => {
+  it('keeps host letters and opens path letters to any run, since CDP is case-sensitive', () => {
     expect(compileFetchPatterns([mockRule([urlFilter('|https://API.openheaders.io/v1/Quote')])])).toEqual([
-      { urlPattern: 'https://api.openheaders.io/?1/?????*' },
+      { urlPattern: 'https://api.openheaders.io/*1/*' },
     ]);
   });
 
-  it('a domain anchor is the host and its subdomains, a separator one character or the end', () => {
-    expect(compileFetchPatterns([mockRule([urlFilter('||openheaders.io^')])])).toEqual([
-      { urlPattern: '*://openheaders.io?*' },
-      { urlPattern: '*://*@openheaders.io?*' },
-      { urlPattern: '*://*.openheaders.io?*' },
+  it('a domain anchor is the host and its subdomains, a separator any run', () => {
+    expect(compileFetchPatterns([mockRule([urlFilter('||openheaders.io^1^')])])).toEqual([
+      { urlPattern: '*://openheaders.io*1*' },
+      { urlPattern: '*://*@openheaders.io*1*' },
+      { urlPattern: '*://*.openheaders.io*1*' },
     ]);
+  });
+
+  it('gives the browser no ?, which it reads from the first place a text stands at and no later one', () => {
+    const rule = mockRule([urlFilter('/v1/Quote')]);
+    expect(compileFetchPatterns([rule])).toEqual([{ urlPattern: '*/*1/*' }]);
+    expect(chromePauses('*/?1/?????*', 'https://openheaders.io/v1/quote')).toBe(false);
+    expect(pauses(rule, 'https://openheaders.io/v1/quote')).toBe(true);
   });
 
   it('pauses every URL the rule matcher accepts', () => {
@@ -110,6 +128,11 @@ describe('compileFetchPatterns', () => {
       'bücher.openheaders.io',
       '/api/quote',
       '/API/',
+      '/v1/quote',
+      '/api/v2',
+      '/V2/Lines',
+      '^v2^lines',
+      'quote?currency',
       '//openheaders.io/api',
       '*api/quote*',
       '*quote*',
@@ -221,7 +244,7 @@ describe('compileFetchPatterns', () => {
     const a = mockRule([urlFilter('|https://api.openheaders.io/v1/')]);
     const b = mockRule([urlFilter('|https://api.openheaders.io/v1/', '|https://api.openheaders.io/')]);
     expect(compileFetchPatterns([a, b])).toEqual([
-      { urlPattern: 'https://api.openheaders.io/?1/*' },
+      { urlPattern: 'https://api.openheaders.io/*1/*' },
       { urlPattern: 'https://api.openheaders.io/*' },
     ]);
   });

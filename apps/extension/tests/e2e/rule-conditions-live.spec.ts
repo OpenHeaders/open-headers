@@ -382,14 +382,38 @@ const PATTERN_ADDRESSES = (path: string): string[] => [
   `cdn.${OTHER_SITE}/r?to=HTTP://API.${DOMAIN.toUpperCase()}/${path}/users`,
 ];
 
-/** Each on a header rule, the browser's own answer, and on a rule the extension judges. */
-const PATTERN_RULES = PATTERNS.flatMap(({ pattern }) => {
+/** The two rules of one pattern: the browser's own answer, and the one the extension judges. */
+function patternRules(pattern: string): Array<Record<string, unknown>> {
   const rule = { name: pattern, enabled: true, conditions: [{ type: 'url-filter', values: [pattern] }] };
   return [
     { ...rule, type: 'header', action: ACTIONS.header },
     { ...rule, type: 'response', action: { ...ACTIONS.response, responseBody: 'judged' } },
   ];
-});
+}
+
+const PATTERN_RULES = PATTERNS.flatMap(({ pattern }) => patternRules(pattern));
+
+/**
+ * Patterns with fixed text behind letters, each tried with no other rule
+ * standing: in Debug mode a request is judged only once the debugger has
+ * paused it, and beside other rules one of theirs pauses it.
+ */
+const ALONE_ADDRESSES = [
+  `api.${DOMAIN}/v1/users`,
+  `api.${DOMAIN}/V1/Users?page=2`,
+  `api.${DOMAIN}/api/v2/lines`,
+  `api.${DOMAIN}/echo/hand/hand9z`,
+  `api.${DOMAIN}/v2/users`,
+];
+const ALONE_PATTERNS: Array<{ pattern: string; takes: number[] }> = [
+  { pattern: '/v1/users', takes: [0, 1] },
+  { pattern: '/api/v2', takes: [2] },
+  { pattern: `||${DOMAIN}^v1^users`, takes: [0, 1] },
+  { pattern: '/hand9z', takes: [3] },
+  { pattern: `|http://api.${DOMAIN}/v1/Users`, takes: [0, 1] },
+  { pattern: 'users?page', takes: [1] },
+  { pattern: 'V2/users|', takes: [4] },
+];
 
 const RULES = [...ADDRESS_RULES, ...CONDITION_RULES, ...WAYS_RULES, ...FIRST_RULES, ...PATTERN_RULES];
 
@@ -492,6 +516,19 @@ function didRun(page: Page, kind: Kind, address: string, method = 'POST'): Promi
     },
     { k: kind, a: address, delayMs: DELAY_MS, m: method },
   );
+}
+
+/** Which of `list` the browser's own rule took, and which the rule the extension judges. */
+function takenOf(page: Page, list: string[]): Promise<Record<'browser' | 'judged', string[]>> {
+  return page.evaluate(async (addresses) => {
+    const taken: Record<'browser' | 'judged', string[]> = { browser: [], judged: [] };
+    for (const address of addresses) {
+      const reply = await fetch(`http://${address}`);
+      if (reply.headers.get('x-saw') === 'yes') taken.browser.push(address);
+      if ((await reply.text()) === 'judged') taken.judged.push(address);
+    }
+    return taken;
+  }, list);
 }
 
 /** The uids the rules were given. */
@@ -607,15 +644,7 @@ for (const debugMode of [false, true]) {
     const { page } = await openPage(debugMode, 'patterns');
     await waitUntilActive(page, 'request-body', `page.${DOMAIN}/request-body/control`);
     for (const { path, pattern } of PATTERNS) {
-      const seen = await page.evaluate(async (list) => {
-        const taken: Record<'browser' | 'judged', string[]> = { browser: [], judged: [] };
-        for (const address of list) {
-          const reply = await fetch(`http://${address}`);
-          if (reply.headers.get('x-saw') === 'yes') taken.browser.push(address);
-          if ((await reply.text()) === 'judged') taken.judged.push(address);
-        }
-        return taken;
-      }, PATTERN_ADDRESSES(path));
+      const seen = await takenOf(page, PATTERN_ADDRESSES(path));
       expect.soft(seen.judged, pattern).toEqual(seen.browser);
       if (!pattern.startsWith('|https:')) expect.soft(seen.browser, pattern).not.toEqual([]);
     }
@@ -915,6 +944,19 @@ test.describe('a person without a rule', () => {
       await page.close();
     });
   }
+
+  test('in Debug mode a rule that stands alone takes what the browser takes by its URL pattern', async () => {
+    const { page } = await openPage(true, 'alone');
+    for (const { pattern, takes } of ALONE_PATTERNS) {
+      const uids = await importRules(patternRules(pattern));
+      const expected = takes.map((at) => ALONE_ADDRESSES[at]);
+      await expect
+        .poll(() => takenOf(page, ALONE_ADDRESSES), { message: pattern, timeout: 10_000 })
+        .toEqual({ browser: expected, judged: expected });
+      await deleteRules(uids);
+    }
+    await page.close();
+  });
 
   test('a rule on what the browser kept is counted on the page, though no request was made', async () => {
     const uids = await importRules([
