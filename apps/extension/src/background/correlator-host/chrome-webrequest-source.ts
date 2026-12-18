@@ -16,6 +16,15 @@
  * (`tabId === -1`, own-origin initiator) to the request executor's
  * wire capture. All other tab-less traffic is dropped.
  *
+ * The headers Chromium keeps from a listener (`Cookie`, `Referer`,
+ * `Origin`, `Accept-Encoding`, `Accept-Language`, `Set-Cookie`) and the
+ * preflights it sends come only to a listener that opts in with
+ * `extraHeaders`, and one such listener makes every frame of a page's own
+ * site start later, in every tab, whatever its filter. So the six
+ * listeners registered here ask for no opt-in; a second pair that does is
+ * registered beside them only while {@link headerOptIn} is held (see
+ * `header-opt-in-controller.ts`).
+ *
  * Cross-browser: uses `getBrowserAPI()` for Firefox/Chrome/Safari/Edge.
  * The polyfill exposes the chrome-shaped API everywhere.
  */
@@ -31,21 +40,78 @@ import type {
   WebRequestEventSource,
   WebRequestHeader,
 } from '@openheaders/oracle/correlator-heuristic';
-import { isFirefox } from '@utils/browser-api';
+import { isChrome, isEdge, isFirefox } from '@utils/browser-api';
 import { logger } from '@utils/logger';
 import { getBrowserAPI } from '@/types/browser';
+import {
+  type HeaderEvent,
+  type HeaderListener,
+  HeaderOptInController,
+  type HeaderOptInRegistrar,
+} from './header-opt-in-controller';
+import { HeaderOptInDemand } from './header-opt-in-demand';
+import { createSessionHeaderOptInLedger, type HeaderOptInLedger } from './header-opt-in-ledger';
 
 type Listener = (event: WebRequestEvent) => void;
 
 /** Filter for every listener — every URL, every tab. The correlator gates per-tab. */
 const ALL_URLS_FILTER: chrome.webRequest.RequestFilter = { urls: ['<all_urls>'] };
 
+/**
+ * How a host takes the `extraHeaders` opt-in.
+ *
+ *   - `on-demand` — only while {@link ChromeWebRequestEventSource.headerOptIn}
+ *     is held. Chromium, where the opt-in's cost and the way a worker
+ *     reaches the listeners of the worker before it were measured.
+ *   - `always` — on the two header events, for the worker's whole life.
+ *   - `unsupported` — Firefox rejects the `'extraHeaders'` value with a
+ *     TypeError that stops the extension's start, and gives those headers
+ *     without it.
+ */
+export type HeaderOptInPolicy = 'on-demand' | 'always' | 'unsupported';
+
+function hostHeaderOptInPolicy(): HeaderOptInPolicy {
+  if (isFirefox) return 'unsupported';
+  return isChrome || isEdge ? 'on-demand' : 'always';
+}
+
+export interface ChromeWebRequestEventSourceOptions {
+  readonly headerOptIn?: HeaderOptInPolicy;
+  readonly headerOptInLedger?: HeaderOptInLedger;
+}
+
+/** What every webRequest callback's `details` carries. */
+interface DeliveredDetails {
+  readonly tabId?: number;
+  readonly requestId: string;
+  readonly timeStamp: number;
+  readonly initiator?: string;
+}
+
+type ChromeWebRequestEvent<D> = chrome.webRequest.WebRequestEvent<(details: D) => void, string[]>;
+
 export class ChromeWebRequestEventSource implements WebRequestEventSource {
+  /**
+   * Held by whoever reads the headers only the opt-in gives. Where the
+   * host does not take the opt-in on demand a hold changes nothing.
+   */
+  readonly headerOptIn = new HeaderOptInDemand();
+
   private readonly listeners = new Set<Listener>();
   private readonly extensionTrafficListeners = new Set<Listener>();
   private readonly unsubscribes: Array<() => void> = [];
+  private readonly headerOptInPolicy: HeaderOptInPolicy;
+  private readonly headerOptInLedger: HeaderOptInLedger | undefined;
+  private headerOptInController: HeaderOptInController | undefined;
+  /** Registrations made in this worker's life. The browser counts them the same way, and never back. */
+  private registrations = 0;
   private installed = false;
   private ownOrigin: string | undefined;
+
+  constructor(options: ChromeWebRequestEventSourceOptions = {}) {
+    this.headerOptInPolicy = options.headerOptIn ?? hostHeaderOptInPolicy();
+    this.headerOptInLedger = options.headerOptInLedger;
+  }
 
   /**
    * Subscribe to normalized webRequest events. The chrome listeners
@@ -77,6 +143,15 @@ export class ChromeWebRequestEventSource implements WebRequestEventSource {
     };
   }
 
+  /**
+   * Settles once a hold taken on {@link headerOptIn} is in force: what
+   * the worker before this one left has been dealt with first.
+   */
+  whenHeaderOptInReady(): Promise<void> {
+    if (!this.installed) this.install();
+    return this.headerOptInController?.ready ?? Promise.resolve();
+  }
+
   /** Tear down all chrome listeners. Intended for tests / SW shutdown only. */
   dispose(): void {
     for (const off of this.unsubscribes) off();
@@ -104,38 +179,107 @@ export class ChromeWebRequestEventSource implements WebRequestEventSource {
       return;
     }
 
-    this.bind(wr.onBeforeRequest, mapOnBeforeRequest);
-    // `extraHeaders` is REQUIRED on Chromium to see the `Origin` request
-    // header and `Access-Control-Allow-Origin` response header — Chrome
-    // treats both as "security-sensitive" and hides them from webRequest
-    // unless the listener explicitly opts in. Without this opt-in, `Origin`
-    // reads as null and the H5 CORS classifier sees every request as
-    // same-origin. The opt-in is paid only on the two events that need
-    // it; `onBeforeRedirect` keeps just `responseHeaders` since its
-    // verdict is overwritten on the next hop's `onSendHeaders`.
-    //
-    // Firefox does NOT recognize the `'extraHeaders'` enum value at all —
-    // passing it throws a TypeError that crashes extension init. Firefox
-    // surfaces those headers without an opt-in, so dropping the spec entry
-    // there is both required and correct.
-    const securitySensitive: string[] = isFirefox ? [] : ['extraHeaders'];
-    this.bind(wr.onSendHeaders, mapOnSendHeaders, ['requestHeaders', ...securitySensitive]);
-    this.bind(wr.onHeadersReceived, mapOnHeadersReceived, ['responseHeaders', ...securitySensitive]);
-    this.bind(wr.onBeforeRedirect, mapOnBeforeRedirect, ['responseHeaders']);
-    this.bind(wr.onCompleted, mapOnCompleted);
-    this.bind(wr.onErrorOccurred, mapOnErrorOccurred);
+    // `onBeforeRedirect` never takes the opt-in: what it would add is
+    // overwritten on the next hop's `onSendHeaders`.
+    const optIn = this.headerOptInPolicy === 'always' ? ['extraHeaders'] : [];
+    this.bind(wr.onBeforeRequest, this.deliver(mapOnBeforeRequest));
+    this.bind(wr.onSendHeaders, this.deliver(mapOnSendHeaders, 'sendHeaders'), ['requestHeaders', ...optIn]);
+    this.bind(wr.onHeadersReceived, this.deliver(mapOnHeadersReceived, 'headersReceived'), [
+      'responseHeaders',
+      ...optIn,
+    ]);
+    this.bind(wr.onBeforeRedirect, this.deliver(mapOnBeforeRedirect), ['responseHeaders']);
+    this.bind(wr.onCompleted, this.deliver(mapOnCompleted));
+    this.bind(wr.onErrorOccurred, this.deliver(mapOnErrorOccurred));
+    if (this.headerOptInPolicy === 'on-demand') this.followHeaderOptInDemand(wr);
 
     this.installed = true;
   }
 
+  /**
+   * Hand the opt-in pair to its controller. Left out where the host lacks
+   * one of the events the pair and its bookkeeping are registered on.
+   */
+  private followHeaderOptInDemand(wr: typeof chrome.webRequest): void {
+    const { onBeforeRequest, onSendHeaders, onHeadersReceived } = wr;
+    if (!onBeforeRequest || !onSendHeaders || !onHeadersReceived) return;
+    const sendHeaders = this.deliver(mapOnSendHeaders, 'sendHeaders', 'opt-in');
+    const headersReceived = this.deliver(mapOnHeadersReceived, 'headersReceived', 'opt-in');
+    let removePair: Array<() => void> = [];
+    const registrationsSoFar = (): number => this.registrations;
+    const registrar: HeaderOptInRegistrar = {
+      get registrations() {
+        return registrationsSoFar();
+      },
+      addPair: () => {
+        removePair = [
+          this.register(onSendHeaders, sendHeaders, ['requestHeaders', 'extraHeaders']),
+          this.register(onHeadersReceived, headersReceived, ['responseHeaders', 'extraHeaders']),
+        ];
+      },
+      removePair: () => {
+        for (const off of removePair) off();
+        removePair = [];
+      },
+      skip: () => this.register(onBeforeRequest, () => {})(),
+    };
+    const controller = new HeaderOptInController({
+      registrar,
+      ledger: this.headerOptInLedger ?? createSessionHeaderOptInLedger(),
+      demand: this.headerOptIn,
+    });
+    this.headerOptInController = controller;
+    this.unsubscribes.push(() => {
+      controller.dispose();
+      this.headerOptInController = undefined;
+    });
+  }
+
   private bind<D>(
-    event: chrome.webRequest.WebRequestEvent<(details: D) => void, string[]> | undefined,
-    map: (details: D) => WebRequestEvent,
+    event: ChromeWebRequestEvent<D> | undefined,
+    listener: (details: D) => void,
     extraInfoSpec: string[] = [],
   ): void {
     if (!event) return;
-    const wrapped = (details: D): void => {
-      const tabId = (details as { tabId?: number }).tabId;
+    this.unsubscribes.push(this.register(event, listener, extraInfoSpec));
+  }
+
+  /** Every webRequest registration of the extension is made here. Returns its removal. */
+  private register<D>(
+    event: ChromeWebRequestEvent<D>,
+    listener: (details: D) => void,
+    extraInfoSpec: string[] = [],
+  ): () => void {
+    // Firefox rejects an explicit `extraInfoSpec` arg on events that don't
+    // accept one (e.g. `onErrorOccurred`) — even an empty array throws
+    // "Incorrect argument types". Pass the third arg only when the caller
+    // actually opted into something.
+    if (extraInfoSpec.length > 0) {
+      event.addListener(listener, ALL_URLS_FILTER, extraInfoSpec);
+    } else {
+      event.addListener(listener, ALL_URLS_FILTER);
+    }
+    this.registrations++;
+    return () => event.removeListener(listener);
+  }
+
+  /**
+   * The callback for one listener: lets the delivery through where the
+   * event has two listeners and this one speaks, then routes it by tab.
+   */
+  private deliver<D extends DeliveredDetails>(
+    map: (details: D) => WebRequestEvent,
+    headerEvent?: HeaderEvent,
+    headerListener: HeaderListener = 'plain',
+  ): (details: D) => void {
+    return (details) => {
+      if (
+        headerEvent !== undefined &&
+        this.headerOptInController?.admit(headerEvent, headerListener, details.requestId, details.timeStamp) === false
+      ) {
+        return;
+      }
+      const tabId = details.tabId;
       if (tabId === undefined) return;
       // Events not bound to a real tab never enter the lifecycle
       // pipeline. The extension's OWN fetches (SW-initiated, own-origin
@@ -145,22 +289,12 @@ export class ChromeWebRequestEventSource implements WebRequestEventSource {
       if (tabId === -1) {
         if (this.extensionTrafficListeners.size === 0) return;
         if (this.ownOrigin === undefined) return;
-        if ((details as { initiator?: string }).initiator !== this.ownOrigin) return;
+        if (details.initiator !== this.ownOrigin) return;
         this.fanExtensionTraffic(map(details));
         return;
       }
       this.fan(map(details));
     };
-    // Firefox rejects an explicit `extraInfoSpec` arg on events that don't
-    // accept one (e.g. `onErrorOccurred`) — even an empty array throws
-    // "Incorrect argument types". Pass the third arg only when the caller
-    // actually opted into something.
-    if (extraInfoSpec.length > 0) {
-      event.addListener(wrapped, ALL_URLS_FILTER, extraInfoSpec);
-    } else {
-      event.addListener(wrapped, ALL_URLS_FILTER);
-    }
-    this.unsubscribes.push(() => event.removeListener(wrapped));
   }
 
   private fan(event: WebRequestEvent): void {
