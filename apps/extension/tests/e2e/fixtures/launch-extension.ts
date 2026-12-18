@@ -48,14 +48,17 @@ function slowMo(): number | undefined {
 /**
  * Launch Chromium on `userDataDir` (empty for a throwaway profile) with
  * the extension at `extensionPath`. `extraArgs` are a spec's own
- * switches.
+ * switches. `beside` are small extensions of a spec's own, loaded with
+ * it: with one, the built extension's worker is no longer the only one.
  */
 export function launchExtensionContext(
   userDataDir: string,
   extensionPath: string,
   extraArgs: string[] = [],
+  beside: readonly string[] = [],
 ): Promise<BrowserContext> {
   if (FULL_SCREEN) fullScreenArgs ??= readFullScreenArgs();
+  const extensions = [extensionPath, ...beside].join(',');
   return chromium.launchPersistentContext(userDataDir, {
     headless: HEADLESS,
     // The headless browser that takes an extension is the whole one, by its channel.
@@ -63,8 +66,8 @@ export function launchExtensionContext(
     slowMo: slowMo(),
     ...(FULL_SCREEN ? { viewport: null } : {}),
     args: [
-      `--disable-extensions-except=${extensionPath}`,
-      `--load-extension=${extensionPath}`,
+      `--disable-extensions-except=${extensions}`,
+      `--load-extension=${extensions}`,
       '--no-sandbox',
       ...(fullScreenArgs ?? []),
       ...extraArgs,
