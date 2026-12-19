@@ -1,20 +1,20 @@
 /**
  * useEnvironmentsSection — the one section every view shows: the
- * environments' rows and the create behind the section's `+`. Each view
+ * environments' tree and the create behind the section's `+`. Each view
  * mounts it for itself; nothing of it is shared between open sidebars.
  */
 
 import { useEnvironments } from '@openheaders/ui/shared/hooks/readers/useEnvironments';
 import { useEnvSwitcher } from '../../../services/env-switcher';
 import type { FrameState } from '../frame/use-frame-state';
-import type { TreeNode } from '../types';
-import { useEnvironmentNodes } from '../useEnvironmentNodes';
+import type { SidebarTree } from '../rows/tree-row';
+import { useEnvironmentTree } from '../trees/environments/use-environment-tree';
 import type { SidebarOffers } from '../useSidebarOffers';
 import { useNewEnvironment } from '../writes/use-creates';
 import type { SidebarActions } from './view-props';
 
 interface EnvironmentsSection {
-  environmentNodes: TreeNode[];
+  environments: SidebarTree;
   createNewEnvironment: (() => Promise<void>) | undefined;
 }
 
@@ -35,7 +35,7 @@ export function useEnvironmentsSection(
   } = useEnvironments();
   const { pickActiveEnvironment } = useEnvSwitcher();
 
-  const environmentNodes = useEnvironmentNodes(
+  const environmentTree = useEnvironmentTree(
     {
       offers: offers.rows.environments,
       sectionOpen,
@@ -64,5 +64,5 @@ export function useEnvironmentsSection(
     onSelectEnvironment: actions.onSelectEnvironment,
   });
 
-  return { environmentNodes, createNewEnvironment };
+  return { environments: environmentTree, createNewEnvironment };
 }

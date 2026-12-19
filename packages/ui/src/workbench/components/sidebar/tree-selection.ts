@@ -8,14 +8,14 @@
  * takes the rows with an export identity.
  */
 
-import type { TreeNode } from './types';
+import type { TreeRow } from './rows/tree-row';
 
-export function isSelectableRow(node: TreeNode): boolean {
+export function isSelectableRow(node: Pick<TreeRow, 'kind'>): boolean {
   return node.kind !== 'placeholder';
 }
 
 /** The ids of the selectable visible rows, in display order — the order a range runs over. */
-export function selectableRowIds(rows: readonly TreeNode[]): string[] {
+export function selectableRowIds(rows: readonly Pick<TreeRow, 'id' | 'kind'>[]): string[] {
   const ids: string[] = [];
   for (const row of rows) if (isSelectableRow(row)) ids.push(row.id);
   return ids;

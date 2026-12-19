@@ -5,17 +5,20 @@
  * the pointer, the keys that move a row, and the renderers its sections
  * draw their rows with.
  *
- * The flat list is the view's own lists end to end. It is the same
- * array for as long as they are, so nothing here is derived again at a
- * render that changed no row.
+ * The flat list is the view's own lists end to end: rows as their trees
+ * list them, each drawn by its own tree's face. It is the same array
+ * for as long as they are, so nothing here is derived again at a render
+ * that changed no row.
  */
 
 import type { TreeNode as CoreTreeNode } from '@openheaders/core/types';
 import type React from 'react';
 import { useCallback, useEffect } from 'react';
 import type { SidebarExportEntity } from '../../workspace-export/build-export-scope';
+import type { TreeRow } from '../rows/tree-row';
 import type { TreeDndConfig } from '../tree-dnd/tree-dnd-config';
-import type { SidebarView, TreeNode } from '../types';
+import type { TreeFaces } from '../trees/tree-faces';
+import type { SidebarView } from '../types';
 import { useGuideHover } from '../useGuideHover';
 import { type SidebarInteraction, useSidebarInteraction } from '../useSidebarInteraction';
 import { type SidebarNodeRenderers, useSidebarNodeRenderers } from '../useSidebarNodeRenderers';
@@ -36,7 +39,9 @@ interface UseFrameRowsParams {
   view: SidebarView;
   activeTabId?: string | null;
   /** The rows the view shows, in display order. */
-  flatItems: TreeNode[];
+  flatItems: readonly TreeRow[];
+  /** The faces of the trees the view shows, by tree. */
+  faces: TreeFaces;
   /** The drag configs of the trees the view shows — the keys that move a row find its tree among them. */
   dndConfigs: readonly TreeDndConfig[];
   /** Where an opened tab's row is looked for, to open the rows above it. */
@@ -73,6 +78,7 @@ export function useFrameRows({
   view,
   activeTabId,
   flatItems,
+  faces,
   dndConfigs,
   localCollectionTrees,
   templateCollectionTrees,
@@ -90,6 +96,7 @@ export function useFrameRows({
 
   const interaction = useSidebarInteraction({
     allFlatItems: flatItems,
+    faces,
     activeTabId,
     view,
     filterText,
@@ -116,7 +123,7 @@ export function useFrameRows({
 
   // Match derivation runs after the flat list (search lands on the
   // revealed rows); the state machine ran before the trees.
-  const searchMatches = useTreeSearchMatches({ search, allFlatItems: flatItems, containerRef, setFocusedId });
+  const searchMatches = useTreeSearchMatches({ search, allFlatItems: flatItems, faces, containerRef, setFocusedId });
 
   // Hovering a row lights its parent's guide down the parent's subtree.
   useGuideHover(containerRef, flatItems);
@@ -172,6 +179,7 @@ export function useFrameRows({
   );
 
   const renderers = useSidebarNodeRenderers({
+    faces,
     isSelected: interaction.isSelected,
     isFocused: interaction.isFocused,
     isMultiSelected: interaction.isMultiSelected,

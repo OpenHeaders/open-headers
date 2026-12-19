@@ -6,12 +6,13 @@
 
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
 import type React from 'react';
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import EnvironmentsSection from '../EnvironmentsSection';
 import { SidebarFrame } from '../frame/SidebarFrame';
 import { NO_TREES, useFrameRows } from '../frame/use-frame-rows';
 import { useFrameState } from '../frame/use-frame-state';
 import type { TreeDndConfig } from '../tree-dnd/tree-dnd-config';
+import { ENVIRONMENTS_TREE } from '../trees/environments/environment-rows';
 import { useSidebarExpansion } from '../useSidebarExpansion';
 import { useSidebarOffers } from '../useSidebarOffers';
 import { useVariableSingletonNodes } from '../useVariableSingletonNodes';
@@ -55,18 +56,20 @@ const VariablesView: React.FC<SidebarViewProps> = ({
     onOpenLiveVariables: actions.onOpenLiveVariables,
   });
 
-  const { environmentNodes, createNewEnvironment } = useEnvironmentsSection(
+  const { environments, createNewEnvironment } = useEnvironmentsSection(
     offers,
     frame,
     sectionsExpanded.environments === true,
     actions,
   );
+  const faces = useMemo(() => ({ [ENVIRONMENTS_TREE]: environments.faceOf }), [environments.faceOf]);
 
   const rows = useFrameRows({
     frame,
     view,
     activeTabId,
-    flatItems: environmentNodes,
+    flatItems: environments.rows,
+    faces,
     dndConfigs: NO_DND,
     localCollectionTrees,
     templateCollectionTrees,
@@ -100,7 +103,7 @@ const VariablesView: React.FC<SidebarViewProps> = ({
         sectionsExpanded={sectionsExpanded}
         toggleSection={expansion.toggleSection}
         createNewEnvironment={createNewEnvironment}
-        environmentNodes={environmentNodes}
+        environmentNodes={environments.rows}
         renderNodes={rows.renderNodes}
       />
     </SidebarFrame>

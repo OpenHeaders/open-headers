@@ -13,24 +13,41 @@
 import { act, render, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { highlightLabel } from '@openheaders/ui/workbench/components/sidebar/search-highlight';
-import type { TreeNode } from '@openheaders/ui/workbench/components/sidebar/types';
+import type { TreeRow } from '@openheaders/ui/workbench/components/sidebar/rows/tree-row';
+import type { TreeFaces } from '@openheaders/ui/workbench/components/sidebar/trees/tree-faces';
 import {
   type TreeSearch,
   useTreeSearch,
   useTreeSearchMatches,
 } from '@openheaders/ui/workbench/components/sidebar/useTreeSearch';
 
-function makeNode(overrides: Partial<TreeNode> & { id: string }): TreeNode {
+function makeNode(overrides: Partial<TreeRow> & { id: string }): TreeRow {
   return {
+    tree: 'listed',
     kind: 'leaf',
     label: overrides.id,
     depth: 0,
     expandable: false,
-    icon: null,
-    canRename: false,
-    canDelete: false,
-    canAddChild: false,
+    of: {},
     ...overrides,
+  };
+}
+
+/** The faces of the listed rows: each its place and name, and what opening it does where a suite says. */
+function facesThatOpen(onOpen: Record<string, () => void> = {}): TreeFaces {
+  return {
+    listed: (row) => ({
+      id: row.id,
+      kind: row.kind,
+      label: row.label,
+      depth: row.depth,
+      expandable: row.expandable,
+      icon: null,
+      canRename: false,
+      canDelete: false,
+      canAddChild: false,
+      ...(Object.hasOwn(onOpen, row.id) ? { onOpen: onOpen[row.id] } : {}),
+    }),
   };
 }
 
@@ -94,7 +111,7 @@ describe('useTreeSearch state machine', () => {
 });
 
 describe('useTreeSearchMatches', () => {
-  const items: TreeNode[] = [
+  const items: TreeRow[] = [
     makeNode({ id: 'col-a', kind: 'group', label: 'API openheaders.io' }),
     makeNode({ id: 'col-a-empty', kind: 'placeholder', label: 'openheaders placeholder' }),
     makeNode({ id: 'req-1', label: 'GET openheaders.io/users' }),
@@ -106,7 +123,10 @@ describe('useTreeSearchMatches', () => {
     const setFocusedId = vi.fn();
     const containerRef = { current: document.createElement('div') };
     const search = makeSearch({ query });
-    const hook = renderHook(() => useTreeSearchMatches({ search, allFlatItems: items, containerRef, setFocusedId }));
+    const faces = facesThatOpen();
+    const hook = renderHook(() =>
+      useTreeSearchMatches({ search, allFlatItems: items, faces, containerRef, setFocusedId }),
+    );
     return { hook, setFocusedId };
   }
 
@@ -138,9 +158,9 @@ describe('useTreeSearchMatches', () => {
     const setFocusedId = vi.fn();
     const containerRef = { current: document.createElement('div') };
     const search = makeSearch({ query: 'token' });
-    const withOpen = items.map((n) => (n.id === 'req-2' ? { ...n, onOpen } : n));
+    const faces = facesThatOpen({ 'req-2': onOpen });
     const { result } = renderHook(() =>
-      useTreeSearchMatches({ search, allFlatItems: withOpen, containerRef, setFocusedId }),
+      useTreeSearchMatches({ search, allFlatItems: items, faces, containerRef, setFocusedId }),
     );
     expect(result.current.activeMatchId).toBe('req-2');
     let opened = false;

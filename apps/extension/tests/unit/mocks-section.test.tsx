@@ -16,12 +16,14 @@ import type { Mock, MockRoute } from '@openheaders/core/types';
 import { DEFAULT_LOCALE, getTranslator } from '@openheaders/i18n';
 import { computeBreadcrumbs } from '@openheaders/ui/workbench/breadcrumbs';
 import MocksSection from '@openheaders/ui/workbench/components/sidebar/MocksSection';
-import { mockNodeId, mockRouteNodeId, useMockNodes } from '@openheaders/ui/workbench/components/sidebar/useMockNodes';
+import { mockNodeId, mockRouteNodeId } from '@openheaders/ui/workbench/components/sidebar/trees/mocks/mock-rows';
+import { useMockTree } from '@openheaders/ui/workbench/components/sidebar/trees/mocks/use-mock-tree';
 import { type TabDisplayLookups, tabDisplayLabel } from '@openheaders/ui/workbench/tab-display';
 import type { WorkbenchTab } from '@openheaders/ui/workbench/types';
 import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EVERY_ROW_CONTROL } from '../helpers/row-offers';
+import { facesOf } from '../helpers/sidebar-tree';
 
 const t = getTranslator(DEFAULT_LOCALE);
 
@@ -63,7 +65,7 @@ function nodesOf(
   };
   const expanded = new Set(options.expanded ?? []);
   const { result } = renderHook(() =>
-    useMockNodes(
+    useMockTree(
       {
         offers: EVERY_ROW_CONTROL.mocks,
         sectionOpen: true,
@@ -75,14 +77,14 @@ function nodesOf(
       calls,
     ),
   );
-  return { nodes: result.current, calls };
+  return { nodes: facesOf(result.current), calls };
 }
 
 afterEach(() => {
   cleanup();
 });
 
-describe('useMockNodes', () => {
+describe('the mocks tree', () => {
   it('a mock is one row; its routes show under it only while it is expanded, in stored order', () => {
     const mock = makeMock();
     expect(nodesOf([mock]).nodes.map((node) => node.label)).toEqual(['Notes']);

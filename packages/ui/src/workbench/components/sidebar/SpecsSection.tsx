@@ -23,8 +23,8 @@ import { requestKindMeta } from '../../request-kind-menu';
 import { specFormatLabel, specFormatMark } from '../specs/spec-format-labels';
 import { SPEC_STARTERS, type SpecStarter } from '../specs/spec-scaffold';
 import { specFormatTag } from './icons';
+import type { TreeRow } from './rows/tree-row';
 import { SectionHeader } from './SectionHeader';
-import type { TreeNode } from './types';
 import type { SidebarNodeRenderers } from './useSidebarNodeRenderers';
 
 const familyOf = (starter: SpecStarter) => specFamilyOf(starter.format);
@@ -63,9 +63,9 @@ interface SpecsSectionProps {
   sectionsExpanded: Record<string, boolean>;
   toggleSection: (key: string) => void;
   createNewSpec?: (starter?: SpecStarter) => Promise<void>;
-  /** The rules file's row; null where it is not shown (no workspace, or a filter that leaves it out). */
-  rulesFileNode: TreeNode | null;
-  specNodes: TreeNode[];
+  /** The rules file's row; none where it is not shown (no workspace, or a filter that leaves it out). */
+  rulesFileRows: readonly TreeRow[];
+  specNodes: readonly TreeRow[];
   renderTreeNodeRow: SidebarNodeRenderers['renderTreeNodeRow'];
   renderNodes: SidebarNodeRenderers['renderNodes'];
 }
@@ -74,7 +74,7 @@ const SpecsSection: React.FC<SpecsSectionProps> = ({
   sectionsExpanded,
   toggleSection,
   createNewSpec,
-  rulesFileNode,
+  rulesFileRows,
   specNodes,
   renderTreeNodeRow,
   renderNodes,
@@ -114,9 +114,9 @@ const SpecsSection: React.FC<SpecsSectionProps> = ({
       />
       {sectionsExpanded.specs && (
         <div className="oh-scroll-topline" style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'none' }}>
-          {rulesFileNode === null
+          {rulesFileRows.length === 0
             ? renderNodes(specNodes, createNewSpec && (() => void createNewSpec()))
-            : [rulesFileNode, ...specNodes].map(renderTreeNodeRow)}
+            : [...rulesFileRows, ...specNodes].map(renderTreeNodeRow)}
         </div>
       )}
     </>

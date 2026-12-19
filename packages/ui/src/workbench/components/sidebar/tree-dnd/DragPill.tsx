@@ -6,12 +6,23 @@
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import type React from 'react';
-import type { TreeNode } from '../types';
 
-export function DragPill({ moving }: { moving: readonly TreeNode[] }): React.ReactElement {
+/** What the pill shows of the one row it carries. */
+export interface PillFace {
+  icon: React.ReactNode;
+  label: string;
+}
+
+interface DragPillProps<Row> {
+  moving: readonly Row[];
+  /** The face of a moving row — asked for the one row a pill of one carries. */
+  pillOf: (row: Row) => PillFace | null;
+}
+
+export function DragPill<Row>({ moving, pillOf }: DragPillProps<Row>): React.ReactElement {
   const t = useT();
-  const [first] = moving;
-  if (moving.length === 1 && first) {
+  const first = moving.length === 1 ? pillOf(moving[0]) : null;
+  if (first !== null) {
     return (
       <div className="rules-drag-preview tree-dnd-pill">
         <span className="rules-drag-preview-icon">{first.icon}</span>

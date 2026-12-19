@@ -12,7 +12,10 @@
  * Pins:
  *   - a render of the mount that changes no data draws no row again;
  *   - a tab switch draws again the rows it selects and leaves, no other;
- *   - a write to one tree draws that tree's rows again, no other's;
+ *   - a write draws again the rows it changed, and no row of another tree;
+ *   - in a long tree a fold, a rename, a dirty flip and a pause each draw
+ *     the rows they changed and no other, and no record is looked for
+ *     by a search of the list;
  *   - a fold in a tree another view shows draws nothing;
  *   - a view builds the trees it shows and no other;
  *   - a saved example shows under its request.
@@ -23,7 +26,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import { App as AntApp } from 'antd';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { shown, counts, counted, writes } = vi.hoisted(() => {
+const { shown, counts, counted, writes, manyRules } = vi.hoisted(() => {
   const ruleCollection = { uid: 'col00001', name: 'Staging overrides', path: 'rules/staging-col00001' };
   const templateCollection = { uid: 'tcl00001', name: 'Team templates', path: 'templates/team-tcl00001' };
   const requestCollection = { uid: 'rcl00001', name: 'Billing API', path: 'requests/billing-rcl00001' };
@@ -50,6 +53,47 @@ const { shown, counts, counted, writes } = vi.hoisted(() => {
       ],
     },
   ];
+  /** One collection of `count` rules, with a folder of two more rules ahead of them. */
+  const manyRules = (count: number, collectionName = 'Suite') => {
+    const collection = { uid: 'colmany1', name: collectionName, path: 'rules/suite-colmany1' };
+    const folderPath = `${collection.path}/first-fldfirst`;
+    const record = (uid: string, path: string) => ({
+      schemaVersion: 5,
+      uid,
+      path,
+      name: `Rule ${uid}`,
+      type: 'header',
+      enabled: true,
+      published: true,
+      conditions: [{ uid: `c${uid}`, type: 'request-domains', values: ['api.openheaders.io'] }],
+      action: {
+        requestHeaders: [{ uid: `h${uid}`, operation: 'override', headerName: 'X-Tenant', value: 'acme' }],
+        responseHeaders: [],
+      },
+    });
+    const inFolder = ['rulfold1', 'rulfold2'].map((uid) => record(uid, `${folderPath}/r-${uid}`));
+    const atTop = Array.from({ length: count }, (_, at) => record(`rulm${at}`, `${collection.path}/r-rulm${at}`));
+    const leaf = (rule: { uid: string; name: string; path: string }) => ({
+      type: 'rule',
+      uid: rule.uid,
+      name: rule.name,
+      path: rule.path,
+      ruleType: 'header',
+      enabled: true,
+    });
+    return {
+      records: [...inFolder, ...atTop],
+      trees: [
+        {
+          ...collection,
+          tree: [
+            { type: 'folder', uid: 'fldfirst', name: 'First', path: folderPath, children: inFolder.map(leaf) },
+            ...atTop.map(leaf),
+          ],
+        },
+      ],
+    };
+  };
   const counts = {
     /** The id of each row drawn, once a drawing. */
     drawn: [] as string[],
@@ -81,12 +125,13 @@ const { shown, counts, counted, writes } = vi.hoisted(() => {
         counts.built.push(name);
         return build(...args);
       },
+    manyRules,
     shown: {
       ruleTrees,
       rules: {
-        rules: [],
+        rules: [] as object[],
         localCollections: [ruleCollection],
-        localCollectionTrees: ruleTrees(),
+        localCollectionTrees: ruleTrees() as object[],
         pauseMarkers: new Map(),
         pausedUids: new Set<string>(),
         templateCollections: [templateCollection],
@@ -312,40 +357,56 @@ vi.mock('@openheaders/ui/workbench/components/sidebar/TreeNodeRow', async (impor
     },
   };
 });
-vi.mock('@openheaders/ui/workbench/components/sidebar/useRulesTreeNodes', async (importActual) => {
-  const actual = await importActual<typeof import('@openheaders/ui/workbench/components/sidebar/useRulesTreeNodes')>();
-  return { ...actual, useRulesTreeNodes: counted('rules', actual.useRulesTreeNodes) };
-});
-vi.mock('@openheaders/ui/workbench/components/sidebar/useTemplateTreeNodes', async (importActual) => {
+vi.mock('@openheaders/ui/workbench/components/sidebar/trees/rules/use-rules-tree', async (importActual) => {
   const actual =
-    await importActual<typeof import('@openheaders/ui/workbench/components/sidebar/useTemplateTreeNodes')>();
-  return { ...actual, useTemplateTreeNodes: counted('templates', actual.useTemplateTreeNodes) };
+    await importActual<typeof import('@openheaders/ui/workbench/components/sidebar/trees/rules/use-rules-tree')>();
+  return { ...actual, useRulesTree: counted('rules', actual.useRulesTree) };
 });
-vi.mock('@openheaders/ui/workbench/components/sidebar/useRequestTreeNodes', async (importActual) => {
+vi.mock('@openheaders/ui/workbench/components/sidebar/trees/templates/use-template-trees', async (importActual) => {
   const actual =
-    await importActual<typeof import('@openheaders/ui/workbench/components/sidebar/useRequestTreeNodes')>();
-  return { ...actual, useRequestTreeNodes: counted('requests', actual.useRequestTreeNodes) };
+    await importActual<
+      typeof import('@openheaders/ui/workbench/components/sidebar/trees/templates/use-template-trees')
+    >();
+  return { ...actual, useTemplateTrees: counted('templates', actual.useTemplateTrees) };
 });
-vi.mock('@openheaders/ui/workbench/components/sidebar/useEnvironmentNodes', async (importActual) => {
+vi.mock('@openheaders/ui/workbench/components/sidebar/trees/requests/use-request-tree', async (importActual) => {
   const actual =
-    await importActual<typeof import('@openheaders/ui/workbench/components/sidebar/useEnvironmentNodes')>();
-  return { ...actual, useEnvironmentNodes: counted('environments', actual.useEnvironmentNodes) };
+    await importActual<typeof import('@openheaders/ui/workbench/components/sidebar/trees/requests/use-request-tree')>();
+  return { ...actual, useRequestTree: counted('requests', actual.useRequestTree) };
 });
-vi.mock('@openheaders/ui/workbench/components/sidebar/useSpecNodes', async (importActual) => {
-  const actual = await importActual<typeof import('@openheaders/ui/workbench/components/sidebar/useSpecNodes')>();
-  return { ...actual, useSpecNodes: counted('specs', actual.useSpecNodes) };
+vi.mock(
+  '@openheaders/ui/workbench/components/sidebar/trees/environments/use-environment-tree',
+  async (importActual) => {
+    const actual =
+      await importActual<
+        typeof import('@openheaders/ui/workbench/components/sidebar/trees/environments/use-environment-tree')
+      >();
+    return { ...actual, useEnvironmentTree: counted('environments', actual.useEnvironmentTree) };
+  },
+);
+vi.mock('@openheaders/ui/workbench/components/sidebar/trees/specs/use-spec-tree', async (importActual) => {
+  const actual =
+    await importActual<typeof import('@openheaders/ui/workbench/components/sidebar/trees/specs/use-spec-tree')>();
+  return { ...actual, useSpecTree: counted('specs', actual.useSpecTree) };
 });
-vi.mock('@openheaders/ui/workbench/components/sidebar/useRulesFileNode', async (importActual) => {
-  const actual = await importActual<typeof import('@openheaders/ui/workbench/components/sidebar/useRulesFileNode')>();
-  return { ...actual, useRulesFileNode: counted('rules file', actual.useRulesFileNode) };
+vi.mock('@openheaders/ui/workbench/components/sidebar/trees/rules-file/use-rules-file-tree', async (importActual) => {
+  const actual =
+    await importActual<
+      typeof import('@openheaders/ui/workbench/components/sidebar/trees/rules-file/use-rules-file-tree')
+    >();
+  return { ...actual, useRulesFileTree: counted('rules file', actual.useRulesFileTree) };
 });
-vi.mock('@openheaders/ui/workbench/components/sidebar/useMockNodes', async (importActual) => {
-  const actual = await importActual<typeof import('@openheaders/ui/workbench/components/sidebar/useMockNodes')>();
-  return { ...actual, useMockNodes: counted('mocks', actual.useMockNodes) };
+vi.mock('@openheaders/ui/workbench/components/sidebar/trees/mocks/use-mock-tree', async (importActual) => {
+  const actual =
+    await importActual<typeof import('@openheaders/ui/workbench/components/sidebar/trees/mocks/use-mock-tree')>();
+  return { ...actual, useMockTree: counted('mocks', actual.useMockTree) };
 });
-vi.mock('@openheaders/ui/workbench/components/sidebar/useWorkflowNodes', async (importActual) => {
-  const actual = await importActual<typeof import('@openheaders/ui/workbench/components/sidebar/useWorkflowNodes')>();
-  return { ...actual, useWorkflowNodes: counted('workflows', actual.useWorkflowNodes) };
+vi.mock('@openheaders/ui/workbench/components/sidebar/trees/workflows/use-workflow-tree', async (importActual) => {
+  const actual =
+    await importActual<
+      typeof import('@openheaders/ui/workbench/components/sidebar/trees/workflows/use-workflow-tree')
+    >();
+  return { ...actual, useWorkflowTree: counted('workflows', actual.useWorkflowTree) };
 });
 vi.mock('@openheaders/ui/workbench/components/sidebar/useVariableSingletonNodes', async (importActual) => {
   const actual =
@@ -385,6 +446,7 @@ const RULES_ROWS = ['col-col00001', 'folder-fldchaos', 'rule-rultoken'];
 interface Data {
   activeTabId: string | null;
   expandedKeys: Set<string>;
+  dirtyRuleUids: ReadonlySet<string>;
 }
 
 /** The sidebar as its mount renders it: the data named, and every function made at this render. */
@@ -416,7 +478,7 @@ function sidebar(view: SidebarView, data: Data) {
         onAddSampleCollection={vi.fn(async () => undefined)}
         onImport={vi.fn()}
         searchRef={() => {}}
-        dirtyRuleUids={NO_DIRTY}
+        dirtyRuleUids={data.dirtyRuleUids}
         dirtyRequestUids={NO_DIRTY}
         dirtyWorkflowUids={NO_DIRTY}
         unresolvableWorkflowUids={NO_DIRTY}
@@ -430,8 +492,8 @@ function sidebar(view: SidebarView, data: Data) {
   );
 }
 
-function mountSidebar(view: SidebarView) {
-  let data: Data = { activeTabId: null, expandedKeys: EVERY_CONTAINER };
+function mountSidebar(view: SidebarView, first: Partial<Data> = {}) {
+  let data: Data = { activeTabId: null, expandedKeys: EVERY_CONTAINER, dirtyRuleUids: NO_DIRTY, ...first };
   const { container, rerender } = render(sidebar(view, data));
   return {
     container,
@@ -465,6 +527,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   shown.rules.localCollectionTrees = shown.ruleTrees();
+  shown.rules.rules = [];
+  shown.rules.pausedUids = new Set();
   shown.wsExamples = new Map();
 });
 
@@ -490,14 +554,16 @@ describe('the HTTP Rules view', () => {
     expect(drawnRows()).toEqual(['rule-rultoken', 'tpl-tplauth1']);
   });
 
-  it("draws the rules' rows again at a write to the rules, and no template's and no environment's", () => {
+  it("draws a renamed rule's row again at a write to the rules, and no template's and no environment's", () => {
     mountSidebar('http-rules');
 
     written(() => {
-      shown.rules.localCollectionTrees = shown.ruleTrees();
+      const trees = shown.ruleTrees();
+      trees[0].tree[0].children[0].name = 'Bearer token, renewed';
+      shown.rules.localCollectionTrees = trees;
     });
 
-    expect(drawnRows()).toEqual([...RULES_ROWS].sort());
+    expect(drawnRows()).toEqual(['rule-rultoken']);
   });
 
   it('draws nothing at a fold in a tree another view shows', () => {
@@ -564,5 +630,107 @@ describe('the API Requests view', () => {
     });
 
     expect(mounted.container.querySelector('[data-item-id="ws-example-wsx00001"]')).not.toBeNull();
+  });
+});
+
+// ── A long tree: what one change costs, whatever the tree's length ──
+
+const MANY_OPEN = new Set(['col-colmany1', 'folder-fldfirst']);
+const FOLDED_RULES = ['rule-rulfold1', 'rule-rulfold2'];
+
+/** How often a record was looked for by a search of the whole list, from here on. */
+function watchRecordSearches(): { count: () => number; stop: () => void } {
+  const find = Array.prototype.find;
+  let searches = 0;
+  const spy = vi.spyOn(Array.prototype, 'find').mockImplementation(function (this: unknown[], ...args) {
+    if (this === shown.rules.rules) searches += 1;
+    return find.apply(this, args);
+  });
+  return { count: () => searches, stop: () => spy.mockRestore() };
+}
+
+describe.each([100, 1_000])('a rules tree of %i rules', (length) => {
+  const kinds = (): { rules: number; containers: number } => {
+    const rows = drawnRows();
+    return {
+      rules: rows.filter((id) => id.startsWith('rule-')).length,
+      containers: rows.filter((id) => id.startsWith('col-') || id.startsWith('folder-')).length,
+    };
+  };
+
+  beforeEach(() => {
+    const many = manyRules(length);
+    shown.rules.rules = many.records;
+    shown.rules.localCollectionTrees = many.trees;
+  });
+
+  it('looks for no record by a search of the list, at its first build and at a tree made again', () => {
+    const searches = watchRecordSearches();
+    try {
+      mountSidebar('http-rules', { expandedKeys: MANY_OPEN });
+      written(() => {
+        shown.rules.localCollectionTrees = manyRules(length).trees;
+      });
+
+      expect(searches.count()).toBe(0);
+    } finally {
+      searches.stop();
+    }
+  });
+
+  it('draws nothing again at a tree made again with what it held', () => {
+    mountSidebar('http-rules', { expandedKeys: MANY_OPEN });
+
+    written(() => {
+      shown.rules.localCollectionTrees = manyRules(length).trees;
+    });
+
+    expect(drawnRows()).toEqual([]);
+  });
+
+  it('draws the folded row again at a fold, and no other', () => {
+    const mounted = mountSidebar('http-rules', { expandedKeys: MANY_OPEN });
+
+    mounted.again({ expandedKeys: new Set(['col-colmany1']) });
+
+    expect(drawnRows()).toEqual(['folder-fldfirst']);
+  });
+
+  it("draws a renamed collection's row again, and no other", () => {
+    mountSidebar('http-rules', { expandedKeys: MANY_OPEN });
+
+    written(() => {
+      shown.rules.localCollectionTrees = manyRules(length, 'Suite, renamed').trees;
+    });
+
+    expect(drawnRows()).toEqual(['col-colmany1']);
+  });
+
+  it("draws a rule's row again when it turns dirty, and no other", () => {
+    const mounted = mountSidebar('http-rules', { expandedKeys: MANY_OPEN });
+
+    mounted.again({ dirtyRuleUids: new Set(['rulm7']) });
+
+    expect(drawnRows()).toEqual(['rule-rulm7']);
+  });
+
+  it('draws a paused folder and its rules again, and no other', () => {
+    mountSidebar('http-rules', { expandedKeys: MANY_OPEN });
+
+    written(() => {
+      shown.rules.pausedUids = new Set(['fldfirst', 'rulfold1', 'rulfold2']);
+    });
+
+    expect(drawnRows()).toEqual(['folder-fldfirst', ...FOLDED_RULES].sort());
+  });
+
+  it("draws the rules' rows again when their records arrive as new objects, and no container's", () => {
+    mountSidebar('http-rules', { expandedKeys: MANY_OPEN });
+
+    written(() => {
+      shown.rules.rules = manyRules(length).records;
+    });
+
+    expect(kinds()).toEqual({ rules: length + 2, containers: 0 });
   });
 });

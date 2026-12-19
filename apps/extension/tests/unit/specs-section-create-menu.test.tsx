@@ -38,7 +38,7 @@ describe('specs section create menu', () => {
         sectionsExpanded={{ specs: true }}
         toggleSection={() => undefined}
         createNewSpec={createNewSpec}
-        rulesFileNode={null}
+        rulesFileRows={[]}
         specNodes={[]}
         renderTreeNodeRow={() => <span />}
         renderNodes={() => null}

@@ -29,15 +29,18 @@ import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { getSpecLiveCarets, subscribeSpecLiveCarets } from '../specs/spec-live-caret';
 import type { SidebarExportEntity } from '../workspace-export/build-export-scope';
+import type { TreeRow } from './rows/tree-row';
 import { specCaretRowId } from './spec-outline-rows';
 import { isSelectableRow, selectableRowIds } from './tree-selection';
+import { faceOfRow, type TreeFaces } from './trees/tree-faces';
 import type { SidebarView, TreeNode } from './types';
 import { useSelectOpenedTab } from './useSelectOpenedTab';
 
 interface UseSidebarInteractionParams {
-  /** Flat, view-scoped nav item list (memoized in the component next to
-   *  the node hooks that feed it). */
-  allFlatItems: TreeNode[];
+  /** The rows the view shows, in display order — the same list while they are the same rows. */
+  allFlatItems: readonly TreeRow[];
+  /** The faces of the view's trees: a key that acts on the row under the cursor makes that row's face. */
+  faces: TreeFaces;
   activeTabId?: string | null;
   view: SidebarView;
   filterText: string;
@@ -88,6 +91,7 @@ export interface SidebarInteraction {
 
 export function useSidebarInteraction({
   allFlatItems,
+  faces,
   activeTabId,
   view,
   filterText,
@@ -271,11 +275,13 @@ export function useSidebarInteraction({
 
   const exportSelectionEntities = useMemo((): SidebarExportEntity[] => {
     const entities: SidebarExportEntity[] = [];
-    for (const n of allFlatItems) {
-      if (selectedIds.has(n.id) && n.exportEntity) entities.push(n.exportEntity);
+    if (selectedIds.size === 0) return entities;
+    for (const row of allFlatItems) {
+      const entity = selectedIds.has(row.id) ? faceOfRow(faces, row)?.exportEntity : undefined;
+      if (entity) entities.push(entity);
     }
     return entities;
-  }, [allFlatItems, selectedIds]);
+  }, [allFlatItems, faces, selectedIds]);
 
   const handleExportSelectedClick = useCallback(() => {
     if (exportSelectionEntities.length === 0) return;
@@ -297,6 +303,12 @@ export function useSidebarInteraction({
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
         if (target.isContentEditable) return;
       }
+      const focusedRow = (): TreeRow | undefined => allFlatItems.find((row) => row.id === focusedId);
+      // The face of the row under the cursor, made for the key that acts on it.
+      const focusedFace = (): TreeNode | null => {
+        const row = focusedRow();
+        return row === undefined ? null : faceOfRow(faces, row);
+      };
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         const currentIdx = allFlatItems.findIndex((n) => n.id === focusedId);
@@ -313,32 +325,31 @@ export function useSidebarInteraction({
         }
       } else if (e.key === 'Enter' && focusedId) {
         e.preventDefault();
-        allFlatItems.find((n) => n.id === focusedId)?.onOpen?.();
+        focusedFace()?.onOpen?.();
       } else if (e.key === 'ArrowRight' && focusedId) {
-        const node = allFlatItems.find((n) => n.id === focusedId);
+        const node = focusedRow();
         if (node?.expandable && !isExpandedKey(node.id)) {
           e.preventDefault();
           toggleExpand(node.id);
         }
       } else if (e.key === 'ArrowLeft' && focusedId) {
         e.preventDefault();
-        const node = allFlatItems.find((n) => n.id === focusedId);
+        const node = focusedRow();
         if (node?.expandable && isExpandedKey(node.id)) toggleExpand(node.id);
         else if (node?.parentId) setFocusedId(node.parentId);
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && focusedId) {
         e.preventDefault();
-        allFlatItems.find((n) => n.id === focusedId)?.onDelete?.();
+        focusedFace()?.onDelete?.();
       } else if (e.key === 'F2' && focusedId) {
         e.preventDefault();
-        const node = allFlatItems.find((n) => n.id === focusedId);
-        if (node?.canRename) setRenamingId(focusedId);
+        if (focusedFace()?.canRename) setRenamingId(focusedId);
       } else if (e.key === 'Escape' && selectedIds.size > 0) {
         e.preventDefault();
         setSelectedIds(new Set());
         anchorRef.current = null;
       }
     },
-    [allFlatItems, focusedId, isExpandedKey, toggleExpand, selectedIds.size, containerRef, setRenamingId],
+    [allFlatItems, faces, focusedId, isExpandedKey, toggleExpand, selectedIds.size, containerRef, setRenamingId],
   );
 
   return {

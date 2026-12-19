@@ -13,15 +13,15 @@ import { Dropdown, theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { SectionHeader } from './SectionHeader';
+import type { TreeRow } from './rows/tree-row';
 import type { TreeDndConfig } from './tree-dnd/tree-dnd-config';
-import type { TreeNode } from './types';
 import type { SidebarNodeRenderers } from './useSidebarNodeRenderers';
 
 interface RequestsSectionProps {
   sectionsExpanded: Record<string, boolean>;
   toggleSection: (key: string) => void;
   requestImportMenuItems: MenuProps['items'];
-  requestNodes: TreeNode[];
+  requestNodes: readonly TreeRow[];
   requestDndConfig: TreeDndConfig | null;
   createNewRequestCollection?: () => Promise<void>;
   onAddSampleCollection?: () => Promise<void>;

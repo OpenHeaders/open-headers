@@ -12,18 +12,17 @@
  * visible, so its parent is expanded and every sibling is listed.
  */
 
-import type { TreeNode } from '../types';
-import { parentOf, roleOf, type TreeDndIdConfig } from './tree-dnd-ids';
+import { parentOf, roleOf, type TreeDndIdConfig, type TreeDndRow } from './tree-dnd-ids';
 import { computeDropPlacement, type DropPlacement, type TreeDndLookups } from './tree-dnd-placement';
 
 export type MoveDirection = 'up' | 'down' | 'into' | 'out';
 
 export interface KeyboardMoveInput extends TreeDndLookups {
   direction: MoveDirection;
-  activeNode: TreeNode;
+  activeNode: TreeDndRow;
   /** The visible rows, in render order. */
-  nodes: readonly TreeNode[];
-  byId: ReadonlyMap<string, TreeNode>;
+  nodes: readonly TreeDndRow[];
+  byId: ReadonlyMap<string, TreeDndRow>;
   config: TreeDndIdConfig;
 }
 
@@ -81,10 +80,10 @@ export function computeKeyboardMove(input: KeyboardMoveInput): DropPlacement | n
 
 /** The closest folder row above the active row inside the same parent. */
 function nearestFolderAbove(
-  nodes: readonly TreeNode[],
-  activeNode: TreeNode,
+  nodes: readonly TreeDndRow[],
+  activeNode: TreeDndRow,
   config: TreeDndIdConfig,
-): TreeNode | null {
+): TreeDndRow | null {
   const at = nodes.findIndex((n) => n.id === activeNode.id);
   for (let i = at - 1; i >= 0; i--) {
     const candidate = nodes[i];

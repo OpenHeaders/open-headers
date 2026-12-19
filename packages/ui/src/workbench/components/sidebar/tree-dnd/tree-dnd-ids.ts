@@ -3,7 +3,7 @@
  *
  * Sidebar tree nodes carry composed ids (`col-<uid>`, `req-folder-<uid>`,
  * `tpl-col-<uid>`, `rule-<uid>`, `grpc-request-<uid>`, …) so a single
- * flat `TreeNode[]` can host three trees side by side without uid
+ * flat `TreeDndRow[]` can host three trees side by side without uid
  * collisions. The dnd surface only needs to know which ids belong to
  * ITS tree — its collection prefix, folder prefix and leaf-kind
  * prefixes; other ids (system rows, environment leaves, response
@@ -15,7 +15,10 @@
  */
 
 import type { TreeLeafEntityType } from '@openheaders/ui/shared/sync/tree-move-write-client';
-import type { TreeNode } from '../types';
+import type { TreeRow } from '../rows/tree-row';
+
+/** What the drag reads of a row: where it stands and what kind of row it is. */
+export type TreeDndRow = Pick<TreeRow, 'id' | 'kind' | 'parentId' | 'depth'>;
 
 export interface TreeDndParent {
   kind: 'collection' | 'folder';
@@ -53,7 +56,7 @@ export function parentFromId(id: string, config: TreeDndIdConfig): TreeDndParent
 }
 
 /** The node's role in this tree, `null` for a non-participant. */
-export function roleOf(node: TreeNode, config: TreeDndIdConfig): TreeDndRole | null {
+export function roleOf(node: TreeDndRow, config: TreeDndIdConfig): TreeDndRole | null {
   if (node.kind === 'group') {
     const uid = stripPrefix(node.id, config.collectionIdPrefix);
     return uid ? { role: 'collection', uid } : null;
@@ -72,7 +75,7 @@ export function roleOf(node: TreeNode, config: TreeDndIdConfig): TreeDndRole | n
 }
 
 /** The parent ref of a participant row from its `parentId`. */
-export function parentOf(node: TreeNode, config: TreeDndIdConfig): TreeDndParent | null {
+export function parentOf(node: TreeDndRow, config: TreeDndIdConfig): TreeDndParent | null {
   return node.parentId ? parentFromId(node.parentId, config) : null;
 }
 

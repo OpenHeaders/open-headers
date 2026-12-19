@@ -10,15 +10,15 @@ import { PlusOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Tooltip, theme } from 'antd';
 import type React from 'react';
+import type { TreeRow } from './rows/tree-row';
 import { SectionHeader } from './SectionHeader';
-import type { TreeNode } from './types';
 import type { SidebarNodeRenderers } from './useSidebarNodeRenderers';
 
 interface MocksSectionProps {
   sectionsExpanded: Record<string, boolean>;
   toggleSection: (key: string) => void;
   createNewMock?: () => Promise<void>;
-  mockNodes: TreeNode[];
+  mockNodes: readonly TreeRow[];
   renderNodes: SidebarNodeRenderers['renderNodes'];
 }
 

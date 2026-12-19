@@ -10,8 +10,8 @@ import { PlusOutlined } from '@ant-design/icons';
 import { Tooltip, theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import type { TreeRow } from './rows/tree-row';
 import { SectionHeader } from './SectionHeader';
-import type { TreeNode } from './types';
 import type { SidebarNodeRenderers } from './useSidebarNodeRenderers';
 
 interface WorkflowsSectionProps {
@@ -19,7 +19,7 @@ interface WorkflowsSectionProps {
   toggleSection: (key: string) => void;
   setSectionsExpanded: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
   onCreateWorkflow?: () => void;
-  workflowNodes: TreeNode[];
+  workflowNodes: readonly TreeRow[];
   renderNodes: SidebarNodeRenderers['renderNodes'];
 }
 

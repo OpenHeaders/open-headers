@@ -16,12 +16,13 @@ import {
 import { ActiveFieldFocusProvider } from '@openheaders/ui/shared/awareness/ActiveFieldFocus';
 import { ActiveTabEntityProvider, useSetActiveTabEntity } from '@openheaders/ui/shared/awareness/ActiveTabEntity';
 import { LifecyclePill, useEditorShell } from '@openheaders/ui/shared/editor-shell';
-import { useWorkflowNodes } from '@openheaders/ui/workbench/components/sidebar/useWorkflowNodes';
+import { useWorkflowTree } from '@openheaders/ui/workbench/components/sidebar/trees/workflows/use-workflow-tree';
 import { cleanup, render, renderHook, screen } from '@testing-library/react';
 import { type ReactNode, useEffect } from 'react';
 import * as v from 'valibot';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EVERY_ROW_CONTROL } from '../helpers/row-offers';
+import { facesOf } from '../helpers/sidebar-tree';
 
 const CALL = { uid: 'stpcall0', id: 'reboot', requestUid: 'httpreq1', captures: [] };
 const LISTEN = { uid: 'stplistn', id: 'probe', action: 'watch', session: 'mqttreq1' };
@@ -45,7 +46,7 @@ afterEach(cleanup);
 describe('the sidebar row of a workflow', () => {
   function badgeOf(wf: LiveWorkflow): string {
     const { result } = renderHook(() =>
-      useWorkflowNodes(
+      useWorkflowTree(
         {
           offers: EVERY_ROW_CONTROL.workflows,
           sectionOpen: true,
@@ -58,7 +59,7 @@ describe('the sidebar row of a workflow', () => {
         { renameWorkflow: vi.fn(), deleteWorkflow: vi.fn(), confirmDelete: vi.fn() },
       ),
     );
-    const [node] = result.current;
+    const [node] = facesOf(result.current);
     return render(node.badge).container.textContent ?? '';
   }
 
@@ -90,7 +91,7 @@ describe('the sidebar row of a workflow', () => {
 
   it('can still be renamed and deleted from the row', () => {
     const { result } = renderHook(() =>
-      useWorkflowNodes(
+      useWorkflowTree(
         {
           offers: EVERY_ROW_CONTROL.workflows,
           sectionOpen: true,
@@ -103,7 +104,7 @@ describe('the sidebar row of a workflow', () => {
         { renameWorkflow: vi.fn(), deleteWorkflow: vi.fn(), confirmDelete: vi.fn() },
       ),
     );
-    expect(result.current[0]).toMatchObject({ canRename: true, canDelete: true });
+    expect(facesOf(result.current)[0]).toMatchObject({ canRename: true, canDelete: true });
   });
 });
 

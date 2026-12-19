@@ -16,8 +16,8 @@
  */
 
 import { CARET_SLOT, ROW_MARGIN, rowPaddingLeft } from '../tree-geometry';
-import type { TreeNode } from '../types';
 import { isDescendantOf } from './tree-dnd-helpers';
+import type { TreeDndRow } from './tree-dnd-ids';
 import type { DropZone } from './tree-dnd-zone';
 
 export interface DropPlaceholder {
@@ -41,7 +41,11 @@ export interface DropFeedback {
 }
 
 /** The index just past the over row's visible subtree. */
-export function subtreeEnd(nodes: readonly TreeNode[], byId: ReadonlyMap<string, TreeNode>, overIndex: number): number {
+export function subtreeEnd(
+  nodes: readonly TreeDndRow[],
+  byId: ReadonlyMap<string, TreeDndRow>,
+  overIndex: number,
+): number {
   const over = nodes[overIndex];
   let end = overIndex + 1;
   while (end < nodes.length && isDescendantOf(over.id, nodes[end], byId)) end++;
@@ -55,9 +59,9 @@ export function guideLeft(depth: number): number {
 
 export function computeDropFeedback(
   zone: DropZone,
-  nodes: readonly TreeNode[],
-  byId: ReadonlyMap<string, TreeNode>,
-  overNode: TreeNode,
+  nodes: readonly TreeDndRow[],
+  byId: ReadonlyMap<string, TreeDndRow>,
+  overNode: TreeDndRow,
 ): DropFeedback {
   const overIndex = nodes.findIndex((n) => n.id === overNode.id);
   if (zone === 'into') {
@@ -76,8 +80,8 @@ export function computeDropFeedback(
 
 /** The guide down a container's whole visible subtree. */
 function containerGuide(
-  nodes: readonly TreeNode[],
-  byId: ReadonlyMap<string, TreeNode>,
+  nodes: readonly TreeDndRow[],
+  byId: ReadonlyMap<string, TreeDndRow>,
   containerIndex: number,
 ): DropGuide {
   return {

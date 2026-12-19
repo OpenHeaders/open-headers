@@ -13,11 +13,14 @@
 
 import type React from 'react';
 import { useEffect, useRef } from 'react';
-import type { TreeNode } from './types';
+import type { TreeRow } from './rows/tree-row';
+
+/** What the guide reads of a row: where it stands under its parent. */
+type GuideRow = Pick<TreeRow, 'id' | 'depth' | 'parentId'>;
 
 export const GUIDE_PARENT_CLASS = 'rules-sidebar-item-guide--parent';
 
-function guideSpans(container: HTMLElement, nodes: readonly TreeNode[], parentIndex: number): HTMLElement[] {
+function guideSpans(container: HTMLElement, nodes: readonly GuideRow[], parentIndex: number): HTMLElement[] {
   const parent = nodes[parentIndex];
   const spans: HTMLElement[] = [];
   for (let i = parentIndex + 1; i < nodes.length && nodes[i].depth > parent.depth; i++) {
@@ -28,7 +31,7 @@ function guideSpans(container: HTMLElement, nodes: readonly TreeNode[], parentIn
   return spans;
 }
 
-export function useGuideHover(containerRef: React.RefObject<HTMLElement | null>, nodes: readonly TreeNode[]): void {
+export function useGuideHover(containerRef: React.RefObject<HTMLElement | null>, nodes: readonly GuideRow[]): void {
   const nodesRef = useRef(nodes);
   nodesRef.current = nodes;
 

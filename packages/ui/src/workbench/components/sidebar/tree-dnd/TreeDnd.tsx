@@ -47,8 +47,7 @@ import { theme } from 'antd';
 import type React from 'react';
 import { useMemo } from 'react';
 import { emptyPlaceholderStyle } from '../../tabbar/tab-format';
-import type { TreeNode } from '../types';
-import { DragPill } from './DragPill';
+import { DragPill, type PillFace } from './DragPill';
 import { DragRow } from './DragRow';
 import { DropGuideLine } from './DropGuideLine';
 import { DropPlaceholderRow } from './DropPlaceholderRow';
@@ -57,12 +56,14 @@ import { pointerClosestCenter } from './pointer-collision';
 import { RemeasureOnShift } from './RemeasureOnShift';
 import type { TreeDndConfig } from './tree-dnd-config';
 import { onGuide } from './tree-dnd-feedback';
-import { roleOf } from './tree-dnd-ids';
+import { roleOf, type TreeDndRow } from './tree-dnd-ids';
 import { sourceSlotOf, useTreeDrag } from './use-tree-drag';
 
-interface TreeDndProps {
-  nodes: readonly TreeNode[];
-  renderNode: (node: TreeNode) => React.ReactNode;
+interface TreeDndProps<Row extends TreeDndRow> {
+  nodes: readonly Row[];
+  renderNode: (node: Row) => React.ReactNode;
+  /** What the drag pill shows of a row: its face's icon and name. */
+  pillOf: (node: Row) => PillFace | null;
   config: TreeDndConfig;
   /** The sidebar's multi-selection; a dragged member takes the whole selection along. */
   selectedIds: ReadonlySet<string>;
@@ -70,7 +71,14 @@ interface TreeDndProps {
   onMoved: () => void;
 }
 
-export function TreeDnd({ nodes, renderNode, config, selectedIds, onMoved }: TreeDndProps): React.ReactElement {
+export function TreeDnd<Row extends TreeDndRow>({
+  nodes,
+  renderNode,
+  pillOf,
+  config,
+  selectedIds,
+  onMoved,
+}: TreeDndProps<Row>): React.ReactElement {
   const { token } = theme.useToken();
   // Pointer only: the keyboard half of the move gesture is Alt+Arrow
   // (`useTreeKeyboardMoves`). A dnd-kit keyboard sensor would read the
@@ -80,7 +88,7 @@ export function TreeDnd({ nodes, renderNode, config, selectedIds, onMoved }: Tre
   // the landing spot is read off the pointer.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
-  const byId = useMemo(() => new Map<string, TreeNode>(nodes.map((n) => [n.id, n])), [nodes]);
+  const byId = useMemo(() => new Map<string, Row>(nodes.map((n) => [n.id, n])), [nodes]);
   const participantIds = useMemo(
     () => nodes.filter((n) => roleOf(n, config) !== null).map((n) => n.id),
     [nodes, config],
@@ -150,7 +158,7 @@ export function TreeDnd({ nodes, renderNode, config, selectedIds, onMoved }: Tre
         />
       ) : null}
       <DragOverlay modifiers={PILL_MODIFIERS} dropAnimation={null}>
-        {drag ? <DragPill moving={drag.moving} /> : null}
+        {drag ? <DragPill moving={drag.moving} pillOf={pillOf} /> : null}
       </DragOverlay>
     </DndContext>
   );

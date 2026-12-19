@@ -2,7 +2,7 @@
 /**
  * The Specs section's first row — the workspace's rules file.
  *
- * Pins, the row (`useRulesFileNode`):
+ * Pins, the row (`useRulesFileTree`):
  *   - it is there whether the workspace has a rules file or not, under
  *     its tab's id, and opens the tab;
  *   - its menu holds Delete alone, for who may remove the file and only
@@ -19,12 +19,14 @@
  */
 
 import { specFormatTag } from '@openheaders/ui/workbench/components/sidebar/icons';
+import type { TreeRow } from '@openheaders/ui/workbench/components/sidebar/rows/tree-row';
 import SpecsSection from '@openheaders/ui/workbench/components/sidebar/SpecsSection';
 import { TreeNodeRow } from '@openheaders/ui/workbench/components/sidebar/TreeNodeRow';
+import { useRulesFileTree } from '@openheaders/ui/workbench/components/sidebar/trees/rules-file/use-rules-file-tree';
 import type { TreeNode } from '@openheaders/ui/workbench/components/sidebar/types';
-import { useRulesFileNode } from '@openheaders/ui/workbench/components/sidebar/useRulesFileNode';
 import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { facesOf } from '../../../helpers/sidebar-tree';
 
 beforeAll(() => {
   class ResizeObserverStub implements ResizeObserver {
@@ -37,19 +39,20 @@ beforeAll(() => {
 
 afterEach(cleanup);
 
-type RowParams = Parameters<typeof useRulesFileNode>[0];
+type RowParams = Parameters<typeof useRulesFileTree>[0];
 
 function rowFor(over: Partial<RowParams> = {}) {
   const confirmDelete = vi.fn((_name: string, onConfirm: () => void) => onConfirm());
   const removeRulesFile = vi.fn();
   const onOpenRulesFile = vi.fn();
   const { result } = renderHook(() =>
-    useRulesFileNode(
+    useRulesFileTree(
       { offers: { remove: true }, sectionOpen: true, workspaceShown: true, fileExists: true, filterText: '', ...over },
       { confirmDelete, removeRulesFile, onOpenRulesFile },
     ),
   );
-  return { node: result.current, confirmDelete, removeRulesFile, onOpenRulesFile };
+  const [node = null] = facesOf(result.current);
+  return { node, rows: result.current.rows, confirmDelete, removeRulesFile, onOpenRulesFile };
 }
 
 function shown<T>(drawn: T | null): T {
@@ -140,26 +143,24 @@ describe('the rules file’s row', () => {
 });
 
 describe('the Specs section with the rules file’s row', () => {
-  const SPEC: TreeNode = {
+  const SPEC: TreeRow = {
     id: 'spec-spec0001',
+    tree: 'specs',
     kind: 'leaf',
     label: 'Billing spec',
     depth: 0,
     expandable: false,
-    icon: null,
-    canRename: false,
-    canDelete: false,
-    canAddChild: false,
+    of: {},
   };
 
-  function section(rulesFileNode: TreeNode | null, specNodes: TreeNode[]) {
+  function section(rulesFileRows: readonly TreeRow[], specNodes: readonly TreeRow[]) {
     const createNewSpec = vi.fn(async () => undefined);
     render(
       <SpecsSection
         sectionsExpanded={{ specs: true }}
         toggleSection={() => undefined}
         createNewSpec={createNewSpec}
-        rulesFileNode={rulesFileNode}
+        rulesFileRows={rulesFileRows}
         specNodes={specNodes}
         renderTreeNodeRow={(node) => (
           <div key={node.id} data-testid="row">
@@ -183,19 +184,19 @@ describe('the Specs section with the rules file’s row', () => {
   }
 
   it('lists the rules file first, then the specs', () => {
-    const { rows } = section(shown(rowFor().node), [SPEC]);
+    const { rows } = section(rowFor().rows, [SPEC]);
     expect(rows()).toEqual(['Rules file', 'Billing spec']);
     expect(screen.queryByTestId('empty-create')).toBeNull();
   });
 
   it('shows the row alone where the workspace has no spec: no empty state under it', () => {
-    const { rows } = section(shown(rowFor({ fileExists: false }).node), []);
+    const { rows } = section(rowFor({ fileExists: false }).rows, []);
     expect(rows()).toEqual(['Rules file']);
     expect(screen.queryByTestId('empty-create')).toBeNull();
   });
 
   it('is as it was without the row: the specs, or its empty state whose Create makes a spec', () => {
-    const { createNewSpec, rows } = section(null, []);
+    const { createNewSpec, rows } = section([], []);
     expect(rows()).toEqual([]);
     fireEvent.click(screen.getByTestId('empty-create'));
     expect(createNewSpec).toHaveBeenCalledTimes(1);

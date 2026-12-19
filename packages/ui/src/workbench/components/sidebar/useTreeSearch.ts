@@ -31,7 +31,8 @@
 
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { TreeNode } from './types';
+import type { TreeRow } from './rows/tree-row';
+import { faceOfRow, type TreeFaces } from './trees/tree-faces';
 
 export type TreeSearchMode = 'filter' | 'search';
 
@@ -97,8 +98,10 @@ export function useTreeSearch(): TreeSearch {
 
 interface UseTreeSearchMatchesParams {
   search: TreeSearch;
-  /** Flat, view-scoped item list — every row search can land on. */
-  allFlatItems: TreeNode[];
+  /** The rows the view shows, in display order — every row search can land on. */
+  allFlatItems: readonly TreeRow[];
+  /** The faces of the view's trees: Enter opens the active match by its face. */
+  faces: TreeFaces;
   containerRef: React.RefObject<HTMLDivElement | null>;
   /** Keeps the tree cursor on the active match so Esc resumes there. */
   setFocusedId: React.Dispatch<React.SetStateAction<string | null>>;
@@ -117,6 +120,7 @@ export interface TreeSearchMatches {
 export function useTreeSearchMatches({
   search,
   allFlatItems,
+  faces,
   containerRef,
   setFocusedId,
 }: UseTreeSearchMatchesParams): TreeSearchMatches {
@@ -179,11 +183,12 @@ export function useTreeSearchMatches({
 
   const openActive = useCallback(() => {
     if (!activeMatchId) return false;
-    const node = allFlatItems.find((n) => n.id === activeMatchId);
-    if (!node?.onOpen) return false;
-    node.onOpen();
+    const row = allFlatItems.find((n) => n.id === activeMatchId);
+    const open = row === undefined ? undefined : faceOfRow(faces, row)?.onOpen;
+    if (!open) return false;
+    open();
     return true;
-  }, [activeMatchId, allFlatItems]);
+  }, [activeMatchId, allFlatItems, faces]);
 
   return { matchIds, activeIndex, activeMatchId, goNext, goPrev, openActive };
 }

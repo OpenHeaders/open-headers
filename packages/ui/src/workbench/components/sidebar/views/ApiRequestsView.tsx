@@ -33,12 +33,17 @@ import RequestsSection from '../RequestsSection';
 import { SectionOpenerRow } from '../SectionHeader';
 import SpecsSection from '../SpecsSection';
 import { specExpandableRowIds } from '../spec-outline-rows';
-import { useMockNodes } from '../useMockNodes';
-import { useRequestTreeNodes } from '../useRequestTreeNodes';
-import { useRulesFileNode } from '../useRulesFileNode';
+import { ENVIRONMENTS_TREE } from '../trees/environments/environment-rows';
+import { MOCKS_TREE } from '../trees/mocks/mock-rows';
+import { useMockTree } from '../trees/mocks/use-mock-tree';
+import { REQUESTS_TREE } from '../trees/requests/request-rows';
+import { useRequestTree } from '../trees/requests/use-request-tree';
+import { RULES_FILE_TREE } from '../trees/rules-file/rules-file-rows';
+import { useRulesFileTree } from '../trees/rules-file/use-rules-file-tree';
+import { SPECS_TREE } from '../trees/specs/spec-rows';
+import { useSpecTree } from '../trees/specs/use-spec-tree';
 import { useSidebarExpansion } from '../useSidebarExpansion';
 import { useSidebarOffers } from '../useSidebarOffers';
-import { useSpecNodes } from '../useSpecNodes';
 import { useSpecOutlines } from '../useSpecOutlines';
 import { useTreeDndConfigs } from '../useTreeDndConfigs';
 import { useVariableSingletonNodes } from '../useVariableSingletonNodes';
@@ -137,7 +142,7 @@ const ApiRequestsView: React.FC<SidebarViewProps> = ({
   const mqttResponseExamplesByRequest = useMqttResponseExamplesByRequest(activeWorkspaceId);
   const exampleWrites = useExampleWrites(activeWorkspaceId, offers.rows.requests.example);
 
-  const requestNodes = useRequestTreeNodes(
+  const requests = useRequestTree(
     {
       offers: offers.rows.requests,
       sectionOpen: sectionsExpanded['api-requests'] === true,
@@ -204,7 +209,7 @@ const ApiRequestsView: React.FC<SidebarViewProps> = ({
   const specWrites = useSpecWrites(activeWorkspaceId, specs, { ...offers.rows.specs, create: offers.creates.spec });
   const driftedSpecUids = useDriftedSpecUids(specs, requestCollections);
   const specsOpen = sectionsExpanded.specs === true;
-  const specNodes = useSpecNodes(
+  const specTree = useSpecTree(
     {
       offers: offers.rows.specs,
       specs,
@@ -227,7 +232,7 @@ const ApiRequestsView: React.FC<SidebarViewProps> = ({
     },
   );
   const rulesFile = useSpecRulesFile(activeWorkspaceId);
-  const rulesFileNode = useRulesFileNode(
+  const rulesFileTree = useRulesFileTree(
     {
       offers: offers.rows.specs.rulesFile,
       sectionOpen: specsOpen,
@@ -246,7 +251,7 @@ const ApiRequestsView: React.FC<SidebarViewProps> = ({
   const mocks = useMocks(activeWorkspaceId);
   const mockWrites = useMockWrites(activeWorkspaceId, { ...offers.rows.mocks, create: offers.creates.mock });
   const { mocks: runningMocks } = useRunningMocks(activeWorkspaceId);
-  const mockNodes = useMockNodes(
+  const mockTree = useMockTree(
     {
       offers: offers.rows.mocks,
       sectionOpen: sectionsExpanded.mocks === true,
@@ -267,7 +272,7 @@ const ApiRequestsView: React.FC<SidebarViewProps> = ({
 
   const { scriptPackagesNode } = useVariableSingletonNodes({ onOpenScriptPackages: actions.onOpenScriptPackages });
 
-  const { environmentNodes, createNewEnvironment } = useEnvironmentsSection(
+  const { environments, createNewEnvironment } = useEnvironmentsSection(
     offers,
     frame,
     sectionsExpanded.environments === true,
@@ -299,14 +304,18 @@ const ApiRequestsView: React.FC<SidebarViewProps> = ({
 
   // The rows this view shows, in display order — a folded section's list is empty.
   const flatItems = useMemo(
-    () => [
-      ...requestNodes,
-      ...(rulesFileNode === null ? [] : [rulesFileNode]),
-      ...specNodes,
-      ...mockNodes,
-      ...environmentNodes,
-    ],
-    [requestNodes, rulesFileNode, specNodes, mockNodes, environmentNodes],
+    () => [...requests.rows, ...rulesFileTree.rows, ...specTree.rows, ...mockTree.rows, ...environments.rows],
+    [requests.rows, rulesFileTree.rows, specTree.rows, mockTree.rows, environments.rows],
+  );
+  const faces = useMemo(
+    () => ({
+      [REQUESTS_TREE]: requests.faceOf,
+      [RULES_FILE_TREE]: rulesFileTree.faceOf,
+      [SPECS_TREE]: specTree.faceOf,
+      [MOCKS_TREE]: mockTree.faceOf,
+      [ENVIRONMENTS_TREE]: environments.faceOf,
+    }),
+    [requests.faceOf, rulesFileTree.faceOf, specTree.faceOf, mockTree.faceOf, environments.faceOf],
   );
 
   const rows = useFrameRows({
@@ -314,6 +323,7 @@ const ApiRequestsView: React.FC<SidebarViewProps> = ({
     view,
     activeTabId,
     flatItems,
+    faces,
     dndConfigs,
     localCollectionTrees,
     templateCollectionTrees,
@@ -374,7 +384,7 @@ const ApiRequestsView: React.FC<SidebarViewProps> = ({
         sectionsExpanded={sectionsExpanded}
         toggleSection={expansion.toggleSection}
         requestImportMenuItems={requestImportMenuItems}
-        requestNodes={requestNodes}
+        requestNodes={requests.rows}
         requestDndConfig={requestDndConfig}
         createNewRequestCollection={createNewRequestCollection}
         onAddSampleCollection={addSampleCollection}
@@ -384,8 +394,8 @@ const ApiRequestsView: React.FC<SidebarViewProps> = ({
         sectionsExpanded={sectionsExpanded}
         toggleSection={expansion.toggleSection}
         createNewSpec={createNewSpec}
-        rulesFileNode={rulesFileNode}
-        specNodes={specNodes}
+        rulesFileRows={rulesFileTree.rows}
+        specNodes={specTree.rows}
         renderTreeNodeRow={rows.renderTreeNodeRow}
         renderNodes={rows.renderNodes}
       />
@@ -393,7 +403,7 @@ const ApiRequestsView: React.FC<SidebarViewProps> = ({
         sectionsExpanded={sectionsExpanded}
         toggleSection={expansion.toggleSection}
         createNewMock={createNewMock}
-        mockNodes={mockNodes}
+        mockNodes={mockTree.rows}
         renderNodes={rows.renderNodes}
       />
       {(!filterText || packageLibraryTitle.toLowerCase().includes(filterText.toLowerCase())) && (
@@ -407,7 +417,7 @@ const ApiRequestsView: React.FC<SidebarViewProps> = ({
         sectionsExpanded={sectionsExpanded}
         toggleSection={expansion.toggleSection}
         createNewEnvironment={createNewEnvironment}
-        environmentNodes={environmentNodes}
+        environmentNodes={environments.rows}
         renderNodes={rows.renderNodes}
       />
     </SidebarFrame>

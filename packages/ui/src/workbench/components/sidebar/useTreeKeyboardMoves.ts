@@ -8,12 +8,11 @@
 import type React from 'react';
 import { useCallback, useMemo } from 'react';
 import type { TreeDndConfig } from './tree-dnd/tree-dnd-config';
-import { roleOf } from './tree-dnd/tree-dnd-ids';
+import { roleOf, type TreeDndRow } from './tree-dnd/tree-dnd-ids';
 import { computeKeyboardMove, moveDirectionForKey } from './tree-dnd/tree-dnd-keyboard';
-import type { TreeNode } from './types';
 
 interface UseTreeKeyboardMovesParams {
-  allFlatItems: readonly TreeNode[];
+  allFlatItems: readonly TreeDndRow[];
   focusedId: string | null;
   configs: readonly TreeDndConfig[];
 }

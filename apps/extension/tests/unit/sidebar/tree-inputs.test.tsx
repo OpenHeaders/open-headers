@@ -1,35 +1,37 @@
 // @vitest-environment jsdom
 /**
- * What a sidebar tree is built from: its data, and nothing else.
+ * What a sidebar tree is read from: its data, and nothing else.
  *
- * A builder is handed data and actions. Its list is the same object for
- * as long as the data is — whatever functions a render above happens to
- * make anew — and is built again when any one piece of its data changes.
- * A row pressed calls the function handed last. A folded section has no
- * rows.
+ * A tree is handed data and actions. It is the same tree for as long as
+ * the data is — whatever functions a render above happens to make anew —
+ * and is read again when any one piece of its data changes: its rows are
+ * walked again or are another list, or its face is another function. A row pressed calls the
+ * function handed last. A folded section has no rows.
  *
- * Pins both directions for every tree: no action rebuilds a list, and no
- * piece of data is left out of what does.
+ * Pins both directions for every tree: no action reads a tree again, and
+ * no piece of data is left out of what does.
  */
 
 import type { CollectionTree, LiveWorkflow, Mock, Spec } from '@openheaders/core/types';
 import { VariableResolver } from '@openheaders/core/variables';
 import { UiThemeProvider } from '@openheaders/ui/context/ui-theme';
+import type { FaceOf, TreeRow } from '@openheaders/ui/workbench/components/sidebar/rows/tree-row';
+import { useEnvironmentTree } from '@openheaders/ui/workbench/components/sidebar/trees/environments/use-environment-tree';
+import { useMockTree } from '@openheaders/ui/workbench/components/sidebar/trees/mocks/use-mock-tree';
+import { useRequestTree } from '@openheaders/ui/workbench/components/sidebar/trees/requests/use-request-tree';
+import { useRulesTree } from '@openheaders/ui/workbench/components/sidebar/trees/rules/use-rules-tree';
+import { useRulesFileTree } from '@openheaders/ui/workbench/components/sidebar/trees/rules-file/use-rules-file-tree';
+import { useSpecTree } from '@openheaders/ui/workbench/components/sidebar/trees/specs/use-spec-tree';
+import { useTemplateTrees } from '@openheaders/ui/workbench/components/sidebar/trees/templates/use-template-trees';
+import { useWorkflowTree } from '@openheaders/ui/workbench/components/sidebar/trees/workflows/use-workflow-tree';
 import type { TreeNode } from '@openheaders/ui/workbench/components/sidebar/types';
-import { useEnvironmentNodes } from '@openheaders/ui/workbench/components/sidebar/useEnvironmentNodes';
-import { useMockNodes } from '@openheaders/ui/workbench/components/sidebar/useMockNodes';
-import { useRequestTreeNodes } from '@openheaders/ui/workbench/components/sidebar/useRequestTreeNodes';
-import { useRulesFileNode } from '@openheaders/ui/workbench/components/sidebar/useRulesFileNode';
-import { useRulesTreeNodes } from '@openheaders/ui/workbench/components/sidebar/useRulesTreeNodes';
-import { useSpecNodes } from '@openheaders/ui/workbench/components/sidebar/useSpecNodes';
-import { useTemplateTreeNodes } from '@openheaders/ui/workbench/components/sidebar/useTemplateTreeNodes';
 import { useVariableSingletonNodes } from '@openheaders/ui/workbench/components/sidebar/useVariableSingletonNodes';
-import { useWorkflowNodes } from '@openheaders/ui/workbench/components/sidebar/useWorkflowNodes';
 import { cleanup, renderHook } from '@testing-library/react';
 import { App as AntApp } from 'antd';
 import type React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EVERY_ROW_CONTROL } from '../../helpers/row-offers';
+import { facesOf } from '../../helpers/sidebar-tree';
 import { makeTree } from '../arrival-trust/_trees';
 
 vi.mock('@openheaders/ui/workbench/hooks/useCopyRequestSnippet', () => ({ useCopyRequestSnippet: () => copySnippet }));
@@ -37,7 +39,70 @@ vi.mock('@openheaders/ui/workbench/hooks/useConvertRequestToGraphql', () => ({
   useConvertRequestToGraphql: () => convertToGraphql,
 }));
 
-const { copySnippet, convertToGraphql } = vi.hoisted(() => ({ copySnippet: vi.fn(), convertToGraphql: vi.fn() }));
+const { copySnippet, convertToGraphql, walks, counted } = vi.hoisted(() => {
+  /** How often each tree's rows were walked, by tree. */
+  const walks = new Map<string, number>();
+  return {
+    copySnippet: vi.fn(),
+    convertToGraphql: vi.fn(),
+    walks,
+    counted:
+      <Args extends unknown[], Result>(name: string, walk: (...args: Args) => Result) =>
+      (...args: Args): Result => {
+        walks.set(name, (walks.get(name) ?? 0) + 1);
+        return walk(...args);
+      },
+  };
+});
+
+vi.mock('@openheaders/ui/workbench/components/sidebar/trees/rules/rule-rows', async (importActual) => {
+  const actual =
+    await importActual<typeof import('@openheaders/ui/workbench/components/sidebar/trees/rules/rule-rows')>();
+  return { ...actual, rulesRows: counted('rules', actual.rulesRows) };
+});
+vi.mock('@openheaders/ui/workbench/components/sidebar/trees/templates/template-rows', async (importActual) => {
+  const actual =
+    await importActual<typeof import('@openheaders/ui/workbench/components/sidebar/trees/templates/template-rows')>();
+  return {
+    ...actual,
+    templateRows: counted('templates', actual.templateRows),
+    systemTemplateRows: counted('system templates', actual.systemTemplateRows),
+  };
+});
+vi.mock('@openheaders/ui/workbench/components/sidebar/trees/requests/request-rows', async (importActual) => {
+  const actual =
+    await importActual<typeof import('@openheaders/ui/workbench/components/sidebar/trees/requests/request-rows')>();
+  return { ...actual, requestRows: counted('requests', actual.requestRows) };
+});
+vi.mock('@openheaders/ui/workbench/components/sidebar/trees/environments/environment-rows', async (importActual) => {
+  const actual =
+    await importActual<
+      typeof import('@openheaders/ui/workbench/components/sidebar/trees/environments/environment-rows')
+    >();
+  return { ...actual, environmentRows: counted('environments', actual.environmentRows) };
+});
+vi.mock('@openheaders/ui/workbench/components/sidebar/trees/specs/spec-rows', async (importActual) => {
+  const actual =
+    await importActual<typeof import('@openheaders/ui/workbench/components/sidebar/trees/specs/spec-rows')>();
+  return { ...actual, specRows: counted('specs', actual.specRows) };
+});
+vi.mock('@openheaders/ui/workbench/components/sidebar/trees/rules-file/rules-file-rows', async (importActual) => {
+  const actual =
+    await importActual<
+      typeof import('@openheaders/ui/workbench/components/sidebar/trees/rules-file/rules-file-rows')
+    >();
+  return { ...actual, rulesFileRows: counted('rules file', actual.rulesFileRows) };
+});
+vi.mock('@openheaders/ui/workbench/components/sidebar/trees/mocks/mock-rows', async (importActual) => {
+  const actual =
+    await importActual<typeof import('@openheaders/ui/workbench/components/sidebar/trees/mocks/mock-rows')>();
+  return { ...actual, mockRows: counted('mocks', actual.mockRows) };
+});
+vi.mock('@openheaders/ui/workbench/components/sidebar/trees/workflows/workflow-rows', async (importActual) => {
+  const actual =
+    await importActual<typeof import('@openheaders/ui/workbench/components/sidebar/trees/workflows/workflow-rows')>();
+  return { ...actual, workflowRows: counted('workflows', actual.workflowRows) };
+});
 
 afterEach(cleanup);
 
@@ -156,22 +221,22 @@ const everyRowOpen = (): boolean => true;
 
 // ── How a builder is handed its inputs ──────────────────────────────
 
-type RulesData = Parameters<typeof useRulesTreeNodes>[0];
-type RulesActions = Parameters<typeof useRulesTreeNodes>[1];
-type TemplatesData = Parameters<typeof useTemplateTreeNodes>[0];
-type TemplatesActions = Parameters<typeof useTemplateTreeNodes>[1];
-type RequestsData = Parameters<typeof useRequestTreeNodes>[0];
-type RequestsActions = Parameters<typeof useRequestTreeNodes>[1];
-type EnvironmentsData = Parameters<typeof useEnvironmentNodes>[0];
-type EnvironmentsActions = Parameters<typeof useEnvironmentNodes>[1];
-type SpecsData = Parameters<typeof useSpecNodes>[0];
-type SpecsActions = Parameters<typeof useSpecNodes>[1];
-type RulesFileData = Parameters<typeof useRulesFileNode>[0];
-type RulesFileActions = Parameters<typeof useRulesFileNode>[1];
-type MocksData = Parameters<typeof useMockNodes>[0];
-type MocksActions = Parameters<typeof useMockNodes>[1];
-type WorkflowsData = Parameters<typeof useWorkflowNodes>[0];
-type WorkflowsActions = Parameters<typeof useWorkflowNodes>[1];
+type RulesData = Parameters<typeof useRulesTree>[0];
+type RulesActions = Parameters<typeof useRulesTree>[1];
+type TemplatesData = Parameters<typeof useTemplateTrees>[0];
+type TemplatesActions = Parameters<typeof useTemplateTrees>[1];
+type RequestsData = Parameters<typeof useRequestTree>[0];
+type RequestsActions = Parameters<typeof useRequestTree>[1];
+type EnvironmentsData = Parameters<typeof useEnvironmentTree>[0];
+type EnvironmentsActions = Parameters<typeof useEnvironmentTree>[1];
+type SpecsData = Parameters<typeof useSpecTree>[0];
+type SpecsActions = Parameters<typeof useSpecTree>[1];
+type RulesFileData = Parameters<typeof useRulesFileTree>[0];
+type RulesFileActions = Parameters<typeof useRulesFileTree>[1];
+type MocksData = Parameters<typeof useMockTree>[0];
+type MocksActions = Parameters<typeof useMockTree>[1];
+type WorkflowsData = Parameters<typeof useWorkflowTree>[0];
+type WorkflowsActions = Parameters<typeof useWorkflowTree>[1];
 type OpenerActions = Parameters<typeof useVariableSingletonNodes>[0];
 
 const RULES_DATA: RulesData = {
@@ -426,12 +491,21 @@ function withAnother<Data extends object>(data: Data, input: keyof Data): Data {
   return { ...data, [input]: another(data[input]) };
 }
 
+/** A tree as the rulers read it: the object handed back, its rows, and the face of a row of it. */
+interface Read {
+  tree: object;
+  rows: readonly TreeRow[];
+  faceOf: FaceOf;
+}
+
 interface Tree<Data extends object, Actions extends object> {
-  /** The list the builder hands back for these inputs. */
-  use: (data: Data, actions: Actions) => unknown;
+  /** The tree handed back for these inputs. */
+  use: (data: Data, actions: Actions) => Read;
+  /** The name its rows' walk is counted under. */
+  walk: string;
   data: Data;
   actions: () => Actions;
-  /** The inputs the list is built from; every piece of the data when left out. */
+  /** The inputs the tree is read from; every piece of the data when left out. */
   inputs?: ReadonlyArray<keyof Data & string>;
 }
 
@@ -441,49 +515,69 @@ function inputsOf<Data extends object, Actions extends object>(
   return tree.inputs ?? (Object.keys(tree.data) as Array<keyof Data & string>);
 }
 
+const walked = (name: string): number => walks.get(name) ?? 0;
+
 function pinTree<Data extends object, Actions extends object>(name: string, tree: Tree<Data, Actions>): void {
   describe(name, () => {
-    it('is the same list when every action is another function', () => {
+    it('is the same tree, walked no more, when every action is another function', () => {
       const { result, rerender } = renderHook(({ actions }) => tree.use(tree.data, actions), {
         initialProps: { actions: tree.actions() },
         wrapper: Shell,
       });
       const first = result.current;
+      const walks = walked(tree.walk);
 
       rerender({ actions: tree.actions() });
 
-      expect(result.current).toBe(first);
+      expect(result.current.tree).toBe(first.tree);
+      expect(result.current.faceOf).toBe(first.faceOf);
+      expect(walked(tree.walk)).toBe(walks);
     });
 
-    it.each(inputsOf(tree))('is built again when %s changes', (input) => {
+    it.each(inputsOf(tree))('is read again when %s changes', (input) => {
       const actions = tree.actions();
       const { result, rerender } = renderHook(({ data }) => tree.use(data, actions), {
         initialProps: { data: tree.data },
         wrapper: Shell,
       });
       const first = result.current;
+      const walks = walked(tree.walk);
 
       rerender({ data: withAnother(tree.data, input) });
 
-      expect(result.current).not.toBe(first);
+      const readAgain =
+        walked(tree.walk) > walks || result.current.rows !== first.rows || result.current.faceOf !== first.faceOf;
+      expect(readAgain).toBe(true);
     });
   });
 }
 
+const read = (tree: { rows: readonly TreeRow[]; faceOf: FaceOf }): Read => ({
+  tree,
+  rows: tree.rows,
+  faceOf: tree.faceOf,
+});
+
 pinTree<RulesData, RulesActions>('the rules tree', {
-  use: (data, actions) => useRulesTreeNodes(data, actions),
+  use: (data, actions) => read(useRulesTree(data, actions)),
+  walk: 'rules',
   data: RULES_DATA,
   actions: rulesActions,
 });
 
 pinTree<TemplatesData, TemplatesActions>("the templates tree, the workspace's own", {
-  use: (data, actions) => useTemplateTreeNodes(data, actions).templateNodes,
+  use: (data, actions) => read(useTemplateTrees(data, actions)),
+  walk: 'templates',
   data: TEMPLATES_DATA,
   actions: templatesActions,
 });
 
 pinTree<TemplatesData, TemplatesActions>('the templates tree, the system ones', {
-  use: (data, actions) => useTemplateTreeNodes(data, actions).systemTemplateNodes,
+  use: (data, actions) => {
+    const trees = useTemplateTrees(data, actions);
+    return { tree: trees, rows: trees.systemRows, faceOf: trees.faceOf };
+  },
+  walk: 'system templates',
   data: TEMPLATES_DATA,
   actions: templatesActions,
   // Of the offers they read one answer: whether a rule may be made from one.
@@ -491,37 +585,45 @@ pinTree<TemplatesData, TemplatesActions>('the templates tree, the system ones', 
 });
 
 pinTree<RequestsData, RequestsActions>('the requests tree', {
-  use: (data, actions) => useRequestTreeNodes(data, actions),
+  use: (data, actions) => read(useRequestTree(data, actions)),
+  walk: 'requests',
   data: REQUESTS_DATA,
   actions: requestsActions,
 });
 
 pinTree<EnvironmentsData, EnvironmentsActions>('the environments list', {
-  use: (data, actions) => useEnvironmentNodes(data, actions),
+  use: (data, actions) => read(useEnvironmentTree(data, actions)),
+  walk: 'environments',
   data: ENVIRONMENTS_DATA,
   actions: environmentsActions,
 });
 
 pinTree<SpecsData, SpecsActions>('the specs list', {
-  use: (data, actions) => useSpecNodes(data, actions),
+  use: (data, actions) => read(useSpecTree(data, actions)),
+  walk: 'specs',
   data: SPECS_DATA,
   actions: specsActions,
 });
 
 pinTree<RulesFileData, RulesFileActions>("the rules file's row", {
-  use: (data, actions) => useRulesFileNode(data, actions),
+  use: (data, actions) => read(useRulesFileTree(data, actions)),
+  walk: 'rules file',
   data: RULES_FILE_DATA,
   actions: rulesFileActions,
+  // Of the offers it reads one answer: whether the file may be removed.
+  inputs: ['sectionOpen', 'workspaceShown', 'fileExists', 'filterText'],
 });
 
 pinTree<MocksData, MocksActions>('the mocks list', {
-  use: (data, actions) => useMockNodes(data, actions),
+  use: (data, actions) => read(useMockTree(data, actions)),
+  walk: 'mocks',
   data: MOCKS_DATA,
   actions: mocksActions,
 });
 
 pinTree<WorkflowsData, WorkflowsActions>('the workflows list', {
-  use: (data, actions) => useWorkflowNodes(data, actions),
+  use: (data, actions) => read(useWorkflowTree(data, actions)),
+  walk: 'workflows',
   data: WORKFLOWS_DATA,
   actions: workflowsActions,
 });
@@ -541,16 +643,18 @@ describe('the opener rows', () => {
 });
 
 describe('a row pressed', () => {
-  it('calls the function handed last, not the one its list was built with', () => {
+  it('calls the function handed last, not the one its tree was first handed', () => {
     const built = rulesActions();
-    const { result, rerender } = renderHook(({ actions }) => useRulesTreeNodes(RULES_DATA, actions), {
+    const { result, rerender } = renderHook(({ actions }) => useRulesTree(RULES_DATA, actions), {
       initialProps: { actions: built },
       wrapper: Shell,
     });
     const newest = rulesActions();
     rerender({ actions: newest });
 
-    result.current.find((row) => row.id === 'rule-rule0001')?.onOpen?.();
+    facesOf(result.current)
+      .find((row) => row.id === 'rule-rule0001')
+      ?.onOpen?.();
 
     expect(newest.onSelectRule).toHaveBeenCalledWith('rule0001');
     expect(built.onSelectRule).not.toHaveBeenCalled();
@@ -558,18 +662,18 @@ describe('a row pressed', () => {
 });
 
 describe('an action that is not handed', () => {
-  it('leaves its entry out of a row, and the row is built again when it is handed', () => {
+  it('leaves its entry out of a row, and the row carries it once it is handed', () => {
     const { onExportEntity: _left, ...withoutExport } = rulesActions();
     const { result, rerender } = renderHook(
-      ({ actions }: { actions: RulesActions }) => useRulesTreeNodes(RULES_DATA, actions),
+      ({ actions }: { actions: RulesActions }) => useRulesTree(RULES_DATA, actions),
       { initialProps: { actions: withoutExport }, wrapper: Shell },
     );
     const ruleRow = (rows: TreeNode[]): TreeNode | undefined => rows.find((row) => row.id === 'rule-rule0001');
-    expect(ruleRow(result.current)?.onExport).toBeUndefined();
+    expect(ruleRow(facesOf(result.current))?.onExport).toBeUndefined();
 
     rerender({ actions: rulesActions() });
 
-    expect(ruleRow(result.current)?.onExport).toBeDefined();
+    expect(ruleRow(facesOf(result.current))?.onExport).toBeDefined();
   });
 });
 
@@ -579,9 +683,9 @@ describe('the dirty dot', () => {
   });
 
   const trees: Array<[string, () => unknown]> = [
-    ['the rules tree', () => useRulesTreeNodes(RULES_DATA, RULES_ACTIONS)],
-    ['the requests tree', () => useRequestTreeNodes(REQUESTS_DATA, REQUESTS_ACTIONS)],
-    ['the workflows list', () => useWorkflowNodes(WORKFLOWS_DATA, WORKFLOWS_ACTIONS)],
+    ['the rules tree', () => useRulesTree(RULES_DATA, RULES_ACTIONS).faceOf],
+    ['the requests tree', () => useRequestTree(REQUESTS_DATA, REQUESTS_ACTIONS).faceOf],
+    ['the workflows list', () => useWorkflowTree(WORKFLOWS_DATA, WORKFLOWS_ACTIONS).faceOf],
   ];
   const RULES_ACTIONS = rulesActions();
   const REQUESTS_ACTIONS = requestsActions();
@@ -599,35 +703,27 @@ describe('the dirty dot', () => {
 });
 
 describe('a folded section', () => {
-  const lists: Array<[string, () => unknown]> = [
-    ['rules', () => useRulesTreeNodes({ ...RULES_DATA, sectionOpen: false }, rulesActions())],
-    [
-      'templates',
-      () => useTemplateTreeNodes({ ...TEMPLATES_DATA, sectionOpen: false }, templatesActions()).templateNodes,
-    ],
+  const lists: Array<[string, () => readonly TreeRow[]]> = [
+    ['rules', () => useRulesTree({ ...RULES_DATA, sectionOpen: false }, rulesActions()).rows],
+    ['templates', () => useTemplateTrees({ ...TEMPLATES_DATA, sectionOpen: false }, templatesActions()).rows],
     [
       'system templates',
-      () => useTemplateTreeNodes({ ...TEMPLATES_DATA, sectionOpen: false }, templatesActions()).systemTemplateNodes,
+      () => useTemplateTrees({ ...TEMPLATES_DATA, sectionOpen: false }, templatesActions()).systemRows,
     ],
-    ['requests', () => useRequestTreeNodes({ ...REQUESTS_DATA, sectionOpen: false }, requestsActions())],
-    ['environments', () => useEnvironmentNodes({ ...ENVIRONMENTS_DATA, sectionOpen: false }, environmentsActions())],
-    ['specs', () => useSpecNodes({ ...SPECS_DATA, sectionOpen: false }, specsActions())],
-    ['mocks', () => useMockNodes({ ...MOCKS_DATA, sectionOpen: false }, mocksActions())],
-    ['workflows', () => useWorkflowNodes({ ...WORKFLOWS_DATA, sectionOpen: false }, workflowsActions())],
+    ['requests', () => useRequestTree({ ...REQUESTS_DATA, sectionOpen: false }, requestsActions()).rows],
+    [
+      'environments',
+      () => useEnvironmentTree({ ...ENVIRONMENTS_DATA, sectionOpen: false }, environmentsActions()).rows,
+    ],
+    ['specs', () => useSpecTree({ ...SPECS_DATA, sectionOpen: false }, specsActions()).rows],
+    ['mocks', () => useMockTree({ ...MOCKS_DATA, sectionOpen: false }, mocksActions()).rows],
+    ['workflows', () => useWorkflowTree({ ...WORKFLOWS_DATA, sectionOpen: false }, workflowsActions()).rows],
+    ["rules file's", () => useRulesFileTree({ ...RULES_FILE_DATA, sectionOpen: false }, rulesFileActions()).rows],
   ];
 
   it.each(lists)('has no %s rows', (_name, use) => {
     const { result } = renderHook(use, { wrapper: Shell });
 
     expect(result.current).toEqual([]);
-  });
-
-  it("has no rules file's row", () => {
-    const { result } = renderHook(
-      () => useRulesFileNode({ ...RULES_FILE_DATA, sectionOpen: false }, rulesFileActions()),
-      { wrapper: Shell },
-    );
-
-    expect(result.current).toBeNull();
   });
 });

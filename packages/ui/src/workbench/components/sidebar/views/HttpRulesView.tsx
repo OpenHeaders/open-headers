@@ -14,10 +14,13 @@ import { SidebarFrame } from '../frame/SidebarFrame';
 import { NO_TREES, useFrameRows } from '../frame/use-frame-rows';
 import { useFrameState } from '../frame/use-frame-state';
 import RulesSection from '../RulesSection';
-import { useRulesTreeNodes } from '../useRulesTreeNodes';
+import { ENVIRONMENTS_TREE } from '../trees/environments/environment-rows';
+import { RULES_TREE } from '../trees/rules/rule-rows';
+import { useRulesTree } from '../trees/rules/use-rules-tree';
+import { TEMPLATES_TREE } from '../trees/templates/template-rows';
+import { useTemplateTrees } from '../trees/templates/use-template-trees';
 import { useSidebarExpansion } from '../useSidebarExpansion';
 import { useSidebarOffers } from '../useSidebarOffers';
-import { useTemplateTreeNodes } from '../useTemplateTreeNodes';
 import { useTreeDndConfigs } from '../useTreeDndConfigs';
 import { useNewRuleCollection, useNewTemplateCollection } from '../writes/use-creates';
 import { useRuleToggle } from '../writes/use-rule-toggle';
@@ -98,7 +101,7 @@ const HttpRulesView: React.FC<SidebarViewProps> = ({
 
   const handleToggleRule = useRuleToggle(activeWorkspaceId, offers.rows.rules.rule.switchOnOff);
 
-  const rulesNodes = useRulesTreeNodes(
+  const rulesTree = useRulesTree(
     {
       offers: offers.rows.rules,
       sectionOpen: sectionsExpanded.rules === true,
@@ -136,7 +139,7 @@ const HttpRulesView: React.FC<SidebarViewProps> = ({
     },
   );
 
-  const { systemTemplateNodes, templateNodes } = useTemplateTreeNodes(
+  const templates = useTemplateTrees(
     {
       offers: offers.rows.templates,
       sectionOpen: sectionsExpanded.templates === true,
@@ -165,7 +168,7 @@ const HttpRulesView: React.FC<SidebarViewProps> = ({
     },
   );
 
-  const { environmentNodes, createNewEnvironment } = useEnvironmentsSection(
+  const { environments, createNewEnvironment } = useEnvironmentsSection(
     offers,
     frame,
     sectionsExpanded.environments === true,
@@ -189,8 +192,16 @@ const HttpRulesView: React.FC<SidebarViewProps> = ({
 
   // The rows this view shows, in display order — a folded section's list is empty.
   const flatItems = useMemo(
-    () => [...rulesNodes, ...systemTemplateNodes, ...templateNodes, ...environmentNodes],
-    [rulesNodes, systemTemplateNodes, templateNodes, environmentNodes],
+    () => [...rulesTree.rows, ...templates.systemRows, ...templates.rows, ...environments.rows],
+    [rulesTree.rows, templates.systemRows, templates.rows, environments.rows],
+  );
+  const faces = useMemo(
+    () => ({
+      [RULES_TREE]: rulesTree.faceOf,
+      [TEMPLATES_TREE]: templates.faceOf,
+      [ENVIRONMENTS_TREE]: environments.faceOf,
+    }),
+    [rulesTree.faceOf, templates.faceOf, environments.faceOf],
   );
 
   const rows = useFrameRows({
@@ -198,6 +209,7 @@ const HttpRulesView: React.FC<SidebarViewProps> = ({
     view,
     activeTabId,
     flatItems,
+    faces,
     dndConfigs,
     localCollectionTrees,
     templateCollectionTrees,
@@ -231,11 +243,11 @@ const HttpRulesView: React.FC<SidebarViewProps> = ({
         sectionsExpanded={sectionsExpanded}
         toggleSection={expansion.toggleSection}
         createMenuItems={createMenuItems}
-        rulesNodes={rulesNodes}
+        rulesNodes={rulesTree.rows}
         rulesDndConfig={rulesDndConfig}
         createNewCollection={createNewCollection}
-        systemTemplateNodes={systemTemplateNodes}
-        templateNodes={templateNodes}
+        systemTemplateNodes={templates.systemRows}
+        templateNodes={templates.rows}
         templateDndConfig={templateDndConfig}
         createNewTemplateCollection={createNewTemplateCollection}
         renderTreeNodeRow={rows.renderTreeNodeRow}
@@ -246,7 +258,7 @@ const HttpRulesView: React.FC<SidebarViewProps> = ({
         sectionsExpanded={sectionsExpanded}
         toggleSection={expansion.toggleSection}
         createNewEnvironment={createNewEnvironment}
-        environmentNodes={environmentNodes}
+        environmentNodes={environments.rows}
         renderNodes={rows.renderNodes}
       />
     </SidebarFrame>

@@ -3,9 +3,8 @@
  * rows are to their tree. The band geometry itself is `tree-dnd-zone`.
  */
 
-import type { TreeNode } from '../types';
 import { isDescendantOf } from './tree-dnd-helpers';
-import type { TreeDndRole } from './tree-dnd-ids';
+import type { TreeDndRole, TreeDndRow } from './tree-dnd-ids';
 import { classifyDropZone, classifySiblingZone, type DropZone, type RowRect } from './tree-dnd-zone';
 
 /**
@@ -35,7 +34,11 @@ export function zoneFor(
 }
 
 /** Whether the row at `index` has its subtree rendered right under it. */
-export function isExpanded(nodes: readonly TreeNode[], byId: ReadonlyMap<string, TreeNode>, index: number): boolean {
+export function isExpanded(
+  nodes: readonly TreeDndRow[],
+  byId: ReadonlyMap<string, TreeDndRow>,
+  index: number,
+): boolean {
   const next = nodes[index + 1];
   return next !== undefined && isDescendantOf(nodes[index].id, next, byId);
 }

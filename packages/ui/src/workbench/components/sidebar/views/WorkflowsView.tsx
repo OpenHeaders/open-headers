@@ -16,9 +16,11 @@ import { SidebarFrame } from '../frame/SidebarFrame';
 import { NO_TREES, useFrameRows } from '../frame/use-frame-rows';
 import { useFrameState } from '../frame/use-frame-state';
 import type { TreeDndConfig } from '../tree-dnd/tree-dnd-config';
+import { ENVIRONMENTS_TREE } from '../trees/environments/environment-rows';
+import { useWorkflowTree } from '../trees/workflows/use-workflow-tree';
+import { WORKFLOWS_TREE } from '../trees/workflows/workflow-rows';
 import { useSidebarExpansion } from '../useSidebarExpansion';
 import { useSidebarOffers } from '../useSidebarOffers';
-import { useWorkflowNodes } from '../useWorkflowNodes';
 import WorkflowsSection from '../WorkflowsSection';
 import { useEnvironmentsSection } from './use-environments-section';
 import type { SidebarViewProps } from './view-props';
@@ -61,7 +63,7 @@ const WorkflowsView: React.FC<SidebarViewProps> = ({
   const liveWorkflowUids = useMemo(() => liveWorkflows.map((workflow) => workflow.uid), [liveWorkflows]);
   const { byWorkflowUid: liveCaches } = useAllLiveCaches(liveWorkflowUids);
 
-  const workflowNodes = useWorkflowNodes(
+  const workflows = useWorkflowTree(
     {
       offers: offers.rows.workflows,
       sectionOpen: sectionsExpanded.workflows === true,
@@ -82,11 +84,15 @@ const WorkflowsView: React.FC<SidebarViewProps> = ({
     },
   );
 
-  const { environmentNodes, createNewEnvironment } = useEnvironmentsSection(
+  const { environments, createNewEnvironment } = useEnvironmentsSection(
     offers,
     frame,
     sectionsExpanded.environments === true,
     actions,
+  );
+  const faces = useMemo(
+    () => ({ [WORKFLOWS_TREE]: workflows.faceOf, [ENVIRONMENTS_TREE]: environments.faceOf }),
+    [workflows.faceOf, environments.faceOf],
   );
 
   const rows = useFrameRows({
@@ -94,7 +100,8 @@ const WorkflowsView: React.FC<SidebarViewProps> = ({
     view,
     activeTabId,
     // The keys walk the workflows; an environment's row is reached by the pointer.
-    flatItems: workflowNodes,
+    flatItems: workflows.rows,
+    faces,
     dndConfigs: NO_DND,
     localCollectionTrees,
     templateCollectionTrees,
@@ -125,14 +132,14 @@ const WorkflowsView: React.FC<SidebarViewProps> = ({
         toggleSection={expansion.toggleSection}
         setSectionsExpanded={actions.setSectionsExpanded}
         onCreateWorkflow={createWorkflow}
-        workflowNodes={workflowNodes}
+        workflowNodes={workflows.rows}
         renderNodes={rows.renderNodes}
       />
       <EnvironmentsSection
         sectionsExpanded={sectionsExpanded}
         toggleSection={expansion.toggleSection}
         createNewEnvironment={createNewEnvironment}
-        environmentNodes={environmentNodes}
+        environmentNodes={environments.rows}
         renderNodes={rows.renderNodes}
       />
     </SidebarFrame>

@@ -16,19 +16,19 @@ import { Dropdown, Tooltip, theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { SectionHeader } from './SectionHeader';
+import type { TreeRow } from './rows/tree-row';
 import type { TreeDndConfig } from './tree-dnd/tree-dnd-config';
-import type { TreeNode } from './types';
 import type { SidebarNodeRenderers } from './useSidebarNodeRenderers';
 
 interface RulesSectionProps {
   sectionsExpanded: Record<string, boolean>;
   toggleSection: (key: string) => void;
   createMenuItems: MenuProps['items'];
-  rulesNodes: TreeNode[];
+  rulesNodes: readonly TreeRow[];
   rulesDndConfig: TreeDndConfig | null;
   createNewCollection?: () => Promise<void>;
-  systemTemplateNodes: TreeNode[];
-  templateNodes: TreeNode[];
+  systemTemplateNodes: readonly TreeRow[];
+  templateNodes: readonly TreeRow[];
   templateDndConfig: TreeDndConfig | null;
   createNewTemplateCollection?: () => Promise<void>;
   renderTreeNodeRow: SidebarNodeRenderers['renderTreeNodeRow'];

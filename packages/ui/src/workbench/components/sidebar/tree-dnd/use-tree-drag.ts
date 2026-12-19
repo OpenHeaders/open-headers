@@ -10,19 +10,18 @@
 
 import type { DragMoveEvent, DragStartEvent } from '@dnd-kit/core';
 import { useCallback, useState } from 'react';
-import type { TreeNode } from '../types';
 import { collisionHit, insideRow } from './pointer-collision';
 import { isExpanded, zoneFor } from './row-zone';
 import type { TreeDndConfig } from './tree-dnd-config';
 import { computeDropFeedback, type DropFeedback } from './tree-dnd-feedback';
 import { isDescendantOf } from './tree-dnd-helpers';
-import { roleOf } from './tree-dnd-ids';
+import { roleOf, type TreeDndRow } from './tree-dnd-ids';
 import { type DropPlacement, resolveDropPlacements } from './tree-dnd-placement';
 import type { DropZone } from './tree-dnd-zone';
 
-export interface DragState {
+export interface DragState<Row extends TreeDndRow = TreeDndRow> {
   /** The rows the drop moves, in visible order. */
-  moving: TreeNode[];
+  moving: Row[];
   /** Every row that travels — the moving rows and the subtrees of moving folders. */
   travelling: ReadonlySet<string>;
 }
@@ -42,9 +41,9 @@ export function sourceSlotOf(drag: DragState | null, dragOver: DragOverState | n
   return dragOver || !drag.moving.some((n) => n.id === id) ? 'collapsed' : 'placeholder';
 }
 
-interface UseTreeDragParams {
-  nodes: readonly TreeNode[];
-  byId: ReadonlyMap<string, TreeNode>;
+interface UseTreeDragParams<Row extends TreeDndRow> {
+  nodes: readonly Row[];
+  byId: ReadonlyMap<string, Row>;
   /** The ids of the rows that are sources and targets in this tree. */
   participants: ReadonlySet<string>;
   config: TreeDndConfig;
@@ -54,8 +53,8 @@ interface UseTreeDragParams {
   onMoved: () => void;
 }
 
-export interface TreeDrag {
-  drag: DragState | null;
+export interface TreeDrag<Row extends TreeDndRow> {
+  drag: DragState<Row> | null;
   dragOver: DragOverState | null;
   onDragStart: (e: DragStartEvent) => void;
   onDragMove: (e: DragMoveEvent) => void;
@@ -63,8 +62,15 @@ export interface TreeDrag {
   onDragCancel: () => void;
 }
 
-export function useTreeDrag({ nodes, byId, participants, config, selectedIds, onMoved }: UseTreeDragParams): TreeDrag {
-  const [drag, setDrag] = useState<DragState | null>(null);
+export function useTreeDrag<Row extends TreeDndRow>({
+  nodes,
+  byId,
+  participants,
+  config,
+  selectedIds,
+  onMoved,
+}: UseTreeDragParams<Row>): TreeDrag<Row> {
+  const [drag, setDrag] = useState<DragState<Row> | null>(null);
   const [dragOver, setDragOver] = useState<DragOverState | null>(null);
 
   const onDragStart = useCallback(

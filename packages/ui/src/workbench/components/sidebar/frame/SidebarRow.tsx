@@ -2,15 +2,19 @@
  * SidebarRow — one row of a sidebar tree, held still while nothing it
  * shows changed.
  *
- * A row is drawn again for its own node, its own marks (selected,
- * focused, renamed, open, matched) and the query it highlights — never
- * for a gesture on another row or a render above. Its three gestures
- * arrive as ONE object for every row, made once: each is handed the row
- * it happened on.
+ * A row is handed its place in the list and makes its own face from it:
+ * the icon, the badge, the menus and what a press does are made here,
+ * for this row, and made again only when the row or what its tree draws
+ * with changed. It is drawn again for its own row, its own marks
+ * (selected, focused, renamed, open, matched) and the query it
+ * highlights — never for a gesture on another row or a render above. Its
+ * three gestures arrive as ONE object for every row, made once: each is
+ * handed the row it happened on.
  */
 
 import type React from 'react';
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
+import type { FaceOf, TreeRow } from '../rows/tree-row';
 import { TreeNodeRow } from '../TreeNodeRow';
 import type { TreeNode } from '../types';
 
@@ -23,7 +27,9 @@ export interface RowGestures {
 }
 
 interface SidebarRowProps {
-  node: TreeNode;
+  row: TreeRow;
+  /** The face of a row of this row's tree. */
+  faceOf: FaceOf;
   isSelected: boolean;
   isFocused: boolean;
   isRenaming: boolean;
@@ -34,7 +40,9 @@ interface SidebarRowProps {
   gestures: RowGestures;
 }
 
-export const SidebarRow = memo(function SidebarRow({ node, gestures, ...marks }: SidebarRowProps) {
+export const SidebarRow = memo(function SidebarRow({ row, faceOf, gestures, ...marks }: SidebarRowProps) {
+  const node = useMemo(() => faceOf(row), [faceOf, row]);
+  if (node === null) return null;
   return (
     <TreeNodeRow
       node={node}

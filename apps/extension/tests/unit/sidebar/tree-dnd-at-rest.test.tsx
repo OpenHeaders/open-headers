@@ -90,7 +90,14 @@ function Tree({ first, expose, onCommit }: TreeProps) {
   expose(setNodes);
   return (
     <Profiler id="tree" onRender={onCommit}>
-      <TreeDnd nodes={nodes} config={CONFIG} selectedIds={NO_SELECTION} onMoved={() => {}} renderNode={renderRow} />
+      <TreeDnd
+        nodes={nodes}
+        config={CONFIG}
+        selectedIds={NO_SELECTION}
+        onMoved={() => {}}
+        renderNode={renderRow}
+        pillOf={(node) => node}
+      />
     </Profiler>
   );
 }

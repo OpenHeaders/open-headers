@@ -15,8 +15,9 @@
  * renderer is just a bound component render.
  *
  * A row itself stands still (`frame/SidebarRow.tsx`): it is handed its
- * own marks and one set of gestures made once for every row, so a
- * render here draws again only the rows whose marks moved.
+ * place in the list, its tree's face, its own marks and one set of
+ * gestures made once for every row, so a render here draws again only
+ * the rows whose marks moved.
  */
 
 import { PlusOutlined } from '@ant-design/icons';
@@ -25,11 +26,15 @@ import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useSteadyActions } from '@openheaders/ui/shared/steady-inputs';
 import { type RowGestures, SidebarRow } from './frame/SidebarRow';
+import type { TreeRow } from './rows/tree-row';
 import { TreeDnd } from './tree-dnd/TreeDnd';
 import type { TreeDndConfig } from './tree-dnd/tree-dnd-config';
+import { faceFor, faceOfRow, type TreeFaces } from './trees/tree-faces';
 import type { TreeNode } from './types';
 
 interface UseSidebarNodeRenderersParams {
+  /** The faces of the trees the view shows: a row is drawn by its own tree's. */
+  faces: TreeFaces;
   isSelected: (id: string) => boolean;
   isFocused: (id: string) => boolean;
   isMultiSelected: (id: string) => boolean;
@@ -62,12 +67,12 @@ export interface EmptySectionAction {
 }
 
 export interface SidebarNodeRenderers {
-  renderTreeNodeRow: (node: TreeNode) => React.ReactElement;
+  renderTreeNodeRow: (row: TreeRow) => React.ReactElement;
   renderEmptyState: (emptyCreate?: () => void, emptyExtra?: EmptySectionAction) => React.ReactNode;
-  renderNodes: (nodes: TreeNode[], emptyCreate?: () => void) => React.ReactNode;
+  renderNodes: (rows: readonly TreeRow[], emptyCreate?: () => void) => React.ReactNode;
   /** `config` is null for a tree whose rows the person may not move: the rows are drawn plain. */
   renderTreeDndNodes: (
-    nodes: TreeNode[],
+    rows: readonly TreeRow[],
     config: TreeDndConfig | null,
     emptyCreate?: () => void,
     emptyExtra?: EmptySectionAction,
@@ -75,6 +80,7 @@ export interface SidebarNodeRenderers {
 }
 
 export function useSidebarNodeRenderers({
+  faces,
   isSelected,
   isFocused,
   isMultiSelected,
@@ -98,17 +104,18 @@ export function useSidebarNodeRenderers({
     toggleRename: (id: string) => setRenamingId((renaming) => (renaming === id ? null : id)),
   });
 
-  const renderTreeNodeRow = (node: TreeNode) => (
+  const renderTreeNodeRow = (row: TreeRow) => (
     <SidebarRow
-      key={node.id}
-      node={node}
-      isSelected={isSelected(node.id)}
-      isFocused={isFocused(node.id)}
-      isRenaming={renamingId === node.id}
-      isExpanded={node.expandable ? isExpandedKey(node.id) : undefined}
-      isMultiSelected={isMultiSelected(node.id)}
+      key={row.id}
+      row={row}
+      faceOf={faceFor(faces, row)}
+      isSelected={isSelected(row.id)}
+      isFocused={isFocused(row.id)}
+      isRenaming={renamingId === row.id}
+      isExpanded={row.expandable ? isExpandedKey(row.id) : undefined}
+      isMultiSelected={isMultiSelected(row.id)}
       highlightQuery={searchHighlightQuery}
-      isSearchActive={activeSearchMatchId === node.id}
+      isSearchActive={activeSearchMatchId === row.id}
       gestures={gestures}
     />
   );
@@ -143,26 +150,27 @@ export function useSidebarNodeRenderers({
       </div>
     );
 
-  const renderNodes = (nodes: TreeNode[], emptyCreate?: () => void) => {
-    if (nodes.length === 0) return renderEmptyState(emptyCreate);
-    return nodes.map(renderTreeNodeRow);
+  const renderNodes = (rows: readonly TreeRow[], emptyCreate?: () => void) => {
+    if (rows.length === 0) return renderEmptyState(emptyCreate);
+    return rows.map(renderTreeNodeRow);
   };
 
   /** Variant of `renderNodes` that wraps the tree's rows in dnd-kit so
    *  drag gestures emit one move mutation. The per-tree config supplies
    *  the id prefixes, the live order reads and the mutator binding. */
   const renderTreeDndNodes = (
-    nodes: TreeNode[],
+    rows: readonly TreeRow[],
     config: TreeDndConfig | null,
     emptyCreate?: () => void,
     emptyExtra?: EmptySectionAction,
   ) => {
-    if (nodes.length === 0) return renderEmptyState(emptyCreate, emptyExtra);
-    if (config === null) return nodes.map(renderTreeNodeRow);
+    if (rows.length === 0) return renderEmptyState(emptyCreate, emptyExtra);
+    if (config === null) return rows.map(renderTreeNodeRow);
     return (
       <TreeDnd
-        nodes={nodes}
+        nodes={rows}
         renderNode={renderTreeNodeRow}
+        pillOf={(row) => faceOfRow(faces, row)}
         config={config}
         selectedIds={selectedIds}
         onMoved={clearSelection}

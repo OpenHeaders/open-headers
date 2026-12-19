@@ -44,7 +44,6 @@
  */
 
 import type { TreeLeafEntityType } from '@openheaders/ui/shared/sync/tree-move-write-client';
-import type { TreeNode } from '../types';
 import {
   computePrependSlot,
   computeSiblingInsertSlot,
@@ -61,6 +60,7 @@ import {
   type TreeDndIdConfig,
   type TreeDndParent,
   type TreeDndRole,
+  type TreeDndRow,
 } from './tree-dnd-ids';
 import type { DropZone } from './tree-dnd-zone';
 
@@ -86,18 +86,18 @@ export interface TreeDndLookups {
 
 export interface DropPlacementInput extends TreeDndLookups {
   zone: DropZone;
-  activeNode: TreeNode;
-  overNode: TreeNode;
-  byId: ReadonlyMap<string, TreeNode>;
+  activeNode: TreeDndRow;
+  overNode: TreeDndRow;
+  byId: ReadonlyMap<string, TreeDndRow>;
   config: TreeDndIdConfig;
 }
 
 export interface DropPlacementsInput extends TreeDndLookups {
   zone: DropZone;
   /** The moved rows in visible order — the dragged row, or the selection it belongs to. */
-  activeNodes: readonly TreeNode[];
-  overNode: TreeNode;
-  byId: ReadonlyMap<string, TreeNode>;
+  activeNodes: readonly TreeDndRow[];
+  overNode: TreeDndRow;
+  byId: ReadonlyMap<string, TreeDndRow>;
   config: TreeDndIdConfig;
 }
 
@@ -119,11 +119,12 @@ export function resolveDropPlacements(input: DropPlacementsInput): DropResolutio
   const moving = new Set(activeNodes.map((n) => n.id));
   if (moving.has(overNode.id)) return { kind: 'rejected' };
   const folderIds = activeNodes.filter((n) => roleOf(n, config)?.role === 'folder').map((n) => n.id);
-  const carried = (node: TreeNode): boolean => folderIds.some((id) => id !== node.id && isDescendantOf(id, node, byId));
+  const carried = (node: TreeDndRow): boolean =>
+    folderIds.some((id) => id !== node.id && isDescendantOf(id, node, byId));
 
   // Collections move among collections; folders and leaves share one
   // order and move as one group, in visible order.
-  const groups = new Map<'collection' | 'child', TreeNode[]>();
+  const groups = new Map<'collection' | 'child', TreeDndRow[]>();
   for (const node of activeNodes) {
     const role = roleOf(node, config);
     if (!role || carried(node)) continue;
@@ -227,7 +228,7 @@ function placeChild(
  */
 function withIdentity(
   leader: DropPlacement,
-  node: TreeNode,
+  node: TreeDndRow,
   orderKey: string,
   config: TreeDndIdConfig,
 ): DropPlacement | null {

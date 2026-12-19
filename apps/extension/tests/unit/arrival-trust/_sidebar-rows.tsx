@@ -1,21 +1,22 @@
 /**
- * Test fixture — the API Requests sidebar as the tree builder makes it
+ * Test fixture — the API Requests sidebar as its tree lists and draws it
  * over two collections, drawn row by row inside the shell a sidebar
  * always has: the app's own message holder and the workspace the page
  * shows.
  *
- * What the sidebar hands the builder is the same values at every render,
+ * What the sidebar hands the tree is the same values at every render,
  * so a row changes only because the device's record did.
  */
 
 import type { CollectionTree, Request } from '@openheaders/core/types';
 import { useVariableResolver } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
 import { TreeNodeRow } from '@openheaders/ui/workbench/components/sidebar/TreeNodeRow';
-import { useRequestTreeNodes } from '@openheaders/ui/workbench/components/sidebar/useRequestTreeNodes';
+import { useRequestTree } from '@openheaders/ui/workbench/components/sidebar/trees/requests/use-request-tree';
 import { EditingScopeWorkspaceProvider } from '@openheaders/ui/workbench/hooks/EditingScopeWorkspaceContext';
 import { render } from '@testing-library/react';
 import { App as AntApp } from 'antd';
 import type React from 'react';
+import { facesOf } from '../../helpers/sidebar-tree';
 import { folderNode, makeTree, requestNode } from './_trees';
 
 export const SHOWN_WORKSPACE = 'wsshown1';
@@ -38,8 +39,8 @@ const TREES: CollectionTree[] = [
   makeTree('col00002', [requestNode('req00002')]),
 ];
 
-type Data = Parameters<typeof useRequestTreeNodes>[0];
-type Actions = Parameters<typeof useRequestTreeNodes>[1];
+type Data = Parameters<typeof useRequestTree>[0];
+type Actions = Parameters<typeof useRequestTree>[1];
 
 const MAY: Data['offers'] = {
   collection: { addRequest: true, addFolder: true, rename: true, remove: true, createWorkflow: true },
@@ -114,7 +115,7 @@ const PRESSES: Actions = {
 
 const Rows: React.FC<{ handed: Omit<Data, 'resolver'> }> = ({ handed }) => {
   const resolver = useVariableResolver();
-  const nodes = useRequestTreeNodes({ ...handed, resolver }, PRESSES);
+  const nodes = facesOf(useRequestTree({ ...handed, resolver }, PRESSES));
   return (
     <>
       {nodes.map((node) => (

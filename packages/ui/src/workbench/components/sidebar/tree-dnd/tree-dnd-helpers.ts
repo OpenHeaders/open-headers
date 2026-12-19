@@ -23,12 +23,12 @@
  */
 
 import { keyBetween, seedKey } from '@openheaders/core/sync';
-import type { TreeNode } from '../types';
+import type { TreeDndRow } from './tree-dnd-ids';
 
 export type LiveSiblings = ReadonlyArray<{ itemId: string; orderKey: string }>;
 
-export function isDescendantOf(activeId: string, overNode: TreeNode, byId: ReadonlyMap<string, TreeNode>): boolean {
-  let cursor: TreeNode | undefined = overNode;
+export function isDescendantOf(activeId: string, overNode: TreeDndRow, byId: ReadonlyMap<string, TreeDndRow>): boolean {
+  let cursor: TreeDndRow | undefined = overNode;
   const visited = new Set<string>();
   while (cursor) {
     if (visited.has(cursor.id)) return false;

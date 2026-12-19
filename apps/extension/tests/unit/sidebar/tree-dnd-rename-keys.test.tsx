@@ -60,6 +60,7 @@ function renderTree() {
       config={CONFIG}
       selectedIds={new Set()}
       onMoved={() => {}}
+      pillOf={(node) => node}
       renderNode={(node) => (
         <div data-item-id={node.id}>
           {node.id === 'rule-r1' ? (

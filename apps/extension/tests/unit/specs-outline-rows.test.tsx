@@ -21,9 +21,10 @@ import {
   specNodeId,
   specOutlineNodeId,
 } from '@openheaders/ui/workbench/components/sidebar/spec-outline-rows';
+import { SPECS_TREE } from '@openheaders/ui/workbench/components/sidebar/trees/specs/spec-rows';
+import { useSpecTree } from '@openheaders/ui/workbench/components/sidebar/trees/specs/use-spec-tree';
 import type { TreeNode } from '@openheaders/ui/workbench/components/sidebar/types';
 import { useSidebarInteraction } from '@openheaders/ui/workbench/components/sidebar/useSidebarInteraction';
-import { useSpecNodes } from '@openheaders/ui/workbench/components/sidebar/useSpecNodes';
 import { useSpecOutlines } from '@openheaders/ui/workbench/components/sidebar/useSpecOutlines';
 import {
   __resetSpecEditorCommandsForTests,
@@ -63,6 +64,7 @@ import type { ItemType } from 'antd/es/menu/interface';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NOTE_TOPICS } from '../__fixtures__/asyncapi-note-topics';
 import { EVERY_ROW_CONTROL } from '../helpers/row-offers';
+import { facesOf } from '../helpers/sidebar-tree';
 
 const ROOT: SpecFile = { uid: 'fil00001', fileName: 'index.yaml', content: OPENAPI_31_SCAFFOLD };
 
@@ -100,7 +102,7 @@ function nodesOf(
   const expanded = new Set(options.expanded ?? []);
   const drifted = new Set(options.drifted ?? []);
   const { result } = renderHook(() =>
-    useSpecNodes(
+    useSpecTree(
       {
         offers: EVERY_ROW_CONTROL.specs,
         specs,
@@ -114,7 +116,8 @@ function nodesOf(
       calls,
     ),
   );
-  return { nodes: result.current, calls };
+  const tree = result.current;
+  return { nodes: facesOf(tree), rows: tree.rows, faces: { [SPECS_TREE]: tree.faceOf }, calls };
 }
 
 const byId = (nodes: TreeNode[], id: string): TreeNode => {
@@ -747,7 +750,7 @@ describe('what a spec feeds, at its row’s end', () => {
 
     const { result, rerender } = renderHook(
       ({ specs }) =>
-        useSpecNodes(
+        useSpecTree(
           {
             offers: EVERY_ROW_CONTROL.specs,
             specs,
@@ -770,11 +773,11 @@ describe('what a spec feeds, at its row’s end', () => {
         ),
       { initialProps: { specs: [spec] } },
     );
-    expect(textOf(result.current[0].badge)).toBe('WS');
+    expect(textOf(facesOf(result.current)[0].badge)).toBe('WS');
     expect(build).toHaveBeenCalledTimes(1);
     // The same text under a new list is not read again.
     rerender({ specs: [{ ...spec, name: 'Renamed' }] });
-    expect(textOf(result.current[0].badge)).toBe('WS');
+    expect(textOf(facesOf(result.current)[0].badge)).toBe('WS');
     expect(build).toHaveBeenCalledTimes(1);
   });
 
@@ -925,11 +928,12 @@ describe('the row of the part the caret is in', () => {
   });
 
   it('the sidebar selects it in the place of the spec’s own row, and hands the selection back', () => {
-    const rows = rowsWith([SPEC_ID, rowId('paths')]);
+    const listed = nodesOf([makeSpec()], { expanded: [SPEC_ID, rowId('paths')] });
     const interaction = (alwaysSelectOpened: boolean) =>
       renderHook(() =>
         useSidebarInteraction({
-          allFlatItems: rows,
+          allFlatItems: listed.rows,
+          faces: listed.faces,
           activeTabId: SPEC_ID,
           view: 'api-requests',
           filterText: '',
