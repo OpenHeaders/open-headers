@@ -266,16 +266,15 @@ describe('what a run made before the room stopped it', () => {
   });
 
   it('says how many it did not keep past a thousand, as a run that ended by itself does', async () => {
+    // Stopped by what the script does and by no clock: every line is said before the stop, on any machine.
     const result = await runOneShot(
-      makeOneShot(`for (let line = 0; line < 1500; line += 1) console.log(line); for (;;) {}`, { timeoutMs: 150 }),
+      makeOneShot(`for (let line = 0; line < 1500; line += 1) console.log(line); await new Promise(() => {});`),
       notingRunHost().host,
     );
-    expect(result.error?.message).toBe('Script exceeded 150 ms timeout');
+    expect(result.error?.message).toBe(NEVER_SETTLES);
     expect(result.consoleLog).toHaveLength(1001);
     expect(logged(result).slice(-2)).toEqual(['999', '500 more console lines were not kept: a run keeps 1000']);
-    expect(result.assertions).toEqual([
-      { name: 'script error', passed: false, message: 'Script exceeded 150 ms timeout' },
-    ]);
+    expect(result.assertions).toEqual([{ name: 'script error', passed: false, message: NEVER_SETTLES }]);
   });
 
   it('is what it said before the line that was too long to hand back, and nothing after it', async () => {
