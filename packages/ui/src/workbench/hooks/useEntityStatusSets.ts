@@ -2,6 +2,7 @@ import { callStepsOf } from '@openheaders/core/live';
 import type { Collection, LiveWorkflow, Request, Rule } from '@openheaders/core/types';
 import { isRequestResolvable, isRuleResolvable, missingPathParamKeys } from '@openheaders/core/utils';
 import { useVariableResolver } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
+import { sameSet, useSameWhileEqual } from '@openheaders/ui/shared/steady-inputs';
 import { useMemo } from 'react';
 import type { WorkbenchTab } from '../types';
 
@@ -35,7 +36,11 @@ export interface EntityStatusSets {
  *     never disagree. Matches the DNR compile gate's discipline: an
  *     entity with unresolved refs can't run, so the UI treats it like
  *     draft/paused.
- *   • dirty* — tab-derived (tabs are the source of truth for dirty).
+ *   • dirty* — tab-derived (tabs are the source of truth for dirty). The
+ *     tab list is another array at every switch, open, close and label
+ *     change; a dirty set is the same object for as long as the same
+ *     entities are dirty, so what is drawn from it is drawn again only
+ *     when a dot appears or goes.
  */
 export function useEntityStatusSets({
   rules,
@@ -90,27 +95,36 @@ export function useEntityStatusSets({
   // `onDirtyChange`); deriving sets here keeps the Sidebar from
   // having to know tab shape. Create-mode tabs are skipped — they
   // don't map to an existing sidebar row yet.
-  const dirtyRuleUids = useMemo(() => {
-    const out = new Set<string>();
-    for (const tab of allTabs) {
-      if (tab.mode === 'edit' && tab.dirty && tab.ruleUid) out.add(tab.ruleUid);
-    }
-    return out;
-  }, [allTabs]);
-  const dirtyRequestUids = useMemo(() => {
-    const out = new Set<string>();
-    for (const tab of allTabs) {
-      if (tab.mode === 'request-edit' && tab.dirty && tab.requestUid) out.add(tab.requestUid);
-    }
-    return out;
-  }, [allTabs]);
-  const dirtyWorkflowUids = useMemo(() => {
-    const out = new Set<string>();
-    for (const tab of allTabs) {
-      if (tab.mode === 'live-workflow-edit' && tab.dirty && tab.liveWorkflowUid) out.add(tab.liveWorkflowUid);
-    }
-    return out;
-  }, [allTabs]);
+  const dirtyRuleUids = useSameWhileEqual(
+    useMemo(() => {
+      const out = new Set<string>();
+      for (const tab of allTabs) {
+        if (tab.mode === 'edit' && tab.dirty && tab.ruleUid) out.add(tab.ruleUid);
+      }
+      return out;
+    }, [allTabs]),
+    sameSet,
+  );
+  const dirtyRequestUids = useSameWhileEqual(
+    useMemo(() => {
+      const out = new Set<string>();
+      for (const tab of allTabs) {
+        if (tab.mode === 'request-edit' && tab.dirty && tab.requestUid) out.add(tab.requestUid);
+      }
+      return out;
+    }, [allTabs]),
+    sameSet,
+  );
+  const dirtyWorkflowUids = useSameWhileEqual(
+    useMemo(() => {
+      const out = new Set<string>();
+      for (const tab of allTabs) {
+        if (tab.mode === 'live-workflow-edit' && tab.dirty && tab.liveWorkflowUid) out.add(tab.liveWorkflowUid);
+      }
+      return out;
+    }, [allTabs]),
+    sameSet,
+  );
   // A workflow is "unresolved" if any of its step requests has
   // unresolvable template refs in the active scope chain — reuses the
   // per-request resolvability set already computed above. Structural

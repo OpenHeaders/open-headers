@@ -1336,8 +1336,6 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
           slot={slot}
           tl={tl}
           activeTabId={activeTabId}
-          allTabs={allTabs}
-          switchTab={switchTab}
           openEditTab={openEditTab}
           openCreateTab={openCreateTab}
           openCollectionOverview={openCollectionOverview}
@@ -1385,11 +1383,11 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
           openSettingsTab={openSettingsTab}
           openServerAdmin={openServerAdmin}
           handleDeleteRule={handleDeleteRule}
-          handleCloseTab={handleCloseTab}
           handleViewActivityEntity={handleViewActivityEntity}
           importExportRef={importExportRef}
           sidebarSearchRefs={sidebarSearchRefs}
           dirtyRuleUids={dirtyRuleUids}
+          unresolvableRuleUids={unresolvableRuleUids}
           dirtyRequestUids={dirtyRequestUids}
           dirtyWorkflowUids={dirtyWorkflowUids}
           unresolvableWorkflowUids={unresolvableWorkflowUids}
@@ -1442,12 +1440,10 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       openCreateLiveWorkflow,
       liveWorkflowsApi.workflows,
       dirtyRuleUids,
+      unresolvableRuleUids,
       dirtyRequestUids,
       dirtyWorkflowUids,
       unresolvableWorkflowUids,
-      allTabs,
-      switchTab,
-      handleCloseTab,
       sidebarState,
       openLiveVariableEdit,
       openProxyRequestInspect,

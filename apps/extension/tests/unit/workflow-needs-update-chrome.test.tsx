@@ -45,18 +45,18 @@ afterEach(cleanup);
 describe('the sidebar row of a workflow', () => {
   function badgeOf(wf: LiveWorkflow): string {
     const { result } = renderHook(() =>
-      useWorkflowNodes({
-        offers: EVERY_ROW_CONTROL.workflows,
-        liveWorkflows: [wf],
-        liveVariables: [],
-        liveCaches: {},
-        activeEnvironmentId: null,
-        filterText: '',
-        refreshLiveWorkflow: vi.fn(),
-        renameWorkflow: vi.fn(),
-        deleteWorkflow: vi.fn(),
-        confirmDelete: vi.fn(),
-      }),
+      useWorkflowNodes(
+        {
+          offers: EVERY_ROW_CONTROL.workflows,
+          sectionOpen: true,
+          liveWorkflows: [wf],
+          liveVariables: [],
+          liveCaches: {},
+          activeEnvironmentId: null,
+          filterText: '',
+        },
+        { renameWorkflow: vi.fn(), deleteWorkflow: vi.fn(), confirmDelete: vi.fn() },
+      ),
     );
     const [node] = result.current;
     return render(node.badge).container.textContent ?? '';
@@ -90,18 +90,18 @@ describe('the sidebar row of a workflow', () => {
 
   it('can still be renamed and deleted from the row', () => {
     const { result } = renderHook(() =>
-      useWorkflowNodes({
-        offers: EVERY_ROW_CONTROL.workflows,
-        liveWorkflows: [workflow([LISTEN, CALL])],
-        liveVariables: [],
-        liveCaches: {},
-        activeEnvironmentId: null,
-        filterText: '',
-        refreshLiveWorkflow: vi.fn(),
-        renameWorkflow: vi.fn(),
-        deleteWorkflow: vi.fn(),
-        confirmDelete: vi.fn(),
-      }),
+      useWorkflowNodes(
+        {
+          offers: EVERY_ROW_CONTROL.workflows,
+          sectionOpen: true,
+          liveWorkflows: [workflow([LISTEN, CALL])],
+          liveVariables: [],
+          liveCaches: {},
+          activeEnvironmentId: null,
+          filterText: '',
+        },
+        { renameWorkflow: vi.fn(), deleteWorkflow: vi.fn(), confirmDelete: vi.fn() },
+      ),
     );
     expect(result.current[0]).toMatchObject({ canRename: true, canDelete: true });
   });

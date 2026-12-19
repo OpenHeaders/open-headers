@@ -100,17 +100,19 @@ function nodesOf(
   const expanded = new Set(options.expanded ?? []);
   const drifted = new Set(options.drifted ?? []);
   const { result } = renderHook(() =>
-    useSpecNodes({
-      offers: EVERY_ROW_CONTROL.specs,
-      specs,
-      sectionOpen: options.sectionOpen ?? true,
-      outlineOf: useSpecOutlines(specs),
-      driftedSpecUids: drifted,
-      filterText: options.filterText ?? '',
-      // A live filter reveals every branch, as the sidebar's own predicate does.
-      isExpandedKey: (id) => (options.filterText ? true : expanded.has(id)),
-      ...calls,
-    }),
+    useSpecNodes(
+      {
+        offers: EVERY_ROW_CONTROL.specs,
+        specs,
+        sectionOpen: options.sectionOpen ?? true,
+        outlineOf: useSpecOutlines(specs),
+        driftedSpecUids: drifted,
+        filterText: options.filterText ?? '',
+        // A live filter reveals every branch, as the sidebar's own predicate does.
+        isExpandedKey: (id) => (options.filterText ? true : expanded.has(id)),
+      },
+      calls,
+    ),
   );
   return { nodes: result.current, calls };
 }
@@ -739,29 +741,33 @@ describe('what a spec feeds, at its row’s end', () => {
   it('a folded AsyncAPI spec is read once per text for it, and not at all while the Specs section is folded', () => {
     const build = vi.spyOn(specValidation, 'buildSpecOutlineGroups');
     const spec = asyncapi(ASYNCAPI_30_WEBSOCKET_SCAFFOLD);
-    const closed = nodesOf([spec], { sectionOpen: false }).nodes;
-    expect(closed.map((node) => [node.label, node.badge])).toEqual([['Notes API', undefined]]);
+    // A folded section has no rows, so no text is read for one.
+    expect(nodesOf([spec], { sectionOpen: false }).nodes).toEqual([]);
     expect(build).not.toHaveBeenCalled();
 
     const { result, rerender } = renderHook(
       ({ specs }) =>
-        useSpecNodes({
-          offers: EVERY_ROW_CONTROL.specs,
-          specs,
-          sectionOpen: true,
-          outlineOf: useSpecOutlines(specs),
-          driftedSpecUids: new Set(),
-          filterText: '',
-          isExpandedKey: () => false,
-          toggleExpand: vi.fn(),
-          setRenamingId: vi.fn(),
-          confirmDelete: vi.fn(),
-          renameSpec: vi.fn(),
-          deleteSpec: vi.fn(),
-          renameSpecFile: vi.fn(),
-          makeSpecRootFile: vi.fn(),
-          deleteSpecFile: vi.fn(),
-        }),
+        useSpecNodes(
+          {
+            offers: EVERY_ROW_CONTROL.specs,
+            specs,
+            sectionOpen: true,
+            outlineOf: useSpecOutlines(specs),
+            driftedSpecUids: new Set(),
+            filterText: '',
+            isExpandedKey: () => false,
+          },
+          {
+            toggleExpand: vi.fn(),
+            setRenamingId: vi.fn(),
+            confirmDelete: vi.fn(),
+            renameSpec: vi.fn(),
+            deleteSpec: vi.fn(),
+            renameSpecFile: vi.fn(),
+            makeSpecRootFile: vi.fn(),
+            deleteSpecFile: vi.fn(),
+          },
+        ),
       { initialProps: { specs: [spec] } },
     );
     expect(textOf(result.current[0].badge)).toBe('WS');

@@ -6,37 +6,42 @@ import { useCallback, useMemo } from 'react';
 import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import type { PauseTarget } from '@openheaders/ui/context/PauseMarkersContext';
 import { useUiTheme } from '@openheaders/ui/context/ui-theme';
+import { useSteadyActions } from '@openheaders/ui/shared/steady-inputs';
 import type { RowOffers } from '../../offers/row-offers';
-import type { WorkbenchTab } from '../../types';
 import { buildRuleIcon } from '../shared/rule-icon';
 import { exportNodeFields } from './export-fields';
 import { composeBadge, iconEl } from './icons';
 import { containerActionMenuItems, containerAddMenuItems, ruleTypeSubmenu } from './menus';
+import { NO_ROWS } from './no-rows';
 import { offeredRowWrites } from './offered-row';
 import type { TreeNode } from './types';
 import type { SidebarExportEntity } from '../workspace-export/build-export-scope';
 
-interface UseRulesTreeNodesParams {
+/** What the tree's rows are built from: a list is built again when one of these changes, and at no other render. */
+export interface RulesTreeData {
   /** What the person may do to a row of this tree — a row carries only the controls offered. */
   offers: RowOffers['rules'];
+  /** Whether the Rules section is open: a folded section has no rows. */
+  sectionOpen: boolean;
   rules: readonly Rule[];
-  localCollections: readonly { uid: string; path: string }[];
   localCollectionTrees: readonly { uid: string; name: string; path: string; tree: CoreTreeNode[] }[];
   pauseMarkers: PauseMarkers;
   pausedUids: ReadonlySet<string>;
   unresolvableRuleUids: ReadonlySet<string>;
   dirtyRuleUids?: ReadonlySet<string>;
-  draftsByLocationRule: Map<string, WorkbenchTab[]>;
-  buildRuleDraftNode: (tab: WorkbenchTab, depth: number, parentId: string) => TreeNode;
   /** Reveal-aware expansion predicate (owned by Sidebar): persistent
    *  `expandedKeys` normally; while a filter/search query is live,
    *  every branch defaults OPEN and the user's in-reveal collapses
    *  override it — so the caret and the children always agree. */
   isExpandedKey: (id: string) => boolean;
+  filterText: string;
+}
+
+/** What a row does when it is pressed. A row reaches the newest of each; none of them builds a list again. */
+export interface RulesTreeActions {
   setExpandedKeys: React.Dispatch<React.SetStateAction<Set<string>>>;
   toggleExpand: (key: string) => void;
   setRenamingId: (id: string | null) => void;
-  filterText: string;
   confirmDelete: (name: string, onConfirm: () => void) => void;
   handleToggleRule: (uid: string, enabled: boolean) => void;
   togglePause: (target: PauseTarget) => void;
@@ -117,10 +122,11 @@ function emptyContainerInvitation(
   };
 }
 
-export function useRulesTreeNodes(p: UseRulesTreeNodesParams): TreeNode[] {
+export function useRulesTreeNodes(data: RulesTreeData, actions: RulesTreeActions): TreeNode[] {
   const t = useT();
   const { dirtyTone } = useUiTheme();
-  const lowerFilter = p.filterText.toLowerCase();
+  const act = useSteadyActions(actions);
+  const lowerFilter = data.filterText.toLowerCase();
 
   const walkV5Tree = useCallback(
     (v5Nodes: CoreTreeNode[], depth: number, parentId: string, collectionId: string): TreeNode[] => {
@@ -136,31 +142,31 @@ export function useRulesTreeNodes(p: UseRulesTreeNodesParams): TreeNode[] {
             continue;
           }
           const fid = `folder-${node.uid}`;
-          const isExpanded = p.isExpandedKey(fid);
-          const folderPaused = p.pausedUids.has(node.uid);
-          const folderHasOwnMarker = p.pauseMarkers.has(node.uid);
-          const folderHasNestedMarkers = hasNestedPauseMarkers(node.children, p.pauseMarkers);
-          const offers = p.offers.folder;
+          const isExpanded = data.isExpandedKey(fid);
+          const folderPaused = data.pausedUids.has(node.uid);
+          const folderHasOwnMarker = data.pauseMarkers.has(node.uid);
+          const folderHasNestedMarkers = hasNestedPauseMarkers(node.children, data.pauseMarkers);
+          const offers = data.offers.folder;
           const onAddRule = offers.addRule
-            ? (type: string) => p.onCreateRule(type, { collectionId, folderPath: node.path })
+            ? (type: string) => act.onCreateRule(type, { collectionId, folderPath: node.path })
             : undefined;
           const onAddFolder = offers.addFolder
             ? () => {
-                void p.createLocalFolder(t('workbench.sidebar.defaults.newFolder'), node.path).then((f) => {
+                void act.createLocalFolder(t('workbench.sidebar.defaults.newFolder'), node.path).then((f) => {
                   if (f) {
-                    p.setExpandedKeys((prev) => {
+                    act.setExpandedKeys((prev) => {
                       const next = new Set(prev);
                       next.add(fid);
                       return next;
                     });
-                    p.onOpenFolderOverview?.(f.uid, f.name, true);
+                    act.onOpenFolderOverview?.(f.uid, f.name, true);
                   }
                 });
               }
             : undefined;
           const onDelete = () =>
-            p.confirmDelete(node.name, () => {
-              void p.deleteLocalFolder(node.uid);
+            act.confirmDelete(node.name, () => {
+              void act.deleteLocalFolder(node.uid);
             });
 
           items.push({
@@ -175,14 +181,14 @@ export function useRulesTreeNodes(p: UseRulesTreeNodesParams): TreeNode[] {
               folderPaused ? 'var(--ant-color-warning, #faad14)' : 'var(--ant-color-text-tertiary, #999)',
             ),
             canAddChild: true,
-            ...exportNodeFields({ kind: 'folder', uid: node.uid, name: node.name }, p.onExportEntity),
+            ...exportNodeFields({ kind: 'folder', uid: node.uid, name: node.name }, act.onExportEntity),
             onOpen: () => {
-              p.toggleExpand(fid);
-              p.onOpenFolderOverview?.(node.uid, node.name);
+              act.toggleExpand(fid);
+              act.onOpenFolderOverview?.(node.uid, node.name);
             },
             ...offeredRowWrites(offers, {
               onRename: async (name: string) => {
-                void p.renameLocalFolder(node.uid, name);
+                void act.renameLocalFolder(node.uid, name);
               },
               onDelete,
             }),
@@ -195,21 +201,21 @@ export function useRulesTreeNodes(p: UseRulesTreeNodesParams): TreeNode[] {
             ),
             actionMenuItems: containerActionMenuItems(
               {
-                ...(offers.rename ? { onRename: () => p.setRenamingId(fid) } : {}),
+                ...(offers.rename ? { onRename: () => act.setRenamingId(fid) } : {}),
                 ...(offers.remove ? { onDelete } : {}),
                 effectivelyPaused: folderPaused,
                 hasOwnMarker: folderHasOwnMarker,
                 hasNestedMarkers: folderHasNestedMarkers,
                 ...(offers.pause
                   ? {
-                      onTogglePause: () => p.togglePause({ type: 'folder', uid: node.uid, path: node.path }),
-                      onClearOverride: () => p.clearPauseOverride(node.uid),
-                      onClearNested: () => p.clearNestedPauseOverrides(node.children),
+                      onTogglePause: () => act.togglePause({ type: 'folder', uid: node.uid, path: node.path }),
+                      onClearOverride: () => act.clearPauseOverride(node.uid),
+                      onClearNested: () => act.clearNestedPauseOverrides(node.children),
                     }
                   : {}),
                 kind: 'folder',
-                ...(p.onExportEntity
-                  ? { onExport: () => p.onExportEntity?.({ kind: 'folder', uid: node.uid, name: node.name }) }
+                ...(act.onExportEntity
+                  ? { onExport: () => act.onExportEntity?.({ kind: 'folder', uid: node.uid, name: node.name }) }
                   : {}),
               },
               t,
@@ -218,10 +224,8 @@ export function useRulesTreeNodes(p: UseRulesTreeNodesParams): TreeNode[] {
           });
           if (isExpanded) {
             const children = walkV5Tree(node.children, depth + 1, fid, collectionId);
-            const folderDrafts = p.draftsByLocationRule.get(`${collectionId}|${node.path}`) ?? [];
-            const folderDraftNodes = folderDrafts.map((d) => p.buildRuleDraftNode(d, depth + 1, fid));
-            if (children.length > 0 || folderDraftNodes.length > 0) {
-              items.push(...children, ...folderDraftNodes);
+            if (children.length > 0) {
+              items.push(...children);
             } else if (!lowerFilter || node.children.length === 0) {
               // Placeholder only when the folder is TRULY empty in the
               // data — a folder whose children merely don't match the
@@ -245,10 +249,10 @@ export function useRulesTreeNodes(p: UseRulesTreeNodesParams): TreeNode[] {
         } else if (node.type === 'rule') {
           if (lowerFilter && !node.name.toLowerCase().includes(lowerFilter)) continue;
           const rid = `rule-${node.uid}`;
-          const fullRule = p.rules.find((r) => r.uid === node.uid);
+          const fullRule = data.rules.find((r) => r.uid === node.uid);
           const complete = fullRule ? isRuleComplete(fullRule) : true;
-          const rulePaused = p.pausedUids.has(node.uid);
-          const isUnresolved = complete && p.unresolvableRuleUids.has(node.uid);
+          const rulePaused = data.pausedUids.has(node.uid);
+          const isUnresolved = complete && data.unresolvableRuleUids.has(node.uid);
           const isActive = node.enabled && complete && !rulePaused && !isUnresolved;
 
           let textBadge: { label: string; color: string } | null = null;
@@ -261,7 +265,7 @@ export function useRulesTreeNodes(p: UseRulesTreeNodesParams): TreeNode[] {
           } else if (!node.enabled) {
             textBadge = { label: t('workbench.sidebar.badge.off'), color: 'var(--ant-color-text-tertiary, #999)' };
           }
-          const badge = composeBadge(textBadge, p.dirtyRuleUids?.has(node.uid) ? dirtyTone : null, undefined, t);
+          const badge = composeBadge(textBadge, data.dirtyRuleUids?.has(node.uid) ? dirtyTone : null, undefined, t);
 
           items.push({
             id: rid,
@@ -275,34 +279,34 @@ export function useRulesTreeNodes(p: UseRulesTreeNodesParams): TreeNode[] {
             canAddChild: false,
             // The row's "Off" badge says the state to everyone; the
             // control that changes it is offered only to who may.
-            ...(p.offers.rule.switchOnOff
+            ...(data.offers.rule.switchOnOff
               ? {
                   hoverActions: [
                     node.enabled
                       ? {
                           icon: iconEl(StopOutlined, 'var(--ant-color-text-tertiary, #999)', 11),
                           tooltip: t('workbench.sidebar.rule.disable'),
-                          onClick: () => p.handleToggleRule(node.uid, false),
+                          onClick: () => act.handleToggleRule(node.uid, false),
                         }
                       : {
                           icon: iconEl(CheckCircleOutlined, 'var(--ant-color-text-tertiary, #999)', 11),
                           tooltip: t('workbench.sidebar.rule.enable'),
-                          onClick: () => p.handleToggleRule(node.uid, true),
+                          onClick: () => act.handleToggleRule(node.uid, true),
                         },
                   ],
                 }
               : {}),
-            onOpen: () => p.onSelectRule(node.uid),
+            onOpen: () => act.onSelectRule(node.uid),
             // A rule whose record has not reached the page yet has no name to edit.
             ...offeredRowWrites(
-              { rename: p.offers.rule.rename && fullRule !== undefined, remove: p.offers.rule.remove },
+              { rename: data.offers.rule.rename && fullRule !== undefined, remove: data.offers.rule.remove },
               {
                 onRename: async (name: string) => {
-                  void p.updateLocalRule(node.uid, { name });
+                  void act.updateLocalRule(node.uid, { name });
                 },
                 onDelete: () =>
-                  p.confirmDelete(node.name, () => {
-                    p.onDeleteRule?.(node.uid);
+                  act.confirmDelete(node.name, () => {
+                    act.onDeleteRule?.(node.uid);
                   }),
               },
             ),
@@ -313,7 +317,7 @@ export function useRulesTreeNodes(p: UseRulesTreeNodesParams): TreeNode[] {
             // consume. Future entity types populate this in their
             // respective `useXTreeNodes` hooks.
             awareness: { entityType: RULE_ENTITY_TYPE, entityId: node.uid },
-            ...exportNodeFields({ kind: 'rule', uid: node.uid, name: node.name }, p.onExportEntity),
+            ...exportNodeFields({ kind: 'rule', uid: node.uid, name: node.name }, act.onExportEntity),
           });
         }
       }
@@ -321,73 +325,57 @@ export function useRulesTreeNodes(p: UseRulesTreeNodesParams): TreeNode[] {
       return items;
     },
     [
-      p.offers,
-      p.isExpandedKey,
+      data.offers,
+      data.isExpandedKey,
       lowerFilter,
-      p.rules,
-      p.pauseMarkers,
-      p.pausedUids,
-      p.togglePause,
-      p.clearPauseOverride,
-      p.clearNestedPauseOverrides,
-      p.toggleExpand,
-      p.onCreateRule,
-      p.onSelectRule,
-      p.onDeleteRule,
-      p.onExportEntity,
-      p.handleToggleRule,
-      p.updateLocalRule,
-      p.createLocalFolder,
-      p.renameLocalFolder,
-      p.deleteLocalFolder,
-      p.confirmDelete,
-      p.onOpenFolderOverview,
-      p.unresolvableRuleUids,
-      p.dirtyRuleUids,
-      p.draftsByLocationRule,
-      p.buildRuleDraftNode,
-      p.setExpandedKeys,
-      p.setRenamingId,
+      data.rules,
+      data.pauseMarkers,
+      data.pausedUids,
+      data.unresolvableRuleUids,
+      data.dirtyRuleUids,
+      dirtyTone,
+      act,
       t,
     ],
   );
 
   return useMemo((): TreeNode[] => {
+    if (!data.sectionOpen) return NO_ROWS;
     const items: TreeNode[] = [];
 
-    for (const collection of p.localCollectionTrees) {
+    for (const collection of data.localCollectionTrees) {
       if (lowerFilter && !collection.name.toLowerCase().includes(lowerFilter)) {
         if (!subtreeHasRuleMatch(collection.tree, lowerFilter)) continue;
       }
 
       const colId = `col-${collection.uid}`;
-      const isExpanded = p.isExpandedKey(colId);
-      const offers = p.offers.collection;
+      const isExpanded = data.isExpandedKey(colId);
+      const offers = data.offers.collection;
       const onAddRule = offers.addRule
-        ? (type: string) => p.onCreateRule(type, { collectionId: collection.uid })
+        ? (type: string) => act.onCreateRule(type, { collectionId: collection.uid })
         : undefined;
       const onAddFolder = offers.addFolder
         ? () => {
-            void p.createLocalFolder(t('workbench.sidebar.defaults.newFolder'), collection.path).then((f) => {
+            void act.createLocalFolder(t('workbench.sidebar.defaults.newFolder'), collection.path).then((f) => {
               if (f) {
-                p.setExpandedKeys((prev) => {
+                act.setExpandedKeys((prev) => {
                   const next = new Set(prev);
                   next.add(colId);
                   return next;
                 });
-                p.onOpenFolderOverview?.(f.uid, f.name, true);
+                act.onOpenFolderOverview?.(f.uid, f.name, true);
               }
             });
           }
         : undefined;
       const onDelete = () =>
-        p.confirmDelete(collection.name, () => {
-          void p.deleteLocalCollection(collection.uid);
+        act.confirmDelete(collection.name, () => {
+          void act.deleteLocalCollection(collection.uid);
         });
 
-      const colPaused = p.pausedUids.has(collection.uid);
-      const colHasOwnMarker = p.pauseMarkers.has(collection.uid);
-      const colHasNestedMarkers = hasNestedPauseMarkers(collection.tree, p.pauseMarkers);
+      const colPaused = data.pausedUids.has(collection.uid);
+      const colHasOwnMarker = data.pauseMarkers.has(collection.uid);
+      const colHasNestedMarkers = hasNestedPauseMarkers(collection.tree, data.pauseMarkers);
       items.push({
         id: colId,
         kind: 'group',
@@ -399,14 +387,14 @@ export function useRulesTreeNodes(p: UseRulesTreeNodesParams): TreeNode[] {
           colPaused ? 'var(--ant-color-warning, #faad14)' : 'var(--ant-color-text-tertiary, #999)',
         ),
         canAddChild: true,
-        ...exportNodeFields({ kind: 'collection', uid: collection.uid, name: collection.name }, p.onExportEntity),
+        ...exportNodeFields({ kind: 'collection', uid: collection.uid, name: collection.name }, act.onExportEntity),
         onOpen: () => {
-          p.toggleExpand(colId);
-          p.onOpenCollectionOverview?.(collection.uid, collection.name);
+          act.toggleExpand(colId);
+          act.onOpenCollectionOverview?.(collection.uid, collection.name);
         },
         ...offeredRowWrites(offers, {
           onRename: async (name: string) => {
-            void p.renameLocalCollection(collection.uid, name);
+            void act.renameLocalCollection(collection.uid, name);
           },
           onDelete,
         }),
@@ -419,7 +407,7 @@ export function useRulesTreeNodes(p: UseRulesTreeNodesParams): TreeNode[] {
         ),
         actionMenuItems: containerActionMenuItems(
           {
-            ...(offers.rename ? { onRename: () => p.setRenamingId(colId) } : {}),
+            ...(offers.rename ? { onRename: () => act.setRenamingId(colId) } : {}),
             ...(offers.remove ? { onDelete } : {}),
             effectivelyPaused: colPaused,
             hasOwnMarker: colHasOwnMarker,
@@ -427,20 +415,20 @@ export function useRulesTreeNodes(p: UseRulesTreeNodesParams): TreeNode[] {
             ...(offers.pause
               ? {
                   onTogglePause: () =>
-                    p.togglePause({ type: 'collection', uid: collection.uid, path: collection.path }),
-                  onClearOverride: () => p.clearPauseOverride(collection.uid),
-                  onClearNested: () => p.clearNestedPauseOverrides(collection.tree),
+                    act.togglePause({ type: 'collection', uid: collection.uid, path: collection.path }),
+                  onClearOverride: () => act.clearPauseOverride(collection.uid),
+                  onClearNested: () => act.clearNestedPauseOverrides(collection.tree),
                 }
               : {}),
             kind: 'collection',
-            ...(p.onExportEntity
+            ...(act.onExportEntity
               ? {
                   onExport: () =>
-                    p.onExportEntity?.({ kind: 'collection', uid: collection.uid, name: collection.name }),
+                    act.onExportEntity?.({ kind: 'collection', uid: collection.uid, name: collection.name }),
                 }
               : {}),
-            ...(p.onOpenCollectionVariables
-              ? { onOpenVariables: () => p.onOpenCollectionVariables?.(collection.uid, collection.name) }
+            ...(act.onOpenCollectionVariables
+              ? { onOpenVariables: () => act.onOpenCollectionVariables?.(collection.uid, collection.name) }
               : {}),
           },
           t,
@@ -450,10 +438,8 @@ export function useRulesTreeNodes(p: UseRulesTreeNodesParams): TreeNode[] {
 
       if (isExpanded) {
         const children = walkV5Tree(collection.tree, 1, colId, collection.uid);
-        const rootDrafts = p.draftsByLocationRule.get(`${collection.uid}|`) ?? [];
-        const rootDraftNodes = rootDrafts.map((d) => p.buildRuleDraftNode(d, 1, colId));
-        if (children.length > 0 || rootDraftNodes.length > 0) {
-          items.push(...children, ...rootDraftNodes);
+        if (children.length > 0) {
+          items.push(...children);
         } else if (!lowerFilter || collection.tree.length === 0) {
           items.push({
             id: `${colId}-empty`,
@@ -475,30 +461,15 @@ export function useRulesTreeNodes(p: UseRulesTreeNodesParams): TreeNode[] {
 
     return items;
   }, [
-    p.offers,
-    p.localCollectionTrees,
+    data.sectionOpen,
+    data.offers,
+    data.localCollectionTrees,
     lowerFilter,
-    p.isExpandedKey,
-    p.pauseMarkers,
-    p.pausedUids,
-    p.togglePause,
-    p.clearPauseOverride,
-    p.clearNestedPauseOverrides,
-    p.toggleExpand,
-    p.onCreateRule,
+    data.isExpandedKey,
+    data.pauseMarkers,
+    data.pausedUids,
     walkV5Tree,
-    p.renameLocalCollection,
-    p.deleteLocalCollection,
-    p.createLocalFolder,
-    p.confirmDelete,
-    p.onOpenCollectionOverview,
-    p.onOpenFolderOverview,
-    p.draftsByLocationRule,
-    p.buildRuleDraftNode,
-    p.setExpandedKeys,
-    p.setRenamingId,
-    p.onExportEntity,
-    p.onOpenCollectionVariables,
+    act,
     t,
   ]);
 }

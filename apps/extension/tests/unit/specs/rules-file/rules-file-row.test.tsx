@@ -44,16 +44,10 @@ function rowFor(over: Partial<RowParams> = {}) {
   const removeRulesFile = vi.fn();
   const onOpenRulesFile = vi.fn();
   const { result } = renderHook(() =>
-    useRulesFileNode({
-      offers: { remove: true },
-      workspaceShown: true,
-      fileExists: true,
-      filterText: '',
-      confirmDelete,
-      removeRulesFile,
-      onOpenRulesFile,
-      ...over,
-    }),
+    useRulesFileNode(
+      { offers: { remove: true }, sectionOpen: true, workspaceShown: true, fileExists: true, filterText: '', ...over },
+      { confirmDelete, removeRulesFile, onOpenRulesFile },
+    ),
   );
   return { node: result.current, confirmDelete, removeRulesFile, onOpenRulesFile };
 }

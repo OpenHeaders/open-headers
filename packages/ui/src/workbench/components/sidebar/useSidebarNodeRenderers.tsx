@@ -13,13 +13,18 @@
  * render, like the inline helpers they replace) for the view JSX to call;
  * this is a mild render-prop-via-hook shape, acceptable because each
  * renderer is just a bound component render.
+ *
+ * A row itself stands still (`frame/SidebarRow.tsx`): it is handed its
+ * own marks and one set of gestures made once for every row, so a
+ * render here draws again only the rows whose marks moved.
  */
 
 import { PlusOutlined } from '@ant-design/icons';
 import { theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { TreeNodeRow } from './TreeNodeRow';
+import { useSteadyActions } from '@openheaders/ui/shared/steady-inputs';
+import { type RowGestures, SidebarRow } from './frame/SidebarRow';
 import { TreeDnd } from './tree-dnd/TreeDnd';
 import type { TreeDndConfig } from './tree-dnd/tree-dnd-config';
 import type { TreeNode } from './types';
@@ -87,8 +92,14 @@ export function useSidebarNodeRenderers({
   const { token } = theme.useToken();
   const t = useT();
 
+  const gestures: RowGestures = useSteadyActions({
+    click: handleItemClick,
+    doubleClick: handleItemDoubleClick,
+    toggleRename: (id: string) => setRenamingId((renaming) => (renaming === id ? null : id)),
+  });
+
   const renderTreeNodeRow = (node: TreeNode) => (
-    <TreeNodeRow
+    <SidebarRow
       key={node.id}
       node={node}
       isSelected={isSelected(node.id)}
@@ -98,12 +109,7 @@ export function useSidebarNodeRenderers({
       isMultiSelected={isMultiSelected(node.id)}
       highlightQuery={searchHighlightQuery}
       isSearchActive={activeSearchMatchId === node.id}
-      onClick={(e) => handleItemClick(node, e)}
-      onDoubleClick={() => handleItemDoubleClick(node)}
-      onStartRename={() => {
-        if (renamingId === node.id) setRenamingId(null);
-        else setRenamingId(node.id);
-      }}
+      gestures={gestures}
     />
   );
 

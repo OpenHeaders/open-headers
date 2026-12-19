@@ -9,10 +9,11 @@ import type { LiveWorkflow } from '@openheaders/core/types';
 import { createElement, useMemo } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useUiTheme } from '@openheaders/ui/context/ui-theme';
+import { useSteadyActions } from '@openheaders/ui/shared/steady-inputs';
 import type { RowOffers } from '../../offers/row-offers';
-import type { WorkbenchTab } from '../../types';
 import { exportNodeFields } from './export-fields';
 import { composeBadge } from './icons';
+import { NO_ROWS } from './no-rows';
 import { offeredRowWrites } from './offered-row';
 import type { TreeNode } from './types';
 import type { SidebarExportEntity } from '../workspace-export/build-export-scope';
@@ -23,15 +24,25 @@ interface LiveCache {
   lastExtractorOk: boolean;
 }
 
-interface UseWorkflowNodesParams {
+/** What the list's rows are built from — see `RulesTreeData`. */
+export interface WorkflowListData {
   /** What the person may do to a workflow's row. */
   offers: RowOffers['workflows'];
+  /** Whether the Workflows section is open: a folded section has no rows. */
+  sectionOpen: boolean;
   liveWorkflows: readonly LiveWorkflow[];
   liveVariables: readonly { workflowUid: string }[];
   liveCaches: Record<string, LiveCache[] | undefined>;
   activeEnvironmentId: string | null;
   filterText: string;
-  refreshLiveWorkflow: (uid: string, environmentId: string | null) => Promise<unknown> | unknown;
+  /** Workflow uids with an open edit tab carrying unsaved changes. */
+  dirtyWorkflowUids?: ReadonlySet<string>;
+  /** Workflow uids with step-request templates that don't resolve. */
+  unresolvableWorkflowUids?: ReadonlySet<string>;
+}
+
+/** What a row does when it is pressed — see `RulesTreeActions`. */
+export interface WorkflowListActions {
   onSelectLiveWorkflow?: (uid: string, name: string) => void;
   /** Rename a workflow — threaded from `useLiveWorkflows().updateWorkflow`. */
   renameWorkflow: (uid: string, name: string) => Promise<unknown> | unknown;
@@ -40,13 +51,6 @@ interface UseWorkflowNodesParams {
   /** Confirm-delete helper from the Sidebar (respects the user's
    *  "confirm on delete" setting + shared Modal.confirm styling). */
   confirmDelete: (name: string, onConfirm: () => void) => void;
-  /** Unsaved `live-workflow-create` tabs — rendered at the top of the list. */
-  workflowDrafts?: readonly WorkbenchTab[];
-  buildWorkflowDraftNode?: (tab: WorkbenchTab) => TreeNode;
-  /** Workflow uids with an open edit tab carrying unsaved changes. */
-  dirtyWorkflowUids?: ReadonlySet<string>;
-  /** Workflow uids with step-request templates that don't resolve. */
-  unresolvableWorkflowUids?: ReadonlySet<string>;
   onExportEntity?: (entity: SidebarExportEntity) => void;
 }
 
@@ -64,31 +68,21 @@ interface UseWorkflowNodesParams {
  *   - Dirty dot — overlayed via `composeBadge` when the workflow has an
  *     open edit tab with unsaved changes.
  *   - Bindings count — trailing "N var(s)" secondary label.
- *
- * Unsaved drafts (create-mode tabs not yet persisted) land at the top
- * via the `workflowDrafts` + `buildWorkflowDraftNode` params.
  */
-export function useWorkflowNodes(p: UseWorkflowNodesParams): TreeNode[] {
+export function useWorkflowNodes(data: WorkflowListData, actions: WorkflowListActions): TreeNode[] {
   const t = useT();
   const { dirtyTone } = useUiTheme();
-  const lowerFilter = p.filterText.toLowerCase();
+  const act = useSteadyActions(actions);
+  const lowerFilter = data.filterText.toLowerCase();
   return useMemo((): TreeNode[] => {
+    if (!data.sectionOpen) return NO_ROWS;
     const items: TreeNode[] = [];
-    // Unsaved workflow drafts land first so users see their in-flight
-    // work above the saved list (same as rules / requests).
-    if (p.workflowDrafts && p.buildWorkflowDraftNode) {
-      for (const draft of p.workflowDrafts) {
-        const label = draft.draftName ?? draft.label;
-        if (lowerFilter && !label.toLowerCase().includes(lowerFilter)) continue;
-        items.push(p.buildWorkflowDraftNode(draft));
-      }
-    }
-    for (const wf of p.liveWorkflows) {
+    for (const wf of data.liveWorkflows) {
       if (lowerFilter && !wf.name.toLowerCase().includes(lowerFilter)) continue;
-      const boundCount = p.liveVariables.filter((lv) => lv.workflowUid === wf.uid).length;
-      const runs = p.liveCaches[wf.uid] ?? [];
+      const boundCount = data.liveVariables.filter((lv) => lv.workflowUid === wf.uid).length;
+      const runs = data.liveCaches[wf.uid] ?? [];
       const run =
-        runs.find((r) => r.environmentId === p.activeEnvironmentId) ??
+        runs.find((r) => r.environmentId === data.activeEnvironmentId) ??
         runs.find((r) => r.environmentId === null) ??
         runs[0] ??
         null;
@@ -119,7 +113,7 @@ export function useWorkflowNodes(p: UseWorkflowNodesParams): TreeNode[] {
       // send the user looking for a field to fill.
       const complete = isWorkflowComplete(wf);
       const draft = isWorkflowDraft(wf);
-      const isUnresolved = complete && (p.unresolvableWorkflowUids?.has(wf.uid) ?? false);
+      const isUnresolved = complete && (data.unresolvableWorkflowUids?.has(wf.uid) ?? false);
       let textBadge: { label: string; color: string } | null = null;
       if (workflowNeedsUpdate(wf)) {
         textBadge = { label: t('workbench.sidebar.badge.needsUpdate'), color: 'var(--ant-color-warning, #faad14)' };
@@ -134,7 +128,7 @@ export function useWorkflowNodes(p: UseWorkflowNodesParams): TreeNode[] {
       } else if (isWorkflowSchedulePaused(wf)) {
         textBadge = { label: t('workbench.sidebar.badge.paused'), color: 'var(--ant-color-text-tertiary, #999)' };
       }
-      const stateBadge = composeBadge(textBadge, p.dirtyWorkflowUids?.has(wf.uid) ? dirtyTone : null, undefined, t);
+      const stateBadge = composeBadge(textBadge, data.dirtyWorkflowUids?.has(wf.uid) ? dirtyTone : null, undefined, t);
 
       // Bindings count — a secondary, quieter badge that sits after the
       // state badge when both render, so the state signal wins visually.
@@ -187,37 +181,33 @@ export function useWorkflowNodes(p: UseWorkflowNodesParams): TreeNode[] {
         }),
         badge,
         canAddChild: false,
-        onOpen: () => p.onSelectLiveWorkflow?.(wf.uid, wf.name),
-        ...offeredRowWrites(p.offers, {
+        onOpen: () => act.onSelectLiveWorkflow?.(wf.uid, wf.name),
+        ...offeredRowWrites(data.offers, {
           onRename: async (name: string) => {
-            await p.renameWorkflow(wf.uid, name);
+            await act.renameWorkflow(wf.uid, name);
           },
           onDelete: () =>
-            p.confirmDelete(wf.name, () => {
-              void p.deleteWorkflow(wf.uid);
+            act.confirmDelete(wf.name, () => {
+              void act.deleteWorkflow(wf.uid);
             }),
         }),
-        ...exportNodeFields({ kind: 'liveWorkflow', uid: wf.uid, name: wf.name }, p.onExportEntity),
+        ...exportNodeFields({ kind: 'liveWorkflow', uid: wf.uid, name: wf.name }, act.onExportEntity),
         awareness: { entityType: LIVE_WORKFLOW_ENTITY_TYPE, entityId: wf.uid },
       });
     }
     return items;
   }, [
-    p.offers,
-    p.liveWorkflows,
-    p.liveVariables,
-    p.liveCaches,
-    p.activeEnvironmentId,
+    data.sectionOpen,
+    data.offers,
+    data.liveWorkflows,
+    data.liveVariables,
+    data.liveCaches,
+    data.activeEnvironmentId,
     lowerFilter,
-    p.onSelectLiveWorkflow,
-    p.renameWorkflow,
-    p.deleteWorkflow,
-    p.confirmDelete,
-    p.workflowDrafts,
-    p.buildWorkflowDraftNode,
-    p.dirtyWorkflowUids,
-    p.unresolvableWorkflowUids,
-    p.onExportEntity,
+    data.dirtyWorkflowUids,
+    data.unresolvableWorkflowUids,
+    dirtyTone,
+    act,
     t,
   ]);
 }

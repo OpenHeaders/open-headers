@@ -9,21 +9,30 @@ import {
 import { ENVIRONMENT_ENTITY_TYPE } from '@openheaders/core/sync';
 import { createElement, useMemo } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { useSteadyActions } from '@openheaders/ui/shared/steady-inputs';
 import type { RowOffers } from '../../offers/row-offers';
 import { scopeBadge } from '../shared/scope-colors';
 import { exportNodeFields } from './export-fields';
+import { NO_ROWS } from './no-rows';
 import { offeredRowWrites } from './offered-row';
 import type { TreeNode } from './types';
 import type { SidebarExportEntity } from '../workspace-export/build-export-scope';
 
-interface UseEnvironmentNodesParams {
+/** What the list's rows are built from — see `RulesTreeData`. */
+export interface EnvironmentListData {
   /** What the person may do to an environment's row. Set active and Set
    *  default write the device's own storage and stay for everyone. */
   offers: RowOffers['environments'];
+  /** Whether the Environments section is open: a folded section has no rows. */
+  sectionOpen: boolean;
   environments: readonly { uid: string; name: string }[];
   activeEnvironmentId: string | null;
   defaultEnvironmentId: string | null;
   filterText: string;
+}
+
+/** What a row does when it is pressed — see `RulesTreeActions`. */
+export interface EnvironmentListActions {
   setRenamingId: (id: string | null) => void;
   confirmDelete: (name: string, onConfirm: () => void) => void;
   renameEnvironment: (uid: string, name: string) => Promise<unknown> | unknown;
@@ -39,17 +48,19 @@ interface UseEnvironmentNodesParams {
   onExportEntity?: (entity: SidebarExportEntity) => void;
 }
 
-export function useEnvironmentNodes(p: UseEnvironmentNodesParams): TreeNode[] {
+export function useEnvironmentNodes(data: EnvironmentListData, actions: EnvironmentListActions): TreeNode[] {
   const t = useT();
-  const lowerFilter = p.filterText.toLowerCase();
+  const act = useSteadyActions(actions);
+  const lowerFilter = data.filterText.toLowerCase();
   return useMemo((): TreeNode[] => {
+    if (!data.sectionOpen) return NO_ROWS;
     const items: TreeNode[] = [];
 
-    for (const env of p.environments) {
+    for (const env of data.environments) {
       if (lowerFilter && !env.name.toLowerCase().includes(lowerFilter)) continue;
       const id = `env-${env.uid}`;
-      const isActive = env.uid === p.activeEnvironmentId;
-      const isDefault = env.uid === p.defaultEnvironmentId;
+      const isActive = env.uid === data.activeEnvironmentId;
+      const isDefault = env.uid === data.defaultEnvironmentId;
       items.push({
         id,
         kind: 'leaf',
@@ -59,15 +70,15 @@ export function useEnvironmentNodes(p: UseEnvironmentNodesParams): TreeNode[] {
         icon: scopeBadge('environment'),
         badge: undefined,
         canAddChild: false,
-        ...exportNodeFields({ kind: 'environment', uid: env.uid, name: env.name }, p.onExportEntity),
-        onOpen: () => p.onSelectEnvironment?.(env.uid, env.name),
-        ...offeredRowWrites(p.offers, {
+        ...exportNodeFields({ kind: 'environment', uid: env.uid, name: env.name }, act.onExportEntity),
+        onOpen: () => act.onSelectEnvironment?.(env.uid, env.name),
+        ...offeredRowWrites(data.offers, {
           onRename: async (name: string) => {
-            void p.renameEnvironment(env.uid, name);
+            void act.renameEnvironment(env.uid, name);
           },
           onDelete: () =>
-            p.confirmDelete(env.name, () => {
-              void p.deleteEnvironment(env.uid);
+            act.confirmDelete(env.name, () => {
+              void act.deleteEnvironment(env.uid);
             }),
         }),
         hoverActions: [
@@ -80,7 +91,7 @@ export function useEnvironmentNodes(p: UseEnvironmentNodesParams): TreeNode[] {
             }),
             tooltip: isActive ? t('workbench.sidebar.env.setInactive') : t('workbench.sidebar.env.setActive'),
             alwaysVisible: isActive,
-            onClick: () => p.pickActiveEnvironment(isActive ? null : env.uid),
+            onClick: () => act.pickActiveEnvironment(isActive ? null : env.uid),
           },
           {
             icon: createElement(isDefault ? StarFilled : StarOutlined, {
@@ -91,7 +102,7 @@ export function useEnvironmentNodes(p: UseEnvironmentNodesParams): TreeNode[] {
             }),
             tooltip: isDefault ? t('workbench.sidebar.env.unsetDefault') : t('workbench.sidebar.env.setDefault'),
             alwaysVisible: isDefault,
-            onClick: () => void p.setDefaultEnvironment(isDefault ? null : env.uid),
+            onClick: () => void act.setDefaultEnvironment(isDefault ? null : env.uid),
           },
         ],
         addMenuItems: [
@@ -99,7 +110,7 @@ export function useEnvironmentNodes(p: UseEnvironmentNodesParams): TreeNode[] {
             key: 'rename',
             icon: createElement(EditOutlined),
             label: t('workbench.sidebar.menu.rename'),
-            onClick: () => p.setRenamingId(id),
+            onClick: () => act.setRenamingId(id),
           },
           {
             key: 'delete',
@@ -107,8 +118,8 @@ export function useEnvironmentNodes(p: UseEnvironmentNodesParams): TreeNode[] {
             label: t('workbench.sidebar.menu.delete'),
             danger: true,
             onClick: () =>
-              p.confirmDelete(env.name, () => {
-                void p.deleteEnvironment(env.uid);
+              act.confirmDelete(env.name, () => {
+                void act.deleteEnvironment(env.uid);
               }),
           },
         ],
@@ -117,19 +128,13 @@ export function useEnvironmentNodes(p: UseEnvironmentNodesParams): TreeNode[] {
     }
     return items;
   }, [
-    p.offers,
-    p.environments,
-    p.activeEnvironmentId,
-    p.defaultEnvironmentId,
+    data.sectionOpen,
+    data.offers,
+    data.environments,
+    data.activeEnvironmentId,
+    data.defaultEnvironmentId,
     lowerFilter,
-    p.renameEnvironment,
-    p.deleteEnvironment,
-    p.pickActiveEnvironment,
-    p.setDefaultEnvironment,
-    p.confirmDelete,
-    p.onSelectEnvironment,
-    p.setRenamingId,
-    p.onExportEntity,
+    act,
     t,
   ]);
 }

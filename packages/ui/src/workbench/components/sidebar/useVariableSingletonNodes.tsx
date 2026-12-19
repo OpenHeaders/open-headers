@@ -1,6 +1,7 @@
 import { CodeSandboxOutlined } from '@ant-design/icons';
 import { useMemo } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { useSteadyActions } from '@openheaders/ui/shared/steady-inputs';
 import { scopeBadge } from '../shared/scope-colors';
 import type { TreeNode } from './types';
 
@@ -16,8 +17,9 @@ interface UseVariableSingletonNodesParams {
  * single-row openers for the full editors. Clicking opens the
  * corresponding editor tab.
  */
-export function useVariableSingletonNodes(p: UseVariableSingletonNodesParams) {
+export function useVariableSingletonNodes(actions: UseVariableSingletonNodesParams) {
   const t = useT();
+  const act = useSteadyActions(actions);
   const vaultNode = useMemo(
     (): TreeNode => ({
       id: 'vault-row',
@@ -29,9 +31,9 @@ export function useVariableSingletonNodes(p: UseVariableSingletonNodesParams) {
       canRename: false,
       canDelete: false,
       canAddChild: false,
-      onOpen: () => p.onOpenVault?.(),
+      onOpen: () => act.onOpenVault?.(),
     }),
-    [p.onOpenVault, t],
+    [act, t],
   );
 
   const workspaceVarsNode = useMemo(
@@ -45,9 +47,9 @@ export function useVariableSingletonNodes(p: UseVariableSingletonNodesParams) {
       canRename: false,
       canDelete: false,
       canAddChild: false,
-      onOpen: () => p.onOpenWorkspaceVariables?.(),
+      onOpen: () => act.onOpenWorkspaceVariables?.(),
     }),
-    [p.onOpenWorkspaceVariables, t],
+    [act, t],
   );
 
   const liveVarsNode = useMemo(
@@ -61,9 +63,9 @@ export function useVariableSingletonNodes(p: UseVariableSingletonNodesParams) {
       canRename: false,
       canDelete: false,
       canAddChild: false,
-      onOpen: () => p.onOpenLiveVariables?.(),
+      onOpen: () => act.onOpenLiveVariables?.(),
     }),
-    [p.onOpenLiveVariables, t],
+    [act, t],
   );
 
   const scriptPackagesNode = useMemo(
@@ -77,9 +79,9 @@ export function useVariableSingletonNodes(p: UseVariableSingletonNodesParams) {
       canRename: false,
       canDelete: false,
       canAddChild: false,
-      onOpen: () => p.onOpenScriptPackages?.(),
+      onOpen: () => act.onOpenScriptPackages?.(),
     }),
-    [p.onOpenScriptPackages, t],
+    [act, t],
   );
 
   return { vaultNode, workspaceVarsNode, liveVarsNode, scriptPackagesNode };

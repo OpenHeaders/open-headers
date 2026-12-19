@@ -13,9 +13,9 @@
  * to match the v2 useState shape it lifted — no call-site rewrites.
  */
 
-import type { Dispatch, SetStateAction } from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
 import type { EditingScopeViewStateApi } from '@openheaders/ui/shared/editing-scope-view-state';
+import type { Dispatch, SetStateAction } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SidebarView } from '../components/sidebar/types';
 import {
   FACTORY_SIDEBAR_EXPANSIONS,
@@ -41,7 +41,9 @@ export interface UseWorkbenchSidebarStateApi {
   setSectionsForView: (view: SidebarView, updater: SetStateAction<Record<string, boolean>>) => void;
 }
 
-function readSliceData(perTab: EditingScopeViewStateApi<WorkbenchViewState>): WorkbenchWorkspaceData['sidebarExpansions'] {
+function readSliceData(
+  perTab: EditingScopeViewStateApi<WorkbenchViewState>,
+): WorkbenchWorkspaceData['sidebarExpansions'] {
   return perTab.initial.workspace?.data.sidebarExpansions ?? FACTORY_SIDEBAR_EXPANSIONS;
 }
 
@@ -59,7 +61,9 @@ export function useWorkbenchSidebarState(
 ): UseWorkbenchSidebarStateApi {
   const seed = readSliceData(perTab);
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(() => new Set(seed.expandedKeys));
-  const [sectionsByView, setSectionsByView] = useState<SidebarSectionsByView>(() => cloneSectionsByView(seed.sectionsExpanded));
+  const [sectionsByView, setSectionsByView] = useState<SidebarSectionsByView>(() =>
+    cloneSectionsByView(seed.sectionsExpanded),
+  );
 
   const onPersist = perTab.onPersist;
   // First effect run loads from the resolved snapshot — skip the
@@ -113,17 +117,19 @@ export function useWorkbenchSidebarState(
     [sectionsByView],
   );
 
-  const setSectionsForView = useCallback(
-    (view: SidebarView, updater: SetStateAction<Record<string, boolean>>) => {
-      setSectionsByView((prev) => {
-        const current = prev[view] ?? {};
-        const next = typeof updater === 'function' ? updater(current) : updater;
-        if (next === current) return prev;
-        return { ...prev, [view]: next };
-      });
-    },
-    [],
-  );
+  const setSectionsForView = useCallback((view: SidebarView, updater: SetStateAction<Record<string, boolean>>) => {
+    setSectionsByView((prev) => {
+      const current = prev[view] ?? {};
+      const next = typeof updater === 'function' ? updater(current) : updater;
+      if (next === current) return prev;
+      return { ...prev, [view]: next };
+    });
+  }, []);
 
-  return { expandedKeys, setExpandedKeys, sectionsByView, getSectionsForView, setSectionsForView };
+  // The same object while the state is: the shell keys its tool-window
+  // renderer on it, and a fresh literal would remake that at every render.
+  return useMemo(
+    () => ({ expandedKeys, setExpandedKeys, sectionsByView, getSectionsForView, setSectionsForView }),
+    [expandedKeys, sectionsByView, getSectionsForView, setSectionsForView],
+  );
 }

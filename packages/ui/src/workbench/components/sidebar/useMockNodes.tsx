@@ -3,22 +3,31 @@ import { MOCK_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { RunningMockWire } from '@openheaders/core/bridge';
 import type { Mock } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { useSteadyActions } from '@openheaders/ui/shared/steady-inputs';
 import type React from 'react';
 import { createElement, useMemo } from 'react';
 import { mockRouteLabel, mockRouteTag } from '../mock/route-face';
 import type { RowOffers } from '../../offers/row-offers';
 import { composeBadge, mockDot } from './icons';
+import { NO_ROWS } from './no-rows';
 import { offeredRowWrites } from './offered-row';
 import type { TreeNode } from './types';
 
-interface UseMockNodesParams {
+/** What the list's rows are built from — see `RulesTreeData`. */
+export interface MockListData {
   /** What the person may do to a mock's row. */
   offers: RowOffers['mocks'];
+  /** Whether the Mocks section is open: a folded section has no rows. */
+  sectionOpen: boolean;
   mocks: readonly Mock[];
   /** The workspace's mocks that run, as the page last read them. */
   runningMocks: readonly RunningMockWire[];
   filterText: string;
   isExpandedKey: (id: string) => boolean;
+}
+
+/** What a row does when it is pressed — see `RulesTreeActions`. */
+export interface MockListActions {
   toggleExpand: (id: string) => void;
   confirmDelete: (name: string, onConfirm: () => void) => void;
   renameMock: (uid: string, name: string) => Promise<unknown> | unknown;
@@ -66,14 +75,16 @@ export function mockRouteNodeId(mockUid: string, routeUid: string): string {
  * know is quiet and reads "needs update". A route's row opens the
  * mock's tab on that route.
  */
-export function useMockNodes(p: UseMockNodesParams): TreeNode[] {
+export function useMockNodes(data: MockListData, actions: MockListActions): TreeNode[] {
   const t = useT();
-  const lowerFilter = p.filterText.toLowerCase();
+  const act = useSteadyActions(actions);
+  const lowerFilter = data.filterText.toLowerCase();
   return useMemo((): TreeNode[] => {
+    if (!data.sectionOpen) return NO_ROWS;
     const items: TreeNode[] = [];
-    const duplicates = duplicateKeyMockUids(p.mocks);
+    const duplicates = duplicateKeyMockUids(data.mocks);
 
-    for (const mock of p.mocks) {
+    for (const mock of data.mocks) {
       const nameMatches = !lowerFilter || mock.name.toLowerCase().includes(lowerFilter);
       const routes = nameMatches
         ? mock.routes
@@ -82,7 +93,7 @@ export function useMockNodes(p: UseMockNodesParams): TreeNode[] {
 
       const id = mockNodeId(mock.uid);
       const hasRoutes = mock.routes.length > 0;
-      const port = p.runningMocks.find((running) => running.mockUid === mock.uid)?.port;
+      const port = data.runningMocks.find((running) => running.mockUid === mock.uid)?.port;
       items.push({
         id,
         kind: 'leaf',
@@ -100,29 +111,29 @@ export function useMockNodes(p: UseMockNodesParams): TreeNode[] {
         // Same idiom as a request row with saved examples: opening
         // also toggles the route rows.
         onOpen: () => {
-          if (hasRoutes) p.toggleExpand(id);
-          p.onSelectMock?.(mock.uid, mock.name);
+          if (hasRoutes) act.toggleExpand(id);
+          act.onSelectMock?.(mock.uid, mock.name);
         },
-        ...offeredRowWrites(p.offers, {
+        ...offeredRowWrites(data.offers, {
           onRename: async (name: string) => {
-            void p.renameMock(mock.uid, name);
+            void act.renameMock(mock.uid, name);
           },
           onDelete: () =>
-            p.confirmDelete(mock.name, () => {
-              void p.deleteMock(mock.uid);
+            act.confirmDelete(mock.name, () => {
+              void act.deleteMock(mock.uid);
             }),
         }),
-        ...(p.offers.duplicate
+        ...(data.offers.duplicate
           ? {
               onDuplicate: () => {
-                void p.duplicateMock(mock.uid);
+                void act.duplicateMock(mock.uid);
               },
             }
           : {}),
         awareness: { entityType: MOCK_ENTITY_TYPE, entityId: mock.uid },
       });
 
-      if (!hasRoutes || !p.isExpandedKey(id)) continue;
+      if (!hasRoutes || !data.isExpandedKey(id)) continue;
       for (const route of routes) {
         items.push({
           id: mockRouteNodeId(mock.uid, route.uid),
@@ -138,23 +149,10 @@ export function useMockNodes(p: UseMockNodesParams): TreeNode[] {
           canRename: false,
           canDelete: false,
           canAddChild: false,
-          onOpen: () => p.onSelectMock?.(mock.uid, mock.name, false, route.uid),
+          onOpen: () => act.onSelectMock?.(mock.uid, mock.name, false, route.uid),
         });
       }
     }
     return items;
-  }, [
-    p.offers,
-    p.mocks,
-    p.runningMocks,
-    lowerFilter,
-    p.isExpandedKey,
-    p.toggleExpand,
-    p.confirmDelete,
-    p.renameMock,
-    p.duplicateMock,
-    p.deleteMock,
-    p.onSelectMock,
-    t,
-  ]);
+  }, [data.sectionOpen, data.offers, data.mocks, data.runningMocks, lowerFilter, data.isExpandedKey, act, t]);
 }

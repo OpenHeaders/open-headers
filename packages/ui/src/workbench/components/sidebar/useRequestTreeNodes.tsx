@@ -29,6 +29,7 @@ import { isRequestComplete, isRequestResolvable } from '@openheaders/core/utils'
 import { useCallback, useMemo } from 'react';
 import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import { useUiTheme } from '@openheaders/ui/context/ui-theme';
+import { useSteadyActions } from '@openheaders/ui/shared/steady-inputs';
 import { isLeafHeld } from '@openheaders/core/arrival-trust';
 import { compileGraphqlRequest, isConvertibleToGraphql } from '@openheaders/core/graphql';
 import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
@@ -37,7 +38,6 @@ import { useStopTrusting } from '../arrival-trust/useStopTrusting';
 import { useConvertRequestToGraphql } from '../../hooks/useConvertRequestToGraphql';
 import { useCopyRequestSnippet } from '../../hooks/useCopyRequestSnippet';
 import type { RowOffers } from '../../offers/row-offers';
-import type { WorkbenchTab } from '../../types';
 import { exportNodeFields } from './export-fields';
 import {
   composeBadge,
@@ -52,13 +52,17 @@ import {
 } from './icons';
 import { type RequestKindAddMenuOptions, requestKindAddMenuItems } from '../../request-kind-menu';
 import { containerActionMenuItems, containerAddMenuItems } from './menus';
+import { NO_ROWS } from './no-rows';
 import { offeredRowWrites } from './offered-row';
 import type { TreeNode } from './types';
 import type { SidebarExportEntity } from '../workspace-export/build-export-scope';
 
-interface UseRequestTreeNodesParams {
+/** What the tree's rows are built from — see `RulesTreeData`. */
+export interface RequestTreeData {
   /** What the person may do to a row of this tree — a row carries only the controls offered. */
   offers: RowOffers['requests'];
+  /** Whether the API Requests section is open: a folded section has no rows. */
+  sectionOpen: boolean;
   requestCollectionTrees: readonly { uid: string; name: string; path: string; tree: CoreTreeNode[] }[];
   requestCollections: readonly { uid: string; path: string }[];
   allRequests: readonly Request[];
@@ -70,32 +74,34 @@ interface UseRequestTreeNodesParams {
   dirtyRequestUids?: ReadonlySet<string>;
   /** Saved response examples grouped by parent request uid, capture order. */
   responseExamplesByRequest: ReadonlyMap<string, ResponseExample[]>;
+  /** Saved gRPC examples grouped by parent gRPC request uid, capture order. */
+  grpcResponseExamplesByRequest: ReadonlyMap<string, GrpcResponseExample[]>;
+  /** Saved WebSocket examples grouped by parent WebSocket request uid, capture order. */
+  wsResponseExamplesByRequest: ReadonlyMap<string, WsResponseExample[]>;
+  /** Saved MQTT examples grouped by parent MQTT request uid, capture order. */
+  mqttResponseExamplesByRequest: ReadonlyMap<string, MqttResponseExample[]>;
+  /** Reveal-aware expansion predicate — see `useRulesTreeNodes`. */
+  isExpandedKey: (id: string) => boolean;
+  filterText: string;
+}
+
+/** What a row does when it is pressed — see `RulesTreeActions`. */
+export interface RequestTreeActions {
   renameResponseExample: (uid: string, name: string) => Promise<unknown> | unknown;
   duplicateResponseExample: (uid: string) => Promise<unknown> | unknown;
   deleteResponseExample: (uid: string) => Promise<unknown> | unknown;
-  /** Saved gRPC examples grouped by parent gRPC request uid, capture order. */
-  grpcResponseExamplesByRequest: ReadonlyMap<string, GrpcResponseExample[]>;
   renameGrpcResponseExample: (uid: string, name: string) => Promise<unknown> | unknown;
   duplicateGrpcResponseExample: (uid: string) => Promise<unknown> | unknown;
   deleteGrpcResponseExample: (uid: string) => Promise<unknown> | unknown;
-  /** Saved WebSocket examples grouped by parent WebSocket request uid, capture order. */
-  wsResponseExamplesByRequest: ReadonlyMap<string, WsResponseExample[]>;
   renameWsResponseExample: (uid: string, name: string) => Promise<unknown> | unknown;
   duplicateWsResponseExample: (uid: string) => Promise<unknown> | unknown;
   deleteWsResponseExample: (uid: string) => Promise<unknown> | unknown;
-  /** Saved MQTT examples grouped by parent MQTT request uid, capture order. */
-  mqttResponseExamplesByRequest: ReadonlyMap<string, MqttResponseExample[]>;
   renameMqttResponseExample: (uid: string, name: string) => Promise<unknown> | unknown;
   duplicateMqttResponseExample: (uid: string) => Promise<unknown> | unknown;
   deleteMqttResponseExample: (uid: string) => Promise<unknown> | unknown;
-  draftsByLocationRequest: Map<string, WorkbenchTab[]>;
-  buildRequestDraftNode: (tab: WorkbenchTab, depth: number, parentId: string) => TreeNode;
-  /** Reveal-aware expansion predicate — see `useRulesTreeNodes`. */
-  isExpandedKey: (id: string) => boolean;
   setExpandedKeys: React.Dispatch<React.SetStateAction<Set<string>>>;
   toggleExpand: (key: string) => void;
   setRenamingId: (id: string | null) => void;
-  filterText: string;
   confirmDelete: (name: string, onConfirm: () => void) => void;
   updateRequestData: (uid: string, patch: Partial<Request>) => Promise<unknown> | unknown;
   deleteRequest: (uid: string) => Promise<unknown> | unknown;
@@ -220,16 +226,18 @@ function emptyContainerInvitation(
   };
 }
 
-export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
+export function useRequestTreeNodes(data: RequestTreeData, actions: RequestTreeActions): TreeNode[] {
   const t = useT();
   const { dirtyTone } = useUiTheme();
   const copySnippet = useCopyRequestSnippet();
-  const convertToGraphql = useConvertRequestToGraphql(p.offers.request.convertToGraphql);
+  const convertToGraphql = useConvertRequestToGraphql(data.offers.request.convertToGraphql);
   // What this device holds back of the workspace the sidebar shows.
   const shownWorkspaceId = useWorkbenchEditingScopeWorkspaceId();
   const arrivalTrust = useArrivalTrust(shownWorkspaceId);
   const stopTrusting = useStopTrusting();
-  const lowerFilter = p.filterText.toLowerCase();
+  // The three this builder makes itself pass through the same door as the ones it is handed.
+  const act = useSteadyActions({ ...actions, copySnippet, convertToGraphql, stopTrusting });
+  const lowerFilter = data.filterText.toLowerCase();
 
   /**
    * The request kinds a container can add, each made at once inside it
@@ -239,7 +247,7 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
   const requestKindAdds = useCallback(
     (rowId: string, place: { collectionId: string; folderPath?: string }): RequestKindAddMenuOptions => {
       const reveal = () =>
-        p.setExpandedKeys((prev) => {
+        act.setExpandedKeys((prev) => {
           const next = new Set(prev);
           next.add(rowId);
           return next;
@@ -249,28 +257,21 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
         create();
       };
       return {
-        onAddRequest: adding(() => p.onCreateRequest?.(place)),
-        ...(p.onCreateGrpcRequest ? { onAddGrpcRequest: adding(() => p.onCreateGrpcRequest?.(place)) } : {}),
-        ...(p.onCreateWebSocketRequest
+        onAddRequest: adding(() => act.onCreateRequest?.(place)),
+        ...(act.onCreateGrpcRequest ? { onAddGrpcRequest: adding(() => act.onCreateGrpcRequest?.(place)) } : {}),
+        ...(act.onCreateWebSocketRequest
           ? {
-              onAddWebSocketRequest: adding(() => p.onCreateWebSocketRequest?.({ ...place, flavor: 'raw' })),
-              onAddSocketIoRequest: adding(() => p.onCreateWebSocketRequest?.({ ...place, flavor: 'socketio' })),
+              onAddWebSocketRequest: adding(() => act.onCreateWebSocketRequest?.({ ...place, flavor: 'raw' })),
+              onAddSocketIoRequest: adding(() => act.onCreateWebSocketRequest?.({ ...place, flavor: 'socketio' })),
             }
           : {}),
-        ...(p.onCreateMqttRequest ? { onAddMqttRequest: adding(() => p.onCreateMqttRequest?.(place)) } : {}),
-        ...(p.onCreateGraphqlRequest
-          ? { onAddGraphqlRequest: adding(() => p.onCreateGraphqlRequest?.(place)) }
+        ...(act.onCreateMqttRequest ? { onAddMqttRequest: adding(() => act.onCreateMqttRequest?.(place)) } : {}),
+        ...(act.onCreateGraphqlRequest
+          ? { onAddGraphqlRequest: adding(() => act.onCreateGraphqlRequest?.(place)) }
           : {}),
       };
     },
-    [
-      p.setExpandedKeys,
-      p.onCreateRequest,
-      p.onCreateGrpcRequest,
-      p.onCreateWebSocketRequest,
-      p.onCreateMqttRequest,
-      p.onCreateGraphqlRequest,
-    ],
+    [act],
   );
 
   const walkRequestTree = useCallback(
@@ -289,21 +290,21 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
         icon: exampleTag(),
         canAddChild: false,
         onOpen: () => {
-          p.onSelectResponseExample?.(example.uid, example.name, example.requestUid);
+          act.onSelectResponseExample?.(example.uid, example.name, example.requestUid);
         },
-        ...offeredRowWrites(p.offers.example, {
+        ...offeredRowWrites(data.offers.example, {
           onRename: async (name: string) => {
-            void p.renameResponseExample(example.uid, name);
+            void act.renameResponseExample(example.uid, name);
           },
           onDelete: () =>
-            p.confirmDelete(example.name, () => {
-              void p.deleteResponseExample(example.uid);
+            act.confirmDelete(example.name, () => {
+              void act.deleteResponseExample(example.uid);
             }),
         }),
-        ...(p.offers.example.duplicate
+        ...(data.offers.example.duplicate
           ? {
               onDuplicate: () => {
-                void p.duplicateResponseExample(example.uid);
+                void act.duplicateResponseExample(example.uid);
               },
             }
           : {}),
@@ -319,18 +320,18 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
             continue;
           }
           const fid = `req-folder-${node.uid}`;
-          const isExpanded = p.isExpandedKey(fid);
-          const offers = p.offers.folder;
+          const isExpanded = data.isExpandedKey(fid);
+          const offers = data.offers.folder;
           const onAddFolder = offers.addFolder
             ? () => {
-                void p.createRequestFolderRpc(t('workbench.sidebar.defaults.newFolder'), node.path).then((f) => {
+                void act.createRequestFolderRpc(t('workbench.sidebar.defaults.newFolder'), node.path).then((f) => {
                   if (f) {
-                    p.setExpandedKeys((prev) => {
+                    act.setExpandedKeys((prev) => {
                       const next = new Set(prev);
                       next.add(fid);
                       return next;
                     });
-                    p.onOpenRequestFolderOverview?.(f.uid, f.name, true);
+                    act.onOpenRequestFolderOverview?.(f.uid, f.name, true);
                   }
                 });
               }
@@ -348,52 +349,50 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
             icon: folderTag(FolderOutlined),
             canAddChild: true,
             onOpen: () => {
-              p.toggleExpand(fid);
-              p.onOpenRequestFolderOverview?.(node.uid, node.name);
+              act.toggleExpand(fid);
+              act.onOpenRequestFolderOverview?.(node.uid, node.name);
             },
             ...offeredRowWrites(offers, {
               onRename: async (name: string) => {
-                void p.renameRequestFolderRpc(node.uid, name);
+                void act.renameRequestFolderRpc(node.uid, name);
               },
               onDelete: () =>
-                p.confirmDelete(node.name, () => {
-                  void p.deleteRequestFolderRpc(node.uid);
+                act.confirmDelete(node.name, () => {
+                  void act.deleteRequestFolderRpc(node.uid);
                 }),
             }),
             addMenuItems: containerAddMenuItems({ ...addRequestOfKind, ...(onAddFolder ? { onAddFolder } : {}) }, t),
             actionMenuItems: containerActionMenuItems(
               {
-                ...(offers.rename ? { onRename: () => p.setRenamingId(fid) } : {}),
+                ...(offers.rename ? { onRename: () => act.setRenamingId(fid) } : {}),
                 ...(offers.remove
                   ? {
                       onDelete: () =>
-                        p.confirmDelete(node.name, () => {
-                          void p.deleteRequestFolderRpc(node.uid);
+                        act.confirmDelete(node.name, () => {
+                          void act.deleteRequestFolderRpc(node.uid);
                         }),
                     }
                   : {}),
                 kind: 'folder',
-                ...(p.onExportEntity
-                  ? { onExport: () => p.onExportEntity?.({ kind: 'folder', uid: node.uid, name: node.name }) }
+                ...(act.onExportEntity
+                  ? { onExport: () => act.onExportEntity?.({ kind: 'folder', uid: node.uid, name: node.name }) }
                   : {}),
-                ...(offers.createWorkflow && p.onCreateWorkflowFromContainer
+                ...(offers.createWorkflow && act.onCreateWorkflowFromContainer
                   ? {
                       onCreateWorkflow: () =>
-                        p.onCreateWorkflowFromContainer?.({ name: node.name, tree: node.children }),
+                        act.onCreateWorkflowFromContainer?.({ name: node.name, tree: node.children }),
                     }
                   : {}),
               },
               t,
             ),
-            ...exportNodeFields({ kind: 'folder', uid: node.uid, name: node.name }, p.onExportEntity),
+            ...exportNodeFields({ kind: 'folder', uid: node.uid, name: node.name }, act.onExportEntity),
             awareness: { entityType: REQUEST_FOLDER_ENTITY_TYPE, entityId: node.uid },
           });
           if (isExpanded) {
             const children = walkRequestTree(node.children, depth + 1, fid, collectionId);
-            const folderDrafts = p.draftsByLocationRequest.get(`${collectionId}|${node.path}`) ?? [];
-            const folderDraftNodes = folderDrafts.map((d) => p.buildRequestDraftNode(d, depth + 1, fid));
-            if (children.length > 0 || folderDraftNodes.length > 0) {
-              items.push(...children, ...folderDraftNodes);
+            if (children.length > 0) {
+              items.push(...children);
             } else if (!lowerFilter || node.children.length === 0) {
               // Placeholder only when the folder is TRULY empty in the
               // data — a folder whose children merely don't match the
@@ -417,18 +416,18 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
         } else if (node.type === 'grpc-request') {
           if (lowerFilter && !node.name.toLowerCase().includes(lowerFilter)) continue;
           const gid = `grpc-request-${node.uid}`;
-          const fullGrpc = p.allGrpcRequests.find((r) => r.uid === node.uid);
+          const fullGrpc = data.allGrpcRequests.find((r) => r.uid === node.uid);
           // A gRPC request is complete once it has a target and a
           // picked rpc — until then it renders as a draft, mirroring
           // the HTTP request's completeness treatment.
           const grpcComplete = !fullGrpc || (fullGrpc.url.trim().length > 0 && fullGrpc.method !== undefined);
           const grpcBadge = composeBadge(
             grpcComplete ? null : { label: t('workbench.sidebar.badge.draft'), color: 'var(--ant-color-text-tertiary, #999)' },
-            p.dirtyRequestUids?.has(node.uid) ? dirtyTone : null,
+            data.dirtyRequestUids?.has(node.uid) ? dirtyTone : null,
             undefined,
             t,
           );
-          const grpcExamples = p.grpcResponseExamplesByRequest.get(node.uid) ?? [];
+          const grpcExamples = data.grpcResponseExamplesByRequest.get(node.uid) ?? [];
           const hasGrpcExamples = grpcExamples.length > 0;
           items.push({
             id: gid,
@@ -443,21 +442,21 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
             // Same idiom as request rows: opening also toggles the
             // example children when the request has any.
             onOpen: () => {
-              if (hasGrpcExamples) p.toggleExpand(gid);
-              p.onSelectGrpcRequest?.(node.uid, node.name);
+              if (hasGrpcExamples) act.toggleExpand(gid);
+              act.onSelectGrpcRequest?.(node.uid, node.name);
             },
-            ...offeredRowWrites(p.offers.request, {
+            ...offeredRowWrites(data.offers.request, {
               onRename: async (name: string) => {
-                void p.updateGrpcRequestData(node.uid, { name });
+                void act.updateGrpcRequestData(node.uid, { name });
               },
               onDelete: () =>
-                p.confirmDelete(node.name, () => {
-                  void p.deleteGrpcRequest(node.uid);
+                act.confirmDelete(node.name, () => {
+                  void act.deleteGrpcRequest(node.uid);
                 }),
             }),
             awareness: { entityType: GRPC_REQUEST_ENTITY_TYPE, entityId: node.uid },
           });
-          if (hasGrpcExamples && p.isExpandedKey(gid)) {
+          if (hasGrpcExamples && data.isExpandedKey(gid)) {
             for (const example of grpcExamples) {
               items.push({
                 id: `grpc-example-${example.uid}`,
@@ -469,21 +468,21 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
                 icon: exampleTag(),
                 canAddChild: false,
                 onOpen: () => {
-                  p.onSelectGrpcResponseExample?.(example.uid, example.name, example.grpcRequestUid);
+                  act.onSelectGrpcResponseExample?.(example.uid, example.name, example.grpcRequestUid);
                 },
-                ...offeredRowWrites(p.offers.example, {
+                ...offeredRowWrites(data.offers.example, {
                   onRename: async (name: string) => {
-                    void p.renameGrpcResponseExample(example.uid, name);
+                    void act.renameGrpcResponseExample(example.uid, name);
                   },
                   onDelete: () =>
-                    p.confirmDelete(example.name, () => {
-                      void p.deleteGrpcResponseExample(example.uid);
+                    act.confirmDelete(example.name, () => {
+                      void act.deleteGrpcResponseExample(example.uid);
                     }),
                 }),
-                ...(p.offers.example.duplicate
+                ...(data.offers.example.duplicate
                   ? {
                       onDuplicate: () => {
-                        void p.duplicateGrpcResponseExample(example.uid);
+                        void act.duplicateGrpcResponseExample(example.uid);
                       },
                     }
                   : {}),
@@ -494,18 +493,18 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
         } else if (node.type === 'websocket-request') {
           if (lowerFilter && !node.name.toLowerCase().includes(lowerFilter)) continue;
           const wid = `websocket-request-${node.uid}`;
-          const fullWs = p.allWebSocketRequests.find((r) => r.uid === node.uid);
+          const fullWs = data.allWebSocketRequests.find((r) => r.uid === node.uid);
           // A WebSocket request is complete once it has a target URL —
           // until then it renders as a draft, mirroring the sibling
           // request kinds' completeness treatment.
           const wsComplete = !fullWs || fullWs.url.trim().length > 0;
           const wsBadge = composeBadge(
             wsComplete ? null : { label: t('workbench.sidebar.badge.draft'), color: 'var(--ant-color-text-tertiary, #999)' },
-            p.dirtyRequestUids?.has(node.uid) ? dirtyTone : null,
+            data.dirtyRequestUids?.has(node.uid) ? dirtyTone : null,
             undefined,
             t,
           );
-          const wsExamples = p.wsResponseExamplesByRequest.get(node.uid) ?? [];
+          const wsExamples = data.wsResponseExamplesByRequest.get(node.uid) ?? [];
           const hasWsExamples = wsExamples.length > 0;
           items.push({
             id: wid,
@@ -520,21 +519,21 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
             // Same idiom as request rows: opening also toggles the
             // example children when the request has any.
             onOpen: () => {
-              if (hasWsExamples) p.toggleExpand(wid);
-              p.onSelectWebSocketRequest?.(node.uid, node.name, node.flavor);
+              if (hasWsExamples) act.toggleExpand(wid);
+              act.onSelectWebSocketRequest?.(node.uid, node.name, node.flavor);
             },
-            ...offeredRowWrites(p.offers.request, {
+            ...offeredRowWrites(data.offers.request, {
               onRename: async (name: string) => {
-                void p.updateWebSocketRequestData(node.uid, { name });
+                void act.updateWebSocketRequestData(node.uid, { name });
               },
               onDelete: () =>
-                p.confirmDelete(node.name, () => {
-                  void p.deleteWebSocketRequest(node.uid);
+                act.confirmDelete(node.name, () => {
+                  void act.deleteWebSocketRequest(node.uid);
                 }),
             }),
             awareness: { entityType: WEBSOCKET_REQUEST_ENTITY_TYPE, entityId: node.uid },
           });
-          if (hasWsExamples && p.isExpandedKey(wid)) {
+          if (hasWsExamples && data.isExpandedKey(wid)) {
             for (const example of wsExamples) {
               items.push({
                 id: `ws-example-${example.uid}`,
@@ -546,21 +545,21 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
                 icon: exampleTag(),
                 canAddChild: false,
                 onOpen: () => {
-                  p.onSelectWsResponseExample?.(example.uid, example.name, example.websocketRequestUid);
+                  act.onSelectWsResponseExample?.(example.uid, example.name, example.websocketRequestUid);
                 },
-                ...offeredRowWrites(p.offers.example, {
+                ...offeredRowWrites(data.offers.example, {
                   onRename: async (name: string) => {
-                    void p.renameWsResponseExample(example.uid, name);
+                    void act.renameWsResponseExample(example.uid, name);
                   },
                   onDelete: () =>
-                    p.confirmDelete(example.name, () => {
-                      void p.deleteWsResponseExample(example.uid);
+                    act.confirmDelete(example.name, () => {
+                      void act.deleteWsResponseExample(example.uid);
                     }),
                 }),
-                ...(p.offers.example.duplicate
+                ...(data.offers.example.duplicate
                   ? {
                       onDuplicate: () => {
-                        void p.duplicateWsResponseExample(example.uid);
+                        void act.duplicateWsResponseExample(example.uid);
                       },
                     }
                   : {}),
@@ -571,18 +570,18 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
         } else if (node.type === 'mqtt-request') {
           if (lowerFilter && !node.name.toLowerCase().includes(lowerFilter)) continue;
           const mid = `mqtt-request-${node.uid}`;
-          const fullMqtt = p.allMqttRequests.find((r) => r.uid === node.uid);
+          const fullMqtt = data.allMqttRequests.find((r) => r.uid === node.uid);
           // An MQTT request is complete once it has a target URL —
           // until then it renders as a draft, mirroring the sibling
           // request kinds' completeness treatment.
           const mqttComplete = !fullMqtt || fullMqtt.url.trim().length > 0;
           const mqttBadge = composeBadge(
             mqttComplete ? null : { label: t('workbench.sidebar.badge.draft'), color: 'var(--ant-color-text-tertiary, #999)' },
-            p.dirtyRequestUids?.has(node.uid) ? dirtyTone : null,
+            data.dirtyRequestUids?.has(node.uid) ? dirtyTone : null,
             undefined,
             t,
           );
-          const mqttExamples = p.mqttResponseExamplesByRequest.get(node.uid) ?? [];
+          const mqttExamples = data.mqttResponseExamplesByRequest.get(node.uid) ?? [];
           const hasMqttExamples = mqttExamples.length > 0;
           items.push({
             id: mid,
@@ -597,21 +596,21 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
             // Same idiom as request rows: opening also toggles the
             // example children when the request has any.
             onOpen: () => {
-              if (hasMqttExamples) p.toggleExpand(mid);
-              p.onSelectMqttRequest?.(node.uid, node.name);
+              if (hasMqttExamples) act.toggleExpand(mid);
+              act.onSelectMqttRequest?.(node.uid, node.name);
             },
-            ...offeredRowWrites(p.offers.request, {
+            ...offeredRowWrites(data.offers.request, {
               onRename: async (name: string) => {
-                void p.updateMqttRequestData(node.uid, { name });
+                void act.updateMqttRequestData(node.uid, { name });
               },
               onDelete: () =>
-                p.confirmDelete(node.name, () => {
-                  void p.deleteMqttRequest(node.uid);
+                act.confirmDelete(node.name, () => {
+                  void act.deleteMqttRequest(node.uid);
                 }),
             }),
             awareness: { entityType: MQTT_REQUEST_ENTITY_TYPE, entityId: node.uid },
           });
-          if (hasMqttExamples && p.isExpandedKey(mid)) {
+          if (hasMqttExamples && data.isExpandedKey(mid)) {
             for (const example of mqttExamples) {
               items.push({
                 id: `mqtt-example-${example.uid}`,
@@ -623,21 +622,21 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
                 icon: exampleTag(),
                 canAddChild: false,
                 onOpen: () => {
-                  p.onSelectMqttResponseExample?.(example.uid, example.name, example.mqttRequestUid);
+                  act.onSelectMqttResponseExample?.(example.uid, example.name, example.mqttRequestUid);
                 },
-                ...offeredRowWrites(p.offers.example, {
+                ...offeredRowWrites(data.offers.example, {
                   onRename: async (name: string) => {
-                    void p.renameMqttResponseExample(example.uid, name);
+                    void act.renameMqttResponseExample(example.uid, name);
                   },
                   onDelete: () =>
-                    p.confirmDelete(example.name, () => {
-                      void p.deleteMqttResponseExample(example.uid);
+                    act.confirmDelete(example.name, () => {
+                      void act.deleteMqttResponseExample(example.uid);
                     }),
                 }),
-                ...(p.offers.example.duplicate
+                ...(data.offers.example.duplicate
                   ? {
                       onDuplicate: () => {
-                        void p.duplicateMqttResponseExample(example.uid);
+                        void act.duplicateMqttResponseExample(example.uid);
                       },
                     }
                   : {}),
@@ -648,7 +647,7 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
         } else if (node.type === 'graphql-request') {
           if (lowerFilter && !node.name.toLowerCase().includes(lowerFilter)) continue;
           const gid = `graphql-request-${node.uid}`;
-          const fullGraphql = p.allGraphqlRequests.find((r) => r.uid === node.uid);
+          const fullGraphql = data.allGraphqlRequests.find((r) => r.uid === node.uid);
           // A GraphQL request is complete once it has an endpoint URL —
           // until then it renders as a draft, mirroring the sibling
           // request kinds' completeness treatment.
@@ -657,14 +656,14 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
             graphqlComplete
               ? null
               : { label: t('workbench.sidebar.badge.draft'), color: 'var(--ant-color-text-tertiary, #999)' },
-            p.dirtyRequestUids?.has(node.uid) ? dirtyTone : null,
+            data.dirtyRequestUids?.has(node.uid) ? dirtyTone : null,
             undefined,
             t,
           );
           // A GraphQL send is an HTTP exchange — its captures are HTTP
           // response examples keyed by this request's uid, nested here
           // exactly as under an HTTP request row.
-          const graphqlExamples = p.responseExamplesByRequest.get(node.uid) ?? [];
+          const graphqlExamples = data.responseExamplesByRequest.get(node.uid) ?? [];
           const hasGraphqlExamples = graphqlExamples.length > 0;
           items.push({
             id: gid,
@@ -677,47 +676,47 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
             badge: graphqlBadge,
             canAddChild: false,
             onOpen: () => {
-              if (hasGraphqlExamples) p.toggleExpand(gid);
-              p.onSelectGraphqlRequest?.(node.uid, node.name);
+              if (hasGraphqlExamples) act.toggleExpand(gid);
+              act.onSelectGraphqlRequest?.(node.uid, node.name);
             },
-            ...offeredRowWrites(p.offers.request, {
+            ...offeredRowWrites(data.offers.request, {
               onRename: async (name: string) => {
-                void p.updateGraphqlRequestData(node.uid, { name });
+                void act.updateGraphqlRequestData(node.uid, { name });
               },
               onDelete: () =>
-                p.confirmDelete(node.name, () => {
-                  void p.deleteGraphqlRequest(node.uid);
+                act.confirmDelete(node.name, () => {
+                  void act.deleteGraphqlRequest(node.uid);
                 }),
             }),
             // The snippet rides the compile — one POST of the envelope,
             // resolved host-side exactly as a Query would be.
             ...(fullGraphql
               ? {
-                  onCopyAsCurl: () => void copySnippet({ draft: compileGraphqlRequest(fullGraphql) }, 'curl'),
-                  onCopyAsFetch: () => void copySnippet({ draft: compileGraphqlRequest(fullGraphql) }, 'fetch'),
+                  onCopyAsCurl: () => void act.copySnippet({ draft: compileGraphqlRequest(fullGraphql) }, 'curl'),
+                  onCopyAsFetch: () => void act.copySnippet({ draft: compileGraphqlRequest(fullGraphql) }, 'fetch'),
                 }
               : {}),
             awareness: { entityType: GRAPHQL_REQUEST_ENTITY_TYPE, entityId: node.uid },
           });
-          if (hasGraphqlExamples && p.isExpandedKey(gid)) {
+          if (hasGraphqlExamples && data.isExpandedKey(gid)) {
             for (const example of graphqlExamples) items.push(responseExampleLeaf(example, gid, depth + 1));
           }
         } else if (node.type === 'request') {
           if (lowerFilter && !node.name.toLowerCase().includes(lowerFilter)) continue;
           const rid = `request-${node.uid}`;
-          const fullRequest = p.allRequests.find((r) => r.uid === node.uid);
+          const fullRequest = data.allRequests.find((r) => r.uid === node.uid);
           const complete = fullRequest ? isRequestComplete(fullRequest) : true;
           let requestResolvable = true;
           if (fullRequest && complete) {
             const requestPath = typeof fullRequest.path === 'string' ? fullRequest.path : '';
             const ownerCollection = requestPath
-              ? p.requestCollections.find((c) => requestPath.startsWith(`${c.path}/`))
+              ? data.requestCollections.find((c) => requestPath.startsWith(`${c.path}/`))
               : undefined;
             const context = ownerCollection ? { collectionId: ownerCollection.uid } : undefined;
             requestResolvable = isRequestResolvable(
               fullRequest,
-              (name) => p.resolver.resolve(name, context),
-              (name, ns) => p.resolver.resolveScopedWithDiagnostics(name, ns, context),
+              (name) => data.resolver.resolve(name, context),
+              (name, ns) => data.resolver.resolveScopedWithDiagnostics(name, ns, context),
             );
           }
           const textBadge: { label: string; color: string } | null = !complete
@@ -725,8 +724,8 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
             : !requestResolvable
               ? { label: t('workbench.sidebar.badge.unresolved'), color: 'var(--ant-color-error, #ff4d4f)' }
               : null;
-          const badge = composeBadge(textBadge, p.dirtyRequestUids?.has(node.uid) ? dirtyTone : null, undefined, t);
-          const examples = p.responseExamplesByRequest.get(node.uid) ?? [];
+          const badge = composeBadge(textBadge, data.dirtyRequestUids?.has(node.uid) ? dirtyTone : null, undefined, t);
+          const examples = data.responseExamplesByRequest.get(node.uid) ?? [];
           const hasExamples = examples.length > 0;
           items.push({
             id: rid,
@@ -741,16 +740,16 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
             // Same idiom as folder rows: opening also toggles the
             // example children when the request has any.
             onOpen: () => {
-              if (hasExamples) p.toggleExpand(rid);
-              p.onSelectRequest?.(node.uid, node.name, node.method);
+              if (hasExamples) act.toggleExpand(rid);
+              act.onSelectRequest?.(node.uid, node.name, node.method);
             },
-            ...offeredRowWrites(p.offers.request, {
+            ...offeredRowWrites(data.offers.request, {
               onRename: async (name: string) => {
-                void p.updateRequestData(node.uid, { name });
+                void act.updateRequestData(node.uid, { name });
               },
               onDelete: () =>
-                p.confirmDelete(node.name, () => {
-                  void p.deleteRequest(node.uid);
+                act.confirmDelete(node.name, () => {
+                  void act.deleteRequest(node.uid);
                 }),
             }),
             // The sidebar's own snapshot rides as a draft so the copy
@@ -758,22 +757,22 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
             // on the host's runtime-Active workspace store.
             ...(fullRequest
               ? {
-                  onCopyAsCurl: () => void copySnippet({ draft: fullRequest }, 'curl'),
-                  onCopyAsFetch: () => void copySnippet({ draft: fullRequest }, 'fetch'),
+                  onCopyAsCurl: () => void act.copySnippet({ draft: fullRequest }, 'curl'),
+                  onCopyAsFetch: () => void act.copySnippet({ draft: fullRequest }, 'fetch'),
                 }
               : {}),
             // The explicit bridge to the GraphQL kind — offered only
             // where the body already IS GraphQL.
-            ...(p.offers.request.convertToGraphql && fullRequest && isConvertibleToGraphql(fullRequest)
+            ...(data.offers.request.convertToGraphql && fullRequest && isConvertibleToGraphql(fullRequest)
               ? {
                   onConvertToGraphql: () =>
-                    convertToGraphql(fullRequest, (uid, name) => p.onSelectGraphqlRequest?.(uid, name)),
+                    act.convertToGraphql(fullRequest, (uid, name) => act.onSelectGraphqlRequest?.(uid, name)),
                 }
               : {}),
-            ...exportNodeFields({ kind: 'request', uid: node.uid, name: node.name }, p.onExportEntity),
+            ...exportNodeFields({ kind: 'request', uid: node.uid, name: node.name }, act.onExportEntity),
             awareness: { entityType: REQUEST_ENTITY_TYPE, entityId: node.uid },
           });
-          if (hasExamples && p.isExpandedKey(rid)) {
+          if (hasExamples && data.isExpandedKey(rid)) {
             for (const example of examples) items.push(responseExampleLeaf(example, rid, depth + 1));
           }
         }
@@ -781,97 +780,60 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
       return items;
     },
     [
-      p.offers,
+      data.offers,
       requestKindAdds,
-      p.allRequests,
-      p.allGrpcRequests,
-      p.allWebSocketRequests,
-      p.updateGrpcRequestData,
-      p.deleteGrpcRequest,
-      p.onSelectGrpcRequest,
-      p.onCreateGrpcRequest,
-      p.updateWebSocketRequestData,
-      p.deleteWebSocketRequest,
-      p.onSelectWebSocketRequest,
-      p.onCreateWebSocketRequest,
-      p.allMqttRequests,
-      p.updateMqttRequestData,
-      p.deleteMqttRequest,
-      p.onSelectMqttRequest,
-      p.onCreateMqttRequest,
-      p.allGraphqlRequests,
-      p.updateGraphqlRequestData,
-      p.deleteGraphqlRequest,
-      p.onSelectGraphqlRequest,
-      p.onCreateGraphqlRequest,
-      p.requestCollections,
-      p.resolver,
-      p.isExpandedKey,
+      data.allRequests,
+      data.allGrpcRequests,
+      data.allWebSocketRequests,
+      data.allMqttRequests,
+      data.allGraphqlRequests,
+      data.requestCollections,
+      data.resolver,
+      data.isExpandedKey,
       lowerFilter,
-      p.toggleExpand,
-      p.updateRequestData,
-      p.deleteRequest,
-      p.createRequestFolderRpc,
-      p.renameRequestFolderRpc,
-      p.deleteRequestFolderRpc,
-      p.confirmDelete,
-      p.onSelectRequest,
-      p.onCreateRequest,
-      p.onSelectResponseExample,
-      p.onSelectGrpcResponseExample,
-      p.dirtyRequestUids,
-      p.responseExamplesByRequest,
-      p.renameResponseExample,
-      p.duplicateResponseExample,
-      p.deleteResponseExample,
-      p.grpcResponseExamplesByRequest,
-      p.renameGrpcResponseExample,
-      p.duplicateGrpcResponseExample,
-      p.deleteGrpcResponseExample,
-      p.draftsByLocationRequest,
-      p.buildRequestDraftNode,
-      p.setExpandedKeys,
-      p.setRenamingId,
-      p.onExportEntity,
-      p.onOpenRequestFolderOverview,
-      p.onCreateWorkflowFromContainer,
-      copySnippet,
-      convertToGraphql,
+      data.dirtyRequestUids,
+      dirtyTone,
+      data.responseExamplesByRequest,
+      data.grpcResponseExamplesByRequest,
+      data.wsResponseExamplesByRequest,
+      data.mqttResponseExamplesByRequest,
+      act,
       t,
     ],
   );
 
   return useMemo((): TreeNode[] => {
+    if (!data.sectionOpen) return NO_ROWS;
     const items: TreeNode[] = [];
 
-    for (const collection of p.requestCollectionTrees) {
+    for (const collection of data.requestCollectionTrees) {
       if (lowerFilter && !collection.name.toLowerCase().includes(lowerFilter)) {
         if (!subtreeHasRequestMatch(collection.tree, lowerFilter)) continue;
       }
 
       const colId = `req-col-${collection.uid}`;
-      const isExpanded = p.isExpandedKey(colId);
-      const offers = p.offers.collection;
+      const isExpanded = data.isExpandedKey(colId);
+      const offers = data.offers.collection;
       const addRequestOfKind = offers.addRequest
         ? requestKindAdds(colId, { collectionId: collection.uid })
         : NO_REQUEST_KIND;
       const onAddFolder = offers.addFolder
         ? () => {
-            void p.createRequestFolderRpc(t('workbench.sidebar.defaults.newFolder'), collection.path).then((f) => {
+            void act.createRequestFolderRpc(t('workbench.sidebar.defaults.newFolder'), collection.path).then((f) => {
               if (f) {
-                p.setExpandedKeys((prev) => {
+                act.setExpandedKeys((prev) => {
                   const next = new Set(prev);
                   next.add(colId);
                   return next;
                 });
-                p.onOpenRequestFolderOverview?.(f.uid, f.name, true);
+                act.onOpenRequestFolderOverview?.(f.uid, f.name, true);
               }
             });
           }
         : undefined;
       const onDelete = () =>
-        p.confirmDelete(collection.name, () => {
-          void p.deleteRequestCollectionRpc(collection.uid);
+        act.confirmDelete(collection.name, () => {
+          void act.deleteRequestCollectionRpc(collection.uid);
         });
 
       // The collection is the unit a person trusts, so its row alone
@@ -882,7 +844,7 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
       // record is known, and on none that is held already.
       const onStopTrusting =
         shownWorkspaceId !== null && arrivalTrust !== undefined && !held
-          ? () => stopTrusting({ kind: 'collection', workspaceId: shownWorkspaceId, uid: collection.uid })
+          ? () => act.stopTrusting({ kind: 'collection', workspaceId: shownWorkspaceId, uid: collection.uid })
           : undefined;
       items.push({
         id: colId,
@@ -902,36 +864,36 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
             }
           : {}),
         canAddChild: true,
-        ...exportNodeFields({ kind: 'collection', uid: collection.uid, name: collection.name }, p.onExportEntity),
+        ...exportNodeFields({ kind: 'collection', uid: collection.uid, name: collection.name }, act.onExportEntity),
         onOpen: () => {
-          p.toggleExpand(colId);
-          p.onOpenRequestCollectionOverview?.(collection.uid, collection.name);
+          act.toggleExpand(colId);
+          act.onOpenRequestCollectionOverview?.(collection.uid, collection.name);
         },
         ...offeredRowWrites(offers, {
           onRename: async (name) => {
-            void p.renameRequestCollectionRpc(collection.uid, name);
+            void act.renameRequestCollectionRpc(collection.uid, name);
           },
           onDelete,
         }),
         addMenuItems: containerAddMenuItems({ ...addRequestOfKind, ...(onAddFolder ? { onAddFolder } : {}) }, t),
         actionMenuItems: containerActionMenuItems(
           {
-            ...(offers.rename ? { onRename: () => p.setRenamingId(colId) } : {}),
+            ...(offers.rename ? { onRename: () => act.setRenamingId(colId) } : {}),
             ...(offers.remove ? { onDelete } : {}),
             kind: 'collection',
-            ...(p.onExportEntity
+            ...(act.onExportEntity
               ? {
                   onExport: () =>
-                    p.onExportEntity?.({ kind: 'collection', uid: collection.uid, name: collection.name }),
+                    act.onExportEntity?.({ kind: 'collection', uid: collection.uid, name: collection.name }),
                 }
               : {}),
-            ...(p.onOpenCollectionVariables
-              ? { onOpenVariables: () => p.onOpenCollectionVariables?.(collection.uid, collection.name) }
+            ...(act.onOpenCollectionVariables
+              ? { onOpenVariables: () => act.onOpenCollectionVariables?.(collection.uid, collection.name) }
               : {}),
-            ...(offers.createWorkflow && p.onCreateWorkflowFromContainer
+            ...(offers.createWorkflow && act.onCreateWorkflowFromContainer
               ? {
                   onCreateWorkflow: () =>
-                    p.onCreateWorkflowFromContainer?.({ name: collection.name, tree: collection.tree }),
+                    act.onCreateWorkflowFromContainer?.({ name: collection.name, tree: collection.tree }),
                 }
               : {}),
             ...(onStopTrusting ? { onStopTrusting } : {}),
@@ -943,10 +905,8 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
 
       if (isExpanded) {
         const children = walkRequestTree(collection.tree, 1, colId, collection.uid);
-        const rootDrafts = p.draftsByLocationRequest.get(`${collection.uid}|`) ?? [];
-        const rootDraftNodes = rootDrafts.map((d) => p.buildRequestDraftNode(d, 1, colId));
-        if (children.length > 0 || rootDraftNodes.length > 0) {
-          items.push(...children, ...rootDraftNodes);
+        if (children.length > 0) {
+          items.push(...children);
         } else if (!lowerFilter || collection.tree.length === 0) {
           items.push({
             id: `${colId}-empty`,
@@ -968,34 +928,16 @@ export function useRequestTreeNodes(p: UseRequestTreeNodesParams): TreeNode[] {
 
     return items;
   }, [
-    p.offers,
+    data.sectionOpen,
+    data.offers,
     requestKindAdds,
-    p.requestCollectionTrees,
+    data.requestCollectionTrees,
     shownWorkspaceId,
     arrivalTrust,
-    stopTrusting,
     lowerFilter,
-    p.isExpandedKey,
-    p.toggleExpand,
+    data.isExpandedKey,
     walkRequestTree,
-    p.createRequestFolderRpc,
-    p.renameRequestCollectionRpc,
-    p.deleteRequestCollectionRpc,
-    p.confirmDelete,
-    p.onCreateRequest,
-    p.onCreateGrpcRequest,
-    p.onCreateWebSocketRequest,
-    p.onCreateMqttRequest,
-    p.onCreateGraphqlRequest,
-    p.draftsByLocationRequest,
-    p.buildRequestDraftNode,
-    p.setExpandedKeys,
-    p.setRenamingId,
-    p.onExportEntity,
-    p.onOpenCollectionVariables,
-    p.onOpenRequestCollectionOverview,
-    p.onOpenRequestFolderOverview,
-    p.onCreateWorkflowFromContainer,
+    act,
     t,
   ]);
 }

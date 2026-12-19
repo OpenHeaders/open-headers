@@ -11,7 +11,6 @@
 import type { CollectionTree, Request } from '@openheaders/core/types';
 import { useVariableResolver } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
 import { TreeNodeRow } from '@openheaders/ui/workbench/components/sidebar/TreeNodeRow';
-import type { TreeNode } from '@openheaders/ui/workbench/components/sidebar/types';
 import { useRequestTreeNodes } from '@openheaders/ui/workbench/components/sidebar/useRequestTreeNodes';
 import { EditingScopeWorkspaceProvider } from '@openheaders/ui/workbench/hooks/EditingScopeWorkspaceContext';
 import { render } from '@testing-library/react';
@@ -39,16 +38,17 @@ const TREES: CollectionTree[] = [
   makeTree('col00002', [requestNode('req00002')]),
 ];
 
-type Params = Parameters<typeof useRequestTreeNodes>[0];
+type Data = Parameters<typeof useRequestTreeNodes>[0];
+type Actions = Parameters<typeof useRequestTreeNodes>[1];
 
-const MAY: Params['offers'] = {
+const MAY: Data['offers'] = {
   collection: { addRequest: true, addFolder: true, rename: true, remove: true, createWorkflow: true },
   folder: { addRequest: true, addFolder: true, rename: true, remove: true, createWorkflow: true },
   request: { rename: true, remove: true, convertToGraphql: true },
   example: { rename: true, duplicate: true, remove: true },
   move: true,
 };
-const MAY_ONLY_READ: Params['offers'] = {
+const MAY_ONLY_READ: Data['offers'] = {
   collection: { addRequest: false, addFolder: false, rename: false, remove: false, createWorkflow: false },
   folder: { addRequest: false, addFolder: false, rename: false, remove: false, createWorkflow: false },
   request: { rename: false, remove: false, convertToGraphql: false },
@@ -57,12 +57,10 @@ const MAY_ONLY_READ: Params['offers'] = {
 };
 
 const nothing = (): void => {};
-const draftNode = (): TreeNode => {
-  throw new Error('no draft is listed');
-};
 
-const HANDED: Omit<Params, 'resolver'> = {
+const HANDED: Omit<Data, 'resolver'> = {
   offers: MAY,
+  sectionOpen: true,
   requestCollectionTrees: TREES,
   requestCollections: TREES,
   allRequests: [SCRIPTED],
@@ -71,28 +69,30 @@ const HANDED: Omit<Params, 'resolver'> = {
   allMqttRequests: [],
   allGraphqlRequests: [],
   responseExamplesByRequest: new Map(),
+  grpcResponseExamplesByRequest: new Map(),
+  wsResponseExamplesByRequest: new Map(),
+  mqttResponseExamplesByRequest: new Map(),
+  isExpandedKey: () => true,
+  filterText: '',
+};
+const HANDED_TO_A_READER: Omit<Data, 'resolver'> = { ...HANDED, offers: MAY_ONLY_READ };
+
+const PRESSES: Actions = {
   renameResponseExample: nothing,
   duplicateResponseExample: nothing,
   deleteResponseExample: nothing,
-  grpcResponseExamplesByRequest: new Map(),
   renameGrpcResponseExample: nothing,
   duplicateGrpcResponseExample: nothing,
   deleteGrpcResponseExample: nothing,
-  wsResponseExamplesByRequest: new Map(),
   renameWsResponseExample: nothing,
   duplicateWsResponseExample: nothing,
   deleteWsResponseExample: nothing,
-  mqttResponseExamplesByRequest: new Map(),
   renameMqttResponseExample: nothing,
   duplicateMqttResponseExample: nothing,
   deleteMqttResponseExample: nothing,
-  draftsByLocationRequest: new Map(),
-  buildRequestDraftNode: draftNode,
-  isExpandedKey: () => true,
   setExpandedKeys: nothing,
   toggleExpand: nothing,
   setRenamingId: nothing,
-  filterText: '',
   confirmDelete: nothing,
   updateRequestData: nothing,
   deleteRequest: nothing,
@@ -111,11 +111,10 @@ const HANDED: Omit<Params, 'resolver'> = {
   deleteRequestCollectionRpc: nothing,
   onExportEntity: nothing,
 };
-const HANDED_TO_A_READER: Omit<Params, 'resolver'> = { ...HANDED, offers: MAY_ONLY_READ };
 
-const Rows: React.FC<{ handed: Omit<Params, 'resolver'> }> = ({ handed }) => {
+const Rows: React.FC<{ handed: Omit<Data, 'resolver'> }> = ({ handed }) => {
   const resolver = useVariableResolver();
-  const nodes = useRequestTreeNodes({ ...handed, resolver });
+  const nodes = useRequestTreeNodes({ ...handed, resolver }, PRESSES);
   return (
     <>
       {nodes.map((node) => (

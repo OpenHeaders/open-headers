@@ -1,0 +1,92 @@
+// @vitest-environment jsdom
+/**
+ * The shell's status sets as the tab list moves under them.
+ *
+ * The tab list is another array at every switch, open, close and label
+ * change. A dirty set is the same object for as long as the same
+ * entities are dirty, so what is drawn from it is drawn again only when
+ * a dot appears or goes.
+ */
+
+import { useEntityStatusSets } from '@openheaders/ui/workbench/hooks/useEntityStatusSets';
+import type { WorkbenchTab } from '@openheaders/ui/workbench/types';
+import { renderHook } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+const { resolver } = vi.hoisted(() => ({
+  resolver: { resolve: () => undefined, resolveScopedWithDiagnostics: () => undefined },
+}));
+vi.mock('@openheaders/ui/shared/hooks/variables/useVariableResolver', () => ({
+  useVariableResolver: () => resolver,
+}));
+
+const ruleTab = (uid: string, dirty: boolean, label = 'Bearer token'): WorkbenchTab => ({
+  id: `edit-${uid}`,
+  label,
+  ruleType: 'header',
+  dirty,
+  mode: 'edit',
+  ruleUid: uid,
+});
+const requestTab = (uid: string, dirty: boolean): WorkbenchTab => ({
+  id: `request-${uid}`,
+  label: 'List invoices',
+  ruleType: 'GET',
+  dirty,
+  mode: 'request-edit',
+  requestUid: uid,
+});
+const workflowTab = (uid: string, dirty: boolean): WorkbenchTab => ({
+  id: `live-wf-${uid}`,
+  label: 'Sign in',
+  ruleType: '',
+  dirty,
+  mode: 'live-workflow-edit',
+  liveWorkflowUid: uid,
+});
+
+const WORKSPACE = { rules: [], localCollections: [], requests: [], requestCollections: [], workflows: [] };
+
+function setsOver(first: WorkbenchTab[]) {
+  return renderHook(({ allTabs }) => useEntityStatusSets({ ...WORKSPACE, allTabs }), {
+    initialProps: { allTabs: first },
+  });
+}
+
+describe('the dirty sets', () => {
+  it('are the same sets when the tab list is another one with the same tabs dirty', () => {
+    const { result, rerender } = setsOver([
+      ruleTab('rule0001', true),
+      requestTab('req00001', true),
+      workflowTab('wfl00001', true),
+    ]);
+    const first = result.current;
+
+    rerender({
+      allTabs: [
+        workflowTab('wfl00001', true),
+        ruleTab('rule0001', true, 'Bearer token, renamed'),
+        requestTab('req00001', true),
+        ruleTab('rule0002', false),
+      ],
+    });
+
+    expect(result.current.dirtyRuleUids).toBe(first.dirtyRuleUids);
+    expect(result.current.dirtyRequestUids).toBe(first.dirtyRequestUids);
+    expect(result.current.dirtyWorkflowUids).toBe(first.dirtyWorkflowUids);
+  });
+
+  it('are other sets once a tab goes dirty, and once it is clean again', () => {
+    const { result, rerender } = setsOver([ruleTab('rule0001', false)]);
+    const clean = result.current.dirtyRuleUids;
+
+    rerender({ allTabs: [ruleTab('rule0001', true)] });
+    const dirty = result.current.dirtyRuleUids;
+    expect(dirty).not.toBe(clean);
+    expect([...dirty]).toEqual(['rule0001']);
+
+    rerender({ allTabs: [ruleTab('rule0001', false)] });
+    expect(result.current.dirtyRuleUids).not.toBe(dirty);
+    expect([...result.current.dirtyRuleUids]).toEqual([]);
+  });
+});

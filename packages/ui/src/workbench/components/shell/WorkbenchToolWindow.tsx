@@ -18,7 +18,7 @@
 
 import type { LiveWorkflow } from '@openheaders/core/types';
 import type React from 'react';
-import { lazy, Suspense, useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
 import type { MutableRefObject, RefObject } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import WorkflowStatusPanel from '../live/WorkflowStatusPanel';
@@ -73,8 +73,6 @@ interface WorkbenchToolWindowProps {
 
   // Editor-groups slice.
   activeTabId: UseEditorGroupsApi['activeTabId'];
-  allTabs: UseEditorGroupsApi['allTabs'];
-  switchTab: UseEditorGroupsApi['switchTab'];
 
   // Tab openers (useTabOpeners).
   openEditTab: UseTabOpenersApi['openEditTab'];
@@ -130,7 +128,6 @@ interface WorkbenchToolWindowProps {
 
   // Shell-local handlers.
   handleDeleteRule: (uid: string) => void;
-  handleCloseTab: (tabId: string) => Promise<void>;
   handleViewActivityEntity: (entityType: string, entityId: string) => void;
 
   // Imperative refs.
@@ -139,6 +136,7 @@ interface WorkbenchToolWindowProps {
 
   // Decoration sets (useEntityStatusSets).
   dirtyRuleUids: EntityStatusSets['dirtyRuleUids'];
+  unresolvableRuleUids: EntityStatusSets['unresolvableRuleUids'];
   dirtyRequestUids: EntityStatusSets['dirtyRequestUids'];
   dirtyWorkflowUids: EntityStatusSets['dirtyWorkflowUids'];
   unresolvableWorkflowUids: EntityStatusSets['unresolvableWorkflowUids'];
@@ -156,8 +154,6 @@ const WorkbenchToolWindow: React.FC<WorkbenchToolWindowProps> = ({
   slot,
   tl,
   activeTabId,
-  allTabs,
-  switchTab,
   openEditTab,
   openCreateTab,
   openCollectionOverview,
@@ -205,11 +201,11 @@ const WorkbenchToolWindow: React.FC<WorkbenchToolWindowProps> = ({
   openSettingsTab,
   openServerAdmin,
   handleDeleteRule,
-  handleCloseTab,
   handleViewActivityEntity,
   importExportRef,
   sidebarSearchRefs,
   dirtyRuleUids,
+  unresolvableRuleUids,
   dirtyRequestUids,
   dirtyWorkflowUids,
   unresolvableWorkflowUids,
@@ -249,6 +245,10 @@ const WorkbenchToolWindow: React.FC<WorkbenchToolWindowProps> = ({
   const entityOpenersRef = useRef(entityOpeners);
   entityOpenersRef.current = entityOpeners;
   useEffect(() => registerGitEntityOpeners(() => entityOpenersRef.current), []);
+  // One object while the language stands — read by the windows whose
+  // copy depends on nothing else (the four sidebars), so a sidebar
+  // handed it at every render of the shell is handed nothing new.
+  const steadyInfo = useMemo(() => getToolWindowInfo(id, t), [id, t]);
   // Capability-gated window on a host without the capability: render
   // the desktop teaser instead of the real panel. Checked BEFORE the
   // switch so the lazy chunks below (xterm, git, proxy table) are
@@ -274,7 +274,7 @@ const WorkbenchToolWindow: React.FC<WorkbenchToolWindowProps> = ({
       return (
         <Sidebar
           view={id}
-          info={getToolWindowInfo(id, t)}
+          info={steadyInfo}
           activeTabId={activeTabId}
           onSelectRule={openEditTab}
           onCreateRule={openCreateTab}
@@ -325,12 +325,10 @@ const WorkbenchToolWindow: React.FC<WorkbenchToolWindowProps> = ({
             else sidebarSearchRefs.current.delete(id as SidebarView);
           }}
           dirtyRuleUids={dirtyRuleUids}
+          unresolvableRuleUids={unresolvableRuleUids}
           dirtyRequestUids={dirtyRequestUids}
           dirtyWorkflowUids={dirtyWorkflowUids}
           unresolvableWorkflowUids={unresolvableWorkflowUids}
-          allTabs={allTabs}
-          onSwitchTab={switchTab}
-          onCloseDraftTab={handleCloseTab}
           onHide={() => tl.closeDock(slot)}
           expandedKeys={sidebarState.expandedKeys}
           setExpandedKeys={sidebarState.setExpandedKeys}

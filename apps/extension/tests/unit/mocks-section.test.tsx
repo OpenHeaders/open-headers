@@ -63,14 +63,17 @@ function nodesOf(
   };
   const expanded = new Set(options.expanded ?? []);
   const { result } = renderHook(() =>
-    useMockNodes({
-      offers: EVERY_ROW_CONTROL.mocks,
-      mocks,
-      runningMocks: options.running ?? [],
-      filterText: options.filterText ?? '',
-      isExpandedKey: (id) => expanded.has(id),
-      ...calls,
-    }),
+    useMockNodes(
+      {
+        offers: EVERY_ROW_CONTROL.mocks,
+        sectionOpen: true,
+        mocks,
+        runningMocks: options.running ?? [],
+        filterText: options.filterText ?? '',
+        isExpandedKey: (id) => expanded.has(id),
+      },
+      calls,
+    ),
   );
   return { nodes: result.current, calls };
 }
