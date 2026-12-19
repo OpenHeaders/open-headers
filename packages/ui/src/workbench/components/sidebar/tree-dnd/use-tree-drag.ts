@@ -6,10 +6,15 @@
  * resolves (the rows' own slot counts — the placeholder returns there
  * and the drop writes nothing), never blinks back, and the drop lands
  * where the placeholder shows.
+ *
+ * Rows are found by their place in the list and walked up through their
+ * parents by an index made when a drag asks for it: a list that is
+ * rebuilt while nothing is dragged costs nothing here.
  */
 
 import type { DragMoveEvent, DragStartEvent } from '@dnd-kit/core';
 import { useCallback, useState } from 'react';
+import { placeOfRow, useRowsById } from '../rows/row-index';
 import { collisionHit, insideRow } from './pointer-row';
 import { isExpanded, zoneFor } from './row-zone';
 import type { TreeDndConfig } from './tree-dnd-config';
@@ -20,6 +25,8 @@ import { type DropPlacement, resolveDropPlacements } from './tree-dnd-placement'
 import type { DropZone } from './tree-dnd-zone';
 
 export interface DragState<Row extends TreeDndRow = TreeDndRow> {
+  /** The row the pointer took hold of — the one the library carries the pill from. */
+  grabbed: string;
   /** The rows the drop moves, in visible order. */
   moving: Row[];
   /** Every row that travels — the moving rows and the subtrees of moving folders. */
@@ -43,9 +50,6 @@ export function sourceSlotOf(drag: DragState | null, dragOver: DragOverState | n
 
 interface UseTreeDragParams<Row extends TreeDndRow> {
   nodes: readonly Row[];
-  byId: ReadonlyMap<string, Row>;
-  /** The ids of the rows that are sources and targets in this tree. */
-  participants: ReadonlySet<string>;
   config: TreeDndConfig;
   /** The sidebar's multi-selection; a dragged member takes the whole selection along. */
   selectedIds: ReadonlySet<string>;
@@ -64,40 +68,41 @@ export interface TreeDrag<Row extends TreeDndRow> {
 
 export function useTreeDrag<Row extends TreeDndRow>({
   nodes,
-  byId,
-  participants,
   config,
   selectedIds,
   onMoved,
 }: UseTreeDragParams<Row>): TreeDrag<Row> {
   const [drag, setDrag] = useState<DragState<Row> | null>(null);
   const [dragOver, setDragOver] = useState<DragOverState | null>(null);
+  const rowsById = useRowsById(nodes);
 
   const onDragStart = useCallback(
     (e: DragStartEvent) => {
+      const byId = rowsById();
       const activeNode = byId.get(String(e.active.id));
       if (!activeNode) return;
       const moving = selectedIds.has(activeNode.id)
-        ? nodes.filter((n) => (n.id === activeNode.id || selectedIds.has(n.id)) && participants.has(n.id))
+        ? nodes.filter((n) => (n.id === activeNode.id || selectedIds.has(n.id)) && roleOf(n, config) !== null)
         : [activeNode];
       const folderIds = moving.filter((n) => roleOf(n, config)?.role === 'folder').map((n) => n.id);
       const travelling = new Set(moving.map((n) => n.id));
       for (const node of nodes) {
         if (folderIds.some((id) => isDescendantOf(id, node, byId))) travelling.add(node.id);
       }
-      setDrag({ moving, travelling });
+      setDrag({ grabbed: activeNode.id, moving, travelling });
     },
-    [byId, config, nodes, participants, selectedIds],
+    [config, nodes, rowsById, selectedIds],
   );
 
   const onDragMove = useCallback(
     (e: DragMoveEvent) => {
       const hit = collisionHit(e.collisions);
+      const byId = rowsById();
       const overNode = hit ? byId.get(hit.id) : undefined;
       const activeNode = byId.get(String(e.active.id));
       if (!hit || !overNode || !activeNode || !drag || drag.travelling.has(overNode.id)) return;
       const activeRole = roleOf(activeNode, config);
-      const overIndex = nodes.findIndex((n) => n.id === overNode.id);
+      const overIndex = placeOfRow(nodes, overNode.id);
       const zone = zoneFor(
         activeRole,
         roleOf(overNode, config),
@@ -136,7 +141,7 @@ export function useTreeDrag<Row extends TreeDndRow>({
         };
       });
     },
-    [byId, config, drag, nodes],
+    [config, drag, nodes, rowsById],
   );
 
   const onDragCancel = useCallback(() => {

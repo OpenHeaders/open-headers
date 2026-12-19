@@ -17,7 +17,11 @@ export class TreeRows {
     return this.page.locator(`[data-item-id="${id}"]`);
   }
 
-  /** Document order of the tree rows, as `data-item-id`s. */
+  /**
+   * Document order of the tree rows in the page, as `data-item-id`s. A
+   * list holds in the page the rows its scroller shows: a row far from
+   * the scroller's position is listed and not in the page.
+   */
   async order(): Promise<string[]> {
     return this.page
       .locator('[data-item-id]')

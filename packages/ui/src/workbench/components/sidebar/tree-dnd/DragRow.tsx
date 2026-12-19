@@ -11,7 +11,7 @@
 
 import { useDraggable } from '@dnd-kit/core';
 import type React from 'react';
-import { ROW_HEIGHT } from '../tree-geometry';
+import { rowSlotStyle } from '../frame/pinned-rows';
 import type { SourceSlot } from './use-tree-drag';
 
 interface DragRowProps {
@@ -22,18 +22,26 @@ interface DragRowProps {
   /** A travelling row: its slot stays as a dashed placeholder, or collapses once a landing spot is live. */
   source: SourceSlot;
   placeholderStyle: React.CSSProperties;
+  /** Where the row is held outside the list's window (`pinned-rows.ts`); absent for a row the window holds. */
+  heldAt?: number | null;
 }
 
-export function DragRow({ id, children, receiving, source, placeholderStyle }: DragRowProps): React.ReactElement {
+export function DragRow({
+  id,
+  children,
+  receiving,
+  source,
+  placeholderStyle,
+  heldAt,
+}: DragRowProps): React.ReactElement {
   const { attributes, listeners, setNodeRef } = useDraggable({ id });
+  const slot = rowSlotStyle(source === 'collapsed' ? null : heldAt);
   const style: React.CSSProperties =
-    source === 'collapsed'
-      ? { display: 'none' }
-      : source === 'placeholder'
-        ? { ...placeholderStyle, height: ROW_HEIGHT, borderRadius: 4, margin: '0 4px' }
-        : receiving
-          ? { height: ROW_HEIGHT, background: 'var(--ant-color-primary-bg)' }
-          : { height: ROW_HEIGHT };
+    source === 'placeholder'
+      ? { ...placeholderStyle, ...slot, borderRadius: 4, margin: '0 4px' }
+      : receiving
+        ? { ...slot, background: 'var(--ant-color-primary-bg)' }
+        : slot;
 
   return (
     <div ref={setNodeRef} className="tree-dnd-row" style={style} {...attributes} {...listeners}>

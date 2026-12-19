@@ -5,12 +5,13 @@
  * format's mark, its name, and at the row's end the kind it feeds (an
  * AsyncAPI version twice: WebSocket and MQTT) — and creates a new spec
  * from that starter. Rows of one spec type stand together, its newest
- * version first, set off from the other types by a divider. The body
- * lists the workspace's rules file first, then the spec nodes. While that
- * row shows, the section draws no empty state: the header's `+` is the
- * road to a first spec, as under System Templates.
- * Owns only its own `theme.useToken()` read; the node lists, the create
- * action, and the expansion state arrive as props.
+ * version first, set off from the other types by a divider. The body is
+ * the section's one windowed list (`frame/SectionRows`): the workspace's
+ * rules file first, then the spec nodes. While that row shows, the list
+ * is not empty and the section draws no empty state: the header's `+` is
+ * the road to a first spec, as under System Templates.
+ * Owns only its own `theme.useToken()` read; the rows, the create action,
+ * and the expansion state arrive as props.
  */
 
 import { PlusOutlined } from '@ant-design/icons';
@@ -22,10 +23,11 @@ import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import { requestKindMeta } from '../../request-kind-menu';
 import { specFormatLabel, specFormatMark } from '../specs/spec-format-labels';
 import { SPEC_STARTERS, type SpecStarter } from '../specs/spec-scaffold';
+import { SectionRows } from './frame/SectionRows';
+import type { SectionList } from './frame/use-section-list';
 import { specFormatTag } from './icons';
 import type { TreeRow } from './rows/tree-row';
 import { SectionHeader } from './SectionHeader';
-import type { SidebarNodeRenderers } from './useSidebarNodeRenderers';
 
 const familyOf = (starter: SpecStarter) => specFamilyOf(starter.format);
 
@@ -63,22 +65,15 @@ interface SpecsSectionProps {
   sectionsExpanded: Record<string, boolean>;
   toggleSection: (key: string) => void;
   createNewSpec?: (starter?: SpecStarter) => Promise<void>;
-  /** The rules file's row; none where it is not shown (no workspace, or a filter that leaves it out). */
-  rulesFileRows: readonly TreeRow[];
-  specNodes: readonly TreeRow[];
-  renderTreeNodeRow: SidebarNodeRenderers['renderTreeNodeRow'];
-  renderNodes: SidebarNodeRenderers['renderNodes'];
+  /**
+   * The section's one list: the rules file's row where it is shown (a
+   * workspace, and no filter that leaves it out), then the specs.
+   */
+  rows: readonly TreeRow[];
+  list: SectionList;
 }
 
-const SpecsSection: React.FC<SpecsSectionProps> = ({
-  sectionsExpanded,
-  toggleSection,
-  createNewSpec,
-  rulesFileRows,
-  specNodes,
-  renderTreeNodeRow,
-  renderNodes,
-}) => {
+const SpecsSection: React.FC<SpecsSectionProps> = ({ sectionsExpanded, toggleSection, createNewSpec, rows, list }) => {
   const { token } = theme.useToken();
   const t = useT();
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
@@ -113,11 +108,7 @@ const SpecsSection: React.FC<SpecsSectionProps> = ({
         }
       />
       {sectionsExpanded.specs && (
-        <div className="oh-scroll-topline" style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'none' }}>
-          {rulesFileRows.length === 0
-            ? renderNodes(specNodes, createNewSpec && (() => void createNewSpec()))
-            : [...rulesFileRows, ...specNodes].map(renderTreeNodeRow)}
-        </div>
+        <SectionRows list={list} rows={rows} emptyCreate={createNewSpec && (() => void createNewSpec())} />
       )}
     </>
   );

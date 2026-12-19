@@ -302,10 +302,12 @@ const ApiRequestsView: React.FC<SidebarViewProps> = ({
     onSelectMock: actions.onSelectMock,
   });
 
+  // The Specs section is one list: the rules file's row, then the specs.
+  const specRows = useMemo(() => [...rulesFileTree.rows, ...specTree.rows], [rulesFileTree.rows, specTree.rows]);
   // The rows this view shows, in display order — a folded section's list is empty.
   const flatItems = useMemo(
-    () => [...requests.rows, ...rulesFileTree.rows, ...specTree.rows, ...mockTree.rows, ...environments.rows],
-    [requests.rows, rulesFileTree.rows, specTree.rows, mockTree.rows, environments.rows],
+    () => [...requests.rows, ...specRows, ...mockTree.rows, ...environments.rows],
+    [requests.rows, specRows, mockTree.rows, environments.rows],
   );
   const faces = useMemo(
     () => ({
@@ -388,23 +390,21 @@ const ApiRequestsView: React.FC<SidebarViewProps> = ({
         requestDndConfig={requestDndConfig}
         createNewRequestCollection={createNewRequestCollection}
         onAddSampleCollection={addSampleCollection}
-        renderTreeDndNodes={rows.renderTreeDndNodes}
+        list={rows.list}
       />
       <SpecsSection
         sectionsExpanded={sectionsExpanded}
         toggleSection={expansion.toggleSection}
         createNewSpec={createNewSpec}
-        rulesFileRows={rulesFileTree.rows}
-        specNodes={specTree.rows}
-        renderTreeNodeRow={rows.renderTreeNodeRow}
-        renderNodes={rows.renderNodes}
+        rows={specRows}
+        list={rows.list}
       />
       <MocksSection
         sectionsExpanded={sectionsExpanded}
         toggleSection={expansion.toggleSection}
         createNewMock={createNewMock}
         mockNodes={mockTree.rows}
-        renderNodes={rows.renderNodes}
+        list={rows.list}
       />
       {(!filterText || packageLibraryTitle.toLowerCase().includes(filterText.toLowerCase())) && (
         <SectionOpenerRow
@@ -418,7 +418,7 @@ const ApiRequestsView: React.FC<SidebarViewProps> = ({
         toggleSection={expansion.toggleSection}
         createNewEnvironment={createNewEnvironment}
         environmentNodes={environments.rows}
-        renderNodes={rows.renderNodes}
+        list={rows.list}
       />
     </SidebarFrame>
   );

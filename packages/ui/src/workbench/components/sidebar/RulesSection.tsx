@@ -2,12 +2,13 @@
  * RulesSection — the `http-rules` view's RULES + TEMPLATES sections.
  * RULES header `+` opens the create-rule menu; its body renders the rule
  * collection tree with tree dnd. TEMPLATES header `+` creates a
- * user-template collection; its body renders the system templates and the
- * user-template dnd tree side-by-side under one header, collapsing to a
- * single empty-state when both lists are empty. Owns only its own
- * `theme.useToken()` read; nodes, dnd configs, menus, and create actions
- * arrive as props. A `+` and an empty state's Create are drawn only where
- * their create is handed in; a tree with no dnd config is not moved.
+ * user-template collection; its body is ONE list — the system templates,
+ * then the workspace's own, which a drag moves — with one empty state
+ * when it holds no row. Each body is a windowed list
+ * (`frame/SectionRows`). Owns only its own `theme.useToken()` read; rows,
+ * dnd configs, menus, and create actions arrive as props. A `+` and an
+ * empty state's Create are drawn only where their create is handed in; a
+ * tree with no dnd config is not moved.
  */
 
 import { PlusOutlined } from '@ant-design/icons';
@@ -15,10 +16,11 @@ import type { MenuProps } from 'antd';
 import { Dropdown, Tooltip, theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { SectionRows } from './frame/SectionRows';
+import type { SectionList } from './frame/use-section-list';
 import { SectionHeader } from './SectionHeader';
 import type { TreeRow } from './rows/tree-row';
 import type { TreeDndConfig } from './tree-dnd/tree-dnd-config';
-import type { SidebarNodeRenderers } from './useSidebarNodeRenderers';
 
 interface RulesSectionProps {
   sectionsExpanded: Record<string, boolean>;
@@ -27,13 +29,11 @@ interface RulesSectionProps {
   rulesNodes: readonly TreeRow[];
   rulesDndConfig: TreeDndConfig | null;
   createNewCollection?: () => Promise<void>;
-  systemTemplateNodes: readonly TreeRow[];
+  /** The Templates section's one list: the system rows, then the workspace's own. */
   templateNodes: readonly TreeRow[];
   templateDndConfig: TreeDndConfig | null;
   createNewTemplateCollection?: () => Promise<void>;
-  renderTreeNodeRow: SidebarNodeRenderers['renderTreeNodeRow'];
-  renderEmptyState: SidebarNodeRenderers['renderEmptyState'];
-  renderTreeDndNodes: SidebarNodeRenderers['renderTreeDndNodes'];
+  list: SectionList;
 }
 
 const RulesSection: React.FC<RulesSectionProps> = ({
@@ -43,13 +43,10 @@ const RulesSection: React.FC<RulesSectionProps> = ({
   rulesNodes,
   rulesDndConfig,
   createNewCollection,
-  systemTemplateNodes,
   templateNodes,
   templateDndConfig,
   createNewTemplateCollection,
-  renderTreeNodeRow,
-  renderEmptyState,
-  renderTreeDndNodes,
+  list,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
@@ -72,13 +69,12 @@ const RulesSection: React.FC<RulesSectionProps> = ({
         }
       />
       {sectionsExpanded.rules && (
-        <div className="oh-scroll-topline" style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'none' }}>
-          {renderTreeDndNodes(
-            rulesNodes,
-            rulesDndConfig,
-            createNewCollection && (() => void createNewCollection()),
-          )}
-        </div>
+        <SectionRows
+          list={list}
+          rows={rulesNodes}
+          dndConfig={rulesDndConfig}
+          emptyCreate={createNewCollection && (() => void createNewCollection())}
+        />
       )}
 
       <SectionHeader
@@ -100,28 +96,12 @@ const RulesSection: React.FC<RulesSectionProps> = ({
         }
       />
       {sectionsExpanded.templates && (
-        <div className="oh-scroll-topline" style={{ flex: 1, overflowY: 'auto' }}>
-          {(() => {
-            // System and user templates render side-by-side under the
-            // single TEMPLATES section header. When both lists are
-            // empty (filter excludes everything, or fresh workspace
-            // before any user collection is created), render ONE
-            // section-level empty-state instead of one per list —
-            // otherwise the section flashes "No items in this section"
-            // twice in a row, which reads like a layout bug.
-            const createUserCollection = createNewTemplateCollection && (() => void createNewTemplateCollection());
-            if (systemTemplateNodes.length === 0 && templateNodes.length === 0) {
-              return renderEmptyState(createUserCollection);
-            }
-            return (
-              <>
-                {systemTemplateNodes.length > 0 && systemTemplateNodes.map(renderTreeNodeRow)}
-                {templateNodes.length > 0 &&
-                  renderTreeDndNodes(templateNodes, templateDndConfig, createUserCollection)}
-              </>
-            );
-          })()}
-        </div>
+        <SectionRows
+          list={list}
+          rows={templateNodes}
+          dndConfig={templateDndConfig}
+          emptyCreate={createNewTemplateCollection && (() => void createNewTemplateCollection())}
+        />
       )}
     </>
   );

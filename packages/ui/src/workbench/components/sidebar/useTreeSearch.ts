@@ -31,6 +31,7 @@
 
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { rowOfId } from './rows/row-index';
 import type { TreeRow } from './rows/tree-row';
 import { faceOfRow, type TreeFaces } from './trees/tree-faces';
 
@@ -102,7 +103,8 @@ interface UseTreeSearchMatchesParams {
   allFlatItems: readonly TreeRow[];
   /** The faces of the view's trees: Enter opens the active match by its face. */
   faces: TreeFaces;
-  containerRef: React.RefObject<HTMLDivElement | null>;
+  /** Asks for a match's row to be brought into view (`frame/use-row-reveal`). */
+  revealRow: (id: string) => void;
   /** Keeps the tree cursor on the active match so Esc resumes there. */
   setFocusedId: React.Dispatch<React.SetStateAction<string | null>>;
 }
@@ -121,7 +123,7 @@ export function useTreeSearchMatches({
   search,
   allFlatItems,
   faces,
-  containerRef,
+  revealRow,
   setFocusedId,
 }: UseTreeSearchMatchesParams): TreeSearchMatches {
   const [activeIndex, setActiveIndex] = useState(0);
@@ -140,11 +142,9 @@ export function useTreeSearchMatches({
   const revealMatch = useCallback(
     (id: string) => {
       setFocusedId(id);
-      setTimeout(() => {
-        containerRef.current?.querySelector(`[data-item-id="${id}"]`)?.scrollIntoView({ block: 'nearest' });
-      }, 0);
+      revealRow(id);
     },
-    [containerRef, setFocusedId],
+    [revealRow, setFocusedId],
   );
 
   // Auto-navigate: a query change lands on the FIRST match. Keyed on
@@ -183,7 +183,7 @@ export function useTreeSearchMatches({
 
   const openActive = useCallback(() => {
     if (!activeMatchId) return false;
-    const row = allFlatItems.find((n) => n.id === activeMatchId);
+    const row = rowOfId(allFlatItems, activeMatchId);
     const open = row === undefined ? undefined : faceOfRow(faces, row)?.onOpen;
     if (!open) return false;
     open();

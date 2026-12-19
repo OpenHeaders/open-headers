@@ -12,10 +12,10 @@
  *     and nothing for the Delete key to reach;
  *   - a filter keeps it by its name, and no workspace shown is no row;
  *   - its mark sits in the column a spec's format tag takes.
- * Pins, the section (`SpecsSection`):
+ * Pins, the section (`SpecsSection`), which is one list:
  *   - the row first, then the specs;
  *   - the row alone where the workspace has no spec, with no empty state;
- *   - without the row the section is as it was: its empty state and Create.
+ *   - with no row at all the section shows its empty state and Create.
  */
 
 import { specFormatTag } from '@openheaders/ui/workbench/components/sidebar/icons';
@@ -26,6 +26,7 @@ import { useRulesFileTree } from '@openheaders/ui/workbench/components/sidebar/t
 import type { TreeNode } from '@openheaders/ui/workbench/components/sidebar/types';
 import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { sectionList } from '../../../helpers/section-list';
 import { facesOf } from '../../../helpers/sidebar-tree';
 
 beforeAll(() => {
@@ -155,50 +156,40 @@ describe('the Specs section with the rules file’s row', () => {
 
   function section(rulesFileRows: readonly TreeRow[], specNodes: readonly TreeRow[]) {
     const createNewSpec = vi.fn(async () => undefined);
-    render(
+    const { container } = render(
       <SpecsSection
         sectionsExpanded={{ specs: true }}
         toggleSection={() => undefined}
         createNewSpec={createNewSpec}
-        rulesFileRows={rulesFileRows}
-        specNodes={specNodes}
-        renderTreeNodeRow={(node) => (
-          <div key={node.id} data-testid="row">
-            {node.label}
-          </div>
-        )}
-        renderNodes={(nodes, emptyCreate) =>
-          nodes.length === 0 ? (
-            <button type="button" data-testid="empty-create" onClick={emptyCreate} />
-          ) : (
-            nodes.map((node) => (
-              <div key={node.id} data-testid="row">
-                {node.label}
-              </div>
-            ))
-          )
-        }
+        rows={[...rulesFileRows, ...specNodes]}
+        list={sectionList()}
       />,
     );
-    return { createNewSpec, rows: () => screen.queryAllByTestId('row').map((row) => row.textContent) };
+    return {
+      createNewSpec,
+      rows: () => screen.queryAllByTestId('row').map((row) => row.textContent),
+      emptyCreate: () => container.querySelector<HTMLElement>('.rules-sidebar-empty-state .rules-sidebar-create-btn'),
+    };
   }
 
   it('lists the rules file first, then the specs', () => {
-    const { rows } = section(rowFor().rows, [SPEC]);
+    const { rows, emptyCreate } = section(rowFor().rows, [SPEC]);
     expect(rows()).toEqual(['Rules file', 'Billing spec']);
-    expect(screen.queryByTestId('empty-create')).toBeNull();
+    expect(emptyCreate()).toBeNull();
   });
 
   it('shows the row alone where the workspace has no spec: no empty state under it', () => {
-    const { rows } = section(rowFor({ fileExists: false }).rows, []);
+    const { rows, emptyCreate } = section(rowFor({ fileExists: false }).rows, []);
     expect(rows()).toEqual(['Rules file']);
-    expect(screen.queryByTestId('empty-create')).toBeNull();
+    expect(emptyCreate()).toBeNull();
   });
 
-  it('is as it was without the row: the specs, or its empty state whose Create makes a spec', () => {
-    const { createNewSpec, rows } = section([], []);
+  it('shows its empty state with no row at all, and its Create makes a spec', () => {
+    const { createNewSpec, rows, emptyCreate } = section([], []);
     expect(rows()).toEqual([]);
-    fireEvent.click(screen.getByTestId('empty-create'));
+    const create = emptyCreate();
+    if (create === null) throw new Error('no empty state');
+    fireEvent.click(create);
     expect(createNewSpec).toHaveBeenCalledTimes(1);
   });
 });

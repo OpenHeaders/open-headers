@@ -133,14 +133,14 @@ const WorkflowsView: React.FC<SidebarViewProps> = ({
         setSectionsExpanded={actions.setSectionsExpanded}
         onCreateWorkflow={createWorkflow}
         workflowNodes={workflows.rows}
-        renderNodes={rows.renderNodes}
+        list={rows.list}
       />
       <EnvironmentsSection
         sectionsExpanded={sectionsExpanded}
         toggleSection={expansion.toggleSection}
         createNewEnvironment={createNewEnvironment}
         environmentNodes={environments.rows}
-        renderNodes={rows.renderNodes}
+        list={rows.list}
       />
     </SidebarFrame>
   );

@@ -15,6 +15,7 @@ import { schemaFromSdl, schemaToIntrospection } from '@openheaders/core/graphql'
 import { SPEC_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { Spec, SpecFile } from '@openheaders/core/types';
 import { replaceOwnedKeys } from '@openheaders/ui/workbench/components/sidebar/expanded-key-ownership';
+import { createRowReveal } from '@openheaders/ui/workbench/components/sidebar/frame/use-row-reveal';
 import {
   specCaretRowId,
   specExpandableRowIds,
@@ -927,8 +928,9 @@ describe('the row of the part the caret is in', () => {
     expect(specCaretRowId(null, carets, open)).toBeNull();
   });
 
-  it('the sidebar selects it in the place of the spec’s own row, and hands the selection back', () => {
+  it('the sidebar selects it in the place of the spec’s own row, asks for it to be brought into view, and hands the selection back', () => {
     const listed = nodesOf([makeSpec()], { expanded: [SPEC_ID, rowId('paths')] });
+    const reveal = createRowReveal();
     const interaction = (alwaysSelectOpened: boolean) =>
       renderHook(() =>
         useSidebarInteraction({
@@ -946,6 +948,7 @@ describe('the row of the part the caret is in', () => {
           templateCollectionTrees: [],
           requestCollectionTrees: [],
           containerRef: { current: null },
+          reveal,
           toggleExpand: vi.fn(),
           setRenamingId: vi.fn(),
           setExpandedKeys: vi.fn(),
@@ -958,6 +961,7 @@ describe('the row of the part the caret is in', () => {
 
     act(() => publishSpecLiveCaret('spc00001', ['paths', 'path:/notes', 'operation:/notes:get']));
     expect(result.current.isSelected(rowId('path:/notes'))).toBe(true);
+    expect(reveal.read()).toEqual({ id: rowId('path:/notes') });
     expect(result.current.isSelected(SPEC_ID)).toBe(false);
     expect(result.current.isSelected(rowId('paths'))).toBe(false);
 

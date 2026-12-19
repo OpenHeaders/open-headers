@@ -1,10 +1,10 @@
 /**
  * RequestsSection — the `api-requests` view's single REQUESTS section.
- * Header `+` opens the import/create menu; the body renders the request
- * collection tree with tree dnd (or the empty-state Create
- * link). Owns only its own `theme.useToken()` read; the node tree, its
- * dnd config, the import menu, the create action, and the expansion state
- * arrive as props.
+ * Header `+` opens the import/create menu; the body is the section's one
+ * windowed list (`frame/SectionRows`): the request collection tree with
+ * tree dnd, or the empty-state Create link. Owns only its own
+ * `theme.useToken()` read; the node tree, its dnd config, the import menu,
+ * the create action, and the expansion state arrive as props.
  */
 
 import { PlusOutlined } from '@ant-design/icons';
@@ -12,10 +12,11 @@ import type { MenuProps } from 'antd';
 import { Dropdown, theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { SectionRows } from './frame/SectionRows';
+import type { SectionList } from './frame/use-section-list';
 import { SectionHeader } from './SectionHeader';
 import type { TreeRow } from './rows/tree-row';
 import type { TreeDndConfig } from './tree-dnd/tree-dnd-config';
-import type { SidebarNodeRenderers } from './useSidebarNodeRenderers';
 
 interface RequestsSectionProps {
   sectionsExpanded: Record<string, boolean>;
@@ -25,7 +26,7 @@ interface RequestsSectionProps {
   requestDndConfig: TreeDndConfig | null;
   createNewRequestCollection?: () => Promise<void>;
   onAddSampleCollection?: () => Promise<void>;
-  renderTreeDndNodes: SidebarNodeRenderers['renderTreeDndNodes'];
+  list: SectionList;
 }
 
 const RequestsSection: React.FC<RequestsSectionProps> = ({
@@ -36,7 +37,7 @@ const RequestsSection: React.FC<RequestsSectionProps> = ({
   requestDndConfig,
   createNewRequestCollection,
   onAddSampleCollection,
-  renderTreeDndNodes,
+  list,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
@@ -57,18 +58,19 @@ const RequestsSection: React.FC<RequestsSectionProps> = ({
         }
       />
       {sectionsExpanded['api-requests'] && (
-        <div className="oh-scroll-topline" style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'none' }}>
-          {renderTreeDndNodes(
-            requestNodes,
-            requestDndConfig,
-            createNewRequestCollection && (() => void createNewRequestCollection()),
+        <SectionRows
+          list={list}
+          rows={requestNodes}
+          dndConfig={requestDndConfig}
+          emptyCreate={createNewRequestCollection && (() => void createNewRequestCollection())}
+          emptyExtra={
             onAddSampleCollection && {
               label: t('shared.sampleCollection.add'),
               onClick: () => void onAddSampleCollection(),
               testId: 'sidebar-add-sample-collection',
-            },
-          )}
-        </div>
+            }
+          }
+        />
       )}
     </>
   );

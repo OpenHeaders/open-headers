@@ -8,8 +8,13 @@
  * with changed. It is drawn again for its own row, its own marks
  * (selected, focused, renamed, open, matched) and the query it
  * highlights — never for a gesture on another row or a render above. Its
- * three gestures arrive as ONE object for every row, made once: each is
- * handed the row it happened on.
+ * gestures arrive as ONE object for every row, made once: each is handed
+ * the row it happened on.
+ *
+ * A row is mounted while its list's window holds it and unmounted when
+ * it does not: mounting writes no state. What must outlive a scroll away
+ * — an open menu — is told to the list, which keeps the row
+ * (`open-menu-rows.ts`).
  */
 
 import type React from 'react';
@@ -17,6 +22,7 @@ import { memo, useMemo } from 'react';
 import type { FaceOf, TreeRow } from '../rows/tree-row';
 import { TreeNodeRow } from '../TreeNodeRow';
 import type { TreeNode } from '../types';
+import { useRowMenus } from './open-menu-rows';
 
 /** What a press on a row does, the same functions for every row. */
 export interface RowGestures {
@@ -24,6 +30,8 @@ export interface RowGestures {
   doubleClick: (node: TreeNode) => void;
   /** Start a row's inline rename, or leave the one it is in. */
   toggleRename: (id: string) => void;
+  /** A row has a menu open, or has none any more. */
+  menuOpen: (id: string, open: boolean) => void;
 }
 
 interface SidebarRowProps {
@@ -42,6 +50,7 @@ interface SidebarRowProps {
 
 export const SidebarRow = memo(function SidebarRow({ row, faceOf, gestures, ...marks }: SidebarRowProps) {
   const node = useMemo(() => faceOf(row), [faceOf, row]);
+  const menuChanged = useRowMenus(row.id, gestures.menuOpen);
   if (node === null) return null;
   return (
     <TreeNodeRow
@@ -50,6 +59,7 @@ export const SidebarRow = memo(function SidebarRow({ row, faceOf, gestures, ...m
       onClick={(event) => gestures.click(node, event)}
       onDoubleClick={() => gestures.doubleClick(node)}
       onStartRename={() => gestures.toggleRename(node.id)}
+      onMenuOpenChange={menuChanged}
     />
   );
 });

@@ -53,7 +53,10 @@ interface UseSelectOpenedTabParams {
   resolveWsResponseExampleParent?: (exampleUid: string) => string | null;
   /** Parent MQTT request uid for an MQTT response-example uid. */
   resolveMqttResponseExampleParent?: (exampleUid: string) => string | null;
+  /** Where the singleton opener rows are found: they stand outside every list. */
   containerRef: React.RefObject<HTMLDivElement | null>;
+  /** Asks for a list's row to be brought into view (`frame/use-row-reveal`). */
+  revealRow: (id: string) => void;
   setExpandedKeys: React.Dispatch<React.SetStateAction<Set<string>>>;
   setSectionsExpanded: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
   setFocusedId: (id: string | null) => void;
@@ -61,8 +64,9 @@ interface UseSelectOpenedTabParams {
 
 /**
  * "Select Opened Tab" — expand collection/folder ancestors, focus,
- * and scroll to the active tab's sidebar node. Returns true if
- * found + selected.
+ * and ask for the active tab's sidebar row to be brought into view: the
+ * list that holds the row serves the ask, at the commit that lists it.
+ * Returns true if found + selected.
  *
  * Section-level auto-expansion routes through
  * `shouldAutoExpandSection()` so the rule is one-line, data-driven:
@@ -87,6 +91,7 @@ export function useSelectOpenedTab({
   resolveWsResponseExampleParent,
   resolveMqttResponseExampleParent,
   containerRef,
+  revealRow,
   setExpandedKeys,
   setSectionsExpanded,
   setFocusedId,
@@ -125,9 +130,7 @@ export function useSelectOpenedTab({
         setSectionsExpanded((prev) => ({ ...prev, 'api-requests': true }));
       }
       setFocusedId(rowId);
-      setTimeout(() => {
-        containerRef.current?.querySelector(`[data-item-id="${rowId}"]`)?.scrollIntoView({ block: 'nearest' });
-      }, 50);
+      revealRow(rowId);
       return true;
     };
 
@@ -147,9 +150,7 @@ export function useSelectOpenedTab({
         setSectionsExpanded((prev) => ({ ...prev, environments: true }));
       }
       setFocusedId(nodeId);
-      setTimeout(() => {
-        containerRef.current?.querySelector(`[data-item-id="${nodeId}"]`)?.scrollIntoView({ block: 'nearest' });
-      }, 50);
+      revealRow(nodeId);
       return true;
     } else if (activeTabId.startsWith('spec-')) {
       nodeId = activeTabId;
@@ -157,18 +158,14 @@ export function useSelectOpenedTab({
         setSectionsExpanded((prev) => ({ ...prev, specs: true }));
       }
       setFocusedId(nodeId);
-      setTimeout(() => {
-        containerRef.current?.querySelector(`[data-item-id="${nodeId}"]`)?.scrollIntoView({ block: 'nearest' });
-      }, 50);
+      revealRow(nodeId);
       return true;
     } else if (activeTabId === 'rules-file') {
       // The rules file's row carries its tab's id and sits first in Specs.
       if (!shouldAutoExpandSection('specs', view)) return false;
       setSectionsExpanded((prev) => ({ ...prev, specs: true }));
       setFocusedId(activeTabId);
-      setTimeout(() => {
-        containerRef.current?.querySelector(`[data-item-id="${activeTabId}"]`)?.scrollIntoView({ block: 'nearest' });
-      }, 50);
+      revealRow(activeTabId);
       return true;
     } else if (activeTabId.startsWith('mock-')) {
       nodeId = activeTabId;
@@ -176,9 +173,7 @@ export function useSelectOpenedTab({
         setSectionsExpanded((prev) => ({ ...prev, mocks: true }));
       }
       setFocusedId(nodeId);
-      setTimeout(() => {
-        containerRef.current?.querySelector(`[data-item-id="${nodeId}"]`)?.scrollIntoView({ block: 'nearest' });
-      }, 50);
+      revealRow(nodeId);
       return true;
     } else if (activeTabId.startsWith('live-wf-')) {
       nodeId = `workflow-${activeTabId.replace('live-wf-', '')}`;
@@ -186,9 +181,7 @@ export function useSelectOpenedTab({
         setSectionsExpanded((prev) => ({ ...prev, workflows: true }));
       }
       setFocusedId(nodeId);
-      setTimeout(() => {
-        containerRef.current?.querySelector(`[data-item-id="${nodeId}"]`)?.scrollIntoView({ block: 'nearest' });
-      }, 50);
+      revealRow(nodeId);
       return true;
     } else if (
       (activeTabId.startsWith('request-') ||
@@ -308,9 +301,7 @@ export function useSelectOpenedTab({
         setSectionsExpanded((prev) => ({ ...prev, [section]: true }));
       }
       setFocusedId(nodeId);
-      setTimeout(() => {
-        containerRef.current?.querySelector(`[data-item-id="${nodeId}"]`)?.scrollIntoView({ block: 'nearest' });
-      }, 50);
+      revealRow(nodeId);
       return true;
     }
 
@@ -337,9 +328,7 @@ export function useSelectOpenedTab({
         setSectionsExpanded((prev) => ({ ...prev, [found.section]: true }));
       }
       setFocusedId(nodeId);
-      setTimeout(() => {
-        containerRef.current?.querySelector(`[data-item-id="${nodeId}"]`)?.scrollIntoView({ block: 'nearest' });
-      }, 50);
+      revealRow(nodeId);
       return true;
     }
 
@@ -355,6 +344,7 @@ export function useSelectOpenedTab({
     resolveMqttResponseExampleParent,
     view,
     containerRef,
+    revealRow,
     setExpandedKeys,
     setSectionsExpanded,
     setFocusedId,

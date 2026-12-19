@@ -1,7 +1,8 @@
 /**
  * MocksSection — the `api-requests` view's MOCKS group, listing the
  * workspace's mocks: a row a mock, a child row a route. Header `+`
- * creates a new mock with no route. Owns only its own
+ * creates a new mock with no route; the body is the section's one
+ * windowed list (`frame/SectionRows`). Owns only its own
  * `theme.useToken()` read; the node list, the create action, and the
  * expansion state arrive as props.
  */
@@ -10,16 +11,17 @@ import { PlusOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Tooltip, theme } from 'antd';
 import type React from 'react';
+import { SectionRows } from './frame/SectionRows';
+import type { SectionList } from './frame/use-section-list';
 import type { TreeRow } from './rows/tree-row';
 import { SectionHeader } from './SectionHeader';
-import type { SidebarNodeRenderers } from './useSidebarNodeRenderers';
 
 interface MocksSectionProps {
   sectionsExpanded: Record<string, boolean>;
   toggleSection: (key: string) => void;
   createNewMock?: () => Promise<void>;
   mockNodes: readonly TreeRow[];
-  renderNodes: SidebarNodeRenderers['renderNodes'];
+  list: SectionList;
 }
 
 const MocksSection: React.FC<MocksSectionProps> = ({
@@ -27,7 +29,7 @@ const MocksSection: React.FC<MocksSectionProps> = ({
   toggleSection,
   createNewMock,
   mockNodes,
-  renderNodes,
+  list,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
@@ -53,9 +55,7 @@ const MocksSection: React.FC<MocksSectionProps> = ({
         }
       />
       {sectionsExpanded.mocks && (
-        <div className="oh-scroll-topline" style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'none' }}>
-          {renderNodes(mockNodes, createNewMock && (() => void createNewMock()))}
-        </div>
+        <SectionRows list={list} rows={mockNodes} emptyCreate={createNewMock && (() => void createNewMock())} />
       )}
     </>
   );

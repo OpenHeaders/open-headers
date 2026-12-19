@@ -39,6 +39,7 @@ function select(activeTabId: string, view: SidebarView = 'api-requests') {
   let expandedKeys = new Set<string>();
   let sectionsExpanded: Record<string, boolean> = {};
   let focusedId: string | null = null;
+  let revealed: string | null = null;
   const setExpandedKeys: React.Dispatch<React.SetStateAction<Set<string>>> = (next) => {
     expandedKeys = typeof next === 'function' ? next(expandedKeys) : next;
   };
@@ -53,6 +54,9 @@ function select(activeTabId: string, view: SidebarView = 'api-requests') {
       templateCollectionTrees: [],
       requestCollectionTrees,
       containerRef: { current: null },
+      revealRow: (id) => {
+        revealed = id;
+      },
       setExpandedKeys,
       setSectionsExpanded,
       setFocusedId: (id) => {
@@ -61,16 +65,17 @@ function select(activeTabId: string, view: SidebarView = 'api-requests') {
     }),
   );
   const found = result.current();
-  return { found, expandedKeys: [...expandedKeys], sectionsExpanded, focusedId };
+  return { found, expandedKeys: [...expandedKeys], sectionsExpanded, focusedId, revealed };
 }
 
 describe('select opened tab — api requests containers', () => {
-  it('reveals a folder tab by expanding its collection', () => {
+  it('reveals a folder tab by expanding its collection, and asks for its row to be brought into view', () => {
     expect(select('req-folder-graphql')).toEqual({
       found: true,
       expandedKeys: ['req-col-notes'],
       sectionsExpanded: { 'api-requests': true },
       focusedId: 'req-folder-graphql',
+      revealed: 'req-folder-graphql',
     });
   });
 
@@ -80,6 +85,7 @@ describe('select opened tab — api requests containers', () => {
       expandedKeys: ['req-col-notes', 'req-folder-graphql'],
       sectionsExpanded: { 'api-requests': true },
       focusedId: 'req-folder-queries',
+      revealed: 'req-folder-queries',
     });
   });
 
@@ -89,6 +95,7 @@ describe('select opened tab — api requests containers', () => {
       expandedKeys: [],
       sectionsExpanded: { 'api-requests': true },
       focusedId: 'req-col-notes',
+      revealed: 'req-col-notes',
     });
   });
 
@@ -98,6 +105,7 @@ describe('select opened tab — api requests containers', () => {
       expandedKeys: [],
       sectionsExpanded: {},
       focusedId: null,
+      revealed: null,
     });
   });
 
@@ -112,12 +120,14 @@ describe('select opened tab — api requests containers', () => {
       expandedKeys: [],
       sectionsExpanded: { specs: true },
       focusedId: 'rules-file',
+      revealed: 'rules-file',
     });
     expect(select('rules-file', 'http-rules')).toEqual({
       found: false,
       expandedKeys: [],
       sectionsExpanded: {},
       focusedId: null,
+      revealed: null,
     });
   });
 
@@ -127,6 +137,7 @@ describe('select opened tab — api requests containers', () => {
       expandedKeys: ['req-col-notes', 'req-folder-graphql', 'req-folder-queries'],
       sectionsExpanded: { 'api-requests': true },
       focusedId: 'graphql-request-viewer',
+      revealed: 'graphql-request-viewer',
     });
   });
 });

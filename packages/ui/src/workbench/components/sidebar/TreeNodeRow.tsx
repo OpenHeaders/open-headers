@@ -44,6 +44,8 @@ interface TreeNodeRowProps {
   onClick: (e: React.MouseEvent) => void;
   onDoubleClick: () => void;
   onStartRename: () => void;
+  /** One of the row's menus, by its name, opened or closed — for a host that must keep the row while a menu is open. */
+  onMenuOpenChange?: (menu: string, open: boolean) => void;
 }
 
 function InlineRenameInput({
@@ -122,9 +124,11 @@ export function TreeNodeRow({
   onClick,
   onDoubleClick,
   onStartRename,
+  onMenuOpenChange,
 }: TreeNodeRowProps) {
   const { token } = theme.useToken();
   const t = useT();
+  const menuOf = (menu: string) => onMenuOpenChange && ((open: boolean) => onMenuOpenChange(menu, open));
 
   // An open, empty container says so in one row of the tree's own height: the title, then what may be added.
   if (node.kind === 'placeholder') {
@@ -137,8 +141,8 @@ export function TreeNodeRow({
         title={actions.length > 0 ? node.placeholderMessage : undefined}
         style={{ paddingLeft, color: token.colorTextTertiary }}
       >
-        {rowGuideOffsets(node.depth).map((left, level) => (
-          <span key={left} className="rules-sidebar-item-guide" data-guide-level={level} style={{ left }} aria-hidden />
+        {rowGuideOffsets(node.depth).map((left) => (
+          <span key={left} className="rules-sidebar-item-guide" style={{ left }} aria-hidden />
         ))}
         <span className="rules-sidebar-placeholder-title" style={{ color: token.colorTextSecondary }}>
           {node.placeholderTitle}
@@ -169,7 +173,12 @@ export function TreeNodeRow({
           // acting — the same choice the container's `+` offers, so the
           // empty row isn't the one surface that decides for you.
           return action.menuItems ? (
-            <Dropdown key={action.label} menu={{ items: action.menuItems }} trigger={['click']}>
+            <Dropdown
+              key={action.label}
+              menu={{ items: action.menuItems }}
+              trigger={['click']}
+              onOpenChange={menuOf(`block ${action.label}`)}
+            >
               {button}
             </Dropdown>
           ) : (
@@ -212,10 +221,9 @@ export function TreeNodeRow({
         if (!isRenaming) onDoubleClick();
       }}
     >
-      {/* Indent guides — one per ancestor level, revealed on tree hover;
-          `data-guide-level` names the level for the parent-guide hover. */}
-      {rowGuideOffsets(node.depth).map((left, level) => (
-        <span key={left} className="rules-sidebar-item-guide" data-guide-level={level} style={{ left }} aria-hidden />
+      {/* Indent guides — one per ancestor level, revealed on tree hover. */}
+      {rowGuideOffsets(node.depth).map((left) => (
+        <span key={left} className="rules-sidebar-item-guide" style={{ left }} aria-hidden />
       ))}
       <span className="rules-sidebar-item-caret">
         {node.expandable && (
@@ -282,12 +290,22 @@ export function TreeNodeRow({
           {node.canAddChild && (
             <div className="rules-sidebar-collection-actions">
               {node.addMenuItems && node.addMenuItems.length > 0 && (
-                <Dropdown menu={{ items: node.addMenuItems }} trigger={['click']} placement="bottomRight">
+                <Dropdown
+                  menu={{ items: node.addMenuItems }}
+                  trigger={['click']}
+                  placement="bottomRight"
+                  onOpenChange={menuOf('add')}
+                >
                   <PlusOutlined className="rules-sidebar-action-icon" onClick={(e) => e.stopPropagation()} />
                 </Dropdown>
               )}
               {node.actionMenuItems && node.actionMenuItems.length > 0 ? (
-                <Dropdown menu={{ items: node.actionMenuItems }} trigger={['click']} placement="bottomRight">
+                <Dropdown
+                  menu={{ items: node.actionMenuItems }}
+                  trigger={['click']}
+                  placement="bottomRight"
+                  onOpenChange={menuOf('actions')}
+                >
                   <EllipsisOutlined className="rules-sidebar-action-icon" onClick={(e) => e.stopPropagation()} />
                 </Dropdown>
               ) : node.canRename || node.canDelete ? (
@@ -319,6 +337,7 @@ export function TreeNodeRow({
                   }}
                   trigger={['click']}
                   placement="bottomRight"
+                  onOpenChange={menuOf('actions')}
                 >
                   <EllipsisOutlined className="rules-sidebar-action-icon" onClick={(e) => e.stopPropagation()} />
                 </Dropdown>
@@ -351,7 +370,12 @@ export function TreeNodeRow({
               differ (archived sessions' Move-to-folder) supply their
               own items without forking the row. */}
           {!node.canAddChild && node.actionMenuItems && node.actionMenuItems.length > 0 && (
-            <Dropdown menu={{ items: node.actionMenuItems }} trigger={['click']} placement="bottomRight">
+            <Dropdown
+              menu={{ items: node.actionMenuItems }}
+              trigger={['click']}
+              placement="bottomRight"
+              onOpenChange={menuOf('actions')}
+            >
               <MoreOutlined className="rules-sidebar-item-menu" onClick={(e) => e.stopPropagation()} />
             </Dropdown>
           )}
@@ -443,6 +467,7 @@ export function TreeNodeRow({
               }}
               trigger={['click']}
               placement="bottomRight"
+              onOpenChange={menuOf('actions')}
             >
               <MoreOutlined className="rules-sidebar-item-menu" onClick={(e) => e.stopPropagation()} />
             </Dropdown>

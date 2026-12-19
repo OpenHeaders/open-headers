@@ -1,9 +1,8 @@
 /**
  * useFrameRows — what every sidebar view derives AFTER its trees are
  * built, from the one flat list of the rows it shows: the selection and
- * the keyboard cursor, the speed-search matches, the parent guide under
- * the pointer, the keys that move a row, and the renderers its sections
- * draw their rows with.
+ * the keyboard cursor, the speed-search matches, the keys that move a
+ * row, and what its sections' lists draw their rows with.
  *
  * The flat list is the view's own lists end to end: rows as their trees
  * list them, each drawn by its own tree's face. It is the same array
@@ -19,12 +18,11 @@ import type { TreeRow } from '../rows/tree-row';
 import type { TreeDndConfig } from '../tree-dnd/tree-dnd-config';
 import type { TreeFaces } from '../trees/tree-faces';
 import type { SidebarView } from '../types';
-import { useGuideHover } from '../useGuideHover';
 import { type SidebarInteraction, useSidebarInteraction } from '../useSidebarInteraction';
-import { type SidebarNodeRenderers, useSidebarNodeRenderers } from '../useSidebarNodeRenderers';
 import { useTreeKeyboardMoves } from '../useTreeKeyboardMoves';
 import { type SidebarSearchHandle, type TreeSearchMatches, useTreeSearchMatches } from '../useTreeSearch';
 import type { FrameState } from './use-frame-state';
+import { type SectionList, useSectionList } from './use-section-list';
 
 type CollectionTrees = readonly { uid: string; tree: CoreTreeNode[] }[];
 
@@ -59,7 +57,9 @@ interface UseFrameRowsParams {
   takeSearchHandle: (handle: SidebarSearchHandle | null) => void;
 }
 
-export interface FrameRows extends SidebarNodeRenderers {
+export interface FrameRows {
+  /** What every section's list of the view shares. */
+  list: SectionList;
   interaction: SidebarInteraction;
   searchMatches: TreeSearchMatches;
   /** A live filter that leaves no row. */
@@ -92,7 +92,7 @@ export function useFrameRows({
   onExportSelection,
   takeSearchHandle,
 }: UseFrameRowsParams): FrameRows {
-  const { search, filterText, containerRef, flags } = frame;
+  const { search, filterText, containerRef, flags, reveal } = frame;
 
   const interaction = useSidebarInteraction({
     allFlatItems: flatItems,
@@ -113,6 +113,7 @@ export function useFrameRows({
     resolveWsResponseExampleParent,
     resolveMqttResponseExampleParent,
     containerRef,
+    reveal,
     toggleExpand: frame.toggleExpand,
     setRenamingId: frame.setRenamingId,
     setExpandedKeys,
@@ -123,10 +124,13 @@ export function useFrameRows({
 
   // Match derivation runs after the flat list (search lands on the
   // revealed rows); the state machine ran before the trees.
-  const searchMatches = useTreeSearchMatches({ search, allFlatItems: flatItems, faces, containerRef, setFocusedId });
-
-  // Hovering a row lights its parent's guide down the parent's subtree.
-  useGuideHover(containerRef, flatItems);
+  const searchMatches = useTreeSearchMatches({
+    search,
+    allFlatItems: flatItems,
+    faces,
+    revealRow: reveal.ask,
+    setFocusedId,
+  });
 
   const openBar = search.openBar;
   useEffect(() => {
@@ -139,10 +143,8 @@ export function useFrameRows({
     if (!first) return;
     setFocusedId(first.id);
     containerRef.current?.focus();
-    setTimeout(() => {
-      containerRef.current?.querySelector(`[data-item-id="${first.id}"]`)?.scrollIntoView({ block: 'nearest' });
-    }, 0);
-  }, [flatItems, setFocusedId, containerRef]);
+    reveal.ask(first.id);
+  }, [flatItems, setFocusedId, containerRef, reveal]);
 
   const closeBar = search.closeBar;
   const closeSearch = useCallback(() => {
@@ -178,7 +180,7 @@ export function useFrameRows({
     [openBar, searchOpen, closeSearch],
   );
 
-  const renderers = useSidebarNodeRenderers({
+  const list = useSectionList({
     faces,
     isSelected: interaction.isSelected,
     isFocused: interaction.isFocused,
@@ -193,6 +195,8 @@ export function useFrameRows({
     filterActive: filterText !== '',
     selectedIds: interaction.selectedIds,
     clearSelection: interaction.clearSelection,
+    openMenus: frame.openMenus,
+    reveal,
   });
 
   const handleTreeMoveKey = useTreeKeyboardMoves({
@@ -209,7 +213,7 @@ export function useFrameRows({
   );
 
   return {
-    ...renderers,
+    list,
     interaction,
     searchMatches,
     filterNoMatch: filterText !== '' && flatItems.length === 0,

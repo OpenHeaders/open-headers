@@ -74,6 +74,15 @@ export function roleOf(node: TreeDndRow, config: TreeDndIdConfig): TreeDndRole |
   return null;
 }
 
+/**
+ * The place of the tree's first own row in a list; -1 where it has none.
+ * A list may open with rows of another tree (the system templates ahead
+ * of the workspace's own): the drag's tree begins here.
+ */
+export function firstOwnRow(nodes: readonly TreeDndRow[], config: TreeDndIdConfig): number {
+  return nodes.findIndex((node) => roleOf(node, config) !== null);
+}
+
 /** The parent ref of a participant row from its `parentId`. */
 export function parentOf(node: TreeDndRow, config: TreeDndIdConfig): TreeDndParent | null {
   return node.parentId ? parentFromId(node.parentId, config) : null;

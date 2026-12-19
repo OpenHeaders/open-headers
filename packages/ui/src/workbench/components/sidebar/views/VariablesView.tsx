@@ -104,7 +104,7 @@ const VariablesView: React.FC<SidebarViewProps> = ({
         toggleSection={expansion.toggleSection}
         createNewEnvironment={createNewEnvironment}
         environmentNodes={environments.rows}
-        renderNodes={rows.renderNodes}
+        list={rows.list}
       />
     </SidebarFrame>
   );

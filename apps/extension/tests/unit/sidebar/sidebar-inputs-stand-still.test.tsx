@@ -18,11 +18,20 @@
  *     by a search of the list;
  *   - a fold in a tree another view shows draws nothing;
  *   - a view builds the trees it shows and no other;
- *   - a saved example shows under its request.
+ *   - a saved example shows under its request;
+ *   - in a sidebar of a known height the rows in the page are the ones
+ *     its scroller shows, whatever the tree's length: a scroll step draws
+ *     the rows that came into view and measures none, a write makes the
+ *     faces of the rows in the page, a hover lights one line and looks
+ *     for no row, and an opened tab's row is brought into view from its
+ *     place in the list.
+ *
+ * jsdom lays nothing out: where a case hands the scrollers no height, a
+ * list shows its first run of rows (`frame/section-window`).
  */
 
 import type { InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { App as AntApp } from 'antd';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -638,6 +647,10 @@ describe('the API Requests view', () => {
 const MANY_OPEN = new Set(['col-colmany1', 'folder-fldfirst']);
 const FOLDED_RULES = ['rule-rulfold1', 'rule-rulfold2'];
 
+/** The ids of the rows in the page. */
+const rowsInPage = (container: HTMLElement): Set<string> =>
+  new Set([...container.querySelectorAll('[data-item-id]')].map((row) => row.getAttribute('data-item-id') ?? ''));
+
 /** How often a record was looked for by a search of the whole list, from here on. */
 function watchRecordSearches(): { count: () => number; stop: () => void } {
   const find = Array.prototype.find;
@@ -688,12 +701,13 @@ describe.each([100, 1_000])('a rules tree of %i rules', (length) => {
     expect(drawnRows()).toEqual([]);
   });
 
-  it('draws the folded row again at a fold, and no other', () => {
+  it('draws the folded row again at a fold, and no other row that was in the page', () => {
     const mounted = mountSidebar('http-rules', { expandedKeys: MANY_OPEN });
+    const inPage = rowsInPage(mounted.container);
 
     mounted.again({ expandedKeys: new Set(['col-colmany1']) });
 
-    expect(drawnRows()).toEqual(['folder-fldfirst']);
+    expect(drawnRows().filter((id) => inPage.has(id))).toEqual(['folder-fldfirst']);
   });
 
   it("draws a renamed collection's row again, and no other", () => {
@@ -724,13 +738,126 @@ describe.each([100, 1_000])('a rules tree of %i rules', (length) => {
     expect(drawnRows()).toEqual(['folder-fldfirst', ...FOLDED_RULES].sort());
   });
 
-  it("draws the rules' rows again when their records arrive as new objects, and no container's", () => {
+  it("draws again the rows of the rules in the page when their records arrive as new objects, and no container's", () => {
+    const mounted = mountSidebar('http-rules', { expandedKeys: MANY_OPEN });
+    const rulesInPage = [...rowsInPage(mounted.container)].filter((id) => id.startsWith('rule-')).length;
+    expect(rulesInPage).toBeGreaterThan(0);
+
+    written(() => {
+      shown.rules.rules = manyRules(length).records;
+    });
+
+    expect(kinds()).toEqual({ rules: rulesInPage, containers: 0 });
+  });
+});
+
+// ── A long tree in a sidebar of a known height: what is in the page at all ──
+
+/** A section's scroller is this tall; nothing else in the page has a height. */
+const VIEWPORT_PX = 400;
+const ROW_PX = 22;
+/** The rows a 400 px scroller mounts: what it shows and 600 px beyond each edge, and one for a row cut at an edge. */
+const WINDOW_ROWS = Math.ceil((VIEWPORT_PX + 2 * 600) / ROW_PX) + 1;
+
+describe.each([100, 1_000, 10_000])('a rules tree of %i rules in a sidebar 400 px tall', (length) => {
+  const ruleRows = (container: HTMLElement): string[] =>
+    [...container.querySelectorAll('[data-item-id^="rule-"]')].map((row) => row.getAttribute('data-item-id') ?? '');
+  const rulesScroller = (container: HTMLElement): HTMLElement => {
+    const scroller = container
+      .querySelector('[data-item-id="col-colmany1"]')
+      ?.closest<HTMLElement>('.oh-scroll-topline');
+    if (!scroller) throw new Error('no scroller');
+    return scroller;
+  };
+
+  beforeEach(() => {
+    const many = manyRules(length);
+    shown.rules.rules = many.records;
+    shown.rules.localCollectionTrees = many.trees;
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.style.overflowY === 'auto' ? VIEWPORT_PX : 0;
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('holds in the page the rows its scroller shows, whatever the tree’s length', () => {
+    const mounted = mountSidebar('http-rules', { expandedKeys: MANY_OPEN });
+
+    expect(ruleRows(mounted.container).length).toBeLessThanOrEqual(WINDOW_ROWS);
+    expect(ruleRows(mounted.container)).toContain('rule-rulfold1');
+  });
+
+  it('draws at a scroll step the rows that came into view, and measures none', () => {
+    const mounted = mountSidebar('http-rules', { expandedKeys: MANY_OPEN });
+    const before = new Set(ruleRows(mounted.container));
+    const scroller = rulesScroller(mounted.container);
+    const rects = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+    counts.drawn.length = 0;
+
+    scroller.scrollTop = 30 * ROW_PX;
+    fireEvent.scroll(scroller);
+
+    expect(drawnRows().filter((id) => before.has(id))).toEqual([]);
+    expect(ruleRows(mounted.container).length).toBeLessThanOrEqual(WINDOW_ROWS);
+    expect(rects).not.toHaveBeenCalled();
+  });
+
+  it('makes at a write no more faces than the rows it holds in the page', () => {
     mountSidebar('http-rules', { expandedKeys: MANY_OPEN });
 
     written(() => {
       shown.rules.rules = manyRules(length).records;
     });
 
-    expect(kinds()).toEqual({ rules: length + 2, containers: 0 });
+    expect(kindsOf(drawnRows()).rules).toBeLessThanOrEqual(WINDOW_ROWS);
+  });
+
+  it('lights the parent guide of a hovered row as one line, with no search of the page', () => {
+    const mounted = mountSidebar('http-rules', { expandedKeys: MANY_OPEN });
+    const hovered = mounted.container.querySelector('[data-item-id="rule-rulm3"]');
+    if (hovered === null) throw new Error('no row to hover');
+    const one = vi.spyOn(Element.prototype, 'querySelector');
+    const all = vi.spyOn(Element.prototype, 'querySelectorAll');
+
+    fireEvent.mouseOver(hovered);
+
+    const searches = one.mock.calls.length + all.mock.calls.length;
+    one.mockRestore();
+    all.mockRestore();
+    const lit = [...mounted.container.querySelectorAll<HTMLElement>('.rules-sidebar-item-guide--parent')].filter(
+      (line) => !line.hidden,
+    );
+    expect(searches).toBe(0);
+    // The collection's guide: from its first child's row down its whole run — the folder, its two rules, every rule.
+    expect(lit.map((line) => [line.style.top, line.style.height])).toEqual([
+      [`${ROW_PX}px`, `${(length + 3) * ROW_PX}px`],
+    ]);
+  });
+
+  it('brings an opened tab’s row into view from its place in the list, and puts it in the page', () => {
+    const mounted = mountSidebar('http-rules', { expandedKeys: MANY_OPEN });
+    const last = `rule-rulm${length - 1}`;
+    const scroller = rulesScroller(mounted.container);
+    const lastInPage = (): boolean => ruleRows(mounted.container).includes(last);
+    const wasInPage = lastInPage();
+
+    mounted.again({ activeTabId: `edit-rulm${length - 1}` });
+
+    // The collection, its folder and the folder's two rules stand above the rules: the last rule is the list's last place.
+    const lastPlace = length + 3;
+    expect(scroller.scrollTop).toBe((lastPlace + 1) * ROW_PX - VIEWPORT_PX);
+    expect(lastInPage()).toBe(true);
+    expect(wasInPage).toBe(false);
+    expect(ruleRows(mounted.container).length).toBeLessThanOrEqual(WINDOW_ROWS);
   });
 });
+
+function kindsOf(rows: readonly string[]): { rules: number; containers: number } {
+  return {
+    rules: rows.filter((id) => id.startsWith('rule-')).length,
+    containers: rows.filter((id) => id.startsWith('col-') || id.startsWith('folder-')).length,
+  };
+}

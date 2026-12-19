@@ -12,7 +12,19 @@ import { TreeDnd } from '@openheaders/ui/workbench/components/sidebar/tree-dnd/T
 import type { TreeDndConfig } from '@openheaders/ui/workbench/components/sidebar/tree-dnd/tree-dnd-config';
 import type { TreeNode } from '@openheaders/ui/workbench/components/sidebar/types';
 import { cleanup, fireEvent, render } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { listFrame } from '../../helpers/section-list';
+
+class ResizeObserverStub implements ResizeObserver {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
+
+beforeAll(() => {
+  // jsdom ships no ResizeObserver; the list watches its scroller with one.
+  vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+});
 
 afterEach(() => {
   cleanup();
@@ -56,6 +68,7 @@ const NODES: TreeNode[] = [
 function renderTree() {
   return render(
     <TreeDnd
+      frame={listFrame()}
       nodes={NODES}
       config={CONFIG}
       selectedIds={new Set()}

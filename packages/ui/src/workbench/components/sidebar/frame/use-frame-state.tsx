@@ -1,7 +1,9 @@
 /**
  * useFrameState — what every sidebar view holds BEFORE its trees are
  * built: the speed-search, the row being renamed, the reveal-aware
- * expansion, the delete confirmation and the ⋯ Options flags.
+ * expansion, the delete confirmation, the ⋯ Options flags, and what its
+ * lists read of it — the one ask for a row to be brought into view and
+ * the rows with an open menu.
  *
  * The trees are built from what this hands out (the filter text, the
  * expansion predicate); what reads the built rows — the selection, the
@@ -16,6 +18,8 @@ import { useSettingValue } from '../../../settings/hooks';
 import type { SidebarView } from '../types';
 import { usePersistedFlag } from '../use-persisted-flag';
 import { type TreeSearch, useTreeSearch } from '../useTreeSearch';
+import { type OpenMenuRows, useOpenMenuRows } from './open-menu-rows';
+import { type RowReveal, useRowReveal } from './use-row-reveal';
 import { useViewExpandedKeys } from './use-view-expansion';
 
 type SetFlag = React.Dispatch<React.SetStateAction<boolean>>;
@@ -40,8 +44,12 @@ export interface FrameState {
   filterText: string;
   renamingId: string | null;
   setRenamingId: React.Dispatch<React.SetStateAction<string | null>>;
-  /** The scroll container: the rows' keys land on it and rows are found in it. */
+  /** The container of the view's sections: the rows' keys land on it. */
   containerRef: React.RefObject<HTMLDivElement | null>;
+  /** The one door a row is brought into view through; the list that holds the row serves it. */
+  reveal: RowReveal;
+  /** The rows with an open menu: their lists keep them in the page. */
+  openMenus: OpenMenuRows;
   flags: FrameFlags;
   /**
    * Reveal-aware expansion. A live query force-expands every branch as
@@ -70,6 +78,8 @@ export function useFrameState({ view, expandedKeys, toggleExpandPersistent }: Us
   const filterText = search.filterText;
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const reveal = useRowReveal();
+  const openMenus = useOpenMenuRows();
 
   const [openWithSingleClick, setOpenWithSingleClick] = usePersistedFlag('openWithSingleClick', true);
   const [openCollectionsWithSingleClick, setOpenCollectionsWithSingleClick] = usePersistedFlag(
@@ -145,6 +155,8 @@ export function useFrameState({ view, expandedKeys, toggleExpandPersistent }: Us
     renamingId,
     setRenamingId,
     containerRef,
+    reveal,
+    openMenus,
     flags: {
       openWithSingleClick,
       setOpenWithSingleClick,

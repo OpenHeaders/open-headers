@@ -13,6 +13,7 @@ import SpecsSection from '@openheaders/ui/workbench/components/sidebar/SpecsSect
 import { ASYNCAPI_26_MQTT_SCAFFOLD } from '@openheaders/ui/workbench/components/specs/spec-scaffold-asyncapi-26';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { sectionList } from '../helpers/section-list';
 
 beforeAll(() => {
   class ResizeObserverStub implements ResizeObserver {
@@ -38,10 +39,8 @@ describe('specs section create menu', () => {
         sectionsExpanded={{ specs: true }}
         toggleSection={() => undefined}
         createNewSpec={createNewSpec}
-        rulesFileRows={[]}
-        specNodes={[]}
-        renderTreeNodeRow={() => <span />}
-        renderNodes={() => null}
+        rows={[]}
+        list={sectionList()}
       />,
     );
     fireEvent.click(screen.getByTestId('sidebar-create-spec'));

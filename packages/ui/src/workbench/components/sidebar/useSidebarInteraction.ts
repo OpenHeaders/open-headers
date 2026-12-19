@@ -21,6 +21,10 @@
  * than derivation (`allFlatItems` is memoized next to the node hooks that
  * feed it and handed in here). It calls `useSelectOpenedTab` internally
  * and returns the row/header handlers the component's JSX assembles.
+ *
+ * A row is found by its place in the list (`rows/row-index`), and a row
+ * the cursor or a tab lands on is brought into view by asking for it
+ * (`frame/use-row-reveal`): nothing here looks for a row in the page.
  */
 
 import type { TreeNode as CoreTreeNode } from '@openheaders/core/types';
@@ -29,6 +33,8 @@ import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { getSpecLiveCarets, subscribeSpecLiveCarets } from '../specs/spec-live-caret';
 import type { SidebarExportEntity } from '../workspace-export/build-export-scope';
+import type { RowReveal } from './frame/use-row-reveal';
+import { placeOfRow, rowOfId } from './rows/row-index';
 import type { TreeRow } from './rows/tree-row';
 import { specCaretRowId } from './spec-outline-rows';
 import { isSelectableRow, selectableRowIds } from './tree-selection';
@@ -64,6 +70,8 @@ interface UseSidebarInteractionParams {
   /** Parent MQTT request uid for an MQTT response-example uid. */
   resolveMqttResponseExampleParent?: (exampleUid: string) => string | null;
   containerRef: React.RefObject<HTMLDivElement | null>;
+  /** The frame's door for bringing a row into view. */
+  reveal: RowReveal;
   toggleExpand: (key: string) => void;
   setRenamingId: React.Dispatch<React.SetStateAction<string | null>>;
   setExpandedKeys: React.Dispatch<React.SetStateAction<Set<string>>>;
@@ -108,6 +116,7 @@ export function useSidebarInteraction({
   resolveWsResponseExampleParent,
   resolveMqttResponseExampleParent,
   containerRef,
+  reveal,
   toggleExpand,
   setRenamingId,
   setExpandedKeys,
@@ -123,9 +132,6 @@ export function useSidebarInteraction({
   // cleared on view change, filter change, and explicit Esc.
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const anchorRef = useRef<SelectionAnchor | null>(null);
-
-  // The order a Shift+click ranges over — the selectable visible rows.
-  const selectableIds = useMemo(() => selectableRowIds(allFlatItems), [allFlatItems]);
 
   const isMultiSelected = useCallback((id: string) => selectedIds.has(id), [selectedIds]);
 
@@ -162,10 +168,11 @@ export function useSidebarInteraction({
 
   // The caret reaching another part brings that part's row into view;
   // typing inside one part moves nothing.
+  const { ask: revealRow, drop: dropReveal } = reveal;
   useEffect(() => {
     if (!alwaysSelectOpened || caretRowId === null) return;
-    containerRef.current?.querySelector(`[data-item-id="${caretRowId}"]`)?.scrollIntoView({ block: 'nearest' });
-  }, [alwaysSelectOpened, caretRowId, containerRef]);
+    revealRow(caretRowId);
+  }, [alwaysSelectOpened, caretRowId, revealRow]);
 
   const isFocused = useCallback((id: string) => focusedId === id, [focusedId]);
 
@@ -195,7 +202,8 @@ export function useSidebarInteraction({
             anchorRef.current ??
             (focusedId ? { id: focusedId, base: selectedIds } : { id: node.id, base: selectedIds });
           anchorRef.current = anchor;
-          setSelectedIds(rangeIds(selectableIds, anchor, node.id));
+          // The order a range runs over: the selectable rows as they are listed at the press.
+          setSelectedIds(rangeIds(selectableRowIds(allFlatItems), anchor, node.id));
         } else {
           const next = toggleId(selectedIds, node.id);
           anchorRef.current = { id: node.id, base: next };
@@ -219,7 +227,7 @@ export function useSidebarInteraction({
       containerRef.current?.focus({ preventScroll: true });
       if (shouldOpenOnSingleClick(node)) node.onOpen?.();
     },
-    [shouldOpenOnSingleClick, selectableIds, selectedIds, focusedId, containerRef],
+    [shouldOpenOnSingleClick, allFlatItems, selectedIds, focusedId, containerRef],
   );
 
   const handleItemDoubleClick = useCallback(
@@ -240,6 +248,7 @@ export function useSidebarInteraction({
     resolveWsResponseExampleParent,
     resolveMqttResponseExampleParent,
     containerRef,
+    revealRow,
     setExpandedKeys,
     setSectionsExpanded,
     setFocusedId,
@@ -255,13 +264,15 @@ export function useSidebarInteraction({
     prevActiveTabRef.current = activeTabId;
 
     if (tabChanged) {
+      // The ask made for the tab before is over with it.
+      dropReveal();
       const found = selectOpenedFile();
       pendingSelectRef.current = found ? null : activeTabId;
     } else if (pendingSelectRef.current === activeTabId) {
       const found = selectOpenedFile();
       if (found) pendingSelectRef.current = null;
     }
-  }, [alwaysSelectOpened, activeTabId, selectOpenedFile]);
+  }, [alwaysSelectOpened, activeTabId, selectOpenedFile, dropReveal]);
 
   // The selection is bound to the current view + filter context — a
   // pick made under "http-rules" with no filter would silently include
@@ -303,7 +314,7 @@ export function useSidebarInteraction({
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
         if (target.isContentEditable) return;
       }
-      const focusedRow = (): TreeRow | undefined => allFlatItems.find((row) => row.id === focusedId);
+      const focusedRow = (): TreeRow | undefined => rowOfId(allFlatItems, focusedId);
       // The face of the row under the cursor, made for the key that acts on it.
       const focusedFace = (): TreeNode | null => {
         const row = focusedRow();
@@ -311,17 +322,13 @@ export function useSidebarInteraction({
       };
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        const currentIdx = allFlatItems.findIndex((n) => n.id === focusedId);
+        const currentIdx = placeOfRow(allFlatItems, focusedId);
         const nextIdx =
           e.key === 'ArrowDown' ? Math.min(currentIdx + 1, allFlatItems.length - 1) : Math.max(currentIdx - 1, 0);
         const next = allFlatItems[nextIdx];
         if (next) {
           setFocusedId(next.id);
-          setTimeout(
-            () =>
-              containerRef.current?.querySelector(`[data-item-id="${next.id}"]`)?.scrollIntoView({ block: 'nearest' }),
-            0,
-          );
+          revealRow(next.id);
         }
       } else if (e.key === 'Enter' && focusedId) {
         e.preventDefault();
@@ -349,7 +356,7 @@ export function useSidebarInteraction({
         anchorRef.current = null;
       }
     },
-    [allFlatItems, faces, focusedId, isExpandedKey, toggleExpand, selectedIds.size, containerRef, setRenamingId],
+    [allFlatItems, faces, focusedId, isExpandedKey, toggleExpand, selectedIds.size, revealRow, setRenamingId],
   );
 
   return {

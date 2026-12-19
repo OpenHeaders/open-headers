@@ -1,7 +1,9 @@
 /**
  * WorkflowsSection — the `workflows` view's single WORKFLOWS section.
  * Header `+` force-expands the section then opens a new workflow draft;
- * the body lists the workflow nodes (or the empty-state Create link).
+ * the body lists the workflow nodes (or the empty-state Create link) in
+ * the section's one windowed list (`frame/SectionRows`), as tall as its
+ * rows where the view has the room.
  * Owns only its own `theme.useToken()` read; the node list, the create
  * callback, and the expansion state/setter arrive as props.
  */
@@ -10,9 +12,10 @@ import { PlusOutlined } from '@ant-design/icons';
 import { Tooltip, theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { SectionRows } from './frame/SectionRows';
+import type { SectionList } from './frame/use-section-list';
 import type { TreeRow } from './rows/tree-row';
 import { SectionHeader } from './SectionHeader';
-import type { SidebarNodeRenderers } from './useSidebarNodeRenderers';
 
 interface WorkflowsSectionProps {
   sectionsExpanded: Record<string, boolean>;
@@ -20,7 +23,7 @@ interface WorkflowsSectionProps {
   setSectionsExpanded: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
   onCreateWorkflow?: () => void;
   workflowNodes: readonly TreeRow[];
-  renderNodes: SidebarNodeRenderers['renderNodes'];
+  list: SectionList;
 }
 
 const WorkflowsSection: React.FC<WorkflowsSectionProps> = ({
@@ -29,7 +32,7 @@ const WorkflowsSection: React.FC<WorkflowsSectionProps> = ({
   setSectionsExpanded,
   onCreateWorkflow,
   workflowNodes,
-  renderNodes,
+  list,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
@@ -55,9 +58,12 @@ const WorkflowsSection: React.FC<WorkflowsSectionProps> = ({
         }
       />
       {sectionsExpanded.workflows && (
-        <div className="oh-scroll-topline" style={{ overflowY: 'auto', overscrollBehavior: 'none' }}>
-          {renderNodes(workflowNodes, onCreateWorkflow && (() => onCreateWorkflow()))}
-        </div>
+        <SectionRows
+          list={list}
+          rows={workflowNodes}
+          emptyCreate={onCreateWorkflow && (() => onCreateWorkflow())}
+          fills={false}
+        />
       )}
     </>
   );

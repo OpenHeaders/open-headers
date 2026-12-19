@@ -6,7 +6,8 @@
  */
 
 import type React from 'react';
-import { useCallback, useMemo } from 'react';
+import { useCallback } from 'react';
+import { useRowsById } from './rows/row-index';
 import type { TreeDndConfig } from './tree-dnd/tree-dnd-config';
 import { roleOf, type TreeDndRow } from './tree-dnd/tree-dnd-ids';
 import { computeKeyboardMove, moveDirectionForKey } from './tree-dnd/tree-dnd-keyboard';
@@ -23,12 +24,13 @@ export function useTreeKeyboardMoves({
   focusedId,
   configs,
 }: UseTreeKeyboardMovesParams): (e: React.KeyboardEvent) => boolean {
-  const byId = useMemo(() => new Map(allFlatItems.map((n) => [n.id, n])), [allFlatItems]);
+  const rowsById = useRowsById(allFlatItems);
 
   return useCallback(
     (e: React.KeyboardEvent) => {
       const direction = moveDirectionForKey(e);
       if (direction === null || !focusedId) return false;
+      const byId = rowsById();
       const activeNode = byId.get(focusedId);
       if (!activeNode) return false;
       const config = configs.find((candidate) => roleOf(activeNode, candidate) !== null);
@@ -46,6 +48,6 @@ export function useTreeKeyboardMoves({
       if (placement) config.move([placement]);
       return true;
     },
-    [allFlatItems, byId, configs, focusedId],
+    [allFlatItems, rowsById, configs, focusedId],
   );
 }

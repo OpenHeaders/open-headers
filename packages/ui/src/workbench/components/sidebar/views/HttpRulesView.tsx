@@ -190,10 +190,15 @@ const HttpRulesView: React.FC<SidebarViewProps> = ({
     onOpenTemplateCollectionOverview: actions.onOpenTemplateCollectionOverview,
   });
 
+  // The Templates section is one list: the system rows, then the workspace's own.
+  const templateRows = useMemo(
+    () => [...templates.systemRows, ...templates.rows],
+    [templates.systemRows, templates.rows],
+  );
   // The rows this view shows, in display order — a folded section's list is empty.
   const flatItems = useMemo(
-    () => [...rulesTree.rows, ...templates.systemRows, ...templates.rows, ...environments.rows],
-    [rulesTree.rows, templates.systemRows, templates.rows, environments.rows],
+    () => [...rulesTree.rows, ...templateRows, ...environments.rows],
+    [rulesTree.rows, templateRows, environments.rows],
   );
   const faces = useMemo(
     () => ({
@@ -246,20 +251,17 @@ const HttpRulesView: React.FC<SidebarViewProps> = ({
         rulesNodes={rulesTree.rows}
         rulesDndConfig={rulesDndConfig}
         createNewCollection={createNewCollection}
-        systemTemplateNodes={templates.systemRows}
-        templateNodes={templates.rows}
+        templateNodes={templateRows}
         templateDndConfig={templateDndConfig}
         createNewTemplateCollection={createNewTemplateCollection}
-        renderTreeNodeRow={rows.renderTreeNodeRow}
-        renderEmptyState={rows.renderEmptyState}
-        renderTreeDndNodes={rows.renderTreeDndNodes}
+        list={rows.list}
       />
       <EnvironmentsSection
         sectionsExpanded={sectionsExpanded}
         toggleSection={expansion.toggleSection}
         createNewEnvironment={createNewEnvironment}
         environmentNodes={environments.rows}
-        renderNodes={rows.renderNodes}
+        list={rows.list}
       />
     </SidebarFrame>
   );

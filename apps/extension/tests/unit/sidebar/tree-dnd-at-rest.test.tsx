@@ -19,8 +19,17 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import { Profiler, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { listFrame } from '../../helpers/section-list';
+
+class ResizeObserverStub implements ResizeObserver {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
 
 beforeAll(() => {
+  // jsdom ships no ResizeObserver; the list watches its scroller with one.
+  vi.stubGlobal('ResizeObserver', ResizeObserverStub);
   // jsdom ships no PointerEvent; the drag starts on a primary pointer's press.
   class PointerEventPolyfill extends MouseEvent {
     isPrimary: boolean;
@@ -89,10 +98,12 @@ interface TreeProps {
 
 function Tree({ first, expose, onCommit }: TreeProps) {
   const [nodes, setNodes] = useState(first);
+  const [frame] = useState(listFrame);
   expose(setNodes);
   return (
     <Profiler id="tree" onRender={onCommit}>
       <TreeDnd
+        frame={frame}
         nodes={nodes}
         config={CONFIG}
         selectedIds={NO_SELECTION}

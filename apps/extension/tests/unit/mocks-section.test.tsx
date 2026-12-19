@@ -23,6 +23,7 @@ import type { WorkbenchTab } from '@openheaders/ui/workbench/types';
 import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EVERY_ROW_CONTROL } from '../helpers/row-offers';
+import { sectionList } from '../helpers/section-list';
 import { facesOf } from '../helpers/sidebar-tree';
 
 const t = getTranslator(DEFAULT_LOCALE);
@@ -206,20 +207,20 @@ describe('the mocks tree', () => {
 });
 
 describe('MocksSection', () => {
-  it('the header’s + creates a mock; a collapsed section draws no rows', () => {
+  it('the header’s + creates a mock; a collapsed section has no body; an open one with no mock offers the create', () => {
     const createNewMock = vi.fn(async () => undefined);
-    const renderNodes = vi.fn(() => null);
-    const { rerender } = render(
+    const list = sectionList();
+    const { container, rerender } = render(
       <MocksSection
         sectionsExpanded={{ mocks: false }}
         toggleSection={() => undefined}
         createNewMock={createNewMock}
         mockNodes={[]}
-        renderNodes={renderNodes}
+        list={list}
       />,
     );
     expect(screen.getByText('MOCKS')).toBeTruthy();
-    expect(renderNodes).not.toHaveBeenCalled();
+    expect(container.querySelector('.oh-scroll-topline')).toBeNull();
     fireEvent.click(screen.getByTestId('sidebar-create-mock'));
     expect(createNewMock).toHaveBeenCalledTimes(1);
 
@@ -229,10 +230,13 @@ describe('MocksSection', () => {
         toggleSection={() => undefined}
         createNewMock={createNewMock}
         mockNodes={[]}
-        renderNodes={renderNodes}
+        list={list}
       />,
     );
-    expect(renderNodes).toHaveBeenCalledWith([], expect.any(Function));
+    const create = container.querySelector<HTMLElement>('.rules-sidebar-empty-state .rules-sidebar-create-btn');
+    if (create === null) throw new Error('no empty state');
+    fireEvent.click(create);
+    expect(createNewMock).toHaveBeenCalledTimes(2);
   });
 });
 

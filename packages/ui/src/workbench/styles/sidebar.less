@@ -285,8 +285,9 @@
 }
 
 // The hovered row's parent guide, down the parent's whole subtree: the
-// drop guide's picture for a pointer at rest (`useGuideHover`). Paints
-// over a selected row's wash the way the drop guide does.
+// drop guide's picture for a pointer at rest — ONE line a list, placed
+// from the list (`frame/ParentGuide`). Paints over a selected row's wash
+// the way the drop guide does.
 .rules-sidebar-content:hover .rules-sidebar-item-guide--parent,
 .rules-sidebar-content:hover .rules-sidebar-item.selected .rules-sidebar-item-guide--parent {
   opacity: 1;
@@ -404,6 +405,19 @@
   .rules-sidebar-item-badge,
 .rules-sidebar-item:has(.ant-dropdown-open) .rules-sidebar-item-badge {
   display: none;
+}
+
+// ── A section's list ───────────────────────────────────────────────
+//
+// The one box a section's rows are drawn in (`frame/SectionRows`): as
+// tall as the whole list, with the rows its scroller shows at their own
+// places — the box's height and the first mounted row's offset are set
+// on it. A row held in the page outside those (a rename, an open menu)
+// and the parent guide are placed against the box.
+
+.rules-sidebar-rows {
+  position: relative;
+  box-sizing: border-box;
 }
 
 // ── Sidebar folder drag row (FolderDndTree) ────────────────────────

@@ -5,7 +5,8 @@
  *      exist only in search mode, close clears the query).
  *   2. `useTreeSearchMatches` — match derivation over the flat item
  *      list (placeholders excluded), first-match auto-navigation,
- *      wrap-around cycling, and Enter's open-active dispatch.
+ *      wrap-around cycling — each match asked to be brought into view
+ *      — and Enter's open-active dispatch.
  *   3. `highlightLabel` — case-insensitive multi-occurrence label
  *      splitting into warning-tinted hit spans.
  */
@@ -121,13 +122,13 @@ describe('useTreeSearchMatches', () => {
 
   function setup(query: string) {
     const setFocusedId = vi.fn();
-    const containerRef = { current: document.createElement('div') };
+    const revealRow = vi.fn();
     const search = makeSearch({ query });
     const faces = facesThatOpen();
     const hook = renderHook(() =>
-      useTreeSearchMatches({ search, allFlatItems: items, faces, containerRef, setFocusedId }),
+      useTreeSearchMatches({ search, allFlatItems: items, faces, revealRow, setFocusedId }),
     );
-    return { hook, setFocusedId };
+    return { hook, setFocusedId, revealRow };
   }
 
   it('matches label substrings case-insensitively, excluding placeholders', () => {
@@ -135,16 +136,18 @@ describe('useTreeSearchMatches', () => {
     expect(hook.result.current.matchIds).toEqual(['col-a', 'req-1', 'req-3']);
   });
 
-  it('auto-navigates to the first match (cursor follows for Esc resume)', () => {
-    const { hook, setFocusedId } = setup('openheaders');
+  it('auto-navigates to the first match (cursor follows for Esc resume), and asks for its row', () => {
+    const { hook, setFocusedId, revealRow } = setup('openheaders');
     expect(hook.result.current.activeMatchId).toBe('col-a');
     expect(setFocusedId).toHaveBeenCalledWith('col-a');
+    expect(revealRow.mock.calls).toEqual([['col-a']]);
   });
 
-  it('cycles matches with wrap-around in both directions', () => {
-    const { hook } = setup('openheaders');
+  it('cycles matches with wrap-around in both directions, asking for each', () => {
+    const { hook, revealRow } = setup('openheaders');
     act(() => hook.result.current.goNext());
     expect(hook.result.current.activeMatchId).toBe('req-1');
+    expect(revealRow).toHaveBeenLastCalledWith('req-1');
     act(() => hook.result.current.goNext());
     expect(hook.result.current.activeMatchId).toBe('req-3');
     act(() => hook.result.current.goNext());
@@ -156,11 +159,10 @@ describe('useTreeSearchMatches', () => {
   it('openActive fires the active match onOpen', () => {
     const onOpen = vi.fn();
     const setFocusedId = vi.fn();
-    const containerRef = { current: document.createElement('div') };
     const search = makeSearch({ query: 'token' });
     const faces = facesThatOpen({ 'req-2': onOpen });
     const { result } = renderHook(() =>
-      useTreeSearchMatches({ search, allFlatItems: items, faces, containerRef, setFocusedId }),
+      useTreeSearchMatches({ search, allFlatItems: items, faces, revealRow: () => {}, setFocusedId }),
     );
     expect(result.current.activeMatchId).toBe('req-2');
     let opened = false;

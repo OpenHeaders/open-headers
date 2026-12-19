@@ -33,6 +33,13 @@
  * the row under the pointer is arithmetic over the list as it is drawn
  * during the drag (`drag-display.ts`, `pointer-row.ts`).
  *
+ * The rows in the page are the ones the list's scroller shows
+ * (`frame/use-section-window.ts`) — the window is over the PLACES of the
+ * list as it is drawn, the landing slot among them — and the pinned ones
+ * (`frame/pinned-rows.ts`): the frame's, and the row the pointer took
+ * hold of, which the library carries the pill from. A row that is not in
+ * the page is a place to land all the same.
+ *
  * The composition only: the drag's state lives in `use-tree-drag.ts`,
  * the row under the pointer in `pointer-row.ts`, the band a row
  * offers in `row-zone.ts` and `tree-dnd-zone.ts`, placement math in
@@ -49,20 +56,27 @@ import { theme } from 'antd';
 import type React from 'react';
 import { useMemo, useRef } from 'react';
 import { emptyPlaceholderStyle } from '../../tabbar/tab-format';
+import type { ListFrame } from '../frame/list-frame';
+import { ParentGuide } from '../frame/ParentGuide';
+import { drawnRows, pinnedPlaces, rowSlotStyle, rowsBoxStyle } from '../frame/pinned-rows';
+import { useServeReveal } from '../frame/use-row-reveal';
+import { useSectionWindow } from '../frame/use-section-window';
 import { ROW_HEIGHT } from '../tree-geometry';
 import { DragPill, type PillFace } from './DragPill';
 import { DragRow } from './DragRow';
 import { DropGuideLine } from './DropGuideLine';
 import { DropPlaceholderRow } from './DropPlaceholderRow';
-import { dragDisplay } from './drag-display';
+import { dragDisplay, LANDING_SLOT } from './drag-display';
 import { PILL_MODIFIERS } from './pill-anchor';
 import { type ListNow, pointerRowCollision } from './pointer-row';
 import type { TreeDndConfig } from './tree-dnd-config';
 import { onGuide } from './tree-dnd-feedback';
-import { roleOf, type TreeDndRow } from './tree-dnd-ids';
+import { firstOwnRow, roleOf, type TreeDndRow } from './tree-dnd-ids';
 import { sourceSlotOf, useTreeDrag } from './use-tree-drag';
 
 interface TreeDndProps<Row extends TreeDndRow> {
+  /** The scroller the list is windowed under, the frame's pinned rows and its reveal door. */
+  frame: ListFrame;
   nodes: readonly Row[];
   renderNode: (node: Row) => React.ReactNode;
   /** What the drag pill shows of a row: its face's icon and name. */
@@ -75,6 +89,7 @@ interface TreeDndProps<Row extends TreeDndRow> {
 }
 
 export function TreeDnd<Row extends TreeDndRow>({
+  frame,
   nodes,
   renderNode,
   pillOf,
@@ -91,16 +106,8 @@ export function TreeDnd<Row extends TreeDndRow>({
   // the landing spot is read off the pointer.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
-  const byId = useMemo(() => new Map<string, Row>(nodes.map((n) => [n.id, n])), [nodes]);
-  const participants = useMemo(
-    () => new Set(nodes.filter((n) => roleOf(n, config) !== null).map((n) => n.id)),
-    [nodes, config],
-  );
-
   const { drag, dragOver, onDragStart, onDragMove, onDragEnd, onDragCancel } = useTreeDrag({
     nodes,
-    byId,
-    participants,
     config,
     selectedIds,
     onMoved,
@@ -121,11 +128,16 @@ export function TreeDnd<Row extends TreeDndRow>({
           ),
     [nodes, drag, dragOver, feedback],
   );
+  const places = shown === null ? nodes.length : shown.length;
+  const held = useSectionWindow(frame.scroller, places);
+  useServeReveal(frame.reveal, frame.scroller, nodes, held);
+
   const listRef = useRef<HTMLDivElement>(null);
-  const ids = useMemo(() => nodes.map((node) => node.id), [nodes]);
+  // Where the drag's own tree begins in the list — read only while a row is dragged.
+  const from = useMemo(() => (drag === null ? 0 : Math.max(0, firstOwnRow(nodes, config))), [drag, nodes, config]);
   // What a pointer move reads, as it stands at the move: the collision is one function for the drag layer's life.
-  const drawn = useRef({ ids, shown });
-  drawn.current = { ids, shown };
+  const drawn = useRef<Pick<ListNow, 'nodes' | 'shown' | 'from'>>({ nodes, shown, from });
+  drawn.current = { nodes, shown, from };
   const collisionDetection = useMemo(
     () => pointerRowCollision((): ListNow => ({ list: listRef.current, rowPx: ROW_HEIGHT, ...drawn.current })),
     [],
@@ -137,33 +149,33 @@ export function TreeDnd<Row extends TreeDndRow>({
     <DropPlaceholderRow key="tree-dnd-placeholder" feedback={feedback} placeholderStyle={placeholderStyle} />
   ) : null;
 
-  const rows: React.ReactNode[] = [];
-  nodes.forEach((node, index) => {
-    if (feedback && feedback.placeholder.index === index) rows.push(placeholderRow);
+  const pinned = pinnedPlaces(nodes, frame.pinnedIds, drag?.grabbed ?? null);
+  const rows = drawnRows(shown, held, pinned).map((entry) => {
+    if (entry === LANDING_SLOT) return placeholderRow;
+    const node = nodes[entry.index];
     const source = sourceSlotOf(drag, dragOver, node.id);
-    if (!participants.has(node.id) && source === null) {
-      rows.push(
-        <div key={node.id} className="tree-dnd-row" style={{ height: ROW_HEIGHT }}>
-          {guideAt(index)}
+    if (source === null && roleOf(node, config) === null) {
+      return (
+        <div key={node.id} className="tree-dnd-row" style={rowSlotStyle(entry.heldAt)}>
+          {guideAt(entry.index)}
           {renderNode(node)}
-        </div>,
+        </div>
       );
-      return;
     }
-    rows.push(
+    return (
       <DragRow
         key={node.id}
         id={node.id}
         receiving={dragOver?.overId === node.id && dragOver.zone === 'into'}
         source={source}
         placeholderStyle={placeholderStyle}
+        heldAt={entry.heldAt}
       >
-        {guideAt(index)}
+        {guideAt(entry.index)}
         {renderNode(node)}
-      </DragRow>,
+      </DragRow>
     );
   });
-  if (feedback && feedback.placeholder.index >= nodes.length) rows.push(placeholderRow);
 
   return (
     <DndContext
@@ -174,8 +186,9 @@ export function TreeDnd<Row extends TreeDndRow>({
       onDragEnd={onDragEnd}
       onDragCancel={onDragCancel}
     >
-      <div ref={listRef} className="tree-dnd-list">
+      <div ref={listRef} className="rules-sidebar-rows tree-dnd-list" style={rowsBoxStyle(places, held)}>
         {rows}
+        <ParentGuide scroller={frame.scroller} rows={nodes} suspended={drag !== null} />
       </div>
       <DragOverlay modifiers={PILL_MODIFIERS} dropAnimation={null}>
         {drag ? <DragPill moving={drag.moving} pillOf={pillOf} /> : null}
