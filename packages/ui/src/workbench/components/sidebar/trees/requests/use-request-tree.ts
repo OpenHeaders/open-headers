@@ -31,6 +31,7 @@ import { useStopTrusting } from '../../../arrival-trust/useStopTrusting';
 import { NO_ROWS } from '../../no-rows';
 import { useKeptRows } from '../../rows/keep-rows';
 import type { FaceOf, SidebarTree } from '../../rows/tree-row';
+import { emptyBlockPlaces } from '../empty-block';
 import { recordsByUid } from '../records-by-uid';
 import { useLiveChildren } from '../use-live-children';
 import { requestsFace } from './request-face';
@@ -103,6 +104,14 @@ export function useRequestTree(data: RequestTreeData, actions: RequestTreeAction
     ],
   );
 
+  // An empty container's block is as tall as what it offers: its buttons, or its title alone.
+  const { collection, folder } = data.offers;
+  const collectionBlock = emptyBlockPlaces({
+    buttons: collection.addRequest || collection.addFolder,
+    sentence: false,
+  });
+  const folderBlock = emptyBlockPlaces({ buttons: folder.addRequest || folder.addFolder, sentence: false });
+
   const walked = useMemo(
     () =>
       data.sectionOpen
@@ -122,6 +131,7 @@ export function useRequestTree(data: RequestTreeData, actions: RequestTreeAction
               shownWorkspaceId !== null && arrivalTrust !== undefined && !isLeafHeld(arrivalTrust, uid),
             isExpandedKey: data.isExpandedKey,
             lowerFilter,
+            emptyPlaces: { collection: collectionBlock, folder: folderBlock },
           })
         : NO_REQUEST_ROWS,
     [
@@ -138,6 +148,8 @@ export function useRequestTree(data: RequestTreeData, actions: RequestTreeAction
       shownWorkspaceId,
       data.isExpandedKey,
       lowerFilter,
+      collectionBlock,
+      folderBlock,
     ],
   );
   const rows = useKeptRows(walked);

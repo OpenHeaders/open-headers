@@ -91,11 +91,12 @@ function containerAdds(ctx: RequestsFaceContext, offers: RequestContainerOffers,
 }
 
 /**
- * What an empty collection or folder says after its title: a button for
- * each thing the person may add — the same protocols the container's `+`
- * offers, so the button picks nothing on the user's behalf — and the
- * invitation, said at a hover of the row. Nothing where neither is
- * offered: the title alone says the container is empty.
+ * What an empty collection or folder says under its title: the
+ * invitation, and a button for each thing the person may add — the same
+ * protocols the container's `+` offers, so the button picks nothing on
+ * the user's behalf. Nothing where neither is offered: the title alone
+ * says the container is empty (`../empty-block.ts` gives the block its
+ * places by the same answer).
  */
 function emptyContainerInvitation(
   { kinds, onAddFolder }: ContainerAdds,
@@ -109,8 +110,7 @@ function emptyContainerInvitation(
       ...(kindItems.length > 0
         ? [
             {
-              label: t('workbench.sidebar.placeholder.request'),
-              title: t('workbench.sidebar.placeholder.addRequest'),
+              label: t('workbench.sidebar.placeholder.addRequest'),
               icon: iconEl(PlusOutlined, QUIET),
               menuItems: kindItems,
             },
@@ -119,8 +119,7 @@ function emptyContainerInvitation(
       ...(onAddFolder
         ? [
             {
-              label: t('workbench.sidebar.placeholder.folder'),
-              title: t('workbench.sidebar.placeholder.addFolder'),
+              label: t('workbench.sidebar.placeholder.addFolder'),
               icon: iconEl(FolderOutlined, QUIET),
               onClick: onAddFolder,
             },

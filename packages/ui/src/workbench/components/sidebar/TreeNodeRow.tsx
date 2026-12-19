@@ -130,7 +130,7 @@ export function TreeNodeRow({
   const t = useT();
   const menuOf = (menu: string) => onMenuOpenChange && ((open: boolean) => onMenuOpenChange(menu, open));
 
-  // An open, empty container says so in one row of the tree's own height: the title, then what may be added.
+  // An open, empty container says so in a block on whole rows of its list: its title, its sentence, what may be added.
   if (node.kind === 'placeholder') {
     const paddingLeft = rowPaddingLeft(node.depth);
     const actions = node.placeholderActions ?? [];
@@ -138,7 +138,6 @@ export function TreeNodeRow({
       <div
         className="rules-sidebar-placeholder"
         data-item-id={node.id}
-        title={actions.length > 0 ? node.placeholderMessage : undefined}
         style={{ paddingLeft, color: token.colorTextTertiary }}
       >
         {rowGuideOffsets(node.depth).map((left) => (
@@ -147,44 +146,47 @@ export function TreeNodeRow({
         <span className="rules-sidebar-placeholder-title" style={{ color: token.colorTextSecondary }}>
           {node.placeholderTitle}
         </span>
-        {actions.length === 0 && node.placeholderMessage && (
+        {node.placeholderMessage && (
           <span className="rules-sidebar-placeholder-message" title={node.placeholderMessage}>
             {node.placeholderMessage}
           </span>
         )}
-        {actions.map((action) => {
-          const button = (
-            <button
-              type="button"
-              className="rules-sidebar-create-btn rules-sidebar-create-btn--inline"
-              style={{ color: token.colorText }}
-              title={action.title}
-              aria-label={action.title}
-              onClick={(e) => {
-                e.stopPropagation();
-                action.onClick?.();
-              }}
-            >
-              {action.icon}
-              <span className="rules-sidebar-create-btn-label">{action.label}</span>
-            </button>
-          );
-          // A button with kinds to pick from opens its menu instead of
-          // acting — the same choice the container's `+` offers, so the
-          // empty row isn't the one surface that decides for you.
-          return action.menuItems ? (
-            <Dropdown
-              key={action.label}
-              menu={{ items: action.menuItems }}
-              trigger={['click']}
-              onOpenChange={menuOf(`block ${action.label}`)}
-            >
-              {button}
-            </Dropdown>
-          ) : (
-            <Fragment key={action.label}>{button}</Fragment>
-          );
-        })}
+        {actions.length > 0 && (
+          <div className="rules-sidebar-placeholder-actions">
+            {actions.map((action) => {
+              const button = (
+                <button
+                  type="button"
+                  className="rules-sidebar-create-btn rules-sidebar-create-btn--block"
+                  style={{ color: token.colorText }}
+                  title={action.label}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    action.onClick?.();
+                  }}
+                >
+                  {action.icon}
+                  <span className="rules-sidebar-create-btn-label">{action.label}</span>
+                </button>
+              );
+              // A button with kinds to pick from opens its menu instead of
+              // acting — the same choice the container's `+` offers, so the
+              // empty block isn't the one surface that decides for you.
+              return action.menuItems ? (
+                <Dropdown
+                  key={action.label}
+                  menu={{ items: action.menuItems }}
+                  trigger={['click']}
+                  onOpenChange={menuOf(`block ${action.label}`)}
+                >
+                  {button}
+                </Dropdown>
+              ) : (
+                <Fragment key={action.label}>{button}</Fragment>
+              );
+            })}
+          </div>
+        )}
       </div>
     );
   }

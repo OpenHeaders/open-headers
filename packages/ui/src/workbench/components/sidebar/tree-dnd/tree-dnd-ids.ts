@@ -18,7 +18,7 @@ import type { TreeLeafEntityType } from '@openheaders/ui/shared/sync/tree-move-w
 import type { TreeRow } from '../rows/tree-row';
 
 /** What the drag reads of a row: where it stands and what kind of row it is. */
-export type TreeDndRow = Pick<TreeRow, 'id' | 'kind' | 'parentId' | 'depth'>;
+export type TreeDndRow = Pick<TreeRow, 'id' | 'kind' | 'parentId' | 'depth' | 'places'>;
 
 export interface TreeDndParent {
   kind: 'collection' | 'folder';

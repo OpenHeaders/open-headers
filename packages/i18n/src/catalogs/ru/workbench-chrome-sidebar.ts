@@ -166,9 +166,6 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.placeholder.addRule': 'Добавить правило',
   'workbench.sidebar.placeholder.addFolder': 'Добавить папку',
   'workbench.sidebar.placeholder.addRequest': 'Добавить запрос',
-  'workbench.sidebar.placeholder.rule': 'Правило',
-  'workbench.sidebar.placeholder.folder': 'Папка',
-  'workbench.sidebar.placeholder.request': 'Запрос',
   'workbench.sidebar.emptySection': 'В этом разделе нет элементов',
   'workbench.sidebar.emptySectionCreate': 'Создать',
 

@@ -135,9 +135,6 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.placeholder.addRule': 'Add rule',
   'workbench.sidebar.placeholder.addFolder': 'Add folder',
   'workbench.sidebar.placeholder.addRequest': 'Add request',
-  'workbench.sidebar.placeholder.rule': 'Rule',
-  'workbench.sidebar.placeholder.folder': 'Folder',
-  'workbench.sidebar.placeholder.request': 'Request',
   'workbench.sidebar.emptySection': 'No items in this section',
   'workbench.sidebar.emptySectionCreate': 'Create',
 

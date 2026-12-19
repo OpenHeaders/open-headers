@@ -11,6 +11,7 @@
 import type { TreeNode as CoreTreeNode, Rule, RuleNode } from '@openheaders/core/types';
 import { hasNestedPauseMarkers, type PauseMarkers } from '@openheaders/core/utils';
 import type { TreeRow } from '../../rows/tree-row';
+import { blockPlaces, type EmptyBlockPlaces } from '../empty-block';
 
 export const RULES_TREE = 'rules';
 
@@ -75,6 +76,8 @@ export interface RulesRowsInput {
   isExpandedKey: (id: string) => boolean;
   /** Lower-cased filter the rows are cut to; empty keeps every row its expansion shows. */
   lowerFilter: string;
+  /** The places an empty container's block takes: what the person may add there decides it. */
+  emptyPlaces: EmptyBlockPlaces;
 }
 
 /**
@@ -99,6 +102,7 @@ function emptyRow(
   container: EmptyFacts['container'],
   path: string,
   collectionId: string,
+  emptyPlaces: EmptyBlockPlaces,
 ): RulesRow {
   return {
     id: `${containerId}-empty`,
@@ -108,6 +112,7 @@ function emptyRow(
     depth,
     expandable: false,
     parentId: containerId,
+    ...blockPlaces(emptyPlaces[container]),
     of: { type: 'empty', container, path, collectionId },
   };
 }
@@ -152,7 +157,7 @@ export function rulesRows(input: RulesRowsInput): RulesRow[] {
         // The block only where the folder is TRULY empty in the data — a folder whose
         // children merely don't match the live filter shows nothing (the scaffold would lie).
         if (children === 0 && (!lowerFilter || node.children.length === 0)) {
-          rows.push(emptyRow(id, depth + 1, 'folder', node.path, collectionId));
+          rows.push(emptyRow(id, depth + 1, 'folder', node.path, collectionId, input.emptyPlaces));
         }
       } else if (node.type === 'rule') {
         if (lowerFilter && !node.name.toLowerCase().includes(lowerFilter)) continue;
@@ -209,7 +214,7 @@ export function rulesRows(input: RulesRowsInput): RulesRow[] {
     if (!input.isExpandedKey(id)) continue;
     const children = walk(collection.tree, 1, id, collection.uid);
     if (children === 0 && (!lowerFilter || collection.tree.length === 0)) {
-      rows.push(emptyRow(id, 1, 'collection', collection.path, collection.uid));
+      rows.push(emptyRow(id, 1, 'collection', collection.path, collection.uid, input.emptyPlaces));
     }
   }
 

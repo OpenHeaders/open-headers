@@ -15,6 +15,7 @@
 
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { rowPlaces } from '../rows/row-index';
+import { type Placed, rowPlacesOf } from '../rows/row-places';
 import { scrollTopToShow } from './section-window';
 import type { SectionWindow } from './use-section-window';
 
@@ -66,17 +67,18 @@ export function useRowReveal(): RowReveal {
 export function useServeReveal(
   reveal: RowReveal,
   scroller: HTMLElement,
-  rows: readonly { readonly id: string }[],
+  rows: readonly ({ readonly id: string } & Placed)[],
   shown: SectionWindow,
 ): void {
   const ask = useSyncExternalStore(reveal.subscribe, reveal.read);
   useLayoutEffect(() => {
     // A scroller with no height shows no place: the ask waits for it.
     if (ask === null || !shown.laid) return;
-    const place = rowPlaces(rows).get(ask.id);
-    if (place === undefined) return;
+    const at = rowPlaces(rows).get(ask.id);
+    if (at === undefined) return;
     reveal.served(ask);
-    const top = scrollTopToShow(rows.length, place, scroller.clientHeight, scroller.scrollTop);
+    const places = rowPlacesOf(rows);
+    const top = scrollTopToShow(places.count, places.firstPlaceOf(at), scroller.clientHeight, scroller.scrollTop);
     if (top === scroller.scrollTop) return;
     scroller.scrollTop = top;
     shown.reread();

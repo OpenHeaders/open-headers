@@ -101,19 +101,17 @@ export interface TreeNode {
   actionMenuItems?: ItemType[];
   hoverActions?: Array<{ icon: React.ReactNode; tooltip: string; onClick: () => void; alwaysVisible?: boolean }>;
 
-  // The block an open, empty container shows: one row, like every other.
+  // The block an open, empty container shows: its title, its sentence and
+  // its buttons, on the whole rows its list gives it (`trees/empty-block.ts`).
   placeholderTitle?: string;
-  /** The block's sentence: beside the title where the block has no button, at a hover of the block where it has. */
+  /** The block's sentence, on one line under the title. */
   placeholderMessage?: string;
-  /** The buttons after the title. A button either acts
+  /** The buttons under the sentence, side by side. A button either acts
    *  directly (`onClick`) or, when the gesture has kinds to pick from,
    *  opens `menuItems` — never both, so no button silently picks a
    *  default kind on the user's behalf. */
   placeholderActions?: Array<{
-    /** The short word the button reads: the row is one line. */
     label: string;
-    /** What the button does, in full — said at its hover and to a screen reader. */
-    title: string;
     icon: React.ReactNode;
     onClick?: () => void;
     menuItems?: ItemType[];

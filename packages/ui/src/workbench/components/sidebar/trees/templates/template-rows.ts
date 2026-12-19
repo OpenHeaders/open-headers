@@ -14,6 +14,7 @@ import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import { TEMPLATES_BY_TYPE } from '../../../../rule-templates';
 import { DEFAULT_TEMPLATE_COLLECTION } from '../../menus';
 import type { TreeRow } from '../../rows/tree-row';
+import { blockPlaces, emptyBlockPlaces } from '../empty-block';
 
 export const TEMPLATES_TREE = 'templates';
 
@@ -170,6 +171,9 @@ export interface TemplateRowsInput {
   lowerFilter: string;
 }
 
+/** A templates block offers nothing to add: its title and its sentence. */
+const TEMPLATES_BLOCK = blockPlaces(emptyBlockPlaces({ buttons: false, sentence: true }));
+
 function emptyRow(containerId: string, depth: number, container: EmptyFacts['container']): TemplatesRow {
   return {
     id: `${containerId}-empty`,
@@ -179,6 +183,7 @@ function emptyRow(containerId: string, depth: number, container: EmptyFacts['con
     depth,
     expandable: false,
     parentId: containerId,
+    ...TEMPLATES_BLOCK,
     of: { type: 'empty', container },
   };
 }

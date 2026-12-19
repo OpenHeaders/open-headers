@@ -2,9 +2,10 @@
  * Sidebar tree rows e2e — what a tree's rows are in a real layout, where
  * a unit suite has none:
  *
- *   - every row of a tree is one height, the row an open, empty container
- *     shows too, in a wide sidebar and in a narrow one; that row reads
- *     its title and a short word a thing to add, named in full at a hover;
+ *   - every row of a tree is one height, and the block an open, empty
+ *     container shows stands on four of them, in a wide sidebar and in a
+ *     narrow one; the block reads its title, its sentence and a button a
+ *     thing to add by its full words;
  *   - a row dragged to the list's bottom edge scrolls the list under the
  *     held pointer, and lands on the row it is dropped on at the far end
  *     — the row under the pointer is read off the list, so the rows that
@@ -29,6 +30,8 @@ const extensionPath = path.resolve(__dirname, '../../dist/chrome');
 
 /** The tree's one row height (`tree-geometry.ts`). */
 const ROW_HEIGHT = 22;
+/** The rows an empty container's block stands on where it has buttons (`trees/empty-block.ts`). */
+const BLOCK_ROWS = 4;
 /** More requests than a sidebar section shows at once, so the list scrolls. */
 const MANY = 60;
 /** More requests than a list holds in the page at once, whatever the window's height. */
@@ -155,29 +158,39 @@ test.afterAll(async () => {
   await context?.close();
 });
 
-test('every row of a tree is one height, an empty container’s row too, in a wide sidebar and a narrow one', async () => {
+test('every row of a tree is one height and an empty container’s block four of them, in a wide sidebar and a narrow one', async () => {
   await openSection(/RULES$/);
   for (const id of [`col-${ids.staging}`, `col-${ids.checkout}`, `folder-${ids.chaos}`]) {
     await rows.expandIfCollapsed(id);
   }
   const sidebar = page.locator('.rules-sidebar').filter({ has: rows.row(`col-${ids.staging}`) });
-  const treeRows = sidebar.locator('.tree-dnd-list > .tree-dnd-row');
+  const slots = sidebar.locator('.tree-dnd-list > .tree-dnd-row');
   const emptyRows = sidebar.locator('.rules-sidebar-placeholder');
+  const block = page.locator('.rules-sidebar-placeholder');
+  const treeRows = slots.filter({ hasNot: block });
+  const blockSlots = slots.filter({ has: block });
   await expect(emptyRows).toHaveCount(2);
 
   expect(await heightsOf(treeRows)).toEqual([ROW_HEIGHT]);
-  expect(await heightsOf(emptyRows)).toEqual([ROW_HEIGHT]);
+  expect(await heightsOf(blockSlots)).toEqual([BLOCK_ROWS * ROW_HEIGHT]);
+  expect(await heightsOf(emptyRows)).toEqual([BLOCK_ROWS * ROW_HEIGHT]);
 
   const stagingEmpty = rows.row(`col-${ids.staging}-empty`);
   await expect(stagingEmpty.locator('.rules-sidebar-placeholder-title')).toHaveText('Collection is empty');
-  await expect(stagingEmpty.getByRole('button')).toHaveText(['Rule', 'Folder']);
-  await expect(stagingEmpty.getByRole('button', { name: 'Add rule' })).toBeVisible();
-  await expect(stagingEmpty.getByRole('button', { name: 'Add folder' })).toBeVisible();
+  await expect(stagingEmpty.locator('.rules-sidebar-placeholder-message')).toHaveText(
+    'Add a rule or folder to get started.',
+  );
+  await expect(stagingEmpty.getByRole('button')).toHaveText(['Add rule', 'Add folder']);
+  // The row after a block stands right under it: no place is lost or doubled.
+  const blockBox = await stagingEmpty.boundingBox();
+  const nextBox = await rows.row(`col-${ids.checkout}`).boundingBox();
+  expect(Math.round((nextBox?.y ?? 0) - (blockBox?.y ?? 0))).toBe(BLOCK_ROWS * ROW_HEIGHT);
 
   // A narrow dock, as a person drags its edge to: what does not fit is cut, never wrapped.
   const narrow = await page.addStyleTag({ content: '.rules-sidebar { width: 180px !important; }' });
   expect(await heightsOf(treeRows)).toEqual([ROW_HEIGHT]);
-  expect(await heightsOf(emptyRows)).toEqual([ROW_HEIGHT]);
+  expect(await heightsOf(blockSlots)).toEqual([BLOCK_ROWS * ROW_HEIGHT]);
+  expect(await heightsOf(emptyRows)).toEqual([BLOCK_ROWS * ROW_HEIGHT]);
   await narrow.evaluate((style) => style.remove());
 });
 

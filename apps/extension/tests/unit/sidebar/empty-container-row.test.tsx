@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 /**
- * What an open, empty container shows: one row of the tree — the title,
- * then a button for each thing that may be added, read by a short word
- * and named in full at its hover; the sentence beside the title only
- * where there is no button, and at a hover of the row where there is.
+ * What an open, empty container shows: a block on whole rows of its list
+ * — its title, its sentence on one line, and a button for each thing
+ * that may be added, read by its full words, side by side.
  */
 
 import { TreeNodeRow } from '@openheaders/ui/workbench/components/sidebar/TreeNodeRow';
@@ -49,47 +48,54 @@ function draw(node: TreeNode): HTMLElement {
   return row;
 }
 
-describe('the row of an empty container', () => {
-  it('reads its title, then a button a thing to add: a short word, named in full at its hover', () => {
+describe('the block of an empty container', () => {
+  it('reads its title, its sentence, then a button a thing to add by its full words', () => {
     const onAddFolder = vi.fn();
     const row = draw(
       block({
         placeholderMessage: 'Add a rule or folder to get started.',
-        placeholderActions: [{ label: 'Folder', title: 'Add folder', icon: null, onClick: onAddFolder }],
+        placeholderActions: [
+          { label: 'Add rule', icon: null, menuItems: [] },
+          { label: 'Add folder', icon: null, onClick: onAddFolder },
+        ],
       }),
     );
 
     expect(row.getAttribute('data-item-id')).toBe('col-col00001-empty');
     expect(row.querySelector('.rules-sidebar-placeholder-title')?.textContent).toBe('Collection is empty');
-    const buttons = [...row.querySelectorAll('button')];
-    expect(buttons.map((button) => [button.textContent, button.title, button.getAttribute('aria-label')])).toEqual([
-      ['Folder', 'Add folder', 'Add folder'],
-    ]);
+    expect(row.querySelector('.rules-sidebar-placeholder-message')?.textContent).toBe(
+      'Add a rule or folder to get started.',
+    );
+    const buttons = [...row.querySelectorAll('.rules-sidebar-placeholder-actions > button')];
+    expect(buttons.map((button) => button.textContent)).toEqual(['Add rule', 'Add folder']);
 
-    fireEvent.click(buttons[0]);
+    fireEvent.click(buttons[1]);
     expect(onAddFolder).toHaveBeenCalledTimes(1);
   });
 
-  it('says its sentence at a hover of the row where it has a button, and draws none', () => {
+  it('says the whole of a cut sentence and of a cut button at their hover', () => {
     const row = draw(
       block({
         placeholderMessage: 'Add a rule or folder to get started.',
-        placeholderActions: [{ label: 'Folder', title: 'Add folder', icon: null, onClick: noop }],
+        placeholderActions: [{ label: 'Add folder', icon: null, onClick: noop }],
       }),
     );
 
-    expect(row.title).toBe('Add a rule or folder to get started.');
-    expect(row.querySelector('.rules-sidebar-placeholder-message')).toBeNull();
+    expect(row.querySelector<HTMLElement>('.rules-sidebar-placeholder-message')?.title).toBe(
+      'Add a rule or folder to get started.',
+    );
+    expect(row.querySelector<HTMLElement>('button')?.title).toBe('Add folder');
   });
 
-  it('reads its sentence beside the title where it has no button, whole at its hover', () => {
+  it('reads its title and its sentence where it has no button', () => {
     const row = draw(
       block({ placeholderTitle: 'No templates yet', placeholderMessage: 'Save a rule as template from the editor.' }),
     );
 
-    const message = row.querySelector<HTMLElement>('.rules-sidebar-placeholder-message');
-    expect(message?.textContent).toBe('Save a rule as template from the editor.');
-    expect(message?.title).toBe('Save a rule as template from the editor.');
+    expect(row.querySelector('.rules-sidebar-placeholder-message')?.textContent).toBe(
+      'Save a rule as template from the editor.',
+    );
+    expect(row.querySelector('.rules-sidebar-placeholder-actions')).toBeNull();
     expect(row.querySelectorAll('button')).toHaveLength(0);
   });
 
@@ -97,6 +103,6 @@ describe('the row of an empty container', () => {
     const row = draw(block({}));
 
     expect(row.textContent).toBe('Collection is empty');
-    expect(row.title).toBe('');
+    expect(row.querySelector('.rules-sidebar-placeholder-message')).toBeNull();
   });
 });

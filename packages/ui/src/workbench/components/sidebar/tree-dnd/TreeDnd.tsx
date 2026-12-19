@@ -29,9 +29,10 @@
  * observed, and a row that is drawn writes no state — a rebuilt list
  * costs the one commit that draws it, and a row that comes into view
  * while the list scrolls under a held pointer costs nothing. Where the
- * dragged rows land is read off the list: every row is one height, so
- * the row under the pointer is arithmetic over the list as it is drawn
- * during the drag (`drag-display.ts`, `pointer-row.ts`).
+ * dragged rows land is read off the list: every place is one height and
+ * a row says the places it takes (`rows/row-places.ts`), so the row under
+ * the pointer is arithmetic over the list as it is drawn during the drag
+ * (`drag-display.ts`, `pointer-row.ts`).
  *
  * The rows in the page are the ones the list's scroller shows
  * (`frame/use-section-window.ts`) — the window is over the PLACES of the
@@ -58,9 +59,10 @@ import { useMemo, useRef } from 'react';
 import { emptyPlaceholderStyle } from '../../tabbar/tab-format';
 import type { ListFrame } from '../frame/list-frame';
 import { ParentGuide } from '../frame/ParentGuide';
-import { drawnRows, pinnedPlaces, rowSlotStyle, rowsBoxStyle } from '../frame/pinned-rows';
+import { drawnRows, pinnedPlaces, rowSlotStyle, rowsBoxStyle, windowFirstPlace } from '../frame/pinned-rows';
 import { useServeReveal } from '../frame/use-row-reveal';
 import { useSectionWindow } from '../frame/use-section-window';
+import { displayPlaces, rowPlacesOf } from '../rows/row-places';
 import { ROW_HEIGHT } from '../tree-geometry';
 import { DragPill, type PillFace } from './DragPill';
 import { DragRow } from './DragRow';
@@ -128,16 +130,16 @@ export function TreeDnd<Row extends TreeDndRow>({
           ),
     [nodes, drag, dragOver, feedback],
   );
-  const places = shown === null ? nodes.length : shown.length;
-  const held = useSectionWindow(frame.scroller, places);
+  const places = useMemo(() => (shown === null ? rowPlacesOf(nodes) : displayPlaces(shown, nodes)), [shown, nodes]);
+  const held = useSectionWindow(frame.scroller, places.count);
   useServeReveal(frame.reveal, frame.scroller, nodes, held);
 
   const listRef = useRef<HTMLDivElement>(null);
   // Where the drag's own tree begins in the list — read only while a row is dragged.
   const from = useMemo(() => (drag === null ? 0 : Math.max(0, firstOwnRow(nodes, config))), [drag, nodes, config]);
   // What a pointer move reads, as it stands at the move: the collision is one function for the drag layer's life.
-  const drawn = useRef<Pick<ListNow, 'nodes' | 'shown' | 'from'>>({ nodes, shown, from });
-  drawn.current = { nodes, shown, from };
+  const drawn = useRef<Pick<ListNow, 'nodes' | 'shown' | 'places' | 'from'>>({ nodes, shown, places, from });
+  drawn.current = { nodes, shown, places, from };
   const collisionDetection = useMemo(
     () => pointerRowCollision((): ListNow => ({ list: listRef.current, rowPx: ROW_HEIGHT, ...drawn.current })),
     [],
@@ -150,13 +152,13 @@ export function TreeDnd<Row extends TreeDndRow>({
   ) : null;
 
   const pinned = pinnedPlaces(nodes, frame.pinnedIds, drag?.grabbed ?? null);
-  const rows = drawnRows(shown, held, pinned).map((entry) => {
+  const rows = drawnRows(shown, held, pinned, places).map((entry) => {
     if (entry === LANDING_SLOT) return placeholderRow;
     const node = nodes[entry.index];
     const source = sourceSlotOf(drag, dragOver, node.id);
     if (source === null && roleOf(node, config) === null) {
       return (
-        <div key={node.id} className="tree-dnd-row" style={rowSlotStyle(entry.heldAt)}>
+        <div key={node.id} className="tree-dnd-row" style={rowSlotStyle(entry.heldAt, node.places)}>
           {guideAt(entry.index)}
           {renderNode(node)}
         </div>
@@ -186,7 +188,11 @@ export function TreeDnd<Row extends TreeDndRow>({
       onDragEnd={onDragEnd}
       onDragCancel={onDragCancel}
     >
-      <div ref={listRef} className="rules-sidebar-rows tree-dnd-list" style={rowsBoxStyle(places, held)}>
+      <div
+        ref={listRef}
+        className="rules-sidebar-rows tree-dnd-list"
+        style={rowsBoxStyle(places.count, held, windowFirstPlace(places, held))}
+      >
         {rows}
         <ParentGuide scroller={frame.scroller} rows={nodes} suspended={drag !== null} />
       </div>

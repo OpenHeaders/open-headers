@@ -18,6 +18,7 @@ import type {
   WebSocketRequest,
 } from '@openheaders/core/types';
 import type { TreeRow } from '../../rows/tree-row';
+import { blockPlaces, type EmptyBlockPlaces } from '../empty-block';
 
 export const REQUESTS_TREE = 'requests';
 
@@ -131,6 +132,8 @@ export interface RequestRowsInput {
   isHeld: (collectionUid: string) => boolean;
   /** Whether a trust of this device stands on a collection. */
   isTrusted: (collectionUid: string) => boolean;
+  /** The places an empty container's block takes: what the person may add there decides it. */
+  emptyPlaces: EmptyBlockPlaces;
   isExpandedKey: (id: string) => boolean;
   /** Lower-cased filter the rows are cut to; empty keeps every row its expansion shows. */
   lowerFilter: string;
@@ -236,6 +239,7 @@ export function requestRows(input: RequestRowsInput): RequestsRow[] {
             depth: depth + 1,
             expandable: false,
             parentId: id,
+            ...blockPlaces(input.emptyPlaces.folder),
             of: { type: 'empty', container: 'folder', path: node.path, collectionId },
           });
         }
@@ -344,6 +348,7 @@ export function requestRows(input: RequestRowsInput): RequestsRow[] {
         depth: 1,
         expandable: false,
         parentId: id,
+        ...blockPlaces(input.emptyPlaces.collection),
         of: { type: 'empty', container: 'collection', path: collection.path, collectionId: collection.uid },
       });
     }

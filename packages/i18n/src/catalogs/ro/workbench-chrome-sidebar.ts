@@ -160,9 +160,6 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.placeholder.addRule': 'Adăugare regulă',
   'workbench.sidebar.placeholder.addFolder': 'Adăugare folder',
   'workbench.sidebar.placeholder.addRequest': 'Adăugare cerere',
-  'workbench.sidebar.placeholder.rule': 'Regulă',
-  'workbench.sidebar.placeholder.folder': 'Folder',
-  'workbench.sidebar.placeholder.request': 'Cerere',
   'workbench.sidebar.emptySection': 'Niciun element în această secțiune',
   'workbench.sidebar.emptySectionCreate': 'Creare',
 

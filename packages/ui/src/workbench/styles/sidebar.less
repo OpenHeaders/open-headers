@@ -571,22 +571,24 @@
   line-height: 1.5;
 }
 
-// What an open, empty container shows: ONE row of the tree's own
-// height — the title, then what may be added, or the sentence where
-// nothing may. It shares the tree row's box (side margin, relative
-// origin) so the indent guides it carries land on the same x as the
-// rows around it, and its height is the rows' whatever the sidebar's
-// width: what does not fit is cut, never wrapped.
+// What an open, empty container shows: its title, its sentence and a
+// button for each thing that may be added, side by side. The block
+// stands on whole rows of its list — its slot is as tall as the places
+// its row takes (`trees/empty-block.ts`) and the block fills it — so its
+// height is the same whatever the sidebar's width: what does not fit is
+// cut, never wrapped. It shares the tree row's box (side margin,
+// relative origin) so the indent guides it carries land on the same x as
+// the rows around it.
 .rules-sidebar-placeholder {
   position: relative;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 22px;
+  flex-direction: column;
+  justify-content: center;
+  height: 100%;
   box-sizing: border-box;
   margin: 0 4px;
-  padding: 0 8px;
-  font-size: 12px;
+  padding: 0 10px;
+  font-size: 11px;
   line-height: 16px;
   white-space: nowrap;
   overflow: hidden;
@@ -594,13 +596,26 @@
 
 .rules-sidebar-placeholder-title {
   flex: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
 }
 
 .rules-sidebar-placeholder-message {
-  min-width: 0;
+  flex: none;
+  margin-top: 2px;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 11px;
+}
+
+.rules-sidebar-placeholder-actions {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 8px;
 }
 
 .rules-sidebar-empty-state {
@@ -630,20 +645,11 @@
   }
 }
 
-// The same button inside a tree row: the row's height, no outline until
-// the pointer is on it, and words that give way — to an ellipsis, then
-// to the icon alone — where the sidebar is narrow.
-.rules-sidebar-create-btn--inline {
+// The same button in an empty container's block: it gives way where the
+// sidebar is narrow, its words cut with an ellipsis.
+.rules-sidebar-create-btn--block {
   min-width: 0;
-  height: 18px;
-  padding: 0 6px;
-  font-size: 11px;
-  border-color: transparent;
-  border-radius: 4px;
-
-  &:hover {
-    border-color: rgba(128, 128, 128, 0.4);
-  }
+  overflow: hidden;
 }
 
 .rules-sidebar-create-btn-label {

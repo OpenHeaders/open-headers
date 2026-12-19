@@ -19,6 +19,8 @@ export interface TreeRow {
   readonly depth: number;
   readonly expandable: boolean;
   readonly parentId?: string;
+  /** The places the row takes in its list (`row-places.ts`); absent for one, as every row but an empty container's block takes. */
+  readonly places?: number;
   /**
    * What the row stands for, as its tree's face reads it: flat facts and
    * the records they come from. Nothing in it is made anew at a walk

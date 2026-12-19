@@ -5,11 +5,12 @@
  */
 
 import type React from 'react';
+import { rowPlacesOf } from '../rows/row-places';
 import type { TreeRow } from '../rows/tree-row';
 import { LANDING_SLOT } from '../tree-dnd/drag-display';
 import type { ListFrame } from './list-frame';
 import { ParentGuide } from './ParentGuide';
-import { drawnRows, pinnedPlaces, rowSlotStyle, rowsBoxStyle } from './pinned-rows';
+import { drawnRows, pinnedPlaces, rowSlotStyle, rowsBoxStyle, windowFirstPlace } from './pinned-rows';
 import { useServeReveal } from './use-row-reveal';
 import { useSectionWindow } from './use-section-window';
 
@@ -20,16 +21,17 @@ interface PlainRowsProps {
 }
 
 export function PlainRows({ frame, rows, renderRow }: PlainRowsProps): React.ReactElement {
-  const held = useSectionWindow(frame.scroller, rows.length);
+  const places = rowPlacesOf(rows);
+  const held = useSectionWindow(frame.scroller, places.count);
   useServeReveal(frame.reveal, frame.scroller, rows, held);
 
   return (
-    <div className="rules-sidebar-rows" style={rowsBoxStyle(rows.length, held)}>
-      {drawnRows(null, held, pinnedPlaces(rows, frame.pinnedIds)).map((drawn) => {
+    <div className="rules-sidebar-rows" style={rowsBoxStyle(places.count, held, windowFirstPlace(places, held))}>
+      {drawnRows(null, held, pinnedPlaces(rows, frame.pinnedIds), places).map((drawn) => {
         if (drawn === LANDING_SLOT) return null;
         const row = rows[drawn.index];
         return (
-          <div key={row.id} className="rules-sidebar-row-slot" style={rowSlotStyle(drawn.heldAt)}>
+          <div key={row.id} className="rules-sidebar-row-slot" style={rowSlotStyle(drawn.heldAt, row.places)}>
             {renderRow(row)}
           </div>
         );

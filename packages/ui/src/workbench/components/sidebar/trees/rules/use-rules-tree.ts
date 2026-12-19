@@ -19,6 +19,7 @@ import type { RowOffers } from '../../../../offers/row-offers';
 import { NO_ROWS } from '../../no-rows';
 import { useKeptRows } from '../../rows/keep-rows';
 import type { FaceOf, SidebarTree } from '../../rows/tree-row';
+import { emptyBlockPlaces } from '../empty-block';
 import { recordsByUid } from '../records-by-uid';
 import { useLiveChildren } from '../use-live-children';
 import { rulesFace } from './rule-face';
@@ -59,6 +60,10 @@ export function useRulesTree(data: RulesTreeData, actions: RulesTreeActions): Si
   const lowerFilter = data.filterText.toLowerCase();
 
   const rulesByUid = useMemo(() => recordsByUid(data.rules), [data.rules]);
+  // An empty container's block is as tall as what it offers: its buttons, or its title alone.
+  const { collection, folder } = data.offers;
+  const collectionBlock = emptyBlockPlaces({ buttons: collection.addRule || collection.addFolder, sentence: false });
+  const folderBlock = emptyBlockPlaces({ buttons: folder.addRule || folder.addFolder, sentence: false });
   const walked = useMemo(
     () =>
       data.sectionOpen
@@ -71,6 +76,7 @@ export function useRulesTree(data: RulesTreeData, actions: RulesTreeActions): Si
             dirtyRuleUids: data.dirtyRuleUids,
             isExpandedKey: data.isExpandedKey,
             lowerFilter,
+            emptyPlaces: { collection: collectionBlock, folder: folderBlock },
           })
         : NO_RULES_ROWS,
     [
@@ -83,6 +89,8 @@ export function useRulesTree(data: RulesTreeData, actions: RulesTreeActions): Si
       data.dirtyRuleUids,
       data.isExpandedKey,
       lowerFilter,
+      collectionBlock,
+      folderBlock,
     ],
   );
   const rows = useKeptRows(walked);

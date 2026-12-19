@@ -5,20 +5,22 @@
  * guide's picture (`tree-dnd/tree-dnd-feedback.ts`) for a pointer at
  * rest, so the eye finds "which container am I in" without a drag.
  *
- * Arithmetic over the list: the parent's place, its run, the rows' one
- * height. No row is looked for in the page, so the line is the same over
- * a run of ten rows and of ten thousand, mounted or not.
+ * Arithmetic over the list: the parent's place, its run, the places its
+ * rows take (`rows/row-places.ts`). No row is looked for in the page, so
+ * the line is the same over a run of ten rows and of ten thousand,
+ * mounted or not.
  *
  * Pure — the line is `ParentGuide.tsx`.
  */
 
 import { placeOfRow, rowOfId } from '../rows/row-index';
+import { rowPlacesOf } from '../rows/row-places';
 import type { TreeRow } from '../rows/tree-row';
 import { guideLeft } from '../tree-dnd/tree-dnd-feedback';
 import { placeTopPx } from './section-window';
 
 /** What the guide reads of a row: where it stands under its parent. */
-export type GuideRow = Pick<TreeRow, 'id' | 'depth' | 'parentId'>;
+export type GuideRow = Pick<TreeRow, 'id' | 'depth' | 'parentId' | 'places'>;
 
 export interface GuideLine {
   /** The row whose children the line runs down. */
@@ -41,5 +43,12 @@ export function parentGuideLine(rows: readonly GuideRow[], parentId: string): Gu
   let end = at + 1;
   while (end < rows.length && rows[end].depth > depth) end++;
   if (end === at + 1) return null;
-  return { parentId, top: placeTopPx(at + 1), height: placeTopPx(end - at - 1), left: guideLeft(depth) };
+  const places = rowPlacesOf(rows);
+  const first = places.firstPlaceOf(at + 1);
+  return {
+    parentId,
+    top: placeTopPx(first),
+    height: placeTopPx(places.firstPlaceOf(end) - first),
+    left: guideLeft(depth),
+  };
 }
