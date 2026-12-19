@@ -139,6 +139,9 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.placeholder.addRule': '규칙 추가',
   'workbench.sidebar.placeholder.addFolder': '폴더 추가',
   'workbench.sidebar.placeholder.addRequest': '요청 추가',
+  'workbench.sidebar.placeholder.rule': '규칙',
+  'workbench.sidebar.placeholder.folder': '폴더',
+  'workbench.sidebar.placeholder.request': '요청',
   'workbench.sidebar.emptySection': '이 섹션에 항목이 없습니다',
   'workbench.sidebar.emptySectionCreate': '만들기',
 

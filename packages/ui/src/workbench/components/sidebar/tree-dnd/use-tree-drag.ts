@@ -10,7 +10,7 @@
 
 import type { DragMoveEvent, DragStartEvent } from '@dnd-kit/core';
 import { useCallback, useState } from 'react';
-import { collisionHit, insideRow } from './pointer-collision';
+import { collisionHit, insideRow } from './pointer-row';
 import { isExpanded, zoneFor } from './row-zone';
 import type { TreeDndConfig } from './tree-dnd-config';
 import { computeDropFeedback, type DropFeedback } from './tree-dnd-feedback';

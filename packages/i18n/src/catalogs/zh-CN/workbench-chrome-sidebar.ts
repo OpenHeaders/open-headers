@@ -137,6 +137,9 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.placeholder.addRule': '添加规则',
   'workbench.sidebar.placeholder.addFolder': '添加文件夹',
   'workbench.sidebar.placeholder.addRequest': '添加请求',
+  'workbench.sidebar.placeholder.rule': '规则',
+  'workbench.sidebar.placeholder.folder': '文件夹',
+  'workbench.sidebar.placeholder.request': '请求',
   'workbench.sidebar.emptySection': '此分区中没有条目',
   'workbench.sidebar.emptySectionCreate': '创建',
 

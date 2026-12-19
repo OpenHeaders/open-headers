@@ -1,6 +1,8 @@
 /**
  * The tree's drag layer while nothing is dragged: it writes no state and
  * reads no layout, so a rebuilt list costs the one commit that draws it.
+ * And while a row is dragged: the row under the pointer is found from
+ * the list's own place and the rows' one height, with no row measured.
  *
  * Pins the sidebar death: with the rows measured at every rebuild, each
  * rebuild left the drag layer's own state writes pending behind its
@@ -124,11 +126,24 @@ function mountTree(first: TreeNode[]) {
   };
 }
 
-/** Counts the two layout reads one measurement of a row is made of. */
-function watchLayoutReads() {
-  const rects = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+/**
+ * Counts the two layout reads one measurement of a row is made of, and the rect reads that were of a row other
+ * than `grabbed` — the one row the library reads for the pill it carries.
+ */
+function watchLayoutReads(grabbed: Element | null = null) {
+  const real = Element.prototype.getBoundingClientRect;
+  const held = grabbed?.closest('.tree-dnd-row') ?? null;
+  let ofOtherRows = 0;
+  const rects = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    if (this !== held && this !== grabbed && this.matches('.tree-dnd-row, [data-item-id]')) ofOtherRows += 1;
+    return real.call(this);
+  });
   const styles = vi.spyOn(window, 'getComputedStyle');
-  return { rects: () => rects.mock.calls.length, styles: () => styles.mock.calls.length };
+  return {
+    rects: () => rects.mock.calls.length,
+    styles: () => styles.mock.calls.length,
+    ofOtherRows: () => ofOtherRows,
+  };
 }
 
 describe('TreeDnd at rest', () => {
@@ -158,20 +173,20 @@ describe('TreeDnd at rest', () => {
     });
   });
 
-  it('has its drop targets, measured, from the grab to the drop and not after', async () => {
+  it('finds the row under the pointer from the list alone: a landing spot shows, and no row but the grabbed one is measured', async () => {
     const tree = mountTree(rows(5));
-    const reads = watchLayoutReads();
     const grabbed = tree.container.querySelector('[data-item-id="rule-r2"]');
     if (grabbed === null) throw new Error('no row to grab');
+    const reads = watchLayoutReads(grabbed);
 
     fireEvent.pointerDown(grabbed, { button: 0, isPrimary: true, clientX: 10, clientY: 10 });
     fireEvent.pointerMove(document, { clientX: 10, clientY: 30 });
     fireEvent.pointerMove(document, { clientX: 10, clientY: 40 });
 
     expect(document.querySelector('.tree-dnd-pill')).not.toBeNull();
-    // A landing spot shows only where a measured drop target was found under the pointer.
+    // A landing spot shows only where a row was found under the pointer.
     expect(tree.container.querySelector('.tree-dnd-placeholder')).not.toBeNull();
-    expect(reads.rects()).toBeGreaterThan(0);
+    expect(reads.ofOtherRows()).toBe(0);
 
     fireEvent.pointerUp(document);
     await waitFor(() => expect(document.querySelector('.tree-dnd-pill')).toBeNull());

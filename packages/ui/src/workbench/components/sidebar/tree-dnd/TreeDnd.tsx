@@ -20,19 +20,21 @@
  * it. A container row that would receive the drop is tinted as well.
  * Sibling rows never slide — the zone math reads the pointer, not a
  * sorted preview. The source rows stay in layout until the first
- * landing spot (dnd-kit measures the active row right after the start
- * commit and positions the overlay from that rect — a hidden row would
- * measure as nothing).
+ * landing spot (the library measures the active row right after the
+ * start commit and positions the overlay from that rect — a hidden row
+ * would measure as nothing).
  *
- * The layer is bound to a drag, not to the list. At rest a row is a
- * drag source and nothing more: no row is measured, no drop target is
- * registered, nothing is observed, and the layer writes no state — a
- * rebuilt list costs the one commit that draws it. The drop targets,
- * their measuring and the re-measure after each placeholder move exist
- * from the grab to the drop.
+ * A row is a drag source and nothing more, at rest and during a drag:
+ * no row is a registered place to land, none is measured, nothing is
+ * observed, and a row that is drawn writes no state — a rebuilt list
+ * costs the one commit that draws it, and a row that comes into view
+ * while the list scrolls under a held pointer costs nothing. Where the
+ * dragged rows land is read off the list: every row is one height, so
+ * the row under the pointer is arithmetic over the list as it is drawn
+ * during the drag (`drag-display.ts`, `pointer-row.ts`).
  *
  * The composition only: the drag's state lives in `use-tree-drag.ts`,
- * the row under the pointer in `pointer-collision.ts`, the band a row
+ * the row under the pointer in `pointer-row.ts`, the band a row
  * offers in `row-zone.ts` and `tree-dnd-zone.ts`, placement math in
  * `tree-dnd-placement.ts`, the placeholder and guide spots in
  * `tree-dnd-feedback.ts`, id resolution in `tree-dnd-ids.ts`, key math
@@ -45,15 +47,16 @@
 import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { theme } from 'antd';
 import type React from 'react';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { emptyPlaceholderStyle } from '../../tabbar/tab-format';
+import { ROW_HEIGHT } from '../tree-geometry';
 import { DragPill, type PillFace } from './DragPill';
 import { DragRow } from './DragRow';
 import { DropGuideLine } from './DropGuideLine';
 import { DropPlaceholderRow } from './DropPlaceholderRow';
+import { dragDisplay } from './drag-display';
 import { PILL_MODIFIERS } from './pill-anchor';
-import { pointerClosestCenter } from './pointer-collision';
-import { RemeasureOnShift } from './RemeasureOnShift';
+import { type ListNow, pointerRowCollision } from './pointer-row';
 import type { TreeDndConfig } from './tree-dnd-config';
 import { onGuide } from './tree-dnd-feedback';
 import { roleOf, type TreeDndRow } from './tree-dnd-ids';
@@ -81,7 +84,7 @@ export function TreeDnd<Row extends TreeDndRow>({
 }: TreeDndProps<Row>): React.ReactElement {
   const { token } = theme.useToken();
   // Pointer only: the keyboard half of the move gesture is Alt+Arrow
-  // (`useTreeKeyboardMoves`). A dnd-kit keyboard sensor would read the
+  // (`useTreeKeyboardMoves`). The library's keyboard sensor would read the
   // Enter that commits a row's inline rename — and every Space typed
   // into it — as a grab of the row (its listeners sit on the row, so
   // any descendant's key reaches them), and could never land the drop:
@@ -89,11 +92,10 @@ export function TreeDnd<Row extends TreeDndRow>({
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
   const byId = useMemo(() => new Map<string, Row>(nodes.map((n) => [n.id, n])), [nodes]);
-  const participantIds = useMemo(
-    () => nodes.filter((n) => roleOf(n, config) !== null).map((n) => n.id),
+  const participants = useMemo(
+    () => new Set(nodes.filter((n) => roleOf(n, config) !== null).map((n) => n.id)),
     [nodes, config],
   );
-  const participants = useMemo(() => new Set(participantIds), [participantIds]);
 
   const { drag, dragOver, onDragStart, onDragMove, onDragEnd, onDragCancel } = useTreeDrag({
     nodes,
@@ -106,6 +108,29 @@ export function TreeDnd<Row extends TreeDndRow>({
 
   const feedback = dragOver?.feedback ?? null;
   const placeholderStyle = emptyPlaceholderStyle(token);
+
+  // The list as it is drawn during the drag — what the pointer is read against. At rest it is the list itself.
+  const shown = useMemo(
+    () =>
+      drag === null
+        ? null
+        : dragDisplay(
+            nodes.length,
+            (index) => sourceSlotOf(drag, dragOver, nodes[index].id) === 'collapsed',
+            feedback === null ? null : feedback.placeholder.index,
+          ),
+    [nodes, drag, dragOver, feedback],
+  );
+  const listRef = useRef<HTMLDivElement>(null);
+  const ids = useMemo(() => nodes.map((node) => node.id), [nodes]);
+  // What a pointer move reads, as it stands at the move: the collision is one function for the drag layer's life.
+  const drawn = useRef({ ids, shown });
+  drawn.current = { ids, shown };
+  const collisionDetection = useMemo(
+    () => pointerRowCollision((): ListNow => ({ list: listRef.current, rowPx: ROW_HEIGHT, ...drawn.current })),
+    [],
+  );
+
   const guideAt = (index: number): React.ReactNode =>
     feedback?.guide && onGuide(feedback, index) ? <DropGuideLine left={feedback.guide.left} /> : null;
   const placeholderRow = feedback ? (
@@ -118,7 +143,7 @@ export function TreeDnd<Row extends TreeDndRow>({
     const source = sourceSlotOf(drag, dragOver, node.id);
     if (!participants.has(node.id) && source === null) {
       rows.push(
-        <div key={node.id} className="tree-dnd-row">
+        <div key={node.id} className="tree-dnd-row" style={{ height: ROW_HEIGHT }}>
           {guideAt(index)}
           {renderNode(node)}
         </div>,
@@ -129,7 +154,6 @@ export function TreeDnd<Row extends TreeDndRow>({
       <DragRow
         key={node.id}
         id={node.id}
-        dragging={drag !== null}
         receiving={dragOver?.overId === node.id && dragOver.zone === 'into'}
         source={source}
         placeholderStyle={placeholderStyle}
@@ -144,19 +168,15 @@ export function TreeDnd<Row extends TreeDndRow>({
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={pointerClosestCenter}
+      collisionDetection={collisionDetection}
       onDragStart={onDragStart}
       onDragMove={onDragMove}
       onDragEnd={onDragEnd}
       onDragCancel={onDragCancel}
     >
-      {rows}
-      {drag ? (
-        <RemeasureOnShift
-          ids={participantIds}
-          signature={feedback ? `${feedback.placeholder.index}:${feedback.placeholder.depth}` : 'grab'}
-        />
-      ) : null}
+      <div ref={listRef} className="tree-dnd-list">
+        {rows}
+      </div>
       <DragOverlay modifiers={PILL_MODIFIERS} dropAnimation={null}>
         {drag ? <DragPill moving={drag.moving} pillOf={pillOf} /> : null}
       </DragOverlay>

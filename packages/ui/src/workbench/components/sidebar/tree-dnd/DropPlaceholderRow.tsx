@@ -4,7 +4,7 @@
  */
 
 import type React from 'react';
-import { rowPaddingLeft } from '../tree-geometry';
+import { ROW_HEIGHT, rowPaddingLeft } from '../tree-geometry';
 import { DropGuideLine } from './DropGuideLine';
 import type { DropFeedback } from './tree-dnd-feedback';
 
@@ -15,7 +15,7 @@ interface DropPlaceholderRowProps {
 
 export function DropPlaceholderRow({ feedback, placeholderStyle }: DropPlaceholderRowProps): React.ReactElement {
   return (
-    <div className="tree-dnd-row">
+    <div className="tree-dnd-row" style={{ height: ROW_HEIGHT }}>
       {feedback.guide ? <DropGuideLine left={feedback.guide.left} /> : null}
       <div
         className="rules-sidebar-item tree-dnd-placeholder"

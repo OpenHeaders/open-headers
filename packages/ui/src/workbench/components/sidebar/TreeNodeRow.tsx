@@ -126,41 +126,48 @@ export function TreeNodeRow({
   const { token } = theme.useToken();
   const t = useT();
 
-  // Placeholder rendering for empty collections
+  // An open, empty container says so in one row of the tree's own height: the title, then what may be added.
   if (node.kind === 'placeholder') {
     const paddingLeft = rowPaddingLeft(node.depth);
+    const actions = node.placeholderActions ?? [];
     return (
       <div
         className="rules-sidebar-placeholder"
         data-item-id={node.id}
+        title={actions.length > 0 ? node.placeholderMessage : undefined}
         style={{ paddingLeft, color: token.colorTextTertiary }}
       >
         {rowGuideOffsets(node.depth).map((left, level) => (
           <span key={left} className="rules-sidebar-item-guide" data-guide-level={level} style={{ left }} aria-hidden />
         ))}
-        <div style={{ fontWeight: 600, fontSize: 12, color: token.colorTextSecondary, marginBottom: 2 }}>
+        <span className="rules-sidebar-placeholder-title" style={{ color: token.colorTextSecondary }}>
           {node.placeholderTitle}
-        </div>
-        {node.placeholderMessage && (
-          <div style={{ fontSize: 11, lineHeight: 1.4, marginBottom: 8 }}>{node.placeholderMessage}</div>
+        </span>
+        {actions.length === 0 && node.placeholderMessage && (
+          <span className="rules-sidebar-placeholder-message" title={node.placeholderMessage}>
+            {node.placeholderMessage}
+          </span>
         )}
-        {node.placeholderActions?.map((action) => {
+        {actions.map((action) => {
           const button = (
             <button
               type="button"
-              className="rules-sidebar-create-btn"
-              style={{ color: token.colorText, marginBottom: 4, display: 'flex' }}
+              className="rules-sidebar-create-btn rules-sidebar-create-btn--inline"
+              style={{ color: token.colorText }}
+              title={action.title}
+              aria-label={action.title}
               onClick={(e) => {
                 e.stopPropagation();
                 action.onClick?.();
               }}
             >
-              {action.icon} {action.label}
+              {action.icon}
+              <span className="rules-sidebar-create-btn-label">{action.label}</span>
             </button>
           );
-          // A CTA with kinds to pick from opens its menu instead of
-          // acting — same choice the container's `+` offers, so the
-          // empty state isn't the one surface that decides for you.
+          // A button with kinds to pick from opens its menu instead of
+          // acting — the same choice the container's `+` offers, so the
+          // empty row isn't the one surface that decides for you.
           return action.menuItems ? (
             <Dropdown key={action.label} menu={{ items: action.menuItems }} trigger={['click']}>
               {button}

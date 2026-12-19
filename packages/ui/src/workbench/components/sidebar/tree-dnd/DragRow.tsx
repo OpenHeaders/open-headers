@@ -1,6 +1,8 @@
 /**
- * DragRow — one row of the tree as a drag source, and for the length of
- * a drag a drop target too.
+ * DragRow — one row of the tree as a drag source, at the tree's one row
+ * height. It is no place to land: where a dragged row lands is read off
+ * the list (`pointer-row.ts`), so a row registers nothing and is never
+ * measured.
  *
  * The whole row is the drag surface: the pointer sensor's distance
  * constraint keeps clicks and double-clicks on the row body from
@@ -9,14 +11,12 @@
 
 import { useDraggable } from '@dnd-kit/core';
 import type React from 'react';
-import { DropTarget } from './DropTarget';
+import { ROW_HEIGHT } from '../tree-geometry';
 import type { SourceSlot } from './use-tree-drag';
 
 interface DragRowProps {
   id: string;
   children: React.ReactNode;
-  /** A drag is live in the row's tree. */
-  dragging: boolean;
   /** The row would receive the drop inside it. */
   receiving: boolean;
   /** A travelling row: its slot stays as a dashed placeholder, or collapses once a landing spot is live. */
@@ -24,28 +24,20 @@ interface DragRowProps {
   placeholderStyle: React.CSSProperties;
 }
 
-export function DragRow({
-  id,
-  children,
-  dragging,
-  receiving,
-  source,
-  placeholderStyle,
-}: DragRowProps): React.ReactElement {
-  const { attributes, listeners, setNodeRef, node } = useDraggable({ id });
-  const style: React.CSSProperties | undefined =
+export function DragRow({ id, children, receiving, source, placeholderStyle }: DragRowProps): React.ReactElement {
+  const { attributes, listeners, setNodeRef } = useDraggable({ id });
+  const style: React.CSSProperties =
     source === 'collapsed'
       ? { display: 'none' }
       : source === 'placeholder'
-        ? { ...placeholderStyle, borderRadius: 4, margin: '0 4px' }
+        ? { ...placeholderStyle, height: ROW_HEIGHT, borderRadius: 4, margin: '0 4px' }
         : receiving
-          ? { background: 'var(--ant-color-primary-bg)' }
-          : undefined;
+          ? { height: ROW_HEIGHT, background: 'var(--ant-color-primary-bg)' }
+          : { height: ROW_HEIGHT };
 
   return (
     <div ref={setNodeRef} className="tree-dnd-row" style={style} {...attributes} {...listeners}>
       <div style={source === 'placeholder' ? { visibility: 'hidden' } : undefined}>{children}</div>
-      {dragging ? <DropTarget id={id} element={node} /> : null}
     </div>
   );
 }

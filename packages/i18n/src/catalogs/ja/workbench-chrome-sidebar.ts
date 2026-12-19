@@ -140,6 +140,9 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.placeholder.addRule': 'ルールを追加',
   'workbench.sidebar.placeholder.addFolder': 'フォルダーを追加',
   'workbench.sidebar.placeholder.addRequest': 'リクエストを追加',
+  'workbench.sidebar.placeholder.rule': 'ルール',
+  'workbench.sidebar.placeholder.folder': 'フォルダー',
+  'workbench.sidebar.placeholder.request': 'リクエスト',
   'workbench.sidebar.emptySection': 'このセクションにアイテムはありません',
   'workbench.sidebar.emptySectionCreate': '作成',
 

@@ -101,15 +101,19 @@ export interface TreeNode {
   actionMenuItems?: ItemType[];
   hoverActions?: Array<{ icon: React.ReactNode; tooltip: string; onClick: () => void; alwaysVisible?: boolean }>;
 
-  // Placeholder empty state
+  // The block an open, empty container shows: one row, like every other.
   placeholderTitle?: string;
+  /** The block's sentence: beside the title where the block has no button, at a hover of the block where it has. */
   placeholderMessage?: string;
-  /** CTA buttons under the placeholder copy. A button either acts
+  /** The buttons after the title. A button either acts
    *  directly (`onClick`) or, when the gesture has kinds to pick from,
    *  opens `menuItems` — never both, so no button silently picks a
    *  default kind on the user's behalf. */
   placeholderActions?: Array<{
+    /** The short word the button reads: the row is one line. */
     label: string;
+    /** What the button does, in full — said at its hover and to a screen reader. */
+    title: string;
     icon: React.ReactNode;
     onClick?: () => void;
     menuItems?: ItemType[];

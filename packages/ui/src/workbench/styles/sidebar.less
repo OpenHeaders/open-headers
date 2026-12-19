@@ -557,14 +557,36 @@
   line-height: 1.5;
 }
 
-// Shares the tree row's box (side margin, relative origin) so the
-// indent guides it carries land on the same x as the rows around it.
+// What an open, empty container shows: ONE row of the tree's own
+// height — the title, then what may be added, or the sentence where
+// nothing may. It shares the tree row's box (side margin, relative
+// origin) so the indent guides it carries land on the same x as the
+// rows around it, and its height is the rows' whatever the sidebar's
+// width: what does not fit is cut, never wrapped.
 .rules-sidebar-placeholder {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 22px;
+  box-sizing: border-box;
   margin: 0 4px;
-  padding: 6px 10px;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.rules-sidebar-placeholder-title {
+  flex: none;
+}
+
+.rules-sidebar-placeholder-message {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 11px;
-  line-height: 1.5;
 }
 
 .rules-sidebar-empty-state {
@@ -592,5 +614,27 @@
     background: rgba(128, 128, 128, 0.08);
     border-color: rgba(128, 128, 128, 0.6);
   }
+}
+
+// The same button inside a tree row: the row's height, no outline until
+// the pointer is on it, and words that give way — to an ellipsis, then
+// to the icon alone — where the sidebar is narrow.
+.rules-sidebar-create-btn--inline {
+  min-width: 0;
+  height: 18px;
+  padding: 0 6px;
+  font-size: 11px;
+  border-color: transparent;
+  border-radius: 4px;
+
+  &:hover {
+    border-color: rgba(128, 128, 128, 0.4);
+  }
+}
+
+.rules-sidebar-create-btn-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 

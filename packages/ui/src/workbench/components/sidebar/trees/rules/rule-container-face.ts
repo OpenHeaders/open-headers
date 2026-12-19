@@ -64,11 +64,11 @@ function containerAdds(
 }
 
 /**
- * What an empty collection or folder says under its title: the
- * invitation and a button for each thing the person may add — the same
- * rule types the container's `+` offers, so the button picks nothing on
- * the user's behalf. Nothing where neither is offered: the title alone
- * says the container is empty.
+ * What an empty collection or folder says after its title: a button for
+ * each thing the person may add — the same rule types the container's
+ * `+` offers, so the button picks nothing on the user's behalf — and the
+ * invitation, said at a hover of the row. Nothing where neither is
+ * offered: the title alone says the container is empty.
  */
 function emptyContainerInvitation(
   { onAddRule, onAddFolder }: ContainerAdds,
@@ -81,7 +81,8 @@ function emptyContainerInvitation(
       ...(onAddRule
         ? [
             {
-              label: t('workbench.sidebar.placeholder.addRule'),
+              label: t('workbench.sidebar.placeholder.rule'),
+              title: t('workbench.sidebar.placeholder.addRule'),
               icon: iconEl(PlusOutlined, QUIET),
               menuItems: ruleTypeSubmenu(onAddRule, t),
             },
@@ -90,7 +91,8 @@ function emptyContainerInvitation(
       ...(onAddFolder
         ? [
             {
-              label: t('workbench.sidebar.placeholder.addFolder'),
+              label: t('workbench.sidebar.placeholder.folder'),
+              title: t('workbench.sidebar.placeholder.addFolder'),
               icon: iconEl(FolderOutlined, QUIET),
               onClick: onAddFolder,
             },
