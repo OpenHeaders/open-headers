@@ -1,7 +1,7 @@
 /**
  * useGuideHover — the hovered row's parent guide in the primary, down
  * the parent's whole visible subtree: the drop guide's picture
- * (`tree-dnd-feedback.ts`) for a pointer at rest, so the eye finds
+ * (`tree-dnd/tree-dnd-feedback.ts`) for a pointer at rest, so the eye finds
  * "which container am I in" without a drag.
  *
  * Direct DOM class toggling, not React state: a hover moves across

@@ -1,5 +1,5 @@
 /**
- * The inline rename lives INSIDE a sortable row. Enter commits it and
+ * The inline rename lives INSIDE a draggable row. Enter commits it and
  * Space belongs to the name being typed — neither may start a drag of
  * the row: the tree's keyboard half is Alt+Arrow (`useTreeKeyboardMoves`),
  * so no dnd-kit keyboard sensor listens on the rows. Pins the sidebar
@@ -8,7 +8,8 @@
  */
 
 import { RULE_ENTITY_TYPE } from '@openheaders/core/sync';
-import { TreeDnd, type TreeDndConfig } from '@openheaders/ui/workbench/components/sidebar/TreeDnd';
+import { TreeDnd } from '@openheaders/ui/workbench/components/sidebar/tree-dnd/TreeDnd';
+import type { TreeDndConfig } from '@openheaders/ui/workbench/components/sidebar/tree-dnd/tree-dnd-config';
 import type { TreeNode } from '@openheaders/ui/workbench/components/sidebar/types';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';

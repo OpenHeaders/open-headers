@@ -12,8 +12,8 @@ import type { MenuProps } from 'antd';
 import { Dropdown, theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import type { TreeDndConfig } from './TreeDnd';
 import { SectionHeader } from './SectionHeader';
+import type { TreeDndConfig } from './tree-dnd/tree-dnd-config';
 import type { TreeNode } from './types';
 import type { SidebarNodeRenderers } from './useSidebarNodeRenderers';
 

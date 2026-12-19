@@ -404,7 +404,7 @@ const row = (container: HTMLElement, id: string): HTMLElement => {
 };
 const plusCount = (container: HTMLElement): number => container.querySelectorAll('.anticon-plus').length;
 const draggableRows = (container: HTMLElement): number =>
-  container.querySelectorAll('[aria-roledescription="sortable"]').length;
+  container.querySelectorAll('[aria-roledescription="draggable"]').length;
 const tree = (container: HTMLElement): HTMLElement => {
   const found = container.querySelector<HTMLElement>('.rules-sidebar-content');
   if (found === null) throw new Error('no tree');

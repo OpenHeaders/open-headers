@@ -15,10 +15,10 @@
  * Pure — the dnd component paints what this resolves.
  */
 
+import { CARET_SLOT, ROW_MARGIN, rowPaddingLeft } from '../tree-geometry';
+import type { TreeNode } from '../types';
 import { isDescendantOf } from './tree-dnd-helpers';
 import type { DropZone } from './tree-dnd-zone';
-import { CARET_SLOT, ROW_MARGIN, rowPaddingLeft } from './tree-geometry';
-import type { TreeNode } from './types';
 
 export interface DropPlaceholder {
   /** Renders before the row at `index` (past the end = after the last row). */

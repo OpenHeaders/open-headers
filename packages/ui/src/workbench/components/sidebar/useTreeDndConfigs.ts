@@ -65,9 +65,9 @@ import {
 import type { TreeId } from '@openheaders/ui/shared/sync/tree-move-write-client';
 import { App } from 'antd';
 import { useMemo } from 'react';
-import type { TreeDndConfig } from './TreeDnd';
-import type { TreeDndLeafKind, TreeDndParent } from './tree-dnd-ids';
-import type { DropPlacement } from './tree-dnd-placement';
+import type { TreeDndConfig } from './tree-dnd/tree-dnd-config';
+import type { TreeDndLeafKind, TreeDndParent } from './tree-dnd/tree-dnd-ids';
+import type { DropPlacement } from './tree-dnd/tree-dnd-placement';
 
 /** Live container-mirror lookup: the ordered slots under a parent, per set (merged by the config). */
 type ContainerMirrorGetter = (workspaceId: string) => {

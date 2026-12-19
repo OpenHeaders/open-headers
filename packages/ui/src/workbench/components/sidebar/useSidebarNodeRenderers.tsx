@@ -19,8 +19,9 @@ import { PlusOutlined } from '@ant-design/icons';
 import { theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { TreeDnd, type TreeDndConfig } from './TreeDnd';
 import { TreeNodeRow } from './TreeNodeRow';
+import { TreeDnd } from './tree-dnd/TreeDnd';
+import type { TreeDndConfig } from './tree-dnd/tree-dnd-config';
 import type { TreeNode } from './types';
 
 interface UseSidebarNodeRenderersParams {

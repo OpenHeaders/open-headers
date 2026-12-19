@@ -13,13 +13,16 @@ import {
   computeSiblingInsertSlot,
   isDescendantOf,
   mintKeysAfter,
-} from '@openheaders/ui/workbench/components/sidebar/tree-dnd-helpers';
-import type { TreeDndIdConfig, TreeDndParent } from '@openheaders/ui/workbench/components/sidebar/tree-dnd-ids';
+} from '@openheaders/ui/workbench/components/sidebar/tree-dnd/tree-dnd-helpers';
+import type {
+  TreeDndIdConfig,
+  TreeDndParent,
+} from '@openheaders/ui/workbench/components/sidebar/tree-dnd/tree-dnd-ids';
 import {
   computeDropPlacement,
   computeDropPlacements,
   resolveDropPlacements,
-} from '@openheaders/ui/workbench/components/sidebar/tree-dnd-placement';
+} from '@openheaders/ui/workbench/components/sidebar/tree-dnd/tree-dnd-placement';
 import type { TreeNode } from '@openheaders/ui/workbench/components/sidebar/types';
 import { describe, expect, it } from 'vitest';
 

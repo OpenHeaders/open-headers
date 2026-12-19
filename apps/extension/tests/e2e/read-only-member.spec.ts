@@ -277,7 +277,7 @@ const sidebarRule = (uid: string): Locator => page.locator(`[data-item-id="rule-
 /** The rule's row where the sidebar lets it be dragged: the row itself, or a wrapper of it. */
 const draggableRule = (uid: string): Locator =>
   page.locator(
-    `[aria-roledescription="sortable"][data-item-id="rule-${uid}"], [aria-roledescription="sortable"] [data-item-id="rule-${uid}"]`,
+    `[aria-roledescription="draggable"][data-item-id="rule-${uid}"], [aria-roledescription="draggable"] [data-item-id="rule-${uid}"]`,
   );
 const sectionAdds = (): Locator => page.locator('.rules-sidebar-section .anticon-plus').filter({ visible: true });
 const emptySectionCreates = (): Locator => page.locator('.rules-sidebar-create-btn').filter({ visible: true });

@@ -44,6 +44,7 @@
  */
 
 import type { TreeLeafEntityType } from '@openheaders/ui/shared/sync/tree-move-write-client';
+import type { TreeNode } from '../types';
 import {
   computePrependSlot,
   computeSiblingInsertSlot,
@@ -62,7 +63,6 @@ import {
   type TreeDndRole,
 } from './tree-dnd-ids';
 import type { DropZone } from './tree-dnd-zone';
-import type { TreeNode } from './types';
 
 export type DropPlacement =
   | { kind: 'folder'; folderUid: string; parent: TreeDndParent; oldParent?: TreeDndParent; orderKey: string }

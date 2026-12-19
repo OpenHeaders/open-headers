@@ -8,7 +8,7 @@ import {
   computeDropFeedback,
   guideLeft,
   onGuide,
-} from '@openheaders/ui/workbench/components/sidebar/tree-dnd-feedback';
+} from '@openheaders/ui/workbench/components/sidebar/tree-dnd/tree-dnd-feedback';
 import { CARET_SLOT, ROW_MARGIN, rowPaddingLeft } from '@openheaders/ui/workbench/components/sidebar/tree-geometry';
 import type { TreeNode } from '@openheaders/ui/workbench/components/sidebar/types';
 import { describe, expect, it } from 'vitest';

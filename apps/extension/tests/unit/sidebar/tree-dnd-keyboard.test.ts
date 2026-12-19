@@ -7,11 +7,14 @@
  */
 
 import { RULE_ENTITY_TYPE } from '@openheaders/core/sync';
-import type { TreeDndIdConfig, TreeDndParent } from '@openheaders/ui/workbench/components/sidebar/tree-dnd-ids';
+import type {
+  TreeDndIdConfig,
+  TreeDndParent,
+} from '@openheaders/ui/workbench/components/sidebar/tree-dnd/tree-dnd-ids';
 import {
   computeKeyboardMove,
   moveDirectionForKey,
-} from '@openheaders/ui/workbench/components/sidebar/tree-dnd-keyboard';
+} from '@openheaders/ui/workbench/components/sidebar/tree-dnd/tree-dnd-keyboard';
 import type { TreeNode } from '@openheaders/ui/workbench/components/sidebar/types';
 import { describe, expect, it } from 'vitest';
 

@@ -23,7 +23,7 @@
  */
 
 import { keyBetween, seedKey } from '@openheaders/core/sync';
-import type { TreeNode } from './types';
+import type { TreeNode } from '../types';
 
 export type LiveSiblings = ReadonlyArray<{ itemId: string; orderKey: string }>;
 

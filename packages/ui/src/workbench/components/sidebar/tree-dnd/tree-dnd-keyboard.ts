@@ -12,9 +12,9 @@
  * visible, so its parent is expanded and every sibling is listed.
  */
 
+import type { TreeNode } from '../types';
 import { parentOf, roleOf, type TreeDndIdConfig } from './tree-dnd-ids';
 import { computeDropPlacement, type DropPlacement, type TreeDndLookups } from './tree-dnd-placement';
-import type { TreeNode } from './types';
 
 export type MoveDirection = 'up' | 'down' | 'into' | 'out';
 

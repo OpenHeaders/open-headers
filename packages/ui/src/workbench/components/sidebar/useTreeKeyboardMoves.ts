@@ -7,9 +7,9 @@
 
 import type React from 'react';
 import { useCallback, useMemo } from 'react';
-import type { TreeDndConfig } from './TreeDnd';
-import { roleOf } from './tree-dnd-ids';
-import { computeKeyboardMove, moveDirectionForKey } from './tree-dnd-keyboard';
+import type { TreeDndConfig } from './tree-dnd/tree-dnd-config';
+import { roleOf } from './tree-dnd/tree-dnd-ids';
+import { computeKeyboardMove, moveDirectionForKey } from './tree-dnd/tree-dnd-keyboard';
 import type { TreeNode } from './types';
 
 interface UseTreeKeyboardMovesParams {

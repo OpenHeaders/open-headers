@@ -15,7 +15,7 @@
  */
 
 import type { TreeLeafEntityType } from '@openheaders/ui/shared/sync/tree-move-write-client';
-import type { TreeNode } from './types';
+import type { TreeNode } from '../types';
 
 export interface TreeDndParent {
   kind: 'collection' | 'folder';

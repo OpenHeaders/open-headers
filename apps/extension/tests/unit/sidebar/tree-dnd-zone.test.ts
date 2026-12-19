@@ -4,7 +4,10 @@
  * two over a sibling-only row.
  */
 
-import { classifyDropZone, classifySiblingZone } from '@openheaders/ui/workbench/components/sidebar/tree-dnd-zone';
+import {
+  classifyDropZone,
+  classifySiblingZone,
+} from '@openheaders/ui/workbench/components/sidebar/tree-dnd/tree-dnd-zone';
 import { describe, expect, it } from 'vitest';
 
 const rect = { top: 100, height: 40 }; // bands: 100–110 'before', 110–130 'into', 130–140 'after'
