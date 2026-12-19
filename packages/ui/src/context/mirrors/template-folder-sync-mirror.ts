@@ -25,7 +25,7 @@ export interface TemplateFolderSyncMirror {
   listTemplateFolders(): Folder[];
   liveOrderedSetItems(folderUid: string, setPath: string): Array<{ itemId: string; orderKey: string }>;
   subscribeTemplateFolderMirror(folderUid: string, listener: TemplateFolderMirrorListener): () => void;
-  subscribeAny(listener: TemplateFolderMirrorListener): () => void;
+  subscribeAny(listener: () => void): () => void;
   hydrated: Promise<void>;
   dispose(): void;
 }

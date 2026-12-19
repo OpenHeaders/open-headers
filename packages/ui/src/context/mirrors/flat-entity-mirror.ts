@@ -77,12 +77,20 @@ export interface FlatMirrorConfig<E> {
 
 export type FlatMirrorListener = (uid: string) => void;
 
+/**
+ * Told that the mirror's content changed, not which entry: once per
+ * broadcast that changed an entry, and once per snapshot read however
+ * many rows it brought — a reader that re-lists the mirror at each
+ * telling re-lists it once for a read.
+ */
+export type FlatMirrorAnyListener = () => void;
+
 export interface FlatMirrorCore<E> {
   get(uid: string): E | null;
   /** Unsorted; adapters add their own sort order if they need one. */
   list(): E[];
   subscribe(uid: string, listener: FlatMirrorListener): () => void;
-  subscribeAny(listener: FlatMirrorListener): () => void;
+  subscribeAny(listener: FlatMirrorAnyListener): () => void;
   /**
    * Resolves once the bootstrap snapshot fetch has settled (success or
    * failure — failure leaves the mirror empty until broadcasts populate
@@ -112,12 +120,18 @@ export function createFlatEntityMirror<E>(
   const { bootstrap = true } = options;
   const entries = new Map<string, E>();
   const perUidListeners = new Map<string, Set<FlatMirrorListener>>();
-  const anyListeners = new Set<FlatMirrorListener>();
+  const anyListeners = new Set<FlatMirrorAnyListener>();
   // One set per snapshot read still out: the uids a broadcast touched
   // since that read began.
   const openReads = new Set<Set<string>>();
   let readsBegun = 0;
   let newestReadApplied = 0;
+
+  /** Tell of the entries that changed: each one's own listeners, then the listeners of any change, once. */
+  const tell = (changed: readonly string[]): void => {
+    for (const uid of changed) notifyEntry(perUidListeners, uid);
+    notifyAny(anyListeners);
+  };
 
   const unsubscribe = hostBridge.subscribe('syncBroadcast', (event) => {
     if (event.envelope.workspaceId !== config.workspaceId) return;
@@ -126,18 +140,19 @@ export function createFlatEntityMirror<E>(
     const { uid, entry } = result;
     for (const touched of openReads) touched.add(uid);
     if (entry === null) {
-      if (entries.delete(uid)) notify(perUidListeners, anyListeners, uid);
+      if (entries.delete(uid)) tell([uid]);
       return;
     }
     entries.set(uid, entry);
-    notify(perUidListeners, anyListeners, uid);
+    tell([uid]);
   });
 
   /**
    * Read the snapshot and make the mirror equal to it. A uid a broadcast
    * touched while the read was out keeps what the broadcast said — it
    * carries fresher post-commit state. An answer that arrives after a
-   * newer read's was applied is dropped.
+   * newer read's was applied is dropped. The whole read is in before any
+   * listener hears of it, so none reads a mirror half made.
    */
   const readSnapshot = (): Promise<void> => {
     readsBegun += 1;
@@ -150,17 +165,19 @@ export function createFlatEntityMirror<E>(
         if (read < newestReadApplied) return;
         newestReadApplied = read;
         const returned = new Set<string>();
+        const changed: string[] = [];
         for (const { uid, entry } of rows) {
           returned.add(uid);
           if (touched.has(uid)) continue;
           entries.set(uid, entry);
-          notify(perUidListeners, anyListeners, uid);
+          changed.push(uid);
         }
         for (const uid of entries.keys()) {
           if (returned.has(uid) || touched.has(uid)) continue;
           entries.delete(uid);
-          notify(perUidListeners, anyListeners, uid);
+          changed.push(uid);
         }
+        if (changed.length > 0) tell(changed);
       })
       .catch((err: Error) => {
         logger.info(config.loggerTag, `snapshot read failed: ${err.message}`);
@@ -212,20 +229,22 @@ export function createFlatEntityMirror<E>(
   };
 }
 
-function notify(perUid: Map<string, Set<FlatMirrorListener>>, any: Set<FlatMirrorListener>, uid: string): void {
+function notifyEntry(perUid: Map<string, Set<FlatMirrorListener>>, uid: string): void {
   const bucket = perUid.get(uid);
-  if (bucket) {
-    for (const l of bucket) {
-      try {
-        l(uid);
-      } catch {
-        // Listener errors must not tear down the broadcast pipe.
-      }
-    }
-  }
-  for (const l of any) {
+  if (!bucket) return;
+  for (const l of bucket) {
     try {
       l(uid);
+    } catch {
+      // Listener errors must not tear down the broadcast pipe.
+    }
+  }
+}
+
+function notifyAny(any: Set<FlatMirrorAnyListener>): void {
+  for (const l of any) {
+    try {
+      l();
     } catch {
       // Same.
     }

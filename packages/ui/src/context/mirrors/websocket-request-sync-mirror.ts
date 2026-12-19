@@ -30,7 +30,7 @@ export interface WebSocketRequestSyncMirror {
   liveSetItems(uid: string, setPath: string): string[];
   liveOrderedSetItems(uid: string, setPath: string): Array<{ itemId: string; orderKey: string }>;
   subscribeWebSocketRequestMirror(uid: string, listener: WebSocketRequestMirrorListener): () => void;
-  subscribeAny(listener: WebSocketRequestMirrorListener): () => void;
+  subscribeAny(listener: () => void): () => void;
   hydrated: Promise<void>;
   dispose(): void;
 }

@@ -30,7 +30,7 @@ export interface RequestCollectionSyncMirror {
   listRequestCollections(): Collection[];
   liveOrderedSetItems(collectionUid: string, setPath: string): Array<{ itemId: string; orderKey: string }>;
   subscribeRequestCollectionMirror(collectionUid: string, listener: RequestCollectionMirrorListener): () => void;
-  subscribeAny(listener: RequestCollectionMirrorListener): () => void;
+  subscribeAny(listener: () => void): () => void;
   hydrated: Promise<void>;
   dispose(): void;
 }

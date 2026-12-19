@@ -29,7 +29,7 @@ export interface TemplateCollectionSyncMirror {
   listTemplateCollections(): Collection[];
   liveOrderedSetItems(collectionUid: string, setPath: string): Array<{ itemId: string; orderKey: string }>;
   subscribeTemplateCollectionMirror(collectionUid: string, listener: TemplateCollectionMirrorListener): () => void;
-  subscribeAny(listener: TemplateCollectionMirrorListener): () => void;
+  subscribeAny(listener: () => void): () => void;
   hydrated: Promise<void>;
   dispose(): void;
 }

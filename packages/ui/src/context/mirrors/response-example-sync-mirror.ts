@@ -25,7 +25,7 @@ export interface ResponseExampleSyncMirror {
   /** Examples under one request, the request's slot order. */
   listResponseExamplesForRequest(requestUid: string): ResponseExample[];
   subscribeResponseExampleMirror(uid: string, listener: ResponseExampleMirrorListener): () => void;
-  subscribeAny(listener: ResponseExampleMirrorListener): () => void;
+  subscribeAny(listener: () => void): () => void;
   hydrated: Promise<void>;
   dispose(): void;
 }

@@ -26,7 +26,7 @@ export interface WsResponseExampleSyncMirror {
   /** Examples under one WebSocket request, the request's slot order. */
   listWsResponseExamplesForRequest(websocketRequestUid: string): WsResponseExample[];
   subscribeWsResponseExampleMirror(uid: string, listener: WsResponseExampleMirrorListener): () => void;
-  subscribeAny(listener: WsResponseExampleMirrorListener): () => void;
+  subscribeAny(listener: () => void): () => void;
   hydrated: Promise<void>;
   dispose(): void;
 }

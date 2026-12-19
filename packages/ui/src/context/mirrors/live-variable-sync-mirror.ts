@@ -21,7 +21,7 @@ export interface LiveVariableSyncMirror {
   getLiveVariableMirror(uid: string): LiveVariableMirrorEntry | null;
   listLiveVariables(): LiveVariable[];
   subscribeLiveVariableMirror(uid: string, listener: LiveVariableMirrorListener): () => void;
-  subscribeAny(listener: LiveVariableMirrorListener): () => void;
+  subscribeAny(listener: () => void): () => void;
   hydrated: Promise<void>;
   dispose(): void;
 }

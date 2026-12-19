@@ -33,7 +33,7 @@ export interface CollectionSyncMirror {
   liveOrderedSetItems(collectionUid: string, setPath: string): Array<{ itemId: string; orderKey: string }>;
   subscribeCollectionMirror(collectionUid: string, listener: CollectionMirrorListener): () => void;
   /** Fires for every collection entry change — tree readers recompute on any slot write. */
-  subscribeAny(listener: CollectionMirrorListener): () => void;
+  subscribeAny(listener: () => void): () => void;
   hydrated: Promise<void>;
   dispose(): void;
 }

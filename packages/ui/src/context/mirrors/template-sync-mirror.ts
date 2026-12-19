@@ -30,7 +30,7 @@ export interface TemplateSyncMirror {
   liveSetItems(uid: string, setPath: string): string[];
   liveOrderedSetItems(uid: string, setPath: string): Array<{ itemId: string; orderKey: string }>;
   subscribeTemplateMirror(uid: string, listener: TemplateMirrorListener): () => void;
-  subscribeAny(listener: TemplateMirrorListener): () => void;
+  subscribeAny(listener: () => void): () => void;
   hydrated: Promise<void>;
   dispose(): void;
 }

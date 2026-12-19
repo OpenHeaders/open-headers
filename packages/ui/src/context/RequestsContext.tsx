@@ -3,12 +3,13 @@
  * provider for popup, sidepanel, panel, and workbench surfaces.
  *
  * Mirrors `RuleProvider`'s shape (per MWPT-FULL § 4.1 + § 8.3.7): one
- * Provider owns all three storage subscriptions (`wsKeys.requests`,
- * `wsKeys.requestCollections`, `wsKeys.requestFolders`) and composes
- * `requestCollectionTrees` in the renderer via `buildRequestCollectionTrees`.
+ * Provider hands down the request lists of one workspace and the tree
+ * over them. What it reads is a module of `./requests/` for each way of
+ * reading; the writes are here.
  *
  *   - `activeWorkspaceIdOverride` set ⇒ workbench (override) branch:
- *     reads the three storage keys via `hostStorage.subscribe`;
+ *     reads the workspace's stored lists and composes the tree from
+ *     them (`requests/use-workspace-requests.ts`);
  *     request entity CRUD routes through `request-write-client` with
  *     the explicit workspaceId. Diverged tabs editing workspace W2
  *     see and write to W2's data, regardless of the runtime-Active
@@ -31,9 +32,7 @@
 
 import {
   REQUEST_COLLECTION_ENTITY_TYPE,
-  REQUEST_FOLDER_CHILDREN_PATH,
   REQUEST_FOLDER_ENTITY_TYPE,
-  REQUEST_FOLDER_ITEMS_PATH,
   type RequestFolderParentRef,
 } from '@openheaders/core/sync';
 import type {
@@ -52,7 +51,7 @@ import { HTTP_INHERITABLE_SETTING_KEYS } from '@openheaders/core/schemas';
 import { generateUid, toFolderName } from '@openheaders/core/utils';
 import { hostBridge, type BridgeRpcResponse } from '@openheaders/core/bridge';
 import type React from 'react';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useMemo } from 'react';
 import type {
   AuthConfig,
   ExecutedGrpcSnapshot,
@@ -60,8 +59,7 @@ import type {
   ExecutedRequestSnapshot,
   ExecutedWsSnapshot,
 } from '@openheaders/core/types';
-import { buildRequestCollectionTrees, mirrorSlotReader } from '../shared/local-tree-builder';
-import { hostStorage, type PersistedLocalFolder, wsKeys } from '@openheaders/core/storage';
+import type { PersistedLocalFolder } from '@openheaders/core/storage';
 import { trackProductTelemetryEvent } from '../shared/product-telemetry';
 import { isSseResponse } from '../workbench/components/request-editor/response/response-sse';
 import {
@@ -109,8 +107,8 @@ import {
   type ConvertRequestToGraphqlResult,
 } from '../shared/sync/convert-request-to-graphql';
 import { applyRequestCreate, applyRequestDelete, applyRequestUpdate } from '../shared/sync/request-write-client';
-import { getRequestCollectionSyncMirrorForWorkspace } from './mirrors/request-collection-sync-mirror';
-import { getRequestFolderSyncMirrorForWorkspace } from './mirrors/request-folder-sync-mirror';
+import { useActiveRequests } from './requests/use-active-requests';
+import { useWorkspaceRequests } from './requests/use-workspace-requests';
 import { requestTreeMirrors, resolveFolderParentBySlot, resolveTreeParentRef } from '../shared/sync/tree-placement';
 
 export type RequestWriteResult = BridgeRpcResponse<'updateLocalRequest'>;
@@ -452,197 +450,27 @@ export const RequestsProvider: React.FC<RequestsProviderProps> = ({
   activeWorkspaceIdOverride,
 }) => {
   const isOverridden = activeWorkspaceIdOverride !== undefined;
-  const [requests, setRequests] = useState<Request[]>([]);
-  const [grpcRequests, setGrpcRequests] = useState<GrpcRequest[]>([]);
-  const [websocketRequests, setWebSocketRequests] = useState<WebSocketRequest[]>([]);
-  const [mqttRequests, setMqttRequests] = useState<MqttRequest[]>([]);
-  const [graphqlRequests, setGraphqlRequests] = useState<GraphqlRequest[]>([]);
-  const [collections, setCollections] = useState<Collection[]>([]);
-  const [folders, setFolders] = useState<PersistedLocalFolder[]>([]);
-  const [collectionTrees, setCollectionTrees] = useState<CollectionTree[]>([]);
-  const [isReady, setIsReady] = useState(false);
-  const overrideIdRef = useRef<string | null>(null);
 
-  // ── Read path (legacy branch) ──────────────────────────────────
+  // ── What the surface reads ────────────────────────────────────
   //
-  // Bootstraps via the same RPCs `useRequests` used pre-migration;
-  // `requestsUpdated` + `workspaceChanged` broadcasts drive live updates.
-  // The override branch ignores both — the per-key storage subscribes
-  // own the workspace-scoped state.
-
-  const reloadLegacy = useCallback(async () => {
-    const [reqResp, colResp, treesResp] = await Promise.all([
-      hostBridge.call('getLocalRequests').catch(() => null),
-      hostBridge.call('getLocalRequestCollections').catch(() => null),
-      hostBridge.call('getLocalRequestCollectionTrees').catch(() => null),
-    ]);
-    if (reqResp) setRequests(reqResp.requests);
-    if (colResp) setCollections(colResp.collections);
-    if (treesResp) setCollectionTrees(treesResp.collectionTrees);
-  }, []);
-
-  useEffect(() => {
-    if (isOverridden) return;
-    let cancelled = false;
-    void reloadLegacy().then(() => {
-      if (!cancelled) setIsReady(true);
-    });
-
-    const unsub = hostBridge.subscribe('requestsUpdated', () => {
-      if (!isOverridden) void reloadLegacy();
-    });
-    const unsubWs = hostBridge.subscribe('workspaceChanged', () => {
-      if (!isOverridden) void reloadLegacy();
-    });
-
-    return () => {
-      cancelled = true;
-      unsub();
-      unsubWs();
-    };
-  }, [isOverridden, reloadLegacy]);
-
-  // ── Read path (override branch) ─────────────────────────────────
-  //
-  // Workbench-only: subscribe to the three persisted arrays under
-  // `wsKeys(override).*` and recompose `collectionTrees` purely in the
-  // renderer. Same shape as `RuleContext` rules+collections+folders.
-  // Mirror writes by the cache layer drive the host storage layer's
-  // change events regardless of which oracle is currently running, so a
-  // diverged tab editing workspace W2 sees W2's data without any SW
-  // round-trip.
-
-  useEffect(() => {
-    if (!isOverridden) return;
-    const wsId = activeWorkspaceIdOverride ?? null;
-    overrideIdRef.current = wsId;
-    if (!wsId) {
-      setRequests([]);
-      setGrpcRequests([]);
-      setWebSocketRequests([]);
-      setMqttRequests([]);
-      setGraphqlRequests([]);
-      setCollections([]);
-      setFolders([]);
-      setCollectionTrees([]);
-      setIsReady(true);
-      return;
-    }
-
-    setIsReady(false);
-    let currentRequests: Request[] = [];
-    let currentGrpcRequests: GrpcRequest[] = [];
-    let currentWebSocketRequests: WebSocketRequest[] = [];
-    let currentMqttRequests: MqttRequest[] = [];
-    let currentGraphqlRequests: GraphqlRequest[] = [];
-    let currentCollections: Collection[] = [];
-    let currentFolders: PersistedLocalFolder[] = [];
-
-    // A container's children are one order — folders and the four
-    // request kinds interleaved — which the persisted per-kind arrays
-    // cannot carry, so the container mirrors' merged slots order them.
-    const collectionMirror = getRequestCollectionSyncMirrorForWorkspace(wsId);
-    const folderMirror = getRequestFolderSyncMirrorForWorkspace(wsId);
-    const slotsOf = mirrorSlotReader(
-      collectionMirror,
-      folderMirror,
-      REQUEST_FOLDER_CHILDREN_PATH,
-      REQUEST_FOLDER_ITEMS_PATH,
-    );
-
-    const recomputeTrees = () => {
-      setCollectionTrees(
-        buildRequestCollectionTrees(
-          currentCollections,
-          currentFolders,
-          currentRequests,
-          currentGrpcRequests,
-          currentWebSocketRequests,
-          currentMqttRequests,
-          currentGraphqlRequests,
-          slotsOf,
-        ),
-      );
-    };
-    const unsubCollectionSlots = collectionMirror.subscribeAny(recomputeTrees);
-    const unsubFolderSlots = folderMirror.subscribeAny(recomputeTrees);
-
-    const unsubRequests = hostStorage.subscribe(wsKeys(wsId).requests, (record) => {
-      currentRequests = record ?? [];
-      setRequests(currentRequests);
-      recomputeTrees();
-    });
-    const unsubGrpcRequests = hostStorage.subscribe(wsKeys(wsId).grpcRequests, (record) => {
-      currentGrpcRequests = record ?? [];
-      setGrpcRequests(currentGrpcRequests);
-      recomputeTrees();
-    });
-    const unsubWebSocketRequests = hostStorage.subscribe(wsKeys(wsId).websocketRequests, (record) => {
-      currentWebSocketRequests = record ?? [];
-      setWebSocketRequests(currentWebSocketRequests);
-      recomputeTrees();
-    });
-    const unsubMqttRequests = hostStorage.subscribe(wsKeys(wsId).mqttRequests, (record) => {
-      currentMqttRequests = record ?? [];
-      setMqttRequests(currentMqttRequests);
-      recomputeTrees();
-    });
-    const unsubGraphqlRequests = hostStorage.subscribe(wsKeys(wsId).graphqlRequests, (record) => {
-      currentGraphqlRequests = record ?? [];
-      setGraphqlRequests(currentGraphqlRequests);
-      recomputeTrees();
-    });
-    const unsubCollections = hostStorage.subscribe(wsKeys(wsId).requestCollections, (record) => {
-      currentCollections = record ?? [];
-      setCollections(currentCollections);
-      recomputeTrees();
-    });
-    const unsubFolders = hostStorage.subscribe(wsKeys(wsId).requestFolders, (record) => {
-      currentFolders = record ?? [];
-      setFolders(currentFolders);
-      recomputeTrees();
-    });
-
-    void Promise.all([
-      hostStorage.get(wsKeys(wsId).requests),
-      hostStorage.get(wsKeys(wsId).grpcRequests),
-      hostStorage.get(wsKeys(wsId).websocketRequests),
-      hostStorage.get(wsKeys(wsId).mqttRequests),
-      hostStorage.get(wsKeys(wsId).graphqlRequests),
-      hostStorage.get(wsKeys(wsId).requestCollections),
-      hostStorage.get(wsKeys(wsId).requestFolders),
-    ]).then(([reqRecord, grpcRecord, wsRecord, mqttRecord, graphqlRecord, colRecord, foldersRecord]) => {
-      if (overrideIdRef.current !== wsId) return;
-      currentRequests = reqRecord ?? [];
-      currentGrpcRequests = grpcRecord ?? [];
-      currentWebSocketRequests = wsRecord ?? [];
-      currentMqttRequests = mqttRecord ?? [];
-      currentGraphqlRequests = graphqlRecord ?? [];
-      currentCollections = colRecord ?? [];
-      currentFolders = foldersRecord ?? [];
-      setRequests(currentRequests);
-      setGrpcRequests(currentGrpcRequests);
-      setWebSocketRequests(currentWebSocketRequests);
-      setMqttRequests(currentMqttRequests);
-      setGraphqlRequests(currentGraphqlRequests);
-      setCollections(currentCollections);
-      setFolders(currentFolders);
-      recomputeTrees();
-      setIsReady(true);
-    });
-
-    return () => {
-      unsubRequests();
-      unsubGrpcRequests();
-      unsubWebSocketRequests();
-      unsubMqttRequests();
-      unsubGraphqlRequests();
-      unsubCollections();
-      unsubFolders();
-      unsubCollectionSlots();
-      unsubFolderSlots();
-    };
-  }, [isOverridden, activeWorkspaceIdOverride]);
+  // Both ways of reading are mounted and one of them reads: a workbench
+  // surface the stored lists of the workspace it is handed, with the
+  // tree composed here (`requests/use-workspace-requests.ts`); a system
+  // surface the host's answers about the active one
+  // (`requests/use-active-requests.ts`).
+  const shown = useWorkspaceRequests(isOverridden ? (activeWorkspaceIdOverride ?? null) : undefined);
+  const active = useActiveRequests(!isOverridden);
+  const {
+    requests,
+    grpcRequests,
+    websocketRequests,
+    mqttRequests,
+    graphqlRequests,
+    collections,
+    folders,
+    collectionTrees,
+    isReady,
+  } = isOverridden ? shown : active;
 
   // ── Mutators ──────────────────────────────────────────────────
   //

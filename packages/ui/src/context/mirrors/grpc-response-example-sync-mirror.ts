@@ -26,7 +26,7 @@ export interface GrpcResponseExampleSyncMirror {
   /** Examples under one gRPC request, the request's slot order. */
   listGrpcResponseExamplesForRequest(grpcRequestUid: string): GrpcResponseExample[];
   subscribeGrpcResponseExampleMirror(uid: string, listener: GrpcResponseExampleMirrorListener): () => void;
-  subscribeAny(listener: GrpcResponseExampleMirrorListener): () => void;
+  subscribeAny(listener: () => void): () => void;
   hydrated: Promise<void>;
   dispose(): void;
 }

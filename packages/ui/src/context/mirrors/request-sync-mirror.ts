@@ -32,7 +32,7 @@ export interface RequestSyncMirror {
   liveSetItems(uid: string, setPath: string): string[];
   liveOrderedSetItems(uid: string, setPath: string): Array<{ itemId: string; orderKey: string }>;
   subscribeRequestMirror(uid: string, listener: RequestMirrorListener): () => void;
-  subscribeAny(listener: RequestMirrorListener): () => void;
+  subscribeAny(listener: () => void): () => void;
   hydrated: Promise<void>;
   dispose(): void;
 }

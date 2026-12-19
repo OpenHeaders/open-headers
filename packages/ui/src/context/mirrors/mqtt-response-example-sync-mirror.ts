@@ -26,7 +26,7 @@ export interface MqttResponseExampleSyncMirror {
   /** Examples under one MQTT request, the request's slot order. */
   listMqttResponseExamplesForRequest(mqttRequestUid: string): MqttResponseExample[];
   subscribeMqttResponseExampleMirror(uid: string, listener: MqttResponseExampleMirrorListener): () => void;
-  subscribeAny(listener: MqttResponseExampleMirrorListener): () => void;
+  subscribeAny(listener: () => void): () => void;
   hydrated: Promise<void>;
   dispose(): void;
 }

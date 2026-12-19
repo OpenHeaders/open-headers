@@ -30,7 +30,7 @@ export interface GraphqlRequestSyncMirror {
   liveSetItems(uid: string, setPath: string): string[];
   liveOrderedSetItems(uid: string, setPath: string): Array<{ itemId: string; orderKey: string }>;
   subscribeGraphqlRequestMirror(uid: string, listener: GraphqlRequestMirrorListener): () => void;
-  subscribeAny(listener: GraphqlRequestMirrorListener): () => void;
+  subscribeAny(listener: () => void): () => void;
   hydrated: Promise<void>;
   dispose(): void;
 }

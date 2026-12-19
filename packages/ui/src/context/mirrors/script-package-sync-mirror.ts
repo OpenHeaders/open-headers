@@ -21,7 +21,7 @@ export interface ScriptPackageSyncMirror {
   getScriptPackageMirror(uid: string): ScriptPackageMirrorEntry | null;
   listScriptPackages(): ScriptPackage[];
   subscribeScriptPackageMirror(uid: string, listener: ScriptPackageMirrorListener): () => void;
-  subscribeAny(listener: ScriptPackageMirrorListener): () => void;
+  subscribeAny(listener: () => void): () => void;
   hydrated: Promise<void>;
   dispose(): void;
 }

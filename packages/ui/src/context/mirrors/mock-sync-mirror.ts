@@ -29,7 +29,7 @@ export interface MockSyncMirror {
   /** Live `(itemId, orderKey)` pairs for the mock's routes, in stored order. `[]` when the mock is unknown. */
   liveRouteOrderKeys(mockUid: string): Array<{ itemId: string; orderKey: string }>;
   subscribeMockMirror(mockUid: string, listener: MockMirrorListener): () => void;
-  subscribeAny(listener: MockMirrorListener): () => void;
+  subscribeAny(listener: () => void): () => void;
   hydrated: Promise<void>;
   dispose(): void;
 }

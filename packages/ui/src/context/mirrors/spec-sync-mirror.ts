@@ -31,7 +31,7 @@ export interface SpecSyncMirror {
    *  fractional-index order. `[]` when the spec is unknown. */
   liveFileOrderKeys(specUid: string): Array<{ itemId: string; orderKey: string }>;
   subscribeSpecMirror(specUid: string, listener: SpecMirrorListener): () => void;
-  subscribeAny(listener: SpecMirrorListener): () => void;
+  subscribeAny(listener: () => void): () => void;
   hydrated: Promise<void>;
   dispose(): void;
 }

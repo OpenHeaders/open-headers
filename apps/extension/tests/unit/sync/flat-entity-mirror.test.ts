@@ -14,7 +14,8 @@
  *     listeners
  *   - extract → `{uid, entry: null}` is a tombstone — delete + notify
  *   - per-uid listeners fire only for their uid; any-listeners fire
- *     for every change
+ *     once for every broadcast that changed an entry and once for a
+ *     whole snapshot read, after every row of it is in
  *   - listener errors don't tear down the broadcast pipe for others
  *   - late-snapshot race: a broadcast that lands during snapshot
  *     fetch carries fresher state and wins; the snapshot row is
@@ -188,13 +189,15 @@ describe('flat-entity-mirror core', () => {
       { bootstrap: false },
     );
     const e1Seen: string[] = [];
-    const allSeen: string[] = [];
+    let anyTold = 0;
     mirror.subscribe('e1', (uid) => e1Seen.push(uid));
-    mirror.subscribeAny((uid) => allSeen.push(uid));
+    mirror.subscribeAny(() => {
+      anyTold += 1;
+    });
     lastHandler?.(makeEvent('e1'));
     lastHandler?.(makeEvent('e2'));
     expect(e1Seen).toEqual(['e1']);
-    expect(allSeen).toEqual(['e1', 'e2']);
+    expect(anyTold).toBe(2);
   });
 
   it('per-uid unsubscribe stops further notifications for that uid only', () => {
@@ -343,9 +346,11 @@ describe('flat-entity-mirror core — a re-made scope', () => {
     });
     await mirror.hydrated;
     const goneSeen: string[] = [];
-    const allSeen: string[] = [];
+    let anyTold = 0;
     mirror.subscribe('e2', (uid) => goneSeen.push(uid));
-    mirror.subscribeAny((uid) => allSeen.push(uid));
+    mirror.subscribeAny(() => {
+      anyTold += 1;
+    });
 
     rows = [row('e1', 'one, as the server has it'), row('e3', 'three')];
     sayRemade('ws-remade-1');
@@ -354,7 +359,7 @@ describe('flat-entity-mirror core — a re-made scope', () => {
     expect(held(mirror)).toEqual(['e1:one, as the server has it', 'e3:three']);
     expect(mirror.get('e2')).toBeNull();
     expect(goneSeen).toEqual(['e2']);
-    expect(allSeen.sort()).toEqual(['e1', 'e2', 'e3']);
+    expect(anyTold).toBe(1);
     mirror.dispose();
   });
 
@@ -494,6 +499,46 @@ describe('flat-entity-mirror core — a re-made scope', () => {
     await turn();
 
     expect(held(mirror)).toEqual(['e1:one']);
+    mirror.dispose();
+  });
+
+  it('a read tells a listener of any change once, with every row of the read already in', async () => {
+    let rows: Rows = [];
+    const mirror = createFlatEntityMirror<Entry>({
+      loggerTag: 'test',
+      workspaceId: 'ws-remade-9',
+      extractFromBroadcast: () => null,
+      fetchSnapshot: () => Promise.resolve(rows),
+    });
+    await mirror.hydrated;
+    const heldAtEachTelling: number[] = [];
+    mirror.subscribeAny(() => heldAtEachTelling.push(mirror.list().length));
+
+    rows = [row('e1', 'one'), row('e2', 'two'), row('e3', 'three')];
+    sayRemade('ws-remade-9');
+    await turn();
+
+    expect(heldAtEachTelling).toEqual([3]);
+    mirror.dispose();
+  });
+
+  it("a read tells one entry's listener once the whole read is in", async () => {
+    let rows: Rows = [];
+    const mirror = createFlatEntityMirror<Entry>({
+      loggerTag: 'test',
+      workspaceId: 'ws-remade-10',
+      extractFromBroadcast: () => null,
+      fetchSnapshot: () => Promise.resolve(rows),
+    });
+    await mirror.hydrated;
+    const heldWhenTold: number[] = [];
+    mirror.subscribe('e1', () => heldWhenTold.push(mirror.list().length));
+
+    rows = [row('e1', 'one'), row('e2', 'two'), row('e3', 'three')];
+    sayRemade('ws-remade-10');
+    await turn();
+
+    expect(heldWhenTold).toEqual([3]);
     mirror.dispose();
   });
 

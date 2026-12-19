@@ -28,7 +28,7 @@ export interface RequestFolderSyncMirror {
   listRequestFolders(): Folder[];
   liveOrderedSetItems(folderUid: string, setPath: string): Array<{ itemId: string; orderKey: string }>;
   subscribeRequestFolderMirror(folderUid: string, listener: RequestFolderMirrorListener): () => void;
-  subscribeAny(listener: RequestFolderMirrorListener): () => void;
+  subscribeAny(listener: () => void): () => void;
   hydrated: Promise<void>;
   dispose(): void;
 }

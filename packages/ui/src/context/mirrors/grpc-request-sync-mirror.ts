@@ -30,7 +30,7 @@ export interface GrpcRequestSyncMirror {
   liveSetItems(uid: string, setPath: string): string[];
   liveOrderedSetItems(uid: string, setPath: string): Array<{ itemId: string; orderKey: string }>;
   subscribeGrpcRequestMirror(uid: string, listener: GrpcRequestMirrorListener): () => void;
-  subscribeAny(listener: GrpcRequestMirrorListener): () => void;
+  subscribeAny(listener: () => void): () => void;
   hydrated: Promise<void>;
   dispose(): void;
 }

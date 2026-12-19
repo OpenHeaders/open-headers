@@ -30,7 +30,7 @@ export interface LiveWorkflowSyncMirror {
   getLiveWorkflowMirror(uid: string): LiveWorkflowMirrorEntry | null;
   listLiveWorkflows(): LiveWorkflow[];
   subscribeLiveWorkflowMirror(uid: string, listener: LiveWorkflowMirrorListener): () => void;
-  subscribeAny(listener: LiveWorkflowMirrorListener): () => void;
+  subscribeAny(listener: () => void): () => void;
   hydrated: Promise<void>;
   dispose(): void;
 }

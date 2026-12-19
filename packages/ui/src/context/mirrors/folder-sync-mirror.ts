@@ -32,7 +32,7 @@ export interface FolderSyncMirror {
   liveOrderedSetItems(folderUid: string, setPath: string): Array<{ itemId: string; orderKey: string }>;
   subscribeFolderMirror(folderUid: string, listener: FolderMirrorListener): () => void;
   /** Subscribe to *any* folder change. */
-  subscribeAny(listener: FolderMirrorListener): () => void;
+  subscribeAny(listener: () => void): () => void;
   hydrated: Promise<void>;
   dispose(): void;
 }

@@ -103,7 +103,13 @@ export const PauseMarkersProvider: React.FC<PauseMarkersProviderProps> = ({
   const writeWorkspaceId = readWorkspaceId;
 
   const [entries, setEntries] = useState<PauseMarkerEntry[]>([]);
-  const [isReady, setIsReady] = useState(false);
+  // The workspace whose read `entries` last came from (`null`: none
+  // shown, nothing to read). Ready is said of the workspace read NOW:
+  // after a switch the entries held are still the ones of the workspace
+  // left until the new read is in, and a reader that weighs them against
+  // anything of the new workspace must be able to tell.
+  const [loadedFor, setLoadedFor] = useState<string | null | undefined>(undefined);
+  const isReady = loadedFor === readWorkspaceId;
   const readIdRef = useRef<string | null>(null);
 
   // ── Read path ─────────────────────────────────────────────────
@@ -120,14 +126,13 @@ export const PauseMarkersProvider: React.FC<PauseMarkersProviderProps> = ({
     readIdRef.current = wsId;
     if (!wsId) {
       setEntries([]);
-      setIsReady(true);
+      setLoadedFor(null);
       return;
     }
-    setIsReady(false);
     void hostStorage.get(wsKeys(wsId).pauseMarkers).then((record) => {
       if (readIdRef.current !== wsId) return;
       setEntries(entriesOf(record));
-      setIsReady(true);
+      setLoadedFor(wsId);
     });
     return hostStorage.subscribe(wsKeys(wsId).pauseMarkers, (record) => {
       setEntries(entriesOf(record));
