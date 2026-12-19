@@ -96,7 +96,7 @@ const HttpRulesView: React.FC<SidebarViewProps> = ({
     [rulesDndConfig, templateDndConfig],
   );
 
-  const handleToggleRule = useRuleToggle(activeWorkspaceId);
+  const handleToggleRule = useRuleToggle(activeWorkspaceId, offers.rows.rules.rule.switchOnOff);
 
   const rulesNodes = useRulesTreeNodes(
     {

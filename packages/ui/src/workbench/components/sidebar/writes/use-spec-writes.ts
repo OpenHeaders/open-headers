@@ -6,6 +6,9 @@
  *
  * The functions are made at every render: the lists that carry them
  * reach the newest through their door.
+ *
+ * `mayWrite` holds the answers the view read of the person's standing:
+ * each write is made only where its own is yes.
  */
 
 import type { Spec, SpecFile } from '@openheaders/core/types';
@@ -19,6 +22,7 @@ import {
   applySpecUpdate,
 } from '@openheaders/ui/shared/sync/spec-write-client';
 import { App } from 'antd';
+import type { RowOffers } from '../../../offers/row-offers';
 import { createStarterSpecSeed, type SpecStarter } from '../../specs/spec-scaffold';
 import { specFileRenameRefusal } from '../../specs/spec-text-syntax';
 
@@ -32,14 +36,21 @@ export interface SpecWrites {
   removeRulesFile: () => void;
 }
 
-export function useSpecWrites(workspaceId: string | null, specs: readonly Spec[]): SpecWrites {
+/** The Specs section's row writes as the rows are offered them, and the create beside them. */
+export type SpecWriteOffers = RowOffers['specs'] & { readonly create: boolean };
+
+export function useSpecWrites(
+  workspaceId: string | null,
+  specs: readonly Spec[],
+  mayWrite: SpecWriteOffers,
+): SpecWrites {
   const { message } = App.useApp();
   const t = useT();
   const { remove: removeSpecRules } = useSpecRulesMutator({ workspaceId, surfaceId: 'workbench' });
 
   return {
     createSpec: async (name, starter) => {
-      if (!workspaceId) return null;
+      if (!workspaceId || !mayWrite.create) return null;
       const result = await applySpecCreate(
         { spec: createStarterSpecSeed(name, starter) },
         { workspaceId, surfaceId: 'workbench' },
@@ -47,12 +58,12 @@ export function useSpecWrites(workspaceId: string | null, specs: readonly Spec[]
       return result.ok ? result.spec : null;
     },
     renameSpec: async (uid, name) => {
-      if (!workspaceId) return;
+      if (!workspaceId || !mayWrite.spec.rename) return;
       const result = await applySpecUpdate(uid, { name }, { workspaceId, surfaceId: 'workbench' });
       if (!result.ok) void message.error(t('workbench.sidebar.toast.renameSpecFailed'));
     },
     deleteSpec: async (uid) => {
-      if (!workspaceId) return;
+      if (!workspaceId || !mayWrite.spec.remove) return;
       const result = await applySpecDelete(uid, { workspaceId, surfaceId: 'workbench' });
       if (!result.ok) void message.error(t('workbench.sidebar.toast.deleteSpecFailed'));
     },
@@ -61,7 +72,7 @@ export function useSpecWrites(workspaceId: string | null, specs: readonly Spec[]
     // its text is written in, so a name that says the other syntax is
     // refused with the reason.
     renameSpecFile: async (specUid, file, fileName) => {
-      if (!workspaceId || file.fileName === fileName) return;
+      if (!workspaceId || !mayWrite.file.rename || file.fileName === fileName) return;
       const spec = specs.find((candidate) => candidate.uid === specUid);
       const refusedFor = spec === undefined ? null : specFileRenameRefusal(spec, file, fileName);
       if (refusedFor !== null) {
@@ -78,16 +89,17 @@ export function useSpecWrites(workspaceId: string | null, specs: readonly Spec[]
       if (!result.ok) void message.error(t('workbench.editors.spec.saveFailed'));
     },
     makeSpecRootFile: async (specUid, fileUid) => {
-      if (!workspaceId) return;
+      if (!workspaceId || !mayWrite.file.makeRoot) return;
       const result = await applySpecUpdate(specUid, { rootFileUid: fileUid }, { workspaceId, surfaceId: 'workbench' });
       if (!result.ok) void message.error(t('workbench.editors.spec.saveFailed'));
     },
     deleteSpecFile: async (specUid, fileUid) => {
-      if (!workspaceId) return;
+      if (!workspaceId || !mayWrite.file.remove) return;
       const result = await applySpecRemoveFile(specUid, fileUid, { workspaceId, surfaceId: 'workbench' });
       if (!result.ok) void message.error(t('workbench.editors.spec.saveFailed'));
     },
     removeRulesFile: () => {
+      if (!mayWrite.rulesFile.remove) return;
       void removeSpecRules().then((result) => {
         if (!result.ok) void message.error(t('workbench.sidebar.toast.deleteRulesFileFailed'));
       });

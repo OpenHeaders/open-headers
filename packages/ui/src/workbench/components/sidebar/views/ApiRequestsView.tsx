@@ -135,7 +135,7 @@ const ApiRequestsView: React.FC<SidebarViewProps> = ({
   const grpcResponseExamplesByRequest = useGrpcResponseExamplesByRequest(activeWorkspaceId);
   const wsResponseExamplesByRequest = useWsResponseExamplesByRequest(activeWorkspaceId);
   const mqttResponseExamplesByRequest = useMqttResponseExamplesByRequest(activeWorkspaceId);
-  const exampleWrites = useExampleWrites(activeWorkspaceId);
+  const exampleWrites = useExampleWrites(activeWorkspaceId, offers.rows.requests.example);
 
   const requestNodes = useRequestTreeNodes(
     {
@@ -201,7 +201,7 @@ const ApiRequestsView: React.FC<SidebarViewProps> = ({
   );
 
   // ── Specs and the workspace's rules file (the section's first row) ──
-  const specWrites = useSpecWrites(activeWorkspaceId, specs);
+  const specWrites = useSpecWrites(activeWorkspaceId, specs, { ...offers.rows.specs, create: offers.creates.spec });
   const driftedSpecUids = useDriftedSpecUids(specs, requestCollections);
   const specsOpen = sectionsExpanded.specs === true;
   const specNodes = useSpecNodes(
@@ -244,7 +244,7 @@ const ApiRequestsView: React.FC<SidebarViewProps> = ({
 
   // ── Mocks (an address a request can dial, answered by its routes) ──
   const mocks = useMocks(activeWorkspaceId);
-  const mockWrites = useMockWrites(activeWorkspaceId);
+  const mockWrites = useMockWrites(activeWorkspaceId, { ...offers.rows.mocks, create: offers.creates.mock });
   const { mocks: runningMocks } = useRunningMocks(activeWorkspaceId);
   const mockNodes = useMockNodes(
     {

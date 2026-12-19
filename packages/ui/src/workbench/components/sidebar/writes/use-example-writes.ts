@@ -6,6 +6,9 @@
  *
  * The functions are made at every render: the tree that carries them
  * reaches the newest through its door.
+ *
+ * `mayWrite` holds the answers the view read of the person's standing:
+ * each write is made only where its own is yes.
  */
 
 import type { MessageKey } from '@openheaders/i18n';
@@ -31,6 +34,7 @@ import {
   applyWsResponseExampleRename,
 } from '@openheaders/ui/shared/sync/ws-response-example-write-client';
 import { App } from 'antd';
+import type { RowOffers } from '../../../offers/row-offers';
 
 interface WriteOptions {
   workspaceId: string;
@@ -56,28 +60,41 @@ const RENAME_FAILED: MessageKey = 'workbench.sidebar.toast.renameExampleFailed';
 const DUPLICATE_FAILED: MessageKey = 'workbench.sidebar.toast.duplicateExampleFailed';
 const DELETE_FAILED: MessageKey = 'workbench.sidebar.toast.deleteExampleFailed';
 
-export function useExampleWrites(workspaceId: string | null): ExampleWrites {
+export function useExampleWrites(
+  workspaceId: string | null,
+  mayWrite: RowOffers['requests']['example'],
+): ExampleWrites {
   const { message } = App.useApp();
   const t = useT();
 
-  const write = async (apply: (options: WriteOptions) => Promise<{ ok: boolean }>, failed: MessageKey) => {
-    if (!workspaceId) return;
+  const write = async (
+    held: boolean,
+    apply: (options: WriteOptions) => Promise<{ ok: boolean }>,
+    failed: MessageKey,
+  ) => {
+    if (!workspaceId || !held) return;
     const result = await apply({ workspaceId, surfaceId: 'workbench' });
     if (!result.ok) void message.error(t(failed));
   };
+  const rename = (apply: (options: WriteOptions) => Promise<{ ok: boolean }>) =>
+    write(mayWrite.rename, apply, RENAME_FAILED);
+  const duplicate = (apply: (options: WriteOptions) => Promise<{ ok: boolean }>) =>
+    write(mayWrite.duplicate, apply, DUPLICATE_FAILED);
+  const remove = (apply: (options: WriteOptions) => Promise<{ ok: boolean }>) =>
+    write(mayWrite.remove, apply, DELETE_FAILED);
 
   return {
-    renameResponseExample: (uid, name) => write((o) => applyResponseExampleRename(uid, name, o), RENAME_FAILED),
-    duplicateResponseExample: (uid) => write((o) => applyResponseExampleDuplicate(uid, o), DUPLICATE_FAILED),
-    deleteResponseExample: (uid) => write((o) => applyResponseExampleDelete(uid, o), DELETE_FAILED),
-    renameGrpcResponseExample: (uid, name) => write((o) => applyGrpcResponseExampleRename(uid, name, o), RENAME_FAILED),
-    duplicateGrpcResponseExample: (uid) => write((o) => applyGrpcResponseExampleDuplicate(uid, o), DUPLICATE_FAILED),
-    deleteGrpcResponseExample: (uid) => write((o) => applyGrpcResponseExampleDelete(uid, o), DELETE_FAILED),
-    renameWsResponseExample: (uid, name) => write((o) => applyWsResponseExampleRename(uid, name, o), RENAME_FAILED),
-    duplicateWsResponseExample: (uid) => write((o) => applyWsResponseExampleDuplicate(uid, o), DUPLICATE_FAILED),
-    deleteWsResponseExample: (uid) => write((o) => applyWsResponseExampleDelete(uid, o), DELETE_FAILED),
-    renameMqttResponseExample: (uid, name) => write((o) => applyMqttResponseExampleRename(uid, name, o), RENAME_FAILED),
-    duplicateMqttResponseExample: (uid) => write((o) => applyMqttResponseExampleDuplicate(uid, o), DUPLICATE_FAILED),
-    deleteMqttResponseExample: (uid) => write((o) => applyMqttResponseExampleDelete(uid, o), DELETE_FAILED),
+    renameResponseExample: (uid, name) => rename((o) => applyResponseExampleRename(uid, name, o)),
+    duplicateResponseExample: (uid) => duplicate((o) => applyResponseExampleDuplicate(uid, o)),
+    deleteResponseExample: (uid) => remove((o) => applyResponseExampleDelete(uid, o)),
+    renameGrpcResponseExample: (uid, name) => rename((o) => applyGrpcResponseExampleRename(uid, name, o)),
+    duplicateGrpcResponseExample: (uid) => duplicate((o) => applyGrpcResponseExampleDuplicate(uid, o)),
+    deleteGrpcResponseExample: (uid) => remove((o) => applyGrpcResponseExampleDelete(uid, o)),
+    renameWsResponseExample: (uid, name) => rename((o) => applyWsResponseExampleRename(uid, name, o)),
+    duplicateWsResponseExample: (uid) => duplicate((o) => applyWsResponseExampleDuplicate(uid, o)),
+    deleteWsResponseExample: (uid) => remove((o) => applyWsResponseExampleDelete(uid, o)),
+    renameMqttResponseExample: (uid, name) => rename((o) => applyMqttResponseExampleRename(uid, name, o)),
+    duplicateMqttResponseExample: (uid) => duplicate((o) => applyMqttResponseExampleDuplicate(uid, o)),
+    deleteMqttResponseExample: (uid) => remove((o) => applyMqttResponseExampleDelete(uid, o)),
   };
 }
