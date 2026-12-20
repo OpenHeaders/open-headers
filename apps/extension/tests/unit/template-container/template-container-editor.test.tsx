@@ -281,7 +281,8 @@ describe('TemplateContainerEditor — a folder', () => {
     expect(saveButton('Saved')).toBeUndefined();
     expect(saveButton('Save')).toBeUndefined();
     expect(screen.getByRole('button', { name: 'More actions' })).toBeTruthy();
-    expect(screen.getByText(/save a rule as a template from the rule editor/)).toBeTruthy();
+    expect(screen.getByText('Folder is empty')).toBeTruthy();
+    expect(screen.getByText('Save a rule as template to populate.')).toBeTruthy();
   });
 
   it('a folder that is gone says so', () => {
