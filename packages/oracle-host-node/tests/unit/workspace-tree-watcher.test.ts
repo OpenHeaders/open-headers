@@ -6,7 +6,7 @@
  * moved alone.
  */
 
-import { promises as fs, rmdirSync, writeFileSync } from 'node:fs';
+import { promises as fs, readdirSync, readFileSync, rmdirSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -36,6 +36,24 @@ const waitFor = async (predicate: () => boolean, timeoutMs = 2_000): Promise<voi
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
 };
+
+const linuxOnly = it.runIf(process.platform === 'linux');
+
+/** The watches the kernel holds for this process, read from its own descriptors. */
+function kernelWatches(): number {
+  let watches = 0;
+  for (const fd of readdirSync('/proc/self/fdinfo')) {
+    let info: string;
+    try {
+      info = readFileSync(`/proc/self/fdinfo/${fd}`, 'utf-8');
+    } catch {
+      // The listing's own descriptor is closed by the time it is read.
+      continue;
+    }
+    watches += info.split('\n').filter((line) => line.startsWith('inotify wd:')).length;
+  }
+  return watches;
+}
 
 describe('WorkspaceTreeWatcher', () => {
   // The watcher runs at its own quiet window. A platform may hand one
@@ -88,6 +106,33 @@ describe('WorkspaceTreeWatcher', () => {
     writeFileSync(sidecar, 'not a directory\n', 'utf-8');
     await settle();
     expect(calls).toBe(0);
+  });
+
+  linuxOnly('holds no kernel watch for the sidecar or a repo’s object store', async () => {
+    const plain = path.join(tmpDir, 'plain');
+    const bound = path.join(tmpDir, 'bound');
+    for (const root of [plain, bound]) {
+      await fs.mkdir(path.join(root, 'rules', 'api'), { recursive: true });
+    }
+    await fs.mkdir(path.join(bound, '.oh'));
+    for (const fanout of ['00', '7f', 'ff', 'info', 'pack']) {
+      await fs.mkdir(path.join(bound, '.git', 'objects', fanout), { recursive: true });
+    }
+
+    const watchesHeldFor = (rootDir: string): number => {
+      const before = kernelWatches();
+      const started = new WorkspaceTreeWatcher({ rootDir, onQuiescence: () => undefined });
+      try {
+        expect(started.start()).toBe(true);
+        return kernelWatches() - before;
+      } finally {
+        started.dispose();
+      }
+    };
+
+    const plainCost = watchesHeldFor(plain);
+    expect(plainCost).toBeGreaterThan(0);
+    expect(watchesHeldFor(bound)).toBe(plainCost);
   });
 });
 
