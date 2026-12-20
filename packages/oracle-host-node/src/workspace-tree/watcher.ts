@@ -9,6 +9,10 @@
  *
  * `.oh/` (engine sidecar) and `.git/` (a future P3 concern; also where
  * in-progress-op detection will hook per §3.3) never wake the sweep.
+ * The watch is told to leave both out, so on Linux — one kernel watch
+ * per folder — a repo's object store costs none; a runtime whose watch
+ * does not know the option still hears them, and the listener drops
+ * them by the same rule.
  *
  * `fs.watch({ recursive: true })` is native on macOS/Windows and
  * supported on Linux on the Node versions this app ships with; if the
@@ -45,7 +49,7 @@ export class WorkspaceTreeWatcher {
   start(): boolean {
     if (this.disposed || this.watcher) return this.watcher !== null;
     try {
-      this.watcher = watch(this.options.rootDir, { recursive: true }, (_event, fileName) => {
+      this.watcher = watch(this.options.rootDir, { recursive: true, ignore: isIgnored }, (_event, fileName) => {
         if (fileName !== null && isIgnored(fileName)) return;
         this.bump();
       });

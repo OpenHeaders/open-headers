@@ -12,7 +12,7 @@
     "clean": "rm -rf dist-bun"
   },
   "devDependencies": {
-    "@types/node": "^22.19.15",
+    "@types/node": "^24.19.5",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12"
   }

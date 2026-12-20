@@ -6,7 +6,7 @@
  * moved alone.
  */
 
-import { promises as fs } from 'node:fs';
+import { promises as fs, rmdirSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -70,6 +70,22 @@ describe('WorkspaceTreeWatcher', () => {
     calls = 0;
 
     await fs.writeFile(path.join(tmpDir, '.oh', 'materialized-index.json'), '{}', 'utf-8');
+    await settle();
+    expect(calls).toBe(0);
+  });
+
+  it('stays quiet, and throws nothing, when a file takes the sidecar’s name', async () => {
+    const sidecar = path.join(tmpDir, '.oh');
+    await fs.mkdir(sidecar, { recursive: true });
+    let calls = 0;
+    watcher = new WorkspaceTreeWatcher({ rootDir: tmpDir, onQuiescence: () => (calls += 1) });
+    watcher.start();
+    await settle();
+    calls = 0;
+
+    // In one turn: a watch that followed the folder would hear it go once the file already stands at its name.
+    rmdirSync(sidecar);
+    writeFileSync(sidecar, 'not a directory\n', 'utf-8');
     await settle();
     expect(calls).toBe(0);
   });
