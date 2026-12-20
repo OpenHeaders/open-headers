@@ -44,6 +44,7 @@ import { DAEMON_CHANGELOG } from './changelog';
 import { AUDIT_RETENTION_DEFAULT_DAYS, resolveDaemonConfig } from './config';
 import { installH3HelperLocator } from './h3-helper-path';
 import { createDaemonLogger } from './logger';
+import { installProcessDiagnostics } from './process-diagnostics';
 import { type RuntimeManifestWriter, runtimeConfigSnapshot, startRuntimeManifest } from './runtime-manifest';
 import { installScriptRuntime } from './script-sandbox/install';
 import { ensureSeaPayload } from './sea/payload';
@@ -119,6 +120,7 @@ export async function runDaemon(argv: readonly string[]): Promise<void> {
     const config = resolveDaemonConfig({ argv, env: process.env });
     log = createDaemonLogger({ level: config.logLevel });
     setHostLogger(log);
+    installProcessDiagnostics(log);
     // Owner-only data dir — one 0700 on the root shields everything the
     // daemon persists (storage.json, oracle.db, blobs/, logs/) from
     // other local users. chmod tightens installs created before this
