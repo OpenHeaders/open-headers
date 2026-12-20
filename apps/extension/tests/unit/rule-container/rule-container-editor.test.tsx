@@ -313,7 +313,7 @@ describe('RuleContainerEditor — a folder', () => {
     expect(sectionTabs()).toEqual([]);
     expect(saveButton('Saved')).toBeUndefined();
     expect(saveButton('Save')).toBeUndefined();
-    expect(screen.getByText('No items yet')).toBeTruthy();
+    expect(screen.getByText('Folder is empty')).toBeTruthy();
 
     fireEvent.click(pause());
     expect(rules.togglePause).toHaveBeenCalledWith({

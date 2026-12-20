@@ -12,6 +12,7 @@ import type { MenuProps } from 'antd';
 import { Dropdown, theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { sectionEmpty } from './frame/EmptySection';
 import { SectionRows } from './frame/SectionRows';
 import type { SectionList } from './frame/use-section-list';
 import { SectionHeader } from './SectionHeader';
@@ -62,14 +63,21 @@ const RequestsSection: React.FC<RequestsSectionProps> = ({
           list={list}
           rows={requestNodes}
           dndConfig={requestDndConfig}
-          emptyCreate={createNewRequestCollection && (() => void createNewRequestCollection())}
-          emptyExtra={
-            onAddSampleCollection && {
-              label: t('shared.sampleCollection.add'),
-              onClick: () => void onAddSampleCollection(),
-              testId: 'sidebar-add-sample-collection',
-            }
-          }
+          empty={sectionEmpty(
+            t('workbench.sidebar.placeholder.requestsEmptyTitle'),
+            t(onAddSampleCollection ? 'workbench.sidebar.empty.requestsHintSample' : 'workbench.sidebar.empty.requestsHint'),
+            [
+              createNewRequestCollection && {
+                label: t('workbench.sidebar.empty.newCollection'),
+                onClick: () => void createNewRequestCollection(),
+              },
+              onAddSampleCollection && {
+                label: t('workbench.sidebar.empty.sampleCollection'),
+                onClick: () => void onAddSampleCollection(),
+                testId: 'sidebar-add-sample-collection',
+              },
+            ],
+          )}
         />
       )}
     </>

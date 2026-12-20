@@ -16,6 +16,7 @@ import type { MenuProps } from 'antd';
 import { Dropdown, Tooltip, theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { sectionEmpty } from './frame/EmptySection';
 import { SectionRows } from './frame/SectionRows';
 import type { SectionList } from './frame/use-section-list';
 import { SectionHeader } from './SectionHeader';
@@ -73,7 +74,12 @@ const RulesSection: React.FC<RulesSectionProps> = ({
           list={list}
           rows={rulesNodes}
           dndConfig={rulesDndConfig}
-          emptyCreate={createNewCollection && (() => void createNewCollection())}
+          empty={sectionEmpty(t('workbench.sidebar.empty.rules'), t('workbench.sidebar.empty.rulesHint'), [
+            createNewCollection && {
+              label: t('workbench.sidebar.empty.newCollection'),
+              onClick: () => void createNewCollection(),
+            },
+          ])}
         />
       )}
 
@@ -96,12 +102,7 @@ const RulesSection: React.FC<RulesSectionProps> = ({
         }
       />
       {sectionsExpanded.templates && (
-        <SectionRows
-          list={list}
-          rows={templateNodes}
-          dndConfig={templateDndConfig}
-          emptyCreate={createNewTemplateCollection && (() => void createNewTemplateCollection())}
-        />
+        <SectionRows list={list} rows={templateNodes} dndConfig={templateDndConfig} />
       )}
     </>
   );

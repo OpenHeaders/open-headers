@@ -140,8 +140,23 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.placeholder.addRule': 'ルールを追加',
   'workbench.sidebar.placeholder.addFolder': 'フォルダーを追加',
   'workbench.sidebar.placeholder.addRequest': 'リクエストを追加',
-  'workbench.sidebar.emptySection': 'このセクションにアイテムはありません',
-  'workbench.sidebar.emptySectionCreate': '作成',
+  'workbench.sidebar.empty.rules': 'ルールはまだありません',
+  'workbench.sidebar.empty.rulesHint': 'コレクションを作成してルールをまとめましょう。',
+  'workbench.sidebar.empty.requestsHint': 'コレクションを作成してリクエストをまとめましょう。',
+  'workbench.sidebar.empty.requestsHintSample': 'コレクションを作成するか、サンプルから始めましょう。',
+  'workbench.sidebar.empty.environments': '環境はまだありません',
+  'workbench.sidebar.empty.environmentsHint': '変数の値をひとまとめにしたものです。',
+  'workbench.sidebar.empty.mocks': 'モックはまだありません',
+  'workbench.sidebar.empty.mocksHint': 'モックはサーバーの代わりに応答します。',
+  'workbench.sidebar.empty.workflows': 'ワークフローはまだありません',
+  'workbench.sidebar.empty.workflowsHint': 'ワークフローは保存済みのリクエストを連結します。',
+  'workbench.sidebar.empty.specs': '仕様はまだありません',
+  'workbench.sidebar.empty.specsHint': '仕様は API を記述します。',
+  'workbench.sidebar.empty.newCollection': '新しいコレクション',
+  'workbench.sidebar.empty.newEnvironment': '新しい環境',
+  'workbench.sidebar.empty.newMock': '新しいモック',
+  'workbench.sidebar.empty.newSpec': '新しい仕様',
+  'workbench.sidebar.empty.sampleCollection': 'サンプルコレクション',
 
   // ── Sidebar: templates view ─────────────────────────────────────────
   'workbench.sidebar.templates.systemGroup': 'システムテンプレート',
@@ -296,7 +311,10 @@ export const workbenchChromeSidebar = {
   'workbench.overview.empty.folderNotFound': 'フォルダーが見つかりません',
   'workbench.overview.empty.requestCollectionNotFound': 'リクエストコレクションが見つかりません',
   'workbench.overview.empty.templateCollectionNotFound': 'テンプレートコレクションが見つかりません',
-  'workbench.overview.empty.noItems': 'アイテムはまだありません',
+  'workbench.overview.start.ruleFolderInCollection': 'このコレクション内でルールをまとめる',
+  'workbench.overview.start.ruleFolderInFolder': 'このフォルダー内でルールをまとめる',
+  'workbench.overview.start.requestFolderInCollection': 'このコレクション内でリクエストをまとめる',
+  'workbench.overview.start.requestFolderInFolder': 'このフォルダー内でリクエストをまとめる',
   'workbench.overview.empty.noRequests': 'リクエストはまだありません',
   'workbench.overview.empty.noMatch': '一致するものはありません',
   'workbench.overview.empty.noMatchHint': '検索またはフィルターをクリアすると、すべて表示されます。',
@@ -316,10 +334,6 @@ export const workbenchChromeSidebar = {
     `${plural(locale, Number(count), { other: '{count} 件中' })} ${shown} 件のテンプレート`,
   'workbench.overview.search.placeholderTemplates': 'テンプレートを検索',
   'workbench.overview.state.active': 'アクティブ',
-  'workbench.overview.empty.templatesCollection':
-    'このコレクションにテンプレートはありません。ルールをテンプレートとして保存すると、このコレクションに並びます。',
-  'workbench.overview.empty.templatesFolder':
-    'テンプレートはまだありません。ルールエディターからルールをテンプレートとして保存すると、このフォルダーに並びます。',
 
   // ── Collection picker panel (import flows) ──────────────────────────
   'workbench.collectionPicker.searchPlaceholder': 'コレクションを検索',

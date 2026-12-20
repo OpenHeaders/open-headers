@@ -147,8 +147,23 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.placeholder.addRule': 'Regel hinzufügen',
   'workbench.sidebar.placeholder.addFolder': 'Ordner hinzufügen',
   'workbench.sidebar.placeholder.addRequest': 'Anfrage hinzufügen',
-  'workbench.sidebar.emptySection': 'Keine Elemente in diesem Bereich',
-  'workbench.sidebar.emptySectionCreate': 'Erstellen',
+  'workbench.sidebar.empty.rules': 'Noch keine Regeln',
+  'workbench.sidebar.empty.rulesHint': 'Erstelle eine Sammlung für deine Regeln.',
+  'workbench.sidebar.empty.requestsHint': 'Erstelle eine Sammlung für deine Anfragen.',
+  'workbench.sidebar.empty.requestsHintSample': 'Erstelle eine Sammlung oder beginne mit dem Beispiel.',
+  'workbench.sidebar.empty.environments': 'Noch keine Umgebungen',
+  'workbench.sidebar.empty.environmentsHint': 'Ein Satz von Werten für deine Variablen.',
+  'workbench.sidebar.empty.mocks': 'Noch keine Mocks',
+  'workbench.sidebar.empty.mocksHint': 'Ein Mock antwortet anstelle eines Servers.',
+  'workbench.sidebar.empty.workflows': 'Noch keine Workflows',
+  'workbench.sidebar.empty.workflowsHint': 'Ein Workflow verkettet gespeicherte Anfragen.',
+  'workbench.sidebar.empty.specs': 'Noch keine Spezifikationen',
+  'workbench.sidebar.empty.specsHint': 'Eine Spezifikation beschreibt eine API.',
+  'workbench.sidebar.empty.newCollection': 'Neue Sammlung',
+  'workbench.sidebar.empty.newEnvironment': 'Neue Umgebung',
+  'workbench.sidebar.empty.newMock': 'Neuer Mock',
+  'workbench.sidebar.empty.newSpec': 'Neue Spezifikation',
+  'workbench.sidebar.empty.sampleCollection': 'Beispielsammlung',
 
   // ── Sidebar: templates view ─────────────────────────────────────────
   'workbench.sidebar.templates.systemGroup': 'Systemvorlagen',
@@ -335,7 +350,10 @@ export const workbenchChromeSidebar = {
   'workbench.overview.empty.folderNotFound': 'Ordner nicht gefunden',
   'workbench.overview.empty.requestCollectionNotFound': 'Anfragen-Sammlung nicht gefunden',
   'workbench.overview.empty.templateCollectionNotFound': 'Vorlagen-Sammlung nicht gefunden',
-  'workbench.overview.empty.noItems': 'Noch keine Elemente',
+  'workbench.overview.start.ruleFolderInCollection': 'Regeln in dieser Sammlung gruppieren',
+  'workbench.overview.start.ruleFolderInFolder': 'Regeln in diesem Ordner gruppieren',
+  'workbench.overview.start.requestFolderInCollection': 'Anfragen in dieser Sammlung gruppieren',
+  'workbench.overview.start.requestFolderInFolder': 'Anfragen in diesem Ordner gruppieren',
   'workbench.overview.empty.noRequests': 'Noch keine Anfragen',
   'workbench.overview.empty.noMatch': 'Hier passt nichts',
   'workbench.overview.empty.noMatchHint': 'Suche oder Filter zurücksetzen, um alles zu sehen.',
@@ -364,10 +382,6 @@ export const workbenchChromeSidebar = {
     })}`,
   'workbench.overview.search.placeholderTemplates': 'Vorlagen durchsuchen',
   'workbench.overview.state.active': 'aktiv',
-  'workbench.overview.empty.templatesCollection':
-    'Keine Vorlagen in dieser Sammlung. Speichere eine Regel als Vorlage, um diese Sammlung zu füllen.',
-  'workbench.overview.empty.templatesFolder':
-    'Noch keine Vorlagen — speichere eine Regel im Regel-Editor als Vorlage, um diesen Ordner zu füllen.',
 
   // ── Collection picker panel (import flows) ──────────────────────────
   'workbench.collectionPicker.searchPlaceholder': 'Sammlung suchen',

@@ -29,12 +29,12 @@ import { A_PERSON_WHO_HOLDS_EVERYTHING, A_PERSON_WHO_ONLY_READS } from '../../he
 import { everyPlace, lostWithout, offered } from '../../helpers/offered-answers';
 
 const LOST_WITHOUT: Partial<Record<WorkspaceAct, readonly string[]>> = {
-  'rule:create': ['importDoor', 'rule', 'ruleCollection'],
-  'rule:update': ['importDoor', 'rule', 'ruleCollection'],
+  'rule:create': ['importDoor', 'rule', 'ruleCollection', 'ruleFolder'],
+  'rule:update': ['importDoor', 'rule', 'ruleCollection', 'ruleFolder'],
   'template:create': ['importDoor', 'templateCollection'],
   'template:update': ['importDoor', 'templateCollection'],
-  'request:create': ['importDoor', 'request', 'requestCollection', 'sampleCollection'],
-  'request:update': ['importDoor', 'request', 'requestCollection', 'sampleCollection'],
+  'request:create': ['importDoor', 'request', 'requestCollection', 'requestFolder', 'sampleCollection'],
+  'request:update': ['importDoor', 'request', 'requestCollection', 'requestFolder', 'sampleCollection'],
   'spec:create': ['importDoor', 'sampleCollection', 'spec'],
   'spec:update': ['importDoor', 'sampleCollection', 'spec'],
   'mock:create': ['importDoor', 'mock'],

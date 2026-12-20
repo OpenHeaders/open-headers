@@ -71,6 +71,18 @@ describe("a rule container's Overview", () => {
     expect(forRequests.onCreateRule).toBeUndefined();
     expect(forRules.onCreateRule).toBeDefined();
   });
+
+  it('may add a folder where a rule folder may be made, and not for a person who only reads or makes requests', () => {
+    const forEverything = ruleOverviewActions(ruleOpeners(), createOffersOf(A_PERSON_WHO_HOLDS_EVERYTHING));
+    const forRules = ruleOverviewActions(ruleOpeners(), createOffersOf(A_PERSON_WHO_MAKES_RULES_ALONE));
+    const forReading = ruleOverviewActions(ruleOpeners(), createOffersOf(A_PERSON_WHO_ONLY_READS));
+    const forRequests = ruleOverviewActions(ruleOpeners(), createOffersOf(A_PERSON_WHO_MAKES_REQUESTS_ALONE));
+
+    expect(forEverything.mayAddFolder).toBe(true);
+    expect(forRules.mayAddFolder).toBe(true);
+    expect(forReading.mayAddFolder).toBeUndefined();
+    expect(forRequests.mayAddFolder).toBeUndefined();
+  });
 });
 
 describe("a request container's Overview", () => {
@@ -119,5 +131,17 @@ describe("a request container's Overview", () => {
     expect(forEverything.onCreateWorkflow).toBe(openers.openCreateLiveWorkflow);
     expect(forReading.onCreateWorkflow).toBeUndefined();
     expect(forRequests.onCreateWorkflow).toBeUndefined();
+  });
+
+  it('may add a folder where a request folder may be made, and not for a person who only reads or makes rules', () => {
+    const forEverything = requestOverviewActions(requestOpeners(), createOffersOf(A_PERSON_WHO_HOLDS_EVERYTHING));
+    const forRequests = requestOverviewActions(requestOpeners(), createOffersOf(A_PERSON_WHO_MAKES_REQUESTS_ALONE));
+    const forReading = requestOverviewActions(requestOpeners(), createOffersOf(A_PERSON_WHO_ONLY_READS));
+    const forRules = requestOverviewActions(requestOpeners(), createOffersOf(A_PERSON_WHO_MAKES_RULES_ALONE));
+
+    expect(forEverything.mayAddFolder).toBe(true);
+    expect(forRequests.mayAddFolder).toBe(true);
+    expect(forReading.mayAddFolder).toBeUndefined();
+    expect(forRules.mayAddFolder).toBeUndefined();
   });
 });

@@ -135,8 +135,23 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.placeholder.addRule': 'Add rule',
   'workbench.sidebar.placeholder.addFolder': 'Add folder',
   'workbench.sidebar.placeholder.addRequest': 'Add request',
-  'workbench.sidebar.emptySection': 'No items in this section',
-  'workbench.sidebar.emptySectionCreate': 'Create',
+  'workbench.sidebar.empty.rules': 'No rules yet',
+  'workbench.sidebar.empty.rulesHint': 'Create a collection to hold your rules.',
+  'workbench.sidebar.empty.requestsHint': 'Create a collection to hold your requests.',
+  'workbench.sidebar.empty.requestsHintSample': 'Create a collection or start from the sample.',
+  'workbench.sidebar.empty.environments': 'No environments yet',
+  'workbench.sidebar.empty.environmentsHint': 'One set of values for your variables.',
+  'workbench.sidebar.empty.mocks': 'No mocks yet',
+  'workbench.sidebar.empty.mocksHint': 'A mock answers in place of a server.',
+  'workbench.sidebar.empty.workflows': 'No workflows yet',
+  'workbench.sidebar.empty.workflowsHint': 'A workflow chains saved requests.',
+  'workbench.sidebar.empty.specs': 'No specifications yet',
+  'workbench.sidebar.empty.specsHint': 'A specification describes an API.',
+  'workbench.sidebar.empty.newCollection': 'New collection',
+  'workbench.sidebar.empty.newEnvironment': 'New environment',
+  'workbench.sidebar.empty.newMock': 'New mock',
+  'workbench.sidebar.empty.newSpec': 'New specification',
+  'workbench.sidebar.empty.sampleCollection': 'Sample collection',
 
   // ── Sidebar: templates view ─────────────────────────────────────────
   'workbench.sidebar.templates.systemGroup': 'System Templates',
@@ -314,7 +329,10 @@ export const workbenchChromeSidebar = {
   'workbench.overview.empty.folderNotFound': 'Folder not found',
   'workbench.overview.empty.requestCollectionNotFound': 'Request collection not found',
   'workbench.overview.empty.templateCollectionNotFound': 'Template collection not found',
-  'workbench.overview.empty.noItems': 'No items yet',
+  'workbench.overview.start.ruleFolderInCollection': 'Group rules inside this collection',
+  'workbench.overview.start.ruleFolderInFolder': 'Group rules inside this folder',
+  'workbench.overview.start.requestFolderInCollection': 'Group requests inside this collection',
+  'workbench.overview.start.requestFolderInFolder': 'Group requests inside this folder',
   'workbench.overview.empty.noRequests': 'No requests yet',
   'workbench.overview.empty.noMatch': 'Nothing here matches',
   'workbench.overview.empty.noMatchHint': 'Clear the search or the filter to see everything.',
@@ -343,10 +361,6 @@ export const workbenchChromeSidebar = {
     })}`,
   'workbench.overview.search.placeholderTemplates': 'Search templates',
   'workbench.overview.state.active': 'active',
-  'workbench.overview.empty.templatesCollection':
-    'No templates in this collection. Save a rule as a template to populate this collection.',
-  'workbench.overview.empty.templatesFolder':
-    'No templates yet — save a rule as a template from the rule editor to populate this folder.',
 
   // ── Collection picker panel (import flows) ──────────────────────────
   'workbench.collectionPicker.searchPlaceholder': 'Search for collection',

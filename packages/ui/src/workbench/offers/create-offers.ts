@@ -20,10 +20,14 @@ export interface CreateOffers {
   readonly ruleCollection: boolean;
   /** A rule: made at once inside a collection or folder, or by a new rule tab's Save. */
   readonly rule: boolean;
+  /** A folder, made at once inside a rule collection or folder. */
+  readonly ruleFolder: boolean;
   readonly templateCollection: boolean;
   readonly requestCollection: boolean;
   /** A request made at once inside a collection or folder, of any kind. */
   readonly request: boolean;
+  /** A folder, made at once inside a request collection or folder. */
+  readonly requestFolder: boolean;
   readonly sampleCollection: boolean;
   readonly spec: boolean;
   readonly mock: boolean;
@@ -45,9 +49,11 @@ export function createOffersOf(held: HeldActs): CreateOffers {
   return {
     ruleCollection: offered('rule-collection.create'),
     rule: offered('rule.create'),
+    ruleFolder: offered('rule-folder.create'),
     templateCollection: offered('template-collection.create'),
     requestCollection: offered('request-collection.create'),
     request: offered('request.create'),
+    requestFolder: offered('request-folder.create'),
     sampleCollection: offered('sample-collection.add'),
     spec: offered('spec.create'),
     mock: offered('mock.create'),

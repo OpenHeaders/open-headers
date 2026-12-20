@@ -22,6 +22,10 @@
  *
  * The list's parts are the request Overview's (`overview-parts`): a head
  * that stays over one scroll box that mounts the rows in view alone.
+ *
+ * A container that holds nothing has no list and no head: it says so and
+ * offers what the person may put in it — a rule of a picked type, a
+ * folder — in the rows of the editor's landing (`ActionRow`).
  */
 
 import { FolderOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons';
@@ -29,9 +33,10 @@ import type { Rule } from '@openheaders/core/types';
 import type { MessageKey } from '@openheaders/i18n';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
+import { RequestRulesIcon } from '@openheaders/ui/shared/icons';
 import type { SearchDocInput, SearchFirstHit } from '@openheaders/ui/shared/search';
 import { findFolderByUid } from '@openheaders/ui/shared/variables';
-import { Button, Dropdown, Empty } from 'antd';
+import { Button, Dropdown } from 'antd';
 import type React from 'react';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { ALL_RULE_TYPES, buildRuleTypeMenuItems } from '../../rule-type-menu';
@@ -41,12 +46,13 @@ import { highlightLabel } from '../sidebar/search-highlight';
 import {
   OverviewChip,
   OverviewCount,
-  OverviewEmpty,
   OverviewHit,
   OverviewList,
   OverviewSearch,
+  OverviewStart,
   useOverviewRows,
 } from './overview-parts';
+import { OverviewAdds } from './OverviewAdds';
 import {
   buildRuleOverviewModel,
   contentMatches,
@@ -71,7 +77,10 @@ export interface RuleOverviewProps {
   onSelectRule: (uid: string) => void;
   /** Handed in where a rule may be made here; without it the bar draws no Add Rule. */
   onCreateRule?: (type: string, context: CreateContext) => void;
-  onOpenFolderOverview: (uid: string, name: string) => void;
+  /** Whether a folder may be made here: a container that holds nothing offers one. */
+  mayAddFolder?: boolean;
+  /** A folder's own tab; `autoRename` for one just made, whose name is still to be given. */
+  onOpenFolderOverview: (uid: string, name: string, autoRename?: boolean) => void;
 }
 
 const TYPE_ORDER: readonly string[] = ALL_RULE_TYPES.map((each) => each.key);
@@ -217,23 +226,24 @@ const RuleOverview: React.FC<RuleOverviewProps> = ({
   unresolvableRuleUids,
   onSelectRule,
   onCreateRule,
+  mayAddFolder = false,
   onOpenFolderOverview,
 }) => {
   const t = useT();
-  const { rules, localCollectionTrees, pausedUids } = useRules();
+  const { rules, localCollectionTrees, pausedUids, createLocalFolder } = useRules();
 
-  // The container: its children, where a new rule lands, and — a collection's alone — its description.
+  // The container: its path and children, where a new rule lands, and — a collection's alone — its description.
   const container = useMemo(() => {
     if (kind === 'collection') {
       const collection = localCollectionTrees.find((each) => each.uid === uid);
       if (collection === undefined) return null;
       const create: CreateContext = { collectionId: collection.uid };
-      return { nodes: collection.tree, create, description: collection.description ?? null };
+      return { path: collection.path, nodes: collection.tree, create, description: collection.description ?? null };
     }
     const found = findFolderByUid(uid, { ruleTrees: localCollectionTrees, requestTrees: [], templateTrees: [] });
     if (found === null) return null;
     const create: CreateContext = { collectionId: found.collectionUid, folderPath: found.folder.path };
-    return { nodes: found.folder.children, create, description: null };
+    return { path: found.folder.path, nodes: found.folder.children, create, description: null };
   }, [kind, uid, localCollectionTrees]);
 
   // A rule by its uid — the tree carries a rule's name, type and switch, never its conditions.
@@ -340,11 +350,52 @@ const RuleOverview: React.FC<RuleOverviewProps> = ({
 
   if (container === null || model === null) {
     return (
-      <OverviewEmpty
-        description={
+      <OverviewStart
+        title={
           kind === 'collection'
             ? t('workbench.overview.empty.collectionNotFound')
             : t('workbench.overview.empty.folderNotFound')
+        }
+      />
+    );
+  }
+
+  // Nothing here yet: the ways to begin, each only where the person may take it.
+  if (model.level.length === 0) {
+    const inCollection = kind === 'collection';
+    const addFolder = (): void => {
+      void createLocalFolder(t('workbench.sidebar.defaults.newFolder'), container.path).then((folder) => {
+        if (folder) onOpenFolderOverview(folder.uid, folder.name, true);
+      });
+    };
+    return (
+      <OverviewAdds
+        title={t(
+          inCollection
+            ? 'workbench.sidebar.placeholder.collectionEmptyTitle'
+            : 'workbench.sidebar.placeholder.folderEmptyTitle',
+        )}
+        add={
+          onCreateRule === undefined
+            ? undefined
+            : {
+                icon: <RequestRulesIcon />,
+                label: t('workbench.sidebar.placeholder.addRule'),
+                description: t('workbench.shell.empty.createRuleDesc'),
+                menuItems: addMenuItems,
+              }
+        }
+        folder={
+          mayAddFolder
+            ? {
+                description: t(
+                  inCollection
+                    ? 'workbench.overview.start.ruleFolderInCollection'
+                    : 'workbench.overview.start.ruleFolderInFolder',
+                ),
+                onAdd: addFolder,
+              }
+            : undefined
         }
       />
     );
@@ -439,37 +490,29 @@ const RuleOverview: React.FC<RuleOverviewProps> = ({
           </>
         ) : null}
       </div>
-      {model.level.length === 0 ? (
-        <Empty
-          className="oh-overview-nothing"
-          image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description={t('workbench.overview.empty.noItems')}
-        />
-      ) : (
-        <OverviewList rows={overviewRows} count={rows.length} located={narrowed} reading={content.reading}>
-          {(index) => {
-            const row = rows[index];
-            const word =
-              row.kind === 'folder'
-                ? t('workbench.overview.stats.rules', { count: row.folder.ruleCount })
-                : row.rule.state === 'active'
-                  ? ''
-                  : stateWords[row.rule.state];
-            return (
-              <Row
-                key={row.kind === 'folder' ? row.folder.uid : row.rule.uid}
-                index={index}
-                row={row}
-                query={query.trim()}
-                located={narrowed}
-                onCursor={overviewRows.cursor === index}
-                word={word}
-                pausedWord={stateWords.paused}
-              />
-            );
-          }}
-        </OverviewList>
-      )}
+      <OverviewList rows={overviewRows} count={rows.length} located={narrowed} reading={content.reading}>
+        {(index) => {
+          const row = rows[index];
+          const word =
+            row.kind === 'folder'
+              ? t('workbench.overview.stats.rules', { count: row.folder.ruleCount })
+              : row.rule.state === 'active'
+                ? ''
+                : stateWords[row.rule.state];
+          return (
+            <Row
+              key={row.kind === 'folder' ? row.folder.uid : row.rule.uid}
+              index={index}
+              row={row}
+              query={query.trim()}
+              located={narrowed}
+              onCursor={overviewRows.cursor === index}
+              word={word}
+              pausedWord={stateWords.paused}
+            />
+          );
+        }}
+      </OverviewList>
     </div>
   );
 };

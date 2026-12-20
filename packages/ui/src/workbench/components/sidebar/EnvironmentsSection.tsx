@@ -11,6 +11,7 @@ import { PlusOutlined } from '@ant-design/icons';
 import { Tooltip, theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { sectionEmpty } from './frame/EmptySection';
 import { SectionRows } from './frame/SectionRows';
 import type { SectionList } from './frame/use-section-list';
 import type { TreeRow } from './rows/tree-row';
@@ -57,7 +58,16 @@ const EnvironmentsSection: React.FC<EnvironmentsSectionProps> = ({
         <SectionRows
           list={list}
           rows={environmentNodes}
-          emptyCreate={createNewEnvironment && (() => void createNewEnvironment())}
+          empty={sectionEmpty(
+            t('workbench.sidebar.empty.environments'),
+            t('workbench.sidebar.empty.environmentsHint'),
+            [
+              createNewEnvironment && {
+                label: t('workbench.sidebar.empty.newEnvironment'),
+                onClick: () => void createNewEnvironment(),
+              },
+            ],
+          )}
         />
       )}
     </>

@@ -19,9 +19,10 @@ import {
 } from '@ant-design/icons';
 import { Dropdown, Tooltip, theme } from 'antd';
 import type React from 'react';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { EntityField } from '@openheaders/ui/shared/awareness';
+import { EmptyBlock, EmptyBlockButton } from './EmptyBlock';
 import { highlightLabel } from './search-highlight';
 import { rowGuideOffsets, rowPaddingLeft } from './tree-geometry';
 import type { TreeNode } from './types';
@@ -135,59 +136,45 @@ export function TreeNodeRow({
     const paddingLeft = rowPaddingLeft(node.depth);
     const actions = node.placeholderActions ?? [];
     return (
-      <div
-        className="rules-sidebar-placeholder"
-        data-item-id={node.id}
-        style={{ paddingLeft, color: token.colorTextTertiary }}
-      >
-        {rowGuideOffsets(node.depth).map((left) => (
+      <EmptyBlock
+        title={node.placeholderTitle ?? ''}
+        message={node.placeholderMessage}
+        itemId={node.id}
+        style={{ paddingLeft }}
+        guides={rowGuideOffsets(node.depth).map((left) => (
           <span key={left} className="rules-sidebar-item-guide" style={{ left }} aria-hidden />
         ))}
-        <span className="rules-sidebar-placeholder-title" style={{ color: token.colorTextSecondary }}>
-          {node.placeholderTitle}
-        </span>
-        {node.placeholderMessage && (
-          <span className="rules-sidebar-placeholder-message" title={node.placeholderMessage}>
-            {node.placeholderMessage}
-          </span>
-        )}
-        {actions.length > 0 && (
-          <div className="rules-sidebar-placeholder-actions">
-            {actions.map((action) => {
-              const button = (
-                <button
-                  type="button"
-                  className="rules-sidebar-create-btn rules-sidebar-create-btn--block"
-                  style={{ color: token.colorText }}
-                  title={action.label}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    action.onClick?.();
-                  }}
-                >
-                  {action.icon}
-                  <span className="rules-sidebar-create-btn-label">{action.label}</span>
-                </button>
-              );
-              // A button with kinds to pick from opens its menu instead of
-              // acting — the same choice the container's `+` offers, so the
-              // empty block isn't the one surface that decides for you.
-              return action.menuItems ? (
-                <Dropdown
-                  key={action.label}
-                  menu={{ items: action.menuItems }}
-                  trigger={['click']}
-                  onOpenChange={menuOf(`block ${action.label}`)}
-                >
-                  {button}
-                </Dropdown>
-              ) : (
-                <Fragment key={action.label}>{button}</Fragment>
-              );
-            })}
-          </div>
-        )}
-      </div>
+      >
+        {actions.length > 0 &&
+          actions.map((action) => {
+            const button = (
+              <EmptyBlockButton
+                key={action.label}
+                icon={action.icon}
+                label={action.label}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  action.onClick?.();
+                }}
+              />
+            );
+            // A button with kinds to pick from opens its menu instead of
+            // acting — the same choice the container's `+` offers, so the
+            // empty block isn't the one surface that decides for you.
+            return action.menuItems ? (
+              <Dropdown
+                key={action.label}
+                menu={{ items: action.menuItems }}
+                trigger={['click']}
+                onOpenChange={menuOf(`block ${action.label}`)}
+              >
+                {button}
+              </Dropdown>
+            ) : (
+              button
+            );
+          })}
+      </EmptyBlock>
     );
   }
 

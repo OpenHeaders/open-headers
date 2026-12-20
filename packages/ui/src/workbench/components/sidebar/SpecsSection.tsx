@@ -23,6 +23,7 @@ import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import { requestKindMeta } from '../../request-kind-menu';
 import { specFormatLabel, specFormatMark } from '../specs/spec-format-labels';
 import { SPEC_STARTERS, type SpecStarter } from '../specs/spec-scaffold';
+import { sectionEmpty } from './frame/EmptySection';
 import { SectionRows } from './frame/SectionRows';
 import type { SectionList } from './frame/use-section-list';
 import { specFormatTag } from './icons';
@@ -108,7 +109,13 @@ const SpecsSection: React.FC<SpecsSectionProps> = ({ sectionsExpanded, toggleSec
         }
       />
       {sectionsExpanded.specs && (
-        <SectionRows list={list} rows={rows} emptyCreate={createNewSpec && (() => void createNewSpec())} />
+        <SectionRows
+          list={list}
+          rows={rows}
+          empty={sectionEmpty(t('workbench.sidebar.empty.specs'), t('workbench.sidebar.empty.specsHint'), [
+            createNewSpec && { label: t('workbench.sidebar.empty.newSpec'), onClick: () => void createNewSpec() },
+          ])}
+        />
       )}
     </>
   );

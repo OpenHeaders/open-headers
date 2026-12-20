@@ -139,8 +139,23 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.placeholder.addRule': '규칙 추가',
   'workbench.sidebar.placeholder.addFolder': '폴더 추가',
   'workbench.sidebar.placeholder.addRequest': '요청 추가',
-  'workbench.sidebar.emptySection': '이 섹션에 항목이 없습니다',
-  'workbench.sidebar.emptySectionCreate': '만들기',
+  'workbench.sidebar.empty.rules': '아직 규칙이 없습니다',
+  'workbench.sidebar.empty.rulesHint': '컬렉션을 만들어 규칙을 담으세요.',
+  'workbench.sidebar.empty.requestsHint': '컬렉션을 만들어 요청을 담으세요.',
+  'workbench.sidebar.empty.requestsHintSample': '컬렉션을 만들거나 샘플로 시작하세요.',
+  'workbench.sidebar.empty.environments': '아직 환경이 없습니다',
+  'workbench.sidebar.empty.environmentsHint': '변수에 쓸 값 한 묶음입니다.',
+  'workbench.sidebar.empty.mocks': '아직 Mock이 없습니다',
+  'workbench.sidebar.empty.mocksHint': 'Mock은 서버 대신 응답합니다.',
+  'workbench.sidebar.empty.workflows': '아직 워크플로가 없습니다',
+  'workbench.sidebar.empty.workflowsHint': '워크플로는 저장된 요청을 연결합니다.',
+  'workbench.sidebar.empty.specs': '아직 사양이 없습니다',
+  'workbench.sidebar.empty.specsHint': '사양은 API 하나를 기술합니다.',
+  'workbench.sidebar.empty.newCollection': '새 컬렉션',
+  'workbench.sidebar.empty.newEnvironment': '새 환경',
+  'workbench.sidebar.empty.newMock': '새 Mock',
+  'workbench.sidebar.empty.newSpec': '새 사양',
+  'workbench.sidebar.empty.sampleCollection': '샘플 컬렉션',
 
   // ── Sidebar: templates view ─────────────────────────────────────────
   'workbench.sidebar.templates.systemGroup': '시스템 템플릿',
@@ -293,7 +308,10 @@ export const workbenchChromeSidebar = {
   'workbench.overview.empty.folderNotFound': '폴더를 찾을 수 없습니다',
   'workbench.overview.empty.requestCollectionNotFound': '요청 컬렉션을 찾을 수 없습니다',
   'workbench.overview.empty.templateCollectionNotFound': '템플릿 컬렉션을 찾을 수 없습니다',
-  'workbench.overview.empty.noItems': '아직 항목이 없습니다',
+  'workbench.overview.start.ruleFolderInCollection': '이 컬렉션 안에서 규칙 묶기',
+  'workbench.overview.start.ruleFolderInFolder': '이 폴더 안에서 규칙 묶기',
+  'workbench.overview.start.requestFolderInCollection': '이 컬렉션 안에서 요청 묶기',
+  'workbench.overview.start.requestFolderInFolder': '이 폴더 안에서 요청 묶기',
   'workbench.overview.empty.noRequests': '아직 요청이 없습니다',
   'workbench.overview.empty.noMatch': '일치하는 항목이 없습니다',
   'workbench.overview.empty.noMatchHint': '검색어나 필터를 지우면 전체가 표시됩니다.',
@@ -313,10 +331,6 @@ export const workbenchChromeSidebar = {
     `템플릿 ${plural(locale, Number(count), { other: '{count}개' })} 중 ${shown}개`,
   'workbench.overview.search.placeholderTemplates': '템플릿 검색',
   'workbench.overview.state.active': '활성',
-  'workbench.overview.empty.templatesCollection':
-    '이 컬렉션에 템플릿이 없습니다. 규칙을 템플릿으로 저장하면 이 컬렉션이 채워집니다.',
-  'workbench.overview.empty.templatesFolder':
-    '아직 템플릿이 없습니다. 규칙 편집기에서 규칙을 템플릿으로 저장하면 이 폴더가 채워집니다.',
 
   // ── Collection picker panel (import flows) ──────────────────────────
   'workbench.collectionPicker.searchPlaceholder': '컬렉션 검색',

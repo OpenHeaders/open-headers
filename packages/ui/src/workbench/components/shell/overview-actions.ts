@@ -4,7 +4,8 @@
  * row's own "+" in the sidebar, so it follows the same offer: where that
  * create is not offered the Overview is handed no create at all, and
  * draws no button. A request container's "Create Workflow…" is its row's
- * menu entry of the same name, by the same rule.
+ * menu entry of the same name, by the same rule, and so is the Add folder
+ * a container that holds nothing offers.
  */
 
 import type { UseTabOpenersApi } from '../../hooks/useTabOpeners';
@@ -35,6 +36,7 @@ export function ruleOverviewActions(openers: RuleOverviewOpeners, offers: Create
     onSelectRule: openers.openEditTab,
     onOpenFolderOverview: openers.openFolderOverview,
     ...(offers.rule ? { onCreateRule: openers.openCreateTab } : {}),
+    ...(offers.ruleFolder ? { mayAddFolder: true } : {}),
   };
 }
 
@@ -59,5 +61,6 @@ export function requestOverviewActions(
         }
       : {}),
     ...(offers.workflow ? { onCreateWorkflow: openers.openCreateLiveWorkflow } : {}),
+    ...(offers.requestFolder ? { mayAddFolder: true } : {}),
   };
 }

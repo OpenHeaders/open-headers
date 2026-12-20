@@ -13,9 +13,23 @@
   box-sizing: border-box;
 }
 
-.oh-overview--empty {
-  justify-content: flex-start;
-  padding: 24px;
+// An Overview with no list: a title, then a sentence or the ways to
+// begin — the rows of the editor's landing (`.oh-empty-actions`).
+.oh-overview--start {
+  align-items: center;
+  gap: 12px;
+  padding: 40px 24px 0;
+}
+
+.oh-overview-start-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ant-color-text-secondary);
+}
+
+.oh-overview-start-sentence {
+  font-size: 12px;
+  color: var(--ant-color-text-tertiary);
 }
 
 .oh-overview-head {
@@ -379,10 +393,6 @@
 }
 
 // A container that holds nothing yet: the head stays, with its actions.
-.oh-overview-nothing {
-  margin: 48px 0;
-}
-
 .oh-overview-none {
   padding: 48px 0;
   text-align: center;

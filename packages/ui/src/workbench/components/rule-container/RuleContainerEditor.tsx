@@ -32,7 +32,7 @@ import type { RequestContainerSection } from '../../types';
 import { type ContainerSectionItem, ContainerSections } from '../container/ContainerSections';
 import { ContainerTitle } from '../container/ContainerTitle';
 import { useContainerSection } from '../container/use-container-section';
-import { OverviewEmpty } from '../overviews/overview-parts';
+import { OverviewStart } from '../overviews/overview-parts';
 import RuleOverview from '../overviews/RuleOverview';
 import { TabCount, toneDot } from '../request-editor/request-tab-items';
 import EditorHeader from '../shell/EditorHeader';
@@ -44,7 +44,9 @@ export interface RuleContainerOverviewActions {
   onSelectRule: (uid: string) => void;
   /** Handed in where a rule may be made in the container. */
   onCreateRule?: (type: string, context: { collectionId: string; folderPath?: string }) => void;
-  onOpenFolderOverview: (uid: string, name: string) => void;
+  /** Whether a folder may be made in the container. */
+  mayAddFolder?: boolean;
+  onOpenFolderOverview: (uid: string, name: string, autoRename?: boolean) => void;
 }
 
 interface RuleContainerEditorProps {
@@ -151,7 +153,7 @@ const RuleCollectionEditor: React.FC<CollectionEditorProps> = ({
   );
 
   if (collection === null || pauseTarget === null) {
-    return <OverviewEmpty description={t('workbench.overview.empty.collectionNotFound')} />;
+    return <OverviewStart title={t('workbench.overview.empty.collectionNotFound')} />;
   }
 
   const headerTitle = (
@@ -178,6 +180,7 @@ const RuleCollectionEditor: React.FC<CollectionEditorProps> = ({
               unresolvableRuleUids={unresolvableRuleUids}
               onSelectRule={overview.onSelectRule}
               onCreateRule={overview.onCreateRule}
+              mayAddFolder={overview.mayAddFolder}
               onOpenFolderOverview={overview.onOpenFolderOverview}
             />
           )}
@@ -206,7 +209,7 @@ const RuleFolderEditor: React.FC<FolderEditorProps> = ({ entityUid, unresolvable
   );
 
   if (folder === null || pauseTarget === null) {
-    return <OverviewEmpty description={t('workbench.overview.empty.folderNotFound')} />;
+    return <OverviewStart title={t('workbench.overview.empty.folderNotFound')} />;
   }
 
   const headerTitle = (
@@ -224,6 +227,7 @@ const RuleFolderEditor: React.FC<FolderEditorProps> = ({ entityUid, unresolvable
           unresolvableRuleUids={unresolvableRuleUids}
           onSelectRule={overview.onSelectRule}
           onCreateRule={overview.onCreateRule}
+          mayAddFolder={overview.mayAddFolder}
           onOpenFolderOverview={overview.onOpenFolderOverview}
         />
       </div>

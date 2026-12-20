@@ -152,8 +152,23 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.placeholder.addRule': 'Añadir regla',
   'workbench.sidebar.placeholder.addFolder': 'Añadir carpeta',
   'workbench.sidebar.placeholder.addRequest': 'Añadir solicitud',
-  'workbench.sidebar.emptySection': 'No hay elementos en esta sección',
-  'workbench.sidebar.emptySectionCreate': 'Crear',
+  'workbench.sidebar.empty.rules': 'Aún no hay reglas',
+  'workbench.sidebar.empty.rulesHint': 'Crea una colección para guardar tus reglas.',
+  'workbench.sidebar.empty.requestsHint': 'Crea una colección para guardar tus solicitudes.',
+  'workbench.sidebar.empty.requestsHintSample': 'Crea una colección o empieza con el ejemplo.',
+  'workbench.sidebar.empty.environments': 'Aún no hay entornos',
+  'workbench.sidebar.empty.environmentsHint': 'Un conjunto de valores para tus variables.',
+  'workbench.sidebar.empty.mocks': 'Aún no hay mocks',
+  'workbench.sidebar.empty.mocksHint': 'Un mock responde en lugar de un servidor.',
+  'workbench.sidebar.empty.workflows': 'Aún no hay workflows',
+  'workbench.sidebar.empty.workflowsHint': 'Un workflow encadena solicitudes guardadas.',
+  'workbench.sidebar.empty.specs': 'Aún no hay especificaciones',
+  'workbench.sidebar.empty.specsHint': 'Una especificación describe una API.',
+  'workbench.sidebar.empty.newCollection': 'Nueva colección',
+  'workbench.sidebar.empty.newEnvironment': 'Nuevo entorno',
+  'workbench.sidebar.empty.newMock': 'Nuevo mock',
+  'workbench.sidebar.empty.newSpec': 'Nueva especificación',
+  'workbench.sidebar.empty.sampleCollection': 'Colección de ejemplo',
 
   // ── Sidebar: templates view ─────────────────────────────────────────
   'workbench.sidebar.templates.systemGroup': 'Plantillas del sistema',
@@ -343,7 +358,10 @@ export const workbenchChromeSidebar = {
   'workbench.overview.empty.folderNotFound': 'Carpeta no encontrada',
   'workbench.overview.empty.requestCollectionNotFound': 'Colección de solicitudes no encontrada',
   'workbench.overview.empty.templateCollectionNotFound': 'Colección de plantillas no encontrada',
-  'workbench.overview.empty.noItems': 'Aún no hay elementos',
+  'workbench.overview.start.ruleFolderInCollection': 'Agrupa reglas dentro de esta colección',
+  'workbench.overview.start.ruleFolderInFolder': 'Agrupa reglas dentro de esta carpeta',
+  'workbench.overview.start.requestFolderInCollection': 'Agrupa solicitudes dentro de esta colección',
+  'workbench.overview.start.requestFolderInFolder': 'Agrupa solicitudes dentro de esta carpeta',
   'workbench.overview.empty.noRequests': 'Aún no hay solicitudes',
   'workbench.overview.empty.noMatch': 'Nada coincide aquí',
   'workbench.overview.empty.noMatchHint': 'Borra la búsqueda o el filtro para verlo todo.',
@@ -375,10 +393,6 @@ export const workbenchChromeSidebar = {
     })}`,
   'workbench.overview.search.placeholderTemplates': 'Buscar plantillas',
   'workbench.overview.state.active': 'activa',
-  'workbench.overview.empty.templatesCollection':
-    'No hay plantillas en esta colección. Guarda una regla como plantilla para llenar esta colección.',
-  'workbench.overview.empty.templatesFolder':
-    'Aún no hay plantillas — guarda una regla como plantilla desde el editor de reglas para llenar esta carpeta.',
 
   // ── Collection picker panel (import flows) ──────────────────────────
   'workbench.collectionPicker.searchPlaceholder': 'Buscar una colección',

@@ -11,6 +11,7 @@ import { PlusOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Tooltip, theme } from 'antd';
 import type React from 'react';
+import { sectionEmpty } from './frame/EmptySection';
 import { SectionRows } from './frame/SectionRows';
 import type { SectionList } from './frame/use-section-list';
 import type { TreeRow } from './rows/tree-row';
@@ -55,7 +56,13 @@ const MocksSection: React.FC<MocksSectionProps> = ({
         }
       />
       {sectionsExpanded.mocks && (
-        <SectionRows list={list} rows={mockNodes} emptyCreate={createNewMock && (() => void createNewMock())} />
+        <SectionRows
+          list={list}
+          rows={mockNodes}
+          empty={sectionEmpty(t('workbench.sidebar.empty.mocks'), t('workbench.sidebar.empty.mocksHint'), [
+            createNewMock && { label: t('workbench.sidebar.empty.newMock'), onClick: () => void createNewMock() },
+          ])}
+        />
       )}
     </>
   );

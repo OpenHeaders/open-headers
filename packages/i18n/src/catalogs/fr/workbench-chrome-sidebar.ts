@@ -148,8 +148,23 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.placeholder.addRule': 'Ajouter une règle',
   'workbench.sidebar.placeholder.addFolder': 'Ajouter un dossier',
   'workbench.sidebar.placeholder.addRequest': 'Ajouter une requête',
-  'workbench.sidebar.emptySection': 'Aucun élément dans cette section',
-  'workbench.sidebar.emptySectionCreate': 'Créer',
+  'workbench.sidebar.empty.rules': 'Aucune règle pour le moment',
+  'workbench.sidebar.empty.rulesHint': 'Créez une collection pour y ranger vos règles.',
+  'workbench.sidebar.empty.requestsHint': 'Créez une collection pour y ranger vos requêtes.',
+  'workbench.sidebar.empty.requestsHintSample': 'Créez une collection ou partez de l’exemple.',
+  'workbench.sidebar.empty.environments': 'Aucun environnement pour le moment',
+  'workbench.sidebar.empty.environmentsHint': 'Un jeu de valeurs pour vos variables.',
+  'workbench.sidebar.empty.mocks': 'Aucun mock pour le moment',
+  'workbench.sidebar.empty.mocksHint': 'Un mock répond à la place d’un serveur.',
+  'workbench.sidebar.empty.workflows': 'Aucun workflow pour le moment',
+  'workbench.sidebar.empty.workflowsHint': 'Un workflow enchaîne des requêtes enregistrées.',
+  'workbench.sidebar.empty.specs': 'Aucune spécification pour le moment',
+  'workbench.sidebar.empty.specsHint': 'Une spécification décrit une API.',
+  'workbench.sidebar.empty.newCollection': 'Nouvelle collection',
+  'workbench.sidebar.empty.newEnvironment': 'Nouvel environnement',
+  'workbench.sidebar.empty.newMock': 'Nouveau mock',
+  'workbench.sidebar.empty.newSpec': 'Nouvelle spécification',
+  'workbench.sidebar.empty.sampleCollection': 'Collection d’exemple',
 
   // ── Sidebar: templates view ─────────────────────────────────────────
   'workbench.sidebar.templates.systemGroup': 'Modèles système',
@@ -340,7 +355,10 @@ export const workbenchChromeSidebar = {
   'workbench.overview.empty.folderNotFound': 'Dossier introuvable',
   'workbench.overview.empty.requestCollectionNotFound': 'Collection de requêtes introuvable',
   'workbench.overview.empty.templateCollectionNotFound': 'Collection de modèles introuvable',
-  'workbench.overview.empty.noItems': 'Aucun élément pour le moment',
+  'workbench.overview.start.ruleFolderInCollection': 'Regroupez des règles dans cette collection',
+  'workbench.overview.start.ruleFolderInFolder': 'Regroupez des règles dans ce dossier',
+  'workbench.overview.start.requestFolderInCollection': 'Regroupez des requêtes dans cette collection',
+  'workbench.overview.start.requestFolderInFolder': 'Regroupez des requêtes dans ce dossier',
   'workbench.overview.empty.noRequests': 'Aucune requête pour le moment',
   'workbench.overview.empty.noMatch': 'Aucune correspondance ici',
   'workbench.overview.empty.noMatchHint': 'Effacez la recherche ou le filtre pour tout voir.',
@@ -372,11 +390,6 @@ export const workbenchChromeSidebar = {
     })}`,
   'workbench.overview.search.placeholderTemplates': 'Rechercher des modèles',
   'workbench.overview.state.active': 'active',
-  'workbench.overview.empty.templatesCollection':
-    'Aucun modèle dans cette collection. Enregistrez une règle comme modèle pour remplir cette collection.',
-  'workbench.overview.empty.templatesFolder':
-    'Aucun modèle pour le moment — enregistrez une règle comme modèle depuis ' +
-    "l'éditeur de règle pour remplir ce dossier.",
 
   // ── Collection picker panel (import flows) ──────────────────────────
   'workbench.collectionPicker.searchPlaceholder': 'Rechercher une collection',

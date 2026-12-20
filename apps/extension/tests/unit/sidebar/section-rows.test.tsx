@@ -406,19 +406,48 @@ describe('a section with no row', () => {
   it('shows its empty state with the roads it is handed, and none under a live filter', () => {
     const create = vi.fn();
     const list = sectionList();
-    const body = (filterActive: boolean) => (
-      <SectionRows list={{ ...list, filterActive }} rows={[]} emptyCreate={create} />
-    );
+    const empty = {
+      title: 'No rules yet',
+      sentence: 'Create a collection to hold your rules.',
+      actions: [{ label: 'New collection', onClick: create }],
+    };
+    const body = (filterActive: boolean) => <SectionRows list={{ ...list, filterActive }} rows={[]} empty={empty} />;
     const { container, rerender } = render(body(false));
 
-    const road = container.querySelector<HTMLElement>('.rules-sidebar-empty-state .rules-sidebar-create-btn');
-    if (road === null) throw new Error('no empty state');
+    // The block an empty container shows: its title, its sentence and its button, on four rows of room.
+    const block = container.querySelector<HTMLElement>('.rules-sidebar-placeholder.rules-sidebar-empty-state');
+    if (block === null) throw new Error('no empty state');
+    expect(block.querySelector('.rules-sidebar-placeholder-title')?.textContent).toBe('No rules yet');
+    expect(block.querySelector('.rules-sidebar-placeholder-message')?.textContent).toBe(empty.sentence);
+    expect(block.style.height).toBe(`${4 * ROW_PX}px`);
+    const road = block.querySelector<HTMLElement>('.rules-sidebar-create-btn');
+    if (road === null) throw new Error('no road');
+    expect(road.textContent).toBe('New collection');
     fireEvent.click(road);
     expect(create).toHaveBeenCalledTimes(1);
     expect(container.querySelector('.rules-sidebar-rows')).toBeNull();
 
     rerender(body(true));
     expect(container.querySelector('.rules-sidebar-empty-state')).toBeNull();
+  });
+
+  it('says its title alone, on one row, where no road is handed', () => {
+    const { container } = render(
+      <SectionRows
+        list={sectionList()}
+        rows={[]}
+        empty={{ title: 'No rules yet', sentence: 'Create a collection to hold your rules.', actions: [] }}
+      />,
+    );
+    const block = container.querySelector<HTMLElement>('.rules-sidebar-empty-state');
+    expect(block?.textContent).toBe('No rules yet');
+    expect(block?.style.height).toBe(`${ROW_PX}px`);
+    expect(container.querySelector('.rules-sidebar-create-btn')).toBeNull();
+  });
+
+  it('draws nothing where the section hands no empty state', () => {
+    const { container } = render(<SectionRows list={sectionList()} rows={[]} />);
+    expect(container.querySelector('.rules-sidebar-placeholder')).toBeNull();
   });
 
   it('takes the room its view has left, or is as tall as its rows where it is told to', () => {

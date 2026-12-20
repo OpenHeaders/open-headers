@@ -28,12 +28,17 @@
  *
  * The keyboard: Up / Down walk the rows from the search field or the
  * list, Enter opens the row they stand on, Esc empties the search.
+ *
+ * A container that holds nothing has no list and no head: it says so and
+ * offers what the person may put in it — a request of a picked kind, a
+ * folder — in the rows of the editor's landing (`ActionRow`).
  */
 
 import { FolderOutlined, PlusOutlined, RightOutlined, SisternodeOutlined } from '@ant-design/icons';
 import type { HttpMethod } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
+import { ApiRequestsIcon } from '@openheaders/ui/shared/icons';
 import type { SearchDocInput, SearchFirstHit } from '@openheaders/ui/shared/search';
 import { findFolderByUid } from '@openheaders/ui/shared/variables';
 import { Button, Dropdown } from 'antd';
@@ -49,12 +54,13 @@ import { highlightLabel } from '../sidebar/search-highlight';
 import {
   OverviewChip,
   OverviewCount,
-  OverviewEmpty,
   OverviewHit,
   OverviewList,
   OverviewSearch,
+  OverviewStart,
   useOverviewRows,
 } from './overview-parts';
+import { OverviewAdds } from './OverviewAdds';
 import {
   buildOverviewModel,
   contentMatches,
@@ -98,7 +104,10 @@ export interface RequestOverviewProps {
    * opens from its menu, and a new workflow on the requests ticked there.
    */
   onCreateWorkflow?: (context: { seedSteps: WorkflowSeedStep[]; name: string }) => void;
-  onOpenFolderOverview: (uid: string, name: string) => void;
+  /** Whether a folder may be made here: a container that holds nothing offers one. */
+  mayAddFolder?: boolean;
+  /** A folder's own tab; `autoRename` for one just made, whose name is still to be given. */
+  onOpenFolderOverview: (uid: string, name: string, autoRename?: boolean) => void;
 }
 
 const FAMILY_COLORS: Readonly<Record<string, string>> = {
@@ -221,14 +230,17 @@ const RequestOverview: React.FC<RequestOverviewProps> = ({
   onCreateMqttRequest,
   onCreateGraphqlRequest,
   onCreateWorkflow,
+  mayAddFolder = false,
   onOpenFolderOverview,
 }) => {
   const t = useT();
-  const { collectionTrees, requests, grpcRequests, websocketRequests, mqttRequests, graphqlRequests } = useRequests();
+  const { collectionTrees, requests, grpcRequests, websocketRequests, mqttRequests, graphqlRequests, createFolder } =
+    useRequests();
   // The container a workflow is being made from: the request picker is open on it.
   const [workflowFrom, setWorkflowFrom] = useState<WorkflowFromRequestsTarget | null>(null);
 
-  // The container: its name and children, where a new request lands, and — a collection's alone — its description.
+  // The container: its name, path and children, where a new request lands, and — a collection's alone — its
+  // description.
   const container = useMemo(() => {
     if (kind === 'collection') {
       const collection = collectionTrees.find((each) => each.uid === uid);
@@ -236,6 +248,7 @@ const RequestOverview: React.FC<RequestOverviewProps> = ({
       const create: CreateContext = { collectionId: collection.uid };
       return {
         name: collection.name,
+        path: collection.path,
         nodes: collection.tree,
         create,
         description: collection.description ?? null,
@@ -244,7 +257,13 @@ const RequestOverview: React.FC<RequestOverviewProps> = ({
     const found = findFolderByUid(uid, { ruleTrees: [], requestTrees: collectionTrees, templateTrees: [] });
     if (found === null) return null;
     const create: CreateContext = { collectionId: found.collectionUid, folderPath: found.folder.path };
-    return { name: found.folder.name, nodes: found.folder.children, create, description: null };
+    return {
+      name: found.folder.name,
+      path: found.folder.path,
+      nodes: found.folder.children,
+      create,
+      description: null,
+    };
   }, [kind, uid, collectionTrees]);
 
   // Where each request goes, by uid — the tree carries a request's name and kind, never its address.
@@ -381,8 +400,8 @@ const RequestOverview: React.FC<RequestOverviewProps> = ({
 
   if (container === null || model === null) {
     return (
-      <OverviewEmpty
-        description={
+      <OverviewStart
+        title={
           kind === 'collection'
             ? t('workbench.overview.empty.requestCollectionNotFound')
             : t('workbench.overview.empty.folderNotFound')
@@ -413,15 +432,45 @@ const RequestOverview: React.FC<RequestOverviewProps> = ({
       </Button>
     );
 
+  // Nothing here yet: the ways to begin, each only where the person may take it. A workflow is made of requests,
+  // so none is offered here.
   if (model.level.length === 0) {
+    const inCollection = kind === 'collection';
+    const addFolder = (): void => {
+      void createFolder(t('workbench.sidebar.defaults.newFolder'), container.path).then((folder) => {
+        if (folder) onOpenFolderOverview(folder.uid, folder.name, true);
+      });
+    };
     return (
-      <OverviewEmpty
-        description={
-          kind === 'collection' ? t('workbench.overview.empty.noRequests') : t('workbench.overview.empty.noItems')
+      <OverviewAdds
+        title={t(
+          inCollection
+            ? 'workbench.sidebar.placeholder.requestsEmptyTitle'
+            : 'workbench.sidebar.placeholder.folderEmptyTitle',
+        )}
+        add={
+          onCreateRequest === undefined
+            ? undefined
+            : {
+                icon: <ApiRequestsIcon />,
+                label: t('workbench.sidebar.placeholder.addRequest'),
+                description: t('workbench.shell.empty.createRequestDesc'),
+                menuItems: addMenuItems,
+              }
         }
-      >
-        {addButton}
-      </OverviewEmpty>
+        folder={
+          mayAddFolder
+            ? {
+                description: t(
+                  inCollection
+                    ? 'workbench.overview.start.requestFolderInCollection'
+                    : 'workbench.overview.start.requestFolderInFolder',
+                ),
+                onAdd: addFolder,
+              }
+            : undefined
+        }
+      />
     );
   }
 

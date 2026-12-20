@@ -25,7 +25,7 @@ import type { RequestContainerSection } from '../../types';
 import { type ContainerSectionItem, ContainerSections } from '../container/ContainerSections';
 import { ContainerTitle } from '../container/ContainerTitle';
 import { useContainerSection } from '../container/use-container-section';
-import { OverviewEmpty } from '../overviews/overview-parts';
+import { OverviewStart } from '../overviews/overview-parts';
 import TemplateOverview from '../overviews/TemplateOverview';
 import { TabCount, toneDot } from '../request-editor/request-tab-items';
 import EditorHeader from '../shell/EditorHeader';
@@ -106,7 +106,7 @@ const TemplateCollectionEditor: React.FC<CollectionEditorProps> = ({
   );
 
   if (collection === null) {
-    return <OverviewEmpty description={t('workbench.overview.empty.templateCollectionNotFound')} />;
+    return <OverviewStart title={t('workbench.overview.empty.templateCollectionNotFound')} />;
   }
 
   const headerTitle = (
@@ -159,7 +159,7 @@ const TemplateFolderEditor: React.FC<FolderEditorProps> = ({ entityUid, overview
   );
 
   if (folder === null) {
-    return <OverviewEmpty description={t('workbench.overview.empty.folderNotFound')} />;
+    return <OverviewStart title={t('workbench.overview.empty.folderNotFound')} />;
   }
 
   const headerTitle = (

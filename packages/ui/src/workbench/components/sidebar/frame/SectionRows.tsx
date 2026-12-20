@@ -19,7 +19,7 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 import type { TreeRow } from '../rows/tree-row';
 import { TreeDnd } from '../tree-dnd/TreeDnd';
 import type { TreeDndConfig } from '../tree-dnd/tree-dnd-config';
-import { EmptySection, type EmptySectionAction } from './EmptySection';
+import { EmptySection, type SectionEmpty } from './EmptySection';
 import type { ListFrame } from './list-frame';
 import { PlainRows } from './PlainRows';
 import type { SectionList } from './use-section-list';
@@ -30,8 +30,8 @@ interface SectionRowsProps {
   rows: readonly TreeRow[];
   /** Absent or null for rows the person may not move, and for a tree no drag moves. */
   dndConfig?: TreeDndConfig | null;
-  emptyCreate?: () => void;
-  emptyExtra?: EmptySectionAction;
+  /** What the section says while it has no row; a section that always has one hands none. */
+  empty?: SectionEmpty;
   /** Whether the body takes the room its view has left; false for one as tall as its rows. */
   fills?: boolean;
 }
@@ -43,8 +43,7 @@ export function SectionRows({
   list,
   rows,
   dndConfig = null,
-  emptyCreate,
-  emptyExtra,
+  empty,
   fills = true,
 }: SectionRowsProps): React.ReactElement {
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
@@ -64,7 +63,7 @@ export function SectionRows({
 
   let body: React.ReactNode;
   if (rows.length === 0) {
-    body = list.filterActive ? null : <EmptySection create={emptyCreate} extra={emptyExtra} />;
+    body = list.filterActive || empty === undefined ? null : <EmptySection empty={empty} />;
   } else if (frame === null) {
     body = null;
   } else if (dndConfig === null) {

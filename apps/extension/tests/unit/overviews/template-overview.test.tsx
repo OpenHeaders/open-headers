@@ -363,7 +363,8 @@ describe('TemplateOverview — a collection', () => {
 
   it('a collection that holds nothing says where a template comes from', () => {
     renderOverview('collection', 'tcl00002');
-    expect(screen.getByText(/Save a rule as a template/)).toBeTruthy();
+    expect(screen.getByText('No templates yet')).toBeTruthy();
+    expect(screen.getByText('Save a rule as template from the editor.')).toBeTruthy();
     expect(screen.queryByTestId('oh-overview-search')).toBeNull();
     expect(screen.queryByTestId('oh-overview-list')).toBeNull();
   });
@@ -392,7 +393,8 @@ describe('TemplateOverview — a folder', () => {
 
   it('a folder that holds nothing says where a template comes from', () => {
     renderOverview('folder', 'fldempty');
-    expect(screen.getByText(/save a rule as a template from the rule editor/)).toBeTruthy();
+    expect(screen.getByText('Folder is empty')).toBeTruthy();
+    expect(screen.getByText('Save a rule as template to populate.')).toBeTruthy();
   });
 
   it('a folder that is gone says so', () => {

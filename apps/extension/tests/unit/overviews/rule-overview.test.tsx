@@ -12,9 +12,12 @@
  *     folder it lives in; a status and a type narrow together; Clear
  *     brings the level back;
  *   - a paused container's rules all read paused;
- *   - the bar's one action is Add Rule, on a container that holds
- *     nothing too — and only where a create is handed in: without one
- *     the bar draws no Add Rule and the list reads on;
+ *   - the bar's one action is Add Rule, only where a create is handed
+ *     in: without one the bar draws no Add Rule and the list reads on;
+ *   - a container that holds nothing has no head and no list: it says
+ *     so and offers a rule where a create is handed in and a folder
+ *     where one may be made, which is made and opened for its name; with
+ *     nothing offered it draws no row;
  *   - the search reads what a rule holds too: those rows stand after the
  *     name hits and say in which field of the editor they matched, a
  *     password by its field alone; a state narrows them with the name
@@ -24,6 +27,7 @@
 import type { AuthRule, BlockRule, CollectionTree, HeaderRule, Rule } from '@openheaders/core/types';
 import { RuleContext, type RuleContextValue } from '@openheaders/ui/context';
 import RuleOverview from '@openheaders/ui/workbench/components/overviews/RuleOverview';
+import '@openheaders/ui/workbench/settings/schema';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -205,6 +209,7 @@ function renderOverview(
   uid: string,
   overrides: Partial<RuleContextValue> = {},
   create: 'handed in' | 'withheld' = 'handed in',
+  folder: 'offered' | 'withheld' = 'withheld',
 ) {
   const value = makeRulesValue(overrides);
   const opened = {
@@ -220,6 +225,7 @@ function renderOverview(
         unresolvableRuleUids={new Set(['rultenan'])}
         onSelectRule={opened.onSelectRule}
         onCreateRule={create === 'withheld' ? undefined : opened.onCreateRule}
+        mayAddFolder={folder === 'offered'}
         onOpenFolderOverview={opened.onOpenFolderOverview}
       />
     </RuleContext.Provider>,
@@ -426,13 +432,30 @@ describe('RuleOverview — a collection', () => {
     expect(screen.queryByRole('button', { name: /Pause|Resume/ })).toBeNull();
   });
 
-  it('a collection that holds nothing keeps its head: Add Rule, and no search', () => {
+  it('a collection that holds nothing says so and offers a rule: no head, no search, no list', () => {
     renderOverview('collection', 'col00002');
-    expect(screen.getByText('No items yet')).toBeTruthy();
-    expect(count()).toBe('0 rules');
-    expect(screen.getByRole('button', { name: /Add Rule/ })).toBeTruthy();
+    expect(screen.getByText('Collection is empty')).toBeTruthy();
+    expect(screen.getByTestId('oh-overview-add').textContent).toContain('Add rule');
+    expect(screen.queryByTestId('oh-overview-add-folder')).toBeNull();
+    expect(screen.queryByTestId('oh-overview-count')).toBeNull();
     expect(screen.queryByTestId('oh-overview-search')).toBeNull();
     expect(screen.queryByTestId('oh-overview-list')).toBeNull();
+    expect(document.querySelector('.ant-empty')).toBeNull();
+  });
+
+  it('where a folder may be made, a collection that holds nothing offers one: it is made and its tab opens for its name', async () => {
+    const createLocalFolder = vi.fn(async () => ({
+      uid: 'fldnew01',
+      path: 'rules/staging-col00001/new',
+      name: 'New Folder',
+    }));
+    const opened = renderOverview('collection', 'col00002', { createLocalFolder }, 'handed in', 'offered');
+    const row = screen.getByTestId('oh-overview-add-folder');
+    expect(row.textContent).toContain('Add folder');
+    expect(row.textContent).toContain('Group rules inside this collection');
+    fireEvent.click(row);
+    expect(createLocalFolder).toHaveBeenCalledWith('New Folder', 'rules/staging-col00001');
+    await waitFor(() => expect(opened.onOpenFolderOverview).toHaveBeenCalledWith('fldnew01', 'New Folder', true));
   });
 
   it('with no create handed in the bar draws no Add Rule — the rows, the count and the search read on', () => {
@@ -444,11 +467,12 @@ describe('RuleOverview — a collection', () => {
     expect(opened.onOpenFolderOverview).toHaveBeenCalledWith('fldchaos', 'Chaos');
   });
 
-  it('a collection that holds nothing, with no create handed in, keeps its head and no Add Rule', () => {
+  it('a collection that holds nothing, with nothing offered, says so and draws no row', () => {
     renderOverview('collection', 'col00002', {}, 'withheld');
-    expect(screen.getByText('No items yet')).toBeTruthy();
-    expect(count()).toBe('0 rules');
-    expect(screen.queryByRole('button', { name: /Add Rule/ })).toBeNull();
+    expect(screen.getByText('Collection is empty')).toBeTruthy();
+    expect(screen.queryByTestId('oh-overview-add')).toBeNull();
+    expect(screen.queryByTestId('oh-overview-add-folder')).toBeNull();
+    expect(document.querySelector('.oh-empty-actions')).toBeNull();
   });
 });
 

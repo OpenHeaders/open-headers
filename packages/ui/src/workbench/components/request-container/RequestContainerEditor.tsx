@@ -37,7 +37,6 @@ import type {
   AuthConfig,
   AuthPoolEntry,
   Collection,
-  HttpMethod,
   ContainerSettings,
   Variable,
 } from '@openheaders/core/types';
@@ -62,11 +61,11 @@ import {
 import { App, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { RequestContainerSection, WorkflowSeedStep } from '../../types';
+import type { RequestContainerSection } from '../../types';
 import { type ContainerSectionItem, ContainerSections } from '../container/ContainerSections';
 import { ContainerTitle } from '../container/ContainerTitle';
 import { useContainerSection } from '../container/use-container-section';
-import RequestOverview from '../overviews/RequestOverview';
+import RequestOverview, { type RequestOverviewProps } from '../overviews/RequestOverview';
 import { TabCount, toneDot } from '../request-editor/request-tab-items';
 import ScriptsTab from '../request-editor/ScriptsTab';
 import ScriptsTabTag from '../request-editor/ScriptsTabTag';
@@ -88,28 +87,9 @@ const { Text } = Typography;
 
 export type RequestContainerKind = 'collection' | 'folder';
 
-/** The overview section's navigation — the callbacks the overview
- *  tables and the Add request picker need, threaded from the tab body. */
-export interface RequestContainerOverviewActions {
-  onSelectRequest: (uid: string, name: string, method: HttpMethod) => void;
-  onSelectGrpcRequest: (uid: string, name: string) => void;
-  onSelectWebSocketRequest: (uid: string, name: string, flavor?: 'raw' | 'socketio') => void;
-  onSelectMqttRequest: (uid: string, name: string) => void;
-  onSelectGraphqlRequest: (uid: string, name: string) => void;
-  /** Handed in, with its sibling kinds, where a request may be made in the container. */
-  onCreateRequest?: (context: { collectionId: string; folderPath?: string }) => void;
-  onCreateGrpcRequest?: (context: { collectionId: string; folderPath?: string }) => void;
-  onCreateWebSocketRequest?: (context: {
-    collectionId: string;
-    folderPath?: string;
-    flavor: 'raw' | 'socketio';
-  }) => void;
-  onCreateMqttRequest?: (context: { collectionId: string; folderPath?: string }) => void;
-  onCreateGraphqlRequest?: (context: { collectionId: string; folderPath?: string }) => void;
-  /** Handed in where a workflow may be made: a new one opens on the requests ticked in the container. */
-  onCreateWorkflow?: (context: { seedSteps: WorkflowSeedStep[]; name: string }) => void;
-  onOpenFolderOverview: (uid: string, name: string) => void;
-}
+/** What the overview section is handed besides the container it shows — what its rows open, and what may be
+ *  made there: the Overview's own inputs, threaded from the tab body. */
+export type RequestContainerOverviewActions = Omit<RequestOverviewProps, 'kind' | 'uid'>;
 
 interface RequestContainerEditorProps {
   kind: RequestContainerKind;

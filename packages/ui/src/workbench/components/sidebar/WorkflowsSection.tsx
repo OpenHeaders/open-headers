@@ -12,6 +12,7 @@ import { PlusOutlined } from '@ant-design/icons';
 import { Tooltip, theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { sectionEmpty } from './frame/EmptySection';
 import { SectionRows } from './frame/SectionRows';
 import type { SectionList } from './frame/use-section-list';
 import type { TreeRow } from './rows/tree-row';
@@ -61,7 +62,9 @@ const WorkflowsSection: React.FC<WorkflowsSectionProps> = ({
         <SectionRows
           list={list}
           rows={workflowNodes}
-          emptyCreate={onCreateWorkflow && (() => onCreateWorkflow())}
+          empty={sectionEmpty(t('workbench.sidebar.empty.workflows'), t('workbench.sidebar.empty.workflowsHint'), [
+            onCreateWorkflow && { label: t('workbench.sidebar.header.newWorkflow'), onClick: () => onCreateWorkflow() },
+          ])}
           fills={false}
         />
       )}

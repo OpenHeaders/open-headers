@@ -618,18 +618,21 @@
   margin-top: 8px;
 }
 
+// The same block where a whole section holds nothing: it stands in place
+// of the section's list, at the section's own left edge, as tall as the
+// rows it would take in one.
 .rules-sidebar-empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 10px;
+  margin: 0;
 }
 
+// A block's button: it gives way where the sidebar is narrow, its words
+// cut with an ellipsis.
 .rules-sidebar-create-btn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  min-width: 0;
+  overflow: hidden;
   padding: 4px 12px;
   font-size: 12px;
   font-weight: 500;
@@ -643,13 +646,6 @@
     background: rgba(128, 128, 128, 0.08);
     border-color: rgba(128, 128, 128, 0.6);
   }
-}
-
-// The same button in an empty container's block: it gives way where the
-// sidebar is narrow, its words cut with an ellipsis.
-.rules-sidebar-create-btn--block {
-  min-width: 0;
-  overflow: hidden;
 }
 
 .rules-sidebar-create-btn-label {

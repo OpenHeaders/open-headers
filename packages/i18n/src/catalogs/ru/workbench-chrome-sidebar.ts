@@ -166,8 +166,23 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.placeholder.addRule': 'Добавить правило',
   'workbench.sidebar.placeholder.addFolder': 'Добавить папку',
   'workbench.sidebar.placeholder.addRequest': 'Добавить запрос',
-  'workbench.sidebar.emptySection': 'В этом разделе нет элементов',
-  'workbench.sidebar.emptySectionCreate': 'Создать',
+  'workbench.sidebar.empty.rules': 'Правил пока нет',
+  'workbench.sidebar.empty.rulesHint': 'Создайте коллекцию для своих правил.',
+  'workbench.sidebar.empty.requestsHint': 'Создайте коллекцию для своих запросов.',
+  'workbench.sidebar.empty.requestsHintSample': 'Создайте коллекцию или начните с примера.',
+  'workbench.sidebar.empty.environments': 'Окружений пока нет',
+  'workbench.sidebar.empty.environmentsHint': 'Один набор значений для ваших переменных.',
+  'workbench.sidebar.empty.mocks': 'Моков пока нет',
+  'workbench.sidebar.empty.mocksHint': 'Мок отвечает вместо сервера.',
+  'workbench.sidebar.empty.workflows': 'Рабочих процессов пока нет',
+  'workbench.sidebar.empty.workflowsHint': 'Рабочий процесс связывает сохранённые запросы в цепочку.',
+  'workbench.sidebar.empty.specs': 'Спецификаций пока нет',
+  'workbench.sidebar.empty.specsHint': 'Спецификация описывает API.',
+  'workbench.sidebar.empty.newCollection': 'Новая коллекция',
+  'workbench.sidebar.empty.newEnvironment': 'Новое окружение',
+  'workbench.sidebar.empty.newMock': 'Новый мок',
+  'workbench.sidebar.empty.newSpec': 'Новая спецификация',
+  'workbench.sidebar.empty.sampleCollection': 'Пример коллекции',
 
   // ── Sidebar: templates view ─────────────────────────────────────────
   'workbench.sidebar.templates.systemGroup': 'Системные шаблоны',
@@ -364,7 +379,10 @@ export const workbenchChromeSidebar = {
   'workbench.overview.empty.folderNotFound': 'Папка не найдена',
   'workbench.overview.empty.requestCollectionNotFound': 'Коллекция запросов не найдена',
   'workbench.overview.empty.templateCollectionNotFound': 'Коллекция шаблонов не найдена',
-  'workbench.overview.empty.noItems': 'Элементов пока нет',
+  'workbench.overview.start.ruleFolderInCollection': 'Группируйте правила внутри этой коллекции',
+  'workbench.overview.start.ruleFolderInFolder': 'Группируйте правила внутри этой папки',
+  'workbench.overview.start.requestFolderInCollection': 'Группируйте запросы внутри этой коллекции',
+  'workbench.overview.start.requestFolderInFolder': 'Группируйте запросы внутри этой папки',
   'workbench.overview.empty.noRequests': 'Запросов пока нет',
   'workbench.overview.empty.noMatch': 'Здесь ничего не подходит',
   'workbench.overview.empty.noMatchHint': 'Сбросьте поиск или фильтр, чтобы увидеть всё.',
@@ -399,10 +417,6 @@ export const workbenchChromeSidebar = {
     })}`,
   'workbench.overview.search.placeholderTemplates': 'Поиск шаблонов',
   'workbench.overview.state.active': 'активно',
-  'workbench.overview.empty.templatesCollection':
-    'В этой коллекции нет шаблонов. Сохраните правило как шаблон, чтобы заполнить коллекцию.',
-  'workbench.overview.empty.templatesFolder':
-    'Шаблонов пока нет — сохраните правило как шаблон из редактора правил, чтобы заполнить эту папку.',
 
   // ── Collection picker panel (import flows) ──────────────────────────
   'workbench.collectionPicker.searchPlaceholder': 'Поиск коллекции',

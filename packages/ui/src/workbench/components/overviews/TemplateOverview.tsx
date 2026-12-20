@@ -39,7 +39,7 @@ import { highlightLabel } from '../sidebar/search-highlight';
 import {
   OverviewChip,
   OverviewCount,
-  OverviewEmpty,
+  OverviewStart,
   OverviewHit,
   OverviewList,
   OverviewSearch,
@@ -249,8 +249,8 @@ const TemplateOverview: React.FC<TemplateOverviewProps> = ({ kind, uid, onSelect
 
   if (container === null || model === null) {
     return (
-      <OverviewEmpty
-        description={
+      <OverviewStart
+        title={
           kind === 'collection'
             ? t('workbench.overview.empty.templateCollectionNotFound')
             : t('workbench.overview.empty.folderNotFound')
@@ -259,15 +259,17 @@ const TemplateOverview: React.FC<TemplateOverviewProps> = ({ kind, uid, onSelect
     );
   }
 
-  // Nothing here yet: say where a template comes from — there is no Add to offer.
+  // Nothing here yet: say where a template comes from, in the sidebar's words — there is no Add to offer.
   if (model.level.length === 0) {
-    return (
-      <OverviewEmpty
-        description={
-          kind === 'collection'
-            ? t('workbench.overview.empty.templatesCollection')
-            : t('workbench.overview.empty.templatesFolder')
-        }
+    return kind === 'collection' ? (
+      <OverviewStart
+        title={t('workbench.sidebar.placeholder.templatesEmptyTitle')}
+        sentence={t('workbench.sidebar.placeholder.templatesEmptyMessage')}
+      />
+    ) : (
+      <OverviewStart
+        title={t('workbench.sidebar.placeholder.folderEmptyTitle')}
+        sentence={t('workbench.sidebar.placeholder.templateFolderEmptyMessage')}
       />
     );
   }

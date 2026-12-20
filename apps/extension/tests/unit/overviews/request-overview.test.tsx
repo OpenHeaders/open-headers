@@ -12,6 +12,9 @@
  *     the one they stand on;
  *   - Add Request is drawn only where a create is handed in: without
  *     one the list reads on and an empty collection offers nothing;
+ *   - a collection that holds nothing says so and offers a request and,
+ *     where one may be made, a folder, which is made and opened for its
+ *     name — and no workflow, which is made of requests;
  *   - "Create Workflow…" is drawn only where a workflow may be made, and
  *     opens the request picker on the container: its confirm hands over
  *     the container's name and the requests ticked;
@@ -23,6 +26,7 @@
 import type { CollectionTree, GrpcRequest, Request } from '@openheaders/core/types';
 import { RequestsContext, type RequestsContextValue } from '@openheaders/ui/context';
 import RequestOverview from '@openheaders/ui/workbench/components/overviews/RequestOverview';
+import '@openheaders/ui/workbench/settings/schema';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -190,6 +194,7 @@ function renderOverview(
   overrides: Partial<RequestsContextValue> = {},
   create: 'handed in' | 'withheld' = 'handed in',
   workflow: 'handed in' | 'withheld' = 'withheld',
+  folder: 'offered' | 'withheld' = 'withheld',
 ) {
   const opened = {
     onSelectRequest: vi.fn(),
@@ -209,6 +214,7 @@ function renderOverview(
         onSelectGraphqlRequest={vi.fn()}
         onCreateRequest={create === 'withheld' ? undefined : vi.fn()}
         onCreateWorkflow={workflow === 'withheld' ? undefined : opened.onCreateWorkflow}
+        mayAddFolder={folder === 'offered'}
         onOpenFolderOverview={opened.onOpenFolderOverview}
       />
     </RequestsContext.Provider>,
@@ -414,11 +420,28 @@ describe('RequestOverview — a collection', () => {
     expect(rowNames()).toEqual(['Library', 'Ping', 'GetBook']);
   });
 
-  it('a collection that holds nothing offers Add request alone', () => {
-    renderOverview('collection', 'col00002');
+  it('a collection that holds nothing says so and offers a request — no workflow, which is made of requests', () => {
+    renderOverview('collection', 'col00002', {}, 'handed in', 'handed in');
     expect(screen.getByText('No requests yet')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Add Request/ })).toBeTruthy();
+    expect(screen.getByTestId('oh-overview-add').textContent).toContain('Add request');
+    expect(screen.queryByTestId('oh-overview-add-folder')).toBeNull();
+    expect(screen.queryByTestId('oh-overview-create-workflow')).toBeNull();
     expect(screen.queryByTestId('oh-overview-search')).toBeNull();
+    expect(document.querySelector('.ant-empty')).toBeNull();
+  });
+
+  it('where a folder may be made, a collection that holds nothing offers one: it is made and its tab opens for its name', async () => {
+    const createFolder = vi.fn(async () => ({
+      uid: 'fldnew01',
+      path: 'requests/probe-col00001/new',
+      name: 'New Folder',
+    }));
+    const opened = renderOverview('collection', 'col00002', { createFolder }, 'handed in', 'withheld', 'offered');
+    const row = screen.getByTestId('oh-overview-add-folder');
+    expect(row.textContent).toContain('Group requests inside this collection');
+    fireEvent.click(row);
+    expect(createFolder).toHaveBeenCalledWith('New Folder', 'requests/probe-col00001');
+    await waitFor(() => expect(opened.onOpenFolderOverview).toHaveBeenCalledWith('fldnew01', 'New Folder', true));
   });
 
   it('a collection that holds requests offers Add Request beside its count', () => {
@@ -438,7 +461,8 @@ describe('RequestOverview — a collection', () => {
   it('a collection that holds nothing, with no create handed in, says so and offers nothing', () => {
     renderOverview('collection', 'col00002', {}, 'withheld');
     expect(screen.getByText('No requests yet')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Add Request/ })).toBeNull();
+    expect(screen.queryByTestId('oh-overview-add')).toBeNull();
+    expect(document.querySelector('.oh-empty-actions')).toBeNull();
   });
 
   it('“Create Workflow…” is drawn only where a workflow may be made', () => {

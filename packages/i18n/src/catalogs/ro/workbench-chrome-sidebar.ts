@@ -160,8 +160,23 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.placeholder.addRule': 'Adăugare regulă',
   'workbench.sidebar.placeholder.addFolder': 'Adăugare folder',
   'workbench.sidebar.placeholder.addRequest': 'Adăugare cerere',
-  'workbench.sidebar.emptySection': 'Niciun element în această secțiune',
-  'workbench.sidebar.emptySectionCreate': 'Creare',
+  'workbench.sidebar.empty.rules': 'Nicio regulă încă',
+  'workbench.sidebar.empty.rulesHint': 'Creați o colecție pentru regulile dvs.',
+  'workbench.sidebar.empty.requestsHint': 'Creați o colecție pentru cererile dvs.',
+  'workbench.sidebar.empty.requestsHintSample': 'Creați o colecție sau porniți de la exemplu.',
+  'workbench.sidebar.empty.environments': 'Niciun mediu încă',
+  'workbench.sidebar.empty.environmentsHint': 'Un set de valori pentru variabilele dvs.',
+  'workbench.sidebar.empty.mocks': 'Niciun mock încă',
+  'workbench.sidebar.empty.mocksHint': 'Un mock răspunde în locul unui server.',
+  'workbench.sidebar.empty.workflows': 'Niciun flux de lucru încă',
+  'workbench.sidebar.empty.workflowsHint': 'Un flux de lucru înlănțuie cereri salvate.',
+  'workbench.sidebar.empty.specs': 'Nicio specificație încă',
+  'workbench.sidebar.empty.specsHint': 'O specificație descrie un API.',
+  'workbench.sidebar.empty.newCollection': 'Colecție nouă',
+  'workbench.sidebar.empty.newEnvironment': 'Mediu nou',
+  'workbench.sidebar.empty.newMock': 'Mock nou',
+  'workbench.sidebar.empty.newSpec': 'Specificație nouă',
+  'workbench.sidebar.empty.sampleCollection': 'Colecția exemplu',
 
   // ── Sidebar: templates view ─────────────────────────────────────────
   'workbench.sidebar.templates.systemGroup': 'Șabloane de sistem',
@@ -354,7 +369,10 @@ export const workbenchChromeSidebar = {
   'workbench.overview.empty.folderNotFound': 'Folderul nu a fost găsit',
   'workbench.overview.empty.requestCollectionNotFound': 'Colecția de cereri nu a fost găsită',
   'workbench.overview.empty.templateCollectionNotFound': 'Colecția de șabloane nu a fost găsită',
-  'workbench.overview.empty.noItems': 'Niciun element încă',
+  'workbench.overview.start.ruleFolderInCollection': 'Grupați reguli în această colecție',
+  'workbench.overview.start.ruleFolderInFolder': 'Grupați reguli în acest folder',
+  'workbench.overview.start.requestFolderInCollection': 'Grupați cereri în această colecție',
+  'workbench.overview.start.requestFolderInFolder': 'Grupați cereri în acest folder',
   'workbench.overview.empty.noRequests': 'Nicio cerere încă',
   'workbench.overview.empty.noMatch': 'Nimic nu se potrivește aici',
   'workbench.overview.empty.noMatchHint': 'Șterge căutarea sau filtrul pentru a vedea tot.',
@@ -386,10 +404,6 @@ export const workbenchChromeSidebar = {
     })}`,
   'workbench.overview.search.placeholderTemplates': 'Caută șabloane',
   'workbench.overview.state.active': 'activă',
-  'workbench.overview.empty.templatesCollection':
-    'Niciun șablon în această colecție. Salvați o regulă ca șablon pentru a popula această colecție.',
-  'workbench.overview.empty.templatesFolder':
-    'Niciun șablon încă — salvați o regulă ca șablon din editorul de reguli pentru a popula acest folder.',
 
   // ── Collection picker panel (import flows) ──────────────────────────
   'workbench.collectionPicker.searchPlaceholder': 'Căutare colecție',

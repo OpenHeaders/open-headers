@@ -14,7 +14,7 @@ import { SearchOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import type { SearchFirstHit } from '@openheaders/ui/shared/search';
 import { type FixedRowWindowApi, useFixedRowWindow } from '@openheaders/ui/shared/virtual-window';
-import { Button, Empty, Input } from 'antd';
+import { Button, Input } from 'antd';
 import type React from 'react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { highlightLabel } from '../sidebar/search-highlight';
@@ -252,14 +252,22 @@ export const OverviewHit: React.FC<OverviewHitProps> = ({ field, hit, query, nam
   );
 };
 
-/** An Overview with no list to show: the container is gone, or holds nothing yet. */
-export const OverviewEmpty: React.FC<{ description: string; children?: React.ReactNode }> = ({
-  description,
-  children,
-}) => (
-  <div className="oh-overview oh-overview--empty">
-    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={description}>
-      {children}
-    </Empty>
+interface OverviewStartProps {
+  title: string;
+  sentence?: string;
+  /** The ways to begin, as the rows of the editor's landing (`ActionRow`); none where nothing may be made. */
+  children?: React.ReactNode;
+}
+
+/**
+ * An Overview with no list to show: the container is gone, or holds
+ * nothing yet. It says so, then offers what may be put in it — or, where
+ * nothing is made by a press, says where its content comes from.
+ */
+export const OverviewStart: React.FC<OverviewStartProps> = ({ title, sentence, children }) => (
+  <div className="oh-overview oh-overview--start" data-testid="oh-overview-start">
+    <div className="oh-overview-start-title">{title}</div>
+    {sentence === undefined ? null : <div className="oh-overview-start-sentence">{sentence}</div>}
+    {children ? <div className="oh-empty-actions">{children}</div> : null}
   </div>
 );
