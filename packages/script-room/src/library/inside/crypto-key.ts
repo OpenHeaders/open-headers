@@ -22,6 +22,8 @@ export type HmacUsage = (typeof HMAC_USAGES)[number];
 export interface HmacKey {
   hash: DigestHash;
   bytes: Uint8Array<ArrayBuffer>;
+  /** Its length in bits: all of its bytes, or fewer where it ends inside the last one. */
+  bits: number;
   /** Whether a script may read the bytes out again. */
   extractable: boolean;
   usages: readonly HmacUsage[];
@@ -69,7 +71,7 @@ export function keyOf(key: HmacKey): CryptoKey {
   const made = new CryptoKey();
   held.set(made, {
     key,
-    algorithm: { name: 'HMAC', hash: { name: key.hash }, length: key.bytes.byteLength * 8 },
+    algorithm: { name: 'HMAC', hash: { name: key.hash }, length: key.bits },
     usages: [...key.usages],
   });
   return made;

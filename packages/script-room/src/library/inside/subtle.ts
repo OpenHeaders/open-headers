@@ -69,12 +69,24 @@ function mustBeHmac(algorithm: unknown): void {
   if (nameOf(algorithm) !== 'HMAC') throw notAvailable();
 }
 
-/** A key's length in bits as a script wrote it. One that is no whole number of bytes is not available, as on a platform. */
+/** A key's length in bits as a script wrote it. */
 function bitsOf(length: unknown): number {
   const bits = Math.trunc(Number(length));
   if (!(bits >= 0 && bits <= 0xffffffff)) throw new TypeError("crypto.subtle: a key's length is a number of bits");
-  if (bits % 8 !== 0) throw notAvailable();
   return bits;
+}
+
+/** How many bytes hold a key of `bits`. */
+function bytesFor(bits: number): number {
+  return Math.ceil(bits / 8);
+}
+
+/** `bytes` as a key of `bits`: where the key ends inside its last byte, the rest of that byte is cleared, as on a platform. */
+function cutToBits(bytes: Uint8Array<ArrayBuffer>, bits: number): Uint8Array<ArrayBuffer> {
+  const kept = bits % 8;
+  const last = bytes.length - 1;
+  if (kept !== 0) bytes[last] = (bytes[last] ?? 0) & (0xff << (8 - kept));
+  return bytes;
 }
 
 /** What a script asks of an HMAC key: its hash, and its length in bits when it names one. */
@@ -90,8 +102,8 @@ function isList(value: unknown): value is Iterable<unknown> {
   return typeof value === 'object' && value !== null && Symbol.iterator in value;
 }
 
-/** What a script wants a key for, each use once and in a platform's order. */
-function usagesOf(asked: unknown): HmacUsage[] {
+/** What a script wants a key for, each use once and in a platform's order — none where it named none. */
+function usagesNamed(asked: unknown): HmacUsage[] {
   if (!isList(asked)) throw new TypeError("crypto.subtle: a key's usages are a list");
   const named = Array.from(asked, (usage) => `${usage}`);
   if (named.some((usage) => !HMAC_USAGES.some((known) => known === usage))) {
@@ -100,10 +112,13 @@ function usagesOf(asked: unknown): HmacUsage[] {
       'SyntaxError',
     );
   }
-  const usages = HMAC_USAGES.filter((usage) => named.includes(usage));
+  return HMAC_USAGES.filter((usage) => named.includes(usage));
+}
+
+/** Holds a key to one use at the least. */
+function mustHaveAUse(usages: readonly HmacUsage[]): void {
   if (usages.length === 0)
     throw new DOMException('crypto.subtle: a key is made for one use at the least', 'SyntaxError');
-  return usages;
 }
 
 /** The bytes a script handed in, where they are: a buffer, or a view of one. */
@@ -151,26 +166,32 @@ async function importKey(
   if (format !== 'raw') throw notAvailable();
   // A copy: the key is the bytes the script held at this call.
   const bytes = bytesOf(keyData).slice();
-  const usages = usagesOf(keyUsages);
+  const usages = usagesNamed(keyUsages);
+  mustHaveAUse(usages);
   if (bytes.byteLength === 0) throw noBytes();
-  if (bits !== undefined && bits !== bytes.byteLength * 8) {
+  const length = bits ?? bytes.byteLength * 8;
+  if (bytesFor(length) !== bytes.byteLength) {
     throw new DOMException("crypto.subtle: the key's length is not the length of its bytes", 'DataError');
   }
-  return keyOf({ hash, bytes, extractable: Boolean(extractable), usages });
+  return keyOf({ hash, bytes: cutToBits(bytes, length), bits: length, extractable: Boolean(extractable), usages });
 }
 
 async function generateKey(algorithm: unknown, extractable: unknown, keyUsages: unknown): Promise<CryptoKey> {
   const { hash, bits = BLOCK_BITS[hash] } = hmacOf(algorithm);
-  const usages = usagesOf(keyUsages);
-  const count = bits / 8;
-  if (count === 0) throw noBytes();
+  // A platform's order: a use it does not know, then a key of no length, then no use at all.
+  const usages = usagesNamed(keyUsages);
+  if (bits === 0) {
+    throw new DOMException('crypto.subtle.generateKey makes a key of one bit at the least', 'OperationError');
+  }
+  mustHaveAUse(usages);
+  const count = bytesFor(bits);
   if (count > MOST_RANDOM_BYTES) {
     throw new DOMException(
       `crypto.subtle.generateKey makes a key of ${MOST_RANDOM_BYTES} bytes at the most here`,
       'OperationError',
     );
   }
-  return keyOf({ hash, bytes: randomBytes(count), extractable: Boolean(extractable), usages });
+  return keyOf({ hash, bytes: cutToBits(randomBytes(count), bits), bits, extractable: Boolean(extractable), usages });
 }
 
 async function exportKey(format: unknown, key: unknown): Promise<ArrayBuffer> {

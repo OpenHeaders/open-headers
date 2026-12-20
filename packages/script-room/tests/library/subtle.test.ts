@@ -178,6 +178,19 @@ const SNIPPETS: Array<[name: string, body: string]> = [
      log(hex(await crypto.subtle.exportKey('raw', one)) !== hex(await crypto.subtle.exportKey('raw', other)));`,
   ],
   [
+    'makes a key that ends inside its last byte, the rest of that byte cleared',
+    `const cut = await crypto.subtle.importKey('raw', utf8('John Doe'), hmac('SHA-256', { length: 60 }), true, ['sign', 'verify']);
+     const whole = await crypto.subtle.importKey('raw', utf8('John Do\`'), hmac('SHA-256'), true, ['sign']);
+     log(cut.algorithm.length, hex(await crypto.subtle.exportKey('raw', cut)), hex(await crypto.subtle.exportKey('raw', whole)));
+     const signature = await crypto.subtle.sign('HMAC', cut, utf8('signed'));
+     log(hex(signature) === hex(await crypto.subtle.sign('HMAC', whole, utf8('signed'))), await crypto.subtle.verify('HMAC', cut, signature, utf8('signed')));
+     for (const length of [100, 1, 9, 513]) {
+       const key = await crypto.subtle.generateKey(hmac('SHA-256', { length }), true, ['sign']);
+       const bytes = new Uint8Array(await crypto.subtle.exportKey('raw', key));
+       log(key.algorithm.length, bytes.length, bytes[bytes.length - 1] & (0xff >> (length % 8)));
+     }`,
+  ],
+  [
     'fails a digest of what is no bytes or under no hash, by the promise it answers',
     `log(await came(() => crypto.subtle.digest('SHA-256', 'abc')));
      log(await came(() => crypto.subtle.digest('SHA-256', [1, 2, 3])));
@@ -206,6 +219,7 @@ const SNIPPETS: Array<[name: string, body: string]> = [
      log(await came(() => crypto.subtle.generateKey(hmac('SHA-256'), true, [])));
      log(await came(() => crypto.subtle.generateKey(hmac('SHA-256'), true, ['encrypt'])));
      log(await came(() => crypto.subtle.generateKey(hmac('SHA-256', { length: 0 }), true, ['sign'])));
+     log(await came(() => crypto.subtle.generateKey(hmac('SHA-256', { length: 0 }), true, [])));
      log(await came(() => crypto.subtle.generateKey(hmac('SHA-256', { length: 100 }), true, ['sign'])));
      log(await came(() => crypto.subtle.generateKey(hmac('SHA-256', { length: -8 }), true, ['sign'])));
      log(await came(() => crypto.subtle.generateKey(hmac('SHA-256', { length: 'long' }), true, ['sign'])));
@@ -278,10 +292,6 @@ describe('what a room does not give of crypto.subtle', () => {
       `crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, new Uint8Array(32), utf8('abc'))`,
     ],
     ['a key read out as JSON', `crypto.subtle.exportKey('jwk', key)`],
-    [
-      'a key whose length is no whole number of bytes',
-      `crypto.subtle.generateKey(hmac('SHA-256', { length: 100 }), true, ['sign'])`,
-    ],
   ])('answers its one sentence for %s', async (_name, call) => {
     const lines = await saidInARoom(
       `${FAILURE}

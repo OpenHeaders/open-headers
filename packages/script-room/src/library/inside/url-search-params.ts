@@ -112,8 +112,8 @@ function isIterable(value: object): value is Iterable<unknown> {
 
 /** The pairs a list is made from: a query's text, a list of pairs, or an object's own names and values. */
 function pairsFrom(init: unknown): Pair[] {
-  if (init === undefined || init === null) return [];
-  if (typeof init !== 'object' && typeof init !== 'function') return pairsOf(textOf(init));
+  if (init === undefined) return [];
+  if (init === null || (typeof init !== 'object' && typeof init !== 'function')) return pairsOf(textOf(init));
   if (!isIterable(init)) return Object.keys(init).map((name) => [textOf(name), textOf(Reflect.get(init, name))]);
 
   const pairs: Pair[] = [];
