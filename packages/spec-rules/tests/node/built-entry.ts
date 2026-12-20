@@ -20,7 +20,7 @@ export async function buildEntry(entry: string, folder: string, file: string): P
     logLevel: 'error',
     build: {
       ssr: true,
-      target: 'node22',
+      target: 'node24',
       outDir: folder,
       emptyOutDir: false,
       minify: false,

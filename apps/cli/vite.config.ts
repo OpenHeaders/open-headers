@@ -22,7 +22,7 @@ export default defineConfig({
     __CLI_CHANGELOG__: JSON.stringify(resolveChangelogEntry(pkg.version)),
   },
   build: {
-    target: 'node22',
+    target: 'node24',
     ssr: true,
     outDir: 'dist',
     emptyOutDir: true,

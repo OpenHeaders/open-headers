@@ -36,7 +36,7 @@ export default defineConfig({
     __WORKFLOW_SESSION_AUTHORING__: JSON.stringify(process.env.OH_WORKFLOW_SESSION_AUTHORING !== '0'),
   },
   build: {
-    target: 'node22',
+    target: 'node24',
     ssr: true,
     outDir: 'dist',
     emptyOutDir: true,

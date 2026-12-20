@@ -14,7 +14,7 @@ login, if you set one up).
 
 - macOS or Linux for the service lifecycle (`ohd install/start/stop`);
   any platform can run `ohd run` directly. No Node.js required —
-  the binary is self-contained (Node 22+ only to build from source).
+  the binary is self-contained (Node 24+ only to build from source).
 
 ## Install
 

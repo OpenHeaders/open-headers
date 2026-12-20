@@ -24,7 +24,7 @@
 #           OH_DAEMON_ALLOW_INSECURE_LAN=1 (deliberate cleartext)
 #   cli     `ohd` is on PATH — see docker-compose.yml for the token bootstrap
 
-FROM node:22-bookworm AS build
+FROM node:24.24.0-bookworm AS build
 ENV CI=1 TURBO_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1
 RUN corepack enable
 WORKDIR /repo
@@ -34,7 +34,7 @@ RUN pnpm install --frozen-lockfile --filter open-headers --filter "@openheaders/
 RUN NODE_OPTIONS=--max-old-space-size=4096 pnpm turbo build --filter=@openheaders/daemon --filter=@openheaders/web
 RUN pnpm --filter @openheaders/daemon exec node scripts/pack.mjs
 
-FROM node:22-slim
+FROM node:24.24.0-slim
 WORKDIR /app
 COPY --from=build /repo/apps/daemon/dist-package/package.json ./package.json
 COPY --from=build /repo/apps/daemon/dist-package/node_modules ./node_modules

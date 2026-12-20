@@ -2,7 +2,8 @@
  * Drift gates for the container artifacts (`docker/`) — text-level
  * assertions pinning them to the surfaces they reference: every
  * `OH_DAEMON_*` env they set must be one `src/config.ts` actually
- * reads, ports must match the protocol constant, and the compose
+ * reads, ports must match the protocol constant, both stages run the
+ * Node the repo names (`.node-version`), and the compose
  * example must keep the ops-doc posture (proxy-only entry, trusted
  * proxy asserted alongside the network bind). Building and running the
  * image is a local `docker build` verification, not a CI concern.
@@ -21,6 +22,7 @@ const dockerfile = read('docker', 'Dockerfile');
 const compose = read('docker', 'docker-compose.yml');
 const caddyfile = read('docker', 'Caddyfile');
 const configSource = read('src', 'config.ts');
+const nodeVersion = read('..', '..', '.node-version').trim();
 
 function envNames(text: string): string[] {
   return [...new Set([...text.matchAll(/OH_DAEMON_[A-Z_]+/g)].map((m) => m[0]))];
@@ -38,6 +40,11 @@ describe('docker artifacts', () => {
     expect(dockerfile).toContain(`EXPOSE ${WS_PORT}`);
     expect(dockerfile).toContain(`?? ${WS_PORT}}/healthz`);
     expect(caddyfile).toContain(`reverse_proxy daemon:${WS_PORT}`);
+  });
+
+  it('build and run on the Node the repo names', () => {
+    expect(dockerfile).toContain(`FROM node:${nodeVersion}-bookworm AS build`);
+    expect(dockerfile).toContain(`FROM node:${nodeVersion}-slim`);
   });
 
   it('stage the image through the verified npm pack', () => {

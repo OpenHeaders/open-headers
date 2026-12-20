@@ -69,7 +69,7 @@ writeFileSync(
       type: 'module',
       bin: { oh: './dist/cli.js' },
       files: ['dist'],
-      engines: { node: '>=22' },
+      engines: { node: '>=24' },
       // Publish gates: a release is a deliberate act. `prepublishOnly`
       // refuses without OH_RELEASE=1, and access stays restricted so a
       // forced attempt still can't land public by accident.

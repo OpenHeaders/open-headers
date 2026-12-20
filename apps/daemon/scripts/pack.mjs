@@ -82,7 +82,7 @@ writeFileSync(
       type: 'module',
       bin: { ohd: './dist/cli.js' },
       files: ['dist'],
-      engines: { node: '>=22' },
+      engines: { node: '>=24' },
       dependencies: { 'better-sqlite3': sqliteVersion },
       // Publish gates: a release is a deliberate act. `prepublishOnly`
       // refuses without OH_RELEASE=1, and access stays restricted so a

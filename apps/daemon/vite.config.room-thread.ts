@@ -33,7 +33,7 @@ export default defineConfig(({ mode }) => {
   const singleFile = mode === SINGLE_FILE_MODE;
   return {
     build: {
-      target: 'node22',
+      target: 'node24',
       ssr: true,
       outDir: singleFile ? 'dist-sea' : 'dist',
       emptyOutDir: false,

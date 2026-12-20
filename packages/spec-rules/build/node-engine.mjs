@@ -47,7 +47,7 @@ export async function buildNodeEngine(folder) {
     logLevel: 'error',
     build: {
       ssr: true,
-      target: 'node22',
+      target: 'node24',
       outDir: folder,
       emptyOutDir: true,
       minify: 'esbuild',

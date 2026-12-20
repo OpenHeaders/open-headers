@@ -78,7 +78,7 @@ sharing how you use Open Headers.
 ```bash
 git clone https://github.com/OpenHeaders/open-headers.git
 cd open-headers
-pnpm install               # requires pnpm 10+, Node 22+
+pnpm install               # requires pnpm 10+, Node 24+
 pnpm turbo typecheck       # Typecheck all packages
 pnpm turbo test            # Run all tests
 pnpm turbo build           # Build everything
