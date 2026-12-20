@@ -19,6 +19,7 @@ on:
       - 'packages/oracle-host-node/tests/unit/h3-helper/**'
       - 'scripts/build-h3-helper.mjs'
       - 'scripts/check-windows-imports.mjs'
+      - '.node-version'
       - '.github/workflows/h3-helper.yml'
   pull_request:
     branches: [main]
@@ -28,6 +29,7 @@ on:
       - 'packages/oracle-host-node/tests/unit/h3-helper/**'
       - 'scripts/build-h3-helper.mjs'
       - 'scripts/check-windows-imports.mjs'
+      - '.node-version'
       - '.github/workflows/h3-helper.yml'
   workflow_dispatch:
 

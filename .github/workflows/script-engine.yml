@@ -15,6 +15,7 @@ on:
       - 'packages/script-room/src/engine/built/**'
       - 'scripts/build-script-engine.mjs'
       - 'scripts/lib/script-engine-c-side.mjs'
+      - '.node-version'
       - '.github/workflows/script-engine.yml'
   pull_request:
     branches: [main]
@@ -23,6 +24,7 @@ on:
       - 'packages/script-room/src/engine/built/**'
       - 'scripts/build-script-engine.mjs'
       - 'scripts/lib/script-engine-c-side.mjs'
+      - '.node-version'
       - '.github/workflows/script-engine.yml'
   workflow_dispatch:
 

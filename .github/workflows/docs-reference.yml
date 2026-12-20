@@ -25,6 +25,7 @@ on:
       - 'apps/cli/src/connection.ts'
       - 'packages/core/src/protocol/constants.ts'
       - 'packages/core/src/licensing/entitlements.ts'
+      - '.node-version'
       - '.github/workflows/docs-reference.yml'
   pull_request:
     branches: [main]
@@ -45,6 +46,7 @@ on:
       - 'apps/cli/src/connection.ts'
       - 'packages/core/src/protocol/constants.ts'
       - 'packages/core/src/licensing/entitlements.ts'
+      - '.node-version'
       - '.github/workflows/docs-reference.yml'
   workflow_dispatch:
 
