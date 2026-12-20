@@ -7,19 +7,23 @@ on:
   # Dry run: manual dispatch builds desktop legs with the full stable
   # signing path (the unpacked tree signed → installers packaged and
   # signed by the builder → signature checks) and uploads the
-  # artifacts — no binaries leg, no release job, nothing published.
+  # artifacts — no release job, nothing published.
   # The Windows legs also pack, sign and test the Windows package and
   # its installer program, as on a tag.
   # `windows` builds the two Windows arches only (the signing dry run);
-  # `all` builds every desktop leg.
+  # `all` builds every desktop leg; `binaries` builds no desktop leg
+  # and the standalone `oh` and `ohd` legs instead, as a stable builds
+  # them: signed, notarized, the server image built and asked for its
+  # health, and never pushed.
   workflow_dispatch:
     inputs:
       legs:
-        description: Desktop legs to build
+        description: Legs to build
         type: choice
         options:
           - windows
           - all
+          - binaries
         default: windows
 
 # Least privilege per job: the build legs only read the checkout; the
@@ -64,7 +68,7 @@ env:
 
 jobs:
   build-desktop:
-    if: ${{ !contains(github.ref_name, '-ext') && !contains(github.ref_name, '-cli') && !contains(github.ref_name, '-daemon') }}
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.legs == 'binaries') && !contains(github.ref_name, '-ext') && !contains(github.ref_name, '-cli') && !contains(github.ref_name, '-daemon') }}
     runs-on: ${{ matrix.runner || matrix.os }}
     permissions:
       contents: read
@@ -97,8 +101,9 @@ jobs:
         # single feed pointer (linux update-info files are per-arch
         # named already, no merge). Every tag on either channel builds
         # every leg; a dry run (workflow_dispatch) builds the Windows
-        # one unless it asks for all. Windows ARM64 is the job below
-        # this one, on the same steps.
+        # one unless it asks for all, and none when it asks for the
+        # binaries. Windows ARM64 is the job below this one, on the
+        # same steps.
         # windows-2022 (not -latest): windows-latest ships Visual Studio 2026,
         # which the node-gyp bundled with electron-builder cannot detect, so
         # the native-module rebuild fails. VS 2022 stays detectable here.
@@ -852,7 +857,7 @@ jobs:
   # run twice as long.
   build-desktop-windows-arm64:
     name: build-desktop
-    if: ${{ !contains(github.ref_name, '-ext') && !contains(github.ref_name, '-cli') && !contains(github.ref_name, '-daemon') }}
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.legs == 'binaries') && !contains(github.ref_name, '-ext') && !contains(github.ref_name, '-cli') && !contains(github.ref_name, '-daemon') }}
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -949,7 +954,7 @@ jobs:
   test-windows-package:
     name: test-package
     needs: [build-desktop, package-desktop-windows-arm64]
-    if: ${{ !cancelled() && !contains(github.ref_name, '-ext') && !contains(github.ref_name, '-cli') && !contains(github.ref_name, '-daemon') }}
+    if: ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && inputs.legs == 'binaries') && !contains(github.ref_name, '-ext') && !contains(github.ref_name, '-cli') && !contains(github.ref_name, '-daemon') }}
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -1021,8 +1026,10 @@ jobs:
   # extension precedent) — the tag stays the desktop's version axis.
   # Runtime split: `oh` is bun-compiled, `ohd` stays Node SEA
   # — two toolchains, one leg, no cross-contamination.
+  # A dry run builds them only when it asks for the binaries: every
+  # step of a stable's leg but the image's push.
   build-binaries:
-    if: ${{ github.event_name != 'workflow_dispatch' && !contains(github.ref_name, '-ext') && !contains(github.ref_name, '-cli') && !contains(github.ref_name, '-daemon') && !contains(github.ref_name, '-beta') }}
+    if: ${{ (github.event_name != 'workflow_dispatch' || inputs.legs == 'binaries') && !contains(github.ref_name, '-ext') && !contains(github.ref_name, '-cli') && !contains(github.ref_name, '-daemon') && !contains(github.ref_name, '-beta') }}
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -1254,11 +1261,7 @@ jobs:
       # The container is the same verified SEA binary in an LTS base;
       # the probe re-runs boot + /healthz inside it before anything is
       # pushed (glibc drift between runner and base would surface here).
-      # ghcr is a recoverable channel like GitHub Releases, so it rides
-      # the pipeline. Only the VERSION tag is pushed here — `:latest`
-      # is a pointer like the feed's, and the release job moves it
-      # after the feed pointers, never before the release exists.
-      - name: Build and push ohd Docker image
+      - name: Build and check ohd Docker image
         if: matrix.os == 'ubuntu-latest' && github.repository_owner == 'OpenHeaders'
         run: |
           OHD_VERSION=$(node -p "require('./apps/daemon/package.json').version")
@@ -1282,6 +1285,18 @@ jobs:
             exit 1
           fi
           docker rm -f "$CONTAINER"
+        shell: bash
+
+      # ghcr is a recoverable channel like GitHub Releases, so it rides
+      # the pipeline. Only the VERSION tag is pushed here — `:latest`
+      # is a pointer like the feed's, and the release job moves it
+      # after the feed pointers, never before the release exists. A dry
+      # run pushes nothing: its image ends with the runner.
+      - name: Push ohd Docker image
+        if: matrix.os == 'ubuntu-latest' && github.repository_owner == 'OpenHeaders' && github.event_name != 'workflow_dispatch'
+        run: |
+          OHD_VERSION=$(node -p "require('./apps/daemon/package.json').version")
+          IMAGE=ghcr.io/openheaders/ohd
 
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker push "$IMAGE:$OHD_VERSION"
