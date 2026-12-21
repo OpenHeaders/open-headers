@@ -168,7 +168,7 @@ export const panelNetwork = {
   'panel.network.typeInfo.summary':
     'リストを 1 つ以上のリクエスト種別に絞り込みます。「All」はすべてを表示します。種別を選んで絞り込むか、複数を組み合わせます。',
   'panel.network.typeInfo.inlineHeading': 'インライン',
-  'panel.network.typeInfo.fetchXhrDesc': 'API 呼び出し。fetch() と XMLHttpRequest です。',
+  'panel.network.typeInfo.fetchXhrDesc': 'API 呼び出し。fetch()、XMLHttpRequest と、そのプリフライトリクエストです。',
   'panel.network.typeInfo.socketDesc': 'WebSocket 接続。',
   'panel.network.typeInfo.underMoreHeading': 'More の下',
   'panel.network.typeInfo.docCssJsDesc': 'ドキュメント、スタイルシート、スクリプト。',

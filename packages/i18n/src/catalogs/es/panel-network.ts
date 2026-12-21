@@ -170,7 +170,7 @@ export const panelNetwork = {
     'Acota la lista a uno o más tipos de solicitud. «All» muestra todo; elige tipos para filtrar, o combina ' +
     'varios.',
   'panel.network.typeInfo.inlineHeading': 'En línea',
-  'panel.network.typeInfo.fetchXhrDesc': 'Llamadas API — fetch() y XMLHttpRequest.',
+  'panel.network.typeInfo.fetchXhrDesc': 'Llamadas API — fetch(), XMLHttpRequest y sus solicitudes preflight.',
   'panel.network.typeInfo.socketDesc': 'Conexiones WebSocket.',
   'panel.network.typeInfo.underMoreHeading': 'Bajo Más',
   'panel.network.typeInfo.docCssJsDesc': 'Documentos, hojas de estilos y scripts.',

@@ -178,7 +178,7 @@ export const panelNetwork = {
     'Engt die Liste auf einen oder mehrere Anfragetypen ein. „All“ zeigt alles; wähle Typen zum Filtern oder ' +
     'kombiniere mehrere.',
   'panel.network.typeInfo.inlineHeading': 'Direkt sichtbar',
-  'panel.network.typeInfo.fetchXhrDesc': 'API-Aufrufe — fetch() und XMLHttpRequest.',
+  'panel.network.typeInfo.fetchXhrDesc': 'API-Aufrufe — fetch(), XMLHttpRequest und deren Preflights.',
   'panel.network.typeInfo.socketDesc': 'WebSocket-Verbindungen.',
   'panel.network.typeInfo.underMoreHeading': 'Unter More',
   'panel.network.typeInfo.docCssJsDesc': 'Dokumente, Stylesheets und Skripte.',

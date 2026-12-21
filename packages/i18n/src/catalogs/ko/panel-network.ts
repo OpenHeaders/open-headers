@@ -169,7 +169,7 @@ export const panelNetwork = {
   'panel.network.typeInfo.summary':
     '목록을 하나 이상의 요청 유형으로 좁힙니다. “All”은 모두 표시합니다. 유형을 골라 필터링하거나 여러 개를 조합하세요.',
   'panel.network.typeInfo.inlineHeading': '인라인',
-  'panel.network.typeInfo.fetchXhrDesc': 'API 호출입니다. fetch() 및 XMLHttpRequest 호출입니다.',
+  'panel.network.typeInfo.fetchXhrDesc': 'API 호출입니다. fetch(), XMLHttpRequest 호출과 그 프리플라이트 요청입니다.',
   'panel.network.typeInfo.socketDesc': 'WebSocket 연결입니다.',
   'panel.network.typeInfo.underMoreHeading': 'More 아래',
   'panel.network.typeInfo.docCssJsDesc': '문서, 스타일시트, 스크립트입니다.',

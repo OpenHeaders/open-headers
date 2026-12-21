@@ -163,7 +163,7 @@ export const panelNetwork = {
   'panel.network.typeInfo.title': '请求类型',
   'panel.network.typeInfo.summary': '把列表缩小到一种或多种请求类型。“All”显示全部；选择类型进行筛选，也可组合多个。',
   'panel.network.typeInfo.inlineHeading': '内联',
-  'panel.network.typeInfo.fetchXhrDesc': 'API 调用——fetch() 和 XMLHttpRequest。',
+  'panel.network.typeInfo.fetchXhrDesc': 'API 调用——fetch()、XMLHttpRequest 及其预检请求。',
   'panel.network.typeInfo.socketDesc': 'WebSocket 连接。',
   'panel.network.typeInfo.underMoreHeading': '位于 More 之下',
   'panel.network.typeInfo.docCssJsDesc': '文档、样式表和脚本。',

@@ -176,7 +176,7 @@ export const panelNetwork = {
   'panel.network.typeInfo.summary':
     'Сужает список до одного или нескольких типов запросов. «All» показывает всё; выберите типы для фильтра или сочетайте несколько.',
   'panel.network.typeInfo.inlineHeading': 'В строке',
-  'panel.network.typeInfo.fetchXhrDesc': 'API-вызовы — fetch() и XMLHttpRequest.',
+  'panel.network.typeInfo.fetchXhrDesc': 'API-вызовы — fetch(), XMLHttpRequest и их preflight-запросы.',
   'panel.network.typeInfo.socketDesc': 'Соединения WebSocket.',
   'panel.network.typeInfo.underMoreHeading': 'В меню More',
   'panel.network.typeInfo.docCssJsDesc': 'Документы, таблицы стилей и скрипты.',

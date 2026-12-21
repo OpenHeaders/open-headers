@@ -165,7 +165,7 @@ export const panelNetwork = {
     'Restreint la liste à un ou plusieurs types de requêtes. « All » affiche tout ; choisissez des types pour ' +
     'filtrer, ou combinez-en plusieurs.',
   'panel.network.typeInfo.inlineHeading': 'En ligne',
-  'panel.network.typeInfo.fetchXhrDesc': 'Appels API — fetch() et XMLHttpRequest.',
+  'panel.network.typeInfo.fetchXhrDesc': 'Appels API — fetch(), XMLHttpRequest et leurs requêtes preflight.',
   'panel.network.typeInfo.socketDesc': 'Connexions WebSocket.',
   'panel.network.typeInfo.underMoreHeading': 'Sous Plus',
   'panel.network.typeInfo.docCssJsDesc': 'Documents, feuilles de style et scripts.',

@@ -166,7 +166,7 @@ export const panelNetwork = {
   'panel.network.typeInfo.summary':
     'Narrows the list to one or more request types. "All" shows everything; pick types to filter, or combine several.',
   'panel.network.typeInfo.inlineHeading': 'Inline',
-  'panel.network.typeInfo.fetchXhrDesc': 'API calls — fetch() and XMLHttpRequest.',
+  'panel.network.typeInfo.fetchXhrDesc': 'API calls — fetch(), XMLHttpRequest, and their preflights.',
   'panel.network.typeInfo.socketDesc': 'WebSocket connections.',
   'panel.network.typeInfo.underMoreHeading': 'Under More',
   'panel.network.typeInfo.docCssJsDesc': 'Documents, stylesheets, and scripts.',

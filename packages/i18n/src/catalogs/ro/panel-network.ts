@@ -178,7 +178,7 @@ export const panelNetwork = {
   'panel.network.typeInfo.summary':
     'Restrânge lista la unul sau mai multe tipuri de cereri. „All” afișează totul; alegeți tipuri pentru filtrare sau combinați mai multe.',
   'panel.network.typeInfo.inlineHeading': 'Inline',
-  'panel.network.typeInfo.fetchXhrDesc': 'Apeluri API — fetch() și XMLHttpRequest.',
+  'panel.network.typeInfo.fetchXhrDesc': 'Apeluri API — fetch(), XMLHttpRequest și cererile lor preflight.',
   'panel.network.typeInfo.socketDesc': 'Conexiuni WebSocket.',
   'panel.network.typeInfo.underMoreHeading': 'Sub More',
   'panel.network.typeInfo.docCssJsDesc': 'Documente, foi de stil și scripturi.',
