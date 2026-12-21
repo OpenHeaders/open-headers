@@ -110,7 +110,7 @@ daemon printed — every message below is quoted verbatim.
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| `ohd user add` refuses at the seat limit | The free tier includes 6 seats | Deactivate an unused user, or add seats — see [Users, seats & SSO](/server/users-sso) |
+| `ohd user add` refuses with `seat limit reached (… active users) — deactivate a user to free a seat, …` | Every seat the server admits is in use: its first 6, plus the paid seats on its license | Deactivate an unused user, or install a license with more paid seats — see [Users, seats & SSO](/server/users-sso) |
 | `an individual seat needs the user email to match — add the user with --email.` | `--individual-license` without a matching `--email` | Pass the email the seat key was issued for |
 | `user '…' is deactivated — reactivation is not supported; add anew.` | Operating on a deactivated user | Create a fresh user; deactivation is permanent for that record |
 | `'…' is the only server admin — grant the role to someone else first, or the server would be left with no one who can administer it.` | Revoking the last server-admin role | Grant it to another user first; the check counts holders, not who is asking |
