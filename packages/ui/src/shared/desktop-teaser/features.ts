@@ -23,7 +23,8 @@ export type DesktopFeature =
   | 'liveNetwork'
   | 'secretManagers'
   | 'serverAdmin'
-  | 'activityMonitor';
+  | 'activityMonitor'
+  | 'license';
 
 export interface DesktopTeaserCopy {
   title: MessageKey;
@@ -66,5 +67,9 @@ export const DESKTOP_TEASER_COPY: Record<DesktopFeature, DesktopTeaserCopy> = {
   activityMonitor: {
     title: 'shared.desktopTeaser.activityMonitor.title',
     body: 'shared.desktopTeaser.activityMonitor.body',
+  },
+  license: {
+    title: 'shared.desktopTeaser.license.title',
+    body: 'shared.desktopTeaser.license.body',
   },
 };

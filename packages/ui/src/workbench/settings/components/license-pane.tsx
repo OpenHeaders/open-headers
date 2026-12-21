@@ -1,14 +1,15 @@
 /**
  * LicensePane — right-pane renderer for the License category (desktop
- * + served web; the extension carries no license plumbing). Renders the
- * entitlement snapshot the host's license slot pushes (`licenseUpdated`)
- * and drives the `oh.daemon.license.*` admin RPCs. The UI renders state
- * and never gates — degradation itself lives in the seat gate
- * (the licensing plan §3.3/§4).
+ * + served web). Renders the entitlement snapshot the host's license
+ * slot pushes (`licenseUpdated`) and drives the `oh.daemon.license.*`
+ * admin RPCs. The UI renders state and never gates — degradation itself
+ * lives in the seat gate (the licensing plan §3.3/§4). A host with no
+ * server-admin plane (the extension) has no slot to ask: the category's
+ * pane there is the desktop teaser.
  */
 
 import { hostBridge } from '@openheaders/core/bridge';
-import { getCapability } from '@openheaders/core/capabilities';
+import { getCapability, hasCapability } from '@openheaders/core/capabilities';
 import {
   FREE_SEAT_LIMIT,
   type LicenseInvalidReason,
@@ -21,6 +22,7 @@ import { Alert, App as AntApp, Button, Input, Popconfirm, Progress, Tag, theme, 
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { DesktopTeaser } from '@openheaders/ui/shared/desktop-teaser';
 import { getCurrentHost } from '../../../shared/host-vocabulary';
 import { noteUpgradeCtaShown, trackProductTelemetryEvent } from '../../../shared/product-telemetry';
 import { Pane, PaneHeader, PaneSection } from './pane-chrome';
@@ -387,4 +389,12 @@ const LicensePane: React.FC<CategoryPaneProps> = ({ category }) => {
   );
 };
 
-export default LicensePane;
+/** The License category's pane: the page where the host has a server-admin plane, the desktop teaser where it has none. */
+const LicenseCategoryPane: React.FC<CategoryPaneProps> = (props) =>
+  hasCapability('serverAdmin') ? (
+    <LicensePane {...props} />
+  ) : (
+    <DesktopTeaser feature="license" icon={props.category.icon} />
+  );
+
+export default LicenseCategoryPane;

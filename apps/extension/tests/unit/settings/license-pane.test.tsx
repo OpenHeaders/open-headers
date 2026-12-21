@@ -12,11 +12,15 @@
  *     each person at it, and the number that covers everyone above it;
  *   - the key's own number is said as its paid seats, in the License
  *     section, which stands only with a key;
- *   - a key that changes while the page stands open keeps the count.
+ *   - a key that changes while the page stands open keeps the count;
+ *   - a host with no server-admin plane (the extension) keeps the page
+ *     in the list and shows the desktop teaser, asking no server; a
+ *     member on a host that has the plane still sees no page.
  */
 
 import '../../helpers/resize-observer';
 import '@openheaders/ui/workbench/settings/categories';
+import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import type { LicenseSnapshot } from '@openheaders/core/licensing';
 import LicensePane from '@openheaders/ui/workbench/settings/components/license-pane';
 import { getCategory } from '@openheaders/ui/workbench/settings/registry';
@@ -40,6 +44,12 @@ vi.mock('@openheaders/core/bridge', async (importOriginal) => {
 vi.mock('@openheaders/ui/shared/product-telemetry', () => ({
   trackProductTelemetryEvent: vi.fn(),
   noteUpgradeCtaShown: vi.fn(),
+  noteFeatureUsed: vi.fn(),
+}));
+
+vi.mock('@openheaders/ui/shared/desktop-teaser/update-feed', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchLatestDesktopInstaller: () => Promise.resolve(null),
 }));
 
 const KEY_OF_FOUR = {
@@ -73,6 +83,7 @@ async function openPage(snapshot: LicenseSnapshot, seatsInUse: number): Promise<
 const said = (testId: string): string => screen.getByTestId(testId).textContent ?? '';
 
 beforeEach(() => {
+  registerCapability('serverAdmin', () => true);
   mockCall.mockReset();
   mockSubscribe.mockReset();
   mockSubscribe.mockImplementation((_channel: string, listener: (next: LicenseSnapshot) => void) => {
@@ -83,6 +94,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  unregisterCapability('serverAdmin');
 });
 
 describe('the License page — seats', () => {
@@ -142,5 +154,42 @@ describe('the License page — seats', () => {
     expect(said('license-seats-in-use')).toBe('In use:6 of 10');
     expect(said('license-seats-needed')).toBe('Paid seats needed:None: 4 seats are open');
     expect(said('license-paid-seats')).toBe('Paid seats:4');
+  });
+});
+
+describe('the License page — where a host shows it', () => {
+  const asked = (daemonAdmin: 'admin' | 'denied'): boolean | undefined =>
+    getCategory('license')?.when?.({ daemonAdmin, serverSpeaksForWorkspace: false });
+
+  it('a host with the server-admin plane shows it to an administrator and hides it from a member', () => {
+    expect(asked('admin')).toBe(true);
+    expect(asked('denied')).toBe(false);
+  });
+
+  it('a host with no server-admin plane keeps it in the list', () => {
+    unregisterCapability('serverAdmin');
+    expect(asked('denied')).toBe(true);
+  });
+
+  it('a host with no server-admin plane shows the desktop teaser and asks no server', () => {
+    unregisterCapability('serverAdmin');
+    // The teaser's own action reads the host's backends; none of its reads settles here.
+    mockCall.mockReturnValue(new Promise(() => {}));
+    const category = getCategory('license');
+    if (!category) throw new Error('the License page is not registered');
+    render(
+      <AntApp>
+        <LicensePane category={category} defs={[]} />
+      </AntApp>,
+    );
+    const teaser = screen.getByTestId('desktop-teaser');
+    expect(teaser.getAttribute('data-teaser-feature')).toBe('license');
+    expect(teaser.textContent).toContain('License');
+    expect(teaser.textContent).toContain(
+      'A server admits its first 6 people free, and a license adds seats for a larger team. The desktop app runs a server of your own, and manages its seats and its license.',
+    );
+    expect(teaser.contains(screen.getByTestId('desktop-teaser-cta'))).toBe(true);
+    expect(screen.queryByTestId('license-seats-admits')).toBeNull();
+    expect(mockCall).not.toHaveBeenCalledWith('oh.daemon.license.status');
   });
 });

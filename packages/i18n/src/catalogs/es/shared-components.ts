@@ -674,6 +674,9 @@ export const sharedComponents = {
   'shared.desktopTeaser.serverAdmin.body':
     'Gestiona usuarios, dispositivos emparejados y el acceso a los espacios de trabajo en la ' +
     'consola de administración incluida en la aplicación de escritorio.',
+  'shared.desktopTeaser.license.title': 'Licencia',
+  'shared.desktopTeaser.license.body':
+    'Un servidor admite gratis a sus primeras 6 personas, y una licencia añade plazas para un equipo más grande. La aplicación de escritorio ejecuta un servidor propio y gestiona sus plazas y su licencia.',
 
   // ── Settings rows ──────────────────────────────────────────────────
   'shared.settingsRows.enabled': 'Activado',

@@ -633,6 +633,9 @@ export const sharedComponents = {
     '查看桌面应用正在运行什么，以及每个部分的开销——它的进程及其 CPU 和内存，实时呈现。',
   'shared.desktopTeaser.serverAdmin.title': '管理',
   'shared.desktopTeaser.serverAdmin.body': '在桌面应用自带的管理控制台中管理用户、配对设备和工作区访问权限。',
+  'shared.desktopTeaser.license.title': '许可证',
+  'shared.desktopTeaser.license.body':
+    '服务器免费准入前 6 人，许可证为更大的团队增加席位。桌面应用运行你自己的服务器，并管理它的席位和许可证。',
 
   // ── Settings rows ──────────────────────────────────────────────────
   'shared.settingsRows.enabled': '已启用',

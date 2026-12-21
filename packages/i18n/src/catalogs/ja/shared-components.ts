@@ -647,6 +647,9 @@ export const sharedComponents = {
   'shared.desktopTeaser.serverAdmin.title': '管理',
   'shared.desktopTeaser.serverAdmin.body':
     'デスクトップアプリに付属する管理コンソールで、ユーザー、ペアリング済みデバイス、ワークスペースへのアクセスを管理できます。',
+  'shared.desktopTeaser.license.title': 'ライセンス',
+  'shared.desktopTeaser.license.body':
+    'サーバーは最初の 6 人を無料で受け入れ、ライセンスはより大きなチームのためのシートを追加します。デスクトップアプリは自分のサーバーを動かし、そのシートとライセンスを管理します。',
 
   // ── Settings rows ──────────────────────────────────────────────────
   'shared.settingsRows.enabled': '有効',

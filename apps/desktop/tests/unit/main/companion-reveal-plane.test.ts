@@ -46,6 +46,7 @@ describe('companion-reveal peer plane', () => {
       'peerExecuteSetting',
       'secretManagers',
       'activityMonitor',
+      'license',
     ];
     for (const target of targets) {
       await plane.dispatch({ type: 'companionReveal', target }, LOOPBACK_PEER);

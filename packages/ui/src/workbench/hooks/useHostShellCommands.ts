@@ -24,8 +24,9 @@ import type { ToolLayoutApi } from './useToolLayout';
 
 // Companion-reveal targets → this surface's dock tool windows. The
 // wire vocabulary names features; both observability features land on
-// the unified Traffic Monitor window. `workbench` (bare focus) and
-// `mcp` (a Settings category) are handled where the broadcast arrives.
+// the unified Traffic Monitor window. `workbench` (bare focus), `mcp`
+// and `license` (Settings categories) are handled where the broadcast
+// arrives.
 const REVEAL_WINDOW_BY_TARGET: Partial<Record<CompanionRevealTarget, ToolWindowId>> = {
   terminal: 'terminal',
   git: 'git',
@@ -122,12 +123,17 @@ export function useHostShellCommands({
   // to reveal a companion target (`companionReveal` peer RPC → the
   // main process fronts the window, then broadcasts). The target maps
   // onto this surface's own registries — dock tool windows for the
-  // pty / git / observability features, the Settings category for MCP.
+  // pty / git / observability features, the Settings category for MCP
+  // and for License.
   useEffect(
     () =>
       hostBridge.subscribe('revealToolWindow', ({ target }) => {
         if (target === 'mcp') {
           openSettings({ categoryId: 'mcpAccess' });
+          return;
+        }
+        if (target === 'license') {
+          openSettings({ categoryId: 'license' });
           return;
         }
         // The peer-execute refusal hand-off: land on the exact opt-in

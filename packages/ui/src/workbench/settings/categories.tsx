@@ -41,6 +41,7 @@ import {
   TeamOutlined,
   ToolOutlined,
 } from '@ant-design/icons';
+import { hasCapability } from '@openheaders/core/capabilities';
 import { ApiRequestsIcon, BranchIcon, KeyboardIcon, RequestRulesIcon } from '@openheaders/ui/shared/icons';
 import { lazy } from 'react';
 import { getCurrentHost } from '../../shared/host-vocabulary';
@@ -699,9 +700,10 @@ registerCategory({
   // License state is an admin surface: the desktop operator always
   // administers their own spine, while a served web tab shows it only
   // to subjects whose `daemon.admin` probe resolves — seat users see
-  // nothing. The extension carries no license plumbing and its probe
-  // reads denied.
-  when: ({ daemonAdmin }) => getCurrentHost() === 'desktop' || daemonAdmin === 'admin',
+  // nothing. A host with no server-admin plane (the extension) keeps
+  // the page in the list: its pane is the desktop teaser.
+  when: ({ daemonAdmin }) =>
+    getCurrentHost() === 'desktop' || daemonAdmin === 'admin' || !hasCapability('serverAdmin'),
 });
 
 registerCategory({

@@ -11,7 +11,7 @@
  * What the desktop app should bring into view after fronting its
  * window. `workbench` is the bare focus gesture; the feature values
  * mirror the desktop-only registry entries browser hosts render as
- * teasers (dock tool windows + the MCP settings category) — one
+ * teasers (dock tool windows + the MCP and License settings categories) — one
  * vocabulary on the wire, host registries map it to their own surface
  * ids at the receiving end. `peerExecuteSetting` is the
  * peer-execute-refusal hand-off: Settings → Backend focused on the
@@ -28,7 +28,8 @@ export type CompanionRevealTarget =
   | 'peerExecuteSetting'
   | 'secretManagers'
   | 'serverAdmin'
-  | 'activityMonitor';
+  | 'activityMonitor'
+  | 'license';
 
 /** Every legal reveal target — the wire validator's single source. */
 export const COMPANION_REVEAL_TARGETS: readonly CompanionRevealTarget[] = [
@@ -43,6 +44,7 @@ export const COMPANION_REVEAL_TARGETS: readonly CompanionRevealTarget[] = [
   'secretManagers',
   'serverAdmin',
   'activityMonitor',
+  'license',
 ];
 
 /**

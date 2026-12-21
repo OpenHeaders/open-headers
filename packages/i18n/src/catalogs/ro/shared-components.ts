@@ -709,6 +709,9 @@ export const sharedComponents = {
   'shared.desktopTeaser.serverAdmin.body':
     'Gestionați utilizatorii, dispozitivele asociate și accesul la spațiile de lucru din consola ' +
     'de administrare livrată cu aplicația desktop.',
+  'shared.desktopTeaser.license.title': 'Licență',
+  'shared.desktopTeaser.license.body':
+    'Un server admite gratuit primele 6 persoane, iar o licență adaugă locuri pentru o echipă mai mare. Aplicația desktop rulează un server propriu și îi gestionează locurile și licența.',
 
   // ── Settings rows ──────────────────────────────────────────────────
   'shared.settingsRows.enabled': 'Activat',

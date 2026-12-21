@@ -643,6 +643,9 @@ export const sharedComponents = {
   'shared.desktopTeaser.serverAdmin.title': '관리',
   'shared.desktopTeaser.serverAdmin.body':
     '데스크톱 앱에 포함된 관리 콘솔에서 사용자, 페어링된 기기, 워크스페이스 접근 권한을 관리합니다.',
+  'shared.desktopTeaser.license.title': '라이선스',
+  'shared.desktopTeaser.license.body':
+    '서버는 처음 6명을 무료로 허용하며, 라이선스는 더 큰 팀을 위한 시트를 더합니다. 데스크톱 앱은 자체 서버를 실행하고 그 시트와 라이선스를 관리합니다.',
 
   // ── Settings rows ──────────────────────────────────────────────────
   'shared.settingsRows.enabled': '활성',

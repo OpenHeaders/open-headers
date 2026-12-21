@@ -701,6 +701,9 @@ export const sharedComponents = {
   'shared.desktopTeaser.serverAdmin.title': 'Administration',
   'shared.desktopTeaser.serverAdmin.body':
     'Manage users, paired devices and workspace access in the admin console that ships with the desktop app.',
+  'shared.desktopTeaser.license.title': 'License',
+  'shared.desktopTeaser.license.body':
+    'A server admits its first 6 people free, and a license adds seats for a larger team. The desktop app runs a server of your own, and manages its seats and its license.',
 
   // ── Settings rows ──────────────────────────────────────────────────
   'shared.settingsRows.enabled': 'Enabled',

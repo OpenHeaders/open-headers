@@ -670,6 +670,9 @@ export const sharedComponents = {
   'shared.desktopTeaser.serverAdmin.body':
     'Gérez les utilisateurs, les appareils appairés et l’accès aux espaces de travail dans la ' +
     'console d’administration livrée avec l’application de bureau.',
+  'shared.desktopTeaser.license.title': 'Licence',
+  'shared.desktopTeaser.license.body':
+    'Un serveur admet gratuitement ses 6 premières personnes, et une licence ajoute des sièges pour une équipe plus grande. L’application de bureau fait tourner votre propre serveur et gère ses sièges et sa licence.',
 
   // ── Settings rows ──────────────────────────────────────────────────
   'shared.settingsRows.enabled': 'Activé',
