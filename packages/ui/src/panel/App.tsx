@@ -653,9 +653,11 @@ function PanelContentReady({
   const envApi = useEnvironments();
   const { pickActiveEnvironment: handlePanelSwitchEnv } = useEnvSwitcher();
 
+  // A cleared list holds none of the requests its tabs showed; a copy to
+  // edit, a storage document or a rule's editor is no part of the list.
   const clear = useCallback(() => {
     ui.clear();
-    groups.closeAllTabs();
+    groups.closeRequestTabs();
   }, [ui, groups]);
 
   // ── Layout settings (persisted via settings store) ────────────

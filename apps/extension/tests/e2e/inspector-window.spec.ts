@@ -3216,3 +3216,39 @@ test('an event written by hand is handed to the page’s event stream with its t
   await expect(editor.locator('.view-line').first()).toHaveText(ORDER);
   await heldPage.evaluate(() => window.ohMovedStream?.close());
 });
+
+test('"Clear network log" closes the tabs of the list’s requests and leaves a request’s copy open, which its page still sends', async () => {
+  test.setTimeout(60_000);
+  const held = await hold();
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
+  const { send, bar, answer } = copyShown();
+  const pills = windowPage.locator('.dt-editor-tab[data-tab-id]');
+  const copies = windowPage.locator('.dt-editor-tab[data-tab-id^="requestedit:"]');
+
+  // A GET of the page's own, shown in its tab, and its copy opened beside that tab.
+  await expect.poll(debuggedTabs).toEqual([held.tabId]);
+  await heldPage.evaluate(() => window.ohRequest('clear-get'));
+  await expect(rowsOf('clear-get')).toHaveCount(1);
+  await windowPage.waitForTimeout(500);
+  await openRow('clear-get');
+  const ways = await sendAgainWays('clear-get');
+  await ways.getByRole('button', { name: 'Edit and Send again' }).click();
+  await expect(send).toBeVisible({ timeout: 15_000 });
+  const copiesOpen = await copies.count();
+  expect(copiesOpen).toBeGreaterThan(0);
+  expect(await pills.count()).toBeGreaterThan(copiesOpen);
+
+  // Clear empties the list and closes the requests' tabs alone: every copy stays, and the one shown is as it was.
+  await windowPage.getByRole('button', { name: 'Clear network log', exact: true }).click();
+  await expect(windowPage.locator('.dt-row')).toHaveCount(0);
+  await expect(pills).toHaveCount(copiesOpen);
+  await expect(copies).toHaveCount(copiesOpen);
+  await expect(bar).toHaveText(`${origin}/api/user?oh-case=clear-get`);
+
+  // The copy is still sent by its page, and the request its send made is listed in the cleared list.
+  await send.click();
+  await expect.poll(() => arrivedAs.get('clear-get')?.length, { timeout: 10_000 }).toBe(2);
+  await expect(rowsOf('clear-get')).toHaveCount(1);
+  await expect(answer).toBeVisible({ timeout: 10_000 });
+});

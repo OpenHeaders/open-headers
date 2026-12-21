@@ -23,6 +23,7 @@ import {
   moveTabBetweenLeaves,
   removeAllFromLeaf,
   removeTabFromLeaf,
+  removeTabsWhere,
   reorderTabInLeaf,
   splitLeafWithTab,
   allTabs as treeAllTabs,
@@ -102,6 +103,8 @@ export interface UseInspectorEditorGroupsApi {
 
   closeOtherTabs: (tabId: string) => void;
   closeAllTabs: () => void;
+  /** Close every request's tab, in every group: a cleared list holds none of their requests. */
+  closeRequestTabs: () => void;
   closeTabsToLeft: (tabId: string) => void;
   closeTabsToRight: (tabId: string) => void;
 
@@ -354,6 +357,10 @@ export function useInspectorEditorGroups({
     });
   }, [transform]);
 
+  const closeRequestTabs = useCallback(() => {
+    transform((prev) => ({ ...prev, root: removeTabsWhere(prev.root, (tab) => tab.kind === 'request') }));
+  }, [transform]);
+
   const closeTabsToLeft = useCallback(
     (tabId: string) => {
       transform((prev) => {
@@ -546,6 +553,7 @@ export function useInspectorEditorGroups({
       focusLeaf,
       closeOtherTabs,
       closeAllTabs,
+      closeRequestTabs,
       closeTabsToLeft,
       closeTabsToRight,
       splitAndMoveRight,
@@ -575,6 +583,7 @@ export function useInspectorEditorGroups({
       focusLeaf,
       closeOtherTabs,
       closeAllTabs,
+      closeRequestTabs,
       closeTabsToLeft,
       closeTabsToRight,
       splitAndMoveRight,

@@ -401,6 +401,29 @@ export function moveTabBetweenLeaves(
   return insertTabIntoLeaf(afterRemove, toLeafId, tab, insertAt);
 }
 
+/**
+ * Close the tabs `closes` names, in every leaf. A leaf that loses its
+ * active tab shows the tab that takes its place; one left empty gives its
+ * room to its sibling, down to the last leaf, which stays.
+ */
+export function removeTabsWhere(root: EditorNode, closes: (tab: InspectorTab) => boolean): EditorNode {
+  if (root.kind === 'leaf') {
+    const kept = root.tabs.filter((tab) => !closes(tab));
+    if (kept.length === root.tabs.length) return root;
+    if (kept.some((tab) => tab.id === root.activeTabId)) return { ...root, tabs: kept };
+    const activeAt = root.tabs.findIndex((tab) => tab.id === root.activeTabId);
+    const keptBefore = root.tabs.slice(0, Math.max(activeAt, 0)).filter((tab) => !closes(tab)).length;
+    const nextActive = kept.length === 0 ? null : kept[Math.min(keptBefore, kept.length - 1)].id;
+    return { ...root, tabs: kept, activeTabId: nextActive };
+  }
+  const a = removeTabsWhere(root.a, closes);
+  const b = removeTabsWhere(root.b, closes);
+  if (a === root.a && b === root.b) return root;
+  if (a.kind === 'leaf' && a.tabs.length === 0) return b;
+  if (b.kind === 'leaf' && b.tabs.length === 0) return a;
+  return { ...root, a, b };
+}
+
 /** Empty a leaf in place (keep the leaf itself). */
 export function removeAllFromLeaf(root: EditorNode, leafId: string): EditorNode {
   return (function walk(node: EditorNode): EditorNode {
