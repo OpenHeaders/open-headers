@@ -34,7 +34,14 @@
  *      rows that stay together under the Fetch/XHR chip: the preflight with
  *      its 403, and the request, whose status reads "CORS error" with the
  *      browser's own verdict on hover.
- *   7. With Debug mode off a GET is made again the same way: no preflight.
+ *   7. "Send only" on that request is refused again, and says so in a short
+ *      message that ends with what the row of the request it made reads:
+ *      "CORS error".
+ *   8. A copy of it lists the header the page set. Its Send is refused at
+ *      the preflight too: under the copy stand the details of the request
+ *      that send made, under one line that says the same after the mark a
+ *      failed request's row carries.
+ *   9. With Debug mode off a GET is made again the same way: no preflight.
  *
  * Panel recipe: `panel.html?ohInspectTabId=N` and the debugger's tab pin — a
  * real DevTools window is unreachable from Playwright.
@@ -317,6 +324,58 @@ test('a request refused at its preflight is listed with its preflight under Fetc
 
   await chip('All').click();
   await expect(chip('All')).toHaveAttribute('data-active', 'true');
+});
+
+const PAGE_REFUSED_BY_CORS = 'The page could not send this request: CORS error.';
+
+/** The case's requests the browser's cross-origin check refused: not their preflights. */
+function refusedRowsOf(name: string): Locator {
+  return rowsOf(name).filter({ hasText: 'CORS error' });
+}
+
+test('"Send only" on a request refused at its preflight says why in a message, in the failed request’s own words', async () => {
+  const message = panelPage.locator('.ant-message-notice');
+  await expect(refusedRowsOf('get-refused')).toHaveCount(1);
+
+  await refusedRowsOf('get-refused').first().locator('.dt-col-name-text').click({ button: 'right' });
+  const ways = panelPage.locator('.dt-ctx-menu').first().getByTestId('send-again-ways');
+  await ways.hover();
+  await ways.getByRole('button', { name: 'Send only' }).click();
+
+  // The page asked leave again and was refused again: the message ends with what the new request's row reads.
+  await expect(message).toHaveText(PAGE_REFUSED_BY_CORS, { timeout: 8_000 });
+  await expect(refusedRowsOf('get-refused')).toHaveCount(2);
+  expect(methodsOf(await arrivals('get-refused'))).toEqual(['OPTIONS', 'OPTIONS']);
+  await expect(message).toHaveCount(0, { timeout: 8_000 });
+});
+
+test('a copy’s Send refused at its preflight draws the request it made, under one line that says why', async () => {
+  test.setTimeout(60_000);
+  const copy = panelPage.locator('.dt-editor-tab-panel:visible [data-testid="oh-request-edit"]');
+  const made = await refusedRowsOf('get-refused').count();
+
+  await openHeadersOf(refusedRowsOf('get-refused').first());
+  const actions = panelPage.getByTestId('request-actions').filter({ visible: true });
+  await actions.getByTestId('send-again-menu').click();
+  await actions.getByTestId('send-again-menu-edit').click();
+  const send = copy.getByTestId('oh-request-edit-send');
+  await expect(send).toBeVisible({ timeout: 15_000 });
+  // The copy lists the header the page set itself: the browser asks leave for it, and this collector gives none.
+  await copy.getByRole('tab', { name: /Headers/ }).click();
+  await expect(copy.locator('.editable-grid-row').filter({ hasText: 'X-App' })).toHaveCount(1);
+
+  await send.click();
+  const half = copy.getByTestId('oh-request-edit-refused');
+  const line = half.getByTestId('send-again-refused');
+  await expect(line).toHaveText(PAGE_REFUSED_BY_CORS, { timeout: 10_000 });
+  await expect(line.locator('.dt-resource-icon--failed')).toHaveCount(1);
+  await expect(copy.getByTestId('oh-request-edit-cannot')).toHaveCount(0);
+
+  // Under the line stand the details of the request that send made: the newest of the case's refused rows.
+  await expect(refusedRowsOf('get-refused')).toHaveCount(made + 1);
+  const general = half.locator('.dt-headers-pane details.dt-section').first();
+  await expect(general).toContainText('collect?case=get-refused');
+  await expect(general).toContainText('CORS error');
 });
 
 test('with Debug mode off a GET under a cache mode is made again with no preflight', async () => {

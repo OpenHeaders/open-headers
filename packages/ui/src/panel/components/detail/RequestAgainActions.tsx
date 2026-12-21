@@ -7,7 +7,9 @@
  *     and the reload stands plain beside it. One that may change something
  *     asks first, from the button, unless the question's tick has stopped
  *     it. A press that sent nothing puts the button back with the reason
- *     beside it.
+ *     beside it — and where the page's own `fetch` failed, on a line of its
+ *     own under the buttons, after the mark a failed request's row carries
+ *     and ending with how the request that `fetch` made says it failed.
  *   - One that cannot — as the panel reads it, or as the host answered a
  *     press: a sentence says why in the button's place, with the Debug mode
  *     control beside it where Debug mode is the way, and the reload after.
@@ -21,6 +23,7 @@ import type { PageReloadOffer } from '../../data/page-reload-offer';
 import { type SendAgainOffer, saidInLine, sendAgainWhy, useSendAgainPress } from '../../data/send-again';
 import { useSendAgainAsking } from '../../data/send-again-asking';
 import { useTabDebugStanding } from '../../data/tab-debug-standing';
+import { RefusedSendLine } from '../RefusedSendLine';
 import { ReloadPageOffer } from '../ReloadPageOffer';
 import { SendAgainAsk } from '../SendAgainAsk';
 
@@ -40,9 +43,10 @@ export function RequestAgainActions({ sendAgain, reload }: RequestAgainActionsPr
 function SendAgainFirst({ offer, reload }: { offer: SendAgainOffer; reload: PageReloadOffer | null }) {
   const t = useT();
   const standing = useTabDebugStanding();
-  const { sending, refusal, settled, send } = useSendAgainPress(offer.requestId);
+  const { sending, refusal, refusedWith, settled, send } = useSendAgainPress(offer.requestId);
   const reason = offer.cannot ?? refusal;
-  const why = reason != null ? sendAgainWhy(t, reason, standing) : null;
+  const why = reason != null ? sendAgainWhy(t, reason, standing, refusedWith) : null;
+  const pageRefused = reason === 'page-refused';
   const canSend = offer.cannot === undefined && !settled;
   // A request that may change something goes on the person's yes: given at
   // the question, or once for all by its tick.
@@ -61,26 +65,29 @@ function SendAgainFirst({ offer, reload }: { offer: SendAgainOffer; reload: Page
     </button>
   );
   return (
-    <div className="dt-again-actions">
-      {canSend &&
-        (question ? (
-          <SendAgainAsk question={question} onConfirm={() => send(true)}>
-            {button}
-          </SendAgainAsk>
-        ) : (
-          button
-        ))}
-      {why && (
-        <span className="dt-again-cannot dt-col-muted" data-testid="send-again-cannot">
-          {why.sentence}
-        </span>
-      )}
-      {why?.control != null && (
-        <span className="dt-again-way" data-testid="send-again-way">
-          {why.control}
-        </span>
-      )}
-      {reload && <ReloadPageOffer onReload={reload.onReload} shortcut={reload.shortcut} plain={canSend} />}
-    </div>
+    <>
+      <div className="dt-again-actions">
+        {canSend &&
+          (question ? (
+            <SendAgainAsk question={question} onConfirm={() => send(true)}>
+              {button}
+            </SendAgainAsk>
+          ) : (
+            button
+          ))}
+        {why && !pageRefused && (
+          <span className="dt-again-cannot dt-col-muted" data-testid="send-again-cannot">
+            {why.sentence}
+          </span>
+        )}
+        {why?.control != null && (
+          <span className="dt-again-way" data-testid="send-again-way">
+            {why.control}
+          </span>
+        )}
+        {reload && <ReloadPageOffer onReload={reload.onReload} shortcut={reload.shortcut} plain={canSend} />}
+      </div>
+      {why && pageRefused && <RefusedSendLine sentence={why.sentence} muted />}
+    </>
   );
 }

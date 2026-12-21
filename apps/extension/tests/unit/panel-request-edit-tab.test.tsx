@@ -6,8 +6,9 @@
  * the request editor's own request half: the URL bar, Params, Headers and
  * Body, and Send. Send hands the copy to the host as it is written; one that
  * may change something asks first. Under the copy stand the details of the
- * request its last send made. A request that cannot be sent again is not
- * handed over, and the tab says why.
+ * request its last send made — and, where the page's own fetch failed, of
+ * the request that send made, under one line that says how it failed. A
+ * request that cannot be sent again is not handed over, and the tab says why.
  */
 
 import '../helpers/resize-observer';
@@ -22,8 +23,10 @@ import type {
 } from '@openheaders/core/request-lifecycle';
 import type { DrawRequestDetails } from '@openheaders/ui/panel/components/request-edit/RequestEditAnswer';
 import { RequestEditTab } from '@openheaders/ui/panel/components/request-edit/RequestEditTab';
-import { hostEditsAndSends, type SentRequest } from '@openheaders/ui/panel/data/edit-and-send';
+import { hostEditsAndSends } from '@openheaders/ui/panel/data/edit-and-send';
+import type { InspectorRowWithFires } from '@openheaders/ui/panel/data/inspector-row-projection';
 import type { RequestEditInspectorTab } from '@openheaders/ui/panel/data/inspector-tab';
+import { type ListedRequests, ListedRequestsContext, type SentRequest } from '@openheaders/ui/panel/data/sent-request';
 import {
   type TabDebugStanding,
   TabDebugStandingContext,
@@ -44,6 +47,7 @@ import { App } from 'antd';
 import { useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveDevPanelIdentity } from '@/host/surface-identity-resolvers';
+import { makeRow } from '../__factories__/lifecycle';
 
 vi.mock('@openheaders/ui/workbench/components/shared/CodeEditor', () => ({
   default: ({ value, onChange }: { value?: string; onChange?: (next: string) => void }) => (
@@ -119,18 +123,28 @@ function standing(keeping: TabKeeping): TabDebugStanding {
   return { keeping, control: <button type="button">way: {keeping}</button> };
 }
 
-function renderTab(over: { findSentRequest?: (sent: SentRequest) => string | null; keeping?: TabKeeping } = {}) {
+function renderTab(
+  over: {
+    findSentRequest?: (sent: SentRequest) => string | null;
+    keeping?: TabKeeping;
+    /** The list's requests, as the copy reads them for the request a failed send made. */
+    listed?: readonly InspectorRowWithFires[];
+  } = {},
+) {
   const onDirtyChange = vi.fn();
+  const list: ListedRequests | null = over.listed ? { rows: () => over.listed ?? [], subscribe: () => () => {} } : null;
   const drawn = (keeping: TabKeeping | null) => (
     <App>
       <AwarenessIdentityProvider value={identity}>
         <TabDebugStandingContext.Provider value={keeping === null ? null : standing(keeping)}>
-          <RequestEditTab
-            tab={TAB}
-            onDirtyChange={onDirtyChange}
-            findSentRequest={over.findSentRequest ?? (() => null)}
-            drawRequestDetails={drawRequestDetails}
-          />
+          <ListedRequestsContext.Provider value={list}>
+            <RequestEditTab
+              tab={TAB}
+              onDirtyChange={onDirtyChange}
+              findSentRequest={over.findSentRequest ?? (() => null)}
+              drawRequestDetails={drawRequestDetails}
+            />
+          </ListedRequestsContext.Provider>
         </TabDebugStandingContext.Provider>
       </AwarenessIdentityProvider>
     </App>
@@ -260,6 +274,42 @@ describe('a request that can be sent again', () => {
     const line = await screen.findByTestId('oh-request-edit-cannot');
     expect(line.textContent).toContain('The page cannot send this request as it is written');
     expect(screen.queryByTestId('oh-request-edit-answer')).toBeNull();
+  });
+
+  it('draws the details of the request a failed send made, under one line that says how it failed', async () => {
+    hostHands({ ok: true, request: asRead() }, { ok: false, reason: 'page-refused', url: ADDRESS });
+    const made = makeRow({
+      url: ADDRESS,
+      requestId: 'r2',
+      startedAtMs: Date.now() + 1_000,
+      error: { code: 'net::ERR_INTERNET_DISCONNECTED', reason: '' },
+    });
+    renderTab({ listed: [made] });
+    fireEvent.click(await sendButton());
+
+    const half = await screen.findByTestId('oh-request-edit-refused');
+    const line = within(half).getByTestId('send-again-refused');
+    expect(line.textContent).toBe('The page could not send this request: net::ERR_INTERNET_DISCONNECTED.');
+    expect(line.firstElementChild?.getAttribute('class')).toContain('dt-resource-icon--failed');
+    expect(line.parentElement?.className).toBe('dt-pending-override');
+    expect(half.textContent).toContain('details of r2 at headers');
+    expect(screen.queryByTestId('oh-request-edit-cannot')).toBeNull();
+    expect(screen.queryByTestId('oh-request-edit-answer')).toBeNull();
+  });
+
+  it('says what the page refused in the half’s place, once the wait is over, where the send made no request', async () => {
+    hostHands({ ok: true, request: asRead() }, { ok: false, reason: 'page-refused', url: ADDRESS });
+    renderTab({ listed: [] });
+    fireEvent.click(await sendButton());
+
+    await settled();
+    expect(sendWaits()).toBe(true);
+    expect(screen.queryByTestId('oh-request-edit-cannot')).toBeNull();
+
+    const said = await screen.findByTestId('oh-request-edit-cannot', {}, { timeout: 3_000 });
+    expect(said.textContent).toBe('The page could not send this request.');
+    expect(sendWaits()).toBe(false);
+    expect(screen.queryByTestId('oh-request-edit-refused')).toBeNull();
   });
 
   it('says the general sentence where the host fails at the send', async () => {

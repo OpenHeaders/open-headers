@@ -184,6 +184,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.workerGone':
     'Воркер, который сделал этот запрос, завершился, поэтому отправить его снова нельзя.',
   'panel.inspector.sendAgain.pageRefused': 'Странице не удалось отправить этот запрос.',
+  'panel.inspector.sendAgain.pageRefusedWhy': 'Странице не удалось отправить этот запрос: {reason}.',
   'panel.inspector.sendAgain.notSent': 'Не удалось отправить этот запрос снова.',
   'panel.inspector.sendAgain.bodyNotKept': 'Тело этого запроса не сохранено, поэтому его нельзя отправить снова.',
   'panel.inspector.sendAgain.needsDebugMode': 'Чтобы отправить снова запрос с телом, нужен режим отладки.',

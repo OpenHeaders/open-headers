@@ -16,9 +16,10 @@
 import type { RequestToEditAnswer } from '@openheaders/core/request-lifecycle';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { readRequestToEdit, type SentRequest } from '../../data/edit-and-send';
+import { readRequestToEdit } from '../../data/edit-and-send';
 import type { RequestEditInspectorTab } from '../../data/inspector-tab';
 import { sendAgainWhy } from '../../data/send-again';
+import type { SentRequest } from '../../data/sent-request';
 import { useTabDebugStanding } from '../../data/tab-debug-standing';
 import Skeleton from '../detail/Skeleton';
 import type { DrawRequestDetails } from './RequestEditAnswer';

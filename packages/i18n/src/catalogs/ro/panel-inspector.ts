@@ -189,6 +189,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.workerGone':
     'Worker-ul care a făcut această cerere s-a încheiat, așa că nu poate fi trimisă din nou.',
   'panel.inspector.sendAgain.pageRefused': 'Pagina nu a putut trimite această cerere.',
+  'panel.inspector.sendAgain.pageRefusedWhy': 'Pagina nu a putut trimite această cerere: {reason}.',
   'panel.inspector.sendAgain.notSent': 'Această cerere nu a putut fi trimisă din nou.',
   'panel.inspector.sendAgain.bodyNotKept':
     'Corpul acestei cereri nu a fost păstrat, așa că nu poate fi trimisă din nou.',

@@ -7,7 +7,8 @@
  * request says why it cannot be sent, and nothing is on a host that cannot
  * send — then the sentence for each reason by how Debug mode stands on the
  * tab, the button itself (it leads the reload, waits while its request is
- * in flight, comes back with the reason after a refusal, asks first where
+ * in flight, comes back with the reason after a refusal — what the page
+ * refused on a line of its own under the buttons — and asks first where
  * the request may change something), the row menu's item with the card
  * that says why it is grey, and the question the menu leaves in its place.
  */
@@ -25,6 +26,7 @@ import {
 import type { InspectorRowWithFires } from '@openheaders/ui/panel/data/inspector-row-projection';
 import { supersessionAnchorFromPages } from '@openheaders/ui/panel/data/request-state';
 import { readSendAgain, sendAgainWhy, useSendAgainOffer } from '@openheaders/ui/panel/data/send-again';
+import { type ListedRequests, ListedRequestsContext } from '@openheaders/ui/panel/data/sent-request';
 import {
   type TabDebugStanding,
   TabDebugStandingContext,
@@ -502,6 +504,50 @@ describe('the ways to have a request made again', () => {
 
     await waitFor(() => expect(screen.getByTestId('send-again-cannot').textContent).toBe(PAGE_REFUSED));
     expect((screen.getByTestId('send-again') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('says what the page refused on a line of its own under the buttons, after a failed request’s mark', async () => {
+    hostAnswers({ ok: false, reason: 'page-refused' });
+    const view = render(<RequestAgainActions sendAgain={{ requestId: 'r1' }} reload={reload} />);
+
+    fireEvent.click(screen.getByTestId('send-again'));
+
+    const line = await screen.findByTestId('send-again-refused');
+    expect(line.textContent).toBe(PAGE_REFUSED);
+    expect(line.firstElementChild?.getAttribute('class')).toContain('dt-resource-icon--failed');
+    expect(view.container.querySelector('.dt-again-actions')?.nextElementSibling).toBe(line);
+    expect(view.container.querySelector('.dt-again-actions [data-testid="send-again-cannot"]')).toBeNull();
+    expect(names()).toEqual(['Send again', 'Reload page']);
+  });
+
+  it('ends that line with how the request the failed send made says it failed', async () => {
+    hostAnswers({ ok: false, reason: 'page-refused' });
+    const first = finished();
+    const made = makeRow({ url: ADDRESS, requestId: 'r2', startedAtMs: Date.now() + 1_000 });
+    const refused = { ...made.lifecycle, phase: 'failed' as const, error: { code: 'net::ERR_FAILED', reason: '' } };
+    const list: ListedRequests = { rows: () => [first, { ...made, lifecycle: refused }], subscribe: () => () => {} };
+    render(
+      <ListedRequestsContext.Provider value={list}>
+        <RequestAgainActions sendAgain={{ requestId: 'r1' }} reload={reload} />
+      </ListedRequestsContext.Provider>,
+    );
+
+    fireEvent.click(screen.getByTestId('send-again'));
+
+    const line = await screen.findByTestId('send-again-refused');
+    expect(line.textContent).toBe('The page could not send this request: (blocked:other).');
+  });
+
+  it('keeps a reason that is not the page’s beside the buttons, with no mark', async () => {
+    hostAnswers({ ok: false, reason: 'page-gone' });
+    const view = render(<RequestAgainActions sendAgain={{ requestId: 'r1' }} reload={reload} />);
+
+    fireEvent.click(screen.getByTestId('send-again'));
+
+    await waitFor(() => expect(screen.getByTestId('send-again-cannot').textContent).toBe(PAGE_GONE));
+    expect(screen.getByTestId('send-again-cannot').parentElement?.className).toBe('dt-again-actions');
+    expect(screen.queryByTestId('send-again-refused')).toBeNull();
+    expect(view.container.querySelector('.dt-resource-icon')).toBeNull();
   });
 
   it('says why in the button’s place once the host answers that the request’s page is gone', async () => {

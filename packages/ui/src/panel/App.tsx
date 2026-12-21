@@ -100,7 +100,8 @@ import type { ColumnKey } from './components/traffic/columns';
 import { DEFAULT_VISIBLE_COLUMNS } from './components/traffic/columns';
 import { matchesPanelFilters } from './components/traffic/row-filter';
 import { type ConsoleRequestJoin, consoleRequestJoin } from './data/console-request-join';
-import { hostEditsAndSends, requestSentSince, type SentRequest } from './data/edit-and-send';
+import { hostEditsAndSends, requestSentSince } from './data/edit-and-send';
+import { ListedRequestsContext, type SentRequest, useListedRequestsSource } from './data/sent-request';
 import type { SearchFooterStatus } from './data/footer-status';
 import { useHeldWindow, useHeldWindowTitle, useHeldWindowUnsaved } from './data/held-window';
 import { deriveXhrLogEntries } from './data/console-xhr-log';
@@ -997,6 +998,8 @@ function PanelContentReady({
 
   // The row a request's copy made at its send — the copy draws its details below itself.
   const findSentRequest = useCallback((sent: SentRequest) => requestSentSince(data.rows, sent), [data.rows]);
+  // The list as a part that says why a send failed reads it: at the press, and until the failed request's row lands.
+  const listedRequests = useListedRequestsSource(data.rows);
 
   // A listed request's details, as its own tab draws them and as a request's
   // copy draws those of the request its send made.
@@ -1584,9 +1587,11 @@ function PanelContentReady({
   );
   return (
     <PageReloadOfferContext.Provider value={reloadOffer}>
-      <OwnBodyCaptureProvider ownWindow={ownWindow} onReloadPage={reloadPage} reloadPageShortcut={reloadPageShortcut}>
-        {shell}
-      </OwnBodyCaptureProvider>
+      <ListedRequestsContext.Provider value={listedRequests}>
+        <OwnBodyCaptureProvider ownWindow={ownWindow} onReloadPage={reloadPage} reloadPageShortcut={reloadPageShortcut}>
+          {shell}
+        </OwnBodyCaptureProvider>
+      </ListedRequestsContext.Provider>
     </PageReloadOfferContext.Provider>
   );
 }

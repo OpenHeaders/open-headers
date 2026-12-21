@@ -47,13 +47,15 @@ export type RequestToEditAnswer =
 /**
  * How the send of a changed request went. One that was sent says the address
  * it went to, its references filled in: the request it made is listed under
- * that address. One its references kept from being sent — a secret manager
- * handed no value over, a one-time code was used already — carries the line a
- * Send says it in.
+ * that address. So does one the page's own `fetch` failed on: a request that
+ * `fetch` made before it failed is listed under the address too. One its
+ * references kept from being sent — a secret manager handed no value over, a
+ * one-time code was used already — carries the line a Send says it in.
  */
 export type SendEditedAnswer =
   | { readonly ok: true; readonly status: number; readonly url: string }
   | Extract<SendAgainAnswer, { ok: false }>
+  | { readonly ok: false; readonly reason: 'page-refused'; readonly url: string }
   | { readonly ok: false; readonly reason: 'references-refused'; readonly message: string };
 
 /** What a method and a header's name are made of. */

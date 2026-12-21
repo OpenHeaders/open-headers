@@ -2,7 +2,8 @@
  * "Send again" from a row of the list, where no line about the request
  * stands to hold what comes back.
  *
- *   - The send itself: a refusal is said in a short message.
+ *   - The send itself: a refusal is said in a short message, which ends
+ *     with how the request a failed send made says it failed.
  *   - The question for a request that may change something: the row's menu
  *     has closed at the press, so the question opens in the menu's place.
  *   - A request that cannot be sent again: the menu's item is grey and
@@ -14,11 +15,12 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { App, ConfigProvider } from 'antd';
 import { useCallback, useRef, useState } from 'react';
 import {
+  pressSendAgain,
   type SendAgainQuestion,
   type SendAgainRefusalReason,
   sendAgainWhy,
-  sendRequestAgain,
 } from '../../data/send-again';
+import { useListedRequests } from '../../data/sent-request';
 import { useTabDebugStanding } from '../../data/tab-debug-standing';
 import { SendAgainAsk } from '../SendAgainAsk';
 
@@ -26,13 +28,14 @@ export function useRowSendAgain(): (requestId: string, confirmed: boolean) => vo
   const t = useT();
   const { message } = App.useApp();
   const standing = useTabDebugStanding();
+  const listed = useListedRequests();
   return useCallback(
     (requestId, confirmed) => {
-      void sendRequestAgain(requestId, confirmed).then((answer) => {
-        if (!answer.ok) message.error(sendAgainWhy(t, answer.reason, standing).sentence);
+      void pressSendAgain(requestId, confirmed, listed).then((refused) => {
+        if (refused) message.error(sendAgainWhy(t, refused.reason, standing, refused.refusedWith).sentence);
       });
     },
-    [t, message, standing],
+    [t, message, standing, listed],
   );
 }
 

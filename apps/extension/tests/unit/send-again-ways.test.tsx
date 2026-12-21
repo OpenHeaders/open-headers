@@ -6,7 +6,8 @@
  * button at the end of a request's row of sections both offer "Edit and Send
  * again", which opens the request's copy, and "Send only", which is "Send
  * again" as it was: at once for a GET, after the question for a request that
- * may change something, with a refusal said in a short message. The menu
+ * may change something, with a refusal said in a short message that ends
+ * with how the request a failed send made says it failed. The menu
  * opens them on hover, as its other submenus open; the button on a press. A
  * request that cannot be sent again keeps the menu's grey row, and keeps the
  * button grey: a press opens the card that says why. A host that sends a
@@ -27,12 +28,13 @@ import { RequestContextMenu } from '@openheaders/ui/panel/components/traffic/Req
 import type { RowSendAgainAskState } from '@openheaders/ui/panel/components/traffic/row-send-again';
 import type { InspectorRowWithFires } from '@openheaders/ui/panel/data/inspector-row-projection';
 import type { SendAgainOffer } from '@openheaders/ui/panel/data/send-again';
+import { type ListedRequests, ListedRequestsContext } from '@openheaders/ui/panel/data/sent-request';
 import {
   type TabDebugStanding,
   TabDebugStandingContext,
   type TabKeeping,
 } from '@openheaders/ui/panel/data/tab-debug-standing';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { App } from 'antd';
 import { type ReactNode, useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -42,6 +44,7 @@ const ADDRESS = 'https://api.openheaders.io/v2/user';
 const BODY = '{"name":"John Doe"}';
 const QUESTION = 'Send this request again?';
 const PAGE_REFUSED = 'The page could not send this request.';
+const PAGE_REFUSED_BY_CORS = 'The page could not send this request: CORS error.';
 const PAGE_GONE = 'The page that made this request is gone, so it cannot be sent again.';
 const NEEDS_DEBUG_MODE = 'Sending a request with a body again needs Debug mode.';
 
@@ -82,6 +85,21 @@ function hostAnswers(answer: SendAgainAnswer) {
   return send;
 }
 
+/** The list as the parts that send read it: the rows given, which do not change. */
+const listing = (rows: readonly InspectorRowWithFires[]): ListedRequests => ({
+  rows: () => rows,
+  subscribe: () => () => {},
+});
+const listedAs = (list: ListedRequests | undefined, children: ReactNode) =>
+  list ? <ListedRequestsContext.Provider value={list}>{children}</ListedRequestsContext.Provider> : children;
+
+/** The request a failed send of `finished()` made: refused by the browser's cross-origin check, after the press. */
+function refusedAfterThePress(): InspectorRowWithFires {
+  const row = makeRow({ url: ADDRESS, requestId: 'r2', startedAtMs: Date.now() + 1_000 });
+  const error = { code: 'net::ERR_FAILED', reason: '', corsError: 'PreflightMissingAllowOriginHeader' };
+  return { ...row, lifecycle: { ...row.lifecycle, phase: 'failed', error } };
+}
+
 /** The question's own confirming button: it says "Send again", as the button that asks does. */
 const yes = (): HTMLButtonElement => document.querySelector('.dt-send-again-ask .ant-btn-primary') as HTMLButtonElement;
 const texts = (nodes: Iterable<Element>): string[] => [...nodes].map((each) => each.textContent ?? '');
@@ -101,22 +119,25 @@ describe('a row’s menu, where the host hands a request over for an edit', () =
     onClose.mockClear();
   });
 
-  function openMenu(row: InspectorRowWithFires, edits = true): void {
+  function openMenu(row: InspectorRowWithFires, edits = true, list?: ListedRequests): void {
     render(
       <App>
-        <RequestContextMenu
-          state={{ x: 10, y: 10, requestId: row.lifecycle.requestId }}
-          row={row}
-          allRows={[row]}
-          pages={PAGES}
-          onClose={onClose}
-          onAskSendAgain={onAskSendAgain}
-          onEditAndSend={edits ? onEditAndSend : undefined}
-          onCopyAsHar={() => {}}
-          onSaveAsHar={() => {}}
-          onSaveAllAsHar={() => {}}
-          onCopyAllAsHar={() => {}}
-        />
+        {listedAs(
+          list,
+          <RequestContextMenu
+            state={{ x: 10, y: 10, requestId: row.lifecycle.requestId }}
+            row={row}
+            allRows={[row]}
+            pages={PAGES}
+            onClose={onClose}
+            onAskSendAgain={onAskSendAgain}
+            onEditAndSend={edits ? onEditAndSend : undefined}
+            onCopyAsHar={() => {}}
+            onSaveAsHar={() => {}}
+            onSaveAllAsHar={() => {}}
+            onCopyAllAsHar={() => {}}
+          />,
+        )}
       </App>,
     );
   }
@@ -164,6 +185,31 @@ describe('a row’s menu, where the host hands a request over for an edit', () =
     expect(await screen.findByText(PAGE_REFUSED)).toBeTruthy();
   });
 
+  it('"Send only" ends that message with how the request the failed send made says it failed', async () => {
+    hostAnswers({ ok: false, reason: 'page-refused' });
+    const row = finished();
+    openMenu(row, true, listing([row, refusedAfterThePress()]));
+
+    fireEvent.mouseEnter(ways());
+    fireEvent.click(way('Send only'));
+
+    expect(await screen.findByText(PAGE_REFUSED_BY_CORS)).toBeTruthy();
+    expect(screen.queryByText(PAGE_REFUSED)).toBeNull();
+  });
+
+  it('"Send only" says it with no reason, once the wait is over, where the failed send made no request', async () => {
+    hostAnswers({ ok: false, reason: 'page-refused' });
+    const row = finished();
+    openMenu(row, true, listing([row]));
+
+    fireEvent.mouseEnter(ways());
+    fireEvent.click(way('Send only'));
+
+    await act(async () => {});
+    expect(screen.queryByText(PAGE_REFUSED)).toBeNull();
+    expect(await screen.findByText(PAGE_REFUSED, {}, { timeout: 3_000 })).toBeTruthy();
+  });
+
   it('"Send only" hands a request that may change something to its question, where the menu stood', () => {
     const send = hostAnswers({ ok: true, status: 200 });
     openMenu(finished({ method: 'POST', harOverrides: { postDataText: BODY } }));
@@ -201,8 +247,8 @@ describe('"Send again ▾" at the end of the row of sections', () => {
     onEditAndSend.mockClear();
   });
 
-  function draw(offer: SendAgainOffer, keeping?: TabKeeping): void {
-    const menu = <SendAgainMenu offer={offer} onEditAndSend={onEditAndSend} />;
+  function draw(offer: SendAgainOffer, keeping?: TabKeeping, list?: ListedRequests): void {
+    const menu = listedAs(list, <SendAgainMenu offer={offer} onEditAndSend={onEditAndSend} />);
     render(<App>{keeping ? under(keeping, menu) : menu}</App>);
   }
   const button = (): HTMLButtonElement => screen.getByTestId('send-again-menu') as HTMLButtonElement;
@@ -247,6 +293,17 @@ describe('"Send again ▾" at the end of the row of sections', () => {
     expect(options()).toEqual([]);
     expect(onEditAndSend).not.toHaveBeenCalled();
     expect(await screen.findByText(PAGE_REFUSED)).toBeTruthy();
+  });
+
+  it('"Send only" ends that message with how the request the failed send made says it failed', async () => {
+    hostAnswers({ ok: false, reason: 'page-refused' });
+    draw({ requestId: 'r1' }, undefined, listing([finished(), refusedAfterThePress()]));
+
+    fireEvent.click(button());
+    fireEvent.click(screen.getByTestId('send-again-menu-only'));
+
+    expect(await screen.findByText(PAGE_REFUSED_BY_CORS)).toBeTruthy();
+    expect(screen.queryByText(PAGE_REFUSED)).toBeNull();
   });
 
   it('"Send only" asks first for a request that may change something: Cancel sends nothing, the yes sends it once', async () => {

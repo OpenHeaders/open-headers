@@ -67,16 +67,25 @@
 
 /* The line over a comparison made ahead of time (a rule yet to fire): its
  * sentence, then the one act that leads on, in the calm band of the pane
- * captions under it. The reload draws its chord beside the button here. */
+ * captions under it. The reload draws its chord beside the button here.
+ * The sentence wraps in the room the buttons leave; what is left of the
+ * row after them is a third column, so a line that runs under both takes
+ * the band's whole width and moves neither. */
 .dt-pending-override {
   flex: 0 0 auto;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto max-content 1fr;
   align-items: center;
-  gap: 10px;
+  row-gap: 2px;
   padding: 6px 8px;
   font-size: 12px;
   background: var(--dt-bg-alt);
   border-bottom: 1px solid var(--dt-border);
+}
+/* The room after the sentence is its own: a gap between the columns would
+ * stand after the buttons too, and take that much from the sentence. */
+.dt-pending-override > span:first-child {
+  margin-right: 10px;
 }
 /* A request's own "Send again" before the reload, with the sentence that
  * says why nothing was sent between them. */
@@ -102,6 +111,25 @@
 .dt-pending-override .dt-again-actions {
   flex-wrap: nowrap;
   justify-content: flex-start;
+}
+/* What the page refused at a send, on a line of its own: the mark a failed
+ * request's row carries, level with the sentence's first row. */
+.dt-again-refused {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+  line-height: 20px;
+}
+.dt-again-refused .dt-resource-icon {
+  margin-top: 4px;
+}
+/* On the line it runs under the sentence and the buttons, from the left. */
+.dt-pending-override .dt-again-refused {
+  grid-column: 1 / -1;
+  justify-content: flex-start;
+  margin-top: 0;
 }
 
 /* Response body search highlight. */

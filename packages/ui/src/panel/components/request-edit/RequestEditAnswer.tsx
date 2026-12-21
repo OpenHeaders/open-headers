@@ -4,17 +4,21 @@
  *
  * Before a send it says where the answer will show. Once the page sent the
  * copy it draws the new request as soon as the list holds it, and goes on
- * drawing it as its answer fills in. A send that was refused made no request:
- * the half says why in its place, with the Debug mode control where Debug
- * mode is the way.
+ * drawing it as its answer fills in. A send that was refused and made no
+ * request: the half says why in its place, with the Debug mode control where
+ * Debug mode is the way. One the page's own `fetch` failed on after it made a
+ * request: that request's details, under one line that says the refusal and
+ * ends with how the request says it failed.
  */
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useState } from 'react';
-import { type SendEditedRefusal, type SentRequest, sendEditedWhy } from '../../data/edit-and-send';
+import { type SendEditedRefusal, sendEditedWhy } from '../../data/edit-and-send';
 import type { DetailSection } from '../../data/inspector-tab';
+import type { RefusedSend, SentRequest } from '../../data/sent-request';
 import { useTabDebugStanding } from '../../data/tab-debug-standing';
 import Skeleton from '../detail/Skeleton';
+import { RefusedSendLine } from '../RefusedSendLine';
 
 /** Draws a listed request's details at the section asked for: the panel's own view of a request. */
 export type DrawRequestDetails = (
@@ -23,10 +27,13 @@ export type DrawRequestDetails = (
   onSectionChange: (section: DetailSection) => void,
 ) => React.ReactNode;
 
-/** How the copy's last send went: what went out, or why nothing did. */
+/**
+ * How the copy's last send went: what went out, or why nothing did — with
+ * the request the page's own `fetch` made before it failed, where it made one.
+ */
 export type SendOutcome =
   | { readonly ok: true; readonly sent: SentRequest }
-  | { readonly ok: false; readonly refusal: SendEditedRefusal };
+  | { readonly ok: false; readonly refusal: SendEditedRefusal; readonly made: RefusedSend | null };
 
 interface RequestEditAnswerProps {
   /** A send is on its way and has not answered. */
@@ -53,7 +60,17 @@ export function RequestEditAnswer({ sending, outcome, findSentRequest, drawReque
     );
   }
   if (!outcome.ok) {
-    const why = sendEditedWhy(t, outcome.refusal, standing);
+    const why = sendEditedWhy(t, outcome.refusal, standing, outcome.made?.words);
+    if (outcome.made) {
+      return (
+        <div className="dt-request-edit-answer" data-testid="oh-request-edit-refused">
+          <div className="dt-pending-override">
+            <RefusedSendLine sentence={why.sentence} />
+          </div>
+          {drawRequestDetails(outcome.made.requestId, section, setSection)}
+        </div>
+      );
+    }
     return (
       <div className="dt-empty-hero" role="alert" data-testid="oh-request-edit-cannot">
         <strong>{why.sentence}</strong>

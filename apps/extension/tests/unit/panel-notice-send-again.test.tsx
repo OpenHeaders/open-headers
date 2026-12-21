@@ -5,10 +5,12 @@
  * The notice has said the request was not kept: a "Send again" that cannot
  * for want of the request's body adds no sentence, and the reload stands
  * alone. Its button, and a reason that is another fact — the page is gone —
- * are drawn as anywhere.
+ * are drawn as anywhere: what the page refused at a press stands on a line
+ * of its own under the two buttons.
  */
 
 import '../helpers/resize-observer';
+import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import BodyStateView from '@openheaders/ui/panel/components/detail/BodyStateView';
 import { BodyCaptureControlContext, type BodyCaptureOffer } from '@openheaders/ui/panel/data/body-capture-control';
 import type { BodyState } from '@openheaders/ui/panel/data/response-body-state';
@@ -17,12 +19,13 @@ import {
   type SendAgainOffer,
   type SendAgainRefusalReason,
 } from '@openheaders/ui/panel/data/send-again';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const TOO_EARLY = 'This request was made before Debug mode was last turned on, so its content was not kept.';
 const RELEASED = 'Debug mode no longer keeps this content.';
 const PAGE_GONE = 'The page that made this request is gone, so it cannot be sent again.';
+const PAGE_REFUSED = 'The page could not send this request.';
 const RELOAD: BodyCaptureOffer = { control: null, reload: { onReload: vi.fn(), shortcut: '' } };
 
 function draw(state: BodyState, sendAgain: SendAgainOffer) {
@@ -35,6 +38,7 @@ function draw(state: BodyState, sendAgain: SendAgainOffer) {
 
 afterEach(() => {
   cleanup();
+  unregisterCapability('sendRequestAgain');
 });
 
 describe('what an offer adds to a notice that the request was not kept', () => {
@@ -84,6 +88,25 @@ describe('the notice of a request whose content was not kept', () => {
     draw({ kind: 'unavailable', reason: 'unwatched' }, { requestId: 'r1' });
     expect(screen.getByTestId('send-again')).toBeTruthy();
     expect(screen.queryByTestId('send-again-cannot')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reload page' })).toBeTruthy();
+  });
+
+  it('says what the page refused at a press on a line of its own under the two buttons, after its mark', async () => {
+    registerCapability('sendRequestAgain', async () => ({ ok: false, reason: 'page-refused' }));
+    draw({ kind: 'unavailable', reason: 'unwatched' }, { requestId: 'r1' });
+
+    fireEvent.click(screen.getByTestId('send-again'));
+
+    const line = await screen.findByTestId('send-again-refused');
+    expect(line.textContent).toBe(PAGE_REFUSED);
+    expect(line.firstElementChild?.getAttribute('class')).toContain('dt-resource-icon--failed');
+    const action = line.parentElement;
+    expect(action?.className).toBe('dt-response-notice-action');
+    expect([...(action?.children ?? [])].map((each) => each.className)).toEqual([
+      'dt-again-actions',
+      'dt-again-refused dt-col-muted',
+    ]);
+    expect(screen.getByTestId('send-again')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Reload page' })).toBeTruthy();
   });
 });

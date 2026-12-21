@@ -176,6 +176,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.pageGone': 'The page that made this request is gone, so it cannot be sent again.',
   'panel.inspector.sendAgain.workerGone': 'The worker that made this request has ended, so it cannot be sent again.',
   'panel.inspector.sendAgain.pageRefused': 'The page could not send this request.',
+  'panel.inspector.sendAgain.pageRefusedWhy': 'The page could not send this request: {reason}.',
   'panel.inspector.sendAgain.notSent': 'This request could not be sent again.',
   'panel.inspector.sendAgain.bodyNotKept': 'The body of this request was not kept, so it cannot be sent again.',
   'panel.inspector.sendAgain.needsDebugMode': 'Sending a request with a body again needs Debug mode.',

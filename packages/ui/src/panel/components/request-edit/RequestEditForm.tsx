@@ -45,8 +45,9 @@ import { useSectionUnresolved } from '@openheaders/ui/workbench/components/reque
 import { Button, Tabs, Tooltip } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { type SentRequest, sendEditedRequest } from '../../data/edit-and-send';
+import { sendEditedRequest } from '../../data/edit-and-send';
 import { useSendAgainAsking } from '../../data/send-again-asking';
+import { refusedSendWhenListed, type SentRequest, useListedRequests } from '../../data/sent-request';
 import { SendAgainAsk } from '../SendAgainAsk';
 import { StackedSplit } from '../StackedSplit';
 import { type DrawRequestDetails, RequestEditAnswer, type SendOutcome } from './RequestEditAnswer';
@@ -79,6 +80,7 @@ const RequestEditForm: React.FC<RequestEditFormProps> = ({
 }) => {
   const t = useT();
   const { asks } = useSendAgainAsking();
+  const listed = useListedRequests();
   const copy = useMemo(() => copyToEdit(request), [request]);
   const [draft, setDraft] = useState<Draft>(copy.draft);
   const [activeTab, setActiveTab] = useState<TabKey>('params');
@@ -106,18 +108,22 @@ const RequestEditForm: React.FC<RequestEditFormProps> = ({
       setSending(true);
       setOutcome(null);
       const sinceMs = Date.now();
-      void sendEditedRequest(requestId, edited, confirmed).then((answer) => {
-        setSending(false);
+      void sendEditedRequest(requestId, edited, confirmed).then(async (answer) => {
         if (!answer.ok) {
-          setOutcome({ ok: false, refusal: answer });
+          // Where the page's own `fetch` failed, the row of the request it made says how: it is waited for.
+          const made =
+            'url' in answer ? await refusedSendWhenListed(listed, { method, url: answer.url, sinceMs }) : null;
+          setSending(false);
+          setOutcome({ ok: false, refusal: answer, made });
           return;
         }
+        setSending(false);
         setLastSent(edited);
         // The address is the one that went out, its references filled in: the list holds the row under it.
         setOutcome({ ok: true, sent: { method, url: answer.url, sinceMs } });
       });
     },
-    [requestId, edited, method],
+    [requestId, edited, method, listed],
   );
 
   // A request that may change something goes on the person's yes: given at

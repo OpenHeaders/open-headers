@@ -36,6 +36,8 @@
  * Why a request cannot be sent is one sentence, read from the reason and
  * from how Debug mode stands on the tab now — never kept on the row — and
  * where Debug mode is the way, it comes with the control that brings it.
+ * Where the page's own `fetch` failed, the sentence ends with how the request
+ * that `fetch` made says it failed (`sent-request.ts`).
  */
 
 import { getCapability, hasCapability } from '@openheaders/core/capabilities';
@@ -52,6 +54,7 @@ import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import { type ReactNode, useCallback, useMemo, useState } from 'react';
 import type { InspectorRowWithFires } from './inspector-row-projection';
 import { latestPageBinding, type SupersessionAnchor, supersessionAnchorFromPages } from './request-state';
+import { type ListedRequests, ownSendOf, refusedSendWhenListed, useListedRequests } from './sent-request';
 import { type TabDebugStanding, type TabKeeping, useTabDebugStanding } from './tab-debug-standing';
 
 export type SendAgainRefusalReason = Extract<SendAgainAnswer, { ok: false }>['reason'];
@@ -219,11 +222,19 @@ const NEVER_HELD: Record<TabKeeping, MessageKey> = {
   devtools: 'panel.inspector.sendAgain.madeBeforeDevtools',
 };
 
+/**
+ * `refusedWith` is how the request a failed send made says it failed, where
+ * it made one: what the page refused then ends with it.
+ */
 export function sendAgainWhy(
   t: Translate,
   reason: SendAgainRefusalReason,
   standing: TabDebugStanding | null,
+  refusedWith?: string | null,
 ): SendAgainWhy {
+  if (reason === 'page-refused' && refusedWith) {
+    return { sentence: t('panel.inspector.sendAgain.pageRefusedWhy', { reason: refusedWith }) };
+  }
   if (reason === 'body-never-held') {
     if (!standing) return { sentence: t('panel.inspector.sendAgain.bodyNotKept') };
     const bringsItBack = standing.keeping === 'nothing' || standing.keeping === 'paused';
@@ -237,11 +248,38 @@ export function sendAgainWhy(
   return { sentence: t(SENTENCE[reason] ?? 'panel.inspector.sendAgain.notSent') };
 }
 
+/** A press that sent nothing. */
+export interface SendAgainRefused {
+  readonly reason: SendAgainRefusalReason;
+  /** How the request the page's failed `fetch` made says it failed; `null` where it made none. */
+  readonly refusedWith: string | null;
+}
+
+/**
+ * One press of a listed request's "Send again": `null` once the request was
+ * sent, else why not. Where the page's own `fetch` failed, the answer waits
+ * for the row of the request it made, which says how. `listed` is the list
+ * that row lands in; `null` where the surface provides none.
+ */
+export async function pressSendAgain(
+  requestId: string,
+  confirmed: boolean,
+  listed: ListedRequests | null,
+): Promise<SendAgainRefused | null> {
+  const press = listed ? ownSendOf(listed.rows(), requestId, Date.now()) : null;
+  const answer = await sendRequestAgain(requestId, confirmed);
+  if (answer.ok) return null;
+  const made = answer.reason === 'page-refused' ? await refusedSendWhenListed(listed, press) : null;
+  return { reason: answer.reason, refusedWith: made?.words ?? null };
+}
+
 export interface SendAgainPress {
   /** The request is on its way and has not ended. */
   readonly sending: boolean;
   /** Why the last press sent nothing; `null` before a press and after one that sent. */
   readonly refusal: SendAgainRefusalReason | null;
+  /** How the request that press made says it failed; `null` where it made none. */
+  readonly refusedWith: string | null;
   /** That refusal stands for the request: no later press can send it. */
   readonly settled: boolean;
   readonly send: (confirmed: boolean) => void;
@@ -249,18 +287,26 @@ export interface SendAgainPress {
 
 /** One request's "Send again" press: it waits while its request is in flight. */
 export function useSendAgainPress(requestId: string): SendAgainPress {
+  const listed = useListedRequests();
   const [sending, setSending] = useState(false);
-  const [refusal, setRefusal] = useState<SendAgainRefusalReason | null>(null);
+  const [refused, setRefused] = useState<SendAgainRefused | null>(null);
   const send = useCallback(
     (confirmed: boolean) => {
       setSending(true);
-      setRefusal(null);
-      void sendRequestAgain(requestId, confirmed).then((answer) => {
+      setRefused(null);
+      void pressSendAgain(requestId, confirmed, listed).then((answer) => {
         setSending(false);
-        setRefusal(answer.ok ? null : answer.reason);
+        setRefused(answer);
       });
     },
-    [requestId],
+    [requestId, listed],
   );
-  return { sending, refusal, settled: refusal !== null && SETTLED.has(refusal), send };
+  const refusal = refused?.reason ?? null;
+  return {
+    sending,
+    refusal,
+    refusedWith: refused?.refusedWith ?? null,
+    settled: refusal !== null && SETTLED.has(refusal),
+    send,
+  };
 }

@@ -51,7 +51,12 @@ export function createEditAndSend(deps: SendAgainDeps, fillReferences: FillRefer
       const made = await placeThatMade(deps, row.lifecycle);
       if ('refusal' in made) return { ok: false, reason: made.refusal };
       const answer = await runInItsPlace(deps, tabId, made.place, verdict.request);
-      if (!answer.ok) return answer;
+      if (!answer.ok) {
+        // The page's own `fetch` failed: a request it made on the way is listed under the address it went to.
+        return answer.reason === 'page-refused'
+          ? { ok: false, reason: 'page-refused', url: verdict.request.url }
+          : answer;
+      }
       filled.sent();
       return { ok: true, status: answer.status, url: verdict.request.url };
     },

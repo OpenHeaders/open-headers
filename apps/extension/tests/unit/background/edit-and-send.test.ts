@@ -413,6 +413,7 @@ describe('the send', () => {
       await expect(acts(refusing, filling({ sent: notSent })).send(7, 'r1', typed, false)).resolves.toEqual({
         ok: false,
         reason: 'page-refused',
+        url: 'https://api.openheaders.io/v2/orders',
       });
       expect(notSent).not.toHaveBeenCalled();
     });
@@ -437,13 +438,14 @@ describe('the send', () => {
     [{ sent: false }],
     [{ sent: true, status: '200' }],
     [{ sent: true, status: 2000 }],
-  ])('reads %j from the page as not sent', async (outcome) => {
+  ])('reads %j from the page as not sent, and says the address it went to', async (outcome) => {
     const deps = makeDeps([makeLifecycle()], {
       runInDocument: vi.fn<SendAgainDeps['runInDocument']>(async () => outcome),
     });
     await expect(acts(deps).send(7, 'r1', edited(), false)).resolves.toEqual({
       ok: false,
       reason: 'page-refused',
+      url: SENT.url,
     });
   });
 });

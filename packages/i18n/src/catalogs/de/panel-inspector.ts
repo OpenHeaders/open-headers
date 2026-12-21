@@ -185,6 +185,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.workerGone':
     'Der Worker, der diese Anfrage gestellt hat, wurde beendet; sie lässt sich daher nicht erneut senden.',
   'panel.inspector.sendAgain.pageRefused': 'Die Seite konnte diese Anfrage nicht senden.',
+  'panel.inspector.sendAgain.pageRefusedWhy': 'Die Seite konnte diese Anfrage nicht senden: {reason}.',
   'panel.inspector.sendAgain.notSent': 'Diese Anfrage konnte nicht erneut gesendet werden.',
   'panel.inspector.sendAgain.bodyNotKept':
     'Der Body dieser Anfrage wurde nicht aufbewahrt, daher kann sie nicht erneut gesendet werden.',

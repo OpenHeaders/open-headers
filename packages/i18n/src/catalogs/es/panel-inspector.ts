@@ -174,6 +174,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.workerGone':
     'El worker que hizo esta solicitud ha terminado, por lo que no se puede enviar de nuevo.',
   'panel.inspector.sendAgain.pageRefused': 'La página no pudo enviar esta solicitud.',
+  'panel.inspector.sendAgain.pageRefusedWhy': 'La página no pudo enviar esta solicitud: {reason}.',
   'panel.inspector.sendAgain.notSent': 'Esta solicitud no se pudo enviar de nuevo.',
   'panel.inspector.sendAgain.bodyNotKept':
     'El cuerpo de esta solicitud no se conservó, así que no se puede enviar de nuevo.',
