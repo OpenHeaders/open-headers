@@ -187,46 +187,10 @@
   height: 16px;
   padding: 0 6px;
 }
-/* "Create API request" — right edge of the General summary, apart from
-   the OH rule CTAs: it hands off to the API client, not a rule. */
-.dt-header-create-api {
-  float: right;
-  margin-left: 8px;
-  font-size: 10px;
-  height: 16px;
-  padding: 0 6px;
-}
-/* "Send again ▾" — left of "Create API request" on the same right edge:
-   it has the page make the request again, and makes no rule either. */
-.dt-header-send-again {
-  float: right;
-  margin-left: 8px;
-}
-.dt-header-send-again .dt-btn {
-  font-size: 10px;
-  height: 16px;
-  padding: 0 6px;
-}
-.dt-header-send-again .dt-header-copy-menu button {
-  white-space: nowrap;
-}
-/* A request that cannot be sent again: the button stays, grey, and its
-   press opens the card that says why. */
-.dt-btn.dt-header-send-again-cannot {
-  color: var(--dt-text-muted);
-}
-.dt-ctx-why.dt-header-send-again-why {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 2px);
-  z-index: 4;
-  font-weight: normal;
-  user-select: text;
-}
 /* A summary is sticky at the level of the summaries after it: with a menu
-   or the card open under one of its buttons it stands above them, so
-   neither is drawn under the next section's line. */
-.dt-section > summary:has(.dt-header-copy-menu, .dt-header-send-again-why) {
+   open under one of its buttons it stands above them, so the menu is not
+   drawn under the next section's line. */
+.dt-section > summary:has(.dt-header-copy-menu) {
   z-index: 3;
 }
 .dt-header-section-raw {

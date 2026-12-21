@@ -251,7 +251,7 @@ test('a Cache-Control the page set itself is handed back as the page’s own', a
   expect(again[1]?.headers['x-app']).toBe('1');
 });
 
-test('from the request’s Headers, "Send only" and a copy’s Send make the POST again, and the copy lists no header of the browser’s', async () => {
+test('from the request’s row of sections, "Send only" and a copy’s Send make the POST again, and the copy lists no header of the browser’s', async () => {
   test.setTimeout(60_000);
   const question = panelPage.locator('.dt-send-again-ask:visible');
   const copy = panelPage.locator('.dt-editor-tab-panel:visible [data-testid="oh-request-edit"]');
@@ -262,18 +262,19 @@ test('from the request’s Headers, "Send only" and a copy’s Send make the POS
   // The row has ended by now: a request still in flight is greyed.
   await panelPage.waitForTimeout(500);
 
-  // "Send again ▾" in the General line: "Send only" asks first, a POST, and the yes sends it once.
-  const general = await openHeadersOf(rowsOf('post-no-cache').nth(made - 1));
-  await general.getByTestId('send-again-menu').click();
-  await general.getByTestId('send-again-menu-only').click();
+  // "Send again ▾" at the end of the row of sections: "Send only" asks first, a POST, and the yes sends it once.
+  await openHeadersOf(rowsOf('post-no-cache').nth(made - 1));
+  const actions = panelPage.getByTestId('request-actions').filter({ visible: true });
+  await actions.getByTestId('send-again-menu').click();
+  await actions.getByTestId('send-again-menu-only').click();
   await expect(question).toContainText('Send this request again?');
   await question.getByRole('button', { name: 'Send again' }).click();
   await expect(question).toHaveCount(0);
   await expect.poll(async () => (await arrivals('post-no-cache')).length, { timeout: 10_000 }).toBe(before + 1);
 
   // "Edit and Send again" opens the request's copy: the page's own header is there to change, the browser's is not.
-  await general.getByTestId('send-again-menu').click();
-  await general.getByTestId('send-again-menu-edit').click();
+  await actions.getByTestId('send-again-menu').click();
+  await actions.getByTestId('send-again-menu-edit').click();
   const send = copy.getByTestId('oh-request-edit-send');
   await expect(send).toBeVisible({ timeout: 15_000 });
   await copy.getByRole('tab', { name: /Headers/ }).click();

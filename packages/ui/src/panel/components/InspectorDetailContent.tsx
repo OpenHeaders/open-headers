@@ -1,6 +1,7 @@
 /**
  * InspectorDetailContent — detail view rendered inside an editor tab.
- * Owns the section tab bar, header attribution, and the create-popover
+ * Owns the section tab bar, with the request's own actions at its end
+ * ("Send again ▾", "Create API request"), header attribution, and the create-popover
  * seeding for every rule CTA (drafts built via `rule-draft-bridge`).
  * Each section's body lives in its own component under `./detail/`.
  * A section that draws its create CTA only when handed its handler —
@@ -64,6 +65,7 @@ import PayloadView from './detail/PayloadView';
 import type { SentBodyLinks } from './detail/SentBodyView';
 import PreviewView from './detail/PreviewView';
 import RawDataView from './detail/RawDataView';
+import { RequestActions } from './detail/RequestActions';
 import TimingView from './detail/TimingView';
 import { ResponseBodyView } from './ResponseBodyView';
 import { type UrlCreateVariant, useRulePopover } from './RulePopoverHost';
@@ -107,8 +109,8 @@ interface InspectorDetailContentProps {
   wireJoinedIds?: ReadonlySet<string>;
   /** Wire-join, Wire source detail: wireRequestId → witnessing tab title. */
   wireSeenLabels?: ReadonlyMap<string, string | null>;
-  /** Open the request's copy to edit and send — the Headers section's
-   *  "Send again ▾"; absent on a host that hands no request over for an edit. */
+  /** Open the request's copy to edit and send — "Send again ▾" at the end
+   *  of the row of sections; absent on a host that hands no request over for an edit. */
   onEditAndSend?: (requestId: string) => void;
   /** Open (or switch to) the Matched Rules tool window. */
   onShowMatchedRules: () => void;
@@ -260,6 +262,7 @@ export function InspectorDetailContent({
   const t = useT();
   const rootRef = useRef<HTMLDivElement>(null);
   const tabBodyRef = useRef<HTMLDivElement>(null);
+  const sectionNamesRef = useRef<HTMLDivElement>(null);
   const { localCollections } = useRules();
   const lc = row.lifecycle;
 
@@ -574,19 +577,28 @@ export function InspectorDetailContent({
 
   return (
     <div ref={rootRef} style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <div className="dt-detail-sections" role="tablist">
-        {sections.map((s) => (
-          <button
-            key={s.key}
-            type="button"
-            role="tab"
-            className="dt-detail-section-tab"
-            aria-selected={section === s.key}
-            onClick={() => onSectionChange(s.key)}
-          >
-            {t(s.labelKey)}
-          </button>
-        ))}
+      <div className="dt-detail-sections">
+        <div className="dt-detail-sections-names" role="tablist" ref={sectionNamesRef}>
+          {sections.map((s) => (
+            <button
+              key={s.key}
+              type="button"
+              role="tab"
+              className="dt-detail-section-tab"
+              aria-selected={section === s.key}
+              onClick={() => onSectionChange(s.key)}
+            >
+              {t(s.labelKey)}
+            </button>
+          ))}
+        </div>
+        <RequestActions
+          sendAgain={sendAgain}
+          onEditAndSend={onEditAndSend}
+          onCreateApiRequest={() => void handOffApiRequestSeed(lc)}
+          namesRef={sectionNamesRef}
+          names={sections.map((s) => t(s.labelKey)).join('\n')}
+        />
         {onJumpToRequest && (
           <button
             type="button"
@@ -633,9 +645,6 @@ export function InspectorDetailContent({
             onOverrideQueryParams={createOverrideQueryParams}
             onCreateDelay={createDelay}
             onCreateCancel={createCancel}
-            onCreateApiRequest={() => void handOffApiRequestSeed(lc)}
-            sendAgain={sendAgain}
-            onEditAndSend={onEditAndSend}
             onShowMatchedRules={onShowMatchedRules}
             searchHighlight={searchHighlight}
             searchSection={searchSection}

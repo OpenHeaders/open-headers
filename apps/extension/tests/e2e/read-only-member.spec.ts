@@ -485,7 +485,8 @@ const panelSettingsSearch = (): Locator => settingsWindow(panel).getByPlaceholde
 /** The shown request's Headers tab: a request's tab once opened stays mounted. */
 const panelHeaders = (): Locator => panel.locator('.dt-headers-pane').filter({ visible: true });
 /** The Headers tab's hand-off to the API client: there for everyone, so it says the tab is drawn. */
-const panelCreateApiRequest = (): Locator => panelHeaders().locator('.dt-header-create-api');
+const panelCreateApiRequest = (): Locator =>
+  panel.locator('.dt-detail-sections').filter({ visible: true }).locator('.dt-create-api');
 // The Headers tab's roads to a new rule, each asked of the shown tab itself. A row's buttons are in the page
 // before the pointer is on the row, so they are found by their own text, shown or not.
 const panelCreateRow = (): Locator => panelHeaders().locator('.dt-header-general-ctas');

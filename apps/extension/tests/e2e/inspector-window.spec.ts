@@ -158,15 +158,18 @@
  *      the question a POST asks, it arrives as changed; the details of the
  *      request the send made stand under the copy. A copy with changes not
  *      sent asks before it closes.
- *  32. The Headers section's General line carries "Send again ▾" left of
- *      "Create API request": a press opens the same two options and does not
- *      fold the section. "Send only" sends a GET at once and asks first for a
- *      POST, from the button; "Edit and Send again" opens the copy. Once the
- *      tab has loaded another page the button stays, grey, and its press
- *      opens the card that says the page is gone; the page's own document,
- *      never the page's code to send, is grey the same way. With a section
- *      folded, the menus opened from its line — "Send again ▾", "More ▾", a
- *      header section's "Copy ▾" — are drawn on top of the next section's line.
+ *  32. A request's row of sections ends in "Send again ▾" left of "Create
+ *      API request", on every section, and the General line holds neither: a
+ *      press opens the same two options, on top of the section under the
+ *      row. In a narrow window, where the sections' names leave the labels
+ *      no room, the two buttons are their marks alone. "Send only" sends a
+ *      GET at once and asks first for a POST, from the button; "Edit and Send
+ *      again" opens the copy. Once the tab has loaded another page the button
+ *      stays, grey, and its press opens the card that says the page is gone;
+ *      the page's own document, never the page's code to send, is grey the
+ *      same way. With a section folded, the menus opened from its line —
+ *      "More ▾", a header section's "Copy ▾" — are drawn on top of the next
+ *      section's line.
  *  33. A reference typed into a copy is filled in at the send as a Send
  *      fills one — an environment's value in the address, a workspace
  *      variable in a header, a vault entry in the body — and one nothing
@@ -205,6 +208,9 @@
  *      server sent on to another address is found at the one the page
  *      opened it at. Once the page has closed its stream Send is grey and
  *      says so, with what was written still there.
+ *  39. "Clear network log" empties the list and closes the tabs of its
+ *      requests alone: a request's copy stays open as it was, and its page
+ *      still sends it.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -2480,16 +2486,19 @@ test('"Edit and Send again" in a row’s menu opens the request’s copy, and th
   expect(carried.get('copy-post')).toHaveLength(2);
 });
 
-test('the Headers section’s "Send again ▾" opens the same two options, and stays grey with the reason where a request cannot be sent', async () => {
+test('"Send again ▾" ends the row of sections on every section, opens the same two options, and stays grey with the reason where a request cannot be sent', async () => {
   test.setTimeout(60_000);
   const held = await hold();
   const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
   if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
   const BODY = '{"name":"John Doe"}';
   const general = windowPage.locator('.dt-headers-pane:visible details.dt-section').first();
-  const button = general.getByTestId('send-again-menu');
-  const options = general.getByRole('menuitem');
-  const why = general.getByTestId('send-again-menu-why');
+  const strip = windowPage.locator('.dt-detail-sections:visible');
+  const actions = windowPage.getByTestId('request-actions').filter({ visible: true });
+  const button = actions.getByTestId('send-again-menu');
+  const create = actions.locator('.dt-create-api');
+  const options = actions.getByRole('menuitem');
+  const why = actions.getByTestId('send-again-menu-why');
   const question = windowPage.locator('.dt-send-again-ask:visible');
   const { send, bar } = copyShown();
   const openHeadersOf = async (row: Locator) => {
@@ -2507,21 +2516,67 @@ test('the Headers section’s "Send again ▾" opens the same two options, and s
   await windowPage.waitForTimeout(500);
   await openHeadersOf(rowsOf('bar-get').first());
 
-  // The button stands left of "Create API request", on its line.
+  // The two buttons end the row of sections: "Send again ▾" left of "Create API request", on its line. The
+  // General line holds neither.
+  const session = await context.newCDPSession(windowPage);
+  const sized = (width: number) =>
+    session.send('Emulation.setDeviceMetricsOverride', { width, height: 700, deviceScaleFactor: 1, mobile: false });
+  await sized(1512);
+  await expect(create).toHaveText('Create API request');
+  const row = await strip.boundingBox();
   const place = await button.boundingBox();
-  const beside = await general.locator('.dt-header-create-api').boundingBox();
-  if (!place || !beside) throw new Error('a button of the General line is not drawn');
+  const beside = await create.boundingBox();
+  if (!row || !place || !beside) throw new Error('a button of the row of sections is not drawn');
   expect(place.x + place.width).toBeLessThanOrEqual(beside.x);
   expect(Math.abs(place.y - beside.y)).toBeLessThan(2);
+  expect(row.x + row.width - (beside.x + beside.width)).toBeLessThan(16);
+  await expect(actions).not.toHaveClass(/dt-detail-actions--marks/);
+  await expect(general.getByTestId('send-again-menu')).toHaveCount(0);
+  await expect(general.getByRole('button', { name: 'Create API request' })).toHaveCount(0);
+
+  // They stand there on every section, and the options open on top of the section under the row.
+  for (const section of ['Payload', 'Preview', 'Response', 'Headers']) {
+    await openSection(section);
+    await expect(button).toHaveText('Send again ▾');
+    await expect(create).toHaveText('Create API request');
+    await button.click();
+    await expectOptionsOnTop(actions.getByRole('menu'));
+    await button.click();
+    await expect(options).toHaveCount(0);
+  }
+
+  // In a narrow window the sections' names leave the two labels no room: the buttons are their marks alone, whole
+  // in the row, and "Send again" says its name on hover. With the room back the labels are back.
+  const labelWidths = () =>
+    actions
+      .locator('.dt-detail-action-label')
+      .evaluateAll((labels) => labels.map((each) => each.getBoundingClientRect().width));
+  await sized(860);
+  await expect(actions).toHaveClass(/dt-detail-actions--marks/);
+  await expect(button).toHaveAttribute('title', 'Send again');
+  expect(await labelWidths()).toEqual([0, 0]);
+  const narrow = await strip.boundingBox();
+  const mark = await create.boundingBox();
+  if (!narrow || !mark) throw new Error('the row of sections is not drawn');
+  expect(mark.x + mark.width).toBeLessThanOrEqual(narrow.x + narrow.width);
+  // The marks stay: what is read does not turn on what is drawn.
+  await windowPage.waitForTimeout(300);
+  await expect(actions).toHaveClass(/dt-detail-actions--marks/);
+  await button.click();
+  await expect(options).toHaveText(['Edit and Send again', 'Send only']);
+  await button.click();
+  await session.send('Emulation.clearDeviceMetricsOverride');
+  await sized(1512);
+  await expect(actions).not.toHaveClass(/dt-detail-actions--marks/);
+  expect((await labelWidths()).every((width) => width > 0)).toBe(true);
+  await session.send('Emulation.clearDeviceMetricsOverride');
+  await session.detach();
 
   // Folded, a section is its line alone, and the line of the next section stands right under it: the options of
-  // "Send again ▾" and of "More ▾" open on top of that line, none under it.
+  // "More ▾" open on top of that line, none under it.
   const fold = (section: Locator) => section.locator('> summary').click({ position: { x: 5, y: 9 } });
   await fold(general);
   await expect(general).toHaveJSProperty('open', false);
-  await button.click();
-  await expectOptionsOnTop(general.locator('.dt-header-send-again').getByRole('menu'));
-  await button.click();
   const more = general
     .locator('.dt-header-cta-dropdown')
     .filter({ has: windowPage.getByRole('button', { name: 'More ▾' }) });
@@ -2542,12 +2597,11 @@ test('the Headers section’s "Send again ▾" opens the same two options, and s
   await fold(responseHeaders);
   await expect(responseHeaders).toHaveJSProperty('open', true);
 
-  // A press opens the two options, and does not fold the section; "Send only" sends a GET at once.
+  // A press opens the two options; "Send only" sends a GET at once.
   await expect(options).toHaveCount(0);
   await button.click();
   await expect(options).toHaveText(['Edit and Send again', 'Send only']);
-  await expect(general).toHaveAttribute('open', '');
-  await general.getByTestId('send-again-menu-only').click();
+  await actions.getByTestId('send-again-menu-only').click();
   await expect(options).toHaveCount(0);
   await expect(rowsOf('bar-get')).toHaveCount(2);
   await expect(question).toHaveCount(0);
@@ -2561,14 +2615,14 @@ test('the Headers section’s "Send again ▾" opens the same two options, and s
   await windowPage.waitForTimeout(500);
   await openHeadersOf(rowsOf('bar-post').first());
   await button.click();
-  await general.getByTestId('send-again-menu-only').click();
+  await actions.getByTestId('send-again-menu-only').click();
   await expect(question).toContainText('Send this request again?');
   await question.getByRole('button', { name: 'Cancel' }).click();
   await expect(question).toHaveCount(0);
   await windowPage.waitForTimeout(500);
   expect(carried.get('bar-post')).toEqual([BODY]);
   await button.click();
-  await general.getByTestId('send-again-menu-only').click();
+  await actions.getByTestId('send-again-menu-only').click();
   await question.getByRole('button', { name: 'Send again' }).click();
   await expect(question).toHaveCount(0);
   await expect.poll(() => carried.get('bar-post'), { timeout: 10_000 }).toEqual([BODY, BODY]);
@@ -2576,7 +2630,7 @@ test('the Headers section’s "Send again ▾" opens the same two options, and s
 
   // "Edit and Send again" opens the request's copy, and sends nothing.
   await button.click();
-  await general.getByTestId('send-again-menu-edit').click();
+  await actions.getByTestId('send-again-menu-edit').click();
   await expect(send).toBeVisible({ timeout: 15_000 });
   await expect(bar).toHaveText(`${origin}/api/user?oh-case=bar-post`);
   await windowPage.waitForTimeout(500);
@@ -2586,12 +2640,11 @@ test('the Headers section’s "Send again ▾" opens the same two options, and s
   await heldPage.reload();
   await heldPage.waitForLoadState('load');
   await openHeadersOf(rowsOf('bar-post').first());
-  await expect(button).toHaveClass(/dt-header-send-again-cannot/);
+  await expect(button).toHaveClass(/dt-send-again-cannot/);
   await expect(why).toHaveCount(0);
   await button.click();
   await expect(why).toHaveText('The page that made this request is gone, so it cannot be sent again.');
   await expect(options).toHaveCount(0);
-  await expect(general).toHaveAttribute('open', '');
   await button.click();
   await expect(why).toHaveCount(0);
 
@@ -2602,7 +2655,7 @@ test('the Headers section’s "Send again ▾" opens the same two options, and s
       .filter({ has: windowPage.getByText('typed', { exact: true }) })
       .last(),
   );
-  await expect(button).toHaveClass(/dt-header-send-again-cannot/);
+  await expect(button).toHaveClass(/dt-send-again-cannot/);
   await button.click();
   await expect(why).toHaveText('Only a fetch or an XHR made by the code of the page is sent again.');
   await button.click();

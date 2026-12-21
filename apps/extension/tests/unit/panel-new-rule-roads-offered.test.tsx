@@ -295,7 +295,6 @@ describe('the Headers tab, by whether the person may make a rule', () => {
     onOverrideQueryParams: vi.fn(),
     onCreateDelay: vi.fn(),
     onCreateCancel: vi.fn(),
-    onCreateApiRequest: vi.fn(),
     onShowMatchedRules: vi.fn(),
   };
 
@@ -340,14 +339,6 @@ describe('the Headers tab, by whether the person may make a rule', () => {
       'application/json',
       expect.any(HTMLElement),
     );
-  });
-
-  it('hands the request to the API client for a read-only member too', () => {
-    open(NOTHING);
-
-    buttonsSaying('Create API request')[0].click();
-
-    expect(handlers.onCreateApiRequest).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -445,6 +436,17 @@ describe("a request's detail, by whether the person may make a rule", () => {
 
       expect(handed.response).not.toBeNull();
       expect(typeof handed.response?.buildOverrideDraft).toBe(mayCreate ? 'function' : 'undefined');
+    },
+  );
+
+  it.each(['headers', 'payload', 'preview', 'response'] as const)(
+    'on the %s section, the row of sections hands the request to the API client for a read-only member too',
+    (section) => {
+      open(section, NOTHING);
+
+      buttonsSaying('Create API request')[0].click();
+
+      expect(mockHandOffRequest).toHaveBeenCalledTimes(1);
     },
   );
 });

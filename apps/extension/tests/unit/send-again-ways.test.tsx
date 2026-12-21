@@ -3,15 +3,17 @@
  * The two ways "Send again" opens, in its two places.
  *
  * Where the host hands a request over for an edit, a row's menu and the
- * Headers section's General summary both offer "Edit and Send again", which
- * opens the request's copy, and "Send only", which is "Send again" as it
- * was: at once for a GET, after the question for a request that may change
- * something, with a refusal said in a short message. The menu opens them on
- * hover, as its other submenus open; the summary's button on a press. A
+ * button at the end of a request's row of sections both offer "Edit and Send
+ * again", which opens the request's copy, and "Send only", which is "Send
+ * again" as it was: at once for a GET, after the question for a request that
+ * may change something, with a refusal said in a short message. The menu
+ * opens them on hover, as its other submenus open; the button on a press. A
  * request that cannot be sent again keeps the menu's grey row, and keeps the
- * summary's button grey: a press opens the card that says why. A host that
- * sends a request again only as it was keeps the menu's one item and draws
- * no button.
+ * button grey: a press opens the card that says why. A host that sends a
+ * request again only as it was keeps the menu's one item and draws no
+ * button. The button stands left of "Create API request", on every section,
+ * and both are drawn as their marks alone where the sections' names leave
+ * their labels no room.
  */
 
 import '@openheaders/ui/workbench/settings/schema';
@@ -19,8 +21,8 @@ import '../helpers/resize-observer';
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import type { Page } from '@openheaders/core/page-stream';
 import type { SendAgainAnswer } from '@openheaders/core/request-lifecycle';
-import { HeadersView } from '@openheaders/ui/panel/components/detail/HeadersView';
-import { SendAgainMenu } from '@openheaders/ui/panel/components/detail/headers/SendAgainMenu';
+import { RequestActions } from '@openheaders/ui/panel/components/detail/RequestActions';
+import { SendAgainMenu } from '@openheaders/ui/panel/components/detail/SendAgainMenu';
 import { RequestContextMenu } from '@openheaders/ui/panel/components/traffic/RequestContextMenu';
 import type { RowSendAgainAskState } from '@openheaders/ui/panel/components/traffic/row-send-again';
 import type { InspectorRowWithFires } from '@openheaders/ui/panel/data/inspector-row-projection';
@@ -32,7 +34,7 @@ import {
 } from '@openheaders/ui/panel/data/tab-debug-standing';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { App } from 'antd';
-import type { ReactNode } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makePage, makeRow, type RowOverrides } from '../__factories__/lifecycle';
 
@@ -193,7 +195,7 @@ describe('a row’s menu, where the host hands a request over for an edit', () =
   });
 });
 
-describe('the Headers section’s "Send again ▾"', () => {
+describe('"Send again ▾" at the end of the row of sections', () => {
   const onEditAndSend = vi.fn<(requestId: string) => void>();
   afterEach(() => {
     onEditAndSend.mockClear();
@@ -204,18 +206,17 @@ describe('the Headers section’s "Send again ▾"', () => {
     render(<App>{keeping ? under(keeping, menu) : menu}</App>);
   }
   const button = (): HTMLButtonElement => screen.getByTestId('send-again-menu') as HTMLButtonElement;
-  const options = (): string[] => texts(document.querySelectorAll('.dt-header-send-again [role="menuitem"]'));
+  const options = (): string[] => texts(document.querySelectorAll('.dt-send-again-menu [role="menuitem"]'));
 
   it('opens its two options on a press, and closes them on the next', () => {
     hostAnswers({ ok: true, status: 200 });
     draw({ requestId: 'r1' });
 
     expect(button().textContent).toBe('Send again ▾');
-    expect(button().className).not.toContain('dt-header-send-again-cannot');
+    expect(button().className).not.toContain('dt-send-again-cannot');
     expect(options()).toEqual([]);
 
-    // The button stands in the section's summary: its press does not fold the section.
-    expect(fireEvent.click(button())).toBe(false);
+    fireEvent.click(button());
     expect(options()).toEqual(['Edit and Send again', 'Send only']);
 
     fireEvent.click(button());
@@ -227,7 +228,7 @@ describe('the Headers section’s "Send again ▾"', () => {
     draw({ requestId: 'r1', ask: { method: 'POST' } });
 
     fireEvent.click(button());
-    expect(fireEvent.click(screen.getByTestId('send-again-menu-edit'))).toBe(false);
+    fireEvent.click(screen.getByTestId('send-again-menu-edit'));
 
     expect(onEditAndSend.mock.calls).toEqual([['r1']]);
     expect(options()).toEqual([]);
@@ -240,7 +241,7 @@ describe('the Headers section’s "Send again ▾"', () => {
     draw({ requestId: 'r1' });
 
     fireEvent.click(button());
-    expect(fireEvent.click(screen.getByTestId('send-again-menu-only'))).toBe(false);
+    fireEvent.click(screen.getByTestId('send-again-menu-only'));
 
     expect(send.mock.calls).toEqual([['r1', false]]);
     expect(options()).toEqual([]);
@@ -288,7 +289,7 @@ describe('the Headers section’s "Send again ▾"', () => {
     draw({ requestId: 'r1', cannot: 'page-gone' });
 
     expect(button().textContent).toBe('Send again ▾');
-    expect(button().className).toContain('dt-header-send-again-cannot');
+    expect(button().className).toContain('dt-send-again-cannot');
     expect(button().disabled).toBe(false);
     expect(screen.queryByTestId('send-again-menu-why')).toBeNull();
 
@@ -297,8 +298,6 @@ describe('the Headers section’s "Send again ▾"', () => {
     expect(card.textContent).toBe(PAGE_GONE);
     expect(card.querySelector('button')).toBeNull();
     expect(options()).toEqual([]);
-    // A press in the card is not a press on the section's summary.
-    expect(fireEvent.click(card)).toBe(false);
 
     fireEvent.click(button());
     expect(screen.queryByTestId('send-again-menu-why')).toBeNull();
@@ -315,63 +314,113 @@ describe('the Headers section’s "Send again ▾"', () => {
     expect(card.querySelector('.dt-ctx-why-way button')?.textContent).toBe('way: nothing');
   });
 
-  describe('in the General summary', () => {
-    const handlers = {
-      onOverrideHeader: vi.fn(),
-      onCreateRedirect: vi.fn(),
-      onCreateReplaceHost: vi.fn(),
-      onCreateLocalhost: vi.fn(),
-      onOverrideQueryParams: vi.fn(),
-      onCreateDelay: vi.fn(),
-      onCreateCancel: vi.fn(),
-      onCreateApiRequest: vi.fn(),
-      onShowMatchedRules: vi.fn(),
-    };
+  describe('at the end of the row of sections', () => {
+    const onCreateApiRequest = vi.fn();
+    afterEach(() => {
+      onCreateApiRequest.mockClear();
+      vi.restoreAllMocks();
+    });
 
-    function open(offer: SendAgainOffer | null | undefined, edits: boolean) {
-      return render(
-        <App>
-          <HeadersView
-            row={finished()}
-            requestHeaders={[]}
-            responseHeaders={[]}
-            rowAnnotations={[]}
-            provisionalRequestHeaders={false}
-            rulesByUid={new Map()}
-            collectionIdFor={() => undefined}
+    function Row({ offer, edits }: { offer: SendAgainOffer | null | undefined; edits: boolean }) {
+      const namesRef = useRef<HTMLDivElement>(null);
+      return (
+        <div className="dt-detail-sections">
+          <div ref={namesRef} data-testid="names">
+            <button type="button">Headers</button>
+            <button type="button">Response</button>
+          </div>
+          <RequestActions
             sendAgain={offer}
             onEditAndSend={edits ? onEditAndSend : undefined}
-            {...handlers}
+            onCreateApiRequest={onCreateApiRequest}
+            namesRef={namesRef}
+            names={'Headers\nResponse'}
           />
-        </App>,
+        </div>
       );
     }
+    const open = (offer: SendAgainOffer | null | undefined, edits: boolean) =>
+      render(
+        <App>
+          <Row offer={offer} edits={edits} />
+        </App>,
+      );
+    const actions = (): HTMLElement => screen.getByTestId('request-actions');
+    const create = (): HTMLButtonElement => actions().querySelector('.dt-create-api') as HTMLButtonElement;
 
-    it('is drawn right after "Create API request", which floats it to that button’s left', () => {
+    /**
+     * The row as a browser lays it out: the names' room, the names' own
+     * width, and the width of a label, which is read as one drawn at none.
+     */
+    function laidOut(room: number, names: number, label: number): void {
+      vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) {
+        return this.getAttribute('data-testid') === 'names' ? room : 0;
+      });
+      vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(function (this: Element) {
+        return this.classList.contains('dt-detail-action-label') ? label : 0;
+      });
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        const lastName =
+          this.parentElement?.getAttribute('data-testid') === 'names' && this.nextElementSibling === null;
+        return new DOMRect(0, 0, lastName ? names : 0, 0);
+      });
+    }
+
+    it('draws "Send again ▾" left of a "Create API request" that leads with the "api" badge, never the rule buttons’ "Bi"', () => {
       hostAnswers({ ok: true, status: 200 });
-      const { container } = open({ requestId: 'r1' }, true);
+      open({ requestId: 'r1' }, true);
 
-      const summary = container.querySelector('details.dt-section > summary') as HTMLElement;
-      expect(summary.children[0]?.className).toContain('dt-header-create-api');
-      expect(summary.children[1]?.className).toContain('dt-header-send-again');
-      expect(summary.children[1]?.contains(button())).toBe(true);
+      expect(actions().children[0]?.contains(button())).toBe(true);
+      expect(actions().children[1]).toBe(create());
+      expect(create().textContent).toBe('Create API request');
+      expect(create().classList.contains('dt-btn--api')).toBe(true);
+      expect(create().classList.contains('dt-btn--oh')).toBe(false);
     });
 
-    it('stands beside a "Create API request" that leads with the "api" badge, never the rule buttons’ "Bi"', () => {
-      hostAnswers({ ok: true, status: 200 });
-      const { container } = open({ requestId: 'r1' }, true);
-      const create = container.querySelector('.dt-header-create-api');
-      expect(create?.classList.contains('dt-btn--api')).toBe(true);
-      expect(create?.classList.contains('dt-btn--oh')).toBe(false);
+    it('hands the request to the API client on a press of "Create API request"', () => {
+      open(null, true);
+
+      fireEvent.click(create());
+
+      expect(onCreateApiRequest).toHaveBeenCalledTimes(1);
     });
 
-    it('is not drawn on a host that sends nothing again, nor on one that hands no request over for an edit', () => {
+    it('draws no "Send again ▾" on a host that sends nothing again, nor on one that hands no request over for an edit, and keeps "Create API request"', () => {
       open(null, true);
       expect(screen.queryByTestId('send-again-menu')).toBeNull();
+      expect(create()).toBeTruthy();
       cleanup();
 
       open({ requestId: 'r1' }, false);
       expect(screen.queryByTestId('send-again-menu')).toBeNull();
+      expect(create()).toBeTruthy();
+    });
+
+    it('draws the labels where the names and the two labels fit side by side, with no name on hover', () => {
+      hostAnswers({ ok: true, status: 200 });
+      laidOut(500, 300, 100);
+      open({ requestId: 'r1' }, true);
+
+      expect(actions().className).toBe('dt-detail-actions');
+      expect(button().title).toBe('');
+    });
+
+    it('draws the marks alone where they do not fit, the labels kept for their width, and "Send again" said on hover', () => {
+      hostAnswers({ ok: true, status: 200 });
+      laidOut(498, 300, 100);
+      open({ requestId: 'r1' }, true);
+
+      expect(actions().className).toBe('dt-detail-actions dt-detail-actions--marks');
+      expect(button().title).toBe('Send again');
+      expect(button().textContent).toBe('Send again ▾');
+      expect(create().textContent).toBe('Create API request');
+    });
+
+    it('counts one label alone where "Send again ▾" is not drawn', () => {
+      laidOut(400, 300, 100);
+      open(null, true);
+
+      expect(actions().className).toBe('dt-detail-actions');
     });
   });
 });

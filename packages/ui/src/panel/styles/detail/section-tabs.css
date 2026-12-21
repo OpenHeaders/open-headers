@@ -1,4 +1,5 @@
-/* Detail section sub-tab strip (inside a tab's body). */
+/* Detail section sub-tab strip (inside a tab's body): the sections' names,
+   then what is done with the request itself. */
 
 .dt-detail-sections {
   display: flex;
@@ -7,6 +8,14 @@
   min-height: 26px;
   border-bottom: 1px solid var(--dt-border);
   background: var(--dt-bg);
+}
+
+/* The names scroll in the room the request's actions leave. */
+.dt-detail-sections-names {
+  display: flex;
+  align-items: stretch;
+  flex: 1 1 auto;
+  min-width: 0;
   overflow-x: auto;
   overscroll-behavior: none;
 }
@@ -15,7 +24,6 @@
 .dt-detail-sections-jump {
   flex: none;
   align-self: center;
-  margin-left: auto;
   margin-right: 8px;
 }
 
@@ -39,4 +47,70 @@
   color: var(--dt-text);
   border-bottom-color: var(--dt-tab-active-border);
   font-weight: 600;
+}
+
+/* "Send again ▾" and "Create API request" — the request's own actions, at
+   the row's right end on every section, at the scale of a section
+   summary's controls. */
+.dt-detail-actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  padding: 0 8px;
+}
+.dt-detail-actions .dt-btn {
+  font-size: 10px;
+  height: 16px;
+  padding: 0 6px;
+}
+/* A label keeps its own width to be read, drawn or not: what a button
+   gains with its label is the label's width and nothing more, so the gap
+   after the "api" badge is the label's own. */
+.dt-detail-action-label {
+  display: inline-block;
+  vertical-align: bottom;
+}
+.dt-detail-actions .dt-btn--api::before {
+  margin-right: 0;
+}
+.dt-detail-actions .dt-btn--api .dt-detail-action-label::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+}
+/* The names do not fit beside the labels: the buttons are their marks
+   alone, and the names scroll under the row's edge beside them. */
+.dt-detail-actions--marks {
+  box-shadow: -8px 0 6px -6px var(--dt-border);
+}
+.dt-detail-actions--marks .dt-detail-action-label {
+  max-width: 0;
+  overflow: hidden;
+}
+
+.dt-send-again-menu {
+  position: relative;
+  display: inline-flex;
+}
+/* The options and the card open over the section under the row, its own
+   sticky bar included. */
+.dt-send-again-menu .dt-header-copy-menu,
+.dt-send-again-why {
+  z-index: 6;
+}
+.dt-send-again-menu .dt-header-copy-menu button {
+  white-space: nowrap;
+}
+/* A request that cannot be sent again: the button stays, grey, and its
+   press opens the card that says why. */
+.dt-btn.dt-send-again-cannot {
+  color: var(--dt-text-muted);
+}
+.dt-ctx-why.dt-send-again-why {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 2px);
+  font-weight: normal;
+  user-select: text;
 }

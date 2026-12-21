@@ -1,7 +1,7 @@
 /**
- * SendAgainMenu — "Send again ▾" on the General summary, left of "Create
- * API request": the two ways a listed request is made again by its page,
- * in the header sections' `Copy ▾` format.
+ * SendAgainMenu — "Send again ▾" at the end of a request's row of sections,
+ * left of "Create API request": the two ways a listed request is made again
+ * by its page, in the header sections' `Copy ▾` format.
  *
  *   - "Edit and Send again" opens the request's copy in a tab of its own.
  *   - "Send only" has the page make the request again as it was. One that
@@ -16,18 +16,21 @@
 import { CaretRightOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useState } from 'react';
-import { type SendAgainOffer, sendAgainWhy } from '../../../data/send-again';
-import { useSendAgainAsking } from '../../../data/send-again-asking';
-import { useTabDebugStanding } from '../../../data/tab-debug-standing';
-import { SendAgainAsk } from '../../SendAgainAsk';
-import { useRowSendAgain } from '../../traffic/row-send-again';
+import { type SendAgainOffer, sendAgainWhy } from '../../data/send-again';
+import { useSendAgainAsking } from '../../data/send-again-asking';
+import { useTabDebugStanding } from '../../data/tab-debug-standing';
+import { SendAgainAsk } from '../SendAgainAsk';
+import { useRowSendAgain } from '../traffic/row-send-again';
+import { ACTION_LABEL_CLASS } from './use-labels-fit';
 
 interface SendAgainMenuProps {
   offer: SendAgainOffer;
   onEditAndSend: (requestId: string) => void;
+  /** The button is drawn as its mark alone, and says its name on hover. */
+  markOnly?: boolean;
 }
 
-export function SendAgainMenu({ offer, onEditAndSend }: SendAgainMenuProps) {
+export function SendAgainMenu({ offer, onEditAndSend, markOnly = false }: SendAgainMenuProps) {
   const t = useT();
   const standing = useTabDebugStanding();
   const sendAgain = useRowSendAgain();
@@ -42,23 +45,19 @@ export function SendAgainMenu({ offer, onEditAndSend }: SendAgainMenuProps) {
   const trigger = (
     <button
       type="button"
-      className={why ? 'dt-btn dt-header-send-again-cannot' : 'dt-btn'}
+      className={why ? 'dt-btn dt-send-again-cannot' : 'dt-btn'}
       data-testid="send-again-menu"
       aria-expanded={open}
-      /* The trigger sits inside a <details> summary — preventDefault
-       * stops the disclosure toggle. */
-      onClick={(e) => {
-        e.preventDefault();
-        setOpen((v) => !v);
-      }}
+      title={markOnly ? t('panel.inspector.sendAgain.action') : undefined}
+      onClick={() => setOpen((v) => !v)}
     >
       <CaretRightOutlined style={{ fontSize: 10, marginRight: 4 }} />
-      {t('panel.inspector.sendAgain.action')} ▾
+      <span className={ACTION_LABEL_CLASS}>{t('panel.inspector.sendAgain.action')}</span> ▾
     </button>
   );
 
   return (
-    <div className="dt-header-cta-dropdown dt-header-send-again">
+    <div className="dt-send-again-menu">
       {question ? (
         // The question opens on "Send only", not on a press of the button.
         <SendAgainAsk
@@ -80,8 +79,7 @@ export function SendAgainMenu({ offer, onEditAndSend }: SendAgainMenuProps) {
             type="button"
             role="menuitem"
             data-testid="send-again-menu-edit"
-            onClick={(e) => {
-              e.preventDefault();
+            onClick={() => {
               setOpen(false);
               onEditAndSend(offer.requestId);
             }}
@@ -92,8 +90,7 @@ export function SendAgainMenu({ offer, onEditAndSend }: SendAgainMenuProps) {
             type="button"
             role="menuitem"
             data-testid="send-again-menu-only"
-            onClick={(e) => {
-              e.preventDefault();
+            onClick={() => {
               setOpen(false);
               if (question) setAsking(true);
               else sendAgain(offer.requestId, offer.ask !== undefined);
@@ -104,12 +101,7 @@ export function SendAgainMenu({ offer, onEditAndSend }: SendAgainMenuProps) {
         </div>
       )}
       {open && why && (
-        // biome-ignore lint/a11y/noStaticElementInteractions: a press in the card must not fold the section
-        <div
-          className="dt-ctx-menu dt-ctx-why dt-header-send-again-why"
-          data-testid="send-again-menu-why"
-          onClick={(e) => e.preventDefault()}
-        >
+        <div className="dt-ctx-menu dt-ctx-why dt-send-again-why" data-testid="send-again-menu-why">
           {why.sentence}
           {why.control != null && <div className="dt-ctx-why-way">{why.control}</div>}
         </div>
