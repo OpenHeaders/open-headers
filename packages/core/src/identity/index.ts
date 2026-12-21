@@ -170,6 +170,7 @@ export {
   type CreateDaemonUserInput,
   type CreateDaemonUserRefusalReason,
   type CreateDaemonUserResult,
+  countDaemonSeatsInUse,
   createDaemonUser,
   type DaemonUserGitAttribution,
   type DeactivateDaemonUserResult,

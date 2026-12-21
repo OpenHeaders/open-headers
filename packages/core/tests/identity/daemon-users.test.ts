@@ -9,6 +9,7 @@ import * as v from 'valibot';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   absorbPersonalSeat,
+  countDaemonSeatsInUse,
   createDaemonUser,
   DAEMON_ADMIN_FUNCTIONAL_ROLE,
   daemonUserPrincipalKind,
@@ -628,6 +629,16 @@ describe('daemon users', () => {
       await deactivateDaemonUser(users[0].user.id);
       const created = await createDaemonUser({ displayName: 'Replacement' });
       expect(created.ok).toBe(true);
+    });
+
+    it('counts the seats in use as the gate does: active people, no service account, no deactivated record', async () => {
+      expect(await countDaemonSeatsInUse()).toBe(0);
+      await fillSeats(3);
+      await createDaemonUser({ displayName: 'CI deployer', kind: 'service' });
+      expect(await countDaemonSeatsInUse()).toBe(3);
+      const users = await listDaemonUsers();
+      await deactivateDaemonUser(users[0].user.id);
+      expect(await countDaemonSeatsInUse()).toBe(2);
     });
 
     it('past grace, NEW growth reverts to the free limit while existing users stand', async () => {

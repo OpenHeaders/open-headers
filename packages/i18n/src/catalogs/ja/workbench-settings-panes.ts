@@ -498,7 +498,31 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.detailsSection': 'ライセンス',
   'workbench.settings.licensePane.detail.licensedTo': 'ライセンス先',
   'workbench.settings.licensePane.detail.contact': '連絡先',
-  'workbench.settings.licensePane.detail.seats': 'シート',
+  'workbench.settings.licensePane.detail.paidSeats': '有料シート',
+  'workbench.settings.licensePane.paidSeats.ended': '{seats}（ライセンスとともに終了）',
+  'workbench.settings.licensePane.seatsSection': 'シート',
+  'workbench.settings.licensePane.detail.admits': '受け入れ',
+  'workbench.settings.licensePane.detail.inUse': '使用中',
+  'workbench.settings.licensePane.detail.paidSeatsNeeded': '必要な有料シート',
+  'workbench.settings.licensePane.admits.withPaid': ({ count, free }, locale) =>
+    plural(locale, Number(count), {
+      other: `アクティブユーザー {count} 人（最初の ${String(free)} 人は無料）`,
+    }),
+  'workbench.settings.licensePane.admits.freeOnly': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other: 'アクティブユーザー {count} 人（無料シート）',
+    }),
+  'workbench.settings.licensePane.inUse.count': '{used} / {limit}',
+  'workbench.settings.licensePane.needed.cover': ({ count, needed }, locale) =>
+    plural(locale, Number(count), {
+      other: `${String(needed)}（ここのアクティブユーザー {count} 人をカバー）`,
+    }),
+  'workbench.settings.licensePane.needed.eachMore': '追加する 1 人につき、さらに 1',
+  'workbench.settings.licensePane.needed.each': '追加する 1 人につき 1',
+  'workbench.settings.licensePane.needed.none': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other: 'なし：{count} シートが空いています',
+    }),
   'workbench.settings.licensePane.detail.validUntil': '有効期限',
   'workbench.settings.licensePane.detail.licenseId': 'ライセンス id',
   'workbench.settings.licensePane.tag.active': '有効',

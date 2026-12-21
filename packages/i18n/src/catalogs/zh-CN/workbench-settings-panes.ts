@@ -443,7 +443,31 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.detailsSection': '许可证',
   'workbench.settings.licensePane.detail.licensedTo': '授权给',
   'workbench.settings.licensePane.detail.contact': '联系人',
-  'workbench.settings.licensePane.detail.seats': '席位',
+  'workbench.settings.licensePane.detail.paidSeats': '付费席位',
+  'workbench.settings.licensePane.paidSeats.ended': '{seats}，已随许可证结束',
+  'workbench.settings.licensePane.seatsSection': '席位',
+  'workbench.settings.licensePane.detail.admits': '准入',
+  'workbench.settings.licensePane.detail.inUse': '已使用',
+  'workbench.settings.licensePane.detail.paidSeatsNeeded': '所需付费席位',
+  'workbench.settings.licensePane.admits.withPaid': ({ count, free }, locale) =>
+    plural(locale, Number(count), {
+      other: `{count} 个活跃用户（前 ${String(free)} 个免费）`,
+    }),
+  'workbench.settings.licensePane.admits.freeOnly': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other: '{count} 个活跃用户（免费席位）',
+    }),
+  'workbench.settings.licensePane.inUse.count': '{used} / {limit}',
+  'workbench.settings.licensePane.needed.cover': ({ count, needed }, locale) =>
+    plural(locale, Number(count), {
+      other: `${String(needed)}，用于覆盖此处的 {count} 个活跃用户`,
+    }),
+  'workbench.settings.licensePane.needed.eachMore': '每新增一人再需 1 个',
+  'workbench.settings.licensePane.needed.each': '每新增一人需 1 个',
+  'workbench.settings.licensePane.needed.none': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other: '无：还有 {count} 个空闲席位',
+    }),
   'workbench.settings.licensePane.detail.validUntil': '有效期至',
   'workbench.settings.licensePane.detail.licenseId': '许可证 id',
   'workbench.settings.licensePane.tag.active': '生效中',

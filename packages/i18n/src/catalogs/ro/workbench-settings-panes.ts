@@ -542,7 +542,39 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.detailsSection': 'Licență',
   'workbench.settings.licensePane.detail.licensedTo': 'Licențiat pentru',
   'workbench.settings.licensePane.detail.contact': 'Contact',
-  'workbench.settings.licensePane.detail.seats': 'Locuri',
+  'workbench.settings.licensePane.detail.paidSeats': 'Locuri plătite',
+  'workbench.settings.licensePane.paidSeats.ended': '{seats}, încheiate odată cu licența',
+  'workbench.settings.licensePane.seatsSection': 'Locuri',
+  'workbench.settings.licensePane.detail.admits': 'Admite',
+  'workbench.settings.licensePane.detail.inUse': 'În uz',
+  'workbench.settings.licensePane.detail.paidSeatsNeeded': 'Locuri plătite necesare',
+  'workbench.settings.licensePane.admits.withPaid': ({ count, free }, locale) =>
+    plural(locale, Number(count), {
+      one: `{count} utilizator activ (primii ${String(free)} sunt gratuiți)`,
+      few: `{count} utilizatori activi (primii ${String(free)} sunt gratuiți)`,
+      other: `{count} de utilizatori activi (primii ${String(free)} sunt gratuiți)`,
+    }),
+  'workbench.settings.licensePane.admits.freeOnly': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} utilizator activ (locurile gratuite)',
+      few: '{count} utilizatori activi (locurile gratuite)',
+      other: '{count} de utilizatori activi (locurile gratuite)',
+    }),
+  'workbench.settings.licensePane.inUse.count': '{used} din {limit}',
+  'workbench.settings.licensePane.needed.cover': ({ count, needed }, locale) =>
+    plural(locale, Number(count), {
+      one: `${String(needed)}, pentru a acoperi {count} utilizator activ de aici`,
+      few: `${String(needed)}, pentru a acoperi cei {count} utilizatori activi de aici`,
+      other: `${String(needed)}, pentru a acoperi cei {count} de utilizatori activi de aici`,
+    }),
+  'workbench.settings.licensePane.needed.eachMore': 'încă 1 pentru fiecare persoană adăugată',
+  'workbench.settings.licensePane.needed.each': '1 pentru fiecare persoană adăugată',
+  'workbench.settings.licensePane.needed.none': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Niciunul: {count} loc este liber',
+      few: 'Niciunul: {count} locuri sunt libere',
+      other: 'Niciunul: {count} de locuri sunt libere',
+    }),
   'workbench.settings.licensePane.detail.validUntil': 'Valabilă până la',
   'workbench.settings.licensePane.detail.licenseId': 'Id licență',
   'workbench.settings.licensePane.tag.active': 'Activă',

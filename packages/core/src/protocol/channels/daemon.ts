@@ -543,10 +543,14 @@ export interface DaemonRpc {
   // admin console over the gated peer plane reach the same handlers.
   // Live updates ride the `licenseUpdated` broadcast.
 
-  /** Current entitlement snapshot — what the License page renders. */
+  /**
+   * What the License page renders: the current entitlement snapshot,
+   * and the seats in use as the seat gate counts them (active users, no
+   * service account).
+   */
   'oh.daemon.license.status': {
     req: Record<string, never>;
-    res: { snapshot: LicenseSnapshot };
+    res: { snapshot: LicenseSnapshot; seatsInUse: number };
   };
 
   /**

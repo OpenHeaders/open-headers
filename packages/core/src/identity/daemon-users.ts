@@ -353,6 +353,14 @@ export async function listDaemonUsers(): Promise<readonly DaemonUserRecord[]> {
 }
 
 /**
+ * Seats in use — the count the seat gate compares with
+ * `getLicenseSeatLimit()`, for a surface that shows it beside the limit.
+ */
+export async function countDaemonSeatsInUse(): Promise<number> {
+  return countActiveDaemonUsersOfKind(await readUsers(), 'user');
+}
+
+/**
  * Has this daemon ever admitted anyone — the "unclaimed" question the
  * front door asks (the front-door plan §4.1). Same counting rule as
  * {@link createDaemonUser}'s `requireEmptyDirectory` guard, and the

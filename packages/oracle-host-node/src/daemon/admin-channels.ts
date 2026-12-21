@@ -15,6 +15,7 @@
 
 import {
   absorbPersonalSeat,
+  countDaemonSeatsInUse,
   createDaemonUser,
   DAEMON_ADMIN_FUNCTIONAL_ROLE,
   type DaemonPairingService,
@@ -1041,7 +1042,10 @@ export function createAdminChannelHandlers(deps: AdminChannelDeps): ReadonlyMap<
     }
   });
 
-  handlers.set('oh.daemon.license.status', () => ({ snapshot: deps.license.getSnapshot() }));
+  handlers.set('oh.daemon.license.status', async () => ({
+    snapshot: deps.license.getSnapshot(),
+    seatsInUse: await countDaemonSeatsInUse(),
+  }));
 
   handlers.set('oh.daemon.license.install', async (message) => {
     const text = typeof message.text === 'string' ? message.text : '';

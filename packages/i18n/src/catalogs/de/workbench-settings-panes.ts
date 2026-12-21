@@ -542,7 +542,35 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.detailsSection': 'Lizenz',
   'workbench.settings.licensePane.detail.licensedTo': 'Lizenziert für',
   'workbench.settings.licensePane.detail.contact': 'Kontakt',
-  'workbench.settings.licensePane.detail.seats': 'Plätze',
+  'workbench.settings.licensePane.detail.paidSeats': 'Bezahlte Plätze',
+  'workbench.settings.licensePane.paidSeats.ended': '{seats}, mit der Lizenz abgelaufen',
+  'workbench.settings.licensePane.seatsSection': 'Plätze',
+  'workbench.settings.licensePane.detail.admits': 'Lässt zu',
+  'workbench.settings.licensePane.detail.inUse': 'Belegt',
+  'workbench.settings.licensePane.detail.paidSeatsNeeded': 'Benötigte bezahlte Plätze',
+  'workbench.settings.licensePane.admits.withPaid': ({ count, free }, locale) =>
+    plural(locale, Number(count), {
+      one: `{count} aktiven Nutzer (die ersten ${String(free)} sind kostenlos)`,
+      other: `{count} aktive Nutzer (die ersten ${String(free)} sind kostenlos)`,
+    }),
+  'workbench.settings.licensePane.admits.freeOnly': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} aktiven Nutzer (die kostenlosen Plätze)',
+      other: '{count} aktive Nutzer (die kostenlosen Plätze)',
+    }),
+  'workbench.settings.licensePane.inUse.count': '{used} von {limit}',
+  'workbench.settings.licensePane.needed.cover': ({ count, needed }, locale) =>
+    plural(locale, Number(count), {
+      one: `${String(needed)}, um den {count} aktiven Nutzer hier abzudecken`,
+      other: `${String(needed)}, um die {count} aktiven Nutzer hier abzudecken`,
+    }),
+  'workbench.settings.licensePane.needed.eachMore': '1 weiterer für jede Person, die Sie hinzufügen',
+  'workbench.settings.licensePane.needed.each': '1 für jede Person, die Sie hinzufügen',
+  'workbench.settings.licensePane.needed.none': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Keine: {count} Platz ist frei',
+      other: 'Keine: {count} Plätze sind frei',
+    }),
   'workbench.settings.licensePane.detail.validUntil': 'Gültig bis',
   'workbench.settings.licensePane.detail.licenseId': 'Lizenz-Id',
   'workbench.settings.licensePane.tag.active': 'Aktiv',

@@ -536,7 +536,43 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.detailsSection': 'Лицензия',
   'workbench.settings.licensePane.detail.licensedTo': 'Лицензия выдана',
   'workbench.settings.licensePane.detail.contact': 'Контакт',
-  'workbench.settings.licensePane.detail.seats': 'Места',
+  'workbench.settings.licensePane.detail.paidSeats': 'Платные места',
+  'workbench.settings.licensePane.paidSeats.ended': '{seats}, закончились вместе с лицензией',
+  'workbench.settings.licensePane.seatsSection': 'Места',
+  'workbench.settings.licensePane.detail.admits': 'Допускает',
+  'workbench.settings.licensePane.detail.inUse': 'Занято',
+  'workbench.settings.licensePane.detail.paidSeatsNeeded': 'Нужно платных мест',
+  'workbench.settings.licensePane.admits.withPaid': ({ count, free }, locale) =>
+    plural(locale, Number(count), {
+      one: `{count} активного пользователя (первые ${String(free)} бесплатно)`,
+      few: `{count} активных пользователей (первые ${String(free)} бесплатно)`,
+      many: `{count} активных пользователей (первые ${String(free)} бесплатно)`,
+      other: `{count} активных пользователей (первые ${String(free)} бесплатно)`,
+    }),
+  'workbench.settings.licensePane.admits.freeOnly': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} активного пользователя (бесплатные места)',
+      few: '{count} активных пользователей (бесплатные места)',
+      many: '{count} активных пользователей (бесплатные места)',
+      other: '{count} активных пользователей (бесплатные места)',
+    }),
+  'workbench.settings.licensePane.inUse.count': '{used} из {limit}',
+  'workbench.settings.licensePane.needed.cover': ({ count, needed }, locale) =>
+    plural(locale, Number(count), {
+      one: `${String(needed)}, чтобы покрыть {count} активного пользователя здесь`,
+      few: `${String(needed)}, чтобы покрыть {count} активных пользователей здесь`,
+      many: `${String(needed)}, чтобы покрыть {count} активных пользователей здесь`,
+      other: `${String(needed)}, чтобы покрыть {count} активных пользователей здесь`,
+    }),
+  'workbench.settings.licensePane.needed.eachMore': 'ещё 1 на каждого добавляемого человека',
+  'workbench.settings.licensePane.needed.each': '1 на каждого добавляемого человека',
+  'workbench.settings.licensePane.needed.none': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Нет: свободно {count} место',
+      few: 'Нет: свободно {count} места',
+      many: 'Нет: свободно {count} мест',
+      other: 'Нет: свободно {count} мест',
+    }),
   'workbench.settings.licensePane.detail.validUntil': 'Действует до',
   'workbench.settings.licensePane.detail.licenseId': 'Идентификатор лицензии',
   'workbench.settings.licensePane.tag.active': 'Активна',

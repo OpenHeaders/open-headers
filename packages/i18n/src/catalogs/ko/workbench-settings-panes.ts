@@ -485,7 +485,31 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.detailsSection': '라이선스',
   'workbench.settings.licensePane.detail.licensedTo': '라이선스 대상',
   'workbench.settings.licensePane.detail.contact': '연락처',
-  'workbench.settings.licensePane.detail.seats': '시트',
+  'workbench.settings.licensePane.detail.paidSeats': '유료 시트',
+  'workbench.settings.licensePane.paidSeats.ended': '{seats} (라이선스와 함께 종료됨)',
+  'workbench.settings.licensePane.seatsSection': '시트',
+  'workbench.settings.licensePane.detail.admits': '허용',
+  'workbench.settings.licensePane.detail.inUse': '사용 중',
+  'workbench.settings.licensePane.detail.paidSeatsNeeded': '필요한 유료 시트',
+  'workbench.settings.licensePane.admits.withPaid': ({ count, free }, locale) =>
+    plural(locale, Number(count), {
+      other: `활성 사용자 {count}명 (처음 ${String(free)}명은 무료)`,
+    }),
+  'workbench.settings.licensePane.admits.freeOnly': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other: '활성 사용자 {count}명 (무료 시트)',
+    }),
+  'workbench.settings.licensePane.inUse.count': '{used} / {limit}',
+  'workbench.settings.licensePane.needed.cover': ({ count, needed }, locale) =>
+    plural(locale, Number(count), {
+      other: `${String(needed)} (여기 활성 사용자 {count}명을 수용)`,
+    }),
+  'workbench.settings.licensePane.needed.eachMore': '추가하는 사람마다 1개 더',
+  'workbench.settings.licensePane.needed.each': '추가하는 사람마다 1개',
+  'workbench.settings.licensePane.needed.none': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other: '없음: 시트 {count}개가 비어 있습니다',
+    }),
   'workbench.settings.licensePane.detail.validUntil': '유효 기간',
   'workbench.settings.licensePane.detail.licenseId': '라이선스 id',
   'workbench.settings.licensePane.tag.active': '활성',

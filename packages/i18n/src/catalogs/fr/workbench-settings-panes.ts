@@ -549,7 +549,39 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.detailsSection': 'Licence',
   'workbench.settings.licensePane.detail.licensedTo': 'Titulaire',
   'workbench.settings.licensePane.detail.contact': 'Contact',
-  'workbench.settings.licensePane.detail.seats': 'Sièges',
+  'workbench.settings.licensePane.detail.paidSeats': 'Sièges payants',
+  'workbench.settings.licensePane.paidSeats.ended': '{seats}, terminés avec la licence',
+  'workbench.settings.licensePane.seatsSection': 'Sièges',
+  'workbench.settings.licensePane.detail.admits': 'Admet',
+  'workbench.settings.licensePane.detail.inUse': 'Utilisés',
+  'workbench.settings.licensePane.detail.paidSeatsNeeded': 'Sièges payants nécessaires',
+  'workbench.settings.licensePane.admits.withPaid': ({ count, free }, locale) =>
+    plural(locale, Number(count), {
+      one: `{count} utilisateur actif (les ${String(free)} premiers sont gratuits)`,
+      many: `{count} utilisateurs actifs (les ${String(free)} premiers sont gratuits)`,
+      other: `{count} utilisateurs actifs (les ${String(free)} premiers sont gratuits)`,
+    }),
+  'workbench.settings.licensePane.admits.freeOnly': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} utilisateur actif (les sièges gratuits)',
+      many: '{count} utilisateurs actifs (les sièges gratuits)',
+      other: '{count} utilisateurs actifs (les sièges gratuits)',
+    }),
+  'workbench.settings.licensePane.inUse.count': '{used} sur {limit}',
+  'workbench.settings.licensePane.needed.cover': ({ count, needed }, locale) =>
+    plural(locale, Number(count), {
+      one: `${String(needed)}, pour couvrir le {count} utilisateur actif ici`,
+      many: `${String(needed)}, pour couvrir les {count} utilisateurs actifs ici`,
+      other: `${String(needed)}, pour couvrir les {count} utilisateurs actifs ici`,
+    }),
+  'workbench.settings.licensePane.needed.eachMore': '1 de plus pour chaque personne ajoutée',
+  'workbench.settings.licensePane.needed.each': '1 pour chaque personne ajoutée',
+  'workbench.settings.licensePane.needed.none': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Aucun : {count} siège est libre',
+      many: 'Aucun : {count} sièges sont libres',
+      other: 'Aucun : {count} sièges sont libres',
+    }),
   'workbench.settings.licensePane.detail.validUntil': "Valide jusqu'au",
   'workbench.settings.licensePane.detail.licenseId': 'Id de licence',
   'workbench.settings.licensePane.tag.active': 'Active',

@@ -474,7 +474,35 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.detailsSection': 'License',
   'workbench.settings.licensePane.detail.licensedTo': 'Licensed to',
   'workbench.settings.licensePane.detail.contact': 'Contact',
-  'workbench.settings.licensePane.detail.seats': 'Seats',
+  'workbench.settings.licensePane.detail.paidSeats': 'Paid seats',
+  'workbench.settings.licensePane.paidSeats.ended': '{seats}, ended with the license',
+  'workbench.settings.licensePane.seatsSection': 'Seats',
+  'workbench.settings.licensePane.detail.admits': 'Admits',
+  'workbench.settings.licensePane.detail.inUse': 'In use',
+  'workbench.settings.licensePane.detail.paidSeatsNeeded': 'Paid seats needed',
+  'workbench.settings.licensePane.admits.withPaid': ({ count, free }, locale) =>
+    plural(locale, Number(count), {
+      one: `{count} active user (the first ${String(free)} are free)`,
+      other: `{count} active users (the first ${String(free)} are free)`,
+    }),
+  'workbench.settings.licensePane.admits.freeOnly': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} active user (the free seats)',
+      other: '{count} active users (the free seats)',
+    }),
+  'workbench.settings.licensePane.inUse.count': '{used} of {limit}',
+  'workbench.settings.licensePane.needed.cover': ({ count, needed }, locale) =>
+    plural(locale, Number(count), {
+      one: `${String(needed)}, to cover the {count} active user here`,
+      other: `${String(needed)}, to cover the {count} active users here`,
+    }),
+  'workbench.settings.licensePane.needed.eachMore': '1 more for each person you add',
+  'workbench.settings.licensePane.needed.each': '1 for each person you add',
+  'workbench.settings.licensePane.needed.none': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'None: {count} seat is open',
+      other: 'None: {count} seats are open',
+    }),
   'workbench.settings.licensePane.detail.validUntil': 'Valid until',
   'workbench.settings.licensePane.detail.licenseId': 'License id',
   'workbench.settings.licensePane.tag.active': 'Active',

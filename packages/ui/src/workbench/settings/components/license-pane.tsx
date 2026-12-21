@@ -9,10 +9,15 @@
 
 import { hostBridge } from '@openheaders/core/bridge';
 import { getCapability } from '@openheaders/core/capabilities';
-import { FREE_SEAT_LIMIT, type LicenseInvalidReason, type LicenseSnapshot } from '@openheaders/core/licensing';
+import {
+  FREE_SEAT_LIMIT,
+  type LicenseInvalidReason,
+  type LicenseSnapshot,
+  seatLimitFromLicenseSnapshot,
+} from '@openheaders/core/licensing';
 import type { TelemetryMonetizationSurface } from '@openheaders/core/telemetry';
 import type { MessageKey } from '@openheaders/i18n';
-import { Alert, App as AntApp, Button, Input, Popconfirm, Tag, theme, Upload } from 'antd';
+import { Alert, App as AntApp, Button, Input, Popconfirm, Progress, Tag, theme, Upload } from 'antd';
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -59,13 +64,84 @@ const UpgradeCta: React.FC<{ surface: TelemetryMonetizationSurface; label: strin
 };
 
 /** One `Label: value` line on the FieldRow grid — the 180px shared key column. */
-const DetailRow: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => {
+const DetailRow: React.FC<{ label: string; testId?: string; children: React.ReactNode }> = ({
+  label,
+  testId,
+  children,
+}) => {
   const { token } = theme.useToken();
   return (
-    <div style={{ display: 'flex', alignItems: 'baseline', columnGap: 6, padding: '3px 0', fontSize: 12 }}>
+    <div
+      style={{ display: 'flex', alignItems: 'baseline', columnGap: 6, padding: '3px 0', fontSize: 12 }}
+      data-testid={testId}
+    >
       <span style={{ minWidth: 180, flex: 'none', fontSize: 13, color: token.colorText }}>{`${label}:`}</span>
       <span style={{ color: token.colorText }}>{children}</span>
     </div>
+  );
+};
+
+/**
+ * The seats this host admits, the seats in use, and the paid seats
+ * that would cover the people past them — in every license state, so a
+ * host with no key reads its free seats too. The limit is the seat
+ * gate's own reading of the snapshot; the count is the gate's own, sent
+ * by the host. `seatsInUse` null = the host did not answer.
+ */
+const SeatsSection: React.FC<{ snapshot: LicenseSnapshot; seatsInUse: number | null }> = ({ snapshot, seatsInUse }) => {
+  const { token } = theme.useToken();
+  const t = useT();
+  const limit = seatLimitFromLicenseSnapshot(snapshot);
+  const paidSeatsCount = limit > FREE_SEAT_LIMIT;
+
+  let stroke: string | undefined;
+  let needed = '';
+  if (seatsInUse !== null) {
+    if (seatsInUse > limit) {
+      stroke = token.colorError;
+      needed = t('workbench.settings.licensePane.needed.cover', { needed: seatsInUse - limit, count: seatsInUse });
+    } else if (seatsInUse === limit) {
+      stroke = token.colorWarning;
+      needed = t(
+        paidSeatsCount ? 'workbench.settings.licensePane.needed.eachMore' : 'workbench.settings.licensePane.needed.each',
+      );
+    } else {
+      needed = t('workbench.settings.licensePane.needed.none', { count: limit - seatsInUse });
+    }
+  }
+
+  return (
+    <PaneSection title={t('workbench.settings.licensePane.seatsSection')}>
+      <DetailRow label={t('workbench.settings.licensePane.detail.admits')} testId="license-seats-admits">
+        {t(
+          paidSeatsCount
+            ? 'workbench.settings.licensePane.admits.withPaid'
+            : 'workbench.settings.licensePane.admits.freeOnly',
+          { count: limit, free: FREE_SEAT_LIMIT },
+        )}
+      </DetailRow>
+      {seatsInUse !== null && (
+        <>
+          <DetailRow label={t('workbench.settings.licensePane.detail.inUse')} testId="license-seats-in-use">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+              {/* `normal` at every percent: antd would otherwise paint a full bar as a success. */}
+              <Progress
+                percent={Math.min(100, Math.floor((seatsInUse / limit) * 100))}
+                status="normal"
+                size="small"
+                showInfo={false}
+                strokeColor={stroke}
+                style={{ width: 240, margin: 0 }}
+              />
+              <span>{t('workbench.settings.licensePane.inUse.count', { used: seatsInUse, limit })}</span>
+            </span>
+          </DetailRow>
+          <DetailRow label={t('workbench.settings.licensePane.detail.paidSeatsNeeded')} testId="license-seats-needed">
+            {needed}
+          </DetailRow>
+        </>
+      )}
+    </PaneSection>
   );
 };
 
@@ -74,6 +150,7 @@ const LicensePane: React.FC<CategoryPaneProps> = ({ category }) => {
   const t = useT();
   const { message } = AntApp.useApp();
   const [snapshot, setSnapshot] = useState<LicenseSnapshot | null>(null);
+  const [seatsInUse, setSeatsInUse] = useState<number | null>(null);
   const [draft, setDraft] = useState('');
   const [installing, setInstalling] = useState(false);
   const [installError, setInstallError] = useState<string | null>(null);
@@ -83,7 +160,9 @@ const LicensePane: React.FC<CategoryPaneProps> = ({ category }) => {
     void hostBridge
       .call('oh.daemon.license.status')
       .then((resp) => {
-        if (mounted) setSnapshot(resp.snapshot);
+        if (!mounted) return;
+        setSnapshot(resp.snapshot);
+        setSeatsInUse(resp.seatsInUse);
       })
       .catch(() => {
         if (mounted) setSnapshot({ status: 'unlicensed' });
@@ -209,6 +288,8 @@ const LicensePane: React.FC<CategoryPaneProps> = ({ category }) => {
             />
           )}
 
+          <SeatsSection snapshot={snapshot} seatsInUse={seatsInUse} />
+
           {licensed && (
             <PaneSection title={t('workbench.settings.licensePane.detailsSection')}>
               <DetailRow label={t('workbench.settings.licensePane.detail.licensedTo')}>
@@ -220,7 +301,11 @@ const LicensePane: React.FC<CategoryPaneProps> = ({ category }) => {
                   {snapshot.licensee.email}
                 </DetailRow>
               )}
-              <DetailRow label={t('workbench.settings.licensePane.detail.seats')}>{snapshot.seats}</DetailRow>
+              <DetailRow label={t('workbench.settings.licensePane.detail.paidSeats')} testId="license-paid-seats">
+                {snapshot.status === 'expired'
+                  ? t('workbench.settings.licensePane.paidSeats.ended', { seats: snapshot.seats })
+                  : snapshot.seats}
+              </DetailRow>
               <DetailRow label={t('workbench.settings.licensePane.detail.validUntil')}>
                 {formatDay(snapshot.validUntil)}
                 {snapshot.status === 'licensed' && (
