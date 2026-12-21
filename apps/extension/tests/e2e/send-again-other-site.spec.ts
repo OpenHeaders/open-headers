@@ -30,7 +30,11 @@
  *      POST, and sends it once; "Edit and Send again" opens a copy that
  *      lists the page's content type and no `Cache-Control`, and its Send
  *      shows the answer, not a refusal.
- *   6. With Debug mode off a GET is made again the same way: no preflight.
+ *   6. A request the collector refuses at its preflight is listed as two
+ *      rows that stay together under the Fetch/XHR chip: the preflight with
+ *      its 403, and the request, whose status reads "CORS error" with the
+ *      browser's own verdict on hover.
+ *   7. With Debug mode off a GET is made again the same way: no preflight.
  *
  * Panel recipe: `panel.html?ohInspectTabId=N` and the debugger's tab pin — a
  * real DevTools window is unreachable from Playwright.
@@ -288,6 +292,30 @@ test('from the request’s Headers, "Send only" and a copy’s Send make the POS
   const arrived = await arrivals('post-no-cache');
   expect(methodsOf(arrived)).toEqual(Array.from({ length: before + 2 }, () => 'POST'));
   for (const each of arrived) expect(each.headers['cache-control']).toBe('max-age=0');
+});
+
+test('a request refused at its preflight is listed with its preflight under Fetch/XHR, and reads CORS error', async () => {
+  const chip = (label: string): Locator => panelPage.locator('.dt-filter-pill').filter({ hasText: label });
+  await chip('Fetch/XHR').click();
+  await expect(chip('Fetch/XHR')).toHaveAttribute('data-active', 'true');
+
+  // The page's own header makes the browser ask leave, and this collector gives none.
+  expect(await fire('get-refused')).toContain('(refused)');
+  expect(methodsOf(await arrivals('get-refused'))).toEqual(['OPTIONS']);
+
+  // Both rows are listed under the chip: the question the browser asked, and the request it then never sent.
+  const rows = rowsOf('get-refused');
+  await expect(rows).toHaveCount(2);
+  const preflight = rows.filter({ hasText: 'preflight' }).filter({ hasText: '403' });
+  const request = rows.filter({ hasText: 'CORS error' });
+  await expect(preflight).toHaveCount(1);
+  await expect(request).toHaveCount(1);
+  await expect(request).not.toContainText('blocked');
+  // The status says whose verdict it is: the browser's own name for the refusal.
+  await expect(request.locator('[title^="CORS error: Preflight"]')).toHaveCount(1);
+
+  await chip('All').click();
+  await expect(chip('All')).toHaveAttribute('data-active', 'true');
 });
 
 test('with Debug mode off a GET under a cache mode is made again with no preflight', async () => {

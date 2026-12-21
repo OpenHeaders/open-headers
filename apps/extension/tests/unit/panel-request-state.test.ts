@@ -9,6 +9,7 @@ import {
   isRequestFailed,
   isUnwatchedInFlight,
   statusCellText,
+  statusCellTitle,
   supersessionAnchorFromPages,
 } from '@openheaders/ui/panel/data/request-state';
 import { describe, expect, it } from 'vitest';
@@ -367,6 +368,46 @@ describe('statusCellText with a correlator-supplied block reason (CDP)', () => {
       error: { code: 'net::ERR_BLOCKED_BY_RESPONSE', reason: 'net::ERR_BLOCKED_BY_RESPONSE' },
     });
     expect(statusCellText(lc)).toBe('(blocked:other)');
+  });
+});
+
+describe('statusCellText with the browser’s own CORS verdict (CDP)', () => {
+  /** A request the cross-origin check refused, as the debugger reports it: a generic code and the verdict. */
+  const refused = (error: Partial<NonNullable<RequestLifecycle['error']>> = {}): RequestLifecycle =>
+    makeLifecycle({
+      phase: 'failed',
+      statusCode: undefined,
+      statusText: undefined,
+      resourceType: 'fetch',
+      har: { response: undefined },
+      error: { code: 'net::ERR_FAILED', reason: 'net::ERR_FAILED', corsError: 'PreflightInvalidStatus', ...error },
+    });
+
+  it('reads CORS error, not the catch-all block word of the generic code', () => {
+    const lc = refused();
+    expect(statusCellText(lc)).toBe('CORS error');
+    expect(statusCellTitle(lc)).toBe('CORS error: PreflightInvalidStatus');
+    expect(isFailedNetworkRequest(lc)).toBe(true);
+  });
+
+  it('keeps the generic code a block where the browser named no CORS verdict', () => {
+    const lc = refused({ corsError: undefined });
+    expect(statusCellText(lc)).toBe('(blocked:other)');
+  });
+
+  it('lets a block reason the browser named win over the verdict, as the browser’s own list does', () => {
+    const lc = refused({ code: 'net::ERR_BLOCKED_BY_RESPONSE', blockedReason: 'corp' });
+    expect(statusCellText(lc)).toBe('(blocked:corp)');
+  });
+
+  it('reads the same label as a refusal worked out with no debugger', () => {
+    const worked = refused({
+      code: 'oh:cors-missing-acao',
+      reason: 'The response was missing the Access-Control-Allow-Origin header.',
+      corsError: undefined,
+    });
+    expect(statusCellText(worked)).toBe('CORS error');
+    expect(statusCellTitle(worked)).toBe('The response was missing the Access-Control-Allow-Origin header.');
   });
 });
 

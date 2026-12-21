@@ -257,6 +257,8 @@ export interface CdpLoadingFailed {
   readonly errorText: string;
   readonly canceled?: boolean;
   readonly blockedReason?: string;
+  /** The browser's own CORS verdict (`corsErrorStatus.corsError`), where its cross-origin check refused the request. */
+  readonly corsError?: string;
 }
 
 /**

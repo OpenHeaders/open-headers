@@ -9,6 +9,7 @@ import type { RequestLifecycleUpdate } from '@openheaders/core/request-lifecycle
 import { totalTimeMs, wallTimeToIso } from '../cdp-har-synth';
 import type { CdpWallClockResolver } from '../cdp-wall-clock';
 import { type CdpNetworkEvent, type CdpResponseParams, cdpStoreRequestId } from '../events';
+import { cdpResourceType } from '../resource-type';
 import { emitHop, requestHeaderUpdate } from './emit';
 import {
   blockedResponse,
@@ -194,12 +195,13 @@ export class CdpHarBuilder {
       if (event.workerTargetId !== undefined) this.workerWireHeaders.announce(event.tabId, requestId);
     }
     state.finalizedAtMs = undefined;
+    const resourceType = cdpResourceType(event);
     state.hops[state.hopCursor] = {
       startedDateTime: wallTimeToIso(event.wallTime),
       issuedSec: event.timestamp,
       request: event.request,
       ...(event.initiator !== undefined ? { initiator: event.initiator } : {}),
-      ...(event.type !== undefined ? { resourceType: event.type } : {}),
+      ...(resourceType !== undefined ? { resourceType } : {}),
     };
     this.recordBodyRef(event, requestId);
     // Surface the new hop's request headers immediately — cooked (provisional)

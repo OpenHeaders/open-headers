@@ -20,6 +20,7 @@ import type { RequestError, RequestLifecycle, RequestLifecycleUpdate } from '@op
 import { cdpBlockedReasonLabel } from './blocked-reason';
 import type { CdpWallClockResolver } from './cdp-wall-clock';
 import { type CdpNetworkEvent, cdpStoreRequestId } from './events';
+import { cdpResourceType } from './resource-type';
 
 /**
  * Wall-clock seconds → ms, full precision — the start-time sort baseline.
@@ -114,7 +115,7 @@ function startedUpdate(
     // use lowercase. Normalize at the source so the lifecycle carries one
     // vocabulary regardless of correlator — without this a CDP `'Document'`
     // never reads as the main document and the footer loses its redirect leg.
-    resourceType: (event.type ?? 'other').toLowerCase(),
+    resourceType: (cdpResourceType(event) ?? 'other').toLowerCase(),
     initiator: event.initiator?.url,
     // A document is named as its own: who asked for it is not said.
     askedBy: event.type === 'Document' ? undefined : originOf(event.documentURL),
@@ -374,6 +375,7 @@ function failedUpdate(
     code: event.errorText,
     reason: event.blockedReason ?? event.errorText,
     ...(blockedReason !== undefined ? { blockedReason } : {}),
+    ...(event.corsError !== undefined ? { corsError: event.corsError } : {}),
   };
   return {
     kind: 'phase',

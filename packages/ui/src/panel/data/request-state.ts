@@ -574,12 +574,16 @@ function readStatusSignals(lifecycle: RequestLifecycle): StatusSignals {
     code: effectiveStatusCode(lifecycle),
     failed: isRequestFailed(lifecycle),
     canceled: isCancellationShapedTerminal(lifecycle),
-    cors: err?.code.startsWith('oh:cors') ?? false,
+    // The browser's own verdict where the debugger hands one, else the one worked out from the headers.
+    cors: err?.corsError !== undefined || (err?.code.startsWith('oh:cors') ?? false),
     // A correlator-supplied block reason (the CDP path names CORP/COEP/CSP/…
     // precisely) wins over the net-stack-code vocabulary, which collapses
     // those to `other`. Absent on the heuristic path, so its label is
-    // unchanged. A document teardown is a cancel, never a block.
-    blockedWord: err?.blockedReason ?? (err != null && !teardown ? (BLOCKED_REASON_WORD[err.code] ?? null) : null),
+    // unchanged. A document teardown is a cancel, never a block, and neither
+    // is a CORS refusal the browser named: its generic code is no block word.
+    blockedWord:
+      err?.blockedReason ??
+      (err != null && !teardown && err.corsError === undefined ? (BLOCKED_REASON_WORD[err.code] ?? null) : null),
     isDataUrl: lifecycle.url.startsWith('data:'),
     finished: lifecycle.phase === 'completed',
     statusText: (lifecycle.statusText ?? currentHarEntry(lifecycle)?.response?.statusText ?? '').trim(),
@@ -639,6 +643,7 @@ export function statusCellTitle(lifecycle: RequestLifecycle): string {
   }
   if (s.code != null) return `${s.code} ${inferredStatusText(s)}`.trim();
   if (s.blockedWord && err) return lookupErrorCode(err.code).description;
+  if (s.cors && err?.corsError !== undefined) return `CORS error: ${err.corsError}`;
   if (s.cors && err) return err.reason || lookupErrorCode(err.code).description;
   return statusCellText(lifecycle);
 }

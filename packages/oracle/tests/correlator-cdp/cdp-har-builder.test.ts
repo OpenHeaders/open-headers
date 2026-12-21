@@ -492,6 +492,31 @@ describe('CdpHarBuilder — *ExtraInfo header merge', () => {
   });
 });
 
+describe('CdpHarBuilder — a preflight’s entry', () => {
+  it('is typed preflight, though the request event types its request Other', () => {
+    const ctx: TraceCtx = { tabId: TAB, requestId: 'preflight' };
+    const builder = new CdpHarBuilder();
+    builder.observe(
+      cdpStart(ctx, {
+        type: 'Other',
+        initiator: { type: 'preflight', url: RESPONSE.url },
+        request: { url: RESPONSE.url, method: 'OPTIONS' },
+      }),
+    );
+    const entry = lastHarEntry(
+      builder.observe(cdpResponse(ctx, { response: { ...RESPONSE, status: 403, statusText: 'Forbidden' } })),
+    );
+    expect(entry._resourceType).toBe('preflight');
+  });
+
+  it('leaves every other request the type its event gives it', () => {
+    const ctx: TraceCtx = { tabId: TAB, requestId: 'other-typed' };
+    const builder = new CdpHarBuilder();
+    builder.observe(cdpStart(ctx, { type: 'Other', request: { url: RESPONSE.url, method: 'GET' } }));
+    expect(lastHarEntry(builder.observe(cdpResponse(ctx, { response: RESPONSE })))._resourceType).toBe('other');
+  });
+});
+
 describe('CdpHarBuilder — the request headers only the wire holds', () => {
   /** The page's own set: its content type, a header of its own, and what the browser adds before the event. */
   const COOKED = { 'Content-Type': 'text/plain; charset=UTF-8', 'X-App': '1', 'User-Agent': 'Browser', Referer: 'r' };

@@ -40,8 +40,11 @@ export function normalizeResourceType(raw: string | undefined): string {
   return raw.toLowerCase();
 }
 
+/** What Fetch/XHR lists: a page's own calls, and the question the browser asks before one of them. */
+const FETCH_XHR_TYPES: ReadonlySet<string> = new Set(['xmlhttprequest', 'xhr', 'fetch', 'eventsource', 'preflight']);
+
 function matchesCategory(rt: string, category: string): boolean {
-  if (category === 'xhr') return rt === 'xmlhttprequest' || rt === 'xhr' || rt === 'fetch' || rt === 'eventsource';
+  if (category === 'xhr') return FETCH_XHR_TYPES.has(rt);
   if (category === 'doc') return rt === 'main_frame' || rt === 'sub_frame' || rt === 'document';
   if (category === 'js') return rt === 'script';
   if (category === 'css') return rt === 'stylesheet';

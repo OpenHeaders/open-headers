@@ -291,6 +291,28 @@ describe('ChromeDebuggerEventSource — normalize onEvent → CdpNetworkEvent', 
     });
   });
 
+  it('hands on the browser’s CORS verdict of a failed request, and none where the event carries none', async () => {
+    source = new ChromeDebuggerEventSource();
+    const out: CdpNetworkEvent[] = [];
+    source.subscribe((e) => out.push(e));
+    await source.attach(TAB);
+
+    emitRoot('Network.requestWillBeSent', rawRequestWillBeSent('r-cors', 'https://api.openheaders.io/x'));
+    emitRoot('Network.loadingFailed', {
+      ...rawLoadingFailed('r-cors'),
+      corsErrorStatus: { corsError: 'PreflightInvalidStatus', failedParameter: '403' },
+    });
+    expect(out.at(-1)).toMatchObject({
+      method: 'Network.loadingFailed',
+      errorText: 'net::ERR_FAILED',
+      corsError: 'PreflightInvalidStatus',
+    });
+
+    emitRoot('Network.requestWillBeSent', rawRequestWillBeSent('r-plain', 'https://api.openheaders.io/y'));
+    emitRoot('Network.loadingFailed', rawLoadingFailed('r-plain'));
+    expect(out.at(-1)).not.toHaveProperty('corsError');
+  });
+
   it('normalizes the initiator call-frame stack through to the oracle event', async () => {
     source = new ChromeDebuggerEventSource();
     const out: CdpNetworkEvent[] = [];

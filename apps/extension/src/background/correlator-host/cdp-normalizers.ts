@@ -126,6 +126,7 @@ export function normalizeLoadingFailed(tabId: number, sessionId: string, p: RawL
     errorText: p.errorText,
     ...(p.canceled !== undefined ? { canceled: p.canceled } : {}),
     ...(p.blockedReason !== undefined ? { blockedReason: p.blockedReason } : {}),
+    ...(p.corsErrorStatus?.corsError ? { corsError: p.corsErrorStatus.corsError } : {}),
   };
 }
 

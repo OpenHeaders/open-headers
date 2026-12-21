@@ -326,6 +326,70 @@ describe('cdpEventToUpdates — canonical redirect + completion trace', () => {
     expect(cdpEventToUpdates(extra, toWallMs)).toEqual([]);
   });
 
+  it.each<[string, { type?: string; initiator?: { type: 'preflight' | 'script' } }, string]>([
+    [
+      'the question before a cross-origin request, which the request event types Other',
+      { type: 'Other', initiator: { type: 'preflight' } },
+      'preflight',
+    ],
+    ['a fetch', { type: 'Fetch', initiator: { type: 'script' } }, 'fetch'],
+    ['a request of type Other no preflight made', { type: 'Other', initiator: { type: 'script' } }, 'other'],
+    ['a request the event gives no type', {}, 'other'],
+  ])('requestWillBeSent types the row of %s', (_what, over, resourceType) => {
+    const started = cdpEventToUpdates(
+      {
+        method: 'Network.requestWillBeSent',
+        tabId: TAB,
+        sessionId: 'session-page',
+        requestId: 'cdp-typed',
+        loaderId: 'L1',
+        documentURL: 'https://app.openheaders.io/',
+        request: { url: 'https://api.openheaders.io/users', method: 'OPTIONS' },
+        timestamp: 100,
+        wallTime: 1_700_000_000,
+        ...over,
+      },
+      toWallMs,
+    )[0];
+    if (started?.kind !== 'started') throw new Error('expected a started update');
+    expect(started.lifecycle.resourceType).toBe(resourceType);
+  });
+
+  it('loadingFailed carries the browser’s own CORS verdict beside its generic code', () => {
+    const failed: CdpLoadingFailed = {
+      method: 'Network.loadingFailed',
+      tabId: TAB,
+      sessionId: 'session-page',
+      requestId: 'cdp-1',
+      timestamp: 100.9,
+      type: 'Fetch',
+      errorText: 'net::ERR_FAILED',
+      corsError: 'PreflightInvalidStatus',
+    };
+    const u = cdpEventToUpdates(failed, toWallMs)[0];
+    if (u?.kind !== 'phase') throw new Error('expected phase update');
+    expect(u.patch.error).toEqual({
+      code: 'net::ERR_FAILED',
+      reason: 'net::ERR_FAILED',
+      corsError: 'PreflightInvalidStatus',
+    });
+  });
+
+  it('loadingFailed without a CORS verdict leaves that field unset', () => {
+    const failed: CdpLoadingFailed = {
+      method: 'Network.loadingFailed',
+      tabId: TAB,
+      sessionId: 'session-page',
+      requestId: 'cdp-1',
+      timestamp: 100.9,
+      type: 'Fetch',
+      errorText: 'net::ERR_FAILED',
+    };
+    const u = cdpEventToUpdates(failed, toWallMs)[0];
+    if (u?.kind !== 'phase') throw new Error('expected phase update');
+    expect(u.patch.error).not.toHaveProperty('corsError');
+  });
+
   it('loadingFailed without a blockedReason leaves the field unset', () => {
     const failed: CdpLoadingFailed = {
       method: 'Network.loadingFailed',

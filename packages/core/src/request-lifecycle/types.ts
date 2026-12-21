@@ -585,6 +585,15 @@ export interface RequestError {
    * net-stack-code vocabulary, so the label is unchanged there.
    */
   blockedReason?: string;
+  /**
+   * The browser's own verdict where its cross-origin check refused the
+   * request, as it names it (`PreflightInvalidStatus`,
+   * `MissingAllowOriginHeader`, …). Set only on the CDP path, from
+   * `Network.loadingFailed.corsErrorStatus`: the net-stack `code` beside it
+   * is the generic `net::ERR_FAILED`. The heuristic path, which is handed no
+   * verdict, says its own in `code` (`oh:cors-…`).
+   */
+  corsError?: string;
 }
 
 /**

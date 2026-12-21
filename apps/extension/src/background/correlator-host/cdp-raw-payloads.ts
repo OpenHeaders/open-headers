@@ -114,6 +114,8 @@ export interface RawLoadingFailed {
   readonly errorText: string;
   readonly canceled?: boolean;
   readonly blockedReason?: string;
+  /** Set where the browser's cross-origin check refused the request. */
+  readonly corsErrorStatus?: { readonly corsError: string; readonly failedParameter?: string };
 }
 
 export interface RawRequestWillBeSentExtraInfo {
