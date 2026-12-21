@@ -149,6 +149,13 @@ export function patchRefines(prev: RequestLifecycle, patch: RequestLifecyclePatc
   ) {
     return false;
   }
+  if (
+    'requestHeadersWireOnly' in patch &&
+    patch.requestHeadersWireOnly === undefined &&
+    prev.requestHeadersWireOnly !== undefined
+  ) {
+    return false;
+  }
   if ('responseHeaders' in patch && patch.responseHeaders === undefined && prev.responseHeaders !== undefined) {
     return false;
   }

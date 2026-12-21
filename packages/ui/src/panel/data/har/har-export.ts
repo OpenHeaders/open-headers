@@ -70,8 +70,9 @@ function withPageref(har: InspectorHarEntry, pageref: string | undefined): Inspe
  * Drop panel-internal fields a HAR file must not carry (`_rawTiming`, the
  * unfolded raw instants the timing ladder reads; `_ohHeaderCapture`, the
  * header capture-point stamp fire corroboration reads; `_ohEntrySource`,
- * the producer provenance stamp; `_ohRequestBodyBase64`, the request body's
- * bytes where its text is not them; `_ohRequestHasBody`, the mark of a body
+ * the producer provenance stamp; `_ohWireOnlyRequestHeaders`, the names of
+ * the request headers only the wire holds; `_ohRequestBodyBase64`, the
+ * request body's bytes where its text is not them; `_ohRequestHasBody`, the mark of a body
  * the request event announced; `_ohBodyUnavailable` and `_ohFeedClosed`,
  * the no-body-feed marks) — a saved HAR stays byte-shaped like the host's
  * own export.
@@ -83,6 +84,7 @@ export function stripInternalEntryFields(entry: InspectorHarEntry): InspectorHar
     entry._rawTiming === undefined &&
     entry._ohHeaderCapture === undefined &&
     entry._ohEntrySource === undefined &&
+    entry._ohWireOnlyRequestHeaders === undefined &&
     entry._ohRequestBodyBase64 === undefined &&
     entry._ohRequestHasBody === undefined &&
     entry._ohBodyUnavailable === undefined &&
@@ -94,6 +96,7 @@ export function stripInternalEntryFields(entry: InspectorHarEntry): InspectorHar
     _rawTiming,
     _ohHeaderCapture,
     _ohEntrySource,
+    _ohWireOnlyRequestHeaders,
     _ohRequestBodyBase64,
     _ohRequestHasBody,
     _ohBodyUnavailable,

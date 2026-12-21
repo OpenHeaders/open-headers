@@ -27,6 +27,20 @@ const edited = (overrides: Partial<EditedRequest> = {}): EditedRequest => ({
 const TEXT = { content: '{"customer":"John Doe"}', encoding: '' } as const;
 
 describe('judgeEditedRequest', () => {
+  it('sends a changed request under the first one’s cache mode, and under none where the first had none', () => {
+    const first: SendAgainRequest = { ...FIRST, cache: 'no-cache' };
+    expect(judgeEditedRequest(edited({ headers: [['X-App', '2']] }), first)).toMatchObject({
+      kind: 'send',
+      request: { headers: [['X-App', '2']], cache: 'no-cache' },
+    });
+    // To another site too: a cache mode is no word about the person.
+    expect(judgeEditedRequest(edited({ url: 'https://other.openheaders.io/v2/orders' }), first)).toMatchObject({
+      kind: 'send',
+      request: { credentials: 'same-origin', cache: 'no-cache' },
+    });
+    expect(judgeEditedRequest(edited(), FIRST)).not.toHaveProperty('request.cache');
+  });
+
   it('sends a changed GET with what was typed, and nothing to ask', () => {
     expect(judgeEditedRequest(edited({ headers: [['X-App', '2']] }), FIRST)).toEqual({
       kind: 'send',

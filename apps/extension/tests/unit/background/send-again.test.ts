@@ -137,6 +137,33 @@ describe('createSendAgain', () => {
     expect(handedOver(deps).credentials).toBe('include');
   });
 
+  it('hands the page none of the headers only the wire held, and the cache mode the browser wrote one of them for', async () => {
+    const row = makeLifecycle(
+      {},
+      {
+        headers: [
+          { name: 'Accept', value: '*/*' },
+          { name: 'Cache-Control', value: 'max-age=0' },
+          { name: 'Content-Type', value: 'text/plain; charset=UTF-8' },
+          { name: 'If-None-Match', value: '"v1"' },
+        ],
+      },
+    );
+    const entry = row.har[0];
+    if (!entry) throw new Error('the row holds its entry');
+    entry._ohWireOnlyRequestHeaders = ['accept', 'cache-control', 'if-none-match'];
+    const deps = makeDeps([row]);
+    await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: true, status: 200 });
+    expect(handedOver(deps)).toEqual({
+      url: 'https://api.openheaders.io/v2/orders',
+      method: 'GET',
+      headers: [['Content-Type', 'text/plain; charset=UTF-8']],
+      body: null,
+      credentials: 'same-origin',
+      cache: 'no-cache',
+    });
+  });
+
   it('leaves out a header a rule wrote on this request, and keeps one a rule wrote on another', async () => {
     const row = makeLifecycle(
       {},

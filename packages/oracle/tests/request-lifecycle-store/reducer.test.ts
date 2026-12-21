@@ -679,3 +679,56 @@ describe('reducer — worker provenance (started-only field)', () => {
     expect(redirected.next.issuedByWorker).toBe('service-worker');
   });
 });
+
+describe('reducer — requestHeadersWireOnly (which request headers only the wire holds)', () => {
+  const WIRE = [
+    { name: 'X-App', value: '1' },
+    { name: 'Cache-Control', value: 'max-age=0' },
+  ];
+
+  it('applies the names carried with the on-the-wire set', () => {
+    const state = makeLifecycle({ requestHeaders: [{ name: 'X-App', value: '1' }], requestHeadersProvisional: true });
+    const r = reduce(state, {
+      kind: 'phase',
+      tabId: 1,
+      requestId: 'req-1',
+      patch: { requestHeaders: WIRE, requestHeadersProvisional: false, requestHeadersWireOnly: ['cache-control'] },
+    });
+    expect(r.kind).toBe('update');
+    if (r.kind !== 'update') return;
+    expect(r.next.requestHeaders).toEqual(WIRE);
+    expect(r.next.requestHeadersWireOnly).toEqual(['cache-control']);
+  });
+
+  it('keeps the names through a patch that says nothing of them', () => {
+    const state = makeLifecycle({ requestHeaders: WIRE, requestHeadersWireOnly: ['cache-control'] });
+    const r = reduce(state, { kind: 'phase', tabId: 1, requestId: 'req-1', patch: { phase: 'headers-received' } });
+    expect(r.kind).toBe('update');
+    if (r.kind !== 'update') return;
+    expect(r.next.requestHeadersWireOnly).toEqual(['cache-control']);
+  });
+
+  it('resets the names on redirect (per-hop — the next hop is held against its own request)', () => {
+    const state = makeLifecycle({
+      requestHeaders: WIRE,
+      requestHeadersProvisional: false,
+      requestHeadersWireOnly: ['cache-control'],
+    });
+    const r = reduce(state, {
+      kind: 'redirect',
+      tabId: 1,
+      requestId: 'req-1',
+      hop: {
+        sourceUrl: 'https://api.openheaders.io/users',
+        redirectUrl: 'https://api.openheaders.io/v2/users',
+        statusCode: 307,
+        timestampMs: 1_500,
+      },
+      nextUrl: 'https://api.openheaders.io/v2/users',
+    });
+    expect(r.kind).toBe('update');
+    if (r.kind !== 'update') return;
+    expect(r.next.requestHeaders).toBeUndefined();
+    expect(r.next.requestHeadersWireOnly).toBeUndefined();
+  });
+});

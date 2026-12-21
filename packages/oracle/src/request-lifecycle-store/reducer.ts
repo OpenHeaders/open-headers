@@ -156,6 +156,7 @@ function reduceRedirect(prev: RequestLifecycle | undefined, hop: RedirectHop, ne
     // cooked → on-the-wire set from the new hop's request events.
     requestHeaders: undefined,
     requestHeadersProvisional: undefined,
+    requestHeadersWireOnly: undefined,
     // Response headers are per-hop too — each hop's reply carries its own.
     responseHeaders: undefined,
   };
@@ -244,6 +245,7 @@ function applyPatch(prev: RequestLifecycle, patch: RequestLifecyclePatch): Reque
     ...(patch.requestHeadersProvisional !== undefined
       ? { requestHeadersProvisional: patch.requestHeadersProvisional }
       : {}),
+    ...(patch.requestHeadersWireOnly !== undefined ? { requestHeadersWireOnly: patch.requestHeadersWireOnly } : {}),
     ...(patch.responseHeaders !== undefined ? { responseHeaders: patch.responseHeaders } : {}),
   };
 }

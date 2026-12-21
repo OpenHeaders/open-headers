@@ -86,6 +86,22 @@ describe('the send-again function', () => {
     expect(pageFetch.mock.calls[2]?.[1]).not.toHaveProperty('body');
   });
 
+  it('asks under the cache mode it is handed, and under none where it is handed none', async () => {
+    pageFetch.mockResolvedValue(new Response('', { status: 200 }));
+    await runAsThePage(buildSendAgainInjection({ ...CONFIG, cache: 'no-cache' }));
+    expect(pageFetch.mock.calls[0]?.[1]).toEqual({
+      method: 'GET',
+      headers: [['X-App', '1']],
+      credentials: 'same-origin',
+      cache: 'no-cache',
+    });
+    await runAsThePage(buildSendAgainInjection({ ...CONFIG, cache: 'no-store' }));
+    expect(pageFetch.mock.calls[1]?.[1]).toHaveProperty('cache', 'no-store');
+    // With none the page's fetch is given no `cache` at all: the browser's own default stands.
+    await runAsThePage(buildSendAgainInjection(CONFIG));
+    expect(pageFetch.mock.calls[2]?.[1]).not.toHaveProperty('cache');
+  });
+
   describe('with a body of bytes', () => {
     // Twelve bytes, two of them no UTF-8.
     const BYTES: SendAgainConfig = {

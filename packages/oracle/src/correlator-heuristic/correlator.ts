@@ -663,7 +663,18 @@ export class HeuristicCorrelator implements RequestCorrelator {
     // The joined entry is authoritative for this hop slot — stop the
     // partial-HAR builder from refining over it at the hop's terminal.
     this.partialHar.noteRealHar(tabId, match.requestId, match.hopIndex);
-    this.emit(harAttachedUpdate({ tabId, requestId: match.requestId, hopIndex: match.hopIndex, entry }));
+    // The entry holds the wire's request headers; what the request events handed for the hop tells which of them
+    // the browser wrote after the page.
+    const handedRequestHeaders = this.partialHar.handedRequestHeaders(tabId, match.requestId, match.hopIndex);
+    this.emit(
+      harAttachedUpdate({
+        tabId,
+        requestId: match.requestId,
+        hopIndex: match.hopIndex,
+        entry,
+        ...(handedRequestHeaders !== undefined ? { handedRequestHeaders } : {}),
+      }),
+    );
   }
 
   /**

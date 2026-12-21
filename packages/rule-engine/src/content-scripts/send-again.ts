@@ -24,6 +24,8 @@ export interface SendAgainConfig {
   /** A text, or bytes in base64. */
   body: { readonly content: string; readonly encoding: '' | 'base64' } | null;
   credentials: 'same-origin' | 'include';
+  /** The cache mode the first request went out under; none for the browser's own default. */
+  cache?: 'no-cache' | 'no-store';
 }
 
 /** What the function hands back. It ran in the page's world: read it as untrusted. */
@@ -39,6 +41,8 @@ function sendAgainFunc(cfg: SendAgainConfig): Promise<SendAgainOutcome> {
     headers: cfg.headers.map(([name, value]): [string, string] => [name, value]),
     credentials: cfg.credentials,
   };
+  // The browser writes a cache mode's headers itself: set by hand they would be the page's own, and asked leave for.
+  if (cfg.cache) init.cache = cfg.cache;
   const notSent = (): SendAgainOutcome => ({ sent: false });
   // The page may have put anything in place of `fetch` or `atob`: whatever they do, the answer is one of the two.
   try {

@@ -807,3 +807,51 @@ describe('WebRequestHarBuilder — bookkeeping', () => {
     expect(builder.size()).toBe(0);
   });
 });
+
+describe('WebRequestHarBuilder — the request headers handed for a hop', () => {
+  const FIRST = [{ name: 'X-App', value: '1' }];
+  const SECOND = [{ name: 'X-App', value: '2' }];
+  const redirect: WebRequestEvent = {
+    method_kind: 'onBeforeRedirect',
+    tabId: TAB,
+    requestId: REQUEST_ID,
+    url: URL_A,
+    method: 'GET',
+    type: 'main_frame',
+    timeStamp: T0 + 500,
+    statusCode: 302,
+    redirectUrl: URL_B,
+  };
+
+  it('hands back what the request events handed, for as long as the request is tracked', () => {
+    const builder = new WebRequestHarBuilder();
+    builder.observe(start());
+    expect(builder.handedRequestHeaders(TAB, REQUEST_ID, 0)).toBeUndefined();
+    builder.observe(sendHeaders({ requestHeaders: FIRST }));
+    expect(builder.handedRequestHeaders(TAB, REQUEST_ID, 0)).toEqual(FIRST);
+    observeAll(builder, [headersReceived(), completed()]);
+    expect(builder.handedRequestHeaders(TAB, REQUEST_ID, 0)).toEqual(FIRST);
+    builder.gc(T0 + 2_000 + RT_RETENTION_MS + 1);
+    expect(builder.handedRequestHeaders(TAB, REQUEST_ID, 0)).toBeUndefined();
+  });
+
+  it('keeps each hop’s own: an entry may join a hop the request has already left', () => {
+    const builder = new WebRequestHarBuilder();
+    observeAll(builder, [start(), sendHeaders({ requestHeaders: FIRST }), headersReceived({ statusCode: 302 })]);
+    builder.observe(redirect);
+    expect(builder.handedRequestHeaders(TAB, REQUEST_ID, 0)).toEqual(FIRST);
+    expect(builder.handedRequestHeaders(TAB, REQUEST_ID, 1)).toBeUndefined();
+    builder.observe(start({ url: URL_B, timeStamp: T0 + 501 }));
+    builder.observe(sendHeaders({ url: URL_B, timeStamp: T0 + 510, requestHeaders: SECOND }));
+    expect(builder.handedRequestHeaders(TAB, REQUEST_ID, 0)).toEqual(FIRST);
+    expect(builder.handedRequestHeaders(TAB, REQUEST_ID, 1)).toEqual(SECOND);
+  });
+
+  it('hands back nothing for a request it never saw, and starts over when a request id is used again', () => {
+    const builder = new WebRequestHarBuilder();
+    expect(builder.handedRequestHeaders(TAB, 'never', 0)).toBeUndefined();
+    observeAll(builder, [start(), sendHeaders({ requestHeaders: FIRST })]);
+    builder.observe(start({ timeStamp: T0 + 5_000 }));
+    expect(builder.handedRequestHeaders(TAB, REQUEST_ID, 0)).toBeUndefined();
+  });
+});

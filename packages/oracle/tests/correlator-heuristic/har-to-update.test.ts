@@ -149,3 +149,67 @@ describe('bodyAttachedUpdate', () => {
     expect(update.body.content).toBe('hello');
   });
 });
+
+describe('harAttachedUpdate — the request headers only the wire holds', () => {
+  /** A devtools entry's request headers: the wire's own, a cache mode's header among them. */
+  const WIRE = [
+    { name: 'Accept', value: '*/*' },
+    { name: 'Accept-Encoding', value: 'gzip, deflate, br, zstd' },
+    { name: 'Accept-Language', value: 'en-US,en;q=0.9' },
+    { name: 'Cache-Control', value: 'max-age=0' },
+    { name: 'Connection', value: 'keep-alive' },
+    { name: 'Content-Type', value: 'text/plain; charset=UTF-8' },
+    { name: 'Host', value: 'api.openheaders.io' },
+    { name: 'Origin', value: 'https://app.openheaders.io' },
+    { name: 'X-App', value: '1' },
+  ];
+  const wireEntry = (over: Partial<InspectorHarEntry> = {}): InspectorHarEntry => ({
+    ...entry,
+    request: { method: 'POST', url: 'https://api.openheaders.io/x', headers: WIRE, queryString: [] },
+    ...over,
+  });
+  /** What the request events hand under the headers opt-in: everything but what the network stack writes last. */
+  const UNDER_OPT_IN = ['Content-Type', 'X-App', 'Accept', 'Origin', 'Accept-Encoding', 'Accept-Language'];
+  /** What they hand without it. */
+  const PLAIN = ['Content-Type', 'X-App', 'Accept'];
+  const handed = (names: readonly string[]) => names.map((name) => ({ name, value: 'handed' }));
+  const stampOf = (args: Parameters<typeof harAttachedUpdate>[0]): string[] | undefined => {
+    const update = harAttachedUpdate(args);
+    if (update.kind !== 'har-attached') throw new Error('expected a har-attached update');
+    return update.har._ohWireOnlyRequestHeaders;
+  };
+  const AT = { tabId: 1, requestId: 'r1', hopIndex: 0 };
+
+  it('names the wire’s headers the request events did not hand for the hop', () => {
+    expect(stampOf({ ...AT, entry: wireEntry(), handedRequestHeaders: handed(UNDER_OPT_IN) })).toEqual([
+      'cache-control',
+      'connection',
+      'host',
+    ]);
+  });
+
+  it('names none of the headers a reading without the opt-in is never handed: their absence says nothing', () => {
+    expect(stampOf({ ...AT, entry: wireEntry(), handedRequestHeaders: handed(PLAIN) })).toEqual([
+      'cache-control',
+      'connection',
+      'host',
+    ]);
+  });
+
+  it('carries no names where the request events handed nothing for the hop', () => {
+    expect(stampOf({ ...AT, entry: wireEntry() })).toBeUndefined();
+    expect(stampOf({ ...AT, entry: wireEntry(), handedRequestHeaders: [] })).toBeUndefined();
+    const plain = harAttachedUpdate({ ...AT, entry: wireEntry() });
+    expect(plain.kind === 'har-attached' && '_ohWireOnlyRequestHeaders' in plain.har).toBe(false);
+  });
+
+  it('carries no names for a cache read: the entry’s headers are not the wire’s', () => {
+    const cached = wireEntry({ _fromCache: 'disk' });
+    expect(stampOf({ ...AT, entry: cached, handedRequestHeaders: handed(UNDER_OPT_IN) })).toBeUndefined();
+  });
+
+  it('carries no names for an entry with no request', () => {
+    const bare: InspectorHarEntry = { startedDateTime: STARTED_AT_ISO };
+    expect(stampOf({ ...AT, entry: bare, handedRequestHeaders: handed(UNDER_OPT_IN) })).toBeUndefined();
+  });
+});

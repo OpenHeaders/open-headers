@@ -14,7 +14,11 @@
  * rather than reading it off the lifecycle.
  */
 
-import type { RequestLifecycle, RequestLifecycleUpdate } from '@openheaders/core/request-lifecycle';
+import {
+  type RequestLifecycle,
+  type RequestLifecycleUpdate,
+  wireOnlyHeaderNames,
+} from '@openheaders/core/request-lifecycle';
 import type { InspectorHarBody, InspectorHarEntry, InspectorHarHeaderCapture } from '@openheaders/core/types';
 
 /** Parse a HAR entry's `startedDateTime` into wall-clock ms or `null`. */
@@ -58,18 +62,59 @@ export function harHeaderCapture(entry: InspectorHarEntry): InspectorHarHeaderCa
   return cacheRead ? { request: 'raw', response: 'effective' } : { request: 'effective', response: 'raw' };
 }
 
+/**
+ * The request headers the browser hands a listener only under the headers
+ * opt-in, whoever wrote them. A reading that holds none of them was made
+ * without it, and says nothing of any of them.
+ */
+const HANDED_UNDER_OPT_IN: readonly string[] = ['cookie', 'referer', 'origin', 'accept-encoding', 'accept-language'];
+
+/**
+ * Which of a devtools entry's request headers only the wire holds: those the
+ * browser's request events did not hand for the same hop. Those events come
+ * before the network stack writes its own (a cache mode's `Cache-Control`,
+ * a revalidation's `If-None-Match`), and hold every header the page set.
+ * `undefined` where the entry's set is not the wire's (a cache read), or
+ * where the events handed no headers for the hop.
+ */
+function wireOnlyRequestHeaders(
+  entry: InspectorHarEntry,
+  capture: InspectorHarHeaderCapture,
+  handed: readonly { readonly name: string }[] | undefined,
+): string[] | undefined {
+  const wire = entry.request?.headers;
+  if (capture.request !== 'effective' || wire === undefined || handed === undefined || handed.length === 0) {
+    return undefined;
+  }
+  const before = handed.map((header) => header.name.toLowerCase());
+  if (!HANDED_UNDER_OPT_IN.some((lowerName) => before.includes(lowerName))) before.push(...HANDED_UNDER_OPT_IN);
+  return wireOnlyHeaderNames(
+    wire.map((header) => header.name),
+    before,
+  );
+}
+
 export function harAttachedUpdate(args: {
   readonly tabId: number;
   readonly requestId: string;
   readonly hopIndex: number;
   readonly entry: InspectorHarEntry;
+  /** The hop's request headers as the browser's request events handed them, where the hop is still tracked. */
+  readonly handedRequestHeaders?: readonly { readonly name: string }[];
 }): RequestLifecycleUpdate {
+  const capture = harHeaderCapture(args.entry);
+  const wireOnly = wireOnlyRequestHeaders(args.entry, capture, args.handedRequestHeaders);
   return {
     kind: 'har-attached',
     tabId: args.tabId,
     requestId: args.requestId,
     hopIndex: args.hopIndex,
-    har: { ...args.entry, _ohHeaderCapture: harHeaderCapture(args.entry), _ohEntrySource: 'devtools' },
+    har: {
+      ...args.entry,
+      _ohHeaderCapture: capture,
+      _ohEntrySource: 'devtools',
+      ...(wireOnly !== undefined ? { _ohWireOnlyRequestHeaders: wireOnly } : {}),
+    },
   };
 }
 

@@ -303,6 +303,50 @@ describe('reduceClientUpdate — request headers + provisional (twin of the engi
     expect(next.requestHeadersProvisional).toBe(false);
   });
 
+  it('carries the names of the headers only the wire holds, and keeps them through a patch that says nothing of them', () => {
+    const prev = makeLifecycle({
+      requestHeaders: [{ name: 'X-App', value: '1' }],
+      requestHeadersProvisional: true,
+    });
+    const promoted = reduceClientUpdate(prev, {
+      kind: 'phase',
+      tabId: 1,
+      requestId: 'r1',
+      patch: {
+        requestHeaders: [
+          { name: 'X-App', value: '1' },
+          { name: 'Cache-Control', value: 'max-age=0' },
+        ],
+        requestHeadersProvisional: false,
+        requestHeadersWireOnly: ['cache-control'],
+      },
+    }) as RequestLifecycle;
+    expect(promoted.requestHeadersWireOnly).toEqual(['cache-control']);
+    const answered = reduceClientUpdate(promoted, {
+      kind: 'phase',
+      tabId: 1,
+      requestId: 'r1',
+      patch: { phase: 'headers-received' },
+    }) as RequestLifecycle;
+    expect(answered.requestHeadersWireOnly).toEqual(['cache-control']);
+  });
+
+  it('resets those names with the hop on redirect', () => {
+    const prev = makeLifecycle({
+      requestHeaders: [{ name: 'Cache-Control', value: 'max-age=0' }],
+      requestHeadersProvisional: false,
+      requestHeadersWireOnly: ['cache-control'],
+    });
+    const next = reduceClientUpdate(prev, {
+      kind: 'redirect',
+      tabId: 1,
+      requestId: 'r1',
+      hop: { sourceUrl: prev.url, redirectUrl: 'https://openheaders.io/b', statusCode: 307, timestampMs: 110 },
+      nextUrl: 'https://openheaders.io/b',
+    }) as RequestLifecycle;
+    expect(next.requestHeadersWireOnly).toBeUndefined();
+  });
+
   it('resets request headers + provisional with the hop on redirect', () => {
     const prev = makeLifecycle({
       requestHeaders: [{ name: 'Origin', value: 'https://openheaders.io' }],

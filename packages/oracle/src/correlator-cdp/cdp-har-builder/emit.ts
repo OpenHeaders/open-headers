@@ -5,7 +5,7 @@
  * is read from the passed {@link RequestHarState}.
  */
 
-import type { RequestLifecycleUpdate } from '@openheaders/core/request-lifecycle';
+import { type RequestLifecycleUpdate, wireOnlyHeaderNames } from '@openheaders/core/request-lifecycle';
 import type { InspectorHarEntry } from '@openheaders/core/types';
 
 import {
@@ -19,16 +19,31 @@ import {
   harTimeFromTimings,
   headerRecordToHar,
 } from '../cdp-har-synth';
-import { connectionIdString, isDiskCacheHit, type RequestHarState } from './state';
+import { connectionIdString, type HopPartial, isDiskCacheHit, type RequestHarState } from './state';
+
+/**
+ * Which of a hop's on-the-wire request headers its request event did not
+ * hold: the browser wrote them once the page was done with the request.
+ * `undefined` until the wire's set has come, and where the request event
+ * carried no headers to hold it against.
+ */
+function wireOnlyRequestHeaders(
+  hop: HopPartial,
+  wire: Readonly<Record<string, string>> | undefined,
+): string[] | undefined {
+  if (wire === undefined || hop.request.headers === undefined) return undefined;
+  return wireOnlyHeaderNames(Object.keys(wire), Object.keys(hop.request.headers));
+}
 
 /**
  * A `phase` patch carrying the current hop's request headers + their
  * provisional status, or `undefined` when there is no live hop to describe.
  * Effective headers are the on-the-wire set once paired, else the cooked
  * request set — the same `extra ?? cooked` precedence the HAR uses; provisional
- * means the on-the-wire set has not arrived. Emitted only for the live hop
- * cursor so a late lower-hop extra cannot patch a superseded hop's headers
- * back onto the lifecycle's current hop.
+ * means the on-the-wire set has not arrived. With the on-the-wire set comes
+ * the word on which of its headers the cooked set did not hold. Emitted only
+ * for the live hop cursor so a late lower-hop extra cannot patch a superseded
+ * hop's headers back onto the lifecycle's current hop.
  */
 export function requestHeaderUpdate(
   tabId: number,
@@ -40,6 +55,7 @@ export function requestHeaderUpdate(
   const hop = state.hops[hopIndex];
   if (hop === undefined) return undefined;
   const wire = state.requestExtraByHop[hopIndex];
+  const wireOnly = wireOnlyRequestHeaders(hop, wire);
   return {
     kind: 'phase',
     tabId,
@@ -47,6 +63,7 @@ export function requestHeaderUpdate(
     patch: {
       requestHeaders: headerRecordToHar(wire ?? hop.request.headers),
       requestHeadersProvisional: wire === undefined,
+      ...(wireOnly !== undefined ? { requestHeadersWireOnly: wireOnly } : {}),
     },
   };
 }
@@ -85,6 +102,7 @@ export function emitHop(
     hop.totalMs === undefined ? undefined : timings !== undefined ? harTimeFromTimings(timings) : hop.totalMs;
   const diskCacheHit = isDiskCacheHit(response, hop.transferSize);
   const requestBodyBase64 = cdpRequestBodyBase64(hop.request);
+  const wireOnly = wireOnlyRequestHeaders(hop, requestExtra);
   // Key order mirrors Chrome's exporter (`EntryDTO`); `pageref` is
   // appended downstream by the HAR exporter.
   const har: InspectorHarEntry = {
@@ -108,6 +126,7 @@ export function emitHop(
       response: diskCacheHit && responseExtra === undefined ? 'effective' : 'raw',
     },
     _ohEntrySource: 'cdp',
+    ...(wireOnly !== undefined ? { _ohWireOnlyRequestHeaders: wireOnly } : {}),
     ...(hop.resourceType !== undefined ? { _resourceType: hop.resourceType.toLowerCase() } : {}),
     // Empty object, HAR-spec-required and emitted on every Chrome entry.
     cache: {},

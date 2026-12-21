@@ -36,6 +36,7 @@ export {
 } from './secret-scrub';
 export type {
   SendAgainAnswer,
+  SendAgainCacheMode,
   SendAgainHostRefusal,
   SendAgainRefusal,
   SendAgainRequest,
@@ -105,3 +106,4 @@ export {
   replayLifecyclePortName,
 } from './wire';
 export { fitLifecycleWireMessage } from './wire-fit';
+export { wireOnlyHeaderNames } from './wire-only-headers';

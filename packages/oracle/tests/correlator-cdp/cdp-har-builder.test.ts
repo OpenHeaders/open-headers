@@ -492,6 +492,98 @@ describe('CdpHarBuilder — *ExtraInfo header merge', () => {
   });
 });
 
+describe('CdpHarBuilder — the request headers only the wire holds', () => {
+  /** The page's own set: its content type, a header of its own, and what the browser adds before the event. */
+  const COOKED = { 'Content-Type': 'text/plain; charset=UTF-8', 'X-App': '1', 'User-Agent': 'Browser', Referer: 'r' };
+  /** The wire's: the page's set and what the browser wrote once the page was done, a cache mode's header among it. */
+  const WIRE = {
+    Accept: '*/*',
+    'Cache-Control': 'max-age=0',
+    'Content-Length': '19',
+    'content-type': 'text/plain; charset=UTF-8',
+    Host: 'api.openheaders.io',
+    Referer: 'r',
+    'User-Agent': 'Browser',
+    'x-app': '1',
+  };
+  const ONLY_THE_WIRE = ['accept', 'cache-control', 'content-length', 'host'];
+  const start = (ctx: TraceCtx): CdpRequestWillBeSent =>
+    cdpStart(ctx, { request: { url: RESPONSE.url, method: 'POST', headers: COOKED, hasPostData: true } });
+
+  it('request first: the row is told with the wire’s set, and every entry after it carries the names', () => {
+    const ctx: TraceCtx = { tabId: TAB, requestId: 'wire-only-late' };
+    const builder = new CdpHarBuilder();
+    // The page's own set alone tells nothing yet.
+    const begun = builder.observe(start(ctx));
+    expect(begun).toHaveLength(1);
+    expect(begun[0]).toMatchObject({ kind: 'phase', patch: { requestHeadersProvisional: true } });
+    expect(begun[0]).not.toHaveProperty('patch.requestHeadersWireOnly');
+
+    expect(builder.observe(cdpRequestExtra(ctx, WIRE))).toMatchObject([
+      { kind: 'phase', patch: { requestHeadersProvisional: false, requestHeadersWireOnly: ONLY_THE_WIRE } },
+    ]);
+    const answered = lastHarEntry(builder.observe(cdpResponse(ctx, { response: RESPONSE })));
+    expect(answered._ohWireOnlyRequestHeaders).toEqual(ONLY_THE_WIRE);
+    const ended = lastHarEntry(builder.observe(cdpFinished(ctx)));
+    expect(ended._ohWireOnlyRequestHeaders).toEqual(ONLY_THE_WIRE);
+  });
+
+  it('wire set first: the row is told as its request lands', () => {
+    const ctx: TraceCtx = { tabId: TAB, requestId: 'wire-only-early' };
+    const builder = new CdpHarBuilder();
+    expect(builder.observe(cdpRequestExtra(ctx, WIRE))).toEqual([]);
+    expect(builder.observe(start(ctx))).toMatchObject([
+      { kind: 'phase', patch: { requestHeadersProvisional: false, requestHeadersWireOnly: ONLY_THE_WIRE } },
+    ]);
+    const entry = lastHarEntry(builder.observe(cdpResponse(ctx, { response: RESPONSE })));
+    expect(entry._ohWireOnlyRequestHeaders).toEqual(ONLY_THE_WIRE);
+  });
+
+  it('an entry whose wire set never came carries no names: its headers are the page’s own', () => {
+    const ctx: TraceCtx = { tabId: TAB, requestId: 'wire-only-never' };
+    const builder = new CdpHarBuilder();
+    builder.observe(start(ctx));
+    const entry = lastHarEntry(builder.observe(cdpResponse(ctx, { response: RESPONSE })));
+    expect(entry).not.toHaveProperty('_ohWireOnlyRequestHeaders');
+    expect(entry._ohHeaderCapture?.request).toBe('raw');
+  });
+
+  it('a request event that carried no headers gives nothing to hold the wire against: no names', () => {
+    const ctx: TraceCtx = { tabId: TAB, requestId: 'wire-only-bare' };
+    const builder = new CdpHarBuilder();
+    builder.observe(cdpStart(ctx));
+    const told = builder.observe(cdpRequestExtra(ctx, WIRE));
+    expect(told[0]).toMatchObject({ kind: 'phase', patch: { requestHeadersProvisional: false } });
+    expect(told[0]).not.toHaveProperty('patch.requestHeadersWireOnly');
+    const entry = lastHarEntry(builder.observe(cdpResponse(ctx, { response: RESPONSE })));
+    expect(entry).not.toHaveProperty('_ohWireOnlyRequestHeaders');
+  });
+
+  it('each hop of a redirect is held against its own request event', () => {
+    const ctx: TraceCtx = { tabId: TAB, requestId: 'wire-only-hops' };
+    const builder = new CdpHarBuilder();
+    builder.observe(start(ctx));
+    builder.observe(cdpRequestExtra(ctx, WIRE));
+    const next = `${RESPONSE.url}/next`;
+    const moved = builder.observe(
+      cdpRedirect(ctx, { url: RESPONSE.url, status: 307, statusText: 'Temporary Redirect' }, next, {
+        request: { url: next, method: 'POST', headers: { 'X-App': '1' } },
+      }),
+    );
+    const first = moved.find((update) => update.kind === 'har-attached');
+    if (first?.kind !== 'har-attached') throw new Error('expected the first hop’s entry');
+    expect(first.hopIndex).toBe(0);
+    expect(first.har._ohWireOnlyRequestHeaders).toEqual(ONLY_THE_WIRE);
+
+    // The second hop's wire: the page's header, and one the browser wrote for this hop alone.
+    expect(builder.observe(cdpRequestExtra(ctx, { 'x-app': '1', Pragma: 'no-cache' }))).toMatchObject([
+      { kind: 'phase', patch: { requestHeadersWireOnly: ['pragma'] } },
+    ]);
+    const second = lastHarEntry(builder.observe(cdpResponse(ctx, { response: RESPONSE })));
+    expect(second._ohWireOnlyRequestHeaders).toEqual(['pragma']);
+  });
+});
+
 describe('CdpHarBuilder — a dedicated worker’s wire header sets', () => {
   const WORKER_SESSION = 'session-worker';
   /** The worker's request, announced on the worker's own session. */
@@ -533,7 +625,11 @@ describe('CdpHarBuilder — a dedicated worker’s wire header sets', () => {
         kind: 'phase',
         tabId: TAB,
         requestId: WORKER_ID,
-        patch: { requestHeaders: wireHeaders, requestHeadersProvisional: false },
+        patch: {
+          requestHeaders: wireHeaders,
+          requestHeadersProvisional: false,
+          requestHeadersWireOnly: ['content-length', 'cookie'],
+        },
       },
     ]);
     // Nothing is left waiting under the page's key.
@@ -549,7 +645,11 @@ describe('CdpHarBuilder — a dedicated worker’s wire header sets', () => {
         kind: 'phase',
         tabId: TAB,
         requestId: WORKER_ID,
-        patch: { requestHeaders: wireHeaders, requestHeadersProvisional: false },
+        patch: {
+          requestHeaders: wireHeaders,
+          requestHeadersProvisional: false,
+          requestHeadersWireOnly: ['content-length', 'cookie'],
+        },
       },
     ]);
     expect(builder.size()).toBe(1);

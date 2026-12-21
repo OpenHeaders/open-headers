@@ -431,6 +431,17 @@ describe('internal-field strip (`_rawTiming`)', () => {
     expect(r.lifecycle.har[0]?._ohRequestHasBody).toBe(true);
   });
 
+  it('the names of the headers only the wire holds (`_ohWireOnlyRequestHeaders`) are stripped too, even on their own', () => {
+    const r = row('https://api.openheaders.io/collect');
+    const har = r.lifecycle.har[0];
+    if (har == null) throw new Error('expected har');
+    har._ohWireOnlyRequestHeaders = ['cache-control', 'host'];
+    const doc = buildHar([r]);
+    expect(doc.log.entries[0]).not.toHaveProperty('_ohWireOnlyRequestHeaders');
+    // The row keeps them: a request made again still reads them.
+    expect(r.lifecycle.har[0]?._ohWireOnlyRequestHeaders).toEqual(['cache-control', 'host']);
+  });
+
   it('the closed-feed mark (`_ohFeedClosed`) is stripped with it, and on its own', () => {
     const r = row('https://api.openheaders.io/feed-closed');
     const har = r.lifecycle.har[0];

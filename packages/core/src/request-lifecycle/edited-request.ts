@@ -11,7 +11,8 @@
  * password, a method a page may not use, a header that is not one.
  *
  * Cookies go to another site only where the first request carried them, and
- * only to the site the first request went to.
+ * only to the site the first request went to. The cache mode is the first
+ * request's: it is no part of what is changed by hand.
  *
  * A `{{reference}}` typed into it is filled in by the host before it is
  * judged, as a Send fills one (`edited-request-texts.ts` says in which
@@ -135,6 +136,7 @@ export function judgeEditedRequest(edited: EditedRequest, first: SendAgainReques
       headers,
       body,
       credentials: sameSite(address, first.url) ? first.credentials : 'same-origin',
+      ...(first.cache !== undefined ? { cache: first.cache } : {}),
     },
   };
 }

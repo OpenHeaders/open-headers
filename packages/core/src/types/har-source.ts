@@ -264,6 +264,13 @@ export interface InspectorHarEntry {
   /** Producer that minted this entry (see {@link InspectorHarEntrySource}).
    *  Internal: HAR exports strip it. */
   _ohEntrySource?: InspectorHarEntrySource;
+  /** The names, in lower case, of the request headers only the wire holds:
+   *  the browser wrote them once the page was done with the request (a cache
+   *  mode's `Cache-Control`, a revalidation's `If-None-Match`, the host,
+   *  the cookie). Set where the capture read the request both as it left the
+   *  page and as it went out; absent where it read it once. Internal: HAR
+   *  exports strip it. */
+  _ohWireOnlyRequestHeaders?: string[];
   /** The request body's bytes in base64, kept only where
    *  `request.postData.text` is not them: the debugger writes a body that is
    *  not UTF-8 as one character a byte. Internal: HAR exports strip it. */

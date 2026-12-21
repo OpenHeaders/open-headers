@@ -744,3 +744,185 @@ describe('judgeSendAgain, for a request with no answer yet', () => {
     expect(judgeSendAgain(debugged({ phase: 'failed' }), NO_RULE)).toEqual({ kind: 'refuse', reason: 'not-kept' });
   });
 });
+
+describe('judgeSendAgain, where the capture tells which headers only the wire holds', () => {
+  /** A plain POST to another site as its wire shows it: the page set its content type, the browser wrote the rest. */
+  const WIRE = [
+    { name: 'Accept', value: '*/*' },
+    { name: 'Accept-Language', value: 'en-US,en;q=0.9' },
+    { name: 'Cache-Control', value: 'max-age=0' },
+    { name: 'Content-Length', value: '19' },
+    { name: 'Content-Type', value: 'text/plain; charset=UTF-8' },
+    { name: 'Host', value: 'collect.openheaders.io' },
+    { name: 'Origin', value: 'https://app.openheaders.io' },
+  ];
+  const BROWSERS = ['accept', 'accept-language', 'cache-control', 'content-length', 'host', 'origin'];
+  const BODY = '{"name":"John Doe"}';
+
+  const collected = (
+    headers: HarRequest['headers'],
+    wireOnly: string[] | undefined,
+    request: Partial<HarRequest> = {},
+  ): RequestLifecycle =>
+    makeLifecycle({
+      method: 'POST',
+      har: [
+        {
+          ...makeEntry({ method: 'POST', headers, postData: { mimeType: 'text/plain', text: BODY }, ...request }),
+          ...(wireOnly !== undefined ? { _ohWireOnlyRequestHeaders: wireOnly } : {}),
+        },
+      ],
+    });
+
+  it('hands back the headers the page set alone, and the cache mode in place of the header the browser wrote for it', () => {
+    expect(judgeSendAgain(collected(WIRE, BROWSERS), NO_RULE)).toEqual({
+      kind: 'send',
+      safeMethod: false,
+      request: {
+        url: 'https://api.openheaders.io/v2/orders?state=open',
+        method: 'POST',
+        headers: [['Content-Type', 'text/plain; charset=UTF-8']],
+        body: { content: BODY, encoding: '' },
+        credentials: 'same-origin',
+        cache: 'no-cache',
+      },
+    });
+  });
+
+  it('hands back what it did before where the capture read the request once: it cannot tell whose a header is', () => {
+    const verdict = judgeSendAgain(collected(WIRE, undefined), NO_RULE);
+    expect(verdict).toMatchObject({
+      kind: 'send',
+      request: {
+        headers: [
+          ['Accept', '*/*'],
+          ['Accept-Language', 'en-US,en;q=0.9'],
+          ['Cache-Control', 'max-age=0'],
+          ['Content-Type', 'text/plain; charset=UTF-8'],
+        ],
+      },
+    });
+    expect(verdict).not.toHaveProperty('request.cache');
+  });
+
+  it('keeps a Cache-Control the page set itself, and reads no mode from it', () => {
+    const own = BROWSERS.filter((name) => name !== 'cache-control');
+    const verdict = judgeSendAgain(collected(WIRE, own), NO_RULE);
+    expect(verdict).toMatchObject({
+      kind: 'send',
+      request: {
+        headers: [
+          ['Cache-Control', 'max-age=0'],
+          ['Content-Type', 'text/plain; charset=UTF-8'],
+        ],
+      },
+    });
+    expect(verdict).not.toHaveProperty('request.cache');
+  });
+
+  it('reads a request kept from the cache off the pair of headers the browser wrote for it', () => {
+    const headers = [
+      { name: 'Cache-Control', value: 'no-cache' },
+      { name: 'Pragma', value: 'no-cache' },
+      { name: 'X-App', value: '1' },
+    ];
+    const kept = makeLifecycle({
+      har: [{ ...makeEntry({ headers }), _ohWireOnlyRequestHeaders: ['cache-control', 'pragma'] }],
+    });
+    expect(judgeSendAgain(kept, NO_RULE)).toMatchObject({
+      kind: 'send',
+      request: { headers: [['X-App', '1']], cache: 'no-store' },
+    });
+  });
+
+  it('reads it so too where the page set a Cache-Control of its own beside the browser’s Pragma', () => {
+    const headers = [
+      { name: 'Cache-Control', value: 'no-transform' },
+      { name: 'Pragma', value: 'no-cache' },
+    ];
+    const kept = makeLifecycle({ har: [{ ...makeEntry({ headers }), _ohWireOnlyRequestHeaders: ['pragma'] }] });
+    expect(judgeSendAgain(kept, NO_RULE)).toMatchObject({
+      kind: 'send',
+      request: { headers: [['Cache-Control', 'no-transform']], cache: 'no-store' },
+    });
+  });
+
+  it.each<[string, { name: string; value: string }]>([
+    ['a revalidation’s If-None-Match', { name: 'If-None-Match', value: '"v1"' }],
+    ['a revalidation’s If-Modified-Since', { name: 'If-Modified-Since', value: 'Mon, 21 Dec 2026 09:49:06 GMT' }],
+    ['a login the browser answered by itself', { name: 'Authorization', value: 'Basic am9objpkb2U=' }],
+    ['a Cache-Control of another value', { name: 'Cache-Control', value: 'only-if-cached' }],
+  ])('leaves %s to the browser, with no cache mode', (_what, header) => {
+    const row = makeLifecycle({
+      har: [
+        {
+          ...makeEntry({ headers: [header, { name: 'X-App', value: '1' }] }),
+          _ohWireOnlyRequestHeaders: [header.name.toLowerCase()],
+        },
+      ],
+    });
+    const verdict = judgeSendAgain(row, NO_RULE);
+    expect(verdict).toMatchObject({ kind: 'send', request: { headers: [['X-App', '1']] } });
+    expect(verdict).not.toHaveProperty('request.cache');
+  });
+
+  it('reads no cache mode from a header a rule wrote: the rule writes it again', () => {
+    const headers = [
+      { name: 'Pragma', value: 'no-cache' },
+      { name: 'X-App', value: '1' },
+    ];
+    const row = makeLifecycle({ har: [{ ...makeEntry({ headers }), _ohWireOnlyRequestHeaders: ['pragma'] }] });
+    const verdict = judgeSendAgain(row, new Set(['pragma']));
+    expect(verdict).toMatchObject({ kind: 'send', request: { headers: [['X-App', '1']] } });
+    expect(verdict).not.toHaveProperty('request.cache');
+  });
+
+  it('holds a name against the list whatever its case on the wire', () => {
+    const row = makeLifecycle({
+      har: [
+        {
+          ...makeEntry({ headers: [{ name: 'cache-control', value: 'max-age=0' }] }),
+          _ohWireOnlyRequestHeaders: ['cache-control'],
+        },
+      ],
+    });
+    expect(judgeSendAgain(row, NO_RULE)).toMatchObject({ kind: 'send', request: { headers: [], cache: 'no-cache' } });
+  });
+
+  it('reads an ended request’s names from its first entry, never from the row: the row’s are its last hop’s', () => {
+    const row = makeLifecycle({
+      har: [makeEntry({ headers: [{ name: 'Cache-Control', value: 'max-age=0' }] })],
+      requestHeadersWireOnly: ['cache-control'],
+    });
+    const verdict = judgeSendAgain(row, NO_RULE);
+    expect(verdict).toMatchObject({ kind: 'send', request: { headers: [['Cache-Control', 'max-age=0']] } });
+    expect(verdict).not.toHaveProperty('request.cache');
+  });
+
+  it('reads the names from the row itself for a request with no answer yet', () => {
+    const unanswered = makeLifecycle({
+      phase: 'pending',
+      har: [],
+      loaderId: 'LOADER-1',
+      requestHeaders: [
+        { name: 'X-App', value: '1' },
+        { name: 'Cache-Control', value: 'max-age=0' },
+        { name: 'Accept', value: '*/*' },
+      ],
+      requestHeadersProvisional: false,
+      requestHeadersWireOnly: ['cache-control', 'accept'],
+    });
+    expect(judgeSendAgain(unanswered, NO_RULE)).toEqual({
+      kind: 'send',
+      safeMethod: true,
+      request: {
+        url: 'https://api.openheaders.io/v2/orders?state=open',
+        method: 'GET',
+        headers: [['X-App', '1']],
+        body: null,
+        credentials: 'same-origin',
+        cache: 'no-cache',
+      },
+    });
+  });
+});

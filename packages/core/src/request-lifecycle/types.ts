@@ -447,6 +447,13 @@ export interface RequestLifecycle {
    * redirect.
    */
   readonly requestHeadersProvisional?: boolean;
+  /**
+   * The names, in lower case, of the {@link requestHeaders} only the wire
+   * holds: the browser wrote them once the page was done with the request.
+   * Set with the on-the-wire set, where the capture also read the request as
+   * it left the page. Resets per hop on redirect.
+   */
+  readonly requestHeadersWireOnly?: readonly string[];
 
   /**
    * The current hop's response headers, known from the headers-received
@@ -658,6 +665,9 @@ export interface RequestLifecyclePatch {
    * refinement). See the `RequestLifecycle` fields of the same names. */
   requestHeaders?: readonly { name: string; value: string }[];
   requestHeadersProvisional?: boolean;
+  /** Which of the current hop's request headers only the wire holds. See
+   * the `RequestLifecycle` field of the same name. */
+  requestHeadersWireOnly?: readonly string[];
   /** The current hop's response headers, set with the `headers-received`
    * phase. See the `RequestLifecycle` field of the same name. */
   responseHeaders?: readonly { name: string; value: string }[];

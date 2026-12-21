@@ -105,6 +105,9 @@ interface PartialHarState {
   method: string;
   url: string;
   requestHeaders?: readonly WebRequestHeader[];
+  /** The request headers handed for each hop so far, by hop: a devtools entry
+   *  may join a hop the request has already left. */
+  readonly handedByHop: Array<readonly WebRequestHeader[]>;
   /** `onHeadersReceived` instant — the floor block's first-byte mark. */
   headersReceivedAtMs?: number;
   /** Set once `onHeadersReceived` lands — the partial-emission gate. */
@@ -245,6 +248,7 @@ export class WebRequestHarBuilder {
           seedUrl: event.url,
           method: event.method,
           url: event.url,
+          handedByHop: [],
           superseded: false,
           feedMissed: !this.hasLiveFeed(event.tabId),
           redirectPending: false,
@@ -259,7 +263,10 @@ export class WebRequestHarBuilder {
         // rewrites POST→GET); hop 0's values are unchanged.
         state.method = event.method;
         state.url = event.url;
-        if (event.requestHeaders !== undefined) state.requestHeaders = event.requestHeaders;
+        if (event.requestHeaders !== undefined) {
+          state.requestHeaders = event.requestHeaders;
+          state.handedByHop[state.hopIndex] = event.requestHeaders;
+        }
         return [];
       }
       case 'onHeadersReceived': {
@@ -378,6 +385,15 @@ export class WebRequestHarBuilder {
   noteRealHar(tabId: number, requestId: string, hopIndex: number): void {
     const state = this.getState(tabId, requestId);
     if (state !== undefined && state.hopIndex === hopIndex) state.superseded = true;
+  }
+
+  /**
+   * The request headers the browser's request events handed for a hop, for
+   * as long as its request is tracked here; `undefined` for a hop that was
+   * handed none and for a request already let go.
+   */
+  handedRequestHeaders(tabId: number, requestId: string, hopIndex: number): readonly WebRequestHeader[] | undefined {
+    return this.getState(tabId, requestId)?.handedByHop[hopIndex];
   }
 
   /** Age out terminal states past the Resource Timing join window. */

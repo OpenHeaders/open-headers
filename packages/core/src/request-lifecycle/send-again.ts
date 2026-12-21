@@ -8,6 +8,17 @@
  * function in the page's own world, where the page can read what the function
  * is given, so a cookie the page's code cannot read is never part of it.
  *
+ * Which headers the browser wrote is known in two ways. Some no page may set,
+ * or the browser writes on every request: those are named here. The others
+ * the capture tells, where it read the request both as it left the page and
+ * as it went out on the wire: a header only the wire holds — the
+ * `Cache-Control` of a cache mode, the `If-None-Match` of a revalidation —
+ * was never the page's. Handed back as the page's own, such a header turns a
+ * plain request to another site into one the browser first asks leave for,
+ * and a server that answered the first request may refuse that question. A
+ * cache mode's headers are handed back as the mode itself, so the browser
+ * writes them again.
+ *
  * The record holds a request from the moment its answer begins. Before that
  * the request is read from what its row holds from the start: its method, its
  * address, and the headers it went out with once the row holds those. A body
@@ -40,6 +51,12 @@ export type SendAgainRefusal =
   /** Changed by hand into something a page's own code cannot send. */
   | 'edit-not-sendable';
 
+/**
+ * A cache mode the browser writes headers for: `no-cache` asks the server
+ * whether what the cache holds still stands, `no-store` goes past the cache.
+ */
+export type SendAgainCacheMode = 'no-cache' | 'no-store';
+
 export interface SendAgainRequest {
   readonly url: string;
   readonly method: string;
@@ -48,6 +65,12 @@ export interface SendAgainRequest {
   readonly body: InspectorOverrideBody | null;
   /** Cookies go to another site only where the first request carried them. */
   readonly credentials: 'same-origin' | 'include';
+  /**
+   * The cache mode the first request went out under, where the headers only
+   * its wire holds tell one. Absent for the browser's own default, and where
+   * the capture read no wire.
+   */
+  readonly cache?: SendAgainCacheMode;
 }
 
 export type SendAgainVerdict =
@@ -220,6 +243,24 @@ function bytesHeldByDebugger(
   return Number.isInteger(bytes) && bytes > 0 && bytes <= MAX_HELD_BODY_BYTES ? bytes : undefined;
 }
 
+/**
+ * The cache mode a request went out under, read off the headers the browser
+ * wrote for it: `Pragma: no-cache` on a request kept from the cache,
+ * `Cache-Control: max-age=0` on one the server is asked about. A header of
+ * those names the page set itself, or a rule wrote, tells nothing of a mode.
+ */
+function cacheModeOnTheWire(
+  request: SentRequest,
+  wireOnly: ReadonlySet<string>,
+  ruleWrittenHeaders: ReadonlySet<string>,
+): SendAgainCacheMode | undefined {
+  const browsers = (lowerName: string): string | undefined =>
+    wireOnly.has(lowerName) && !ruleWrittenHeaders.has(lowerName) ? headerValue(request, lowerName) : undefined;
+  if (browsers('pragma') === 'no-cache') return 'no-store';
+  if (browsers('cache-control') === 'max-age=0') return 'no-cache';
+  return undefined;
+}
+
 /** The length of a body as it goes out: of its bytes, or of its text in UTF-8. */
 export function sendAgainBodyBytes(body: InspectorOverrideBody): number {
   return body.encoding === 'base64' ? base64ByteLength(body.content) : new TextEncoder().encode(body.content).length;
@@ -276,12 +317,18 @@ export function judgeSendAgain(lifecycle: RequestLifecycle, ruleWrittenHeaders: 
     return { kind: 'refuse', reason: neverHeld ? 'body-never-held' : 'body-not-kept' };
   }
 
+  // The names go with the reading the request was taken from: the entry's, or the row's own before its answer.
+  const wireOnly: ReadonlySet<string> = new Set(
+    first ? first._ohWireOnlyRequestHeaders : lifecycle.requestHeadersWireOnly,
+  );
   const headers: (readonly [string, string])[] = [];
   for (const header of request.headers) {
     const lowerName = header.name.toLowerCase();
-    if (lowerName === '' || isLeftToTheBrowser(lowerName) || ruleWrittenHeaders.has(lowerName)) continue;
+    if (lowerName === '' || isLeftToTheBrowser(lowerName) || wireOnly.has(lowerName)) continue;
+    if (ruleWrittenHeaders.has(lowerName)) continue;
     headers.push([header.name, header.value]);
   }
+  const cache = cacheModeOnTheWire(request, wireOnly, ruleWrittenHeaders);
 
   return {
     kind: 'send',
@@ -292,6 +339,7 @@ export function judgeSendAgain(lifecycle: RequestLifecycle, ruleWrittenHeaders: 
       headers,
       body: body ?? null,
       credentials: headerValue(request, 'cookie') !== undefined ? 'include' : 'same-origin',
+      ...(cache !== undefined ? { cache } : {}),
     },
     ...(heldBodyBytes !== undefined ? { heldBodyBytes } : {}),
   };
