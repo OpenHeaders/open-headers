@@ -22,7 +22,7 @@ export const LicenseSchema = v.object({
   /** Issuer-assigned identifier — the public handle for support/audit. */
   licenseId: v.pipe(v.string(), v.minLength(1)),
   licensee: LicenseeSchema,
-  /** The one live claim in v1: active daemon users this license admits. */
+  /** The one live claim in v1: the paid seats, admitted on top of the free ones (`FREE_SEAT_LIMIT`). */
   seats: v.pipe(v.number(), v.integer(), v.minValue(1)),
   /** Capability strings; empty in v1. See `RESERVED_ENTITLEMENTS`. */
   entitlements: v.array(v.pipe(v.string(), v.minLength(1))),

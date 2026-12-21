@@ -596,17 +596,30 @@ describe('daemon users', () => {
       expect((await listDaemonUsers()).length).toBe(FREE_SEAT_LIMIT);
     });
 
-    it('a licensed snapshot raises the limit; the seat past it still refuses', async () => {
+    it('a license adds its paid seats to the free ones; the seat past the sum still refuses', async () => {
       setLicenseSnapshotProvider(() => ({ status: 'licensed', seats: 12, ...LICENSED_BASE }));
-      await fillSeats(12);
-      const refused = await createDaemonUser({ displayName: 'Seat 13' });
-      expect(refused).toEqual({ ok: false, reason: 'seat-limit-reached', seatLimit: 12 });
+      await fillSeats(FREE_SEAT_LIMIT + 12);
+      const refused = await createDaemonUser({ displayName: 'One Too Many' });
+      expect(refused).toEqual({ ok: false, reason: 'seat-limit-reached', seatLimit: FREE_SEAT_LIMIT + 12 });
     });
 
-    it('grace still admits the licensed seats', async () => {
+    it('a 1-seat license admits the 7th user and refuses the 8th; a deactivation frees the seat', async () => {
+      setLicenseSnapshotProvider(() => ({ status: 'licensed', seats: 1, ...LICENSED_BASE }));
+      await fillSeats(7);
+      expect(await createDaemonUser({ displayName: 'Eighth' })).toEqual({
+        ok: false,
+        reason: 'seat-limit-reached',
+        seatLimit: 7,
+      });
+      const users = await listDaemonUsers();
+      await deactivateDaemonUser(users[0].user.id);
+      expect((await createDaemonUser({ displayName: 'Replacement' })).ok).toBe(true);
+    });
+
+    it('grace still admits the free seats and the paid ones', async () => {
       setLicenseSnapshotProvider(() => ({ status: 'grace', seats: 11, ...LICENSED_BASE }));
-      await fillSeats(11);
-      expect(await createDaemonUser({ displayName: 'Seat 12' })).toMatchObject({ reason: 'seat-limit-reached' });
+      await fillSeats(FREE_SEAT_LIMIT + 11);
+      expect(await createDaemonUser({ displayName: 'One Too Many' })).toMatchObject({ reason: 'seat-limit-reached' });
     });
 
     it('deactivating a user frees the seat immediately', async () => {
@@ -620,12 +633,12 @@ describe('daemon users', () => {
     it('past grace, NEW growth reverts to the free limit while existing users stand', async () => {
       let snapshot: LicenseSnapshot = { status: 'licensed', seats: 12, ...LICENSED_BASE };
       setLicenseSnapshotProvider(() => snapshot);
-      await fillSeats(12);
+      await fillSeats(FREE_SEAT_LIMIT + 12);
       snapshot = { status: 'expired', seats: 12, ...LICENSED_BASE };
       const refused = await createDaemonUser({ displayName: 'Post Grace' });
       expect(refused).toEqual({ ok: false, reason: 'seat-limit-reached', seatLimit: FREE_SEAT_LIMIT });
       // The wall only faces new growth: every existing record is intact.
-      expect((await listDaemonUsers()).filter((r) => r.deactivatedAt === null).length).toBe(12);
+      expect((await listDaemonUsers()).filter((r) => r.deactivatedAt === null).length).toBe(FREE_SEAT_LIMIT + 12);
     });
   });
 

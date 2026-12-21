@@ -5,8 +5,10 @@
  * provider at boot (the daemon spine wires the license slot; the
  * offline CLI wires a one-shot read); unset, the free tier holds.
  *
- * The limit is derived at consume time, never cached: `licensed` and
- * `grace` admit the licensed seats (grace is a renewal courtesy, not a
+ * The limit is derived at consume time, never cached. The first
+ * `FREE_SEAT_LIMIT` users are free on every plan, and a license counts
+ * only the seats paid for on top of them: `licensed` and `grace` admit
+ * the free seats plus the paid ones (grace is a renewal courtesy, not a
  * degradation), everything else — `unlicensed`, `invalid`, `expired`
  * past grace — reverts NEW growth to `FREE_SEAT_LIMIT`. Existing users
  * are never touched by this number; only create/re-admit consults it.
@@ -27,17 +29,23 @@ export function getLicenseSnapshot(): LicenseSnapshot {
 }
 
 /**
- * Active directory users the seat gate admits right now. A
- * `personal-seat` artifact never feeds the pool — it is an admission
- * ticket held by one user, so were it installed into the daemon's own
- * slot, its `seats` claim must not shrink (or grow) the pool limit.
+ * Active directory users a host holding `snapshot` admits — the ONE
+ * reading of the rule, shared by the seat gate and by every surface
+ * that shows the number, on every host. A `personal-seat` artifact
+ * never feeds the pool — it is an admission ticket held by one user, so
+ * were it installed into the daemon's own slot, its `seats` claim must
+ * not grow the pool limit.
  */
-export function getLicenseSeatLimit(): number {
-  const snapshot = getLicenseSnapshot();
+export function seatLimitFromLicenseSnapshot(snapshot: LicenseSnapshot): number {
   if ((snapshot.status === 'licensed' || snapshot.status === 'grace') && snapshot.kind !== 'personal-seat') {
-    return snapshot.seats;
+    return FREE_SEAT_LIMIT + snapshot.seats;
   }
   return FREE_SEAT_LIMIT;
+}
+
+/** Active directory users the seat gate admits right now. */
+export function getLicenseSeatLimit(): number {
+  return seatLimitFromLicenseSnapshot(getLicenseSnapshot());
 }
 
 /**

@@ -22,7 +22,13 @@ export {
   setPersonalSeatRedemptionProvider,
 } from './personal';
 export { type License, type Licensee, LicenseeSchema, LicenseSchema } from './schema';
-export { getLicenseSeatLimit, getLicenseSnapshot, getServiceAccountLimit, setLicenseSnapshotProvider } from './seats';
+export {
+  getLicenseSeatLimit,
+  getLicenseSnapshot,
+  getServiceAccountLimit,
+  seatLimitFromLicenseSnapshot,
+  setLicenseSnapshotProvider,
+} from './seats';
 export {
   exportLicenseSigningKey,
   generateLicenseSigningKeys,

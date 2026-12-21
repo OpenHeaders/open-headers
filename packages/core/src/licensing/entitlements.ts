@@ -15,11 +15,11 @@ export const RESERVED_ENTITLEMENTS = ['mock-server', 'workflows', 'scim', 'group
 export type ReservedEntitlement = (typeof RESERVED_ENTITLEMENTS)[number];
 
 /**
- * Active daemon users admitted without a license — enough to evaluate
- * team mode for real; actual teams pay. The seat gate
- * (the licensing plan §4) compares against
- * `license?.seats ?? FREE_SEAT_LIMIT`; degradation after grace reverts
- * to this limit for NEW user creation only.
+ * Active daemon users every host admits free, with or without a
+ * license — a license's seats are paid for on top of these. The seat
+ * gate compares against `FREE_SEAT_LIMIT + license.seats`
+ * (`seatLimitFromLicenseSnapshot`); degradation after grace reverts to
+ * this limit for NEW user creation only.
  */
 export const FREE_SEAT_LIMIT = 6;
 

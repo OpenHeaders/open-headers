@@ -20,7 +20,7 @@ import {
   mintDaemonAuthToken,
   validateDaemonAuthToken,
 } from '@openheaders/core/identity';
-import { setLicenseSnapshotProvider } from '@openheaders/core/licensing';
+import { FREE_SEAT_LIMIT, setLicenseSnapshotProvider } from '@openheaders/core/licensing';
 import { setHostLogger } from '@openheaders/core/logger';
 import { setHostStorage } from '@openheaders/core/storage';
 import { logger as consoleLogger } from '@openheaders/core/utils';
@@ -263,14 +263,17 @@ describe('daemon OIDC service', () => {
       graceEndsAt: Date.UTC(2099, 0, 22),
     }));
     try {
-      await createDaemonUser({ displayName: 'Seat Holder', email: 'holder@openheaders.io' });
+      // The free seats and the one paid seat are all held.
+      for (let i = 0; i <= FREE_SEAT_LIMIT; i++) {
+        await createDaemonUser({ displayName: `Seat Holder ${i}`, email: `holder${i}@openheaders.io` });
+      }
       const rig = buildRig({ config: { autoProvision: true } });
       const { state, bindingNonce } = await begin(rig);
       expect(await rig.service.completeLogin({ code: 'c', state, bindingNonce })).toMatchObject({
         ok: false,
         reason: 'seat-limit-reached',
       });
-      expect(await listDaemonUsers()).toHaveLength(1);
+      expect(await listDaemonUsers()).toHaveLength(FREE_SEAT_LIMIT + 1);
     } finally {
       setLicenseSnapshotProvider(null);
     }

@@ -7,6 +7,7 @@ import {
   getServiceAccountLimit,
   type LicensedSnapshot,
   type LicenseSnapshot,
+  seatLimitFromLicenseSnapshot,
   setLicenseSnapshotProvider,
 } from '../../src/licensing';
 
@@ -29,10 +30,12 @@ describe('license seat seam', () => {
     expect(getLicenseSeatLimit()).toBe(FREE_SEAT_LIMIT);
   });
 
-  it('admits the licensed seats while licensed and in grace', () => {
+  it('admits the free seats plus the paid ones while licensed and in grace', () => {
     for (const status of ['licensed', 'grace'] as const) {
       setLicenseSnapshotProvider(() => ({ status, ...LICENSED_BASE }));
-      expect(getLicenseSeatLimit()).toBe(40);
+      expect(getLicenseSeatLimit()).toBe(FREE_SEAT_LIMIT + 40);
+      setLicenseSnapshotProvider(() => ({ status, ...LICENSED_BASE, seats: 4 }));
+      expect(getLicenseSeatLimit()).toBe(10);
     }
   });
 
@@ -58,9 +61,21 @@ describe('license seat seam', () => {
   it('derives at consume time — a provider swap changes the next read', () => {
     let snapshot: LicenseSnapshot = { status: 'licensed', ...LICENSED_BASE };
     setLicenseSnapshotProvider(() => snapshot);
-    expect(getLicenseSeatLimit()).toBe(40);
+    expect(getLicenseSeatLimit()).toBe(FREE_SEAT_LIMIT + 40);
     snapshot = { status: 'expired', ...LICENSED_BASE };
     expect(getLicenseSeatLimit()).toBe(FREE_SEAT_LIMIT);
+  });
+
+  it('reads the same limit from a snapshot in hand, for a surface that shows it', () => {
+    const paidFour = { ...LICENSED_BASE, seats: 4 };
+    expect(seatLimitFromLicenseSnapshot({ status: 'licensed', ...paidFour })).toBe(10);
+    expect(seatLimitFromLicenseSnapshot({ status: 'grace', ...paidFour })).toBe(10);
+    expect(seatLimitFromLicenseSnapshot({ status: 'expired', ...paidFour })).toBe(FREE_SEAT_LIMIT);
+    expect(seatLimitFromLicenseSnapshot({ status: 'invalid', reason: 'bad-signature' })).toBe(FREE_SEAT_LIMIT);
+    expect(seatLimitFromLicenseSnapshot({ status: 'unlicensed' })).toBe(FREE_SEAT_LIMIT);
+    expect(seatLimitFromLicenseSnapshot({ status: 'licensed', ...paidFour, kind: 'personal-seat' })).toBe(
+      FREE_SEAT_LIMIT,
+    );
   });
 });
 

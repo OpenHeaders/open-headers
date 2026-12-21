@@ -35,7 +35,14 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { FREE_SEAT_LIMIT, generateLicenseSigningKeys, type License, signLicense } from '@openheaders/core/licensing';
+import {
+  FREE_SEAT_LIMIT,
+  generateLicenseSigningKeys,
+  type License,
+  type LicenseSnapshot,
+  seatLimitFromLicenseSnapshot,
+  signLicense,
+} from '@openheaders/core/licensing';
 import { PROTOCOL_VERSION, SYNC_HELLO_TYPE, SYNC_WELCOME_TYPE } from '@openheaders/core/protocol';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
@@ -274,9 +281,7 @@ describe.skipIf(!ENABLED)('licensing enforcement over the admin wire', () => {
 
   it('the seat gate refuses creation past the limit and deactivation frees the seat', async () => {
     const statusPayload = await adminCall({ type: 'oh.daemon.license.status' });
-    const snapshot = statusPayload.snapshot as { status: string; seats?: number };
-    const seatLimit =
-      snapshot.status === 'licensed' || snapshot.status === 'grace' ? (snapshot.seats ?? 0) : FREE_SEAT_LIMIT;
+    const seatLimit = seatLimitFromLicenseSnapshot(statusPayload.snapshot as LicenseSnapshot);
 
     const before = await listUsers();
     const free = seatLimit - activeCount(before);
@@ -342,9 +347,9 @@ describe.skipIf(!ENABLED)('licensing enforcement over the admin wire', () => {
     const text = await readFile(LICENSE_KEY_FILE, 'utf8');
     const installed = await adminCall({ type: 'oh.daemon.license.install', text });
     expect(installed.ok, String(installed.error ?? '')).toBe(true);
-    const snapshot = installed.snapshot as { status: string; seats: number };
+    const snapshot = installed.snapshot as LicenseSnapshot;
     expect(['licensed', 'grace']).toContain(snapshot.status);
-    expect(snapshot.seats).toBeGreaterThan(FREE_SEAT_LIMIT);
+    expect(seatLimitFromLicenseSnapshot(snapshot)).toBeGreaterThan(FREE_SEAT_LIMIT);
     const removed = await adminCall({ type: 'oh.daemon.license.remove' });
     expect(removed.ok).toBe(true);
     expect((removed.snapshot as { status: string }).status).toBe('unlicensed');

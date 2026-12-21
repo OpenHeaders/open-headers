@@ -204,8 +204,8 @@ export async function installLicenseSlot(options: LicenseSlotOptions): Promise<L
       if (candidate.status !== 'licensed' && candidate.status !== 'grace') {
         return { ok: false, error: describeRefusal(candidate) };
       }
-      // A personal seat admits its one holder at sign-in; installed as
-      // the daemon license its seats claim would shrink the pool.
+      // A personal seat admits its one holder at sign-in; it is never
+      // the daemon license, and its seats claim never feeds the pool.
       if (candidate.kind === 'personal-seat') {
         return {
           ok: false,

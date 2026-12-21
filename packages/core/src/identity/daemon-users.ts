@@ -85,7 +85,7 @@ export type CreateDaemonUserResult =
   | {
       readonly ok: false;
       readonly reason: 'seat-limit-reached';
-      /** The limit that refused: licensed seats, or `FREE_SEAT_LIMIT`. */
+      /** The limit that refused: `FREE_SEAT_LIMIT`, plus the paid seats while a license holds. */
       readonly seatLimit: number;
     }
   | {
@@ -201,9 +201,10 @@ export async function createDaemonUser(input: CreateDaemonUserInput): Promise<Cr
       // CLI `user add`, OIDC auto-provision. Counted against ACTIVE
       // user-kind records only (a service account holds no human seat),
       // so deactivating a user frees their seat immediately; the limit
-      // derives from the license snapshot at this moment (grace still
-      // admits the licensed seats; past grace reverts new growth to the
-      // free tier). Existing users are never re-checked.
+      // derives from the license snapshot at this moment (the free
+      // seats plus the paid ones while licensed or in grace; past grace
+      // new growth reverts to the free seats alone). Existing users are
+      // never re-checked.
       const seatLimit = getLicenseSeatLimit();
       const refuse = (
         reason: 'seat-limit-reached' | PersonalSeatRefusalReason,
