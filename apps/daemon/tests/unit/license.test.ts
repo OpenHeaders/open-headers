@@ -30,7 +30,7 @@ import {
   licenseStatus,
   resolveLicenseFilePath,
 } from '../../src/cli/license';
-import { addUser } from '../../src/cli/users';
+import { addUser, countSeatsInUse } from '../../src/cli/users';
 import type { DaemonConfig } from '../../src/config';
 import { noCipherYet } from '../../src/no-cipher';
 
@@ -119,7 +119,18 @@ describe('license status / install / remove', () => {
   it('reports unlicensed on a fresh data dir', async () => {
     const config = makeConfig();
     expect(await licenseStatus(config)).toEqual({ status: 'unlicensed' });
-    expect(formatLicenseSnapshot({ status: 'unlicensed' }, resolveLicenseFilePath(config))[0]).toContain('free tier');
+    expect(formatLicenseSnapshot({ status: 'unlicensed' }, '/x/license.key', 3)).toEqual([
+      'No license installed — free tier (up to 6 active users per daemon).',
+      '  file: /x/license.key (absent)',
+    ]);
+  });
+
+  it('formats a key that is not usable as the free tier', () => {
+    expect(formatLicenseSnapshot({ status: 'invalid', reason: 'bad-signature' }, '/x/license.key', 3)).toEqual([
+      'License file is not usable (bad-signature) — the free tier applies.',
+      '  file: /x/license.key',
+      'Install a fresh key with: ohd license install <file>',
+    ]);
   });
 
   it('installs a valid key file and reads it back', async () => {
@@ -166,21 +177,63 @@ describe('license status / install / remove', () => {
     expect(await licenseRemove(config, { ring })).toBe(false);
   });
 
-  it('formats grace and expired snapshots with their consequences', () => {
+  describe('the seats a license prints', () => {
     const base: Omit<LicensedSnapshot, 'status'> = {
       licenseId: 'lic-0001',
       licensee: { name: 'Ada Example', org: 'OpenHeaders' },
-      seats: 25,
+      seats: 4,
       entitlements: [],
       validUntil: Date.UTC(2026, 6, 1),
       graceEndsAt: Date.UTC(2026, 6, 22),
     };
-    expect(formatLicenseSnapshot({ status: 'grace', ...base }, '/x/license.key').join('\n')).toContain('grace ends');
-    expect(formatLicenseSnapshot({ status: 'expired', ...base }, '/x/license.key').join('\n')).toContain('free limit');
+
+    it('says the paid seats, what the server admits and the seats in use', () => {
+      expect(formatLicenseSnapshot({ status: 'licensed', ...base }, '/x/license.key', 7)).toEqual([
+        'License lic-0001: licensed',
+        '  licensee: Ada Example — OpenHeaders',
+        '  paid seats: 4',
+        '  admits: 10 active users (the first 6 are free)',
+        '  in use: 7 of 10',
+        '  valid until: 2026-07-01T00:00:00.000Z',
+        '  file: /x/license.key',
+      ]);
+    });
+
+    it('keeps the paid seats through the grace period', () => {
+      const lines = formatLicenseSnapshot({ status: 'grace', ...base }, '/x/license.key', 7);
+      expect(lines).toContain('  paid seats: 4');
+      expect(lines).toContain('  admits: 10 active users (the first 6 are free)');
+      expect(lines).toContain('  in use: 7 of 10');
+      expect(lines.at(-1)).toBe('  grace ends: 2026-07-22T00:00:00.000Z — renew before then');
+    });
+
+    it('admits the free seats alone once the license and its grace have ended', () => {
+      const lines = formatLicenseSnapshot({ status: 'expired', ...base }, '/x/license.key', 7);
+      expect(lines).toContain('  paid seats: 4, ended with the license');
+      expect(lines).toContain('  admits: 6 active users (the free seats)');
+      expect(lines).toContain('  in use: 7 of 6');
+      expect(lines.at(-1)).toBe(
+        '  grace has ended — new user creation follows the free limit (6); existing users are unaffected',
+      );
+    });
+
+    it('never counts an individual seat as a paid seat of the server', () => {
+      const lines = formatLicenseSnapshot(
+        { status: 'licensed', ...base, seats: 1, kind: 'personal-seat' },
+        '/x/license.key',
+        2,
+      );
+      expect(lines).toContain('  admits: 6 active users (the free seats)');
+      expect(lines).toContain('  in use: 2 of 6');
+    });
   });
 });
 
 describe('offline seat gate (user add reads the same license file)', () => {
+  it('counts no seat in use on a data dir the daemon never booted against', async () => {
+    expect(await countSeatsInUse(makeConfig())).toBe(0);
+  });
+
   it('refuses the user past the free limit on an unlicensed data dir', async () => {
     const config = makeConfig();
     setHostStorage(
@@ -196,5 +249,6 @@ describe('offline seat gate (user add reads the same license file)', () => {
     await expect(addUser(config, { displayName: 'One Too Many' })).rejects.toThrow(
       new RegExp(`seat limit reached \\(${FREE_SEAT_LIMIT} active`),
     );
+    expect(await countSeatsInUse(config)).toBe(FREE_SEAT_LIMIT);
   });
 });

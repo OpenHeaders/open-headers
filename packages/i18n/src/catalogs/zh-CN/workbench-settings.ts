@@ -250,7 +250,7 @@ export const workbenchSettings = {
   'workbench.settings.category.data.sub.removal': '移除',
   'workbench.settings.category.license.label': '许可证',
   'workbench.settings.category.license.description':
-    '今天 Open Headers 的一切在每个档位都包含——付费方案覆盖的是团队席位。免费档每个服务器最多准入 6 位' + '活跃用户。',
+    '今天 Open Headers 的一切在每个档位都包含。每个服务器在任何方案下都免费准入前 6 位活跃用户，许可证在此之上增加付费席位。',
   'workbench.settings.category.updates.label': '更新',
   'workbench.settings.category.updates.description': '更新检查、通道与下载行为。',
   'workbench.settings.category.updates.sub.status': '状态',

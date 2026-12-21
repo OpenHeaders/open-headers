@@ -295,7 +295,7 @@ export const workbenchSettings = {
   'workbench.settings.category.data.sub.removal': 'Eliminare',
   'workbench.settings.category.license.label': 'Licență',
   'workbench.settings.category.license.description':
-    'Tot ce oferă Open Headers astăzi este inclus la fiecare nivel — planurile plătite acoperă locurile pentru echipe. Nivelul gratuit admite până la 6 utilizatori activi per server.',
+    'Tot ce oferă Open Headers astăzi este inclus la fiecare nivel. Un server admite gratuit primii 6 utilizatori activi, în orice plan, iar o licență adaugă locuri plătite peste aceștia.',
   'workbench.settings.category.updates.label': 'Actualizări',
   'workbench.settings.category.updates.description':
     'Verificarea actualizărilor, canalul și comportamentul la descărcare.',

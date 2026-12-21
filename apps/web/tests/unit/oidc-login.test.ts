@@ -108,7 +108,7 @@ describe('oidcErrorKey', () => {
       'Signed in, but this server has no user for your email. Ask the server admin to add you.',
     );
     expect(t(oidcErrorKey('seat-limit-reached'))).toBe(
-      'Signed in, but this server has no free seats for a new user. Ask the server admin — or get in now with your own individual seat.',
+      'Signed in, but this server has no open seat for a new user. Ask the server admin — or get in now with your own individual seat.',
     );
     expect(t(oidcErrorKey('anything-else'))).toBe(
       'Single sign-on failed. Try again, or ask whoever runs the server to check the provider.',

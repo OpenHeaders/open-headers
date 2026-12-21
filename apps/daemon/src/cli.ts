@@ -57,6 +57,7 @@ import { fetchAvailabilityLine } from './cli/update-notify';
 import { commandUpgrade } from './cli/upgrade';
 import {
   addUser,
+  countSeatsInUse,
   deactivateUser,
   grantUserRole,
   isDaemonAdminRecord,
@@ -541,7 +542,7 @@ async function commandLicense(argv: readonly string[]): Promise<void> {
   const filePath = resolveLicenseFilePath(config);
   if (sub === 'status') {
     const snapshot = await licenseStatus(config);
-    for (const statusLine of formatLicenseSnapshot(snapshot, filePath)) {
+    for (const statusLine of formatLicenseSnapshot(snapshot, filePath, await countSeatsInUse(config))) {
       console.log(statusLine);
     }
     if (snapshot.status === 'invalid' || snapshot.status === 'expired') process.exitCode = 1;
@@ -550,9 +551,11 @@ async function commandLicense(argv: readonly string[]): Promise<void> {
   if (sub === 'install') {
     const [sourcePath] = positionals;
     if (sourcePath === undefined) throw new Error('usage: ohd license install <file>');
+    // Counted first: a storage that cannot be read refuses before the key is written.
+    const seatsInUse = await countSeatsInUse(config);
     const snapshot = await licenseInstall(config, sourcePath);
     console.log('License installed:');
-    for (const statusLine of formatLicenseSnapshot(snapshot, filePath)) {
+    for (const statusLine of formatLicenseSnapshot(snapshot, filePath, seatsInUse)) {
       console.log(`  ${statusLine.trim()}`);
     }
     console.log('A running daemon picks this up live; no restart needed.');

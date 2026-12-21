@@ -477,6 +477,8 @@ describe('the record and the consent page', () => {
     expect(html).not.toContain('name="password"');
     const known = await (await get(`${rig.origin}/auth/oauth/authorize/${id}?error=unknown-user`)).text();
     expect(known).toContain('That account is not a user on this server.');
+    const full = await (await get(`${rig.origin}/auth/oauth/authorize/${id}?error=seat-limit-reached`)).text();
+    expect(full).toContain('This server has no open seat for a new user. Ask its administrator.');
     const unknown = await (
       await get(`${rig.origin}/auth/oauth/authorize/${id}?error=%3Cscript%3Ecall%20us%3C%2Fscript%3E`)
     ).text();

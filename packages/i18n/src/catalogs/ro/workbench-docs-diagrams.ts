@@ -1095,7 +1095,7 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.openHeaders.shift.themOfflineEditPrimary': 'Necesită conexiune online',
   'workbench.docs.diagrams.openHeaders.shift.themOfflineEditSub': 'sau niciun acces',
   'workbench.docs.diagrams.openHeaders.shift.usTierPrimary': 'Totul astăzi, pe fiecare nivel',
-  'workbench.docs.diagrams.openHeaders.shift.usTierSub': 'gratuit până la 6 utilizatori · plătit = locuri de echipă',
+  'workbench.docs.diagrams.openHeaders.shift.usTierSub': 'primii 6 utilizatori gratuit · plătit de la al 7-lea',
   'workbench.docs.diagrams.openHeaders.shift.themTierPrimary': 'Niveluri cu funcții blocate',
   'workbench.docs.diagrams.openHeaders.shift.themTierSub': 'capabilități de bază în spatele upsell-urilor',
   'workbench.docs.diagrams.openHeaders.shift.usSsoPrimary': 'SSO și securitate mereu gratuite',

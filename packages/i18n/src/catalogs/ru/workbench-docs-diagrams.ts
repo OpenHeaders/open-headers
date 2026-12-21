@@ -1084,7 +1084,7 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.openHeaders.shift.themOfflineEditPrimary': 'Нужно подключение',
   'workbench.docs.diagrams.openHeaders.shift.themOfflineEditSub': 'или доступа нет вовсе',
   'workbench.docs.diagrams.openHeaders.shift.usTierPrimary': 'Всё сегодня, на каждом уровне',
-  'workbench.docs.diagrams.openHeaders.shift.usTierSub': 'бесплатно до 6 пользователей · платно = места команды',
+  'workbench.docs.diagrams.openHeaders.shift.usTierSub': 'первые 6 пользователей бесплатно · платно с 7-го',
   'workbench.docs.diagrams.openHeaders.shift.themTierPrimary': 'Уровни с ограничением функций',
   'workbench.docs.diagrams.openHeaders.shift.themTierSub': 'ключевые возможности за доплатой',
   'workbench.docs.diagrams.openHeaders.shift.usSsoPrimary': 'SSO и безопасность всегда бесплатно',

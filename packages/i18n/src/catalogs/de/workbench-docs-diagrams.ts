@@ -1061,7 +1061,7 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.openHeaders.shift.themOfflineEditPrimary': 'Braucht Online-Verbindung',
   'workbench.docs.diagrams.openHeaders.shift.themOfflineEditSub': 'oder gar keinen Zugriff',
   'workbench.docs.diagrams.openHeaders.shift.usTierPrimary': 'Alles ab heute, auf jeder Stufe',
-  'workbench.docs.diagrams.openHeaders.shift.usTierSub': 'gratis ≤ 6 Nutzer · bezahlt = Team-Sitze',
+  'workbench.docs.diagrams.openHeaders.shift.usTierSub': 'die ersten 6 Nutzer gratis · bezahlt ab dem 7.',
   'workbench.docs.diagrams.openHeaders.shift.themTierPrimary': 'Stufen mit Feature-Gates',
   'workbench.docs.diagrams.openHeaders.shift.themTierSub': 'Kernfunktionen hinter Upsells',
   'workbench.docs.diagrams.openHeaders.shift.usSsoPrimary': 'SSO & Sicherheit immer gratis',

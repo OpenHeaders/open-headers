@@ -1012,7 +1012,7 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.openHeaders.shift.themOfflineEditPrimary': 'Needs online connection',
   'workbench.docs.diagrams.openHeaders.shift.themOfflineEditSub': 'or no access at all',
   'workbench.docs.diagrams.openHeaders.shift.usTierPrimary': 'Everything today, on every tier',
-  'workbench.docs.diagrams.openHeaders.shift.usTierSub': 'free ≤ 6 users · paid = team seats',
+  'workbench.docs.diagrams.openHeaders.shift.usTierSub': 'first 6 users free · paid from the 7th',
   'workbench.docs.diagrams.openHeaders.shift.themTierPrimary': 'Feature-gated tiers',
   'workbench.docs.diagrams.openHeaders.shift.themTierSub': 'core capabilities behind upsells',
   'workbench.docs.diagrams.openHeaders.shift.usSsoPrimary': 'SSO & security always free',

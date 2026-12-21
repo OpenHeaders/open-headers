@@ -1061,7 +1061,7 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.openHeaders.shift.themOfflineEditPrimary': 'Necesita conexión',
   'workbench.docs.diagrams.openHeaders.shift.themOfflineEditSub': 'o ningún acceso',
   'workbench.docs.diagrams.openHeaders.shift.usTierPrimary': 'Todo hoy, en cada nivel',
-  'workbench.docs.diagrams.openHeaders.shift.usTierSub': 'gratis ≤ 6 usuarios · pago = asientos de equipo',
+  'workbench.docs.diagrams.openHeaders.shift.usTierSub': 'primeros 6 usuarios gratis · de pago desde el 7.º',
   'workbench.docs.diagrams.openHeaders.shift.themTierPrimary': 'Niveles con funciones bloqueadas',
   'workbench.docs.diagrams.openHeaders.shift.themTierSub': 'capacidades clave tras upsells',
   'workbench.docs.diagrams.openHeaders.shift.usSsoPrimary': 'SSO y seguridad siempre gratis',

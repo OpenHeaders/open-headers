@@ -65,8 +65,8 @@ export const web = {
   'web.gate.errorPasswordRefused': 'Sign-in failed. Check the email and password and try again.',
   'web.gate.errorSessionRefused': 'The server did not accept the session. Try again.',
   'web.gate.seatIntroPrefix':
-    'Have an individual seat? Paste its key to sign in without waiting on a free team seat — it admits the email it ' +
-    'was purchased with. Get one at',
+    'Have an individual seat? Paste its key to sign in without waiting for a seat to open on this server — it admits ' +
+    'the email it was purchased with. Get one at',
   'web.gate.seatIntroSuffix': '.',
   'web.gate.seatKeyPlaceholder': 'Individual seat key (oh-license.…)',
   'web.gate.seatSignIn': 'Sign in with individual seat',
@@ -79,7 +79,7 @@ export const web = {
   'web.oidcError.emailUnverified': 'Your identity provider reports the email as unverified. Verify it and try again.',
   'web.oidcError.providerUnavailable': 'The identity provider could not be reached. Try again in a moment.',
   'web.oidcError.seatLimitReached':
-    'Signed in, but this server has no free seats for a new user. Ask the server admin — or get in now with your own ' +
+    'Signed in, but this server has no open seat for a new user. Ask the server admin — or get in now with your own ' +
     'individual seat.',
   'web.oidcError.personalSeatsDisabled':
     'Individual seats are disabled on this server. Ask the server admin about a seat.',

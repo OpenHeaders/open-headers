@@ -267,7 +267,7 @@ export const workbenchSettings = {
   'workbench.settings.category.data.sub.removal': '削除',
   'workbench.settings.category.license.label': 'ライセンス',
   'workbench.settings.category.license.description':
-    '現在の Open Headers のすべての機能はどのティアにも含まれています。有料プランはチームのシートをカバーします。無料ティアはサーバーごとに最大 6 人のアクティブユーザーを受け入れます。',
+    '現在の Open Headers のすべての機能はどのティアにも含まれています。サーバーはどのプランでも最初の 6 人のアクティブユーザーを無料で受け入れ、ライセンスはその上に有料シートを追加します。',
   'workbench.settings.category.updates.label': 'アップデート',
   'workbench.settings.category.updates.description': 'アップデートの確認、チャネル、ダウンロードの動作。',
   'workbench.settings.category.updates.sub.status': 'ステータス',

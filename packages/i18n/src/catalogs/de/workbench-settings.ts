@@ -285,8 +285,8 @@ export const workbenchSettings = {
   'workbench.settings.category.data.sub.removal': 'Entfernen',
   'workbench.settings.category.license.label': 'Lizenz',
   'workbench.settings.category.license.description':
-    'Alles, was Open Headers heute bietet, ist in jeder Stufe enthalten — bezahlte Pläne decken Team-Plätze ' +
-    'ab. Die kostenlose Stufe erlaubt bis zu 6 aktive Nutzer pro Server.',
+    'Alles, was Open Headers heute bietet, ist in jeder Stufe enthalten. Ein Server lässt seine ersten 6 aktiven ' +
+    'Nutzer in jedem Plan kostenlos zu, und eine Lizenz fügt darüber hinaus bezahlte Plätze hinzu.',
   'workbench.settings.category.updates.label': 'Updates',
   'workbench.settings.category.updates.description': 'Update-Prüfungen, Kanal und Download-Verhalten.',
   'workbench.settings.category.updates.sub.status': 'Status',

@@ -1069,7 +1069,7 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.openHeaders.shift.themOfflineEditPrimary': 'Connexion en ligne requise',
   'workbench.docs.diagrams.openHeaders.shift.themOfflineEditSub': 'ou aucun accès du tout',
   'workbench.docs.diagrams.openHeaders.shift.usTierPrimary': "Tout, dès aujourd'hui, à chaque palier",
-  'workbench.docs.diagrams.openHeaders.shift.usTierSub': 'gratuit ≤ 6 utilisateurs · payant = sièges',
+  'workbench.docs.diagrams.openHeaders.shift.usTierSub': '6 premiers utilisateurs gratuits · payant dès le 7e',
   'workbench.docs.diagrams.openHeaders.shift.themTierPrimary': 'Paliers à fonctions verrouillées',
   'workbench.docs.diagrams.openHeaders.shift.themTierSub': 'capacités clés derrière des upsells',
   'workbench.docs.diagrams.openHeaders.shift.usSsoPrimary': 'SSO et sécurité toujours gratuits',

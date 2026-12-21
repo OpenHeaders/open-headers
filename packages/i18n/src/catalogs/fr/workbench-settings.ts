@@ -282,8 +282,8 @@ export const workbenchSettings = {
   'workbench.settings.category.data.sub.removal': 'Suppression',
   'workbench.settings.category.license.label': 'Licence',
   'workbench.settings.category.license.description':
-    "Tout ce qu'Open Headers propose aujourd'hui est inclus dans chaque palier — les offres payantes couvrent " +
-    "les sièges d'équipe. Le palier gratuit admet jusqu'à 6 utilisateurs actifs par serveur.",
+    "Tout ce qu'Open Headers propose aujourd'hui est inclus dans chaque palier. Un serveur admet gratuitement ses " +
+    "6 premiers utilisateurs actifs, quelle que soit l'offre, et une licence ajoute des sièges payants en plus de ceux-ci.",
   'workbench.settings.category.updates.label': 'Mises à jour',
   'workbench.settings.category.updates.description':
     'Recherche de mises à jour, canal et comportement de téléchargement.',

@@ -290,7 +290,7 @@ export const workbenchSettings = {
   'workbench.settings.category.data.sub.removal': 'Удаление',
   'workbench.settings.category.license.label': 'Лицензия',
   'workbench.settings.category.license.description':
-    'Всё, что есть в Open Headers сегодня, включено в каждый уровень — платные планы покрывают места для команды. Бесплатный уровень допускает до 6 активных пользователей на сервер.',
+    'Всё, что есть в Open Headers сегодня, включено в каждый уровень. Сервер бесплатно допускает первых 6 активных пользователей на любом плане, а лицензия добавляет платные места сверх них.',
   'workbench.settings.category.updates.label': 'Обновления',
   'workbench.settings.category.updates.description': 'Проверка обновлений, канал и поведение загрузки.',
   'workbench.settings.category.updates.sub.status': 'Состояние',

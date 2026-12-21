@@ -15,7 +15,7 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import type { LicenseKeyRing, LicenseSnapshot } from '@openheaders/core/licensing';
-import { FREE_SEAT_LIMIT, setLicenseSnapshotProvider } from '@openheaders/core/licensing';
+import { FREE_SEAT_LIMIT, seatLimitFromLicenseSnapshot, setLicenseSnapshotProvider } from '@openheaders/core/licensing';
 import { installLicenseSlot, type LicenseSlotHandle } from '@openheaders/oracle-host-node/daemon/license-slot';
 import type { DaemonConfig } from '../config';
 
@@ -91,7 +91,12 @@ export async function withLicenseSeatProvider(
   return () => setLicenseSnapshotProvider(null);
 }
 
-export function formatLicenseSnapshot(snapshot: LicenseSnapshot, filePath: string): string[] {
+/**
+ * The lines `license status` prints. A key's seats are the paid ones;
+ * what the server admits is the seat gate's own reading of the snapshot,
+ * and `seatsInUse` is the gate's own count.
+ */
+export function formatLicenseSnapshot(snapshot: LicenseSnapshot, filePath: string, seatsInUse: number): string[] {
   switch (snapshot.status) {
     case 'unlicensed':
       return [
@@ -106,10 +111,14 @@ export function formatLicenseSnapshot(snapshot: LicenseSnapshot, filePath: strin
       ];
     default: {
       const licensee = `${snapshot.licensee.name}${snapshot.licensee.org ? ` — ${snapshot.licensee.org}` : ''}`;
+      const limit = seatLimitFromLicenseSnapshot(snapshot);
+      const freeSeats = limit > FREE_SEAT_LIMIT ? `the first ${FREE_SEAT_LIMIT} are free` : 'the free seats';
       const lines = [
         `License ${snapshot.licenseId}: ${snapshot.status}${snapshot.offline ? ' (offline delivery)' : ''}`,
         `  licensee: ${licensee}`,
-        `  seats: ${snapshot.seats}`,
+        `  paid seats: ${snapshot.seats}${snapshot.status === 'expired' ? ', ended with the license' : ''}`,
+        `  admits: ${limit} active users (${freeSeats})`,
+        `  in use: ${seatsInUse} of ${limit}`,
         `  valid until: ${new Date(snapshot.validUntil).toISOString()}`,
         `  file: ${filePath}`,
       ];
@@ -117,7 +126,9 @@ export function formatLicenseSnapshot(snapshot: LicenseSnapshot, filePath: strin
         lines.push(`  grace ends: ${new Date(snapshot.graceEndsAt).toISOString()} — renew before then`);
       }
       if (snapshot.status === 'expired') {
-        lines.push('  grace has ended — new user creation follows the free limit (10); existing users are unaffected');
+        lines.push(
+          `  grace has ended — new user creation follows the free limit (${FREE_SEAT_LIMIT}); existing users are unaffected`,
+        );
       }
       return lines;
     }

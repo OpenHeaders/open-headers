@@ -56,7 +56,7 @@ describe('bootTranslator', () => {
       'Sign in with ACME SSO to reach this OpenHeaders Server.',
     );
     expect(`${t('web.gate.seatIntroPrefix')} openheaders.io/pricing${t('web.gate.seatIntroSuffix')}`).toBe(
-      'Have an individual seat? Paste its key to sign in without waiting on a free team seat — it admits the email it was purchased with. Get one at openheaders.io/pricing.',
+      'Have an individual seat? Paste its key to sign in without waiting for a seat to open on this server — it admits the email it was purchased with. Get one at openheaders.io/pricing.',
     );
     expect(`${t('web.gate.clientsIntro')} ws://openheaders.io:8137`).toBe(
       'This tab is not the only client. The extension and the desktop app reach this server directly at ws://openheaders.io:8137',

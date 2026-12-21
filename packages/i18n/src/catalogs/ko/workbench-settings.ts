@@ -264,7 +264,7 @@ export const workbenchSettings = {
   'workbench.settings.category.data.sub.removal': '제거',
   'workbench.settings.category.license.label': '라이선스',
   'workbench.settings.category.license.description':
-    '오늘날 Open Headers 앱의 모든 기능은 모든 티어에 포함됩니다. 유료 플랜은 팀 시트를 다룹니다. 무료 티어는 서버당 활성 사용자 6명까지 허용합니다.',
+    '오늘날 Open Headers 앱의 모든 기능은 모든 티어에 포함됩니다. 서버는 어떤 플랜에서든 처음 6명의 활성 사용자를 무료로 허용하며, 라이선스는 그 위에 유료 시트를 더합니다.',
   'workbench.settings.category.updates.label': '업데이트',
   'workbench.settings.category.updates.description': '업데이트 확인, 채널, 다운로드 동작입니다.',
   'workbench.settings.category.updates.sub.status': '상태',

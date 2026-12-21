@@ -16,6 +16,7 @@
 
 import * as path from 'node:path';
 import {
+  countDaemonSeatsInUse,
   createDaemonUser,
   DAEMON_ADMIN_FUNCTIONAL_ROLE,
   deactivateDaemonUser,
@@ -107,6 +108,12 @@ export async function addUser(config: DaemonConfig, input: AddUserInput): Promis
 export async function listUsers(config: DaemonConfig): Promise<readonly DaemonUserRecord[]> {
   installStorage(config);
   return listDaemonUsers();
+}
+
+/** Seats in use on this data dir — the seat gate's own count, read offline. */
+export async function countSeatsInUse(config: DaemonConfig): Promise<number> {
+  installStorage(config);
+  return countDaemonSeatsInUse();
 }
 
 export interface DeactivateUserOutcome {

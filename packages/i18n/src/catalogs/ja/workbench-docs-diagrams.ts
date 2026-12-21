@@ -1001,7 +1001,7 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.openHeaders.shift.themOfflineEditPrimary': 'オンライン接続が必要',
   'workbench.docs.diagrams.openHeaders.shift.themOfflineEditSub': 'またはまったくアクセスできない',
   'workbench.docs.diagrams.openHeaders.shift.usTierPrimary': '今日のすべてを、すべての枠で',
-  'workbench.docs.diagrams.openHeaders.shift.usTierSub': '無料 ≤ 6 ユーザー · 有料 = チームシート',
+  'workbench.docs.diagrams.openHeaders.shift.usTierSub': '最初の 6 ユーザーは無料 · 7 人目から有料',
   'workbench.docs.diagrams.openHeaders.shift.themTierPrimary': '機能制限のある枠',
   'workbench.docs.diagrams.openHeaders.shift.themTierSub': '中核機能はアップセルの向こう',
   'workbench.docs.diagrams.openHeaders.shift.usSsoPrimary': 'SSO とセキュリティは常に無料',

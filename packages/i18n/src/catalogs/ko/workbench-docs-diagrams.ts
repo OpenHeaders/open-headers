@@ -1034,7 +1034,7 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.openHeaders.shift.themOfflineEditPrimary': '온라인 연결 필요',
   'workbench.docs.diagrams.openHeaders.shift.themOfflineEditSub': '아니면 접근 자체가 불가',
   'workbench.docs.diagrams.openHeaders.shift.usTierPrimary': '오늘 모든 것을, 모든 티어에서',
-  'workbench.docs.diagrams.openHeaders.shift.usTierSub': '무료: 6명 이하 · 유료 = 팀 시트',
+  'workbench.docs.diagrams.openHeaders.shift.usTierSub': '처음 6명 무료 · 7번째부터 유료',
   'workbench.docs.diagrams.openHeaders.shift.themTierPrimary': '기능이 제한된 티어',
   'workbench.docs.diagrams.openHeaders.shift.themTierSub': '핵심 기능이 업셀 뒤에',
   'workbench.docs.diagrams.openHeaders.shift.usSsoPrimary': 'SSO 인증과 보안은 항상 무료',

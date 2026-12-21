@@ -940,7 +940,7 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.openHeaders.shift.themOfflineEditPrimary': '必须在线',
   'workbench.docs.diagrams.openHeaders.shift.themOfflineEditSub': '否则完全无法访问',
   'workbench.docs.diagrams.openHeaders.shift.usTierPrimary': '每一层级都包含全部功能',
-  'workbench.docs.diagrams.openHeaders.shift.usTierSub': '免费 ≤ 6 人 · 付费 = 团队席位',
+  'workbench.docs.diagrams.openHeaders.shift.usTierSub': '前 6 人免费 · 第 7 人起付费',
   'workbench.docs.diagrams.openHeaders.shift.themTierPrimary': '按功能分层收费',
   'workbench.docs.diagrams.openHeaders.shift.themTierSub': '核心能力藏在加购后面',
   'workbench.docs.diagrams.openHeaders.shift.usSsoPrimary': 'SSO 与安全永远免费',

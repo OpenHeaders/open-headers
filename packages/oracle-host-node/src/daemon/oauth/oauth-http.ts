@@ -105,7 +105,7 @@ function capitalize(text: string): string {
 const SSO_ERROR_LINES: Readonly<Record<string, string>> = {
   'unknown-user': 'That account is not a user on this server. Ask its administrator to add you.',
   'user-deactivated': 'That account has been deactivated on this server.',
-  'seat-limit-reached': 'This server has no free seats for a new user. Ask its administrator.',
+  'seat-limit-reached': 'This server has no open seat for a new user. Ask its administrator.',
   'state-mismatch': 'The sign-in did not complete in this browser. Try again.',
 };
 const SSO_ERROR_FALLBACK = 'The sign-in did not complete. Try again.';
