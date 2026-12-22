@@ -1,5 +1,3 @@
-import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
 import {
   ALL_DOCK_SLOTS,
   createFocusStore,
@@ -7,6 +5,8 @@ import {
   type ToolWindowDef,
   useDockLayout,
 } from '@openheaders/ui/shared/dock-layout';
+import { act, renderHook } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 
 type Id = 'core' | 'a' | 'b' | 'c' | 'd';
 
@@ -48,9 +48,7 @@ function setup(initialActive?: Partial<Record<DockSlot, Id>>) {
       initial.docks[slot].active = id;
     }
   }
-  const hook = renderHook(() =>
-    useDockLayout<Id>({ windowDefs: DEFS, windowMap: MAP, initial, focusStore }),
-  );
+  const hook = renderHook(() => useDockLayout<Id>({ windowDefs: DEFS, windowMap: MAP, initial, focusStore }));
   return { hook, focusStore };
 }
 
@@ -72,10 +70,7 @@ describe('useDockLayout', () => {
       act(() => hook.result.current.moveWindow('a', 'right-bottom'));
 
       const docks = hook.result.current.state.docks;
-      const occurrences = ALL_DOCK_SLOTS.reduce(
-        (n, s) => n + (docks[s].windows.includes('a') ? 1 : 0),
-        0,
-      );
+      const occurrences = ALL_DOCK_SLOTS.reduce((n, s) => n + (docks[s].windows.includes('a') ? 1 : 0), 0);
       expect(occurrences).toBe(1);
       expect(docks['right-bottom'].windows).toContain('a');
     });
@@ -222,6 +217,156 @@ describe('useDockLayout', () => {
       const { hook } = setup({ 'right-top': 'b' });
       expect(hook.result.current.isDockOpen('right-top')).toBe(true);
       expect(hook.result.current.isDockOpen('right-bottom')).toBe(false);
+    });
+  });
+
+  describe('a window that is not offered now', () => {
+    type Docks = Record<DockSlot, { windows: Id[]; active: Id | null }>;
+
+    function setupOffered(place: (docks: Docks) => void, offered: readonly Id[]) {
+      const docks = ALL_DOCK_SLOTS.reduce((acc, s) => {
+        acc[s] = { windows: [], active: null };
+        return acc;
+      }, {} as Docks);
+      place(docks);
+      const persisted: Docks[] = [];
+      const hook = renderHook(
+        ({ offeredIds }: { offeredIds: ReadonlySet<Id> }) =>
+          useDockLayout<Id>({
+            windowDefs: DEFS,
+            windowMap: MAP,
+            offeredIds,
+            initial: { docks, hidden: [] },
+            onPersist: (s) => persisted.push(s.docks),
+          }),
+        { initialProps: { offeredIds: new Set(offered) } },
+      );
+      const offer = (ids: readonly Id[]) => hook.rerender({ offeredIds: new Set(ids) });
+      return { hook, persisted, offer };
+    }
+
+    const ALL: readonly Id[] = ['core', 'a', 'b', 'c', 'd'];
+
+    it('is not drawn, keeps its place and its open state, and comes back as it was left', () => {
+      const { hook, persisted, offer } = setupOffered(
+        (docks) => {
+          docks['left-top'] = { windows: ['a', 'core'], active: 'a' };
+        },
+        ['core', 'b', 'c', 'd'],
+      );
+      expect(hook.result.current.state.docks['left-top']).toEqual({ windows: ['core'], active: null });
+      expect(hook.result.current.dockOf('a')).toBeNull();
+      expect(hook.result.current.isDockOpen('left-top')).toBe(false);
+      expect(hook.result.current.isRegionOpen('left')).toBe(false);
+      // What is kept is the whole arrangement.
+      expect(persisted.at(-1)?.['left-top']).toEqual({ windows: ['a', 'core'], active: 'a' });
+
+      offer(ALL);
+      expect(hook.result.current.state.docks['left-top']).toEqual({ windows: ['a', 'core'], active: 'a' });
+      expect(hook.result.current.isDockOpen('left-top')).toBe(true);
+    });
+
+    it('draws the same layout object until the layout or the offered set changes', () => {
+      const { hook, offer } = setupOffered(() => {}, ['core', 'b', 'c', 'd']);
+      const before = hook.result.current.state;
+      offer(['core', 'b', 'c', 'd']);
+      expect(hook.result.current.state).toBe(before);
+      offer(ALL);
+      expect(hook.result.current.state).not.toBe(before);
+    });
+
+    it('cannot be opened or toggled while it is not offered', () => {
+      const { hook, persisted } = setupOffered(
+        (docks) => {
+          docks['left-top'] = { windows: ['a', 'core'], active: 'core' };
+        },
+        ['core', 'b', 'c', 'd'],
+      );
+      act(() => hook.result.current.activateWindow('a'));
+      act(() => hook.result.current.toggleWindow('a'));
+      expect(persisted.at(-1)?.['left-top'].active).toBe('core');
+    });
+
+    it('closing a dock that draws nothing open leaves it as it was left', () => {
+      const { hook, persisted } = setupOffered(
+        (docks) => {
+          docks['left-top'] = { windows: ['a', 'core'], active: 'a' };
+        },
+        ['core', 'b', 'c', 'd'],
+      );
+      act(() => hook.result.current.closeDock('left-top'));
+      expect(persisted.at(-1)?.['left-top'].active).toBe('a');
+    });
+
+    it('a region whose only open window is not offered reads as closed, and opens on the first press', () => {
+      const { hook } = setupOffered(
+        (docks) => {
+          docks['left-top'] = { windows: ['a', 'core'], active: 'a' };
+        },
+        ['core', 'b', 'c', 'd'],
+      );
+      act(() => hook.result.current.toggleRegion('left'));
+      expect(hook.result.current.state.docks['left-top'].active).toBe('core');
+    });
+
+    it('a region closed and opened again leaves the window that is not offered as it was left', () => {
+      const { hook, persisted, offer } = setupOffered(
+        (docks) => {
+          docks['left-top'] = { windows: ['a', 'core'], active: 'a' };
+          docks['left-bottom'] = { windows: ['b'], active: 'b' };
+        },
+        ['core', 'b', 'c', 'd'],
+      );
+      act(() => hook.result.current.toggleRegion('left'));
+      expect(persisted.at(-1)?.['left-top'].active).toBe('a');
+      expect(hook.result.current.state.docks['left-bottom'].active).toBeNull();
+      act(() => hook.result.current.toggleRegion('left'));
+      expect(hook.result.current.state.docks['left-bottom'].active).toBe('b');
+      offer(ALL);
+      expect(hook.result.current.state.docks['left-top'].active).toBe('a');
+    });
+
+    it('does not open into the bare view: zen captures it with the rest and gives it back', () => {
+      const { hook, offer } = setupOffered(
+        (docks) => {
+          docks['left-top'] = { windows: ['a', 'core'], active: 'a' };
+          docks['right-top'] = { windows: ['b'], active: 'b' };
+        },
+        ['core', 'b', 'c', 'd'],
+      );
+      act(() => hook.result.current.toggleZenMode());
+      offer(ALL);
+      expect(hook.result.current.state.docks['left-top'].active).toBeNull();
+      act(() => hook.result.current.toggleZenMode());
+      expect(hook.result.current.state.docks['left-top'].active).toBe('a');
+      expect(hook.result.current.state.docks['right-top'].active).toBe('b');
+    });
+
+    it('zen does nothing where the only open window is not offered', () => {
+      const { hook } = setupOffered(
+        (docks) => {
+          docks['left-top'] = { windows: ['a', 'core'], active: 'a' };
+        },
+        ['core', 'b', 'c', 'd'],
+      );
+      act(() => hook.result.current.toggleZenMode());
+      expect(hook.result.current.state.zenSnapshot).toBeNull();
+    });
+
+    it('a window moved to a place lands there among the windows drawn', () => {
+      const { hook, persisted, offer } = setupOffered(
+        (docks) => {
+          docks['left-top'] = { windows: ['core', 'a', 'b'], active: 'core' };
+          docks['right-top'] = { windows: ['c'], active: null };
+        },
+        ['core', 'b', 'c', 'd'],
+      );
+      // Drawn: core, b. The second place is before b, after the window that is not drawn.
+      act(() => hook.result.current.moveWindow('c', 'left-top', 1));
+      expect(hook.result.current.state.docks['left-top'].windows).toEqual(['core', 'c', 'b']);
+      expect(persisted.at(-1)?.['left-top'].windows).toEqual(['core', 'a', 'c', 'b']);
+      offer(ALL);
+      expect(hook.result.current.state.docks['left-top'].windows).toEqual(['core', 'a', 'c', 'b']);
     });
   });
 

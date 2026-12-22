@@ -32,7 +32,7 @@ import {
   getServerAdminStatusSettled,
   reprobeServerAdminStatus,
 } from '@openheaders/ui/workbench/components/server-admin/use-server-admin-status';
-import { availableToolWindows, isToolWindowTeased } from '@openheaders/ui/workbench/tool-windows';
+import { hostToolWindows, isToolWindowTeased, offeredToolWindowIds } from '@openheaders/ui/workbench/tool-windows';
 import type { AdministrationSection } from '@openheaders/ui/workbench/types';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -277,33 +277,35 @@ describe('administrationNav', () => {
   });
 });
 
-describe('availableToolWindows server-admin gating', () => {
+describe('offeredToolWindowIds server-admin gating', () => {
   it('exposes the window only once the probe answers admin', async () => {
     mockCall.mockResolvedValue({ admin: true });
     // First read fires the probe and still reports the pre-answer state.
-    expect(availableToolWindows().some((def) => def.id === 'server-admin')).toBe(false);
+    expect(offeredToolWindowIds().has('server-admin')).toBe(false);
+    // Not offered yet, and still the host's: a layout read now keeps its place.
+    expect(hostToolWindows().some((def) => def.id === 'server-admin')).toBe(true);
     await flushProbe();
-    expect(availableToolWindows().some((def) => def.id === 'server-admin')).toBe(true);
+    expect(offeredToolWindowIds().has('server-admin')).toBe(true);
   });
 
   it('keeps the window absent for a non-admin answer and a rejecting host', async () => {
     mockCall.mockResolvedValue({ admin: false });
-    availableToolWindows();
+    offeredToolWindowIds();
     await flushProbe();
-    expect(availableToolWindows().some((def) => def.id === 'server-admin')).toBe(false);
+    expect(offeredToolWindowIds().has('server-admin')).toBe(false);
 
     __resetServerAdminStatusForTests();
     mockCall.mockRejectedValue(new Error('no daemon surface'));
-    availableToolWindows();
+    offeredToolWindowIds();
     await flushProbe();
-    expect(availableToolWindows().some((def) => def.id === 'server-admin')).toBe(false);
+    expect(offeredToolWindowIds().has('server-admin')).toBe(false);
   });
 });
 
-describe('availableToolWindows server-admin without a serverAdmin plane', () => {
+describe('offeredToolWindowIds server-admin without a serverAdmin plane', () => {
   it('keeps the window whole — its own nav, no teaser over it — and never dials the probe', () => {
     unregisterCapability('serverAdmin');
-    const def = availableToolWindows().find((d) => d.id === 'server-admin');
+    const def = hostToolWindows().find((d) => d.id === 'server-admin');
     if (!def) throw new Error('server-admin window dropped');
     expect(isToolWindowTeased(def)).toBe(false);
     expect(administrationOffered()).toBe(true);
@@ -337,7 +339,7 @@ describe('reprobeServerAdminStatus', () => {
   });
 });
 
-describe('availableToolWindows requiresWorkspace gating — the zero-workspace admin posture', () => {
+describe('offeredToolWindowIds requiresWorkspace gating — the zero-workspace admin posture', () => {
   const WORKSPACE_BOUND = [
     'http-rules',
     'commit',
@@ -367,16 +369,16 @@ describe('availableToolWindows requiresWorkspace gating — the zero-workspace a
 
   it('keeps every workspace-bound window while the mirror is unhydrated — a cold boot never drops surfaces', () => {
     mockProbes([]);
-    const ids = availableToolWindows().map((def) => def.id);
+    const ids = [...offeredToolWindowIds()];
     for (const id of WORKSPACE_BOUND) expect(ids).toContain(id);
   });
 
   it('drops the workspace-bound windows once the mirror hydrates empty; role/system windows stay', async () => {
     mockProbes([]);
-    availableToolWindows(); // fires the admin probe and creates the mirror
+    offeredToolWindowIds(); // fires the admin probe and creates the mirror
     await getActiveExtensionWorkspaceSyncMirror().hydrated;
     await flushProbe();
-    const ids = availableToolWindows().map((def) => def.id);
+    const ids = [...offeredToolWindowIds()];
     for (const id of WORKSPACE_BOUND) expect(ids).not.toContain(id);
     expect(ids).toContain('server-admin');
     expect(ids).toContain('notifications');
@@ -385,10 +387,10 @@ describe('availableToolWindows requiresWorkspace gating — the zero-workspace a
 
   it('keeps the workspace-bound windows when the hydrated mirror holds a workspace', async () => {
     mockProbes([{ id: 'ws-1', name: 'Workspace' }]);
-    availableToolWindows();
+    offeredToolWindowIds();
     await getActiveExtensionWorkspaceSyncMirror().hydrated;
     await flushProbe();
-    const ids = availableToolWindows().map((def) => def.id);
+    const ids = [...offeredToolWindowIds()];
     for (const id of WORKSPACE_BOUND) expect(ids).toContain(id);
   });
 });

@@ -12,11 +12,11 @@
  * `denied` here without a dial — the channel would land nowhere.
  *
  * ONE probe per session, shared: the answer lives in a module store so
- * synchronous readers (`availableToolWindows` gating the Server admin
- * dock window) and React surfaces (the hook) see the same fact, and a
- * late answer — the web tab's probe lands only after the wire
- * handshake — notifies every subscriber so the dock layout can
- * reconcile the window in.
+ * synchronous readers (`offeredToolWindowIds` offering the
+ * Administration dock window) and React surfaces (the hook) see the same
+ * fact, and a late answer — the web tab's probe lands only after the
+ * wire handshake — notifies every subscriber so the dock draws the
+ * window where the layout holds it.
  */
 
 import { hostBridge } from '@openheaders/core/bridge';

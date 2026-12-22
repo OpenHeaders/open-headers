@@ -19,9 +19,9 @@
  * section's pages, the section's heading says so once, and each row's
  * page leads there.
  *
- * Where the host has a server-admin plane the window only exists for
- * admins (`availableToolWindows` filters it on the shared admin-status
- * store), so the body renders no second gate — an admin revoked
+ * Where the host has a server-admin plane the window is offered only to
+ * admins (`offeredToolWindowIds` reads the shared admin-status store),
+ * so the body renders no second gate — an admin revoked
  * mid-session keeps the nav but every domain page answers with its
  * denied state.
  */

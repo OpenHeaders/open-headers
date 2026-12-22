@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ALL_DOCK_SLOTS, dockRegion } from './constants';
 import type { FocusStore } from './focus-store';
+import { drawnActive, drawnWindows, offeredView, placeAmongAll } from './offered-view';
 import type { DockSlot, DockState, FocusRegion, ToolLayoutState, ToolRegion, ToolWindowDef } from './types';
 
 // ── Helpers ───────────────────────────────────────────────────────────
@@ -155,14 +156,23 @@ export function normalizeDockLayout<T extends string>(
 type Mutator<T extends string> = (draft: ToolLayoutState<T>) => void;
 
 export interface UseDockLayoutOptions<T extends string> {
+  /** Every window the host holds: the layout arranges them all. */
   windowDefs: readonly ToolWindowDef<T>[];
   windowMap: Record<T, ToolWindowDef<T>>;
+  /**
+   * The windows offered now, where that is a fact of the moment. One
+   * outside it is not drawn and keeps its place in the layout; every
+   * window is offered where this is left out.
+   */
+  offeredIds?: ReadonlySet<T>;
   initial?: Partial<ToolLayoutState<T>>;
+  /** Told the whole arrangement, the windows that are not offered now included. */
   onPersist?: (state: ToolLayoutState<T>) => void;
   focusStore?: FocusStore;
 }
 
 export interface DockLayoutApi<T extends string> {
+  /** The layout as it is drawn: the windows offered now. */
   state: ToolLayoutState<T>;
   dockOf: (id: T) => DockSlot | null;
   isRegionOpen: (region: ToolRegion) => boolean;
@@ -182,18 +192,40 @@ export interface DockLayoutApi<T extends string> {
 export function useDockLayout<T extends string>({
   windowDefs,
   windowMap,
+  offeredIds,
   initial,
   onPersist,
   focusStore,
 }: UseDockLayoutOptions<T>): DockLayoutApi<T> {
-  const [state, setState] = useState<ToolLayoutState<T>>(() => normalizeDockLayout(initial, windowDefs, windowMap));
+  // The whole arrangement. What is drawn of it is `state` below.
+  const [arrangement, setState] = useState<ToolLayoutState<T>>(() =>
+    normalizeDockLayout(initial, windowDefs, windowMap),
+  );
 
-  // Reconcile when the AVAILABLE window set changes after mount — a
-  // window whose visibility resolves asynchronously (the server-admin
-  // probe answering post-handshake, a capability installing late)
-  // enters the layout at its registry position, and one that left is
-  // dropped. Keyed on the id signature: the defs array is rebuilt every
-  // render, and re-normalizing an unchanged set would churn state.
+  const offeredRef = useRef(offeredIds);
+  offeredRef.current = offeredIds;
+  const isOffered = useCallback((id: T) => offeredRef.current?.has(id) ?? true, []);
+
+  // Keyed on the offered ids, as the defs are below: the set is rebuilt
+  // every render. Where every window is offered the arrangement is drawn
+  // as it stands.
+  const offeredSignature =
+    offeredIds === undefined
+      ? null
+      : windowDefs
+          .filter((d) => offeredIds.has(d.id))
+          .map((d) => d.id)
+          .join('|');
+  const state = useMemo(
+    () => (offeredSignature === null ? arrangement : offeredView(arrangement, isOffered)),
+    [arrangement, offeredSignature, isOffered],
+  );
+
+  // Reconcile when the host's window set changes after mount — a
+  // capability installing late: its window enters the layout at its
+  // registry position, and one the host no longer holds is dropped.
+  // Keyed on the id signature: the defs array is rebuilt every render,
+  // and re-normalizing an unchanged set would churn state.
   const defsSignature = windowDefs.map((d) => d.id).join('|');
   const defsRef = useRef({ windowDefs, windowMap });
   defsRef.current = { windowDefs, windowMap };
@@ -207,8 +239,8 @@ export function useDockLayout<T extends string>({
   const persistRef = useRef(onPersist);
   persistRef.current = onPersist;
   useEffect(() => {
-    persistRef.current?.(state);
-  }, [state]);
+    persistRef.current?.(arrangement);
+  }, [arrangement]);
 
   const lastActiveRef = useRef<Record<DockSlot, T | null>>({
     'left-top': null,
@@ -266,7 +298,7 @@ export function useDockLayout<T extends string>({
     (id: T) => {
       let focusTarget: DockSlot | null = null;
       patch((next) => {
-        const slot = findDock(next.docks, id);
+        const slot = isOffered(id) ? findDock(next.docks, id) : null;
         if (!slot) return;
         next.docks[slot].active = id;
         lastActiveRef.current[slot] = id;
@@ -274,14 +306,14 @@ export function useDockLayout<T extends string>({
       });
       if (focusTarget && focusStore) focusStore.setFocusedDock(focusTarget);
     },
-    [patch, focusStore],
+    [patch, focusStore, isOffered],
   );
 
   const toggleWindow = useCallback(
     (id: T) => {
       let focusTarget: DockSlot | null = null;
       patch((next) => {
-        const slot = findDock(next.docks, id);
+        const slot = isOffered(id) ? findDock(next.docks, id) : null;
         if (!slot) return;
         const dock = next.docks[slot];
         if (dock.active === id) {
@@ -294,7 +326,7 @@ export function useDockLayout<T extends string>({
       });
       if (focusTarget && focusStore) focusStore.setFocusedDock(focusTarget);
     },
-    [patch, focusStore],
+    [patch, focusStore, isOffered],
   );
 
   const hideWindow = useCallback(
@@ -342,8 +374,8 @@ export function useDockLayout<T extends string>({
 
         const dock = next.docks[target];
         if (insertAt !== undefined) {
-          const clamped = Math.max(0, Math.min(insertAt, dock.windows.length));
-          dock.windows.splice(clamped, 0, id);
+          // The place is counted among the windows the dock draws.
+          dock.windows.splice(placeAmongAll(dock, insertAt, isOffered), 0, id);
         } else if (!dock.windows.includes(id)) {
           dock.windows.push(id);
         }
@@ -358,16 +390,18 @@ export function useDockLayout<T extends string>({
       });
       if (focusTarget && focusStore) focusStore.setFocusedDock(focusTarget);
     },
-    [patch, focusStore],
+    [patch, focusStore, isOffered],
   );
 
   const closeDock = useCallback(
     (slot: DockSlot) => {
       patch((next) => {
-        next.docks[slot].active = null;
+        // A dock that draws nothing open has nothing to close: the window
+        // that stood open there, not offered now, stays as it was left.
+        if (drawnActive(next.docks[slot], isOffered) !== null) next.docks[slot].active = null;
       });
     },
-    [patch],
+    [patch, isOffered],
   );
 
   // ── Region toggle ───────────────────────────────────────────────────
@@ -376,12 +410,13 @@ export function useDockLayout<T extends string>({
     (region: ToolRegion) => {
       patch((next) => {
         const slotsInRegion = ALL_DOCK_SLOTS.filter((s) => dockRegion(s) === region);
-        const anyOpen = slotsInRegion.some((s) => next.docks[s].active !== null);
+        const anyOpen = slotsInRegion.some((s) => drawnActive(next.docks[s], isOffered) !== null);
         if (anyOpen) {
           const openSnapshot = new Set<DockSlot>();
           for (const s of slotsInRegion) {
-            if (next.docks[s].active !== null) {
-              lastActiveRef.current[s] = next.docks[s].active;
+            const open = drawnActive(next.docks[s], isOffered);
+            if (open !== null) {
+              lastActiveRef.current[s] = open;
               openSnapshot.add(s);
               next.docks[s].active = null;
             }
@@ -398,8 +433,9 @@ export function useDockLayout<T extends string>({
           for (const s of slotsInRegion) {
             if (!restoreAll && !snapshot.has(s)) continue;
             const remembered = lastActiveRef.current[s];
-            const first = next.docks[s].windows[0] ?? null;
-            const candidate = remembered && next.docks[s].windows.includes(remembered) ? remembered : first;
+            const drawn = drawnWindows(next.docks[s], isOffered);
+            const first = drawn[0] ?? null;
+            const candidate = remembered && drawn.includes(remembered) ? remembered : first;
             if (!candidate) continue;
             if (restoreAll && windowMap[candidate]?.openByDefault === false) continue;
             next.docks[s].active = candidate;
@@ -407,7 +443,7 @@ export function useDockLayout<T extends string>({
         }
       });
     },
-    [patch],
+    [patch, isOffered, windowMap],
   );
 
   const toggleZenMode = useCallback(() => {
@@ -425,23 +461,20 @@ export function useDockLayout<T extends string>({
         return;
       }
 
+      // Nothing drawn open, nothing to capture. Once there is, every open
+      // window is captured — one that is not offered now too, so it does
+      // not open into the bare view when it is.
+      if (!ALL_DOCK_SLOTS.some((s) => drawnActive(next.docks[s], isOffered) !== null)) return;
       const snap = {} as Record<DockSlot, T | null>;
-      let anyCaptured = false;
       for (const s of ALL_DOCK_SLOTS) {
-        snap[s] = null;
-        const active = next.docks[s].active;
-        if (active !== null) {
-          snap[s] = active;
-          next.docks[s].active = null;
-          anyCaptured = true;
-        }
+        snap[s] = next.docks[s].active;
+        next.docks[s].active = null;
       }
-      if (!anyCaptured) return;
       next.zenSnapshot = snap;
       clearFocus = true;
     });
     if (clearFocus && focusStore) focusStore.setFocusedDock(null);
-  }, [patch, focusStore]);
+  }, [patch, focusStore, isOffered]);
 
   const setFocusedRegion = useCallback(
     (region: FocusRegion) => {

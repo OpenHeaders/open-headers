@@ -1,8 +1,8 @@
 import { registerCapability, type TerminalHostApi, unregisterCapability } from '@openheaders/core/capabilities';
 import { normalizeDockLayout, type ToolLayoutState } from '@openheaders/ui/shared/dock-layout';
 import {
-  availableToolWindowMap,
-  availableToolWindows,
+  hostToolWindowMap,
+  hostToolWindows,
   isToolWindowTeased,
   TOOL_WINDOWS,
 } from '@openheaders/ui/workbench/tool-windows';
@@ -34,9 +34,9 @@ describe('capability-gated tool windows', () => {
     // Every gated window in the registry declares `teaserWhenUnavailable`,
     // so a browser host sees the full registry — the gated tabs render
     // the desktop teaser body instead of disappearing.
-    const defs = availableToolWindows();
+    const defs = hostToolWindows();
     expect(defs.map((def) => def.id)).toEqual(TOOL_WINDOWS.map((def) => def.id));
-    expect(availableToolWindowMap().terminal).toBeDefined();
+    expect(hostToolWindowMap().terminal).toBeDefined();
     for (const def of defs) {
       expect(isToolWindowTeased(def)).toBe(def.requiresCapability !== undefined);
     }
@@ -44,7 +44,7 @@ describe('capability-gated tool windows', () => {
 
   it('renders the terminal window for real once the capability is registered', () => {
     registerCapability('terminal', fakeTerminalHost);
-    const terminal = availableToolWindows().find((def) => def.id === 'terminal');
+    const terminal = hostToolWindows().find((def) => def.id === 'terminal');
     expect(terminal).toBeDefined();
     expect(terminal && isToolWindowTeased(terminal)).toBe(false);
     expect(terminal?.defaultSlot).toBe('bottom-left');
@@ -54,8 +54,8 @@ describe('capability-gated tool windows', () => {
   it('normalize keeps a persisted terminal id on a capability-less host (teased tab)', () => {
     const out = normalizeDockLayout(
       { docks: docksWith({ 'bottom-left': { windows: ['terminal'], active: 'terminal' } }) },
-      availableToolWindows(),
-      availableToolWindowMap(),
+      hostToolWindows(),
+      hostToolWindowMap(),
     );
     expect(out.docks['bottom-left'].windows).toContain('terminal');
     expect(out.docks['bottom-left'].active).toBe('terminal');
@@ -63,14 +63,14 @@ describe('capability-gated tool windows', () => {
 
   it('normalize seats the terminal in its default slot when the capability exists', () => {
     registerCapability('terminal', fakeTerminalHost);
-    const out = normalizeDockLayout(null, availableToolWindows(), availableToolWindowMap());
+    const out = normalizeDockLayout(null, hostToolWindows(), hostToolWindowMap());
     expect(out.docks['bottom-left'].windows).toContain('terminal');
     // Dormant until the user opens it.
     expect(out.docks['bottom-left'].active).not.toBe('terminal');
   });
 
   it('orders the bottom dock terminal→git→traffic-monitor (left) and workflow-status→activity→activity-monitor (right)', () => {
-    const out = normalizeDockLayout(null, availableToolWindows(), availableToolWindowMap());
+    const out = normalizeDockLayout(null, hostToolWindows(), hostToolWindowMap());
     expect(out.docks['bottom-left'].windows).toEqual(['terminal', 'git', 'traffic-monitor']);
     expect(out.docks['bottom-right'].windows).toEqual(['workflow-status', 'activity', 'activity-monitor']);
   });
@@ -78,7 +78,7 @@ describe('capability-gated tool windows', () => {
 
 describe('the spec preview window', () => {
   it('sits in the right dock’s top slot after Docs, closed until opened, on every host that holds a workspace', () => {
-    const def = availableToolWindows().find((candidate) => candidate.id === 'spec-preview');
+    const def = hostToolWindows().find((candidate) => candidate.id === 'spec-preview');
     expect(def).toMatchObject({
       labelKey: 'workbench.toolWindows.specPreview',
       defaultSlot: 'right-top',
@@ -89,7 +89,7 @@ describe('the spec preview window', () => {
     expect(def?.requiresCapability).toBeUndefined();
     expect(def && isToolWindowTeased(def)).toBe(false);
 
-    const fresh = normalizeDockLayout(null, availableToolWindows(), availableToolWindowMap());
+    const fresh = normalizeDockLayout(null, hostToolWindows(), hostToolWindowMap());
     expect(fresh.docks['right-top'].windows).toEqual(['notifications', 'docs', 'spec-preview']);
     expect(fresh.docks['right-top'].active).not.toBe('spec-preview');
   });
@@ -97,8 +97,8 @@ describe('the spec preview window', () => {
   it('joins a layout saved before it existed, after Docs and not opened', () => {
     const out = normalizeDockLayout(
       { docks: docksWith({ 'right-top': { windows: ['notifications', 'docs'], active: 'docs' } }) },
-      availableToolWindows(),
-      availableToolWindowMap(),
+      hostToolWindows(),
+      hostToolWindowMap(),
     );
     expect(out.docks['right-top']).toEqual({ windows: ['notifications', 'docs', 'spec-preview'], active: 'docs' });
   });
@@ -110,7 +110,7 @@ describe('the activity monitor window', () => {
   });
 
   const activityMonitor = () => {
-    const def = availableToolWindows().find((candidate) => candidate.id === 'activity-monitor');
+    const def = hostToolWindows().find((candidate) => candidate.id === 'activity-monitor');
     if (!def) throw new Error('activity-monitor window dropped');
     return def;
   };
@@ -134,7 +134,7 @@ describe('the activity monitor window', () => {
     expect(def.core).toBe(false);
 
     registerCapability('activityMonitor', () => true);
-    const out = normalizeDockLayout(null, availableToolWindows(), availableToolWindowMap());
+    const out = normalizeDockLayout(null, hostToolWindows(), hostToolWindowMap());
     expect(out.docks['bottom-right'].active).not.toBe('activity-monitor');
   });
 

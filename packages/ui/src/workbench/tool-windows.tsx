@@ -55,10 +55,10 @@ export type ToolWindowDef = GenericToolWindowDef<ToolWindowId>;
 export const TOOL_WINDOWS: readonly ToolWindowDef[] = [
   // Administration's nav (the access-foundation epic) — FIRST in
   // left-top so its activity-bar icon sits above the Interceptor. Where
-  // the host has a server-admin plane the window exists only for server
-  // admins: `availableToolWindows` filters it on the shared
-  // admin-status store, so non-admin rails never show it (affordance
-  // honesty — the server re-gates every admin call regardless). A host
+  // the host has a server-admin plane the window is offered only to
+  // server admins: `offeredToolWindowIds` reads the shared admin-status
+  // store, so non-admin rails never show it (affordance honesty — the
+  // server re-gates every admin call regardless). A host
   // with no plane (the extension) keeps the window whole: its nav lists
   // every row, and a server's rows lead to the desktop app one by one.
   // Dormant until opened.
@@ -281,30 +281,41 @@ export function hasAnyWorkspace(): boolean {
 }
 
 /**
- * The registry as seen by THIS host — capability-gated windows drop
+ * The registry as THIS host holds it — capability-gated windows drop
  * out when their capability isn't registered, unless they declare
  * `teaserWhenUnavailable` (then the tab stays and the panel body
- * renders the desktop teaser, see `WorkbenchToolWindow`). Must be
- * read at mount time, not module scope: hosts install capabilities
- * during boot, after module graphs evaluate.
+ * renders the desktop teaser, see `WorkbenchToolWindow`). A layout
+ * arranges every one of them, offered now or not. Must be read at mount
+ * time, not module scope: hosts install capabilities during boot, after
+ * module graphs evaluate.
  */
-export function availableToolWindows(): readonly ToolWindowDef[] {
+export function hostToolWindows(): readonly ToolWindowDef[] {
+  return TOOL_WINDOWS.filter(
+    (def) =>
+      !def.requiresCapability || hasCapability(def.requiresCapability) || def.teaserWhenUnavailable !== undefined,
+  );
+}
+
+/**
+ * The windows of {@link hostToolWindows} offered now — the ones the dock
+ * draws. A fact of the moment, and it can land after the layout is
+ * read: a window that is not offered keeps its place there.
+ */
+export function offeredToolWindowIds(): ReadonlySet<ToolWindowId> {
   const anyWorkspace = hasAnyWorkspace();
-  return TOOL_WINDOWS.filter((def) => {
+  const offered = hostToolWindows().filter((def) => {
     // Administration is a per-user fact on top of a host one: where the
-    // host registers a `serverAdmin` plane the window exists only once
-    // the admin-status probe answers `admin` (the shared store; a late
-    // answer reconciles the dock layout in via its defs-change effect) —
+    // host registers a `serverAdmin` plane the window is offered only
+    // once the admin-status probe answers `admin` (the shared store) —
     // a non-admin has nothing to be led toward. A host with no plane
-    // always holds it.
+    // always offers it.
     if (def.id === 'server-admin') return administrationOffered();
     // The zero-workspace admin posture: windows whose subject is
-    // workspace data have nothing to bind to — they drop outright,
-    // teaser or not. A grant syncing down flips the mirror and the
-    // dock layout reconciles them back in.
-    if (def.requiresWorkspace && !anyWorkspace) return false;
-    return !def.requiresCapability || hasCapability(def.requiresCapability) || def.teaserWhenUnavailable !== undefined;
+    // workspace data have nothing to bind to, teaser or not. A grant
+    // syncing down flips the mirror and they are offered again.
+    return !def.requiresWorkspace || anyWorkspace;
   });
+  return new Set(offered.map((def) => def.id));
 }
 
 /** Whether this host renders `def` as a desktop teaser instead of the
@@ -319,10 +330,10 @@ export function isToolWindowTeased(
   );
 }
 
-/** Lookup map over {@link availableToolWindows} — absent ids read as
+/** Lookup map over {@link hostToolWindows} — absent ids read as
  *  `undefined`, which is how the layout normalizer drops them. */
-export function availableToolWindowMap(): Record<ToolWindowId, ToolWindowDef> {
-  return availableToolWindows().reduce(
+export function hostToolWindowMap(): Record<ToolWindowId, ToolWindowDef> {
+  return hostToolWindows().reduce(
     (acc, def) => {
       acc[def.id] = def;
       return acc;

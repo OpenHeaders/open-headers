@@ -1028,6 +1028,15 @@ test('admin console: the server projection feeds the invite, and users and devic
   ).toBeVisible();
   await expect(operatorPage.locator('[data-tab-id^="server-admin"]')).toHaveCount(1);
 
+  // A panel left open comes back open: the layout keeps the window's
+  // place while the reload's probe is still out.
+  await operatorPage.reload();
+  await expect(operatorPage.locator('[data-testid=server-admin-panel]')).toBeVisible({ timeout: 15_000 });
+  await expect(operatorPage.locator('[data-tool-window="server-admin"]').first()).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+
   await operatorContext.close();
 
   // The Users domain admitted Alice without an email (its one optional
