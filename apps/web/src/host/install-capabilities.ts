@@ -143,6 +143,9 @@ if (isPublicView()) {
   // daemon owner-gates every verb; publish additionally rides the
   // server's publicWorkspaces switch, and the review preview is
   // computed server-side from the exact projection a publish stores.
+  // The copy is read on the address this tab was served from.
+  const withAddress = <Answer extends { path?: string }>(answer: Answer): Answer =>
+    answer.path === undefined ? answer : { ...answer, address: `${window.location.origin}${answer.path}` };
   registerWireRpcChannels([
     'getWorkspacePublicShare',
     'previewWorkspacePublicShare',
@@ -152,7 +155,7 @@ if (isPublicView()) {
   const workspacePublicShareApi: WorkspacePublicShareApi = {
     async status(workspaceId) {
       const result = await callWireRpc({ type: 'getWorkspacePublicShare', workspaceId });
-      return (result ?? { ok: false }) as WorkspacePublicShareStatus;
+      return withAddress((result ?? { ok: false }) as WorkspacePublicShareStatus);
     },
     async preview(workspaceId) {
       const result = await callWireRpc({ type: 'previewWorkspacePublicShare', workspaceId });
@@ -160,7 +163,7 @@ if (isPublicView()) {
     },
     async publish(workspaceId) {
       const result = await callWireRpc({ type: 'publishWorkspacePublicShare', workspaceId });
-      return (result ?? { ok: false }) as WorkspacePublicShareMutationResult;
+      return withAddress((result ?? { ok: false }) as WorkspacePublicShareMutationResult);
     },
     async unpublish(workspaceId) {
       const result = await callWireRpc({ type: 'unpublishWorkspacePublicShare', workspaceId });

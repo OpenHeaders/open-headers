@@ -50,6 +50,8 @@ export interface TeamServerOptions {
   port: number;
   /** A short name for the spec: the data dir's prefix and the admin wire's node id. */
   label: string;
+  /** The operator's public-links switch; a server starts with it off. */
+  publicLinks?: boolean;
 }
 
 /** What the admin plane answers a call that names a person. */
@@ -88,7 +90,7 @@ export interface TeamServer {
   log(): string;
 }
 
-export async function startTeamServer({ port, label }: TeamServerOptions): Promise<TeamServer> {
+export async function startTeamServer({ port, label, publicLinks = false }: TeamServerOptions): Promise<TeamServer> {
   const dataDir = await mkdtemp(path.join(os.tmpdir(), `oh-daemon-${label}-`));
   const mcpUrl = `http://127.0.0.1:${port}/mcp`;
 
@@ -129,7 +131,7 @@ export async function startTeamServer({ port, label }: TeamServerOptions): Promi
       String(port),
       '--allow-insecure-lan',
     ],
-    { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } },
+    { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', ...(publicLinks ? { OH_PUBLIC_WORKSPACES: '1' } : {}) } },
   );
   const output: string[] = [];
   for (const stream of [daemon.stdout, daemon.stderr]) {

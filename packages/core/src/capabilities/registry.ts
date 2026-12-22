@@ -412,6 +412,8 @@ export interface WorkspaceMemberRow {
   readonly origin?: string;
   /** True for the serving host's own operator identity. */
   readonly operator?: boolean;
+  /** True on the caller's own line; a server that predates the word says it of no line. */
+  readonly self?: boolean;
 }
 
 /** An active directory principal the caller may grant — the add picker's row. */
@@ -461,6 +463,8 @@ export interface WorkspacePublicShareStatus {
   readonly publishedAt?: string | null;
   /** The stable page path (`/public/<id>`) — present when published. */
   readonly path?: string;
+  /** Where the copy is read: the path on the server's own address as this host reaches it — the host's word. */
+  readonly address?: string;
   readonly reason?: string;
   readonly error?: string;
 }
@@ -477,6 +481,8 @@ export interface WorkspacePublicShareMutationResult {
   readonly ok: boolean;
   readonly publishedAt?: string;
   readonly path?: string;
+  /** Where the copy is read, as {@link WorkspacePublicShareStatus.address} says it. */
+  readonly address?: string;
   readonly reason?: string;
   readonly error?: string;
 }
@@ -939,22 +945,24 @@ export interface Capabilities {
 
   /**
    * Owner self-service member management on a server workspace (the
-   * access-foundation plan §8 F4). Registered only by the web host,
-   * where the serving daemon's members plane answers; the daemon gates
-   * every mutation on the CALLER's owner role — never `daemon.admin` —
-   * and any granted user may list. Extension / desktop shells never
-   * register it, which hides the Members affordance in shared UI.
+   * access-foundation plan §8 F4). The workspace's own server answers:
+   * the serving daemon on the web host, the joined server a workspace's
+   * Org is bound to on the extension and the desktop app. The server
+   * gates every mutation on the CALLER's owner role — never
+   * `daemon.admin` — and any granted user may list. A host that does
+   * not register it lists no Members and no Access page.
    */
   workspaceMembers?: () => WorkspaceMembersApi;
 
   /**
    * The public snapshot plane on a server workspace (the
    * access-foundation plan §8 F5b) — owner-gated publish / re-publish /
-   * unpublish of the read-only anonymous copy at `/public/<id>`.
-   * Registered only by the web host, where the serving daemon answers;
-   * absent elsewhere, which hides every public-share affordance in
-   * shared UI. The user-facing wording is "Share publicly" — "Publish"
-   * is taken by the duplicate-into-Org flow.
+   * unpublish of the read-only anonymous copy at `/public/<id>`. The
+   * workspace's own server answers, as it does for
+   * {@link Capabilities.workspaceMembers}, and the host says the address
+   * the copy is read at. A host that does not register it offers no
+   * Public choice and no public link. The user-facing wording is "Share
+   * publicly" — "Publish" is taken by the duplicate-into-Org flow.
    */
   workspacePublicShare?: () => WorkspacePublicShareApi;
 

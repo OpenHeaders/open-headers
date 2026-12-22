@@ -11,6 +11,7 @@
  *     of directory principals) and Add member in the header row; an
  *     owner's line, the operator's, a managed one and a newer server's
  *     role say the role as a word (the forward-tolerant decode law);
+ *   - the line the server marks as the reader's own says "You";
  *   - who does not hold it reads the list and is told who changes it;
  *   - a role, a removal and an added member are each written at once by
  *     the server's own call, and the list is read again;
@@ -191,6 +192,20 @@ describe('Administration Members page', () => {
     expect(
       within(screen.getByTestId('workspace-members-row-u-owner')).getByText('john.doe@openheaders.io'),
     ).toBeTruthy();
+  });
+
+  it('marks the line the server says is the reader’s own, and no line where it says none', async () => {
+    await pageFor(WHO_MANAGES_MEMBERS);
+    expect(screen.queryByText('You')).toBeNull();
+    cleanup();
+
+    mockList.mockResolvedValue({
+      ...THE_LIST,
+      members: THE_LIST.members?.map((member) => (member.userId === 'u-owner' ? { ...member, self: true } : member)),
+    });
+    await pageFor(WHO_MANAGES_MEMBERS);
+    expect(within(screen.getByTestId('workspace-members-row-u-owner')).getByText('You')).toBeTruthy();
+    expect(screen.getAllByText('You')).toHaveLength(1);
   });
 
   it('lets who does not hold the act read the list, and says who changes it', async () => {

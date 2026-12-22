@@ -32,7 +32,11 @@ import '@/host/install-spec-rules';
 // The script editor says what a script's room has here.
 import '@/host/install-script-engine-room';
 import { registerCapability } from '@openheaders/core/capabilities';
-import { createBridgedServerSignIn } from '@openheaders/core/identity';
+import {
+  createBridgedServerSignIn,
+  createBridgedWorkspaceMembers,
+  createBridgedWorkspacePublicShare,
+} from '@openheaders/core/identity';
 import ErrorBoundary from '@openheaders/ui/components/ErrorBoundary';
 import { eagerInitRendererMirrors, LocaleProvider, ThemeProvider } from '@openheaders/ui/context';
 import { installErrorFunnel } from '@openheaders/ui/shared/error-funnel';
@@ -68,6 +72,14 @@ registerCapability('pairWithCode', pairWithCode);
 const serverSignIn = createBridgedServerSignIn();
 registerCapability('serverSignIn', () => serverSignIn);
 registerCapability('openExternalUrl', openExternalUrl);
+
+// A workspace's members and its public link, asked of the workspace's
+// own server through the SW that holds its wire. Administration lives
+// in this page alone, so the curated entry is the one that carries them.
+const workspaceMembers = createBridgedWorkspaceMembers();
+registerCapability('workspaceMembers', () => workspaceMembers);
+const workspacePublicShare = createBridgedWorkspacePublicShare();
+registerCapability('workspacePublicShare', () => workspacePublicShare);
 
 // NM auto-pairing (Phase 7): the wizard's pair-without-a-code gesture,
 // manifest-gated like the curated installs' other permission-shaped

@@ -1,7 +1,7 @@
 /**
  * The workspace's public link, for an owner: none while the workspace
  * is not public; then whether a snapshot is shared, when, the link with
- * its copy mark, and the presses that share it, update it and take it
+ * its copy mark where the host says its address, and the presses that share it, update it and take it
  * down. A share and an update go through the review of what the
  * snapshot holds (`PublicShareReviewModal`). Wording law: "Share
  * publicly", never "Publish".
@@ -30,7 +30,7 @@ const PublicLinkCard: React.FC<{
   const { message } = AntApp.useApp();
   const link = usePublicLink(api, workspaceId, isPublic);
   const [reviewing, setReviewing] = useState(false);
-  const shared = link.sharedAt !== null && link.path !== null;
+  const shared = link.sharedAt !== null;
 
   function body(): React.ReactNode {
     if (!isPublic) {
@@ -76,7 +76,6 @@ const PublicLinkCard: React.FC<{
         </NamedLine>
       );
     }
-    const address = `${window.location.origin}${link.path ?? ''}`;
     return (
       <>
         <NamedLine
@@ -114,16 +113,21 @@ const PublicLinkCard: React.FC<{
             </Popconfirm>
           </span>
         </NamedLine>
-        <Typography.Text
-          style={{ fontFamily: token.fontFamilyCode, fontSize: 12 }}
-          copyable={{
-            text: address,
-            tooltips: [t('workbench.workspace.publicShare.copyLink'), t('workbench.workspace.publicShare.copiedToast')],
-          }}
-          data-testid="public-share-url"
-        >
-          {address}
-        </Typography.Text>
+        {link.address !== null && (
+          <Typography.Text
+            style={{ fontFamily: token.fontFamilyCode, fontSize: 12 }}
+            copyable={{
+              text: link.address,
+              tooltips: [
+                t('workbench.workspace.publicShare.copyLink'),
+                t('workbench.workspace.publicShare.copiedToast'),
+              ],
+            }}
+            data-testid="public-share-url"
+          >
+            {link.address}
+          </Typography.Text>
+        )}
       </>
     );
   }

@@ -35,7 +35,6 @@ const opensNothing = (): React.ReactNode => null;
 
 const MembersTable: React.FC<{
   members: readonly WorkspaceMemberRow[];
-  selfEmail: string | null;
   /** The reader may change members: the boxes and the removals are drawn. */
   canChange: boolean;
   writing: boolean;
@@ -44,7 +43,7 @@ const MembersTable: React.FC<{
   filterOf: (column: string) => ColumnFilter | undefined;
   /** What the list says when a search or a filter leaves it no member. */
   empty: React.ReactNode;
-}> = ({ members, selfEmail, canChange, writing, onRole, onRemove, filterOf, empty }) => {
+}> = ({ members, canChange, writing, onRole, onRemove, filterOf, empty }) => {
   const { t, locale } = useLocale();
   const { token } = theme.useToken();
   const roleOptions = ASSIGNABLE_ROLES.map((role) => ({ value: role, label: t(ROLE_LABELS[role]) }));
@@ -55,7 +54,7 @@ const MembersTable: React.FC<{
       title: t('workbench.serverAdmin.members.columnMember'),
       sorter: (a, b) => compareNames(a.displayName, b.displayName, locale),
       filter: filterOf('member'),
-      render: (member) => <MemberCell member={member} isSelf={selfEmail !== null && member.email === selfEmail} />,
+      render: (member) => <MemberCell member={member} />,
     },
     {
       key: 'role',

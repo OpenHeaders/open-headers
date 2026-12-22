@@ -1,7 +1,8 @@
 /**
  * The public link of a workspace, as its server says it stands: whether
  * the server serves public links at all, when a snapshot was shared, and
- * where it is read. The server is the one truth: the state is read again
+ * where it is read — the server's path on the address this host reaches
+ * the server by, said by the host. The server is the one truth: the state is read again
  * after a share and after a stop. It is asked only while the workspace
  * is public — a workspace that is not has no link to ask about.
  */
@@ -19,8 +20,8 @@ export interface PublicLinkState {
   readonly served: boolean;
   /** When the standing snapshot was shared; null while none is. */
   readonly sharedAt: string | null;
-  /** Where the snapshot is read, on the server's own address. */
-  readonly path: string | null;
+  /** Where the snapshot is read, as the host says it; null where the host has no address to say. */
+  readonly address: string | null;
 }
 
 export interface PublicLink extends PublicLinkState {
@@ -36,7 +37,7 @@ const NOT_READ: PublicLinkState = {
   error: null,
   served: false,
   sharedAt: null,
-  path: null,
+  address: null,
 };
 
 export function usePublicLink(api: WorkspacePublicShareApi, workspaceId: string, asked: boolean): PublicLink {
@@ -57,7 +58,7 @@ export function usePublicLink(api: WorkspacePublicShareApi, workspaceId: string,
             error: null,
             served: result.enabled === true,
             sharedAt: result.publishedAt ?? null,
-            path: result.path ?? null,
+            address: result.address ?? null,
           }
         : { ...NOT_READ, read: true, failed: true, error: result?.error ?? null },
     );

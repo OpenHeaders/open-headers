@@ -14,7 +14,8 @@
  *     a stored word this host does not know is said as it stands;
  *   - the public link's card is drawn for who holds the share's act: no
  *     link while the workspace is not public, then what the server says —
- *     nothing shared yet, or the link with its update and its stop.
+ *     nothing shared yet, or the link with its update and its stop, at
+ *     the address the host says.
  */
 
 import type { WorkspacePublicShareStatus } from '@openheaders/core/capabilities';
@@ -246,12 +247,15 @@ describe('Administration Access page', () => {
       enabled: true,
       publishedAt: '2026-12-22T14:05:00.000Z',
       path: '/public/7f3a9c21',
+      address: 'http://team.openheaders.io:8140/public/7f3a9c21',
     });
     mockUnpublish.mockResolvedValue({ ok: true });
     await pageFor(WHO_FLIPS_AND_SHARES, 'public');
     const card = screen.getByTestId('workspace-public-share');
     expect(await within(card).findByText('Shared')).toBeTruthy();
-    expect(within(card).getByTestId('public-share-url').textContent).toContain('/public/7f3a9c21');
+    expect(within(card).getByTestId('public-share-url').textContent).toBe(
+      'http://team.openheaders.io:8140/public/7f3a9c21',
+    );
     expect(within(card).getByTestId('public-share-update')).toBeTruthy();
 
     fireEvent.click(within(card).getByTestId('public-share-stop'));
@@ -264,5 +268,22 @@ describe('Administration Access page', () => {
     fireEvent.click(confirm);
     await waitFor(() => expect(mockUnpublish).toHaveBeenCalledWith(TEAM_WORKSPACE));
     await waitFor(() => expect(mockStatus).toHaveBeenCalledTimes(2));
+  });
+
+  it('says a link is shared, with its update and its stop and no address, where the host has none to say', async () => {
+    withThePublicLinkPlane();
+    mockStatus.mockResolvedValue({
+      ok: true,
+      enabled: true,
+      publishedAt: '2026-12-22T14:05:00.000Z',
+      path: '/public/7f3a9c21',
+    });
+    await pageFor(WHO_FLIPS_AND_SHARES, 'public');
+    const card = screen.getByTestId('workspace-public-share');
+    expect(await within(card).findByText('Shared')).toBeTruthy();
+    expect(within(card).getByTestId('public-share-update')).toBeTruthy();
+    expect(within(card).getByTestId('public-share-stop')).toBeTruthy();
+    expect(within(card).queryByTestId('public-share-url')).toBeNull();
+    expect(within(card).queryByTestId('public-share-open-review')).toBeNull();
   });
 });

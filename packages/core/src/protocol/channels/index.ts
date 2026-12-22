@@ -61,6 +61,8 @@ import type { TemplateRpc } from './templates';
 import type { TotpRpc } from './totp';
 import type { UpdatesRpc } from './updates';
 import type { WorkspaceRpc } from './workspace';
+import type { WorkspaceMembersRpc } from './workspace-members';
+import type { WorkspacePublicShareRpc } from './workspace-public-share';
 
 export type { BridgeBroadcastContract, StorageInvalidationKind } from './broadcast';
 export type { FolderDescriptor, WorkspaceSnapshot } from './common';
@@ -269,7 +271,9 @@ export interface BridgeRpcContract
     ActivityMonitorRpc,
     LocalDataRpc,
     PackageSwitchRpc,
-    ArrivalTrustRpc {}
+    ArrivalTrustRpc,
+    WorkspaceMembersRpc,
+    WorkspacePublicShareRpc {}
 
 /**
  * Tab-directed contract: map of message-type → { req, res } for messages

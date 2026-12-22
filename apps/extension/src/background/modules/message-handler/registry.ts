@@ -33,12 +33,14 @@ import { storageInspectorHandlers } from './handlers/storage-inspector';
 import { telemetryHandlers } from './handlers/telemetry';
 import { templateHandlers } from './handlers/templates';
 import { totpHandlers } from './handlers/totp';
+import { workspaceServerHandlers } from './handlers/workspace-server';
 import { workspaceHandlers } from './handlers/workspaces';
 import type { HandlerMap } from './types';
 
 export const registry: HandlerMap = {
   ...connectionHandlers,
   ...workspaceHandlers,
+  ...workspaceServerHandlers,
   ...exportImportHandlers,
   ...arrivalTrustHandlers,
   ...navigationHandlers,

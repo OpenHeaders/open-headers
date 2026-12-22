@@ -297,7 +297,9 @@ export {
   listDeliveredWorkspaceIds,
   markWorkspaceListDelivered,
 } from './workspace-list-deliveries';
+export { createBridgedWorkspaceMembers } from './workspace-members-bridge';
 export { setWorkspaceOrgsProvider, type WorkspaceOrgsProvider } from './workspace-orgs-provider';
+export { createBridgedWorkspacePublicShare } from './workspace-public-share-bridge';
 export {
   type DesiredIdpGrant,
   type GrantWorkspaceRoleInput,

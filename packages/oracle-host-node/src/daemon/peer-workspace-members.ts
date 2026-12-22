@@ -9,7 +9,7 @@
  *
  *   - `listWorkspaceMembers` — whoever reads the workspace may list its
  *     members (`member:read`: you may see who else can see what you
- *     see). Holders of `member:manage` additionally get the grantable
+ *     see); the caller's own line is marked `self`. Holders of `member:manage` additionally get the grantable
  *     candidates — ACTIVE directory principals with no row on this
  *     workspace, projected minimally (name, email, kind) so the picker
  *     works without exposing roles, grants, or last-seen.
@@ -67,6 +67,12 @@ interface MemberProjection {
   role: string;
   origin?: string;
   operator?: boolean;
+  self?: boolean;
+}
+
+/** The mark on the line that is the caller's own. */
+function selfMark(userId: string, callerUserId: string): { self?: true } {
+  return userId === callerUserId ? { self: true } : {};
 }
 
 function managedRefusal(origin: string): { ok: false; reason: 'managed'; error: string } {
@@ -92,6 +98,7 @@ function memberEmail(record: DaemonUserRecord): string | null {
 
 async function projectMembers(
   rows: readonly WorkspaceRoleAssignment[],
+  callerUserId: string,
 ): Promise<{ members: MemberProjection[]; grantedPrincipalIds: Set<string> }> {
   const members: MemberProjection[] = [];
   const grantedPrincipalIds = new Set<string>();
@@ -109,6 +116,7 @@ async function projectMembers(
         role: wra.role,
         ...(wra.origin !== undefined ? { origin: wra.origin } : {}),
         operator: true,
+        ...selfMark(identity.user.id, callerUserId),
       });
       continue;
     }
@@ -124,6 +132,7 @@ async function projectMembers(
       kind: daemonUserPrincipalKind(record),
       role: wra.role,
       ...(wra.origin !== undefined ? { origin: wra.origin } : {}),
+      ...selfMark(record.user.id, callerUserId),
     });
   }
   return { members, grantedPrincipalIds };
@@ -150,7 +159,7 @@ export function createPeerWorkspaceMembersRpc(deps: PeerWorkspaceMembersDeps): W
           return { ok: false, reason: 'not-granted', error: 'you hold no grant on this workspace' };
         }
         const rows = await listWorkspaceRolesForWorkspace(workspaceId);
-        const { members, grantedPrincipalIds } = await projectMembers(rows);
+        const { members, grantedPrincipalIds } = await projectMembers(rows, peer.userId);
         const callerRole = ownWorkspaceRole(snapshot, workspaceId);
         if (!hasAct(snapshot, 'member:manage', { workspaceId }).allow) return { ok: true, callerRole, members };
         // For who manages the members: the add picker's candidates —

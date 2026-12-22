@@ -1575,6 +1575,8 @@ describe('workspace members plane — owners manage grants without daemon.admin'
     expect(operatorRow?.role).toBe('owner');
     expect(members.find((m) => m.displayName === 'Alice')?.role).toBe('owner');
     expect(members.find((m) => m.displayName === 'Bob')?.role).toBe('editor');
+    // The caller's own line is the one marked, and no other.
+    expect(members.filter((m) => m.self === true).map((m) => m.displayName)).toEqual(['Alice']);
     // Candidates are the active, not-yet-granted principals only —
     // minimally projected (no roles, grants, or last-seen).
     const candidates = ownerView.payload?.candidates as Array<Record<string, unknown>>;
@@ -1585,6 +1587,8 @@ describe('workspace members plane — owners manage grants without daemon.admin'
     expect(editorView.payload?.ok).toBe(true);
     expect(editorView.payload?.callerRole).toBe('editor');
     expect(editorView.payload?.candidates).toBeUndefined();
+    const asBobReads = editorView.payload?.members as Array<Record<string, unknown>>;
+    expect(asBobReads.filter((m) => m.self === true).map((m) => m.displayName)).toEqual(['Bob']);
 
     const strangerView = await callOverWire(carolClient, { type: 'listWorkspaceMembers', workspaceId: teamId });
     expect(strangerView.payload?.ok).toBe(false);

@@ -1,7 +1,7 @@
 /**
  * Workspace › Members: who is in the shown workspace and the role each
  * holds, read from the server that speaks for it. Every member reads the
- * list; the header row's Add member, a role's box and a line's removal
+ * list, their own line marked by the server; the header row's Add member, a role's box and a line's removal
  * are drawn for a reader who may change members (`workspaceMembersOffers`),
  * and each is written at once — the server re-gates every call and its
  * refusal is said in its own words.
@@ -32,7 +32,6 @@ import RolesLine from './members/RolesLine';
 import { type MemberChange, useWorkspaceMembers } from './members/use-workspace-members';
 import NoMatch from './NoMatch';
 import { useListFilters } from './use-list-filters';
-import { useServerAdminIdentity } from './use-server-admin-status';
 import WorkspacePage from './WorkspacePage';
 
 const NO_MEMBERS: readonly WorkspaceMemberRow[] = [];
@@ -45,8 +44,6 @@ const WorkspaceMembersSection: React.FC = () => {
   const { members, candidates, failed, error, writing, grant, revoke } = useWorkspaceMembers(workspaceId);
   const held = useHeldActs(workspaceId);
   const canChange = workspaceMembersOffers(held).members;
-  // Who the server says the reader is: the line that is theirs wears "You".
-  const selfEmail = useServerAdminIdentity()?.email ?? null;
   const [query, setQuery] = useState('');
   const [adding, setAdding] = useState(false);
   const whole = members ?? NO_MEMBERS;
@@ -115,7 +112,6 @@ const WorkspaceMembersSection: React.FC = () => {
           <ListBox testId="workspace-members-list">
             <MembersTable
               members={shown}
-              selfEmail={selfEmail}
               canChange={canChange}
               writing={writing}
               onRole={changeRole}

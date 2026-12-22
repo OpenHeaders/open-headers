@@ -17,6 +17,8 @@ import {
   createBridgedBackendProbe,
   createBridgedPairWithCode,
   createBridgedServerSignIn,
+  createBridgedWorkspaceMembers,
+  createBridgedWorkspacePublicShare,
 } from '@openheaders/core/identity';
 
 registerCapability('getActiveWorkspaceId', () => hostBridge.call('getActiveWorkspaceId'));
@@ -89,6 +91,14 @@ registerCapability('backendProbe', createBridgedBackendProbe());
 // Sync row (the same law): MAIN makes the exchange with the server and
 // relays the token it answers.
 registerCapability('pairWithCode', createBridgedPairWithCode());
+
+// A workspace's members and its public link, asked of the workspace's
+// own server: MAIN holds the wire to the server its Org is bound to and
+// relays the call.
+const workspaceMembers = createBridgedWorkspaceMembers();
+registerCapability('workspaceMembers', () => workspaceMembers);
+const workspacePublicShare = createBridgedWorkspacePublicShare();
+registerCapability('workspacePublicShare', () => workspacePublicShare);
 
 // Named-browser opens for the extension-install CTAs — a store listing
 // must land in the browser that will install the extension. Main falls

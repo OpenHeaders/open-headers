@@ -71,6 +71,7 @@ import {
   getBackendSyncStatusSnapshot,
   reportBaselineSyncStatus,
 } from '@openheaders/oracle/sync/client/sync-status-aggregate';
+import { answerWorkspaceServerRpc } from '@openheaders/oracle/sync/client/workspace-server-wire';
 import {
   bootDaemonSpine,
   detectNodeHostOs,
@@ -979,6 +980,11 @@ export async function installRpcHost(): Promise<void> {
     // plane this process runs.
     const accepted = backendIdentityRpc.dispatch(type, message);
     if (accepted !== undefined) return accepted;
+    // A workspace's members and its public link are its own server's to
+    // say: the call leaves on the wire this process holds to the server
+    // its Org is bound to.
+    const ofItsServer = answerWorkspaceServerRpc(type, message);
+    if (ofItsServer !== undefined) return ofItsServer;
     // A Windows package removing its own data and capture trust: trust
     // is undone through the spine, the folder goes from a new start.
     const removal = localDataRemovalRpc.dispatch(type, message);
