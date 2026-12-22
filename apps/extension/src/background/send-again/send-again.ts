@@ -68,10 +68,15 @@ type Made =
 
 const refused = (reason: Extract<SendAgainAnswer, { ok: false }>['reason']): SendAgainAnswer => ({ ok: false, reason });
 
-/** The request headers the rules that fired on a request wrote, in lower case. */
+/**
+ * The request headers the rules that fired on a request wrote, in lower case.
+ * A silent match wrote none: its request never reached the network.
+ */
 export function ruleWrittenRequestHeaders(fires: readonly MergedFire[], requestId: string): ReadonlySet<string> {
   return requestHeadersWrittenBy(
-    fires.filter(({ record }) => record.requestId === requestId).map(({ record }) => record.ruleSnapshot),
+    fires
+      .filter(({ record }) => record.requestId === requestId && record.evidence !== 'silent')
+      .map(({ record }) => record.ruleSnapshot),
   );
 }
 

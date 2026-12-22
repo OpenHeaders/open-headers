@@ -20,10 +20,12 @@
  */
 
 import type { RequestRecord } from '@openheaders/core/types';
+import { getRules } from '@openheaders/oracle/entity/rule-store';
 import { get as getSetting } from '@openheaders/ui/workbench/settings/store';
 import type { TrackedResourceType } from '@/types/browser';
 import { getEffectiveFireUids, isDelayRedelivery } from '../dnr-manager';
 import { isInDebugger } from '../inject-manager';
+import { isCarriedOutAtTheNetwork } from '../modules/net/network-only-rules';
 import { doesResponseHeaderGateApprove, matchRulesToRequest } from '../modules/request-tracker';
 import {
   type ArbitratedRule,
@@ -32,6 +34,7 @@ import {
 } from '../modules/rules/shadow-arbitration';
 import {
   isTracked as isTabTracked,
+  recordAnsweredOffNetwork,
   recordNetworkFire,
   recordObservedFire,
   recordReportedFire,
@@ -259,6 +262,18 @@ export function recordFiresForReport(tabId: number, ruleUid: string, url: string
  */
 export function recordFireAtNetworkLayer(tabId: number, record: RequestRecord): void {
   recordNetworkFire(tabId, { ...record, url: normalizeUrlForTracking(record.url) });
+}
+
+/**
+ * A site's service worker answered the request itself, so it never reached the
+ * network: of a rule the network alone carries out, what was observed of it is
+ * no fire.
+ */
+export function recordAnsweredBySiteWorker(tabId: number, requestId: string): void {
+  recordAnsweredOffNetwork(tabId, requestId, (ruleUid) => {
+    const rule = getRules().find(({ uid }) => uid === ruleUid);
+    return rule !== undefined && isCarriedOutAtTheNetwork(rule);
+  });
 }
 
 function computeReportShadow(ruleUid: string, url: string): ShadowAttribution | undefined {

@@ -9,11 +9,14 @@ import {
   isTracked,
   onMainFrameError,
   onPageCommit,
+  recordAnsweredOffNetwork,
   recordNetworkFire,
   recordObservedFire,
   recordScriptableFire,
   startTracking,
   stopTracking,
+  subscribeFiresAll,
+  subscribeSilentMatches,
   updateRequestDeliveryMode,
 } from '@/background/modules/tab-telemetry';
 
@@ -204,6 +207,109 @@ describe('tab-telemetry — observed fires (non-deferred rule types)', () => {
 
     expect(getTabSnapshot(1).fires).toHaveLength(0);
     expect(getTabSnapshot(1).counters).toEqual({});
+  });
+});
+
+// ── A request answered with nothing sent to the network ──────────────
+
+describe('tab-telemetry — a request that never reached the network', () => {
+  const everyRule = (): boolean => true;
+
+  /** What each kind of subscriber was told, by rule and evidence. */
+  function listen() {
+    const fires: string[] = [];
+    const silent: string[] = [];
+    subscribeFiresAll((_tabId, record) => fires.push(`${record.ruleUid}:${record.requestId}:${record.evidence}`));
+    subscribeSilentMatches((_tabId, record) => silent.push(`${record.ruleUid}:${record.requestId}:${record.evidence}`));
+    return { fires, silent };
+  }
+
+  it('takes a counted match back: out of the log and the counts, told again as silent', () => {
+    startTracking(1, 't');
+    const told = listen();
+    recordObservedFire(1, 'rule-a', 'https://openheaders.io/api', 'req-1', 100, DNR_META);
+    recordAnsweredOffNetwork(1, 'req-1', everyRule);
+
+    expect(getTabSnapshot(1)).toEqual({ counters: {}, fires: [], byRule: {}, uniqueRequestCount: 0 });
+    expect(told.fires).toEqual(['rule-a:req-1:matched']);
+    expect(told.silent).toEqual(['rule-a:req-1:silent']);
+  });
+
+  it('leaves the other requests of the rule counted, and its address with the one that did reach the network', () => {
+    startTracking(1, 't');
+    recordObservedFire(1, 'rule-a', 'https://openheaders.io/api', 'req-1', 100, DNR_META);
+    recordObservedFire(1, 'rule-a', 'https://openheaders.io/api', 'req-2', 200, DNR_META);
+    recordObservedFire(1, 'rule-a', 'https://openheaders.io/other', 'req-3', 300, DNR_META);
+    recordAnsweredOffNetwork(1, 'req-2', everyRule);
+
+    const snap = getTabSnapshot(1);
+    expect(snap.counters).toEqual({ 'rule-a': 2 });
+    expect(snap.fires.map((fire) => fire.requestId)).toEqual(['req-1', 'req-3']);
+    expect(snap.byRule['rule-a'].map((record) => record.requestId).sort()).toEqual(['req-1', 'req-3']);
+  });
+
+  it('takes back only the rules the caller names, and never a report', () => {
+    startTracking(1, 't');
+    const told = listen();
+    recordObservedFire(1, 'rule-network', 'https://openheaders.io/api', 'req-1', 100, DNR_META);
+    recordObservedFire(1, 'rule-page', 'https://openheaders.io/api', 'req-1', 100, DNR_META);
+    recordNetworkFire(1, {
+      ruleUid: 'rule-reported',
+      url: 'https://openheaders.io/api',
+      pattern: '*',
+      resourceType: 'xmlhttprequest',
+      t: 100,
+      evidence: 'confirmed',
+      requestId: 'req-1',
+    });
+    recordAnsweredOffNetwork(1, 'req-1', (ruleUid) => ruleUid !== 'rule-page');
+
+    expect(getTabSnapshot(1).counters).toEqual({ 'rule-page': 1, 'rule-reported': 1 });
+    expect(told.silent).toEqual(['rule-network:req-1:silent']);
+  });
+
+  it('a match still waiting for a report lands as silent when none comes, and is never counted', () => {
+    startTracking(1, 't');
+    const told = listen();
+    recordObservedFire(1, 'rule-a', 'https://openheaders.io/api', 'req-1', 100, DEFERRED_META);
+    recordAnsweredOffNetwork(1, 'req-1', everyRule);
+    expect(told.silent).toEqual([]);
+
+    vi.advanceTimersByTime(__internals.FALLBACK_WINDOW_MS);
+    expect(getTabSnapshot(1).counters).toEqual({});
+    expect(told).toEqual({ fires: [], silent: ['rule-a:req-1:silent'] });
+  });
+
+  it('a report that comes for a waiting match still wins, with the request it was', () => {
+    startTracking(1, 't');
+    const told = listen();
+    recordObservedFire(1, 'rule-a', 'https://openheaders.io/api', 'req-1', 100, DEFERRED_META);
+    recordAnsweredOffNetwork(1, 'req-1', everyRule);
+    recordScriptableFire(1, 'rule-a', 'https://openheaders.io/api', 200, SCRIPTABLE_META);
+    vi.advanceTimersByTime(__internals.FALLBACK_WINDOW_MS);
+
+    expect(getTabSnapshot(1).counters).toEqual({ 'rule-a': 1 });
+    expect(told).toEqual({ fires: ['rule-a:req-1:confirmed'], silent: [] });
+  });
+
+  it('a page’s own document waits for its commit, and lands there as silent', () => {
+    startTracking(1, 't');
+    const told = listen();
+    recordObservedFire(1, 'rule-a', 'https://openheaders.io/', 'req-doc', 100, MAIN_FRAME_META);
+    recordAnsweredOffNetwork(1, 'req-doc', everyRule);
+    expect(told.silent).toEqual([]);
+
+    onPageCommit(1, 'https://openheaders.io/', new Set(['req-doc']));
+    expect(getTabSnapshot(1).counters).toEqual({});
+    expect(told).toEqual({ fires: [], silent: ['rule-a:req-doc:silent'] });
+  });
+
+  it('is a no-op for an untracked tab and for a request with no record', () => {
+    recordAnsweredOffNetwork(9, 'req-1', everyRule);
+    startTracking(1, 't');
+    recordObservedFire(1, 'rule-a', 'https://openheaders.io/api', 'req-1', 100, DNR_META);
+    recordAnsweredOffNetwork(1, 'req-other', everyRule);
+    expect(getTabSnapshot(1).counters).toEqual({ 'rule-a': 1 });
   });
 });
 

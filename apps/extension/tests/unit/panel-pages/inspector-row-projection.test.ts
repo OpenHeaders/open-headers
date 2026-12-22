@@ -238,6 +238,19 @@ describe('attachFiresToRows', () => {
     expect(result.dangling).toHaveLength(1);
   });
 
+  it('a silent match is no fire: it rides its row apart, and with no row it is not dangling', () => {
+    const silent = fire({ ruleUid: 'rule_b', authoritative: false, evidence: 'silent' });
+    const r = row(lifecycle({ requestId: 'r1' }));
+    const result = attachFiresToRows(
+      [r, row(lifecycle({ requestId: 'r3' }), 2)],
+      [fire(), silent, fire({ requestId: 'r2', authoritative: false, evidence: 'silent' })],
+    );
+    expect(result.rows[0].fires.map((f) => f.ruleUid)).toEqual(['rule_a']);
+    expect(result.rows[0].heldBack).toEqual([silent]);
+    expect(result.rows[1]).not.toHaveProperty('heldBack');
+    expect(result.dangling).toEqual([]);
+  });
+
   it('groups multiple fires onto the same row in arrival order', () => {
     const r = row(lifecycle({ requestId: 'r1' }));
     const fires = [fire({ requestId: 'r1', t: 1 }), fire({ requestId: 'r1', t: 2 })];

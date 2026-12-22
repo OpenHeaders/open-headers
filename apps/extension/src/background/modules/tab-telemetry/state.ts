@@ -80,6 +80,13 @@ export const tabs: Map<number, TabState> = new Map();
 type GlobalFireListener = (tabId: number, record: RequestRecord) => void;
 const globalFireListeners: Set<GlobalFireListener> = new Set();
 
+/**
+ * Subscribers to the matches no rule acted on: a record observed on a request
+ * that was answered with nothing sent to the network. Never a fire, so never
+ * told to the fire subscribers above.
+ */
+const silentMatchListeners: Set<GlobalFireListener> = new Set();
+
 function emptyState(tabId: number): TabState {
   return {
     tabId,
@@ -115,6 +122,24 @@ export function subscribeFiresAll(listener: GlobalFireListener): () => void {
   globalFireListeners.add(listener);
   return () => {
     globalFireListeners.delete(listener);
+  };
+}
+
+export function emitSilentMatch(tabId: number, record: RequestRecord): void {
+  for (const fn of silentMatchListeners) {
+    try {
+      fn(tabId, record);
+    } catch {
+      // Subscriber failures must never corrupt telemetry state.
+    }
+  }
+}
+
+/** Subscribe to every match no rule acted on, on any tab. Returns an unsubscribe function. */
+export function subscribeSilentMatches(listener: GlobalFireListener): () => void {
+  silentMatchListeners.add(listener);
+  return () => {
+    silentMatchListeners.delete(listener);
   };
 }
 
@@ -182,6 +207,7 @@ export function __resetForTests(): void {
   for (const state of tabs.values()) disposeTab(state);
   tabs.clear();
   globalFireListeners.clear();
+  silentMatchListeners.clear();
 }
 
 export const __internals = {

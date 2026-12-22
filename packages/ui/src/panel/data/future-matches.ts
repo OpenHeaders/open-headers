@@ -92,7 +92,8 @@ export function useFutureMatches(row: InspectorRowWithFires | null, rulesByUid: 
   const { localCollections } = useRules();
   return useMemo(() => {
     if (!row) return [];
-    const firedRuleUids = new Set(row.fires.map((f) => f.ruleUid));
+    // A rule held back on this request is listed with the matched, under its own badge.
+    const firedRuleUids = new Set([...row.fires, ...(row.heldBack ?? [])].map((f) => f.ruleUid));
     return computeFutureMatches({
       rules: rulesByUid.values(),
       firedRuleUids,

@@ -171,6 +171,60 @@ describe('RuleFireStore — dedup + merge', () => {
     expect(inserted?.authoritative).toBe(false);
   });
 
+  it('a silent match takes the place of what was inferred under its key, and keeps its place in the log', () => {
+    const store = new RuleFireStore();
+    const snap: RuleSnapshot = { ruleUid: 'rule-a', name: 'Rule A', type: 'header', enabled: true };
+    store.ingest(7, rec({ requestId: 'req-1', ruleSnapshot: snap }), false);
+    store.ingest(7, rec({ requestId: 'req-2' }), false);
+    const silenced = store.silence(7, rec({ requestId: 'req-1', evidence: 'silent' }));
+    expect(silenced).toEqual({
+      record: rec({ requestId: 'req-1', evidence: 'silent', ruleSnapshot: snap }),
+      authoritative: false,
+    });
+    expect(store.snapshotTab(7).map((e) => [e.record.requestId, e.record.evidence])).toEqual([
+      ['req-1', 'silent'],
+      ['req-2', 'matched'],
+    ]);
+    expect(store.silence(7, rec({ requestId: 'req-1', evidence: 'silent' }))).toBeNull();
+  });
+
+  it('a silent match of a request the log does not hold is inserted as one', () => {
+    const store = new RuleFireStore();
+    const inserted = store.silence(7, rec({ evidence: 'silent' }));
+    expect(inserted?.record.evidence).toBe('silent');
+    expect(store.snapshotTab(7)).toHaveLength(1);
+  });
+
+  it('a silent match never takes back ground truth: an engine-confirmed or reported entry stays', () => {
+    const store = new RuleFireStore();
+    store.ingest(7, rec({ requestId: 'req-1' }), true);
+    store.ingest(7, rec({ requestId: 'req-2', evidence: 'confirmed' }), false);
+    expect(store.silence(7, rec({ requestId: 'req-1', evidence: 'silent' }))).toBeNull();
+    expect(store.silence(7, rec({ requestId: 'req-2', evidence: 'silent' }))).toBeNull();
+    expect(store.snapshotTab(7).map((e) => e.record.evidence)).toEqual(['matched', 'confirmed']);
+  });
+
+  it('a report that follows a silent match upgrades it: the page’s script did act', () => {
+    const store = new RuleFireStore();
+    store.silence(7, rec({ evidence: 'silent' }));
+    expect(store.ingest(7, rec({ evidence: 'confirmed' }), false)?.record.evidence).toBe('confirmed');
+  });
+
+  it('cross-id-space: a silent entry is no candidate, so it neither binds nor makes a later one ambiguous', () => {
+    const store = new RuleFireStore();
+    store.ingest(7, rec({ requestId: 'page::1.5', t: 1000 }), false);
+    store.silence(7, rec({ requestId: 'page::1.5', t: 1000, evidence: 'silent' }));
+    expect(store.ingestTranslated(7, rec({ requestId: '4471', t: 1010 }), 'https://openheaders.io/api')).toBeNull();
+    expect(store.snapshotTab(7)[0].record.evidence).toBe('silent');
+    store.forgetTab(7);
+    store.ingest(7, rec({ requestId: 'page::1.5', t: 1000 }), false);
+    store.silence(7, rec({ requestId: 'page::1.5', t: 1000, evidence: 'silent' }));
+    store.ingest(7, rec({ requestId: 'page::1.6', t: 1020 }), false);
+    const merged = store.ingestTranslated(7, rec({ requestId: '4472', t: 1040 }), 'https://openheaders.io/api');
+    expect(merged?.authoritative).toBe(true);
+    expect(merged?.record.requestId).toBe('page::1.6');
+  });
+
   it('per-tab cap evicts oldest by arrival', () => {
     const store = new RuleFireStore();
     for (let i = 0; i < MAX_FIRES_PER_TAB + 5; i++) {

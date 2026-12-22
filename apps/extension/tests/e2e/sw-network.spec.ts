@@ -38,7 +38,8 @@
  *   9. the worker's own request to the network alone is said nothing of;
  *  10. on a pinned tab the first such reply sends the tab past the worker: the
  *      line over the rows says so, and the person's word stops it and takes
- *      it back.
+ *      it back. A reply the worker answered itself wears the line's ring and
+ *      is listed as a silent match, with no change claimed.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look: a rule
  * on the page's own "Fetch precached" address, the tab pinned and sent past
@@ -548,6 +549,21 @@ test('a rule on a pinned tab: the first reply the worker answers itself sends th
     await line.getByRole('button', { name: 'Stop bypassing' }).click();
     await expect(line).toContainText('A service worker answered 1 request; no rule ran.');
     await expect.poll(async () => (await ask(kept)).receivedAt).toBe(before.receivedAt);
+
+    // That reply's row wears the line's ring, never the dot of a rule that ran. The replies that
+    // went past the worker wear a dot.
+    const replies = pageRows('rule-kept-pinned');
+    await expect(replies.last().locator('.dt-fire-dot--held')).toBeVisible();
+    await expect(replies.locator('.dt-fire-dot:not(.dt-fire-dot--held)').first()).toBeVisible();
+
+    // Its rule is listed as matched and silent, with no change claimed: not there, not on the Headers tab.
+    await replies.last().click();
+    await expect(panelPage.locator('.dt-header-footprint')).toHaveCount(0);
+    const matchedTab = panelPage.locator('[data-tool-window="matched-rules"]').first();
+    if ((await matchedTab.getAttribute('aria-selected')) !== 'true') await matchedTab.click();
+    const matchedRule = panelPage.locator('.dt-matched-rule').filter({ hasText: RULE.name });
+    await expect(matchedRule.locator('.dt-exec-badge').last()).toHaveText('silent');
+    await expect(matchedRule.locator('.dt-matched-rule-actions')).toHaveCount(0);
 
     await line.getByRole('button', { name: 'Bypass on this tab' }).click();
     await expect(line).toContainText('Service worker bypassed');

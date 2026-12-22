@@ -16,9 +16,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/background/modules/tab-telemetry', () => ({
   subscribeFiresAll: vi.fn(() => () => {}),
+  subscribeSilentMatches: vi.fn(() => () => {}),
 }));
 
 import type { RuleFireHub } from '@openheaders/oracle/rule-fire-hub';
+import { subscribeFiresAll, subscribeSilentMatches } from '@/background/modules/tab-telemetry';
 import { startTabTelemetryFiresBridge } from '@/background/modules/tabs/tab-telemetry-fires-bridge';
 
 function rec(overrides: Partial<RequestRecord> = {}): RequestRecord {
@@ -37,6 +39,7 @@ function rec(overrides: Partial<RequestRecord> = {}): RequestRecord {
 function makeHub() {
   return {
     notifyHeuristicFire: vi.fn(),
+    notifySilentMatch: vi.fn(),
     notifyAuthoritativeFire: vi.fn(),
     notifyAuthoritativeFireTranslated: vi.fn(),
   };
@@ -82,6 +85,21 @@ describe('startTabTelemetryFiresBridge — authoritative routing by tab ownershi
     const { requestId: _, ...unnamed } = rec();
     bridge.notifyNetworkFire(7, unnamed);
     expect(hub.notifyAuthoritativeFireTranslated.mock.calls[0]![2]).toBe('https://openheaders.io/api');
+  });
+
+  it('a fire goes to the hub as a fire, a match taken back as a silent match: never the one as the other', () => {
+    const hub = makeHub();
+    startTabTelemetryFiresBridge({ hub: hub as unknown as RuleFireHub, isCdpOwned: () => true });
+    const tellFire = vi.mocked(subscribeFiresAll).mock.lastCall![0];
+    const tellSilentMatch = vi.mocked(subscribeSilentMatches).mock.lastCall![0];
+    tellFire(7, rec({ requestId: 'page::1.5' }));
+    tellSilentMatch(7, rec({ requestId: 'page::1.5', evidence: 'silent' }));
+    expect(hub.notifyHeuristicFire.mock.calls.map(([tabId, record]) => [tabId, record.evidence])).toEqual([
+      [7, 'matched'],
+    ]);
+    expect(hub.notifySilentMatch.mock.calls.map(([tabId, record]) => [tabId, record.evidence])).toEqual([
+      [7, 'silent'],
+    ]);
   });
 
   it('ownership is read per arrival, not captured at bridge start', () => {

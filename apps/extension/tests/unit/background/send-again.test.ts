@@ -511,6 +511,12 @@ describe('ruleWrittenRequestHeaders', () => {
     expect([...ruleWrittenRequestHeaders(fires, 'r1')]).toEqual(['x-env']);
   });
 
+  it('names none for a silent match: its request never reached the network, so no rule wrote on it', () => {
+    const matched = makeFire('r1', 'X-Env');
+    const fires = [{ authoritative: false, record: { ...matched.record, evidence: 'silent' as const } }];
+    expect([...ruleWrittenRequestHeaders(fires, 'r1')]).toEqual([]);
+  });
+
   it('names none for a fire that carries no snapshot of its rule', () => {
     const bare = makeFire('r1', 'X-Env');
     const fires = [{ ...bare, record: { ...bare.record, ruleSnapshot: undefined } }];

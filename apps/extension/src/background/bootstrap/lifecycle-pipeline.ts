@@ -3,7 +3,11 @@ import { type InspectorOverrideBody, scrubLifecycleUpdate } from '@openheaders/c
 import type { CdpScopeMode, RequestRecord, Rule } from '@openheaders/core/types';
 import { isRuleEffective, matchRuleUrl } from '@openheaders/core/utils';
 import { ConsoleStreamHub } from '@openheaders/oracle/console-stream-hub';
-import { type CdpTabControlState, EMPTY_TAB_CONTROL_STATE } from '@openheaders/oracle/correlator-cdp';
+import {
+  type CdpTabControlState,
+  cdpStoreRequestId,
+  EMPTY_TAB_CONTROL_STATE,
+} from '@openheaders/oracle/correlator-cdp';
 import { getPausedUids } from '@openheaders/oracle/entity/pause-markers-store';
 import { getRules } from '@openheaders/oracle/entity/rule-store';
 import { JsContextHub } from '@openheaders/oracle/js-context-hub';
@@ -76,7 +80,11 @@ import { startCdpPageBridge, startDevtoolsPageNavBridge, startPagePortHost } fro
 import { readPageRulesScript } from '../page-rules-script';
 import { startResourceTimingRelay } from '../resource-timing-relay';
 import { startRuleEngineDriver } from '../rule-engine-driver';
-import { recordFireAtNetworkLayer, recordFiresForReport } from '../rule-engine-driver/fire-recorder';
+import {
+  recordAnsweredBySiteWorker,
+  recordFireAtNetworkLayer,
+  recordFiresForReport,
+} from '../rule-engine-driver/fire-recorder';
 import { startRuleFirePortHost } from '../rule-fire-port-host';
 import { createDebuggerWorldRunner } from '../send-again/debugger-world';
 import { createEditAndSend, type EditAndSend } from '../send-again/edit-and-send';
@@ -312,7 +320,10 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     if (event.method !== 'Network.responseReceived') return;
     const { fromServiceWorker, serviceWorkerResponseSource, url } = event.response;
     if (fromServiceWorker !== true || serviceWorkerResponseSource === 'network') return;
-    if (isMatchedByLiveRule(url)) noteSiteWorkerAnswered(event.tabId, url);
+    if (!isMatchedByLiveRule(url)) return;
+    noteSiteWorkerAnswered(event.tabId, url);
+    // The match noted when the request began was of a request that never left the browser.
+    recordAnsweredBySiteWorker(event.tabId, cdpStoreRequestId(event.sessionId, event.requestId));
   });
   // Precedence (D4): the list a page is given reads the router (the single
   // source of tab ownership), and the page is given a new one in lock-step with

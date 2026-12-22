@@ -231,6 +231,11 @@
   background: var(--dt-fire-contradicted);
 }
 
+/* A rule matched and none ran: the ring of the line above the rows. */
+.dt-fire-dot--held {
+  border: 2px solid var(--dt-fire-inferred);
+}
+
 /* The OH annotation rail — the always-on column beside the fire-dot rail
  * carrying per-row annotation glyphs (transfer interrupted, never
  * finished, capture fidelity, synthesized row). Blank cell when the row

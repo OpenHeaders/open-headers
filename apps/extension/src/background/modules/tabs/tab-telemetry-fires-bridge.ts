@@ -4,7 +4,9 @@
  * Two engine-side fire sources converge here:
  *
  *   - `subscribeFiresAll` — heuristic, inferred from webRequest URL match.
- *     Mapped to `hub.notifyHeuristicFire`.
+ *     Mapped to `hub.notifyHeuristicFire`. One taken back, because its
+ *     request never reached the network, comes by `subscribeSilentMatches`
+ *     and is mapped to `hub.notifySilentMatch`.
  *   - `notifyAuthoritativeFire(tabId, record)` (called by the DNR-debug
  *     listener wired through `setupOnRuleMatchedDebugBridge`) — authoritative,
  *     from `chrome.declarativeNetRequest.onRuleMatchedDebug`. Mapped to
@@ -36,7 +38,7 @@ import type { RequestRecord } from '@openheaders/core/types';
 import { buildRuleSnapshot } from '@openheaders/oracle/rule-engine/rule-snapshot';
 import type { RuleFireHub } from '@openheaders/oracle/rule-fire-hub';
 
-import { subscribeFiresAll } from '../tab-telemetry';
+import { subscribeFiresAll, subscribeSilentMatches } from '../tab-telemetry';
 import { normalizeUrlForTracking } from '../url-utils';
 
 export interface RuleFiresBridge {
@@ -72,6 +74,9 @@ export function startTabTelemetryFiresBridge(options: RuleFiresBridgeOptions): R
   const unsubscribe = subscribeFiresAll((tabId, record) => {
     hub.notifyHeuristicFire(tabId, enrich(record));
   });
+  const unsubscribeSilent = subscribeSilentMatches((tabId, record) => {
+    hub.notifySilentMatch(tabId, enrich(record));
+  });
   const notifyAuthoritativeFire = (tabId: number, record: RequestRecord, isRowKey: boolean): void => {
     const enriched = enrich(record);
     if (isRowKey) hub.notifyAuthoritativeFire(tabId, enriched);
@@ -80,6 +85,9 @@ export function startTabTelemetryFiresBridge(options: RuleFiresBridgeOptions): R
   return {
     notifyAuthoritativeFire: (tabId, record) => notifyAuthoritativeFire(tabId, record, !isCdpOwned(tabId)),
     notifyNetworkFire: (tabId, record) => notifyAuthoritativeFire(tabId, record, record.requestId !== undefined),
-    dispose: unsubscribe,
+    dispose: () => {
+      unsubscribe();
+      unsubscribeSilent();
+    },
   };
 }

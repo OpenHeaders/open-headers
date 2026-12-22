@@ -7,17 +7,26 @@ import type { ColumnDef } from './columns';
 import { type CellContext, renderCell } from './render-cell';
 import { RowAnnotationCell } from './RowAnnotationCell';
 
-const DOT_CLASS: Record<FireDotTier, string> = {
+/** What the rail says of a row: the tier of its fires, or a ring where a rule matched and none ran. */
+type RowMark = FireDotTier | 'held';
+
+const DOT_CLASS: Record<RowMark, string> = {
   applied: 'dt-fire-dot--auth',
   contradicted: 'dt-fire-dot--contradicted',
   inferred: 'dt-fire-dot--inferred',
+  held: 'dt-fire-dot--held',
 };
 
-const DOT_TITLE: Record<FireDotTier, string> = {
+const DOT_TITLE: Record<RowMark, string> = {
   applied: 'Rule applied — confirmed by the engine, the in-page reporter, or the captured headers',
   contradicted: 'Rule contradicted — a claimed header change is disproven by the captured headers',
   inferred: 'Rule matched — application not verifiable for this request',
+  held: 'Rule held back — a service worker answered the request; no rule ran',
 };
+
+function rowMark(row: InspectorRowWithFires): RowMark | null {
+  return rowFireTier(row.lifecycle, row.fires) ?? (row.heldBack ? 'held' : null);
+}
 
 interface TrafficRowProps {
   row: InspectorRowWithFires;
@@ -52,7 +61,7 @@ function TrafficRowImpl({
   const sizeInfo = getSizeInfo(row.lifecycle, state);
   const stateClass = rowStateClass(row.lifecycle);
   const requestId = row.lifecycle.requestId;
-  const dotTier = showFireDots ? rowFireTier(row.lifecycle, row.fires) : null;
+  const mark = showFireDots ? rowMark(row) : null;
   return (
     <button
       type="button"
@@ -67,7 +76,7 @@ function TrafficRowImpl({
     >
       {showFireDots && (
         <span className="dt-col-dot">
-          {dotTier !== null && <span className={`dt-fire-dot ${DOT_CLASS[dotTier]}`} title={DOT_TITLE[dotTier]} />}
+          {mark !== null && <span className={`dt-fire-dot ${DOT_CLASS[mark]}`} title={DOT_TITLE[mark]} />}
         </span>
       )}
       <RowAnnotationCell

@@ -1,4 +1,4 @@
-import type { RequestRecord } from '@openheaders/core/types';
+import type { DelayRule, HeaderRule, RequestRecord } from '@openheaders/core/types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@openheaders/ui/workbench/settings/store', () => ({
@@ -21,13 +21,17 @@ vi.mock('@/background/modules/rules/shadow-arbitration', () => ({
   arbitrateWithStrategy: vi.fn((matches: unknown[]) => matches),
 }));
 
+vi.mock('@openheaders/oracle/entity/rule-store', () => ({ getRules: vi.fn(() => []) }));
+
 vi.mock('@/background/modules/tab-telemetry', () => ({
   isTracked: vi.fn(() => true),
+  recordAnsweredOffNetwork: vi.fn(),
   recordNetworkFire: vi.fn(),
   recordObservedFire: vi.fn(),
   recordReportedFire: vi.fn(),
 }));
 
+import { getRules } from '@openheaders/oracle/entity/rule-store';
 import { getEffectiveFireUids, isDelayRedelivery } from '@/background/dnr-manager';
 import { isInDebugger } from '@/background/inject-manager';
 import type { MatchingRule } from '@/background/modules/request-tracker';
@@ -35,6 +39,7 @@ import { doesResponseHeaderGateApprove, matchRulesToRequest } from '@/background
 import { arbitrateWithStrategy } from '@/background/modules/rules/shadow-arbitration';
 import {
   isTracked,
+  recordAnsweredOffNetwork,
   recordNetworkFire,
   recordObservedFire,
   recordReportedFire,
@@ -44,6 +49,7 @@ import {
   dropResponseGatedCandidates,
   dropResponseGatedTab,
   judgeResponseGatedCandidates,
+  recordAnsweredBySiteWorker,
   recordFireAtNetworkLayer,
   recordFiresForObservation,
   recordFiresForReport,
@@ -258,6 +264,25 @@ describe('fire-recorder — effective-uid gate', () => {
     };
     recordFireAtNetworkLayer(1, record);
     expect(recordNetworkFire).toHaveBeenCalledWith(1, { ...record, url: 'https://api.openheaders.io/x' });
+  });
+
+  it('a request a site’s worker answered itself: only the rules the network alone carries out are taken back', () => {
+    const header: HeaderRule = {
+      schemaVersion: 5,
+      uid: 'hd000001',
+      path: 'rules/hd000001',
+      name: 'Header',
+      type: 'header',
+      enabled: true,
+      conditions: [],
+      action: { requestHeaders: [], responseHeaders: [] },
+    };
+    const delay: DelayRule = { ...header, uid: 'dl000001', type: 'delay', action: { delayMs: 250 } };
+    vi.mocked(getRules).mockReturnValue([header, delay]);
+    recordAnsweredBySiteWorker(1, 'page::7.1');
+    const [tabId, requestId, isHeldBack] = vi.mocked(recordAnsweredOffNetwork).mock.lastCall!;
+    expect([tabId, requestId]).toEqual([1, 'page::7.1']);
+    expect(['hd000001', 'dl000001', 'gone0001'].map(isHeldBack)).toEqual([true, false, false]);
   });
 
   it('delay never claims observed fires off sub-resources — frames are its only DNR plane', () => {

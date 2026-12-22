@@ -13,6 +13,7 @@ import { logger } from '@utils/logger';
 import type { ShadowAttribution } from '../rules/shadow-arbitration';
 import {
   emitFire,
+  emitSilentMatch,
   FALLBACK_WINDOW_MS,
   fallbackKey,
   MAX_FIRES_PER_TAB,
@@ -57,6 +58,11 @@ function upgradeEvidence(a: Evidence, b: Evidence): Evidence {
 }
 
 export function appendFire(state: TabState, record: RequestRecord): void {
+  // A match no rule acted on is told, never counted.
+  if (record.evidence === 'silent') {
+    emitSilentMatch(state.tabId, record);
+    return;
+  }
   state.fires.push(record);
   if (state.fires.length > MAX_FIRES_PER_TAB) {
     state.fires.shift();
@@ -160,7 +166,8 @@ export function recordObservedFire(
     const entry = current.pendingFallback.get(key);
     if (!entry) return;
     current.pendingFallback.delete(key);
-    appendFire(current, { ...entry.record, evidence: 'matched-fallback' });
+    const evidence = entry.record.evidence === 'silent' ? 'silent' : 'matched-fallback';
+    appendFire(current, { ...entry.record, evidence });
   }, FALLBACK_WINDOW_MS);
 
   state.pendingFallback.set(key, { record, timer });
@@ -195,6 +202,60 @@ export function recordNetworkFire(tabId: number, record: RequestRecord): void {
     }
   }
   appendFire(state, record);
+}
+
+/** Take a landed record out of the counts, and out of its rule's addresses where it is their latest. */
+function uncount(state: TabState, record: RequestRecord): void {
+  const left = (state.counters.get(record.ruleUid) ?? 0) - 1;
+  if (left > 0) state.counters.set(record.ruleUid, left);
+  else state.counters.delete(record.ruleUid);
+
+  const byUrl = state.uniquesByRule.get(record.ruleUid);
+  const key = normalizeForAttribution(record.url);
+  if (!byUrl || byUrl.get(key)?.requestId !== record.requestId) return;
+  let earlier: RequestRecord | undefined;
+  for (const fire of state.fires) {
+    if (fire.ruleUid === record.ruleUid && normalizeForAttribution(fire.url) === key) earlier = fire;
+  }
+  if (earlier) byUrl.set(key, earlier);
+  else byUrl.delete(key);
+  if (byUrl.size === 0) state.uniquesByRule.delete(record.ruleUid);
+}
+
+/**
+ * The request was answered with nothing sent to the network, so what was
+ * observed of it is a match no rule acted on. `isHeldBack` names the rules
+ * the network alone carries out: a record of one of them leaves the counts
+ * and is told again as `silent`, and one still waiting lands as `silent`. A
+ * report of the page's own script, or of the interception, stands. No-op for
+ * untracked tabs.
+ */
+export function recordAnsweredOffNetwork(
+  tabId: number,
+  requestId: string,
+  isHeldBack: (ruleUid: string) => boolean,
+): void {
+  const state = tabs.get(tabId);
+  if (!state) return;
+  const isTakenBack = (record: RequestRecord): boolean =>
+    record.requestId === requestId &&
+    (record.evidence === 'matched' || record.evidence === 'matched-fallback') &&
+    isHeldBack(record.ruleUid);
+
+  for (const pending of state.pendingFires) {
+    if (isTakenBack(pending.record)) pending.record = { ...pending.record, evidence: 'silent' };
+  }
+  for (const entry of state.pendingFallback.values()) {
+    if (entry.timer !== undefined && isTakenBack(entry.record)) entry.record = { ...entry.record, evidence: 'silent' };
+  }
+
+  const landed = state.fires.filter(isTakenBack);
+  if (landed.length === 0) return;
+  state.fires = state.fires.filter((fire) => !landed.includes(fire));
+  for (const fire of landed) {
+    uncount(state, fire);
+    emitSilentMatch(tabId, { ...fire, evidence: 'silent' });
+  }
 }
 
 /**

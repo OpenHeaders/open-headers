@@ -80,6 +80,32 @@ describe('RuleFireHub — notify + broadcast', () => {
     expect(update.record.ruleUid).toBe('rule-a');
   });
 
+  it('a silent match is told as the same fire read silent, once, and replayed so to a late sink', () => {
+    const hub = new RuleFireHub();
+    const sink = recordingSink();
+    hub.attach(1, sink);
+    hub.notifyHeuristicFire(1, rec());
+    sink.updates.length = 0;
+    hub.notifySilentMatch(1, rec({ evidence: 'silent' }));
+    hub.notifySilentMatch(1, rec({ evidence: 'silent' }));
+    expect(sink.updates).toEqual([
+      { kind: 'fire', tabId: 1, record: rec({ evidence: 'silent' }), authoritative: false },
+    ]);
+    const late = recordingSink();
+    hub.attach(1, late);
+    expect(late.updates).toEqual(sink.updates);
+  });
+
+  it('a silent match says nothing where the engine confirmed the fire', () => {
+    const hub = new RuleFireHub();
+    const sink = recordingSink();
+    hub.attach(1, sink);
+    hub.notifyAuthoritativeFire(1, rec());
+    sink.updates.length = 0;
+    hub.notifySilentMatch(1, rec({ evidence: 'silent' }));
+    expect(sink.updates).toEqual([]);
+  });
+
   it('forgetTab broadcasts tab-cleared and drops the snapshot', () => {
     const hub = new RuleFireHub();
     const sink = recordingSink();

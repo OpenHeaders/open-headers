@@ -78,6 +78,8 @@ interface FireRowProps {
 }
 
 function evidenceLabel(t: Translate, fire: InspectorFire, evidence: FireEvidence, lifecycle: RequestLifecycle): string {
+  // No rule ran, so there is no claim for the captured headers to judge.
+  if (fire.evidence === 'silent') return t('panel.matchedRules.evidence.silent');
   if (evidence.verdict === 'contradicted') return t('panel.matchedRules.evidence.contradicted');
   if (fire.authoritative) return t('panel.matchedRules.evidence.authoritative');
   // A captured two-sided override (served/original or sent/original) is the
@@ -89,8 +91,6 @@ function evidenceLabel(t: Translate, fire: InspectorFire, evidence: FireEvidence
       return t('panel.matchedRules.evidence.confirmed');
     case 'matched-fallback':
       return t('panel.matchedRules.evidence.fallback');
-    case 'silent':
-      return t('panel.matchedRules.evidence.silent');
     default:
       return evidence.verdict === 'corroborated'
         ? t('panel.matchedRules.evidence.corroborated')
@@ -118,6 +118,7 @@ function contradictionDetail(t: Translate, evidence: FireEvidence): string {
 }
 
 function evidenceTitle(t: Translate, fire: InspectorFire, evidence: FireEvidence, lifecycle: RequestLifecycle): string {
+  if (fire.evidence === 'silent') return t('panel.matchedRules.evidenceTitle.silent');
   if (evidence.verdict === 'contradicted') {
     return `${t('panel.matchedRules.evidenceTitle.contradicted')}${contradictionDetail(t, evidence)}`;
   }
@@ -132,8 +133,6 @@ function evidenceTitle(t: Translate, fire: InspectorFire, evidence: FireEvidence
       return t('panel.matchedRules.evidenceTitle.confirmed');
     case 'matched-fallback':
       return t('panel.matchedRules.evidenceTitle.fallback');
-    case 'silent':
-      return t('panel.matchedRules.evidenceTitle.silent');
     default:
       return evidence.verdict === 'corroborated'
         ? t('panel.matchedRules.evidenceTitle.corroborated')
@@ -159,7 +158,9 @@ function FireRow({ fire, rule, lifecycle }: FireRowProps) {
   const t = useT();
   const label = rule?.name ?? fire.ruleSnapshot?.name ?? fire.ruleUid;
   const ruleType = rule?.type ?? fire.ruleSnapshot?.type ?? null;
-  const actions = describeHeaderActions(fire, rule);
+  // A silent match changed nothing: it lists no change, and its badge is the held-back orange.
+  const isSilent = fire.evidence === 'silent';
+  const actions = isSilent ? [] : describeHeaderActions(fire, rule);
   // Rule-state tag next to the evidence badge — the snapshot is what
   // fired; the live rule may have been deleted, disabled or edited
   // since. Deleted/disabled win over modified: "won't fire next time"
@@ -172,7 +173,7 @@ function FireRow({ fire, rule, lifecycle }: FireRowProps) {
         ? 'modified'
         : null;
   const evidence = deriveFireEvidence(lifecycle, fire);
-  const tier = fireTier(lifecycle, fire);
+  const tier = isSilent ? 'inferred' : fireTier(lifecycle, fire);
   const rulePopover = useRulePopover();
   const handleMouseOver = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!rule) return;
@@ -271,6 +272,8 @@ export function MatchedRulesPanel({ row, rulesByUid, onClose }: MatchedRulesPane
   const t = useT();
   const wiring = useMemo(() => createPanelHeaderWiring({ onHide: onClose }), [onClose]);
   const futureMatches = useFutureMatches(row, rulesByUid);
+  // Listed with the matched: the pattern matched, and the badge says no rule ran.
+  const matched = useMemo(() => (row ? [...row.fires, ...(row.heldBack ?? [])] : []), [row]);
   // Same identity derivation as the inspector tab pill (`#N host/path`),
   // so the panel names the request exactly like the tab it belongs to.
   const reqTab = useMemo(
@@ -315,13 +318,13 @@ export function MatchedRulesPanel({ row, rulesByUid, onClose }: MatchedRulesPane
         {row && (
           <>
             <details className="dt-section" open>
-              <summary>{t('panel.matchedRules.matchedCount', { count: row.fires.length })}</summary>
-              {row.fires.length === 0 && (
+              <summary>{t('panel.matchedRules.matchedCount', { count: matched.length })}</summary>
+              {matched.length === 0 && (
                 <div className="dt-empty" style={{ fontSize: 11, padding: 12 }}>
                   {t('panel.matchedRules.noMatched')}
                 </div>
               )}
-              {row.fires.map((f, i) => (
+              {matched.map((f, i) => (
                 <FireRow
                   key={`${f.ruleUid}-${i}`}
                   fire={f}

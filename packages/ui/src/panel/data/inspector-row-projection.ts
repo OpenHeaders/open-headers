@@ -290,6 +290,8 @@ export function resolvePageref(lifecycle: RequestLifecycle, pages: readonly Page
  * joins the stream row whose URL it reported, gated by the connection's
  * lifetime and refused on ambiguity — never guessed. Dangling = whatever
  * neither join claims. Caller surfaces these in the Rule Activity view.
+ * A `silent` record is no fire: it joins its row's `heldBack` by the exact
+ * key alone, and is never dangling.
  *
  * Pure: rows in, fires in, rows-with-fires + dangling out. Stable
  * reference identity is the caller's responsibility (useMemo).
@@ -302,6 +304,9 @@ export interface RowsWithFires {
 export interface InspectorRowWithFires extends InspectorRow {
   /** Fires attached to this row, in arrival order. Empty when none matched. */
   readonly fires: readonly InspectorFire[];
+  /** The matches no rule acted on: the request was answered with nothing sent
+   *  to the network. Never among `fires`; set only where there is one. */
+  readonly heldBack?: readonly InspectorFire[];
   /** Set on a synthetic redirect-hop row whose underlying request carries a
    *  non-shadowed query-param/redirect fire — i.e. the hop is an Open Headers
    *  internal redirect, not a server one. Drives the row-annotation rail. */
@@ -335,8 +340,17 @@ export function attachFiresToRows(rows: readonly InspectorRow[], fires: readonly
     };
   }
   const byRequestId = new Map<string, InspectorFire[]>();
+  const heldBackByRequestId = new Map<string, InspectorFire[]>();
   const unclaimed: InspectorFire[] = [];
   for (const fire of fires) {
+    // No fire at all: it rides its row apart, and with no row it is nothing to show.
+    if (fire.evidence === 'silent') {
+      if (!fire.requestId) continue;
+      const held = heldBackByRequestId.get(fire.requestId);
+      if (held) held.push(fire);
+      else heldBackByRequestId.set(fire.requestId, [fire]);
+      continue;
+    }
     if (!fire.requestId) {
       unclaimed.push(fire);
       continue;
@@ -385,7 +399,10 @@ export function attachFiresToRows(rows: readonly InspectorRow[], fires: readonly
     else firesByRow.set(target, [fire]);
   }
 
-  const projected: InspectorRowWithFires[] = rows.map((row, i) => ({ ...row, fires: firesByRow.get(i) ?? [] }));
+  const projected: InspectorRowWithFires[] = rows.map((row, i) => {
+    const heldBack = heldBackByRequestId.get(row.lifecycle.requestId);
+    return { ...row, fires: firesByRow.get(i) ?? [], ...(heldBack ? { heldBack } : {}) };
+  });
   return { rows: projected, dangling };
 }
 

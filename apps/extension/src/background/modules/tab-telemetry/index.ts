@@ -52,7 +52,13 @@
  */
 
 export type { DeliveryMode, Evidence, RequestRecord, TabTelemetrySnapshot } from '@openheaders/core/types';
-export { recordNetworkFire, recordObservedFire, recordReportedFire, recordScriptableFire } from './ingestion';
+export {
+  recordAnsweredOffNetwork,
+  recordNetworkFire,
+  recordObservedFire,
+  recordReportedFire,
+  recordScriptableFire,
+} from './ingestion';
 export { onMainFrameError, onPageCommit, updateRequestDeliveryMode } from './page-context';
 export { getTabSnapshot } from './reads';
 export {
@@ -63,5 +69,6 @@ export {
   startTracking,
   stopTracking,
   subscribeFiresAll,
+  subscribeSilentMatches,
 } from './state';
 export type { ObservedFireMeta, ScriptableFireMeta, TrackingReason } from './types';

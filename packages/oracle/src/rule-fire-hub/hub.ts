@@ -12,6 +12,8 @@
  *   - `notifyAuthoritativeFire(tabId, record)` — fire reported by
  *     `chrome.declarativeNetRequest.onRuleMatchedDebug` (or any host
  *     equivalent). `authoritative = true`.
+ *   - `notifySilentMatch(tabId, record)` — a match on a request that never
+ *     reached the network. Replaces an inferred entry; never ground truth.
  *   - `forgetTab(tabId)` — drop the tab's fire log; broadcasts
  *     `'tab-cleared'` (mirrors `PageStreamHub.forgetTab`). Called from
  *     `chrome.tabs.onRemoved` adapters.
@@ -82,6 +84,23 @@ export class RuleFireHub {
       tabId,
       record: merged.record,
       authoritative: merged.authoritative,
+    });
+  }
+
+  /**
+   * A match no rule acted on: its request was answered with nothing sent to
+   * the network. Told as a `'fire'` update whose record reads `silent`, so a
+   * consumer that already holds the record under that key replaces it.
+   */
+  notifySilentMatch(tabId: number, record: RequestRecord): void {
+    this.registry.guardDisposed();
+    const silenced = this.store.silence(tabId, record);
+    if (silenced === null) return;
+    this.registry.broadcast(tabId, {
+      kind: 'fire',
+      tabId,
+      record: silenced.record,
+      authoritative: silenced.authoritative,
     });
   }
 

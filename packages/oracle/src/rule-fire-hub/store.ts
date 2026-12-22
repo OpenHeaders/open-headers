@@ -76,6 +76,32 @@ export class RuleFireStore {
   }
 
   /**
+   * Record a match no rule acted on: the request it was observed on was
+   * answered with nothing sent to the network. It takes the place of what was
+   * inferred under the same key, and stands in the log so a replay says the
+   * same. Ground truth is never taken back: an entry the engine confirmed, or
+   * the page's own script reported, stays. Returns `null` then, and when the
+   * entry says so already.
+   */
+  silence(tabId: number, record: RequestRecord): MergedFire | null {
+    const bucket = this.bucketFor(tabId);
+    const key = fireDedupKey(record);
+    const existing = bucket.byKey.get(key);
+    if (existing === undefined) {
+      const inserted: MergedFire = { record: { ...record, evidence: 'silent' }, authoritative: false };
+      bucket.byKey.set(key, inserted);
+      bucket.order.push(key);
+      this.enforceCap(bucket);
+      return inserted;
+    }
+    const { evidence } = existing.record;
+    if (existing.authoritative || evidence === 'confirmed' || evidence === 'silent') return null;
+    const silenced: MergedFire = { record: { ...existing.record, evidence: 'silent' }, authoritative: false };
+    bucket.byKey.set(key, silenced);
+    return silenced;
+  }
+
+  /**
    * Ingest an authoritative fire whose `requestId` lives in a FOREIGN id
    * space relative to the tab's rows (webRequest id on a CDP-fed tab) —
    * it must never insert under its own key, or it would dangle as a
@@ -88,7 +114,8 @@ export class RuleFireStore {
    *   - two or more → dropped (ambiguous same-URL burst — never guess).
    *
    * `matchUrl` is the host-normalized URL (driver fires record normalized
-   * URLs; the caller normalizes the raw event URL the same way).
+   * URLs; the caller normalizes the raw event URL the same way). A silent
+   * entry is no candidate: its request never reached the engine.
    */
   ingestTranslated(tabId: number, record: RequestRecord, matchUrl: string): MergedFire | null {
     const bucket = this.buckets.get(tabId);
@@ -96,7 +123,8 @@ export class RuleFireStore {
     prunePending(pending, record.t);
     const candidateKeys: string[] = [];
     for (const [key, entry] of bucket?.byKey ?? []) {
-      if (!entry.authoritative && isTranslationMatch(record.ruleUid, matchUrl, record.t, entry.record)) {
+      if (entry.authoritative || entry.record.evidence === 'silent') continue;
+      if (isTranslationMatch(record.ruleUid, matchUrl, record.t, entry.record)) {
         candidateKeys.push(key);
         if (candidateKeys.length > 1) break;
       }
