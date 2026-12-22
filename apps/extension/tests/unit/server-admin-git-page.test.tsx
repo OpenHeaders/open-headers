@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
  * Administration › Git as a list of the server's workspaces: one line a
- * workspace, bound to a folder or not; no line open while the server
+ * workspace, bound to a folder or not; a server with no workspace keeps
+ * the box and says so inside it; no line open while the server
  * holds several, its only one open from the start; a press opens a line
  * on that workspace's repository, and a gesture pressed there goes to
  * that workspace and reads its line again, no other. A workspace bound
@@ -183,6 +184,26 @@ describe('Administration › Git — the list', () => {
     expect(within(line('ws-mobile')).getByText('Clean')).toBeTruthy();
     expect(within(line('ws-mobile')).getByText('3 behind')).toBeTruthy();
     expect(within(line('ws-sandbox')).getByText('No folder')).toBeTruthy();
+  });
+
+  it('keeps the box of a server with no workspace and says so inside it, under heads that are their names alone', async () => {
+    held = [];
+    render(
+      <AntApp>
+        <ServerAdminGitSection />
+      </AntApp>,
+    );
+    const box = within(await screen.findByTestId('server-admin-git-list'));
+    expect(box.getByTestId('server-admin-empty-list').textContent).toBe('This server holds no workspace yet');
+    expect(box.getAllByRole('columnheader').map((head) => head.textContent)).toEqual([
+      'Workspace',
+      'Branch',
+      'Changes',
+      'Remote',
+      'Last commit',
+    ]);
+    expect(screen.queryAllByTestId(/^server-admin-filter-/)).toEqual([]);
+    expect(screen.getByTestId('administration-page-count').textContent).toBe('0');
   });
 
   it('reads the bindings once, and each bound workspace twice: its status and its newest commits', async () => {

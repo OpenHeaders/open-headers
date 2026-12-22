@@ -100,8 +100,9 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.seatLimit':
     'Acest server a atins limita de locuri. Adăugați locuri la licența de echipă sau lipiți mai sus cheia de loc individual a utilizatorului care se alătură — îl admite fără a folosi un loc din rezervă.',
   'workbench.serverAdmin.users.seatsSoldAt': 'Locurile individuale se vând la',
-  'workbench.serverAdmin.users.emptyDirectory':
-    'Niciun utilizator în director încă — serverul rulează la nivelul individual. Adăugați un utilizator pentru a deschide nivelul de echipă.',
+  'workbench.serverAdmin.users.emptyDirectory': 'Niciun utilizator în director încă',
+  'workbench.serverAdmin.users.emptyDirectoryHint':
+    'Serverul rulează la nivelul individual. Adăugați un utilizator pentru a deschide nivelul de echipă.',
   'workbench.serverAdmin.users.deactivatedOn': 'Dezactivat la {date}',
   'workbench.serverAdmin.users.addedOn': 'adăugat la {date}',
   'workbench.serverAdmin.users.lastSeenOn': 'văzut ultima dată la {date}',
@@ -229,7 +230,7 @@ export const workbenchServerAdmin = {
     'Fiecare spațiu de lucru de pe acest server și folderul în care i se face commit muncii. Căile sunt pe discul serverului.',
   'workbench.serverAdmin.git.searchPlaceholder': 'Căutare spații de lucru',
   'workbench.serverAdmin.git.noMatch': 'Niciun spațiu de lucru nu corespunde.',
-  'workbench.serverAdmin.git.empty': 'Acest server nu are încă niciun spațiu de lucru.',
+  'workbench.serverAdmin.git.empty': 'Acest server nu are încă niciun spațiu de lucru',
   'workbench.serverAdmin.git.columnBranch': 'Ramură',
   'workbench.serverAdmin.git.columnChanges': 'Modificări',
   'workbench.serverAdmin.git.columnRemote': 'La distanță',
@@ -337,10 +338,11 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.runsOn': '{what} pe {os}',
   'workbench.serverAdmin.devices.factLabel': 'Etichetă',
   'workbench.serverAdmin.devices.factId': 'ID',
-  'workbench.serverAdmin.devices.empty':
-    'Niciun dispozitiv încă. Generați un token și lipiți-l într-un dispozitiv sau asociați un dispozitiv și puneți-l să introducă codul.',
-  'workbench.serverAdmin.devices.emptySessions': 'Nicio sesiune de conectare nu este deschisă.',
-  'workbench.serverAdmin.devices.emptyEnded': 'Nimic nu a fost revocat și nimic nu a expirat.',
+  'workbench.serverAdmin.devices.empty': 'Niciun dispozitiv încă',
+  'workbench.serverAdmin.devices.emptyHint':
+    'Generați un token și lipiți-l într-un dispozitiv sau asociați un dispozitiv și puneți-l să introducă codul.',
+  'workbench.serverAdmin.devices.emptySessions': 'Nicio sesiune de conectare nu este deschisă',
+  'workbench.serverAdmin.devices.emptyEnded': 'Nimic nu a fost revocat și nimic nu a expirat',
   'workbench.serverAdmin.devices.noMatch': 'Niciun dispozitiv și nicio sesiune nu corespunde.',
   'workbench.serverAdmin.devices.generateSays':
     'Un token este un secret pe care îl lipiți chiar dvs. într-un dispozitiv sau îl dați unui script. Este afișat o singură dată.',

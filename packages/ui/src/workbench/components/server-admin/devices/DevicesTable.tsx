@@ -36,9 +36,11 @@ const DevicesTable: React.FC<{
   onRotate: (entry: DeviceEntry) => void;
   onRevoke: (entry: DeviceEntry) => void;
   filterOf: (column: string) => ColumnFilter | undefined;
-  /** What the list says when it holds no line. */
+  /** What the list says when a search or a filter leaves it no line. */
   empty: React.ReactNode;
-}> = ({ entries, openId, onToggle, rotatingId, onRotate, onRevoke, filterOf, empty }) => {
+  /** Given while the list holds no line at all: what it says then. */
+  none?: React.ReactNode;
+}> = ({ entries, openId, onToggle, rotatingId, onRotate, onRevoke, filterOf, empty, none }) => {
   const { t, locale } = useLocale();
 
   function rowProps(entry: DeviceEntry): AdminRowAttributes {
@@ -111,6 +113,7 @@ const DevicesTable: React.FC<{
       openKey={openId !== null && entries.some((entry) => entry.id === openId) ? openId : null}
       renderOpen={renderOpen}
       empty={empty}
+      none={none}
     />
   );
 };

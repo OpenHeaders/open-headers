@@ -20,6 +20,11 @@
  * is as tall as its rows and at
  * most the room its box has: past that it scrolls inside, its head
  * standing.
+ *
+ * A list with no row keeps its head and says so where the rows would
+ * stand: what a search or a filter left none of (`empty`), under the
+ * head as it is; or, where the list holds no line at all (`none`),
+ * under heads that are their names alone.
  */
 
 import { theme } from 'antd';
@@ -88,8 +93,10 @@ interface AdminTableProps<T> {
   /** The row that stands open, if one does. */
   openKey: string | null;
   renderOpen: (row: T) => React.ReactNode;
-  /** What the list says when it holds no row. */
+  /** What the list says when a search or a filter leaves it no row. */
   empty?: React.ReactNode;
+  /** Given while the list holds no line at all: what it says then. */
+  none?: React.ReactNode;
 }
 
 function AdminTable<T>({
@@ -100,6 +107,7 @@ function AdminTable<T>({
   openKey,
   renderOpen,
   empty,
+  none,
 }: AdminTableProps<T>): React.ReactElement {
   const { token } = theme.useToken();
   const [sorted, setSorted] = useState<Sorted | null>(null);
@@ -111,6 +119,7 @@ function AdminTable<T>({
     return [...rows].sort((a, b) => sign * sorter(a, b));
   }, [rows, sorter, order]);
   const sortedKey = sorter === undefined ? null : (sorted?.key ?? null);
+  const holdsNone = none !== undefined;
 
   const listRef = useRef<HTMLDivElement>(null);
   const rowsRef = useRef<HTMLDivElement>(null);
@@ -190,12 +199,15 @@ function AdminTable<T>({
     <div role="table" style={{ display: 'flex', flexDirection: 'column', flex: '0 1 auto', minHeight: 0 }}>
       <AdminTableHead
         columns={columns}
-        sorted={sortedKey === null ? null : sorted}
+        sorted={holdsNone || sortedKey === null ? null : sorted}
         onSort={(key) => setSorted((prev) => nextSort(prev, key))}
         divider={divider}
+        plain={holdsNone}
       />
       {shown.length === 0 ? (
-        <div style={{ padding: '24px 8px', textAlign: 'center', color: token.colorTextTertiary }}>{empty}</div>
+        <div style={{ padding: '24px 8px', textAlign: 'center', color: token.colorTextTertiary }}>
+          {holdsNone ? none : empty}
+        </div>
       ) : (
         <div
           ref={listRef}

@@ -27,9 +27,11 @@ const GitTable: React.FC<{
   onToggle: (workspaceId: string) => void;
   renderOpen: (row: GitRow) => React.ReactNode;
   filterOf: (column: string) => ColumnFilter | undefined;
-  /** What the list says when it holds no workspace. */
+  /** What the list says when a search or a filter leaves it no workspace. */
   empty: React.ReactNode;
-}> = ({ rows, openId, onToggle, renderOpen, filterOf, empty }) => {
+  /** Given while the list holds no workspace at all: what it says then. */
+  none?: React.ReactNode;
+}> = ({ rows, openId, onToggle, renderOpen, filterOf, empty, none }) => {
   const { t, locale } = useLocale();
 
   function rowProps(row: GitRow): AdminRowAttributes {
@@ -101,6 +103,7 @@ const GitTable: React.FC<{
       openKey={openId}
       renderOpen={renderOpen}
       empty={empty}
+      none={none}
     />
   );
 };

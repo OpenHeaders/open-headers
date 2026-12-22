@@ -6,7 +6,8 @@
  * or in the menu that opens, is the filter's alone. In a column too
  * narrow for all three the name stays: the stylesheet lets the carets
  * go and shows the funnel under the pointer, on focus, or while it
- * narrows the list.
+ * narrows the list. Over a list that holds no line a head is its name
+ * alone: there is nothing to order and no value to narrow by.
  */
 
 import { CaretDownOutlined, CaretUpOutlined } from '@ant-design/icons';
@@ -37,9 +38,11 @@ interface AdminTableHeadProps<T> {
   sorted: Sorted | null;
   onSort: (key: string) => void;
   divider: string;
+  /** The list holds no line: each head is its name alone. */
+  plain: boolean;
 }
 
-function AdminTableHead<T>({ columns, sorted, onSort, divider }: AdminTableHeadProps<T>): React.ReactElement {
+function AdminTableHead<T>({ columns, sorted, onSort, divider, plain }: AdminTableHeadProps<T>): React.ReactElement {
   const { token } = theme.useToken();
   return (
     <div
@@ -54,7 +57,7 @@ function AdminTableHead<T>({ columns, sorted, onSort, divider }: AdminTableHeadP
       }}
     >
       {columns.map((column) => {
-        const sortable = column.sorter !== undefined;
+        const sortable = !plain && column.sorter !== undefined;
         const order = sorted?.key === column.key ? sorted.order : undefined;
         return (
           <div
@@ -93,7 +96,7 @@ function AdminTableHead<T>({ columns, sorted, onSort, divider }: AdminTableHeadP
               {column.title}
             </span>
             {sortable && <SortCarets order={order} />}
-            {column.filter !== undefined && (
+            {!plain && column.filter !== undefined && (
               // A press on the funnel or in its menu stops here: it is not one on the head.
               <span
                 className="oh-admin-head-funnel"

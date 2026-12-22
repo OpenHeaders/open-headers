@@ -7,7 +7,8 @@
  * the search where an editor's main field stands, and on Devices, where
  * a device is added, Generate token and Pair a device where its main
  * action stands — over the page's head and the list, whose columns sort
- * and filter it and whose row opens in place. The three pages stand over
+ * and filter it and whose row opens in place; a list with no line keeps
+ * its box and says so inside it (`EmptyList`). The three pages stand over
  * one model (`use-devices-model`), so a move between them reads nothing
  * again; each opens as it is, what narrowed the last one gone. Nothing here
  * waits for a Save: a token is made, rotated or revoked at once, each
@@ -17,7 +18,7 @@
  */
 
 import { KeyOutlined, LaptopOutlined } from '@ant-design/icons';
-import { Button, Spin, Typography, theme } from 'antd';
+import { Button, Spin, theme } from 'antd';
 import { useState } from 'react';
 import type React from 'react';
 import type { MessageKey } from '@openheaders/i18n';
@@ -34,19 +35,23 @@ import { generateAccent } from './devices/generate-accent';
 import GenerateTokenDialog from './devices/GenerateTokenDialog';
 import PairDeviceDialog from './devices/PairDeviceDialog';
 import { type DevicesModel, useDevicesModel } from './devices/use-devices-model';
+import EmptyList from './EmptyList';
 import ListBox from './ListBox';
 import ListSearch from './ListSearch';
 import NoMatch from './NoMatch';
 import { AdministrationPageHead } from './page-head';
 import { ListPage } from './section-chrome';
+import { PAIRED_DEVICES_PAGE_MAP } from './sections';
 import { useListFilters } from './use-list-filters';
 
 interface ListWords {
   readonly title: MessageKey;
   /** One sentence of what the list holds. */
   readonly hint: MessageKey;
-  /** What the page says while its list holds no line at all. */
+  /** What the list says while it holds no line at all. */
   readonly empty: MessageKey;
+  /** The way to its first line, where there is one. */
+  readonly emptyHint?: MessageKey;
 }
 
 const LIST_WORDS: Record<PairedDevicesSection, ListWords> = {
@@ -54,6 +59,7 @@ const LIST_WORDS: Record<PairedDevicesSection, ListWords> = {
     title: 'workbench.serverAdmin.devices.groupDevices',
     hint: 'workbench.serverAdmin.devices.devicesHint',
     empty: 'workbench.serverAdmin.devices.empty',
+    emptyHint: 'workbench.serverAdmin.devices.emptyHint',
   },
   sessions: {
     title: 'workbench.serverAdmin.devices.groupSessions',
@@ -145,10 +151,6 @@ const DevicesPage: React.FC<{ list: PairedDevicesSection; model: DevicesModel }>
           <div style={{ display: 'flex', justifyContent: 'center', padding: 24 }}>
             <Spin size="small" />
           </div>
-        ) : total === 0 ? (
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            {t(words.empty)}
-          </Typography.Text>
         ) : (
           <ListBox testId={`server-admin-devices-list-${list}`}>
             <DevicesTable
@@ -167,6 +169,15 @@ const DevicesPage: React.FC<{ list: PairedDevicesSection; model: DevicesModel }>
                     clear();
                   }}
                 />
+              }
+              none={
+                total === 0 ? (
+                  <EmptyList
+                    icon={PAIRED_DEVICES_PAGE_MAP.get(list)?.icon}
+                    title={t(words.empty)}
+                    sentence={words.emptyHint === undefined ? undefined : t(words.emptyHint)}
+                  />
+                ) : undefined
               }
             />
           </ListBox>

@@ -3,7 +3,9 @@
  * cells in the columns' order and at their widths; a press on a sorting
  * column's head orders the rows by it, again the other way, a third
  * time back to their own order; one row stands open with its line right
- * under it; a list with no row says so; the rows scroll under a head
+ * under it; a list with no row says so, under its head as it is where a
+ * search or a filter left none and under heads that are their names
+ * alone where it holds no line at all; the rows scroll under a head
  * that stands; only a window of a long list is mounted; and a press on
  * a column's funnel, or in its menu, is the filter's, never a sort.
  */
@@ -34,7 +36,13 @@ const COLUMNS: AdminColumn<Item>[] = [
 ];
 
 function draw(
-  overrides: { rows?: readonly Item[]; openKey?: string | null; empty?: string; filter?: ColumnFilter } = {},
+  overrides: {
+    rows?: readonly Item[];
+    openKey?: string | null;
+    empty?: string;
+    none?: string;
+    filter?: ColumnFilter;
+  } = {},
 ): void {
   render(
     <AdminTable<Item>
@@ -45,6 +53,7 @@ function draw(
       openKey={overrides.openKey ?? null}
       renderOpen={(item) => <div data-testid={`open-${item.id}`}>{item.name} open</div>}
       empty={overrides.empty}
+      none={overrides.none}
     />,
   );
 }
@@ -107,6 +116,38 @@ describe('the Administration table', () => {
     draw({ rows: [], empty: 'No item matches.' });
     expect(screen.getByText('No item matches.')).toBeTruthy();
     expect(screen.queryAllByTestId(/^row-/)).toEqual([]);
+  });
+
+  it('keeps its head as it is where a filter leaves no row: the funnel that lets the pick go, and the sort', () => {
+    draw({
+      rows: [],
+      empty: 'No item matches.',
+      filter: { picked: ['old'], single: false, offered: () => [], onPick: () => undefined },
+    });
+    const seen = screen.getAllByRole('columnheader')[1];
+    expect(funnel('seen').getAttribute('aria-pressed')).toBe('true');
+    expect(seen.querySelector('.oh-admin-head-carets')).not.toBeNull();
+    fireEvent.click(seen);
+    expect(seen.getAttribute('aria-sort')).toBe('ascending');
+  });
+
+  it('says a list holds no line at all under heads that are their names alone: no caret, no funnel, no sort', () => {
+    draw({
+      rows: [],
+      empty: 'No item matches.',
+      none: 'No items yet',
+      filter: { picked: [], single: false, offered: () => [], onPick: () => undefined },
+    });
+    expect(screen.getByText('No items yet')).toBeTruthy();
+    expect(screen.queryByText('No item matches.')).toBeNull();
+    const heads = screen.getAllByRole('columnheader');
+    expect(heads.map((head) => head.textContent)).toEqual(['Name', 'Seen']);
+    expect(screen.queryByTestId('server-admin-filter-seen')).toBeNull();
+    expect(heads[1].querySelector('.oh-admin-head-carets')).toBeNull();
+    expect(heads[1].hasAttribute('tabindex')).toBe(false);
+    fireEvent.click(heads[1]);
+    fireEvent.keyDown(heads[1], { key: 'Enter' });
+    expect(heads[1].getAttribute('aria-sort')).toBeNull();
   });
 
   it('gives way to the room its box has: the rows scroll inside, and the head does not shrink', () => {

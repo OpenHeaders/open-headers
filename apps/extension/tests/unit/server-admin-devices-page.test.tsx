@@ -1,7 +1,8 @@
 /**
  * The three Paired devices pages — Devices, Sign-in sessions, Revoked or
  * expired: each is one list in a bordered box, its head the list's name,
- * how many lines it holds and one sentence of it. A search narrows a
+ * how many lines it holds and one sentence of it; a list with no line
+ * keeps its box and says so inside it. A search narrows a
  * list, and so does each column's filter, whose values say how many
  * lines they would list. A line says its state in the Status column. A
  * press on a line opens it under its row, one at a time, with what its
@@ -405,20 +406,38 @@ describe('the Paired devices page — what it lists', () => {
     const page = await screen.findByTestId('server-admin-devices');
     await waitFor(() => expect(calls('oh.daemon.users.list').length).toBeGreaterThan(0));
     expect(page.querySelector('.ant-spin')).not.toBeNull();
-    expect(screen.queryByText(/^No devices yet\./)).toBeNull();
+    expect(screen.queryByTestId(/^server-admin-devices-list-/)).toBeNull();
+    expect(screen.queryByTestId('server-admin-empty-list')).toBeNull();
     expect(screen.queryByTestId('administration-page-count')).toBeNull();
   });
 
-  it('says so on a list that holds no line, each in its own words, and draws no list', async () => {
+  it('keeps the box of a list that holds no line and says so inside it, each in its own words, under heads that are their names alone', async () => {
     ledger = [];
-    renderPage();
-    expect(await screen.findByText(/^No devices yet\./)).toBeTruthy();
-    expect(total()).toBe('0');
+    await drawnPage();
+    /** What a list says inside its box, under the same heads as a list with lines. */
+    const says = (list: PairedDevicesSection): string | null => {
+      const box = within(screen.getByTestId(`server-admin-devices-list-${list}`));
+      expect(box.getAllByRole('columnheader').map((head) => head.textContent)).toEqual([
+        'Device',
+        'User',
+        'Status',
+        'Last used',
+        '',
+      ]);
+      expect(screen.queryAllByTestId(/^server-admin-filter-/)).toEqual([]);
+      expect(total()).toBe('0');
+      return box.getByTestId('server-admin-empty-list').textContent;
+    };
+    expect(says('devices')).toBe(
+      'No devices yetGenerate a token and paste it into a device, or pair a device and have it enter the code.',
+    );
+    // The ways to a first device stay where they stand on a list with lines.
+    expect(screen.getByTestId('server-admin-devices-generate')).toBeTruthy();
+    expect(screen.getByTestId('server-admin-devices-pair')).toBeTruthy();
     show('sessions');
-    expect(screen.getByText('No sign-in session is open.')).toBeTruthy();
+    expect(says('sessions')).toBe('No sign-in session is open');
     show('ended');
-    expect(screen.getByText('Nothing has been revoked or has expired.')).toBeTruthy();
-    expect(screen.queryByTestId(/^server-admin-devices-list-/)).toBeNull();
+    expect(says('ended')).toBe('Nothing has been revoked or has expired');
   });
 });
 

@@ -98,6 +98,10 @@ export const PAIRED_DEVICES_PAGES: readonly PairedDevicesPageDef[] = [
   },
 ];
 
+export const PAIRED_DEVICES_PAGE_MAP: ReadonlyMap<PairedDevicesSection, PairedDevicesPageDef> = new Map(
+  PAIRED_DEVICES_PAGES.map((def) => [def.id, def]),
+);
+
 export function isPairedDevicesSection(section: AdministrationSection): section is PairedDevicesSection {
   return PAIRED_DEVICES_PAGES.some((page) => page.id === section);
 }

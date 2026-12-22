@@ -83,8 +83,9 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.seatLimit':
     'このサーバーはシートの上限に達しています。チームライセンスにシートを追加するか、参加するユーザー自身の個人シートキーを上に貼り付けてください。プールのシートを使わずに受け入れられます。',
   'workbench.serverAdmin.users.seatsSoldAt': '個人シートの販売先：',
-  'workbench.serverAdmin.users.emptyDirectory':
-    'ディレクトリユーザーはまだいません。サーバーはソロティアで動作しています。ユーザーを追加するとチームティアが開きます。',
+  'workbench.serverAdmin.users.emptyDirectory': 'ディレクトリユーザーはまだいません',
+  'workbench.serverAdmin.users.emptyDirectoryHint':
+    'サーバーはソロティアで動作しています。ユーザーを追加するとチームティアが開きます。',
   'workbench.serverAdmin.users.deactivatedOn': '{date} に無効化',
   'workbench.serverAdmin.users.addedOn': '{date} に追加',
   'workbench.serverAdmin.users.lastSeenOn': '最終確認 {date}',
@@ -210,7 +211,7 @@ export const workbenchServerAdmin = {
     'このサーバーの各ワークスペースと、その作業がコミットされるフォルダーです。パスはサーバー自身のディスク上のものです。',
   'workbench.serverAdmin.git.searchPlaceholder': 'ワークスペースを検索',
   'workbench.serverAdmin.git.noMatch': '一致するワークスペースはありません。',
-  'workbench.serverAdmin.git.empty': 'このサーバーにはまだワークスペースがありません。',
+  'workbench.serverAdmin.git.empty': 'このサーバーにはまだワークスペースがありません',
   'workbench.serverAdmin.git.columnBranch': 'ブランチ',
   'workbench.serverAdmin.git.columnChanges': '変更',
   'workbench.serverAdmin.git.columnRemote': 'リモート',
@@ -317,10 +318,11 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.runsOn': '{os} の {what}',
   'workbench.serverAdmin.devices.factLabel': 'ラベル',
   'workbench.serverAdmin.devices.factId': 'ID',
-  'workbench.serverAdmin.devices.empty':
-    'デバイスはまだありません。token を生成してデバイスに貼り付けるか、デバイスをペアリングしてコードを入力させてください。',
-  'workbench.serverAdmin.devices.emptySessions': '開いているサインインセッションはありません。',
-  'workbench.serverAdmin.devices.emptyEnded': '取り消されたもの、期限切れのものはありません。',
+  'workbench.serverAdmin.devices.empty': 'デバイスはまだありません',
+  'workbench.serverAdmin.devices.emptyHint':
+    'token を生成してデバイスに貼り付けるか、デバイスをペアリングしてコードを入力させてください。',
+  'workbench.serverAdmin.devices.emptySessions': '開いているサインインセッションはありません',
+  'workbench.serverAdmin.devices.emptyEnded': '取り消されたもの、期限切れのものはありません',
   'workbench.serverAdmin.devices.noMatch': '一致するデバイスやセッションはありません。',
   'workbench.serverAdmin.devices.generateSays':
     'token は、デバイスに自分で貼り付けるか、スクリプトに渡す秘密の値です。表示されるのは一度だけです。',

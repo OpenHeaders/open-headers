@@ -85,9 +85,9 @@ export const workbenchServerAdmin = {
     'Este servidor está en su límite de plazas. Añade plazas a tu licencia de equipo, o pega arriba la clave de ' +
     'plaza individual del usuario que se incorpora — lo admite sin consumir una plaza de la reserva.',
   'workbench.serverAdmin.users.seatsSoldAt': 'Las plazas individuales se venden en',
-  'workbench.serverAdmin.users.emptyDirectory':
-    'Aún no hay usuarios en el directorio — el servidor funciona en su nivel solo. Añade un usuario para abrir ' +
-    'el nivel de equipo.',
+  'workbench.serverAdmin.users.emptyDirectory': 'Aún no hay usuarios en el directorio',
+  'workbench.serverAdmin.users.emptyDirectoryHint':
+    'El servidor funciona en su nivel solo. Añade un usuario para abrir el nivel de equipo.',
   'workbench.serverAdmin.users.deactivatedOn': 'Desactivado el {date}',
   'workbench.serverAdmin.users.addedOn': 'añadido el {date}',
   'workbench.serverAdmin.users.lastSeenOn': 'visto por última vez el {date}',
@@ -221,7 +221,7 @@ export const workbenchServerAdmin = {
     'Cada espacio de trabajo de este servidor y la carpeta en la que se confirma su trabajo. Las rutas están en el disco del servidor.',
   'workbench.serverAdmin.git.searchPlaceholder': 'Buscar espacios de trabajo',
   'workbench.serverAdmin.git.noMatch': 'Ningún espacio de trabajo coincide.',
-  'workbench.serverAdmin.git.empty': 'Este servidor aún no tiene ningún espacio de trabajo.',
+  'workbench.serverAdmin.git.empty': 'Este servidor aún no tiene ningún espacio de trabajo',
   'workbench.serverAdmin.git.columnBranch': 'Rama',
   'workbench.serverAdmin.git.columnChanges': 'Cambios',
   'workbench.serverAdmin.git.columnRemote': 'Remoto',
@@ -329,10 +329,11 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.runsOn': '{what} en {os}',
   'workbench.serverAdmin.devices.factLabel': 'Etiqueta',
   'workbench.serverAdmin.devices.factId': 'ID',
-  'workbench.serverAdmin.devices.empty':
-    'Aún no hay dispositivos. Genera un token y pégalo en un dispositivo, o empareja un dispositivo y haz que introduzca el código.',
-  'workbench.serverAdmin.devices.emptySessions': 'No hay ninguna sesión iniciada.',
-  'workbench.serverAdmin.devices.emptyEnded': 'Nada se ha revocado ni ha caducado.',
+  'workbench.serverAdmin.devices.empty': 'Aún no hay dispositivos',
+  'workbench.serverAdmin.devices.emptyHint':
+    'Genera un token y pégalo en un dispositivo, o empareja un dispositivo y haz que introduzca el código.',
+  'workbench.serverAdmin.devices.emptySessions': 'No hay ninguna sesión iniciada',
+  'workbench.serverAdmin.devices.emptyEnded': 'Nada se ha revocado ni ha caducado',
   'workbench.serverAdmin.devices.noMatch': 'Ningún dispositivo ni sesión coincide.',
   'workbench.serverAdmin.devices.generateSays':
     'Un token es un secreto que pegas tú mismo en un dispositivo o das a un script. Se muestra una sola vez.',

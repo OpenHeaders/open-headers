@@ -97,8 +97,9 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.seatLimit':
     'Сервер достиг предела мест. Добавьте места в командную лицензию или вставьте выше ключ личного места нового пользователя — он допускает его без места из пула.',
   'workbench.serverAdmin.users.seatsSoldAt': 'Личные места продаются на',
-  'workbench.serverAdmin.users.emptyDirectory':
-    'Пользователей каталога пока нет — сервер работает на одиночном уровне. Добавьте пользователя, чтобы открыть командный уровень.',
+  'workbench.serverAdmin.users.emptyDirectory': 'Пользователей каталога пока нет',
+  'workbench.serverAdmin.users.emptyDirectoryHint':
+    'Сервер работает на одиночном уровне. Добавьте пользователя, чтобы открыть командный уровень.',
   'workbench.serverAdmin.users.deactivatedOn': 'Деактивирован {date}',
   'workbench.serverAdmin.users.addedOn': 'добавлен {date}',
   'workbench.serverAdmin.users.lastSeenOn': 'последний вход {date}',
@@ -224,7 +225,7 @@ export const workbenchServerAdmin = {
     'Каждое рабочее пространство этого сервера и папка, в которой фиксируется его работа. Пути находятся на диске сервера.',
   'workbench.serverAdmin.git.searchPlaceholder': 'Поиск рабочих пространств',
   'workbench.serverAdmin.git.noMatch': 'Нет подходящих рабочих пространств.',
-  'workbench.serverAdmin.git.empty': 'На этом сервере пока нет рабочих пространств.',
+  'workbench.serverAdmin.git.empty': 'На этом сервере пока нет рабочих пространств',
   'workbench.serverAdmin.git.columnBranch': 'Ветка',
   'workbench.serverAdmin.git.columnChanges': 'Изменения',
   'workbench.serverAdmin.git.columnRemote': 'Удалённая',
@@ -331,10 +332,11 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.runsOn': '{what} на {os}',
   'workbench.serverAdmin.devices.factLabel': 'Метка',
   'workbench.serverAdmin.devices.factId': 'ID',
-  'workbench.serverAdmin.devices.empty':
-    'Устройств пока нет. Создайте токен и вставьте его на устройстве или сопрягите устройство и введите на нём код.',
-  'workbench.serverAdmin.devices.emptySessions': 'Нет открытых сеансов входа.',
-  'workbench.serverAdmin.devices.emptyEnded': 'Ничего не отозвано и не истекло.',
+  'workbench.serverAdmin.devices.empty': 'Устройств пока нет',
+  'workbench.serverAdmin.devices.emptyHint':
+    'Создайте токен и вставьте его на устройстве или сопрягите устройство и введите на нём код.',
+  'workbench.serverAdmin.devices.emptySessions': 'Нет открытых сеансов входа',
+  'workbench.serverAdmin.devices.emptyEnded': 'Ничего не отозвано и не истекло',
   'workbench.serverAdmin.devices.noMatch': 'Нет подходящих устройств и сеансов.',
   'workbench.serverAdmin.devices.generateSays':
     'Токен — это секрет, который вы сами вставляете на устройстве или передаёте скрипту. Он показывается один раз.',

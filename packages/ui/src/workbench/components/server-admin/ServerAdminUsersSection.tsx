@@ -9,7 +9,8 @@
  * main action stands, then Save and the ⋯ menu — over the page's head
  * and a bordered list that takes the height left, one line a user, as a
  * Paired devices page is, whose columns sort and filter it and whose
- * row opens in place. It
+ * row opens in place; a directory with no user keeps its box and says so
+ * inside it (`EmptyList`). It
  * composes the pieces under `users/` over the page's model
  * (`UsersModel`), which holds the directory and the draft. A user's
  * roles wait in that draft until Save, as an editor's changes do; what
@@ -19,16 +20,18 @@
  */
 
 import { UserAddOutlined } from '@ant-design/icons';
-import { Button, Spin, Typography, theme } from 'antd';
+import { Button, Spin, theme } from 'antd';
 import { useState } from 'react';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import EditorHeader from '../shell/EditorHeader';
+import EmptyList from './EmptyList';
 import ListBox from './ListBox';
 import ListSearch from './ListSearch';
 import NoMatch from './NoMatch';
 import { AdministrationPageHead } from './page-head';
 import { ListPage } from './section-chrome';
+import { SERVER_ADMIN_SECTION_MAP } from './sections';
 import { useListFilters } from './use-list-filters';
 import { useServerAdminIdentity } from './use-server-admin-status';
 import AddUserDialog from './users/AddUserDialog';
@@ -97,10 +100,6 @@ const ServerAdminUsersSection: React.FC = () => {
           <div style={{ display: 'flex', justifyContent: 'center', padding: 24 }}>
             <Spin size="small" />
           </div>
-        ) : users.length === 0 ? (
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            {t('workbench.serverAdmin.users.emptyDirectory')}
-          </Typography.Text>
         ) : (
           <ListBox testId="server-admin-users-list">
             <UsersTable
@@ -118,6 +117,15 @@ const ServerAdminUsersSection: React.FC = () => {
                     clear();
                   }}
                 />
+              }
+              none={
+                users.length === 0 ? (
+                  <EmptyList
+                    icon={SERVER_ADMIN_SECTION_MAP.get('users')?.icon}
+                    title={t('workbench.serverAdmin.users.emptyDirectory')}
+                    sentence={t('workbench.serverAdmin.users.emptyDirectoryHint')}
+                  />
+                ) : undefined
               }
             />
           </ListBox>

@@ -86,9 +86,9 @@ export const workbenchServerAdmin = {
     'eigenen Einzelplatz-Schlüssel der neuen Person ein — er lässt sie zu, ohne einen Platz aus dem Pool zu ' +
     'verbrauchen.',
   'workbench.serverAdmin.users.seatsSoldAt': 'Einzelplätze gibt es unter',
-  'workbench.serverAdmin.users.emptyDirectory':
-    'Noch keine Verzeichnisbenutzer — der Server läuft in seiner Solo-Stufe. Füge einen Benutzer hinzu, um ' +
-    'die Team-Stufe zu öffnen.',
+  'workbench.serverAdmin.users.emptyDirectory': 'Noch keine Verzeichnisbenutzer',
+  'workbench.serverAdmin.users.emptyDirectoryHint':
+    'Der Server läuft in seiner Solo-Stufe. Füge einen Benutzer hinzu, um die Team-Stufe zu öffnen.',
   'workbench.serverAdmin.users.deactivatedOn': 'Deaktiviert am {date}',
   'workbench.serverAdmin.users.addedOn': 'hinzugefügt am {date}',
   'workbench.serverAdmin.users.lastSeenOn': 'zuletzt gesehen am {date}',
@@ -222,7 +222,7 @@ export const workbenchServerAdmin = {
     'Jeder Arbeitsbereich dieses Servers und der Ordner, in den seine Arbeit committet wird. Pfade liegen auf der Festplatte des Servers.',
   'workbench.serverAdmin.git.searchPlaceholder': 'Arbeitsbereiche suchen',
   'workbench.serverAdmin.git.noMatch': 'Kein Arbeitsbereich passt.',
-  'workbench.serverAdmin.git.empty': 'Dieser Server hat noch keinen Arbeitsbereich.',
+  'workbench.serverAdmin.git.empty': 'Dieser Server hat noch keinen Arbeitsbereich',
   'workbench.serverAdmin.git.columnBranch': 'Branch',
   'workbench.serverAdmin.git.columnChanges': 'Änderungen',
   'workbench.serverAdmin.git.columnRemote': 'Remote',
@@ -332,10 +332,11 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.runsOn': '{what} unter {os}',
   'workbench.serverAdmin.devices.factLabel': 'Beschriftung',
   'workbench.serverAdmin.devices.factId': 'ID',
-  'workbench.serverAdmin.devices.empty':
-    'Noch keine Geräte. Erzeuge einen Token und füge ihn auf einem Gerät ein, oder kopple ein Gerät und lass es den Code eingeben.',
-  'workbench.serverAdmin.devices.emptySessions': 'Keine Anmeldesitzung ist offen.',
-  'workbench.serverAdmin.devices.emptyEnded': 'Nichts wurde widerrufen oder ist abgelaufen.',
+  'workbench.serverAdmin.devices.empty': 'Noch keine Geräte',
+  'workbench.serverAdmin.devices.emptyHint':
+    'Erzeuge einen Token und füge ihn auf einem Gerät ein, oder kopple ein Gerät und lass es den Code eingeben.',
+  'workbench.serverAdmin.devices.emptySessions': 'Keine Anmeldesitzung ist offen',
+  'workbench.serverAdmin.devices.emptyEnded': 'Nichts wurde widerrufen oder ist abgelaufen',
   'workbench.serverAdmin.devices.noMatch': 'Kein Gerät und keine Sitzung passt.',
   'workbench.serverAdmin.devices.generateSays':
     'Ein Token ist ein Geheimnis, das du selbst in ein Gerät einfügst oder einem Skript gibst. Er wird einmal angezeigt.',

@@ -33,9 +33,11 @@ const UsersTable: React.FC<{
   onToggle: (userId: string) => void;
   renderOpen: (user: DirectoryUser) => React.ReactNode;
   filterOf: (column: string) => ColumnFilter | undefined;
-  /** What the list says when it holds no user. */
+  /** What the list says when a search or a filter leaves it no user. */
   empty: React.ReactNode;
-}> = ({ users, selfEmail, openUserId, onToggle, renderOpen, filterOf, empty }) => {
+  /** Given while the list holds no user at all: what it says then. */
+  none?: React.ReactNode;
+}> = ({ users, selfEmail, openUserId, onToggle, renderOpen, filterOf, empty, none }) => {
   const { t, locale } = useLocale();
   const { draft } = useUsersModel();
   const { token } = theme.useToken();
@@ -111,6 +113,7 @@ const UsersTable: React.FC<{
       openKey={openUserId}
       renderOpen={renderOpen}
       empty={empty}
+      none={none}
     />
   );
 };

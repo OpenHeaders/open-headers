@@ -1,6 +1,7 @@
 /**
  * The Users page as a table whose row opens in place: the head counts
- * the directory, the search and the columns' filters narrow it, a press opens
+ * the directory, a directory with no user keeps its box and says so
+ * inside it, the search and the columns' filters narrow it, a press opens
  * one user at a time, and the open row's cards hold every change. A
  * user's roles wait in the page's draft, marked unsaved, until the
  * Save of the editors' own header row sends them; the tab is told of
@@ -238,6 +239,23 @@ describe('the Users page — the table', () => {
     expect(box.queryByRole('heading')).toBeNull();
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Users');
     expect(box.getByTestId('server-admin-user-u-jane').className).toContain('oh-admin-row');
+  });
+
+  it('keeps the box of a directory with no user and says so inside it, under heads that are their names alone', async () => {
+    directory = [];
+    renderPage();
+    const box = within(await screen.findByTestId('server-admin-users-list'));
+    expect(box.getByTestId('server-admin-empty-list').textContent).toBe(
+      'No directory users yetThe server runs in its solo tier. Add a user to open the team tier.',
+    );
+    expect(box.getAllByRole('columnheader').map((head) => head.textContent)).toEqual([
+      'User',
+      'Workspace access',
+      'Last seen',
+    ]);
+    expect(screen.queryAllByTestId(/^server-admin-filter-/)).toEqual([]);
+    expect(screen.getByTestId('administration-page-count').textContent).toBe('0');
+    expect(screen.getByTestId('server-admin-add-open')).toBeTruthy();
   });
 
   it('says what stands out about a record on the name line, after the name, in no column of its own', async () => {

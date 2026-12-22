@@ -88,8 +88,9 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.seatLimit':
     '이 서버는 시트 한도에 도달했습니다. 팀 라이선스에 시트를 추가하거나, 합류하는 사용자의 개인 시트 키를 위에 붙여넣으세요. 풀 시트를 쓰지 않고 입장시킵니다.',
   'workbench.serverAdmin.users.seatsSoldAt': '개인 시트 판매처:',
-  'workbench.serverAdmin.users.emptyDirectory':
-    '아직 디렉터리 사용자가 없습니다. 서버는 솔로 티어로 실행됩니다. 사용자를 추가하면 팀 티어가 열립니다.',
+  'workbench.serverAdmin.users.emptyDirectory': '아직 디렉터리 사용자가 없습니다',
+  'workbench.serverAdmin.users.emptyDirectoryHint':
+    '서버는 솔로 티어로 실행됩니다. 사용자를 추가하면 팀 티어가 열립니다.',
   'workbench.serverAdmin.users.deactivatedOn': '{date} 비활성화됨',
   'workbench.serverAdmin.users.addedOn': '{date} 추가됨',
   'workbench.serverAdmin.users.lastSeenOn': '마지막 접속 {date}',
@@ -214,7 +215,7 @@ export const workbenchServerAdmin = {
     '이 서버의 각 워크스페이스와 작업이 커밋되는 폴더입니다. 경로는 서버 자체 디스크의 경로입니다.',
   'workbench.serverAdmin.git.searchPlaceholder': '워크스페이스 검색',
   'workbench.serverAdmin.git.noMatch': '일치하는 워크스페이스가 없습니다.',
-  'workbench.serverAdmin.git.empty': '이 서버에는 아직 워크스페이스가 없습니다.',
+  'workbench.serverAdmin.git.empty': '이 서버에는 아직 워크스페이스가 없습니다',
   'workbench.serverAdmin.git.columnBranch': '브랜치',
   'workbench.serverAdmin.git.columnChanges': '변경',
   'workbench.serverAdmin.git.columnRemote': '원격',
@@ -321,10 +322,11 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.runsOn': '{os}의 {what}',
   'workbench.serverAdmin.devices.factLabel': '레이블',
   'workbench.serverAdmin.devices.factId': 'ID',
-  'workbench.serverAdmin.devices.empty':
-    '아직 기기가 없습니다. token 값을 생성해 기기에 붙여넣거나, 기기를 페어링하여 코드를 입력하게 하세요.',
-  'workbench.serverAdmin.devices.emptySessions': '열려 있는 로그인 세션이 없습니다.',
-  'workbench.serverAdmin.devices.emptyEnded': '취소되었거나 만료된 항목이 없습니다.',
+  'workbench.serverAdmin.devices.empty': '아직 기기가 없습니다',
+  'workbench.serverAdmin.devices.emptyHint':
+    'token 값을 생성해 기기에 붙여넣거나, 기기를 페어링하여 코드를 입력하게 하세요.',
+  'workbench.serverAdmin.devices.emptySessions': '열려 있는 로그인 세션이 없습니다',
+  'workbench.serverAdmin.devices.emptyEnded': '취소되었거나 만료된 항목이 없습니다',
   'workbench.serverAdmin.devices.noMatch': '일치하는 기기나 세션이 없습니다.',
   'workbench.serverAdmin.devices.generateSays':
     'token 값은 기기에 직접 붙여넣거나 스크립트에 넘겨주는 비밀 값입니다. 한 번만 표시됩니다.',

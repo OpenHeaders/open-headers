@@ -82,8 +82,9 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.users.seatLimit':
     "This server is at its seat limit. Add seats to your team license, or paste the joining user's own individual seat key above — it admits them without using a pool seat.",
   'workbench.serverAdmin.users.seatsSoldAt': 'Individual seats are sold at',
-  'workbench.serverAdmin.users.emptyDirectory':
-    'No directory users yet — the server runs in its solo tier. Add a user to open the team tier.',
+  'workbench.serverAdmin.users.emptyDirectory': 'No directory users yet',
+  'workbench.serverAdmin.users.emptyDirectoryHint':
+    'The server runs in its solo tier. Add a user to open the team tier.',
   'workbench.serverAdmin.users.deactivatedOn': 'Deactivated {date}',
   'workbench.serverAdmin.users.addedOn': 'added {date}',
   'workbench.serverAdmin.users.lastSeenOn': 'last seen {date}',
@@ -208,7 +209,7 @@ export const workbenchServerAdmin = {
     "Each workspace on this server and the folder its work is committed to. Paths are on the server's own disk.",
   'workbench.serverAdmin.git.searchPlaceholder': 'Search workspaces',
   'workbench.serverAdmin.git.noMatch': 'No workspace matches.',
-  'workbench.serverAdmin.git.empty': 'This server holds no workspace yet.',
+  'workbench.serverAdmin.git.empty': 'This server holds no workspace yet',
   'workbench.serverAdmin.git.columnBranch': 'Branch',
   'workbench.serverAdmin.git.columnChanges': 'Changes',
   'workbench.serverAdmin.git.columnRemote': 'Remote',
@@ -315,10 +316,11 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.runsOn': '{what} on {os}',
   'workbench.serverAdmin.devices.factLabel': 'Label',
   'workbench.serverAdmin.devices.factId': 'ID',
-  'workbench.serverAdmin.devices.empty':
-    'No devices yet. Generate a token and paste it into a device, or pair a device and have it enter the code.',
-  'workbench.serverAdmin.devices.emptySessions': 'No sign-in session is open.',
-  'workbench.serverAdmin.devices.emptyEnded': 'Nothing has been revoked or has expired.',
+  'workbench.serverAdmin.devices.empty': 'No devices yet',
+  'workbench.serverAdmin.devices.emptyHint':
+    'Generate a token and paste it into a device, or pair a device and have it enter the code.',
+  'workbench.serverAdmin.devices.emptySessions': 'No sign-in session is open',
+  'workbench.serverAdmin.devices.emptyEnded': 'Nothing has been revoked or has expired',
   'workbench.serverAdmin.devices.noMatch': 'No device or session matches.',
   'workbench.serverAdmin.devices.generateSays':
     'A token is a secret you paste into a device or give to a script yourself. It is shown once.',

@@ -84,9 +84,9 @@ export const workbenchServerAdmin = {
     "Ce serveur est à sa limite de sièges. Ajoutez des sièges à votre licence d'équipe, ou collez ci-dessus la clé " +
     "de siège individuel de l'utilisateur qui rejoint — elle l'admet sans consommer un siège de la réserve.",
   'workbench.serverAdmin.users.seatsSoldAt': 'Les sièges individuels sont vendus sur',
-  'workbench.serverAdmin.users.emptyDirectory':
-    "Aucun utilisateur dans l'annuaire pour le moment — le serveur fonctionne en palier solo. Ajoutez un " +
-    'utilisateur pour ouvrir le palier équipe.',
+  'workbench.serverAdmin.users.emptyDirectory': "Aucun utilisateur dans l'annuaire pour le moment",
+  'workbench.serverAdmin.users.emptyDirectoryHint':
+    'Le serveur fonctionne en palier solo. Ajoutez un utilisateur pour ouvrir le palier équipe.',
   'workbench.serverAdmin.users.deactivatedOn': 'Désactivé le {date}',
   'workbench.serverAdmin.users.addedOn': 'ajouté le {date}',
   'workbench.serverAdmin.users.lastSeenOn': 'vu pour la dernière fois le {date}',
@@ -221,7 +221,7 @@ export const workbenchServerAdmin = {
     'Chaque espace de travail de ce serveur et le dossier dans lequel son travail est commité. Les chemins sont sur le disque du serveur.',
   'workbench.serverAdmin.git.searchPlaceholder': 'Rechercher des espaces de travail',
   'workbench.serverAdmin.git.noMatch': 'Aucun espace de travail ne correspond.',
-  'workbench.serverAdmin.git.empty': 'Ce serveur n’a encore aucun espace de travail.',
+  'workbench.serverAdmin.git.empty': 'Ce serveur n’a encore aucun espace de travail',
   'workbench.serverAdmin.git.columnBranch': 'Branche',
   'workbench.serverAdmin.git.columnChanges': 'Modifications',
   'workbench.serverAdmin.git.columnRemote': 'Distant',
@@ -330,10 +330,11 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.devices.runsOn': '{what} sur {os}',
   'workbench.serverAdmin.devices.factLabel': 'Libellé',
   'workbench.serverAdmin.devices.factId': 'ID',
-  'workbench.serverAdmin.devices.empty':
-    'Aucun appareil pour le moment. Générez un jeton et collez-le dans un appareil, ou appairez un appareil et faites-lui saisir le code.',
-  'workbench.serverAdmin.devices.emptySessions': "Aucune session de connexion n'est ouverte.",
-  'workbench.serverAdmin.devices.emptyEnded': "Rien n'a été révoqué ni n'a expiré.",
+  'workbench.serverAdmin.devices.empty': 'Aucun appareil pour le moment',
+  'workbench.serverAdmin.devices.emptyHint':
+    'Générez un jeton et collez-le dans un appareil, ou appairez un appareil et faites-lui saisir le code.',
+  'workbench.serverAdmin.devices.emptySessions': "Aucune session de connexion n'est ouverte",
+  'workbench.serverAdmin.devices.emptyEnded': "Rien n'a été révoqué ni n'a expiré",
   'workbench.serverAdmin.devices.noMatch': 'Aucun appareil ni session ne correspond.',
   'workbench.serverAdmin.devices.generateSays':
     'Un jeton est un secret que vous collez vous-même dans un appareil ou donnez à un script. Il est affiché une seule fois.',

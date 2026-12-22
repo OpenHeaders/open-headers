@@ -7,16 +7,18 @@
  * search where an editor's main field stands, over the page's head and a
  * bordered list that takes the height left — one line a workspace, whose
  * columns sort and filter it and whose row opens in place on that
- * workspace's repository. A server's only workspace stands open until a
- * row is pressed. Nothing here waits for a Save: each gesture is the
+ * workspace's repository; a server with no workspace keeps the box and
+ * says so inside it (`EmptyList`). A server's only workspace stands open
+ * until a row is pressed. Nothing here waits for a Save: each gesture is the
  * host's own verb, written at once.
  */
 
-import { Spin, Typography, theme } from 'antd';
+import { Spin, theme } from 'antd';
 import { useState } from 'react';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import EditorHeader from '../shell/EditorHeader';
+import EmptyList from './EmptyList';
 import { gitFilters } from './git/git-filters';
 import { rowIdOf } from './git/git-row';
 import { searchRows } from './git/git-view';
@@ -28,6 +30,7 @@ import ListSearch from './ListSearch';
 import NoMatch from './NoMatch';
 import { AdministrationPageHead } from './page-head';
 import { ListPage } from './section-chrome';
+import { SERVER_ADMIN_SECTION_MAP } from './sections';
 import { useListFilters } from './use-list-filters';
 
 const NO_ROWS = [] as const;
@@ -70,10 +73,6 @@ const ServerAdminGitSection: React.FC = () => {
           <div style={{ display: 'flex', justifyContent: 'center', padding: 24 }}>
             <Spin size="small" />
           </div>
-        ) : rows.length === 0 ? (
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            {t('workbench.serverAdmin.git.empty')}
-          </Typography.Text>
         ) : (
           <ListBox testId="server-admin-git-list">
             <GitTable
@@ -90,6 +89,14 @@ const ServerAdminGitSection: React.FC = () => {
                     clear();
                   }}
                 />
+              }
+              none={
+                rows.length === 0 ? (
+                  <EmptyList
+                    icon={SERVER_ADMIN_SECTION_MAP.get('git')?.icon}
+                    title={t('workbench.serverAdmin.git.empty')}
+                  />
+                ) : undefined
               }
             />
           </ListBox>
