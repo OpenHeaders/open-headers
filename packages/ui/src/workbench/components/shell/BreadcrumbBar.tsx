@@ -133,8 +133,12 @@ const BreadcrumbBar: React.FC<BreadcrumbBarProps> = ({
             {seg}
           </span>
         );
+        // The name keeps one key wherever it stands: a path that grows before it leaves an open field in place.
         return (
-          <span key={`${seg}-${i}`} style={{ display: 'inline-flex', alignItems: 'center', minWidth: 0 }}>
+          <span
+            key={isLast ? 'name' : `${seg}-${i}`}
+            style={{ display: 'inline-flex', alignItems: 'center', minWidth: 0 }}
+          >
             {isLast ? (
               <>
                 {tabEntity ? (
