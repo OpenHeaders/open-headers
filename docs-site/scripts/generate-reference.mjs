@@ -632,7 +632,7 @@ ${table(['Variable', 'What it does'], Object.keys(ENV_ROWS).map((v) => [code(v),
 | Constant | Value |
 | --- | --- |
 | Default port | \`${WS_PORT}\` |
-| Free-tier seat limit | ${FREE_SEAT_LIMIT} seats |
+| Free seats on every plan | ${FREE_SEAT_LIMIT} seats |
 | Audit retention default | ${AUDIT_RETENTION_DEFAULT_DAYS} days |
 `;
 

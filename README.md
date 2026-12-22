@@ -156,5 +156,5 @@ Open Headers is open source under the [Apache License 2.0](LICENSE).
 Official branded binaries and store builds are distributed under the
 [End User License Agreement](legal/EULA.md). Every feature is included
 in the free tier — the software is identical on every plan, and paid
-plans exist only to add team seats beyond the free tier's six active
-users.
+plans exist only to add team seats on top of the first six, which are
+free on every plan.
