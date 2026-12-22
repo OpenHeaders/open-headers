@@ -752,7 +752,7 @@ export function createAdminChannelHandlers(deps: AdminChannelDeps): ReadonlyMap<
           ok: false,
           reason: created.reason,
           error:
-            `seat limit reached (${created.seatLimit} active users) — deactivate a user to free a seat, ` +
+            `seat limit reached (all ${created.seatLimit} seats in use) — deactivate a user to free a seat, ` +
             "add seats via a license, or redeem the joining user's individual seat",
         };
       }

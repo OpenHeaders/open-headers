@@ -120,7 +120,8 @@ describe('license status / install / remove', () => {
     const config = makeConfig();
     expect(await licenseStatus(config)).toEqual({ status: 'unlicensed' });
     expect(formatLicenseSnapshot({ status: 'unlicensed' }, '/x/license.key', 3)).toEqual([
-      'No license installed — free tier (up to 6 active users per daemon).',
+      'No license installed — the first 6 seats are free.',
+      '  in use: 3 of 6',
       '  file: /x/license.key (absent)',
     ]);
   });
@@ -192,7 +193,7 @@ describe('license status / install / remove', () => {
         'License lic-0001: licensed',
         '  licensee: Ada Example — OpenHeaders',
         '  paid seats: 4',
-        '  admits: 10 active users (the first 6 are free)',
+        '  admits: 10 seats (the first 6 are free)',
         '  in use: 7 of 10',
         '  valid until: 2026-07-01T00:00:00.000Z',
         '  file: /x/license.key',
@@ -202,7 +203,7 @@ describe('license status / install / remove', () => {
     it('keeps the paid seats through the grace period', () => {
       const lines = formatLicenseSnapshot({ status: 'grace', ...base }, '/x/license.key', 7);
       expect(lines).toContain('  paid seats: 4');
-      expect(lines).toContain('  admits: 10 active users (the first 6 are free)');
+      expect(lines).toContain('  admits: 10 seats (the first 6 are free)');
       expect(lines).toContain('  in use: 7 of 10');
       expect(lines.at(-1)).toBe('  grace ends: 2026-07-22T00:00:00.000Z — renew before then');
     });
@@ -210,7 +211,7 @@ describe('license status / install / remove', () => {
     it('admits the free seats alone once the license and its grace have ended', () => {
       const lines = formatLicenseSnapshot({ status: 'expired', ...base }, '/x/license.key', 7);
       expect(lines).toContain('  paid seats: 4, ended with the license');
-      expect(lines).toContain('  admits: 6 active users (the free seats)');
+      expect(lines).toContain('  admits: 6 seats, all free');
       expect(lines).toContain('  in use: 7 of 6');
       expect(lines.at(-1)).toBe(
         '  grace has ended — new user creation follows the free limit (6); existing users are unaffected',
@@ -223,7 +224,7 @@ describe('license status / install / remove', () => {
         '/x/license.key',
         2,
       );
-      expect(lines).toContain('  admits: 6 active users (the free seats)');
+      expect(lines).toContain('  admits: 6 seats, all free');
       expect(lines).toContain('  in use: 2 of 6');
     });
   });
@@ -247,7 +248,7 @@ describe('offline seat gate (user add reads the same license file)', () => {
       await addUser(config, { displayName: `User ${i}`, email: `user${i}@openheaders.io` });
     }
     await expect(addUser(config, { displayName: 'One Too Many' })).rejects.toThrow(
-      new RegExp(`seat limit reached \\(${FREE_SEAT_LIMIT} active`),
+      new RegExp(`seat limit reached \\(all ${FREE_SEAT_LIMIT} seats in use\\)`),
     );
     expect(await countSeatsInUse(config)).toBe(FREE_SEAT_LIMIT);
   });

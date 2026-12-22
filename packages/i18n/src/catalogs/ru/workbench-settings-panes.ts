@@ -521,16 +521,16 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.removeFailed': 'Не удалось удалить лицензию: {message}',
   'workbench.settings.licensePane.freeTier.title': 'Бесплатный уровень',
   'workbench.settings.licensePane.freeTier.body':
-    'Всё, что есть в Open Headers сегодня, включено — бесплатный уровень допускает до {limit} активных пользователей на сервер. Установите лицензионный ключ, чтобы повысить предел мест.',
+    'Всё, что есть в Open Headers сегодня, включено — первые {limit} мест на сервере бесплатны. Установите лицензионный ключ, чтобы повысить предел мест.',
   'workbench.settings.licensePane.invalidAlert.title': 'Установленная лицензия непригодна',
   'workbench.settings.licensePane.invalidAlert.body':
-    'Приложение продолжает работать на бесплатном уровне (до {limit} активных пользователей). Вставьте новый ключ ниже или обратитесь в поддержку.',
+    'Приложение продолжает работать на бесплатном уровне (первые {limit} мест). Вставьте новый ключ ниже или обратитесь в поддержку.',
   'workbench.settings.licensePane.grace.title': 'Лицензия истекла — действует льготный период',
   'workbench.settings.licensePane.grace.body':
     'Срок этой лицензии истёк {expiredOn}. Продлите её до {graceEndsOn} — после этого создание и повторная активация пользователей вернутся к бесплатному пределу {limit}. Существующие пользователи продолжают входить, и данные никогда не затрагиваются.',
   'workbench.settings.licensePane.expired.title': 'Лицензия и льготный период закончились',
   'workbench.settings.licensePane.expired.body':
-    'Создание и повторная активация пользователей теперь подчиняются бесплатному пределу в {limit} активных пользователей. Существующие пользователи продолжают входить, существующие рабочие пространства продолжают работать, и данные никогда не затрагиваются. Установите продлённый ключ, чтобы вернуть лицензированное число мест.',
+    'Создание и повторная активация пользователей теперь подчиняются бесплатному пределу в {limit} мест. Существующие пользователи продолжают входить, существующие рабочие пространства продолжают работать, и данные никогда не затрагиваются. Установите продлённый ключ, чтобы вернуть лицензированное число мест.',
   'workbench.settings.licensePane.getLicenseCta': 'Получить лицензию',
   'workbench.settings.licensePane.renewLicenseCta': 'Продлить лицензию',
   'workbench.settings.licensePane.detailsSection': 'Лицензия',
@@ -544,25 +544,25 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.detail.paidSeatsNeeded': 'Нужно платных мест',
   'workbench.settings.licensePane.admits.withPaid': ({ count, free }, locale) =>
     plural(locale, Number(count), {
-      one: `{count} активного пользователя (первые ${String(free)} бесплатно)`,
-      few: `{count} активных пользователей (первые ${String(free)} бесплатно)`,
-      many: `{count} активных пользователей (первые ${String(free)} бесплатно)`,
-      other: `{count} активных пользователей (первые ${String(free)} бесплатно)`,
+      one: `{count} место (первые ${String(free)} бесплатно)`,
+      few: `{count} места (первые ${String(free)} бесплатно)`,
+      many: `{count} мест (первые ${String(free)} бесплатно)`,
+      other: `{count} мест (первые ${String(free)} бесплатно)`,
     }),
   'workbench.settings.licensePane.admits.freeOnly': ({ count }, locale) =>
     plural(locale, Number(count), {
-      one: '{count} активного пользователя (бесплатные места)',
-      few: '{count} активных пользователей (бесплатные места)',
-      many: '{count} активных пользователей (бесплатные места)',
-      other: '{count} активных пользователей (бесплатные места)',
+      one: '{count} место, бесплатное',
+      few: '{count} места, все бесплатные',
+      many: '{count} мест, все бесплатные',
+      other: '{count} мест, все бесплатные',
     }),
   'workbench.settings.licensePane.inUse.count': '{used} из {limit}',
   'workbench.settings.licensePane.needed.cover': ({ count, needed }, locale) =>
     plural(locale, Number(count), {
-      one: `${String(needed)}, чтобы покрыть {count} активного пользователя здесь`,
-      few: `${String(needed)}, чтобы покрыть {count} активных пользователей здесь`,
-      many: `${String(needed)}, чтобы покрыть {count} активных пользователей здесь`,
-      other: `${String(needed)}, чтобы покрыть {count} активных пользователей здесь`,
+      one: `${String(needed)}, чтобы покрыть {count} занятое место`,
+      few: `${String(needed)}, чтобы покрыть {count} занятых места`,
+      many: `${String(needed)}, чтобы покрыть {count} занятых мест`,
+      other: `${String(needed)}, чтобы покрыть {count} занятых мест`,
     }),
   'workbench.settings.licensePane.needed.eachMore': 'ещё 1 на каждого добавляемого человека',
   'workbench.settings.licensePane.needed.each': '1 на каждого добавляемого человека',
@@ -579,7 +579,7 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.tag.offline': 'Офлайн-лицензия',
   'workbench.settings.licensePane.removeConfirm.title': 'Удалить эту лицензию?',
   'workbench.settings.licensePane.removeConfirm.body':
-    'Приложение вернётся на бесплатный уровень (до {limit} активных пользователей). Данные не затрагиваются.',
+    'Приложение вернётся на бесплатный уровень (первые {limit} мест). Данные не затрагиваются.',
   'workbench.settings.licensePane.removeConfirm.ok': 'Удалить',
   'workbench.settings.licensePane.removeButton': 'Удалить лицензию',
   'workbench.settings.licensePane.replaceTitle': 'Заменить лицензию',

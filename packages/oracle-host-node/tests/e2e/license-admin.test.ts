@@ -314,7 +314,7 @@ describe.skipIf(!ENABLED)('licensing enforcement over the admin wire', () => {
       });
       expect(refused.ok).toBe(false);
       expect(refused.reason).toBe('seat-limit-reached');
-      expect(String(refused.error)).toContain(`seat limit reached (${seatLimit} active users)`);
+      expect(String(refused.error)).toContain(`seat limit reached (all ${seatLimit} seats in use)`);
     } finally {
       for (const userId of probeIds) {
         const gone = await adminCall({ type: 'oh.daemon.users.deactivate', userId });

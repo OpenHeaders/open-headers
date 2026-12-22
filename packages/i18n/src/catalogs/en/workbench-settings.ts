@@ -260,7 +260,7 @@ export const workbenchSettings = {
   'workbench.settings.category.data.sub.removal': 'Removal',
   'workbench.settings.category.license.label': 'License',
   'workbench.settings.category.license.description':
-    'Everything in Open Headers today is included on every tier. A server admits its first 6 active users free on every plan, and a license adds paid seats on top of them.',
+    'Everything in Open Headers today is included on every tier. A server’s first 6 seats are free on every plan, and a license adds paid seats on top of them. Every user holds a seat until deactivated, signed in or not.',
   'workbench.settings.category.updates.label': 'Updates',
   'workbench.settings.category.updates.description': 'Update checks, channel, and download behavior.',
   'workbench.settings.category.updates.sub.status': 'Status',

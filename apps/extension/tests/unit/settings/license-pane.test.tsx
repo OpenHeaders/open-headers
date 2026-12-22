@@ -101,7 +101,7 @@ describe('the License page — seats', () => {
   it('with no key: the free seats, the seats in use, and no paid seat needed below the limit', async () => {
     await openPage(NO_KEY, 4);
     expect(mockCall).toHaveBeenCalledWith('oh.daemon.license.status');
-    expect(said('license-seats-admits')).toBe('Admits:6 active users (the free seats)');
+    expect(said('license-seats-admits')).toBe('Admits:6 seats, all free');
     expect(said('license-seats-in-use')).toBe('In use:4 of 6');
     expect(said('license-seats-needed')).toBe('Paid seats needed:None: 2 seats are open');
     expect(screen.queryByTestId('license-paid-seats')).toBeNull();
@@ -115,29 +115,29 @@ describe('the License page — seats', () => {
 
   it('a key that is not usable reads as no key', async () => {
     await openPage(NOT_USABLE, 5);
-    expect(said('license-seats-admits')).toBe('Admits:6 active users (the free seats)');
+    expect(said('license-seats-admits')).toBe('Admits:6 seats, all free');
     expect(said('license-seats-needed')).toBe('Paid seats needed:None: 1 seat is open');
     expect(screen.queryByTestId('license-paid-seats')).toBeNull();
   });
 
   it('with a key of 4: its seats stand on top of the 6 free ones, active or in grace', async () => {
     await openPage(ACTIVE, 7);
-    expect(said('license-seats-admits')).toBe('Admits:10 active users (the first 6 are free)');
+    expect(said('license-seats-admits')).toBe('Admits:10 seats (the first 6 are free)');
     expect(said('license-seats-in-use')).toBe('In use:7 of 10');
     expect(said('license-seats-needed')).toBe('Paid seats needed:None: 3 seats are open');
     expect(said('license-paid-seats')).toBe('Paid seats:4');
     cleanup();
     await openPage(IN_GRACE, 10);
-    expect(said('license-seats-admits')).toBe('Admits:10 active users (the first 6 are free)');
+    expect(said('license-seats-admits')).toBe('Admits:10 seats (the first 6 are free)');
     expect(said('license-seats-in-use')).toBe('In use:10 of 10');
     expect(said('license-seats-needed')).toBe('Paid seats needed:1 more for each person you add');
   });
 
   it('with an ended key: the free seats alone, and the paid seats that cover the people here', async () => {
     await openPage(ENDED, 8);
-    expect(said('license-seats-admits')).toBe('Admits:6 active users (the free seats)');
+    expect(said('license-seats-admits')).toBe('Admits:6 seats, all free');
     expect(said('license-seats-in-use')).toBe('In use:8 of 6');
-    expect(said('license-seats-needed')).toBe('Paid seats needed:2, to cover the 8 active users here');
+    expect(said('license-seats-needed')).toBe('Paid seats needed:2, to cover the 8 seats in use');
     expect(said('license-paid-seats')).toBe('Paid seats:4, ended with the license');
   });
 
@@ -150,7 +150,7 @@ describe('the License page — seats', () => {
   it('a key that changes while the page stands open keeps the count of seats in use', async () => {
     await openPage(NO_KEY, 6);
     act(() => pushSnapshot(ACTIVE));
-    expect(said('license-seats-admits')).toBe('Admits:10 active users (the first 6 are free)');
+    expect(said('license-seats-admits')).toBe('Admits:10 seats (the first 6 are free)');
     expect(said('license-seats-in-use')).toBe('In use:6 of 10');
     expect(said('license-seats-needed')).toBe('Paid seats needed:None: 4 seats are open');
     expect(said('license-paid-seats')).toBe('Paid seats:4');

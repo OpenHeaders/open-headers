@@ -470,16 +470,16 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.removeFailed': '라이선스 제거 실패: {message}',
   'workbench.settings.licensePane.freeTier.title': '무료 티어',
   'workbench.settings.licensePane.freeTier.body':
-    '오늘날 Open Headers 앱의 모든 기능이 포함됩니다. 무료 티어는 서버당 활성 사용자 {limit}명까지 허용합니다. 시트 한도를 높이려면 라이선스 키를 설치하세요.',
+    '오늘날 Open Headers 앱의 모든 기능이 포함됩니다. 서버의 처음 시트 {limit}개는 무료입니다. 시트 한도를 높이려면 라이선스 키를 설치하세요.',
   'workbench.settings.licensePane.invalidAlert.title': '설치된 라이선스를 사용할 수 없습니다',
   'workbench.settings.licensePane.invalidAlert.body':
-    '앱은 무료 티어 (활성 사용자 {limit}명까지)로 계속 실행됩니다. 아래에 새 키를 붙여넣거나 지원팀에 문의하세요.',
+    '앱은 무료 티어 (처음 시트 {limit}개)로 계속 실행됩니다. 아래에 새 키를 붙여넣거나 지원팀에 문의하세요.',
   'workbench.settings.licensePane.grace.title': '라이선스 만료. 유예 기간 활성',
   'workbench.settings.licensePane.grace.body':
     '이 라이선스는 {expiredOn}에 만료되었습니다. {graceEndsOn} 전에 갱신하세요. 그 후에는 사용자 생성이나 재활성화가 무료 한도인 {limit}명으로 돌아갑니다. 기존 사용자는 계속 로그인할 수 있으며 데이터는 영향을 받지 않습니다.',
   'workbench.settings.licensePane.expired.title': '라이선스와 유예 기간이 끝났습니다',
   'workbench.settings.licensePane.expired.body':
-    '이제 새 사용자 생성과 재활성화는 무료 한도인 활성 사용자 {limit}명을 따릅니다. 기존 사용자는 계속 로그인할 수 있고, 기존 워크스페이스는 계속 동작하며, 데이터는 영향을 받지 않습니다. 라이선스된 시트 수를 복원하려면 갱신된 키를 설치하세요.',
+    '이제 새 사용자 생성과 재활성화는 무료 한도인 시트 {limit}개를 따릅니다. 기존 사용자는 계속 로그인할 수 있고, 기존 워크스페이스는 계속 동작하며, 데이터는 영향을 받지 않습니다. 라이선스된 시트 수를 복원하려면 갱신된 키를 설치하세요.',
   'workbench.settings.licensePane.getLicenseCta': '라이선스 받기',
   'workbench.settings.licensePane.renewLicenseCta': '라이선스 갱신',
   'workbench.settings.licensePane.detailsSection': '라이선스',
@@ -493,16 +493,16 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.detail.paidSeatsNeeded': '필요한 유료 시트',
   'workbench.settings.licensePane.admits.withPaid': ({ count, free }, locale) =>
     plural(locale, Number(count), {
-      other: `활성 사용자 {count}명 (처음 ${String(free)}명은 무료)`,
+      other: `시트 {count}개 (처음 ${String(free)}개는 무료)`,
     }),
   'workbench.settings.licensePane.admits.freeOnly': ({ count }, locale) =>
     plural(locale, Number(count), {
-      other: '활성 사용자 {count}명 (무료 시트)',
+      other: '시트 {count}개 (모두 무료)',
     }),
   'workbench.settings.licensePane.inUse.count': '{used} / {limit}',
   'workbench.settings.licensePane.needed.cover': ({ count, needed }, locale) =>
     plural(locale, Number(count), {
-      other: `${String(needed)} (여기 활성 사용자 {count}명을 수용)`,
+      other: `${String(needed)} (사용 중인 시트 {count}개를 수용)`,
     }),
   'workbench.settings.licensePane.needed.eachMore': '추가하는 사람마다 1개 더',
   'workbench.settings.licensePane.needed.each': '추가하는 사람마다 1개',
@@ -516,7 +516,7 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.tag.offline': '오프라인 라이선스',
   'workbench.settings.licensePane.removeConfirm.title': '이 라이선스를 제거하시겠습니까?',
   'workbench.settings.licensePane.removeConfirm.body':
-    '앱이 무료 티어 (활성 사용자 {limit}명까지)로 돌아갑니다. 데이터는 영향을 받지 않습니다.',
+    '앱이 무료 티어 (처음 시트 {limit}개)로 돌아갑니다. 데이터는 영향을 받지 않습니다.',
   'workbench.settings.licensePane.removeConfirm.ok': '제거',
   'workbench.settings.licensePane.removeButton': '라이선스 제거',
   'workbench.settings.licensePane.replaceTitle': '라이선스 교체',

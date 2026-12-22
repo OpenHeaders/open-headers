@@ -100,7 +100,8 @@ export function formatLicenseSnapshot(snapshot: LicenseSnapshot, filePath: strin
   switch (snapshot.status) {
     case 'unlicensed':
       return [
-        `No license installed — free tier (up to ${FREE_SEAT_LIMIT} active users per daemon).`,
+        `No license installed — the first ${FREE_SEAT_LIMIT} seats are free.`,
+        `  in use: ${seatsInUse} of ${FREE_SEAT_LIMIT}`,
         `  file: ${filePath} (absent)`,
       ];
     case 'invalid':
@@ -112,12 +113,13 @@ export function formatLicenseSnapshot(snapshot: LicenseSnapshot, filePath: strin
     default: {
       const licensee = `${snapshot.licensee.name}${snapshot.licensee.org ? ` — ${snapshot.licensee.org}` : ''}`;
       const limit = seatLimitFromLicenseSnapshot(snapshot);
-      const freeSeats = limit > FREE_SEAT_LIMIT ? `the first ${FREE_SEAT_LIMIT} are free` : 'the free seats';
+      const admits =
+        limit > FREE_SEAT_LIMIT ? `${limit} seats (the first ${FREE_SEAT_LIMIT} are free)` : `${limit} seats, all free`;
       const lines = [
         `License ${snapshot.licenseId}: ${snapshot.status}${snapshot.offline ? ' (offline delivery)' : ''}`,
         `  licensee: ${licensee}`,
         `  paid seats: ${snapshot.seats}${snapshot.status === 'expired' ? ', ended with the license' : ''}`,
-        `  admits: ${limit} active users (${freeSeats})`,
+        `  admits: ${admits}`,
         `  in use: ${seatsInUse} of ${limit}`,
         `  valid until: ${new Date(snapshot.validUntil).toISOString()}`,
         `  file: ${filePath}`,

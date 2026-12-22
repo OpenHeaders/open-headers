@@ -520,11 +520,11 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.removeFailed': 'Lizenz ließ sich nicht entfernen: {message}',
   'workbench.settings.licensePane.freeTier.title': 'Kostenlose Stufe',
   'workbench.settings.licensePane.freeTier.body':
-    'Alles, was Open Headers heute bietet, ist enthalten — die kostenlose Stufe erlaubt bis zu {limit} ' +
-    'aktive Nutzer pro Server. Installiere einen Lizenzschlüssel, um die Platzgrenze anzuheben.',
+    'Alles, was Open Headers heute bietet, ist enthalten — die ersten {limit} Plätze eines Servers sind ' +
+    'kostenlos. Installiere einen Lizenzschlüssel, um die Platzgrenze anzuheben.',
   'workbench.settings.licensePane.invalidAlert.title': 'Die installierte Lizenz ist nicht nutzbar',
   'workbench.settings.licensePane.invalidAlert.body':
-    'Die App läuft auf der kostenlosen Stufe weiter (bis zu {limit} aktive Nutzer). Füge unten einen ' +
+    'Die App läuft auf der kostenlosen Stufe weiter (die ersten {limit} Plätze). Füge unten einen ' +
     'frischen Schlüssel ein oder kontaktiere den Support.',
   'workbench.settings.licensePane.grace.title': 'Lizenz abgelaufen — Kulanzfrist aktiv',
   'workbench.settings.licensePane.grace.body':
@@ -533,8 +533,8 @@ export const workbenchSettingsPanes = {
     'weiter an, und Daten sind nie betroffen.',
   'workbench.settings.licensePane.expired.title': 'Lizenz und Kulanzfrist sind beendet',
   'workbench.settings.licensePane.expired.body':
-    'Das Anlegen und Reaktivieren von Nutzern folgt jetzt der kostenlosen Grenze von {limit} aktiven ' +
-    'Nutzern. Bestehende Nutzer melden sich weiter an, bestehende Arbeitsbereiche funktionieren weiter, und ' +
+    'Das Anlegen und Reaktivieren von Nutzern folgt jetzt der kostenlosen Grenze von {limit} Plätzen. ' +
+    'Bestehende Nutzer melden sich weiter an, bestehende Arbeitsbereiche funktionieren weiter, und ' +
     'Daten sind nie betroffen. Installiere einen verlängerten Schlüssel, um die lizenzierte Platzzahl ' +
     'wiederherzustellen.',
   'workbench.settings.licensePane.getLicenseCta': 'Lizenz erhalten',
@@ -550,19 +550,19 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.detail.paidSeatsNeeded': 'Benötigte bezahlte Plätze',
   'workbench.settings.licensePane.admits.withPaid': ({ count, free }, locale) =>
     plural(locale, Number(count), {
-      one: `{count} aktiven Nutzer (die ersten ${String(free)} sind kostenlos)`,
-      other: `{count} aktive Nutzer (die ersten ${String(free)} sind kostenlos)`,
+      one: `{count} Platz (die ersten ${String(free)} sind kostenlos)`,
+      other: `{count} Plätze (die ersten ${String(free)} sind kostenlos)`,
     }),
   'workbench.settings.licensePane.admits.freeOnly': ({ count }, locale) =>
     plural(locale, Number(count), {
-      one: '{count} aktiven Nutzer (die kostenlosen Plätze)',
-      other: '{count} aktive Nutzer (die kostenlosen Plätze)',
+      one: '{count} Platz, kostenlos',
+      other: '{count} Plätze, alle kostenlos',
     }),
   'workbench.settings.licensePane.inUse.count': '{used} von {limit}',
   'workbench.settings.licensePane.needed.cover': ({ count, needed }, locale) =>
     plural(locale, Number(count), {
-      one: `${String(needed)}, um den {count} aktiven Nutzer hier abzudecken`,
-      other: `${String(needed)}, um die {count} aktiven Nutzer hier abzudecken`,
+      one: `${String(needed)}, um den {count} belegten Platz abzudecken`,
+      other: `${String(needed)}, um die {count} belegten Plätze abzudecken`,
     }),
   'workbench.settings.licensePane.needed.eachMore': '1 weiterer für jede Person, die Sie hinzufügen',
   'workbench.settings.licensePane.needed.each': '1 für jede Person, die Sie hinzufügen',
@@ -577,7 +577,7 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.tag.offline': 'Offline-Lizenz',
   'workbench.settings.licensePane.removeConfirm.title': 'Diese Lizenz entfernen?',
   'workbench.settings.licensePane.removeConfirm.body':
-    'Die App fällt auf die kostenlose Stufe zurück (bis zu {limit} aktive Nutzer). Daten sind nicht betroffen.',
+    'Die App fällt auf die kostenlose Stufe zurück (die ersten {limit} Plätze). Daten sind nicht betroffen.',
   'workbench.settings.licensePane.removeConfirm.ok': 'Entfernen',
   'workbench.settings.licensePane.removeButton': 'Lizenz entfernen',
   'workbench.settings.licensePane.replaceTitle': 'Lizenz ersetzen',

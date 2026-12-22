@@ -1506,7 +1506,7 @@ describe('invite path carries grants — users.create applies initial grants aft
     });
     expect(refused.payload?.ok).toBe(false);
     expect(refused.payload?.reason).toBe('seat-limit-reached');
-    expect(String(refused.payload?.error)).toContain('seat limit reached (6 active users)');
+    expect(String(refused.payload?.error)).toContain('seat limit reached (all 6 seats in use)');
     // Grants follow admission — the refusal minted no WRA row.
     const wraAfter = ((await hostStorage.get(OH.workspaceRoleAssignments)) ?? []).length;
     expect(wraAfter).toBe(wraBefore);

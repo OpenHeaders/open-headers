@@ -292,8 +292,9 @@ export const workbenchSettings = {
   'workbench.settings.category.data.sub.removal': 'Eliminación',
   'workbench.settings.category.license.label': 'Licencia',
   'workbench.settings.category.license.description':
-    'Todo lo que Open Headers ofrece hoy está incluido en todos los niveles. Un servidor admite gratis a sus ' +
-    'primeros 6 usuarios activos en todos los planes, y una licencia añade plazas de pago además de esas 6 gratuitas.',
+    'Todo lo que Open Headers ofrece hoy está incluido en todos los niveles. Las primeras 6 plazas de un servidor ' +
+    'son gratuitas en todos los planes, y una licencia añade plazas de pago además de esas 6 gratuitas. Cada ' +
+    'usuario ocupa una plaza hasta que se desactiva, haya iniciado sesión o no.',
   'workbench.settings.category.updates.label': 'Actualizaciones',
   'workbench.settings.category.updates.description': 'Búsqueda de actualizaciones, canal y comportamiento de descarga.',
   'workbench.settings.category.updates.sub.status': 'Estado',

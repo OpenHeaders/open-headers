@@ -534,11 +534,11 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.removeFailed': 'No se pudo eliminar la licencia: {message}',
   'workbench.settings.licensePane.freeTier.title': 'Nivel gratuito',
   'workbench.settings.licensePane.freeTier.body':
-    'Todo lo que Open Headers ofrece hoy está incluido — el nivel gratuito admite hasta {limit} usuarios ' +
-    'activos por servidor. Instala una clave de licencia para elevar el límite de plazas.',
+    'Todo lo que Open Headers ofrece hoy está incluido — las primeras {limit} plazas de un servidor son ' +
+    'gratuitas. Instala una clave de licencia para elevar el límite de plazas.',
   'workbench.settings.licensePane.invalidAlert.title': 'La licencia instalada no es utilizable',
   'workbench.settings.licensePane.invalidAlert.body':
-    'La aplicación sigue funcionando en el nivel gratuito (hasta {limit} usuarios activos). Pega una clave ' +
+    'La aplicación sigue funcionando en el nivel gratuito (las primeras {limit} plazas). Pega una clave ' +
     'nueva abajo o contacta con el soporte.',
   'workbench.settings.licensePane.grace.title': 'Licencia caducada — periodo de gracia activo',
   'workbench.settings.licensePane.grace.body':
@@ -547,7 +547,7 @@ export const workbenchSettingsPanes = {
     'sesión y ningún dato se ve afectado jamás.',
   'workbench.settings.licensePane.expired.title': 'La licencia y el periodo de gracia han terminado',
   'workbench.settings.licensePane.expired.body':
-    'Crear y reactivar usuarios sigue ahora el límite gratuito de {limit} usuarios activos. Los usuarios ' +
+    'Crear y reactivar usuarios sigue ahora el límite gratuito de {limit} plazas. Los usuarios ' +
     'existentes siguen iniciando sesión, los espacios de trabajo existentes siguen funcionando y ningún dato ' +
     'se ve afectado jamás. Instala una clave renovada para restaurar el número de plazas con licencia.',
   'workbench.settings.licensePane.getLicenseCta': 'Obtener una licencia',
@@ -563,22 +563,22 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.detail.paidSeatsNeeded': 'Plazas de pago necesarias',
   'workbench.settings.licensePane.admits.withPaid': ({ count, free }, locale) =>
     plural(locale, Number(count), {
-      one: `{count} usuario activo (las primeras ${String(free)} son gratuitas)`,
-      many: `{count} usuarios activos (las primeras ${String(free)} son gratuitas)`,
-      other: `{count} usuarios activos (las primeras ${String(free)} son gratuitas)`,
+      one: `{count} plaza (las primeras ${String(free)} son gratuitas)`,
+      many: `{count} plazas (las primeras ${String(free)} son gratuitas)`,
+      other: `{count} plazas (las primeras ${String(free)} son gratuitas)`,
     }),
   'workbench.settings.licensePane.admits.freeOnly': ({ count }, locale) =>
     plural(locale, Number(count), {
-      one: '{count} usuario activo (las plazas gratuitas)',
-      many: '{count} usuarios activos (las plazas gratuitas)',
-      other: '{count} usuarios activos (las plazas gratuitas)',
+      one: '{count} plaza, gratuita',
+      many: '{count} plazas, todas gratuitas',
+      other: '{count} plazas, todas gratuitas',
     }),
   'workbench.settings.licensePane.inUse.count': '{used} de {limit}',
   'workbench.settings.licensePane.needed.cover': ({ count, needed }, locale) =>
     plural(locale, Number(count), {
-      one: `${String(needed)}, para cubrir al {count} usuario activo de aquí`,
-      many: `${String(needed)}, para cubrir a los {count} usuarios activos de aquí`,
-      other: `${String(needed)}, para cubrir a los {count} usuarios activos de aquí`,
+      one: `${String(needed)}, para cubrir la {count} plaza en uso`,
+      many: `${String(needed)}, para cubrir las {count} plazas en uso`,
+      other: `${String(needed)}, para cubrir las {count} plazas en uso`,
     }),
   'workbench.settings.licensePane.needed.eachMore': '1 más por cada persona que añada',
   'workbench.settings.licensePane.needed.each': '1 por cada persona que añada',
@@ -594,7 +594,7 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.tag.offline': 'Licencia sin conexión',
   'workbench.settings.licensePane.removeConfirm.title': '¿Eliminar esta licencia?',
   'workbench.settings.licensePane.removeConfirm.body':
-    'La aplicación vuelve al nivel gratuito (hasta {limit} usuarios activos). Ningún dato se ve afectado.',
+    'La aplicación vuelve al nivel gratuito (las primeras {limit} plazas). Ningún dato se ve afectado.',
   'workbench.settings.licensePane.removeConfirm.ok': 'Eliminar',
   'workbench.settings.licensePane.removeButton': 'Eliminar la licencia',
   'workbench.settings.licensePane.replaceTitle': 'Reemplazar la licencia',

@@ -483,16 +483,16 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.removeFailed': 'ライセンスの削除に失敗しました：{message}',
   'workbench.settings.licensePane.freeTier.title': '無料ティア',
   'workbench.settings.licensePane.freeTier.body':
-    '現在の Open Headers のすべての機能が含まれています。無料ティアはサーバーごとに最大 {limit} 人のアクティブユーザーを受け入れます。シートの上限を上げるにはライセンスキーをインストールしてください。',
+    '現在の Open Headers のすべての機能が含まれています。サーバーの最初の {limit} シートは無料です。シートの上限を上げるにはライセンスキーをインストールしてください。',
   'workbench.settings.licensePane.invalidAlert.title': 'インストールされたライセンスは使用できません',
   'workbench.settings.licensePane.invalidAlert.body':
-    'アプリは無料ティア（最大 {limit} 人のアクティブユーザー）で動作し続けます。下に新しいキーを貼り付けるか、サポートにお問い合わせください。',
+    'アプリは無料ティア（最初の {limit} シート）で動作し続けます。下に新しいキーを貼り付けるか、サポートにお問い合わせください。',
   'workbench.settings.licensePane.grace.title': 'ライセンスの期限切れ。猶予期間中です',
   'workbench.settings.licensePane.grace.body':
     'このライセンスは {expiredOn} に期限切れになりました。{graceEndsOn} までに更新してください。それ以降、ユーザーの作成と再有効化は無料の上限 {limit} に戻ります。既存のユーザーは引き続きログインでき、データが影響を受けることはありません。',
   'workbench.settings.licensePane.expired.title': 'ライセンスと猶予期間が終了しました',
   'workbench.settings.licensePane.expired.body':
-    '新しいユーザーの作成と再有効化は、無料の上限であるアクティブユーザー {limit} 人に従います。既存のユーザーは引き続きログインでき、既存のワークスペースは動作し続け、データが影響を受けることはありません。ライセンス済みのシート数を戻すには、更新したキーをインストールしてください。',
+    '新しいユーザーの作成と再有効化は、無料の上限である {limit} シートに従います。既存のユーザーは引き続きログインでき、既存のワークスペースは動作し続け、データが影響を受けることはありません。ライセンス済みのシート数を戻すには、更新したキーをインストールしてください。',
   'workbench.settings.licensePane.getLicenseCta': 'ライセンスを入手',
   'workbench.settings.licensePane.renewLicenseCta': 'ライセンスを更新',
   'workbench.settings.licensePane.detailsSection': 'ライセンス',
@@ -506,16 +506,16 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.detail.paidSeatsNeeded': '必要な有料シート',
   'workbench.settings.licensePane.admits.withPaid': ({ count, free }, locale) =>
     plural(locale, Number(count), {
-      other: `アクティブユーザー {count} 人（最初の ${String(free)} 人は無料）`,
+      other: `{count} シート（最初の ${String(free)} シートは無料）`,
     }),
   'workbench.settings.licensePane.admits.freeOnly': ({ count }, locale) =>
     plural(locale, Number(count), {
-      other: 'アクティブユーザー {count} 人（無料シート）',
+      other: '{count} シート（すべて無料）',
     }),
   'workbench.settings.licensePane.inUse.count': '{used} / {limit}',
   'workbench.settings.licensePane.needed.cover': ({ count, needed }, locale) =>
     plural(locale, Number(count), {
-      other: `${String(needed)}（ここのアクティブユーザー {count} 人をカバー）`,
+      other: `${String(needed)}（使用中の {count} シートをカバー）`,
     }),
   'workbench.settings.licensePane.needed.eachMore': '追加する 1 人につき、さらに 1',
   'workbench.settings.licensePane.needed.each': '追加する 1 人につき 1',
@@ -529,7 +529,7 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.tag.offline': 'オフラインライセンス',
   'workbench.settings.licensePane.removeConfirm.title': 'このライセンスを削除しますか？',
   'workbench.settings.licensePane.removeConfirm.body':
-    'アプリは無料ティア（最大 {limit} 人のアクティブユーザー）に戻ります。データは影響を受けません。',
+    'アプリは無料ティア（最初の {limit} シート）に戻ります。データは影響を受けません。',
   'workbench.settings.licensePane.removeConfirm.ok': '削除',
   'workbench.settings.licensePane.removeButton': 'ライセンスを削除',
   'workbench.settings.licensePane.replaceTitle': 'ライセンスを置き換え',

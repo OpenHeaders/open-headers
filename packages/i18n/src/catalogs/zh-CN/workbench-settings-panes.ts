@@ -428,16 +428,16 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.removeFailed': '移除许可证失败：{message}',
   'workbench.settings.licensePane.freeTier.title': '免费档',
   'workbench.settings.licensePane.freeTier.body':
-    'Open Headers 今天的一切功能都包含在内——免费档每个服务器最多准入 {limit} 个活跃用户。安装许可证密钥可提高席位上限。',
+    'Open Headers 今天的一切功能都包含在内——每个服务器的前 {limit} 个席位免费。安装许可证密钥可提高席位上限。',
   'workbench.settings.licensePane.invalidAlert.title': '已安装的许可证不可用',
   'workbench.settings.licensePane.invalidAlert.body':
-    '应用继续以免费档运行（最多 {limit} 个活跃用户）。在下方粘贴新密钥或联系支持。',
+    '应用继续以免费档运行（前 {limit} 个席位）。在下方粘贴新密钥或联系支持。',
   'workbench.settings.licensePane.grace.title': '许可证已过期——宽限期生效中',
   'workbench.settings.licensePane.grace.body':
     '此许可证已于 {expiredOn} 过期。请在 {graceEndsOn} 之前续期——此后创建或重新激活用户会落到免费上限 {limit}。现有用户照常登录，任何数据都绝不受影响。',
   'workbench.settings.licensePane.expired.title': '许可证和宽限期都已结束',
   'workbench.settings.licensePane.expired.body':
-    '新用户创建和重新激活现在遵循 {limit} 个活跃用户的免费上限。现有用户照常登录，现有工作区照常工作，任何数据都绝不受影响。安装续期后的密钥可恢复许可的席位数量。',
+    '新用户创建和重新激活现在遵循 {limit} 个席位的免费上限。现有用户照常登录，现有工作区照常工作，任何数据都绝不受影响。安装续期后的密钥可恢复许可的席位数量。',
   'workbench.settings.licensePane.getLicenseCta': '获取许可证',
   'workbench.settings.licensePane.renewLicenseCta': '续期许可证',
   'workbench.settings.licensePane.detailsSection': '许可证',
@@ -451,16 +451,16 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.detail.paidSeatsNeeded': '所需付费席位',
   'workbench.settings.licensePane.admits.withPaid': ({ count, free }, locale) =>
     plural(locale, Number(count), {
-      other: `{count} 个活跃用户（前 ${String(free)} 个免费）`,
+      other: `{count} 个席位（前 ${String(free)} 个免费）`,
     }),
   'workbench.settings.licensePane.admits.freeOnly': ({ count }, locale) =>
     plural(locale, Number(count), {
-      other: '{count} 个活跃用户（免费席位）',
+      other: '{count} 个席位（全部免费）',
     }),
   'workbench.settings.licensePane.inUse.count': '{used} / {limit}',
   'workbench.settings.licensePane.needed.cover': ({ count, needed }, locale) =>
     plural(locale, Number(count), {
-      other: `${String(needed)}，用于覆盖此处的 {count} 个活跃用户`,
+      other: `${String(needed)}，用于覆盖已占用的 {count} 个席位`,
     }),
   'workbench.settings.licensePane.needed.eachMore': '每新增一人再需 1 个',
   'workbench.settings.licensePane.needed.each': '每新增一人需 1 个',
@@ -473,8 +473,7 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.tag.active': '生效中',
   'workbench.settings.licensePane.tag.offline': '离线许可证',
   'workbench.settings.licensePane.removeConfirm.title': '移除此许可证？',
-  'workbench.settings.licensePane.removeConfirm.body':
-    '应用回到免费档（最多 {limit} 个活跃用户）。任何数据都不受影响。',
+  'workbench.settings.licensePane.removeConfirm.body': '应用回到免费档（前 {limit} 个席位）。任何数据都不受影响。',
   'workbench.settings.licensePane.removeConfirm.ok': '移除',
   'workbench.settings.licensePane.removeButton': '移除许可证',
   'workbench.settings.licensePane.replaceTitle': '替换许可证',

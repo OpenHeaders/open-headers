@@ -459,16 +459,16 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.removeFailed': 'Failed to remove license: {message}',
   'workbench.settings.licensePane.freeTier.title': 'Free tier',
   'workbench.settings.licensePane.freeTier.body':
-    'Everything in Open Headers today is included — the free tier admits up to {limit} active users per server. Install a license key to raise the seat limit.',
+    'Everything in Open Headers today is included — a server’s first {limit} seats are free. Install a license key to raise the seat limit.',
   'workbench.settings.licensePane.invalidAlert.title': 'Installed license is not usable',
   'workbench.settings.licensePane.invalidAlert.body':
-    'The app keeps running on the free tier (up to {limit} active users). Paste a fresh key below or contact support.',
+    'The app keeps running on the free tier (the first {limit} seats). Paste a fresh key below or contact support.',
   'workbench.settings.licensePane.grace.title': 'License expired — grace period active',
   'workbench.settings.licensePane.grace.body':
     'This license expired on {expiredOn}. Renew before {graceEndsOn} — after that, creating or reactivating users falls back to the free limit of {limit}. Existing users keep logging in and no data is ever affected.',
   'workbench.settings.licensePane.expired.title': 'License and grace period have ended',
   'workbench.settings.licensePane.expired.body':
-    'New user creation and reactivation now follow the free limit of {limit} active users. Existing users keep logging in, existing workspaces keep working, and no data is ever affected. Install a renewed key to restore the licensed seat count.',
+    'New user creation and reactivation now follow the free limit of {limit} seats. Existing users keep logging in, existing workspaces keep working, and no data is ever affected. Install a renewed key to restore the licensed seat count.',
   'workbench.settings.licensePane.getLicenseCta': 'Get a license',
   'workbench.settings.licensePane.renewLicenseCta': 'Renew license',
   'workbench.settings.licensePane.detailsSection': 'License',
@@ -482,19 +482,19 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.detail.paidSeatsNeeded': 'Paid seats needed',
   'workbench.settings.licensePane.admits.withPaid': ({ count, free }, locale) =>
     plural(locale, Number(count), {
-      one: `{count} active user (the first ${String(free)} are free)`,
-      other: `{count} active users (the first ${String(free)} are free)`,
+      one: `{count} seat (the first ${String(free)} are free)`,
+      other: `{count} seats (the first ${String(free)} are free)`,
     }),
   'workbench.settings.licensePane.admits.freeOnly': ({ count }, locale) =>
     plural(locale, Number(count), {
-      one: '{count} active user (the free seats)',
-      other: '{count} active users (the free seats)',
+      one: '{count} seat, free',
+      other: '{count} seats, all free',
     }),
   'workbench.settings.licensePane.inUse.count': '{used} of {limit}',
   'workbench.settings.licensePane.needed.cover': ({ count, needed }, locale) =>
     plural(locale, Number(count), {
-      one: `${String(needed)}, to cover the {count} active user here`,
-      other: `${String(needed)}, to cover the {count} active users here`,
+      one: `${String(needed)}, to cover the {count} seat in use`,
+      other: `${String(needed)}, to cover the {count} seats in use`,
     }),
   'workbench.settings.licensePane.needed.eachMore': '1 more for each person you add',
   'workbench.settings.licensePane.needed.each': '1 for each person you add',
@@ -509,7 +509,7 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.tag.offline': 'Offline license',
   'workbench.settings.licensePane.removeConfirm.title': 'Remove this license?',
   'workbench.settings.licensePane.removeConfirm.body':
-    'The app reverts to the free tier (up to {limit} active users). No data is affected.',
+    'The app reverts to the free tier (the first {limit} seats). No data is affected.',
   'workbench.settings.licensePane.removeConfirm.ok': 'Remove',
   'workbench.settings.licensePane.removeButton': 'Remove license',
   'workbench.settings.licensePane.replaceTitle': 'Replace license',

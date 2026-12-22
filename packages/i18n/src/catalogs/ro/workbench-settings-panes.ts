@@ -527,16 +527,16 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.removeFailed': 'Eliminarea licenței a eșuat: {message}',
   'workbench.settings.licensePane.freeTier.title': 'Nivelul gratuit',
   'workbench.settings.licensePane.freeTier.body':
-    'Tot ce oferă Open Headers astăzi este inclus — nivelul gratuit admite până la {limit} utilizatori activi per server. Instalați o cheie de licență pentru a ridica limita de locuri.',
+    'Tot ce oferă Open Headers astăzi este inclus — primele {limit} locuri ale unui server sunt gratuite. Instalați o cheie de licență pentru a ridica limita de locuri.',
   'workbench.settings.licensePane.invalidAlert.title': 'Licența instalată nu poate fi folosită',
   'workbench.settings.licensePane.invalidAlert.body':
-    'Aplicația continuă să ruleze la nivelul gratuit (până la {limit} utilizatori activi). Lipiți o cheie nouă mai jos sau contactați asistența.',
+    'Aplicația continuă să ruleze la nivelul gratuit (primele {limit} locuri). Lipiți o cheie nouă mai jos sau contactați asistența.',
   'workbench.settings.licensePane.grace.title': 'Licență expirată — perioadă de grație activă',
   'workbench.settings.licensePane.grace.body':
     'Această licență a expirat la {expiredOn}. Reînnoiți înainte de {graceEndsOn} — după aceea, crearea sau reactivarea utilizatorilor revine la limita gratuită de {limit}. Utilizatorii existenți se pot autentifica în continuare și nicio dată nu este afectată vreodată.',
   'workbench.settings.licensePane.expired.title': 'Licența și perioada de grație s-au încheiat',
   'workbench.settings.licensePane.expired.body':
-    'Crearea și reactivarea utilizatorilor urmează acum limita gratuită de {limit} utilizatori activi. Utilizatorii existenți se pot autentifica în continuare, spațiile de lucru existente funcționează în continuare și nicio dată nu este afectată vreodată. Instalați o cheie reînnoită pentru a restaura numărul de locuri licențiat.',
+    'Crearea și reactivarea utilizatorilor urmează acum limita gratuită de {limit} locuri. Utilizatorii existenți se pot autentifica în continuare, spațiile de lucru existente funcționează în continuare și nicio dată nu este afectată vreodată. Instalați o cheie reînnoită pentru a restaura numărul de locuri licențiat.',
   'workbench.settings.licensePane.getLicenseCta': 'Obținere licență',
   'workbench.settings.licensePane.renewLicenseCta': 'Reînnoire licență',
   'workbench.settings.licensePane.detailsSection': 'Licență',
@@ -550,22 +550,22 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.detail.paidSeatsNeeded': 'Locuri plătite necesare',
   'workbench.settings.licensePane.admits.withPaid': ({ count, free }, locale) =>
     plural(locale, Number(count), {
-      one: `{count} utilizator activ (primii ${String(free)} sunt gratuiți)`,
-      few: `{count} utilizatori activi (primii ${String(free)} sunt gratuiți)`,
-      other: `{count} de utilizatori activi (primii ${String(free)} sunt gratuiți)`,
+      one: `{count} loc (primele ${String(free)} sunt gratuite)`,
+      few: `{count} locuri (primele ${String(free)} sunt gratuite)`,
+      other: `{count} de locuri (primele ${String(free)} sunt gratuite)`,
     }),
   'workbench.settings.licensePane.admits.freeOnly': ({ count }, locale) =>
     plural(locale, Number(count), {
-      one: '{count} utilizator activ (locurile gratuite)',
-      few: '{count} utilizatori activi (locurile gratuite)',
-      other: '{count} de utilizatori activi (locurile gratuite)',
+      one: '{count} loc, gratuit',
+      few: '{count} locuri, toate gratuite',
+      other: '{count} de locuri, toate gratuite',
     }),
   'workbench.settings.licensePane.inUse.count': '{used} din {limit}',
   'workbench.settings.licensePane.needed.cover': ({ count, needed }, locale) =>
     plural(locale, Number(count), {
-      one: `${String(needed)}, pentru a acoperi {count} utilizator activ de aici`,
-      few: `${String(needed)}, pentru a acoperi cei {count} utilizatori activi de aici`,
-      other: `${String(needed)}, pentru a acoperi cei {count} de utilizatori activi de aici`,
+      one: `${String(needed)}, pentru a acoperi {count} loc ocupat`,
+      few: `${String(needed)}, pentru a acoperi cele {count} locuri ocupate`,
+      other: `${String(needed)}, pentru a acoperi cele {count} de locuri ocupate`,
     }),
   'workbench.settings.licensePane.needed.eachMore': 'încă 1 pentru fiecare persoană adăugată',
   'workbench.settings.licensePane.needed.each': '1 pentru fiecare persoană adăugată',
@@ -581,7 +581,7 @@ export const workbenchSettingsPanes = {
   'workbench.settings.licensePane.tag.offline': 'Licență offline',
   'workbench.settings.licensePane.removeConfirm.title': 'Eliminați această licență?',
   'workbench.settings.licensePane.removeConfirm.body':
-    'Aplicația revine la nivelul gratuit (până la {limit} utilizatori activi). Nicio dată nu este afectată.',
+    'Aplicația revine la nivelul gratuit (primele {limit} locuri). Nicio dată nu este afectată.',
   'workbench.settings.licensePane.removeConfirm.ok': 'Eliminare',
   'workbench.settings.licensePane.removeButton': 'Eliminare licență',
   'workbench.settings.licensePane.replaceTitle': 'Înlocuire licență',

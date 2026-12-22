@@ -82,7 +82,7 @@ export async function addUser(config: DaemonConfig, input: AddUserInput): Promis
     }
     if (result.reason === 'seat-limit-reached') {
       throw new Error(
-        `seat limit reached (${result.seatLimit} active users) — deactivate a user to free a seat, ` +
+        `seat limit reached (all ${result.seatLimit} seats in use) — deactivate a user to free a seat, ` +
           'install a license with more seats (ohd license install <file>), or redeem the joining ' +
           "user's individual seat (--individual-license <key>; keys at https://openheaders.com/pricing).",
       );

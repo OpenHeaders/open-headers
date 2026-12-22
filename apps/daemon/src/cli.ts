@@ -564,9 +564,7 @@ async function commandLicense(argv: readonly string[]): Promise<void> {
   if (sub === 'remove') {
     const hadLicense = await licenseRemove(config);
     console.log(
-      hadLicense
-        ? `License removed — back on the free tier (up to ${FREE_SEAT_LIMIT} active users).`
-        : 'No license was installed.',
+      hadLicense ? `License removed — the first ${FREE_SEAT_LIMIT} seats stay free.` : 'No license was installed.',
     );
     return;
   }
