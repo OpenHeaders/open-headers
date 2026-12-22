@@ -285,6 +285,7 @@ const ApiRequestsView: React.FC<SidebarViewProps> = ({
     createRequestCollection,
     setSectionsExpanded: actions.setSectionsExpanded,
     setExpandedKeys: actions.setExpandedKeys,
+    onOpenRequestCollectionOverview: actions.onOpenRequestCollectionOverview,
   });
   const createNewSpec = useNewSpec({
     offered: offers.creates.spec,

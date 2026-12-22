@@ -71,6 +71,7 @@ export function useNewRequestCollection(p: {
   createRequestCollection: (name: string) => Promise<Collection | null>;
   setSectionsExpanded: SetSections;
   setExpandedKeys: SetExpandedKeys;
+  onOpenRequestCollectionOverview?: (uid: string, name: string, autoRename?: boolean) => void;
 }): (() => Promise<void>) | undefined {
   const t = useT();
   const { message } = App.useApp();
@@ -86,6 +87,7 @@ export function useNewRequestCollection(p: {
         next.add(`req-col-${col.uid}`);
         return next;
       });
+      p.onOpenRequestCollectionOverview?.(col.uid, col.name, true);
     } else {
       message.error(t('workbench.sidebar.toast.createRequestCollectionFailed'));
     }
