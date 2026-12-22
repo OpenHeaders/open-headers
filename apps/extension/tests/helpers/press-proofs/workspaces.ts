@@ -1,7 +1,8 @@
 /**
  * The presses on a row of the workspace list: its place moved, its colour
- * and icon picked, its edit window's OK, its delete, and the visibility
- * switch of its Members window — each through the list's write client.
+ * and icon picked, its edit window's OK and its delete, and the choice of
+ * who sees it on Administration's Access page — each through the list's
+ * write client.
  * Who holds everything lists three workspaces first; the press is made on
  * the middle one, by a person who only reads the two around it.
  */

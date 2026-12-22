@@ -97,7 +97,6 @@ export const workbenchServerAdmin = {
     'サービスアカウントは自動化のためにワークスペースの付与とバインドされた token を保持します。サインインすることはなく、シートも消費しません。その token は「ペアリング済みデバイス」ページで生成してください。',
   'workbench.serverAdmin.users.serviceNamePlaceholder': 'サービスアカウント名（例：CI deploy）',
   'workbench.serverAdmin.users.addService': 'サービスアカウントを追加',
-  'workbench.serverAdmin.users.serviceTag': 'サービス',
   'workbench.serverAdmin.users.serviceLimit':
     '無料プランでは {limit} 個のサービスアカウントまで使えます。有料ライセンスがあれば上限はなくなります。',
   'workbench.serverAdmin.users.licensesSoldAt': 'ライセンスの販売先：',

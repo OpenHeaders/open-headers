@@ -21,7 +21,6 @@ import {
   EditOutlined,
   HolderOutlined,
   LogoutOutlined,
-  TeamOutlined,
 } from '@ant-design/icons';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -57,8 +56,6 @@ interface WorkspaceRowProps {
   onDuplicate: (() => void) | null;
   /** Null when no publishable target exists — the button doesn't render. */
   onPublish: (() => void) | null;
-  /** Null when the host has no members plane — the button doesn't render. */
-  onMembers: (() => void) | null;
   /** Null when the host has no leave verb — the button doesn't render. */
   onLeave: (() => void) | null;
   /** Holds the workspace again on this device. Its button is drawn while the row's own record says it is trusted. */
@@ -80,7 +77,6 @@ const WorkspaceRow: React.FC<WorkspaceRowProps> = ({
   onDelete,
   onDuplicate,
   onPublish,
-  onMembers,
   onLeave,
   onStopTrusting,
   onSwitch,
@@ -216,17 +212,6 @@ const WorkspaceRow: React.FC<WorkspaceRowProps> = ({
               icon={<CloudUploadOutlined />}
               onClick={onPublish}
               aria-label={t('workbench.workspace.publishAria')}
-            />
-          </Tooltip>
-        )}
-        {onMembers && (
-          <Tooltip title={t('workbench.workspace.members.openAria')}>
-            <Button
-              size="small"
-              icon={<TeamOutlined />}
-              onClick={onMembers}
-              data-testid={`workspace-members-open-${workspace.id}`}
-              aria-label={t('workbench.workspace.members.openAria')}
             />
           </Tooltip>
         )}

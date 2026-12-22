@@ -12,7 +12,7 @@
  *     device's own workspaces keep every control;
  *   - an act a row at a time: the update brings the grip, Edit and the
  *     colour and icon; the delete brings Delete alone;
- *   - Switch, Members and Leave stay on every row;
+ *   - Switch and Leave stay on every row;
  *   - New workspace and Duplicate are offered where some place takes a
  *     new workspace, a new workspace is made in such a place, and
  *     Duplicate's picker lists only those; Publish is offered only to a
@@ -98,7 +98,6 @@ const EDIT = t('workbench.workspace.renameAria');
 const DELETE = t('workbench.workspace.deleteAria');
 const DUPLICATE = t('workbench.workspace.duplicateAria');
 const PUBLISH = t('workbench.workspace.publishAria');
-const MEMBERS = t('workbench.workspace.members.openAria');
 const LEAVE = t('workbench.workspace.leaveAria');
 const SWITCH = t('workbench.workspace.switch');
 const NEW_WORKSPACE = t('workbench.workspace.newWorkspace');
@@ -179,11 +178,6 @@ beforeEach(async () => {
   createWorkspace.mockReset();
   moveWorkspace.mockReset();
   registerCapability('leaveWorkspace', () => Promise.resolve({ ok: true }));
-  registerCapability('workspaceMembers', () => ({
-    list: () => new Promise(() => undefined),
-    grant: () => new Promise(() => undefined),
-    revoke: () => new Promise(() => undefined),
-  }));
   record = await seedBrowserJoinedToTheTeam();
   setWorkspaceOrgsProvider(() => new Map([...workspaceOrgsOf(record), [OTHER_OWN_WORKSPACE, record.org.id]]));
   workspaces = [
@@ -197,7 +191,6 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   unregisterCapability('leaveWorkspace');
-  unregisterCapability('workspaceMembers');
   setCurrentHost('extension');
   clearIdentitySnapshot();
 });
@@ -230,11 +223,10 @@ describe('each row asks its own workspace', () => {
     expect(writesOn(OWN_WORKSPACE)).toEqual([GRIP, COLOR_AND_ICON, EDIT, DELETE]);
   });
 
-  it('Switch, Members and Leave stay on a row whose workspace is only read', async () => {
+  it('Switch and Leave stay on a row whose workspace is only read', async () => {
     await pageFor(A_READERS, NONE_OF_ITS_SERVER);
 
     expect(row(TEAM_WORKSPACE).queryByText(SWITCH)).not.toBeNull();
-    expect(has(TEAM_WORKSPACE, MEMBERS)).toBe(true);
     expect(has(TEAM_WORKSPACE, LEAVE)).toBe(true);
   });
 });

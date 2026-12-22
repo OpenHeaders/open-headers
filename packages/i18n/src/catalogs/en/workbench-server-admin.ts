@@ -98,7 +98,6 @@ export const workbenchServerAdmin = {
     'A service account holds workspace grants and bound tokens for automation — it can never sign in and takes no seat. Generate its token on the Paired devices page.',
   'workbench.serverAdmin.users.serviceNamePlaceholder': 'Service account name (e.g. CI deploy)',
   'workbench.serverAdmin.users.addService': 'Add service account',
-  'workbench.serverAdmin.users.serviceTag': 'Service',
   'workbench.serverAdmin.users.serviceLimit':
     'The free plan allows {limit} service accounts; any paid license removes the limit.',
   'workbench.serverAdmin.users.licensesSoldAt': 'Licenses are sold at',

@@ -95,7 +95,6 @@ export const workbenchServerAdmin = {
     '服务账号持有工作区权限和绑定令牌，用于自动化 — 它永远无法登录，也不占用席位。请在“配对设备”页面生成其令牌。',
   'workbench.serverAdmin.users.serviceNamePlaceholder': '服务账号名称（例如 CI 部署）',
   'workbench.serverAdmin.users.addService': '添加服务账号',
-  'workbench.serverAdmin.users.serviceTag': '服务',
   'workbench.serverAdmin.users.serviceLimit': '免费版最多允许 {limit} 个服务账号；任何付费许可证都会解除该上限。',
   'workbench.serverAdmin.users.licensesSoldAt': '许可证购买地址：',
   'workbench.serverAdmin.users.neverSeenService': '从未使用',

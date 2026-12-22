@@ -18,10 +18,7 @@
  *        every permission as a row, another a card a role, the person's
  *        own marked in each; the choice is kept, and the page opens on it
  *        after a reload.
- *   R5 — the Members window's last line, pressed by an owner from the
- *        workspace list: the window closes and Settings opens on the
- *        page.
- *   R6 — the operator turns public links on and restarts the server: the
+ *   R5 — the operator turns public links on and restarts the server: the
  *        page, left open, says what a visitor reads, with no reload.
  *
  * Requires builds: `pnpm turbo build --filter=@openheaders/daemon` and
@@ -189,40 +186,7 @@ test('R4 — the "View" switch: every permission as a row, a card a role, and th
   await expect(workspaceRoles(page)).toHaveCount(0);
 });
 
-test("R5 — the Members window's last line: a press closes the window and Settings opens on the page", async ({
-  browser,
-}) => {
-  const owners = await signInOnNewDevice(browser, server.origin, JOHN);
-  // The switcher's list by the trigger's left edge: its centre is a badge, whose tooltip swallows the click.
-  await owners.mouse.move(0, 0);
-  await owners.getByRole('button', { name: /is editing workspace/ }).click({ position: { x: 12, y: 12 } });
-  await owners.getByText('Manage workspaces', { exact: true }).click();
-  await owners.getByTestId(`workspace-members-open-${workspaceId}`).click();
-
-  const members = owners.getByRole('dialog', { name: `Members of "${TEAM_WORKSPACE}"` });
-  const line = members.getByTestId('workspace-members-roles');
-  await expect(line).toHaveText('What each role may do: Roles and permissions');
-  // Both boxes in one read: the window zooms in as it opens, and two reads can fall in two frames of it.
-  const drawn = await members.evaluate((dialog) => {
-    const rows = dialog.querySelectorAll('[data-testid^="workspace-members-row-"]');
-    const lastMember = rows[rows.length - 1];
-    const rolesLine = dialog.querySelector('[data-testid="workspace-members-roles"]');
-    if (!lastMember || !rolesLine) throw new Error('the last member or the last line is not drawn');
-    return {
-      lastMemberBottom: lastMember.getBoundingClientRect().bottom,
-      lineTop: rolesLine.getBoundingClientRect().top,
-    };
-  });
-  expect(drawn.lineTop).toBeGreaterThan(drawn.lastMemberBottom);
-
-  await line.getByRole('button', { name: 'Roles and permissions', exact: true }).click();
-  await expect(members).toBeHidden();
-  await expect(owners.locator('.settings-shell h2').first()).toContainText('Roles and permissions');
-  await expect(ownRole(owners)).toHaveText(`Your role in "${TEAM_WORKSPACE}":Owner`);
-  await owners.context().close();
-});
-
-test('R6 — the operator turns public links on and restarts: the page, left open, says what a visitor reads', async () => {
+test('R5 — the operator turns public links on and restarts: the page, left open, says what a visitor reads', async () => {
   const link = byRole(page).locator('[data-role="link"]');
   await expect(link).toHaveText('Anyone with the linkPublic links are off on this server');
 

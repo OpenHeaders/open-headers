@@ -100,7 +100,6 @@ export const workbenchServerAdmin = {
     'page Appareils appairés.',
   'workbench.serverAdmin.users.serviceNamePlaceholder': 'Nom du compte de service (p. ex. déploiement CI)',
   'workbench.serverAdmin.users.addService': 'Ajouter un compte de service',
-  'workbench.serverAdmin.users.serviceTag': 'Service',
   'workbench.serverAdmin.users.serviceLimit':
     'Le plan gratuit autorise {limit} comptes de service ; toute licence payante supprime la limite.',
   'workbench.serverAdmin.users.licensesSoldAt': 'Les licences sont vendues sur',

@@ -100,7 +100,6 @@ export const workbenchServerAdmin = {
     'sich nie anmelden und belegt keinen Platz. Sein Token wird auf der Seite „Gekoppelte Geräte“ erzeugt.',
   'workbench.serverAdmin.users.serviceNamePlaceholder': 'Name des Dienstkontos (z. B. CI-Deploy)',
   'workbench.serverAdmin.users.addService': 'Dienstkonto hinzufügen',
-  'workbench.serverAdmin.users.serviceTag': 'Dienst',
   'workbench.serverAdmin.users.serviceLimit':
     'Der kostenlose Plan erlaubt {limit} Dienstkonten; jede bezahlte Lizenz hebt das Limit auf.',
   'workbench.serverAdmin.users.licensesSoldAt': 'Lizenzen gibt es unter',

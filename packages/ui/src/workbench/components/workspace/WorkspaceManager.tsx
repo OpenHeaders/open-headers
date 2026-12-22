@@ -49,7 +49,6 @@ import OrgGroupHeader from './OrgGroupHeader';
 import PublishWorkspaceModal from './PublishWorkspaceModal';
 import { useConfirmWorkspaceDelete } from './useConfirmWorkspaceDelete';
 import WorkspaceFormModal from './WorkspaceFormModal';
-import WorkspaceMembersModal from './WorkspaceMembersModal';
 import WorkspaceRow from './WorkspaceRow';
 import { dropOnTheList } from './workspace-drop';
 import { renderWorkspacePrefix } from './workspace-prefix';
@@ -81,7 +80,6 @@ const WorkspaceManager: React.FC<WorkspaceManagerProps> = ({ api, activeWorkspac
   const [editTarget, setEditTarget] = useState<ExtensionWorkspace | null>(null);
   const [duplicateTarget, setDuplicateTarget] = useState<ExtensionWorkspace | null>(null);
   const [publishSource, setPublishSource] = useState<ExtensionWorkspace | null>(null);
-  const [membersTarget, setMembersTarget] = useState<ExtensionWorkspace | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
   const snapshot = useIdentitySnapshot();
@@ -171,11 +169,6 @@ const WorkspaceManager: React.FC<WorkspaceManagerProps> = ({ api, activeWorkspac
   // server's retraction push evicts the workspace from every open tab
   // of this user, so no local removal follows the call.
   const leaveWorkspace = getCapability('leaveWorkspace');
-  // Owner self-service member management (F4) — same host posture; the
-  // server gates mutations on the caller's owner role per call, so the
-  // affordance renders for every row and the modal is honest about
-  // what the caller may change.
-  const workspaceMembers = getCapability('workspaceMembers');
   const handleLeave = useCallback(
     (workspace: ExtensionWorkspace) => {
       if (!leaveWorkspace) return;
@@ -207,7 +200,6 @@ const WorkspaceManager: React.FC<WorkspaceManagerProps> = ({ api, activeWorkspac
         onDelete={offers.remove ? () => handleDelete(w) : null}
         onDuplicate={places.length > 0 ? () => handleDuplicate(w) : null}
         onPublish={publishTargetsFor(w).length > 0 ? () => setPublishSource(w) : null}
-        onMembers={workspaceMembers ? () => setMembersTarget(w) : null}
         onLeave={leaveWorkspace ? () => handleLeave(w) : null}
         onStopTrusting={() => stopTrusting({ kind: 'workspace', workspaceId: w.id })}
         onSwitch={() => onSwitch(w.id)}
@@ -297,21 +289,10 @@ const WorkspaceManager: React.FC<WorkspaceManagerProps> = ({ api, activeWorkspac
             message.error(t('workbench.workspace.duplicateFailed'));
             return false;
           }
-          message.success(t('workbench.workspace.duplicatedToast', { source: duplicateTarget.name, name: created.name }));
+          message.success(
+            t('workbench.workspace.duplicatedToast', { source: duplicateTarget.name, name: created.name }),
+          );
           return true;
-        }}
-      />
-
-      <WorkspaceMembersModal
-        // Live row lookup: a visibility flip lands through the mirror,
-        // and the open modal must show the post-write value rather than
-        // the record captured when the modal opened.
-        workspace={membersTarget ? (api.workspaces.find((w) => w.id === membersTarget.id) ?? membersTarget) : null}
-        onClose={() => setMembersTarget(null)}
-        onVisibilityChange={async (visibility) => {
-          if (!membersTarget) return false;
-          const result = await api.updateWorkspace(membersTarget.id, { visibility });
-          return result.success;
         }}
       />
 

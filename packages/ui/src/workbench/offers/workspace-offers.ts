@@ -1,17 +1,18 @@
 /**
- * What a row of the Workspace Manager carries, and the Members window
- * behind it, for the person looking — worked out from the acts they hold
- * on the row's OWN workspace, never on the one the tab is in.
+ * What a row of the Workspace Manager carries, and what Administration's
+ * Members and Access pages carry, for the person looking. A row is
+ * worked out from the acts they hold on the row's OWN workspace, never
+ * on the one the tab is in; the two pages from the acts they hold on
+ * the workspace shown.
  *
- * A row's answers are each one press of the table. Two of the Members
- * window's are not: a member's grant and the public link are the
- * server's own calls, sent as no batch, so they are asked by the act the
- * server judges them by.
+ * A row's answers are each one press of the table. Two of the pages'
+ * are not: a member's grant and the public link are the server's own
+ * calls, sent as no batch, so they are asked by the act the server
+ * judges them by.
  *
- * What writes nothing of the workspace — Switch, Leave, the Members
- * window itself — is not asked about: it stays for everyone. A new
- * workspace is the server's to grant, a place at a time
- * (`useNewWorkspacePlaces`).
+ * What writes nothing of the workspace — Switch, Leave — is not asked
+ * about: it stays for everyone. A new workspace is the server's to
+ * grant, a place at a time (`useNewWorkspacePlaces`).
  */
 
 import type { HeldActs } from '@openheaders/ui/shared/permissions/held-acts';

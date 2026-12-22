@@ -115,7 +115,6 @@ export const workbenchServerAdmin = {
     'Un cont de serviciu deține acordări de acces la spații de lucru și tokenuri legate pentru automatizare — nu se poate conecta niciodată și nu ocupă niciun loc. Generați-i tokenul pe pagina Dispozitive asociate.',
   'workbench.serverAdmin.users.serviceNamePlaceholder': 'Nume cont de serviciu (de ex. CI deploy)',
   'workbench.serverAdmin.users.addService': 'Adăugare cont de serviciu',
-  'workbench.serverAdmin.users.serviceTag': 'Serviciu',
   'workbench.serverAdmin.users.serviceLimit':
     'Planul gratuit permite un număr limitat de conturi de serviciu: {limit}; orice licență plătită elimină limita.',
   'workbench.serverAdmin.users.licensesSoldAt': 'Licențele se vând la',

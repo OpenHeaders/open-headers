@@ -102,7 +102,6 @@ export const workbenchServerAdmin = {
     '서비스 계정은 자동화를 위한 워크스페이스 부여와 바인딩된 token 값을 보유합니다. 절대 로그인할 수 없고 시트를 차지하지 않습니다. token 값은 페어링된 기기 페이지에서 생성하세요.',
   'workbench.serverAdmin.users.serviceNamePlaceholder': '서비스 계정 이름 (예: CI 배포)',
   'workbench.serverAdmin.users.addService': '서비스 계정 추가',
-  'workbench.serverAdmin.users.serviceTag': '서비스',
   'workbench.serverAdmin.users.serviceLimit':
     '무료 플랜은 서비스 계정 {limit}개까지 허용합니다. 유료 라이선스는 이 한도를 없앱니다.',
   'workbench.serverAdmin.users.licensesSoldAt': '라이선스 판매처:',

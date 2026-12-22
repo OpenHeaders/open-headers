@@ -99,7 +99,6 @@ export const workbenchServerAdmin = {
     'nunca puede iniciar sesión y no ocupa ningún asiento. Genera su token en la página Dispositivos emparejados.',
   'workbench.serverAdmin.users.serviceNamePlaceholder': 'Nombre de la cuenta de servicio (p. ej. CI deploy)',
   'workbench.serverAdmin.users.addService': 'Añadir cuenta de servicio',
-  'workbench.serverAdmin.users.serviceTag': 'Servicio',
   'workbench.serverAdmin.users.serviceLimit':
     'El plan gratuito permite {limit} cuentas de servicio; cualquier licencia de pago elimina el límite.',
   'workbench.serverAdmin.users.licensesSoldAt': 'Las licencias se venden en',

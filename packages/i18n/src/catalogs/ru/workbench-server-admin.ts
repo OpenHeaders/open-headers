@@ -112,7 +112,6 @@ export const workbenchServerAdmin = {
     'Служебная учётная запись хранит доступ к рабочим пространствам и привязанные токены для автоматизации — она никогда не входит сама и не занимает место. Создайте её токен на странице «Сопряжённые устройства».',
   'workbench.serverAdmin.users.serviceNamePlaceholder': 'Имя служебной учётной записи (например, CI deploy)',
   'workbench.serverAdmin.users.addService': 'Добавить служебную учётную запись',
-  'workbench.serverAdmin.users.serviceTag': 'Служебная',
   'workbench.serverAdmin.users.serviceLimit':
     'Бесплатный тариф допускает служебных учётных записей: {limit}; любая платная лицензия снимает ограничение.',
   'workbench.serverAdmin.users.licensesSoldAt': 'Лицензии продаются на',
