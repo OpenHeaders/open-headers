@@ -258,7 +258,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.capWorkspaceRead': "Lecture d'espace de travail",
   'workbench.serverAdmin.audit.capWorkspaceWrite': "Écriture d'espace de travail",
   'workbench.serverAdmin.audit.capWorkspaceList': 'Liste des espaces de travail',
-  'workbench.serverAdmin.audit.filterAnyTime': "N'importe quand",
+  'workbench.serverAdmin.audit.searchPlaceholder': 'Rechercher dans tout le journal',
   'workbench.serverAdmin.audit.rangeLastHour': 'Dernière heure',
   'workbench.serverAdmin.audit.rangeLast24Hours': 'Dernières 24 heures',
   'workbench.serverAdmin.audit.rangeLast7Days': '7 derniers jours',

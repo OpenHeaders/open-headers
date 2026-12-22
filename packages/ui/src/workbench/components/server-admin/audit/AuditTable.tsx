@@ -3,7 +3,8 @@
  * (`AdminTable`), each row one line of text: when it was written, to the
  * second; whether it was allowed; what it was about; who asked; and in
  * which workspace. The log is the server's to narrow and to order, so a
- * head sorts nothing and its funnel hands the pick to the page. A press
+ * head sorts nothing and its funnel hands the pick to the page: how far
+ * back from the When head, as each other head narrows by its own. A press
  * anywhere on a row opens that line under it, and a press again closes
  * it, as a Users row does.
  */
@@ -66,6 +67,7 @@ const AuditTable: React.FC<{
       key: 'when',
       title: t('workbench.serverAdmin.audit.colWhen'),
       width: 176,
+      filter: filterOf('when'),
       render: (line) => <AuditWhen occurredAt={line.occurredAt} />,
     },
     {

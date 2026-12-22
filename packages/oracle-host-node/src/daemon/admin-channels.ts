@@ -46,6 +46,7 @@ import * as v from 'valibot';
 import type { OracleWsServer } from '../host-runtime/ws-server';
 import type { AuditQueryCursor, AuditQueryFilter } from '../sync/sqlite-audit-log';
 import { projectArchivedSession, type TrafficSessionArchive, type TrafficTap } from '../traffic';
+import { parseAuditSearch } from './audit-search-request';
 import type { CliProvisionService } from './cli-provision';
 import { offerWorkspaceRowsToUserPeers } from './grant-workspace-offer';
 import { retractWorkspaceRowsFromUserPeers } from './grant-workspace-retract';
@@ -1065,7 +1066,9 @@ export function createAdminChannelHandlers(deps: AdminChannelDeps): ReadonlyMap<
     // unbounded query must not be expressible over the wire. One extra
     // row is fetched to decide whether a next page exists; the cursor
     // is the last returned row's full sort key (keyset pagination — no
-    // loss or repeats across pages sharing a timestamp).
+    // loss or repeats across pages sharing a timestamp). The answer says
+    // that this server narrows by a search, so a page offers one only
+    // where it is heard.
     const filter: AuditQueryFilter = {};
     if (typeof message.actorUserId === 'string' && message.actorUserId) filter.actorUserId = message.actorUserId;
     if (typeof message.capability === 'string' && message.capability) filter.capability = message.capability;
@@ -1074,6 +1077,8 @@ export function createAdminChannelHandlers(deps: AdminChannelDeps): ReadonlyMap<
     if (typeof message.sinceIso === 'string' && message.sinceIso) filter.sinceIso = message.sinceIso;
     if (typeof message.untilIso === 'string' && message.untilIso) filter.untilIso = message.untilIso;
     if (message.order === 'asc' || message.order === 'desc') filter.order = message.order;
+    const search = parseAuditSearch(message.search);
+    if (search) filter.search = search;
     const after = parseAuditCursor(message.after);
     if (after) filter.after = after;
     const requested =
@@ -1086,7 +1091,7 @@ export function createAdminChannelHandlers(deps: AdminChannelDeps): ReadonlyMap<
     const last = entries[entries.length - 1];
     const nextCursor =
       rows.length > limit && last ? { occurredAt: last.occurredAt, orgId: last.orgId, seq: last.seq } : null;
-    return { entries, nextCursor };
+    return { entries, nextCursor, searchable: true };
   });
 
   return handlers;

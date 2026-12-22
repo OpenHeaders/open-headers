@@ -9,6 +9,7 @@ import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { type GitRow, remoteStateOf, repoOf } from './git-row';
 import NoFact from './NoFact';
+import { REMOTE_TONE } from './remote-tone';
 import { remoteWord } from './remote-word';
 
 const RemoteCell: React.FC<{ row: GitRow }> = ({ row }) => {
@@ -18,15 +19,13 @@ const RemoteCell: React.FC<{ row: GitRow }> = ({ row }) => {
   if (status === null) return <NoFact />;
   const state = remoteStateOf(status);
   const word = remoteWord(status, t);
+  const tone = REMOTE_TONE[state];
   return (
     <div style={{ minWidth: 0 }} data-testid={`server-admin-git-remote-${row.workspace.id}`} data-state={state}>
-      {state === 'sync' ? (
-        <Badge status="success" text={word} />
-      ) : state === 'none' ? (
-        <Badge status="default" text={<span style={{ color: token.colorTextSecondary }}>{word}</span>} />
-      ) : (
-        <Badge status="warning" text={word} />
-      )}
+      <Badge
+        status={tone}
+        text={tone === 'default' ? <span style={{ color: token.colorTextSecondary }}>{word}</span> : word}
+      />
       {status.upstream !== null && (
         <div
           title={status.upstream}

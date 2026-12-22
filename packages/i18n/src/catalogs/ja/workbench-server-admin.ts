@@ -248,7 +248,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.capWorkspaceRead': 'ワークスペースの読み取り',
   'workbench.serverAdmin.audit.capWorkspaceWrite': 'ワークスペースの書き込み',
   'workbench.serverAdmin.audit.capWorkspaceList': 'ワークスペースの一覧',
-  'workbench.serverAdmin.audit.filterAnyTime': '期間指定なし',
+  'workbench.serverAdmin.audit.searchPlaceholder': 'ログ全体を検索',
   'workbench.serverAdmin.audit.rangeLastHour': '過去 1 時間',
   'workbench.serverAdmin.audit.rangeLast24Hours': '過去 24 時間',
   'workbench.serverAdmin.audit.rangeLast7Days': '過去 7 日間',

@@ -11,6 +11,9 @@ import { setHostLogger } from '@openheaders/core/logger';
 import { logger as consoleLogger } from '@openheaders/core/utils';
 import type { AuditLogAppendInput } from '@openheaders/oracle/sync/audit-log';
 import {
+  type AuditQueryFilter,
+  type AuditQuerySearch,
+  auditQueryStatement,
   ensureAuditLogSchema,
   pruneAuditEntriesBefore,
   queryAuditEntries,
@@ -188,6 +191,63 @@ describe('queryAuditEntries', () => {
     expect(queryAuditEntries(db, { allow: false })[0]?.capability).toBe('workspace.read');
     expect(queryAuditEntries(db, { workspaceId: WS })).toHaveLength(3);
     expect(queryAuditEntries(db, { workspaceId: 'other' })).toHaveLength(0);
+  });
+
+  it('searches a row’s own IDs and codes for the text, case ignored, and keeps the rows that hold a value named', async () => {
+    await log.append(makeInput({ actorUserId: 'user-alice', capability: 'workspace.write', act: 'rule:update' }));
+    await log.append(
+      makeInput({
+        actorUserId: 'user-bob',
+        capability: 'workspace.read',
+        workspaceId: undefined,
+        decision: { allow: false, reason: 'no-workspace-role-assignment' },
+      }),
+    );
+    await log.append(makeInput({ actorUserId: 'user-carol', capability: 'daemon.admin', workspaceId: undefined }));
+    const found = (search: AuditQuerySearch): string[] =>
+      queryAuditEntries(db, { search })
+        .map((row) => row.actorUserId)
+        .sort();
+    expect(found({ text: 'RULE:UP' })).toEqual(['user-alice']);
+    expect(found({ text: 'role-assign' })).toEqual(['user-bob']);
+    expect(found({ text: 'daemon.' })).toEqual(['user-carol']);
+    expect(found({ text: `${ORG_A}:2` })).toEqual(['user-bob']);
+    expect(found({ text: 'zebra' })).toEqual([]);
+    expect(found({ text: 'zebra', actorUserIds: ['user-bob'], capabilities: ['daemon.admin'] })).toEqual([
+      'user-bob',
+      'user-carol',
+    ]);
+    expect(found({ text: 'zebra', allows: [false] })).toEqual(['user-bob']);
+    expect(found({ text: 'zebra', workspaceIds: [WS] })).toEqual(['user-alice']);
+    expect(found({ text: 'zebra', acts: ['rule:update'], reasons: ['no-workspace-role-assignment'] })).toEqual([
+      'user-alice',
+      'user-bob',
+    ]);
+    // Beside another filter, a row is kept only where both hold.
+    expect(found({ text: 'user-' })).toHaveLength(3);
+    expect(queryAuditEntries(db, { allow: true, search: { text: 'user-' } })).toHaveLength(2);
+  });
+
+  it('reads every part by a walk of the report order’s index, never a scan and a sort of the table', () => {
+    const plan = (filter: AuditQueryFilter): string => {
+      const { sql, params } = auditQueryStatement({ ...filter, limit: 101 });
+      const steps = db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...params) as Array<{ detail: string }>;
+      return steps.map((step) => step.detail).join(' | ');
+    };
+    const after = { occurredAt: '2026-07-10T09:00:00.000Z', orgId: ORG_A, seq: 3 };
+    const reads: AuditQueryFilter[] = [
+      {},
+      { order: 'asc' },
+      { after },
+      { order: 'asc', after },
+      { allow: false, actorUserId: 'user-bob' },
+      { sinceIso: '2026-07-01T00:00:00.000Z', capability: 'daemon.admin' },
+      { search: { text: 'bob', actorUserIds: ['user-bob'] } },
+    ];
+    for (const read of reads) {
+      expect(plan(read)).toContain('audit_log_in_report_order');
+      expect(plan(read)).not.toContain('TEMP B-TREE');
+    }
   });
 
   it('applies inclusive since / exclusive until bounds and the row cap', async () => {

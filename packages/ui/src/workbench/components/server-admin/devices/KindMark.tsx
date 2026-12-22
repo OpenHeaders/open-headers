@@ -1,15 +1,16 @@
 /**
  * The round mark of a kind of device, as the list draws a line's — at
- * the list's size beside a name, and larger where a dialog ends on it,
- * with what happened at its corner.
+ * the list's size beside a name, small before a kind in the Device
+ * funnel, and larger where a dialog ends on it, with what happened at
+ * its corner.
  */
 
+import type { DaemonClientFacts } from '@openheaders/core/types';
 import { Avatar, theme } from 'antd';
 import type React from 'react';
-import type { DeviceKind } from './device-kind';
 import { markOfKind } from './device-marks';
 
-const KindMark: React.FC<{ kind: DeviceKind; size?: number; corner?: React.ReactNode }> = ({
+const KindMark: React.FC<{ kind: DaemonClientFacts['kind']; size?: number; corner?: React.ReactNode }> = ({
   kind,
   size = 32,
   corner,
@@ -42,5 +43,9 @@ const KindMark: React.FC<{ kind: DeviceKind; size?: number; corner?: React.React
     </span>
   );
 };
+
+export const kindMark = (kind: DaemonClientFacts['kind'], size: number): React.ReactNode => (
+  <KindMark kind={kind} size={size} />
+);
 
 export default KindMark;

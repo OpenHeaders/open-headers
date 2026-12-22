@@ -240,7 +240,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.capWorkspaceRead': '工作区读取',
   'workbench.serverAdmin.audit.capWorkspaceWrite': '工作区写入',
   'workbench.serverAdmin.audit.capWorkspaceList': '工作区列表',
-  'workbench.serverAdmin.audit.filterAnyTime': '任意时间',
+  'workbench.serverAdmin.audit.searchPlaceholder': '搜索整个日志',
   'workbench.serverAdmin.audit.rangeLastHour': '最近 1 小时',
   'workbench.serverAdmin.audit.rangeLast24Hours': '最近 24 小时',
   'workbench.serverAdmin.audit.rangeLast7Days': '最近 7 天',

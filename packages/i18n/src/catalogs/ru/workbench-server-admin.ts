@@ -262,7 +262,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.capWorkspaceRead': 'Чтение рабочего пространства',
   'workbench.serverAdmin.audit.capWorkspaceWrite': 'Запись в рабочее пространство',
   'workbench.serverAdmin.audit.capWorkspaceList': 'Список рабочих пространств',
-  'workbench.serverAdmin.audit.filterAnyTime': 'За всё время',
+  'workbench.serverAdmin.audit.searchPlaceholder': 'Поиск по всему журналу',
   'workbench.serverAdmin.audit.rangeLastHour': 'Последний час',
   'workbench.serverAdmin.audit.rangeLast24Hours': 'Последние 24 часа',
   'workbench.serverAdmin.audit.rangeLast7Days': 'Последние 7 дней',

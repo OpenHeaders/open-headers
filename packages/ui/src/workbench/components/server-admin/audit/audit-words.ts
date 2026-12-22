@@ -19,6 +19,7 @@ import {
   workspaceActsOf,
 } from '../../../settings/components/roles/role-things';
 import { ACT_VERB, SERVER_THING_NAME, WORKSPACE_THING_NAME } from '../../../settings/components/roles/role-words';
+import type { DotTone } from '../filter-marks';
 import type { AuditLine, AuditOutcome } from './audit-line';
 
 /** The capabilities the page has a name for, in the order the Event filter offers them. */
@@ -39,6 +40,9 @@ export const OUTCOME_WORDS: Readonly<Record<AuditOutcome, MessageKey>> = {
   allow: 'workbench.serverAdmin.audit.outcomeAllowed',
   deny: 'workbench.serverAdmin.audit.outcomeDenied',
 };
+
+/** The tone of an outcome's dot, in the Outcome column and its funnel. */
+export const OUTCOME_TONE: Readonly<Record<AuditOutcome, DotTone>> = { allow: 'success', deny: 'error' };
 
 const REASON_WORDS: Readonly<Record<AuditCapabilityDenyReason, MessageKey>> = {
   'no-current-user': 'workbench.serverAdmin.audit.reasonNoCurrentUser',
@@ -68,13 +72,30 @@ function thingName(act: Act): MessageKey | undefined {
   return ofServer === undefined ? undefined : SERVER_THING_NAME[ofServer];
 }
 
+/** What the page calls an act, as "Requests · send"; none for an act it has no thing for. */
+function actName(act: Act, t: Translate): string | undefined {
+  const thing = thingName(act);
+  return thing === undefined ? undefined : `${t(thing)} · ${t(ACT_VERB[act])}`;
+}
+
+/** Every act the page has a name for, with that name. */
+export function actNames(t: Translate): ReadonlyArray<{ act: Act; name: string }> {
+  const acts: readonly Act[] = [...WORKSPACE_THINGS.flatMap(workspaceActsOf), ...SERVER_THINGS.flatMap(serverActsOf)];
+  return acts.flatMap((act) => {
+    const name = actName(act, t);
+    return name === undefined ? [] : [{ act, name }];
+  });
+}
+
+/** Every reason the page has words for, with those words. */
+export function reasonNames(t: Translate): ReadonlyArray<{ reason: AuditCapabilityDenyReason; words: string }> {
+  return REASONS.map((reason) => ({ reason, words: t(REASON_WORDS[reason]) }));
+}
+
 /** What a line was about: "Requests · send" for an act, "Admission (connect)" for a capability. */
 export function eventName(line: AuditLine, t: Translate): string {
   const { act, capability } = line;
-  if (act !== undefined) {
-    const thing = isAct(act) ? thingName(act) : undefined;
-    return isAct(act) && thing !== undefined ? `${t(thing)} · ${t(ACT_VERB[act])}` : act;
-  }
+  if (act !== undefined) return (isAct(act) ? actName(act, t) : undefined) ?? act;
   const named = CAPABILITY_NAMES.find((each) => each.capability === capability);
   return named === undefined ? capability : t(named.name);
 }

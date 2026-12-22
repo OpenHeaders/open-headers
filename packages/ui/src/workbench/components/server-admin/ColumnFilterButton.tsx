@@ -1,7 +1,8 @@
 /**
  * The funnel in a column's head, and the menu it opens: the column's
- * values, each with how many rows it would list where the list counts
- * them, then Clear. A press on
+ * values, each led by the mark its cell leads with where it draws one,
+ * and with how many rows it would list where the list counts them, then
+ * Clear. A press on
  * a value is taken at once and the menu stays, so several are picked in
  * one visit; Clear lets them all go and closes it. The funnel is filled
  * in the primary colour while it narrows the list.
@@ -13,17 +14,18 @@ import type React from 'react';
 import { useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { usePopoverViewportFit } from '@openheaders/ui/shared/popover';
+import { FILTER_MARK_PX } from './filter-marks';
 import { type ColumnFilter, togglePick } from './list-filter';
 
 const MENU_MIN_PX = 212;
-/** A mark's own width: Clear, which has none, keeps it, so every label starts on one line. */
-const MARK_PX = 16;
+/** A tick's own width: Clear, which has none, keeps it, so every label starts on one line. */
+const TICK_PX = 16;
 
 /** No value is spelled so: a value is a kind, a state, a role or a user's id. */
 const CLEAR = 'oh:clear';
 
-/** The mark is the row's to press: a press on the mark alone would be heard twice. */
-const MARK: React.CSSProperties = { pointerEvents: 'none' };
+/** The tick is the row's to press: a press on the tick alone would be heard twice. */
+const TICK: React.CSSProperties = { pointerEvents: 'none' };
 
 const ColumnFilterButton: React.FC<{ title: string; filter: ColumnFilter; testId: string }> = ({
   title,
@@ -43,11 +45,29 @@ const ColumnFilterButton: React.FC<{ title: string; filter: ColumnFilter; testId
     // Closed from inside the menu, the focus goes back to the funnel, not to the page's start.
     if (!next) fit.triggerRef.current?.focus({ preventScroll: true });
   };
-  const mark = (held: boolean): React.ReactNode =>
+  const tick = (held: boolean): React.ReactNode =>
     single ? (
-      <Radio checked={held} tabIndex={-1} style={MARK} />
+      <Radio checked={held} tabIndex={-1} style={TICK} />
     ) : (
-      <Checkbox checked={held} tabIndex={-1} style={MARK} />
+      <Checkbox checked={held} tabIndex={-1} style={TICK} />
+    );
+  const offered = open ? filter.offered() : [];
+  // A menu with a marked value keeps a mark's room on every row, Clear's too, so every word starts on one line.
+  const marked = offered.some((each) => each.mark !== undefined);
+  const lead = (mark: React.ReactNode): React.ReactNode =>
+    marked && (
+      <span
+        aria-hidden
+        style={{
+          display: 'inline-flex',
+          flex: 'none',
+          width: FILTER_MARK_PX,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {mark}
+      </span>
     );
 
   return (
@@ -63,12 +83,15 @@ const ColumnFilterButton: React.FC<{ title: string; filter: ColumnFilter; testId
         selectable: false,
         style: { minWidth: MENU_MIN_PX, maxHeight: fit.maxHeight, overflowY: 'auto' },
         items: [
-          ...(open ? filter.offered() : []).map(({ value, label, count }) => ({
+          ...offered.map(({ value, label, count, mark }) => ({
             key: value,
-            icon: mark(picked.includes(value)),
+            icon: tick(picked.includes(value)),
             label: (
-              <span style={{ display: 'flex', gap: 20 }}>
-                <span style={{ flex: 1 }}>{label}</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
+                <span style={{ display: 'flex', flex: 1, alignItems: 'center', gap: 8 }}>
+                  {lead(mark)}
+                  <span>{label}</span>
+                </span>
                 {count !== undefined && <span style={{ color: token.colorTextTertiary }}>{count}</span>}
               </span>
             ),
@@ -77,8 +100,15 @@ const ColumnFilterButton: React.FC<{ title: string; filter: ColumnFilter; testId
           { type: 'divider' },
           {
             key: CLEAR,
-            icon: <span aria-hidden style={{ width: MARK_PX }} />,
-            label: <span style={{ color: on ? token.colorPrimary : undefined }}>{t('workbench.serverAdmin.list.clear')}</span>,
+            icon: <span aria-hidden style={{ width: TICK_PX }} />,
+            label: (
+              <span
+                style={{ display: 'flex', alignItems: 'center', gap: 8, color: on ? token.colorPrimary : undefined }}
+              >
+                {lead(null)}
+                {t('workbench.serverAdmin.list.clear')}
+              </span>
+            ),
             disabled: !on,
             'data-testid': `${testId}-clear`,
           },

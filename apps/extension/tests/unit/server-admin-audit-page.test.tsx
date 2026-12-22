@@ -4,8 +4,10 @@
  * row, newest first, read from the server a hundred at a time. The count
  * says "100+" until the log's end is read, and the list reads on as its
  * end nears; a head's funnel narrows by one value with no count beside
- * it, and the span of time in the header row by how far back — the
- * server reads again for each; a press opens a line on what was asked,
+ * it, a value led by its column's mark, and the When head by how far
+ * back — the server reads again for each; the search in the header row
+ * asks the server after a pause in the typing, and stands there only
+ * where the server says it narrows by one; a press opens a line on what was asked,
  * who asked and the line as the export writes it; a log with no line
  * keeps its box and says so inside it, and one a narrowing leaves empty
  * offers to let the narrowing go; Refresh reads from the newest line
@@ -81,9 +83,26 @@ function makeLog(count: number): AuditLine[] {
 }
 
 /** What the server answers a read of `log`, as its handler does: narrowed, ordered, a part after the cursor. */
-function answer(log: readonly AuditLine[], request: AuditRequest): { entries: AuditLine[]; nextCursor: unknown } {
+function answer(
+  log: readonly AuditLine[],
+  request: AuditRequest,
+): { entries: AuditLine[]; nextCursor: unknown; searchable?: true } {
   const sign = request.order === 'asc' ? 1 : -1;
-  const { after } = request;
+  const { after, search } = request;
+  const sought = (line: AuditLine): boolean => {
+    if (search === undefined || !searches) return true;
+    const text = search.text.toLowerCase();
+    const own = [line.actorUserId, line.capability, line.act, line.decision.reason, line.workspaceId, line.id];
+    return (
+      own.some((value) => value?.toLowerCase().includes(text)) ||
+      search.actorUserIds?.includes(line.actorUserId) === true ||
+      (line.workspaceId !== undefined && search.workspaceIds?.includes(line.workspaceId) === true) ||
+      search.capabilities?.includes(line.capability) === true ||
+      (line.act !== undefined && search.acts?.includes(line.act) === true) ||
+      (line.decision.reason !== undefined && search.reasons?.includes(line.decision.reason) === true) ||
+      search.allows?.includes(line.decision.allow) === true
+    );
+  };
   const found = log
     .filter(
       (line) =>
@@ -92,6 +111,7 @@ function answer(log: readonly AuditLine[], request: AuditRequest): { entries: Au
         (request.allow === undefined || line.decision.allow === request.allow) &&
         (request.workspaceId === undefined || line.workspaceId === request.workspaceId) &&
         (request.sinceIso === undefined || line.occurredAt >= request.sinceIso) &&
+        sought(line) &&
         (after === undefined || sign * (line.seq - after.seq) > 0),
     )
     .sort((a, b) => sign * (a.seq - b.seq));
@@ -101,11 +121,14 @@ function answer(log: readonly AuditLine[], request: AuditRequest): { entries: Au
     entries,
     nextCursor:
       found.length > entries.length && last ? { occurredAt: last.occurredAt, orgId: last.orgId, seq: last.seq } : null,
+    ...(searches ? { searchable: true } : {}),
   };
 }
 
 /** The log the server holds in a case. */
 let log: AuditLine[];
+/** Whether the server of a case narrows by a search, and says so. */
+let searches: boolean;
 
 const asked = (): AuditRequest[] =>
   mockCall.mock.calls
@@ -114,6 +137,7 @@ const asked = (): AuditRequest[] =>
 
 beforeEach(() => {
   log = makeLog(8);
+  searches = true;
   mockCall.mockReset();
   mockCall.mockImplementation(async (channel: string, request?: AuditRequest) => {
     if (channel === 'oh.daemon.users.list') return { users: USERS };
@@ -146,6 +170,9 @@ const cells = (line: AuditLine): string[] =>
     .getAllByRole('cell')
     .map((cell) => cell.textContent ?? '');
 const count = (): string | null => screen.getByTestId('administration-page-count').textContent;
+const type = (text: string): void => {
+  fireEvent.change(screen.getByTestId('server-admin-audit-search'), { target: { value: text } });
+};
 const fact = (id: string): string | null => screen.getByTestId(`server-admin-audit-fact-${id}`).textContent;
 /** A scroll of the list: with no layout, any scroll stands at the list's end. */
 const scrollToEnd = (): void => {
@@ -188,9 +215,8 @@ describe('Administration › Audit — the list', () => {
     expect(cells(log[0])[0]).toMatch(/\d{2}:\d{2}:\d{2}$/);
   });
 
-  it('offers no search, and no head that sorts', async () => {
+  it('offers no head that sorts', async () => {
     await mount();
-    expect(screen.queryByRole('textbox')).toBeNull();
     expect(document.querySelector('.oh-admin-head-carets')).toBeNull();
   });
 });
@@ -262,14 +288,33 @@ describe('Administration › Audit — narrowing', () => {
     await waitFor(() => expect(count()).toBe('2'));
   });
 
-  it('narrows by how far back, from the header row', async () => {
+  it('narrows by how far back, from the When head, one span at a time', async () => {
     await mount();
-    fireEvent.click(screen.getByText('Last hour'));
+    pickValues('when', '3600000');
     await waitFor(() => expect(asked()).toHaveLength(2));
     const since = Date.parse(asked()[1].sinceIso ?? '');
     expect(Math.abs(Date.now() - 3_600_000 - since)).toBeLessThan(5_000);
-    fireEvent.click(screen.getByText('Any time'));
+    expect(screen.getByTestId('server-admin-filter-when').getAttribute('aria-pressed')).toBe('true');
+    pickValues('when', '3600000');
     await waitFor(() => expect(asked().at(-1)).toEqual({ order: 'desc', limit: 100 }));
+  });
+
+  it('leads a funnel’s value with the mark its column draws: a dot, a person’s initials, a workspace’s prefix', async () => {
+    await mount();
+    const value = (column: string, id: string): HTMLElement =>
+      screen.getByTestId(`server-admin-filter-${column}-value-${id}`);
+    fireEvent.click(screen.getByTestId('server-admin-filter-outcome'));
+    expect(value('outcome', 'allow').querySelector('.ant-badge-status-success')).not.toBeNull();
+    expect(value('outcome', 'deny').querySelector('.ant-badge-status-error')).not.toBeNull();
+    fireEvent.click(screen.getByTestId('server-admin-filter-outcome'));
+    fireEvent.click(screen.getByTestId('server-admin-filter-user'));
+    expect(value('user', 'u-jane').querySelector('.ant-avatar')?.textContent).toBe('JD');
+    fireEvent.click(screen.getByTestId('server-admin-filter-user'));
+    fireEvent.click(screen.getByTestId('server-admin-filter-workspace'));
+    expect(value('workspace', 'ws-staging').querySelector('[aria-hidden]')?.childElementCount).toBe(1);
+    fireEvent.click(screen.getByTestId('server-admin-filter-workspace'));
+    fireEvent.click(screen.getByTestId('server-admin-filter-event'));
+    expect(value('event', 'daemon.admin').querySelector('[aria-hidden]')).toBeNull();
   });
 
   it('says so where the narrowing leaves no line, under the heads as they are, and lets it all go on a press', async () => {
@@ -283,6 +328,60 @@ describe('Administration › Audit — narrowing', () => {
     fireEvent.click(screen.getByTestId('server-admin-clear-filters'));
     await waitFor(() => expect(count()).toBe('8'));
     expect(asked().at(-1)).toEqual({ order: 'desc', limit: 100 });
+  });
+});
+
+describe('Administration › Audit — the search', () => {
+  it('asks the server for what is typed once the typing rests, the names turned into what the log holds', async () => {
+    await mount();
+    type('ja');
+    type('jane');
+    await waitFor(() => expect(count()).toBe('4'));
+    expect(asked()).toEqual([
+      { order: 'desc', limit: 100 },
+      { order: 'desc', limit: 100, search: { text: 'jane', actorUserIds: ['u-jane'] } },
+    ]);
+  });
+
+  it('searches beside what the heads narrow by, and lets go of the search when the box is emptied', async () => {
+    await mount();
+    type('staging');
+    await waitFor(() => expect(count()).toBe('2'));
+    pickValues('outcome', 'deny');
+    await waitFor(() => expect(count()).toBe('0'));
+    expect(asked().at(-1)).toEqual({
+      order: 'desc',
+      limit: 100,
+      allow: false,
+      search: { text: 'staging', workspaceIds: ['ws-staging'] },
+    });
+    type('');
+    await waitFor(() => expect(asked().at(-1)).toEqual({ order: 'desc', limit: 100, allow: false }));
+  });
+
+  it('finds a line by a code or an ID the page has no name for', async () => {
+    await mount();
+    type('license-refresh');
+    await waitFor(() => expect(count()).toBe('2'));
+    expect(asked().at(-1)?.search).toEqual({ text: 'license-refresh' });
+  });
+
+  it('says so where the search finds no line, and empties the box with the narrowing on a press', async () => {
+    await mount();
+    type('zebra');
+    const box = within(await screen.findByTestId('server-admin-audit-list'));
+    await waitFor(() => expect(box.getByText('No audit line matches.')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('server-admin-clear-filters'));
+    await waitFor(() => expect(count()).toBe('8'));
+    expect(screen.getByTestId<HTMLInputElement>('server-admin-audit-search').value).toBe('');
+    expect(asked().at(-1)).toEqual({ order: 'desc', limit: 100 });
+  });
+
+  it('is not offered by a page whose server does not say it narrows by a search', async () => {
+    searches = false;
+    await mount();
+    expect(screen.queryByTestId('server-admin-audit-search')).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
   });
 });
 

@@ -8,6 +8,8 @@ import type { BridgeRpcRequest, BridgeRpcResponse } from '@openheaders/core/brid
 
 export type AuditRequest = BridgeRpcRequest<'oh.daemon.audit.query'>;
 export type AuditPage = BridgeRpcResponse<'oh.daemon.audit.query'>;
+/** What a read is searched for: the text, and the values the page's names for things resolved to. */
+export type AuditSearch = NonNullable<AuditRequest['search']>;
 export type AuditLine = AuditPage['entries'][number];
 /** Where a part of the log ended: the next part is read after it. */
 export type AuditCursor = NonNullable<AuditPage['nextCursor']>;

@@ -267,7 +267,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.capWorkspaceRead': 'Citire spațiu de lucru',
   'workbench.serverAdmin.audit.capWorkspaceWrite': 'Scriere spațiu de lucru',
   'workbench.serverAdmin.audit.capWorkspaceList': 'Listare spații de lucru',
-  'workbench.serverAdmin.audit.filterAnyTime': 'Oricând',
+  'workbench.serverAdmin.audit.searchPlaceholder': 'Caută în tot jurnalul',
   'workbench.serverAdmin.audit.rangeLastHour': 'Ultima oră',
   'workbench.serverAdmin.audit.rangeLast24Hours': 'Ultimele 24 de ore',
   'workbench.serverAdmin.audit.rangeLast7Days': 'Ultimele 7 zile',

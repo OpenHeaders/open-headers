@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { auditJsonl, downloadAuditJsonl } from './audit-export';
 import { type AuditFilters, readAuditForExport } from './audit-query';
+import type { AuditNames } from './audit-search';
 
 export interface AuditExport {
   readonly exporting: boolean;
@@ -14,7 +15,7 @@ export interface AuditExport {
   exportNow(): Promise<void>;
 }
 
-export function useAuditExport(filters: AuditFilters): AuditExport {
+export function useAuditExport(filters: AuditFilters, names: AuditNames): AuditExport {
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,7 +23,7 @@ export function useAuditExport(filters: AuditFilters): AuditExport {
     setExporting(true);
     setError(null);
     try {
-      downloadAuditJsonl(auditJsonl(await readAuditForExport(filters)));
+      downloadAuditJsonl(auditJsonl(await readAuditForExport(filters, names)));
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {

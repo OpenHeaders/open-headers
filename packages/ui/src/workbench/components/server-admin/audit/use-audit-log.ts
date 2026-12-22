@@ -1,15 +1,16 @@
 /**
  * The audit log as the page holds it: what it is narrowed by, the lines
- * read so far, whether the server holds older ones, and the reads — the
- * first part again whenever the narrowing changes or Refresh is pressed,
- * the next part when the list's end nears. An answer to a read the page
- * has moved on from is dropped: the lines listed are always those of the
- * narrowing shown.
+ * read so far, whether the server holds older ones, whether the server
+ * narrows by a search, and the reads — the first part again whenever the
+ * narrowing changes or Refresh is pressed, the next part when the list's
+ * end nears. An answer to a read the page has moved on from is dropped:
+ * the lines listed are always those of the narrowing shown.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AuditCursor, AuditLine } from './audit-line';
-import { type AuditFilters, isNarrowed, NO_AUDIT_FILTERS, readAuditPart } from './audit-query';
+import { type AuditFilters, isNarrowed, NO_AUDIT_FILTERS, readAuditPart, sameFilters } from './audit-query';
+import type { AuditNames } from './audit-search';
 
 interface Held {
   /** Null until the first answer. */
@@ -28,6 +29,8 @@ export interface AuditLog {
   readonly more: boolean;
   /** A part is being read. */
   readonly reading: boolean;
+  /** The server said it narrows by a search; false until an answer says so. */
+  readonly searchable: boolean;
   /** What the last read failed with, if it did. */
   readonly error: string | null;
   /** Narrows by the parts given; a part given as undefined is let go. */
@@ -39,13 +42,17 @@ export interface AuditLog {
   readOn(): void;
 }
 
-export function useAuditLog(): AuditLog {
+export function useAuditLog(names: AuditNames): AuditLog {
   const [filters, setFilters] = useState(NO_AUDIT_FILTERS);
   const [held, setHeld] = useState(NOTHING_YET);
   const [reading, setReading] = useState(false);
+  const [searchable, setSearchable] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The read the page waits for: an answer to an earlier one is not its to draw.
   const awaited = useRef(0);
+  // The names as they stand when a part is read: a directory read again does not read the log again.
+  const known = useRef(names);
+  known.current = names;
 
   const read = useCallback(
     async (after?: AuditCursor): Promise<void> => {
@@ -54,8 +61,9 @@ export function useAuditLog(): AuditLog {
       setReading(true);
       setError(null);
       try {
-        const part = await readAuditPart(filters, after);
+        const part = await readAuditPart(filters, known.current, after);
         if (mine !== awaited.current) return;
+        setSearchable(part.searchable === true);
         setHeld((had) => ({
           lines: after === undefined || had.lines === null ? part.entries : [...had.lines, ...part.entries],
           next: part.nextCursor,
@@ -76,6 +84,14 @@ export function useAuditLog(): AuditLog {
     void read();
   }, [read]);
 
+  // A part that is held already changes nothing: the log is not read again for it.
+  const narrow = useCallback((part: Partial<AuditFilters>): void => {
+    setFilters((had) => {
+      const next = { ...had, ...part };
+      return sameFilters(had, next) ? had : next;
+    });
+  }, []);
+
   const { next } = held;
   return {
     filters,
@@ -83,8 +99,9 @@ export function useAuditLog(): AuditLog {
     lines: held.lines,
     more: next !== null,
     reading,
+    searchable,
     error,
-    narrow: (part) => setFilters((had) => ({ ...had, ...part })),
+    narrow,
     clear: () => setFilters(NO_AUDIT_FILTERS),
     refresh: () => void read(),
     readOn: () => {

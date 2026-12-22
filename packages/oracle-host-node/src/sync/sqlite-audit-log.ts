@@ -35,6 +35,11 @@
  *   - **ISO `occurred_at`** — `Date.toISOString()` output is
  *     fixed-width, so lexicographic string comparison IS chronological
  *     comparison; range scans need no epoch column.
+ *   - **The report order is indexed** — the report surface reads the
+ *     whole install newest or oldest first, a part at a time, and
+ *     `audit_log_in_report_order` holds exactly its sort key: a part is
+ *     a walk of the index from where the last one ended, never a scan
+ *     and a sort of the table. The per-Org index serves the prune.
  *   - **Sync API satisfied async** — better-sqlite3 is synchronous;
  *     every method returns a resolved Promise to keep the host-neutral
  *     {@link AuditLog} contract. `append` runs its transaction before
@@ -73,6 +78,8 @@ const SCHEMA_STATEMENTS = [
   )`,
   `CREATE INDEX IF NOT EXISTS audit_log_by_occurred_at
     ON audit_log (org_id, occurred_at)`,
+  `CREATE INDEX IF NOT EXISTS audit_log_in_report_order
+    ON audit_log (occurred_at, org_id, seq)`,
   `CREATE TABLE IF NOT EXISTS audit_counters (
     org_id TEXT PRIMARY KEY,
     next   INTEGER NOT NULL
@@ -245,6 +252,53 @@ export interface AuditQueryCursor {
 }
 
 /**
+ * What a report is searched for. A row matches where the text stands,
+ * case ignored, inside one of its own IDs or codes, or where one of its
+ * values is among those given: the names the asker shows for a user, a
+ * workspace, a capability, an act, a reason or an outcome are the
+ * asker's to turn into the values this table holds.
+ */
+export interface AuditQuerySearch {
+  text: string;
+  actorUserIds?: readonly string[];
+  workspaceIds?: readonly string[];
+  capabilities?: readonly string[];
+  acts?: readonly string[];
+  reasons?: readonly string[];
+  /** The outcomes whose name the text stands in: `true` allows, `false` denies. */
+  allows?: readonly boolean[];
+}
+
+/** The columns a search's text is looked for in. */
+const SEARCHED_COLUMNS = ['actor_user_id', 'capability', 'act', 'deny_reason', 'workspace_id', 'entry_id'] as const;
+
+/** One clause a row matches a search by, and its parameters. */
+function searchClause(search: AuditQuerySearch): { sql: string; params: (string | number)[] } {
+  const any: string[] = [];
+  const params: (string | number)[] = [];
+  const sought = search.text.toLowerCase();
+  for (const column of SEARCHED_COLUMNS) {
+    any.push(`instr(lower(${column}), ?) > 0`);
+    params.push(sought);
+  }
+  const among = (column: string, values: readonly (string | number)[] | undefined): void => {
+    if (values === undefined || values.length === 0) return;
+    any.push(`${column} IN (${values.map(() => '?').join(', ')})`);
+    params.push(...values);
+  };
+  among('actor_user_id', search.actorUserIds);
+  among('workspace_id', search.workspaceIds);
+  among('capability', search.capabilities);
+  among('act', search.acts);
+  among('deny_reason', search.reasons);
+  among(
+    'allow_byte',
+    search.allows?.map((allow) => (allow ? 1 : 0)),
+  );
+  return { sql: `(${any.join(' OR ')})`, params };
+}
+
+/**
  * Filters for the report surface. All optional; absent = unfiltered.
  * `since`/`until` compare against the ISO `occurred_at` column
  * (inclusive lower bound, exclusive upper bound).
@@ -257,6 +311,8 @@ export interface AuditQueryFilter {
   workspaceId?: string;
   sinceIso?: string;
   untilIso?: string;
+  /** Rows that match the search alone, beside every other filter. */
+  search?: AuditQuerySearch;
   limit?: number;
   /** Row order by `occurred_at`; default `'desc'` (newest first). */
   order?: 'asc' | 'desc';
@@ -276,6 +332,13 @@ export function queryAuditEntries(db: Database.Database, filter: AuditQueryFilte
   // no rows to report.
   const hasTable = db.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'audit_log'`).get();
   if (hasTable === undefined) return [];
+  const { sql, params } = auditQueryStatement(filter);
+  const rows = db.prepare(sql).all(...params) as Row[];
+  return rows.map(rowToEntry);
+}
+
+/** The one statement a report's filter reads the table by, and its parameters. */
+export function auditQueryStatement(filter: AuditQueryFilter): { sql: string; params: (string | number)[] } {
   const where: string[] = [];
   const params: (string | number)[] = [];
   if (filter.actorUserId !== undefined) {
@@ -302,6 +365,11 @@ export function queryAuditEntries(db: Database.Database, filter: AuditQueryFilte
     where.push('occurred_at < ?');
     params.push(filter.untilIso);
   }
+  if (filter.search !== undefined) {
+    const clause = searchClause(filter.search);
+    where.push(clause.sql);
+    params.push(...clause.params);
+  }
   const order = filter.order ?? 'desc';
   if (filter.after !== undefined) {
     // Row-value keyset comparison against the full ORDER BY key — the
@@ -314,8 +382,7 @@ export function queryAuditEntries(db: Database.Database, filter: AuditQueryFilte
     (where.length > 0 ? ` WHERE ${where.join(' AND ')}` : '') +
     ` ORDER BY occurred_at ${order === 'asc' ? 'ASC' : 'DESC'}, org_id ${order === 'asc' ? 'ASC' : 'DESC'}, seq ${order === 'asc' ? 'ASC' : 'DESC'}` +
     (filter.limit !== undefined ? ` LIMIT ${Math.max(0, Math.floor(filter.limit))}` : '');
-  const rows = db.prepare(sql).all(...params) as Row[];
-  return rows.map(rowToEntry);
+  return { sql, params };
 }
 
 /**

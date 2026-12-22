@@ -4,14 +4,14 @@ import { Badge } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { type AuditLine, outcomeOf } from './audit-line';
-import { OUTCOME_WORDS } from './audit-words';
+import { OUTCOME_TONE, OUTCOME_WORDS } from './audit-words';
 
 const AuditOutcome: React.FC<{ line: AuditLine }> = ({ line }) => {
   const t = useT();
   const outcome = outcomeOf(line);
   return (
     <span data-outcome={outcome}>
-      <Badge status={outcome === 'allow' ? 'success' : 'error'} text={t(OUTCOME_WORDS[outcome])} />
+      <Badge status={OUTCOME_TONE[outcome]} text={t(OUTCOME_WORDS[outcome])} />
     </span>
   );
 };

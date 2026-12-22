@@ -7,9 +7,13 @@
  * offered, unless it is picked, so that it can be let go.
  */
 
+import type { ReactNode } from 'react';
+
 export interface FilterValue {
   readonly value: string;
   readonly label: string;
+  /** The mark the value's cell leads with, where it draws one (`filter-marks`). */
+  readonly mark?: ReactNode;
 }
 
 /** What one column of a list filters by. */
@@ -71,7 +75,7 @@ export function offeredValues<T>(
   const counted = narrowRows(found, filters, picks, key);
   return filter.values
     .filter(({ value }) => picked.includes(value) || whole.some((row) => filter.has(row, value)))
-    .map(({ value, label }) => ({ value, label, count: counted.filter((row) => filter.has(row, value)).length }));
+    .map((offered) => ({ ...offered, count: counted.filter((row) => filter.has(row, offered.value)).length }));
 }
 
 /** The picks a press on a value leaves: it is let go if held, and stands alone or beside the others if not. */

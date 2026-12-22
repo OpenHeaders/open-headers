@@ -585,7 +585,11 @@ export interface DaemonRpc {
    * Filtered audit-log page. All filters optional; `since`/`until` are
    * ISO bounds on `occurredAt` (inclusive/exclusive). `nextCursor` is
    * non-null when more rows match — echo it back as `after` for the
-   * next page.
+   * next page. `search` keeps the rows its text stands in, case ignored,
+   * among their own IDs and codes, and the rows that hold any value it
+   * names: the asker turns the names it shows into those values. A
+   * server that narrows by it says `searchable` in every answer; one
+   * that does not leaves `search` unread.
    */
   // ── Proxy trust plane (the proxy-security design §6, Phase 1) ────────────
   //
@@ -1024,6 +1028,16 @@ export interface DaemonRpc {
       workspaceId?: string;
       sinceIso?: string;
       untilIso?: string;
+      search?: {
+        text: string;
+        actorUserIds?: readonly string[];
+        workspaceIds?: readonly string[];
+        capabilities?: readonly string[];
+        acts?: readonly string[];
+        reasons?: readonly string[];
+        /** The outcomes whose name the text stands in: `true` allows, `false` denies. */
+        allows?: readonly boolean[];
+      };
       /** Rows per page; server clamps to its cap (default 100, max 500). */
       limit?: number;
       /** By `occurredAt`; default `'desc'` (newest first). */
@@ -1044,6 +1058,8 @@ export interface DaemonRpc {
         occurredAt: string;
       }>;
       nextCursor: { occurredAt: string; orgId: string; seq: number } | null;
+      /** Said by a server that narrows by `search`; one that does not says nothing. */
+      searchable?: true;
     };
   };
 }

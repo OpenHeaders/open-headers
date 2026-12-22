@@ -1011,6 +1011,26 @@ describe('peer admin plane — gated oh.daemon.* over real sockets', () => {
     expect(actorRows.length).toBeGreaterThan(0);
     expect(actorRows.every((r) => r.actorUserId === viewer.user.id)).toBe(true);
 
+    // A search: the text is looked for in a row's own IDs, case ignored,
+    // a value named is matched whole, and every answer says the server
+    // narrows by one.
+    const textPage = await callOverWire(operator, {
+      type: 'oh.daemon.audit.query',
+      search: { text: viewer.user.id.toUpperCase() },
+    });
+    const textRows = textPage.payload?.entries as Array<{ actorUserId: string }>;
+    expect(textRows.length).toBeGreaterThan(0);
+    expect(textRows.every((r) => r.actorUserId === viewer.user.id)).toBe(true);
+    expect(textPage.payload?.searchable).toBe(true);
+    const namedPage = await callOverWire(operator, {
+      type: 'oh.daemon.audit.query',
+      search: { text: 'no row holds this text', allows: [false] },
+    });
+    const namedRows = namedPage.payload?.entries as Array<{ decision: { allow: boolean } }>;
+    expect(namedRows.length).toBeGreaterThan(0);
+    expect(namedRows.every((r) => !r.decision.allow)).toBe(true);
+    expect(actorPage.payload?.searchable).toBe(true);
+
     // Keyset pagination: limit=1 pages walk the full result set with no
     // loss and no repeats, then the cursor drains to null.
     const seen: string[] = [];

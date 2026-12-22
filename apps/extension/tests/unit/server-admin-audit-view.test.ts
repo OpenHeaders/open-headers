@@ -2,8 +2,8 @@
  * The Audit page read with no page: what a narrowing asks of the server,
  * what a line is called — an act as the Roles and permissions page names
  * it, a capability by its name, what the page has no words for as the
- * server wrote it — why a line was denied, what the heads' funnels
- * offer and hand on, and the file an export writes.
+ * server wrote it — why a line was denied, what the search asks for, what
+ * the heads' funnels offer and hand on, and the file an export writes.
  */
 
 import { getTranslator } from '@openheaders/i18n';
@@ -19,13 +19,26 @@ import {
   auditRequest,
   isNarrowed,
   NO_AUDIT_FILTERS,
+  sameFilters,
 } from '@openheaders/ui/workbench/components/server-admin/audit/audit-query';
+import { type AuditNames, auditSearchOf } from '@openheaders/ui/workbench/components/server-admin/audit/audit-search';
 import { eventName, reasonWords } from '@openheaders/ui/workbench/components/server-admin/audit/audit-words';
 import { describe, expect, it, vi } from 'vitest';
 import { makeDirectoryUser } from '../helpers/directory-user';
 
 const NOW = 1_760_000_000_000;
 const t = getTranslator('en');
+const NAMES: AuditNames = {
+  users: [
+    makeDirectoryUser({ userId: 'u-john', displayName: 'John Doe', email: 'john.doe@openheaders.io' }),
+    makeDirectoryUser({ userId: 'u-jane', displayName: 'Jane Doe', email: 'jane.roe@openheaders.io' }),
+  ],
+  workspaces: [
+    { id: 'ws-staging', name: 'Staging' },
+    { id: 'ws-billing', name: 'Billing API' },
+  ],
+  t,
+};
 
 function makeLine(overrides: Partial<AuditLine> = {}): AuditLine {
   return {
@@ -42,7 +55,7 @@ function makeLine(overrides: Partial<AuditLine> = {}): AuditLine {
 
 describe('what a narrowing asks of the server', () => {
   it('asks for a part of the whole log where nothing narrows it', () => {
-    expect(auditRequest(NO_AUDIT_FILTERS, 'desc', 100, NOW)).toEqual({ order: 'desc', limit: 100 });
+    expect(auditRequest(NO_AUDIT_FILTERS, NAMES, 'desc', 100, NOW)).toEqual({ order: 'desc', limit: 100 });
     expect(isNarrowed(NO_AUDIT_FILTERS)).toBe(false);
   });
 
@@ -54,7 +67,7 @@ describe('what a narrowing asks of the server', () => {
       workspaceId: 'ws-staging',
       sinceMs: 3_600_000,
     };
-    expect(auditRequest(filters, 'desc', 100, NOW)).toEqual({
+    expect(auditRequest(filters, NAMES, 'desc', 100, NOW)).toEqual({
       order: 'desc',
       limit: 100,
       actorUserId: 'u-jane',
@@ -63,17 +76,60 @@ describe('what a narrowing asks of the server', () => {
       workspaceId: 'ws-staging',
       sinceIso: new Date(NOW - 3_600_000).toISOString(),
     });
-    expect(auditRequest({ outcome: 'allow' }, 'asc', 500, NOW).allow).toBe(true);
+    expect(auditRequest({ outcome: 'allow' }, NAMES, 'asc', 500, NOW).allow).toBe(true);
     expect(isNarrowed(filters)).toBe(true);
   });
 
   it('reads the next part after where the last one ended', () => {
     const after = { occurredAt: new Date(NOW).toISOString(), orgId: 'org-1', seq: 7 };
-    expect(auditRequest(NO_AUDIT_FILTERS, 'desc', 100, NOW, after).after).toEqual(after);
+    expect(auditRequest(NO_AUDIT_FILTERS, NAMES, 'desc', 100, NOW, after).after).toEqual(after);
   });
 
   it('counts a part let go as no narrowing', () => {
     expect(isNarrowed({ userId: undefined, outcome: undefined })).toBe(false);
+  });
+
+  it('sends what the search holds beside every other part, and counts it as a narrowing', () => {
+    expect(auditRequest({ search: 'jane', outcome: 'deny' }, NAMES, 'desc', 100, NOW)).toEqual({
+      order: 'desc',
+      limit: 100,
+      allow: false,
+      search: { text: 'jane', actorUserIds: ['u-jane'] },
+    });
+    expect(isNarrowed({ search: 'jane' })).toBe(true);
+  });
+
+  it('tells a narrowing that changed from one that did not', () => {
+    expect(sameFilters({ search: 'jane' }, { search: 'jane', userId: undefined })).toBe(true);
+    expect(sameFilters({ search: 'jane' }, { search: 'john' })).toBe(false);
+    expect(sameFilters({ sinceMs: 3_600_000 }, {})).toBe(false);
+  });
+});
+
+describe('what the search asks the server for', () => {
+  it('turns a user’s name or email into their ID, and keeps the text as typed', () => {
+    expect(auditSearchOf('Jane', NAMES)).toEqual({ text: 'Jane', actorUserIds: ['u-jane'] });
+    expect(auditSearchOf('jane.roe@', NAMES)).toEqual({ text: 'jane.roe@', actorUserIds: ['u-jane'] });
+    expect(auditSearchOf('doe', NAMES).actorUserIds).toEqual(['u-john', 'u-jane']);
+  });
+
+  it('turns a workspace’s name into its ID', () => {
+    expect(auditSearchOf('billing', NAMES)).toEqual({ text: 'billing', workspaceIds: ['ws-billing'] });
+  });
+
+  it('turns what an event is called into its capability or its act', () => {
+    expect(auditSearchOf('admission', NAMES).capabilities).toEqual(['daemon.admission']);
+    expect(auditSearchOf('requests · send', NAMES).acts).toEqual(['request:run']);
+  });
+
+  it('turns an outcome’s word and a reason’s words into what the log holds for them', () => {
+    expect(auditSearchOf('denied', NAMES).allows).toEqual([false]);
+    expect(auditSearchOf('allowed', NAMES).allows).toEqual([true]);
+    expect(auditSearchOf('not a server administrator', NAMES).reasons).toEqual(['not-daemon-admin']);
+  });
+
+  it('names no value for a text no name holds: the server looks for it in its own IDs and codes', () => {
+    expect(auditSearchOf('org-1:7', NAMES)).toEqual({ text: 'org-1:7' });
   });
 });
 
@@ -132,7 +188,7 @@ describe('what the heads narrow the log by', () => {
 
   it('offers each column its values, one picked at a time and none with a count', () => {
     const heads = auditHeadFilters(NO_AUDIT_FILTERS, vi.fn(), users, workspaces, t);
-    expect(Object.keys(heads).sort()).toEqual(['event', 'outcome', 'user', 'workspace']);
+    expect(Object.keys(heads).sort()).toEqual(['event', 'outcome', 'user', 'when', 'workspace']);
     for (const filter of Object.values(heads)) {
       expect(filter.single).toBe(true);
       expect(filter.picked).toEqual([]);
@@ -143,13 +199,29 @@ describe('what the heads narrow the log by', () => {
       'deny Denied',
     ]);
     expect(heads.user.offered().map(({ label }) => label)).toEqual(['John Doe', 'Jane Doe']);
-    expect(heads.workspace.offered()).toEqual([{ value: 'ws-staging', label: 'Staging' }]);
+    expect(heads.workspace.offered().map(({ value, label }) => `${value} ${label}`)).toEqual(['ws-staging Staging']);
+    expect(heads.when.offered().map(({ value, label }) => `${value} ${label}`)).toEqual([
+      '3600000 Last hour',
+      '86400000 Last 24 hours',
+      '604800000 Last 7 days',
+      '2592000000 Last 30 days',
+    ]);
     expect(heads.event.offered()[0]).toEqual({ value: 'daemon.admission', label: 'Admission (connect)' });
+  });
+
+  it('leads a value with a mark where its column draws one: an outcome, a user and a workspace, not a kind or a span', () => {
+    const heads = auditHeadFilters(NO_AUDIT_FILTERS, vi.fn(), users, workspaces, t);
+    const marked = (column: string): boolean[] => heads[column].offered().map(({ mark }) => mark !== undefined);
+    expect(marked('outcome')).toEqual([true, true]);
+    expect(marked('user')).toEqual([true, true]);
+    expect(marked('workspace')).toEqual([true]);
+    expect(marked('event').some(Boolean)).toBe(false);
+    expect(marked('when').some(Boolean)).toBe(false);
   });
 
   it('shows what the log is narrowed by as each column’s pick', () => {
     const heads = auditHeadFilters(
-      { userId: 'u-jane', capability: 'daemon.admin', outcome: 'deny', workspaceId: 'ws-staging' },
+      { userId: 'u-jane', capability: 'daemon.admin', outcome: 'deny', workspaceId: 'ws-staging', sinceMs: 86_400_000 },
       vi.fn(),
       users,
       workspaces,
@@ -159,6 +231,7 @@ describe('what the heads narrow the log by', () => {
     expect(heads.event.picked).toEqual(['daemon.admin']);
     expect(heads.outcome.picked).toEqual(['deny']);
     expect(heads.workspace.picked).toEqual(['ws-staging']);
+    expect(heads.when.picked).toEqual(['86400000']);
   });
 
   it('hands a pick on as that part of the narrowing, and a pick let go as none', () => {
@@ -174,6 +247,10 @@ describe('what the heads narrow the log by', () => {
     expect(narrow).toHaveBeenLastCalledWith({ capability: 'workspace.read' });
     heads.workspace.onPick([]);
     expect(narrow).toHaveBeenLastCalledWith({ workspaceId: undefined });
+    heads.when.onPick(['3600000']);
+    expect(narrow).toHaveBeenLastCalledWith({ sinceMs: 3_600_000 });
+    heads.when.onPick([]);
+    expect(narrow).toHaveBeenLastCalledWith({ sinceMs: undefined });
   });
 });
 

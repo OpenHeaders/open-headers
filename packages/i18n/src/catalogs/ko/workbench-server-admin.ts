@@ -251,7 +251,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.audit.capWorkspaceRead': '워크스페이스 읽기',
   'workbench.serverAdmin.audit.capWorkspaceWrite': '워크스페이스 쓰기',
   'workbench.serverAdmin.audit.capWorkspaceList': '워크스페이스 목록',
-  'workbench.serverAdmin.audit.filterAnyTime': '전체 기간',
+  'workbench.serverAdmin.audit.searchPlaceholder': '전체 로그 검색',
   'workbench.serverAdmin.audit.rangeLastHour': '최근 1시간',
   'workbench.serverAdmin.audit.rangeLast24Hours': '최근 24시간',
   'workbench.serverAdmin.audit.rangeLast7Days': '최근 7일',

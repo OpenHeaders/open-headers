@@ -6,10 +6,12 @@
  * the page's head and a bordered list that takes the height left, one
  * line a row, whose row opens in place. The log is the server's, read a
  * part at a time (`use-audit-log`), so the page differs where that
- * shows: the header row leads with how far back the log is read, where a
- * list held whole has its search; a head's funnel narrows by one value
- * and the server reads again; the count says "100+" until the log's end
- * is read; and the list reads on as its end nears. Refresh reads from
+ * shows: the search in the header row is the server's to answer, over
+ * the whole log and after a pause in the typing, and stands there only
+ * where the server says it narrows by one; a head's funnel narrows by
+ * one value, the When head's by how far back, and the server reads
+ * again; the count says "100+" until the log's end is read; and the list
+ * reads on as its end nears. Refresh reads from
  * the newest line again, and Export hands over the whole narrowed log as
  * a file. A log with no line keeps its box and says so inside it
  * (`EmptyList`); a log that could not be read says why in place of its
@@ -21,13 +23,12 @@
 
 import { DownloadOutlined } from '@ant-design/icons';
 import { Button, Spin, Typography, theme } from 'antd';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { RefreshIcon } from '../../../shared/icons';
 import EditorHeader from '../shell/EditorHeader';
 import AuditFoot from './audit/AuditFoot';
-import AuditSpan from './audit/AuditSpan';
 import AuditTable from './audit/AuditTable';
 import { auditHeadFilters } from './audit/audit-filters';
 import type { AuditLine } from './audit/audit-line';
@@ -36,6 +37,7 @@ import { useAuditExport } from './audit/use-audit-export';
 import { useAuditLog } from './audit/use-audit-log';
 import EmptyList from './EmptyList';
 import ListBox from './ListBox';
+import ListSearch from './ListSearch';
 import NoMatch from './NoMatch';
 import { AdministrationPageHead } from './page-head';
 import { ListPage } from './section-chrome';
@@ -44,18 +46,34 @@ import { useServerDirectory } from './use-server-directory';
 
 const NO_USERS = [] as const;
 const NO_WORKSPACES = [] as const;
+/** How long the typing rests before the server is asked: a read of the log is not made for every letter. */
+const SEARCH_PAUSE_MS = 250;
 
 const ServerAdminAuditSection: React.FC = () => {
   const t = useT();
   const { token } = theme.useToken();
   const { users, serverWorkspaces, workspaceOf } = useServerDirectory(true);
-  const log = useAuditLog();
-  const exported = useAuditExport(log.filters);
-  const [openId, setOpenId] = useState<string | null>(null);
-
   const directory = users ?? NO_USERS;
+  const workspaces = serverWorkspaces ?? NO_WORKSPACES;
+  const names = { users: directory, workspaces, t };
+  const log = useAuditLog(names);
+  const exported = useAuditExport(log.filters, names);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+
+  const { narrow } = log;
+  useEffect(() => {
+    const sought = query.trim();
+    const asked = setTimeout(() => narrow({ search: sought === '' ? undefined : sought }), SEARCH_PAUSE_MS);
+    return () => clearTimeout(asked);
+  }, [query, narrow]);
+  const clear = (): void => {
+    setQuery('');
+    log.clear();
+  };
+
   const userOf = useCallback((userId: string) => directory.find((user) => user.userId === userId), [directory]);
-  const heads = auditHeadFilters(log.filters, log.narrow, directory, serverWorkspaces ?? NO_WORKSPACES, t);
+  const heads = auditHeadFilters(log.filters, narrow, directory, workspaces, t);
   const renderOpen = useCallback(
     (line: AuditLine) => (
       <OpenAuditLine
@@ -77,7 +95,16 @@ const ServerAdminAuditSection: React.FC = () => {
       data-testid="server-admin-audit"
     >
       <EditorHeader
-        title={<AuditSpan sinceMs={log.filters.sinceMs} onSince={(sinceMs) => log.narrow({ sinceMs })} />}
+        title={
+          log.searchable && (
+            <ListSearch
+              query={query}
+              onQuery={setQuery}
+              placeholder={t('workbench.serverAdmin.audit.searchPlaceholder')}
+              testId="server-admin-audit-search"
+            />
+          )
+        }
         actions={
           <>
             <Button
@@ -135,7 +162,7 @@ const ServerAdminAuditSection: React.FC = () => {
               renderOpen={renderOpen}
               filterOf={(column) => heads[column]}
               onNearEnd={log.readOn}
-              empty={<NoMatch says={t('workbench.serverAdmin.audit.noMatch')} onClear={log.clear} />}
+              empty={<NoMatch says={t('workbench.serverAdmin.audit.noMatch')} onClear={clear} />}
               none={
                 lines.length === 0 && !log.narrowed ? (
                   <EmptyList
