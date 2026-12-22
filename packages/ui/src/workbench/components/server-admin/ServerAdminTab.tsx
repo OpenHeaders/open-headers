@@ -6,8 +6,8 @@
  * honesty only; the server re-gates every call as the caller per frame,
  * so a revoked admin sees in-band errors here, never a bypass.
  *
- * Users and the three Paired devices pages lay themselves out, the
- * editors' header over a list that fills the page; Git, Audit and
+ * Users, the three Paired devices pages and Git lay themselves out,
+ * the editors' header over a list that fills the page; Audit and
  * Server are read in the tab's centred column.
  *
  * A host with no server-admin plane has nothing to probe: a server
@@ -37,8 +37,7 @@ import { type ServerAdminStatus, useServerAdminStatus } from './use-server-admin
 import { type TabSaveGate, UsersModelProvider } from './users/UsersModel';
 import { WORKSPACE_ADMIN_SECTION_MAP } from './workspace-sections';
 
-const SECTION_BODIES: Record<Exclude<ServerAdminSection, 'users' | PairedDevicesSection>, React.FC> = {
-  git: ServerAdminGitSection,
+const SECTION_BODIES: Record<Exclude<ServerAdminSection, 'users' | 'git' | PairedDevicesSection>, React.FC> = {
   audit: ServerAdminAuditSection,
   server: ServerBuildSection,
 };
@@ -71,6 +70,7 @@ const ServerDomainPage: React.FC<{ section: ServerAdminSection }> = ({ section }
   // These lay themselves out: the editors' header over a list that fills the page.
   if (section === 'users') return <ServerAdminUsersSection />;
   if (isPairedDevicesSection(section)) return <ServerAdminDevicesSection list={section} />;
+  if (section === 'git') return <ServerAdminGitSection />;
   const Body = SECTION_BODIES[section];
   return (
     <PageColumn maxWidth={PAGE_WIDTH}>

@@ -219,9 +219,34 @@ export const workbenchServerAdmin = {
 
   // ── Git section ────────────────────────────────────────────────────
   'workbench.serverAdmin.git.sectionTitle': 'Git',
-  'workbench.serverAdmin.git.sectionHint':
-    'Привяжите рабочее пространство сервера к репозиторию и управляйте коммитами, pull, push и ветками удалённо. Пути указываются в файловой системе самого сервера.',
   'workbench.serverAdmin.git.workspaceLabel': 'Рабочее пространство',
+  'workbench.serverAdmin.git.description':
+    'Каждое рабочее пространство этого сервера и папка, в которой фиксируется его работа. Пути находятся на диске сервера.',
+  'workbench.serverAdmin.git.searchPlaceholder': 'Поиск рабочих пространств',
+  'workbench.serverAdmin.git.noMatch': 'Нет подходящих рабочих пространств.',
+  'workbench.serverAdmin.git.empty': 'На этом сервере пока нет рабочих пространств.',
+  'workbench.serverAdmin.git.columnBranch': 'Ветка',
+  'workbench.serverAdmin.git.columnChanges': 'Изменения',
+  'workbench.serverAdmin.git.columnRemote': 'Удалённая',
+  'workbench.serverAdmin.git.columnLastCommit': 'Последний коммит',
+  'workbench.serverAdmin.git.noFolder': 'Нет папки',
+  'workbench.serverAdmin.git.withFolder': 'С папкой',
+  'workbench.serverAdmin.git.detached': 'Отсоединено',
+  'workbench.serverAdmin.git.clean': 'Чисто',
+  'workbench.serverAdmin.git.uncommitted': 'Не зафиксировано: {count}',
+  'workbench.serverAdmin.git.uncommittedChanges': 'Незафиксированные изменения',
+  'workbench.serverAdmin.git.inSync': 'Синхронизировано',
+  'workbench.serverAdmin.git.ahead': 'Впереди на {count}',
+  'workbench.serverAdmin.git.behind': 'Позади на {count}',
+  'workbench.serverAdmin.git.filterAhead': 'Впереди',
+  'workbench.serverAdmin.git.filterBehind': 'Позади',
+  'workbench.serverAdmin.git.noRemote': 'Нет удалённой ветки',
+  'workbench.serverAdmin.git.noCommits': 'Коммитов пока нет',
+  'workbench.serverAdmin.git.recentCommits': 'Последние коммиты',
+  'workbench.serverAdmin.git.onBranch': 'На ветке',
+  'workbench.serverAdmin.git.pickBranch': 'Выберите ветку',
+  'workbench.serverAdmin.git.showMore': 'Показать больше',
+  'workbench.serverAdmin.git.showFewer': 'Показать меньше',
 
   // ── Audit reports ──────────────────────────────────────────────────
   'workbench.serverAdmin.audit.sectionTitle': 'Отчёты',

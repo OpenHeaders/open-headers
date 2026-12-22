@@ -16,7 +16,7 @@ import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import ModifiedDot from '../../../../shared/settings-rows/ModifiedDot';
 import type { DirectoryUser } from '../use-server-directory';
-import UserCard, { CONFIRM_LOOK } from './UserCard';
+import OpenCard, { CONFIRM_LOOK } from '../OpenCard';
 import { useUsersModel } from './UsersModel';
 import { isDeactivated } from './user-facts';
 import { draftedFlag } from './users-draft';
@@ -62,7 +62,7 @@ const OrganizationCard: React.FC<{ user: DirectoryUser }> = ({ user }) => {
   }
 
   return (
-    <UserCard title={t('workbench.serverAdmin.nav.organizationGroup')}>
+    <OpenCard title={t('workbench.serverAdmin.nav.organizationGroup')}>
       <CardLine
         name={t('workbench.serverAdmin.roles.daemonAdmin')}
         says={t('workbench.serverAdmin.roles.daemonAdminSays')}
@@ -116,7 +116,7 @@ const OrganizationCard: React.FC<{ user: DirectoryUser }> = ({ user }) => {
           </Popconfirm>
         </CardLine>
       )}
-    </UserCard>
+    </OpenCard>
   );
 };
 

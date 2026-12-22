@@ -9,7 +9,7 @@ import type React from 'react';
 import { useLocale } from '@openheaders/ui/context/LocaleContext';
 import { formatDayTime } from '../section-chrome';
 import type { DirectoryUser } from '../use-server-directory';
-import { CONFIRM_LOOK } from './UserCard';
+import { CONFIRM_LOOK } from '../OpenCard';
 import { isDeactivated, isServiceAccount, sentenceCase } from './user-facts';
 import { useUsersModel } from './UsersModel';
 

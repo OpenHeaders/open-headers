@@ -57,7 +57,7 @@ vi.mock('@openheaders/core/bridge', async (importOriginal) => {
   };
 });
 
-vi.mock('@openheaders/ui/workbench/settings/components/git/git-workspace-card', () => ({ default: () => null }));
+vi.mock('@openheaders/ui/workbench/components/server-admin/ServerAdminGitSection', () => ({ default: () => null }));
 vi.mock('@openheaders/ui/workbench/components/server-admin/ServerAuditReports', () => ({ default: () => null }));
 vi.mock('@openheaders/ui/workbench/components/server-admin/ServerBuildSection', () => ({ default: () => null }));
 

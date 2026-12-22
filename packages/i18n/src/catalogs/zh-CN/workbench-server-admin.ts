@@ -198,9 +198,34 @@ export const workbenchServerAdmin = {
 
   // ── Git section ────────────────────────────────────────────────────
   'workbench.serverAdmin.git.sectionTitle': 'Git',
-  'workbench.serverAdmin.git.sectionHint':
-    '把服务器的工作区绑定到一个仓库，并远程驱动提交、拉取、推送和分支。路径位于服务器自己的文件系统上。',
   'workbench.serverAdmin.git.workspaceLabel': '工作区',
+  'workbench.serverAdmin.git.description':
+    '此服务器上的每个工作区，以及其工作提交到的文件夹。路径位于服务器自己的磁盘上。',
+  'workbench.serverAdmin.git.searchPlaceholder': '搜索工作区',
+  'workbench.serverAdmin.git.noMatch': '没有匹配的工作区。',
+  'workbench.serverAdmin.git.empty': '此服务器还没有工作区。',
+  'workbench.serverAdmin.git.columnBranch': '分支',
+  'workbench.serverAdmin.git.columnChanges': '更改',
+  'workbench.serverAdmin.git.columnRemote': '远程',
+  'workbench.serverAdmin.git.columnLastCommit': '最后提交',
+  'workbench.serverAdmin.git.noFolder': '无文件夹',
+  'workbench.serverAdmin.git.withFolder': '有文件夹',
+  'workbench.serverAdmin.git.detached': '游离状态',
+  'workbench.serverAdmin.git.clean': '干净',
+  'workbench.serverAdmin.git.uncommitted': '{count} 项未提交',
+  'workbench.serverAdmin.git.uncommittedChanges': '未提交的更改',
+  'workbench.serverAdmin.git.inSync': '已同步',
+  'workbench.serverAdmin.git.ahead': '领先 {count}',
+  'workbench.serverAdmin.git.behind': '落后 {count}',
+  'workbench.serverAdmin.git.filterAhead': '领先',
+  'workbench.serverAdmin.git.filterBehind': '落后',
+  'workbench.serverAdmin.git.noRemote': '无远程',
+  'workbench.serverAdmin.git.noCommits': '还没有提交',
+  'workbench.serverAdmin.git.recentCommits': '最近的提交',
+  'workbench.serverAdmin.git.onBranch': '当前分支',
+  'workbench.serverAdmin.git.pickBranch': '选择分支',
+  'workbench.serverAdmin.git.showMore': '显示更多',
+  'workbench.serverAdmin.git.showFewer': '收起',
 
   // ── Audit reports ──────────────────────────────────────────────────
   'workbench.serverAdmin.audit.sectionTitle': '报告',

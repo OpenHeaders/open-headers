@@ -8,10 +8,10 @@
  * the pointer at the Folder page.
  */
 
-import type { WorkspaceTreeCommitCadence } from '@openheaders/core/bridge';
-import { App as AntApp, Select, Switch, theme } from 'antd';
+import { Select, Switch, theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { useAutomation } from '../../../components/git/gestures/use-automation';
 import FieldRow from '../../fields/FieldRow';
 import { PaneSection } from '../pane-chrome';
 import GitNeedsRepoNote from './git-needs-repo-note';
@@ -20,38 +20,8 @@ import type { WorkspaceGit } from './use-workspace-git';
 const GitAutomationSection: React.FC<{ git: WorkspaceGit }> = ({ git }) => {
   const { token } = theme.useToken();
   const t = useT();
-  const { message } = AntApp.useApp();
-  const { call, workspaceId, gitStatus, refreshGitStatus } = git;
-
-  const setCadence = async (cadence: WorkspaceTreeCommitCadence): Promise<void> => {
-    if (workspaceId === null) return;
-    try {
-      await call('oh.workspaceTree.setCommitCadence', { workspaceId, cadence });
-      await refreshGitStatus();
-    } catch (err) {
-      message.error((err as Error).message);
-    }
-  };
-
-  const setBypassHooks = async (bypassHooks: boolean): Promise<void> => {
-    if (workspaceId === null) return;
-    try {
-      await call('oh.workspaceTree.setBypassHooks', { workspaceId, bypassHooks });
-      await refreshGitStatus();
-    } catch (err) {
-      message.error((err as Error).message);
-    }
-  };
-
-  const setAutoPush = async (autoPushOnCommit: boolean): Promise<void> => {
-    if (workspaceId === null) return;
-    try {
-      await call('oh.workspaceTree.setAutoPushOnCommit', { workspaceId, autoPushOnCommit });
-      await refreshGitStatus();
-    } catch (err) {
-      message.error((err as Error).message);
-    }
-  };
+  const { gitStatus } = git;
+  const { setCadence, setBypassHooks, setAutoPush } = useAutomation(git);
 
   if (gitStatus === null || !gitStatus.git.available || !gitStatus.repo) {
     return <GitNeedsRepoNote />;

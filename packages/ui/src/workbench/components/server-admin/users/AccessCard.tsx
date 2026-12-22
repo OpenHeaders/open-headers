@@ -16,7 +16,7 @@ import type { DirectoryUser } from '../use-server-directory';
 import WorkspaceLabel from '../WorkspaceLabel';
 import { WORKSPACE_OPTION_SEARCH, workspaceOptionsOf } from '../workspace-options';
 import { type DirectoryRole, ROLE_LABELS, ROLE_VALUES } from './directory-roles';
-import UserCard from './UserCard';
+import OpenCard from '../OpenCard';
 import { useUsersModel } from './UsersModel';
 import { isDeactivated } from './user-facts';
 import { draftedGrants } from './users-draft';
@@ -44,7 +44,7 @@ const AccessCard: React.FC<{ user: DirectoryUser }> = ({ user }) => {
   }
 
   return (
-    <UserCard title={t('workbench.serverAdmin.users.columnAccess')}>
+    <OpenCard title={t('workbench.serverAdmin.users.columnAccess')}>
       {lines.length === 0 && (
         <div style={{ padding: '5px 0', color: token.colorTextTertiary, borderBottom: rule }}>
           {t('workbench.serverAdmin.grants.none')}
@@ -150,7 +150,7 @@ const AccessCard: React.FC<{ user: DirectoryUser }> = ({ user }) => {
           {t('workbench.serverAdmin.grants.add')}
         </Button>
       </div>
-    </UserCard>
+    </OpenCard>
   );
 };
 

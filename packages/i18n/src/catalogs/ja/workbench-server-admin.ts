@@ -205,9 +205,34 @@ export const workbenchServerAdmin = {
 
   // ── Git section ────────────────────────────────────────────────────
   'workbench.serverAdmin.git.sectionTitle': 'Git',
-  'workbench.serverAdmin.git.sectionHint':
-    'サーバーのワークスペースをリポジトリにバインドし、コミット、プル、プッシュ、ブランチをリモートから操作します。パスはサーバー自身のファイルシステム上のものです。',
   'workbench.serverAdmin.git.workspaceLabel': 'ワークスペース',
+  'workbench.serverAdmin.git.description':
+    'このサーバーの各ワークスペースと、その作業がコミットされるフォルダーです。パスはサーバー自身のディスク上のものです。',
+  'workbench.serverAdmin.git.searchPlaceholder': 'ワークスペースを検索',
+  'workbench.serverAdmin.git.noMatch': '一致するワークスペースはありません。',
+  'workbench.serverAdmin.git.empty': 'このサーバーにはまだワークスペースがありません。',
+  'workbench.serverAdmin.git.columnBranch': 'ブランチ',
+  'workbench.serverAdmin.git.columnChanges': '変更',
+  'workbench.serverAdmin.git.columnRemote': 'リモート',
+  'workbench.serverAdmin.git.columnLastCommit': '最終コミット',
+  'workbench.serverAdmin.git.noFolder': 'フォルダーなし',
+  'workbench.serverAdmin.git.withFolder': 'フォルダーあり',
+  'workbench.serverAdmin.git.detached': 'デタッチ状態',
+  'workbench.serverAdmin.git.clean': 'クリーン',
+  'workbench.serverAdmin.git.uncommitted': '未コミット {count} 件',
+  'workbench.serverAdmin.git.uncommittedChanges': '未コミットの変更',
+  'workbench.serverAdmin.git.inSync': '同期済み',
+  'workbench.serverAdmin.git.ahead': '{count} 件先行',
+  'workbench.serverAdmin.git.behind': '{count} 件遅れ',
+  'workbench.serverAdmin.git.filterAhead': '先行',
+  'workbench.serverAdmin.git.filterBehind': '遅れ',
+  'workbench.serverAdmin.git.noRemote': 'リモートなし',
+  'workbench.serverAdmin.git.noCommits': 'コミットはまだありません',
+  'workbench.serverAdmin.git.recentCommits': '最近のコミット',
+  'workbench.serverAdmin.git.onBranch': '現在のブランチ',
+  'workbench.serverAdmin.git.pickBranch': 'ブランチを選択',
+  'workbench.serverAdmin.git.showMore': 'さらに表示',
+  'workbench.serverAdmin.git.showFewer': '表示を減らす',
 
   // ── Audit reports ──────────────────────────────────────────────────
   'workbench.serverAdmin.audit.sectionTitle': 'レポート',

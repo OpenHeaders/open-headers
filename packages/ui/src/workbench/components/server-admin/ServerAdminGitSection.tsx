@@ -1,87 +1,101 @@
 /**
- * Git domain tab body — server workspace ↔ repository bindings (the
- * git-sync plan §11.5): the settings Git pages stacked as one card over
- * the gated dispatch wire; paths and repos live on the daemon. No
- * native picker here: binds go through the path input. The card lands
- * on the workspace the window shows, and holds one workspace at a time.
+ * The Git page — the server's workspaces and the folder each is bound
+ * to (the git-sync plan §11.5), over the gated dispatch wire: the paths
+ * and the repositories live on the server's own disk.
+ *
+ * It is laid out as the Users page is: the editors' own header row, the
+ * search where an editor's main field stands, over the page's head and a
+ * bordered list that takes the height left — one line a workspace, whose
+ * columns sort and filter it and whose row opens in place on that
+ * workspace's repository. A server's only workspace stands open until a
+ * row is pressed. Nothing here waits for a Save: each gesture is the
+ * host's own verb, written at once.
  */
 
-import { Select, theme } from 'antd';
+import { Spin, Typography, theme } from 'antd';
 import { useState } from 'react';
 import type React from 'react';
-import { type BridgeRpcRequest, type BridgeRpcResponse, hostBridge } from '@openheaders/core/bridge';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import type { WorkspaceTreeRpcType, WorkspaceTreeTransport } from '../../components/git/transport';
-import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
-import GitWorkspaceCard from '../../settings/components/git/git-workspace-card';
-import { SectionHeader } from './section-chrome';
-import { useServerDirectory } from './use-server-directory';
-import { workspaceOptionsOf } from './workspace-options';
+import EditorHeader from '../shell/EditorHeader';
+import { gitFilters } from './git/git-filters';
+import { rowIdOf } from './git/git-row';
+import { searchRows } from './git/git-view';
+import GitTable from './git/GitTable';
+import OpenWorkspace from './git/OpenWorkspace';
+import { useGitWorkspaces } from './git/use-git-workspaces';
+import ListBox from './ListBox';
+import ListSearch from './ListSearch';
+import NoMatch from './NoMatch';
+import { AdministrationPageHead } from './page-head';
+import { ListPage } from './section-chrome';
+import { useListFilters } from './use-list-filters';
 
-/**
- * The Git card's call seam over the admin wire: every workspace-tree
- * verb rides `oh.daemon.workspaceTree.dispatch` to the daemon spine's
- * shared verb table (the git-sync plan §11.5). The dispatch channel's wire
- * response is untyped by construction (one channel, many ops), so the
- * op's own response shape is asserted here — the one narrowing seam.
- */
-const adminGitTransport: WorkspaceTreeTransport = async <K extends WorkspaceTreeRpcType>(
-  type: K,
-  ...args: BridgeRpcRequest<K> extends Record<string, never> ? [] : [payload: BridgeRpcRequest<K>]
-): Promise<BridgeRpcResponse<K>> =>
-  (await hostBridge.call('oh.daemon.workspaceTree.dispatch', {
-    op: type,
-    ...(args[0] !== undefined ? { payload: args[0] as Record<string, unknown> } : {}),
-  })) as BridgeRpcResponse<K>;
-
-/**
- * The workspace the card targets, always one the server holds (its git
- * bindings are the daemon's): the admin's own pick; else the workspace
- * the window shows; else the server's first.
- */
-function targetWorkspaceId(
-  held: ReadonlyArray<{ id: string }> | null,
-  picked: string | null,
-  shown: string | null,
-): string | null {
-  if (held === null || held.length === 0) return null;
-  const holds = (id: string | null): id is string => id !== null && held.some((workspace) => workspace.id === id);
-  if (holds(picked)) return picked;
-  if (holds(shown)) return shown;
-  return held[0].id;
-}
+const NO_ROWS = [] as const;
 
 const ServerAdminGitSection: React.FC = () => {
   const t = useT();
   const { token } = theme.useToken();
-  const { serverWorkspaces } = useServerDirectory(true);
-  const shownWorkspaceId = useWorkbenchEditingScopeWorkspaceId();
-  const [pickedWorkspaceId, setPickedWorkspaceId] = useState<string | null>(null);
-  const gitWorkspaceId = targetWorkspaceId(serverWorkspaces, pickedWorkspaceId, shownWorkspaceId);
+  const { rows, seatOf } = useGitWorkspaces();
+  const [query, setQuery] = useState('');
+  // The row a press left open, or none; until a row is pressed, a server's only workspace stands open.
+  const [pressed, setPressed] = useState<string | null | undefined>(undefined);
+  const list = rows ?? NO_ROWS;
+  const openId = pressed !== undefined ? pressed : list.length === 1 ? rowIdOf(list[0]) : null;
+  const { shown, filterOf, clear } = useListFilters(list, searchRows(list, query), gitFilters(list, Date.now(), t));
 
   return (
-    <section style={{ marginBottom: 12 }}>
-      <SectionHeader
-        title={t('workbench.serverAdmin.git.sectionTitle')}
-        hint={t('workbench.serverAdmin.git.sectionHint')}
+    <div
+      style={{ display: 'flex', flexDirection: 'column', height: '100%', background: token.colorBgContainer }}
+      data-testid="server-admin-git"
+    >
+      <EditorHeader
+        title={
+          <ListSearch
+            query={query}
+            onQuery={setQuery}
+            placeholder={t('workbench.serverAdmin.git.searchPlaceholder')}
+            testId="server-admin-git-search"
+          />
+        }
       />
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, padding: '0 2px' }}>
-        <span style={{ fontSize: 11.5, color: token.colorTextSecondary }}>
-          {t('workbench.serverAdmin.git.workspaceLabel')}
-        </span>
-        <Select
-          size="small"
-          value={gitWorkspaceId}
-          onChange={(value) => setPickedWorkspaceId(value)}
-          style={{ minWidth: 220 }}
-          options={workspaceOptionsOf(serverWorkspaces ?? [])}
-          data-testid="server-admin-git-workspace"
+      <ListPage>
+        <AdministrationPageHead
+          trail={[t('workbench.serverAdmin.nav.organizationGroup'), t('workbench.serverAdmin.panel.git')]}
+          title={t('workbench.serverAdmin.git.sectionTitle')}
+          count={rows?.length}
+          shown={rows === null ? undefined : shown.length}
+          description={t('workbench.serverAdmin.git.description')}
         />
-      </div>
-      {gitWorkspaceId !== null && (
-        <GitWorkspaceCard key={gitWorkspaceId} transport={adminGitTransport} workspaceId={gitWorkspaceId} />
-      )}
-    </section>
+        {rows === null ? (
+          <div style={{ display: 'flex', justifyContent: 'center', padding: 24 }}>
+            <Spin size="small" />
+          </div>
+        ) : rows.length === 0 ? (
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            {t('workbench.serverAdmin.git.empty')}
+          </Typography.Text>
+        ) : (
+          <ListBox testId="server-admin-git-list">
+            <GitTable
+              rows={shown}
+              openId={openId}
+              onToggle={(workspaceId) => setPressed(openId === workspaceId ? null : workspaceId)}
+              renderOpen={(row) => <OpenWorkspace row={row} seat={seatOf(rowIdOf(row))} />}
+              filterOf={filterOf}
+              empty={
+                <NoMatch
+                  says={t('workbench.serverAdmin.git.noMatch')}
+                  onClear={() => {
+                    setQuery('');
+                    clear();
+                  }}
+                />
+              }
+            />
+          </ListBox>
+        )}
+      </ListPage>
+    </div>
   );
 };
 

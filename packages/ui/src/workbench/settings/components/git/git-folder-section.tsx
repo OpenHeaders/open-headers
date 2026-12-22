@@ -6,10 +6,11 @@
  * Admin git card; the caller owns the status spine.
  */
 
-import { Alert, App as AntApp, Button, Popconfirm, theme } from 'antd';
+import { Alert, Button, Popconfirm, theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import GitBindForm from '../../../components/git/GitBindForm';
+import { useBinding } from '../../../components/git/gestures/use-binding';
 import { PaneSection } from '../pane-chrome';
 import GitIssueList from './git-issue-list';
 import type { WorkspaceGit } from './use-workspace-git';
@@ -23,31 +24,8 @@ export interface GitFolderSectionProps {
 const GitFolderSection: React.FC<GitFolderSectionProps> = ({ git, allowFolderPicker }) => {
   const { token } = theme.useToken();
   const t = useT();
-  const { message } = AntApp.useApp();
-  const { call, workspaceId, binding, gitStatus, refresh } = git;
-
-  const onBound = (initialized: boolean): void => {
-    message.success(
-      initialized ? t('workbench.settings.gitPane.boundInitialized') : t('workbench.settings.gitPane.bound'),
-    );
-    void refresh();
-  };
-
-  const onAdopted = (_workspaceId: string, name: string): void => {
-    message.success(t('workbench.settings.gitPane.adopted', { name }));
-    void refresh();
-  };
-
-  const unbind = async (): Promise<void> => {
-    if (workspaceId === null) return;
-    try {
-      await call('oh.workspaceTree.unbind', { workspaceId });
-      message.success(t('workbench.settings.gitPane.unbound'));
-      await refresh();
-    } catch (err) {
-      message.error((err as Error).message);
-    }
-  };
+  const { call, workspaceId, binding, gitStatus } = git;
+  const { onBound, onAdopted, unbind } = useBinding(git);
 
   return (
     <>

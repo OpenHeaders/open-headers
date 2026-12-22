@@ -209,9 +209,34 @@ export const workbenchServerAdmin = {
 
   // ── Git section ────────────────────────────────────────────────────
   'workbench.serverAdmin.git.sectionTitle': 'Git',
-  'workbench.serverAdmin.git.sectionHint':
-    '서버 워크스페이스를 저장소에 바인딩하고 커밋, 풀, 푸시, 브랜치를 원격으로 다룹니다. 경로는 서버 자체의 파일 시스템 기준입니다.',
   'workbench.serverAdmin.git.workspaceLabel': '워크스페이스',
+  'workbench.serverAdmin.git.description':
+    '이 서버의 각 워크스페이스와 작업이 커밋되는 폴더입니다. 경로는 서버 자체 디스크의 경로입니다.',
+  'workbench.serverAdmin.git.searchPlaceholder': '워크스페이스 검색',
+  'workbench.serverAdmin.git.noMatch': '일치하는 워크스페이스가 없습니다.',
+  'workbench.serverAdmin.git.empty': '이 서버에는 아직 워크스페이스가 없습니다.',
+  'workbench.serverAdmin.git.columnBranch': '브랜치',
+  'workbench.serverAdmin.git.columnChanges': '변경',
+  'workbench.serverAdmin.git.columnRemote': '원격',
+  'workbench.serverAdmin.git.columnLastCommit': '마지막 커밋',
+  'workbench.serverAdmin.git.noFolder': '폴더 없음',
+  'workbench.serverAdmin.git.withFolder': '폴더 있음',
+  'workbench.serverAdmin.git.detached': '분리됨',
+  'workbench.serverAdmin.git.clean': '깨끗함',
+  'workbench.serverAdmin.git.uncommitted': '커밋 안 됨 {count}개',
+  'workbench.serverAdmin.git.uncommittedChanges': '커밋하지 않은 변경',
+  'workbench.serverAdmin.git.inSync': '동기화됨',
+  'workbench.serverAdmin.git.ahead': '{count}개 앞섬',
+  'workbench.serverAdmin.git.behind': '{count}개 뒤처짐',
+  'workbench.serverAdmin.git.filterAhead': '앞섬',
+  'workbench.serverAdmin.git.filterBehind': '뒤처짐',
+  'workbench.serverAdmin.git.noRemote': '원격 없음',
+  'workbench.serverAdmin.git.noCommits': '아직 커밋이 없습니다',
+  'workbench.serverAdmin.git.recentCommits': '최근 커밋',
+  'workbench.serverAdmin.git.onBranch': '현재 브랜치',
+  'workbench.serverAdmin.git.pickBranch': '브랜치 선택',
+  'workbench.serverAdmin.git.showMore': '더 보기',
+  'workbench.serverAdmin.git.showFewer': '간략히 보기',
 
   // ── Audit reports ──────────────────────────────────────────────────
   'workbench.serverAdmin.audit.sectionTitle': '보고서',

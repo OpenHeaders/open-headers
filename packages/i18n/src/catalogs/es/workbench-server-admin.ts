@@ -216,10 +216,34 @@ export const workbenchServerAdmin = {
 
   // ── Git section ────────────────────────────────────────────────────
   'workbench.serverAdmin.git.sectionTitle': 'Git',
-  'workbench.serverAdmin.git.sectionHint':
-    'Vincula un espacio de trabajo del servidor a un repositorio y dirige commit, pull, push y ramas en remoto. ' +
-    'Las rutas están en el sistema de archivos del propio servidor.',
   'workbench.serverAdmin.git.workspaceLabel': 'Espacio de trabajo',
+  'workbench.serverAdmin.git.description':
+    'Cada espacio de trabajo de este servidor y la carpeta en la que se confirma su trabajo. Las rutas están en el disco del servidor.',
+  'workbench.serverAdmin.git.searchPlaceholder': 'Buscar espacios de trabajo',
+  'workbench.serverAdmin.git.noMatch': 'Ningún espacio de trabajo coincide.',
+  'workbench.serverAdmin.git.empty': 'Este servidor aún no tiene ningún espacio de trabajo.',
+  'workbench.serverAdmin.git.columnBranch': 'Rama',
+  'workbench.serverAdmin.git.columnChanges': 'Cambios',
+  'workbench.serverAdmin.git.columnRemote': 'Remoto',
+  'workbench.serverAdmin.git.columnLastCommit': 'Último commit',
+  'workbench.serverAdmin.git.noFolder': 'Sin carpeta',
+  'workbench.serverAdmin.git.withFolder': 'Con carpeta',
+  'workbench.serverAdmin.git.detached': 'Separado',
+  'workbench.serverAdmin.git.clean': 'Limpio',
+  'workbench.serverAdmin.git.uncommitted': '{count} sin confirmar',
+  'workbench.serverAdmin.git.uncommittedChanges': 'Cambios sin confirmar',
+  'workbench.serverAdmin.git.inSync': 'Sincronizado',
+  'workbench.serverAdmin.git.ahead': '{count} por delante',
+  'workbench.serverAdmin.git.behind': '{count} por detrás',
+  'workbench.serverAdmin.git.filterAhead': 'Por delante',
+  'workbench.serverAdmin.git.filterBehind': 'Por detrás',
+  'workbench.serverAdmin.git.noRemote': 'Sin remoto',
+  'workbench.serverAdmin.git.noCommits': 'Aún no hay commits',
+  'workbench.serverAdmin.git.recentCommits': 'Commits recientes',
+  'workbench.serverAdmin.git.onBranch': 'En la rama',
+  'workbench.serverAdmin.git.pickBranch': 'Elige una rama',
+  'workbench.serverAdmin.git.showMore': 'Mostrar más',
+  'workbench.serverAdmin.git.showFewer': 'Mostrar menos',
 
   // ── Audit reports ──────────────────────────────────────────────────
   'workbench.serverAdmin.audit.sectionTitle': 'Informes',

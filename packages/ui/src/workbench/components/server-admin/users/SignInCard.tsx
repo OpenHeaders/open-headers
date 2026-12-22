@@ -11,7 +11,7 @@ import { Button, Tooltip, theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import type { DirectoryUser } from '../use-server-directory';
-import UserCard from './UserCard';
+import OpenCard from '../OpenCard';
 import type { OpenUserField } from './UserFieldDialogs';
 import { isDeactivated, isServiceAccount } from './user-facts';
 
@@ -55,7 +55,7 @@ const SignInCard: React.FC<{
   const link = { paddingInline: 0 };
 
   return (
-    <UserCard title={t('workbench.serverAdmin.users.signInTitle')}>
+    <OpenCard title={t('workbench.serverAdmin.users.signInTitle')}>
       {service ? (
         <div style={{ display: 'flex', alignItems: 'center', minHeight: 30, color: token.colorText }}>
           {t('workbench.serverAdmin.users.signsInWithToken')}
@@ -114,7 +114,7 @@ const SignInCard: React.FC<{
             : t('workbench.serverAdmin.gitEmail.setCta')}
         </Button>
       </FactLine>
-    </UserCard>
+    </OpenCard>
   );
 };
 

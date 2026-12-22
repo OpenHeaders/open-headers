@@ -8,7 +8,7 @@ import { theme } from 'antd';
 import { Fragment } from 'react';
 import type React from 'react';
 import { useLocale } from '@openheaders/ui/context/LocaleContext';
-import UserCard from '../users/UserCard';
+import OpenCard from '../OpenCard';
 import type { DeviceEntry } from './device-entry';
 import { type DeviceFact, deviceOpenFacts } from './device-open-facts';
 
@@ -49,7 +49,7 @@ const OpenDevice: React.FC<{ entry: DeviceEntry }> = ({ entry }) => {
       style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, alignItems: 'start', padding: '4px 4px 8px' }}
       data-testid={`server-admin-device-open-${entry.id}`}
     >
-      <UserCard title={t('workbench.serverAdmin.devices.openClient')}>
+      <OpenCard title={t('workbench.serverAdmin.devices.openClient')}>
         {facts.client.length === 0 ? (
           <div style={{ lineHeight: '22px', color: token.colorTextSecondary }}>
             {t('workbench.serverAdmin.devices.nothingSaid')}
@@ -57,8 +57,8 @@ const OpenDevice: React.FC<{ entry: DeviceEntry }> = ({ entry }) => {
         ) : (
           <FactLines facts={facts.client} entryId={entry.id} />
         )}
-      </UserCard>
-      <UserCard
+      </OpenCard>
+      <OpenCard
         title={t(
           entry.group === 'session'
             ? 'workbench.serverAdmin.devices.openSession'
@@ -66,7 +66,7 @@ const OpenDevice: React.FC<{ entry: DeviceEntry }> = ({ entry }) => {
         )}
       >
         <FactLines facts={facts.token} entryId={entry.id} />
-      </UserCard>
+      </OpenCard>
     </div>
   );
 };

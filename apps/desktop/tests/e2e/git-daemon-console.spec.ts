@@ -398,6 +398,17 @@ async function openServerAdminSection(section: 'users' | 'git'): Promise<void> {
   const strip = adminPage.locator('[data-tool-window="server-admin"]').first();
   if ((await strip.getAttribute('aria-selected')) !== 'true') await strip.click();
   await adminPage.click(`[data-testid=server-admin-panel-${section}]`);
+  if (section === 'git') await openGitLine();
+}
+
+/**
+ * The Git page lists the server's workspaces, none open while it holds
+ * several: the gestures below need the minted workspace's line open — a
+ * press on an open line would close it.
+ */
+async function openGitLine(): Promise<void> {
+  const line = adminPage.locator('[data-testid^="server-admin-git-row-"]').filter({ hasText: workspaceName });
+  if ((await line.getAttribute('aria-expanded')) !== 'true') await line.click();
 }
 
 /**
@@ -590,9 +601,6 @@ test('D2 — the first browser claims the unclaimed server at the front door and
 
 test('D3 — the Git domain tab binds a daemon-side folder and lands the first commit', async () => {
   await openServerAdminSection('git');
-  await expect(adminPage.getByTestId('server-admin-git-workspace')).toBeVisible();
-  await adminPage.getByTestId('server-admin-git-workspace').click();
-  await pickDropdownOption(adminPage, workspaceName);
   await adminPage.getByTestId('git-pane-path-input').fill(wsDir);
   await adminPage.getByTestId('git-pane-bind-button').click();
 

@@ -224,9 +224,34 @@ export const workbenchServerAdmin = {
 
   // ── Git section ────────────────────────────────────────────────────
   'workbench.serverAdmin.git.sectionTitle': 'Git',
-  'workbench.serverAdmin.git.sectionHint':
-    'Legați un spațiu de lucru de pe server de un depozit și conduceți de la distanță commit, pull, push și ramurile. Căile sunt pe sistemul de fișiere al serverului.',
   'workbench.serverAdmin.git.workspaceLabel': 'Spațiu de lucru',
+  'workbench.serverAdmin.git.description':
+    'Fiecare spațiu de lucru de pe acest server și folderul în care i se face commit muncii. Căile sunt pe discul serverului.',
+  'workbench.serverAdmin.git.searchPlaceholder': 'Căutare spații de lucru',
+  'workbench.serverAdmin.git.noMatch': 'Niciun spațiu de lucru nu corespunde.',
+  'workbench.serverAdmin.git.empty': 'Acest server nu are încă niciun spațiu de lucru.',
+  'workbench.serverAdmin.git.columnBranch': 'Ramură',
+  'workbench.serverAdmin.git.columnChanges': 'Modificări',
+  'workbench.serverAdmin.git.columnRemote': 'La distanță',
+  'workbench.serverAdmin.git.columnLastCommit': 'Ultimul commit',
+  'workbench.serverAdmin.git.noFolder': 'Fără folder',
+  'workbench.serverAdmin.git.withFolder': 'Cu folder',
+  'workbench.serverAdmin.git.detached': 'Detașat',
+  'workbench.serverAdmin.git.clean': 'Curat',
+  'workbench.serverAdmin.git.uncommitted': '{count} fără commit',
+  'workbench.serverAdmin.git.uncommittedChanges': 'Modificări fără commit',
+  'workbench.serverAdmin.git.inSync': 'Sincronizat',
+  'workbench.serverAdmin.git.ahead': 'Înainte cu {count}',
+  'workbench.serverAdmin.git.behind': 'În urmă cu {count}',
+  'workbench.serverAdmin.git.filterAhead': 'Înainte',
+  'workbench.serverAdmin.git.filterBehind': 'În urmă',
+  'workbench.serverAdmin.git.noRemote': 'Fără ramură la distanță',
+  'workbench.serverAdmin.git.noCommits': 'Niciun commit încă',
+  'workbench.serverAdmin.git.recentCommits': 'Commituri recente',
+  'workbench.serverAdmin.git.onBranch': 'Pe ramura',
+  'workbench.serverAdmin.git.pickBranch': 'Alege o ramură',
+  'workbench.serverAdmin.git.showMore': 'Arată mai multe',
+  'workbench.serverAdmin.git.showFewer': 'Arată mai puține',
 
   // ── Audit reports ──────────────────────────────────────────────────
   'workbench.serverAdmin.audit.sectionTitle': 'Rapoarte',

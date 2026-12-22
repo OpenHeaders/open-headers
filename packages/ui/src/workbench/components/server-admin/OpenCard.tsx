@@ -9,7 +9,7 @@ import type React from 'react';
 /** A confirm asked from a card stays a small box beside its button: its sentence wraps. */
 export const CONFIRM_LOOK = { root: { maxWidth: 300 } };
 
-const UserCard: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => {
+const OpenCard: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => {
   const { token } = theme.useToken();
   return (
     <section
@@ -37,4 +37,4 @@ const UserCard: React.FC<{ title: string; children: React.ReactNode }> = ({ titl
   );
 };
 
-export default UserCard;
+export default OpenCard;

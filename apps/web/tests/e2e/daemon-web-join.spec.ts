@@ -884,10 +884,10 @@ test('admin console: the server projection feeds the invite, and users and devic
   await operatorPage.click('[data-testid=server-admin-panel-users]');
   await expect(aliceLine).toContainText('Editor');
 
-  // The Git domain targets the server's workspace set too (A6): its
-  // select lands on the server's first workspace by name.
+  // The Git domain lists the server's workspace set too (A6): the
+  // server's first workspace has a line there, by name.
   await openServerAdminSection(operatorPage, 'git');
-  await expect(operatorPage.locator('[data-testid=server-admin-git-workspace]')).toContainText(seededName);
+  await expect(operatorPage.locator('[data-testid=server-admin-git-list]')).toContainText(seededName);
 
   // Device management on the Paired devices page: generate a token
   // from its dialog — which asks what it connects, who it is for and

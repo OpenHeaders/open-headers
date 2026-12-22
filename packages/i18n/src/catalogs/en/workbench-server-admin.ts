@@ -203,9 +203,34 @@ export const workbenchServerAdmin = {
 
   // ── Git section ────────────────────────────────────────────────────
   'workbench.serverAdmin.git.sectionTitle': 'Git',
-  'workbench.serverAdmin.git.sectionHint':
-    "Bind a server workspace to a repository and drive commit, pull, push, and branches remotely. Paths are on the server's own filesystem.",
   'workbench.serverAdmin.git.workspaceLabel': 'Workspace',
+  'workbench.serverAdmin.git.description':
+    "Each workspace on this server and the folder its work is committed to. Paths are on the server's own disk.",
+  'workbench.serverAdmin.git.searchPlaceholder': 'Search workspaces',
+  'workbench.serverAdmin.git.noMatch': 'No workspace matches.',
+  'workbench.serverAdmin.git.empty': 'This server holds no workspace yet.',
+  'workbench.serverAdmin.git.columnBranch': 'Branch',
+  'workbench.serverAdmin.git.columnChanges': 'Changes',
+  'workbench.serverAdmin.git.columnRemote': 'Remote',
+  'workbench.serverAdmin.git.columnLastCommit': 'Last commit',
+  'workbench.serverAdmin.git.noFolder': 'No folder',
+  'workbench.serverAdmin.git.withFolder': 'With a folder',
+  'workbench.serverAdmin.git.detached': 'Detached',
+  'workbench.serverAdmin.git.clean': 'Clean',
+  'workbench.serverAdmin.git.uncommitted': '{count} uncommitted',
+  'workbench.serverAdmin.git.uncommittedChanges': 'Uncommitted changes',
+  'workbench.serverAdmin.git.inSync': 'In sync',
+  'workbench.serverAdmin.git.ahead': '{count} ahead',
+  'workbench.serverAdmin.git.behind': '{count} behind',
+  'workbench.serverAdmin.git.filterAhead': 'Ahead',
+  'workbench.serverAdmin.git.filterBehind': 'Behind',
+  'workbench.serverAdmin.git.noRemote': 'No remote',
+  'workbench.serverAdmin.git.noCommits': 'No commits yet',
+  'workbench.serverAdmin.git.recentCommits': 'Recent commits',
+  'workbench.serverAdmin.git.onBranch': 'On branch',
+  'workbench.serverAdmin.git.pickBranch': 'Pick a branch',
+  'workbench.serverAdmin.git.showMore': 'Show more',
+  'workbench.serverAdmin.git.showFewer': 'Show fewer',
 
   // ── Audit reports ──────────────────────────────────────────────────
   'workbench.serverAdmin.audit.sectionTitle': 'Reports',

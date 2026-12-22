@@ -14,7 +14,7 @@ import { Button, Popconfirm, theme } from 'antd';
 import { useState } from 'react';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { CONFIRM_LOOK } from '../users/UserCard';
+import { CONFIRM_LOOK } from '../OpenCard';
 import type { DeviceEntry } from './device-entry';
 
 type Asking = 'rotate' | 'revoke' | null;
