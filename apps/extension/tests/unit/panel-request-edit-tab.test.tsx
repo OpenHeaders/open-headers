@@ -308,7 +308,8 @@ describe('a request that can be sent again', () => {
 
     const said = await screen.findByTestId('oh-request-edit-cannot', {}, { timeout: 3_000 });
     expect(said.textContent).toBe('The page could not send this request.');
-    expect(sendWaits()).toBe(false);
+    // The button lets go of its wait an effect after the line is drawn.
+    await waitFor(() => expect(sendWaits()).toBe(false));
     expect(screen.queryByTestId('oh-request-edit-refused')).toBeNull();
   });
 
