@@ -41,19 +41,19 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.gate.unlockHeading': '利用できるようになること',
 
   // ── Release-notes card ─────────────────────────────────────────────
+  'workbench.serverAdmin.server.description':
+    'このサーバーに参加したデバイスに許可する操作、実行中のビルド、そのビルドに含まれる内容です。',
   'workbench.serverAdmin.build.sectionTitle': 'ビルド',
-  'workbench.serverAdmin.build.sectionHint': 'このコンソールが管理するビルド。',
   'workbench.serverAdmin.build.versionLabel': 'バージョン',
   'workbench.serverAdmin.build.versionUnknown': '不明',
   'workbench.serverAdmin.notes.sectionTitle': 'リリースノート',
-  'workbench.serverAdmin.notes.sectionHint': 'このコンソールが管理するビルドで出荷されたもの。',
   'workbench.serverAdmin.notes.empty': 'このビルドにはリリースノートが含まれていません。',
   'workbench.serverAdmin.requests.sectionTitle': 'デバイスからのリクエスト',
-  'workbench.serverAdmin.requests.sectionHint':
-    'このサーバーに参加したデバイスが、リクエストをこのサーバーで実行できるかどうか。',
   'workbench.serverAdmin.requests.allowLabel': '接続中のデバイスにこのサーバーでのリクエスト実行を許可',
   'workbench.serverAdmin.requests.allowDescription':
     '参加したデバイスから送信されたリクエストは、まずそのデバイスで組み立てられ、次にこのサーバーが自身のネットワークアクセスとアドレスで接続を開きます。既定でオン。各送信には引き続きワークスペースへの書き込みアクセスが必要です。オフにすると、再びオンにするまでこの種の送信はすべて拒否されます。',
+  'workbench.serverAdmin.requests.pictureAllowed': '参加したデバイスでは、リクエストごとに実行場所を選べます',
+  'workbench.serverAdmin.requests.pictureRefused': '参加したデバイスでこのサーバーに送信すると、次のように表示されます',
   'workbench.serverAdmin.requests.enabledDone': 'デバイスからのリクエストをオンにしました。',
   'workbench.serverAdmin.requests.disabledDone': 'デバイスからのリクエストをオフにしました。',
   'workbench.serverAdmin.requests.updateFailed': '設定の変更に失敗しました：{message}',

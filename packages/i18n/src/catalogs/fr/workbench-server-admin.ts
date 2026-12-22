@@ -38,20 +38,22 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.gate.unlockHeading': 'Ce que vous débloquerez',
 
   // ── Release-notes card ─────────────────────────────────────────────
+  'workbench.serverAdmin.server.description':
+    "Ce que les appareils ayant rejoint ce serveur peuvent y faire, le build qu'il exécute et ce qui y a été livré.",
   'workbench.serverAdmin.build.sectionTitle': 'Build',
-  'workbench.serverAdmin.build.sectionHint': 'Le build que cette console administre.',
   'workbench.serverAdmin.build.versionLabel': 'Version',
   'workbench.serverAdmin.build.versionUnknown': 'Inconnue',
   'workbench.serverAdmin.notes.sectionTitle': 'Notes de version',
-  'workbench.serverAdmin.notes.sectionHint': 'Ce qui a été livré dans le build administré par cette console.',
   'workbench.serverAdmin.notes.empty': 'Ce build ne contient aucune note de version.',
   'workbench.serverAdmin.requests.sectionTitle': 'Requêtes des appareils',
-  'workbench.serverAdmin.requests.sectionHint':
-    'Si les appareils ayant rejoint ce serveur peuvent y exécuter leurs requêtes.',
   'workbench.serverAdmin.requests.allowLabel':
     'Autoriser les appareils connectés à exécuter des requêtes sur ce serveur',
   'workbench.serverAdmin.requests.allowDescription':
     "Une requête envoyée depuis un appareil ayant rejoint le serveur y est d'abord préparée, puis ce serveur ouvre la connexion avec son propre accès réseau et sa propre adresse. Activé par défaut ; chaque envoi exige toujours l'accès en écriture à l'espace de travail. Désactivé, chaque envoi de ce type est refusé jusqu'à la réactivation.",
+  'workbench.serverAdmin.requests.pictureAllowed':
+    "Sur un appareil ayant rejoint ce serveur, une requête choisit où elle s'exécute",
+  'workbench.serverAdmin.requests.pictureRefused':
+    'Sur un appareil ayant rejoint ce serveur, un envoi vers ce serveur indique',
   'workbench.serverAdmin.requests.enabledDone': 'Requêtes des appareils activées.',
   'workbench.serverAdmin.requests.disabledDone': 'Requêtes des appareils désactivées.',
   'workbench.serverAdmin.requests.updateFailed': 'Échec de la modification du réglage : {message}',

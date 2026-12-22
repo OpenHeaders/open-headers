@@ -21,11 +21,8 @@
 import { SelectOutlined } from '@ant-design/icons';
 import { getCapability } from '@openheaders/core/capabilities';
 import { describeOrg } from '@openheaders/core/identity';
-import {
-  LOCAL_PEER_EXECUTE_DISABLED_MESSAGE,
-  REMOTE_PEER_EXECUTE_DISABLED_MESSAGE,
-} from '@openheaders/core/protocol';
-import { Button, Typography, theme } from 'antd';
+import { LOCAL_PEER_EXECUTE_DISABLED_MESSAGE, REMOTE_PEER_EXECUTE_DISABLED_MESSAGE } from '@openheaders/core/protocol';
+import { Button } from 'antd';
 import type React from 'react';
 import { useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -35,10 +32,10 @@ import { useBackendSyncStatus } from '@openheaders/ui/shared/hooks/useBackendSyn
 import { useIdentitySnapshot } from '@openheaders/ui/shared/hooks/useIdentitySnapshot';
 import { openServerPage, serverPageForOrg } from '../../../shared/workspace-org/server-page';
 import { postServerAdminReveal } from '../../data/server-admin-reveal';
-import { useEditingScopeOrgId, useWorkspaceServer } from '../../execution-place/useWorkspaceServer';
+import { useEditingScopeOrgId } from '../../execution-place/useWorkspaceServer';
+import { useWorkspaceServerName } from '../../execution-place/useWorkspaceServerName';
 import { useServerAdminStatus } from '../server-admin/use-server-admin-status';
-
-const { Text } = Typography;
+import RefusedSendBox from './RefusedSendBox';
 
 export type PeerExecuteRefusalKind = 'local' | 'remote';
 
@@ -51,7 +48,6 @@ export function peerExecuteRefusalKind(detail: string | undefined): PeerExecuteR
 }
 
 const PeerExecuteDisabledNotice: React.FC<{ kind: PeerExecuteRefusalKind }> = ({ kind }) => {
-  const { token } = theme.useToken();
   const t = useT();
   const [revealing, setRevealing] = useState(false);
 
@@ -66,15 +62,14 @@ const PeerExecuteDisabledNotice: React.FC<{ kind: PeerExecuteRefusalKind }> = ({
   const companionConnected =
     companionReveal !== undefined && desktopApp?.enabled === true && syncSlots[desktopApp.id]?.state === 'green';
 
-  // The remote tier's answering place — the editing scope's Org and its
-  // server record (the place reader's own seams).
+  // The remote tier's answering place — the editing scope's Org, and the
+  // name its server goes by (the place reader's own seams).
   const snapshot = useIdentitySnapshot();
   const orgId = useEditingScopeOrgId();
-  const server = useWorkspaceServer();
   const adminStatus = useServerAdminStatus();
   const descriptor = orgId !== null ? describeOrg(snapshot, orgId) : null;
   const serverAnswered = kind === 'remote' && descriptor?.hostKind === 'daemon';
-  const place = server?.name ?? descriptor?.name ?? t('shared.executionPlace.role.server');
+  const place = useWorkspaceServerName();
   const serverPage = serverAnswered && host !== 'web' && orgId !== null ? serverPageForOrg(orgId) : null;
 
   const reveal = async (): Promise<void> => {
@@ -99,17 +94,7 @@ const PeerExecuteDisabledNotice: React.FC<{ kind: PeerExecuteRefusalKind }> = ({
       data-place={kind === 'local' ? 'desktop-app' : serverAnswered ? 'server' : 'remote-desktop-app'}
       style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}
     >
-      <div
-        style={{
-          maxWidth: 520,
-          padding: '6px 14px',
-          borderRadius: 6,
-          background: token.colorErrorBg,
-          border: `1px solid ${token.colorErrorBorder}`,
-        }}
-      >
-        <Text style={{ fontSize: 12, color: token.colorErrorText }}>{sentence}</Text>
-      </div>
+      <RefusedSendBox>{sentence}</RefusedSendBox>
       {kind === 'local' && companionConnected && (
         <Button
           type="primary"

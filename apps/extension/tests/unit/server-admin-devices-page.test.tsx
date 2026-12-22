@@ -60,7 +60,9 @@ vi.mock('@openheaders/core/bridge', async (importOriginal) => {
 
 vi.mock('@openheaders/ui/workbench/components/server-admin/ServerAdminGitSection', () => ({ default: () => null }));
 vi.mock('@openheaders/ui/workbench/components/server-admin/ServerAdminAuditSection', () => ({ default: () => null }));
-vi.mock('@openheaders/ui/workbench/components/server-admin/ServerBuildSection', () => ({ default: () => null }));
+vi.mock('@openheaders/ui/workbench/components/server-admin/ServerAdminServerSection', () => ({
+  default: () => null,
+}));
 
 const DAY = 86_400_000;
 

@@ -10,37 +10,16 @@
  * still needs a grant to read a workspace (the front-door plan §4.4).
  */
 
-import { Button, Popconfirm, Switch, theme } from 'antd';
+import { Button, Popconfirm, Switch } from 'antd';
 import { useState } from 'react';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import ModifiedDot from '../../../../shared/settings-rows/ModifiedDot';
+import NamedLine from '../NamedLine';
 import type { DirectoryUser } from '../use-server-directory';
 import OpenCard, { CONFIRM_LOOK } from '../OpenCard';
 import { useUsersModel } from './UsersModel';
 import { isDeactivated } from './user-facts';
 import { draftedFlag } from './users-draft';
-
-const CardLine: React.FC<{ name: string; says: string; unsaved?: boolean; children: React.ReactNode }> = ({
-  name,
-  says,
-  unsaved,
-  children,
-}) => {
-  const { token } = theme.useToken();
-  return (
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '5px 0' }}>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: token.colorText }}>
-          {name}
-          {unsaved === true && <ModifiedDot unsaved />}
-        </div>
-        <div style={{ fontSize: 12, color: token.colorTextSecondary }}>{says}</div>
-      </div>
-      {children}
-    </div>
-  );
-};
 
 const OrganizationCard: React.FC<{ user: DirectoryUser }> = ({ user }) => {
   const t = useT();
@@ -63,7 +42,7 @@ const OrganizationCard: React.FC<{ user: DirectoryUser }> = ({ user }) => {
 
   return (
     <OpenCard title={t('workbench.serverAdmin.nav.organizationGroup')}>
-      <CardLine
+      <NamedLine
         name={t('workbench.serverAdmin.roles.daemonAdmin')}
         says={t('workbench.serverAdmin.roles.daemonAdminSays')}
         unsaved={admin.changed}
@@ -77,8 +56,8 @@ const OrganizationCard: React.FC<{ user: DirectoryUser }> = ({ user }) => {
           aria-label={t('workbench.serverAdmin.roles.daemonAdmin')}
           data-testid={`server-admin-role-admin-${user.userId}`}
         />
-      </CardLine>
-      <CardLine
+      </NamedLine>
+      <NamedLine
         name={t('workbench.serverAdmin.roles.createWorkspaces')}
         says={t('workbench.serverAdmin.roles.createWorkspacesSays')}
         unsaved={createWorkspaces.changed}
@@ -92,9 +71,9 @@ const OrganizationCard: React.FC<{ user: DirectoryUser }> = ({ user }) => {
           aria-label={t('workbench.serverAdmin.roles.createWorkspaces')}
           data-testid={`server-admin-role-create-${user.userId}`}
         />
-      </CardLine>
+      </NamedLine>
       {seat !== undefined && (
-        <CardLine
+        <NamedLine
           name={t('workbench.serverAdmin.seat.tag')}
           says={
             seatHealthy
@@ -114,7 +93,7 @@ const OrganizationCard: React.FC<{ user: DirectoryUser }> = ({ user }) => {
               {t('workbench.serverAdmin.seat.absorbCta')}
             </Button>
           </Popconfirm>
-        </CardLine>
+        </NamedLine>
       )}
     </OpenCard>
   );

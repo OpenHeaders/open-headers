@@ -40,18 +40,19 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.gate.unlockHeading': '你将解锁的功能',
 
   // ── Release-notes card ─────────────────────────────────────────────
+  'workbench.serverAdmin.server.description':
+    '已加入的设备可在此服务器上执行的操作、服务器运行的构建版本及其更新内容。',
   'workbench.serverAdmin.build.sectionTitle': '构建',
-  'workbench.serverAdmin.build.sectionHint': '此控制台所管理的构建版本。',
   'workbench.serverAdmin.build.versionLabel': '版本',
   'workbench.serverAdmin.build.versionUnknown': '未知',
   'workbench.serverAdmin.notes.sectionTitle': '版本说明',
-  'workbench.serverAdmin.notes.sectionHint': '此控制台所管理构建版本的更新内容。',
   'workbench.serverAdmin.notes.empty': '此构建版本未附带版本说明。',
   'workbench.serverAdmin.requests.sectionTitle': '来自设备的请求',
-  'workbench.serverAdmin.requests.sectionHint': '已加入此服务器的设备能否在此服务器上运行其请求。',
   'workbench.serverAdmin.requests.allowLabel': '允许已连接设备在此服务器上运行请求',
   'workbench.serverAdmin.requests.allowDescription':
     '从已加入设备发送的请求先在该设备上填充，然后由此服务器以自身的网络访问和地址打开连接。默认开启；每次发送仍需要工作区的写入权限。关闭后，此类发送一律拒绝，直到再次开启。',
+  'workbench.serverAdmin.requests.pictureAllowed': '在已加入的设备上，请求可选择在哪里运行',
+  'workbench.serverAdmin.requests.pictureRefused': '在已加入的设备上，向此服务器发送时会提示',
   'workbench.serverAdmin.requests.enabledDone': '已开启来自设备的请求。',
   'workbench.serverAdmin.requests.disabledDone': '已关闭来自设备的请求。',
   'workbench.serverAdmin.requests.updateFailed': '更改设置失败：{message}',

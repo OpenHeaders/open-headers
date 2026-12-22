@@ -27,7 +27,7 @@
  * picker.
  */
 
-import { FunctionOutlined, SelectOutlined } from '@ant-design/icons';
+import { SelectOutlined } from '@ant-design/icons';
 import { getCapability } from '@openheaders/core/capabilities';
 import type {
   ExecutionPlaceCta,
@@ -43,18 +43,18 @@ import {
   DesktopOpenAppAction,
   ExtensionInstallAction,
 } from '@openheaders/ui/shared/status';
-import { Button, Popover, Radio, Tooltip, Typography, theme } from 'antd';
+import { Button, Popover, Tooltip, Typography, theme } from 'antd';
 import type React from 'react';
 import { useMemo, useState } from 'react';
 import {
   executionPlaceCopy,
   executionPlacePickerTitle,
-  executionPlaceRosterLabel,
   executionPlaceRosterReason,
   type PlaceSubject,
 } from './execution-place-copy';
 import { postSettingsReveal } from '../data/settings-reveal';
-import { PlaceMark } from './PlaceMark';
+import { PLACE_BUTTON_LOOK, PlaceButtonFace } from './PlaceButtonFace';
+import { PlaceRoster } from './PlaceRoster';
 
 const { Text } = Typography;
 
@@ -247,58 +247,25 @@ const ExecutionPlaceControl: React.FC<ExecutionPlaceControlProps> = ({
         >
           {onPick !== undefined && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <Text type="secondary" style={{ fontSize: 11 }}>
-                {executionPlacePickerTitle(t, subject)}
-              </Text>
-              <Radio.Group
-                value={selected}
-                onChange={(event) => {
-                  const picked = roster.find((row) => row.role === event.target.value && row.available);
-                  if (picked !== undefined) onPick(picked.role);
-                }}
-                style={{ display: 'flex', flexDirection: 'column', gap: 2 }}
-              >
-                {roster.map((row) => (
-                  <Radio
-                    key={row.role}
-                    value={row.role}
-                    disabled={!row.available}
-                    className="rules-settings-row oh-place-row"
-                    data-testid="execution-place-option"
-                    data-role={row.role}
-                    data-available={row.available ? 'true' : 'false'}
-                    style={{ fontSize: 12 }}
-                  >
-                    <PlaceMark place={row.role} size={13} />
-                    <span data-testid="execution-place-option-label" style={{ whiteSpace: 'nowrap' }}>
-                      {executionPlaceRosterLabel(row.role, t)}
-                    </span>
-                    {row.role === 'workspace-server' && resolution.serverName != null && (
-                      <Text type="secondary" style={{ fontSize: 11, whiteSpace: 'nowrap' }}>
-                        {resolution.serverName}
-                      </Text>
-                    )}
-                    {row.reason !== null && (
-                      <span
-                        data-testid="execution-place-option-reason"
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 8,
-                          whiteSpace: 'nowrap',
-                          marginInlineStart: 'auto',
-                          paddingInlineStart: 16,
-                        }}
-                      >
+              <PlaceRoster
+                title={executionPlacePickerTitle(t, subject)}
+                rows={roster.map((row) => ({
+                  role: row.role,
+                  available: row.available,
+                  reason:
+                    row.reason === null ? undefined : (
+                      <>
                         <Text type="secondary" style={{ fontSize: 11 }}>
                           {executionPlaceRosterReason(row.reason, t, subject)}
                         </Text>
                         {rowAction(row, () => setOpen(false))}
-                      </span>
-                    )}
-                  </Radio>
-                ))}
-              </Radio.Group>
+                      </>
+                    ),
+                }))}
+                selected={selected}
+                serverName={resolution.serverName ?? null}
+                onPick={onPick}
+              />
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginTop: 4 }}>
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
                   <Text type="secondary" style={{ fontSize: 11 }}>
@@ -350,12 +317,9 @@ const ExecutionPlaceControl: React.FC<ExecutionPlaceControlProps> = ({
             data-place={resolution.place}
             data-state={resolution.state}
             data-muted={muted ? 'true' : 'false'}
-            style={{ fontSize: 11, paddingInline: 6, ...(muted ? { color: token.colorTextTertiary } : {}) }}
+            style={{ ...PLACE_BUTTON_LOOK, ...(muted ? { color: token.colorTextTertiary } : {}) }}
           >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, lineHeight: 0 }}>
-              <FunctionOutlined />
-              <PlaceMark place={markPlace} size={13} />
-            </span>
+            <PlaceButtonFace place={markPlace} />
           </Button>
         </Tooltip>
       </span>

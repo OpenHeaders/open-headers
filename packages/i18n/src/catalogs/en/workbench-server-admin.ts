@@ -38,21 +38,22 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.nav.organizationGroup': 'Organization',
   'workbench.serverAdmin.gate.unlockHeading': "What you'll unlock",
 
-  // ── Server build section ───────────────────────────────────────────
+  // ── Server page ────────────────────────────────────────────────────
+  'workbench.serverAdmin.server.description':
+    'What joined devices may do on this server, the build it runs and what shipped in it.',
   'workbench.serverAdmin.build.sectionTitle': 'Build',
-  'workbench.serverAdmin.build.sectionHint': 'The build this console administers.',
   'workbench.serverAdmin.build.versionLabel': 'Version',
   'workbench.serverAdmin.build.versionUnknown': 'Unknown',
   'workbench.serverAdmin.notes.sectionTitle': 'Release notes',
-  'workbench.serverAdmin.notes.sectionHint': 'What shipped in the build this console administers.',
   'workbench.serverAdmin.notes.empty': 'This build ships no release notes.',
   // The Server domain's switch — the egress opt-in's remote tier, on by
   // default on a standalone server; the desktop app keeps its own rows.
   'workbench.serverAdmin.requests.sectionTitle': 'Requests from devices',
-  'workbench.serverAdmin.requests.sectionHint': 'Whether devices that joined this server may run their requests on it.',
   'workbench.serverAdmin.requests.allowLabel': 'Let connected devices run requests on this server',
   'workbench.serverAdmin.requests.allowDescription':
     'A request sent from a joined device is filled in there first, then this server opens the connection with its own network access and address. On by default; each send still needs write access to the workspace. Off refuses every such send until it is on again.',
+  'workbench.serverAdmin.requests.pictureAllowed': 'On a joined device, a request picks where it runs',
+  'workbench.serverAdmin.requests.pictureRefused': 'On a joined device, a send to this server says',
   'workbench.serverAdmin.requests.enabledDone': 'Requests from devices turned on.',
   'workbench.serverAdmin.requests.disabledDone': 'Requests from devices turned off.',
   'workbench.serverAdmin.requests.updateFailed': 'Failed to change the setting: {message}',

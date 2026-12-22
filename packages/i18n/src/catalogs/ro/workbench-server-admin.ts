@@ -58,19 +58,19 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.gate.unlockHeading': 'Ce veți debloca',
 
   // ── Release-notes card ─────────────────────────────────────────────
+  'workbench.serverAdmin.server.description':
+    'Ce pot face pe acest server dispozitivele care i s-au alăturat, build-ul pe care îl rulează și ce a fost livrat în el.',
   'workbench.serverAdmin.build.sectionTitle': 'Build',
-  'workbench.serverAdmin.build.sectionHint': 'Build-ul pe care îl administrează această consolă.',
   'workbench.serverAdmin.build.versionLabel': 'Versiune',
   'workbench.serverAdmin.build.versionUnknown': 'Necunoscută',
   'workbench.serverAdmin.notes.sectionTitle': 'Note de lansare',
-  'workbench.serverAdmin.notes.sectionHint': 'Ce a fost livrat în build-ul pe care îl administrează această consolă.',
   'workbench.serverAdmin.notes.empty': 'Acest build nu include note de lansare.',
   'workbench.serverAdmin.requests.sectionTitle': 'Cereri de la dispozitive',
-  'workbench.serverAdmin.requests.sectionHint':
-    'Dacă dispozitivele care s-au alăturat acestui server își pot rula cererile pe el.',
   'workbench.serverAdmin.requests.allowLabel': 'Permiteți dispozitivelor conectate să ruleze cereri pe acest server',
   'workbench.serverAdmin.requests.allowDescription':
     'O cerere trimisă de pe un dispozitiv alăturat este completată mai întâi acolo, apoi acest server deschide conexiunea cu propriul acces la rețea și propria adresă. Activat implicit; fiecare trimitere are nevoie în continuare de acces de scriere la spațiul de lucru. Dezactivat, fiecare astfel de trimitere este refuzată până la reactivare.',
+  'workbench.serverAdmin.requests.pictureAllowed': 'Pe un dispozitiv alăturat, o cerere alege unde rulează',
+  'workbench.serverAdmin.requests.pictureRefused': 'Pe un dispozitiv alăturat, o trimitere către acest server spune',
   'workbench.serverAdmin.requests.enabledDone': 'Cererile de la dispozitive au fost activate.',
   'workbench.serverAdmin.requests.disabledDone': 'Cererile de la dispozitive au fost dezactivate.',
   'workbench.serverAdmin.requests.updateFailed': 'Schimbarea setării a eșuat: {message}',

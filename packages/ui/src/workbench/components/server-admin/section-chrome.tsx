@@ -1,29 +1,23 @@
 /**
- * Shared chrome of the server-admin domain tabs: the column a page is
- * read in, the page that is one list, the uppercase section header
- * (title + hint line) the Git surface renders above its cards, and the
- * timestamp formatter the directory rows read.
+ * Shared chrome of the Administration pages: the body of a page under
+ * its header row, the uppercase section header (title + hint line) a
+ * workspace page stands under, and the timestamp formatters the rows
+ * read.
  */
 
 import { theme } from 'antd';
 import type React from 'react';
 import { getDateTimeFormat } from '@openheaders/i18n';
 
-/** The centred column a server domain's page is read in. */
-export const PageColumn: React.FC<{ maxWidth: number; children: React.ReactNode }> = ({ maxWidth, children }) => (
-  <div style={{ maxWidth, margin: '0 auto', padding: '16px 20px 32px' }} data-testid="server-admin-tab">
-    {children}
-  </div>
-);
-
 const LIST_PAGE_WIDTH = 1000;
 /** A list page keeps its head and a few rows in view: a pane shorter than this scrolls the page itself. */
 const LIST_PAGE_MIN_HEIGHT = 420;
 
 /**
- * The body of a page that is one list, under the page's header row: the
- * page's head, then the list, which takes the height left and scrolls
- * inside — the page itself does not.
+ * The body of a server domain's page, under the page's header row: the
+ * page's head, then what the page holds — a list, or the Server page's
+ * parts — which takes the height left and scrolls inside: the page
+ * itself does not.
  */
 export const ListPage: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflowY: 'auto' }}>

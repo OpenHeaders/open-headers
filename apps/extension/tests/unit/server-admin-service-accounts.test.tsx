@@ -48,7 +48,9 @@ vi.mock('@openheaders/ui/workbench/components/server-admin/ServerAdminDevicesSec
 }));
 vi.mock('@openheaders/ui/workbench/components/server-admin/ServerAdminGitSection', () => ({ default: () => null }));
 vi.mock('@openheaders/ui/workbench/components/server-admin/ServerAdminAuditSection', () => ({ default: () => null }));
-vi.mock('@openheaders/ui/workbench/components/server-admin/ServerBuildSection', () => ({ default: () => null }));
+vi.mock('@openheaders/ui/workbench/components/server-admin/ServerAdminServerSection', () => ({
+  default: () => null,
+}));
 
 function directoryUser(overrides: Record<string, unknown>): Record<string, unknown> {
   return {

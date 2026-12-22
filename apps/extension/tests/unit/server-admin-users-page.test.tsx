@@ -59,7 +59,9 @@ vi.mock('@openheaders/ui/workbench/components/server-admin/ServerAdminDevicesSec
 }));
 vi.mock('@openheaders/ui/workbench/components/server-admin/ServerAdminGitSection', () => ({ default: () => null }));
 vi.mock('@openheaders/ui/workbench/components/server-admin/ServerAdminAuditSection', () => ({ default: () => null }));
-vi.mock('@openheaders/ui/workbench/components/server-admin/ServerBuildSection', () => ({ default: () => null }));
+vi.mock('@openheaders/ui/workbench/components/server-admin/ServerAdminServerSection', () => ({
+  default: () => null,
+}));
 
 const WORKSPACES = [
   { id: 'w-alpha', name: 'Alpha', color: 'blue', icon: 'RocketTwoTone' },

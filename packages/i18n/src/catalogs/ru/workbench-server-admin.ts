@@ -55,19 +55,19 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.gate.unlockHeading': 'Что станет доступно',
 
   // ── Release-notes card ─────────────────────────────────────────────
+  'workbench.serverAdmin.server.description':
+    'Что присоединённые устройства могут делать на этом сервере, какая сборка на нём работает и что в неё вошло.',
   'workbench.serverAdmin.build.sectionTitle': 'Сборка',
-  'workbench.serverAdmin.build.sectionHint': 'Сборка, которой управляет эта консоль.',
   'workbench.serverAdmin.build.versionLabel': 'Версия',
   'workbench.serverAdmin.build.versionUnknown': 'Неизвестно',
   'workbench.serverAdmin.notes.sectionTitle': 'Примечания к выпуску',
-  'workbench.serverAdmin.notes.sectionHint': 'Что вошло в сборку, которой управляет эта консоль.',
   'workbench.serverAdmin.notes.empty': 'В этой сборке нет примечаний к выпуску.',
   'workbench.serverAdmin.requests.sectionTitle': 'Запросы с устройств',
-  'workbench.serverAdmin.requests.sectionHint':
-    'Могут ли устройства, присоединённые к этому серверу, выполнять на нём свои запросы.',
   'workbench.serverAdmin.requests.allowLabel': 'Разрешить подключённым устройствам выполнять запросы на этом сервере',
   'workbench.serverAdmin.requests.allowDescription':
     'Запрос, отправленный с присоединённого устройства, сначала заполняется на нём, затем этот сервер открывает соединение со своим сетевым доступом и адресом. Включено по умолчанию; каждая отправка по-прежнему требует права записи в рабочее пространство. В выключенном состоянии каждая такая отправка отклоняется, пока параметр не включат снова.',
+  'workbench.serverAdmin.requests.pictureAllowed': 'На присоединённом устройстве запрос выбирает, где ему выполняться',
+  'workbench.serverAdmin.requests.pictureRefused': 'На присоединённом устройстве отправка на этот сервер сообщает',
   'workbench.serverAdmin.requests.enabledDone': 'Запросы с устройств включены.',
   'workbench.serverAdmin.requests.disabledDone': 'Запросы с устройств выключены.',
   'workbench.serverAdmin.requests.updateFailed': 'Не удалось изменить параметр: {message}',

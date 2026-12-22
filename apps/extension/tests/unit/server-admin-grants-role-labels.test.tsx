@@ -48,7 +48,9 @@ vi.mock('@openheaders/ui/workbench/components/server-admin/ServerAdminDevicesSec
 }));
 vi.mock('@openheaders/ui/workbench/components/server-admin/ServerAdminGitSection', () => ({ default: () => null }));
 vi.mock('@openheaders/ui/workbench/components/server-admin/ServerAdminAuditSection', () => ({ default: () => null }));
-vi.mock('@openheaders/ui/workbench/components/server-admin/ServerBuildSection', () => ({ default: () => null }));
+vi.mock('@openheaders/ui/workbench/components/server-admin/ServerAdminServerSection', () => ({
+  default: () => null,
+}));
 
 /** One directory user whose grants mix a known role with a newer server's unknown one. */
 const DIRECTORY = {

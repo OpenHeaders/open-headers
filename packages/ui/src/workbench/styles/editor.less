@@ -462,6 +462,57 @@
   }
 }
 
+/* ── Administration: the Server page ─────────────────────────────────
+ * The build and the switch stand in a column beside the release notes,
+ * whose box is as tall as its notes and at most the room the page has
+ * left. In a pane too narrow for both, the column stands over the notes. */
+.oh-admin-server {
+  container: oh-admin-server / inline-size;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.oh-admin-server-parts {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: flex-start;
+  gap: 16px;
+  min-height: 0;
+}
+
+.oh-admin-server-side {
+  display: flex;
+  flex: 0 0 340px;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.oh-admin-server-notes {
+  flex: 1 1 0;
+  min-width: 0;
+  max-height: 100%;
+}
+
+@container oh-admin-server (max-width: 759px) {
+  .oh-admin-server-parts {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .oh-admin-server-side {
+    flex: none;
+  }
+
+  .oh-admin-server-notes {
+    flex: 0 1 auto;
+    min-height: 160px;
+    max-height: none;
+  }
+}
+
 /* A row's actions stand on a ground of their own, tinted as their row is. */
 .oh-admin-row:hover .oh-device-row-actions {
   background-image: linear-gradient(rgba(128, 128, 128, 0.08), rgba(128, 128, 128, 0.08));

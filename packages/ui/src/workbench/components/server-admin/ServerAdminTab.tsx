@@ -6,9 +6,9 @@
  * honesty only; the server re-gates every call as the caller per frame,
  * so a revoked admin sees in-band errors here, never a bypass.
  *
- * Users, the three Paired devices pages, Git and Audit lay themselves
- * out, the editors' header over a list that fills the page; Server is
- * read in the tab's centred column.
+ * Every server domain's page lays itself out under the editors' header:
+ * Users, the three Paired devices pages, Git and Audit as a list that
+ * fills the page, Server as the server's own parts.
  *
  * A host with no server-admin plane has nothing to probe: a server
  * domain's page leads to the desktop app.
@@ -26,18 +26,16 @@ import RolesPage from '../../settings/components/roles/RolesPage';
 import type { AdministrationSection, WorkspaceAdminSection } from '../../types';
 import AdministrationGate from './AdministrationGate';
 import { isServerAdminSection, serverAdministrationGated } from './administration-nav';
-import { PageColumn, SectionHeader } from './section-chrome';
+import { SectionHeader } from './section-chrome';
 import { isPairedDevicesSection, type ServerAdminSection } from './sections';
 import ServerAdminAuditSection from './ServerAdminAuditSection';
 import ServerAdminDevicesSection from './ServerAdminDevicesSection';
 import ServerAdminGitSection from './ServerAdminGitSection';
+import ServerAdminServerSection from './ServerAdminServerSection';
 import ServerAdminUsersSection from './ServerAdminUsersSection';
-import ServerBuildSection from './ServerBuildSection';
 import { type ServerAdminStatus, useServerAdminStatus } from './use-server-admin-status';
 import { type TabSaveGate, UsersModelProvider } from './users/UsersModel';
 import { WORKSPACE_ADMIN_SECTION_MAP } from './workspace-sections';
-
-const PAGE_WIDTH = 760;
 
 const WORKSPACE_PAGE_BODIES: Record<WorkspaceAdminSection, React.FC> = {
   roles: RolesPage,
@@ -62,16 +60,11 @@ const ServerDomainPage: React.FC<{ section: ServerAdminSection }> = ({ section }
     );
   }
 
-  // These lay themselves out: the editors' header over a list that fills the page.
   if (section === 'users') return <ServerAdminUsersSection />;
   if (isPairedDevicesSection(section)) return <ServerAdminDevicesSection list={section} />;
   if (section === 'git') return <ServerAdminGitSection />;
   if (section === 'audit') return <ServerAdminAuditSection />;
-  return (
-    <PageColumn maxWidth={PAGE_WIDTH}>
-      <ServerBuildSection />
-    </PageColumn>
-  );
+  return <ServerAdminServerSection />;
 };
 
 const WorkspacePage: React.FC<{ section: WorkspaceAdminSection }> = ({ section }) => {
