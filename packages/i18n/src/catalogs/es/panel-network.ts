@@ -302,6 +302,8 @@ export const panelNetwork = {
     'la acción, o la modificación es visible en los encabezados capturados.',
   'panel.network.fireRail.inferredDesc':
     'Inferido — la regla coincidió, aplicación no verificable para esta solicitud.',
+  'panel.network.fireRail.heldDesc':
+    'Retenido — un service worker respondió a la solicitud; no se aplicó ninguna regla.',
   'panel.network.fireRail.contradictedDesc':
     'Contradicho — la regla afirmaba un cambio de encabezado que los encabezados capturados refutan.',
   'panel.network.annotationRail.summary':

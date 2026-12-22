@@ -284,6 +284,7 @@ export const panelNetwork = {
   'panel.network.fireRail.appliedDesc':
     '적용됨. 규칙 엔진이 규칙 실행을 확인했거나, 페이지 내 리포터가 동작 실행을 확인했거나, 캡처된 헤더에서 수정이 보입니다.',
   'panel.network.fireRail.inferredDesc': '추정. 규칙은 일치했지만 이 요청에서는 적용을 검증할 수 없습니다.',
+  'panel.network.fireRail.heldDesc': '보류. 서비스 워커가 요청에 응답하여 규칙이 적용되지 않았습니다.',
   'panel.network.fireRail.contradictedDesc': '모순. 규칙이 주장한 헤더 변경을 캡처된 헤더가 반증합니다.',
   'panel.network.annotationRail.summary':
     '열이 보여 주는 것 이상으로 OpenHeaders 패널이 아는 정보를 표시합니다. 글리프에 마우스를 올리면 설명이, 클릭하면 상세가 열립니다.',

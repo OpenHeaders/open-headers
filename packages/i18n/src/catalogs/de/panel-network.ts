@@ -312,6 +312,8 @@ export const panelNetwork = {
     'bestätigt, oder die Änderung ist in den erfassten Headern sichtbar.',
   'panel.network.fireRail.inferredDesc':
     'Abgeleitet — die Regel traf, die Anwendung ließ sich für diese Anfrage nicht verifizieren.',
+  'panel.network.fireRail.heldDesc':
+    'Zurückgehalten — ein Service Worker hat die Anfrage beantwortet; keine Regel wurde angewendet.',
   'panel.network.fireRail.contradictedDesc':
     'Widerlegt — die Regel behauptete eine Header-Änderung, die die erfassten Header widerlegen.',
   'panel.network.annotationRail.summary':

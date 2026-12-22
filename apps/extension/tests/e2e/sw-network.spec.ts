@@ -551,10 +551,12 @@ test('a rule on a pinned tab: the first reply the worker answers itself sends th
     await expect.poll(async () => (await ask(kept)).receivedAt).toBe(before.receivedAt);
 
     // That reply's row wears the line's ring, never the dot of a rule that ran. The replies that
-    // went past the worker wear a dot.
+    // went past the worker wear a dot, and the legend names the ring.
     const replies = pageRows('rule-kept-pinned');
     await expect(replies.last().locator('.dt-fire-dot--held')).toBeVisible();
     await expect(replies.locator('.dt-fire-dot:not(.dt-fire-dot--held)').first()).toBeVisible();
+    await panelPage.locator('.dt-rail-head').first().hover();
+    await expect(panelPage.getByText('Held back — a service worker answered the request; no rule ran.')).toBeVisible();
 
     // Its rule is listed as matched and silent, with no change claimed: not there, not on the Headers tab.
     await replies.last().click();

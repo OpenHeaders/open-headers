@@ -277,6 +277,7 @@ export const panelNetwork = {
   'panel.network.fireRail.appliedDesc':
     'Applied — the rule engine confirmed the rule executed, our in-page reporter confirmed the action ran, or the modification is visible in the captured headers.',
   'panel.network.fireRail.inferredDesc': 'Inferred — the rule matched, application not verifiable for this request.',
+  'panel.network.fireRail.heldDesc': 'Held back — a service worker answered the request; no rule ran.',
   'panel.network.fireRail.contradictedDesc':
     'Contradicted — the rule claimed a header change the captured headers disprove.',
   'panel.network.annotationRail.summary':

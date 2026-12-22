@@ -289,6 +289,7 @@ export const panelNetwork = {
   'panel.network.fireRail.appliedDesc':
     'Применено — движок правил подтвердил выполнение правила, наш внедрённый в страницу репортёр подтвердил действие, либо изменение видно в захваченных заголовках.',
   'panel.network.fireRail.inferredDesc': 'Выведено — правило совпало, применение для этого запроса проверить нельзя.',
+  'panel.network.fireRail.heldDesc': 'Удержано — service worker ответил на запрос; правило не применилось.',
   'panel.network.fireRail.contradictedDesc':
     'Опровергнуто — правило заявило об изменении заголовка, которое захваченные заголовки опровергают.',
   'panel.network.annotationRail.summary':

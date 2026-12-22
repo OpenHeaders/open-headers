@@ -299,6 +299,7 @@ export const panelNetwork = {
     'Aplicată — motorul de reguli a confirmat că regula s-a executat, raportorul nostru din pagină a confirmat că acțiunea a rulat sau modificarea este vizibilă în antetele capturate.',
   'panel.network.fireRail.inferredDesc':
     'Dedusă — regula s-a potrivit, aplicarea nu este verificabilă pentru această cerere.',
+  'panel.network.fireRail.heldDesc': 'Reținută — un service worker a răspuns la cerere; nicio regulă nu s-a aplicat.',
   'panel.network.fireRail.contradictedDesc':
     'Contrazisă — regula a pretins o schimbare de antet infirmată de antetele capturate.',
   'panel.network.annotationRail.summary':

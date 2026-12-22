@@ -281,6 +281,7 @@ export const panelNetwork = {
   'panel.network.fireRail.appliedDesc':
     '適用済み。ルールエンジンがルールの実行を確認した、ページ内レポーターがアクションの実行を確認した、またはキャプチャしたヘッダーで変更が確認できます。',
   'panel.network.fireRail.inferredDesc': '推定。ルールは一致しましたが、このリクエストでは適用を検証できません。',
+  'panel.network.fireRail.heldDesc': '保留。Service Worker がリクエストに応答したため、ルールは適用されませんでした。',
   'panel.network.fireRail.contradictedDesc':
     '矛盾。ルールが主張したヘッダー変更を、キャプチャしたヘッダーが否定しています。',
   'panel.network.annotationRail.summary':

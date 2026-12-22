@@ -295,6 +295,8 @@ export const panelNetwork = {
     "l'action, ou la modification est visible dans les en-têtes capturés.",
   'panel.network.fireRail.inferredDesc':
     'Inféré — la règle correspondait, application non vérifiable pour cette requête.',
+  'panel.network.fireRail.heldDesc':
+    'Retenu — un service worker a répondu à la requête ; aucune règle ne s’est appliquée.',
   'panel.network.fireRail.contradictedDesc':
     "Contredit — la règle revendiquait un changement d'en-tête que les en-têtes capturés réfutent.",
   'panel.network.annotationRail.summary':

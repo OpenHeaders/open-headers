@@ -260,6 +260,7 @@ export const panelNetwork = {
   'panel.network.fireRail.appliedDesc':
     '已应用——规则引擎确认规则已执行、页面内报告器确认操作已运行，或修改在捕获的标头中可见。',
   'panel.network.fireRail.inferredDesc': '推断——规则已匹配，但无法为此请求验证是否已应用。',
+  'panel.network.fireRail.heldDesc': '被搁置——Service Worker 响应了该请求，规则未生效。',
   'panel.network.fireRail.contradictedDesc': '相矛盾——规则声称的标头更改被捕获的标头证伪。',
   'panel.network.annotationRail.summary': '标记 OpenHeaders 所知、但各列未显示的信息。悬停字形查看解释；点击打开详情。',
   'panel.network.annotationRail.glyphsHeading': '字形',

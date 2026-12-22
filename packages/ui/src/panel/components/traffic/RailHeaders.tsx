@@ -6,6 +6,7 @@
  * glyphs and the OpenHeaders brand kicker ride raw.
  */
 
+import { hasCapability } from '@openheaders/core/capabilities';
 import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import { InfoPopover, type InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
 
@@ -28,6 +29,16 @@ function fireRailInfo(t: Translate): InfoPopoverContent {
             labelClassName: 'dt-fire-eg--inferred',
             desc: t('panel.network.fireRail.inferredDesc'),
           },
+          // The ring is drawn only where a debugger tells who answered a request.
+          ...(hasCapability('cdpInspection')
+            ? [
+                {
+                  label: '○',
+                  labelClassName: 'dt-fire-eg--inferred',
+                  desc: t('panel.network.fireRail.heldDesc'),
+                },
+              ]
+            : []),
           {
             label: '●',
             labelClassName: 'dt-fire-eg--contradicted',
