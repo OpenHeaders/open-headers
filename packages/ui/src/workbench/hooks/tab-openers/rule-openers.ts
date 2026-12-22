@@ -11,6 +11,7 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { applyRuleCreate } from '@openheaders/ui/shared/sync/rule-write-client';
 import { App } from 'antd';
 import { useCallback } from 'react';
+import { containerTabId } from './container-tab';
 import { getRuleTypeLabel, resolveContextParentPath, type TabOpenerContext, type UseTabOpenersApi } from './shared';
 
 export interface UseRuleOpenersOptions {
@@ -189,7 +190,7 @@ export function useRuleOpeners(
 
   const openCollectionOverview = useCallback(
     (uid: string, name: string, autoRename = false) => {
-      const id = `col-${uid}`;
+      const id = containerTabId('rule', 'collection', uid);
       if (allTabs.some((t) => t.id === id)) {
         switchTab(id);
         return;
@@ -209,7 +210,7 @@ export function useRuleOpeners(
 
   const openFolderOverview = useCallback(
     (uid: string, name: string, autoRename = false) => {
-      const id = `folder-${uid}`;
+      const id = containerTabId('rule', 'folder', uid);
       if (allTabs.some((t) => t.id === id)) {
         switchTab(id);
         return;
@@ -232,7 +233,7 @@ export function useRuleOpeners(
   // and re-pointed, never duplicated.
   const openCollectionVariables = useCallback(
     (uid: string, name: string) => {
-      const id = `col-${uid}`;
+      const id = containerTabId('rule', 'collection', uid);
       if (allTabs.some((t) => t.id === id)) {
         updateTab(id, { containerSection: 'variables' });
         switchTab(id);

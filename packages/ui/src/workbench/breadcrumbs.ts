@@ -22,8 +22,17 @@ import type {
   WebSocketRequest,
 } from '@openheaders/core/types';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
+import type { CollectionFamily } from '@openheaders/ui/shared/variables';
 import { administrationTrail } from './components/server-admin/administration-nav';
+import { containerTabFamily } from './hooks/tab-openers/container-tab';
 import type { WorkbenchTab } from './types';
+
+/** The breadcrumb's first word for a tree's collections and folders. */
+function familyRoot(family: CollectionFamily, t: Translate): string {
+  if (family === 'request') return t('workbench.shell.breadcrumbs.apiRequests');
+  if (family === 'template') return t('workbench.shell.breadcrumbs.templates');
+  return t('workbench.shell.breadcrumbs.rules');
+}
 
 /**
  * Label for the grey "Scratch" breadcrumb segment injected before an
@@ -240,67 +249,38 @@ export function computeBreadcrumbs(
   if (tab.mode === 'live-vars') return [t('workbench.shell.breadcrumbs.liveVariables')];
 
   if (tab.mode === 'collection-overview') {
-    // Family-disambiguate by entity uid — collection-overview is a
-    // single tab mode shared by rule / request / template collection
-    // openers. Pre-session-50 the breadcrumb hard-coded "Rules" which
-    // misled users on a request- or template-collection overview tab.
-    const uid = tab.entityId;
-    if (uid) {
-      if (requestCollectionTrees.some((c) => c.uid === uid)) {
-        return [t('workbench.shell.breadcrumbs.apiRequests'), displayLabel];
-      }
-      if (templateCollectionTrees.some((c) => c.uid === uid)) {
-        return [t('workbench.shell.breadcrumbs.templates'), displayLabel];
-      }
-    }
-    return [t('workbench.shell.breadcrumbs.rules'), displayLabel];
+    // One tab mode for the three trees: the tab's id says which, so the
+    // root reads right before that tree holds the collection.
+    return [familyRoot(containerTabFamily(tab.id), t), displayLabel];
   }
 
   if (tab.mode === 'folder-overview' && tab.entityId) {
-    // Family-disambiguate by folder uid lookup. Folder uids are
-    // globally unique; the walk visits rule → request → template
-    // trees and emits the family-prefixed breadcrumb. Falls through
-    // to "Rules" as the default when the uid hasn't loaded yet.
-    const findIn = (trees: readonly CollectionTree[]): { collectionName: string; trail: string[] } | null => {
-      for (const col of trees) {
-        const trail: string[] = [];
-        const walk = (nodes: TreeNode[]): boolean => {
-          for (const n of nodes) {
-            if (n.type === 'folder' && n.uid === tab.entityId) return true;
-            if (n.type === 'folder') {
-              trail.push(n.name);
-              if (walk(n.children)) return true;
-              trail.pop();
-            }
+    // The root by the tab's id, as a collection's; the way down to the
+    // folder from its own tree, once that tree holds it.
+    const family = containerTabFamily(tab.id);
+    const root = familyRoot(family, t);
+    const trees =
+      family === 'request'
+        ? requestCollectionTrees
+        : family === 'template'
+          ? templateCollectionTrees
+          : localCollectionTrees;
+    for (const col of trees) {
+      const trail: string[] = [];
+      const walk = (nodes: TreeNode[]): boolean => {
+        for (const n of nodes) {
+          if (n.type === 'folder' && n.uid === tab.entityId) return true;
+          if (n.type === 'folder') {
+            trail.push(n.name);
+            if (walk(n.children)) return true;
+            trail.pop();
           }
-          return false;
-        };
-        if (walk(col.tree)) return { collectionName: col.name, trail };
-      }
-      return null;
-    };
-    const ruleHit = findIn(localCollectionTrees);
-    if (ruleHit)
-      return [t('workbench.shell.breadcrumbs.rules'), ruleHit.collectionName, ...ruleHit.trail, displayLabel];
-    const requestHit = findIn(requestCollectionTrees);
-    if (requestHit) {
-      return [
-        t('workbench.shell.breadcrumbs.apiRequests'),
-        requestHit.collectionName,
-        ...requestHit.trail,
-        displayLabel,
-      ];
+        }
+        return false;
+      };
+      if (walk(col.tree)) return [root, col.name, ...trail, displayLabel];
     }
-    const templateHit = findIn(templateCollectionTrees);
-    if (templateHit) {
-      return [
-        t('workbench.shell.breadcrumbs.templates'),
-        templateHit.collectionName,
-        ...templateHit.trail,
-        displayLabel,
-      ];
-    }
-    return [t('workbench.shell.breadcrumbs.rules'), displayLabel];
+    return [root, displayLabel];
   }
 
   if (

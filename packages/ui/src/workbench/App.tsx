@@ -883,9 +883,6 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     renameTemplateCollection,
     renameTemplateFolder,
     updateLocalRule,
-    localCollectionTrees,
-    templateCollections,
-    templateCollectionTrees,
     requestsApi,
     envApi,
     liveVarsApi,
@@ -1098,11 +1095,6 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
           replaceTab={replaceTab}
           workspacesApi={workspacesApi}
           editingScopeWorkspaceId={editingScopeWorkspaceId}
-          requestCollections={requestsApi.collections}
-          templateCollections={templateCollections}
-          localCollectionTrees={localCollectionTrees}
-          requestCollectionTrees={requestsApi.collectionTrees}
-          templateCollectionTrees={templateCollectionTrees}
           liveWorkflows={liveWorkflowsApi.workflows}
           unresolvableRuleUids={unresolvableRuleUids}
         />
@@ -1150,7 +1142,6 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       replaceTab,
       editingScopeWorkspaceId,
       handleSwitchWorkspace,
-      localCollectionTrees,
       unresolvableRuleUids,
       openCreateRequestTab,
       openCreateGrpcRequestTab,
@@ -1161,10 +1152,6 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       setMockRoute,
       openRequestEditTab,
       openTemplateEditTab,
-      requestsApi.collectionTrees,
-      requestsApi.collections,
-      templateCollectionTrees,
-      templateCollections,
     ],
   );
 

@@ -6,6 +6,7 @@
 import type { Template } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useCallback } from 'react';
+import { containerTabId } from './container-tab';
 import type { TabOpenerContext, UseTabOpenersApi } from './shared';
 
 export interface UseTemplateOpenersOptions {
@@ -47,7 +48,7 @@ export function useTemplateOpeners(
 
   const openTemplateCollectionOverview = useCallback(
     (uid: string, name: string, autoRename = false) => {
-      const id = `tpl-col-${uid}`;
+      const id = containerTabId('template', 'collection', uid);
       if (allTabs.some((t) => t.id === id)) {
         switchTab(id);
         return;
@@ -60,7 +61,7 @@ export function useTemplateOpeners(
 
   const openTemplateFolderOverview = useCallback(
     (uid: string, name: string, autoRename = false) => {
-      const id = `tpl-folder-${uid}`;
+      const id = containerTabId('template', 'folder', uid);
       if (allTabs.some((t) => t.id === id)) {
         switchTab(id);
         return;
@@ -76,7 +77,7 @@ export function useTemplateOpeners(
   // and re-pointed, never duplicated.
   const openTemplateCollectionVariables = useCallback(
     (uid: string, name: string) => {
-      const id = `tpl-col-${uid}`;
+      const id = containerTabId('template', 'collection', uid);
       if (allTabs.some((t) => t.id === id)) {
         updateTab(id, { containerSection: 'variables' });
         switchTab(id);

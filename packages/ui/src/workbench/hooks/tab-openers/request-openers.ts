@@ -22,6 +22,7 @@ import { applyRequestCreate } from '@openheaders/ui/shared/sync/request-write-cl
 import { applyWebSocketRequestCreate } from '@openheaders/ui/shared/sync/websocket-request-write-client';
 import { useCallback } from 'react';
 import type { RequestContainerSection } from '../../types';
+import { containerTabId } from './container-tab';
 import { resolveContextParentPath, type TabOpenerContext, type UseTabOpenersApi } from './shared';
 
 export interface UseRequestOpenersOptions {
@@ -73,7 +74,7 @@ export function useRequestOpeners(
   const t = useT();
   const openRequestCollectionOverview = useCallback(
     (uid: string, name: string, autoRename = false) => {
-      const id = `req-col-${uid}`;
+      const id = containerTabId('request', 'collection', uid);
       if (allTabs.some((t) => t.id === id)) {
         switchTab(id);
         return;
@@ -86,7 +87,7 @@ export function useRequestOpeners(
 
   const openRequestFolderOverview = useCallback(
     (uid: string, name: string, autoRename = false) => {
-      const id = `req-folder-${uid}`;
+      const id = containerTabId('request', 'folder', uid);
       if (allTabs.some((t) => t.id === id)) {
         switchTab(id);
         return;
@@ -103,7 +104,7 @@ export function useRequestOpeners(
   // open tab is switched to and re-pointed, never duplicated.
   const openRequestContainerSection = useCallback(
     (kind: 'collection' | 'folder', uid: string, name: string, section: RequestContainerSection) => {
-      const id = kind === 'collection' ? `req-col-${uid}` : `req-folder-${uid}`;
+      const id = containerTabId('request', kind, uid);
       if (allTabs.some((t) => t.id === id)) {
         updateTab(id, { containerSection: section });
         switchTab(id);

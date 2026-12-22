@@ -2,10 +2,11 @@
  * useBreadcrumbRename — the breadcrumb's rename of what a tab shows.
  *
  * `collection-overview` / `folder-overview` are ONE tab mode shared by
- * the rule, request and template families — the uid picks the family
- * (as the breadcrumb and the tab body already do), and the rename goes
- * to that family's context, offered by that family's answer. A saved
- * thing's rename writes at once; a draft's waits for its Save.
+ * the rule, request and template families — the tab's id says the
+ * family (as it does for the breadcrumb and the tab body), and the
+ * rename goes to that family's context, offered by that family's
+ * answer. A saved thing's rename writes at once; a draft's waits for
+ * its Save.
  *
  * The rename is handed out only where it is offered.
  */
@@ -17,11 +18,11 @@ import type { useRequests } from '@openheaders/ui/shared/hooks/readers/useReques
 import type { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
 import { applyMockUpdate } from '@openheaders/ui/shared/sync/mock-write-client';
 import { applySpecUpdate } from '@openheaders/ui/shared/sync/spec-write-client';
-import { type CollectionFamily, findFolderByUid } from '@openheaders/ui/shared/variables';
 import { useCallback } from 'react';
 import { breadcrumbRenameOffered } from '../components/shell/breadcrumb-rename';
 import type { RenameOffers } from '../offers/editor-offers';
 import type { WorkbenchTab } from '../types';
+import { containerTabFamily } from './tab-openers/container-tab';
 import type { useEditorGroups } from './useEditorGroups';
 
 type RulesApi = ReturnType<typeof useRules>;
@@ -34,9 +35,6 @@ interface UseBreadcrumbRenameArgs
     | 'renameTemplateCollection'
     | 'renameTemplateFolder'
     | 'updateLocalRule'
-    | 'localCollectionTrees'
-    | 'templateCollections'
-    | 'templateCollectionTrees'
   > {
   requestsApi: ReturnType<typeof useRequests>;
   envApi: ReturnType<typeof useEnvironments>;
@@ -58,9 +56,6 @@ export function useBreadcrumbRename({
   renameTemplateCollection,
   renameTemplateFolder,
   updateLocalRule,
-  localCollectionTrees,
-  templateCollections,
-  templateCollectionTrees,
   requestsApi,
   envApi,
   liveVarsApi,
@@ -70,42 +65,16 @@ export function useBreadcrumbRename({
   updateTab,
   setPendingRenameTabId,
 }: UseBreadcrumbRenameArgs): BreadcrumbRenameOf {
-  const familyOfContainerTab = useCallback(
-    (tab: WorkbenchTab): CollectionFamily => {
-      const uid = tab.entityId;
-      if (tab.mode === 'collection-overview') {
-        if (requestsApi.collections.some((c) => c.uid === uid)) return 'request';
-        if (templateCollections.some((c) => c.uid === uid)) return 'template';
-        return 'rule';
-      }
-      const owner = uid
-        ? findFolderByUid(uid, {
-            ruleTrees: localCollectionTrees,
-            requestTrees: requestsApi.collectionTrees,
-            templateTrees: templateCollectionTrees,
-          })
-        : null;
-      return owner?.family ?? 'rule';
-    },
-    [
-      requestsApi.collections,
-      requestsApi.collectionTrees,
-      templateCollections,
-      localCollectionTrees,
-      templateCollectionTrees,
-    ],
-  );
-
   const handleBreadcrumbRenameFor = useCallback(
     (tab: WorkbenchTab, newName: string) => {
       if (tab.mode === 'collection-overview' && tab.entityId) {
-        const family = familyOfContainerTab(tab);
+        const family = containerTabFamily(tab.id);
         if (family === 'request') void requestsApi.renameCollection(tab.entityId, newName);
         else if (family === 'template') void renameTemplateCollection(tab.entityId, newName);
         else void renameLocalCollection(tab.entityId, newName);
         updateTab(tab.id, { label: newName });
       } else if (tab.mode === 'folder-overview' && tab.entityId) {
-        const family = familyOfContainerTab(tab);
+        const family = containerTabFamily(tab.id);
         if (family === 'request') void requestsApi.renameFolder(tab.entityId, newName);
         else if (family === 'template') void renameTemplateFolder(tab.entityId, newName);
         else void renameLocalFolder(tab.entityId, newName);
@@ -160,7 +129,6 @@ export function useBreadcrumbRename({
       setPendingRenameTabId(null);
     },
     [
-      familyOfContainerTab,
       renameLocalCollection,
       renameLocalFolder,
       renameTemplateCollection,
@@ -177,7 +145,7 @@ export function useBreadcrumbRename({
   );
 
   return (tab) =>
-    tab && breadcrumbRenameOffered(tab, renameOffers, familyOfContainerTab)
+    tab && breadcrumbRenameOffered(tab, renameOffers)
       ? (newName: string) => handleBreadcrumbRenameFor(tab, newName)
       : undefined;
 }

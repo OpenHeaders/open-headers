@@ -71,14 +71,12 @@ export interface UseTabOpenersApi {
   openFolderOverview: (uid: string, name: string, autoRename?: boolean) => void;
   /**
    * Open the request-collection overview tab. Same `mode:
-   * 'collection-overview'` as the rule variant — the `entityId` uid
-   * disambiguates the family at render time via the shared lookup
-   * helper (uids never collide across families).
+   * 'collection-overview'` as the rule variant — the tab's id says the
+   * family (`container-tab.ts`).
    */
   openRequestCollectionOverview: (uid: string, name: string, autoRename?: boolean) => void;
   /** Open the request-folder overview tab. Same `mode: 'folder-overview'`
-   *  as the rule + template variants; the `entityId` uid disambiguates
-   *  the family at render time via {@link findFolderByUid}. */
+   *  as the rule + template variants; the tab's id says the family. */
   openRequestFolderOverview: (uid: string, name: string, autoRename?: boolean) => void;
   openTemplateEditTab: (uid: string) => void;
   openTemplateCollectionOverview: (uid: string, name: string, autoRename?: boolean) => void;

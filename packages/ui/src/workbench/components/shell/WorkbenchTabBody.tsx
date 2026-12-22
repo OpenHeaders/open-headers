@@ -12,11 +12,10 @@
  * guard wins.
  */
 
-import type { Collection, CollectionTree, ExtensionRuleType, LiveWorkflow } from '@openheaders/core/types';
+import type { ExtensionRuleType, LiveWorkflow } from '@openheaders/core/types';
 import type React from 'react';
 import { lazy, memo, Suspense } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { findFolderByUid } from '@openheaders/ui/shared/variables';
 import type { UseWorkspacesApi } from '@openheaders/ui/shared/hooks/readers/useWorkspaces';
 import ServerAdminTab from '../server-admin/ServerAdminTab';
 import EnvironmentEditor from '../variables/EnvironmentEditor';
@@ -56,6 +55,7 @@ import VaultEditor from '../variables/VaultEditor';
 import WhatsNewTab from '../whats-new/WhatsNewTab';
 import WorkspaceManager from '../workspace/WorkspaceManager';
 import WorkspaceVariablesEditor from '../variables/WorkspaceVariablesEditor';
+import { containerTabFamily } from '../../hooks/tab-openers/container-tab';
 import type { EditorRegistrations } from '../../hooks/useEditorRegistrations';
 import type { OpenBeside } from '../../hooks/use-open-beside';
 import type { UseEditorGroupsApi } from '../../hooks/useEditorGroups';
@@ -133,12 +133,6 @@ interface WorkbenchTabBodyProps {
   workspacesApi: UseWorkspacesApi;
   editingScopeWorkspaceId: string | null;
 
-  // Family-dispatch data.
-  requestCollections: Collection[];
-  templateCollections: Collection[];
-  localCollectionTrees: CollectionTree[];
-  requestCollectionTrees: CollectionTree[];
-  templateCollectionTrees: CollectionTree[];
   liveWorkflows: LiveWorkflow[];
   /** Rules naming a variable that resolves to nothing — a rule container's Overview says so, as the sidebar does. */
   unresolvableRuleUids: ReadonlySet<string>;
@@ -194,11 +188,6 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
   replaceTab,
   workspacesApi,
   editingScopeWorkspaceId,
-  requestCollections,
-  templateCollections,
-  localCollectionTrees,
-  requestCollectionTrees,
-  templateCollectionTrees,
   liveWorkflows,
   unresolvableRuleUids,
 }) => {
@@ -265,10 +254,11 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
     );
   }
   if (tab.mode === 'collection-overview' && tab.entityId) {
-    // Dispatch by family — uids never collide, so a single uid
-    // disambiguates which editor to mount. Falls through to the rule
-    // collection's (it handles the still-loading case).
-    if (requestCollections.some((c) => c.uid === tab.entityId)) {
+    // One tab mode for the three trees: the tab's id says whose editor
+    // to mount, and that editor says so while its tree has no such
+    // collection yet.
+    const family = containerTabFamily(tab.id);
+    if (family === 'request') {
       return (
         <RequestContainerEditor
           kind="collection"
@@ -284,7 +274,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         />
       );
     }
-    if (templateCollections.some((c) => c.uid === tab.entityId)) {
+    if (family === 'template') {
       return (
         <TemplateContainerEditor
           kind="collection"
@@ -312,18 +302,9 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
     );
   }
   if (tab.mode === 'folder-overview' && tab.entityId) {
-    // Family-dispatch by folder uid lookup. Folder uids — like
-    // collection uids — are globally unique, so a single uid picks
-    // the right component. Falls through to the rule-family
-    // overview for the still-loading case (no match in any
-    // family yet) so the user sees a brief "Folder not found" empty
-    // state instead of nothing.
-    const owner = findFolderByUid(tab.entityId, {
-      ruleTrees: localCollectionTrees,
-      requestTrees: requestCollectionTrees,
-      templateTrees: templateCollectionTrees,
-    });
-    if (owner?.family === 'request') {
+    // As a collection's tab: the editor by the tab's id.
+    const family = containerTabFamily(tab.id);
+    if (family === 'request') {
       return (
         <RequestContainerEditor
           kind="folder"
@@ -339,7 +320,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         />
       );
     }
-    if (owner?.family === 'template') {
+    if (family === 'template') {
       return <TemplateContainerEditor kind="folder" entityUid={tab.entityId} overview={templateOverview} />;
     }
     return (

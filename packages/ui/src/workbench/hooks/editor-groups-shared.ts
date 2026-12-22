@@ -6,6 +6,7 @@
  */
 
 import type { PersistedTabSession } from '@openheaders/core/storage';
+import type { CollectionFamily } from '@openheaders/ui/shared/variables';
 import { foldAdministrationTabs } from '../components/server-admin/fold-administration-tabs';
 import {
   activateTabInLeaf,
@@ -21,6 +22,7 @@ import {
   unsplitLeaf,
 } from '../editor-groups';
 import type { ClosedTab, WorkbenchTab } from '../types';
+import { containerTabId } from './tab-openers/container-tab';
 
 const ROOT_LEAF_ID = 'leaf-root';
 
@@ -33,12 +35,12 @@ export interface EditorGroupsState {
 /**
  * The tab a collection's variables had to themselves, before they became
  * a section of the collection's own tab — a rule collection's, then a
- * template collection's: the old tab's id prefix, and the prefix of the
- * collection's tab that succeeds it.
+ * template collection's: the old tab's id prefix, and the tree of the
+ * collection whose tab succeeds it.
  */
-const RETIRED_VARIABLES_TABS: readonly { prefix: string; collectionTabPrefix: string }[] = [
-  { prefix: 'coll-vars-', collectionTabPrefix: 'col-' },
-  { prefix: 'tpl-coll-vars-', collectionTabPrefix: 'tpl-col-' },
+const RETIRED_VARIABLES_TABS: readonly { prefix: string; family: CollectionFamily }[] = [
+  { prefix: 'coll-vars-', family: 'rule' },
+  { prefix: 'tpl-coll-vars-', family: 'template' },
 ];
 
 /**
@@ -54,7 +56,10 @@ function withoutRetiredTabs(session: PersistedTabSession<WorkbenchTab>): Persist
     const retired = RETIRED_VARIABLES_TABS.find((each) => tab.id.startsWith(each.prefix));
     if (retired === undefined) continue;
     const collectionUid = tab.collectionUid ?? tab.id.slice(retired.prefix.length);
-    successorOf.set(tab.id, { tabId: `${retired.collectionTabPrefix}${collectionUid}`, collectionUid });
+    successorOf.set(tab.id, {
+      tabId: containerTabId(retired.family, 'collection', collectionUid),
+      collectionUid,
+    });
   }
   if (successorOf.size === 0) return session;
   const open = new Set(session.tabs.map((tab) => tab.id));

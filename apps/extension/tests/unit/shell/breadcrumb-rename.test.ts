@@ -7,17 +7,18 @@
  *   - a saved thing's name is editable for who holds every act and plain
  *     text for a read-only member, on each of the thirteen kinds of
  *     saved tab;
- *   - a collection's or folder's tab follows its own tree: who may
- *     rename in the rules tree alone renames no request collection;
- *   - a tab with no name to edit has none for anyone, and the tree is
- *     asked about for a collection's or folder's tab alone.
+ *   - a collection's or folder's tab follows its own tree, said by the
+ *     tab's id: who may rename in the rules tree alone renames no
+ *     request collection;
+ *   - a tab with no name to edit has none for anyone.
  */
 
 import type { CollectionFamily } from '@openheaders/ui/shared/variables';
 import { breadcrumbRenameOffered } from '@openheaders/ui/workbench/components/shell/breadcrumb-rename';
+import { type ContainerKind, containerTabId } from '@openheaders/ui/workbench/hooks/tab-openers/container-tab';
 import { editorOffersOf } from '@openheaders/ui/workbench/offers/editor-offers';
 import type { TabMode, WorkbenchTab } from '@openheaders/ui/workbench/types';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { A_PERSON_WHO_HOLDS_EVERYTHING, A_PERSON_WHO_ONLY_READS, aPersonWhoHolds } from '../../helpers/held-acts';
 
 const OWNER = editorOffersOf(A_PERSON_WHO_HOLDS_EVERYTHING).rename;
@@ -25,7 +26,14 @@ const READER = editorOffersOf(A_PERSON_WHO_ONLY_READS).rename;
 
 const tab = (mode: TabMode): WorkbenchTab => ({ id: `tab-${mode}`, label: 'A name', ruleType: '', dirty: false, mode });
 
-const inTree = (family: CollectionFamily) => (): CollectionFamily => family;
+const containerTab = (family: CollectionFamily, kind: ContainerKind): WorkbenchTab => ({
+  id: containerTabId(family, kind, 'abc12345'),
+  label: 'A name',
+  ruleType: '',
+  dirty: false,
+  mode: kind === 'collection' ? 'collection-overview' : 'folder-overview',
+  entityId: 'abc12345',
+});
 
 const NEW_TABS: readonly TabMode[] = ['request-create', 'rule-create', 'live-workflow-create'];
 
@@ -55,37 +63,29 @@ const TABS_WITH_NO_NAME: readonly TabMode[] = [
 
 describe('the breadcrumb’s name', () => {
   it.each(NEW_TABS)('is the draft’s own on a new tab (%s): editable for a read-only member', (mode) => {
-    expect(breadcrumbRenameOffered(tab(mode), READER, inTree('rule'))).toBe(true);
+    expect(breadcrumbRenameOffered(tab(mode), READER)).toBe(true);
   });
 
   it.each(SAVED_TABS)('of a saved thing (%s) is editable for who holds every act, plain text for a reader', (mode) => {
-    expect(breadcrumbRenameOffered(tab(mode), OWNER, inTree('rule'))).toBe(true);
-    expect(breadcrumbRenameOffered(tab(mode), READER, inTree('rule'))).toBe(false);
+    expect(breadcrumbRenameOffered(tab(mode), OWNER)).toBe(true);
+    expect(breadcrumbRenameOffered(tab(mode), READER)).toBe(false);
   });
 
-  it('of a collection or folder follows its own tree', () => {
+  it('of a collection or folder follows its own tree, said by the tab’s id', () => {
     const rulesAlone = editorOffersOf(aPersonWhoHolds(['workspace:read', 'rule:update'])).rename;
 
-    for (const mode of ['collection-overview', 'folder-overview'] as const) {
-      expect(breadcrumbRenameOffered(tab(mode), rulesAlone, inTree('rule'))).toBe(true);
-      expect(breadcrumbRenameOffered(tab(mode), rulesAlone, inTree('request'))).toBe(false);
-      expect(breadcrumbRenameOffered(tab(mode), rulesAlone, inTree('template'))).toBe(false);
+    for (const kind of ['collection', 'folder'] as const) {
+      expect(breadcrumbRenameOffered(containerTab('rule', kind), rulesAlone)).toBe(true);
+      expect(breadcrumbRenameOffered(containerTab('request', kind), rulesAlone)).toBe(false);
+      expect(breadcrumbRenameOffered(containerTab('template', kind), rulesAlone)).toBe(false);
+      for (const family of ['rule', 'request', 'template'] as const) {
+        expect(breadcrumbRenameOffered(containerTab(family, kind), OWNER)).toBe(true);
+        expect(breadcrumbRenameOffered(containerTab(family, kind), READER)).toBe(false);
+      }
     }
   });
 
   it.each(TABS_WITH_NO_NAME)('is not editable on a tab with no name to edit (%s)', (mode) => {
-    expect(breadcrumbRenameOffered(tab(mode), OWNER, inTree('rule'))).toBe(false);
-  });
-
-  it('asks which tree for a collection’s or folder’s tab alone', () => {
-    const familyOf = vi.fn((): CollectionFamily => 'rule');
-
-    breadcrumbRenameOffered(tab('edit'), OWNER, familyOf);
-    breadcrumbRenameOffered(tab('rule-create'), OWNER, familyOf);
-    breadcrumbRenameOffered(tab('settings'), OWNER, familyOf);
-    expect(familyOf).not.toHaveBeenCalled();
-
-    breadcrumbRenameOffered(tab('folder-overview'), OWNER, familyOf);
-    expect(familyOf).toHaveBeenCalledTimes(1);
+    expect(breadcrumbRenameOffered(tab(mode), OWNER)).toBe(false);
   });
 });

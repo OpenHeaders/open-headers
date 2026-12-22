@@ -7,28 +7,21 @@
  * breadcrumb draws it as plain text. Any other tab has no name to edit.
  */
 
-import type { CollectionFamily } from '@openheaders/ui/shared/variables';
+import { containerTabFamily } from '../../hooks/tab-openers/container-tab';
 import type { RenameOffers } from '../../offers/editor-offers';
 import type { WorkbenchTab } from '../../types';
 
-/**
- * `familyOf` says which tree a collection's or folder's tab belongs to;
- * it is asked for such a tab alone.
- */
-export function breadcrumbRenameOffered(
-  tab: WorkbenchTab,
-  offers: RenameOffers,
-  familyOf: (tab: WorkbenchTab) => CollectionFamily,
-): boolean {
+/** A collection's or folder's tab takes the answer of its own tree. */
+export function breadcrumbRenameOffered(tab: WorkbenchTab, offers: RenameOffers): boolean {
   switch (tab.mode) {
     case 'request-create':
     case 'rule-create':
     case 'live-workflow-create':
       return true;
     case 'collection-overview':
-      return offers.collection[familyOf(tab)];
+      return offers.collection[containerTabFamily(tab.id)];
     case 'folder-overview':
-      return offers.folder[familyOf(tab)];
+      return offers.folder[containerTabFamily(tab.id)];
     case 'edit':
       return offers.rule;
     case 'request-edit':
