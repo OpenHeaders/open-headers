@@ -1,14 +1,14 @@
-# Open Headers — End User License Agreement
+# OpenHeaders — End User License Agreement
 
-**Effective date: August 17, 2026**
+**Effective date: December 22, 2026**
 
 This End User License Agreement (the "Agreement") is a legal agreement
 between you (an individual or a legal entity, "you") and **Bithub Team
 SRL**, a company incorporated under the laws of Romania ("Bithub Team",
-"we", "us"), covering the Open Headers software: the desktop
-application, the browser extensions, the daemon, the command-line tools,
-the MCP server, and the web application, together with their
-documentation (collectively, the "Software").
+"we", "us"), covering the OpenHeaders software: the desktop
+application, the browser extensions, the Server (server daemon), the
+command-line tools, the MCP server, and the web application, together
+with their documentation (collectively, the "Software").
 
 By installing or using the Software you agree to this Agreement. If you
 do not agree, do not install or use the Software.
@@ -16,17 +16,21 @@ do not agree, do not install or use the Software.
 ## 1. Definitions
 
 - **Active User** — a user record in an active (non-deactivated) state
-  in a daemon deployment's user directory.
+  in a Server deployment's user directory.
 - **Free Tier** — use of the Software without a License File, limited
-  to 6 Active Users per daemon deployment.
+  to 6 Active Users per Server deployment.
 - **Individual Seat License** — a License File issued to a named
   individual (the "holder") that records the holder's email address
   and admits that individual, and only that individual, as one Active
-  User in a daemon deployment that has reached its seat limit.
+  User in a Server deployment that has reached its seat limit.
 - **License File** — a cryptographically signed artifact issued by
-  Bithub Team that records the licensed seat count and validity period.
+  Bithub Team that records the number of paid Seats and the validity
+  period.
 - **Seat** — the right for one Active User to be provisioned in a
-  daemon deployment.
+  Server deployment. Every user holds a Seat until deactivated, signed
+  in or not.
+- **Seat limit** — the number of Seats a Server deployment has: 6 free
+  Seats, plus the paid Seats recorded in its License File, if any.
 
 ## 2. License grant
 
@@ -35,18 +39,18 @@ non-transferable, worldwide license to install and use the Software:
 
 - **Free Tier:** free of charge, for personal or internal business
   purposes, on any number of devices, with up to 6 Active Users per
-  daemon deployment. The Free Tier is not a trial and does not expire,
-  and capabilities included in the Free Tier will not subsequently be
-  withdrawn from it or moved behind payment.
-- **Paid subscription (Team / Enterprise):** for the number of Seats
-  recorded in your License File, for the validity period it records.
-  Payment covers Seats; a paid subscription is never required to use
-  any capability included in the Free Tier.
-- **Individual seat:** where a daemon deployment has reached its seat
+  Server deployment. The Free Tier is not a trial and does not expire.
+- **Paid subscription (Team / Enterprise):** for the number of paid
+  Seats recorded in your License File, in addition to the 6 free
+  Seats, for the validity period it records. The first 6 Seats of a
+  Server deployment are free of charge on every plan; payment covers
+  the paid Seats only. A paid subscription is not required to use any
+  capability included in the Free Tier.
+- **Individual seat:** where a Server deployment has reached its seat
   limit, an Individual Seat License admits its holder as one
   additional Active User of that deployment. An Individual Seat
   License admits only the individual whose email address it records,
-  and may be redeemed on **one daemon deployment at a time**. Whether
+  and may be redeemed on **one Server deployment at a time**. Whether
   a deployment accepts individual seats is at its operator's
   discretion. If an Individual Seat License lapses, Section 3 applies:
   the holder is never removed from a deployment they were already
@@ -103,19 +107,34 @@ not limit any rights you hold under those licenses.
 
 ## 7. Privacy
 
-The Software sends anonymous telemetry events that contain no personal
-data and no user content; telemetry can be switched off with a single
-setting. Its only outbound connections are to documented endpoints
-(telemetry, license renewal, update checks, notification manifests)
-with publicly specified payloads, plus destinations you configure
-yourself. See the Open Headers Privacy Policy and the published
-wire-transparency documentation at https://openheaders.com.
+The Software collects no personal data and no user content. The
+browser extensions, the desktop application, and the command-line
+tools count anonymous feature usage over a documented, publicly
+specified payload that is structurally limited to a fixed event
+vocabulary — it cannot carry URLs, headers, traffic, configurations,
+or identity — is disclosed in this Agreement, the Privacy Policy, and
+the product documentation, and can be disabled with a single setting.
+The Server, the web application, and the MCP server send no telemetry.
+All other outbound connections are to documented endpoints (license
+renewal, update checks, notification manifests) with publicly
+specified payloads, plus destinations you configure yourself. See the
+[OpenHeaders Privacy Policy](https://openheaders.com/privacy/) and the
+published
+[wire-transparency documentation](https://openheaders.com/wire-transparency/).
 
 ## 8. Updates
 
-The Software checks for updates and notifies you; it never installs
-updates on its own. Updates you install are covered by this Agreement
-unless they are accompanied by a revised agreement.
+The Software checks for updates anonymously and may download an
+available update in the background; you can turn both off in its
+settings. A running application is never restarted to apply an update
+without your action: installation happens when you choose "Update &
+Restart" or when the application next quits. The command-line tool may
+replace its own executable between invocations on installations it
+manages itself (disable with `oh autoupdate off`); the Server performs
+unattended updates only where you have explicitly enabled them.
+Installations owned by an app store or package manager are updated by
+that channel. Updates you install are covered by this Agreement unless
+they are accompanied by a revised agreement.
 
 ## 9. Warranty disclaimer
 
@@ -160,14 +179,11 @@ of residence and may bring proceedings there.
 ## 13. General
 
 This Agreement is the entire agreement regarding the Software and
-supersedes prior agreements on the subject. Versions of the Software
-that were published under an open-source license before this
-Agreement's effective date remain governed by that license for those
-versions only. If a provision is held unenforceable,
-the remainder stays in effect. A failure to enforce a provision is not
-a waiver. You may not assign this Agreement without our consent;
-assignment as part of a merger or sale of your business is permitted
-with notice.
+supersedes prior agreements on the subject. If a provision is held
+unenforceable, the remainder stays in effect. A failure to enforce a
+provision is not a waiver. You may not assign this Agreement without
+our consent; assignment as part of a merger or sale of your business
+is permitted with notice.
 
 ## 14. Contact
 
