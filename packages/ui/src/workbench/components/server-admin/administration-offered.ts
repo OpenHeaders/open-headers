@@ -1,19 +1,15 @@
 /**
- * Whether this host offers Administration to this person. Where the
- * host has a server-admin plane it is a per-person fact: the shared
- * admin-status probe must answer `admin` — a non-admin has nothing to
- * be led toward. A host with no plane always offers it: its one row
- * leads to the desktop app.
+ * Whether Administration is offered to this reader on this host: where
+ * its nav holds a group for them. A host with no server-admin plane
+ * always offers it — its organization's rows lead to the desktop app. A
+ * host with the plane offers it to a reader the admin probe admits and
+ * to every member of a shown workspace a server speaks for; anyone else
+ * has nothing to be led toward.
  */
 
-import { useSyncExternalStore } from 'react';
-import { serverAdministrationGated } from './administration-nav';
-import { getServerAdminStatus, subscribeServerAdminStatus } from './use-server-admin-status';
+import { administrationGroupIds } from './administration-nav';
+import type { AdministrationReader } from './administration-reader';
 
-export function administrationOffered(): boolean {
-  return serverAdministrationGated() || getServerAdminStatus() === 'admin';
-}
-
-export function useAdministrationOffered(): boolean {
-  return useSyncExternalStore(subscribeServerAdminStatus, administrationOffered, administrationOffered);
+export function administrationOffered(reader: AdministrationReader): boolean {
+  return administrationGroupIds(reader).length > 0;
 }

@@ -287,15 +287,17 @@ describe('useDockLayout', () => {
       expect(persisted.at(-1)?.['left-top'].active).toBe('core');
     });
 
-    it('closing a dock that draws nothing open leaves it as it was left', () => {
-      const { hook, persisted } = setupOffered(
+    it('a dock closed while its open window is not offered stays closed when the window is', () => {
+      const { hook, persisted, offer } = setupOffered(
         (docks) => {
           docks['left-top'] = { windows: ['a', 'core'], active: 'a' };
         },
         ['core', 'b', 'c', 'd'],
       );
       act(() => hook.result.current.closeDock('left-top'));
-      expect(persisted.at(-1)?.['left-top'].active).toBe('a');
+      expect(persisted.at(-1)?.['left-top'].active).toBeNull();
+      offer(ALL);
+      expect(hook.result.current.state.docks['left-top']).toEqual({ windows: ['a', 'core'], active: null });
     });
 
     it('a region whose only open window is not offered reads as closed, and opens on the first press', () => {
@@ -309,7 +311,7 @@ describe('useDockLayout', () => {
       expect(hook.result.current.state.docks['left-top'].active).toBe('core');
     });
 
-    it('a region closed and opened again leaves the window that is not offered as it was left', () => {
+    it('a region closed is closed for a window that is not offered too: it opens only what was drawn open', () => {
       const { hook, persisted, offer } = setupOffered(
         (docks) => {
           docks['left-top'] = { windows: ['a', 'core'], active: 'a' };
@@ -318,12 +320,12 @@ describe('useDockLayout', () => {
         ['core', 'b', 'c', 'd'],
       );
       act(() => hook.result.current.toggleRegion('left'));
-      expect(persisted.at(-1)?.['left-top'].active).toBe('a');
+      expect(persisted.at(-1)?.['left-top'].active).toBeNull();
       expect(hook.result.current.state.docks['left-bottom'].active).toBeNull();
       act(() => hook.result.current.toggleRegion('left'));
       expect(hook.result.current.state.docks['left-bottom'].active).toBe('b');
       offer(ALL);
-      expect(hook.result.current.state.docks['left-top'].active).toBe('a');
+      expect(hook.result.current.state.docks['left-top'].active).toBeNull();
     });
 
     it('does not open into the bare view: zen captures it with the rest and gives it back', () => {

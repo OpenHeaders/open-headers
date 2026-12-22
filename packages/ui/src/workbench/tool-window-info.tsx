@@ -17,7 +17,8 @@
 import type { InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
 import { getNotificationsPanelInfo } from '@openheaders/ui/shared/notifications';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
-import { visibleServerAdminSections } from './components/server-admin/sections';
+import { administrationInfo } from './components/server-admin/administration-info';
+import { administrationNav } from './components/server-admin/administration-nav';
 import { buildRuleIcon } from './components/shared/rule-icon';
 import { scopeBadge } from './components/shared/scope-colors';
 import { ALL_RULE_TYPES } from './rule-type-menu';
@@ -42,21 +43,9 @@ const Code = ({ children }: { children: string }) => (
 
 function buildToolWindowInfo(t: Translate): Record<ToolWindowId, InfoPopoverContent> {
   return {
-    'server-admin': {
-      title: t('workbench.toolWindows.serverAdmin'),
-      summary: t('workbench.toolWindows.info.serverAdmin.summary'),
-      sections: [
-        {
-          heading: t('workbench.toolWindows.info.serverAdmin.domainsHeading'),
-          layout: 'stacked',
-          items: visibleServerAdminSections().map((def) => ({
-            icon: def.icon,
-            label: t(def.labelKey),
-            desc: t(def.hintKey),
-          })),
-        },
-      ],
-    },
+    // Everything the window can hold on this host. The panel draws its
+    // own, narrowed to its reader's nav.
+    'server-admin': administrationInfo(administrationNav({ serverSpeaksForWorkspace: true, administrator: true }), t),
     'http-rules': {
       title: t('workbench.toolWindows.httpRules'),
       summary: t('workbench.toolWindows.info.httpRules.summary'),

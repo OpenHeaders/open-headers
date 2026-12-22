@@ -381,7 +381,7 @@ export const workbenchChrome = {
   //    suffix fragments; the Notifications entry stays on the shared
   //    NOTIFICATIONS_PANEL_INFO corpus (panel co-consumer, Phase D). ───
   'workbench.toolWindows.info.serverAdmin.summary': '用户及其访问权限、配对设备、仓库绑定和审计日志。',
-  'workbench.toolWindows.info.serverAdmin.domainsHeading': '管理域',
+  'workbench.toolWindows.info.serverAdmin.workspaceSummary': '此工作区中有谁、谁可以查看，以及每个角色可以做什么。',
   'workbench.toolWindows.info.httpRules.summary':
     '创建用于改写传出请求和传入响应的规则。规则存放在集合中，并能注入来自变量、vault 和 live 工作流的值。',
   'workbench.toolWindows.info.httpRules.ruleTypesHeading': '规则类型',

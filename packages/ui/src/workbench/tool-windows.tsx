@@ -20,6 +20,7 @@ import {
 import { hasCapability } from '@openheaders/core/capabilities';
 import { getActiveExtensionWorkspaceSyncMirror } from '@openheaders/ui/context';
 import { administrationOffered } from './components/server-admin/administration-offered';
+import type { AdministrationReader } from './components/server-admin/administration-reader';
 import type { DesktopFeature } from '@openheaders/ui/shared/desktop-teaser';
 import type { ToolWindowDef as GenericToolWindowDef } from '@openheaders/ui/shared/dock-layout';
 import ActivityFeedIcon from './components/panels/ActivityFeedIcon';
@@ -55,10 +56,10 @@ export type ToolWindowDef = GenericToolWindowDef<ToolWindowId>;
 export const TOOL_WINDOWS: readonly ToolWindowDef[] = [
   // Administration's nav (the access-foundation epic) — FIRST in
   // left-top so its activity-bar icon sits above the Interceptor. Where
-  // the host has a server-admin plane the window is offered only to
-  // server admins: `offeredToolWindowIds` reads the shared admin-status
-  // store, so non-admin rails never show it (affordance honesty — the
-  // server re-gates every admin call regardless). A host
+  // the host has a server-admin plane the window is offered to a reader
+  // its nav holds a group for — a server's admin, and every member of a
+  // shown workspace a server speaks for — so no other rail shows it
+  // (affordance honesty — the server re-gates every call regardless). A host
   // with no plane (the extension) keeps the window whole: its nav lists
   // every row, and a server's rows lead to the desktop app one by one.
   // Dormant until opened.
@@ -301,15 +302,15 @@ export function hostToolWindows(): readonly ToolWindowDef[] {
  * draws. A fact of the moment, and it can land after the layout is
  * read: a window that is not offered keeps its place there.
  */
-export function offeredToolWindowIds(): ReadonlySet<ToolWindowId> {
+export function offeredToolWindowIds(reader: AdministrationReader): ReadonlySet<ToolWindowId> {
   const anyWorkspace = hasAnyWorkspace();
   const offered = hostToolWindows().filter((def) => {
-    // Administration is a per-user fact on top of a host one: where the
-    // host registers a `serverAdmin` plane the window is offered only
-    // once the admin-status probe answers `admin` (the shared store) —
-    // a non-admin has nothing to be led toward. A host with no plane
-    // always offers it.
-    if (def.id === 'server-admin') return administrationOffered();
+    // Administration is a per-reader fact on top of a host one: it is
+    // offered where its nav holds a group for them — a server's own
+    // pages for a reader the admin probe admits, the shown workspace's
+    // pages for every member where a server speaks for it. A host with
+    // no `serverAdmin` plane always offers it.
+    if (def.id === 'server-admin') return administrationOffered(reader);
     // The zero-workspace admin posture: windows whose subject is
     // workspace data have nothing to bind to, teaser or not. A grant
     // syncing down flips the mirror and they are offered again.

@@ -396,12 +396,12 @@ export function useDockLayout<T extends string>({
   const closeDock = useCallback(
     (slot: DockSlot) => {
       patch((next) => {
-        // A dock that draws nothing open has nothing to close: the window
-        // that stood open there, not offered now, stays as it was left.
-        if (drawnActive(next.docks[slot], isOffered) !== null) next.docks[slot].active = null;
+        // Closed is closed: a window that stood open here and is not
+        // offered now does not open the dock when it is.
+        next.docks[slot].active = null;
       });
     },
-    [patch, isOffered],
+    [patch],
   );
 
   // ── Region toggle ───────────────────────────────────────────────────
@@ -418,8 +418,10 @@ export function useDockLayout<T extends string>({
             if (open !== null) {
               lastActiveRef.current[s] = open;
               openSnapshot.add(s);
-              next.docks[s].active = null;
             }
+            // The whole region closes, a dock whose open window is not
+            // offered now too: it does not open the region when it is.
+            next.docks[s].active = null;
           }
           lastRegionOpenSlotsRef.current[region] = openSnapshot;
         } else {

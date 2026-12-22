@@ -2,7 +2,9 @@
  * Administration dock panel — the administration nav, in sections as
  * every other tool panel has them. The Workspace section lists the
  * pages that speak of the shown workspace; the Organization section
- * lists a server's domains. A click shows that page in the one
+ * lists a server's domains. Which of the two a reader has is the nav's
+ * own answer (`administrationNav`): a member of the workspace who does
+ * not administer its server has the first alone. A click shows that page in the one
  * Administration tab. The panel is navigation, so it renders instantly
  * and the pages own their loading states; the one thing it says of what
  * a page holds is how many lines each Paired devices list has, once
@@ -19,11 +21,10 @@
  * section's pages, the section's heading says so once, and each row's
  * page leads there.
  *
- * Where the host has a server-admin plane the window is offered only to
- * admins (`offeredToolWindowIds` reads the shared admin-status store),
- * so the body renders no second gate — an admin revoked
- * mid-session keeps the nav but every domain page answers with its
- * denied state.
+ * The window is offered exactly where the nav holds a group
+ * (`administrationOffered`), so the body renders no second gate and is
+ * never empty — an admin revoked mid-session keeps the nav but every
+ * domain page answers with its denied state.
  */
 
 import { CaretRightOutlined } from '@ant-design/icons';
@@ -33,19 +34,16 @@ import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { DesktopAppBadge } from '@openheaders/ui/shared/desktop-teaser';
 import { createPanelHeaderWiring, PanelHeader } from '@openheaders/ui/shared/dock-layout';
-import type { InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
-import { useServerSpeaksFor } from '@openheaders/ui/shared/permissions/useServerSpeaksFor';
-import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
 import type { AdministrationSection } from '../../types';
 import { SectionHeader } from '../sidebar/SectionHeader';
 import { rowGuideOffsets, rowPaddingLeft } from '../sidebar/tree-geometry';
+import { administrationInfo } from './administration-info';
 import { type AdministrationNavGroup, type AdministrationNavRow, administrationNav } from './administration-nav';
+import { useAdministrationReader } from './administration-reader';
 import { useLedgerCounts } from './devices/ledger-counts';
 import { isPairedDevicesSection } from './sections';
 
 interface ServerAdminPanelProps {
-  /** Title-bar `(i)` popover copy. */
-  info: InfoPopoverContent;
   /** The page the Administration tab shows in front, if it is in front. */
   activeSection: AdministrationSection | null;
   onClose: () => void;
@@ -203,11 +201,13 @@ const ServerAdminNavSection: React.FC<{ group: AdministrationNavGroup } & NavPro
   );
 };
 
-const ServerAdminPanel: React.FC<ServerAdminPanelProps> = ({ info, activeSection, onClose, onOpenSection }) => {
+const ServerAdminPanel: React.FC<ServerAdminPanelProps> = ({ activeSection, onClose, onOpenSection }) => {
   const t = useT();
   const wiring = useMemo(() => createPanelHeaderWiring({ onHide: onClose }), [onClose]);
   const title = t('workbench.toolWindows.serverAdmin');
-  const serverSpeaksForWorkspace = useServerSpeaksFor(useWorkbenchEditingScopeWorkspaceId());
+  const reader = useAdministrationReader();
+  const groups = useMemo(() => administrationNav(reader), [reader]);
+  const info = useMemo(() => administrationInfo(groups, t), [groups, t]);
   // The row the keyboard last stood on. It shows only while the nav holds focus, as a tree's cursor does.
   const [focusedRow, setFocusedRow] = useState<string | null>(null);
 
@@ -219,7 +219,7 @@ const ServerAdminPanel: React.FC<ServerAdminPanelProps> = ({ info, activeSection
     >
       <PanelHeader title={title} info={info} wiring={wiring} />
       <nav aria-label={title} className="rules-sidebar-content" style={{ paddingBottom: 6 }}>
-        {administrationNav(serverSpeaksForWorkspace).map((group) => (
+        {groups.map((group) => (
           <ServerAdminNavSection
             key={group.id}
             group={group}

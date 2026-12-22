@@ -1029,7 +1029,9 @@ test('admin console: the server projection feeds the invite, and users and devic
   await expect(operatorPage.locator('[data-tab-id^="server-admin"]')).toHaveCount(1);
 
   // A panel left open comes back open: the layout keeps the window's
-  // place while the reload's probe is still out.
+  // place while the reload's probe is still out. The window is made wide
+  // first — a narrow one collapses the left side on every load.
+  await operatorPage.setViewportSize({ width: 1512, height: 862 });
   await operatorPage.reload();
   await expect(operatorPage.locator('[data-testid=server-admin-panel]')).toBeVisible({ timeout: 15_000 });
   await expect(operatorPage.locator('[data-tool-window="server-admin"]').first()).toHaveAttribute(
@@ -1051,6 +1053,32 @@ test('admin console: the server projection feeds the invite, and users and devic
   // workspace, and the backend card shows NO admin CTA (the probe
   // answered false over the same wire).
   const [aliceContext, alicePage] = await openSignedIn('plain-user', 'ada@openheaders.io', 'ada-first-password');
+
+  // A member who does not administer the server still has Administration:
+  // the Workspace group alone, each page read and nothing on it that
+  // changes the workspace — she is a viewer.
+  await alicePage.locator('[data-tool-window="server-admin"]').first().click();
+  await expect(alicePage.locator('[data-testid=server-admin-panel] .rules-sidebar-item')).toHaveText([
+    'Members',
+    'Access',
+    'Roles and permissions',
+  ]);
+  await expect(alicePage.locator('[data-testid=server-admin-panel-group-organization]')).toHaveCount(0);
+  await alicePage.click('[data-testid=server-admin-panel-members]');
+  await expect(alicePage.locator('[data-testid^=workspace-members-role-word-]').first()).toBeVisible();
+  await expect(alicePage.locator('[data-testid=workspace-members-add-open]')).toHaveCount(0);
+  await expect(alicePage.locator('[data-testid^=workspace-members-remove-]')).toHaveCount(0);
+  await alicePage.click('[data-testid=server-admin-panel-access]');
+  await expect(alicePage.locator('[data-testid=workspace-access-fact]')).toBeVisible();
+  await expect(alicePage.locator('[data-testid=workspace-access-choices]')).toHaveCount(0);
+  await alicePage.click('[data-testid=server-admin-panel-roles]');
+  await expect(alicePage.locator('[data-testid=administration-page-roles]')).toBeVisible();
+  // Her panel, left open, comes back open (in a window wide enough that
+  // the left side is not collapsed on load).
+  await alicePage.setViewportSize({ width: 1512, height: 862 });
+  await alicePage.reload();
+  await expect(alicePage.locator('[data-testid=server-admin-panel-group-workspace]')).toBeVisible({ timeout: 15_000 });
+
   await openBackendSettings(alicePage);
   await expect(alicePage.locator('text=Always on').first()).toBeVisible();
   expect(await alicePage.$('[data-testid=synced-row-menu]')).toBeNull();

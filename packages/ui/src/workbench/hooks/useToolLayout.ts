@@ -26,7 +26,7 @@ import {
   useEditingScopeViewState,
 } from '@openheaders/ui/shared/editing-scope-view-state';
 import { useSyncExternalStore } from 'react';
-import { useServerAdminStatus } from '../components/server-admin/use-server-admin-status';
+import { useAdministrationReader } from '../components/server-admin/administration-reader';
 import type { SidebarView } from '../components/sidebar/types';
 import { get as getSetting } from '../settings/store';
 import { focusStore } from '../stores/focus-region-store';
@@ -232,12 +232,10 @@ export function useWorkbenchEditingScopeViewState(): EditingScopeViewStateApi<Wo
 }
 
 export function useToolLayout(perTab: EditingScopeViewStateApi<WorkbenchViewState>): ToolLayoutApi {
-  // Subscribed for the re-render, not the value: whether the
-  // Administration window is offered is this status, and the web tab's
-  // probe answers only after the wire handshake — the flip reads
-  // `offeredToolWindowIds()` again and the dock draws the window where
-  // the layout holds it.
-  useServerAdminStatus();
+  // Whether the Administration window is offered is who its reader is,
+  // and that can land late: each flip reads `offeredToolWindowIds()`
+  // again and the dock draws the window where the layout holds it.
+  const administrationReader = useAdministrationReader();
   // Same contract for workspace presence: the zero-workspace admin
   // posture offers no workspace-bound window, and a grant syncing down
   // (or the last revoke) flips `hasAnyWorkspace()` — this subscription
@@ -246,7 +244,7 @@ export function useToolLayout(perTab: EditingScopeViewStateApi<WorkbenchViewStat
   return useDockLayout<ToolWindowId>({
     windowDefs: hostToolWindows(),
     windowMap: hostToolWindowMap(),
-    offeredIds: offeredToolWindowIds(),
+    offeredIds: offeredToolWindowIds(administrationReader),
     focusStore,
     initial: perTab.initial.dockLayout,
     onPersist: (next) => perTab.onPersist((prev) => ({ ...prev, dockLayout: next })),

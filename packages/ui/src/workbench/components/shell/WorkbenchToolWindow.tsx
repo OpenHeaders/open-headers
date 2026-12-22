@@ -261,7 +261,6 @@ const WorkbenchToolWindow: React.FC<WorkbenchToolWindowProps> = ({
     case 'server-admin':
       return (
         <ServerAdminPanel
-          info={getToolWindowInfo('server-admin', t)}
           activeSection={activeTab?.mode === 'server-admin' ? (activeTab.serverAdminSection ?? 'users') : null}
           onClose={() => tl.closeDock(slot)}
           onOpenSection={(section) => openServerAdmin(section)}

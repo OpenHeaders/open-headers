@@ -364,7 +364,8 @@ export const workbenchChrome = {
   //    NOTIFICATIONS_PANEL_INFO corpus (panel co-consumer, Phase D). ───
   'workbench.toolWindows.info.serverAdmin.summary':
     'Users and their access, paired devices, repository bindings, and the audit trail.',
-  'workbench.toolWindows.info.serverAdmin.domainsHeading': 'Administration domains',
+  'workbench.toolWindows.info.serverAdmin.workspaceSummary':
+    'Who is in this workspace, who can see it, and what each role may do.',
   'workbench.toolWindows.info.httpRules.summary':
     'Create rules that rewrite outgoing requests and incoming responses. Rules live in collections and can ' +
     'inject values from variables, the vault, and live workflows.',

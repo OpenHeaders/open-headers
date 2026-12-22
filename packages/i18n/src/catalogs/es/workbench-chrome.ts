@@ -390,7 +390,8 @@ export const workbenchChrome = {
   'workbench.toolWindows.info.serverAdmin.summary':
     'Los usuarios y sus accesos, los dispositivos emparejados, los enlaces de ' +
     'repositorios y el registro de auditoría.',
-  'workbench.toolWindows.info.serverAdmin.domainsHeading': 'Dominios de administración',
+  'workbench.toolWindows.info.serverAdmin.workspaceSummary':
+    'Quién está en este espacio de trabajo, quién puede verlo y qué puede hacer cada rol.',
   'workbench.toolWindows.info.httpRules.summary':
     'Crea reglas que reescriben las solicitudes salientes y las respuestas entrantes. Las reglas viven en ' +
     'colecciones y pueden inyectar valores desde las variables, el vault y los workflows live.',

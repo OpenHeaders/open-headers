@@ -412,7 +412,8 @@ export const workbenchChrome = {
   //    NOTIFICATIONS_PANEL_INFO corpus (panel co-consumer, Phase D). ───
   'workbench.toolWindows.info.serverAdmin.summary':
     'Utilizatorii și accesul lor, dispozitivele asociate, legăturile cu depozitele și pista de audit.',
-  'workbench.toolWindows.info.serverAdmin.domainsHeading': 'Domenii de administrare',
+  'workbench.toolWindows.info.serverAdmin.workspaceSummary':
+    'Cine este în acest spațiu de lucru, cine îl poate vedea și ce poate face fiecare rol.',
   'workbench.toolWindows.info.httpRules.summary':
     'Creați reguli care rescriu cererile trimise și răspunsurile primite. Regulile trăiesc în colecții și pot injecta valori din variabile, din vault și din fluxurile de lucru live.',
   'workbench.toolWindows.info.httpRules.ruleTypesHeading': 'Tipuri de reguli',

@@ -386,7 +386,8 @@ export const workbenchChrome = {
   //    NOTIFICATIONS_PANEL_INFO corpus (panel co-consumer, Phase D). ───
   'workbench.toolWindows.info.serverAdmin.summary':
     'ユーザーとそのアクセス、ペアリング済みデバイス、リポジトリのバインディング、監査証跡。',
-  'workbench.toolWindows.info.serverAdmin.domainsHeading': '管理領域',
+  'workbench.toolWindows.info.serverAdmin.workspaceSummary':
+    'このワークスペースのメンバー、表示できる人、各ロールができること。',
   'workbench.toolWindows.info.httpRules.summary':
     '送信リクエストと受信レスポンスを書き換えるルールを作成します。ルールはコレクションに置かれ、変数、vault、ライブワークフローから値を注入できます。',
   'workbench.toolWindows.info.httpRules.ruleTypesHeading': 'ルールの種類',

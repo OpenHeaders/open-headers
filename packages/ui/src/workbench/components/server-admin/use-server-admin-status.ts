@@ -12,11 +12,9 @@
  * `denied` here without a dial — the channel would land nowhere.
  *
  * ONE probe per session, shared: the answer lives in a module store so
- * synchronous readers (`offeredToolWindowIds` offering the
- * Administration dock window) and React surfaces (the hook) see the same
- * fact, and a late answer — the web tab's probe lands only after the
- * wire handshake — notifies every subscriber so the dock draws the
- * window where the layout holds it.
+ * every surface sees the same fact, and a late answer — the web tab's
+ * probe lands only after the wire handshake — notifies every subscriber
+ * so the dock draws the Administration window where the layout holds it.
  */
 
 import { hostBridge } from '@openheaders/core/bridge';
@@ -107,7 +105,7 @@ function ensureProbe(): void {
     });
 }
 
-/** Synchronous read for non-React seams (the tool-window registry). */
+/** The answer as the store stands; the first read fires the probe. */
 export function getServerAdminStatus(): ServerAdminStatus {
   ensureProbe();
   return status;
