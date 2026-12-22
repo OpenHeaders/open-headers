@@ -1,4 +1,4 @@
-import type { HeaderRule, Rule, RuleCondition } from '@openheaders/core/types';
+import type { DelayRule, HeaderRule, Rule, RuleCondition } from '@openheaders/core/types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Mock rule-store before importing request-tracker
@@ -26,6 +26,17 @@ vi.mock('@utils/logger', () => ({
   },
 }));
 
+// What a site's service worker answered itself on a tab, as the two modes know it.
+const mockHeldAddresses = vi.fn<(tabId: number) => readonly string[]>(() => []);
+const mockMadeAddresses = vi.fn<(tabId: number) => readonly string[]>(() => []);
+vi.mock('@/background/modules/net/site-worker-bypass', () => ({
+  getHeldSiteWorkerAddresses: (tabId: number) => mockHeldAddresses(tabId),
+}));
+vi.mock('@/background/modules/net/site-worker-answers', () => ({
+  getMadeSiteWorkerAddresses: (tabId: number) => mockMadeAddresses(tabId),
+  noteWorkerAnswers: vi.fn(),
+}));
+
 import {
   clearAllTracking,
   getTrackedResourceMap,
@@ -38,6 +49,11 @@ import {
   getActiveRulesForTab,
   matchRulesToRequest,
 } from '@/background/modules/request-tracker';
+import {
+  recordObservedFire,
+  __resetForTests as resetTabTelemetry,
+  startTracking,
+} from '@/background/modules/tab-telemetry';
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
@@ -266,6 +282,71 @@ describe('getActiveRulesForTab', () => {
 
     const { activeRules: result } = getActiveRulesForTab(1, 'https://app.openheaders.io/dashboard');
     expect(result).toHaveLength(1);
+  });
+});
+
+describe('getActiveRulesForTab — a rule a site’s service worker holds back', () => {
+  const PAGE = 'https://app.openheaders.io/dashboard';
+  const PROFILE = 'https://app.openheaders.io/api/profile';
+  const ORDERS = 'https://app.openheaders.io/api/orders';
+  const onApi = makeHeaderRule({ uid: 'rule-api', conditions: filterConditions('/api/') });
+
+  const applying = (): string[] => getActiveRulesForTab(1, PAGE).activeRules.map((rule) => rule.id);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    clearAllTracking();
+    resetTabTelemetry();
+    mockHeldAddresses.mockReturnValue([]);
+    mockMadeAddresses.mockReturnValue([]);
+    seedRules([onApi]);
+  });
+
+  it('is left out where the worker answered itself the only address it matches, in either mode', () => {
+    addTrackedUrl(1, PROFILE);
+    expect(applying()).toEqual(['rule-api']);
+
+    mockHeldAddresses.mockReturnValue([`${PROFILE}#top`]);
+    expect(applying()).toEqual([]);
+    expect(mockHeldAddresses).toHaveBeenCalledWith(1);
+
+    mockHeldAddresses.mockReturnValue([]);
+    mockMadeAddresses.mockReturnValue([PROFILE]);
+    expect(applying()).toEqual([]);
+  });
+
+  it('stays where it matches another address the page asked for: it may yet run there', () => {
+    addTrackedUrl(1, PROFILE);
+    addTrackedUrl(1, ORDERS);
+    mockMadeAddresses.mockReturnValue([PROFILE]);
+    expect(applying()).toEqual(['rule-api']);
+  });
+
+  it('stays where it matches the tab’s own address', () => {
+    seedRules([makeHeaderRule({ uid: 'rule-site', conditions: hostConditions(['app.openheaders.io']) })]);
+    addTrackedUrl(1, PROFILE);
+    mockMadeAddresses.mockReturnValue([PROFILE]);
+    expect(applying()).toEqual(['rule-site']);
+  });
+
+  it('stays where it has fired on the tab', () => {
+    addTrackedUrl(1, PROFILE);
+    mockHeldAddresses.mockReturnValue([PROFILE]);
+    startTracking(1, 'test');
+    recordObservedFire(1, 'rule-api', PROFILE, 'req-1', 100, {
+      resourceType: 'xmlhttprequest',
+      pattern: '/api/',
+      deferred: false,
+    });
+    expect(applying()).toEqual(['rule-api']);
+  });
+
+  it('stays where the page’s own script carries it out: a worker does not hold that back', () => {
+    const delay: DelayRule = { ...onApi, uid: 'rule-delay', type: 'delay', action: { delayMs: 250 } };
+    seedRules([delay]);
+    addTrackedUrl(1, PROFILE);
+    mockMadeAddresses.mockReturnValue([PROFILE]);
+    expect(applying()).toEqual(['rule-delay']);
   });
 });
 

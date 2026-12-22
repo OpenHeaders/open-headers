@@ -16,11 +16,11 @@
 import type { Rule, SiteWorkerState } from '@openheaders/core/types';
 import { matchRuleUrl } from '@openheaders/core/utils';
 import { extractOriginsFromRules } from '@openheaders/oracle/rule-engine/rule-origins';
-import { broadcast } from '@utils/bridge';
 import { getBrowserAPI } from '@/types/browser';
 import { normalizeUrlForTracking } from '../url-utils';
 import { isCarriedOutAtTheNetwork } from './network-only-rules';
 import { deleteWorkerCopies, listWorkerCopies } from './site-worker-cache';
+import { tellSiteWorkerStateChanged } from './site-worker-told';
 
 export interface SiteWorkerCopiesDeps {
   /** The rules in force, as the browser has them. */
@@ -117,7 +117,7 @@ function noteCleared(tabId: number, urls: readonly string[]): void {
     if (!entry.addresses.includes(url)) entry.addresses.push(url);
   }
   clearedByTab.set(tabId, entry);
-  broadcast('siteWorkerStateChanged', { tabId });
+  tellSiteWorkerStateChanged(tabId);
 }
 
 function rememberSwept(kept: Moments, site: string, at: number): void {
@@ -232,7 +232,7 @@ export function getSiteWorkerCopiesState(tabId: number): SiteWorkerState {
 
 /** The tab has another page, or is gone: what was cleared was the page before's to reload for. */
 export function forgetSiteWorkerCopiesForTab(tabId: number): void {
-  if (clearedByTab.delete(tabId)) broadcast('siteWorkerStateChanged', { tabId });
+  if (clearedByTab.delete(tabId)) tellSiteWorkerStateChanged(tabId);
 }
 
 /** Test-only. */

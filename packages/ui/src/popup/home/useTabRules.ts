@@ -14,8 +14,9 @@ const NOT_ASKED: TabRules = { url: undefined, rules: null };
 
 /**
  * The rules that apply on the tab the person is on. Asked at mount, and
- * again when the tab navigates or changes, when stored rules change, and
- * when the background tracks a new address of the page.
+ * again when the tab navigates or changes, when stored rules change, when
+ * the background tracks a new address of the page, and when what a site's
+ * service worker did to the rules of a tab changes.
  */
 export function useTabRules(): TabRules {
   const [state, setState] = useState<TabRules>(NOT_ASKED);
@@ -43,10 +44,15 @@ export function useTabRules(): TabRules {
     const unsubscribeTracked = hostBridge.subscribe('trackedUrlsUpdated', () => {
       void ask();
     });
+    // A rule a site's service worker holds back is left out of the answer.
+    const unsubscribeSiteWorker = hostBridge.subscribe('siteWorkerStateChanged', () => {
+      void ask();
+    });
     return () => {
       cancelled = true;
       unobserveTab();
       unsubscribeTracked();
+      unsubscribeSiteWorker();
     };
   }, []);
 

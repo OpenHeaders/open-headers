@@ -36,7 +36,10 @@
  *      Only the last is said, once the tab is looked at: no rule ran. The
  *      line's reload loads the page without its worker;
  *   9. the worker's own request to the network alone is said nothing of;
- *  10. on a pinned tab the first such reply sends the tab past the worker: the
+ *  10. a rule only an answer of the worker's own making met is not among the
+ *      rules the background says apply on the tab, until a request of the
+ *      tab's own lets it run;
+ *  11. on a pinned tab the first such reply sends the tab past the worker: the
  *      line over the rows says so, and the person's word stops it and takes
  *      it back. A reply the worker answered itself wears the line's ring and
  *      is listed as a silent match, with no change claimed.
@@ -521,6 +524,49 @@ test("the worker's own request to the network, on a tab not under the debugger: 
     await expect(line).toHaveCount(0);
   } finally {
     await deleteRule(uid);
+  }
+});
+
+/** The rules the background says apply on the playground tab: what the popup and the toolbar count. */
+async function rulesApplying(): Promise<string[]> {
+  const answer = await workbench.rpc<{ activeRules: Array<{ id: string }> }>('getActiveRulesForTab', {
+    tabId,
+    tabUrl: SW_PAGE_URL,
+  });
+  return answer.activeRules.map((rule) => rule.id);
+}
+
+test('a rule only the worker’s own answer met, on a tab not under the debugger: it is not among the rules that apply there until it runs', async () => {
+  // Under the worker's synthetic route: it makes the answer itself, with nothing behind it on the server.
+  const made = '/src/sw/synthetic/sw-only';
+  const line = panelPage.locator('.dt-site-worker-line');
+  await panelPage.bringToFront();
+  // Outside the worker's scope: its asks are no request of the playground tab, and no worker answers them.
+  const elsewhere = await context.newPage();
+  await elsewhere.goto(new URL('/', SW_PAGE_URL).href);
+  const inForceElsewhere = (): Promise<string | undefined> =>
+    elsewhere.evaluate(
+      async (header) => ((await (await fetch(`/echo/sw-only?oh-case=${Date.now()}`)).json()) as Echo).headers[header],
+      RULE_HEADER,
+    );
+
+  const uid = await importRule({ ...RULE, conditions: [{ type: 'url-filter', values: ['sw-only'] }] });
+  try {
+    await expect.poll(inForceElsewhere, { timeout: 10_000 }).toBe('on');
+    await panelPage.bringToFront();
+
+    expect(await swPage.evaluate(async (u) => (await (await fetch(u)).json()).servedBy as string, made)).toBe('oh-sw');
+    await swPage.bringToFront();
+    await expect(line).toContainText('A service worker answered 1 request; no rule ran.');
+    // The page lists the address and the rule matches it, and no rule ran on it: the rule does not apply here.
+    expect(await rulesApplying()).not.toContain(uid);
+
+    // A request of the tab's own that the rule runs on: from then on it applies.
+    expect((await ask('/echo/sw-only?oh-case=own')).headers[RULE_HEADER]).toBe('on');
+    await expect.poll(rulesApplying).toContain(uid);
+  } finally {
+    await deleteRule(uid);
+    await elsewhere.close();
   }
 });
 

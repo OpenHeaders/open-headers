@@ -68,6 +68,7 @@ import {
 } from '../modules/net/site-worker-bypass';
 import { canTellWorkerCopies, startSiteWorkerCopies, sweepForRulesInForce } from '../modules/net/site-worker-copies';
 import { startSiteWorkerRequests } from '../modules/net/site-worker-requests';
+import { onSiteWorkerStateChanged } from '../modules/net/site-worker-told';
 import { registerExtensionTrafficSource } from '../modules/request-executor/wire-capture';
 import { setupOnRuleMatchedDebugBridge } from '../modules/rules/on-rule-matched-debug';
 import { registerSetCookieConditionHold } from '../modules/rules/set-cookie-condition-hold';
@@ -316,6 +317,8 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     return liveRules().some((rule) => matchRuleUrl(normalized, rule) !== null);
   };
   registerSiteWorkerBypassReplay((tabId) => cdpControlReplay.replay(tabId));
+  // A rule the worker holds back is counted out of the rules that apply on the tab.
+  onSiteWorkerStateChanged(() => debouncedUpdateBadge());
   lifecycleHost.debuggerSource.subscribe((event) => {
     if (event.method !== 'Network.responseReceived') return;
     const { fromServiceWorker, serviceWorkerResponseSource, url } = event.response;

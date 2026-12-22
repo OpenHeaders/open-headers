@@ -10,6 +10,7 @@ vi.mock('@utils/bridge', () => ({ broadcast: broadcastSpy }));
 import {
   __resetSiteWorkerBypassForTests,
   forgetSiteWorkerBypassForTab,
+  getHeldSiteWorkerAddresses,
   getSiteWorkerState,
   isSiteWorkerBypassActive,
   noteSiteWorkerAnswered,
@@ -68,6 +69,17 @@ describe('site worker bypass', () => {
     setSiteWorkerBypassStopped(TAB, false);
     expect(getSiteWorkerState(TAB).handling).toBe('bypassed');
     expect(replay).toHaveBeenCalledTimes(3);
+  });
+
+  it('names its addresses as ones no rule runs on only while the person holds the bypass off', () => {
+    noteSiteWorkerAnswered(TAB, PROFILE);
+    expect(getHeldSiteWorkerAddresses(TAB)).toEqual([]);
+    setSiteWorkerBypassStopped(TAB, true);
+    noteSiteWorkerAnswered(TAB, ORDERS);
+    expect(getHeldSiteWorkerAddresses(TAB)).toEqual([PROFILE, ORDERS]);
+    expect(getHeldSiteWorkerAddresses(TAB + 1)).toEqual([]);
+    setSiteWorkerBypassStopped(TAB, false);
+    expect(getHeldSiteWorkerAddresses(TAB)).toEqual([]);
   });
 
   it('an address no live rule matches any more goes, and the bypass with the last one', () => {

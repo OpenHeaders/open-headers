@@ -10,7 +10,7 @@
  */
 
 import type { SiteWorkerState } from '@openheaders/core/types';
-import { broadcast } from '@utils/bridge';
+import { tellSiteWorkerStateChanged } from './site-worker-told';
 
 interface TabEntry {
   readonly addresses: Set<string>;
@@ -31,7 +31,7 @@ export function registerSiteWorkerBypassReplay(replay: (tabId: number) => void):
 
 function changed(tabId: number, wasActive: boolean): void {
   if (wasActive !== isSiteWorkerBypassActive(tabId)) replayTab?.(tabId);
-  broadcast('siteWorkerStateChanged', { tabId });
+  tellSiteWorkerStateChanged(tabId);
 }
 
 /** The site's worker answered `url`, which a live rule matches, with no request of its own. */
@@ -67,6 +67,12 @@ export function getSiteWorkerState(tabId: number): SiteWorkerState {
   const entry = tabs.get(tabId);
   if (!entry || entry.addresses.size === 0) return { handling: 'none', addresses: [] };
   return { handling: entry.stopped ? 'held' : 'bypassed', addresses: [...entry.addresses] };
+}
+
+/** The addresses the tab's worker goes on answering itself, by the person's word: no rule runs on them. */
+export function getHeldSiteWorkerAddresses(tabId: number): readonly string[] {
+  const entry = tabs.get(tabId);
+  return entry?.stopped ? [...entry.addresses] : [];
 }
 
 /** The person's word for one tab: leave its worker alone, or go past it again. */

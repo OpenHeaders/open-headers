@@ -12,6 +12,7 @@ vi.mock('@utils/bridge', () => ({ broadcast: broadcastSpy }));
 import {
   __resetSiteWorkerAnswersForTests,
   forgetSiteWorkerAnswersForTab,
+  getMadeSiteWorkerAddresses,
   getSiteWorkerAnswersState,
   judgeWorkerAnswersForRulesInForce,
   noteWorkerAnswers,
@@ -25,6 +26,7 @@ import {
   KEPT_MS,
   startSiteWorkerRequests,
 } from '@/background/modules/net/site-worker-requests';
+import { onSiteWorkerStateChanged } from '@/background/modules/net/site-worker-told';
 
 const TAB = 7;
 const SITE = 'https://app.openheaders.io';
@@ -104,6 +106,29 @@ describe('an answer the worker handed its page with no bytes over the wire', () 
     noteWorkerAnswers(TAB, [answer(PROFILE, 1_000)]);
     expect(getSiteWorkerAnswersState(TAB)).toEqual({ handling: 'made', addresses: [PROFILE], count: 1 });
     expect(told()).toEqual([TAB]);
+  });
+
+  it('names every address it made the answer to as one no rule ran on, and none for a tab under the debugger', () => {
+    const many = Array.from({ length: 60 }, (_, index) => `${PROFILE}?n=${index}`);
+    noteWorkerAnswers(
+      TAB,
+      many.map((url) => answer(url, 1_000)),
+    );
+    expect(getMadeSiteWorkerAddresses(TAB)).toEqual(many);
+    expect(getMadeSiteWorkerAddresses(TAB + 1)).toEqual([]);
+    underDebugger.add(TAB);
+    expect(getMadeSiteWorkerAddresses(TAB)).toEqual([]);
+  });
+
+  it('tells a listener inside the worker of each change, as it tells the pages', () => {
+    const heard: number[] = [];
+    const stop = onSiteWorkerStateChanged((tabId) => heard.push(tabId));
+    noteWorkerAnswers(TAB, [answer(PROFILE, 1_000)]);
+    noteWorkerAnswers(TAB, [answer(PROFILE, 1_000)]);
+    forgetSiteWorkerAnswersForTab(TAB);
+    stop();
+    noteWorkerAnswers(TAB, [answer(PROFILE, 1_000)]);
+    expect(heard).toEqual([TAB, TAB]);
   });
 
   it.each([

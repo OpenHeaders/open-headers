@@ -15,10 +15,10 @@
 
 import type { Rule, SiteWorkerState } from '@openheaders/core/types';
 import { matchRuleUrl } from '@openheaders/core/utils';
-import { broadcast } from '@utils/bridge';
 import { normalizeUrlForTracking } from '../url-utils';
 import { isCarriedOutAtTheNetwork } from './network-only-rules';
 import { askedBySiteBetween, listenForSiteWorkerRequests } from './site-worker-requests';
+import { tellSiteWorkerStateChanged } from './site-worker-told';
 
 export interface SiteWorkerAnswersDeps {
   /** The rules in force, as the browser has them. */
@@ -88,7 +88,7 @@ function keep(tabId: number, made: Map<string, number>): void {
   const isSame = made.size === (before?.size ?? 0) && [...made.keys()].every((url) => before?.has(url));
   if (made.size === 0) madeByTab.delete(tabId);
   else madeByTab.set(tabId, made);
-  if (!isSame) broadcast('siteWorkerStateChanged', { tabId });
+  if (!isSame) tellSiteWorkerStateChanged(tabId);
 }
 
 /**
@@ -138,9 +138,15 @@ export function getSiteWorkerAnswersState(tabId: number): SiteWorkerState {
   return { handling: 'made', addresses: [...made.keys()].slice(0, MAX_ADDRESSES), count: made.size };
 }
 
+/** The addresses whose answer the tab's worker made itself: no rule ran on them. */
+export function getMadeSiteWorkerAddresses(tabId: number): readonly string[] {
+  const made = madeByTab.get(tabId);
+  return made && !deps?.isUnderDebugger(tabId) ? [...made.keys()] : [];
+}
+
 /** The tab has another page, or is gone: its worker's answers were the page before's. */
 export function forgetSiteWorkerAnswersForTab(tabId: number): void {
-  if (madeByTab.delete(tabId)) broadcast('siteWorkerStateChanged', { tabId });
+  if (madeByTab.delete(tabId)) tellSiteWorkerStateChanged(tabId);
 }
 
 /** Test-only. */
