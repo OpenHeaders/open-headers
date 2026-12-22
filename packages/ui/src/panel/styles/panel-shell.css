@@ -328,6 +328,14 @@
   flex-shrink: 0;
 }
 
+/* An address on the line's card, by its name: a long one is cut, its row keeps its line. */
+.dt-site-worker-address {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Transient strip a tool shows when a search jump opened its document
    but the matching list row is hidden by the tool's local filter.
    Clearing the filter stays an explicit user action. */

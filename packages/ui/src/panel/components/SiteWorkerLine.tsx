@@ -1,15 +1,22 @@
 /**
  * The line between the Network table's head and its rows that says what
  * the site's service worker did to a rule on this tab, with the one act
- * that answers it. Absent while there is nothing to say.
+ * that answers it and, behind the (i) at its end, why. Absent while there
+ * is nothing to say.
  */
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { InfoTrigger } from '@openheaders/ui/shared/info-popover';
+import { useSetting } from '@openheaders/ui/workbench/settings/hooks';
+import { useInspectedTabCdp } from '../data/use-inspected-tab-cdp';
 import { useSiteWorker } from '../data/use-site-worker';
+import { buildSiteWorkerInfo } from './site-worker-info';
 
 export function SiteWorkerLine() {
   const t = useT();
   const { state, setStopped, reload, reloadPastWorker } = useSiteWorker();
+  const { hasCdpCapability, cdpEnabled, paused, resume } = useInspectedTabCdp();
+  const [, setCdpEnabled] = useSetting('inspection.cdpEnabled');
   if (state.handling === 'none') return null;
 
   const count = state.count ?? state.addresses.length;
@@ -48,6 +55,18 @@ export function SiteWorkerLine() {
       >
         {said.act}
       </button>
+      <InfoTrigger
+        content={buildSiteWorkerInfo(t, {
+          handling: state.handling,
+          addresses: state.addresses,
+          count,
+          onEnableDebug: hasCdpCapability && !cdpEnabled ? () => setCdpEnabled(true) : undefined,
+          onResume: paused ? resume : undefined,
+        })}
+        className="oh-info-trigger--trailing"
+        ariaLabel={t('panel.siteWorker.info.aria')}
+        placement="bottomRight"
+      />
     </div>
   );
 }

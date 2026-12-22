@@ -495,6 +495,24 @@ test('an answer the worker makes itself, on a tab not under the debugger: the li
     await swPage.bringToFront();
     await expect(line).toContainText('A service worker answered 1 request; no rule ran.');
 
+    // Behind the line's (i): the request's way with the worker's own answer lit, and the address by its name.
+    const about = line.getByRole('button', { name: 'About the service worker line' });
+    await about.click();
+    const card = panelPage.locator('.oh-info-popover').filter({ hasText: 'A request on this tab' });
+    await expect(card.locator('.oh-info-eg-hl')).toHaveText('its own');
+    await expect(card.locator('.oh-info-popover-section-item-label')).toHaveText('sw-made');
+    await expect(card.locator('.oh-info-popover-section-item-desc')).toHaveText('made by the worker');
+    await about.click();
+    await expect(card).toHaveCount(0);
+
+    // Taken by the debugger, the tab is no longer one that cannot go past its worker: the line goes,
+    // and is back when the debugger lets the tab go.
+    await pin(tabId, true);
+    await waitAttached(tabId);
+    await expect(line).toHaveCount(0);
+    await pin(tabId, false);
+    await expect(line).toContainText('A service worker answered 1 request; no rule ran.', { timeout: 15_000 });
+
     await Promise.all([swPage.waitForEvent('load'), line.getByRole('button', { name: 'Reload without it' }).click()]);
     // Another page on the tab, loaded without its worker: nothing is held back on it.
     await expect(line).toHaveCount(0);

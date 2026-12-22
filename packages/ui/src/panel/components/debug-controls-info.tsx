@@ -26,7 +26,7 @@ interface DebugInfoParams {
 }
 
 /** The one way to Debug mode on this tab from where it stands: resume a pause, or switch it on. */
-function debugModeAction(
+export function debugModeAction(
   t: Translate,
   { onEnableDebug, onResume }: Pick<DebugInfoParams, 'onEnableDebug' | 'onResume'>,
 ): InfoPopoverContent['actions'] {

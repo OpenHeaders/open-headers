@@ -14,6 +14,7 @@ import {
   getSiteWorkerState,
   isSiteWorkerBypassActive,
   noteSiteWorkerAnswered,
+  noteSiteWorkerTabLetGo,
   registerSiteWorkerBypassReplay,
   retainSiteWorkerAnswered,
   setSiteWorkerBypassStopped,
@@ -106,5 +107,19 @@ describe('site worker bypass', () => {
     expect(isSiteWorkerBypassActive(TAB + 1)).toBe(false);
     forgetSiteWorkerBypassForTab(TAB);
     expect(getSiteWorkerState(TAB).handling).toBe('none');
+  });
+
+  it('a tab the debugger let go is said to go past no worker, held or not, and the panel is told', () => {
+    noteSiteWorkerAnswered(TAB, PROFILE);
+    broadcastSpy.mockClear();
+    noteSiteWorkerTabLetGo(TAB);
+    expect(isSiteWorkerBypassActive(TAB)).toBe(false);
+    expect(getSiteWorkerState(TAB)).toEqual({ handling: 'none', addresses: [] });
+    expect(broadcastSpy).toHaveBeenCalledExactlyOnceWith('siteWorkerStateChanged', { tabId: TAB });
+
+    noteSiteWorkerAnswered(TAB, ORDERS);
+    setSiteWorkerBypassStopped(TAB, true);
+    noteSiteWorkerTabLetGo(TAB);
+    expect(getHeldSiteWorkerAddresses(TAB)).toEqual([]);
   });
 });

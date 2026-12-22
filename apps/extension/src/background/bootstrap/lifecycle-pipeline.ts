@@ -63,12 +63,13 @@ import { judgeWorkerAnswersForRulesInForce, startSiteWorkerAnswers } from '../mo
 import {
   isSiteWorkerBypassActive,
   noteSiteWorkerAnswered,
+  noteSiteWorkerTabLetGo,
   registerSiteWorkerBypassReplay,
   retainSiteWorkerAnswered,
 } from '../modules/net/site-worker-bypass';
 import { canTellWorkerCopies, startSiteWorkerCopies, sweepForRulesInForce } from '../modules/net/site-worker-copies';
 import { startSiteWorkerRequests } from '../modules/net/site-worker-requests';
-import { onSiteWorkerStateChanged } from '../modules/net/site-worker-told';
+import { onSiteWorkerStateChanged, tellSiteWorkerStateChanged } from '../modules/net/site-worker-told';
 import { registerExtensionTrafficSource } from '../modules/request-executor/wire-capture';
 import { setupOnRuleMatchedDebugBridge } from '../modules/rules/on-rule-matched-debug';
 import { registerSetCookieConditionHold } from '../modules/rules/set-cookie-condition-hold';
@@ -337,14 +338,19 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
   // reload. Child-session apply/forget never change tab ownership, so they keep
   // using the raw replay above.
   setCdpControlQuery((tabId) => lifecycleHost.router.ownerOf(tabId) === 'cdp');
+  // What is said of a tab's site worker depends on who holds the tab. Taken
+  // by the debugger, what was said without it no longer holds; let go, the
+  // tab goes past no worker, and nothing says who answers there any more.
   const replayWithInjectionRefresh: CdpControlReplay = {
     replay(tabId) {
       cdpControlReplay.replay(tabId);
       void refreshPageRulesForTab(tabId);
+      tellSiteWorkerStateChanged(tabId);
     },
     release(tabId) {
       cdpControlReplay.release(tabId);
       void refreshPageRulesForTab(tabId);
+      noteSiteWorkerTabLetGo(tabId);
     },
   };
   const cdpAttachController = new CdpAttachController({

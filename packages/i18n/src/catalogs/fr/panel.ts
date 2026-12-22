@@ -132,6 +132,31 @@ export const panel = {
     }),
   'panel.siteWorker.reloadTab': 'Recharger l’onglet',
   'panel.siteWorker.reloadWithoutIt': 'Recharger sans lui',
+  'panel.siteWorker.info.aria': 'À propos de la ligne du service worker',
+  'panel.siteWorker.info.title': 'Service worker',
+  'panel.siteWorker.info.exampleCaption': 'Une requête sur cet onglet',
+  'panel.siteWorker.info.eg.page': 'PAGE',
+  'panel.siteWorker.info.eg.worker': 'WORKER',
+  'panel.siteWorker.info.eg.networkOpener': 'RÉSEAU',
+  'panel.siteWorker.info.eg.asks': 'demande {name}',
+  'panel.siteWorker.info.eg.copy': 'une copie',
+  'panel.siteWorker.info.eg.own': 'la sienne',
+  'panel.siteWorker.info.eg.network': 'le réseau',
+  'panel.siteWorker.info.eg.rule': 'votre règle s’applique ici',
+  'panel.siteWorker.info.bypassed':
+    'Tant qu’une règle correspond à cet onglet, ses requêtes contournent le service worker du site et atteignent le réseau.',
+  'panel.siteWorker.info.held':
+    'Vous avez arrêté le contournement sur cet onglet : le service worker répond lui-même à ces requêtes.',
+  'panel.siteWorker.info.cleared':
+    'Seules les copies visées par votre règle ont été effacées. Le prochain chargement les récupère avec la règle.',
+  'panel.siteWorker.info.made':
+    'Le service worker a fabriqué cette réponse lui-même : il n’y a pas de copie à effacer. Un rechargement sans lui vaut pour un chargement ; le mode débogage le tient à l’écart.',
+  'panel.siteWorker.info.onThisTab': 'Sur cet onglet',
+  'panel.siteWorker.info.row.bypassed': 'le worker y répondait avant',
+  'panel.siteWorker.info.row.held': 'répondue par le worker',
+  'panel.siteWorker.info.row.cleared': 'copie effacée',
+  'panel.siteWorker.info.row.made': 'fabriquée par le worker',
+  'panel.siteWorker.info.more': 'et {count} de plus',
   'panel.cache.label': 'Désactiver le cache',
   'panel.cache.tooltipDebug':
     'Cache désactivé au niveau de la pile réseau (mode débogage) — équivaut au Disable cache natif du navigateur.',

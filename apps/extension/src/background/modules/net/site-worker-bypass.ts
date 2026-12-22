@@ -88,6 +88,15 @@ export function forgetSiteWorkerBypassForTab(tabId: number): void {
   tabs.delete(tabId);
 }
 
+/**
+ * The debugger let the tab go: it goes past no worker, and nothing says who
+ * answers there any more. What was known of it is let go, and told.
+ */
+export function noteSiteWorkerTabLetGo(tabId: number): void {
+  tabs.delete(tabId);
+  tellSiteWorkerStateChanged(tabId);
+}
+
 /** Test-only. */
 export function __resetSiteWorkerBypassForTests(): void {
   tabs.clear();

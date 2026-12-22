@@ -157,6 +157,31 @@ export const panel = {
     }),
   'panel.siteWorker.reloadTab': 'Reîncarcă fila',
   'panel.siteWorker.reloadWithoutIt': 'Reîncarcă fără el',
+  'panel.siteWorker.info.aria': 'Despre linia service worker',
+  'panel.siteWorker.info.title': 'Service worker',
+  'panel.siteWorker.info.exampleCaption': 'O cerere în această filă',
+  'panel.siteWorker.info.eg.page': 'PAGINĂ',
+  'panel.siteWorker.info.eg.worker': 'WORKER',
+  'panel.siteWorker.info.eg.networkOpener': 'REȚEA',
+  'panel.siteWorker.info.eg.asks': 'cere {name}',
+  'panel.siteWorker.info.eg.copy': 'o copie',
+  'panel.siteWorker.info.eg.own': 'al lui',
+  'panel.siteWorker.info.eg.network': 'rețeaua',
+  'panel.siteWorker.info.eg.rule': 'regula ta se aplică aici',
+  'panel.siteWorker.info.bypassed':
+    'Cât timp o regulă se potrivește cu această filă, cererile ei ocolesc service workerul site-ului și ajung în rețea.',
+  'panel.siteWorker.info.held':
+    'Ai oprit ocolirea în această filă, așa că service workerul răspunde singur la acestea.',
+  'panel.siteWorker.info.cleared':
+    'Au fost șterse doar copiile vizate de regula ta. Următoarea încărcare le aduce cu regula aplicată.',
+  'panel.siteWorker.info.made':
+    'Service workerul a creat singur acest răspuns, deci nu există o copie de șters. Reîncărcarea fără el ține o singură încărcare; modul Depanare îl ține deoparte.',
+  'panel.siteWorker.info.onThisTab': 'În această filă',
+  'panel.siteWorker.info.row.bypassed': 'workerul răspundea înainte',
+  'panel.siteWorker.info.row.held': 'răspuns dat de worker',
+  'panel.siteWorker.info.row.cleared': 'copie ștearsă',
+  'panel.siteWorker.info.row.made': 'creat de worker',
+  'panel.siteWorker.info.more': 'și încă {count}',
   'panel.cache.label': 'Dezactivare cache',
   'panel.cache.tooltipDebug':
     'Cache-ul se dezactivează la nivelul stivei de rețea (modul Depanare) — la fel ca opțiunea nativă „Dezactivare cache” a browserului.',

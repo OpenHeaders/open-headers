@@ -146,6 +146,31 @@ export const panel = {
     }),
   'panel.siteWorker.reloadTab': 'Tab neu laden',
   'panel.siteWorker.reloadWithoutIt': 'Ohne ihn neu laden',
+  'panel.siteWorker.info.aria': 'Über die Service-Worker-Zeile',
+  'panel.siteWorker.info.title': 'Service Worker',
+  'panel.siteWorker.info.exampleCaption': 'Eine Anfrage in diesem Tab',
+  'panel.siteWorker.info.eg.page': 'SEITE',
+  'panel.siteWorker.info.eg.worker': 'WORKER',
+  'panel.siteWorker.info.eg.networkOpener': 'NETZWERK',
+  'panel.siteWorker.info.eg.asks': 'fragt {name} an',
+  'panel.siteWorker.info.eg.copy': 'eine Kopie',
+  'panel.siteWorker.info.eg.own': 'eigene Antwort',
+  'panel.siteWorker.info.eg.network': 'das Netzwerk',
+  'panel.siteWorker.info.eg.rule': 'hier greift Ihre Regel',
+  'panel.siteWorker.info.bypassed':
+    'Solange eine Regel auf diesen Tab passt, umgehen seine Anfragen den Service Worker der Website und erreichen das Netzwerk.',
+  'panel.siteWorker.info.held':
+    'Sie haben die Umgehung in diesem Tab beendet, daher beantwortet der Service Worker diese Anfragen selbst.',
+  'panel.siteWorker.info.cleared':
+    'Nur die Kopien, auf die Ihre Regel zielt, wurden gelöscht. Beim nächsten Laden werden sie mit der Regel neu abgerufen.',
+  'panel.siteWorker.info.made':
+    'Der Service Worker hat diese Antwort selbst erzeugt, es gibt also keine Kopie zu löschen. Neu laden ohne ihn gilt für einen Ladevorgang; der Debug-Modus hält ihn dauerhaft heraus.',
+  'panel.siteWorker.info.onThisTab': 'In diesem Tab',
+  'panel.siteWorker.info.row.bypassed': 'zuvor vom Worker beantwortet',
+  'panel.siteWorker.info.row.held': 'vom Worker beantwortet',
+  'panel.siteWorker.info.row.cleared': 'Kopie gelöscht',
+  'panel.siteWorker.info.row.made': 'vom Worker erzeugt',
+  'panel.siteWorker.info.more': 'und {count} weitere',
   'panel.cache.label': 'Cache deaktivieren',
   'panel.cache.tooltipDebug':
     'Deaktiviert den Cache auf Netzwerk-Stack-Ebene (Debug-Modus) — entspricht dem nativen „Cache ' +

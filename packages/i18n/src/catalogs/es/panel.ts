@@ -142,6 +142,31 @@ export const panel = {
     }),
   'panel.siteWorker.reloadTab': 'Recargar pestaña',
   'panel.siteWorker.reloadWithoutIt': 'Recargar sin él',
+  'panel.siteWorker.info.aria': 'Acerca de la línea del service worker',
+  'panel.siteWorker.info.title': 'Service worker',
+  'panel.siteWorker.info.exampleCaption': 'Una solicitud en esta pestaña',
+  'panel.siteWorker.info.eg.page': 'PÁGINA',
+  'panel.siteWorker.info.eg.worker': 'WORKER',
+  'panel.siteWorker.info.eg.networkOpener': 'RED',
+  'panel.siteWorker.info.eg.asks': 'pide {name}',
+  'panel.siteWorker.info.eg.copy': 'una copia',
+  'panel.siteWorker.info.eg.own': 'la suya',
+  'panel.siteWorker.info.eg.network': 'la red',
+  'panel.siteWorker.info.eg.rule': 'tu regla se aplica aquí',
+  'panel.siteWorker.info.bypassed':
+    'Mientras una regla coincida con esta pestaña, sus solicitudes omiten el service worker del sitio y llegan a la red.',
+  'panel.siteWorker.info.held':
+    'Dejaste de omitirlo en esta pestaña, así que el service worker responde a estas por sí mismo.',
+  'panel.siteWorker.info.cleared':
+    'Solo se borraron las copias a las que apunta tu regla. La próxima carga las obtiene con la regla.',
+  'panel.siteWorker.info.made':
+    'El service worker creó esta respuesta por sí mismo, así que no hay copia que borrar. Recargar sin él dura una carga; el modo de depuración lo mantiene fuera.',
+  'panel.siteWorker.info.onThisTab': 'En esta pestaña',
+  'panel.siteWorker.info.row.bypassed': 'el worker respondió antes',
+  'panel.siteWorker.info.row.held': 'respondida por el worker',
+  'panel.siteWorker.info.row.cleared': 'copia borrada',
+  'panel.siteWorker.info.row.made': 'creada por el worker',
+  'panel.siteWorker.info.more': 'y {count} más',
   'panel.cache.label': 'Desactivar caché',
   'panel.cache.tooltipDebug':
     'Caché desactivada a nivel de la pila de red (modo de depuración) — equivale al Disable cache nativo del ' +
