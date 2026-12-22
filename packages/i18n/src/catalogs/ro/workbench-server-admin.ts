@@ -43,6 +43,8 @@ export const workbenchServerAdmin = {
 
   // ── Server admin panel (the administration nav — one row per
   //    domain, each opening its own slim tab) ─────────────────────────
+  'workbench.serverAdmin.panel.members': 'Membri',
+  'workbench.serverAdmin.panel.access': 'Acces',
   'workbench.serverAdmin.panel.users': 'Utilizatori',
   'workbench.serverAdmin.panel.usersHint': 'Director, roluri și acces la spațiile de lucru',
   'workbench.serverAdmin.panel.devices': 'Dispozitive asociate',
@@ -55,6 +57,27 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.panel.serverHint': 'Cereri de la dispozitive, build, versiune și note de lansare',
   'workbench.serverAdmin.nav.workspaceGroup': 'Spațiu de lucru',
   'workbench.serverAdmin.nav.organizationGroup': 'Organizație',
+  'workbench.serverAdmin.members.description': 'Cine este în acest spațiu de lucru și ce rol are fiecare.',
+  'workbench.serverAdmin.members.searchPlaceholder': 'Căutare membri',
+  'workbench.serverAdmin.members.addMember': 'Adăugare membru',
+  'workbench.serverAdmin.members.columnMember': 'Membru',
+  'workbench.serverAdmin.members.columnRole': 'Rol',
+  'workbench.serverAdmin.members.noMatch': 'Niciun membru nu corespunde.',
+  'workbench.serverAdmin.members.personLabel': 'Persoană sau cont de serviciu',
+  'workbench.serverAdmin.members.personPlaceholder': 'Căutați printre persoanele de pe acest server…',
+  'workbench.serverAdmin.members.editorSays':
+    'Vede și modifică ce conține spațiul de lucru; nu poate modifica membrii și nici cine îl vede.',
+  'workbench.serverAdmin.members.viewerSays': 'Vede tot ce este în spațiul de lucru și nu modifică nimic.',
+  'workbench.serverAdmin.members.notOnServer':
+    'Cine nu este încă pe acest server se adaugă mai întâi în Organizație › Utilizatori.',
+  'workbench.serverAdmin.access.description': 'Cine poate vedea acest spațiu de lucru, pe lângă membrii săi.',
+  'workbench.serverAdmin.access.readOnlyHint': 'Doar un proprietar al spațiului de lucru poate modifica cine îl vede.',
+  'workbench.serverAdmin.access.whoTitle': 'Cine îl poate vedea',
+  'workbench.serverAdmin.access.publicLinksOff': 'Linkurile publice sunt oprite pe acest server.',
+  'workbench.serverAdmin.access.linkNone': 'Niciun link',
+  'workbench.serverAdmin.access.linkNoneSays': 'Un spațiu de lucru care nu este public nu are link.',
+  'workbench.serverAdmin.access.linkNotShared': 'Nepartajat încă',
+  'workbench.serverAdmin.access.linkShared': 'Partajat',
   'workbench.serverAdmin.gate.unlockHeading': 'Ce veți debloca',
 
   // ── Release-notes card ─────────────────────────────────────────────

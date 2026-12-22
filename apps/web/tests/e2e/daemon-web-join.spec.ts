@@ -1015,6 +1015,19 @@ test('admin console: the server projection feeds the invite, and users and devic
   await expect(operatorPage.locator('[data-testid=administration-page-roles]')).toBeVisible();
   await expect(operatorPage.locator('[data-tab-id^="server-admin"]')).toHaveCount(1);
 
+  // The tab has the calls of the workspace's own pages: its members and
+  // who can see it stand before the roles, each a page of that same tab.
+  await expect(operatorPage.locator('[data-testid=server-admin-panel-group-workspace] .rules-sidebar-item')).toHaveText(
+    ['Members', 'Access', 'Roles and permissions'],
+  );
+  await operatorPage.click('[data-testid=server-admin-panel-members]');
+  await expect(operatorPage.locator('[data-testid=workspace-members-list] [role=row]').first()).toBeVisible();
+  await operatorPage.click('[data-testid=server-admin-panel-access]');
+  await expect(
+    operatorPage.locator('[data-testid=workspace-access-choices], [data-testid=workspace-access-fact]'),
+  ).toBeVisible();
+  await expect(operatorPage.locator('[data-tab-id^="server-admin"]')).toHaveCount(1);
+
   await operatorContext.close();
 
   // The Users domain admitted Alice without an email (its one optional

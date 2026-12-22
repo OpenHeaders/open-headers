@@ -56,7 +56,7 @@ export type PairedDevicesSection = 'devices' | 'sessions' | 'ended';
 export type ServerAdminSection = ServerAdminDomain | PairedDevicesSection;
 
 /** The pages of the Administration panel's Workspace group — they speak of the shown workspace. */
-export type WorkspaceAdminSection = 'roles';
+export type WorkspaceAdminSection = 'members' | 'access' | 'roles';
 
 /** Every page the Administration tab can show. */
 export type AdministrationSection = WorkspaceAdminSection | ServerAdminSection;

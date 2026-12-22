@@ -24,6 +24,8 @@ export const workbenchServerAdmin = {
 
   // ── Server admin panel (the administration nav — one row per
   //    domain, each opening its own slim tab) ─────────────────────────
+  'workbench.serverAdmin.panel.members': 'Members',
+  'workbench.serverAdmin.panel.access': 'Access',
   'workbench.serverAdmin.panel.users': 'Users',
   'workbench.serverAdmin.panel.usersHint': 'Directory, roles, and workspace access',
   'workbench.serverAdmin.panel.devices': 'Paired devices',
@@ -36,6 +38,27 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.panel.serverHint': 'Requests from devices, build, version, and release notes',
   'workbench.serverAdmin.nav.workspaceGroup': 'Workspace',
   'workbench.serverAdmin.nav.organizationGroup': 'Organization',
+  'workbench.serverAdmin.members.description': 'Who is in this workspace, and the role each holds.',
+  'workbench.serverAdmin.members.searchPlaceholder': 'Search members',
+  'workbench.serverAdmin.members.addMember': 'Add member',
+  'workbench.serverAdmin.members.columnMember': 'Member',
+  'workbench.serverAdmin.members.columnRole': 'Role',
+  'workbench.serverAdmin.members.noMatch': 'No member matches.',
+  'workbench.serverAdmin.members.personLabel': 'Person or service account',
+  'workbench.serverAdmin.members.personPlaceholder': 'Search the people on this server…',
+  'workbench.serverAdmin.members.editorSays':
+    'Sees and changes what the workspace holds; cannot change its members or who sees it.',
+  'workbench.serverAdmin.members.viewerSays': 'Sees everything in the workspace and changes nothing.',
+  'workbench.serverAdmin.members.notOnServer':
+    'Someone who is not on this server yet is added under Organization › Users first.',
+  'workbench.serverAdmin.access.description': 'Who can see this workspace besides its members.',
+  'workbench.serverAdmin.access.readOnlyHint': 'Only a workspace owner can change who sees it.',
+  'workbench.serverAdmin.access.whoTitle': 'Who can see it',
+  'workbench.serverAdmin.access.publicLinksOff': 'Public links are off on this server.',
+  'workbench.serverAdmin.access.linkNone': 'No link',
+  'workbench.serverAdmin.access.linkNoneSays': 'A workspace that is not public has no link.',
+  'workbench.serverAdmin.access.linkNotShared': 'Not shared yet',
+  'workbench.serverAdmin.access.linkShared': 'Shared',
   'workbench.serverAdmin.gate.unlockHeading': "What you'll unlock",
 
   // ── Server page ────────────────────────────────────────────────────

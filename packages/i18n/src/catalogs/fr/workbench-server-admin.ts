@@ -23,6 +23,8 @@ export const workbenchServerAdmin = {
 
   // ── Server admin panel (the administration nav — one row per
   //    domain, each opening its own slim tab) ─────────────────────────
+  'workbench.serverAdmin.panel.members': 'Membres',
+  'workbench.serverAdmin.panel.access': 'Accès',
   'workbench.serverAdmin.panel.users': 'Utilisateurs',
   'workbench.serverAdmin.panel.usersHint': 'Annuaire, rôles et accès aux espaces de travail',
   'workbench.serverAdmin.panel.devices': 'Appareils appairés',
@@ -35,6 +37,27 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.panel.serverHint': 'Requêtes des appareils, build, version et notes de version',
   'workbench.serverAdmin.nav.workspaceGroup': 'Espace de travail',
   'workbench.serverAdmin.nav.organizationGroup': 'Organisation',
+  'workbench.serverAdmin.members.description': 'Qui fait partie de cet espace de travail, et le rôle de chacun.',
+  'workbench.serverAdmin.members.searchPlaceholder': 'Rechercher des membres',
+  'workbench.serverAdmin.members.addMember': 'Ajouter un membre',
+  'workbench.serverAdmin.members.columnMember': 'Membre',
+  'workbench.serverAdmin.members.columnRole': 'Rôle',
+  'workbench.serverAdmin.members.noMatch': 'Aucun membre ne correspond.',
+  'workbench.serverAdmin.members.personLabel': 'Personne ou compte de service',
+  'workbench.serverAdmin.members.personPlaceholder': 'Rechercher parmi les personnes de ce serveur…',
+  'workbench.serverAdmin.members.editorSays':
+    "Voit et modifie ce que contient l'espace de travail ; ne peut modifier ni ses membres ni qui le voit.",
+  'workbench.serverAdmin.members.viewerSays': "Voit tout dans l'espace de travail et ne modifie rien.",
+  'workbench.serverAdmin.members.notOnServer':
+    "Une personne qui n'est pas encore sur ce serveur est d'abord ajoutée dans Organisation › Utilisateurs.",
+  'workbench.serverAdmin.access.description': 'Qui peut voir cet espace de travail, en plus de ses membres.',
+  'workbench.serverAdmin.access.readOnlyHint': "Seul un propriétaire de l'espace de travail peut modifier qui le voit.",
+  'workbench.serverAdmin.access.whoTitle': 'Qui peut le voir',
+  'workbench.serverAdmin.access.publicLinksOff': 'Les liens publics sont désactivés sur ce serveur.',
+  'workbench.serverAdmin.access.linkNone': 'Aucun lien',
+  'workbench.serverAdmin.access.linkNoneSays': "Un espace de travail qui n'est pas public n'a pas de lien.",
+  'workbench.serverAdmin.access.linkNotShared': 'Pas encore partagé',
+  'workbench.serverAdmin.access.linkShared': 'Partagé',
   'workbench.serverAdmin.gate.unlockHeading': 'Ce que vous débloquerez',
 
   // ── Release-notes card ─────────────────────────────────────────────

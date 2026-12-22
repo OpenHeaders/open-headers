@@ -45,7 +45,7 @@ const DevicesTable: React.FC<{
 
   function rowProps(entry: DeviceEntry): AdminRowAttributes {
     return {
-      className: 'oh-admin-row oh-device-row',
+      className: 'oh-admin-row',
       tabIndex: 0,
       'aria-expanded': entry.id === openId,
       style: { cursor: 'pointer' },

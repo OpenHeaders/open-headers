@@ -11,8 +11,9 @@
 
 import { createContext, useContext } from 'react';
 import type React from 'react';
+import type { AdministrationSection } from '../types';
 
-export type OpenServerAdmin = () => void;
+export type OpenServerAdmin = (section?: AdministrationSection) => void;
 
 const OpenServerAdminContext = createContext<OpenServerAdmin | null>(null);
 

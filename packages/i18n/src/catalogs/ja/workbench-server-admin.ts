@@ -26,6 +26,8 @@ export const workbenchServerAdmin = {
 
   // ── Server admin panel (the administration nav — one row per
   //    domain, each opening its own slim tab) ─────────────────────────
+  'workbench.serverAdmin.panel.members': 'メンバー',
+  'workbench.serverAdmin.panel.access': 'アクセス',
   'workbench.serverAdmin.panel.users': 'ユーザー',
   'workbench.serverAdmin.panel.usersHint': 'ディレクトリ、ロール、ワークスペースのアクセス',
   'workbench.serverAdmin.panel.devices': 'ペアリング済みデバイス',
@@ -38,6 +40,26 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.panel.serverHint': 'デバイスからのリクエスト、ビルド、バージョン、リリースノート',
   'workbench.serverAdmin.nav.workspaceGroup': 'ワークスペース',
   'workbench.serverAdmin.nav.organizationGroup': '組織',
+  'workbench.serverAdmin.members.description': 'このワークスペースのメンバーと、それぞれのロール。',
+  'workbench.serverAdmin.members.searchPlaceholder': 'メンバーを検索',
+  'workbench.serverAdmin.members.addMember': 'メンバーを追加',
+  'workbench.serverAdmin.members.columnMember': 'メンバー',
+  'workbench.serverAdmin.members.columnRole': 'ロール',
+  'workbench.serverAdmin.members.noMatch': '一致するメンバーはいません。',
+  'workbench.serverAdmin.members.personLabel': 'ユーザーまたはサービスアカウント',
+  'workbench.serverAdmin.members.personPlaceholder': 'このサーバーのユーザーを検索…',
+  'workbench.serverAdmin.members.editorSays':
+    'ワークスペースの内容を表示・変更できます。メンバーと公開範囲は変更できません。',
+  'workbench.serverAdmin.members.viewerSays': 'ワークスペースのすべてを表示できますが、変更はできません。',
+  'workbench.serverAdmin.members.notOnServer': 'このサーバーにまだいない人は、先に「組織 › ユーザー」で追加します。',
+  'workbench.serverAdmin.access.description': 'メンバー以外にこのワークスペースを表示できる人。',
+  'workbench.serverAdmin.access.readOnlyHint': '表示できる人を変更できるのはワークスペースの所有者だけです。',
+  'workbench.serverAdmin.access.whoTitle': '表示できる人',
+  'workbench.serverAdmin.access.publicLinksOff': 'このサーバーでは公開リンクがオフです。',
+  'workbench.serverAdmin.access.linkNone': 'リンクなし',
+  'workbench.serverAdmin.access.linkNoneSays': '公開されていないワークスペースにはリンクがありません。',
+  'workbench.serverAdmin.access.linkNotShared': '未共有',
+  'workbench.serverAdmin.access.linkShared': '共有中',
   'workbench.serverAdmin.gate.unlockHeading': '利用できるようになること',
 
   // ── Release-notes card ─────────────────────────────────────────────

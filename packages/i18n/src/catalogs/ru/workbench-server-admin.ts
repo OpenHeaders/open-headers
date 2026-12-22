@@ -40,6 +40,8 @@ export const workbenchServerAdmin = {
 
   // ── Server admin panel (the administration nav — one row per
   //    domain, each opening its own slim tab) ─────────────────────────
+  'workbench.serverAdmin.panel.members': 'Участники',
+  'workbench.serverAdmin.panel.access': 'Доступ',
   'workbench.serverAdmin.panel.users': 'Пользователи',
   'workbench.serverAdmin.panel.usersHint': 'Каталог, роли и доступ к рабочим пространствам',
   'workbench.serverAdmin.panel.devices': 'Сопряжённые устройства',
@@ -52,6 +54,27 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.panel.serverHint': 'Запросы с устройств, сборка, версия и примечания к выпуску',
   'workbench.serverAdmin.nav.workspaceGroup': 'Рабочее пространство',
   'workbench.serverAdmin.nav.organizationGroup': 'Организация',
+  'workbench.serverAdmin.members.description': 'Кто состоит в этом рабочем пространстве и какая у каждого роль.',
+  'workbench.serverAdmin.members.searchPlaceholder': 'Поиск участников',
+  'workbench.serverAdmin.members.addMember': 'Добавить участника',
+  'workbench.serverAdmin.members.columnMember': 'Участник',
+  'workbench.serverAdmin.members.columnRole': 'Роль',
+  'workbench.serverAdmin.members.noMatch': 'Нет подходящих участников.',
+  'workbench.serverAdmin.members.personLabel': 'Человек или служебная учётная запись',
+  'workbench.serverAdmin.members.personPlaceholder': 'Поиск среди людей на этом сервере…',
+  'workbench.serverAdmin.members.editorSays':
+    'Видит и изменяет содержимое рабочего пространства; не может менять участников и то, кто его видит.',
+  'workbench.serverAdmin.members.viewerSays': 'Видит всё в рабочем пространстве и ничего не изменяет.',
+  'workbench.serverAdmin.members.notOnServer':
+    'Того, кого ещё нет на этом сервере, сначала добавляют в разделе «Организация › Пользователи».',
+  'workbench.serverAdmin.access.description': 'Кто может видеть это рабочее пространство, кроме его участников.',
+  'workbench.serverAdmin.access.readOnlyHint': 'Изменять, кто его видит, может только владелец рабочего пространства.',
+  'workbench.serverAdmin.access.whoTitle': 'Кто может его видеть',
+  'workbench.serverAdmin.access.publicLinksOff': 'Публичные ссылки на этом сервере выключены.',
+  'workbench.serverAdmin.access.linkNone': 'Нет ссылки',
+  'workbench.serverAdmin.access.linkNoneSays': 'У рабочего пространства, которое не является публичным, нет ссылки.',
+  'workbench.serverAdmin.access.linkNotShared': 'Ещё не опубликовано',
+  'workbench.serverAdmin.access.linkShared': 'Опубликовано',
   'workbench.serverAdmin.gate.unlockHeading': 'Что станет доступно',
 
   // ── Release-notes card ─────────────────────────────────────────────

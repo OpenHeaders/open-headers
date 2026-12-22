@@ -31,6 +31,8 @@ export const workbenchServerAdmin = {
 
   // ── Server admin panel (the administration nav — one row per
   //    domain, each opening its own slim tab) ─────────────────────────
+  'workbench.serverAdmin.panel.members': '구성원',
+  'workbench.serverAdmin.panel.access': '접근',
   'workbench.serverAdmin.panel.users': '사용자',
   'workbench.serverAdmin.panel.usersHint': '디렉터리, 역할, 워크스페이스 접근',
   'workbench.serverAdmin.panel.devices': '페어링된 기기',
@@ -43,6 +45,26 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.panel.serverHint': '기기의 요청, 빌드, 버전, 릴리스 노트',
   'workbench.serverAdmin.nav.workspaceGroup': '워크스페이스',
   'workbench.serverAdmin.nav.organizationGroup': '조직',
+  'workbench.serverAdmin.members.description': '이 워크스페이스에 누가 있는지와 각자의 역할.',
+  'workbench.serverAdmin.members.searchPlaceholder': '구성원 검색',
+  'workbench.serverAdmin.members.addMember': '구성원 추가',
+  'workbench.serverAdmin.members.columnMember': '구성원',
+  'workbench.serverAdmin.members.columnRole': '역할',
+  'workbench.serverAdmin.members.noMatch': '일치하는 구성원이 없습니다.',
+  'workbench.serverAdmin.members.personLabel': '사람 또는 서비스 계정',
+  'workbench.serverAdmin.members.personPlaceholder': '이 서버의 사람 검색…',
+  'workbench.serverAdmin.members.editorSays':
+    '워크스페이스의 내용을 보고 바꿀 수 있습니다. 구성원과 공개 범위는 바꿀 수 없습니다.',
+  'workbench.serverAdmin.members.viewerSays': '워크스페이스의 모든 내용을 보지만 아무것도 바꾸지 않습니다.',
+  'workbench.serverAdmin.members.notOnServer': '아직 이 서버에 없는 사람은 먼저 조직 › 사용자에서 추가합니다.',
+  'workbench.serverAdmin.access.description': '구성원 외에 이 워크스페이스를 볼 수 있는 사람.',
+  'workbench.serverAdmin.access.readOnlyHint': '워크스페이스 소유자만 누가 볼 수 있는지 바꿀 수 있습니다.',
+  'workbench.serverAdmin.access.whoTitle': '볼 수 있는 사람',
+  'workbench.serverAdmin.access.publicLinksOff': '이 서버에서는 공개 링크가 꺼져 있습니다.',
+  'workbench.serverAdmin.access.linkNone': '링크 없음',
+  'workbench.serverAdmin.access.linkNoneSays': '공개가 아닌 워크스페이스에는 링크가 없습니다.',
+  'workbench.serverAdmin.access.linkNotShared': '아직 공유되지 않음',
+  'workbench.serverAdmin.access.linkShared': '공유됨',
   'workbench.serverAdmin.gate.unlockHeading': '사용할 수 있게 되는 기능',
 
   // ── Release-notes card ─────────────────────────────────────────────

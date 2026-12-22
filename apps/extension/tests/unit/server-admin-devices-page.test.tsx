@@ -499,9 +499,8 @@ describe('the Paired devices page — an open line', () => {
   it('takes a press on Rotate or Revoke as theirs, not the row’s, and holds them shown while a confirm asks', async () => {
     await drawnPage();
     const revoke = screen.getByTestId('server-admin-device-revoke-tok-plain');
-    const actions = revoke.closest('.oh-device-row-actions');
+    const actions = revoke.closest('.oh-admin-row-actions');
     expect(actions?.getAttribute('data-held')).toBe('false');
-    expect(screen.getByTestId('server-admin-device-row-tok-plain').className).toContain('oh-device-row');
     expect(screen.getByTestId('server-admin-device-row-tok-plain').className).toContain('oh-admin-row');
 
     fireEvent.click(revoke);

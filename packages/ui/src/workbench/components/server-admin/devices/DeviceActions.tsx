@@ -3,18 +3,18 @@
  * this one is revoked — and Revoke on every line, each behind a confirm
  * of its own. A revoked line offers nothing.
  *
- * The two are quiet until their row is under the pointer, holds the
- * keyboard's focus or is open (`.oh-device-row` in editor.less); they
- * stay while one of their confirms is asking or a rotation is being
- * made. A press on them is not a press on the row.
+ * The two are a row's actions (`RowActions`): quiet until their row is
+ * under the pointer, holds the keyboard's focus or is open, and held
+ * while one of their confirms is asking or a rotation is being made.
  */
 
 import { StopOutlined, SyncOutlined } from '@ant-design/icons';
-import { Button, Popconfirm, theme } from 'antd';
+import { Button, Popconfirm } from 'antd';
 import { useState } from 'react';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { CONFIRM_LOOK } from '../OpenCard';
+import RowActions from '../RowActions';
 import type { DeviceEntry } from './device-entry';
 
 type Asking = 'rotate' | 'revoke' | null;
@@ -26,29 +26,12 @@ const DeviceActions: React.FC<{
   onRevoke: (entry: DeviceEntry) => void;
 }> = ({ entry, rotating, onRotate, onRevoke }) => {
   const t = useT();
-  const { token } = theme.useToken();
   const [asking, setAsking] = useState<Asking>(null);
   if (entry.state === 'revoked') return null;
   const session = entry.group === 'session';
   const asks = (which: Exclude<Asking, null>) => (open: boolean) => setAsking(open ? which : null);
   return (
-    <span
-      className="oh-device-row-actions"
-      data-held={asking !== null || rotating}
-      // On the page's own ground, the row's height: in a narrow pane they stand over the end of the cell before them.
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        alignSelf: 'stretch',
-        position: 'relative',
-        zIndex: 1,
-        gap: 2,
-        whiteSpace: 'nowrap',
-        backgroundColor: token.colorBgContainer,
-      }}
-      onClick={(event) => event.stopPropagation()}
-      onKeyDown={(event) => event.stopPropagation()}
-    >
+    <RowActions held={asking !== null || rotating}>
       {!session && (
         <Popconfirm
           title={t('workbench.settings.backendTokens.rotateConfirmTitle')}
@@ -98,7 +81,7 @@ const DeviceActions: React.FC<{
           {t('workbench.settings.backendTokens.revoke')}
         </Button>
       </Popconfirm>
-    </span>
+    </RowActions>
   );
 };
 

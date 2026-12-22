@@ -25,6 +25,8 @@ export const workbenchServerAdmin = {
 
   // ── Server admin panel (the administration nav — one row per
   //    domain, each opening its own slim tab) ─────────────────────────
+  'workbench.serverAdmin.panel.members': 'Mitglieder',
+  'workbench.serverAdmin.panel.access': 'Zugriff',
   'workbench.serverAdmin.panel.users': 'Benutzer',
   'workbench.serverAdmin.panel.usersHint': 'Verzeichnis, Rollen und Workspace-Zugriff',
   'workbench.serverAdmin.panel.devices': 'Gekoppelte Geräte',
@@ -37,6 +39,27 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.panel.serverHint': 'Anfragen von Geräten, Build, Version und Release Notes',
   'workbench.serverAdmin.nav.workspaceGroup': 'Arbeitsbereich',
   'workbench.serverAdmin.nav.organizationGroup': 'Organisation',
+  'workbench.serverAdmin.members.description': 'Wer in diesem Arbeitsbereich ist und welche Rolle jede Person hat.',
+  'workbench.serverAdmin.members.searchPlaceholder': 'Mitglieder suchen',
+  'workbench.serverAdmin.members.addMember': 'Mitglied hinzufügen',
+  'workbench.serverAdmin.members.columnMember': 'Mitglied',
+  'workbench.serverAdmin.members.columnRole': 'Rolle',
+  'workbench.serverAdmin.members.noMatch': 'Kein Mitglied passt.',
+  'workbench.serverAdmin.members.personLabel': 'Person oder Dienstkonto',
+  'workbench.serverAdmin.members.personPlaceholder': 'Personen auf diesem Server suchen …',
+  'workbench.serverAdmin.members.editorSays':
+    'Sieht und ändert, was der Arbeitsbereich enthält; kann weder Mitglieder noch die Sichtbarkeit ändern.',
+  'workbench.serverAdmin.members.viewerSays': 'Sieht alles im Arbeitsbereich und ändert nichts.',
+  'workbench.serverAdmin.members.notOnServer':
+    'Wer noch nicht auf diesem Server ist, wird zuerst unter Organisation › Benutzer hinzugefügt.',
+  'workbench.serverAdmin.access.description': 'Wer diesen Arbeitsbereich außer seinen Mitgliedern sehen kann.',
+  'workbench.serverAdmin.access.readOnlyHint': 'Nur Besitzer eines Arbeitsbereichs können ändern, wer ihn sieht.',
+  'workbench.serverAdmin.access.whoTitle': 'Wer ihn sehen kann',
+  'workbench.serverAdmin.access.publicLinksOff': 'Öffentliche Links sind auf diesem Server aus.',
+  'workbench.serverAdmin.access.linkNone': 'Kein Link',
+  'workbench.serverAdmin.access.linkNoneSays': 'Ein Arbeitsbereich, der nicht öffentlich ist, hat keinen Link.',
+  'workbench.serverAdmin.access.linkNotShared': 'Noch nicht geteilt',
+  'workbench.serverAdmin.access.linkShared': 'Geteilt',
   'workbench.serverAdmin.gate.unlockHeading': 'Was du freischaltest',
 
   // ── Release-notes card ─────────────────────────────────────────────

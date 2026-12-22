@@ -25,6 +25,8 @@ export const workbenchServerAdmin = {
 
   // ── Server admin panel (the administration nav — one row per
   //    domain, each opening its own slim tab) ─────────────────────────
+  'workbench.serverAdmin.panel.members': '成员',
+  'workbench.serverAdmin.panel.access': '访问权限',
   'workbench.serverAdmin.panel.users': '用户',
   'workbench.serverAdmin.panel.usersHint': '目录、角色与工作区访问',
   'workbench.serverAdmin.panel.devices': '配对设备',
@@ -37,6 +39,25 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.panel.serverHint': '来自设备的请求、构建、版本与更新日志',
   'workbench.serverAdmin.nav.workspaceGroup': '工作区',
   'workbench.serverAdmin.nav.organizationGroup': '组织',
+  'workbench.serverAdmin.members.description': '此工作区中有谁，以及每个人的角色。',
+  'workbench.serverAdmin.members.searchPlaceholder': '搜索成员',
+  'workbench.serverAdmin.members.addMember': '添加成员',
+  'workbench.serverAdmin.members.columnMember': '成员',
+  'workbench.serverAdmin.members.columnRole': '角色',
+  'workbench.serverAdmin.members.noMatch': '没有匹配的成员。',
+  'workbench.serverAdmin.members.personLabel': '人员或服务账号',
+  'workbench.serverAdmin.members.personPlaceholder': '搜索此服务器上的人员…',
+  'workbench.serverAdmin.members.editorSays': '可查看并更改工作区中的内容；不能更改成员或可见范围。',
+  'workbench.serverAdmin.members.viewerSays': '可查看工作区中的所有内容，但不能更改。',
+  'workbench.serverAdmin.members.notOnServer': '尚未加入此服务器的人，需先在“组织 › 用户”中添加。',
+  'workbench.serverAdmin.access.description': '除成员外，谁可以查看此工作区。',
+  'workbench.serverAdmin.access.readOnlyHint': '只有工作区所有者可以更改谁能查看。',
+  'workbench.serverAdmin.access.whoTitle': '谁可以查看',
+  'workbench.serverAdmin.access.publicLinksOff': '此服务器已关闭公开链接。',
+  'workbench.serverAdmin.access.linkNone': '没有链接',
+  'workbench.serverAdmin.access.linkNoneSays': '未公开的工作区没有链接。',
+  'workbench.serverAdmin.access.linkNotShared': '尚未共享',
+  'workbench.serverAdmin.access.linkShared': '已共享',
   'workbench.serverAdmin.gate.unlockHeading': '你将解锁的功能',
 
   // ── Release-notes card ─────────────────────────────────────────────

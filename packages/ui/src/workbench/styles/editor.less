@@ -514,21 +514,22 @@
 }
 
 /* A row's actions stand on a ground of their own, tinted as their row is. */
-.oh-admin-row:hover .oh-device-row-actions {
+.oh-admin-row:hover .oh-admin-row-actions {
   background-image: linear-gradient(rgba(128, 128, 128, 0.08), rgba(128, 128, 128, 0.08));
 }
 
-/* A device's Rotate and Revoke show on row hover, focus, or the open
- * row (the same reveal idiom), and stay while one of their confirms
- * is asking or a rotation is being made. */
-.oh-device-row .oh-device-row-actions {
+/* A row's actions (a device's Rotate and Revoke, a member's removal)
+ * show on row hover, focus, or the open row (the same reveal idiom),
+ * and stay while one of their confirms is asking or their work is
+ * being done. */
+.oh-admin-row .oh-admin-row-actions {
   opacity: 0;
 }
 
-.oh-device-row:hover .oh-device-row-actions,
-.oh-device-row:focus-within .oh-device-row-actions,
-.oh-device-row[aria-expanded='true'] .oh-device-row-actions,
-.oh-device-row .oh-device-row-actions[data-held='true'] {
+.oh-admin-row:hover .oh-admin-row-actions,
+.oh-admin-row:focus-within .oh-admin-row-actions,
+.oh-admin-row[aria-expanded='true'] .oh-admin-row-actions,
+.oh-admin-row .oh-admin-row-actions[data-held='true'] {
   opacity: 1;
 }
 

@@ -22,7 +22,7 @@ import {
   serverAdminDomain,
   visibleServerAdminSections,
 } from './sections';
-import { WORKSPACE_ADMIN_SECTION_MAP, WORKSPACE_ADMIN_SECTIONS } from './workspace-sections';
+import { visibleWorkspaceAdminSections, WORKSPACE_ADMIN_SECTION_MAP } from './workspace-sections';
 
 export interface AdministrationNavRow {
   readonly id: AdministrationSection;
@@ -65,7 +65,7 @@ export function administrationNav(serverSpeaksForWorkspace: boolean): readonly A
     groups.push({
       id: 'workspace',
       labelKey: 'workbench.serverAdmin.nav.workspaceGroup',
-      rows: WORKSPACE_ADMIN_SECTIONS.map(({ id, labelKey, icon }) => ({ id, labelKey, icon, gated: false })),
+      rows: visibleWorkspaceAdminSections().map(({ id, labelKey, icon }) => ({ id, labelKey, icon, gated: false })),
     });
   }
   groups.push({

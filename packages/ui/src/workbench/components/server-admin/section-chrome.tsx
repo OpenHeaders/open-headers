@@ -1,8 +1,6 @@
 /**
  * Shared chrome of the Administration pages: the body of a page under
- * its header row, the uppercase section header (title + hint line) a
- * workspace page stands under, and the timestamp formatters the rows
- * read.
+ * its header row, and the timestamp formatters the rows read.
  */
 
 import { theme } from 'antd';
@@ -39,27 +37,6 @@ export const ListPage: React.FC<{ children: React.ReactNode }> = ({ children }) 
     </div>
   </div>
 );
-
-export const SectionHeader: React.FC<{ title: string; hint: string }> = ({ title, hint }) => {
-  const { token } = theme.useToken();
-  return (
-    <header style={{ marginBottom: 6, padding: '0 2px' }}>
-      <h3
-        style={{
-          margin: 0,
-          fontSize: 11,
-          fontWeight: 700,
-          letterSpacing: 0.3,
-          textTransform: 'uppercase',
-          color: token.colorTextSecondary,
-        }}
-      >
-        {title}
-      </h3>
-      <div style={{ fontSize: 11, color: token.colorTextTertiary, marginTop: 1 }}>{hint}</div>
-    </header>
-  );
-};
 
 function formatWith(locale: string, ms: number | null | undefined, options: Intl.DateTimeFormatOptions): string {
   if (!ms) return '—';

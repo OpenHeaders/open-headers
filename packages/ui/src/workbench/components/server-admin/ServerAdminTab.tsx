@@ -1,6 +1,7 @@
 /**
  * The Administration tab — the one page the panel's nav names. A
- * workspace page speaks of the shown workspace. A server domain's page
+ * workspace page speaks of the shown workspace: its members, who can
+ * see it, and what each role may do. A server domain's page
  * is the slim per-domain surface it has always been (one row → one
  * domain, never an everything-page): the admin-status gate renders
  * honesty only; the server re-gates every call as the caller per frame,
@@ -22,11 +23,9 @@
 import { Empty, Spin } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import RolesPage from '../../settings/components/roles/RolesPage';
 import type { AdministrationSection, WorkspaceAdminSection } from '../../types';
 import AdministrationGate from './AdministrationGate';
 import { isServerAdminSection, serverAdministrationGated } from './administration-nav';
-import { SectionHeader } from './section-chrome';
 import { isPairedDevicesSection, type ServerAdminSection } from './sections';
 import ServerAdminAuditSection from './ServerAdminAuditSection';
 import ServerAdminDevicesSection from './ServerAdminDevicesSection';
@@ -35,10 +34,14 @@ import ServerAdminServerSection from './ServerAdminServerSection';
 import ServerAdminUsersSection from './ServerAdminUsersSection';
 import { type ServerAdminStatus, useServerAdminStatus } from './use-server-admin-status';
 import { type TabSaveGate, UsersModelProvider } from './users/UsersModel';
-import { WORKSPACE_ADMIN_SECTION_MAP } from './workspace-sections';
+import WorkspaceAccessSection from './WorkspaceAccessSection';
+import WorkspaceMembersSection from './WorkspaceMembersSection';
+import WorkspaceRolesSection from './WorkspaceRolesSection';
 
-const WORKSPACE_PAGE_BODIES: Record<WorkspaceAdminSection, React.FC> = {
-  roles: RolesPage,
+const WORKSPACE_PAGES: Record<WorkspaceAdminSection, React.FC> = {
+  members: WorkspaceMembersSection,
+  access: WorkspaceAccessSection,
+  roles: WorkspaceRolesSection,
 };
 
 const ServerDomainPage: React.FC<{ section: ServerAdminSection }> = ({ section }) => {
@@ -67,22 +70,11 @@ const ServerDomainPage: React.FC<{ section: ServerAdminSection }> = ({ section }
   return <ServerAdminServerSection />;
 };
 
-const WorkspacePage: React.FC<{ section: WorkspaceAdminSection }> = ({ section }) => {
-  const t = useT();
-  const def = WORKSPACE_ADMIN_SECTION_MAP.get(section);
-  const Body = WORKSPACE_PAGE_BODIES[section];
-  return (
-    <div style={{ padding: '16px 20px 32px' }} data-testid={`administration-page-${section}`}>
-      {def && <SectionHeader title={t(def.labelKey)} hint={t(def.hintKey)} />}
-      <div style={{ marginTop: 10 }}>
-        <Body />
-      </div>
-    </div>
-  );
-};
-
 const AdministrationPage: React.FC<{ section: AdministrationSection; gated: boolean }> = ({ section, gated }) => {
-  if (!isServerAdminSection(section)) return <WorkspacePage section={section} />;
+  if (!isServerAdminSection(section)) {
+    const Page = WORKSPACE_PAGES[section];
+    return <Page />;
+  }
   if (gated) return <AdministrationGate section={section} />;
   return <ServerDomainPage section={section} />;
 };
