@@ -109,15 +109,20 @@ not limit any rights you hold under those licenses.
 
 The Software collects no personal data and no user content. The
 browser extensions, the desktop application, and the command-line
-tools count anonymous feature usage over a documented, publicly
-specified payload that is structurally limited to a fixed event
-vocabulary — it cannot carry URLs, headers, traffic, configurations,
-or identity — is disclosed in this Agreement, the Privacy Policy, and
-the product documentation, and can be disabled with a single setting.
-The Server, the web application, and the MCP server send no telemetry.
-All other outbound connections are to documented endpoints (license
-renewal, update checks, notification manifests) with publicly
-specified payloads, plus destinations you configure yourself. See the
+tools count anonymous feature usage and report crashes and unexpected
+errors, over documented, publicly specified payloads that are
+structurally limited to a fixed vocabulary and grammar — they cannot
+carry URLs, headers, traffic, configurations, error messages, or
+identity — are disclosed in this Agreement, the Privacy Policy, and
+the product documentation, and can each be disabled with a single
+setting. Usage counts carry a random install identifier that is never
+derived from your device, network, or any account and is deleted when
+usage counting is turned off; crash and error reports carry no install
+identifier. The Server, the web application, and the MCP server send
+no telemetry. All other outbound connections are to documented
+endpoints (license renewal, update checks, notification manifests,
+release notes) with publicly specified payloads, plus destinations you
+configure yourself. See the
 [OpenHeaders Privacy Policy](https://openheaders.com/privacy/) and the
 published
 [wire-transparency documentation](https://openheaders.com/wire-transparency/).
@@ -128,10 +133,11 @@ The Software checks for updates anonymously and may download an
 available update in the background; you can turn both off in its
 settings. A running application is never restarted to apply an update
 without your action: installation happens when you choose "Update &
-Restart" or when the application next quits. The command-line tool may
-replace its own executable between invocations on installations it
-manages itself (disable with `oh autoupdate off`); the Server performs
-unattended updates only where you have explicitly enabled them.
+Restart" or "Restart to install", or when the application next quits.
+The command-line tool may replace its own executable between
+invocations on installations it manages itself (disable with
+`oh autoupdate off`); the Server performs unattended updates only
+where you have explicitly enabled them.
 Installations owned by an app store or package manager are updated by
 that channel. Updates you install are covered by this Agreement unless
 they are accompanied by a revised agreement.
