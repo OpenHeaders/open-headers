@@ -15,6 +15,7 @@ import { getUnresolvableRuleUids } from '@openheaders/oracle/rule-engine/variabl
 import { dropTab, setTrackedResource } from '@openheaders/oracle/tracking/tab-tracking-store';
 import { broadcast } from '@utils/bridge';
 import { getBrowserAPI, type TrackedResourceType } from '@/types/browser';
+import { noteWorkerCopySighted } from '../net/site-worker-copies';
 import { isTrackableUrl, normalizeUrlForTracking } from '../url-utils';
 import { checkIfUrlMatchesAnyRule, getRules } from './matching';
 import { getSessionStorage, scheduleTabTrackingPersist } from './session-persistence';
@@ -24,6 +25,8 @@ export interface PageResource {
   /** The element or API that asked for it, by Resource Timing's names. */
   initiatorType: string;
   servedFromCache: boolean;
+  /** The site's service worker answered it from a copy it kept; said by few browsers. */
+  fromWorkerCopy?: true;
 }
 
 /** A page is asked at most this often; who looks sooner is met by the next reading. */
@@ -41,9 +44,16 @@ function listResources(withinMs: number): PageResource[] {
   const since = performance.now() - withinMs;
   for (const entry of performance.getEntriesByType('resource') as PerformanceResourceTiming[]) {
     const { name: url, initiatorType, transferSize, encodedBodySize, startTime } = entry;
-    if (!url.startsWith('http') || byUrl.has(url) || startTime < since) continue;
+    if (!url.startsWith('http') || startTime < since) continue;
+    const listed = byUrl.get(url);
     // A body, and not a byte of it over the wire.
-    byUrl.set(url, { url, initiatorType, servedFromCache: transferSize === 0 && encodedBodySize > 0 });
+    const resource: PageResource = listed ?? {
+      url,
+      initiatorType,
+      servedFromCache: transferSize === 0 && encodedBodySize > 0,
+    };
+    if (Reflect.get(entry, 'deliveryType') === 'cache-storage') resource.fromWorkerCopy = true;
+    if (!listed) byUrl.set(url, resource);
   }
   return [...byUrl.values()];
 }
@@ -178,15 +188,21 @@ function toTrackedResourceType(initiatorType: string): TrackedResourceType {
   }
 }
 
-/** Track those a rule matches. Hands back whether any is new; the popup is told once, however many are. */
+/**
+ * Track those a rule matches. Hands back whether any is new; the popup is told once, however many are.
+ * One of them answered from a copy the site's service worker kept is told too, known or new.
+ */
 export function ingestPageResources(tabId: number, resources: readonly PageResource[]): boolean {
   let hasNew = false;
-  for (const { url, initiatorType, servedFromCache } of resources) {
+  let hasWorkerCopy = false;
+  for (const { url, initiatorType, servedFromCache, fromWorkerCopy } of resources) {
     if (!isTrackableUrl(url) || !checkIfUrlMatchesAnyRule(url)) continue;
     const type = toTrackedResourceType(initiatorType);
     const isNew = setTrackedResource(tabId, normalizeUrlForTracking(url), type, 'resourceTiming', servedFromCache);
     hasNew = isNew || hasNew;
+    hasWorkerCopy = hasWorkerCopy || fromWorkerCopy === true;
   }
+  if (hasWorkerCopy) noteWorkerCopySighted(tabId);
   if (hasNew) {
     broadcast('trackedUrlsUpdated', { tabId });
     scheduleTabTrackingPersist();

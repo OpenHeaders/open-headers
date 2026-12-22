@@ -22,17 +22,24 @@
  *      the own-bundle terminal floor on Monaco worker-script rows — a
  *      rig run proved webRequest doesn't even see those loads without
  *      DevTools attached, so no row exists to floor.
- *   6. a header rule on a tab not under the debugger: a reply the worker
- *      answers from its cache is the one kept from before the rule (no
- *      request, nothing for the rule to act on), and a cache miss — the
- *      worker's own request to the network — carries the rule's header;
- *   7. on a pinned tab the first such reply sends the tab past the worker: the
+ *   6. a header rule on a tab not under the debugger, behind another tab: a
+ *      reply the worker answers from its cache is the one kept from before
+ *      the rule (no request, nothing for the rule to act on), and a cache
+ *      miss — the worker's own request to the network — carries the rule's
+ *      header;
+ *   7. the same tab in front as the rule is made: the copy the worker kept
+ *      from before the rule is deleted, and no other; the line over the rows
+ *      says so and offers the reload, after which the reply carries the
+ *      header and the worker still controls the page;
+ *   8. on a pinned tab the first such reply sends the tab past the worker: the
  *      line over the rows says so, and the person's word stops it and takes
  *      it back.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look: a rule
  * on the page's own "Fetch precached" address, the tab pinned and sent past
- * the worker, the panel in front.
+ * the worker, the panel in front. `OH_E2E_HOLD=standard` holds the same
+ * rule on the tab NOT under the debugger: the copy cleared, the line with
+ * its reload.
  *
  * SW-target discovery is a poll + attach epochs, so the setup drives
  * warm-up worker fetches until the first ⚙ row proves the Network stream
@@ -378,8 +385,15 @@ async function controlHeader(): Promise<string | undefined> {
   return (await ask(`/echo/sw-rule?oh-case=rule-control-${controls}`)).headers[RULE_HEADER];
 }
 
-test("a rule on a tab not under the debugger: kept out of the worker's cached reply, on the worker's own request", async () => {
+/** Whether the worker's cache still keeps a copy of `url`. */
+function isKept(url: string): Promise<boolean> {
+  return swPage.evaluate(async (u) => (await (await caches.open('oh-sw-precache')).match(u)) !== undefined, url);
+}
+
+test("a rule on a tab not under the debugger, behind another: kept out of the worker's cached reply, on the worker's own request", async () => {
   const { kept, missed } = addresses('plain');
+  // A tab nobody looks at is not gone through as a rule is made.
+  await panelPage.bringToFront();
   const before = await keepInWorkerCache(kept);
   expect(before.headers[RULE_HEADER]).toBeUndefined();
 
@@ -399,6 +413,36 @@ test("a rule on a tab not under the debugger: kept out of the worker's cached re
     await dropFromWorkerCache(kept);
   }
   await expect.poll(controlHeader, { timeout: 10_000 }).toBeUndefined();
+});
+
+test('a rule on a tab in front, not under the debugger: the copy from before it is cleared, and the line offers the reload', async () => {
+  const { kept } = addresses('cleared');
+  const installTime = '/probe/text?sw-precache=1';
+  const line = panelPage.locator('.dt-site-worker-line');
+  const before = await keepInWorkerCache(kept);
+  expect(before.headers[RULE_HEADER]).toBeUndefined();
+  await swPage.bringToFront();
+
+  const uid = await importRule();
+  try {
+    await expect.poll(controlHeader, { timeout: 10_000 }).toBe('on');
+
+    // Only the copy the rule targets went; one it does not target stays.
+    await expect.poll(() => isKept(kept), { timeout: 10_000 }).toBe(false);
+    expect(await isKept(installTime)).toBe(true);
+    await expect(line).toContainText('Cleared 1 service worker copy from before your rule.');
+
+    await Promise.all([swPage.waitForEvent('load'), line.getByRole('button', { name: 'Reload tab' }).click()]);
+    // Another page on the tab: nothing of it is held back, and its worker is as it was.
+    await expect(line).toHaveCount(0);
+    await expect.poll(async () => (await swPage.evaluate(() => window.ohSw.status())).controlled).toBe(true);
+    const after = await ask(kept);
+    expect(after.headers[RULE_HEADER]).toBe('on');
+    expect(after.receivedAt).not.toBe(before.receivedAt);
+  } finally {
+    await deleteRule(uid);
+    await dropFromWorkerCache(kept);
+  }
 });
 
 test('a rule on a pinned tab: the first reply the worker answers itself sends the tab past the worker, until the person stops it', async () => {
@@ -440,16 +484,24 @@ test('a rule on a pinned tab: the first reply the worker answers itself sends th
 });
 
 test('hold the panel open for a look', async () => {
-  test.skip(process.env.OH_E2E_HOLD !== '1', 'set OH_E2E_HOLD=1 to keep the window open after the run');
+  const hold = process.env.OH_E2E_HOLD;
+  test.skip(
+    hold !== '1' && hold !== 'standard',
+    'set OH_E2E_HOLD=1 (or standard) to keep the window open after the run',
+  );
   test.setTimeout(0);
-  await pin(tabId, true);
-  await waitAttached(tabId);
+  if (hold === 'standard') {
+    await swPage.bringToFront();
+  } else {
+    await pin(tabId, true);
+    await waitAttached(tabId);
+  }
   await importRule({
     ...RULE,
     name: 'Add a header to the precached probe',
     conditions: [{ type: 'url-filter', values: ['/probe/text'] }],
   });
-  await swPage.evaluate(() => window.ohSw.fetchPrecached());
+  if (hold !== 'standard') await swPage.evaluate(() => window.ohSw.fetchPrecached());
   await expect(panelPage.locator('.dt-site-worker-line')).toBeVisible();
   await panelPage.bringToFront();
   console.log('[sw-network] holding the panel open — stop the runner to tear down');

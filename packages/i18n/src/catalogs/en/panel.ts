@@ -133,6 +133,12 @@ export const panel = {
   'panel.siteWorker.stopBypassing': 'Stop bypassing',
   'panel.siteWorker.held': 'A service worker answered {requests}; no rule ran.',
   'panel.siteWorker.bypass': 'Bypass on this tab',
+  'panel.siteWorker.cleared': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Cleared {count} service worker copy from before your rule.',
+      other: 'Cleared {count} service worker copies from before your rule.',
+    }),
+  'panel.siteWorker.reloadTab': 'Reload tab',
   'panel.cache.label': 'Disable cache',
   'panel.cache.tooltipDebug':
     'Disabling the cache at the network-stack level (Debug mode) — matches the browser’s native Disable cache.',

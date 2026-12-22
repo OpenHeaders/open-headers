@@ -149,6 +149,13 @@ export const panel = {
   'panel.siteWorker.stopBypassing': 'Oprește ocolirea',
   'panel.siteWorker.held': 'Un service worker a răspuns la {requests}; nicio regulă nu s-a aplicat.',
   'panel.siteWorker.bypass': 'Ocolește în această filă',
+  'panel.siteWorker.cleared': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'S-a șters {count} copie a service workerului dinaintea regulii tale.',
+      few: 'S-au șters {count} copii ale service workerului dinaintea regulii tale.',
+      other: 'S-au șters {count} de copii ale service workerului dinaintea regulii tale.',
+    }),
+  'panel.siteWorker.reloadTab': 'Reîncarcă fila',
   'panel.cache.label': 'Dezactivare cache',
   'panel.cache.tooltipDebug':
     'Cache-ul se dezactivează la nivelul stivei de rețea (modul Depanare) — la fel ca opțiunea nativă „Dezactivare cache” a browserului.',

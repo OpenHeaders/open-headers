@@ -16,6 +16,9 @@
  *     to the origins it covers.
  *   - `enqueueInvalidation` (cache-invalidator) — platform adapter
  *     that actually calls `chrome.browsingData.remove`.
+ *   - `noteRulesTakingEffect` (site-worker-copies) — told which rules
+ *     come into force, or get another scope while in force: a copy a
+ *     site's service worker kept from before is not the browser's cache.
  *
  * Neither of those modules holds state; this one does. It lives as a
  * module-singleton because there's exactly one rule engine per
@@ -61,6 +64,7 @@ import { isRuleEffective, type PausedUids } from '@openheaders/core/utils';
 import { extractRuleOrigins } from '@openheaders/oracle/rule-engine/rule-origins';
 import { logger } from '@utils/logger';
 import { enqueueInvalidation } from '../net/cache-invalidator';
+import { noteRulesTakingEffect } from '../net/site-worker-copies';
 
 interface RuleFingerprint {
   /** `isRuleEffective(rule, pausedUids, enginePaused)` — the single
@@ -98,13 +102,14 @@ export function observeRuleState(rules: readonly Rule[], pausedUids: PausedUids,
     return;
   }
 
-  const { origins, broad } = diff(previousSnapshot, current);
+  const { origins, broad, tookEffect } = diff(previousSnapshot, current);
   previousSnapshot = current;
   schedulePersist();
 
   if (broad || origins.size > 0) {
     enqueueInvalidation([...origins], broad);
   }
+  if (tookEffect.length > 0) noteRulesTakingEffect(tookEffect);
 }
 
 /**
@@ -159,6 +164,7 @@ export function seedFromWorkspaceSwitch(
 
   const origins = new Set<string>();
   let broad = false;
+  const tookEffect: string[] = [];
 
   if (previousSnapshot) {
     for (const fp of previousSnapshot.values()) {
@@ -167,10 +173,11 @@ export function seedFromWorkspaceSwitch(
       if (fp.broad) broad = true;
     }
   }
-  for (const fp of next.values()) {
+  for (const [uid, fp] of next) {
     if (!fp.effective) continue;
     for (const o of fp.origins) origins.add(o);
     if (fp.broad) broad = true;
+    tookEffect.push(uid);
   }
 
   previousSnapshot = next;
@@ -179,6 +186,7 @@ export function seedFromWorkspaceSwitch(
   if (broad || origins.size > 0) {
     enqueueInvalidation([...origins], broad);
   }
+  if (tookEffect.length > 0) noteRulesTakingEffect(tookEffect);
 }
 
 /**
@@ -277,11 +285,14 @@ function buildSnapshot(rules: readonly Rule[], pausedUids: PausedUids, enginePau
 interface DiffResult {
   origins: Set<string>;
   broad: boolean;
+  /** The rules that came into force, or got another scope while in force. */
+  tookEffect: string[];
 }
 
 function diff(prev: Snapshot, next: Snapshot): DiffResult {
   const origins = new Set<string>();
   let broad = false;
+  const tookEffect: string[] = [];
 
   const seenUids = new Set<string>();
 
@@ -295,6 +306,7 @@ function diff(prev: Snapshot, next: Snapshot): DiffResult {
       if (curr.effective) {
         mergeOriginContribution(origins, curr);
         if (curr.broad) broad = true;
+        tookEffect.push(uid);
       }
       // A newly-added, disabled rule contributes nothing — it can't
       // have polluted any cache yet.
@@ -306,11 +318,13 @@ function diff(prev: Snapshot, next: Snapshot): DiffResult {
       mergeOriginContribution(origins, previous);
       mergeOriginContribution(origins, curr);
       if (previous.broad || curr.broad) broad = true;
+      if (curr.effective) tookEffect.push(uid);
       continue;
     }
 
     // Scope edit: URL pattern changed while the rule stayed effective.
-    if (previous.effective && curr.effective && originsChanged(previous.origins, curr.origins)) {
+    const scopeEdited = previous.effective && curr.effective && originsChanged(previous.origins, curr.origins);
+    if (scopeEdited) {
       mergeOriginContribution(origins, previous);
       mergeOriginContribution(origins, curr);
       if (previous.broad || curr.broad) broad = true;
@@ -318,11 +332,13 @@ function diff(prev: Snapshot, next: Snapshot): DiffResult {
 
     // Broad transitions — pattern went from extractable to non-extractable
     // (or vice versa). Same treatment as scope edit.
-    if (previous.broad !== curr.broad && previous.effective && curr.effective) {
+    const broadFlipped = previous.broad !== curr.broad && previous.effective && curr.effective;
+    if (broadFlipped) {
       mergeOriginContribution(origins, previous);
       mergeOriginContribution(origins, curr);
       broad = true;
     }
+    if (scopeEdited || broadFlipped) tookEffect.push(uid);
   }
 
   // Rules present in prev but not in next — deleted / collection removed.
@@ -334,7 +350,7 @@ function diff(prev: Snapshot, next: Snapshot): DiffResult {
     }
   }
 
-  return { origins, broad };
+  return { origins, broad, tookEffect };
 }
 
 function mergeOriginContribution(sink: Set<string>, fp: RuleFingerprint): void {

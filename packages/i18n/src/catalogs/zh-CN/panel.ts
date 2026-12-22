@@ -129,6 +129,11 @@ export const panel = {
   'panel.siteWorker.stopBypassing': '停止绕过',
   'panel.siteWorker.held': 'Service Worker 响应了 {requests}，规则未生效。',
   'panel.siteWorker.bypass': '在此标签页绕过',
+  'panel.siteWorker.cleared': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other: '已清除 {count} 个规则生效前的 Service Worker 副本。',
+    }),
+  'panel.siteWorker.reloadTab': '重新加载标签页',
   'panel.cache.label': '停用缓存',
   'panel.cache.tooltipDebug': '在网络栈层面停用缓存（调试模式）——与浏览器原生的停用缓存一致。',
   'panel.cache.tooltipStandard': '通过强制重新验证绕过 HTTP 缓存。启用调试模式可在网络栈层面完全停用（包括内存缓存）。',

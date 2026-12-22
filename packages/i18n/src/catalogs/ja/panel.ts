@@ -134,6 +134,11 @@ export const panel = {
   'panel.siteWorker.stopBypassing': 'バイパスを停止',
   'panel.siteWorker.held': 'Service Worker が {requests}に応答したため、ルールは適用されませんでした。',
   'panel.siteWorker.bypass': 'このタブでバイパス',
+  'panel.siteWorker.cleared': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other: 'ルールより前の Service Worker のコピーを {count} 件削除しました。',
+    }),
+  'panel.siteWorker.reloadTab': 'タブを再読み込み',
   'panel.cache.label': 'キャッシュを無効化',
   'panel.cache.tooltipDebug':
     'ネットワークスタックのレベルでキャッシュを無効化しています（デバッグモード）。ブラウザーネイティブのキャッシュ無効化と一致します。',

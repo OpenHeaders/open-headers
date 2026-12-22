@@ -9,26 +9,38 @@ import { useSiteWorker } from '../data/use-site-worker';
 
 export function SiteWorkerLine() {
   const t = useT();
-  const { state, setStopped } = useSiteWorker();
+  const { state, setStopped, reload } = useSiteWorker();
   if (state.handling === 'none') return null;
 
-  const bypassed = state.handling === 'bypassed';
+  const count = state.count ?? state.addresses.length;
+  const said = {
+    bypassed: {
+      text: t('panel.siteWorker.bypassed'),
+      act: t('panel.siteWorker.stopBypassing'),
+      onAct: () => setStopped(true),
+    },
+    held: {
+      text: t('panel.siteWorker.held', { requests: t('panel.status.requests', { count }) }),
+      act: t('panel.siteWorker.bypass'),
+      onAct: () => setStopped(false),
+    },
+    cleared: {
+      text: t('panel.siteWorker.cleared', { count }),
+      act: t('panel.siteWorker.reloadTab'),
+      onAct: reload,
+    },
+  }[state.handling];
+
   return (
     <div className={`dt-site-worker-line dt-site-worker-line--${state.handling}`} role="status">
       <span className="dt-site-worker-line-mark" aria-hidden="true" />
-      <span className="dt-site-worker-line-text">
-        {bypassed
-          ? t('panel.siteWorker.bypassed')
-          : t('panel.siteWorker.held', {
-              requests: t('panel.status.requests', { count: state.addresses.length }),
-            })}
-      </span>
+      <span className="dt-site-worker-line-text">{said.text}</span>
       <button
         type="button"
-        className={bypassed ? 'dt-btn' : 'dt-btn dt-btn-primary'}
-        onClick={() => setStopped(bypassed)}
+        className={state.handling === 'bypassed' ? 'dt-btn' : 'dt-btn dt-btn-primary'}
+        onClick={said.onAct}
       >
-        {bypassed ? t('panel.siteWorker.stopBypassing') : t('panel.siteWorker.bypass')}
+        {said.act}
       </button>
     </div>
   );

@@ -2,6 +2,7 @@ import { forgetDelayBypassForTab, resolveDelayBypass } from '../dnr-manager';
 import { forgetCacheBypassForTab } from '../modules/net/cache-bypass';
 import { forgetNetworkConditionsForTab } from '../modules/net/network-conditions';
 import { forgetSiteWorkerBypassForTab } from '../modules/net/site-worker-bypass';
+import { forgetSiteWorkerCopiesForTab } from '../modules/net/site-worker-copies';
 import { forgetTabOverridesForTab } from '../modules/tabs/tab-overrides';
 
 declare const browser: typeof chrome | undefined;
@@ -13,6 +14,7 @@ export function setupDelayBypassCleanup(): void {
     api.webNavigation.onCommitted.addListener(
       (details: chrome.webNavigation.WebNavigationTransitionCallbackDetails) => {
         if (details.frameId !== 0) return;
+        forgetSiteWorkerCopiesForTab(details.tabId);
         if (details.url.startsWith(api.runtime.getURL('delay.html'))) return;
         resolveDelayBypass(details.tabId, details.url);
       },
@@ -31,6 +33,7 @@ export function setupDelayBypassCleanup(): void {
       forgetDelayBypassForTab(tabId);
       void forgetCacheBypassForTab(tabId);
       forgetSiteWorkerBypassForTab(tabId);
+      forgetSiteWorkerCopiesForTab(tabId);
       forgetNetworkConditionsForTab(tabId);
       forgetTabOverridesForTab(tabId);
     });

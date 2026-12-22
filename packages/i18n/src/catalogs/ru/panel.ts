@@ -142,6 +142,14 @@ export const panel = {
   'panel.siteWorker.stopBypassing': 'Прекратить обход',
   'panel.siteWorker.held': 'Service worker ответил на {requests}; правило не применилось.',
   'panel.siteWorker.bypass': 'Обходить на этой вкладке',
+  'panel.siteWorker.cleared': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Удалена {count} копия service worker, сохранённая до правила.',
+      few: 'Удалены {count} копии service worker, сохранённые до правила.',
+      many: 'Удалено {count} копий service worker, сохранённых до правила.',
+      other: 'Удалено {count} копий service worker, сохранённых до правила.',
+    }),
+  'panel.siteWorker.reloadTab': 'Перезагрузить вкладку',
   'panel.cache.label': 'Отключить кеш',
   'panel.cache.tooltipDebug':
     'Кеш отключается на уровне сетевого стека (режим отладки) — как встроенная функция «Отключить кеш» браузера.',

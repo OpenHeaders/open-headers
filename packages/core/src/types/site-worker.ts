@@ -7,11 +7,15 @@
  *   - `none`     — the worker answered nothing a rule matches.
  *   - `bypassed` — it did, and the tab's requests now go past it.
  *   - `held`     — it did, and the person said to leave it.
+ *   - `cleared`  — it kept copies from before a rule, and those are deleted:
+ *                  the page on screen still has the old answers.
  */
-export type SiteWorkerHandling = 'none' | 'bypassed' | 'held';
+export type SiteWorkerHandling = 'none' | 'bypassed' | 'held' | 'cleared';
 
 export interface SiteWorkerState {
   handling: SiteWorkerHandling;
-  /** The addresses a rule matches that the worker answered itself. */
+  /** The addresses a rule matches that the worker answered itself, or kept a copy of. */
   addresses: string[];
+  /** How many there are, where `addresses` lists only the first of them. */
+  count?: number;
 }

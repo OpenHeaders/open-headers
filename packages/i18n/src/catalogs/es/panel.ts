@@ -134,6 +134,13 @@ export const panel = {
   'panel.siteWorker.stopBypassing': 'Dejar de omitir',
   'panel.siteWorker.held': 'Un service worker respondió a {requests}; no se aplicó ninguna regla.',
   'panel.siteWorker.bypass': 'Omitir en esta pestaña',
+  'panel.siteWorker.cleared': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Se borró {count} copia del service worker anterior a tu regla.',
+      many: 'Se borraron {count} copias del service worker anteriores a tu regla.',
+      other: 'Se borraron {count} copias del service worker anteriores a tu regla.',
+    }),
+  'panel.siteWorker.reloadTab': 'Recargar pestaña',
   'panel.cache.label': 'Desactivar caché',
   'panel.cache.tooltipDebug':
     'Caché desactivada a nivel de la pila de red (modo de depuración) — equivale al Disable cache nativo del ' +

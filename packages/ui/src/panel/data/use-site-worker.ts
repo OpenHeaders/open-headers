@@ -15,6 +15,8 @@ export interface UseSiteWorkerResult {
   state: SiteWorkerState;
   /** Leave the worker alone on this tab (`true`), or go past it again. */
   setStopped: (stopped: boolean) => void;
+  /** Load the tab's page again: what was cleared is asked of the network. */
+  reload: () => void;
 }
 
 export function useSiteWorker(): UseSiteWorkerResult {
@@ -48,5 +50,7 @@ export function useSiteWorker(): UseSiteWorkerResult {
     void hostBridge.call('setSiteWorkerBypassStopped', { tabId, stopped }).catch(() => {});
   }, []);
 
-  return { state, setStopped };
+  const reload = useCallback(() => hostNavigation.reloadInspectedTab(), []);
+
+  return { state, setStopped, reload };
 }

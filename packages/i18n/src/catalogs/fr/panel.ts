@@ -124,6 +124,13 @@ export const panel = {
   'panel.siteWorker.stopBypassing': 'Ne plus contourner',
   'panel.siteWorker.held': 'Un service worker a répondu à {requests} ; aucune règle ne s’est appliquée.',
   'panel.siteWorker.bypass': 'Contourner sur cet onglet',
+  'panel.siteWorker.cleared': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} copie du service worker antérieure à votre règle a été supprimée.',
+      many: '{count} copies du service worker antérieures à votre règle ont été supprimées.',
+      other: '{count} copies du service worker antérieures à votre règle ont été supprimées.',
+    }),
+  'panel.siteWorker.reloadTab': 'Recharger l’onglet',
   'panel.cache.label': 'Désactiver le cache',
   'panel.cache.tooltipDebug':
     'Cache désactivé au niveau de la pile réseau (mode débogage) — équivaut au Disable cache natif du navigateur.',
