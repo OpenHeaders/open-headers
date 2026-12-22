@@ -9,7 +9,7 @@
 import '@openheaders/ui/workbench/settings/categories';
 import '@openheaders/ui/workbench/settings/schema/backend';
 import '@openheaders/ui/workbench/settings/schema/roles';
-import { allCategories, byCategory, getCategory, getDef } from '@openheaders/ui/workbench/settings/registry';
+import { allCategories, byCategory, getCategory, getDef, pagedDefs } from '@openheaders/ui/workbench/settings/registry';
 import { describe, expect, it } from 'vitest';
 
 function expectDefsTagDeclaredSubcategories(categoryId: string): void {
@@ -43,34 +43,20 @@ describe('backend settings group', () => {
     const children = allCategories()
       .filter((c) => c.parent === 'backend')
       .map((c) => c.id);
-    expect(children).toEqual([
-      'backendConnections',
-      'backendRoles',
-      'backendPairing',
-      'backendServer',
-      'backendReliability',
-    ]);
+    expect(children).toEqual(['backendConnections', 'backendPairing', 'backendServer', 'backendReliability']);
     const ordered = allCategories().map((c) => c.id);
     expect(ordered[ordered.indexOf('backend') + 1]).toBe('backendConnections');
   });
 
-  it('roles and permissions is a page of its own right after sync, where a back end speaks for the shown workspace', () => {
-    const roles = getCategory('backendRoles');
-    expect(roles?.parent).toBe('backend');
-    expect(roles?.renderPane).toBeDefined();
-    expect(roles?.teaserWhenUnavailable).toBeUndefined();
-    expect(roles?.when?.({ daemonAdmin: 'denied', serverSpeaksForWorkspace: true })).toBe(true);
-    expect(roles?.when?.({ daemonAdmin: 'admin', serverSpeaksForWorkspace: false })).toBe(false);
-  });
-
-  it('roles and permissions owns one setting, the view it is read in, which its own switch draws', () => {
-    expect(byCategory('backendRoles').map((def) => def.key)).toEqual(['roles.view']);
+  it('roles and permissions is no page of Settings: the view it is read in stays a setting, with no page', () => {
+    expect(getCategory('backendRoles')).toBeUndefined();
     const view = getDef('roles.view');
+    expect(view?.category).toBeUndefined();
     expect(view?.type).toBe('enum');
     expect(view?.default).toBe('summary');
     expect(view?.scope).toBe('user');
     expect(view?.enumOptions?.map((option) => option.value)).toEqual(['summary', 'permissions', 'byRole']);
-    expect(getCategory('backendRoles')?.subcategories).toBeUndefined();
+    expect(pagedDefs().some((def) => def.key === 'roles.view')).toBe(false);
   });
 
   it('nests the reliability page under the backend node', () => {

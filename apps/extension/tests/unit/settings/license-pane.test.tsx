@@ -159,7 +159,7 @@ describe('the License page — seats', () => {
 
 describe('the License page — where a host shows it', () => {
   const asked = (daemonAdmin: 'admin' | 'denied'): boolean | undefined =>
-    getCategory('license')?.when?.({ daemonAdmin, serverSpeaksForWorkspace: false });
+    getCategory('license')?.when?.({ daemonAdmin });
 
   it('a host with the server-admin plane shows it to an administrator and hides it from a member', () => {
     expect(asked('admin')).toBe(true);

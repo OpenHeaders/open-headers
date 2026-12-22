@@ -45,6 +45,7 @@ export const workbenchServerAdmin = {
   //    domain, each opening its own slim tab) ─────────────────────────
   'workbench.serverAdmin.panel.members': 'Membri',
   'workbench.serverAdmin.panel.access': 'Acces',
+  'workbench.serverAdmin.panel.roles': 'Roluri și permisiuni',
   'workbench.serverAdmin.panel.users': 'Utilizatori',
   'workbench.serverAdmin.panel.usersHint': 'Director, roluri și acces la spațiile de lucru',
   'workbench.serverAdmin.panel.devices': 'Dispozitive asociate',
@@ -71,6 +72,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.members.notOnServer':
     'Cine nu este încă pe acest server se adaugă mai întâi în Organizație › Utilizatori.',
   'workbench.serverAdmin.access.description': 'Cine poate vedea acest spațiu de lucru, pe lângă membrii săi.',
+  'workbench.serverAdmin.roles.description': 'Ce poate face fiecare rol în spațiul de lucru și pe serverul lui.',
   'workbench.serverAdmin.access.readOnlyHint': 'Doar un proprietar al spațiului de lucru poate modifica cine îl vede.',
   'workbench.serverAdmin.access.whoTitle': 'Cine îl poate vedea',
   'workbench.serverAdmin.access.publicLinksOff': 'Linkurile publice sunt oprite pe acest server.',

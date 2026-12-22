@@ -156,7 +156,7 @@ describe('the Administration panel’s (i)', () => {
     expect(info.sections?.[0].items.map((item) => [item.label, item.desc])).toEqual([
       ['workbench.serverAdmin.panel.members', 'workbench.serverAdmin.members.description'],
       ['workbench.serverAdmin.panel.access', 'workbench.serverAdmin.access.description'],
-      ['workbench.settings.category.backendRoles.label', 'workbench.settings.category.backendRoles.description'],
+      ['workbench.serverAdmin.panel.roles', 'workbench.serverAdmin.roles.description'],
     ]);
   });
 

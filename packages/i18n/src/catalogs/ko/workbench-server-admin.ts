@@ -33,6 +33,7 @@ export const workbenchServerAdmin = {
   //    domain, each opening its own slim tab) ─────────────────────────
   'workbench.serverAdmin.panel.members': '구성원',
   'workbench.serverAdmin.panel.access': '접근',
+  'workbench.serverAdmin.panel.roles': '역할 및 권한',
   'workbench.serverAdmin.panel.users': '사용자',
   'workbench.serverAdmin.panel.usersHint': '디렉터리, 역할, 워크스페이스 접근',
   'workbench.serverAdmin.panel.devices': '페어링된 기기',
@@ -58,6 +59,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.members.viewerSays': '워크스페이스의 모든 내용을 보지만 아무것도 바꾸지 않습니다.',
   'workbench.serverAdmin.members.notOnServer': '아직 이 서버에 없는 사람은 먼저 조직 › 사용자에서 추가합니다.',
   'workbench.serverAdmin.access.description': '구성원 외에 이 워크스페이스를 볼 수 있는 사람.',
+  'workbench.serverAdmin.roles.description': '워크스페이스와 해당 서버에서 각 역할이 할 수 있는 일입니다.',
   'workbench.serverAdmin.access.readOnlyHint': '워크스페이스 소유자만 누가 볼 수 있는지 바꿀 수 있습니다.',
   'workbench.serverAdmin.access.whoTitle': '볼 수 있는 사람',
   'workbench.serverAdmin.access.publicLinksOff': '이 서버에서는 공개 링크가 꺼져 있습니다.',

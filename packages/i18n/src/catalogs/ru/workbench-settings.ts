@@ -96,9 +96,6 @@ export const workbenchSettings = {
   'workbench.settings.category.backendConnections.label': 'Синхронизация',
   'workbench.settings.category.backendConnections.description':
     'Места, с которыми синхронизируются ваши рабочие пространства, и способ входа в них.',
-  'workbench.settings.category.backendRoles.label': 'Роли и права',
-  'workbench.settings.category.backendRoles.description':
-    'Что каждая роль может делать в рабочем пространстве и на его сервере.',
   'workbench.settings.category.backendServer.label': 'Ваши устройства',
   'workbench.settings.category.backendServer.description':
     'Разрешите другим вашим устройствам синхронизироваться с этим компьютером и просматривайте сопряжённые устройства.',

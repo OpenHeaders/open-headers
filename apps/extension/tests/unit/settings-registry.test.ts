@@ -6,6 +6,7 @@ import {
   byCategory,
   getCategory,
   getDef,
+  pagedDefs,
   registerCategory,
   registerSetting,
   requireDef,
@@ -40,6 +41,33 @@ describe('settings registry', () => {
     const def = getDef('test.one');
     expect(def?.label).toBe('One');
     expect(allDefs()).toHaveLength(1);
+  });
+
+  it('a setting with no page is read by its key and seeded as any other, and is on no page', () => {
+    registerSetting({
+      key: 'test.one',
+      type: 'string',
+      default: 'x',
+      schema: v.string(),
+      label: 'One',
+      description: '',
+      category: 'a',
+      scope: 'user',
+    });
+    registerSetting({
+      key: 'test.three',
+      type: 'boolean',
+      default: false,
+      schema: v.boolean(),
+      label: 'Three',
+      description: '',
+      scope: 'user',
+    });
+    expect(getDef('test.three')?.category).toBeUndefined();
+    expect(allDefs().map((def) => def.key)).toEqual(['test.one', 'test.three']);
+    expect(pagedDefs().map((def) => def.key)).toEqual(['test.one']);
+    expect(byCategory('a').map((def) => def.key)).toEqual(['test.one']);
+    expect(allDefaults()).toMatchObject({ 'test.three': false });
   });
 
   it('requireDef throws when a key is missing', () => {

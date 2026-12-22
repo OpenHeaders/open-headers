@@ -38,7 +38,6 @@ import {
   SafetyCertificateOutlined,
   SettingOutlined,
   SyncOutlined,
-  TeamOutlined,
   ToolOutlined,
 } from '@ant-design/icons';
 import { hasCapability } from '@openheaders/core/capabilities';
@@ -62,7 +61,6 @@ const GitLogPane = lazy(() => import('./components/git/git-log-pane'));
 const ProxyTrustPane = lazy(() => import('./components/proxy-trust-pane'));
 const SystemProxyPane = lazy(() => import('./components/system-proxy-pane'));
 const KeymapPane = lazy(() => import('./components/keymap/KeymapPane'));
-const RolesPane = lazy(() => import('./components/roles/RolesPane'));
 
 registerCategory({
   id: 'backend',
@@ -70,10 +68,8 @@ registerCategory({
   icon: <CloudSyncOutlined />,
   order: 75,
   descriptionKey: 'workbench.settings.category.backend.description',
-  // Group node over the sync pages: Sync (every host), Roles and
-  // permissions (where a back end speaks for the shown workspace),
-  // Desktop app (extension), Your devices (desktop) and Advanced (every
-  // host). The
+  // Group node over the sync pages: Sync (every host), Desktop app
+  // (extension), Your devices (desktop) and Advanced (every host). The
   // id and its children's ids are the ones the deep links carry; only
   // the labels say Backup and Sync.
   renderPane: GroupLandingPane,
@@ -87,20 +83,6 @@ registerCategory({
   order: 5,
   descriptionKey: 'workbench.settings.category.backendConnections.description',
   renderPane: BackendPane,
-});
-
-registerCategory({
-  id: 'backendRoles',
-  labelKey: 'workbench.settings.category.backendRoles.label',
-  parent: 'backend',
-  icon: <TeamOutlined />,
-  order: 6,
-  descriptionKey: 'workbench.settings.category.backendRoles.description',
-  renderPane: RolesPane,
-  // What a role may do is a server's table: the page stands where a back
-  // end speaks for the shown workspace. On a workspace of the device's
-  // own the person holds everything and there is no role to read.
-  when: ({ serverSpeaksForWorkspace }) => serverSpeaksForWorkspace,
 });
 
 registerCategory({
@@ -386,9 +368,7 @@ registerCategory({
   icon: <DevPanelGlyph letter="T" />,
   order: 20,
   descriptionKey: 'workbench.settings.category.devpanelTiming.description',
-  subcategories: [
-    { id: 'view', labelKey: 'workbench.settings.category.devpanelTiming.sub.view', order: 10 },
-  ],
+  subcategories: [{ id: 'view', labelKey: 'workbench.settings.category.devpanelTiming.sub.view', order: 10 }],
 });
 
 registerCategory({
@@ -702,8 +682,7 @@ registerCategory({
   // to subjects whose `daemon.admin` probe resolves — seat users see
   // nothing. A host with no server-admin plane (the extension) keeps
   // the page in the list: its pane is the desktop teaser.
-  when: ({ daemonAdmin }) =>
-    getCurrentHost() === 'desktop' || daemonAdmin === 'admin' || !hasCapability('serverAdmin'),
+  when: ({ daemonAdmin }) => getCurrentHost() === 'desktop' || daemonAdmin === 'admin' || !hasCapability('serverAdmin'),
 });
 
 registerCategory({

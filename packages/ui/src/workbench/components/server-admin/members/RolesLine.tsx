@@ -23,7 +23,7 @@ const RolesLine: React.FC = () => {
         onClick={() => openAdministration('roles')}
         data-testid="workspace-members-roles-link"
       >
-        {t('workbench.settings.category.backendRoles.label')}
+        {t('workbench.serverAdmin.panel.roles')}
       </Button>
     </div>
   );

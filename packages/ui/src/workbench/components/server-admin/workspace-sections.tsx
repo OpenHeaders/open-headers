@@ -40,8 +40,8 @@ export const WORKSPACE_ADMIN_SECTIONS: readonly WorkspaceAdminSectionDef[] = [
   },
   {
     id: 'roles',
-    labelKey: 'workbench.settings.category.backendRoles.label',
-    descriptionKey: 'workbench.settings.category.backendRoles.description',
+    labelKey: 'workbench.serverAdmin.panel.roles',
+    descriptionKey: 'workbench.serverAdmin.roles.description',
     icon: <SafetyCertificateOutlined />,
   },
 ];

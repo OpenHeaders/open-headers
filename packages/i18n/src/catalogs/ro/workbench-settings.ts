@@ -98,9 +98,6 @@ export const workbenchSettings = {
   'workbench.settings.category.backendConnections.label': 'Sincronizare',
   'workbench.settings.category.backendConnections.description':
     'Locurile cu care se sincronizează spațiile dvs. de lucru și cum vă conectați la ele.',
-  'workbench.settings.category.backendRoles.label': 'Roluri și permisiuni',
-  'workbench.settings.category.backendRoles.description':
-    'Ce poate face fiecare rol în spațiul de lucru și pe serverul lui.',
   'workbench.settings.category.backendServer.label': 'Dispozitivele dvs.',
   'workbench.settings.category.backendServer.description':
     'Permiteți celorlalte dispozitive ale dvs. să se sincronizeze cu acest computer și vedeți dispozitivele pe care le-ați asociat.',

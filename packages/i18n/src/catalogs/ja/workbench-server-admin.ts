@@ -28,6 +28,7 @@ export const workbenchServerAdmin = {
   //    domain, each opening its own slim tab) ─────────────────────────
   'workbench.serverAdmin.panel.members': 'メンバー',
   'workbench.serverAdmin.panel.access': 'アクセス',
+  'workbench.serverAdmin.panel.roles': 'ロールと権限',
   'workbench.serverAdmin.panel.users': 'ユーザー',
   'workbench.serverAdmin.panel.usersHint': 'ディレクトリ、ロール、ワークスペースのアクセス',
   'workbench.serverAdmin.panel.devices': 'ペアリング済みデバイス',
@@ -53,6 +54,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.members.viewerSays': 'ワークスペースのすべてを表示できますが、変更はできません。',
   'workbench.serverAdmin.members.notOnServer': 'このサーバーにまだいない人は、先に「組織 › ユーザー」で追加します。',
   'workbench.serverAdmin.access.description': 'メンバー以外にこのワークスペースを表示できる人。',
+  'workbench.serverAdmin.roles.description': 'ワークスペースとそのサーバーで各ロールができること。',
   'workbench.serverAdmin.access.readOnlyHint': '表示できる人を変更できるのはワークスペースの所有者だけです。',
   'workbench.serverAdmin.access.whoTitle': '表示できる人',
   'workbench.serverAdmin.access.publicLinksOff': 'このサーバーでは公開リンクがオフです。',

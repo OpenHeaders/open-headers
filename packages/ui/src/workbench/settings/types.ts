@@ -139,7 +139,13 @@ export interface SettingDefBase<K extends SettingKey = SettingKey> {
   /** valibot schema used to validate values at read and write time. */
   schema: v.BaseSchema<SettingsMap[K], SettingsMap[K], v.BaseIssue<unknown>>;
 
-  category: string;
+  /**
+   * The Settings page the setting's row is on. A setting with none has no
+   * row, no search hit and no command-palette line: its one control stands
+   * elsewhere in the app, and the store keeps, exports and resets its value
+   * as any other's.
+   */
+  category?: string;
   subcategory?: string;
   /** Extra keywords the search indexer considers alongside label/description/key. */
   tags?: readonly string[];
@@ -233,6 +239,9 @@ export interface SettingDefBase<K extends SettingKey = SettingKey> {
  */
 export type SettingDef<K extends SettingKey = SettingKey> = SettingDefBase<K> & LabeledText & DescribedText;
 
+/** A setting that is on a Settings page: what the shell, its search and the command palette list. */
+export type PagedSettingDef<K extends SettingKey = SettingKey> = SettingDef<K> & { category: string };
+
 // ── Resolved (render-ready) shapes ───────────────────────────────────
 //
 // Produced by `resolveSettingDef` in `localize.ts`. The field layer
@@ -279,8 +288,7 @@ export interface CategoryPaneProps {
 /**
  * Render-time signals available to category `when` predicates beyond
  * what module scope can answer synchronously (host kind is read via
- * `getCurrentHost()`; admin-ness arrives async from the daemon probe,
- * and the shown workspace's standing follows the identity mirror).
+ * `getCurrentHost()`; admin-ness arrives async from the daemon probe).
  */
 export interface CategoryVisibilityContext {
   /**
@@ -289,12 +297,6 @@ export interface CategoryVisibilityContext {
    * (`useServerAdminStatus`). `unknown` while the probe is in flight.
    */
   daemonAdmin: 'unknown' | 'admin' | 'denied';
-  /**
-   * Whether a back end speaks for the workspace the workbench shows — it
-   * told this host what the person holds there (`useServerSpeaksFor`).
-   * `false` on a workspace of the device's own, and until the page knows.
-   */
-  serverSpeaksForWorkspace: boolean;
 }
 
 export type CategoryDef = LabeledText &

@@ -81,9 +81,6 @@ export const workbenchSettings = {
   'workbench.settings.category.backendConnections.label': 'Sincronización',
   'workbench.settings.category.backendConnections.description':
     'Los lugares con los que se sincronizan tus espacios de trabajo, y cómo inicias sesión en ellos.',
-  'workbench.settings.category.backendRoles.label': 'Roles y permisos',
-  'workbench.settings.category.backendRoles.description':
-    'Lo que cada rol puede hacer en el espacio de trabajo y en su servidor.',
   'workbench.settings.category.backendServer.label': 'Tus dispositivos',
   'workbench.settings.category.backendServer.description':
     'Permite que tus otros dispositivos se sincronicen con este equipo, y consulta los dispositivos que has emparejado.',

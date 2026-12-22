@@ -74,8 +74,6 @@ export const workbenchSettings = {
     'ワークスペースのバックアップと同期の場所。このコンピューターのデスクトップアプリ、またはあなたやチームが運用するサーバー。',
   'workbench.settings.category.backendConnections.label': '同期',
   'workbench.settings.category.backendConnections.description': 'ワークスペースの同期先と、そこへのサインイン方法。',
-  'workbench.settings.category.backendRoles.label': 'ロールと権限',
-  'workbench.settings.category.backendRoles.description': 'ワークスペースとそのサーバーで各ロールができること。',
   'workbench.settings.category.backendServer.label': 'あなたのデバイス',
   'workbench.settings.category.backendServer.description':
     '他のデバイスにこのコンピューターとの同期を許可し、ペアリング済みのデバイスを確認します。',

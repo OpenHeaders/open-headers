@@ -2,8 +2,7 @@
  * RolesViewSwitch — the "View" choice of the Roles and permissions
  * pane: the pane's three views standing whole beside the word that says
  * what they are, the one shown marked. A press on another shows it. The
- * words are the setting's own, so the switch and a search for the
- * setting say the same.
+ * words are the setting's own.
  */
 
 import { Segmented, theme } from 'antd';
@@ -33,7 +32,7 @@ const RolesViewSwitch: React.FC<RolesViewSwitchProps> = ({ view, onView }) => {
   const def = useMemo(() => resolveSettingDef(requireDef('roles.view'), t), [t]);
 
   return (
-    <span style={STYLE} data-setting-key={def.key} data-testid="roles-view" data-view={view}>
+    <span style={STYLE} data-testid="roles-view" data-view={view}>
       <span style={{ color: token.colorTextTertiary, fontSize: 12 }}>{def.label}</span>
       <Segmented<RolesView>
         size="small"

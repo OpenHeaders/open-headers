@@ -3,7 +3,7 @@
  * for display: one group per category, in the nav's category order.
  */
 
-import type { CategoryDef, SettingDef } from '../types';
+import type { CategoryDef, PagedSettingDef, SettingDef } from '../types';
 
 export interface CategoryGroup {
   category: CategoryDef;
@@ -14,7 +14,7 @@ export interface CategoryGroup {
  * Buckets `defs` by category and orders the buckets as `categories` is
  * ordered. Settings of a category not in `categories` are dropped.
  */
-export function groupByCategory(defs: readonly SettingDef[], categories: readonly CategoryDef[]): CategoryGroup[] {
+export function groupByCategory(defs: readonly PagedSettingDef[], categories: readonly CategoryDef[]): CategoryGroup[] {
   const buckets = new Map<string, SettingDef[]>();
   for (const def of defs) {
     const list = buckets.get(def.category);

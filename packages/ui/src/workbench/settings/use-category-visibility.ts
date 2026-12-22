@@ -4,14 +4,11 @@
  * page so the two never disagree on which pages exist.
  */
 
-import { useServerSpeaksFor } from '@openheaders/ui/shared/permissions/useServerSpeaksFor';
 import { useMemo } from 'react';
 import { useServerAdminStatus } from '../components/server-admin/use-server-admin-status';
-import { useWorkbenchEditingScopeWorkspaceId } from '../hooks/EditingScopeWorkspaceContext';
 import type { CategoryVisibilityContext } from './types';
 
 export function useCategoryVisibility(): CategoryVisibilityContext {
   const daemonAdmin = useServerAdminStatus();
-  const serverSpeaksForWorkspace = useServerSpeaksFor(useWorkbenchEditingScopeWorkspaceId());
-  return useMemo(() => ({ daemonAdmin, serverSpeaksForWorkspace }), [daemonAdmin, serverSpeaksForWorkspace]);
+  return useMemo(() => ({ daemonAdmin }), [daemonAdmin]);
 }

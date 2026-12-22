@@ -20,6 +20,7 @@ declare module '@openheaders/ui/workbench/settings/types' {
     'search.density': 'compact' | 'cozy';
     'search.experimentalFlag': boolean;
     'search.unrelated': string;
+    'search.noPage': 'light' | 'dark';
   }
 }
 
@@ -80,6 +81,16 @@ function seed(): void {
     category: 'advanced',
     scope: 'user',
   });
+  registerSetting({
+    key: 'search.noPage',
+    type: 'enum',
+    default: 'light',
+    schema: v.picklist(['light', 'dark']),
+    label: 'Color Theme Elsewhere',
+    description: 'A choice whose one control stands outside Settings.',
+    tags: ['palette'],
+    scope: 'user',
+  });
 }
 
 beforeEach(async () => {
@@ -95,6 +106,15 @@ describe('searchSettings', () => {
     const results = searchSettings('');
     expect(results).toHaveLength(4);
     for (const r of results) expect(r.score).toBe(0);
+  });
+
+  it('a setting with no page is no hit: not by its words, not in the whole list, not as a modified one', () => {
+    storeSet('search.noPage', 'dark');
+    const keys = (query: string): string[] => searchSettings(query).map((r) => r.def.key);
+    expect(keys('elsewhere')).toEqual([]);
+    expect(keys('theme')).toEqual(['search.theme']);
+    expect(keys('')).not.toContain('search.noPage');
+    expect(keys('@modified')).toEqual([]);
   });
 
   it('matches on label tokens', () => {

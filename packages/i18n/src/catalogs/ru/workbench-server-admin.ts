@@ -42,6 +42,7 @@ export const workbenchServerAdmin = {
   //    domain, each opening its own slim tab) ─────────────────────────
   'workbench.serverAdmin.panel.members': 'Участники',
   'workbench.serverAdmin.panel.access': 'Доступ',
+  'workbench.serverAdmin.panel.roles': 'Роли и права',
   'workbench.serverAdmin.panel.users': 'Пользователи',
   'workbench.serverAdmin.panel.usersHint': 'Каталог, роли и доступ к рабочим пространствам',
   'workbench.serverAdmin.panel.devices': 'Сопряжённые устройства',
@@ -68,6 +69,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.members.notOnServer':
     'Того, кого ещё нет на этом сервере, сначала добавляют в разделе «Организация › Пользователи».',
   'workbench.serverAdmin.access.description': 'Кто может видеть это рабочее пространство, кроме его участников.',
+  'workbench.serverAdmin.roles.description': 'Что каждая роль может делать в рабочем пространстве и на его сервере.',
   'workbench.serverAdmin.access.readOnlyHint': 'Изменять, кто его видит, может только владелец рабочего пространства.',
   'workbench.serverAdmin.access.whoTitle': 'Кто может его видеть',
   'workbench.serverAdmin.access.publicLinksOff': 'Публичные ссылки на этом сервере выключены.',

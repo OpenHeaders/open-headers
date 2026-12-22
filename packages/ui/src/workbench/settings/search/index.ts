@@ -1,5 +1,5 @@
 /**
- * Settings search — ranks registered defs against a user query.
+ * Settings search — ranks the settings that are on a page against a user query.
  *
  * One pass per call, split by concern:
  *
@@ -17,9 +17,9 @@
 
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import { resolveLabel, translateEnglish } from '../localize';
-import { allDefs } from '../registry';
+import { pagedDefs } from '../registry';
 import { isModified } from '../store';
-import type { SettingDef } from '../types';
+import type { PagedSettingDef } from '../types';
 import { createFieldReader } from './fields';
 import { parseSearchQuery } from './query';
 import { scoreFields } from './score';
@@ -27,14 +27,14 @@ import { scoreFields } from './score';
 export { type CategoryGroup, groupByCategory, takeRows } from './group';
 
 export interface SettingsSearchResult {
-  def: SettingDef;
+  def: PagedSettingDef;
   score: number;
 }
 
 export function searchSettings(query: string, translate: Translate = translateEnglish): SettingsSearchResult[] {
   const { terms, modifiedOnly, deprecatedOnly } = parseSearchQuery(query);
 
-  const candidates = allDefs().filter((def) => {
+  const candidates = pagedDefs().filter((def) => {
     if (modifiedOnly && !isModified(def.key)) return false;
     if (deprecatedOnly && !def.deprecated) return false;
     return true;

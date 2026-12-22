@@ -5,7 +5,7 @@
  */
 
 import { groupByCategory, takeRows } from '@openheaders/ui/workbench/settings/search/group';
-import type { CategoryDef, SettingDef } from '@openheaders/ui/workbench/settings/types';
+import type { CategoryDef, PagedSettingDef } from '@openheaders/ui/workbench/settings/types';
 import * as v from 'valibot';
 import { describe, expect, it } from 'vitest';
 
@@ -26,7 +26,7 @@ function makeCategory(id: string, order: number): CategoryDef {
   return { id, label: id, icon: null, order };
 }
 
-function makeDef(key: GroupKey, category: string): SettingDef {
+function makeDef(key: GroupKey, category: string): PagedSettingDef {
   return {
     key,
     type: 'boolean',

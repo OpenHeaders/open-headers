@@ -16,7 +16,7 @@
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import { categoryPathLabel, resolveDescription, resolveLabel, translateEnglish } from '../localize';
 import { allCategories } from '../registry';
-import type { SettingDef } from '../types';
+import type { PagedSettingDef, SettingDef } from '../types';
 import { bilingualTokens, tokenize } from './tokens';
 
 export interface SearchableFields {
@@ -55,7 +55,7 @@ function ownFields(def: SettingDef, translate: Translate): OwnFields {
  * Builds the reader for one search pass: category and subcategory names
  * are tokenized once here, then shared by every setting under them.
  */
-export function createFieldReader(translate: Translate): (def: SettingDef) => SearchableFields {
+export function createFieldReader(translate: Translate): (def: PagedSettingDef) => SearchableFields {
   const categoryTokens = new Map<string, string[]>();
   const subcategoryTokens = new Map<string, string[]>();
   for (const category of allCategories()) {

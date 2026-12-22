@@ -27,6 +27,7 @@ export const workbenchServerAdmin = {
   //    domain, each opening its own slim tab) ─────────────────────────
   'workbench.serverAdmin.panel.members': 'Miembros',
   'workbench.serverAdmin.panel.access': 'Acceso',
+  'workbench.serverAdmin.panel.roles': 'Roles y permisos',
   'workbench.serverAdmin.panel.users': 'Usuarios',
   'workbench.serverAdmin.panel.usersHint': 'Directorio, roles y acceso a espacios de trabajo',
   'workbench.serverAdmin.panel.devices': 'Dispositivos emparejados',
@@ -53,6 +54,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.members.notOnServer':
     'Quien aún no está en este servidor se añade primero en Organización › Usuarios.',
   'workbench.serverAdmin.access.description': 'Quién puede ver este espacio de trabajo además de sus miembros.',
+  'workbench.serverAdmin.roles.description': 'Lo que cada rol puede hacer en el espacio de trabajo y en su servidor.',
   'workbench.serverAdmin.access.readOnlyHint': 'Solo un propietario del espacio de trabajo puede cambiar quién lo ve.',
   'workbench.serverAdmin.access.whoTitle': 'Quién puede verlo',
   'workbench.serverAdmin.access.publicLinksOff': 'Los enlaces públicos están desactivados en este servidor.',

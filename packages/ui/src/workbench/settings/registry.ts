@@ -2,7 +2,7 @@
  * Runtime registry for settings and categories.
  *
  * Schema files call `registerSetting` at module load. The shell queries
- * via `allDefs` / `byCategory` / `getDef`. The store consumes the same
+ * via `pagedDefs` / `byCategory` / `getDef`. The store consumes the same
  * registry to know which scopes to load, what defaults to seed, and
  * which settings carry custom storage adapters.
  *
@@ -11,7 +11,7 @@
  * package barrel but available via the direct module import.
  */
 
-import type { CategoryDef, SettingDef, SettingKey, SettingsMap } from './types';
+import type { CategoryDef, PagedSettingDef, SettingDef, SettingKey, SettingsMap } from './types';
 
 // ── Internal state ───────────────────────────────────────────────────
 
@@ -58,6 +58,11 @@ export function requireDef<K extends SettingKey>(key: K): SettingDef<K> {
 
 export function allDefs(): readonly SettingDef[] {
   return Array.from(defs.values());
+}
+
+/** The settings that are on a Settings page, in registration order. */
+export function pagedDefs(): readonly PagedSettingDef[] {
+  return allDefs().filter((def): def is PagedSettingDef => def.category !== undefined);
 }
 
 /**

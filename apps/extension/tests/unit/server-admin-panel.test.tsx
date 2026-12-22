@@ -274,15 +274,13 @@ describe('administrationNav', () => {
     const rows = administrationNav(ADMINISTRATOR_ON_A_SERVERS_WORKSPACE).flatMap((group) =>
       group.rows.flatMap((row) => [row, ...(row.pages ?? [])]),
     );
-    expect(rows.find((row) => row.id === 'roles')?.hintKey).toBe(
-      'workbench.settings.category.backendRoles.description',
-    );
+    expect(rows.find((row) => row.id === 'roles')?.hintKey).toBe('workbench.serverAdmin.roles.description');
     expect(rows.find((row) => row.id === 'users')?.hintKey).toBe('workbench.serverAdmin.panel.usersHint');
     expect(rows.find((row) => row.id === 'sessions')?.hintKey).toBe('workbench.serverAdmin.devices.sessionsHint');
   });
 
   it('names every page for the trail', () => {
-    expect(administrationTrail('roles')).toEqual(['workbench.settings.category.backendRoles.label']);
+    expect(administrationTrail('roles')).toEqual(['workbench.serverAdmin.panel.roles']);
     expect(administrationTrail('audit')).toEqual(['workbench.serverAdmin.panel.audit']);
     expect(administrationTrail('ended')).toEqual([
       'workbench.serverAdmin.panel.devices',

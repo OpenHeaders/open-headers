@@ -1,10 +1,10 @@
 /**
- * Settings › Backup and Sync › Roles and permissions, on the web: the
+ * Administration › Workspace › Roles and permissions, on the web: the
  * page a person reads what each role may do on. A served tab keeps the
  * acts its server said and no role's name, so the page says the person's
  * own role from those acts.
  *
- *   R1 — an editor opens the page from the group's own page: the first
+ *   R1 — an editor opens the page from the Workspace group's row: the first
  *        line names the workspace and says Editor, the Editor column is
  *        theirs, a cell says in words what a role does with a thing,
  *        "Anyone with the link" says public links are off (a server starts
@@ -20,6 +20,8 @@
  *        after a reload.
  *   R5 — the operator turns public links on and restarts the server: the
  *        page, left open, says what a visitor reads, with no reload.
+ *   R6 — Settings holds no page for it: Backup and Sync lists none, and
+ *        the "View" choice is no hit of the Settings search.
  *
  * Requires builds: `pnpm turbo build --filter=@openheaders/daemon` and
  * `pnpm turbo build --filter=@openheaders/web`. It dials no playground.
@@ -56,14 +58,12 @@ const byRole = (on: Page): Locator => on.getByTestId('roles-by-role-workspace');
 const cell = (table: Locator, thing: string, column: string): Locator =>
   table.locator(`[data-thing="${thing}"] [data-column="${column}"]`);
 
-/** Settings, then the group's own page, then the page's link on it. */
+/** Administration, then the Workspace group's own row: the page is a page of that panel's one tab. */
 async function openRolesPage(on: Page): Promise<void> {
-  await on.getByRole('button', { name: 'Settings menu' }).click();
-  await on.getByRole('button', { name: 'Settings…' }).click();
-  await on.locator('.settings-category-nav').getByText('Backup and Sync', { exact: true }).click();
-  const shell = on.locator('.settings-shell');
-  await shell.getByRole('button', { name: 'Roles and permissions', exact: true }).click();
-  await expect(shell.locator('h2').first()).toContainText('Roles and permissions');
+  const strip = on.locator('[data-tool-window="server-admin"]').first();
+  if ((await strip.getAttribute('aria-selected')) !== 'true') await strip.click();
+  await on.click('[data-testid=server-admin-panel-group-workspace] [data-testid=server-admin-panel-roles]');
+  await expect(on.getByTestId('administration-page-roles')).toBeVisible();
 }
 
 test.describe.configure({ mode: 'serial' });
@@ -195,4 +195,18 @@ test('R5 — the operator turns public links on and restarts: the page, left ope
   await expect(link).toHaveText('Anyone with the linkReads the published copy', { timeout: 20_000 });
   const [kept] = (await storedInTab(page, [PUBLIC_COPIES])) as Array<Record<string, boolean> | null>;
   expect(Object.values(kept ?? {})).toEqual([true]);
+});
+
+test('R6 — Settings holds no page for it: Backup and Sync lists none, and the "View" choice is no hit of its search', async () => {
+  await page.getByRole('button', { name: 'Settings menu' }).click();
+  await page.getByRole('button', { name: 'Settings…' }).click();
+  const shell = page.locator('.settings-shell');
+  await shell.locator('.settings-category-nav').getByText('Backup and Sync', { exact: true }).click();
+  await expect(shell.getByRole('button', { name: 'Sync', exact: true })).toBeVisible();
+  await expect(shell.getByText('Roles and permissions', { exact: true })).toHaveCount(0);
+
+  await shell.getByPlaceholder('Search settings').fill('view');
+  await expect(shell.locator('[data-setting-key]').first()).toBeVisible();
+  await expect(shell.locator('[data-setting-key="roles.view"]')).toHaveCount(0);
+  await expect(shell.getByText('Roles and permissions')).toHaveCount(0);
 });

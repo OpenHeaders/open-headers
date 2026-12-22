@@ -4,7 +4,8 @@
  * The page lays one table out three ways: a row a thing with what each
  * role does in words, a row a permission with a tick a role, a card a
  * role. Its "View" switch reads and writes this setting, so the page
- * opens on the view the person last chose.
+ * opens on the view the person last chose. The setting has no page in
+ * Settings: the switch is its one control.
  */
 
 import * as v from 'valibot';
@@ -28,7 +29,6 @@ registerSetting({
   schema: v.picklist(ROLES_VIEWS),
   labelKey: 'workbench.settings.def.roles.view.label',
   descriptionKey: 'workbench.settings.def.roles.view.description',
-  category: 'backendRoles',
   tags: ['roles', 'permissions', 'view', 'table', 'layout'],
   scope: 'user',
   enumOptions: [

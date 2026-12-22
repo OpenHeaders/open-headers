@@ -76,9 +76,6 @@ export const workbenchSettings = {
   'workbench.settings.category.backendConnections.label': 'Synchronisation',
   'workbench.settings.category.backendConnections.description':
     'Les endroits avec lesquels vos espaces de travail se synchronisent, et comment vous vous y connectez.',
-  'workbench.settings.category.backendRoles.label': 'Rôles et autorisations',
-  'workbench.settings.category.backendRoles.description':
-    "Ce que chaque rôle peut faire dans l'espace de travail et sur son serveur.",
   'workbench.settings.category.backendServer.label': 'Vos appareils',
   'workbench.settings.category.backendServer.description':
     'Laissez vos autres appareils se synchroniser avec cet ordinateur, et voyez les appareils que vous avez appairés.',

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * Settings › Backup and Sync › Roles and permissions — what each role
- * may do, with the reader's own role said from the acts they hold.
+ * Roles and permissions — what each role may do, with the reader's own
+ * role said from the acts they hold.
  *
  * Pins:
  *   - the page asks what is held on the workspace the workbench SHOWS,
@@ -21,7 +21,6 @@
  *     the choice is the person's setting: the page opens on it.
  */
 
-import '@openheaders/ui/workbench/settings/categories';
 import '@openheaders/ui/workbench/settings/schema/roles';
 import {
   DAEMON_ADMIN_FUNCTIONAL_ROLE,
@@ -34,8 +33,7 @@ import {
 } from '@openheaders/core/identity';
 import type { HeldServerActs } from '@openheaders/ui/shared/permissions/held-server-acts';
 import { EditingScopeWorkspaceProvider } from '@openheaders/ui/workbench/hooks/EditingScopeWorkspaceContext';
-import RolesPane from '@openheaders/ui/workbench/settings/components/roles/RolesPane';
-import { getCategory } from '@openheaders/ui/workbench/settings/registry';
+import RolesPage from '@openheaders/ui/workbench/settings/components/roles/RolesPage';
 import type { DictStorage, SettingScope } from '@openheaders/ui/workbench/settings/storage/adapter';
 import {
   __resetStoreForTests,
@@ -110,11 +108,9 @@ const ADMINISTERS = SERVER_ACTS.filter((act) => act !== 'workspace:create');
 const allBut = (left: readonly WorkspaceAct[]): WorkspaceAct[] => WORKSPACE_ACTS.filter((act) => !left.includes(act));
 
 function renderPane(): void {
-  const category = getCategory('backendRoles');
-  if (!category) throw new Error('backendRoles not registered');
   render(
     <EditingScopeWorkspaceProvider workspaceId={SHOWN}>
-      <RolesPane category={category} defs={[]} />
+      <RolesPage />
     </EditingScopeWorkspaceProvider>,
   );
 }
@@ -303,7 +299,6 @@ describe('the "View" switch', () => {
     expect(viewSwitch().textContent).toBe('ViewSummaryEvery permissionBy role');
     expect(members()).toEqual(['Summary', 'Every permission', 'By role']);
     expect(radios().map((radio) => radio.checked)).toEqual([true, false, false]);
-    expect(viewSwitch().getAttribute('data-setting-key')).toBe('roles.view');
     const ownRole = screen.getByTestId('roles-own-role');
     expect(ownRole.parentElement).toBe(viewSwitch().parentElement);
     expect(ownRole.compareDocumentPosition(viewSwitch())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);

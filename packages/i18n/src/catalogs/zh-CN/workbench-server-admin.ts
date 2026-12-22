@@ -27,6 +27,7 @@ export const workbenchServerAdmin = {
   //    domain, each opening its own slim tab) ─────────────────────────
   'workbench.serverAdmin.panel.members': '成员',
   'workbench.serverAdmin.panel.access': '访问权限',
+  'workbench.serverAdmin.panel.roles': '角色与权限',
   'workbench.serverAdmin.panel.users': '用户',
   'workbench.serverAdmin.panel.usersHint': '目录、角色与工作区访问',
   'workbench.serverAdmin.panel.devices': '配对设备',
@@ -51,6 +52,7 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.members.viewerSays': '可查看工作区中的所有内容，但不能更改。',
   'workbench.serverAdmin.members.notOnServer': '尚未加入此服务器的人，需先在“组织 › 用户”中添加。',
   'workbench.serverAdmin.access.description': '除成员外，谁可以查看此工作区。',
+  'workbench.serverAdmin.roles.description': '每个角色在工作区及其服务器上可以做什么。',
   'workbench.serverAdmin.access.readOnlyHint': '只有工作区所有者可以更改谁能查看。',
   'workbench.serverAdmin.access.whoTitle': '谁可以查看',
   'workbench.serverAdmin.access.publicLinksOff': '此服务器已关闭公开链接。',
