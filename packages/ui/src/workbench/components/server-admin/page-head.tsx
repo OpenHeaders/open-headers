@@ -1,8 +1,9 @@
 /**
  * The head of an Administration page: where the page stands in the nav,
  * its name with how many it lists — "3 of 15" while a search or a filter
- * leaves some out — one sentence of what it is for, and the page's one
- * main action at the far end.
+ * leaves some out, "100+" while the server holds more than were read —
+ * one sentence of what it is for, and the page's one main action at the
+ * far end.
  */
 
 import { theme } from 'antd';
@@ -16,9 +17,11 @@ export const AdministrationPageHead: React.FC<{
   count?: number;
   /** How many of them are listed now, where something may narrow the list. */
   shown?: number;
+  /** The list is read a part at a time, and the server holds more than the count. */
+  more?: boolean;
   description: string;
   action?: React.ReactNode;
-}> = ({ trail, title, count, shown = count, description, action }) => {
+}> = ({ trail, title, count, shown = count, more = false, description, action }) => {
   const t = useT();
   const { token } = theme.useToken();
   return (
@@ -41,9 +44,11 @@ export const AdministrationPageHead: React.FC<{
                 }}
                 data-testid="administration-page-count"
               >
-                {shown === count
-                  ? count
-                  : t('workbench.serverAdmin.list.countShown', { shown: String(shown), total: String(count) })}
+                {more
+                  ? t('workbench.serverAdmin.list.countAndMore', { count: String(count) })
+                  : shown === count
+                    ? count
+                    : t('workbench.serverAdmin.list.countShown', { shown: String(shown), total: String(count) })}
               </span>
             )}
           </div>

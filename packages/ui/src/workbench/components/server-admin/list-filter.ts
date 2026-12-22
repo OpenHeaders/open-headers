@@ -28,7 +28,8 @@ export type ListFilters<T> = Readonly<Record<string, ListFilter<T>>>;
 export type FilterPicks = Readonly<Record<string, readonly string[]>>;
 
 export interface OfferedValue extends FilterValue {
-  readonly count: number;
+  /** How many rows it would list; none where the server narrows the list and gives no count. */
+  readonly count?: number;
 }
 
 /** A column's filter as its head draws it. */

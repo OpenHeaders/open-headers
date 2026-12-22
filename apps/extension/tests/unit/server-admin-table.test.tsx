@@ -7,7 +7,10 @@
  * search or a filter left none and under heads that are their names
  * alone where it holds no line at all; the rows scroll under a head
  * that stands; only a window of a long list is mounted; and a press on
- * a column's funnel, or in its menu, is the filter's, never a sort.
+ * a column's funnel, or in its menu, is the filter's, never a sort. A
+ * list of one-line rows names its own row height; a list read a part at
+ * a time is told when a scroll nears its end; and a value the server
+ * gives no count for is offered with none.
  */
 
 import AdminTable from '@openheaders/ui/workbench/components/server-admin/AdminTable';
@@ -42,6 +45,8 @@ function draw(
     empty?: string;
     none?: string;
     filter?: ColumnFilter;
+    rowPx?: number;
+    onNearEnd?: () => void;
   } = {},
 ): void {
   render(
@@ -54,6 +59,8 @@ function draw(
       renderOpen={(item) => <div data-testid={`open-${item.id}`}>{item.name} open</div>}
       empty={overrides.empty}
       none={overrides.none}
+      rowPx={overrides.rowPx}
+      onNearEnd={overrides.onNearEnd}
     />,
   );
 }
@@ -200,5 +207,39 @@ describe('the Administration table', () => {
     expect(funnel('seen').getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(funnel('seen'));
     expect(offered).toHaveBeenCalled();
+  });
+  it('draws a row at the lists’ own height, or at the one a list of one-line rows names', () => {
+    draw();
+    expect(screen.getByTestId('row-a').style.height).toBe('67px');
+    cleanup();
+    draw({ rowPx: 37 });
+    expect(screen.getAllByTestId(/^row-/).map((row) => row.style.height)).toEqual(['37px', '37px', '37px']);
+  });
+
+  it('tells a list when a scroll brings its end near, and not one that stands far from it', () => {
+    const onNearEnd = vi.fn();
+    draw({ onNearEnd });
+    const scroller = screen.getByTestId('row-a').closest<HTMLElement>('[style*="overflow-y"]');
+    if (scroller === null) throw new Error('the table has no scroller');
+    expect(onNearEnd).not.toHaveBeenCalled();
+    Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 4_000 });
+    Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 500 });
+    scroller.scrollTop = 1_000;
+    fireEvent.scroll(scroller);
+    expect(onNearEnd).not.toHaveBeenCalled();
+    scroller.scrollTop = 3_300;
+    fireEvent.scroll(scroller);
+    expect(onNearEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers a value the server gives no count for with none beside it', () => {
+    const offered = [
+      { value: 'old', label: 'Old' },
+      { value: 'new', label: 'New', count: 0 },
+    ];
+    draw({ filter: { picked: [], single: true, offered: () => offered, onPick: () => undefined } });
+    fireEvent.click(funnel('seen'));
+    expect(screen.getByTestId('server-admin-filter-seen-value-old').textContent).toBe('Old');
+    expect(screen.getByTestId('server-admin-filter-seen-value-new').textContent).toBe('New0');
   });
 });

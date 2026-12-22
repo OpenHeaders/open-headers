@@ -1037,6 +1037,8 @@ export interface DaemonRpc {
         seq: number;
         actorUserId: string;
         capability: string;
+        /** The act judged, on a row whose decision was made by act. */
+        act?: string;
         workspaceId?: string;
         decision: { allow: boolean; reason?: string };
         occurredAt: string;

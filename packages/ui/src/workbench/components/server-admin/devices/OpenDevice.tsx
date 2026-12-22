@@ -5,45 +5,18 @@
  */
 
 import { theme } from 'antd';
-import { Fragment } from 'react';
 import type React from 'react';
 import { useLocale } from '@openheaders/ui/context/LocaleContext';
+import FactLines from '../FactLines';
 import OpenCard from '../OpenCard';
 import type { DeviceEntry } from './device-entry';
-import { type DeviceFact, deviceOpenFacts } from './device-open-facts';
-
-// The terms take the room of the longest one, in any language; a value keeps the rest and wraps in it.
-const FACTS: React.CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'minmax(96px, max-content) minmax(0, 1fr)',
-  columnGap: 16,
-  rowGap: 4,
-  lineHeight: '22px',
-};
-
-const FactLines: React.FC<{ facts: readonly DeviceFact[]; entryId: string }> = ({ facts, entryId }) => {
-  const { token } = theme.useToken();
-  return (
-    <div style={FACTS}>
-      {facts.map((fact) => (
-        <Fragment key={fact.id}>
-          <span style={{ color: token.colorTextSecondary }}>{fact.term}</span>
-          <span
-            style={{ color: token.colorText, overflowWrap: 'anywhere', userSelect: 'text' }}
-            data-testid={`server-admin-device-fact-${fact.id}-${entryId}`}
-          >
-            {fact.value}
-          </span>
-        </Fragment>
-      ))}
-    </div>
-  );
-};
+import { deviceOpenFacts } from './device-open-facts';
 
 const OpenDevice: React.FC<{ entry: DeviceEntry }> = ({ entry }) => {
   const { t, locale } = useLocale();
   const { token } = theme.useToken();
   const facts = deviceOpenFacts(entry, t, locale);
+  const testIdOf = (factId: string): string => `server-admin-device-fact-${factId}-${entry.id}`;
   return (
     <div
       style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, alignItems: 'start', padding: '4px 4px 8px' }}
@@ -55,7 +28,7 @@ const OpenDevice: React.FC<{ entry: DeviceEntry }> = ({ entry }) => {
             {t('workbench.serverAdmin.devices.nothingSaid')}
           </div>
         ) : (
-          <FactLines facts={facts.client} entryId={entry.id} />
+          <FactLines facts={facts.client} testIdOf={testIdOf} />
         )}
       </OpenCard>
       <OpenCard
@@ -65,7 +38,7 @@ const OpenDevice: React.FC<{ entry: DeviceEntry }> = ({ entry }) => {
             : 'workbench.serverAdmin.devices.openToken',
         )}
       >
-        <FactLines facts={facts.token} entryId={entry.id} />
+        <FactLines facts={facts.token} testIdOf={testIdOf} />
       </OpenCard>
     </div>
   );

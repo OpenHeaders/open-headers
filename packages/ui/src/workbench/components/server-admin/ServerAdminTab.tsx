@@ -6,9 +6,9 @@
  * honesty only; the server re-gates every call as the caller per frame,
  * so a revoked admin sees in-band errors here, never a bypass.
  *
- * Users, the three Paired devices pages and Git lay themselves out,
- * the editors' header over a list that fills the page; Audit and
- * Server are read in the tab's centred column.
+ * Users, the three Paired devices pages, Git and Audit lay themselves
+ * out, the editors' header over a list that fills the page; Server is
+ * read in the tab's centred column.
  *
  * A host with no server-admin plane has nothing to probe: a server
  * domain's page leads to the desktop app.
@@ -23,7 +23,7 @@ import { Empty, Spin } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import RolesPage from '../../settings/components/roles/RolesPage';
-import type { AdministrationSection, PairedDevicesSection, WorkspaceAdminSection } from '../../types';
+import type { AdministrationSection, WorkspaceAdminSection } from '../../types';
 import AdministrationGate from './AdministrationGate';
 import { isServerAdminSection, serverAdministrationGated } from './administration-nav';
 import { PageColumn, SectionHeader } from './section-chrome';
@@ -36,11 +36,6 @@ import ServerBuildSection from './ServerBuildSection';
 import { type ServerAdminStatus, useServerAdminStatus } from './use-server-admin-status';
 import { type TabSaveGate, UsersModelProvider } from './users/UsersModel';
 import { WORKSPACE_ADMIN_SECTION_MAP } from './workspace-sections';
-
-const SECTION_BODIES: Record<Exclude<ServerAdminSection, 'users' | 'git' | PairedDevicesSection>, React.FC> = {
-  audit: ServerAdminAuditSection,
-  server: ServerBuildSection,
-};
 
 const PAGE_WIDTH = 760;
 
@@ -71,10 +66,10 @@ const ServerDomainPage: React.FC<{ section: ServerAdminSection }> = ({ section }
   if (section === 'users') return <ServerAdminUsersSection />;
   if (isPairedDevicesSection(section)) return <ServerAdminDevicesSection list={section} />;
   if (section === 'git') return <ServerAdminGitSection />;
-  const Body = SECTION_BODIES[section];
+  if (section === 'audit') return <ServerAdminAuditSection />;
   return (
     <PageColumn maxWidth={PAGE_WIDTH}>
-      <Body />
+      <ServerBuildSection />
     </PageColumn>
   );
 };

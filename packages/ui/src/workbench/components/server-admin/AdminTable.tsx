@@ -1,6 +1,8 @@
 /**
- * The one table every Administration list is drawn in — the Users list
- * and each Paired devices list: a head over rows of ONE height, drawn
+ * The one table every Administration list is drawn in — the Users list,
+ * each Paired devices list, the Git list and the audit log: a head over
+ * rows of ONE height, the lists' own unless a list of one-line rows names
+ * its own (`rowPx`), drawn
  * the Git log's way (`shared/virtual-window`). Only the rows in view
  * are mounted, however long the list; a scroll is drawn inside its
  * event; and the rows stand in a holder that keeps to the viewport, so
@@ -19,7 +21,8 @@
  * the rest give way after it, so a row never outgrows its box. The list
  * is as tall as its rows and at
  * most the room its box has: past that it scrolls inside, its head
- * standing.
+ * standing. A list read from the server a part at a time is told when a
+ * scroll brings its end near (`onNearEnd`), and reads on.
  *
  * A list with no row keeps its head and says so where the rows would
  * stand: what a search or a filter left none of (`empty`), under the
@@ -37,6 +40,9 @@ import { type AdminColumn, CELL_INLINE_PX, cellStyle, nextSort, type Sorted } fr
 /** A row's height with its divider: a mark and two lines of text, with the cells' padding. */
 export const ADMIN_ROW_PX = 67;
 
+/** How close to its end a scroll brings a list before the list is told. */
+const NEAR_END_PX = 240;
+
 /** What a row is given besides its cells: its press, its keys, its look and its test id. */
 export type AdminRowAttributes = React.HTMLAttributes<HTMLDivElement> & { 'data-testid': string };
 
@@ -48,6 +54,7 @@ interface RowViewProps<T> {
   divider: string;
   /** The tint of the column the rows are sorted by. */
   sortBg: string;
+  rowPx: number;
 }
 
 // A row is drawn again for what it shows: a scroll that moves the window passes it the same props.
@@ -58,6 +65,7 @@ const AdminRow = memo(function AdminRow<T>({
   onRow,
   divider,
   sortBg,
+  rowPx,
 }: RowViewProps<T>): React.ReactElement {
   const { style, ...given } = onRow(row);
   return (
@@ -67,7 +75,7 @@ const AdminRow = memo(function AdminRow<T>({
       style={{
         ...style,
         display: 'flex',
-        height: ADMIN_ROW_PX,
+        height: rowPx,
         boxSizing: 'border-box',
         borderBottom: `1px solid ${divider}`,
       }}
@@ -97,6 +105,10 @@ interface AdminTableProps<T> {
   empty?: React.ReactNode;
   /** Given while the list holds no line at all: what it says then. */
   none?: React.ReactNode;
+  /** A row's height with its divider, where the list's rows are not the lists' own. */
+  rowPx?: number;
+  /** Told on each scroll that brings the list's end near. */
+  onNearEnd?: () => void;
 }
 
 function AdminTable<T>({
@@ -108,6 +120,8 @@ function AdminTable<T>({
   renderOpen,
   empty,
   none,
+  rowPx = ADMIN_ROW_PX,
+  onNearEnd,
 }: AdminTableProps<T>): React.ReactElement {
   const { token } = theme.useToken();
   const [sorted, setSorted] = useState<Sorted | null>(null);
@@ -127,12 +141,7 @@ function AdminTable<T>({
   const [openEl, setOpenEl] = useState<HTMLDivElement | null>(null);
   const [openPx, setOpenPx] = useState(0);
   const openRow = openKey === null ? -1 : shown.findIndex((row) => rowKey(row) === openKey);
-  const rowWindow = useFixedRowWindow(
-    listRef,
-    shown.length,
-    ADMIN_ROW_PX,
-    openRow < 0 ? null : { row: openRow, px: openPx },
-  );
+  const rowWindow = useFixedRowWindow(listRef, shown.length, rowPx, openRow < 0 ? null : { row: openRow, px: openPx });
   // Rows gone since the window was measured (a search narrows the list) are not there to draw.
   const start = Math.min(rowWindow.start, shown.length);
   const end = Math.min(rowWindow.end, shown.length);
@@ -164,6 +173,8 @@ function AdminTable<T>({
   const handleScroll = (): void => {
     rowWindow.onScroll();
     place();
+    const list = listRef.current;
+    if (list !== null && list.scrollTop + list.clientHeight >= list.scrollHeight - NEAR_END_PX) onNearEnd?.();
   };
 
   const divider = token.colorBorderSecondary;
@@ -180,6 +191,7 @@ function AdminTable<T>({
         onRow={onRow}
         divider={divider}
         sortBg={token.colorFillAlter}
+        rowPx={rowPx}
       />,
     );
     if (at === openRow) {

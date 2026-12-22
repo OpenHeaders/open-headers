@@ -1,6 +1,7 @@
 /**
  * The funnel in a column's head, and the menu it opens: the column's
- * values, each with how many rows it would list, then Clear. A press on
+ * values, each with how many rows it would list where the list counts
+ * them, then Clear. A press on
  * a value is taken at once and the menu stays, so several are picked in
  * one visit; Clear lets them all go and closes it. The funnel is filled
  * in the primary colour while it narrows the list.
@@ -68,7 +69,7 @@ const ColumnFilterButton: React.FC<{ title: string; filter: ColumnFilter; testId
             label: (
               <span style={{ display: 'flex', gap: 20 }}>
                 <span style={{ flex: 1 }}>{label}</span>
-                <span style={{ color: token.colorTextTertiary }}>{count}</span>
+                {count !== undefined && <span style={{ color: token.colorTextTertiary }}>{count}</span>}
               </span>
             ),
             'data-testid': `${testId}-value-${value}`,

@@ -988,11 +988,20 @@ test('admin console: the server projection feeds the invite, and users and devic
   // enforcement rows, and each gated connect (this tab's join included)
   // stamped a distinguishable Admission row.
   await openServerAdminSection(operatorPage, 'audit');
-  const reports = operatorPage.locator('[data-testid=daemon-audit-reports]');
-  await operatorPage.click('[data-testid=daemon-audit-refresh]');
-  await expect(reports).toContainText('daemon.admin');
-  await expect(reports.locator('.ant-tag', { hasText: 'Allow' }).first()).toBeVisible();
-  await expect(reports.locator('.ant-tag', { hasText: 'Admission' }).first()).toBeVisible();
+  const audit = operatorPage.locator('[data-testid=server-admin-audit-list]');
+  const auditLines = audit.locator('[data-testid^=server-admin-audit-row-]');
+  await operatorPage.click('[data-testid=server-admin-audit-refresh]');
+  // The newest line is the read of the log itself: an admin call, allowed.
+  await expect(auditLines.first()).toContainText('Admin plane');
+  await expect(auditLines.first()).toContainText('daemon.admin');
+  await expect(auditLines.first().locator('[data-outcome=allow]')).toBeVisible();
+  // The server narrows the log by a head's pick: by kind, the first line is an Admission.
+  await operatorPage.click('[data-testid=server-admin-filter-event]');
+  await operatorPage.click('[data-testid="server-admin-filter-event-value-daemon.admission"]');
+  await operatorPage.keyboard.press('Escape');
+  await expect(auditLines.first()).toContainText('Admission (connect)');
+  await expect(auditLines.first().locator('[data-outcome=allow]')).toBeVisible();
+  await expect(audit).not.toContainText('Admin plane');
 
   // Every domain above was a page of the ONE Administration tab. The
   // panel leads with the Workspace group — the server speaks for the
