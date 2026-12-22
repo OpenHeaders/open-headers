@@ -12,14 +12,9 @@ import { type Act, isAct } from '@openheaders/core/identity';
 import type { AuditCapabilityDenyReason } from '@openheaders/core/types';
 import type { MessageKey } from '@openheaders/i18n';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
-import {
-  SERVER_THINGS,
-  serverActsOf,
-  WORKSPACE_THINGS,
-  workspaceActsOf,
-} from '../../../settings/components/roles/role-things';
-import { ACT_VERB, SERVER_THING_NAME, WORKSPACE_THING_NAME } from '../../../settings/components/roles/role-words';
 import type { DotTone } from '../filter-marks';
+import { SERVER_THINGS, serverActsOf, WORKSPACE_THINGS, workspaceActsOf } from '../roles/role-things';
+import { ACT_VERB, SERVER_THING_NAME, WORKSPACE_THING_NAME } from '../roles/role-words';
 import type { AuditLine, AuditOutcome } from './audit-line';
 
 /** The capabilities the page has a name for, in the order the Event filter offers them. */

@@ -10,12 +10,12 @@ import {
   serverActsOf,
   WORKSPACE_THINGS,
   workspaceActsOf,
-} from '@openheaders/ui/workbench/settings/components/roles/role-things';
+} from '@openheaders/ui/workbench/components/server-admin/roles/role-things';
 import {
   ACT_VERB,
   SERVER_THING_NAME,
   WORKSPACE_THING_NAME,
-} from '@openheaders/ui/workbench/settings/components/roles/role-words';
+} from '@openheaders/ui/workbench/components/server-admin/roles/role-words';
 import { translateEnglish } from '@openheaders/ui/workbench/settings/localize';
 import { describe, expect, it } from 'vitest';
 

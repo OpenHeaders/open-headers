@@ -8,7 +8,7 @@
 import type { Act } from '@openheaders/core/identity';
 import type { MessageKey } from '@openheaders/i18n';
 import type React from 'react';
-import type { RolesView } from '../../schema/roles';
+import type { RolesView } from '../../../settings/schema/roles';
 import RolesByRoleCards from './RolesByRoleCards';
 import RolesPermissionsTable from './RolesPermissionsTable';
 import RolesSummaryTable from './RolesSummaryTable';

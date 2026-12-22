@@ -11,8 +11,8 @@ import {
   type RolesSummaryRow,
   SERVER_ROLES_SUMMARY,
   WORKSPACE_ROLES_SUMMARY,
-} from '@openheaders/ui/workbench/settings/components/roles/roles-summary';
-import { verbList } from '@openheaders/ui/workbench/settings/components/roles/verb-list';
+} from '@openheaders/ui/workbench/components/server-admin/roles/roles-summary';
+import { verbList } from '@openheaders/ui/workbench/components/server-admin/roles/verb-list';
 import { translateEnglish } from '@openheaders/ui/workbench/settings/localize';
 import { describe, expect, it } from 'vitest';
 

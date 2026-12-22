@@ -11,13 +11,13 @@ import {
   WORKSPACE_CREATE_FUNCTIONAL_ROLE,
 } from '@openheaders/core/identity';
 import type { MessageKey } from '@openheaders/i18n';
-import { ACT_PERMISSION } from '@openheaders/ui/workbench/settings/components/roles/role-words';
+import { ACT_PERMISSION } from '@openheaders/ui/workbench/components/server-admin/roles/role-words';
 import {
   type RolePermissionGroup,
   SERVER_ROLES_PERMISSIONS,
   WORKSPACE_ROLES_PERMISSIONS,
-} from '@openheaders/ui/workbench/settings/components/roles/roles-permissions';
-import { raised } from '@openheaders/ui/workbench/settings/components/roles/verb-list';
+} from '@openheaders/ui/workbench/components/server-admin/roles/roles-permissions';
+import { raised } from '@openheaders/ui/workbench/components/server-admin/roles/verb-list';
 import { translateEnglish } from '@openheaders/ui/workbench/settings/localize';
 import { describe, expect, it } from 'vitest';
 

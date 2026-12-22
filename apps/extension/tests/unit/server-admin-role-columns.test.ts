@@ -15,7 +15,7 @@ import {
   columnsHeldWhole,
   SERVER_ROLE_COLUMNS,
   WORKSPACE_ROLE_COLUMNS,
-} from '@openheaders/ui/workbench/settings/components/roles/role-columns';
+} from '@openheaders/ui/workbench/components/server-admin/roles/role-columns';
 import { translateEnglish } from '@openheaders/ui/workbench/settings/localize';
 import { describe, expect, it } from 'vitest';
 

@@ -32,8 +32,8 @@ import {
   workspaceActsOfRole,
 } from '@openheaders/core/identity';
 import type { HeldServerActs } from '@openheaders/ui/shared/permissions/held-server-acts';
+import RolesPage from '@openheaders/ui/workbench/components/server-admin/roles/RolesPage';
 import { EditingScopeWorkspaceProvider } from '@openheaders/ui/workbench/hooks/EditingScopeWorkspaceContext';
-import RolesPage from '@openheaders/ui/workbench/settings/components/roles/RolesPage';
 import type { DictStorage, SettingScope } from '@openheaders/ui/workbench/settings/storage/adapter';
 import {
   __resetStoreForTests,
@@ -44,7 +44,7 @@ import {
 } from '@openheaders/ui/workbench/settings/store';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { aPersonWhoHolds } from '../../helpers/held-acts';
+import { aPersonWhoHolds } from '../helpers/held-acts';
 
 const { mockHeldActs, mockHeldServerActs, mockServesPublicCopies } = vi.hoisted(() => ({
   mockHeldActs: vi.fn(),

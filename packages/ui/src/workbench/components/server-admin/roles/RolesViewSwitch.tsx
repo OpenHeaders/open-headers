@@ -9,9 +9,9 @@ import { Segmented, theme } from 'antd';
 import type React from 'react';
 import { useMemo } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { resolveSettingDef } from '../../localize';
-import { requireDef } from '../../registry';
-import type { RolesView } from '../../schema/roles';
+import { resolveSettingDef } from '../../../settings/localize';
+import { requireDef } from '../../../settings/registry';
+import type { RolesView } from '../../../settings/schema/roles';
 
 const STYLE: React.CSSProperties = {
   display: 'inline-flex',

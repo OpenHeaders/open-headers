@@ -4,7 +4,7 @@
  */
 
 import type React from 'react';
-import RolesPage from '../../settings/components/roles/RolesPage';
+import RolesPage from './roles/RolesPage';
 import WorkspacePage from './WorkspacePage';
 
 const WorkspaceRolesSection: React.FC = () => (
