@@ -98,6 +98,7 @@ export type {
   CdpResponseParams,
   CdpResponseReceived,
   CdpResponseReceivedExtraInfo,
+  CdpServiceWorkerResponseSource,
   CdpStackTrace,
   CdpWebSocketClosed,
   CdpWebSocketCreated,

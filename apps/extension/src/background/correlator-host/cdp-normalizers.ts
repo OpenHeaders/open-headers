@@ -19,6 +19,7 @@ import type {
   CdpRequestPaused,
   CdpResourceTiming,
   CdpResponseParams,
+  CdpServiceWorkerResponseSource,
   CdpStackTrace,
 } from '@openheaders/oracle/correlator-cdp';
 import { cdpStoreRequestId } from '@openheaders/oracle/correlator-cdp';
@@ -921,6 +922,10 @@ export function normalizeRequest(r: RawRequest): CdpRequestParams {
   };
 }
 
+function isServiceWorkerResponseSource(value: string | undefined): value is CdpServiceWorkerResponseSource {
+  return value === 'cache-storage' || value === 'http-cache' || value === 'fallback-code' || value === 'network';
+}
+
 export function normalizeResponse(r: RawResponse): CdpResponseParams {
   return {
     url: r.url,
@@ -929,6 +934,9 @@ export function normalizeResponse(r: RawResponse): CdpResponseParams {
     ...(r.headers !== undefined ? { headers: r.headers } : {}),
     ...(r.fromDiskCache !== undefined ? { fromDiskCache: r.fromDiskCache } : {}),
     ...(r.fromServiceWorker !== undefined ? { fromServiceWorker: r.fromServiceWorker } : {}),
+    ...(isServiceWorkerResponseSource(r.serviceWorkerResponseSource)
+      ? { serviceWorkerResponseSource: r.serviceWorkerResponseSource }
+      : {}),
     ...(r.remoteIPAddress !== undefined ? { remoteIPAddress: r.remoteIPAddress } : {}),
     ...(r.remotePort !== undefined ? { remotePort: r.remotePort } : {}),
     ...(r.connectionId !== undefined ? { connectionId: r.connectionId } : {}),

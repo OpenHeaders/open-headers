@@ -138,6 +138,12 @@ export interface CdpTabControlState {
    */
   readonly fetchHandleAuthRequests: boolean;
   readonly bypassCsp: boolean;
+  /**
+   * `Network.setBypassServiceWorker`: the tab’s requests go past the site’s
+   * service worker to the network, where a rule can act on them. Page session
+   * only.
+   */
+  readonly bypassServiceWorker: boolean;
 }
 
 /**
@@ -152,6 +158,7 @@ export const EMPTY_TAB_CONTROL_STATE: CdpTabControlState = {
   fetchPatterns: [],
   fetchHandleAuthRequests: false,
   bypassCsp: false,
+  bypassServiceWorker: false,
 };
 
 /**
@@ -182,6 +189,7 @@ export function workerControlState(state: CdpTabControlState): CdpTabControlStat
     fetchPatterns: state.fetchPatterns,
     fetchHandleAuthRequests: state.fetchHandleAuthRequests,
     bypassCsp: false,
+    bypassServiceWorker: false,
   };
 }
 
@@ -262,6 +270,7 @@ export type CdpControlCommand =
   | { readonly kind: 'set-emulated-media'; readonly media: CdpEmulatedMedia }
   | { readonly kind: 'clear-emulated-media' }
   | { readonly kind: 'set-bypass-csp'; readonly enabled: boolean }
+  | { readonly kind: 'set-bypass-service-worker'; readonly bypass: boolean }
   | {
       readonly kind: 'enable-fetch';
       readonly patterns: readonly CdpFetchPattern[];
@@ -313,6 +322,10 @@ export function reconcileTabControl(prev: CdpTabControlState, next: CdpTabContro
 
   if (prev.bypassCsp !== next.bypassCsp) {
     commands.push({ kind: 'set-bypass-csp', enabled: next.bypassCsp });
+  }
+
+  if (prev.bypassServiceWorker !== next.bypassServiceWorker) {
+    commands.push({ kind: 'set-bypass-service-worker', bypass: next.bypassServiceWorker });
   }
 
   // `Fetch.enable` takes the pattern set AND `handleAuthRequests` together,

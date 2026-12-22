@@ -125,6 +125,10 @@ export const panel = {
   'panel.export.copyAllSanitized': '全部复制为 HAR（已脱敏）',
 
   // ── Disable cache ───────────────────────────────────────────────────
+  'panel.siteWorker.bypassed': '已绕过 Service Worker，规则会生效。',
+  'panel.siteWorker.stopBypassing': '停止绕过',
+  'panel.siteWorker.held': 'Service Worker 响应了 {requests}，规则未生效。',
+  'panel.siteWorker.bypass': '在此标签页绕过',
   'panel.cache.label': '停用缓存',
   'panel.cache.tooltipDebug': '在网络栈层面停用缓存（调试模式）——与浏览器原生的停用缓存一致。',
   'panel.cache.tooltipStandard': '通过强制重新验证绕过 HTTP 缓存。启用调试模式可在网络栈层面完全停用（包括内存缓存）。',

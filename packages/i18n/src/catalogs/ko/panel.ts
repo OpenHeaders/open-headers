@@ -126,6 +126,10 @@ export const panel = {
   'panel.export.copyAllSanitized': 'HAR 형식으로 모두 복사 (정리됨)',
 
   // ── Disable cache ───────────────────────────────────────────────────
+  'panel.siteWorker.bypassed': '서비스 워커를 우회하여 규칙이 적용됩니다.',
+  'panel.siteWorker.stopBypassing': '우회 중지',
+  'panel.siteWorker.held': '서비스 워커가 {requests}에 응답하여 규칙이 적용되지 않았습니다.',
+  'panel.siteWorker.bypass': '이 탭에서 우회',
   'panel.cache.label': '캐시 사용 안 함',
   'panel.cache.tooltipDebug':
     '네트워크 스택 수준에서 캐시를 비활성화합니다 (디버그 모드). 브라우저 기본 캐시 사용 안 함과 동일합니다.',

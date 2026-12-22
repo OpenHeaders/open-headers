@@ -12,6 +12,7 @@ import type {
   NetworkThrottleConditions,
   Rule,
   RuleDraft,
+  SiteWorkerState,
   TabSystemOverrides,
   TabTelemetrySnapshot,
 } from '../../types';
@@ -34,6 +35,14 @@ export interface RuleRpc {
   setCacheBypass: {
     req: { tabId: number; enabled: boolean };
     res: { success: boolean; error?: string };
+  };
+  getSiteWorkerState: {
+    req: { tabId: number };
+    res: { state: SiteWorkerState };
+  };
+  setSiteWorkerBypassStopped: {
+    req: { tabId: number; stopped: boolean };
+    res: { success: boolean };
   };
   setNetworkConditions: {
     req: { tabId: number; conditions: NetworkThrottleConditions | null };

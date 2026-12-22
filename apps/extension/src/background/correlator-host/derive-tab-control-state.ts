@@ -56,6 +56,8 @@ export function deriveTabControlState(
     readonly networkConditions?: CdpNetworkConditions | null;
     readonly overrides?: CdpSystemOverrides | null;
     readonly tabUrl?: string | null;
+    /** The site’s service worker held a rule back on this tab, and the person has not said to leave it. */
+    readonly bypassServiceWorker?: boolean;
     /** The text of the page's script, for the sources that run before a page. */
     readonly pageScript?: string;
   } = {},
@@ -99,12 +101,15 @@ export function deriveTabControlState(
   // so it joins it: the auth opt-in lifts the state off EMPTY even though, today,
   // an auth rule always contributes a Fetch pattern too.
   const fetchHandleAuthRequests = rules.some((rule) => rule.type === 'auth');
+  // A plane of its own, as cache is: decided by what the tab was seen to do.
+  const bypassServiceWorker = options.bypassServiceWorker === true;
   if (
     fetchPatterns.length === 0 &&
     !fetchHandleAuthRequests &&
     bootstrapScripts.length === 0 &&
     !bypassCsp &&
     !cacheDisabled &&
+    !bypassServiceWorker &&
     networkConditions === null &&
     overrides === null
   ) {
@@ -117,6 +122,7 @@ export function deriveTabControlState(
     bootstrapScripts,
     bypassCsp,
     cacheDisabled,
+    bypassServiceWorker,
     networkConditions,
     overrides,
   };

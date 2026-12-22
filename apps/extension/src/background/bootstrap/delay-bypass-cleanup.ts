@@ -1,6 +1,7 @@
 import { forgetDelayBypassForTab, resolveDelayBypass } from '../dnr-manager';
 import { forgetCacheBypassForTab } from '../modules/net/cache-bypass';
 import { forgetNetworkConditionsForTab } from '../modules/net/network-conditions';
+import { forgetSiteWorkerBypassForTab } from '../modules/net/site-worker-bypass';
 import { forgetTabOverridesForTab } from '../modules/tabs/tab-overrides';
 
 declare const browser: typeof chrome | undefined;
@@ -29,6 +30,7 @@ export function setupDelayBypassCleanup(): void {
     api.tabs.onRemoved.addListener((tabId: number) => {
       forgetDelayBypassForTab(tabId);
       void forgetCacheBypassForTab(tabId);
+      forgetSiteWorkerBypassForTab(tabId);
       forgetNetworkConditionsForTab(tabId);
       forgetTabOverridesForTab(tabId);
     });

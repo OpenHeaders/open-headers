@@ -192,6 +192,10 @@ export class ChromeCdpTabControlPort implements CdpTabControlPort {
         return this.sender.sendOnSession(tabId, sessionId, 'Emulation.setEmulatedMedia', { media: '', features: [] });
       case 'set-bypass-csp':
         return this.sender.sendOnSession(tabId, sessionId, 'Page.setBypassCSP', { enabled: command.enabled });
+      case 'set-bypass-service-worker':
+        return this.sender.sendOnSession(tabId, sessionId, 'Network.setBypassServiceWorker', {
+          bypass: command.bypass,
+        });
       case 'enable-fetch':
         // `Fetch.enable` replaces the active pattern set wholesale, so a
         // changed set is just another enable with the new patterns.

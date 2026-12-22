@@ -95,6 +95,7 @@ import {
   type StorageRevealRequest,
 } from './components/storage/StoragePanel';
 import type { FilterHiddenHint } from './components/FilterHiddenNote';
+import { SiteWorkerLine } from './components/SiteWorkerLine';
 import { TrafficList } from './components/TrafficList';
 import type { ColumnKey } from './components/traffic/columns';
 import { DEFAULT_VISIBLE_COLUMNS } from './components/traffic/columns';
@@ -1332,6 +1333,7 @@ function PanelContentReady({
               onFilterHintClear={clearNetworkFilter}
               onFilterHintDismiss={dismissNetworkFilterHint}
               emptyHero={waitingForTab ? <HeldWindowWaiting /> : undefined}
+              belowHead={<SiteWorkerLine />}
             />
           );
         case 'console':

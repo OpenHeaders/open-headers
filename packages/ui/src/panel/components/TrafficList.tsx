@@ -104,6 +104,8 @@ interface TrafficListProps {
    *  browser tab ("reload the page") — surfaces watching a non-browser
    *  partition (the proxy capture view) supply their own. */
   emptyHero?: ReactNode;
+  /** A line of the surface’s own between the table’s head and its rows. */
+  belowHead?: ReactNode;
   /** Wire-join (browser-tab views): requestIds carrying a derived wire
    *  layer — drives the rail's `wire-joined` provenance annotation. */
   wireJoinedIds?: ReadonlySet<string>;
@@ -147,6 +149,7 @@ export function TrafficList({
   onFilterHintClear,
   onFilterHintDismiss,
   emptyHero,
+  belowHead,
   wireJoinedIds,
   wireSeenLabels,
   onWireSeenJump,
@@ -620,6 +623,7 @@ export function TrafficList({
           />
         )}
       </div>
+      {belowHead}
       <div
         className={`dt-table${compact ? ' dt-table--compact' : ''}${hasRows ? '' : ' dt-table--empty'}`}
         ref={tableRef}

@@ -193,6 +193,17 @@ describe('reconcileTabControl', () => {
     ]);
   });
 
+  it('emits set-bypass-service-worker only when it changes, in both directions', () => {
+    const past = state({ bypassServiceWorker: true });
+    expect(reconcileTabControl(EMPTY_TAB_CONTROL_STATE, past)).toEqual([
+      { kind: 'set-bypass-service-worker', bypass: true },
+    ]);
+    expect(reconcileTabControl(past, past)).toEqual([]);
+    expect(reconcileTabControl(past, EMPTY_TAB_CONTROL_STATE)).toEqual([
+      { kind: 'set-bypass-service-worker', bypass: false },
+    ]);
+  });
+
   it('emits enable-fetch when patterns appear and disable-fetch when they vanish', () => {
     expect(reconcileTabControl(EMPTY_TAB_CONTROL_STATE, state({ fetchPatterns: [API_PATTERN] }))).toEqual([
       { kind: 'enable-fetch', patterns: [API_PATTERN], handleAuthRequests: false },
@@ -335,6 +346,10 @@ describe('workerControlState', () => {
     const worker = workerControlState(FULL);
     expect(worker.bypassCsp).toBe(false);
     expect(worker.bootstrapScripts).toEqual([]);
+  });
+
+  it('drops the service worker bypass: it is the page session’s', () => {
+    expect(workerControlState(state({ bypassServiceWorker: true })).bypassServiceWorker).toBe(false);
   });
 
   it('splits the mixed overrides plane: keeps the UA triple, drops the Emulation facets', () => {

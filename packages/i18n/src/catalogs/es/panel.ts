@@ -130,6 +130,10 @@ export const panel = {
   'panel.export.copyAllSanitized': 'Copiar todo como HAR (saneado)',
 
   // ── Disable cache ───────────────────────────────────────────────────
+  'panel.siteWorker.bypassed': 'Service worker omitido, así tu regla se aplica.',
+  'panel.siteWorker.stopBypassing': 'Dejar de omitir',
+  'panel.siteWorker.held': 'Un service worker respondió a {requests}; no se aplicó ninguna regla.',
+  'panel.siteWorker.bypass': 'Omitir en esta pestaña',
   'panel.cache.label': 'Desactivar caché',
   'panel.cache.tooltipDebug':
     'Caché desactivada a nivel de la pila de red (modo de depuración) — equivale al Disable cache nativo del ' +

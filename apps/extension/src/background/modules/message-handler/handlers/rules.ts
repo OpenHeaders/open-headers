@@ -18,6 +18,7 @@ import {
 import { canExecuteCspExempt } from '@openheaders/rule-engine/inject';
 import { disableCacheBypassForTab, enableCacheBypassForTab } from '../../net/cache-bypass';
 import { getNetworkConditionsForTab, setNetworkConditionsForTab } from '../../net/network-conditions';
+import { getSiteWorkerState, setSiteWorkerBypassStopped } from '../../net/site-worker-bypass';
 import { resumeCdpTab, setCdpTabPin } from '../../tabs/cdp-tab-controls';
 import {
   openInspectorWindow,
@@ -68,6 +69,15 @@ export const ruleHandlers: HandlerMap = {
       .then(() => respond({ success: true }))
       .catch((err: Error) => respond({ success: false, error: err.message }));
     return true;
+  },
+
+  getSiteWorkerState: ({ message, respond }) => {
+    respond({ state: getSiteWorkerState(message.tabId as number) });
+  },
+
+  setSiteWorkerBypassStopped: ({ message, respond }) => {
+    setSiteWorkerBypassStopped(message.tabId as number, message.stopped === true);
+    respond({ success: true });
   },
 
   setNetworkConditions: ({ message, respond }) => {

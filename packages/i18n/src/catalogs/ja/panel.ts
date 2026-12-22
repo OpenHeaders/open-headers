@@ -130,6 +130,10 @@ export const panel = {
   'panel.export.copyAllSanitized': 'すべてを HAR としてコピー（サニタイズ済み）',
 
   // ── Disable cache ───────────────────────────────────────────────────
+  'panel.siteWorker.bypassed': 'Service Worker をバイパスしたため、ルールが適用されます。',
+  'panel.siteWorker.stopBypassing': 'バイパスを停止',
+  'panel.siteWorker.held': 'Service Worker が {requests}に応答したため、ルールは適用されませんでした。',
+  'panel.siteWorker.bypass': 'このタブでバイパス',
   'panel.cache.label': 'キャッシュを無効化',
   'panel.cache.tooltipDebug':
     'ネットワークスタックのレベルでキャッシュを無効化しています（デバッグモード）。ブラウザーネイティブのキャッシュ無効化と一致します。',

@@ -1,0 +1,17 @@
+/**
+ * What a site's service worker did to the rules of one tab, and what the
+ * extension did about it. Wire shape of `getSiteWorkerState`.
+ */
+
+/**
+ *   - `none`     — the worker answered nothing a rule matches.
+ *   - `bypassed` — it did, and the tab's requests now go past it.
+ *   - `held`     — it did, and the person said to leave it.
+ */
+export type SiteWorkerHandling = 'none' | 'bypassed' | 'held';
+
+export interface SiteWorkerState {
+  handling: SiteWorkerHandling;
+  /** The addresses a rule matches that the worker answered itself. */
+  addresses: string[];
+}

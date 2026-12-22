@@ -120,6 +120,10 @@ export const panel = {
   'panel.export.copyAllSanitized': 'Tout copier en HAR (assaini)',
 
   // ── Disable cache ───────────────────────────────────────────────────
+  'panel.siteWorker.bypassed': 'Service worker contourné : votre règle s’applique.',
+  'panel.siteWorker.stopBypassing': 'Ne plus contourner',
+  'panel.siteWorker.held': 'Un service worker a répondu à {requests} ; aucune règle ne s’est appliquée.',
+  'panel.siteWorker.bypass': 'Contourner sur cet onglet',
   'panel.cache.label': 'Désactiver le cache',
   'panel.cache.tooltipDebug':
     'Cache désactivé au niveau de la pile réseau (mode débogage) — équivaut au Disable cache natif du navigateur.',

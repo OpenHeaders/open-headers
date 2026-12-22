@@ -88,6 +88,8 @@ export interface BridgeBroadcastContract {
   requestsUpdated: { requests: Request[] };
   connectionStatus: { connected: boolean };
   trackedUrlsUpdated: { tabId?: number };
+  /** What a site’s service worker did to a tab’s rules changed; the panel asks again. */
+  siteWorkerStateChanged: { tabId: number };
   /**
    * Storage tool window: a CDP-attached tab's tracked storage changed
    * (`Storage.indexedDB*Updated` / `Storage.cacheStorage*Updated`).

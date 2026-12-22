@@ -138,6 +138,10 @@ export const panel = {
   'panel.export.copyAllSanitized': 'Копировать всё как HAR (с очисткой)',
 
   // ── Disable cache ───────────────────────────────────────────────────
+  'panel.siteWorker.bypassed': 'Service worker обойдён, поэтому правило применяется.',
+  'panel.siteWorker.stopBypassing': 'Прекратить обход',
+  'panel.siteWorker.held': 'Service worker ответил на {requests}; правило не применилось.',
+  'panel.siteWorker.bypass': 'Обходить на этой вкладке',
   'panel.cache.label': 'Отключить кеш',
   'panel.cache.tooltipDebug':
     'Кеш отключается на уровне сетевого стека (режим отладки) — как встроенная функция «Отключить кеш» браузера.',

@@ -404,6 +404,8 @@ export {
 } from './secret-manager-connections';
 // ── Shadow arbitration ─────────────────────────────────────────────
 export type { ShadowAttribution, ShadowKind } from './shadow';
+// ── A site’s service worker and the rules of a tab ────────────────
+export type { SiteWorkerHandling, SiteWorkerState } from './site-worker';
 // ── Specs ──────────────────────────────────────────────────────────
 export type { Spec, SpecFile, SpecFormat } from './spec';
 export type { SpecRules } from './spec-rules';

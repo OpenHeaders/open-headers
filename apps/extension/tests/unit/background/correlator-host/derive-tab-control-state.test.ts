@@ -188,6 +188,13 @@ describe('deriveTabControlState', () => {
     expect(state).not.toBe(EMPTY_TAB_CONTROL_STATE);
   });
 
+  it('carries the service worker bypass for a tab with nothing else', () => {
+    const state = deriveTabControlState([], { bypassServiceWorker: true });
+    expect(state.bypassServiceWorker).toBe(true);
+    expect(state).not.toBe(EMPTY_TAB_CONTROL_STATE);
+    expect(deriveTabControlState([], { bypassServiceWorker: false })).toBe(EMPTY_TAB_CONTROL_STATE);
+  });
+
   it('stays EMPTY when cache is off and no rule contributes', () => {
     expect(deriveTabControlState([], { cacheDisabled: false })).toBe(EMPTY_TAB_CONTROL_STATE);
   });

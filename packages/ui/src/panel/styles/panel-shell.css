@@ -283,6 +283,49 @@
 }
 
 /* ── "Revealed but filtered" note ───────────────────────── */
+/* What the site’s service worker did to a rule on this tab: one line between
+   the Network table’s head and its rows, with the one act that answers it. */
+.dt-site-worker-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  min-height: 26px;
+  padding: 2px 8px;
+  font-size: 11px;
+  color: var(--dt-text);
+  background: var(--dt-header-bg);
+  border-bottom: 1px solid var(--dt-border);
+}
+
+.dt-site-worker-line-mark {
+  box-sizing: border-box;
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.dt-site-worker-line--bypassed .dt-site-worker-line-mark {
+  background: var(--dt-fire-auth);
+}
+
+.dt-site-worker-line--held .dt-site-worker-line-mark {
+  border: 2px solid var(--dt-fire-inferred);
+}
+
+.dt-site-worker-line-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dt-site-worker-line .dt-btn {
+  flex-shrink: 0;
+}
+
 /* Transient strip a tool shows when a search jump opened its document
    but the matching list row is hidden by the tool's local filter.
    Clearing the filter stays an explicit user action. */

@@ -22,6 +22,17 @@
  *      the own-bundle terminal floor on Monaco worker-script rows — a
  *      rig run proved webRequest doesn't even see those loads without
  *      DevTools attached, so no row exists to floor.
+ *   6. a header rule on a tab not under the debugger: a reply the worker
+ *      answers from its cache is the one kept from before the rule (no
+ *      request, nothing for the rule to act on), and a cache miss — the
+ *      worker's own request to the network — carries the rule's header;
+ *   7. on a pinned tab the first such reply sends the tab past the worker: the
+ *      line over the rows says so, and the person's word stops it and takes
+ *      it back.
+ *
+ * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look: a rule
+ * on the page's own "Fetch precached" address, the tab pinned and sent past
+ * the worker, the panel in front.
  *
  * SW-target discovery is a poll + attach epochs, so the setup drives
  * warm-up worker fetches until the first ⚙ row proves the Network stream
@@ -276,4 +287,171 @@ test("extension-self plane: a request-editor Send appears as a row in the workbe
   await expect(sendRow.locator('.dt-col-name-gear')).toBeVisible();
 
   await selfPanel.close();
+});
+
+const RULE_HEADER = 'x-oh-sw-rule';
+const RULE = {
+  name: 'sw rule',
+  type: 'header',
+  enabled: true,
+  conditions: [{ type: 'url-filter', values: ['/echo/sw-rule'] }],
+  action: {
+    requestHeaders: [{ operation: 'override', headerName: 'X-OH-SW-Rule', value: 'on' }],
+    responseHeaders: [],
+  },
+};
+
+/** What the playground's echo says reached it. */
+interface Echo {
+  headers: Record<string, string | undefined>;
+  receivedAt: string;
+}
+
+/** The reply the page's own fetch of `url` is given. */
+function ask(url: string): Promise<Echo> {
+  return swPage.evaluate(async (u) => (await fetch(u)).json() as Promise<Echo>, url);
+}
+
+/** The extension's worker — the context lists the playground's worker too. */
+async function extensionWorker(): Promise<Worker> {
+  const isOwn = (worker: Worker): boolean => worker.url().startsWith(`chrome-extension://${extensionId}/`);
+  await workbench.rpc('getStatusSnapshot');
+  return context.serviceWorkers().find(isOwn) ?? (await context.waitForEvent('serviceworker', isOwn));
+}
+
+async function importRule(rule: typeof RULE = RULE): Promise<string> {
+  await workbenchPage.evaluate(() => chrome.storage.local.set({ __oh_parity_hook__: true }));
+  let uid = '';
+  await expect(async () => {
+    const worker = await extensionWorker();
+    const result = (await worker.evaluate(async (spec) => {
+      const seam = (globalThis as Record<string, unknown>).__OH_PARITY_IMPORT_RULES__;
+      if (typeof seam !== 'function') return { error: '__OH_PARITY_IMPORT_RULES__ not installed' };
+      return (seam as (s: unknown[]) => Promise<unknown>)([spec]);
+    }, rule)) as { error?: string; rules?: Array<{ uid: string }> };
+    expect(result.error).toBeUndefined();
+    uid = result.rules![0]!.uid;
+  }).toPass({ timeout: 20_000 });
+  return uid;
+}
+
+async function deleteRule(uid: string): Promise<void> {
+  const worker = await extensionWorker();
+  await worker.evaluate(async (id) => {
+    const seam = (globalThis as Record<string, unknown>).__OH_PARITY_DELETE_RULES__;
+    if (typeof seam === 'function') await (seam as (i: unknown[]) => Promise<unknown>)([id]);
+  }, uid);
+}
+
+/**
+ * The sw-precache query family is cache-first in the worker for any path,
+ * so one echo address kept in the worker's cache BEFORE the rule and a
+ * sibling that misses are the two answers a page can be given.
+ */
+function addresses(mode: string): { kept: string; missed: string } {
+  return {
+    kept: `/echo/sw-rule?sw-precache=1&oh-case=rule-kept-${mode}`,
+    missed: `/echo/sw-rule?sw-precache=1&oh-case=rule-missed-${mode}`,
+  };
+}
+
+/** The server's reply to `url`, as the worker's cache now keeps it. */
+function keepInWorkerCache(url: string): Promise<Echo> {
+  return swPage.evaluate(async (u) => {
+    const cache = await caches.open('oh-sw-precache');
+    await cache.add(u);
+    return (await (await cache.match(u))!.json()) as Echo;
+  }, url);
+}
+
+function dropFromWorkerCache(url: string): Promise<void> {
+  return swPage.evaluate(async (u) => {
+    await (await caches.open('oh-sw-precache')).delete(u);
+  }, url);
+}
+
+let controls = 0;
+
+/** Outside the cache-first family: the worker lets it by, a request of the page's own. */
+async function controlHeader(): Promise<string | undefined> {
+  controls += 1;
+  return (await ask(`/echo/sw-rule?oh-case=rule-control-${controls}`)).headers[RULE_HEADER];
+}
+
+test("a rule on a tab not under the debugger: kept out of the worker's cached reply, on the worker's own request", async () => {
+  const { kept, missed } = addresses('plain');
+  const before = await keepInWorkerCache(kept);
+  expect(before.headers[RULE_HEADER]).toBeUndefined();
+
+  const uid = await importRule();
+  try {
+    await expect.poll(controlHeader, { timeout: 10_000 }).toBe('on');
+
+    // Answered from the worker's cache: the very reply from before the rule.
+    const fromCache = await ask(kept);
+    expect(fromCache.receivedAt).toBe(before.receivedAt);
+    expect(fromCache.headers[RULE_HEADER]).toBeUndefined();
+
+    // A miss: the worker's own request to the network carries the header.
+    expect((await ask(missed)).headers[RULE_HEADER]).toBe('on');
+  } finally {
+    await deleteRule(uid);
+    await dropFromWorkerCache(kept);
+  }
+  await expect.poll(controlHeader, { timeout: 10_000 }).toBeUndefined();
+});
+
+test('a rule on a pinned tab: the first reply the worker answers itself sends the tab past the worker, until the person stops it', async () => {
+  const { kept, missed } = addresses('pinned');
+  const line = panelPage.locator('.dt-site-worker-line');
+  await pin(tabId, true);
+  await waitAttached(tabId);
+  const before = await keepInWorkerCache(kept);
+
+  const uid = await importRule();
+  try {
+    await expect.poll(controlHeader, { timeout: 10_000 }).toBe('on');
+
+    // The worker's own request reaches the network: there is nothing to step in for.
+    expect((await ask(missed)).headers[RULE_HEADER]).toBe('on');
+    await panelPage.waitForTimeout(1_000);
+    await expect(line).toHaveCount(0);
+
+    // Answered from the worker's cache, once: from then on the tab's requests go past the worker.
+    expect((await ask(kept)).receivedAt).toBe(before.receivedAt);
+    await expect(line).toContainText('Service worker bypassed, so your rule runs.');
+    await expect.poll(async () => (await ask(kept)).headers[RULE_HEADER]).toBe('on');
+
+    // The person's word: the worker answers again from its copy, and the line says so.
+    await line.getByRole('button', { name: 'Stop bypassing' }).click();
+    await expect(line).toContainText('A service worker answered 1 request; no rule ran.');
+    await expect.poll(async () => (await ask(kept)).receivedAt).toBe(before.receivedAt);
+
+    await line.getByRole('button', { name: 'Bypass on this tab' }).click();
+    await expect(line).toContainText('Service worker bypassed');
+    await expect.poll(async () => (await ask(kept)).headers[RULE_HEADER]).toBe('on');
+  } finally {
+    await deleteRule(uid);
+    await dropFromWorkerCache(kept);
+  }
+  // No rule matches the addresses any more: nothing is held and nothing is bypassed.
+  await expect(line).toHaveCount(0);
+  await pin(tabId, false);
+});
+
+test('hold the panel open for a look', async () => {
+  test.skip(process.env.OH_E2E_HOLD !== '1', 'set OH_E2E_HOLD=1 to keep the window open after the run');
+  test.setTimeout(0);
+  await pin(tabId, true);
+  await waitAttached(tabId);
+  await importRule({
+    ...RULE,
+    name: 'Add a header to the precached probe',
+    conditions: [{ type: 'url-filter', values: ['/probe/text'] }],
+  });
+  await swPage.evaluate(() => window.ohSw.fetchPrecached());
+  await expect(panelPage.locator('.dt-site-worker-line')).toBeVisible();
+  await panelPage.bringToFront();
+  console.log('[sw-network] holding the panel open — stop the runner to tear down');
+  await new Promise(() => {});
 });

@@ -101,6 +101,8 @@ export interface CdpResourceTiming {
   readonly workerRespondWithSettled?: number;
 }
 
+export type CdpServiceWorkerResponseSource = 'cache-storage' | 'http-cache' | 'fallback-code' | 'network';
+
 export interface CdpResponseParams {
   readonly url: string;
   readonly status: number;
@@ -108,6 +110,8 @@ export interface CdpResponseParams {
   readonly headers?: Readonly<Record<string, string>>;
   readonly fromDiskCache?: boolean;
   readonly fromServiceWorker?: boolean;
+  /** Where a service worker took its answer from; `network` is a request of its own. */
+  readonly serviceWorkerResponseSource?: CdpServiceWorkerResponseSource;
   /** Remote peer address — HAR `serverIPAddress`. */
   readonly remoteIPAddress?: string;
   /** Remote peer port — HAR entry-level `connection` (stringified). */

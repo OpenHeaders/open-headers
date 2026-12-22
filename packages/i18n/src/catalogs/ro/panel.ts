@@ -145,6 +145,10 @@ export const panel = {
   'panel.export.copyAllSanitized': 'Copiere toate ca HAR (curățat)',
 
   // ── Disable cache ───────────────────────────────────────────────────
+  'panel.siteWorker.bypassed': 'Service worker ocolit, astfel regula ta se aplică.',
+  'panel.siteWorker.stopBypassing': 'Oprește ocolirea',
+  'panel.siteWorker.held': 'Un service worker a răspuns la {requests}; nicio regulă nu s-a aplicat.',
+  'panel.siteWorker.bypass': 'Ocolește în această filă',
   'panel.cache.label': 'Dezactivare cache',
   'panel.cache.tooltipDebug':
     'Cache-ul se dezactivează la nivelul stivei de rețea (modul Depanare) — la fel ca opțiunea nativă „Dezactivare cache” a browserului.',

@@ -9,6 +9,7 @@
  * and the session mapping (root → `{tabId}`, child → `{tabId, sessionId}`).
  */
 
+import { EMPTY_TAB_CONTROL_STATE } from '@openheaders/oracle/correlator-cdp';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ChromeCdpRequestControlPort } from '@/background/correlator-host/chrome-cdp-request-control-port';
@@ -48,8 +49,19 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [],
       fetchHandleAuthRequests: false,
       bypassCsp: false,
+      bypassServiceWorker: false,
     });
     expect(sendCalls()).toEqual([[{ tabId: TAB }, 'Network.setCacheDisabled', { cacheDisabled: true }]]);
+  });
+
+  it('maps the service worker bypass onto Network.setBypassServiceWorker, on and off', async () => {
+    const port = new ChromeCdpTabControlPort(source);
+    await port.apply(ROOT, { ...EMPTY_TAB_CONTROL_STATE, bypassServiceWorker: true });
+    await port.apply(ROOT, EMPTY_TAB_CONTROL_STATE);
+    expect(sendCalls()).toEqual([
+      [{ tabId: TAB }, 'Network.setBypassServiceWorker', { bypass: true }],
+      [{ tabId: TAB }, 'Network.setBypassServiceWorker', { bypass: false }],
+    ]);
   });
 
   it('issues nothing on an unchanged re-apply, then the delta on a change', async () => {
@@ -62,6 +74,7 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [],
       fetchHandleAuthRequests: false,
       bypassCsp: false,
+      bypassServiceWorker: false,
     } as const;
     await port.apply(ROOT, armed);
     await port.apply(ROOT, armed);
@@ -84,6 +97,7 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [],
       fetchHandleAuthRequests: false,
       bypassCsp: false,
+      bypassServiceWorker: false,
     } as const;
     await port.apply(ROOT, armed);
     port.forget(ROOT);
@@ -110,6 +124,7 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [],
       fetchHandleAuthRequests: false,
       bypassCsp: false,
+      bypassServiceWorker: false,
     } as const;
 
     // Suspend the single set-cache-disabled command mid-batch, so a detach can
@@ -145,6 +160,7 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [],
       fetchHandleAuthRequests: false,
       bypassCsp: false,
+      bypassServiceWorker: false,
     } as const;
     await port.apply(ROOT, base);
     vi.clearAllMocks();
@@ -168,6 +184,7 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [],
       fetchHandleAuthRequests: false,
       bypassCsp: false,
+      bypassServiceWorker: false,
     });
     expect(sendCalls()).toEqual([
       [{ tabId: TAB, sessionId: 'child-worker-1' }, 'Network.setCacheDisabled', { cacheDisabled: true }],
@@ -186,6 +203,7 @@ describe('ChromeCdpTabControlPort', () => {
         fetchPatterns: [],
         fetchHandleAuthRequests: false,
         bypassCsp: false,
+        bypassServiceWorker: false,
       }),
     ).rejects.toThrow('target gone');
     vi.clearAllMocks();
@@ -199,6 +217,7 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [],
       fetchHandleAuthRequests: false,
       bypassCsp: false,
+      bypassServiceWorker: false,
     });
     expect(sendCalls()).toEqual([[{ tabId: TAB }, 'Network.setCacheDisabled', { cacheDisabled: true }]]);
   });
@@ -213,6 +232,7 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [{ urlPattern: '*://staging.openheaders.io/*' }],
       fetchHandleAuthRequests: true,
       bypassCsp: false,
+      bypassServiceWorker: false,
     });
     expect(sendCalls()).toEqual([
       [
@@ -234,6 +254,7 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [],
       fetchHandleAuthRequests: false,
       bypassCsp: false,
+      bypassServiceWorker: false,
     });
     expect(sendCalls()).toEqual([
       [{ tabId: TAB }, 'Page.addScriptToEvaluateOnNewDocument', { source: 'globalThis.__oh_wrap__()' }],
@@ -251,6 +272,7 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [],
       fetchHandleAuthRequests: false,
       bypassCsp: false,
+      bypassServiceWorker: false,
     });
     vi.clearAllMocks();
     await port.apply(ROOT, {
@@ -261,6 +283,7 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [],
       fetchHandleAuthRequests: false,
       bypassCsp: false,
+      bypassServiceWorker: false,
     });
     expect(sendCalls()).toEqual([
       [{ tabId: TAB }, 'Page.removeScriptToEvaluateOnNewDocument', { identifier: 'script-1' }],
@@ -278,6 +301,7 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [],
       fetchHandleAuthRequests: false,
       bypassCsp: false,
+      bypassServiceWorker: false,
     });
     vi.clearAllMocks();
     // The remove consumes the first queued value (its result is ignored); the
@@ -291,6 +315,7 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [],
       fetchHandleAuthRequests: false,
       bypassCsp: false,
+      bypassServiceWorker: false,
     });
     expect(sendCalls()).toEqual([
       [{ tabId: TAB }, 'Page.removeScriptToEvaluateOnNewDocument', { identifier: 'script-1' }],
@@ -307,6 +332,7 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [],
       fetchHandleAuthRequests: false,
       bypassCsp: false,
+      bypassServiceWorker: false,
     });
     expect(sendCalls()).toEqual([
       [{ tabId: TAB }, 'Page.removeScriptToEvaluateOnNewDocument', { identifier: 'script-2' }],
@@ -323,6 +349,7 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [],
       fetchHandleAuthRequests: false,
       bypassCsp: false,
+      bypassServiceWorker: false,
     } as const;
     chromeMock.debugger.sendCommand.mockResolvedValueOnce({ identifier: 'script-1' });
     await port.apply(ROOT, withScript);
@@ -349,6 +376,7 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [],
       fetchHandleAuthRequests: false,
       bypassCsp: false,
+      bypassServiceWorker: false,
     } as const;
     // First apply: add(a) lands and is tracked, add(b) rejects — so `lastApplied`
     // stays empty and the retry re-diffs from empty, re-issuing add(a) for a key
@@ -385,6 +413,7 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [],
       fetchHandleAuthRequests: false,
       bypassCsp: false,
+      bypassServiceWorker: false,
     });
     expect(sendCalls()).toEqual([
       [{ tabId: TAB }, 'Runtime.evaluate', { expression: 'navigator.userAgent', returnByValue: true }],
@@ -403,6 +432,7 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [],
       fetchHandleAuthRequests: false,
       bypassCsp: false,
+      bypassServiceWorker: false,
     });
     expect(sendCalls()).toEqual([
       [{ tabId: TAB }, 'Runtime.evaluate', { expression: 'navigator.userAgent', returnByValue: true }],
@@ -425,6 +455,7 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [],
       fetchHandleAuthRequests: false,
       bypassCsp: false,
+      bypassServiceWorker: false,
     } as const;
     await port.apply(ROOT, overridden);
     vi.clearAllMocks();
@@ -445,6 +476,7 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [],
       fetchHandleAuthRequests: false,
       bypassCsp: false,
+      bypassServiceWorker: false,
     } as const;
     await port.apply(ROOT, base);
     vi.clearAllMocks();
@@ -469,6 +501,7 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [],
       fetchHandleAuthRequests: false,
       bypassCsp: false,
+      bypassServiceWorker: false,
     } as const;
     await port.apply(ROOT, overridden);
     vi.clearAllMocks();
@@ -486,6 +519,7 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [],
       fetchHandleAuthRequests: false,
       bypassCsp: false,
+      bypassServiceWorker: false,
     } as const;
     chromeMock.debugger.sendCommand.mockResolvedValueOnce({ result: { value: 'Real-UA/1.0 (openheaders.io)' } });
     await port.apply(ROOT, overridden);
@@ -510,6 +544,7 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [],
       fetchHandleAuthRequests: false,
       bypassCsp: false,
+      bypassServiceWorker: false,
     } as const;
     await port.apply(ROOT, withLocale);
     expect(sendCalls()).toEqual([[{ tabId: TAB }, 'Emulation.setLocaleOverride', { locale: 'fr-FR' }]]);
@@ -528,6 +563,7 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [],
       fetchHandleAuthRequests: false,
       bypassCsp: false,
+      bypassServiceWorker: false,
     } as const;
     await port.apply(ROOT, withZone);
     expect(sendCalls()).toEqual([[{ tabId: TAB }, 'Emulation.setTimezoneOverride', { timezoneId: 'Europe/Berlin' }]]);
@@ -546,6 +582,7 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [],
       fetchHandleAuthRequests: false,
       bypassCsp: false,
+      bypassServiceWorker: false,
     } as const;
     await port.apply(ROOT, withMedia);
     expect(sendCalls()).toEqual([
@@ -576,6 +613,7 @@ describe('ChromeCdpTabControlPort', () => {
       fetchPatterns: [],
       fetchHandleAuthRequests: false,
       bypassCsp: false,
+      bypassServiceWorker: false,
     });
     expect(sendCalls()).toEqual([
       [

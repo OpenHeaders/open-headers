@@ -48,6 +48,7 @@ export interface RawResponse {
   readonly protocol?: string;
   readonly fromDiskCache?: boolean;
   readonly fromServiceWorker?: boolean;
+  readonly serviceWorkerResponseSource?: string;
   readonly encodedDataLength?: number;
   readonly timing?: RawResourceTiming;
 }

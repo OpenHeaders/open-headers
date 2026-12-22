@@ -1,7 +1,7 @@
 import { hasCapability } from '@openheaders/core/capabilities';
 import { type InspectorOverrideBody, scrubLifecycleUpdate } from '@openheaders/core/request-lifecycle';
 import type { CdpScopeMode, RequestRecord, Rule } from '@openheaders/core/types';
-import { isRuleEffective } from '@openheaders/core/utils';
+import { isRuleEffective, matchRuleUrl } from '@openheaders/core/utils';
 import { ConsoleStreamHub } from '@openheaders/oracle/console-stream-hub';
 import { type CdpTabControlState, EMPTY_TAB_CONTROL_STATE } from '@openheaders/oracle/correlator-cdp';
 import { getPausedUids } from '@openheaders/oracle/entity/pause-markers-store';
@@ -55,6 +55,12 @@ import { createPersistentWatchSessionFloors, startLifecyclePortHost } from '../l
 import { registerConsoleEval } from '../modules/console-eval-access';
 import { isCacheBypassActive, registerCacheBypassReplay } from '../modules/net/cache-bypass';
 import { getNetworkConditionsForTab, registerNetworkConditionsReplay } from '../modules/net/network-conditions';
+import {
+  isSiteWorkerBypassActive,
+  noteSiteWorkerAnswered,
+  registerSiteWorkerBypassReplay,
+  retainSiteWorkerAnswered,
+} from '../modules/net/site-worker-bypass';
 import { registerExtensionTrafficSource } from '../modules/request-executor/wire-capture';
 import { setupOnRuleMatchedDebugBridge } from '../modules/rules/on-rule-matched-debug';
 import { registerSetCookieConditionHold } from '../modules/rules/set-cookie-condition-hold';
@@ -62,6 +68,7 @@ import { knownSecretValues } from '../modules/secret-manager/secret-value-regist
 import { registerStorageCdpAccess } from '../modules/storage-inspector';
 import { getTabOverridesForTab, registerTabOverridesReplay } from '../modules/tabs/tab-overrides';
 import { startTabTelemetryFiresBridge } from '../modules/tabs/tab-telemetry-fires-bridge';
+import { normalizeUrlForTracking } from '../modules/url-utils';
 import { startCdpPageBridge, startDevtoolsPageNavBridge, startPagePortHost } from '../page-port-host';
 import { readPageRulesScript } from '../page-rules-script';
 import { startResourceTimingRelay } from '../resource-timing-relay';
@@ -255,6 +262,7 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     isTabInScope(tabId)
       ? deriveTabControlState(liveRules(), {
           cacheDisabled: isCacheBypassActive(tabId),
+          bypassServiceWorker: isSiteWorkerBypassActive(tabId),
           networkConditions: getNetworkConditionsForTab(tabId),
           overrides: getTabOverridesForTab(tabId),
           tabUrl: mainFrameUrlOf(tabId) ?? null,
@@ -290,6 +298,19 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
   // would lag to the next re-attach, so re-derive + re-apply it now. Cache is
   // orthogonal to injection, so no refresh.
   registerCacheBypassReplay((tabId) => cdpControlReplay.replay(tabId));
+  // A site’s service worker that answers a request itself leaves a rule nothing
+  // to act on. `network` is the worker’s own request, which a rule does reach.
+  const isMatchedByLiveRule = (url: string): boolean => {
+    const normalized = normalizeUrlForTracking(url);
+    return liveRules().some((rule) => matchRuleUrl(normalized, rule) !== null);
+  };
+  registerSiteWorkerBypassReplay((tabId) => cdpControlReplay.replay(tabId));
+  lifecycleHost.debuggerSource.subscribe((event) => {
+    if (event.method !== 'Network.responseReceived') return;
+    const { fromServiceWorker, serviceWorkerResponseSource, url } = event.response;
+    if (fromServiceWorker !== true || serviceWorkerResponseSource === 'network') return;
+    if (isMatchedByLiveRule(url)) noteSiteWorkerAnswered(event.tabId, url);
+  });
   // Precedence (D4): the list a page is given reads the router (the single
   // source of tab ownership), and the page is given a new one in lock-step with
   // the control-plane replay/release. When a tab's ownership flips — attach
@@ -332,6 +353,7 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
   // list by inject-manager's own push.
   const replayAttachedTabs = (): void => {
     for (const tabId of cdpAttachController.getState().attachedTabs) {
+      retainSiteWorkerAnswered(tabId, isMatchedByLiveRule);
       cdpControlReplay.replay(tabId);
     }
   };

@@ -129,6 +129,10 @@ export const panel = {
   'panel.export.copyAllSanitized': 'Copy all as HAR (sanitized)',
 
   // ── Disable cache ───────────────────────────────────────────────────
+  'panel.siteWorker.bypassed': 'Service worker bypassed, so your rule runs.',
+  'panel.siteWorker.stopBypassing': 'Stop bypassing',
+  'panel.siteWorker.held': 'A service worker answered {requests}; no rule ran.',
+  'panel.siteWorker.bypass': 'Bypass on this tab',
   'panel.cache.label': 'Disable cache',
   'panel.cache.tooltipDebug':
     'Disabling the cache at the network-stack level (Debug mode) — matches the browser’s native Disable cache.',

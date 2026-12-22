@@ -100,6 +100,7 @@ describe('createCdpControlReplay', () => {
     const armed: CdpTabControlState = {
       ...EMPTY_TAB_CONTROL_STATE,
       bypassCsp: true,
+      bypassServiceWorker: false,
       overrides: { locale: 'fr-FR' },
       fetchPatterns: [{ urlPattern: '*://api.openheaders.io/*' }],
     };
@@ -137,6 +138,7 @@ describe('createCdpControlReplay', () => {
     const armed: CdpTabControlState = {
       ...EMPTY_TAB_CONTROL_STATE,
       bypassCsp: true,
+      bypassServiceWorker: false,
       overrides: { locale: 'fr-FR' },
       fetchPatterns: [{ urlPattern: '*://api.openheaders.io/*' }],
     };
