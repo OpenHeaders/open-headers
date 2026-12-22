@@ -12,9 +12,10 @@
 
 import { isRuleComplete } from '@openheaders/core/utils';
 import { getUnresolvableRuleUids } from '@openheaders/oracle/rule-engine/variables-resolver';
-import { dropTab, setTrackedResource } from '@openheaders/oracle/tracking/tab-tracking-store';
+import { dropTab, getTrackedResourceMap, setTrackedResource } from '@openheaders/oracle/tracking/tab-tracking-store';
 import { broadcast } from '@utils/bridge';
 import { getBrowserAPI, type TrackedResourceType } from '@/types/browser';
+import { noteWorkerAnswers, type WorkerAnswer } from '../net/site-worker-answers';
 import { noteWorkerCopySighted } from '../net/site-worker-copies';
 import { isTrackableUrl, normalizeUrlForTracking } from '../url-utils';
 import { checkIfUrlMatchesAnyRule, getRules } from './matching';
@@ -27,7 +28,16 @@ export interface PageResource {
   servedFromCache: boolean;
   /** The site's service worker answered it from a copy it kept; said by few browsers. */
   fromWorkerCopy?: true;
+  /**
+   * The site's service worker handed its last answer back with not a byte over
+   * the wire, and not from a kept copy: one it made itself, or asked the
+   * network for. Said by few browsers.
+   */
+  workerAnswered?: WorkerAnswerSpan;
 }
+
+/** The page's own origin, and when the answer was asked for and was there, on the wall clock. */
+type WorkerAnswerSpan = Pick<WorkerAnswer, 'site' | 'from' | 'to'>;
 
 /** A page is asked at most this often; who looks sooner is met by the next reading. */
 export const READ_EVERY_MS = 1_000;
@@ -41,9 +51,13 @@ const readings = new Map<number, { isWantedAgain: boolean }>();
 /** Runs in the page, serialized by its own text: it can name nothing of this module's. */
 function listResources(withinMs: number): PageResource[] {
   const byUrl = new Map<string, PageResource>();
-  const since = performance.now() - withinMs;
+  const answered = new Map<string, WorkerAnswerSpan>();
+  // A page's clock stands still while the machine sleeps: a time of its own is told by how long ago it was.
+  const wallNow = Date.now();
+  const pageNow = performance.now();
+  const since = pageNow - withinMs;
   for (const entry of performance.getEntriesByType('resource') as PerformanceResourceTiming[]) {
-    const { name: url, initiatorType, transferSize, encodedBodySize, startTime } = entry;
+    const { name: url, initiatorType, transferSize, encodedBodySize, startTime, workerStart, responseEnd } = entry;
     if (!url.startsWith('http') || startTime < since) continue;
     const listed = byUrl.get(url);
     // A body, and not a byte of it over the wire.
@@ -52,14 +66,39 @@ function listResources(withinMs: number): PageResource[] {
       initiatorType,
       servedFromCache: transferSize === 0 && encodedBodySize > 0,
     };
-    if (Reflect.get(entry, 'deliveryType') === 'cache-storage') resource.fromWorkerCopy = true;
+    const deliveryType: unknown = Reflect.get(entry, 'deliveryType');
+    if (deliveryType === 'cache-storage') resource.fromWorkerCopy = true;
     if (!listed) byUrl.set(url, resource);
+    // The address as it was last answered: the browser's own memory hands one back with no worker run.
+    if (deliveryType === 'cache' && transferSize === 0 && workerStart > 0) {
+      const [from, to] = [wallNow - (pageNow - startTime), wallNow - (pageNow - responseEnd)];
+      answered.set(url, { site: location.origin, from, to });
+    } else {
+      answered.delete(url);
+    }
+  }
+  for (const [url, span] of answered) {
+    const resource = byUrl.get(url);
+    if (resource) resource.workerAnswered = span;
   }
   return [...byUrl.values()];
 }
 
 function isPageResource(value: unknown): value is PageResource {
   return typeof value === 'object' && value !== null && typeof Reflect.get(value, 'url') === 'string';
+}
+
+/** The page's word, read as a stranger's. */
+function readWorkerAnswer(url: string, span: unknown): WorkerAnswer | null {
+  if (typeof span !== 'object' || span === null) return null;
+  const [site, from, to]: unknown[] = [Reflect.get(span, 'site'), Reflect.get(span, 'from'), Reflect.get(span, 'to')];
+  if (typeof site !== 'string' || typeof from !== 'number' || typeof to !== 'number') return null;
+  return Number.isFinite(from) && Number.isFinite(to) ? { url, site, from, to } : null;
+}
+
+/** A request of the tab's own for the address was seen: one a rule could act on. */
+function wasRequestedByTab(tabId: number, normalizedUrl: string): boolean {
+  return getTrackedResourceMap(tabId)?.get(normalizedUrl)?.sources.has('webRequest') === true;
 }
 
 /**
@@ -190,19 +229,25 @@ function toTrackedResourceType(initiatorType: string): TrackedResourceType {
 
 /**
  * Track those a rule matches. Hands back whether any is new; the popup is told once, however many are.
- * One of them answered from a copy the site's service worker kept is told too, known or new.
+ * One of them answered from a copy the site's service worker kept is told too, known or new, and so
+ * are those the worker handed back to no request of the tab's own, at every look: all of them, or none.
  */
 export function ingestPageResources(tabId: number, resources: readonly PageResource[]): boolean {
   let hasNew = false;
   let hasWorkerCopy = false;
-  for (const { url, initiatorType, servedFromCache, fromWorkerCopy } of resources) {
+  const workerAnswers: WorkerAnswer[] = [];
+  for (const { url, initiatorType, servedFromCache, fromWorkerCopy, workerAnswered } of resources) {
     if (!isTrackableUrl(url) || !checkIfUrlMatchesAnyRule(url)) continue;
     const type = toTrackedResourceType(initiatorType);
-    const isNew = setTrackedResource(tabId, normalizeUrlForTracking(url), type, 'resourceTiming', servedFromCache);
+    const normalized = normalizeUrlForTracking(url);
+    const isNew = setTrackedResource(tabId, normalized, type, 'resourceTiming', servedFromCache);
     hasNew = isNew || hasNew;
     hasWorkerCopy = hasWorkerCopy || fromWorkerCopy === true;
+    const answer = wasRequestedByTab(tabId, normalized) ? null : readWorkerAnswer(url, workerAnswered);
+    if (answer) workerAnswers.push(answer);
   }
   if (hasWorkerCopy) noteWorkerCopySighted(tabId);
+  noteWorkerAnswers(tabId, workerAnswers);
   if (hasNew) {
     broadcast('trackedUrlsUpdated', { tabId });
     scheduleTabTrackingPersist();

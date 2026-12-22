@@ -139,6 +139,7 @@ export const panel = {
       other: 'ルールより前の Service Worker のコピーを {count} 件削除しました。',
     }),
   'panel.siteWorker.reloadTab': 'タブを再読み込み',
+  'panel.siteWorker.reloadWithoutIt': 'Service Worker なしで再読み込み',
   'panel.cache.label': 'キャッシュを無効化',
   'panel.cache.tooltipDebug':
     'ネットワークスタックのレベルでキャッシュを無効化しています（デバッグモード）。ブラウザーネイティブのキャッシュ無効化と一致します。',

@@ -17,6 +17,8 @@ export interface UseSiteWorkerResult {
   setStopped: (stopped: boolean) => void;
   /** Load the tab's page again: what was cleared is asked of the network. */
   reload: () => void;
+  /** Load the tab's page again without its worker, as a forced reload does. */
+  reloadPastWorker: () => void;
 }
 
 export function useSiteWorker(): UseSiteWorkerResult {
@@ -52,5 +54,11 @@ export function useSiteWorker(): UseSiteWorkerResult {
 
   const reload = useCallback(() => hostNavigation.reloadInspectedTab(), []);
 
-  return { state, setStopped, reload };
+  const reloadPastWorker = useCallback(() => {
+    const tabId = hostNavigation.inspectedTabId();
+    if (tabId == null) return;
+    void hostBridge.call('reloadTab', { tabId, bypassCache: true }).catch(() => {});
+  }, []);
+
+  return { state, setStopped, reload, reloadPastWorker };
 }

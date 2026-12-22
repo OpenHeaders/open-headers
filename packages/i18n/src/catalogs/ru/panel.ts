@@ -150,6 +150,7 @@ export const panel = {
       other: 'Удалено {count} копий service worker, сохранённых до правила.',
     }),
   'panel.siteWorker.reloadTab': 'Перезагрузить вкладку',
+  'panel.siteWorker.reloadWithoutIt': 'Перезагрузить без него',
   'panel.cache.label': 'Отключить кеш',
   'panel.cache.tooltipDebug':
     'Кеш отключается на уровне сетевого стека (режим отладки) — как встроенная функция «Отключить кеш» браузера.',

@@ -11,7 +11,9 @@
  *   - with no extension-traffic subscriber, `tabId === -1` events are
  *     dropped exactly as before (lifecycle channel byte-identical);
  *   - the extension-traffic channel carries the mapped oracle shape
- *     (responseHeaders / ip pass-through).
+ *     (responseHeaders / ip pass-through);
+ *   - the start of a `tabId === -1` request a site made reaches the
+ *     site-request channel alone, and only while something listens there.
  */
 
 import type {
@@ -140,6 +142,73 @@ describe('ChromeWebRequestEventSource channels', () => {
     unsubscribe();
     boundListener(chromeMock.webRequest.onCompleted)(completedDetails({ tabId: -1, initiator: OWN_INITIATOR }));
 
+    expect(extensionEvents).toHaveLength(0);
+  });
+});
+
+describe('ChromeWebRequestEventSource site requests', () => {
+  const SITE = 'https://app.openheaders.io';
+  let source: ChromeWebRequestEventSource;
+  let lifecycleEvents: WebRequestEvent[];
+  let extensionEvents: WebRequestEvent[];
+  let siteRequests: Array<[string, number]>;
+
+  /** A request with no tab behind it, as a site's service worker makes one. */
+  const fromSite = (overrides: Record<string, unknown> = {}): object =>
+    completedDetails({ tabId: -1, initiator: SITE, timeStamp: 1_700_000_000_250.5, ...overrides });
+
+  beforeEach(() => {
+    for (const event of Object.values(chromeMock.webRequest)) {
+      (event.addListener as ReturnType<typeof vi.fn>).mockClear();
+    }
+    source = new ChromeWebRequestEventSource();
+    lifecycleEvents = [];
+    extensionEvents = [];
+    siteRequests = [];
+    source.subscribe((e) => lifecycleEvents.push(e));
+    source.subscribeExtensionTraffic((e) => extensionEvents.push(e));
+  });
+
+  it('tells of the start of a site’s request with no tab, by its origin and its time, on that channel alone', () => {
+    source.subscribeSiteRequests((origin, at) => siteRequests.push([origin, at]));
+    boundListener(chromeMock.webRequest.onBeforeRequest)(fromSite());
+
+    expect(siteRequests).toEqual([[SITE, 1_700_000_000_250.5]]);
+    expect(lifecycleEvents).toHaveLength(0);
+    expect(extensionEvents).toHaveLength(0);
+  });
+
+  it('tells of its start only: nothing of what it sends, is given or ends with', () => {
+    source.subscribeSiteRequests((origin, at) => siteRequests.push([origin, at]));
+    for (const event of ['onSendHeaders', 'onHeadersReceived', 'onBeforeRedirect', 'onCompleted', 'onErrorOccurred']) {
+      boundListener(chromeMock.webRequest[event as 'onCompleted'])(fromSite());
+    }
+
+    expect(siteRequests).toHaveLength(0);
+    expect(lifecycleEvents).toHaveLength(0);
+  });
+
+  it.each([
+    ['a tab', { tabId: 7 }],
+    ['another extension', { initiator: 'chrome-extension://other-extension' }],
+    ['the extension itself', { initiator: OWN_INITIATOR }],
+    ['the browser, with no initiator', { initiator: undefined }],
+    ['a page with no origin', { initiator: 'null' }],
+  ])('tells of none made by %s', (_who, overrides) => {
+    source.subscribeSiteRequests((origin, at) => siteRequests.push([origin, at]));
+    boundListener(chromeMock.webRequest.onBeforeRequest)(fromSite(overrides));
+
+    expect(siteRequests).toHaveLength(0);
+  });
+
+  it('drops it as before where nothing listens, and once the listener is gone', () => {
+    boundListener(chromeMock.webRequest.onBeforeRequest)(fromSite());
+    const unsubscribe = source.subscribeSiteRequests((origin, at) => siteRequests.push([origin, at]));
+    unsubscribe();
+    boundListener(chromeMock.webRequest.onBeforeRequest)(fromSite());
+
+    expect(siteRequests).toHaveLength(0);
+    expect(lifecycleEvents).toHaveLength(0);
     expect(extensionEvents).toHaveLength(0);
   });
 });

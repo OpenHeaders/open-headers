@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { navigationHandlers } from '@/background/modules/message-handler/handlers/navigation';
 import type { MessageHandlerContext } from '@/types/browser';
 
-const reload = vi.fn<(tabId: number) => Promise<void>>();
+const reload = vi.fn<(tabId: number, properties?: chrome.tabs.ReloadProperties) => Promise<void>>();
 const tabsApi = chrome.tabs as unknown as { reload?: typeof reload };
 
 function dispatch(message: Record<string, unknown>): Promise<unknown> {
@@ -31,6 +31,12 @@ describe('reloadTab handler', () => {
     tabsApi.reload = reload.mockResolvedValue(undefined);
     await expect(dispatch({ tabId: 195 })).resolves.toEqual({ ok: true });
     expect(reload).toHaveBeenCalledExactlyOnceWith(195);
+  });
+
+  it('reloads it past the browser’s cache, and so past its service worker, where that is asked for', async () => {
+    tabsApi.reload = reload.mockResolvedValue(undefined);
+    await expect(dispatch({ tabId: 195, bypassCache: true })).resolves.toEqual({ ok: true });
+    expect(reload).toHaveBeenCalledExactlyOnceWith(195, { bypassCache: true });
   });
 
   it('answers not-ok when the browser refuses', async () => {

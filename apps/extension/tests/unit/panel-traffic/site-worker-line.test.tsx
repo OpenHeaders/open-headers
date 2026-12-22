@@ -9,7 +9,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { hook } = vi.hoisted(() => {
   const state: SiteWorkerState = { handling: 'none', addresses: [] };
-  return { hook: { state, setStopped: vi.fn<(stopped: boolean) => void>(), reload: vi.fn<() => void>() } };
+  return {
+    hook: {
+      state,
+      setStopped: vi.fn<(stopped: boolean) => void>(),
+      reload: vi.fn<() => void>(),
+      reloadPastWorker: vi.fn<() => void>(),
+    },
+  };
 });
 vi.mock('@openheaders/ui/panel/data/use-site-worker', () => ({ useSiteWorker: () => hook }));
 
@@ -26,6 +33,7 @@ function show(state: SiteWorkerState): HTMLElement {
 beforeEach(() => {
   hook.setStopped.mockReset();
   hook.reload.mockReset();
+  hook.reloadPastWorker.mockReset();
 });
 afterEach(cleanup);
 
@@ -53,6 +61,21 @@ describe('the line over the Network rows', () => {
     expect(screen.getByRole('status').textContent).toContain('Service worker bypassed, so your rule runs.');
     fireEvent.click(screen.getByRole('button', { name: 'Stop bypassing' }));
     expect(hook.setStopped).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('says the worker made the answer itself, with the ring, and reloads the tab without the worker', () => {
+    const line = show({ handling: 'made', addresses: [PROFILE], count: 1 });
+    expect(screen.getByRole('status').textContent).toContain('A service worker answered 1 request; no rule ran.');
+    expect(line.querySelector('.dt-site-worker-line--made')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Reload without it' }));
+    expect(hook.reloadPastWorker).toHaveBeenCalledTimes(1);
+    expect(hook.reload).not.toHaveBeenCalled();
+    expect(hook.setStopped).not.toHaveBeenCalled();
+  });
+
+  it('counts every address the worker made the answer to, past the ones it names', () => {
+    show({ handling: 'made', addresses: [PROFILE, ORDERS], count: 60 });
+    expect(screen.getByRole('status').textContent).toContain('A service worker answered 60 requests; no rule ran.');
   });
 
   it('says a rule is held back by the addresses it has, and goes past again', () => {

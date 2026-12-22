@@ -18,6 +18,7 @@ import {
 import { canExecuteCspExempt } from '@openheaders/rule-engine/inject';
 import { disableCacheBypassForTab, enableCacheBypassForTab } from '../../net/cache-bypass';
 import { getNetworkConditionsForTab, setNetworkConditionsForTab } from '../../net/network-conditions';
+import { getSiteWorkerAnswersState } from '../../net/site-worker-answers';
 import { getSiteWorkerState, setSiteWorkerBypassStopped } from '../../net/site-worker-bypass';
 import { getSiteWorkerCopiesState } from '../../net/site-worker-copies';
 import { readPageResources } from '../../request-tracker';
@@ -74,12 +75,13 @@ export const ruleHandlers: HandlerMap = {
   },
 
   // Answered by what is known: a tab under the debugger by what it goes past,
-  // any other by what was cleared for it. The panel that asks is someone
-  // looking, so the page is asked for what it loaded, as for the popup.
+  // any other by what was cleared for it, and then by what its worker made
+  // itself. The panel that asks is someone looking, so the page is asked for
+  // what it loaded, as for the popup.
   getSiteWorkerState: ({ message, respond, ctx }) => {
     const tabId = message.tabId as number;
-    const state = getSiteWorkerState(tabId);
-    respond({ state: state.handling === 'none' ? getSiteWorkerCopiesState(tabId) : state });
+    const known = [getSiteWorkerState(tabId), getSiteWorkerCopiesState(tabId), getSiteWorkerAnswersState(tabId)];
+    respond({ state: known.find(({ handling }) => handling !== 'none') ?? known[0] });
     void readPageResources(tabId, ctx.updateBadgeCallback);
   },
 

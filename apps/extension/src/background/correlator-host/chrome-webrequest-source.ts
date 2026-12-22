@@ -10,11 +10,14 @@
  * `chrome.webRequest.*.addListener` for the lifecycle pipeline
  * (invariant 7) — the sole webRequest subscriber across the extension.
  *
- * Two fan-out channels share the one set of chrome listeners:
+ * Three fan-out channels share the one set of chrome listeners:
  * `subscribe` carries tab-bound traffic to the lifecycle pipeline;
  * `subscribeExtensionTraffic` carries the extension's own SW fetches
  * (`tabId === -1`, own-origin initiator) to the request executor's
- * wire capture. All other tab-less traffic is dropped.
+ * wire capture; `subscribeSiteRequests` tells of the start of a request
+ * a site made with no tab behind it (`tabId === -1`, a web origin as
+ * initiator), which is how its service worker asks the network. All
+ * other tab-less traffic is dropped.
  *
  * The headers Chromium keeps from a listener (`Cookie`, `Referer`,
  * `Origin`, `Accept-Encoding`, `Accept-Language`, `Set-Cookie`) and the
@@ -49,6 +52,11 @@ import { createSessionHeaderOptInLedger, type HeaderOptInLedger } from './header
 import type { HeaderEvent, HeaderListener } from './header-opt-in-switch';
 
 type Listener = (event: WebRequestEvent) => void;
+
+/** Told of a site's request with no tab behind it: the site's origin, and when it started. */
+export type SiteRequestListener = (origin: string, startedAtMs: number) => void;
+
+const WEB_ORIGIN = /^https?:\/\//;
 
 /** Filter for every listener — every URL, every tab. The correlator gates per-tab. */
 const ALL_URLS_FILTER: chrome.webRequest.RequestFilter = { urls: ['<all_urls>'] };
@@ -98,6 +106,7 @@ export class ChromeWebRequestEventSource implements WebRequestEventSource {
 
   private readonly listeners = new Set<Listener>();
   private readonly extensionTrafficListeners = new Set<Listener>();
+  private readonly siteRequestListeners = new Set<SiteRequestListener>();
   private readonly unsubscribes: Array<() => void> = [];
   private readonly headerOptInPolicy: HeaderOptInPolicy;
   private readonly headerOptInLedger: HeaderOptInLedger | undefined;
@@ -144,6 +153,21 @@ export class ChromeWebRequestEventSource implements WebRequestEventSource {
   }
 
   /**
+   * Third channel: the start of a request a site made with no tab behind
+   * it — `tabId === -1` with a web origin as initiator, which is how a
+   * site's service worker asks the network. Its start alone, and nothing
+   * of what it carries. With no listener such a request is dropped as it
+   * always was.
+   */
+  subscribeSiteRequests(listener: SiteRequestListener): () => void {
+    if (!this.installed) this.install();
+    this.siteRequestListeners.add(listener);
+    return () => {
+      this.siteRequestListeners.delete(listener);
+    };
+  }
+
+  /**
    * Settles once a hold taken on {@link headerOptIn} is in force: the
    * browser gives the headers to every request that starts from then on.
    */
@@ -168,6 +192,7 @@ export class ChromeWebRequestEventSource implements WebRequestEventSource {
     this.unsubscribes.length = 0;
     this.listeners.clear();
     this.extensionTrafficListeners.clear();
+    this.siteRequestListeners.clear();
     this.installed = false;
   }
 
@@ -293,10 +318,12 @@ export class ChromeWebRequestEventSource implements WebRequestEventSource {
       if (tabId === undefined) return;
       // Events not bound to a real tab never enter the lifecycle
       // pipeline. The extension's OWN fetches (SW-initiated, own-origin
-      // initiator) route to the extension-traffic channel instead; all
+      // initiator) route to the extension-traffic channel instead, and
+      // the start of a site's is told to whoever listens for those; all
       // other tab-less traffic (other extensions, browser internals) is
       // dropped as before.
       if (tabId === -1) {
+        if (moment === 'started' && this.siteRequestListeners.size > 0) this.tellOfSiteRequest(details);
         if (this.extensionTrafficListeners.size === 0) return;
         if (this.ownOrigin === undefined) return;
         if (details.initiator !== this.ownOrigin) return;
@@ -328,6 +355,11 @@ export class ChromeWebRequestEventSource implements WebRequestEventSource {
 
   private fanExtensionTraffic(event: WebRequestEvent): void {
     for (const listener of this.extensionTrafficListeners) listener(event);
+  }
+
+  private tellOfSiteRequest({ initiator, timeStamp }: DeliveredDetails): void {
+    if (initiator === undefined || !WEB_ORIGIN.test(initiator)) return;
+    for (const listener of this.siteRequestListeners) listener(initiator, timeStamp);
   }
 }
 

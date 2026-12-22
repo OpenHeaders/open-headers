@@ -82,8 +82,10 @@ export const navigationHandlers: HandlerMap = {
       respond({ ok: false });
       return true;
     }
-    getBrowserAPI()
-      .tabs.reload(tabId)
+    const browserTabs = getBrowserAPI().tabs;
+    const reloaded =
+      message.bypassCache === true ? browserTabs.reload(tabId, { bypassCache: true }) : browserTabs.reload(tabId);
+    reloaded
       .then(() => respond({ ok: true }))
       .catch((error: Error) => {
         logger.info('Navigation', `reload of tab ${tabId} failed:`, error.message);

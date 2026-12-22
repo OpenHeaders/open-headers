@@ -111,8 +111,11 @@ export interface NavigationRpc {
   // ── Tab reload ───────────────────────────────────────────────
   // Reload one tab from the background, for a surface that cannot reload
   // the tab it inspects itself (Safari's panel frame is not bound to it).
+  // `bypassCache` asks for the load a forced reload makes: past the
+  // browser's cache and, where the browser does so, past the site's
+  // service worker.
   reloadTab: {
-    req: { tabId: number };
+    req: { tabId: number; bypassCache?: boolean };
     res: { ok: boolean };
   };
 

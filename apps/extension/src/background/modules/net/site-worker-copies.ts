@@ -13,12 +13,13 @@
  * every copy deleted is one that may be from before a rule.
  */
 
-import type { DnrRuleType, Rule, SiteWorkerState } from '@openheaders/core/types';
+import type { Rule, SiteWorkerState } from '@openheaders/core/types';
 import { matchRuleUrl } from '@openheaders/core/utils';
 import { extractOriginsFromRules } from '@openheaders/oracle/rule-engine/rule-origins';
 import { broadcast } from '@utils/bridge';
 import { getBrowserAPI } from '@/types/browser';
 import { normalizeUrlForTracking } from '../url-utils';
+import { isCarriedOutAtTheNetwork } from './network-only-rules';
 import { deleteWorkerCopies, listWorkerCopies } from './site-worker-cache';
 
 export interface SiteWorkerCopiesDeps {
@@ -27,9 +28,6 @@ export interface SiteWorkerCopiesDeps {
   /** A tab under the debugger goes past its worker instead. */
   isUnderDebugger: (tabId: number) => boolean;
 }
-
-/** The rules the network alone carries out: a reply that never left the browser has none of them. */
-const AT_THE_NETWORK: ReadonlySet<string> = new Set<DnrRuleType>(['header', 'block', 'redirect', 'query-param']);
 
 /** Enough to say which; a site's worker can keep thousands. */
 const MAX_ADDRESSES = 50;
@@ -108,7 +106,7 @@ function siteOf(url: string | undefined): string | null {
 }
 
 function networkRules(): Rule[] {
-  return deps?.liveRules().filter((rule) => AT_THE_NETWORK.has(rule.type)) ?? [];
+  return deps?.liveRules().filter(isCarriedOutAtTheNetwork) ?? [];
 }
 
 function noteCleared(tabId: number, urls: readonly string[]): void {

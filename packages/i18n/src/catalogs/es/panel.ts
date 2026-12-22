@@ -141,6 +141,7 @@ export const panel = {
       other: 'Se borraron {count} copias del service worker anteriores a tu regla.',
     }),
   'panel.siteWorker.reloadTab': 'Recargar pestaña',
+  'panel.siteWorker.reloadWithoutIt': 'Recargar sin él',
   'panel.cache.label': 'Desactivar caché',
   'panel.cache.tooltipDebug':
     'Caché desactivada a nivel de la pila de red (modo de depuración) — equivale al Disable cache nativo del ' +

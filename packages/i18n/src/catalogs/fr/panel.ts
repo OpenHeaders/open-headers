@@ -131,6 +131,7 @@ export const panel = {
       other: '{count} copies du service worker antérieures à votre règle ont été supprimées.',
     }),
   'panel.siteWorker.reloadTab': 'Recharger l’onglet',
+  'panel.siteWorker.reloadWithoutIt': 'Recharger sans lui',
   'panel.cache.label': 'Désactiver le cache',
   'panel.cache.tooltipDebug':
     'Cache désactivé au niveau de la pile réseau (mode débogage) — équivaut au Disable cache natif du navigateur.',

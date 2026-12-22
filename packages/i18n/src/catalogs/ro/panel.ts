@@ -156,6 +156,7 @@ export const panel = {
       other: 'S-au șters {count} de copii ale service workerului dinaintea regulii tale.',
     }),
   'panel.siteWorker.reloadTab': 'Reîncarcă fila',
+  'panel.siteWorker.reloadWithoutIt': 'Reîncarcă fără el',
   'panel.cache.label': 'Dezactivare cache',
   'panel.cache.tooltipDebug':
     'Cache-ul se dezactivează la nivelul stivei de rețea (modul Depanare) — la fel ca opțiunea nativă „Dezactivare cache” a browserului.',

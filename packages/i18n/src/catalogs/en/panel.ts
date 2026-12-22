@@ -139,6 +139,7 @@ export const panel = {
       other: 'Cleared {count} service worker copies from before your rule.',
     }),
   'panel.siteWorker.reloadTab': 'Reload tab',
+  'panel.siteWorker.reloadWithoutIt': 'Reload without it',
   'panel.cache.label': 'Disable cache',
   'panel.cache.tooltipDebug':
     'Disabling the cache at the network-stack level (Debug mode) — matches the browser’s native Disable cache.',

@@ -55,6 +55,7 @@ import { createPersistentWatchSessionFloors, startLifecyclePortHost } from '../l
 import { registerConsoleEval } from '../modules/console-eval-access';
 import { isCacheBypassActive, registerCacheBypassReplay } from '../modules/net/cache-bypass';
 import { getNetworkConditionsForTab, registerNetworkConditionsReplay } from '../modules/net/network-conditions';
+import { judgeWorkerAnswersForRulesInForce, startSiteWorkerAnswers } from '../modules/net/site-worker-answers';
 import {
   isSiteWorkerBypassActive,
   noteSiteWorkerAnswered,
@@ -62,6 +63,7 @@ import {
   retainSiteWorkerAnswered,
 } from '../modules/net/site-worker-bypass';
 import { canTellWorkerCopies, startSiteWorkerCopies, sweepForRulesInForce } from '../modules/net/site-worker-copies';
+import { startSiteWorkerRequests } from '../modules/net/site-worker-requests';
 import { registerExtensionTrafficSource } from '../modules/request-executor/wire-capture';
 import { setupOnRuleMatchedDebugBridge } from '../modules/rules/on-rule-matched-debug';
 import { registerSetCookieConditionHold } from '../modules/rules/set-cookie-condition-hold';
@@ -360,16 +362,19 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
   };
   // A tab not under the debugger cannot go past its site's worker: there the
   // copies the worker kept from before a rule are deleted instead, once the
-  // browser has the rule.
+  // browser has the rule, and an answer the worker makes itself is said. That
+  // one is told from an answer the worker asked the network for by the
+  // worker's own requests, which have no tab.
   if (canTellWorkerCopies()) {
-    startSiteWorkerCopies({
-      liveRules,
-      isUnderDebugger: (tabId) => lifecycleHost.router.ownerOf(tabId) === 'cdp',
-    });
+    const isUnderDebugger = (tabId: number): boolean => lifecycleHost.router.ownerOf(tabId) === 'cdp';
+    startSiteWorkerCopies({ liveRules, isUnderDebugger });
+    startSiteWorkerRequests((listener) => lifecycleHost.webRequestSource.subscribeSiteRequests(listener));
+    startSiteWorkerAnswers({ liveRules, isUnderDebugger });
   }
   registerCdpRulesReplay(() => {
     replayAttachedTabs();
     void sweepForRulesInForce();
+    judgeWorkerAnswersForRulesInForce();
   });
   // Until the page's script is read, a page opened on an attached tab has it
   // from the commit, as on any other tab.

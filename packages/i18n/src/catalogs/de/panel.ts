@@ -145,6 +145,7 @@ export const panel = {
       other: '{count} Service-Worker-Kopien aus der Zeit vor Ihrer Regel gelöscht.',
     }),
   'panel.siteWorker.reloadTab': 'Tab neu laden',
+  'panel.siteWorker.reloadWithoutIt': 'Ohne ihn neu laden',
   'panel.cache.label': 'Cache deaktivieren',
   'panel.cache.tooltipDebug':
     'Deaktiviert den Cache auf Netzwerk-Stack-Ebene (Debug-Modus) — entspricht dem nativen „Cache ' +

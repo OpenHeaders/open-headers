@@ -311,7 +311,8 @@
 }
 
 .dt-site-worker-line--held .dt-site-worker-line-mark,
-.dt-site-worker-line--cleared .dt-site-worker-line-mark {
+.dt-site-worker-line--cleared .dt-site-worker-line-mark,
+.dt-site-worker-line--made .dt-site-worker-line-mark {
   border: 2px solid var(--dt-fire-inferred);
 }
 

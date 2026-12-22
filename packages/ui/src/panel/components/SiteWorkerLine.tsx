@@ -9,10 +9,11 @@ import { useSiteWorker } from '../data/use-site-worker';
 
 export function SiteWorkerLine() {
   const t = useT();
-  const { state, setStopped, reload } = useSiteWorker();
+  const { state, setStopped, reload, reloadPastWorker } = useSiteWorker();
   if (state.handling === 'none') return null;
 
   const count = state.count ?? state.addresses.length;
+  const answered = t('panel.siteWorker.held', { requests: t('panel.status.requests', { count }) });
   const said = {
     bypassed: {
       text: t('panel.siteWorker.bypassed'),
@@ -20,7 +21,7 @@ export function SiteWorkerLine() {
       onAct: () => setStopped(true),
     },
     held: {
-      text: t('panel.siteWorker.held', { requests: t('panel.status.requests', { count }) }),
+      text: answered,
       act: t('panel.siteWorker.bypass'),
       onAct: () => setStopped(false),
     },
@@ -28,6 +29,11 @@ export function SiteWorkerLine() {
       text: t('panel.siteWorker.cleared', { count }),
       act: t('panel.siteWorker.reloadTab'),
       onAct: reload,
+    },
+    made: {
+      text: answered,
+      act: t('panel.siteWorker.reloadWithoutIt'),
+      onAct: reloadPastWorker,
     },
   }[state.handling];
 

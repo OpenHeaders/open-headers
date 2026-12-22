@@ -31,7 +31,12 @@
  *      from before the rule is deleted, and no other; the line over the rows
  *      says so and offers the reload, after which the reply carries the
  *      header and the worker still controls the page;
- *   8. on a pinned tab the first such reply sends the tab past the worker: the
+ *   8. still not under the debugger, two answers the page lists alike: the
+ *      worker's own request to the network, and one the worker makes itself.
+ *      Only the last is said, once the tab is looked at: no rule ran. The
+ *      line's reload loads the page without its worker;
+ *   9. the worker's own request to the network alone is said nothing of;
+ *  10. on a pinned tab the first such reply sends the tab past the worker: the
  *      line over the rows says so, and the person's word stops it and takes
  *      it back.
  *
@@ -39,7 +44,9 @@
  * on the page's own "Fetch precached" address, the tab pinned and sent past
  * the worker, the panel in front. `OH_E2E_HOLD=standard` holds the same
  * rule on the tab NOT under the debugger: the copy cleared, the line with
- * its reload.
+ * its reload. `OH_E2E_HOLD=made` holds a rule on the page's own "Fetch
+ * synthetic" address on that tab: the answer the worker made, the line with
+ * its reload without the worker.
  *
  * SW-target discovery is a poll + attach epochs, so the setup drives
  * warm-up worker fetches until the first ⚙ row proves the Network stream
@@ -380,9 +387,9 @@ function dropFromWorkerCache(url: string): Promise<void> {
 let controls = 0;
 
 /** Outside the cache-first family: the worker lets it by, a request of the page's own. */
-async function controlHeader(): Promise<string | undefined> {
+async function controlHeader(path = '/echo/sw-rule'): Promise<string | undefined> {
   controls += 1;
-  return (await ask(`/echo/sw-rule?oh-case=rule-control-${controls}`)).headers[RULE_HEADER];
+  return (await ask(`${path}?oh-case=rule-control-${controls}`)).headers[RULE_HEADER];
 }
 
 /** Whether the worker's cache still keeps a copy of `url`. */
@@ -445,6 +452,77 @@ test('a rule on a tab in front, not under the debugger: the copy from before it 
   }
 });
 
+/** How the page's own list reads its last answer to `url`. */
+function listed(url: string): Promise<{ deliveryType: string; transferSize: number; hadWorker: boolean }> {
+  return swPage.evaluate((u) => {
+    const entries = performance.getEntriesByName(new URL(u, location.href).href);
+    const last = entries[entries.length - 1] as PerformanceResourceTiming & { deliveryType?: string };
+    return { deliveryType: last.deliveryType ?? '', transferSize: last.transferSize, hadWorker: last.workerStart > 0 };
+  }, url);
+}
+
+/** Handed back by the worker with not a byte over the wire, and not from a copy it kept. */
+const BY_WORKER_ALONE = { deliveryType: 'cache', transferSize: 0, hadWorker: true };
+
+async function isControlled(): Promise<boolean> {
+  await swPage.waitForFunction(() => 'ohSw' in window);
+  return (await swPage.evaluate(() => window.ohSw.status())).controlled;
+}
+
+test('an answer the worker makes itself, on a tab not under the debugger: the line says no rule ran, of that answer alone, and reloads without the worker', async () => {
+  // Addresses of this leg's own, under one pattern: an answer given before its rule is in force is
+  // said nothing of, so the rule of the leg before must not be what answers "the rule is in force".
+  const missed = '/echo/sw-made?sw-precache=1&oh-case=missed';
+  // Under the worker's synthetic route: it makes the answer itself, with nothing behind it on the server.
+  const made = '/src/sw/synthetic/sw-made';
+  const line = panelPage.locator('.dt-site-worker-line');
+  await panelPage.bringToFront();
+
+  const uid = await importRule({ ...RULE, conditions: [{ type: 'url-filter', values: ['sw-made'] }] });
+  try {
+    await expect.poll(() => controlHeader('/echo/sw-made'), { timeout: 10_000 }).toBe('on');
+
+    // Two answers the page lists alike. The rule ran on the first: the worker's own request to the network.
+    expect((await ask(missed)).headers[RULE_HEADER]).toBe('on');
+    expect(await swPage.evaluate(async (u) => (await (await fetch(u)).json()).servedBy as string, made)).toBe('oh-sw');
+    for (const url of [missed, made]) expect(await listed(url)).toEqual(BY_WORKER_ALONE);
+
+    // The tab is looked at: only the answer the worker made is said.
+    await swPage.bringToFront();
+    await expect(line).toContainText('A service worker answered 1 request; no rule ran.');
+
+    await Promise.all([swPage.waitForEvent('load'), line.getByRole('button', { name: 'Reload without it' }).click()]);
+    // Another page on the tab, loaded without its worker: nothing is held back on it.
+    await expect(line).toHaveCount(0);
+    expect(await isControlled()).toBe(false);
+  } finally {
+    await deleteRule(uid);
+    // Under its worker again at a plain load, for the legs that follow.
+    await swPage.reload();
+    await expect.poll(isControlled).toBe(true);
+  }
+});
+
+test("the worker's own request to the network, on a tab not under the debugger: nothing is said of an answer of its making", async () => {
+  const { missed } = addresses('asked');
+  const line = panelPage.locator('.dt-site-worker-line');
+  await panelPage.bringToFront();
+
+  const uid = await importRule();
+  try {
+    await expect.poll(controlHeader, { timeout: 10_000 }).toBe('on');
+    expect((await ask(missed)).headers[RULE_HEADER]).toBe('on');
+    expect(await listed(missed)).toEqual(BY_WORKER_ALONE);
+
+    await swPage.bringToFront();
+    // Two readings of the page fit in this: a would-be line has the time to come.
+    await panelPage.waitForTimeout(2_500);
+    await expect(line).toHaveCount(0);
+  } finally {
+    await deleteRule(uid);
+  }
+});
+
 test('a rule on a pinned tab: the first reply the worker answers itself sends the tab past the worker, until the person stops it', async () => {
   const { kept, missed } = addresses('pinned');
   const line = panelPage.locator('.dt-site-worker-line');
@@ -486,22 +564,34 @@ test('a rule on a pinned tab: the first reply the worker answers itself sends th
 test('hold the panel open for a look', async () => {
   const hold = process.env.OH_E2E_HOLD;
   test.skip(
-    hold !== '1' && hold !== 'standard',
-    'set OH_E2E_HOLD=1 (or standard) to keep the window open after the run',
+    hold !== '1' && hold !== 'standard' && hold !== 'made',
+    'set OH_E2E_HOLD=1 (or standard, or made) to keep the window open after the run',
   );
   test.setTimeout(0);
-  if (hold === 'standard') {
+  if (hold === 'made') {
+    await panelPage.bringToFront();
+    await importRule({
+      ...RULE,
+      name: 'Add a header to the synthetic probe',
+      conditions: [{ type: 'url-filter', values: ['/synthetic/'] }],
+    });
+    await expect.poll(() => controlHeader('/echo/synthetic/held'), { timeout: 10_000 }).toBe('on');
+    await swPage.evaluate(() => window.ohSw.fetchSynthetic());
     await swPage.bringToFront();
   } else {
-    await pin(tabId, true);
-    await waitAttached(tabId);
+    if (hold === 'standard') {
+      await swPage.bringToFront();
+    } else {
+      await pin(tabId, true);
+      await waitAttached(tabId);
+    }
+    await importRule({
+      ...RULE,
+      name: 'Add a header to the precached probe',
+      conditions: [{ type: 'url-filter', values: ['/probe/text'] }],
+    });
+    if (hold === '1') await swPage.evaluate(() => window.ohSw.fetchPrecached());
   }
-  await importRule({
-    ...RULE,
-    name: 'Add a header to the precached probe',
-    conditions: [{ type: 'url-filter', values: ['/probe/text'] }],
-  });
-  if (hold !== 'standard') await swPage.evaluate(() => window.ohSw.fetchPrecached());
   await expect(panelPage.locator('.dt-site-worker-line')).toBeVisible();
   await panelPage.bringToFront();
   console.log('[sw-network] holding the panel open — stop the runner to tear down');
