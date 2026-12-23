@@ -46,7 +46,7 @@ import {
 import { getSyncPersistenceProvider } from '@openheaders/oracle/sync/sync-persistence-provider';
 import { getActiveWorkspaceId, listWorkspaces } from '@openheaders/oracle/workspace/extension-workspace-store';
 import { type McpToolDefinition, McpToolInputError } from '../registry';
-import { requireWorkspace, resolveWorkspaceIdArg, WORKSPACE_ID_PROPERTY } from './common';
+import { requireWorkspace, resolveWorkspaceIdArg, WORKSPACE_ID_PROPERTY, workspacesReadBy } from './common';
 
 // ── Secret-safe variable projection ────────────────────────────────
 
@@ -169,24 +169,29 @@ export function createReadToolDefinitions(): McpToolDefinition[] {
       name: 'workspaces_list',
       title: 'List workspaces',
       description:
-        'List every workspace on this Open Headers host: id, name, kind, and which one is active. ' +
-        'Workspace ids feed the optional workspaceId argument of every other tool.',
+        'List the workspaces on this Open Headers host that you may read: id, name, kind, and which one is ' +
+        'active. Workspace ids feed the optional workspaceId argument of every other tool.',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       tier: 'read',
       capability: 'workspace.list',
       resolveWorkspaceId: () => null,
-      handler: async () => {
-        const activeWorkspaceId = getActiveWorkspaceId() ?? null;
+      // The list is every admitted caller's; a row is its workspace's own.
+      handler: async (_args, caller) => {
+        const reads = await workspacesReadBy(caller);
+        const active = getActiveWorkspaceId() ?? null;
+        const activeWorkspaceId = active !== null && reads(active) ? active : null;
         return {
           activeWorkspaceId,
-          workspaces: listWorkspaces().map((ws) => ({
-            id: ws.id,
-            name: ws.name,
-            kind: ws.kind,
-            description: ws.description,
-            active: ws.id === activeWorkspaceId,
-            loaded: getOracleForWorkspace(ws.id) !== null,
-          })),
+          workspaces: listWorkspaces()
+            .filter((ws) => reads(ws.id))
+            .map((ws) => ({
+              id: ws.id,
+              name: ws.name,
+              kind: ws.kind,
+              description: ws.description,
+              active: ws.id === activeWorkspaceId,
+              loaded: getOracleForWorkspace(ws.id) !== null,
+            })),
         };
       },
     },

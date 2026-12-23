@@ -20,7 +20,7 @@
  * as ({@link personActedFor}), never as the host's own person's.
  */
 
-import { resolveDaemonPeerIdentitySnapshot } from '@openheaders/core/identity';
+import { hasAct, resolveDaemonPeerIdentitySnapshot } from '@openheaders/core/identity';
 import { computeInverseSpec, type MutationBatch, type MutatorContext } from '@openheaders/core/sync';
 import type { LiveWorkflow, Request } from '@openheaders/core/types';
 import { getActiveEnvironmentId } from '@openheaders/oracle/entity/environment-store';
@@ -186,6 +186,16 @@ export function mintMcpContext(workspaceId: string, caller: McpToolCallContext):
  */
 export async function personActedFor(caller: McpToolCallContext): Promise<PersonWriteSource> {
   return madeFor({ userId: caller.userId, snapshot: await resolveDaemonPeerIdentitySnapshot(caller.userId) });
+}
+
+/**
+ * Which workspaces a tool call may be told of: the ones the user its
+ * token acts as reads, resolved for this call. The row gate a peer's
+ * catch-up and the fan-out hold on the workspace list.
+ */
+export async function workspacesReadBy(caller: McpToolCallContext): Promise<(workspaceId: string) => boolean> {
+  const snapshot = await resolveDaemonPeerIdentitySnapshot(caller.userId);
+  return (workspaceId) => hasAct(snapshot, 'workspace:read', { workspaceId }).allow;
 }
 
 export interface McpMutationPayload {

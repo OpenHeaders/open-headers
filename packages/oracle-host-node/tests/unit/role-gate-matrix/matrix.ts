@@ -140,6 +140,11 @@ export const MATRIX: readonly MatrixRow[] = [
   { label: 'call an execute tool as an agent', gate: agent.callAnExecuteTool, verdicts: WRITES },
   { label: 'call an observe tool as an agent', gate: agent.callAnObserveTool, verdicts: WRITES },
   { label: 'list workspaces through an agent', gate: agent.listWorkspacesThroughAnAgent, verdicts: ADMITTED },
+  {
+    label: 'be listed a workspace through an agent',
+    gate: agent.beListedAWorkspaceThroughAnAgent,
+    verdicts: READS,
+  },
   { label: 'create a workspace through an agent', gate: agent.createAWorkspaceThroughAnAgent, verdicts: OPERATES },
   {
     label: 'switch the active workspace through an agent',
