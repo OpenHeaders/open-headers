@@ -10,7 +10,7 @@
  * the gate skips and the handler degrades on its own).
  */
 
-import type { McpToolAsk } from './tool-asks';
+import type { McpToolAsks } from './tool-asks';
 
 /**
  * Policy tier a tool belongs to. Tiers gate tool families wholesale:
@@ -79,9 +79,11 @@ export interface McpToolDefinition {
    * What the tool asks of its caller, each judged on every workspace
    * {@link resolveWorkspaceId} answers before the handler runs: every act
    * its batches may ask at the door, and the host's own word where it
-   * reaches what is the host's.
+   * reaches what is the host's. A tool whose arguments name what it does
+   * holds a reading of them: it reads an argument as its handler does,
+   * and a call it cannot read is refused as the handler refuses it.
    */
-  readonly asks: readonly McpToolAsk[];
+  readonly asks: McpToolAsks;
   /**
    * Resolve the workspaceId(s) the gate authorizes against — every
    * workspace the handler will touch, including the active-workspace
@@ -125,7 +127,8 @@ export function createMcpToolRegistry(tools: readonly McpToolDefinition[]): McpT
       throw new Error(`duplicate MCP tool name: ${tool.name}`);
     }
     // The gate judges what a tool asks: one that asks nothing would be anyone's to call.
-    if (tool.asks.length === 0) {
+    // A reading of the arguments has no list to hold here: the gate holds each call's.
+    if (typeof tool.asks !== 'function' && tool.asks.length === 0) {
       throw new Error(`MCP tool asks nothing of its caller: ${tool.name}`);
     }
     byName.set(tool.name, tool);

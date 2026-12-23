@@ -5,7 +5,9 @@
  * with.
  *
  * A tool that names an act and sends no batch has its calls apart: the
- * suite holds that they send none.
+ * suite holds that they send none. A tool whose arguments name what it
+ * does is a row wherever a call of its goes: a run of a workflow among
+ * the calls that send, a run of a collection among the ones that do not.
  */
 
 import { snapshotCollectionPostStates, snapshotRequestCollectionPostStates } from '@openheaders/oracle/sync/service';
@@ -35,8 +37,21 @@ export async function aRule(rig: ToolAsksRig, overrides: Record<string, unknown>
   return made.rule.uid;
 }
 
-async function aRequest(rig: ToolAsksRig): Promise<string> {
-  const made = (await rig.make('requests_save', { request: A_REQUEST })) as { request: { uid: string } };
+/** A grant that needs no browser: the exchange is made at the call, and its token is the caller's write. */
+const A_CLIENT_CREDENTIALS_GRANT = {
+  type: 'oauth2',
+  credentialRef: 'oauth2-cred-johndoe',
+  flow: 'client-credentials',
+  tokenEndpoint: 'https://auth.openheaders.io/oauth/token',
+  clientId: 'john-doe',
+  clientSecret: 'secret-of-john-doe',
+  scopes: [],
+};
+
+async function aRequest(rig: ToolAsksRig, overrides: Record<string, unknown> = {}): Promise<string> {
+  const made = (await rig.make('requests_save', { request: { ...A_REQUEST, ...overrides } })) as {
+    request: { uid: string };
+  };
   return made.request.uid;
 }
 
@@ -63,6 +78,15 @@ async function aWorkflow(rig: ToolAsksRig): Promise<string> {
   const made = (await rig.make('workflows_save', { workflow: aWorkflowOver(await aRequest(rig)) })) as {
     workflow: { uid: string };
   };
+  return made.workflow.uid;
+}
+
+/** A workflow whose one capture a draft variable is bound to: a run's first value brings the variable live. */
+async function aWorkflowWithADraftVariable(rig: ToolAsksRig): Promise<string> {
+  const made = (await rig.make('workflows_save', {
+    workflow: aWorkflowOver(await aRequest(rig)),
+    exposes: [{ name: 'sessionToken', stepId: 'signIn', captureName: 'token' }],
+  })) as { workflow: { uid: string } };
   return made.workflow.uid;
 }
 
@@ -131,9 +155,27 @@ export const CALLS: Readonly<Record<string, readonly ToolCall[]>> = {
   ],
 
   traffic_to_rule: [async () => ({ uid: SOURCE_UID, requestId: EXCHANGE_ID })],
+
+  // The token an exchange comes back with is written as the caller's.
+  requests_authorize: [async (rig) => ({ uid: await aRequest(rig, { auth: A_CLIENT_CREDENTIALS_GRANT }) })],
+  // A run writes nothing as its caller: the host leaves the value it captured and brings the draft variable live.
+  workflows_run: [async (rig) => ({ uid: await aWorkflowWithADraftVariable(rig) })],
+  runs_execute: [async (rig) => ({ kind: 'workflow', ref: await aWorkflowWithADraftVariable(rig) })],
+};
+
+/** A send from the host — one request, and the requests of a collection: each is answered, and writes nothing. */
+export const SENDS: Readonly<Record<string, readonly ToolCall[]>> = {
+  requests_send: [async (rig) => ({ uid: await aRequest(rig) })],
+  runs_execute: [
+    async (rig) => {
+      await aRequest(rig);
+      return { kind: 'collection', ref: theOneCollection(snapshotRequestCollectionPostStates(rig.workspaceId)) };
+    },
+  ],
 };
 
 /** A Stop cuts the runs going on the host and writes nothing; none goes here, and it answers that it stopped none. */
 export const CALLS_THAT_SEND_NOTHING: Readonly<Record<string, readonly ToolCall[]>> = {
   workflows_stop: [async (rig) => ({ uid: await aWorkflow(rig) })],
+  ...SENDS,
 };

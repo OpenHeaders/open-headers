@@ -297,6 +297,18 @@ export function isOperator(snapshot: IdentitySnapshot): boolean {
 }
 
 /**
+ * Is this host the person's own device for a workspace — they are its
+ * own operator, and a back end speaks for the workspace. A fact about
+ * the snapshot, for a caller that asks nothing of the table for what a
+ * person's own device does for them; never a way to decide what they may
+ * do: that is {@link hasCapability}'s and {@link hasAct}'s.
+ */
+export function isOwnDeviceFor(snapshot: IdentitySnapshot, workspaceId: string): boolean {
+  const standing = workspaceStanding(snapshot, workspaceId);
+  return standing.operator && standing.said !== undefined;
+}
+
+/**
  * The act a workspace's capability reads as where a back end speaks for
  * the workspace: its word is acts, so a capability asked there is asked
  * as one.

@@ -59,7 +59,7 @@ import { runStepRequest } from '@openheaders/oracle/live/request-exec/run-step-r
 import type { RequestTransport } from '@openheaders/oracle/live/request-exec/transport';
 import { snapshotLiveVariablePostStates } from '@openheaders/oracle/sync/service';
 import { type McpToolDefinition, McpToolInputError } from '../registry';
-import { A_PLAIN_WRITE, READS_THE_WORKSPACE } from '../tool-asks';
+import { GETS_A_TOKEN, READS_THE_WORKSPACE, RUNS_A_WORKFLOW, SENDS_FROM_THIS_HOST } from '../tool-asks';
 import {
   findRequest,
   findWorkflow,
@@ -187,9 +187,8 @@ export function createExecuteToolDefinitions(deps: McpExecuteToolDeps): McpToolD
    */
   const requestWaits = new Map<string, number>();
 
-  const workspaceScoped: Pick<McpToolDefinition, 'tier' | 'asks' | 'resolveWorkspaceId'> = {
+  const workspaceScoped: Pick<McpToolDefinition, 'tier' | 'resolveWorkspaceId'> = {
     tier: 'execute',
-    asks: A_PLAIN_WRITE,
     // Arg-or-active — the same resolution the handler's `requireWorkspace`
     // applies, so the gate always sees the workspace the run targets.
     resolveWorkspaceId: resolveWorkspaceIdArg,
@@ -220,6 +219,7 @@ export function createExecuteToolDefinitions(deps: McpExecuteToolDeps): McpToolD
         additionalProperties: false,
       },
       ...workspaceScoped,
+      asks: SENDS_FROM_THIS_HOST,
       handler: async (args) => {
         const workspaceId = requireWorkspace(args);
         const request = findRequest(workspaceId, requireStringArg(args, 'uid'));
@@ -305,6 +305,7 @@ export function createExecuteToolDefinitions(deps: McpExecuteToolDeps): McpToolD
         additionalProperties: false,
       },
       ...workspaceScoped,
+      asks: GETS_A_TOKEN,
       handler: async (args, ctx) => {
         const workspaceId = requireWorkspace(args);
         const request = findRequest(workspaceId, requireStringArg(args, 'uid'));
@@ -410,6 +411,7 @@ export function createExecuteToolDefinitions(deps: McpExecuteToolDeps): McpToolD
         additionalProperties: false,
       },
       ...workspaceScoped,
+      asks: RUNS_A_WORKFLOW,
       handler: async (args, ctx) => {
         const workspaceId = requireWorkspace(args);
         const workflow = findWorkflow(workspaceId, requireStringArg(args, 'uid'));

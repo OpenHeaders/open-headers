@@ -15,17 +15,39 @@
  * memory: a suite runs each writing tool against the engine and holds
  * its list to the batches it sent (`mcp-tool-asks`).
  *
- * A tool that names an act and sends no batch — a Stop — has the gate
- * for its one judge: the same suite holds that it sends none.
+ * A tool that names an act and sends no batch — a Stop, a send — has the
+ * gate for its one judge: the same suite holds that it sends none.
+ *
+ * A tool whose arguments name what it does — a run, of a workflow or of
+ * a collection — holds a reading of the call in place of one list.
  */
 
 import type { Capability, WorkspaceAct } from '@openheaders/core/identity';
 
-export interface McpToolAsk {
+/** What the resolver is asked for a call. */
+export interface McpAsk {
   /** The name the decision is audited under and a refusal carries. */
   readonly capability: Capability;
   /** The act the resolver is asked; absent where the capability itself is asked. */
   readonly act?: WorkspaceAct;
+}
+
+export interface McpToolAsk extends McpAsk {
+  /**
+   * What is asked in this ask's place where the host is the caller's own
+   * device for the workspace: its own person, on a workspace a back end
+   * speaks for. What a person's own device does for them is outside the
+   * table of acts, so the act is not asked of them there.
+   */
+  readonly onTheirOwnDevice?: McpAsk;
+}
+
+/** A tool's asks as its definition holds them: one list for every call, or a reading of a call's arguments. */
+export type McpToolAsks = readonly McpToolAsk[] | ((args: Record<string, unknown>) => readonly McpToolAsk[]);
+
+/** What one call is asked. */
+export function asksOfCall(asks: McpToolAsks, args: Record<string, unknown>): readonly McpToolAsk[] {
+  return typeof asks === 'function' ? asks(args) : asks;
 }
 
 /** A read of a workspace, by the act the page's own channel for it asks. */
@@ -46,6 +68,35 @@ export const READS_THE_WORKSPACE: readonly McpToolAsk[] = reads('workspace:read'
  * door, and it is audited as the write it stood under.
  */
 export const STOPS_GOING_RUNS: readonly McpToolAsk[] = [{ capability: 'workspace.write', act: 'workflow:stop' }];
+
+/**
+ * A run of a workflow, by the acts a page's Run is offered on — what the
+ * host writes when the run ends: the value it captured, and a draft
+ * variable that value brought live.
+ */
+export const RUNS_A_WORKFLOW: readonly McpToolAsk[] = writes('workflow:run', 'workflow:update');
+
+/**
+ * A token got for a request, by the act a page's token buttons are
+ * offered on: the token's own write asks it at the door.
+ */
+export const GETS_A_TOKEN: readonly McpToolAsk[] = writes('request:run');
+
+/**
+ * A send from this host — a request, or the requests of a collection or
+ * a folder — by the act a server judges a page's send by: the host sends
+ * for whoever calls. On the caller's own device it asks the read alone,
+ * as their page's Send asks nothing of the table. A send writes nothing
+ * as its caller: no batch asks for it at the door, and it is audited as
+ * the write it stood under.
+ */
+export const SENDS_FROM_THIS_HOST: readonly McpToolAsk[] = [
+  {
+    capability: 'workspace.write',
+    act: 'request:run',
+    onTheirOwnDevice: { capability: 'workspace.read', act: 'workspace:read' },
+  },
+];
 
 /** A write no act is named for yet: judged as a write with no name is, a plain write to its workspace. */
 export const A_PLAIN_WRITE: readonly McpToolAsk[] = [{ capability: 'workspace.write' }];

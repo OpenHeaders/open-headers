@@ -15,7 +15,7 @@ import {
   grantWorkspaceRole,
   refreshIdentitySnapshotFromHostStorage,
 } from '@openheaders/core/identity';
-import type { SyntheticIdentityRecord } from '@openheaders/core/types';
+import type { SyntheticIdentityRecord, WorkspaceRole } from '@openheaders/core/types';
 import type { McpToolCallContext } from '../../src/mcp/registry';
 
 export type AgentsToken = McpToolCallContext;
@@ -34,11 +34,19 @@ export async function anAgentOfTheOperator(): Promise<AgentsToken> {
   return { tokenId: 'token-1', userId: operator.user.id };
 }
 
-/** A second person of the host's directory, an editor of the workspace, and a token that acts as them. */
-export async function anAgentOfAnEditor(displayName: string, workspaceId: string): Promise<AgentsToken> {
+/** A second person of the host's directory, holding a role on the workspace, and a token that acts as them. */
+export async function anAgentOfAMember(
+  displayName: string,
+  workspaceId: string,
+  role: WorkspaceRole,
+): Promise<AgentsToken> {
   await anAgentOfTheOperator();
   const created = await createDaemonUser({ displayName });
   if (!created.ok) throw new Error(`no directory user for ${displayName}: ${created.reason}`);
-  await grantWorkspaceRole({ principalId: created.record.principal.id, workspaceId, role: 'editor' });
+  await grantWorkspaceRole({ principalId: created.record.principal.id, workspaceId, role });
   return { tokenId: `token-${created.record.user.id}`, userId: created.record.user.id };
+}
+
+export function anAgentOfAnEditor(displayName: string, workspaceId: string): Promise<AgentsToken> {
+  return anAgentOfAMember(displayName, workspaceId, 'editor');
 }

@@ -3,7 +3,9 @@
  * rejection, tier gating, the workspace-resolution contract
  * (`null` = workspace-less check, array = every id must pass,
  * `undefined` = skip), what a tool asks (an act where it names one, its
- * capability where it names none, every ask held or the call refused),
+ * capability where it names none, every ask held or the call refused,
+ * what stands in an ask's place on the caller's own device, a list read
+ * from the call's arguments),
  * and the per-call peer-subject resolution — the gate decides as the
  * CALLING user (operator localAdmin allow-all, directory grants, unknown
  * user fail-closed, revocation biting the very next call) and audits
@@ -34,6 +36,7 @@ import {
   createMcpToolRegistry,
   type McpToolCallContext,
   type McpToolDefinition,
+  McpToolInputError,
   type McpToolTier,
 } from '../../src/mcp/registry';
 import {
@@ -41,6 +44,8 @@ import {
   READS_OBSERVED_TRAFFIC,
   READS_THE_WORKSPACE,
   READS_THE_WORKSPACE_LIST,
+  RUNS_A_WORKFLOW,
+  SENDS_FROM_THIS_HOST,
   THE_HOSTS_OWN_PERSON,
   writes,
 } from '../../src/mcp/tool-asks';
@@ -311,6 +316,102 @@ describe('gateMcpToolCall', () => {
       const both = aWriteTool({ asks: writes('rule:create', 'rule:update'), resolveWorkspaceId: () => [WS_ID, WS_ID] });
       await expect(gateMcpToolCall(both, {}, policyOf('write'), ctxOf(editor.user.id))).resolves.toBeUndefined();
       expect(audits.map((row) => row.act)).toEqual(['rule:create', 'rule:update', 'rule:create', 'rule:update']);
+    });
+
+    describe("what stands in an ask's place on the caller's own device", () => {
+      const sends = makeTool({ tier: 'execute', asks: SENDS_FROM_THIS_HOST, resolveWorkspaceId: () => WS_ID });
+      const asked = (): Array<[string, string | undefined, boolean]> =>
+        audits.map((row) => [row.capability, row.act, row.decision.allow]);
+
+      it("is asked of the host's own person where a back end speaks for the workspace", async () => {
+        seatTheOperatorAsSaid(['workspace:read']);
+        await expect(gateMcpToolCall(sends, {}, policyOf('execute'), ctxOf(operatorUserId))).resolves.toBeUndefined();
+        expect(asked()).toEqual([['workspace.read', 'workspace:read', true]]);
+      });
+
+      it("is not asked of the host's own person on a workspace the host itself speaks for: the ask is", async () => {
+        await expect(gateMcpToolCall(sends, {}, policyOf('execute'), ctxOf(operatorUserId))).resolves.toBeUndefined();
+        expect(asked()).toEqual([['workspace.write', 'request:run', true]]);
+      });
+
+      it('is not asked of anyone else: a member is asked the ask, by their own grant', async () => {
+        const viewer = await addUser('John Doe (viewer)', 'viewer');
+        const editor = await addUser('John Doe (editor)', 'editor');
+        seatTheOperatorAsSaid(['workspace:read']);
+
+        expect(await reasonOf(gateMcpToolCall(sends, {}, policyOf('execute'), ctxOf(viewer.user.id)))).toBe(
+          'insufficient-workspace-role',
+        );
+        await expect(gateMcpToolCall(sends, {}, policyOf('execute'), ctxOf(editor.user.id))).resolves.toBeUndefined();
+        expect(asked()).toEqual([
+          ['workspace.write', 'request:run', false],
+          ['workspace.write', 'request:run', true],
+        ]);
+      });
+
+      it('is judged as any ask is: who does not hold it is refused in its name', async () => {
+        seatTheOperatorAsSaid([]);
+        await expect(gateMcpToolCall(sends, {}, policyOf('execute'), ctxOf(operatorUserId))).rejects.toThrow(
+          `permission denied: workspace.read on ${WS_ID} (insufficient-workspace-role)`,
+        );
+      });
+    });
+
+    describe('a tool whose arguments name what it does', () => {
+      const runs = makeTool({
+        tier: 'execute',
+        asks: (args) => (args.kind === 'workflow' ? RUNS_A_WORKFLOW : SENDS_FROM_THIS_HOST),
+        resolveWorkspaceId: () => WS_ID,
+      });
+
+      it('is asked the list its arguments name, call by call', async () => {
+        const editor = await addUser('John Doe', 'editor');
+        const call = (kind: string) => gateMcpToolCall(runs, { kind }, policyOf('execute'), ctxOf(editor.user.id));
+
+        await expect(call('workflow')).resolves.toBeUndefined();
+        await expect(call('collection')).resolves.toBeUndefined();
+        expect(audits.map((row) => row.act)).toEqual(['workflow:run', 'workflow:update', 'request:run']);
+      });
+
+      it('refuses a call its reading cannot read as the reading says, with nobody judged', async () => {
+        const unreadable = makeTool({
+          tier: 'execute',
+          asks: () => {
+            throw new McpToolInputError("'kind' must be 'collection', 'folder', or 'workflow'");
+          },
+          resolveWorkspaceId: () => WS_ID,
+        });
+
+        await expect(
+          gateMcpToolCall(unreadable, {}, policyOf('execute'), ctxOf(operatorUserId)),
+        ).rejects.toBeInstanceOf(McpToolInputError);
+        expect(audits).toEqual([]);
+      });
+
+      it('reads nothing where the tool’s family is off, or no workspace resolves', async () => {
+        const neverRead = makeTool({
+          tier: 'execute',
+          asks: () => {
+            throw new Error('read');
+          },
+        });
+
+        expect(await reasonOf(gateMcpToolCall(neverRead, {}, policyOf('read'), ctxOf(operatorUserId)))).toBe(
+          'tier-disabled',
+        );
+        await expect(
+          gateMcpToolCall(neverRead, {}, policyOf('execute'), ctxOf(operatorUserId)),
+        ).resolves.toBeUndefined();
+      });
+
+      it('throws on a reading that names no ask: a call that asks nothing would be anyone’s', async () => {
+        const asksNothing = makeTool({ tier: 'execute', asks: () => [], resolveWorkspaceId: () => WS_ID });
+
+        await expect(gateMcpToolCall(asksNothing, {}, policyOf('execute'), ctxOf('user-unknown'))).rejects.toThrow(
+          /asks nothing of this call: stub_tool/,
+        );
+        expect(audits).toEqual([]);
+      });
     });
   });
 

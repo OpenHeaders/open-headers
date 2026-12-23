@@ -273,6 +273,7 @@ export {
   hasCapability,
   type IdentitySnapshot,
   isOperator,
+  isOwnDeviceFor,
   ownWorkspaceRole,
   readableWorkspaceIds,
 } from './resolver';

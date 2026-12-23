@@ -11,10 +11,14 @@
  *   2. What the tool asks. Same discipline as oracle's `gateDispatch`
  *      (the unified-oracle model §5.8): resolve the workspaceId(s) the
  *      tool acts on, ask the resolver everything the tool's definition
- *      names ({@link McpToolAsk}) of the CALLING USER's snapshot, and
- *      emit an audit entry on every decision — under the ask's
- *      capability, with its act beside it. One ask not held refuses the
- *      call whole, before the handler runs. The snapshot is re-resolved
+ *      names for this call ({@link McpToolAsk}) of the CALLING USER's
+ *      snapshot, and emit an audit entry on every decision — under the
+ *      ask's capability, with its act beside it. One ask not held
+ *      refuses the call whole, before the handler runs. Where the host
+ *      is the caller's own device for a workspace, an ask that names
+ *      what stands in its place there is judged as that: what a
+ *      person's own device does for them is outside the table of acts.
+ *      The snapshot is re-resolved
  *      per call (`resolveDaemonPeerIdentitySnapshot`, never cached) so a
  *      grant or revocation bites in-flight clients on their very next
  *      call — the same freshness law the WS gates hold. The operator
@@ -36,11 +40,12 @@ import {
   hasAct,
   hasCapability,
   type IdentitySnapshot,
+  isOwnDeviceFor,
   resolveDaemonPeerIdentitySnapshot,
 } from '@openheaders/core/identity';
 import { permissionDeniedWords } from '@openheaders/oracle/sync/door/refusal';
 import type { McpToolCallContext, McpToolDefinition, McpToolTier } from './registry';
-import type { McpToolAsk } from './tool-asks';
+import { asksOfCall, type McpAsk, type McpToolAsk } from './tool-asks';
 
 export interface McpPolicy {
   /** Tool families the host currently allows. */
@@ -70,10 +75,16 @@ const TIER_LABEL: Record<McpToolTier, string> = {
   secrets: 'Secrets',
 };
 
+/** What a tool's ask asks of this caller on this workspace: itself, or what stands in its place on their own device. */
+function askedOf(snapshot: IdentitySnapshot | null, ask: McpToolAsk, workspaceId: string | null): McpAsk {
+  if (ask.onTheirOwnDevice === undefined || snapshot === null || workspaceId === null) return ask;
+  return isOwnDeviceFor(snapshot, workspaceId) ? ask.onTheirOwnDevice : ask;
+}
+
 /** One ask judged of the calling user, audited; a refusal throws, naming the ask's capability. */
 function judge(
   snapshot: IdentitySnapshot | null,
-  ask: McpToolAsk,
+  ask: McpAsk,
   workspaceId: string | null,
   ctx: McpToolCallContext,
 ): void {
@@ -115,8 +126,12 @@ export async function gateMcpToolCall(
   const workspaceIds: readonly (string | null)[] =
     resolved === null ? [null] : typeof resolved === 'string' ? [resolved] : resolved;
 
+  const asks = asksOfCall(tool.asks, args);
+  // A call that asks nothing would be anyone's to make: a reading that names no ask is the tool's fault.
+  if (asks.length === 0) throw new Error(`MCP tool asks nothing of this call: ${tool.name}`);
+
   const snapshot = await resolveDaemonPeerIdentitySnapshot(ctx.userId);
   for (const workspaceId of workspaceIds) {
-    for (const ask of tool.asks) judge(snapshot, ask, workspaceId, ctx);
+    for (const ask of asks) judge(snapshot, askedOf(snapshot, ask, workspaceId), workspaceId, ctx);
   }
 }

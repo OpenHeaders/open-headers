@@ -137,7 +137,9 @@ export const MATRIX: readonly MatrixRow[] = [
 
   { label: 'call a read tool as an agent', gate: agent.callAReadTool, verdicts: READS },
   { label: 'call a write tool as an agent', gate: agent.callAWriteTool, verdicts: WRITES },
-  { label: 'call an execute tool as an agent', gate: agent.callAnExecuteTool, verdicts: WRITES },
+  { label: 'send a request through an agent', gate: agent.sendARequestThroughAnAgent, verdicts: WRITES },
+  { label: 'get a token through an agent', gate: agent.getATokenThroughAnAgent, verdicts: WRITES },
+  { label: 'run a workflow through an agent', gate: agent.runAWorkflowThroughAnAgent, verdicts: WRITES },
   { label: 'call an observe tool as an agent', gate: agent.callAnObserveTool, verdicts: ADMINISTERS },
   { label: 'list workspaces through an agent', gate: agent.listWorkspacesThroughAnAgent, verdicts: ADMITTED },
   {
