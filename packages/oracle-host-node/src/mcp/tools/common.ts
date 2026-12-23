@@ -38,7 +38,11 @@ import {
 import { madeFor, type PersonWriteSource } from '@openheaders/oracle/sync/write-source';
 import { listWorkspaces } from '@openheaders/oracle/workspace/extension-workspace-store';
 import * as v from 'valibot';
+import { McpPermissionDeniedError } from '../policy';
 import { MCP_SURFACE_ID, type McpToolCallContext, McpToolInputError } from '../registry';
+
+/** The status the engine's door answers a refused batch with; no mutator says it. */
+const REFUSED_AT_THE_DOOR = 'permission-denied';
 
 export const WORKSPACE_ID_PROPERTY = {
   workspaceId: {
@@ -229,7 +233,9 @@ function capturePriorsForActivity(batch: MutationBatch): void {
  * Route a minted batch through the canonical write path. An apply
  * rejection is agent-correctable in every case we can produce here
  * (schema-rejected input, tombstoned target), so failures surface as
- * {@link McpToolInputError} with the oracle's failure detail.
+ * {@link McpToolInputError} with the oracle's failure detail. A batch
+ * the door refuses is no fault of the input: it is raised as the gate
+ * raises a refusal, in the door's own sentence.
  */
 export async function applyMcpMutation(payload: McpMutationPayload, caller: McpToolCallContext): Promise<void> {
   if (payload.batch.mutations.length === 0) return;
@@ -238,6 +244,9 @@ export async function applyMcpMutation(payload: McpMutationPayload, caller: McpT
   const response = await applySyncRequest({ type: 'oh.sync.apply', batch: payload.batch }, by);
   if (!response.ok) {
     const detail = response.failure?.detail ?? response.failure?.status ?? 'apply failed';
+    if (response.failure?.status === REFUSED_AT_THE_DOOR) {
+      throw new McpPermissionDeniedError(detail, REFUSED_AT_THE_DOOR);
+    }
     throw new McpToolInputError(`mutation rejected: ${detail}`);
   }
 }

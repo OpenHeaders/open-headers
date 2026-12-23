@@ -38,6 +38,7 @@ import {
   type IdentitySnapshot,
   resolveDaemonPeerIdentitySnapshot,
 } from '@openheaders/core/identity';
+import { permissionDeniedWords } from '@openheaders/oracle/sync/door/refusal';
 import type { McpToolCallContext, McpToolDefinition, McpToolTier } from './registry';
 import type { McpToolAsk } from './tool-asks';
 
@@ -46,6 +47,11 @@ export interface McpPolicy {
   readonly enabledTiers: ReadonlySet<McpToolTier>;
 }
 
+/**
+ * A call refused for who makes it — by the gate, or by the door where a
+ * tool's batch is applied (`applyMcpMutation`). One sentence either way,
+ * the door's: a caller reads a refusal by its first words.
+ */
 export class McpPermissionDeniedError extends Error {
   readonly reason: string;
 
@@ -64,7 +70,7 @@ const TIER_LABEL: Record<McpToolTier, string> = {
   secrets: 'Secrets',
 };
 
-/** One ask judged of the calling user, audited; a refusal throws. */
+/** One ask judged of the calling user, audited; a refusal throws, naming the ask's capability. */
 function judge(
   snapshot: IdentitySnapshot | null,
   ask: McpToolAsk,
@@ -82,10 +88,8 @@ function judge(
     decision,
   });
   if (!decision.allow) {
-    throw new McpPermissionDeniedError(
-      `permission denied: ${ask.capability}${workspaceId ? ` on ${workspaceId}` : ''} (${decision.reason ?? 'denied'})`,
-      decision.reason ?? 'denied',
-    );
+    const reason = decision.reason ?? 'denied';
+    throw new McpPermissionDeniedError(permissionDeniedWords(ask.capability, reason, workspaceId ?? undefined), reason);
   }
 }
 

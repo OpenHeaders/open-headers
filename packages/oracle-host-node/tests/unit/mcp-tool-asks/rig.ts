@@ -50,6 +50,8 @@ export interface SentBatch {
 
 export interface ToolAsksRig {
   readonly workspaceId: string;
+  /** The token every call is made with: it acts as the host's own person. */
+  readonly caller: McpToolCallContext;
   /** Every batch the calls made through {@link ToolAsksRig.call} sent, in order. */
   readonly sent: readonly SentBatch[];
   /** Seat the caller as one who holds exactly `acts` on the workspace. */
@@ -121,6 +123,7 @@ export async function bootToolAsksRig(workspaceId: string): Promise<ToolAsksRig>
 
   return {
     workspaceId,
+    caller,
     sent,
     seat,
     async make(name, args) {

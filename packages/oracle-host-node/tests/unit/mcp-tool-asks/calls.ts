@@ -24,7 +24,8 @@ const A_HEADER_RULE = {
 
 const A_REQUEST = { name: 'Sign in', method: 'POST', url: 'https://api.openheaders.io/session' };
 
-async function aRule(rig: ToolAsksRig, overrides: Record<string, unknown> = {}): Promise<string> {
+/** A header rule the workspace holds, made as who holds every act. */
+export async function aRule(rig: ToolAsksRig, overrides: Record<string, unknown> = {}): Promise<string> {
   const made = (await rig.make('rules_create', { rule: { ...A_HEADER_RULE, ...overrides } })) as {
     rule: { uid: string };
   };

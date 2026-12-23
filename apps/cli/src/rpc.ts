@@ -8,7 +8,7 @@
  *
  * Failure honesty (mirrors the desktop stdio bridge): connect failure
  * and the disabled-surface 404 are {@link UnreachableError}; a rejected
- * token (401) and the policy gate's in-band denials are
+ * token (401) and an in-band denial of who calls are
  * {@link AuthError}; other in-band tool errors surface as plain errors
  * (exit 1) carrying the tool's own copy verbatim.
  */
@@ -43,10 +43,11 @@ interface JsonRpcResponse {
 }
 
 /**
- * In-band denials ride `isError` tool results, not HTTP status. The
- * two denial shapes are the policy gate's own copy (mcp/policy.ts):
- * a disabled tier ("… tools are disabled on this host …") and a
- * capability deny ("permission denied: …").
+ * In-band denials ride `isError` tool results, not HTTP status. Two
+ * shapes: a disabled tier, the policy gate's own copy ("… tools are
+ * disabled on this host …"), and a refusal of who calls ("permission
+ * denied: …") — one sentence whether the gate refuses the call or the
+ * door refuses the batch the tool sends.
  */
 function isPermissionDenial(text: string): boolean {
   return text.startsWith('permission denied:') || text.includes('tools are disabled on this host');

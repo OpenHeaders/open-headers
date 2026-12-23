@@ -120,6 +120,14 @@ describe('callTool', () => {
     await expect(callTool(CONN, 'rules_list', {})).rejects.toBeInstanceOf(AuthError);
   });
 
+  it("classifies the door's refusal of a tool's batch as AuthError: the one sentence, naming the act", async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(toolError('permission denied: rule:pause on ws-1 (insufficient-workspace-role)')),
+    );
+    await expect(callTool(CONN, 'rules_toggle', {})).rejects.toBeInstanceOf(AuthError);
+  });
+
   it('surfaces other in-band tool errors as plain failures with the tool copy', async () => {
     const miss = "no rule with uid 'r-404' in workspace 'ws-1' — see rules_list";
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(toolError(miss)));
