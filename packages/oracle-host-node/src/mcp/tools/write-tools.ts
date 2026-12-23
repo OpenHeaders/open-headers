@@ -9,10 +9,12 @@
  * `published` semantics (publication-gate contract):
  *   - New rules start `published: false` (draft) unless the agent
  *     explicitly passes `published: true`.
- *   - An update or toggle on a published rule carries `published: true`
- *     in the same batch — an MCP call is an ATOMIC gesture like a
- *     quick-edit popover, not a keystroke stream, so the edit takes
- *     effect live instead of silently dropping the rule to draft.
+ *   - An update of a published rule carries `published: true` in the
+ *     same batch — an MCP call is an ATOMIC gesture like a quick-edit
+ *     popover, not a keystroke stream, so the edit takes effect live
+ *     instead of silently dropping the rule to draft.
+ *   - A toggle writes the switch alone, as a page's switch does, and
+ *     leaves `published` as it stands.
  *
  * Entity-managed fields (`uid`, `path`, `schemaVersion`) are minted
  * host-side on create and rejected in update patches.
@@ -70,6 +72,7 @@ import {
   buildAddBatch as buildAddRuleBatch,
   buildDeleteBatch as buildDeleteRuleBatch,
   buildDeleteEntityBatch as buildDeleteRuleEntityBatch,
+  buildToggleBatch as buildToggleRuleBatch,
   buildUpdateBatch as buildUpdateRuleBatch,
   type LiveSetEntries,
 } from '@openheaders/core/sync-builders/mutations/rule-mutations';
@@ -738,20 +741,22 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         additionalProperties: false,
       },
       ...workspaceScoped,
-      // The switch, and `published` written again on a published rule.
-      asks: writes('rule:pause', 'rule:update'),
+      asks: writes('rule:pause'),
       handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);
         if (typeof args.enabled !== 'boolean') {
           throw new McpToolInputError("'enabled' is required and must be a boolean");
         }
         const rule = findRule(workspaceId, requireStringArg(args, 'uid'));
-        const updated = await applyRulePatch(workspaceId, rule, { enabled: args.enabled }, caller);
+        await applyMcpMutation(
+          buildToggleRuleBatch(rule.uid, args.enabled, mintMcpContext(workspaceId, caller)),
+          caller,
+        );
         return {
           workspaceId,
           uid: rule.uid,
-          enabled: updated.enabled,
-          published: updated.published === true,
+          enabled: args.enabled,
+          published: rule.published === true,
         };
       },
     },

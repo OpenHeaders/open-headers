@@ -145,7 +145,7 @@ describe('rules_create', () => {
 });
 
 describe('rules_toggle', () => {
-  it('flips enabled and keeps a published rule published in the same batch', async () => {
+  it('flips enabled and leaves a published rule published', async () => {
     await seedRuleCollection();
     const rule = await createHeaderRule({ published: true });
 
