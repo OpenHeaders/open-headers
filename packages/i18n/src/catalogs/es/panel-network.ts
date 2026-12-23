@@ -40,6 +40,11 @@ export const panelNetwork = {
   'panel.network.cell.pending': 'Pendiente',
   'panel.network.cell.unwatchedTitle':
     'El modo de depuración dejó de observar esta pestaña antes de que terminara la solicitud',
+  'panel.network.cell.appliedTitle':
+    'Regla aplicada — confirmada por el motor de reglas, el reportero en la página o los encabezados capturados',
+  'panel.network.cell.inferredTitle': 'Regla coincidente — aplicación no verificable para esta solicitud',
+  'panel.network.cell.contradictedTitle':
+    'Regla contradicha — los encabezados capturados refutan un cambio de encabezado afirmado',
   'panel.network.cell.heldBackTitle':
     'Regla retenida — un service worker respondió a la solicitud; no se aplicó ninguna regla',
   'panel.network.gridAria': 'Solicitudes de red',

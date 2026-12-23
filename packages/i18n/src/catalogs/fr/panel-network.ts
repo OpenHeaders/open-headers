@@ -34,6 +34,11 @@ export const panelNetwork = {
   'panel.network.cell.pendingTitle': 'Requête pas encore terminée',
   'panel.network.cell.pending': 'En attente',
   'panel.network.cell.unwatchedTitle': "Le mode débogage a cessé d'observer cet onglet avant la fin de la requête",
+  'panel.network.cell.appliedTitle':
+    'Règle appliquée — confirmée par le moteur de règles, le rapporteur en page ou les en-têtes capturés',
+  'panel.network.cell.inferredTitle': 'Règle correspondante — application non vérifiable pour cette requête',
+  'panel.network.cell.contradictedTitle':
+    "Règle contredite — les en-têtes capturés réfutent un changement d'en-tête revendiqué",
   'panel.network.cell.heldBackTitle':
     'Règle retenue — un service worker a répondu à la requête ; aucune règle ne s’est appliquée',
   'panel.network.gridAria': 'Requêtes réseau',

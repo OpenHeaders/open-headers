@@ -50,6 +50,11 @@ export const panelNetwork = {
   'panel.network.cell.pendingTitle': 'リクエストはまだ完了していません',
   'panel.network.cell.pending': '保留中',
   'panel.network.cell.unwatchedTitle': 'リクエストが完了する前に、デバッグモードがこのタブの監視をやめました',
+  'panel.network.cell.appliedTitle':
+    'ルール適用済み。ルールエンジン、ページ内レポーター、またはキャプチャしたヘッダーで確認されました',
+  'panel.network.cell.inferredTitle': 'ルール一致。このリクエストでは適用を検証できません',
+  'panel.network.cell.contradictedTitle':
+    'ルール矛盾。主張されたヘッダー変更を、キャプチャしたヘッダーが否定しています',
   'panel.network.cell.heldBackTitle':
     'ルール保留。Service Worker がリクエストに応答したため、ルールは適用されませんでした',
   'panel.network.gridAria': 'ネットワークリクエスト',

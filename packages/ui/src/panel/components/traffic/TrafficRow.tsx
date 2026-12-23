@@ -4,7 +4,7 @@ import type { InspectorRowWithFires } from '../../data/inspector-row-projection'
 import { classifyRequestState, rowStateClass } from '../../data/request-state';
 import { getSizeInfo } from '../../data/size-info';
 import type { ColumnDef } from './columns';
-import { type CellContext, renderCell } from './render-cell';
+import { type CellContext, type CellMessages, renderCell } from './render-cell';
 import { RowAnnotationCell } from './RowAnnotationCell';
 
 /** What the rail says of a row: the tier of its fires, or a ring where a rule matched and none ran. */
@@ -17,10 +17,11 @@ const DOT_CLASS: Record<RowMark, string> = {
   held: 'dt-fire-dot--held',
 };
 
-const DOT_TITLE: Record<FireDotTier, string> = {
-  applied: 'Rule applied — confirmed by the engine, the in-page reporter, or the captured headers',
-  contradicted: 'Rule contradicted — a claimed header change is disproven by the captured headers',
-  inferred: 'Rule matched — application not verifiable for this request',
+const DOT_TITLE: Record<RowMark, keyof CellMessages> = {
+  applied: 'appliedTitle',
+  contradicted: 'contradictedTitle',
+  inferred: 'inferredTitle',
+  held: 'heldBackTitle',
 };
 
 function rowMark(row: InspectorRowWithFires): RowMark | null {
@@ -78,7 +79,7 @@ function TrafficRowImpl({
           {mark !== null && (
             <span
               className={`dt-fire-dot ${DOT_CLASS[mark]}`}
-              title={mark === 'held' ? ctx.cellMessages.heldBackTitle : DOT_TITLE[mark]}
+              title={ctx.cellMessages[DOT_TITLE[mark]]}
             />
           )}
         </span>

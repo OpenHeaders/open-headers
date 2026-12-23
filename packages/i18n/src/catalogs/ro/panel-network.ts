@@ -51,6 +51,11 @@ export const panelNetwork = {
   'panel.network.cell.pending': 'În așteptare',
   'panel.network.cell.unwatchedTitle':
     'Modul Depanare a încetat să urmărească această filă înainte ca cererea să se termine',
+  'panel.network.cell.appliedTitle':
+    'Regulă aplicată — confirmată de motorul de reguli, de raportorul din pagină sau de antetele capturate',
+  'panel.network.cell.inferredTitle': 'Regulă potrivită — aplicarea nu este verificabilă pentru această cerere',
+  'panel.network.cell.contradictedTitle':
+    'Regulă contrazisă — o schimbare de antet pretinsă este infirmată de antetele capturate',
   'panel.network.cell.heldBackTitle':
     'Regulă reținută — un service worker a răspuns la cerere; nicio regulă nu s-a aplicat',
   'panel.network.gridAria': 'Cereri de rețea',

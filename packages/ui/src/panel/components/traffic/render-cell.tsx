@@ -38,6 +38,9 @@ export interface CellMessages {
   pendingTitle: string;
   pending: string;
   unwatchedTitle: string;
+  appliedTitle: string;
+  inferredTitle: string;
+  contradictedTitle: string;
   heldBackTitle: string;
 }
 
@@ -49,6 +52,9 @@ export function buildCellMessages(t: Translate): CellMessages {
     pendingTitle: t('panel.network.cell.pendingTitle'),
     pending: t('panel.network.cell.pending'),
     unwatchedTitle: t('panel.network.cell.unwatchedTitle'),
+    appliedTitle: t('panel.network.cell.appliedTitle'),
+    inferredTitle: t('panel.network.cell.inferredTitle'),
+    contradictedTitle: t('panel.network.cell.contradictedTitle'),
     heldBackTitle: t('panel.network.cell.heldBackTitle'),
   };
 }

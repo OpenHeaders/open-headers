@@ -50,6 +50,11 @@ export const panelNetwork = {
   'panel.network.cell.pending': 'Ausstehend',
   'panel.network.cell.unwatchedTitle':
     'Der Debug-Modus hat die Beobachtung dieses Tabs beendet, bevor die Anfrage abgeschlossen war',
+  'panel.network.cell.appliedTitle':
+    'Regel angewendet — bestätigt durch die Regel-Engine, den In-Page-Reporter oder die erfassten Header',
+  'panel.network.cell.inferredTitle': 'Regel hat gegriffen — Anwendung für diese Anfrage nicht verifizierbar',
+  'panel.network.cell.contradictedTitle':
+    'Regel widerlegt — eine behauptete Header-Änderung wird von den erfassten Headern widerlegt',
   'panel.network.cell.heldBackTitle':
     'Regel zurückgehalten — ein Service Worker hat die Anfrage beantwortet; keine Regel wurde angewendet',
   'panel.network.gridAria': 'Netzwerkanfragen',

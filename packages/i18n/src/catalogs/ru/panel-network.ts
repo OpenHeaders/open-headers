@@ -48,6 +48,11 @@ export const panelNetwork = {
   'panel.network.cell.pendingTitle': 'Запрос ещё не завершён',
   'panel.network.cell.pending': 'Ожидание',
   'panel.network.cell.unwatchedTitle': 'Режим отладки перестал наблюдать за этой вкладкой до завершения запроса',
+  'panel.network.cell.appliedTitle':
+    'Правило применено — подтверждено движком правил, репортёром в странице или захваченными заголовками',
+  'panel.network.cell.inferredTitle': 'Правило совпало — применение для этого запроса проверить нельзя',
+  'panel.network.cell.contradictedTitle':
+    'Правило опровергнуто — заявленное изменение заголовка опровергают захваченные заголовки',
   'panel.network.cell.heldBackTitle': 'Правило удержано — service worker ответил на запрос; правило не применилось',
   'panel.network.gridAria': 'Сетевые запросы',
   'panel.network.noMatches': 'Нет подходящих запросов.',
