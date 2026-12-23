@@ -58,7 +58,10 @@
  * rule on the tab NOT under the debugger: the copy cleared, the line with
  * its reload. `OH_E2E_HOLD=made` holds a rule on the page's own "Fetch
  * synthetic" address on that tab: the answer the worker made, the line with
- * its reload without the worker.
+ * its reload without the worker. `OH_E2E_HOLD=off` holds the first rule on
+ * the pinned tab of a site turned off: the worker's answer, the line with
+ * its bypass. `OH_E2E_HOLD=off-standard` holds it on the tab NOT under the
+ * debugger: the copy kept, the line with its clear.
  *
  * SW-target discovery is a poll + attach epochs, so the setup drives
  * warm-up worker fetches until the first ⚙ row proves the Network stream
@@ -808,12 +811,16 @@ test('a site turned off, on a pinned tab: the worker goes on answering until the
   await pin(tabId, false);
 });
 
+const HOLDS = ['1', 'standard', 'made', 'off', 'off-standard'];
+
 test('hold the panel open for a look', async () => {
   const hold = process.env.OH_E2E_HOLD;
   test.skip(
-    hold !== '1' && hold !== 'standard' && hold !== 'made',
-    'set OH_E2E_HOLD=1 (or standard, or made) to keep the window open after the run',
+    hold === undefined || !HOLDS.includes(hold),
+    `set OH_E2E_HOLD to one of ${HOLDS.join(', ')} to keep the window open after the run`,
   );
+  const standard = hold === 'standard' || hold === 'off-standard';
+  const off = hold === 'off' || hold === 'off-standard';
   test.setTimeout(0);
   if (hold === 'made') {
     await panelPage.bringToFront();
@@ -826,18 +833,19 @@ test('hold the panel open for a look', async () => {
     await swPage.evaluate(() => window.ohSw.fetchSynthetic());
     await swPage.bringToFront();
   } else {
-    if (hold === 'standard') {
+    if (standard) {
       await swPage.bringToFront();
     } else {
       await pin(tabId, true);
       await waitAttached(tabId);
     }
+    if (off) await turnSiteOff(true);
     await importRule({
       ...RULE,
       name: 'Add a header to the precached probe',
       conditions: [{ type: 'url-filter', values: ['/probe/text'] }],
     });
-    if (hold === '1') await swPage.evaluate(() => window.ohSw.fetchPrecached());
+    if (!standard) await swPage.evaluate(() => window.ohSw.fetchPrecached());
   }
   await expect(panelPage.locator('.dt-site-worker-line')).toBeVisible();
   await panelPage.bringToFront();
