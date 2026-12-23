@@ -38,6 +38,7 @@ export interface CellMessages {
   pendingTitle: string;
   pending: string;
   unwatchedTitle: string;
+  heldBackTitle: string;
 }
 
 export function buildCellMessages(t: Translate): CellMessages {
@@ -48,6 +49,7 @@ export function buildCellMessages(t: Translate): CellMessages {
     pendingTitle: t('panel.network.cell.pendingTitle'),
     pending: t('panel.network.cell.pending'),
     unwatchedTitle: t('panel.network.cell.unwatchedTitle'),
+    heldBackTitle: t('panel.network.cell.heldBackTitle'),
   };
 }
 

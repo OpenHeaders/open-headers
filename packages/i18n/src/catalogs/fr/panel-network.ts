@@ -34,6 +34,8 @@ export const panelNetwork = {
   'panel.network.cell.pendingTitle': 'Requête pas encore terminée',
   'panel.network.cell.pending': 'En attente',
   'panel.network.cell.unwatchedTitle': "Le mode débogage a cessé d'observer cet onglet avant la fin de la requête",
+  'panel.network.cell.heldBackTitle':
+    'Règle retenue — un service worker a répondu à la requête ; aucune règle ne s’est appliquée',
   'panel.network.gridAria': 'Requêtes réseau',
   'panel.network.noMatches': 'Aucune requête correspondante.',
   'panel.network.reloadPage': 'Recharger la page',

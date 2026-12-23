@@ -51,6 +51,8 @@ export const panelNetwork = {
   'panel.network.cell.pending': 'În așteptare',
   'panel.network.cell.unwatchedTitle':
     'Modul Depanare a încetat să urmărească această filă înainte ca cererea să se termine',
+  'panel.network.cell.heldBackTitle':
+    'Regulă reținută — un service worker a răspuns la cerere; nicio regulă nu s-a aplicat',
   'panel.network.gridAria': 'Cereri de rețea',
   'panel.network.noMatches': 'Nicio cerere potrivită.',
   'panel.network.reloadPage': 'Reîncărcare pagină',

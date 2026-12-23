@@ -44,6 +44,7 @@ export const panelNetwork = {
   'panel.network.cell.pendingTitle': 'Request not finished yet',
   'panel.network.cell.pending': 'Pending',
   'panel.network.cell.unwatchedTitle': 'Debug mode stopped watching this tab before the request finished',
+  'panel.network.cell.heldBackTitle': 'Rule held back — a service worker answered the request; no rule ran',
   'panel.network.gridAria': 'Network requests',
   'panel.network.noMatches': 'No matching requests.',
   'panel.network.reloadPage': 'Reload page',

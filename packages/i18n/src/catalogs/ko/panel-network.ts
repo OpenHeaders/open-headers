@@ -50,6 +50,7 @@ export const panelNetwork = {
   'panel.network.cell.pendingTitle': '요청이 아직 끝나지 않았습니다',
   'panel.network.cell.pending': '대기 중',
   'panel.network.cell.unwatchedTitle': '요청이 끝나기 전에 디버그 모드가 이 탭을 더 이상 지켜보지 않게 되었습니다',
+  'panel.network.cell.heldBackTitle': '규칙 보류. 서비스 워커가 요청에 응답하여 규칙이 적용되지 않았습니다',
   'panel.network.gridAria': '네트워크 요청',
   'panel.network.noMatches': '일치하는 요청이 없습니다.',
   'panel.network.reloadPage': '페이지 새로 고침',

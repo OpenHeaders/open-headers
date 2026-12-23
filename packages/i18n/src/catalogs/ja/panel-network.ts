@@ -50,6 +50,8 @@ export const panelNetwork = {
   'panel.network.cell.pendingTitle': 'リクエストはまだ完了していません',
   'panel.network.cell.pending': '保留中',
   'panel.network.cell.unwatchedTitle': 'リクエストが完了する前に、デバッグモードがこのタブの監視をやめました',
+  'panel.network.cell.heldBackTitle':
+    'ルール保留。Service Worker がリクエストに応答したため、ルールは適用されませんでした',
   'panel.network.gridAria': 'ネットワークリクエスト',
   'panel.network.noMatches': '一致するリクエストはありません。',
   'panel.network.reloadPage': 'ページを再読み込み',

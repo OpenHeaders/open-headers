@@ -48,6 +48,7 @@ export const panelNetwork = {
   'panel.network.cell.pendingTitle': '请求尚未完成',
   'panel.network.cell.pending': '待处理',
   'panel.network.cell.unwatchedTitle': '调试模式在请求完成之前已停止监视此标签页',
+  'panel.network.cell.heldBackTitle': '规则被搁置——Service Worker 响应了该请求，规则未生效',
   'panel.network.gridAria': '网络请求',
   'panel.network.noMatches': '没有匹配的请求。',
   'panel.network.reloadPage': '重新加载页面',

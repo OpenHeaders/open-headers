@@ -17,11 +17,10 @@ const DOT_CLASS: Record<RowMark, string> = {
   held: 'dt-fire-dot--held',
 };
 
-const DOT_TITLE: Record<RowMark, string> = {
+const DOT_TITLE: Record<FireDotTier, string> = {
   applied: 'Rule applied — confirmed by the engine, the in-page reporter, or the captured headers',
   contradicted: 'Rule contradicted — a claimed header change is disproven by the captured headers',
   inferred: 'Rule matched — application not verifiable for this request',
-  held: 'Rule held back — a service worker answered the request; no rule ran',
 };
 
 function rowMark(row: InspectorRowWithFires): RowMark | null {
@@ -76,7 +75,12 @@ function TrafficRowImpl({
     >
       {showFireDots && (
         <span className="dt-col-dot">
-          {mark !== null && <span className={`dt-fire-dot ${DOT_CLASS[mark]}`} title={DOT_TITLE[mark]} />}
+          {mark !== null && (
+            <span
+              className={`dt-fire-dot ${DOT_CLASS[mark]}`}
+              title={mark === 'held' ? ctx.cellMessages.heldBackTitle : DOT_TITLE[mark]}
+            />
+          )}
         </span>
       )}
       <RowAnnotationCell

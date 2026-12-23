@@ -40,6 +40,8 @@ export const panelNetwork = {
   'panel.network.cell.pending': 'Pendiente',
   'panel.network.cell.unwatchedTitle':
     'El modo de depuración dejó de observar esta pestaña antes de que terminara la solicitud',
+  'panel.network.cell.heldBackTitle':
+    'Regla retenida — un service worker respondió a la solicitud; no se aplicó ninguna regla',
   'panel.network.gridAria': 'Solicitudes de red',
   'panel.network.noMatches': 'No hay solicitudes que coincidan.',
   'panel.network.reloadPage': 'Recargar la página',

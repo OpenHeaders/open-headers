@@ -48,6 +48,7 @@ export const panelNetwork = {
   'panel.network.cell.pendingTitle': 'Запрос ещё не завершён',
   'panel.network.cell.pending': 'Ожидание',
   'panel.network.cell.unwatchedTitle': 'Режим отладки перестал наблюдать за этой вкладкой до завершения запроса',
+  'panel.network.cell.heldBackTitle': 'Правило удержано — service worker ответил на запрос; правило не применилось',
   'panel.network.gridAria': 'Сетевые запросы',
   'panel.network.noMatches': 'Нет подходящих запросов.',
   'panel.network.reloadPage': 'Перезагрузить страницу',

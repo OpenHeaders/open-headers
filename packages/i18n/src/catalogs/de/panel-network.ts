@@ -50,6 +50,8 @@ export const panelNetwork = {
   'panel.network.cell.pending': 'Ausstehend',
   'panel.network.cell.unwatchedTitle':
     'Der Debug-Modus hat die Beobachtung dieses Tabs beendet, bevor die Anfrage abgeschlossen war',
+  'panel.network.cell.heldBackTitle':
+    'Regel zurückgehalten — ein Service Worker hat die Anfrage beantwortet; keine Regel wurde angewendet',
   'panel.network.gridAria': 'Netzwerkanfragen',
   'panel.network.noMatches': 'Keine passenden Anfragen.',
   'panel.network.reloadPage': 'Seite neu laden',
