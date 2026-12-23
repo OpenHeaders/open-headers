@@ -37,6 +37,7 @@ import {
   setActiveWorkspaceById,
 } from '@openheaders/oracle/workspace/extension-workspace-store';
 import { MCP_SURFACE_ID, type McpToolDefinition, McpToolInputError } from '../registry';
+import { A_PLAIN_WRITE, THE_HOSTS_OWN_PERSON } from '../tool-asks';
 import { requireStringArg, requireWorkspace, resolveWorkspaceIdArg, WORKSPACE_ID_PROPERTY } from './common';
 
 /** How long a switch may take to settle before we report the honest,
@@ -127,6 +128,7 @@ export function createRuntimeToolDefinitions(): McpToolDefinition[] {
       tier: 'write',
       // Workspace creation is a global-scope mutation — gate against the
       // same scope the renderer's create batch resolves to.
+      asks: A_PLAIN_WRITE,
       resolveWorkspaceId: () => EXTENSION_WORKSPACE_GLOBAL_SCOPE,
       handler: async (args) => {
         const name = requireStringArg(args, 'name');
@@ -161,7 +163,7 @@ export function createRuntimeToolDefinitions(): McpToolDefinition[] {
       // the same law the WS plane holds for the `activeId` pointer. Not
       // `daemon.admin`: that is grantable now, and moving the host's own
       // active workspace is not an administrative act (§4.4 / O6).
-      capability: 'daemon.operator',
+      asks: THE_HOSTS_OWN_PERSON,
       resolveWorkspaceId: (args) => {
         const raw = args.workspaceId;
         return typeof raw === 'string' && raw.length > 0 ? raw : undefined;
@@ -203,6 +205,7 @@ export function createRuntimeToolDefinitions(): McpToolDefinition[] {
         additionalProperties: false,
       },
       tier: 'write',
+      asks: A_PLAIN_WRITE,
       resolveWorkspaceId: resolveWorkspaceIdArg,
       handler: async (args) => {
         const workspaceId = requireWorkspace(args);

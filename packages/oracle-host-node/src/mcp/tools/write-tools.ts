@@ -104,6 +104,7 @@ import {
   snapshotWorkspaceVariablesPostStates,
 } from '@openheaders/oracle/sync/service';
 import { type McpToolCallContext, type McpToolDefinition, McpToolInputError } from '../registry';
+import { writes } from '../tool-asks';
 import {
   applyMcpMutation,
   findRequest,
@@ -715,6 +716,10 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
     resolveWorkspaceId: resolveWorkspaceIdArg,
   };
 
+  // Each tool lists every act its batches may ask. Most ask more than their
+  // own verb: a thing made or removed in a tree takes or frees a slot in its
+  // parent's order, which is the tree's `update`, and a switch is its thing's
+  // `pause`.
   return [
     {
       name: 'rules_toggle',
@@ -733,6 +738,8 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         additionalProperties: false,
       },
       ...workspaceScoped,
+      // The switch, and `published` written again on a published rule.
+      asks: writes('rule:pause', 'rule:update'),
       handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);
         if (typeof args.enabled !== 'boolean') {
@@ -776,6 +783,7 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         additionalProperties: false,
       },
       ...workspaceScoped,
+      asks: writes('rule:create', 'rule:update'),
       handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);
         const input = withRowUids(requireObjectArg(args, 'rule'));
@@ -829,6 +837,7 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         additionalProperties: false,
       },
       ...workspaceScoped,
+      asks: writes('rule:update', 'rule:pause'),
       handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);
         const rule = findRule(workspaceId, requireStringArg(args, 'uid'));
@@ -852,6 +861,7 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         additionalProperties: false,
       },
       ...workspaceScoped,
+      asks: writes('rule:delete', 'rule:update'),
       handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);
         const rule = findRule(workspaceId, requireStringArg(args, 'uid'));
@@ -881,6 +891,8 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         additionalProperties: false,
       },
       ...workspaceScoped,
+      // Its starting variables are written as its `update`.
+      asks: writes('environment:create', 'environment:update'),
       handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);
         const name = requireStringArg(args, 'name').trim() || 'Untitled Environment';
@@ -928,6 +940,7 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         additionalProperties: false,
       },
       ...workspaceScoped,
+      asks: writes('environment:update'),
       handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);
         const environment = findEnvironment(workspaceId, requireStringArg(args, 'uid'));
@@ -1014,6 +1027,8 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         additionalProperties: false,
       },
       ...workspaceScoped,
+      // A variable of the workspace, of a rule collection or of a request collection.
+      asks: writes('environment:update', 'rule:update', 'request:update'),
       handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);
         const [entry] = readVariableInputs([{ name: args.name, value: args.value, type: args.type }], 'variable');
@@ -1101,6 +1116,7 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         additionalProperties: false,
       },
       ...workspaceScoped,
+      asks: writes('request:create', 'request:update'),
       handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);
         const input = withRowUids(requireObjectArg(args, 'request'));
@@ -1220,6 +1236,7 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         additionalProperties: false,
       },
       ...workspaceScoped,
+      asks: writes('workflow:create', 'workflow:update', 'workflow:pause'),
       handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);
         const input = withWorkflowRowUids(requireObjectArg(args, 'workflow'));

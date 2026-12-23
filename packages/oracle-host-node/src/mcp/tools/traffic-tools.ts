@@ -32,8 +32,8 @@ import { buildAddBatch as buildAddRuleBatch } from '@openheaders/core/sync-build
 import type { TrafficRecordProjection } from '@openheaders/core/traffic';
 import { generateUid, toFolderName } from '@openheaders/core/utils';
 import type { TrafficTap } from '../../traffic';
-import { assertCallerHolds, READS_OBSERVED_TRAFFIC } from '../policy';
 import { type McpToolDefinition, McpToolInputError } from '../registry';
+import { READS_OBSERVED_TRAFFIC, writes } from '../tool-asks';
 import {
   applyMcpMutation,
   mintMcpContext,
@@ -250,8 +250,9 @@ function windowRows(
 }
 
 export function createTrafficToolDefinitions(deps: McpTrafficToolDeps): McpToolDefinition[] {
-  const observeScoped: Pick<McpToolDefinition, 'tier' | 'resolveWorkspaceId'> = {
+  const observeScoped: Pick<McpToolDefinition, 'tier' | 'asks' | 'resolveWorkspaceId'> = {
     tier: 'observe',
+    asks: READS_OBSERVED_TRAFFIC,
     // Arg-or-active, like every workspace-scoped tool — the observe
     // visibility seam lands the read in this workspace's Activity Feed,
     // so resolution is mandatory even though traffic itself is
@@ -727,6 +728,8 @@ export function createTrafficToolDefinitions(deps: McpTrafficToolDeps): McpToolD
         additionalProperties: false,
       },
       tier: 'write',
+      // The mint's own writes, as `rules_create` asks them, and the read of the traffic it mints from.
+      asks: [...writes('rule:create', 'rule:update'), ...READS_OBSERVED_TRAFFIC],
       resolveWorkspaceId: resolveWorkspaceIdArg,
       handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);
@@ -740,9 +743,6 @@ export function createTrafficToolDefinitions(deps: McpTrafficToolDeps): McpToolD
               'Open Headers → Settings → MCP in addition to Write access',
           );
         }
-        // The caller's own two rights, for the same reason: the write
-        // gate's, and the one the traffic it reads asks.
-        await assertCallerHolds(READS_OBSERVED_TRAFFIC, caller, workspaceId);
         const uid = requireSourceUid(deps, args);
         const requestId = requireStringArg(args, 'requestId');
         const record = deps.tap.getRecord(uid, requestId);

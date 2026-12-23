@@ -32,6 +32,7 @@
 import type { TrafficArchivedSessionProjection } from '@openheaders/core/traffic';
 import type { TrafficSessionQuery, TrafficSessionRecordRead, TrafficSessionRowsRead } from '../../traffic';
 import { type McpToolDefinition, McpToolInputError } from '../registry';
+import { READS_OBSERVED_TRAFFIC } from '../tool-asks';
 import { requireStringArg, requireWorkspace, resolveWorkspaceIdArg, WORKSPACE_ID_PROPERTY } from './common';
 import {
   LIST_LIMIT_DEFAULT,
@@ -114,8 +115,9 @@ const BODY_GAP_TEXT = {
 } as const;
 
 export function createSessionToolDefinitions(deps: McpSessionToolDeps): McpToolDefinition[] {
-  const observeScoped: Pick<McpToolDefinition, 'tier' | 'resolveWorkspaceId'> = {
+  const observeScoped: Pick<McpToolDefinition, 'tier' | 'asks' | 'resolveWorkspaceId'> = {
     tier: 'observe',
+    asks: READS_OBSERVED_TRAFFIC,
     // Same posture as the live family (STATUS finding 13): the observe
     // visibility seam needs a workspace to land the read in.
     resolveWorkspaceId: resolveWorkspaceIdArg,

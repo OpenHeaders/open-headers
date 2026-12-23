@@ -99,6 +99,6 @@ describe('variables_reveal_secret', () => {
     // `daemon.operator`, never `daemon.admin`: the latter is a grantable
     // role, and no grant may reach vault plaintext (the front-door plan
     // §4.4 / O6).
-    expect(tool.capability).toBe('daemon.operator');
+    expect(tool.asks).toEqual([{ capability: 'daemon.operator' }]);
   });
 });

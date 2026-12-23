@@ -10,18 +10,19 @@
  * the gate skips and the handler degrades on its own).
  */
 
-import type { Capability } from '@openheaders/core/identity';
+import type { McpToolAsk } from './tool-asks';
 
 /**
  * Policy tier a tool belongs to. Tiers gate tool families wholesale:
  * `read` ships enabled with the server; `observe` / `write` / `execute`
- * / `secrets` are separate opt-ins. A token's effective rights are the
- * intersection of its own tier grant and the host's enabled tiers.
+ * / `secrets` are separate opt-ins, each a switch of the host's. A token
+ * carries no family of its own: past the switch, a call is judged by
+ * what its tool asks of the person the token acts as.
  *
  * `observe` (the agent-traffic plan §4) gates live-traffic observation —
- * deliberately NOT `read`: a token holding `read` gets nothing from the
- * traffic surface, and the default capability is the one the traffic's
- * own channels ask — administering the host, never a workspace's role.
+ * deliberately NOT `read`: a host with `read` on serves nothing of the
+ * traffic surface, and its tools ask what the traffic's own channels
+ * ask — administering the host, never a workspace's role.
  */
 export type McpToolTier = 'read' | 'observe' | 'write' | 'execute' | 'secrets';
 
@@ -75,12 +76,12 @@ export interface McpToolDefinition {
   readonly inputSchema: Record<string, unknown>;
   readonly tier: McpToolTier;
   /**
-   * Capability consulted by the gate. Defaults per tier (`read` /
-   * `secrets` → `workspace.read`, `write` / `execute` →
-   * `workspace.write`); tools acting on host-level state override
-   * (e.g. `workspaces_list` → `workspace.list`).
+   * What the tool asks of its caller, each judged on every workspace
+   * {@link resolveWorkspaceId} answers before the handler runs: every act
+   * its batches may ask at the door, and the host's own word where it
+   * reaches what is the host's.
    */
-  readonly capability?: Capability;
+  readonly asks: readonly McpToolAsk[];
   /**
    * Resolve the workspaceId(s) the gate authorizes against — every
    * workspace the handler will touch, including the active-workspace
@@ -122,6 +123,10 @@ export function createMcpToolRegistry(tools: readonly McpToolDefinition[]): McpT
   for (const tool of tools) {
     if (byName.has(tool.name)) {
       throw new Error(`duplicate MCP tool name: ${tool.name}`);
+    }
+    // The gate judges what a tool asks: one that asks nothing would be anyone's to call.
+    if (tool.asks.length === 0) {
+      throw new Error(`MCP tool asks nothing of its caller: ${tool.name}`);
     }
     byName.set(tool.name, tool);
   }

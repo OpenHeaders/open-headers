@@ -8,16 +8,19 @@
  *      (`read` rides the master switch; `observe` / `write` / `execute`
  *      / `secrets` are separate opt-ins). A disabled tier denies before
  *      any workspace context is even resolved.
- *   2. Capability gate. Same discipline as oracle's `gateDispatch`
+ *   2. What the tool asks. Same discipline as oracle's `gateDispatch`
  *      (the unified-oracle model §5.8): resolve the workspaceId(s) the
- *      tool acts on, consult {@link hasCapability} against the CALLING
- *      USER's snapshot, and emit an audit entry on every decision. The
- *      snapshot is re-resolved per call (`resolveDaemonPeerIdentitySnapshot`,
- *      never cached) so a grant or revocation bites in-flight clients on
- *      their very next call — the same freshness law the WS gates hold.
- *      The operator resolves to the registry snapshot (localAdmin ⇒
- *      allow-all); a directory user resolves to their own grants;
- *      unknown/deactivated resolves null ⇒ deny fail-closed.
+ *      tool acts on, ask the resolver everything the tool's definition
+ *      names ({@link McpToolAsk}) of the CALLING USER's snapshot, and
+ *      emit an audit entry on every decision — under the ask's
+ *      capability, with its act beside it. One ask not held refuses the
+ *      call whole, before the handler runs. The snapshot is re-resolved
+ *      per call (`resolveDaemonPeerIdentitySnapshot`, never cached) so a
+ *      grant or revocation bites in-flight clients on their very next
+ *      call — the same freshness law the WS gates hold. The operator
+ *      resolves to the registry snapshot; a directory user resolves to
+ *      their own grants; unknown/deactivated resolves null ⇒ deny
+ *      fail-closed.
  *      An unresolvable workspace (`undefined`) skips the check — the
  *      handler degrades on its own rather than the gate synthesizing a
  *      deny that reflects no real privilege decision.
@@ -29,13 +32,14 @@
  */
 
 import {
-  type Capability,
   emitAuditEntry,
+  hasAct,
   hasCapability,
   type IdentitySnapshot,
   resolveDaemonPeerIdentitySnapshot,
 } from '@openheaders/core/identity';
 import type { McpToolCallContext, McpToolDefinition, McpToolTier } from './registry';
+import type { McpToolAsk } from './tool-asks';
 
 export interface McpPolicy {
   /** Tool families the host currently allows. */
@@ -60,36 +64,26 @@ const TIER_LABEL: Record<McpToolTier, string> = {
   secrets: 'Secrets',
 };
 
-/**
- * What reading observed traffic asks. The traffic is the host's, never a
- * workspace's: a source is armed, and read at a page, by who administers
- * the host (`oh.daemon.traffic.*`), and a tool's read asks the same.
- */
-export const READS_OBSERVED_TRAFFIC: Capability = 'daemon.admin';
-
-function defaultCapabilityForTier(tier: McpToolTier): Capability {
-  if (tier === 'write' || tier === 'execute') return 'workspace.write';
-  if (tier === 'observe') return READS_OBSERVED_TRAFFIC;
-  return 'workspace.read';
-}
-
-/** One decision as the calling user, audited; a refusal throws. */
+/** One ask judged of the calling user, audited; a refusal throws. */
 function judge(
   snapshot: IdentitySnapshot | null,
-  capability: Capability,
+  ask: McpToolAsk,
   workspaceId: string | null,
   ctx: McpToolCallContext,
 ): void {
-  const decision = hasCapability(snapshot, capability, workspaceId === null ? {} : { workspaceId });
+  const where = workspaceId === null ? {} : { workspaceId };
+  const decision =
+    ask.act === undefined ? hasCapability(snapshot, ask.capability, where) : hasAct(snapshot, ask.act, where);
   emitAuditEntry({
     actorUserId: ctx.userId,
-    capability,
+    capability: ask.capability,
+    ...(ask.act ? { act: ask.act } : {}),
     ...(workspaceId ? { workspaceId } : {}),
     decision,
   });
   if (!decision.allow) {
     throw new McpPermissionDeniedError(
-      `permission denied: ${capability}${workspaceId ? ` on ${workspaceId}` : ''} (${decision.reason ?? 'denied'})`,
+      `permission denied: ${ask.capability}${workspaceId ? ` on ${workspaceId}` : ''} (${decision.reason ?? 'denied'})`,
       decision.reason ?? 'denied',
     );
   }
@@ -117,20 +111,8 @@ export async function gateMcpToolCall(
   const workspaceIds: readonly (string | null)[] =
     resolved === null ? [null] : typeof resolved === 'string' ? [resolved] : resolved;
 
-  const capability = tool.capability ?? defaultCapabilityForTier(tool.tier);
   const snapshot = await resolveDaemonPeerIdentitySnapshot(ctx.userId);
-  for (const workspaceId of workspaceIds) judge(snapshot, capability, workspaceId, ctx);
-}
-
-/**
- * A right a tool's work asks beyond its gate's — a tool of one family
- * that also does what another family's gate guards. Judged as the gate
- * judges: the calling user, resolved for this call, audited.
- */
-export async function assertCallerHolds(
-  capability: Capability,
-  ctx: McpToolCallContext,
-  workspaceId: string,
-): Promise<void> {
-  judge(await resolveDaemonPeerIdentitySnapshot(ctx.userId), capability, workspaceId, ctx);
+  for (const workspaceId of workspaceIds) {
+    for (const ask of tool.asks) judge(snapshot, ask, workspaceId, ctx);
+  }
 }

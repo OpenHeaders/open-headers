@@ -46,6 +46,7 @@ import {
 import { getSyncPersistenceProvider } from '@openheaders/oracle/sync/sync-persistence-provider';
 import { getActiveWorkspaceId, listWorkspaces } from '@openheaders/oracle/workspace/extension-workspace-store';
 import { type McpToolDefinition, McpToolInputError } from '../registry';
+import { READS_THE_WORKSPACE, READS_THE_WORKSPACE_LIST, reads } from '../tool-asks';
 import { requireWorkspace, resolveWorkspaceIdArg, WORKSPACE_ID_PROPERTY, workspacesReadBy } from './common';
 
 // ── Secret-safe variable projection ────────────────────────────────
@@ -159,8 +160,9 @@ function projectRunRecord(run: WorkflowRunCache): Record<string, unknown> {
 // ── Tool definitions ────────────────────────────────────────────────
 
 export function createReadToolDefinitions(): McpToolDefinition[] {
-  const workspaceScoped: Pick<McpToolDefinition, 'tier' | 'resolveWorkspaceId'> = {
+  const workspaceScoped: Pick<McpToolDefinition, 'tier' | 'asks' | 'resolveWorkspaceId'> = {
     tier: 'read',
+    asks: READS_THE_WORKSPACE,
     resolveWorkspaceId: resolveWorkspaceIdArg,
   };
 
@@ -173,7 +175,7 @@ export function createReadToolDefinitions(): McpToolDefinition[] {
         'active. Workspace ids feed the optional workspaceId argument of every other tool.',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       tier: 'read',
-      capability: 'workspace.list',
+      asks: READS_THE_WORKSPACE_LIST,
       resolveWorkspaceId: () => null,
       // The list is every admitted caller's; a row is its workspace's own.
       handler: async (_args, caller) => {
@@ -432,6 +434,8 @@ export function createReadToolDefinitions(): McpToolDefinition[] {
         additionalProperties: false,
       },
       ...workspaceScoped,
+      // The read the feed's own channel asks.
+      asks: reads('activity:read'),
       handler: async (args) => {
         const workspaceId = requireWorkspace(args);
         const log = getSyncPersistenceProvider().createActivityLog?.() ?? null;

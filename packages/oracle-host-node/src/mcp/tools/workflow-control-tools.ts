@@ -15,6 +15,7 @@ import { setLiveWorkflowField, unsetLiveWorkflowField } from '@openheaders/core/
 import type { LiveWorkflow } from '@openheaders/core/types';
 import { goingRunsOfWorkflow, stopWorkflowRun } from '@openheaders/oracle/live/workflow-run-stops';
 import type { McpToolDefinition } from '../registry';
+import { A_PLAIN_WRITE, writes } from '../tool-asks';
 import {
   applyMcpMutation,
   findWorkflow,
@@ -39,6 +40,8 @@ export function createWorkflowControlToolDefinitions(): McpToolDefinition[] {
     tier: 'write',
     resolveWorkspaceId: resolveWorkspaceIdArg,
   };
+  // A pause set and a pause lifted are the one field's write.
+  const pausesTheSchedule = writes('workflow:pause');
 
   return [
     {
@@ -56,6 +59,7 @@ export function createWorkflowControlToolDefinitions(): McpToolDefinition[] {
         additionalProperties: false,
       },
       ...workspaceScoped,
+      asks: pausesTheSchedule,
       handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);
         const workflow = findWorkflow(workspaceId, requireStringArg(args, 'uid'));
@@ -94,6 +98,7 @@ export function createWorkflowControlToolDefinitions(): McpToolDefinition[] {
         additionalProperties: false,
       },
       ...workspaceScoped,
+      asks: pausesTheSchedule,
       handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);
         const workflow = findWorkflow(workspaceId, requireStringArg(args, 'uid'));
@@ -134,6 +139,7 @@ export function createWorkflowControlToolDefinitions(): McpToolDefinition[] {
         additionalProperties: false,
       },
       ...workspaceScoped,
+      asks: A_PLAIN_WRITE,
       handler: async (args) => {
         const workspaceId = requireWorkspace(args);
         const workflow = findWorkflow(workspaceId, requireStringArg(args, 'uid'));

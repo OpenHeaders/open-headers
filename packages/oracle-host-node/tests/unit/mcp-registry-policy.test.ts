@@ -2,10 +2,12 @@
  * Coverage for the MCP tool registry + policy gate: duplicate-name
  * rejection, tier gating, the workspace-resolution contract
  * (`null` = workspace-less check, array = every id must pass,
- * `undefined` = skip), and the per-call peer-subject resolution — the
- * gate decides as the CALLING user (operator localAdmin allow-all,
- * directory grants, unknown user fail-closed, revocation biting the
- * very next call) and audits that user as the actor.
+ * `undefined` = skip), what a tool asks (an act where it names one, its
+ * capability where it names none, every ask held or the call refused),
+ * and the per-call peer-subject resolution — the gate decides as the
+ * CALLING user (operator localAdmin allow-all, directory grants, unknown
+ * user fail-closed, revocation biting the very next call) and audits
+ * that user as the actor.
  */
 
 import {
@@ -13,15 +15,17 @@ import {
   createDaemonUser,
   ensureSyntheticIdentity,
   grantWorkspaceRole,
+  installIdentitySnapshot,
   type ResolvedAuditEntry,
   refreshIdentitySnapshotFromHostStorage,
   resetAuditSink,
   revokeWorkspaceRole,
   setAuditSink,
   setDaemonUserDaemonAdmin,
+  type WorkspaceAct,
 } from '@openheaders/core/identity';
 import { setHostStorage } from '@openheaders/core/storage';
-import type { DaemonUserRecord } from '@openheaders/core/types';
+import type { DaemonUserRecord, SyntheticIdentityRecord } from '@openheaders/core/types';
 import { queryAuditEntries, SqliteAuditLog } from '@openheaders/oracle-host-node/sync/sqlite-audit-log';
 import type Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -32,6 +36,14 @@ import {
   type McpToolDefinition,
   type McpToolTier,
 } from '../../src/mcp/registry';
+import {
+  A_PLAIN_WRITE,
+  READS_OBSERVED_TRAFFIC,
+  READS_THE_WORKSPACE,
+  READS_THE_WORKSPACE_LIST,
+  THE_HOSTS_OWN_PERSON,
+  writes,
+} from '../../src/mcp/tool-asks';
 import { openSqliteDatabase } from '../../src/sync/sqlite-database';
 import { createHostStorageFake } from './_host-storage-fake';
 
@@ -44,10 +56,15 @@ function makeTool(overrides: Partial<McpToolDefinition> = {}): McpToolDefinition
     description: 'test stub',
     inputSchema: { type: 'object', properties: {} },
     tier: 'read',
+    asks: READS_THE_WORKSPACE,
     resolveWorkspaceId: () => undefined,
     handler: async () => ({ ok: true }),
     ...overrides,
   };
+}
+
+function aWriteTool(overrides: Partial<McpToolDefinition> = {}): McpToolDefinition {
+  return makeTool({ tier: 'write', asks: A_PLAIN_WRITE, ...overrides });
 }
 
 function policyOf(...tiers: McpToolTier[]): McpPolicy {
@@ -79,9 +96,14 @@ describe('createMcpToolRegistry', () => {
   it('throws on duplicate tool names', () => {
     expect(() => createMcpToolRegistry([makeTool(), makeTool()])).toThrow(/duplicate MCP tool name/);
   });
+
+  it('throws on a tool that asks nothing of its caller', () => {
+    expect(() => createMcpToolRegistry([makeTool({ asks: [] })])).toThrow(/asks nothing of its caller: stub_tool/);
+  });
 });
 
 describe('gateMcpToolCall', () => {
+  let operator: SyntheticIdentityRecord;
   let operatorUserId = '';
   let audits: ResolvedAuditEntry[] = [];
   let auditDb: Database.Database;
@@ -93,6 +115,15 @@ describe('gateMcpToolCall', () => {
       await grantWorkspaceRole({ principalId: created.record.principal.id, workspaceId: WS_ID, role });
     }
     return created.record;
+  }
+
+  /** The host's own person where a back end speaks for the workspace: its word is their whole standing. */
+  function seatTheOperatorAsSaid(acts: readonly WorkspaceAct[]): void {
+    installIdentitySnapshot({
+      record: operator,
+      wras: [],
+      saidActsByWorkspaceId: new Map([[WS_ID, new Set(acts)]]),
+    });
   }
 
   beforeEach(async () => {
@@ -107,8 +138,8 @@ describe('gateMcpToolCall', () => {
       void sqliteAudit.append(entry);
     });
     setHostStorage(createHostStorageFake());
-    const record = await ensureSyntheticIdentity({ hostKind: 'daemon', now: '2026-07-10T00:00:00.000Z' });
-    operatorUserId = record.user.id;
+    operator = await ensureSyntheticIdentity({ hostKind: 'daemon', now: '2026-07-10T00:00:00.000Z' });
+    operatorUserId = operator.user.id;
     await refreshIdentitySnapshotFromHostStorage();
   });
 
@@ -123,20 +154,20 @@ describe('gateMcpToolCall', () => {
     expect(await reasonOf(gateMcpToolCall(tool, {}, policyOf('read'), ctxOf(operatorUserId)))).toBe('tier-disabled');
   });
 
-  it('skips the capability check when no workspace context resolves', async () => {
+  it('skips the check when no workspace context resolves', async () => {
     const tool = makeTool({ resolveWorkspaceId: () => undefined });
     await expect(gateMcpToolCall(tool, {}, policyOf('read'), ctxOf('user-unknown'))).resolves.toBeUndefined();
   });
 
   it('allows the operator everywhere via localAdmin', async () => {
-    const tool = makeTool({ tier: 'write', resolveWorkspaceId: () => 'ws-never-granted' });
+    const tool = aWriteTool({ resolveWorkspaceId: () => 'ws-never-granted' });
     await expect(gateMcpToolCall(tool, {}, policyOf('write'), ctxOf(operatorUserId))).resolves.toBeUndefined();
     expect(audits.at(-1)).toMatchObject({ actorUserId: operatorUserId, decision: { allow: true } });
   });
 
   it('gates a directory user by their own grants, and audits them as the actor', async () => {
     const editor = await addUser('Editor', 'editor');
-    const writeTool = makeTool({ tier: 'write', resolveWorkspaceId: () => WS_ID });
+    const writeTool = aWriteTool({ resolveWorkspaceId: () => WS_ID });
     await expect(gateMcpToolCall(writeTool, {}, policyOf('write'), ctxOf(editor.user.id))).resolves.toBeUndefined();
     expect(audits.at(-1)).toMatchObject({
       actorUserId: editor.user.id,
@@ -145,7 +176,7 @@ describe('gateMcpToolCall', () => {
       decision: { allow: true },
     });
 
-    const elsewhere = makeTool({ tier: 'write', resolveWorkspaceId: () => 'ws-other' });
+    const elsewhere = aWriteTool({ resolveWorkspaceId: () => 'ws-other' });
     expect(await reasonOf(gateMcpToolCall(elsewhere, {}, policyOf('write'), ctxOf(editor.user.id)))).toBe(
       'no-workspace-role-assignment',
     );
@@ -166,10 +197,10 @@ describe('gateMcpToolCall', () => {
 
   it('denies a viewer the write capability but allows the read', async () => {
     const viewer = await addUser('Viewer', 'viewer');
-    const readTool = makeTool({ tier: 'read', resolveWorkspaceId: () => WS_ID });
+    const readTool = makeTool({ resolveWorkspaceId: () => WS_ID });
     await expect(gateMcpToolCall(readTool, {}, policyOf('read'), ctxOf(viewer.user.id))).resolves.toBeUndefined();
 
-    const writeTool = makeTool({ tier: 'write', resolveWorkspaceId: () => WS_ID });
+    const writeTool = aWriteTool({ resolveWorkspaceId: () => WS_ID });
     expect(await reasonOf(gateMcpToolCall(writeTool, {}, policyOf('write'), ctxOf(viewer.user.id)))).toBe(
       'insufficient-workspace-role',
     );
@@ -182,9 +213,9 @@ describe('gateMcpToolCall', () => {
     );
   });
 
-  it('keeps daemon.operator tools operator-only regardless of grants', async () => {
+  it("keeps a tool of the host's own person operator-only regardless of grants", async () => {
     const owner = await addUser('Owner', 'owner');
-    const opTool = makeTool({ tier: 'write', capability: 'daemon.operator', resolveWorkspaceId: () => WS_ID });
+    const opTool = aWriteTool({ asks: THE_HOSTS_OWN_PERSON, resolveWorkspaceId: () => WS_ID });
     await expect(gateMcpToolCall(opTool, {}, policyOf('write'), ctxOf(operatorUserId))).resolves.toBeUndefined();
     expect(await reasonOf(gateMcpToolCall(opTool, {}, policyOf('write'), ctxOf(owner.user.id)))).toBe(
       'not-daemon-operator',
@@ -194,8 +225,8 @@ describe('gateMcpToolCall', () => {
   it('a daemon.admin role-holder reaches admin tools but NOT operator-only ones', async () => {
     const admin = await addUser('Admin', null);
     await setDaemonUserDaemonAdmin(admin.user.id, true);
-    const adminTool = makeTool({ tier: 'write', capability: 'daemon.admin', resolveWorkspaceId: () => WS_ID });
-    const opTool = makeTool({ tier: 'write', capability: 'daemon.operator', resolveWorkspaceId: () => WS_ID });
+    const adminTool = aWriteTool({ asks: READS_OBSERVED_TRAFFIC, resolveWorkspaceId: () => WS_ID });
+    const opTool = aWriteTool({ asks: THE_HOSTS_OWN_PERSON, resolveWorkspaceId: () => WS_ID });
     await expect(gateMcpToolCall(adminTool, {}, policyOf('write'), ctxOf(admin.user.id))).resolves.toBeUndefined();
     expect(await reasonOf(gateMcpToolCall(opTool, {}, policyOf('write'), ctxOf(admin.user.id)))).toBe(
       'not-daemon-operator',
@@ -204,23 +235,95 @@ describe('gateMcpToolCall', () => {
 
   it('requires every workspace of an array resolution to pass', async () => {
     const viewer = await addUser('Viewer', 'viewer');
-    const bothGranted = makeTool({ tier: 'read', resolveWorkspaceId: () => [WS_ID, WS_ID] });
+    const bothGranted = makeTool({ resolveWorkspaceId: () => [WS_ID, WS_ID] });
     await expect(gateMcpToolCall(bothGranted, {}, policyOf('read'), ctxOf(viewer.user.id))).resolves.toBeUndefined();
 
-    const oneDenied = makeTool({ tier: 'read', resolveWorkspaceId: () => [WS_ID, 'ws-other'] });
+    const oneDenied = makeTool({ resolveWorkspaceId: () => [WS_ID, 'ws-other'] });
     expect(await reasonOf(gateMcpToolCall(oneDenied, {}, policyOf('read'), ctxOf(viewer.user.id)))).toBe(
       'no-workspace-role-assignment',
     );
   });
 
-  describe('observe tier (the agent-traffic plan §4 — the S2 grant model)', () => {
-    it('is disabled by default — a read-enabled host denies observe tools outright', async () => {
-      const tool = makeTool({ tier: 'observe', resolveWorkspaceId: () => WS_ID });
-      expect(await reasonOf(gateMcpToolCall(tool, {}, policyOf('read'), ctxOf(operatorUserId)))).toBe('tier-disabled');
+  describe('what a tool asks', () => {
+    const makesARule = aWriteTool({ asks: writes('rule:create', 'rule:update'), resolveWorkspaceId: () => WS_ID });
+
+    it('asks a read by its act, audited under the read with the act beside it', async () => {
+      const viewer = await addUser('John Doe', 'viewer');
+      const readTool = makeTool({ resolveWorkspaceId: () => WS_ID });
+      await expect(gateMcpToolCall(readTool, {}, policyOf('read'), ctxOf(viewer.user.id))).resolves.toBeUndefined();
+      expect(audits).toHaveLength(1);
+      expect(audits[0]).toMatchObject({
+        actorUserId: viewer.user.id,
+        capability: 'workspace.read',
+        act: 'workspace:read',
+        workspaceId: WS_ID,
+        decision: { allow: true },
+      });
     });
 
-    it("defaults to administering the host — no role on the workspace reads the host's traffic", async () => {
-      const observeTool = makeTool({ tier: 'observe', resolveWorkspaceId: () => WS_ID });
+    it('asks every act of a write, each a row under the write with its act', async () => {
+      const editor = await addUser('John Doe', 'editor');
+      await expect(gateMcpToolCall(makesARule, {}, policyOf('write'), ctxOf(editor.user.id))).resolves.toBeUndefined();
+      expect(audits.map((row) => [row.capability, row.act, row.workspaceId, row.decision.allow])).toEqual([
+        ['workspace.write', 'rule:create', WS_ID, true],
+        ['workspace.write', 'rule:update', WS_ID, true],
+      ]);
+    });
+
+    it('refuses a viewer at the first act, and the row names it', async () => {
+      const viewer = await addUser('John Doe', 'viewer');
+      expect(await reasonOf(gateMcpToolCall(makesARule, {}, policyOf('write'), ctxOf(viewer.user.id)))).toBe(
+        'insufficient-workspace-role',
+      );
+      expect(audits).toHaveLength(1);
+      expect(audits[0]).toMatchObject({
+        capability: 'workspace.write',
+        act: 'rule:create',
+        decision: { allow: false, reason: 'insufficient-workspace-role' },
+      });
+    });
+
+    it('refuses the call whole where one act of several is not held', async () => {
+      seatTheOperatorAsSaid(['workspace:read', 'rule:create']);
+      expect(await reasonOf(gateMcpToolCall(makesARule, {}, policyOf('write'), ctxOf(operatorUserId)))).toBe(
+        'insufficient-workspace-role',
+      );
+      expect(audits.map((row) => [row.act, row.decision.allow])).toEqual([
+        ['rule:create', true],
+        ['rule:update', false],
+      ]);
+
+      seatTheOperatorAsSaid(['workspace:read', 'rule:create', 'rule:update']);
+      await expect(gateMcpToolCall(makesARule, {}, policyOf('write'), ctxOf(operatorUserId))).resolves.toBeUndefined();
+    });
+
+    it('asks a plain write as the capability, with no act on the row', async () => {
+      const editor = await addUser('John Doe', 'editor');
+      const plain = aWriteTool({ resolveWorkspaceId: () => WS_ID });
+      await expect(gateMcpToolCall(plain, {}, policyOf('write'), ctxOf(editor.user.id))).resolves.toBeUndefined();
+      expect(audits).toHaveLength(1);
+      expect(audits[0]).toMatchObject({ capability: 'workspace.write', workspaceId: WS_ID });
+      expect(audits[0]?.act).toBeUndefined();
+    });
+
+    it('asks every ask on every workspace the call resolves', async () => {
+      const editor = await addUser('John Doe', 'editor');
+      const both = aWriteTool({ asks: writes('rule:create', 'rule:update'), resolveWorkspaceId: () => [WS_ID, WS_ID] });
+      await expect(gateMcpToolCall(both, {}, policyOf('write'), ctxOf(editor.user.id))).resolves.toBeUndefined();
+      expect(audits.map((row) => row.act)).toEqual(['rule:create', 'rule:update', 'rule:create', 'rule:update']);
+    });
+  });
+
+  describe('observe tier (the agent-traffic plan §4 — the S2 grant model)', () => {
+    const observeTool = makeTool({ tier: 'observe', asks: READS_OBSERVED_TRAFFIC, resolveWorkspaceId: () => WS_ID });
+
+    it('is disabled by default — a read-enabled host denies observe tools outright', async () => {
+      expect(await reasonOf(gateMcpToolCall(observeTool, {}, policyOf('read'), ctxOf(operatorUserId)))).toBe(
+        'tier-disabled',
+      );
+    });
+
+    it("asks who administers the host — no role on the workspace reads the host's traffic", async () => {
       for (const role of ['viewer', 'editor', 'owner'] as const) {
         const person = await addUser(`John Doe (${role})`, role);
         expect(await reasonOf(gateMcpToolCall(observeTool, {}, policyOf('observe'), ctxOf(person.user.id)))).toBe(
@@ -238,7 +341,6 @@ describe('gateMcpToolCall', () => {
     it('allows a person who administers the host, with no role on the workspace, and the operator', async () => {
       const admin = await addUser('John Doe', null);
       await setDaemonUserDaemonAdmin(admin.user.id, true);
-      const observeTool = makeTool({ tier: 'observe', resolveWorkspaceId: () => WS_ID });
       await expect(
         gateMcpToolCall(observeTool, {}, policyOf('observe'), ctxOf(admin.user.id)),
       ).resolves.toBeUndefined();
@@ -256,7 +358,7 @@ describe('gateMcpToolCall', () => {
 
   it('re-resolves the snapshot per call — a revocation bites the next call', async () => {
     const editor = await addUser('Editor', 'editor');
-    const tool = makeTool({ tier: 'write', resolveWorkspaceId: () => WS_ID });
+    const tool = aWriteTool({ resolveWorkspaceId: () => WS_ID });
     await expect(gateMcpToolCall(tool, {}, policyOf('write'), ctxOf(editor.user.id))).resolves.toBeUndefined();
     await revokeWorkspaceRole(editor.principal.id, WS_ID);
     expect(await reasonOf(gateMcpToolCall(tool, {}, policyOf('write'), ctxOf(editor.user.id)))).toBe(
@@ -265,7 +367,7 @@ describe('gateMcpToolCall', () => {
   });
 
   it('denies a workspace-less capability check for an unknown user', async () => {
-    const tool = makeTool({ capability: 'workspace.list', resolveWorkspaceId: () => null });
+    const tool = makeTool({ asks: READS_THE_WORKSPACE_LIST, resolveWorkspaceId: () => null });
     expect(await reasonOf(gateMcpToolCall(tool, {}, policyOf('read'), ctxOf('user-never-created')))).toBe(
       'no-current-user',
     );

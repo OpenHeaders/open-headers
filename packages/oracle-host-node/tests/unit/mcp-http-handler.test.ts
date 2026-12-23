@@ -31,6 +31,7 @@ import { createPairingHttpHandler } from '../../src/host-runtime/pairing-http';
 import { createMcpHttpHandler, type McpHttpHandler } from '../../src/mcp/http-handler';
 import type { McpPolicy } from '../../src/mcp/policy';
 import { createMcpToolRegistry, type McpToolDefinition } from '../../src/mcp/registry';
+import { READS_THE_WORKSPACE } from '../../src/mcp/tool-asks';
 import { setMcpUsageObserver } from '../../src/mcp/usage-observer';
 import { createHostStorageFake } from './_host-storage-fake';
 
@@ -40,6 +41,7 @@ const ECHO_TOOL: McpToolDefinition = {
   description: 'echoes its arguments and the calling token id',
   inputSchema: { type: 'object', properties: { value: { type: 'string' } } },
   tier: 'read',
+  asks: READS_THE_WORKSPACE,
   resolveWorkspaceId: () => undefined,
   handler: async (args, ctx) => ({ echoed: args.value, tokenId: ctx.tokenId, userId: ctx.userId }),
 };
@@ -52,6 +54,7 @@ const WS_READ_TOOL: McpToolDefinition = {
   description: 'workspace-scoped read, gated as the calling user',
   inputSchema: { type: 'object', properties: {} },
   tier: 'read',
+  asks: READS_THE_WORKSPACE,
   resolveWorkspaceId: () => RBAC_WS_ID,
   handler: async () => ({ ok: true }),
 };
@@ -62,6 +65,7 @@ const SECRETS_TOOL: McpToolDefinition = {
   description: 'gated behind the secrets tier',
   inputSchema: { type: 'object', properties: {} },
   tier: 'secrets',
+  asks: READS_THE_WORKSPACE,
   resolveWorkspaceId: () => undefined,
   handler: async () => ({ secret: 'never' }),
 };
@@ -337,6 +341,7 @@ describe('MCP HTTP handler — a caller that goes away', () => {
     description: 'answers only once its caller is gone',
     inputSchema: { type: 'object', properties: {} },
     tier: 'read',
+    asks: READS_THE_WORKSPACE,
     resolveWorkspaceId: () => undefined,
     handler: (_args, ctx) =>
       new Promise((resolve) => {
@@ -488,6 +493,7 @@ const RUN_STREAM_TOOL: McpToolDefinition = {
   description: 'emits two frames through the per-call progress seat, then returns a report',
   inputSchema: { type: 'object', properties: {} },
   tier: 'read',
+  asks: READS_THE_WORKSPACE,
   resolveWorkspaceId: () => undefined,
   handler: async (_args, ctx) => {
     ctx.progress?.({ progress: 0, total: 2, message: 'running Smoke: 2 items' });

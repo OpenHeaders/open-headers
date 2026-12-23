@@ -23,6 +23,7 @@ import {
   snapshotRulePostStates,
 } from '@openheaders/oracle/sync/service';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { gateMcpToolCall, type McpPolicy } from '../../src/mcp/policy';
 import type { McpToolDefinition } from '../../src/mcp/registry';
 import {
   createTrafficToolDefinitions,
@@ -41,6 +42,7 @@ import { createHostStorageFake } from './_host-storage-fake';
 import { type AgentsToken, anAgentOfAnEditor, anAgentOfTheOperator } from './_operators-token';
 
 const WS = 'ws-traffic-tools';
+const WRITE_AND_OBSERVE_ON: McpPolicy = { enabledTiers: new Set(['write', 'observe']) };
 let CTX: AgentsToken;
 const UID = 'browser-tab:ext-node-1:7';
 const UID_A = 'browser-tab:ext-node-1:8';
@@ -901,7 +903,10 @@ describe('traffic_to_rule', () => {
 
   it("refuses an editor who does not administer the host — the write gate's right is not the traffic's", async () => {
     CTX = await anAgentOfAnEditor('John Doe', WS);
-    await expect(call('traffic_to_rule', { uid: UID_M, requestId: 'm-fail' })).rejects.toThrow(
+    const mint = tools.get('traffic_to_rule');
+    if (!mint) throw new Error('missing tool traffic_to_rule');
+    const args = { workspaceId: WS, uid: UID_M, requestId: 'm-fail' };
+    await expect(gateMcpToolCall(mint, args, WRITE_AND_OBSERVE_ON, CTX)).rejects.toThrow(
       /permission denied: daemon\.admin/,
     );
     expect(snapshotRulePostStates(WS)).toHaveLength(0);

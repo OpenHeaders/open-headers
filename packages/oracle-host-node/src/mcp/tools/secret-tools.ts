@@ -24,6 +24,7 @@
 import { hostLogger as logger } from '@openheaders/core/logger';
 import { getVaultForWorkspace, isVaultLockedForWorkspace } from '@openheaders/oracle/entity/environment-store';
 import { type McpToolDefinition, McpToolInputError } from '../registry';
+import { THE_HOSTS_OWN_PERSON } from '../tool-asks';
 import { requireStringArg, requireWorkspace, resolveWorkspaceIdArg, WORKSPACE_ID_PROPERTY } from './common';
 
 export function createSecretToolDefinitions(): McpToolDefinition[] {
@@ -51,7 +52,7 @@ export function createSecretToolDefinitions(): McpToolDefinition[] {
       // `daemon.operator`, not `daemon.admin`: administering the box is
       // a grantable role, and no grant reaches vault plaintext — the
       // reveal must not widen with it (the front-door plan §4.4 / O6).
-      capability: 'daemon.operator',
+      asks: THE_HOSTS_OWN_PERSON,
       resolveWorkspaceId: resolveWorkspaceIdArg,
       handler: async (args, ctx) => {
         const workspaceId = requireWorkspace(args);

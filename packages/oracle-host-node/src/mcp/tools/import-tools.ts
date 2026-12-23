@@ -31,6 +31,7 @@ import { RequestSchema } from '@openheaders/core/schemas';
 import { buildAddBatch as buildAddRequestBatch } from '@openheaders/core/sync-builders/mutations/request-mutations';
 import { generateUid, toFolderName } from '@openheaders/core/utils';
 import { type McpToolDefinition, McpToolInputError } from '../registry';
+import { writes } from '../tool-asks';
 import {
   applyMcpMutation,
   mintMcpContext,
@@ -146,6 +147,8 @@ export function createImportToolDefinitions(options: ImportToolOptions = {}): Mc
         additionalProperties: false,
       },
       tier: 'write',
+      // A request made, its slot in its parent's order, and the default collection where none exists.
+      asks: writes('request:create', 'request:update'),
       resolveWorkspaceId: resolveWorkspaceIdArg,
       handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);

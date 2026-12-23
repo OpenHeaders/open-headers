@@ -29,6 +29,7 @@ import {
   snapshotWorkspaceVariablesPostStates,
 } from '@openheaders/oracle/sync/service';
 import type { McpToolDefinition } from '../registry';
+import { READS_THE_WORKSPACE } from '../tool-asks';
 import {
   assertWorkspaceLoaded,
   requireStringArg,
@@ -188,6 +189,7 @@ export function createDiffToolDefinitions(): McpToolDefinition[] {
         additionalProperties: false,
       },
       tier: 'read',
+      asks: READS_THE_WORKSPACE,
       // Both sides of the diff are reads — the gate must clear each.
       resolveWorkspaceId: (args) => {
         const primary = resolveWorkspaceIdArg(args);

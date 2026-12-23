@@ -25,6 +25,7 @@ import type { LiveWorkflow, Request, SessionWorkflowStep } from '@openheaders/co
 import { getWorkflowRunCache } from '@openheaders/oracle/live/live-cache-store';
 import { snapshotLiveWorkflowPostStates } from '@openheaders/oracle/sync/service';
 import { type McpToolCallContext, type McpToolDefinition, McpToolInputError } from '../registry';
+import { A_PLAIN_WRITE } from '../tool-asks';
 import {
   requireStringArg,
   requireWorkspace,
@@ -287,6 +288,7 @@ export function createRunToolDefinitions(deps: McpRunToolDeps): McpToolDefinitio
         additionalProperties: false,
       },
       tier: 'execute',
+      asks: A_PLAIN_WRITE,
       resolveWorkspaceId: resolveWorkspaceIdArg,
       handler: async (args, ctx) => {
         const workspaceId = requireWorkspace(args);

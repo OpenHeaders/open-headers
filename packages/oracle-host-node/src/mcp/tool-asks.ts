@@ -1,0 +1,57 @@
+/**
+ * What a tool asks of whoever calls it (the Permissions plan, section 2)
+ * — named in the tool's own definition and judged by the gate before the
+ * handler runs, every ask on every workspace the call resolves.
+ *
+ * An ask names the capability its decision is audited and refused under
+ * and, where the table of acts has a name for what the tool does, the
+ * act the resolver is asked: the shape a channel's rule and a peer's
+ * gate have. An ask that names no act asks its capability — what is the
+ * host's own (its list of workspaces, its traffic, its vault, its active
+ * workspace), and the plain write of a tool whose act is not named yet.
+ *
+ * A writing tool lists every act its batches may ask at the door, so a
+ * call is refused whole before it writes. The lists are not typed from
+ * memory: a suite runs each writing tool against the engine and holds
+ * its list to the batches it sent (`mcp-tool-asks`).
+ */
+
+import type { Capability, WorkspaceAct } from '@openheaders/core/identity';
+
+export interface McpToolAsk {
+  /** The name the decision is audited under and a refusal carries. */
+  readonly capability: Capability;
+  /** The act the resolver is asked; absent where the capability itself is asked. */
+  readonly act?: WorkspaceAct;
+}
+
+/** A read of a workspace, by the act the page's own channel for it asks. */
+export function reads(act: WorkspaceAct): readonly McpToolAsk[] {
+  return [{ capability: 'workspace.read', act }];
+}
+
+/** Writes to a workspace, by every act the tool's batches may ask at the door. */
+export function writes(...acts: WorkspaceAct[]): readonly McpToolAsk[] {
+  return acts.map((act) => ({ capability: 'workspace.write', act }));
+}
+
+export const READS_THE_WORKSPACE: readonly McpToolAsk[] = reads('workspace:read');
+
+/** A write no act is named for yet: judged as a write with no name is, a plain write to its workspace. */
+export const A_PLAIN_WRITE: readonly McpToolAsk[] = [{ capability: 'workspace.write' }];
+
+/** Which workspaces exist on the host: anyone admitted reads the list, and a row is its workspace's own. */
+export const READS_THE_WORKSPACE_LIST: readonly McpToolAsk[] = [{ capability: 'workspace.list' }];
+
+/**
+ * Observed traffic is the host's, never a workspace's: a source is
+ * armed, and read at a page, by who administers the host
+ * (`oh.daemon.traffic.*`), and a tool's read asks the same.
+ */
+export const READS_OBSERVED_TRAFFIC: readonly McpToolAsk[] = [{ capability: 'daemon.admin' }];
+
+/**
+ * The host's own person alone, never widened by a role: what no grant
+ * reaches — the vault's plaintext, the host's own active workspace.
+ */
+export const THE_HOSTS_OWN_PERSON: readonly McpToolAsk[] = [{ capability: 'daemon.operator' }];
