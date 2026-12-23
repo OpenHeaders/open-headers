@@ -275,6 +275,15 @@ body {
   --oh-home-tile-fg: var(--ant-color-text, rgba(255, 255, 255, 0.85));
 }
 
+/* A rule held back on the tab is said in the colour of the panel's ring. */
+.oh-home {
+  --oh-home-held: #d48806;
+}
+
+[data-theme='dark'] .oh-home {
+  --oh-home-held: #e8b339;
+}
+
 /* The home's main actions — the workspace and, where the host opens one,
  * this tab in a window of its own: tiles of the cards' own surface, each a
  * mark and a name over its line. */
@@ -499,10 +508,28 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.oh-home-fact-held {
+  color: var(--oh-home-held);
+}
+
 .oh-home-card-foot {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* In a row, what is said of the tab takes a line of its own under the
+ * row, its act at the end. */
+.oh-home-card-say {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  .oh-home-fact {
+    flex: 1;
+    min-width: 0;
+  }
 }
 
 .oh-home-open-pill {
@@ -566,6 +593,10 @@ body {
     align-items: center;
     gap: 10px;
     padding: 10px 12px;
+
+    &:has(> .oh-home-card-say) {
+      flex-wrap: wrap;
+    }
   }
   .oh-home-card-name {
     font-size: 13px;

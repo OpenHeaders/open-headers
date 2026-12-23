@@ -44,6 +44,15 @@ export const popup = {
   'popup.home.noRules': '还没有规则',
   'popup.home.rulesOnTab': ({ rules, applying }, locale) =>
     `${plural(locale, Number(rules), { other: '{count} 条规则' })} · ${plural(locale, Number(applying), { other: '{count} 条应用于此标签页' })}`,
+  'popup.home.siteWorker.answered': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other: '{count} 个由 Service Worker 响应',
+    }),
+  'popup.home.siteWorker.cleared': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other: '已清除 {count} 个 Service Worker 副本',
+    }),
+  'popup.home.siteWorker.bypassed': '已绕过 Service Worker',
   'popup.home.requestsFact': ({ requests, collections }, locale) =>
     `${plural(locale, Number(requests), { other: '{count} 个请求' })} · ${plural(locale, Number(collections), { other: '{count} 个集合' })}`,
   'popup.home.workflowsFact': ({ count }, locale) => plural(locale, Number(count), { other: '{count} 个工作流' }),

@@ -12,6 +12,13 @@ interface PillarCardProps {
   name: string;
   /** What the area holds, in a line; `null` while it is not known. */
   fact: string | null;
+  /**
+   * What is said of the tab beside the fact, and the act that answers it: on
+   * the fact's line and beside the side action in a card, on a line of their
+   * own under a row.
+   */
+  note?: React.ReactNode;
+  act?: React.ReactNode;
   onOpen: () => void;
   /** A control that shows the area's state, drawn beside its name. */
   state?: React.ReactNode;
@@ -26,12 +33,27 @@ interface PillarCardProps {
  * button lies under the whole face, and the controls drawn on the face
  * sit above it.
  */
-const PillarCard: React.FC<PillarCardProps> = ({ pillar, layout, mark, name, fact, onOpen, state, create, children }) => {
+const PillarCard: React.FC<PillarCardProps> = ({
+  pillar,
+  layout,
+  mark,
+  name,
+  fact,
+  note,
+  act,
+  onOpen,
+  state,
+  create,
+  children,
+}) => {
   const t = useT();
   const text = (
     <>
       <div className="oh-home-card-name">{name}</div>
-      <div className="oh-home-fact">{fact ?? ' '}</div>
+      <div className="oh-home-fact">
+        {fact ?? ' '}
+        {layout === 'card' && note && <> · {note}</>}
+      </div>
     </>
   );
   return (
@@ -50,6 +72,7 @@ const PillarCard: React.FC<PillarCardProps> = ({ pillar, layout, mark, name, fac
             <div className="oh-home-card-foot">
               <span className="oh-home-open-pill">{t('popup.home.open')}</span>
               {create}
+              {act}
             </div>
           </>
         ) : (
@@ -59,6 +82,12 @@ const PillarCard: React.FC<PillarCardProps> = ({ pillar, layout, mark, name, fac
             {state}
             {create}
             <RightOutlined className="oh-home-chevron" />
+            {(note || act) && (
+              <div className="oh-home-card-say">
+                <span className="oh-home-fact">{note}</span>
+                {act}
+              </div>
+            )}
           </>
         )}
       </div>

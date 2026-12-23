@@ -59,6 +59,19 @@ export const popup = {
   'popup.home.noRules': 'Nicio regulă încă',
   'popup.home.rulesOnTab': ({ rules, applying }, locale) =>
     `${plural(locale, Number(rules), { one: '{count} regulă', few: '{count} reguli', other: '{count} de reguli' })} · ${plural(locale, Number(applying), { one: '{count} se aplică acestei file', few: '{count} se aplică acestei file', other: '{count} se aplică acestei file' })}`,
+  'popup.home.siteWorker.answered': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} cu răspuns de la un service worker',
+      few: '{count} cu răspuns de la un service worker',
+      other: '{count} cu răspuns de la un service worker',
+    }),
+  'popup.home.siteWorker.cleared': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} copie a service workerului ștearsă',
+      few: '{count} copii ale service workerului șterse',
+      other: '{count} de copii ale service workerului șterse',
+    }),
+  'popup.home.siteWorker.bypassed': 'service worker ocolit',
   'popup.home.requestsFact': ({ requests, collections }, locale) =>
     `${plural(locale, Number(requests), { one: '{count} cerere', few: '{count} cereri', other: '{count} de cereri' })} · ${plural(locale, Number(collections), { one: '{count} colecție', few: '{count} colecții', other: '{count} de colecții' })}`,
   'popup.home.workflowsFact': ({ count }, locale) =>

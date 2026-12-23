@@ -45,6 +45,15 @@ export const popup = {
   'popup.home.noRules': 'ルールはまだありません',
   'popup.home.rulesOnTab': ({ rules, applying }, locale) =>
     `${plural(locale, Number(rules), { other: '{count} 件のルール' })} · ${plural(locale, Number(applying), { other: '{count} 件がこのタブに適用' })}`,
+  'popup.home.siteWorker.answered': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other: '{count} 件は Service Worker が応答',
+    }),
+  'popup.home.siteWorker.cleared': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other: 'Service Worker のコピーを {count} 件削除',
+    }),
+  'popup.home.siteWorker.bypassed': 'Service Worker をバイパス中',
   'popup.home.requestsFact': ({ requests, collections }, locale) =>
     `${plural(locale, Number(requests), { other: '{count} 件のリクエスト' })} · ${plural(locale, Number(collections), { other: '{count} 個のコレクション' })}`,
   'popup.home.workflowsFact': ({ count }, locale) =>

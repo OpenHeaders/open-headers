@@ -55,6 +55,21 @@ export const popup = {
   'popup.home.noRules': 'Правил пока нет',
   'popup.home.rulesOnTab': ({ rules, applying }, locale) =>
     `${plural(locale, Number(rules), { one: '{count} правило', few: '{count} правила', many: '{count} правил', other: '{count} правил' })} · ${plural(locale, Number(applying), { one: '{count} действует для этой вкладки', few: '{count} действуют для этой вкладки', many: '{count} действуют для этой вкладки', other: '{count} действуют для этой вкладки' })}`,
+  'popup.home.siteWorker.answered': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} с ответом от service worker',
+      few: '{count} с ответом от service worker',
+      many: '{count} с ответом от service worker',
+      other: '{count} с ответом от service worker',
+    }),
+  'popup.home.siteWorker.cleared': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} копия service worker удалена',
+      few: '{count} копии service worker удалены',
+      many: '{count} копий service worker удалено',
+      other: '{count} копий service worker удалено',
+    }),
+  'popup.home.siteWorker.bypassed': 'service worker обойдён',
   'popup.home.requestsFact': ({ requests, collections }, locale) =>
     `${plural(locale, Number(requests), { one: '{count} запрос', few: '{count} запроса', many: '{count} запросов', other: '{count} запросов' })} · ${plural(locale, Number(collections), { one: '{count} коллекция', few: '{count} коллекции', many: '{count} коллекций', other: '{count} коллекций' })}`,
   'popup.home.workflowsFact': ({ count }, locale) =>

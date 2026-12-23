@@ -48,6 +48,15 @@ export const popup = {
   'popup.home.noRules': '아직 규칙이 없습니다',
   'popup.home.rulesOnTab': ({ rules, applying }, locale) =>
     `${plural(locale, Number(rules), { other: '규칙 {count}개' })} · ${plural(locale, Number(applying), { other: '{count}개가 이 탭에 적용' })}`,
+  'popup.home.siteWorker.answered': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other: '{count}개는 서비스 워커가 응답',
+    }),
+  'popup.home.siteWorker.cleared': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other: '서비스 워커 사본 {count}개 삭제',
+    }),
+  'popup.home.siteWorker.bypassed': '서비스 워커 우회 중',
   'popup.home.requestsFact': ({ requests, collections }, locale) =>
     `${plural(locale, Number(requests), { other: '요청 {count}개' })} · ${plural(locale, Number(collections), { other: '컬렉션 {count}개' })}`,
   'popup.home.workflowsFact': ({ count }, locale) => plural(locale, Number(count), { other: '워크플로 {count}개' }),

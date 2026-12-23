@@ -6,6 +6,9 @@
  *   - Open workspace stands first, then Browser Interceptor and API
  *     Requests, each with its companion;
  *   - each card says what its area holds, and says nothing until it knows;
+ *   - where the site's service worker did something to a rule of the tab,
+ *     the interceptor says so after its count and offers the one act that
+ *     answers it: beside "New rule" in a card, on a line of its own in a row;
  *   - a press opens: every control sends its one intent, as the surface
  *     it is drawn on, and a side action does not also open its area;
  *   - the Active switch writes the setting the header's switch wrote;
@@ -22,7 +25,7 @@ import '@openheaders/ui/workbench/settings/schema/keyboard-popup';
 import '@openheaders/ui/workbench/settings/schema/rules-engine';
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import { type HostNavigation, setHostNavigation } from '@openheaders/core/navigation';
-import type { TreeNode } from '@openheaders/core/types';
+import type { SiteWorkerState, TreeNode } from '@openheaders/core/types';
 import Home from '@openheaders/ui/popup/home/Home';
 import { KeyboardNavProvider } from '@openheaders/ui/popup/shortcuts/KeyboardNavContext';
 import { SurfaceProvider } from '@openheaders/ui/shared/surface';
@@ -45,7 +48,7 @@ interface TabRule {
   isEnabled: boolean;
 }
 
-const { page, mockOpenWorkspace } = vi.hoisted(() => {
+const { page, siteWorker, mockOpenWorkspace } = vi.hoisted(() => {
   /** What the home's readers hold, as a case sets it. */
   const page: {
     rules: { uid: string }[];
@@ -68,7 +71,15 @@ const { page, mockOpenWorkspace } = vi.hoisted(() => {
     workflows: [],
     workflowsReady: true,
   };
-  return { page, mockOpenWorkspace: vi.fn() };
+  /** What the site's service worker did on the tab, and the acts a press reaches. */
+  const state: SiteWorkerState = { handling: 'none', addresses: [] };
+  const siteWorker = {
+    state,
+    setStopped: vi.fn<(stopped: boolean) => void>(),
+    reload: vi.fn<() => void>(),
+    reloadPastWorker: vi.fn<() => void>(),
+  };
+  return { page, siteWorker, mockOpenWorkspace: vi.fn() };
 });
 
 vi.mock('@openheaders/ui/shared/hooks/readers/useRules', () => ({
@@ -83,6 +94,7 @@ vi.mock('@openheaders/ui/shared/hooks/readers/useLiveWorkflows', () => ({
 vi.mock('@openheaders/ui/popup/home/useTabRules', () => ({
   useTabRules: () => ({ url: page.tabUrl, rules: page.tabRules }),
 }));
+vi.mock('@openheaders/ui/popup/home/useTabSiteWorker', () => ({ useTabSiteWorker: () => siteWorker }));
 vi.mock('@openheaders/ui/shared/workspace-intent', () => ({ openWorkspace: mockOpenWorkspace }));
 
 class NoopDictStorage implements DictStorage {
@@ -161,6 +173,10 @@ beforeEach(async () => {
   page.requestsReady = true;
   page.workflows = [{ uid: 'workflow-1' }, { uid: 'workflow-2' }];
   page.workflowsReady = true;
+  siteWorker.state = { handling: 'none', addresses: [] };
+  siteWorker.setStopped.mockReset();
+  siteWorker.reload.mockReset();
+  siteWorker.reloadPastWorker.mockReset();
   mockOpenWorkspace.mockReset();
   mockOpenWorkspace.mockResolvedValue({ ok: true, tabId: 1, path: '' });
   __resetStoreForTests();
@@ -311,6 +327,135 @@ describe('what a card says its area holds', () => {
 
   it('says what the DevTools panel shows', () => {
     expect(factOf(drawHome(), DEVTOOLS)).toBe('Every request of this tab, live');
+  });
+});
+
+describe('what the interceptor says of the site’s service worker', () => {
+  const PROFILE = 'https://app.openheaders.io/api/profile';
+  const ORDERS = 'https://app.openheaders.io/api/orders?page=2';
+  const ACT = `${INTERCEPTOR} .oh-home-act`;
+  const HELD = `${INTERCEPTOR} .oh-home-fact-held`;
+
+  it('says nothing of it and offers no act while the worker did nothing', () => {
+    const container = drawHome();
+
+    expect(factOf(container, INTERCEPTOR)).toBe('3 rules · 2 apply on this tab');
+    expect(container.querySelector('.oh-home-act')).toBeNull();
+    expect(container.querySelector('.oh-home-fact-held')).toBeNull();
+  });
+
+  it('says an answer the worker made itself after the count, in the ring’s colour', () => {
+    siteWorker.state = { handling: 'made', addresses: [PROFILE], count: 1 };
+    const container = drawHome();
+
+    expect(factOf(container, INTERCEPTOR)).toBe('3 rules · 2 apply on this tab · 1 answered by a service worker');
+    expect(one<HTMLElement>(container, HELD).textContent).toBe('1 answered by a service worker');
+  });
+
+  it('offers the reload without the worker beside New rule, and a press reloads and opens nothing', () => {
+    siteWorker.state = { handling: 'made', addresses: [PROFILE], count: 1 };
+    const container = drawHome();
+    const act = one<HTMLElement>(container, ACT);
+
+    expect(act.textContent).toBe('Reload without it');
+    expect(act.parentElement?.classList.contains('oh-home-card-foot')).toBe(true);
+    expect(act.previousElementSibling?.classList.contains('oh-home-create')).toBe(true);
+    fireEvent.click(act);
+
+    expect(siteWorker.reloadPastWorker).toHaveBeenCalledTimes(1);
+    expect(siteWorker.reload).not.toHaveBeenCalled();
+    expect(siteWorker.setStopped).not.toHaveBeenCalled();
+    expect(mockOpenWorkspace).not.toHaveBeenCalled();
+  });
+
+  it('counts every answer the worker made, past the addresses it names', () => {
+    siteWorker.state = { handling: 'made', addresses: [PROFILE, ORDERS], count: 60 };
+
+    expect(one<HTMLElement>(drawHome(), HELD).textContent).toBe('60 answered by a service worker');
+  });
+
+  it('says the copies cleared, one as one, and reloads the tab', () => {
+    siteWorker.state = { handling: 'cleared', addresses: [PROFILE], count: 3 };
+    const container = drawHome();
+
+    expect(one<HTMLElement>(container, HELD).textContent).toBe('3 service worker copies cleared');
+    fireEvent.click(one<HTMLElement>(container, ACT));
+    expect(one<HTMLElement>(container, ACT).textContent).toBe('Reload tab');
+    expect(siteWorker.reload).toHaveBeenCalledTimes(1);
+    expect(siteWorker.reloadPastWorker).not.toHaveBeenCalled();
+    cleanup();
+
+    siteWorker.state = { handling: 'cleared', addresses: [PROFILE], count: 1 };
+    expect(one<HTMLElement>(drawHome(), HELD).textContent).toBe('1 service worker copy cleared');
+  });
+
+  it('says what a stopped bypass holds back, by its addresses, and goes past the worker again', () => {
+    siteWorker.state = { handling: 'held', addresses: [PROFILE, ORDERS] };
+    const container = drawHome();
+
+    expect(one<HTMLElement>(container, HELD).textContent).toBe('2 answered by a service worker');
+    expect(one<HTMLElement>(container, ACT).textContent).toBe('Bypass on this tab');
+    fireEvent.click(one<HTMLElement>(container, ACT));
+    expect(siteWorker.setStopped).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('says a bypassed worker in the line’s own colour, no rule being held back, and stops the bypass', () => {
+    siteWorker.state = { handling: 'bypassed', addresses: [PROFILE] };
+    const container = drawHome();
+
+    expect(factOf(container, INTERCEPTOR)).toBe('3 rules · 2 apply on this tab · service worker bypassed');
+    expect(container.querySelector('.oh-home-fact-held')).toBeNull();
+    expect(one<HTMLElement>(container, ACT).textContent).toBe('Stop bypassing');
+    fireEvent.click(one<HTMLElement>(container, ACT));
+    expect(siteWorker.setStopped).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('says nothing of it until the tab’s count is known, nor where no rule can apply', () => {
+    siteWorker.state = { handling: 'made', addresses: [PROFILE], count: 1 };
+    page.tabRules = null;
+    expect(drawHome().querySelector('.oh-home-act')).toBeNull();
+    cleanup();
+
+    page.tabRules = [];
+    page.tabUrl = 'chrome://extensions/';
+    const ownPage = drawHome();
+    expect(factOf(ownPage, INTERCEPTOR)).toBe('3 rules');
+    expect(ownPage.querySelector('.oh-home-act')).toBeNull();
+    cleanup();
+
+    page.tabUrl = 'https://app.openheaders.io/dashboard';
+    page.rules = [];
+    const noRules = drawHome();
+    expect(factOf(noRules, INTERCEPTOR)).toBe('No rules yet');
+    expect(noRules.querySelector('.oh-home-act')).toBeNull();
+  });
+
+  it('in a row leaves the count’s line as it is and says it on a line of its own under the row, the act at its end', () => {
+    siteWorker.state = { handling: 'made', addresses: [PROFILE], count: 1 };
+    const container = drawHome('sidepanel');
+    const face = one<HTMLElement>(container, INTERCEPTOR);
+    const say = one<HTMLElement>(face, ':scope > .oh-home-card-say');
+
+    expect(one<HTMLElement>(face, '.oh-home-text .oh-home-fact').textContent).toBe('3 rules · 2 apply on this tab');
+    expect(face.lastElementChild).toBe(say);
+    expect(one<HTMLElement>(say, '.oh-home-fact-held').textContent).toBe('1 answered by a service worker');
+    expect(say.lastElementChild).toBe(one<HTMLElement>(say, '.oh-home-act'));
+    fireEvent.click(one<HTMLElement>(say, '.oh-home-act'));
+    expect(siteWorker.reloadPastWorker).toHaveBeenCalledTimes(1);
+    expect(mockOpenWorkspace).not.toHaveBeenCalled();
+  });
+
+  it('adds no line to a row while there is nothing to say, and nothing to API Requests either way', () => {
+    expect(drawHome('sidepanel').querySelector('.oh-home-card-say')).toBeNull();
+    cleanup();
+
+    siteWorker.state = { handling: 'made', addresses: [PROFILE], count: 1 };
+    for (const mode of ['popup', 'sidepanel'] as const) {
+      const container = drawHome(mode);
+      const apiRequests = one<HTMLElement>(container, API_REQUESTS);
+      expect(apiRequests.querySelector('.oh-home-act, .oh-home-card-say, .oh-home-fact-held')).toBeNull();
+      cleanup();
+    }
   });
 });
 

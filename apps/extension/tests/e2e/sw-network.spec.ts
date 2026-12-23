@@ -39,7 +39,9 @@
  *  10. a rule only an answer of the worker's own making met is not among the
  *      rules the background says apply on the tab, until a request of the
  *      tab's own lets it run;
- *  11. on a pinned tab the first such reply sends the tab past the worker: the
+ *  11. the popup on that tab says such an answer after its count, and offers
+ *      the line's own act: its press loads the tab without its worker;
+ *  12. on a pinned tab the first such reply sends the tab past the worker: the
  *      line over the rows says so, and the person's word stops it and takes
  *      it back. A reply the worker answered itself wears the line's ring and
  *      is listed as a silent match, with no change claimed.
@@ -585,6 +587,56 @@ test('a rule only the worker’s own answer met, on a tab not under the debugger
   } finally {
     await deleteRule(uid);
     await elsewhere.close();
+  }
+});
+
+test('the popup on a tab not under the debugger: an answer the worker made itself is said after the count, and its act reloads the tab without the worker', async () => {
+  // Under the worker's synthetic route: it makes the answer itself, with nothing behind it on the server.
+  const made = '/src/sw/synthetic/sw-popup';
+  await panelPage.bringToFront();
+  // Outside the worker's scope: its asks are no request of the playground tab, and no worker answers them.
+  const elsewhere = await context.newPage();
+  await elsewhere.goto(new URL('/', SW_PAGE_URL).href);
+  const inForceElsewhere = (): Promise<string | undefined> =>
+    elsewhere.evaluate(
+      async (header) => ((await (await fetch(`/echo/sw-popup?oh-case=${Date.now()}`)).json()) as Echo).headers[header],
+      RULE_HEADER,
+    );
+  const popupPage = await context.newPage();
+  // The popup opened as a tab would read itself as the tab in front: it is handed the playground tab.
+  await popupPage.addInitScript((pageUrl) => {
+    const query = chrome.tabs.query.bind(chrome.tabs);
+    chrome.tabs.query = ((asked: chrome.tabs.QueryInfo) =>
+      query(asked.active ? { url: `${pageUrl}*` } : asked)) as typeof chrome.tabs.query;
+  }, SW_PAGE_URL);
+  const interceptor = popupPage.locator('[data-pillar="interceptor"]');
+
+  const uid = await importRule({ ...RULE, conditions: [{ type: 'url-filter', values: ['sw-popup'] }] });
+  try {
+    await expect.poll(inForceElsewhere, { timeout: 10_000 }).toBe('on');
+    expect(await swPage.evaluate(async (u) => (await (await fetch(u)).json()).servedBy as string, made)).toBe('oh-sw');
+
+    // The popup's own ask is someone looking: the page is read for what its worker answered.
+    await popupPage.goto(`chrome-extension://${extensionId}/popup.html`);
+    await expect(interceptor.locator('.oh-home-fact-held')).toHaveText('1 answered by a service worker');
+    await expect(interceptor.locator('.oh-home-card-face .oh-home-fact')).toHaveText(
+      '1 rule · 0 apply on this tab · 1 answered by a service worker',
+    );
+    const act = interceptor.locator('.oh-home-act');
+    await expect(act).toHaveText('Reload without it');
+
+    await Promise.all([swPage.waitForEvent('load'), act.click()]);
+    // Another page on the tab, loaded without its worker: nothing is held back on it, and nothing is offered.
+    await expect(interceptor.locator('.oh-home-fact-held')).toHaveCount(0);
+    await expect(act).toHaveCount(0);
+    expect(await isControlled()).toBe(false);
+  } finally {
+    await deleteRule(uid);
+    await popupPage.close();
+    await elsewhere.close();
+    // Under its worker again at a plain load, for the leg that follows.
+    await swPage.reload();
+    await expect.poll(isControlled).toBe(true);
   }
 });
 

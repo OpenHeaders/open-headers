@@ -33,6 +33,17 @@ export const popup = {
   'popup.home.noRules': 'No rules yet',
   'popup.home.rulesOnTab': ({ rules, applying }, locale) =>
     `${plural(locale, Number(rules), { one: '{count} rule', other: '{count} rules' })} · ${plural(locale, Number(applying), { one: '{count} applies on this tab', other: '{count} apply on this tab' })}`,
+  'popup.home.siteWorker.answered': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} answered by a service worker',
+      other: '{count} answered by a service worker',
+    }),
+  'popup.home.siteWorker.cleared': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} service worker copy cleared',
+      other: '{count} service worker copies cleared',
+    }),
+  'popup.home.siteWorker.bypassed': 'service worker bypassed',
   'popup.home.requestsFact': ({ requests, collections }, locale) =>
     `${plural(locale, Number(requests), { one: '{count} request', other: '{count} requests' })} · ${plural(locale, Number(collections), { one: '{count} collection', other: '{count} collections' })}`,
   'popup.home.workflowsFact': ({ count }, locale) =>

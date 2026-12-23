@@ -16,8 +16,10 @@ import CreateButton from './CreateButton';
 import { countApplying, isRulePage } from './home-counts';
 import PillarCard, { type PillarLayout } from './PillarCard';
 import RulesActiveSwitch from './RulesActiveSwitch';
+import { type SiteWorkerSay, siteWorkerSay } from './site-worker-say';
 import { useOpenIntent } from './useOpenIntent';
 import type { TabRules } from './useTabRules';
+import { useTabSiteWorker } from './useTabSiteWorker';
 
 interface InterceptorCardProps {
   layout: PillarLayout;
@@ -27,7 +29,9 @@ interface InterceptorCardProps {
 
 /**
  * Browser Interceptor: what applies on this tab, whether rules run, and the
- * way to its panel inside the browser's DevTools. Where the host opens the
+ * way to its panel inside the browser's DevTools. Where the site's service
+ * worker did something to a rule of the tab, the count's line says so and
+ * the one act that answers it stands beside "New rule". Where the host opens the
  * panel in a window of its own, "Inspect this tab" is one of the home's
  * main actions and the row's press shows how to reach the panel inside
  * DevTools; elsewhere the row carries the button, which shows those steps.
@@ -36,6 +40,7 @@ const InterceptorCard: React.FC<InterceptorCardProps> = ({ layout, tab }) => {
   const t = useT();
   const openIntent = useOpenIntent();
   const { rules, pausedUids, isStatusLoaded } = useRules();
+  const siteWorker = useTabSiteWorker();
   const { newRule } = usePopupOffers();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [stepsOpen, setStepsOpen] = useState(false);
@@ -51,11 +56,13 @@ const InterceptorCard: React.FC<InterceptorCardProps> = ({ layout, tab }) => {
   usePopupKeyActions({ onOpenInterceptor: open, onAddRule: newRule ? togglePalette : undefined });
 
   let fact: string | null = null;
+  let say: SiteWorkerSay | null = null;
   if (isStatusLoaded && tab.rules !== null) {
     if (rules.length === 0) fact = t('popup.home.noRules');
-    else if (isRulePage(tab.url))
+    else if (isRulePage(tab.url)) {
       fact = t('popup.home.rulesOnTab', { rules: rules.length, applying: countApplying(tab.rules, pausedUids) });
-    else fact = t('shared.count.rules', { count: rules.length });
+      say = siteWorkerSay(t, siteWorker);
+    } else fact = t('shared.count.rules', { count: rules.length });
   }
 
   const worded = layout === 'card';
@@ -66,6 +73,14 @@ const InterceptorCard: React.FC<InterceptorCardProps> = ({ layout, tab }) => {
       mark={<RequestRulesIcon />}
       name={t('workbench.toolWindows.httpRules')}
       fact={fact}
+      note={say && <span className={say.heldBack ? 'oh-home-fact-held' : undefined}>{say.text}</span>}
+      act={
+        say && (
+          <Button size="small" className="oh-home-act" onClick={say.onAct}>
+            {say.act}
+          </Button>
+        )
+      }
       onOpen={open}
       state={<RulesActiveSwitch compact={!worded} />}
       create={
