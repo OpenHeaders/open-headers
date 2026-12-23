@@ -71,6 +71,7 @@ export const callAnObserveTool = call(aToolOfAFamily('observe', READS_OBSERVED_T
 export const listWorkspacesThroughAnAgent = call(theServersTool('workspaces_list'));
 export const createAWorkspaceThroughAnAgent = call(theServersTool('workspaces_create'));
 export const switchTheActiveWorkspaceThroughAnAgent = call(theServersTool('workspaces_switch'));
+export const switchTheActiveEnvironmentThroughAnAgent = call(theServersTool('environments_switch'));
 export const revealASecretThroughAnAgent = call(theServersTool('variables_reveal_secret'));
 
 /** What the list answers past its gate: the rig's workspace is a row of it, or is not. */

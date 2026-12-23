@@ -68,13 +68,16 @@ script against `--json` — the payloads are the same stable contract the MCP
 tools answer with:
 
 ```yaml
-- run: oh env switch staging
-- run: oh request send smoke-test --json | jq -e '.response.status == 200'
-- run: oh workflow run health-probe
+- run: oh request send smoke-test --env staging --json | jq -e '.response.status == 200'
+- run: oh workflow run health-probe --env staging
   env:
     OH_DAEMON_URL: http://127.0.0.1:8137
     OH_TOKEN: ${{ secrets.OH_TOKEN }}
 ```
+
+Name the environment on each send and run with `--env`. `oh env switch`
+changes the active environment of the host itself, which only the host's
+operator may do: a member's or a service account's token is refused.
 
 A failed send or run still prints its `--json` payload on stdout before
 exiting 1, so pipelines can capture the failure detail. The exit codes below

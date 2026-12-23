@@ -205,7 +205,10 @@ export function createRuntimeToolDefinitions(): McpToolDefinition[] {
         additionalProperties: false,
       },
       tier: 'write',
-      asks: A_PLAIN_WRITE,
+      // The active-environment pointer is this host's own, never synced:
+      // every send and run that names no environment here goes under it.
+      // The host's own person's alone, as the active workspace is.
+      asks: THE_HOSTS_OWN_PERSON,
       resolveWorkspaceId: resolveWorkspaceIdArg,
       handler: async (args) => {
         const workspaceId = requireWorkspace(args);

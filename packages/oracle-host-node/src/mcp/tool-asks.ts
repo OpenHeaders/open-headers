@@ -8,7 +8,8 @@
  * act the resolver is asked: the shape a channel's rule and a peer's
  * gate have. An ask that names no act asks its capability — what is the
  * host's own (its list of workspaces, its traffic, its vault, its active
- * workspace), and the plain write of a tool whose act is not named yet.
+ * workspace and active environment), and the plain write of a tool whose
+ * act is not named yet.
  *
  * A writing tool lists every act its batches may ask at the door, so a
  * call is refused whole before it writes. The lists are not typed from
@@ -113,6 +114,7 @@ export const READS_OBSERVED_TRAFFIC: readonly McpToolAsk[] = [{ capability: 'dae
 
 /**
  * The host's own person alone, never widened by a role: what no grant
- * reaches — the vault's plaintext, the host's own active workspace.
+ * reaches — the vault's plaintext, the host's own active workspace and
+ * active environment.
  */
 export const THE_HOSTS_OWN_PERSON: readonly McpToolAsk[] = [{ capability: 'daemon.operator' }];

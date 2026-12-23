@@ -7,6 +7,7 @@
  * chain, not a fake.
  */
 
+import { installIdentitySnapshot, workspaceActsOfRole } from '@openheaders/core/identity';
 import { setHostLogger } from '@openheaders/core/logger';
 import { setHostStorage } from '@openheaders/core/storage';
 import { logger as consoleLogger } from '@openheaders/core/utils';
@@ -41,22 +42,40 @@ import {
 } from '@openheaders/oracle/workspace/extension-workspace-store';
 import { swapPerWorkspaceStores } from '@openheaders/oracle/workspace/workspace-coordinator';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { gateMcpToolCall, McpPermissionDeniedError, type McpPolicy } from '../../src/mcp/policy';
 import { type McpToolDefinition, McpToolInputError } from '../../src/mcp/registry';
 import { createRuntimeToolDefinitions } from '../../src/mcp/tools/runtime-tools';
 import { createWriteToolDefinitions } from '../../src/mcp/tools/write-tools';
 import { createHostStorageFake } from './_host-storage-fake';
-import { type AgentsToken, anAgentOfTheOperator } from './_operators-token';
+import { type AgentsToken, anAgentOfAnEditor, anAgentOfTheOperator, signInTheOperator } from './_operators-token';
 
 let CTX: AgentsToken;
+
+const EVERY_FAMILY_ON: McpPolicy = { enabledTiers: new Set(['read', 'observe', 'write', 'execute', 'secrets']) };
 
 const tools = new Map<string, McpToolDefinition>(
   [...createRuntimeToolDefinitions(), ...createWriteToolDefinitions()].map((t) => [t.name, t]),
 );
 
-function call(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
+function theTool(name: string): McpToolDefinition {
   const tool = tools.get(name);
   if (!tool) throw new Error(`missing tool ${name}`);
-  return tool.handler(args, CTX) as Promise<Record<string, unknown>>;
+  return tool;
+}
+
+function call(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
+  return theTool(name).handler(args, CTX) as Promise<Record<string, unknown>>;
+}
+
+/** A call as the server makes it: the tool's gate, then its handler. */
+async function callThroughTheGate(
+  name: string,
+  args: Record<string, unknown>,
+  as: AgentsToken,
+): Promise<Record<string, unknown>> {
+  const tool = theTool(name);
+  await gateMcpToolCall(tool, args, EVERY_FAMILY_ON, as);
+  return tool.handler(args, as) as Promise<Record<string, unknown>>;
 }
 
 interface WorkspaceRow {
@@ -196,6 +215,41 @@ describe('environments_switch', () => {
     await expect(
       call('environments_switch', { workspaceId: created.workspace.id, environmentId: null }),
     ).rejects.toThrow(/workspaces_switch/);
+  });
+});
+
+describe("environments_switch is the host's own person's alone", () => {
+  async function anEnvironment(): Promise<string> {
+    const created = (await call('environments_create', { name: 'Staging' })) as { environment: { uid: string } };
+    return created.environment.uid;
+  }
+
+  it('switches for them whatever they hold on the workspace: a viewer by a back end’s word', async () => {
+    const staging = await anEnvironment();
+    installIdentitySnapshot({
+      record: await signInTheOperator(),
+      wras: [],
+      saidActsByWorkspaceId: new Map([[getActiveWorkspaceId(), workspaceActsOfRole('viewer')]]),
+    });
+    await expect(callThroughTheGate('environments_create', { name: 'Production' }, CTX)).rejects.toBeInstanceOf(
+      McpPermissionDeniedError,
+    );
+
+    await callThroughTheGate('environments_switch', { environmentId: staging }, CTX);
+
+    expect(getActiveEnvironmentId()).toBe(staging);
+  });
+
+  it('refuses an editor’s token at the gate, and the pointer stays where it was', async () => {
+    const staging = await anEnvironment();
+    await call('environments_switch', { environmentId: staging });
+    const workspaceId = getActiveWorkspaceId();
+    const editor = await anAgentOfAnEditor('John Doe', workspaceId);
+
+    await expect(callThroughTheGate('environments_switch', { environmentId: null }, editor)).rejects.toThrow(
+      `permission denied: daemon.operator on ${workspaceId} (not-daemon-operator)`,
+    );
+    expect(getActiveEnvironmentId()).toBe(staging);
   });
 });
 

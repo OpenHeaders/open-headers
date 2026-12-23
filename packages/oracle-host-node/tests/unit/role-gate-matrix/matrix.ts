@@ -153,6 +153,11 @@ export const MATRIX: readonly MatrixRow[] = [
     gate: agent.switchTheActiveWorkspaceThroughAnAgent,
     verdicts: OPERATES,
   },
+  {
+    label: 'switch the active environment through an agent',
+    gate: agent.switchTheActiveEnvironmentThroughAnAgent,
+    verdicts: OPERATES,
+  },
   { label: 'reveal a secret through an agent', gate: agent.revealASecretThroughAnAgent, verdicts: OPERATES },
 ];
 

@@ -25,7 +25,7 @@
  * asked its act (`a-send-from-a-persons-own-device`).
  *
  * A tool whose act a later piece of the Permissions plan names still
- * asks the plain write; the last pin holds which ones.
+ * asks the plain write; the last pin holds which.
  */
 
 import { WORKSPACE_ACTS, type WorkspaceAct } from '@openheaders/core/identity';
@@ -161,10 +161,10 @@ describe('who lacks one act of a list is refused at the gate, and nothing is sen
   });
 });
 
-describe('the tools still on the plain write', () => {
-  it('are the ones whose act a later piece names: the two the host keeps', () => {
+describe('the tool still on the plain write', () => {
+  it('is the one whose act a later piece names: a workspace made through an agent', () => {
     const plain = [...TOOLS.values()].filter((tool) => tool.asks === A_PLAIN_WRITE).map((tool) => tool.name);
 
-    expect(plain.sort()).toEqual(['environments_switch', 'workspaces_create']);
+    expect(plain).toEqual(['workspaces_create']);
   });
 });
