@@ -146,6 +146,12 @@ export const panel = {
     }),
   'panel.siteWorker.reloadTab': 'Tab neu laden',
   'panel.siteWorker.reloadWithoutIt': 'Ohne ihn neu laden',
+  'panel.siteWorker.kept': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} Service-Worker-Kopie aus der Zeit vor Ihrer Regel behalten.',
+      other: '{count} Service-Worker-Kopien aus der Zeit vor Ihrer Regel behalten.',
+    }),
+  'panel.siteWorker.clear': 'Löschen',
   'panel.siteWorker.info.aria': 'Über die Service-Worker-Zeile',
   'panel.siteWorker.info.title': 'Service Worker',
   'panel.siteWorker.info.exampleCaption': 'Eine Anfrage in diesem Tab',
@@ -165,11 +171,16 @@ export const panel = {
     'Nur die Kopien, auf die Ihre Regel zielt, wurden gelöscht. Beim nächsten Laden werden sie mit der Regel neu abgerufen.',
   'panel.siteWorker.info.made':
     'Der Service Worker hat diese Antwort selbst erzeugt, es gibt also keine Kopie zu löschen. Neu laden ohne ihn gilt für einen Ladevorgang; der Debug-Modus hält ihn dauerhaft heraus.',
+  'panel.siteWorker.info.kept': 'Für diese Website aus: Eine Kopie wird nur auf Ihren Klick hin gelöscht.',
+  'panel.siteWorker.info.heldOff': 'Für diese Website aus: Der Service Worker wird nur auf Ihren Klick hin umgangen.',
   'panel.siteWorker.info.onThisTab': 'In diesem Tab',
   'panel.siteWorker.info.row.bypassed': 'zuvor vom Worker beantwortet',
   'panel.siteWorker.info.row.held': 'vom Worker beantwortet',
   'panel.siteWorker.info.row.cleared': 'Kopie gelöscht',
   'panel.siteWorker.info.row.made': 'vom Worker erzeugt',
+  'panel.siteWorker.info.row.kept': 'vom Worker behalten',
+  'panel.siteWorker.info.turnOff': 'Für diese Website ausschalten',
+  'panel.siteWorker.info.turnOn': 'Für diese Website einschalten',
   'panel.siteWorker.info.more': 'und {count} weitere',
   'panel.cache.label': 'Cache deaktivieren',
   'panel.cache.tooltipDebug':

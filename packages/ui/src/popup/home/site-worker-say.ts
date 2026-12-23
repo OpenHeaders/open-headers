@@ -13,7 +13,7 @@ export interface SiteWorkerSay {
 
 export function siteWorkerSay(
   t: Translate,
-  { state, setStopped, reload, reloadPastWorker }: TabSiteWorker,
+  { state, setStopped, reload, reloadPastWorker, clearCopies }: TabSiteWorker,
 ): SiteWorkerSay | null {
   const count = state.count ?? state.addresses.length;
   switch (state.handling) {
@@ -39,6 +39,13 @@ export function siteWorkerSay(
         heldBack: true,
         act: t('panel.siteWorker.reloadTab'),
         onAct: reload,
+      };
+    case 'kept':
+      return {
+        text: t('popup.home.siteWorker.kept', { count }),
+        heldBack: true,
+        act: t('panel.siteWorker.clear'),
+        onAct: clearCopies,
       };
     case 'made':
       return {

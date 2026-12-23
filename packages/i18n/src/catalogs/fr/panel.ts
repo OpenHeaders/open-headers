@@ -132,6 +132,13 @@ export const panel = {
     }),
   'panel.siteWorker.reloadTab': 'Recharger l’onglet',
   'panel.siteWorker.reloadWithoutIt': 'Recharger sans lui',
+  'panel.siteWorker.kept': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} copie du service worker antérieure à votre règle a été conservée.',
+      many: '{count} copies du service worker antérieures à votre règle ont été conservées.',
+      other: '{count} copies du service worker antérieures à votre règle ont été conservées.',
+    }),
+  'panel.siteWorker.clear': 'Supprimer',
   'panel.siteWorker.info.aria': 'À propos de la ligne du service worker',
   'panel.siteWorker.info.title': 'Service worker',
   'panel.siteWorker.info.exampleCaption': 'Une requête sur cet onglet',
@@ -151,11 +158,17 @@ export const panel = {
     'Seules les copies visées par votre règle ont été effacées. Le prochain chargement les récupère avec la règle.',
   'panel.siteWorker.info.made':
     'Le service worker a fabriqué cette réponse lui-même : il n’y a pas de copie à effacer. Un rechargement sans lui vaut pour un chargement ; le mode débogage le tient à l’écart.',
+  'panel.siteWorker.info.kept': 'Désactivé pour ce site : une copie n’est supprimée que lorsque vous cliquez.',
+  'panel.siteWorker.info.heldOff':
+    'Désactivé pour ce site : le service worker n’est contourné que lorsque vous cliquez.',
   'panel.siteWorker.info.onThisTab': 'Sur cet onglet',
   'panel.siteWorker.info.row.bypassed': 'le worker y répondait avant',
   'panel.siteWorker.info.row.held': 'répondue par le worker',
   'panel.siteWorker.info.row.cleared': 'copie effacée',
   'panel.siteWorker.info.row.made': 'fabriquée par le worker',
+  'panel.siteWorker.info.row.kept': 'conservée par le worker',
+  'panel.siteWorker.info.turnOff': 'Désactiver pour ce site',
+  'panel.siteWorker.info.turnOn': 'Activer pour ce site',
   'panel.siteWorker.info.more': 'et {count} de plus',
   'panel.cache.label': 'Désactiver le cache',
   'panel.cache.tooltipDebug':

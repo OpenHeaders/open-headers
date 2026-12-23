@@ -72,6 +72,25 @@ describe('site worker bypass', () => {
     expect(replay).toHaveBeenCalledTimes(3);
   });
 
+  it('a tab of a site the person turned off starts stopped, with no replay, until a press on that tab', () => {
+    noteSiteWorkerAnswered(TAB, PROFILE, true);
+    expect(isSiteWorkerBypassActive(TAB)).toBe(false);
+    expect(getSiteWorkerState(TAB)).toEqual({ handling: 'held', addresses: [PROFILE] });
+    expect(getHeldSiteWorkerAddresses(TAB)).toEqual([PROFILE]);
+    expect(replay).not.toHaveBeenCalled();
+    expect(broadcastSpy).toHaveBeenCalledExactlyOnceWith('siteWorkerStateChanged', { tabId: TAB });
+
+    setSiteWorkerBypassStopped(TAB, false);
+    expect(getSiteWorkerState(TAB).handling).toBe('bypassed');
+    expect(replay).toHaveBeenCalledExactlyOnceWith(TAB);
+  });
+
+  it('a tab already known keeps its own word, whatever the site’s is by then', () => {
+    noteSiteWorkerAnswered(TAB, PROFILE);
+    noteSiteWorkerAnswered(TAB, ORDERS, true);
+    expect(getSiteWorkerState(TAB)).toEqual({ handling: 'bypassed', addresses: [PROFILE, ORDERS] });
+  });
+
   it('names its addresses as ones no rule runs on only while the person holds the bypass off', () => {
     noteSiteWorkerAnswered(TAB, PROFILE);
     expect(getHeldSiteWorkerAddresses(TAB)).toEqual([]);

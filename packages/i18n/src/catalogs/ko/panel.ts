@@ -136,6 +136,11 @@ export const panel = {
     }),
   'panel.siteWorker.reloadTab': '탭 새로고침',
   'panel.siteWorker.reloadWithoutIt': '서비스 워커 없이 새로고침',
+  'panel.siteWorker.kept': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other: '규칙 이전의 서비스 워커 사본 {count}개를 유지했습니다.',
+    }),
+  'panel.siteWorker.clear': '삭제',
   'panel.siteWorker.info.aria': '서비스 워커 줄 정보',
   'panel.siteWorker.info.title': '서비스 워커',
   'panel.siteWorker.info.exampleCaption': '이 탭의 요청',
@@ -153,11 +158,16 @@ export const panel = {
   'panel.siteWorker.info.cleared': '규칙이 대상으로 하는 사본만 지웠습니다. 다음 로드에서 규칙과 함께 다시 가져옵니다.',
   'panel.siteWorker.info.made':
     '서비스 워커가 이 응답을 직접 만들었으므로 지울 사본이 없습니다. 서비스 워커 없이 새로고침은 한 번의 로드에만 적용되며, 디버그 모드는 계속 제외합니다.',
+  'panel.siteWorker.info.kept': '이 사이트에서는 꺼짐: 사본은 버튼을 누를 때만 삭제됩니다.',
+  'panel.siteWorker.info.heldOff': '이 사이트에서는 꺼짐: 서비스 워커는 버튼을 누를 때만 우회됩니다.',
   'panel.siteWorker.info.onThisTab': '이 탭',
   'panel.siteWorker.info.row.bypassed': '이전에 워커가 응답',
   'panel.siteWorker.info.row.held': '워커가 응답',
   'panel.siteWorker.info.row.cleared': '사본 지움',
   'panel.siteWorker.info.row.made': '워커가 생성',
+  'panel.siteWorker.info.row.kept': '워커가 유지',
+  'panel.siteWorker.info.turnOff': '이 사이트에서 끄기',
+  'panel.siteWorker.info.turnOn': '이 사이트에서 켜기',
   'panel.siteWorker.info.more': '외 {count}개',
   'panel.cache.label': '캐시 사용 안 함',
   'panel.cache.tooltipDebug':

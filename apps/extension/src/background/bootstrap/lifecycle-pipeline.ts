@@ -66,8 +66,10 @@ import {
   noteSiteWorkerTabLetGo,
   registerSiteWorkerBypassReplay,
   retainSiteWorkerAnswered,
+  setSiteWorkerBypassStopped,
 } from '../modules/net/site-worker-bypass';
 import { canTellWorkerCopies, startSiteWorkerCopies, sweepForRulesInForce } from '../modules/net/site-worker-copies';
+import { isSiteWorkerOff, onSiteWorkerOffChanged, siteOf } from '../modules/net/site-worker-off';
 import { startSiteWorkerRequests } from '../modules/net/site-worker-requests';
 import { onSiteWorkerStateChanged, tellSiteWorkerStateChanged } from '../modules/net/site-worker-told';
 import { registerExtensionTrafficSource } from '../modules/request-executor/wire-capture';
@@ -320,12 +322,18 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
   registerSiteWorkerBypassReplay((tabId) => cdpControlReplay.replay(tabId));
   // A rule the worker holds back is counted out of the rules that apply on the tab.
   onSiteWorkerStateChanged(() => debouncedUpdateBadge());
+  // The person's word for a site reaches every open tab of it the worker answered on.
+  onSiteWorkerOffChanged((_site, off, tabIds) => {
+    for (const tabId of tabIds) setSiteWorkerBypassStopped(tabId, off);
+  });
   lifecycleHost.debuggerSource.subscribe((event) => {
     if (event.method !== 'Network.responseReceived') return;
     const { fromServiceWorker, serviceWorkerResponseSource, url } = event.response;
     if (fromServiceWorker !== true || serviceWorkerResponseSource === 'network') return;
     if (!isMatchedByLiveRule(url)) return;
-    noteSiteWorkerAnswered(event.tabId, url);
+    const { tabId } = event;
+    // On a site the person turned off the tab starts not sent past its worker.
+    void isSiteWorkerOff(siteOf(mainFrameUrlOf(tabId))).then((off) => noteSiteWorkerAnswered(tabId, url, off));
     // The match noted when the request began was of a request that never left the browser.
     recordAnsweredBySiteWorker(event.tabId, cdpStoreRequestId(event.sessionId, event.requestId));
   });

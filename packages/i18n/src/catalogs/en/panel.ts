@@ -140,6 +140,12 @@ export const panel = {
     }),
   'panel.siteWorker.reloadTab': 'Reload tab',
   'panel.siteWorker.reloadWithoutIt': 'Reload without it',
+  'panel.siteWorker.kept': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Kept {count} service worker copy from before your rule.',
+      other: 'Kept {count} service worker copies from before your rule.',
+    }),
+  'panel.siteWorker.clear': 'Clear',
   'panel.siteWorker.info.aria': 'About the service worker line',
   'panel.siteWorker.info.title': 'Service worker',
   'panel.siteWorker.info.exampleCaption': 'A request on this tab',
@@ -158,11 +164,16 @@ export const panel = {
     'Only the copies your rule targets were cleared. The next load fetches them with the rule.',
   'panel.siteWorker.info.made':
     'The service worker made this answer itself, so there is no copy to clear. A reload without it lasts one load; Debug mode keeps it out.',
+  'panel.siteWorker.info.kept': 'Off for this site: a copy is cleared only when you press.',
+  'panel.siteWorker.info.heldOff': 'Off for this site: the service worker is bypassed only when you press.',
   'panel.siteWorker.info.onThisTab': 'On this tab',
   'panel.siteWorker.info.row.bypassed': 'the worker answered it before',
   'panel.siteWorker.info.row.held': 'answered by the worker',
   'panel.siteWorker.info.row.cleared': 'copy cleared',
   'panel.siteWorker.info.row.made': 'made by the worker',
+  'panel.siteWorker.info.row.kept': 'kept by the worker',
+  'panel.siteWorker.info.turnOff': 'Turn off for this site',
+  'panel.siteWorker.info.turnOn': 'Turn on for this site',
   'panel.siteWorker.info.more': 'and {count} more',
   'panel.cache.label': 'Disable cache',
   'panel.cache.tooltipDebug':

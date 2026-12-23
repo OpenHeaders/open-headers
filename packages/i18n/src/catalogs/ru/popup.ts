@@ -69,6 +69,13 @@ export const popup = {
       many: '{count} копий service worker удалено',
       other: '{count} копий service worker удалено',
     }),
+  'popup.home.siteWorker.kept': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} копия service worker оставлена',
+      few: '{count} копии service worker оставлены',
+      many: '{count} копий service worker оставлено',
+      other: '{count} копий service worker оставлено',
+    }),
   'popup.home.siteWorker.bypassed': 'service worker обойдён',
   'popup.home.requestsFact': ({ requests, collections }, locale) =>
     `${plural(locale, Number(requests), { one: '{count} запрос', few: '{count} запроса', many: '{count} запросов', other: '{count} запросов' })} · ${plural(locale, Number(collections), { one: '{count} коллекция', few: '{count} коллекции', many: '{count} коллекций', other: '{count} коллекций' })}`,

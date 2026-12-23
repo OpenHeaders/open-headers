@@ -52,6 +52,10 @@ export const popup = {
     plural(locale, Number(count), {
       other: '已清除 {count} 个 Service Worker 副本',
     }),
+  'popup.home.siteWorker.kept': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other: '已保留 {count} 个 Service Worker 副本',
+    }),
   'popup.home.siteWorker.bypassed': '已绕过 Service Worker',
   'popup.home.requestsFact': ({ requests, collections }, locale) =>
     `${plural(locale, Number(requests), { other: '{count} 个请求' })} · ${plural(locale, Number(collections), { other: '{count} 个集合' })}`,

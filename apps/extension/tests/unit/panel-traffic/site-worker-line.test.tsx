@@ -1,7 +1,7 @@
 /**
  * SiteWorkerLine — the one line over the Network rows: what the site's
  * service worker did to a rule on this tab, the one act that answers it,
- * and the card behind the (i) at its end.
+ * and the card behind the (i) at its end, which turns it off for the site.
  */
 
 import '../../helpers/resize-observer';
@@ -18,6 +18,8 @@ const { hook, cdp, resumeSpy, enableSpy } = vi.hoisted(() => {
       setStopped: vi.fn<(stopped: boolean) => void>(),
       reload: vi.fn<() => void>(),
       reloadPastWorker: vi.fn<() => void>(),
+      clearCopies: vi.fn<() => void>(),
+      setOff: vi.fn<(off: boolean) => void>(),
     },
     cdp: { hasCdpCapability: true, cdpEnabled: false, cdpOwned: false, paused: false, resume },
     resumeSpy: resume,
@@ -59,6 +61,8 @@ beforeEach(() => {
   hook.setStopped.mockReset();
   hook.reload.mockReset();
   hook.reloadPastWorker.mockReset();
+  hook.clearCopies.mockReset();
+  hook.setOff.mockReset();
   resumeSpy.mockReset();
   enableSpy.mockReset();
   cdp.hasCdpCapability = true;
@@ -106,6 +110,21 @@ describe('the line over the Network rows', () => {
   it('counts every address the worker made the answer to, past the ones it names', () => {
     show({ handling: 'made', addresses: [PROFILE, ORDERS], count: 60 });
     expect(screen.getByRole('status').textContent).toContain('A service worker answered 60 requests; no rule ran.');
+  });
+
+  it('says copies were kept on a site turned off, with the ring, and clears them', () => {
+    const line = show({ handling: 'kept', addresses: [PROFILE], count: 3, off: true });
+    expect(screen.getByRole('status').textContent).toContain('Kept 3 service worker copies from before your rule.');
+    expect(line.querySelector('.dt-site-worker-line--kept')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(hook.clearCopies).toHaveBeenCalledTimes(1);
+    expect(hook.reload).not.toHaveBeenCalled();
+    expect(hook.setOff).not.toHaveBeenCalled();
+  });
+
+  it('says one kept copy as one', () => {
+    show({ handling: 'kept', addresses: [PROFILE], count: 1, off: true });
+    expect(screen.getByRole('status').textContent).toContain('Kept 1 service worker copy from before your rule.');
   });
 
   it('says a rule is held back by the addresses it has, and goes past again', () => {
@@ -175,5 +194,68 @@ describe('the card behind the line’s (i)', () => {
     cdp.hasCdpCapability = false;
     const card = await openCard({ handling: 'made', addresses: [PROFILE], count: 1 });
     expect(card.querySelectorAll('.oh-info-popover-action')).toHaveLength(0);
+  });
+});
+
+describe('the card’s word for the site', () => {
+  const actions = (card: HTMLElement): string[] =>
+    [...card.querySelectorAll('.oh-info-popover-action')].map((action) => action.textContent ?? '');
+  const primary = (card: HTMLElement): string[] =>
+    [...card.querySelectorAll('.oh-info-popover-action--primary')].map((action) => action.textContent ?? '');
+
+  it.each<[string, SiteWorkerState]>([
+    ['goes past the worker', { handling: 'bypassed', addresses: [PROFILE] }],
+    ['was stopped on the tab', { handling: 'held', addresses: [PROFILE] }],
+    ['had copies cleared', { handling: 'cleared', addresses: [PROFILE], count: 1 }],
+  ])('turns it off for the site from a tab that %s, as a plain act', async (_what, state) => {
+    const card = await openCard(state);
+    expect([actions(card), primary(card)]).toEqual([['Turn off for this site'], []]);
+    fireEvent.click(within(card).getByRole('button', { name: 'Turn off for this site' }));
+    expect(hook.setOff).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('stands before Debug mode for an answer of the worker’s making, which stays the main act', async () => {
+    const card = await openCard({ handling: 'made', addresses: [PROFILE], count: 1 });
+    expect([actions(card), primary(card)]).toEqual([
+      ['Turn off for this site', 'Enable Debug mode'],
+      ['Enable Debug mode'],
+    ]);
+  });
+
+  it('says a kept copy is cleared only at a press, with the copy lit, and turns the site on again', async () => {
+    const card = await openCard({ handling: 'kept', addresses: [PROFILE], count: 1, off: true });
+    expect(card.textContent).toContain('Off for this site: a copy is cleared only when you press.');
+    expect(lit(card)).toEqual(['a copy']);
+    expect(card.querySelector('.oh-info-popover-section-item')?.textContent).toBe('profilekept by the worker');
+    expect(primary(card)).toEqual(['Turn on for this site']);
+    fireEvent.click(within(card).getByRole('button', { name: 'Turn on for this site' }));
+    expect(hook.setOff).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('says the site’s word, not a press on the tab, where the tab started stopped', async () => {
+    const card = await openCard({ handling: 'held', addresses: [PROFILE], off: true });
+    expect(card.textContent).toContain('Off for this site: the service worker is bypassed only when you press.');
+    expect(card.textContent).not.toContain('You stopped the bypass on this tab');
+    expect(primary(card)).toEqual(['Turn on for this site']);
+  });
+
+  it('keeps each other state’s own sentence on a site turned off, with the way back on', async () => {
+    const card = await openCard({ handling: 'cleared', addresses: [PROFILE], count: 1, off: true });
+    expect(card.textContent).toContain('Only the copies your rule targets were cleared.');
+    expect(actions(card)).toEqual(['Turn on for this site']);
+  });
+
+  it('leaves Debug mode the main act beside the way back on', async () => {
+    const card = await openCard({ handling: 'made', addresses: [PROFILE], count: 1, off: true });
+    expect([actions(card), primary(card)]).toEqual([
+      ['Turn on for this site', 'Enable Debug mode'],
+      ['Enable Debug mode'],
+    ]);
+  });
+
+  it('is not offered where the browser has no Debug mode', async () => {
+    cdp.hasCdpCapability = false;
+    const card = await openCard({ handling: 'kept', addresses: [PROFILE], count: 1, off: true });
+    expect(actions(card)).toEqual([]);
   });
 });

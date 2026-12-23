@@ -142,6 +142,13 @@ export const panel = {
     }),
   'panel.siteWorker.reloadTab': 'Recargar pestaña',
   'panel.siteWorker.reloadWithoutIt': 'Recargar sin él',
+  'panel.siteWorker.kept': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Se conservó {count} copia del service worker anterior a tu regla.',
+      many: 'Se conservaron {count} copias del service worker anteriores a tu regla.',
+      other: 'Se conservaron {count} copias del service worker anteriores a tu regla.',
+    }),
+  'panel.siteWorker.clear': 'Borrar',
   'panel.siteWorker.info.aria': 'Acerca de la línea del service worker',
   'panel.siteWorker.info.title': 'Service worker',
   'panel.siteWorker.info.exampleCaption': 'Una solicitud en esta pestaña',
@@ -161,11 +168,17 @@ export const panel = {
     'Solo se borraron las copias a las que apunta tu regla. La próxima carga las obtiene con la regla.',
   'panel.siteWorker.info.made':
     'El service worker creó esta respuesta por sí mismo, así que no hay copia que borrar. Recargar sin él dura una carga; el modo de depuración lo mantiene fuera.',
+  'panel.siteWorker.info.kept': 'Desactivado para este sitio: una copia solo se borra cuando pulsas el botón.',
+  'panel.siteWorker.info.heldOff':
+    'Desactivado para este sitio: el service worker solo se omite cuando pulsas el botón.',
   'panel.siteWorker.info.onThisTab': 'En esta pestaña',
   'panel.siteWorker.info.row.bypassed': 'el worker respondió antes',
   'panel.siteWorker.info.row.held': 'respondida por el worker',
   'panel.siteWorker.info.row.cleared': 'copia borrada',
   'panel.siteWorker.info.row.made': 'creada por el worker',
+  'panel.siteWorker.info.row.kept': 'conservada por el worker',
+  'panel.siteWorker.info.turnOff': 'Desactivar para este sitio',
+  'panel.siteWorker.info.turnOn': 'Activar para este sitio',
   'panel.siteWorker.info.more': 'y {count} más',
   'panel.cache.label': 'Desactivar caché',
   'panel.cache.tooltipDebug':

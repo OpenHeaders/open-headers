@@ -56,6 +56,10 @@ export const popup = {
     plural(locale, Number(count), {
       other: '서비스 워커 사본 {count}개 삭제',
     }),
+  'popup.home.siteWorker.kept': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other: '서비스 워커 사본 {count}개 유지',
+    }),
   'popup.home.siteWorker.bypassed': '서비스 워커 우회 중',
   'popup.home.requestsFact': ({ requests, collections }, locale) =>
     `${plural(locale, Number(requests), { other: '요청 {count}개' })} · ${plural(locale, Number(collections), { other: '컬렉션 {count}개' })}`,

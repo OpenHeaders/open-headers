@@ -9,10 +9,12 @@
  *   - `held`     — it did, and the person said to leave it.
  *   - `cleared`  — it kept copies from before a rule, and those are deleted:
  *                  the page on screen still has the old answers.
+ *   - `kept`     — it kept copies from before a rule, on a site the person
+ *                  turned off: they stay until the person clears them.
  *   - `made`     — it made the answer itself, on a tab that cannot go past
  *                  it: there is no copy to delete, only a load without it.
  */
-export type SiteWorkerHandling = 'none' | 'bypassed' | 'held' | 'cleared' | 'made';
+export type SiteWorkerHandling = 'none' | 'bypassed' | 'held' | 'cleared' | 'kept' | 'made';
 
 export interface SiteWorkerState {
   handling: SiteWorkerHandling;
@@ -20,4 +22,6 @@ export interface SiteWorkerState {
   addresses: string[];
   /** How many there are, where `addresses` lists only the first of them. */
   count?: number;
+  /** The person turned this off for the tab's site: nothing is done there until a press. */
+  off?: true;
 }

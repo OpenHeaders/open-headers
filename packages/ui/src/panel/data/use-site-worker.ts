@@ -19,6 +19,10 @@ export interface UseSiteWorkerResult {
   reload: () => void;
   /** Load the tab's page again without its worker, as a forced reload does. */
   reloadPastWorker: () => void;
+  /** Clear the copies left on this tab's site, which the person turned off. */
+  clearCopies: () => void;
+  /** Turn this off for the tab's site (`true`), or on again. */
+  setOff: (off: boolean) => void;
 }
 
 export function useSiteWorker(): UseSiteWorkerResult {
@@ -60,5 +64,17 @@ export function useSiteWorker(): UseSiteWorkerResult {
     void hostBridge.call('reloadTab', { tabId, bypassCache: true }).catch(() => {});
   }, []);
 
-  return { state, setStopped, reload, reloadPastWorker };
+  const clearCopies = useCallback(() => {
+    const tabId = hostNavigation.inspectedTabId();
+    if (tabId == null) return;
+    void hostBridge.call('clearSiteWorkerCopies', { tabId }).catch(() => {});
+  }, []);
+
+  const setOff = useCallback((off: boolean) => {
+    const tabId = hostNavigation.inspectedTabId();
+    if (tabId == null) return;
+    void hostBridge.call('setSiteWorkerOff', { tabId, off }).catch(() => {});
+  }, []);
+
+  return { state, setStopped, reload, reloadPastWorker, clearCopies, setOff };
 }

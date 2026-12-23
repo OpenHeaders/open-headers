@@ -14,7 +14,7 @@ import { buildSiteWorkerInfo } from './site-worker-info';
 
 export function SiteWorkerLine() {
   const t = useT();
-  const { state, setStopped, reload, reloadPastWorker } = useSiteWorker();
+  const { state, setStopped, reload, reloadPastWorker, clearCopies, setOff } = useSiteWorker();
   const { hasCdpCapability, cdpEnabled, paused, resume } = useInspectedTabCdp();
   const [, setCdpEnabled] = useSetting('inspection.cdpEnabled');
   if (state.handling === 'none') return null;
@@ -36,6 +36,11 @@ export function SiteWorkerLine() {
       text: t('panel.siteWorker.cleared', { count }),
       act: t('panel.siteWorker.reloadTab'),
       onAct: reload,
+    },
+    kept: {
+      text: t('panel.siteWorker.kept', { count }),
+      act: t('panel.siteWorker.clear'),
+      onAct: clearCopies,
     },
     made: {
       text: answered,
@@ -60,6 +65,8 @@ export function SiteWorkerLine() {
           handling: state.handling,
           addresses: state.addresses,
           count,
+          off: state.off === true,
+          onSetOff: hasCdpCapability ? setOff : undefined,
           onEnableDebug: hasCdpCapability && !cdpEnabled ? () => setCdpEnabled(true) : undefined,
           onResume: paused ? resume : undefined,
         })}

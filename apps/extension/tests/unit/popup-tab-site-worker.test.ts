@@ -139,6 +139,7 @@ describe('what the home knows of the site’s service worker on the tab in front
       result.current.setStopped(false);
       result.current.reload();
       result.current.reloadPastWorker();
+      result.current.clearCopies();
     });
 
     expect(asksFor('setSiteWorkerBypassStopped')).toEqual([
@@ -146,6 +147,7 @@ describe('what the home knows of the site’s service worker on the tab in front
       { tabId: 7, stopped: false },
     ]);
     expect(asksFor('reloadTab')).toEqual([{ tabId: 7 }, { tabId: 7, bypassCache: true }]);
+    expect(asksFor('clearSiteWorkerCopies')).toEqual([{ tabId: 7 }]);
   });
 
   it('says nothing with no tab to read, and its acts send nothing', async () => {
@@ -158,6 +160,7 @@ describe('what the home knows of the site’s service worker on the tab in front
       result.current.setStopped(true);
       result.current.reload();
       result.current.reloadPastWorker();
+      result.current.clearCopies();
     });
 
     expect(result.current.state.handling).toBe('none');

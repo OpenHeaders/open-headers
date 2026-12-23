@@ -44,7 +44,13 @@
  *  12. on a pinned tab the first such reply sends the tab past the worker: the
  *      line over the rows says so, and the person's word stops it and takes
  *      it back. A reply the worker answered itself wears the line's ring and
- *      is listed as a silent match, with no change claimed.
+ *      is listed as a silent match, with no change claimed;
+ *  13. a site the person turned off, its tab not under the debugger: the copy
+ *      from before a rule is counted and left, the line says so and offers
+ *      the clear, and the card behind its (i) turns the site on again;
+ *  14. the same word on a pinned tab, said from the card: the tab is stopped
+ *      at once, and a tab nothing was known of starts not sent past the
+ *      worker, until the site is turned on again.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look: a rule
  * on the page's own "Fetch precached" address, the tab pinned and sent past
@@ -691,6 +697,113 @@ test('a rule on a pinned tab: the first reply the worker answers itself sends th
     await dropFromWorkerCache(kept);
   }
   // No rule matches the addresses any more: nothing is held and nothing is bypassed.
+  await expect(line).toHaveCount(0);
+  await pin(tabId, false);
+});
+
+/** The person's word for the playground's site, said as a page says it. */
+async function turnSiteOff(off: boolean): Promise<void> {
+  const res = await workbench.rpc<{ success: boolean }>('setSiteWorkerOff', { tabId, off });
+  expect(res.success).toBe(true);
+}
+
+/** The card behind the line's (i), opened. */
+async function openLineCard(line: Locator): Promise<Locator> {
+  await line.getByRole('button', { name: 'About the service worker line' }).click();
+  const card = panelPage.locator('.oh-info-popover').filter({ hasText: 'A request on this tab' });
+  await expect(card).toBeVisible();
+  return card;
+}
+
+test('a site turned off, on a tab not under the debugger: the copy from before a rule is kept until a press', async () => {
+  const { kept } = addresses('off-kept');
+  const line = panelPage.locator('.dt-site-worker-line');
+  // The rule of the leg before is off the wire: this leg's own answers "the rule is in force".
+  await expect.poll(controlHeader, { timeout: 10_000 }).toBeUndefined();
+  const before = await keepInWorkerCache(kept);
+  await swPage.bringToFront();
+  await turnSiteOff(true);
+
+  const uid = await importRule();
+  try {
+    await expect.poll(controlHeader, { timeout: 10_000 }).toBe('on');
+
+    // Counted and left: the worker goes on answering from it.
+    await expect(line).toContainText('Kept 1 service worker copy from before your rule.');
+    expect(await isKept(kept)).toBe(true);
+    expect((await ask(kept)).receivedAt).toBe(before.receivedAt);
+
+    const card = await openLineCard(line);
+    await expect(card).toContainText('Off for this site: a copy is cleared only when you press.');
+    await expect(card.locator('.oh-info-eg-hl')).toHaveText('a copy');
+    await expect(card.locator('.oh-info-popover-section-item-desc')).toHaveText('kept by the worker');
+    await line.getByRole('button', { name: 'About the service worker line' }).click();
+    await expect(card).toHaveCount(0);
+
+    // The press: that copy goes, as on any other site, and the site stays off.
+    await line.getByRole('button', { name: 'Clear' }).click();
+    await expect(line).toContainText('Cleared 1 service worker copy from before your rule.');
+    expect(await isKept(kept)).toBe(false);
+
+    const siteIsOff = async (): Promise<boolean> =>
+      (await workbench.rpc<{ state: { off?: true } }>('getSiteWorkerState', { tabId })).state.off === true;
+    expect(await siteIsOff()).toBe(true);
+    await (await openLineCard(line)).getByRole('button', { name: 'Turn on for this site' }).click();
+    await expect.poll(siteIsOff).toBe(false);
+    await expect(line).toContainText('Cleared 1 service worker copy from before your rule.');
+
+    // What was cleared is said until the tab has another page: the line's own reload.
+    await Promise.all([swPage.waitForEvent('load'), line.getByRole('button', { name: 'Reload tab' }).click()]);
+    await expect(line).toHaveCount(0);
+    await expect.poll(isControlled).toBe(true);
+  } finally {
+    await turnSiteOff(false);
+    await deleteRule(uid);
+    await dropFromWorkerCache(kept);
+  }
+});
+
+test('a site turned off, on a pinned tab: the worker goes on answering until the site is turned on again', async () => {
+  const { kept } = addresses('off-pinned');
+  const line = panelPage.locator('.dt-site-worker-line');
+  const answeredByWorker = 'A service worker answered 1 request; no rule ran.';
+  await expect.poll(controlHeader, { timeout: 10_000 }).toBeUndefined();
+  await pin(tabId, true);
+  await waitAttached(tabId);
+  const before = await keepInWorkerCache(kept);
+
+  let uid = await importRule();
+  try {
+    await expect.poll(controlHeader, { timeout: 10_000 }).toBe('on');
+    expect((await ask(kept)).receivedAt).toBe(before.receivedAt);
+    await expect(line).toContainText('Service worker bypassed, so your rule runs.');
+
+    // The word, said from the card: the tab is stopped at once.
+    await (await openLineCard(line)).getByRole('button', { name: 'Turn off for this site' }).click();
+    await expect(line).toContainText(answeredByWorker);
+    await expect.poll(async () => (await ask(kept)).receivedAt).toBe(before.receivedAt);
+
+    // A tab nothing is known of: the rule gone and made again, the first reply the worker answers
+    // itself does not send the tab past the worker.
+    await deleteRule(uid);
+    await expect(line).toHaveCount(0);
+    await expect.poll(controlHeader, { timeout: 10_000 }).toBeUndefined();
+    uid = await importRule();
+    await expect.poll(controlHeader, { timeout: 10_000 }).toBe('on');
+    expect((await ask(kept)).receivedAt).toBe(before.receivedAt);
+    await expect(line).toContainText(answeredByWorker);
+    expect((await ask(kept)).receivedAt).toBe(before.receivedAt);
+
+    const card = await openLineCard(line);
+    await expect(card).toContainText('Off for this site: the service worker is bypassed only when you press.');
+    await card.getByRole('button', { name: 'Turn on for this site' }).click();
+    await expect(line).toContainText('Service worker bypassed, so your rule runs.');
+    await expect.poll(async () => (await ask(kept)).headers[RULE_HEADER]).toBe('on');
+  } finally {
+    await turnSiteOff(false);
+    await deleteRule(uid);
+    await dropFromWorkerCache(kept);
+  }
   await expect(line).toHaveCount(0);
   await pin(tabId, false);
 });

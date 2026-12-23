@@ -135,6 +135,11 @@ export const panel = {
     }),
   'panel.siteWorker.reloadTab': '重新加载标签页',
   'panel.siteWorker.reloadWithoutIt': '绕过它重新加载',
+  'panel.siteWorker.kept': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other: '已保留 {count} 个规则生效前的 Service Worker 副本。',
+    }),
+  'panel.siteWorker.clear': '清除',
   'panel.siteWorker.info.aria': '关于 Service Worker 提示行',
   'panel.siteWorker.info.title': 'Service Worker',
   'panel.siteWorker.info.exampleCaption': '此标签页上的一个请求',
@@ -151,11 +156,16 @@ export const panel = {
   'panel.siteWorker.info.cleared': '仅清除了规则所针对的副本。下次加载时会带着规则重新获取。',
   'panel.siteWorker.info.made':
     'Service Worker 自行生成了此响应，因此没有可清除的副本。绕过它重新加载仅对一次加载有效；调试模式可持续将其排除。',
+  'panel.siteWorker.info.kept': '已对此网站关闭：仅在你点击时才清除副本。',
+  'panel.siteWorker.info.heldOff': '已对此网站关闭：仅在你点击时才绕过 Service Worker。',
   'panel.siteWorker.info.onThisTab': '在此标签页',
   'panel.siteWorker.info.row.bypassed': '之前由 Worker 响应',
   'panel.siteWorker.info.row.held': '由 Worker 响应',
   'panel.siteWorker.info.row.cleared': '副本已清除',
   'panel.siteWorker.info.row.made': '由 Worker 生成',
+  'panel.siteWorker.info.row.kept': '由 Worker 保留',
+  'panel.siteWorker.info.turnOff': '对此网站关闭',
+  'panel.siteWorker.info.turnOn': '对此网站开启',
   'panel.siteWorker.info.more': '另有 {count} 个',
   'panel.cache.label': '停用缓存',
   'panel.cache.tooltipDebug': '在网络栈层面停用缓存（调试模式）——与浏览器原生的停用缓存一致。',

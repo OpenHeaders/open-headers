@@ -157,6 +157,13 @@ export const panel = {
     }),
   'panel.siteWorker.reloadTab': 'Reîncarcă fila',
   'panel.siteWorker.reloadWithoutIt': 'Reîncarcă fără el',
+  'panel.siteWorker.kept': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'S-a păstrat {count} copie a service workerului dinaintea regulii tale.',
+      few: 'S-au păstrat {count} copii ale service workerului dinaintea regulii tale.',
+      other: 'S-au păstrat {count} de copii ale service workerului dinaintea regulii tale.',
+    }),
+  'panel.siteWorker.clear': 'Șterge',
   'panel.siteWorker.info.aria': 'Despre linia service worker',
   'panel.siteWorker.info.title': 'Service worker',
   'panel.siteWorker.info.exampleCaption': 'O cerere în această filă',
@@ -176,11 +183,16 @@ export const panel = {
     'Au fost șterse doar copiile vizate de regula ta. Următoarea încărcare le aduce cu regula aplicată.',
   'panel.siteWorker.info.made':
     'Service workerul a creat singur acest răspuns, deci nu există o copie de șters. Reîncărcarea fără el ține o singură încărcare; modul Depanare îl ține deoparte.',
+  'panel.siteWorker.info.kept': 'Oprit pentru acest site: o copie se șterge doar când apeși.',
+  'panel.siteWorker.info.heldOff': 'Oprit pentru acest site: service workerul este ocolit doar când apeși.',
   'panel.siteWorker.info.onThisTab': 'În această filă',
   'panel.siteWorker.info.row.bypassed': 'workerul răspundea înainte',
   'panel.siteWorker.info.row.held': 'răspuns dat de worker',
   'panel.siteWorker.info.row.cleared': 'copie ștearsă',
   'panel.siteWorker.info.row.made': 'creat de worker',
+  'panel.siteWorker.info.row.kept': 'păstrată de worker',
+  'panel.siteWorker.info.turnOff': 'Oprește pentru acest site',
+  'panel.siteWorker.info.turnOn': 'Pornește pentru acest site',
   'panel.siteWorker.info.more': 'și încă {count}',
   'panel.cache.label': 'Dezactivare cache',
   'panel.cache.tooltipDebug':

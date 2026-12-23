@@ -151,6 +151,14 @@ export const panel = {
     }),
   'panel.siteWorker.reloadTab': 'Перезагрузить вкладку',
   'panel.siteWorker.reloadWithoutIt': 'Перезагрузить без него',
+  'panel.siteWorker.kept': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Оставлена {count} копия service worker, сохранённая до правила.',
+      few: 'Оставлены {count} копии service worker, сохранённые до правила.',
+      many: 'Оставлено {count} копий service worker, сохранённых до правила.',
+      other: 'Оставлено {count} копий service worker, сохранённых до правила.',
+    }),
+  'panel.siteWorker.clear': 'Удалить',
   'panel.siteWorker.info.aria': 'О строке service worker',
   'panel.siteWorker.info.title': 'Service worker',
   'panel.siteWorker.info.exampleCaption': 'Запрос на этой вкладке',
@@ -169,11 +177,16 @@ export const panel = {
     'Очищены только копии, на которые нацелено правило. При следующей загрузке они будут получены с правилом.',
   'panel.siteWorker.info.made':
     'Service worker создал этот ответ сам, поэтому очищать нечего. Перезагрузка без него действует одну загрузку; режим отладки исключает его надолго.',
+  'panel.siteWorker.info.kept': 'Выключено для этого сайта: копия удаляется только по вашему нажатию.',
+  'panel.siteWorker.info.heldOff': 'Выключено для этого сайта: service worker обходится только по вашему нажатию.',
   'panel.siteWorker.info.onThisTab': 'На этой вкладке',
   'panel.siteWorker.info.row.bypassed': 'раньше отвечал worker',
   'panel.siteWorker.info.row.held': 'ответил worker',
   'panel.siteWorker.info.row.cleared': 'копия очищена',
   'panel.siteWorker.info.row.made': 'создано worker',
+  'panel.siteWorker.info.row.kept': 'оставлена worker',
+  'panel.siteWorker.info.turnOff': 'Выключить для этого сайта',
+  'panel.siteWorker.info.turnOn': 'Включить для этого сайта',
   'panel.siteWorker.info.more': 'и ещё {count}',
   'panel.cache.label': 'Отключить кеш',
   'panel.cache.tooltipDebug':

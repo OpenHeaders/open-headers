@@ -140,6 +140,11 @@ export const panel = {
     }),
   'panel.siteWorker.reloadTab': 'タブを再読み込み',
   'panel.siteWorker.reloadWithoutIt': 'Service Worker なしで再読み込み',
+  'panel.siteWorker.kept': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other: 'ルールより前の Service Worker のコピーを {count} 件保持しています。',
+    }),
+  'panel.siteWorker.clear': '削除',
   'panel.siteWorker.info.aria': 'Service Worker の行について',
   'panel.siteWorker.info.title': 'Service Worker',
   'panel.siteWorker.info.exampleCaption': 'このタブのリクエスト',
@@ -158,11 +163,16 @@ export const panel = {
     'ルールの対象となるコピーだけを消去しました。次の読み込みでルール付きで取得されます。',
   'panel.siteWorker.info.made':
     'Service Worker がこの応答を自分で作成したため、消去するコピーはありません。Service Worker なしの再読み込みは 1 回限りで、デバッグモードなら継続して除外できます。',
+  'panel.siteWorker.info.kept': 'このサイトではオフ：コピーはボタンを押したときだけ削除されます。',
+  'panel.siteWorker.info.heldOff': 'このサイトではオフ：Service Worker はボタンを押したときだけバイパスされます。',
   'panel.siteWorker.info.onThisTab': 'このタブ',
   'panel.siteWorker.info.row.bypassed': '以前はワーカーが応答',
   'panel.siteWorker.info.row.held': 'ワーカーが応答',
   'panel.siteWorker.info.row.cleared': 'コピーを消去',
   'panel.siteWorker.info.row.made': 'ワーカーが作成',
+  'panel.siteWorker.info.row.kept': 'ワーカーが保持',
+  'panel.siteWorker.info.turnOff': 'このサイトでオフにする',
+  'panel.siteWorker.info.turnOn': 'このサイトでオンにする',
   'panel.siteWorker.info.more': 'ほか {count} 件',
   'panel.cache.label': 'キャッシュを無効化',
   'panel.cache.tooltipDebug':

@@ -20,7 +20,8 @@ import { disableCacheBypassForTab, enableCacheBypassForTab } from '../../net/cac
 import { getNetworkConditionsForTab, setNetworkConditionsForTab } from '../../net/network-conditions';
 import { getSiteWorkerAnswersState } from '../../net/site-worker-answers';
 import { getSiteWorkerState, setSiteWorkerBypassStopped } from '../../net/site-worker-bypass';
-import { getSiteWorkerCopiesState } from '../../net/site-worker-copies';
+import { clearKeptWorkerCopies, getSiteWorkerCopiesState } from '../../net/site-worker-copies';
+import { isSiteWorkerOffForTab, setSiteWorkerOffForTab } from '../../net/site-worker-off';
 import { readPageResources } from '../../request-tracker';
 import { resumeCdpTab, setCdpTabPin } from '../../tabs/cdp-tab-controls';
 import {
@@ -77,17 +78,41 @@ export const ruleHandlers: HandlerMap = {
   // Answered by what is known: a tab under the debugger by what it goes past,
   // any other by what was cleared for it, and then by what its worker made
   // itself. The panel that asks is someone looking, so the page is asked for
-  // what it loaded, as for the popup.
+  // what it loaded, as for the popup. What is said of a tab says whether its
+  // site is one the person turned off.
   getSiteWorkerState: ({ message, respond, ctx }) => {
     const tabId = message.tabId as number;
     const known = [getSiteWorkerState(tabId), getSiteWorkerCopiesState(tabId), getSiteWorkerAnswersState(tabId)];
-    respond({ state: known.find(({ handling }) => handling !== 'none') ?? known[0] });
+    const state = known.find(({ handling }) => handling !== 'none') ?? known[0];
     void readPageResources(tabId, ctx.updateBadgeCallback);
+    if (state.handling === 'none') {
+      respond({ state });
+      return;
+    }
+    isSiteWorkerOffForTab(tabId)
+      .then((off) => respond({ state: off ? { ...state, off: true } : state }))
+      .catch(() => respond({ state }));
+    return true;
   },
 
   setSiteWorkerBypassStopped: ({ message, respond }) => {
     setSiteWorkerBypassStopped(message.tabId as number, message.stopped === true);
     respond({ success: true });
+  },
+
+  // The person's word for the site of the tab it is said on, never one a page names.
+  setSiteWorkerOff: ({ message, respond }) => {
+    setSiteWorkerOffForTab(message.tabId as number, message.off === true)
+      .then((success) => respond({ success }))
+      .catch(() => respond({ success: false }));
+    return true;
+  },
+
+  clearSiteWorkerCopies: ({ message, respond }) => {
+    clearKeptWorkerCopies(message.tabId as number)
+      .then(() => respond({ success: true }))
+      .catch(() => respond({ success: false }));
+    return true;
   },
 
   setNetworkConditions: ({ message, respond }) => {

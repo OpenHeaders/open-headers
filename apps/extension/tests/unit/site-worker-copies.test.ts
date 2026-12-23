@@ -2,6 +2,7 @@
  * Site worker copies — on a tab not under the debugger, the copies a site's
  * service worker kept from before a rule are deleted, by address, once: for
  * rules seen coming into force, and never again for a copy made under them.
+ * On a site the person turned off they are counted and left, until a press.
  */
 import type { DelayRule, HeaderRule, Rule } from '@openheaders/core/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,6 +21,7 @@ vi.mock('@/background/modules/net/site-worker-cache', () => ({
 import type { WorkerCopy } from '@/background/modules/net/site-worker-cache';
 import {
   __resetSiteWorkerCopiesForTests,
+  clearKeptWorkerCopies,
   forgetSiteWorkerCopiesForTab,
   getSiteWorkerCopiesState,
   noteRulesTakingEffect,
@@ -27,6 +29,7 @@ import {
   startSiteWorkerCopies,
   sweepForRulesInForce,
 } from '@/background/modules/net/site-worker-copies';
+import { __resetSiteWorkerOffForTests, setSiteWorkerOffForTab } from '@/background/modules/net/site-worker-off';
 
 const TAB = 7;
 const SITE = 'https://app.openheaders.io';
@@ -87,6 +90,7 @@ async function sight(tabId = TAB): Promise<void> {
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date('2026-12-22T10:00:00Z') });
   __resetSiteWorkerCopiesForTests();
+  __resetSiteWorkerOffForTests();
   broadcastSpy.mockClear();
   rules = [ruleOn('r1', 'app.openheaders.io/api/')];
   underDebugger = new Set();
@@ -269,6 +273,146 @@ describe('what a tab’s line is told', () => {
     await sight(404);
     expect(deleteSpy).not.toHaveBeenCalled();
     expect(told()).toEqual([]);
+  });
+});
+
+describe('on a site the person turned off', () => {
+  const KEPT = { handling: 'kept', addresses: [PROFILE, ORDERS], count: 2 };
+
+  beforeEach(async () => {
+    await setSiteWorkerOffForTab(TAB, true);
+    broadcastSpy.mockClear();
+  });
+
+  it('a rule that comes into force has its copies counted and left, and the line told', async () => {
+    await comeIntoForce('r1');
+    expect(deleteSpy).not.toHaveBeenCalled();
+    expect(kept.get(SITE)).toEqual([PROFILE, ORDERS, LOGO]);
+    expect(getSiteWorkerCopiesState(TAB)).toEqual(KEPT);
+    expect(told()).toEqual([TAB]);
+  });
+
+  it('is said on each open tab of the site, by one going through', async () => {
+    openTabs = [
+      { id: TAB, url: `${SITE}/dashboard`, active: true },
+      { id: 8, url: `${SITE}/settings`, active: false },
+    ];
+    rules = [ruleOn('r1', '*://app.openheaders.io/api/*')];
+    await comeIntoForce('r1');
+    expect(listSpy).toHaveBeenCalledTimes(1);
+    expect(getSiteWorkerCopiesState(8)).toEqual(KEPT);
+  });
+
+  it('a tab’s page is not gone through again at each look, only for a newer rule', async () => {
+    await comeIntoForce('r1');
+    await sight();
+    await sight();
+    expect(listSpy).toHaveBeenCalledTimes(1);
+
+    rules = [...rules, ruleOn('r2', 'app.openheaders.io/logo')];
+    await comeIntoForce('r2');
+    expect(listSpy).toHaveBeenCalledTimes(2);
+    expect(getSiteWorkerCopiesState(TAB)).toEqual({ handling: 'kept', addresses: [PROFILE, ORDERS, LOGO], count: 3 });
+  });
+
+  it('with nothing kept for the rule says nothing, and is not gone through again on that page', async () => {
+    kept.set(SITE, [LOGO]);
+    await comeIntoForce('r1');
+    await sight();
+    expect(getSiteWorkerCopiesState(TAB)).toEqual(NONE);
+    expect([listSpy.mock.calls.length, told()]).toEqual([1, []]);
+  });
+
+  it('stays owed its going through: another page on the tab counts them anew', async () => {
+    await comeIntoForce('r1');
+    forgetSiteWorkerCopiesForTab(TAB);
+    expect(getSiteWorkerCopiesState(TAB)).toEqual(NONE);
+    kept.set(SITE, [PROFILE, LOGO]);
+    await sight();
+    expect(getSiteWorkerCopiesState(TAB)).toEqual({ handling: 'kept', addresses: [PROFILE], count: 1 });
+    expect(deleteSpy).not.toHaveBeenCalled();
+  });
+
+  it('a press clears them on every tab that said them, once, and the site stays off', async () => {
+    openTabs = [
+      { id: TAB, url: `${SITE}/dashboard`, active: true },
+      { id: 8, url: `${SITE}/settings`, active: false },
+    ];
+    rules = [ruleOn('r1', '*://app.openheaders.io/api/*')];
+    await comeIntoForce('r1');
+    await clearKeptWorkerCopies(8);
+    expect(deleteSpy).toHaveBeenCalledExactlyOnceWith(8, SITE, [
+      { cache: 'api', url: PROFILE },
+      { cache: 'api', url: ORDERS },
+    ]);
+    const cleared = { handling: 'cleared', addresses: [PROFILE, ORDERS], count: 2 };
+    expect([getSiteWorkerCopiesState(TAB), getSiteWorkerCopiesState(8)]).toEqual([cleared, cleared]);
+
+    // Gone through by hand, the site is owed nothing for that rule; a newer one is left again.
+    kept.set(SITE, [PROFILE, LOGO]);
+    await sight();
+    expect(listSpy).toHaveBeenCalledTimes(2);
+    rules = [...rules, ruleOn('r2', 'app.openheaders.io/logo')];
+    await comeIntoForce('r2');
+    expect(kept.get(SITE)).toEqual([PROFILE, LOGO]);
+    expect(getSiteWorkerCopiesState(TAB)).toEqual({ handling: 'kept', addresses: [LOGO], count: 1 });
+  });
+
+  it('a press on a tab that says none left does nothing', async () => {
+    await clearKeptWorkerCopies(TAB);
+    expect([listSpy.mock.calls.length, told()]).toEqual([0, []]);
+  });
+
+  it('a press that cannot go through the site takes the line away: nothing is said left that it could not clear', async () => {
+    await comeIntoForce('r1');
+    listSpy.mockResolvedValue(null);
+    await clearKeptWorkerCopies(TAB);
+    expect(getSiteWorkerCopiesState(TAB)).toEqual(NONE);
+    expect(deleteSpy).not.toHaveBeenCalled();
+  });
+
+  it('a copy is counted only while a rule in force targets it', async () => {
+    rules = [ruleOn('r1', 'app.openheaders.io/api/profile'), ruleOn('r2', 'app.openheaders.io/api/orders')];
+    await comeIntoForce('r1', 'r2');
+    expect(getSiteWorkerCopiesState(TAB).count).toBe(2);
+
+    rules = [rules[1]];
+    await sweepForRulesInForce();
+    expect(getSiteWorkerCopiesState(TAB)).toEqual({ handling: 'kept', addresses: [ORDERS], count: 1 });
+    rules = [];
+    await sweepForRulesInForce();
+    expect(getSiteWorkerCopiesState(TAB)).toEqual(NONE);
+  });
+
+  it('names the first fifty and counts them all', async () => {
+    kept.set(
+      SITE,
+      Array.from({ length: 60 }, (_, index) => `${SITE}/api/item/${index}`),
+    );
+    await comeIntoForce('r1');
+    const state = getSiteWorkerCopiesState(TAB);
+    expect([state.handling, state.addresses.length, state.count]).toEqual(['kept', 50, 60]);
+  });
+
+  it('turned on again, what was left goes at once on the site’s open tabs', async () => {
+    await comeIntoForce('r1');
+    await setSiteWorkerOffForTab(TAB, false);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(kept.get(SITE)).toEqual([LOGO]);
+    expect(getSiteWorkerCopiesState(TAB)).toEqual({ handling: 'cleared', addresses: [PROFILE, ORDERS], count: 2 });
+  });
+
+  it('leaves a tab under the debugger alone, and another site as it was', async () => {
+    underDebugger.add(TAB);
+    await comeIntoForce('r1');
+    expect(listSpy).not.toHaveBeenCalled();
+
+    underDebugger.clear();
+    openTabs = [{ id: 21, url: 'https://shop.openheaders.io/', active: true }];
+    rules = [ruleOn('r1', '/api/')];
+    kept.set('https://shop.openheaders.io', ['https://shop.openheaders.io/api/cart']);
+    await comeIntoForce('r1');
+    expect(getSiteWorkerCopiesState(21).handling).toBe('cleared');
   });
 });
 

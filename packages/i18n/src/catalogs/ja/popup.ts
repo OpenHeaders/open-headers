@@ -53,6 +53,10 @@ export const popup = {
     plural(locale, Number(count), {
       other: 'Service Worker のコピーを {count} 件削除',
     }),
+  'popup.home.siteWorker.kept': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other: 'Service Worker のコピーを {count} 件保持',
+    }),
   'popup.home.siteWorker.bypassed': 'Service Worker をバイパス中',
   'popup.home.requestsFact': ({ requests, collections }, locale) =>
     `${plural(locale, Number(requests), { other: '{count} 件のリクエスト' })} · ${plural(locale, Number(collections), { other: '{count} 個のコレクション' })}`,

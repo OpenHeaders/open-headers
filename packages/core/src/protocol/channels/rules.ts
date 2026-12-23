@@ -44,6 +44,15 @@ export interface RuleRpc {
     req: { tabId: number; stopped: boolean };
     res: { success: boolean };
   };
+  // For the site of the tab named: the background reads which site that is.
+  setSiteWorkerOff: {
+    req: { tabId: number; off: boolean };
+    res: { success: boolean };
+  };
+  clearSiteWorkerCopies: {
+    req: { tabId: number };
+    res: { success: boolean };
+  };
   setNetworkConditions: {
     req: { tabId: number; conditions: NetworkThrottleConditions | null };
     res: { success: boolean; error?: string };

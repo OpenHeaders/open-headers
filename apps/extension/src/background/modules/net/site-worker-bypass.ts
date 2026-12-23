@@ -2,7 +2,8 @@
  * A site's service worker answers a request with no request of its own, so
  * no rule can act on it. Under Debug mode the tab is told to go past the
  * worker (`Network.setBypassServiceWorker`) from the first such answer a rule
- * matches, until the person says to leave the worker alone on that tab.
+ * matches, until the person says to leave the worker alone on that tab. A
+ * tab of a site the person turned off starts left alone.
  *
  * One responsibility: which tabs that is, and the addresses that say why.
  * The pipeline feeds the sightings and folds `isSiteWorkerBypassActive` into
@@ -34,9 +35,13 @@ function changed(tabId: number, wasActive: boolean): void {
   tellSiteWorkerStateChanged(tabId);
 }
 
-/** The site's worker answered `url`, which a live rule matches, with no request of its own. */
-export function noteSiteWorkerAnswered(tabId: number, url: string): void {
-  const entry = tabs.get(tabId) ?? { addresses: new Set<string>(), stopped: false };
+/**
+ * The site's worker answered `url`, which a live rule matches, with no request
+ * of its own. `startsStopped` is the person's word for the site, heard by a
+ * tab nothing was known of.
+ */
+export function noteSiteWorkerAnswered(tabId: number, url: string, startsStopped = false): void {
+  const entry = tabs.get(tabId) ?? { addresses: new Set<string>(), stopped: startsStopped };
   if (entry.addresses.has(url) || entry.addresses.size >= MAX_ADDRESSES) return;
   const wasActive = isSiteWorkerBypassActive(tabId);
   entry.addresses.add(url);

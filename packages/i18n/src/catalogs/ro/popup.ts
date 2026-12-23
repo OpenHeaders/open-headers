@@ -71,6 +71,12 @@ export const popup = {
       few: '{count} copii ale service workerului șterse',
       other: '{count} de copii ale service workerului șterse',
     }),
+  'popup.home.siteWorker.kept': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} copie a service workerului păstrată',
+      few: '{count} copii ale service workerului păstrate',
+      other: '{count} de copii ale service workerului păstrate',
+    }),
   'popup.home.siteWorker.bypassed': 'service worker ocolit',
   'popup.home.requestsFact': ({ requests, collections }, locale) =>
     `${plural(locale, Number(requests), { one: '{count} cerere', few: '{count} cereri', other: '{count} de cereri' })} · ${plural(locale, Number(collections), { one: '{count} colecție', few: '{count} colecții', other: '{count} de colecții' })}`,

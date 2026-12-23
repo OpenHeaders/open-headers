@@ -78,6 +78,7 @@ const { page, siteWorker, mockOpenWorkspace } = vi.hoisted(() => {
     setStopped: vi.fn<(stopped: boolean) => void>(),
     reload: vi.fn<() => void>(),
     reloadPastWorker: vi.fn<() => void>(),
+    clearCopies: vi.fn<() => void>(),
   };
   return { page, siteWorker, mockOpenWorkspace: vi.fn() };
 });
@@ -177,6 +178,7 @@ beforeEach(async () => {
   siteWorker.setStopped.mockReset();
   siteWorker.reload.mockReset();
   siteWorker.reloadPastWorker.mockReset();
+  siteWorker.clearCopies.mockReset();
   mockOpenWorkspace.mockReset();
   mockOpenWorkspace.mockResolvedValue({ ok: true, tabId: 1, path: '' });
   __resetStoreForTests();
@@ -387,6 +389,21 @@ describe('what the interceptor says of the site’s service worker', () => {
 
     siteWorker.state = { handling: 'cleared', addresses: [PROFILE], count: 1 };
     expect(one<HTMLElement>(drawHome(), HELD).textContent).toBe('1 service worker copy cleared');
+  });
+
+  it('says the copies kept on a site turned off, one as one, and clears them', () => {
+    siteWorker.state = { handling: 'kept', addresses: [PROFILE], count: 3, off: true };
+    const container = drawHome();
+
+    expect(one<HTMLElement>(container, HELD).textContent).toBe('3 service worker copies kept');
+    expect(one<HTMLElement>(container, ACT).textContent).toBe('Clear');
+    fireEvent.click(one<HTMLElement>(container, ACT));
+    expect(siteWorker.clearCopies).toHaveBeenCalledTimes(1);
+    expect(siteWorker.reload).not.toHaveBeenCalled();
+    cleanup();
+
+    siteWorker.state = { handling: 'kept', addresses: [PROFILE], count: 1, off: true };
+    expect(one<HTMLElement>(drawHome(), HELD).textContent).toBe('1 service worker copy kept');
   });
 
   it('says what a stopped bypass holds back, by its addresses, and goes past the worker again', () => {
