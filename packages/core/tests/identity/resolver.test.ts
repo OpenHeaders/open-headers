@@ -19,7 +19,7 @@
  */
 
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { IdentitySnapshot } from '../../src/identity';
+import type { Capability, IdentitySnapshot } from '../../src/identity';
 import {
   authorizedOrgIds,
   clearIdentitySnapshot,
@@ -30,6 +30,7 @@ import {
   getIdentitySnapshot,
   hasCapability,
   installIdentitySnapshot,
+  isJudgedOnAWorkspace,
   readableWorkspaceIds,
   refreshIdentitySnapshotFromHostStorage,
   WORKSPACE_CREATE_FUNCTIONAL_ROLE,
@@ -490,6 +491,32 @@ describe('hasCapability', () => {
       hasCapability(connected, 'workspace.write', { workspaceId: W1 }),
     );
   });
+});
+
+describe('isJudgedOnAWorkspace', () => {
+  const CAPABILITIES: ReadonlyArray<readonly [Capability, boolean]> = [
+    ['workspace.read', true],
+    ['workspace.write', true],
+    ['workspace.observe', true],
+    ['workspace.list', false],
+    ['workspace.create', false],
+    ['daemon.admin', false],
+    ['daemon.operator', false],
+  ];
+
+  it.each(CAPABILITIES)('%s: %s', (capability, judged) => {
+    expect(isJudgedOnAWorkspace(capability)).toBe(judged);
+  });
+
+  it.each(CAPABILITIES)(
+    '%s is refused for want of a workspace where it is judged on one, and only there',
+    (capability) => {
+      const whoHoldsEverything = makeSnapshot();
+      const refusedForWantOfAWorkspace =
+        hasCapability(whoHoldsEverything, capability, {}).reason === 'workspace-id-required';
+      expect(refusedForWantOfAWorkspace).toBe(isJudgedOnAWorkspace(capability));
+    },
+  );
 });
 
 describe('readableWorkspaceIds (the enumerable read set behind the row-filtered catch-up)', () => {

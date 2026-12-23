@@ -31,7 +31,7 @@ import { createPairingHttpHandler } from '../../src/host-runtime/pairing-http';
 import { createMcpHttpHandler, type McpHttpHandler } from '../../src/mcp/http-handler';
 import type { McpPolicy } from '../../src/mcp/policy';
 import { createMcpToolRegistry, type McpToolDefinition } from '../../src/mcp/registry';
-import { READS_THE_WORKSPACE } from '../../src/mcp/tool-asks';
+import { READS_THE_WORKSPACE, THE_HOSTS_OWN_PERSON } from '../../src/mcp/tool-asks';
 import { setMcpUsageObserver } from '../../src/mcp/usage-observer';
 import { createHostStorageFake } from './_host-storage-fake';
 
@@ -314,6 +314,64 @@ describe('MCP HTTP handler', () => {
     });
     expect(json.error).toBeDefined();
     expect((json.error as { message: string }).message).toContain('unknown tool');
+  });
+});
+
+// ── The list a caller is given ───────────────────────────────────────
+// A listing is answered as the token's own user, as a call is judged: a
+// tool that is the host's own person's is listed to their token alone.
+
+describe('MCP HTTP handler — the list a caller is given', () => {
+  let harness: Harness;
+
+  const OPERATORS_TOOL: McpToolDefinition = {
+    name: 'operators_stub',
+    title: 'Operator stub',
+    description: "the host's own person's alone",
+    inputSchema: { type: 'object', properties: {} },
+    tier: 'read',
+    asks: THE_HOSTS_OWN_PERSON,
+    resolveWorkspaceId: () => undefined,
+    handler: async () => ({ ok: true }),
+  };
+
+  beforeEach(async () => {
+    setHostLogger(consoleLogger);
+    setHostStorage(createHostStorageFake());
+    clearIdentitySnapshot();
+    await ensureSyntheticIdentity({ hostKind: 'daemon', now: '2026-07-09T00:00:00.000Z' });
+    // The operator's standing is read from the installed registry snapshot.
+    await refreshIdentitySnapshotFromHostStorage();
+    const enabled = { value: true };
+    const handler = createMcpHttpHandler({
+      registry: createMcpToolRegistry([ECHO_TOOL, OPERATORS_TOOL]),
+      isEnabled: () => enabled.value,
+      getPolicy: () => ({ enabledTiers: new Set(['read']) }),
+      serverVersion: '2026.7.0',
+    });
+    const started = await startHarness(handler);
+    harness = { ...started, enabled };
+  });
+
+  afterEach(async () => {
+    await new Promise<void>((resolve, reject) => {
+      harness.server.close((err) => (err ? reject(err) : resolve()));
+    });
+  });
+
+  async function listedTo(secret: string): Promise<string[]> {
+    const { json } = await postRpc(harness.baseUrl, secret, 'tools/list', {});
+    return (json.result as { tools: Array<{ name: string }> }).tools.map((tool) => tool.name);
+  }
+
+  it("lists a tool of the host's own person to their token, and not to a member's", async () => {
+    const operators = await mintDaemonAuthToken({ label: 'operator client' });
+    const created = await createDaemonUser({ displayName: 'John Doe' });
+    if (!created.ok) throw new Error('directory create failed');
+    const members = await mintDaemonAuthToken({ label: 'member client', userId: created.record.user.id });
+
+    expect(await listedTo(operators.secret)).toEqual(['echo_args', 'operators_stub']);
+    expect(await listedTo(members.secret)).toEqual(['echo_args']);
   });
 });
 

@@ -272,6 +272,7 @@ export {
   hasActOnServerOf,
   hasCapability,
   type IdentitySnapshot,
+  isJudgedOnAWorkspace,
   isOperator,
   isOwnDeviceFor,
   ownWorkspaceRole,

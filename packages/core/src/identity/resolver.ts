@@ -38,7 +38,7 @@ export type Capability =
   | 'daemon.operator';
 
 export interface CapabilityContext {
-  /** Required for `workspace.*` capabilities; ignored for `daemon.*`. */
+  /** Required for a capability judged on a workspace ({@link isJudgedOnAWorkspace}); ignored for every other. */
   workspaceId?: string;
 }
 
@@ -185,7 +185,7 @@ export function hasCapability(
       : { allow: false, reason: 'workspace-create-not-granted' };
   }
 
-  if (capability === 'workspace.read' || capability === 'workspace.write' || capability === 'workspace.observe') {
+  if (isJudgedOnAWorkspace(capability)) {
     const { workspaceId } = ctx;
     if (!workspaceId) {
       return { allow: false, reason: 'workspace-id-required' };
@@ -318,6 +318,17 @@ const ACT_OF_WORKSPACE_CAPABILITY = {
   'workspace.write': 'workspace:update',
   'workspace.observe': 'workspace:update',
 } as const satisfies Partial<Record<Capability, WorkspaceAct>>;
+
+/**
+ * Is a capability judged on a workspace — the ones {@link hasCapability}
+ * reads `ctx.workspaceId` for. Every other is answered the same whatever
+ * workspace is named. A fact about the capability, for a caller that asks
+ * what a person holds wherever they stand; never a way to decide what
+ * they may do: that is {@link hasCapability}'s.
+ */
+export function isJudgedOnAWorkspace(capability: Capability): capability is keyof typeof ACT_OF_WORKSPACE_CAPABILITY {
+  return capability in ACT_OF_WORKSPACE_CAPABILITY;
+}
 
 /** The decision where a back end's word is the whole standing: held as said, and nothing else consulted. */
 function heldAsSaid(said: ReadonlySet<WorkspaceAct>, act: WorkspaceAct): CapabilityDecision {

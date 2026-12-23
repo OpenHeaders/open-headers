@@ -29,6 +29,7 @@ import {
 import { hostLogger as logger } from '@openheaders/core/logger';
 import { gateMcpToolCall, McpPermissionDeniedError, type McpPolicy } from './policy';
 import { type McpToolCallContext, McpToolInputError, type McpToolRegistry } from './registry';
+import { listMcpToolsFor } from './tool-list';
 
 const SCOPE = 'McpServer';
 
@@ -83,18 +84,15 @@ export function createMcpServer(options: CreateMcpServerOptions): Server {
 
   const server = new Server({ name: MCP_SERVER_NAME, version: serverVersion }, { capabilities: { tools: {} } });
 
-  server.setRequestHandler(ListToolsRequestSchema, () => {
-    const policy = getPolicy();
+  server.setRequestHandler(ListToolsRequestSchema, async () => {
+    const listed = await listMcpToolsFor(registry.list(), getPolicy(), context);
     return {
-      tools: registry
-        .list()
-        .filter((tool) => policy.enabledTiers.has(tool.tier))
-        .map((tool) => ({
-          name: tool.name,
-          title: tool.title,
-          description: tool.description,
-          inputSchema: tool.inputSchema,
-        })),
+      tools: listed.map((tool) => ({
+        name: tool.name,
+        title: tool.title,
+        description: tool.description,
+        inputSchema: tool.inputSchema,
+      })),
     };
   });
 

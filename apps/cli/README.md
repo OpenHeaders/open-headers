@@ -60,6 +60,10 @@ oh workspace diff <other-workspace>
 Every command takes `--json` (the tool result's JSON payload, verbatim) and
 `--workspace <id>`.
 
+`oh status` counts the tools this token may use and names their tiers: a tier
+the host has switched off is left out, and so is a tool the token's person can
+never call.
+
 ## CI
 
 Skip the config file entirely: set `OH_DAEMON_URL` and `OH_TOKEN` in the

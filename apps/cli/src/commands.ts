@@ -117,9 +117,10 @@ export async function runToolCommand(spec: CommandSpec, argv: readonly string[])
   return spec.format(payload);
 }
 
-// The catalog is tier-filtered server-side (gated tiers hide their
-// tools entirely) — one sentinel tool per gated tier reads the host's
-// posture out of a plain tools/list.
+// The server lists a token the tools it may use: a tier the host has off
+// is absent whole, and so is a tool the token's person can never call
+// (the secrets tier's one tool is the host's operator's alone). One
+// sentinel tool per gated tier reads that out of a plain tools/list.
 const TIER_SENTINELS = [
   ['write', 'rules_toggle'],
   ['execute', 'requests_send'],

@@ -36,6 +36,7 @@
  */
 
 import {
+  type CapabilityDecision,
   emitAuditEntry,
   hasAct,
   hasCapability,
@@ -81,6 +82,21 @@ function askedOf(snapshot: IdentitySnapshot | null, ask: McpToolAsk, workspaceId
   return isOwnDeviceFor(snapshot, workspaceId) ? ask.onTheirOwnDevice : ask;
 }
 
+/**
+ * What the resolver answers one ask of a person, on a workspace or on
+ * none: the act where the ask names one, its capability where it does
+ * not. It audits nothing and refuses nothing — a call is judged by
+ * {@link gateMcpToolCall} alone.
+ */
+export function decisionOf(
+  snapshot: IdentitySnapshot | null,
+  ask: McpAsk,
+  workspaceId: string | null,
+): CapabilityDecision {
+  const where = workspaceId === null ? {} : { workspaceId };
+  return ask.act === undefined ? hasCapability(snapshot, ask.capability, where) : hasAct(snapshot, ask.act, where);
+}
+
 /** One ask judged of the calling user, audited; a refusal throws, naming the ask's capability. */
 function judge(
   snapshot: IdentitySnapshot | null,
@@ -88,9 +104,7 @@ function judge(
   workspaceId: string | null,
   ctx: McpToolCallContext,
 ): void {
-  const where = workspaceId === null ? {} : { workspaceId };
-  const decision =
-    ask.act === undefined ? hasCapability(snapshot, ask.capability, where) : hasAct(snapshot, ask.act, where);
+  const decision = decisionOf(snapshot, ask, workspaceId);
   emitAuditEntry({
     actorUserId: ctx.userId,
     capability: ask.capability,
