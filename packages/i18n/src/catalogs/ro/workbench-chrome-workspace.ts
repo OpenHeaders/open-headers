@@ -52,12 +52,7 @@ export const workbenchChromeWorkspace = {
   'workbench.workspace.members.managedTag': 'Gestionat',
   'workbench.workspace.members.managedTooltip':
     'Această acordare de acces este gestionată de furnizorul de identitate.',
-  'workbench.workspace.members.removeConfirm': 'Eliminați {name} din acest spațiu de lucru?',
-  'workbench.workspace.members.removeOk': 'Eliminare',
   'workbench.workspace.members.removeAria': 'Eliminare membru',
-  'workbench.workspace.members.removedToast': '{name} a fost eliminat',
-  'workbench.workspace.members.updatedToast': '{name} a fost actualizat',
-  'workbench.workspace.members.addedToast': '{name} a fost adăugat',
   'workbench.workspace.members.noneToAdd': 'Toți cei de pe acest server au deja acces.',
   'workbench.workspace.members.readOnlyHint': 'Doar un proprietar al spațiului de lucru poate modifica membrii.',
   'workbench.workspace.members.rolesLead': 'Ce poate face fiecare rol:',
@@ -66,7 +61,6 @@ export const workbenchChromeWorkspace = {
   'workbench.workspace.members.visibilityPrivateHint': 'Doar membrii invitați pot vedea acest spațiu de lucru.',
   'workbench.workspace.members.visibilityInternalHint':
     'Fiecare membru al acestui server poate vizualiza acest spațiu de lucru. Doar membrii pe care îi adăugați pot edita.',
-  'workbench.workspace.members.visibilityUpdatedToast': 'Accesul la spațiul de lucru a fost actualizat',
   'workbench.workspace.members.visibilityPublic': 'Public',
   'workbench.workspace.members.visibilityPublicHint':
     'Oricine are linkul poate vizualiza un instantaneu partajat, doar în citire, al acestui spațiu de lucru. Doar membrii pe care îi adăugați pot edita.',

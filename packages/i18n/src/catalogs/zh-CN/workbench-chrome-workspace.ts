@@ -38,12 +38,7 @@ export const workbenchChromeWorkspace = {
   'workbench.workspace.members.operatorTag': '服务器运维者',
   'workbench.workspace.members.managedTag': '托管',
   'workbench.workspace.members.managedTooltip': '此授权由身份提供方管理。',
-  'workbench.workspace.members.removeConfirm': '将 {name} 从此工作区移除？',
-  'workbench.workspace.members.removeOk': '移除',
   'workbench.workspace.members.removeAria': '移除成员',
-  'workbench.workspace.members.removedToast': '已移除 {name}',
-  'workbench.workspace.members.updatedToast': '已更新 {name}',
-  'workbench.workspace.members.addedToast': '已添加 {name}',
   'workbench.workspace.members.noneToAdd': '此服务器上的所有人都已拥有访问权限。',
   'workbench.workspace.members.readOnlyHint': '只有工作区所有者可以更改成员。',
   'workbench.workspace.members.rolesLead': '每个角色可以做什么：',
@@ -52,7 +47,6 @@ export const workbenchChromeWorkspace = {
   'workbench.workspace.members.visibilityPrivateHint': '只有受邀成员可以看到此工作区。',
   'workbench.workspace.members.visibilityInternalHint':
     '此服务器的所有成员都可以查看此工作区。只有你添加的成员才能编辑。',
-  'workbench.workspace.members.visibilityUpdatedToast': '工作区访问权限已更新',
   'workbench.workspace.members.visibilityPublic': '公开',
   'workbench.workspace.members.visibilityPublicHint':
     '任何拥有链接的人都可以查看此工作区的只读共享快照。只有你添加的成员才能编辑。',

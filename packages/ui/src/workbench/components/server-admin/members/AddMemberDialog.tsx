@@ -2,6 +2,8 @@
  * Add member: one of the server's people who is not a member yet, and
  * the role they get. The server tells an owner who can be added; someone
  * it does not know is added to the server first, by its administrator.
+ * The dialog puts the person's line in the list as the page's draft: it
+ * is written with the page's Save, as a changed role is.
  */
 
 import type { WorkspaceMemberCandidate } from '@openheaders/core/capabilities';
@@ -15,11 +17,9 @@ import RoleChoice from './RoleChoice';
 const AddMemberDialog: React.FC<{
   open: boolean;
   candidates: readonly WorkspaceMemberCandidate[];
-  writing: boolean;
-  /** Resolves true once the member is added: the dialog closes on it. */
-  onAdd: (candidate: WorkspaceMemberCandidate, role: AssignableRole) => Promise<boolean>;
+  onAdd: (candidate: WorkspaceMemberCandidate, role: AssignableRole) => void;
   onClose: () => void;
-}> = ({ open, candidates, writing, onAdd, onClose }) => {
+}> = ({ open, candidates, onAdd, onClose }) => {
   const t = useT();
   const { token } = theme.useToken();
   const [userId, setUserId] = useState<string | null>(null);
@@ -44,12 +44,10 @@ const AddMemberDialog: React.FC<{
           key="add"
           type="primary"
           disabled={picked === undefined}
-          loading={writing}
           onClick={() => {
             if (picked === undefined) return;
-            void onAdd(picked, role).then((added) => {
-              if (added) onClose();
-            });
+            onAdd(picked, role);
+            onClose();
           }}
           data-testid="workspace-members-add-confirm"
         >
@@ -67,7 +65,7 @@ const AddMemberDialog: React.FC<{
             placeholder={t('workbench.serverAdmin.members.personPlaceholder')}
             value={userId}
             onChange={setUserId}
-            disabled={writing || candidates.length === 0}
+            disabled={candidates.length === 0}
             optionFilterProp="label"
             options={candidates.map((candidate) => ({
               value: candidate.userId,
@@ -77,7 +75,7 @@ const AddMemberDialog: React.FC<{
           />
         </Form.Item>
         <Form.Item label={t('workbench.serverAdmin.members.columnRole')} style={{ marginBottom: 0 }}>
-          <RoleChoice value={role} onChange={setRole} disabled={writing} testId="workspace-members-add-role" />
+          <RoleChoice value={role} onChange={setRole} testId="workspace-members-add-role" />
         </Form.Item>
       </Form>
       <div style={{ marginTop: 12, fontSize: 12, color: token.colorTextTertiary }}>

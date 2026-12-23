@@ -45,12 +45,7 @@ export const workbenchChromeWorkspace = {
   'workbench.workspace.members.operatorTag': 'Оператор сервера',
   'workbench.workspace.members.managedTag': 'Управляется',
   'workbench.workspace.members.managedTooltip': 'Этим доступом управляет поставщик удостоверений.',
-  'workbench.workspace.members.removeConfirm': 'Удалить участника {name} из этого рабочего пространства?',
-  'workbench.workspace.members.removeOk': 'Удалить',
   'workbench.workspace.members.removeAria': 'Удалить участника',
-  'workbench.workspace.members.removedToast': 'Удалён участник {name}',
-  'workbench.workspace.members.updatedToast': 'Обновлён участник {name}',
-  'workbench.workspace.members.addedToast': 'Добавлен участник {name}',
   'workbench.workspace.members.noneToAdd': 'У всех на этом сервере уже есть доступ.',
   'workbench.workspace.members.readOnlyHint': 'Изменять участников может только владелец рабочего пространства.',
   'workbench.workspace.members.rolesLead': 'Что каждая роль может делать:',
@@ -59,7 +54,6 @@ export const workbenchChromeWorkspace = {
   'workbench.workspace.members.visibilityPrivateHint': 'Это рабочее пространство видят только приглашённые участники.',
   'workbench.workspace.members.visibilityInternalHint':
     'Это рабочее пространство может просматривать каждый участник этого сервера. Изменять могут только добавленные вами участники.',
-  'workbench.workspace.members.visibilityUpdatedToast': 'Доступ к рабочему пространству обновлён',
   'workbench.workspace.members.visibilityPublic': 'Публичное',
   'workbench.workspace.members.visibilityPublicHint':
     'Любой, у кого есть ссылка, может просматривать общий снимок этого рабочего пространства только для чтения. Изменять могут только добавленные вами участники.',

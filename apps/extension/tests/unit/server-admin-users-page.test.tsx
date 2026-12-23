@@ -15,9 +15,9 @@ import { registerCapability, unregisterCapability } from '@openheaders/core/capa
 import { personFill } from '@openheaders/ui/workbench/components/server-admin/person-colour';
 import ServerAdminTab from '@openheaders/ui/workbench/components/server-admin/ServerAdminTab';
 import { formatDay } from '@openheaders/ui/workbench/components/server-admin/section-chrome';
+import type { TabSaveGate } from '@openheaders/ui/workbench/components/server-admin/tab-save/held-draft';
 import { __resetServerAdminStatusForTests } from '@openheaders/ui/workbench/components/server-admin/use-server-admin-status';
 import type { DirectoryUser } from '@openheaders/ui/workbench/components/server-admin/use-server-directory';
-import type { TabSaveGate } from '@openheaders/ui/workbench/components/server-admin/users/UsersModel';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App as AntApp } from 'antd';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

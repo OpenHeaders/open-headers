@@ -42,12 +42,7 @@ export const workbenchChromeWorkspace = {
   'workbench.workspace.members.operatorTag': 'サーバー運用者',
   'workbench.workspace.members.managedTag': '管理対象',
   'workbench.workspace.members.managedTooltip': 'この付与は ID プロバイダーが管理しています。',
-  'workbench.workspace.members.removeConfirm': '{name} をこのワークスペースから削除しますか？',
-  'workbench.workspace.members.removeOk': '削除',
   'workbench.workspace.members.removeAria': 'メンバーを削除',
-  'workbench.workspace.members.removedToast': '{name} を削除しました',
-  'workbench.workspace.members.updatedToast': '{name} を更新しました',
-  'workbench.workspace.members.addedToast': '{name} を追加しました',
   'workbench.workspace.members.noneToAdd': 'このサーバーの全員が既にアクセスできます。',
   'workbench.workspace.members.readOnlyHint': 'メンバーを変更できるのはワークスペースの所有者だけです。',
   'workbench.workspace.members.rolesLead': '各ロールができること:',
@@ -56,7 +51,6 @@ export const workbenchChromeWorkspace = {
   'workbench.workspace.members.visibilityPrivateHint': '招待されたメンバーだけがこのワークスペースを見られます。',
   'workbench.workspace.members.visibilityInternalHint':
     'このサーバーのすべてのメンバーがこのワークスペースを閲覧できます。編集できるのは追加したメンバーだけです。',
-  'workbench.workspace.members.visibilityUpdatedToast': 'ワークスペースのアクセスを更新しました',
   'workbench.workspace.members.visibilityPublic': '公開',
   'workbench.workspace.members.visibilityPublicHint':
     'リンクを知っている人は誰でも、このワークスペースの共有された読み取り専用スナップショットを閲覧できます。編集できるのは追加したメンバーだけです。',

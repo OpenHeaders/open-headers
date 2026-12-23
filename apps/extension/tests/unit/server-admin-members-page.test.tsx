@@ -13,9 +13,15 @@
  *     role say the role as a word (the forward-tolerant decode law);
  *   - the line the server marks as the reader's own says "You";
  *   - who does not hold it reads the list and is told who changes it;
- *   - a role, a removal and an added member are each written at once by
- *     the server's own call, and the list is read again;
- *   - a refusal is said in the server's own words;
+ *   - a role, a removal and an added member each change the page's
+ *     draft and wait for the header row's Save, as a user's roles do on
+ *     the Users page: a changed or an added line carries the unsaved
+ *     dot, a removed one stays, struck through, with "Undo", and what is
+ *     put back by hand is no change;
+ *   - Save writes the draft by the server's own calls, what is taken
+ *     away first, reads the list again and says once how it ended;
+ *   - a refusal is said in the server's own words, and stays unsaved;
+ *   - who may not change members has no Save;
  *   - the line under the list leads to Roles and permissions.
  */
 
@@ -44,6 +50,7 @@ vi.mock('@openheaders/core/bridge', async (importActual) => ({
 }));
 
 import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
+import AdministrationModels from '@openheaders/ui/workbench/components/server-admin/tab-save/AdministrationModels';
 import WorkspaceMembersSection from '@openheaders/ui/workbench/components/server-admin/WorkspaceMembersSection';
 import { EditingScopeWorkspaceProvider } from '@openheaders/ui/workbench/hooks/EditingScopeWorkspaceContext';
 import { OpenServerAdminProvider } from '@openheaders/ui/workbench/hooks/OpenServerAdminContext';
@@ -110,7 +117,9 @@ async function pageFor(acts: readonly WorkspaceAct[]): Promise<void> {
             opened.push(section ?? 'none');
           }}
         >
-          <WorkspaceMembersSection />
+          <AdministrationModels section="members" admitted={false}>
+            <WorkspaceMembersSection />
+          </AdministrationModels>
         </OpenServerAdminProvider>
       </EditingScopeWorkspaceProvider>
     </AntApp>,
@@ -134,6 +143,23 @@ async function chooseRole(userId: string, role: string): Promise<void> {
   });
   fireEvent.click(option);
 }
+
+/** The editors' own Save, in the page's header row: it reads Saved at rest and Save with work pending. */
+function saveButton(): HTMLButtonElement | null {
+  const buttons = document.querySelectorAll('.rules-editor-header-actions button');
+  const save = [...buttons].find((button) => /^Saved?$/.test(button.textContent ?? ''));
+  return save instanceof HTMLButtonElement ? save : null;
+}
+
+/** What the page's draft did to a member's line. */
+const draftOf = (userId: string): string | null =>
+  screen
+    .getByTestId('workspace-members-row-' + userId)
+    .querySelector('[data-draft]')
+    ?.getAttribute('data-draft') ?? null;
+
+const dotsOn = (userId: string): number =>
+  within(screen.getByTestId('workspace-members-row-' + userId)).queryAllByTestId('oh-setting-unsaved-dot').length;
 
 beforeEach(async () => {
   opened.length = 0;
@@ -219,39 +245,93 @@ describe('Administration Members page', () => {
     ).toBeTruthy();
   });
 
-  it('writes a role at once by the server’s own call, and reads the list again', async () => {
+  it('holds a changed role for Save under the unsaved dot, and a role put back by hand is no change', async () => {
+    await pageFor(WHO_MANAGES_MEMBERS);
+    expect(saveButton()?.textContent).toBe('Saved');
+    expect(saveButton()?.disabled).toBe(true);
+    expect(screen.queryByTestId('oh-setting-unsaved-dot')).toBeNull();
+
+    await chooseRole('u-editor', 'Viewer');
+    expect(draftOf('u-editor')).toBe('changed');
+    expect(dotsOn('u-editor')).toBe(1);
+    expect(screen.getAllByTestId('oh-setting-unsaved-dot')).toHaveLength(1);
+    expect(saveButton()?.textContent).toBe('Save');
+    expect(saveButton()?.disabled).toBe(false);
+    expect(mockGrant).not.toHaveBeenCalled();
+
+    await chooseRole('u-editor', 'Editor');
+    expect(draftOf('u-editor')).toBe('kept');
+    expect(screen.queryByTestId('oh-setting-unsaved-dot')).toBeNull();
+    expect(saveButton()?.textContent).toBe('Saved');
+  });
+
+  it('Save writes a role by the server’s own call, reads the list again, and says so once', async () => {
     mockGrant.mockResolvedValue({ ok: true });
     await pageFor(WHO_MANAGES_MEMBERS);
     await chooseRole('u-editor', 'Viewer');
+    mockList.mockResolvedValue({
+      ...THE_LIST,
+      members: THE_LIST.members?.map((member) =>
+        member.userId === 'u-editor' ? { ...member, role: 'viewer' } : member,
+      ),
+    });
+    fireEvent.click(saveButton() as HTMLButtonElement);
     await waitFor(() => expect(mockGrant).toHaveBeenCalledWith(TEAM_WORKSPACE, 'u-editor', 'viewer'));
     await waitFor(() => expect(mockList).toHaveBeenCalledTimes(2));
-    expect(await screen.findByText('Updated Jane Doe')).toBeTruthy();
+    expect(await screen.findByText('Changes saved.')).toBeTruthy();
+    await waitFor(() => expect(saveButton()?.textContent).toBe('Saved'));
+    expect(screen.queryByTestId('oh-setting-unsaved-dot')).toBeNull();
+    expect(mockGrant).toHaveBeenCalledTimes(1);
   });
 
-  it('says a refusal in the server’s own words, and reads nothing again', async () => {
+  it('says a refusal in the server’s own words, and the change stays unsaved', async () => {
     mockGrant.mockResolvedValue({ ok: false, error: 'not an owner of this workspace' });
     await pageFor(WHO_MANAGES_MEMBERS);
     await chooseRole('u-editor', 'Viewer');
-    expect(await screen.findByText('not an owner of this workspace')).toBeTruthy();
-    expect(mockList).toHaveBeenCalledTimes(1);
+    fireEvent.click(saveButton() as HTMLButtonElement);
+    expect(await screen.findByText('Some changes were not saved: not an owner of this workspace')).toBeTruthy();
+    await waitFor(() => expect(saveButton()?.textContent).toBe('Save'));
+    expect(draftOf('u-editor')).toBe('changed');
+    expect(dotsOn('u-editor')).toBe(1);
   });
 
-  it('removes a member behind a confirm of its own, held shown while it asks', async () => {
+  it('strikes a removed line through and keeps it, with the way to take the removal back', async () => {
     mockRevoke.mockResolvedValue({ ok: true });
     await pageFor(WHO_MANAGES_MEMBERS);
-    const bin = screen.getByTestId('workspace-members-remove-svc-1');
-    const actions = bin.closest('.oh-admin-row-actions');
-    expect(actions?.getAttribute('data-held')).toBe('false');
-    fireEvent.click(bin);
-    expect(await screen.findByText('Remove Deploy bot from this workspace?')).toBeTruthy();
-    expect(actions?.getAttribute('data-held')).toBe('true');
+    fireEvent.click(screen.getByTestId('workspace-members-remove-svc-1'));
+    // No confirm of its own: the Save is what writes it.
+    expect(document.querySelector('.ant-popconfirm')).toBeNull();
     expect(mockRevoke).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
-    await waitFor(() => expect(mockRevoke).toHaveBeenCalledWith(TEAM_WORKSPACE, 'svc-1'));
-    await waitFor(() => expect(mockList).toHaveBeenCalledTimes(2));
+    expect(lines()).toBe(6);
+    expect(draftOf('svc-1')).toBe('removed');
+    expect(dotsOn('svc-1')).toBe(1);
+    expect(screen.getByText('Deploy bot').style.textDecoration).toBe('line-through');
+    expect(screen.queryByTestId('workspace-members-remove-svc-1')).toBeNull();
+    expect(screen.getByTestId('workspace-members-role-svc-1').className).toContain('ant-select-disabled');
+    expect(saveButton()?.textContent).toBe('Save');
+
+    fireEvent.click(screen.getByTestId('workspace-members-undo-svc-1'));
+    expect(draftOf('svc-1')).toBe('kept');
+    expect(screen.getByText('Deploy bot').style.textDecoration).toBe('');
+    expect(screen.getByTestId('workspace-members-remove-svc-1')).toBeTruthy();
+    expect(saveButton()?.textContent).toBe('Saved');
   });
 
-  it('adds one of the server’s people from the header row’s dialog, with the role chosen', async () => {
+  it('Save takes away before it gives: a removal is written before a changed role', async () => {
+    mockGrant.mockResolvedValue({ ok: true });
+    mockRevoke.mockResolvedValue({ ok: true });
+    await pageFor(WHO_MANAGES_MEMBERS);
+    await chooseRole('u-editor', 'Viewer');
+    fireEvent.click(screen.getByTestId('workspace-members-remove-svc-1'));
+    expect(screen.getAllByTestId('oh-setting-unsaved-dot')).toHaveLength(2);
+    fireEvent.click(saveButton() as HTMLButtonElement);
+    await waitFor(() => expect(mockGrant).toHaveBeenCalledWith(TEAM_WORKSPACE, 'u-editor', 'viewer'));
+    expect(mockRevoke).toHaveBeenCalledWith(TEAM_WORKSPACE, 'svc-1');
+    expect(mockRevoke.mock.invocationCallOrder[0]).toBeLessThan(mockGrant.mock.invocationCallOrder[0]);
+    expect(await screen.findByText('Changes saved.')).toBeTruthy();
+  });
+
+  it('adds one of the server’s people from the header row’s dialog as a line that waits for Save', async () => {
     mockGrant.mockResolvedValue({ ok: true });
     await pageFor(WHO_MANAGES_MEMBERS);
     fireEvent.click(screen.getByTestId('workspace-members-add-open'));
@@ -267,8 +347,39 @@ describe('Administration Members page', () => {
     // antd puts a Radio's test id on its input.
     fireEvent.click(screen.getByTestId('workspace-members-add-role-viewer'));
     fireEvent.click(confirm);
-    await waitFor(() => expect(mockGrant).toHaveBeenCalledWith(TEAM_WORKSPACE, 'u-new', 'viewer'));
-    expect(await screen.findByText('Added Joan Doe')).toBeTruthy();
+
+    await waitFor(() => expect(lines()).toBe(7));
+    expect(mockGrant).not.toHaveBeenCalled();
+    expect(draftOf('u-new')).toBe('added');
+    expect(dotsOn('u-new')).toBe(1);
+    expect(screen.getByTestId('workspace-members-role-u-new').textContent).toBe('Viewer');
+    expect(screen.getByTestId('administration-page-count').textContent).toBe('7');
+
+    // The line's own bin takes it away again: nothing was written.
+    fireEvent.click(screen.getByTestId('workspace-members-remove-u-new'));
+    expect(lines()).toBe(6);
+    expect(saveButton()?.textContent).toBe('Saved');
+  });
+
+  it('Save writes an added member with the role chosen', async () => {
+    mockGrant.mockResolvedValue({ ok: true });
+    await pageFor(WHO_MANAGES_MEMBERS);
+    fireEvent.click(screen.getByTestId('workspace-members-add-open'));
+    const confirm = await screen.findByTestId('workspace-members-add-confirm');
+    const person = screen.getByTestId('workspace-members-add-person');
+    fireEvent.mouseDown(person.querySelector('.ant-select-selector') ?? person);
+    fireEvent.click(await screen.findByText('Joan Doe — joan.doe@openheaders.io'));
+    fireEvent.click(confirm);
+    await waitFor(() => expect(lines()).toBe(7));
+    fireEvent.click(saveButton() as HTMLButtonElement);
+    await waitFor(() => expect(mockGrant).toHaveBeenCalledWith(TEAM_WORKSPACE, 'u-new', 'editor'));
+    expect(await screen.findByText('Changes saved.')).toBeTruthy();
+  });
+
+  it('gives who may not change members no Save', async () => {
+    await pageFor(A_READERS);
+    expect(lines()).toBe(6);
+    expect(saveButton()).toBeNull();
   });
 
   it('narrows the list from its search, and says so when nothing matches', async () => {

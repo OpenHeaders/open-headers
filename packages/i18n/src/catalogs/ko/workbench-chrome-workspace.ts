@@ -43,12 +43,7 @@ export const workbenchChromeWorkspace = {
   'workbench.workspace.members.operatorTag': '서버 운영자',
   'workbench.workspace.members.managedTag': '관리형',
   'workbench.workspace.members.managedTooltip': '이 부여는 ID 공급자가 관리합니다.',
-  'workbench.workspace.members.removeConfirm': '{name} 구성원을 이 워크스페이스에서 제거하시겠습니까?',
-  'workbench.workspace.members.removeOk': '제거',
   'workbench.workspace.members.removeAria': '구성원 제거',
-  'workbench.workspace.members.removedToast': '{name} 제거됨',
-  'workbench.workspace.members.updatedToast': '{name} 업데이트됨',
-  'workbench.workspace.members.addedToast': '{name} 추가됨',
   'workbench.workspace.members.noneToAdd': '이 서버의 모든 사람이 이미 접근할 수 있습니다.',
   'workbench.workspace.members.readOnlyHint': '워크스페이스 소유자만 구성원을 바꿀 수 있습니다.',
   'workbench.workspace.members.rolesLead': '각 역할이 할 수 있는 일:',
@@ -57,7 +52,6 @@ export const workbenchChromeWorkspace = {
   'workbench.workspace.members.visibilityPrivateHint': '초대된 구성원만 이 워크스페이스를 볼 수 있습니다.',
   'workbench.workspace.members.visibilityInternalHint':
     '이 서버의 모든 구성원이 이 워크스페이스를 볼 수 있습니다. 편집은 추가한 구성원만 할 수 있습니다.',
-  'workbench.workspace.members.visibilityUpdatedToast': '워크스페이스 접근 업데이트됨',
   'workbench.workspace.members.visibilityPublic': '공개',
   'workbench.workspace.members.visibilityPublicHint':
     '링크가 있는 누구나 이 워크스페이스의 공유된 읽기 전용 스냅샷을 볼 수 있습니다. 편집은 추가한 구성원만 할 수 있습니다.',

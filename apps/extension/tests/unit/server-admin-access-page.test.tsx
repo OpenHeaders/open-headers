@@ -7,7 +7,10 @@
  * Pins:
  *   - the page stands under the family's head;
  *   - who holds the flip's two acts gets every choice with its sentence,
- *     and a press is written at once; Public is a choice only on a host
+ *     and a press changes the page's draft and waits for the header
+ *     row's Save, under the unsaved dot, as a user's roles do on the
+ *     Users page; the stored choice pressed again is no change; who may
+ *     not flip it has no Save; Public is a choice only on a host
  *     with the public-link plane, and cannot be chosen where the server's
  *     operator has public links off;
  *   - who does not hold them reads the fact and is told who changes it;
@@ -15,7 +18,8 @@
  *   - the public link's card is drawn for who holds the share's act: no
  *     link while the workspace is not public, then what the server says —
  *     nothing shared yet, or the link with its update and its stop, at
- *     the address the host says.
+ *     the address the host says; the card speaks of the stored choice,
+ *     not of one wanted and not saved.
  */
 
 import type { WorkspacePublicShareStatus } from '@openheaders/core/capabilities';
@@ -61,6 +65,7 @@ vi.mock('@openheaders/ui/shared/workspace-org/use-org-public-copies', () => ({
 
 import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import { PRESS_ACTS } from '@openheaders/ui/shared/permissions/press-acts';
+import AdministrationModels from '@openheaders/ui/workbench/components/server-admin/tab-save/AdministrationModels';
 import WorkspaceAccessSection from '@openheaders/ui/workbench/components/server-admin/WorkspaceAccessSection';
 import { EditingScopeWorkspaceProvider } from '@openheaders/ui/workbench/hooks/EditingScopeWorkspaceContext';
 import { installBackingStorage } from '../helpers/chrome-storage-backing';
@@ -112,11 +117,20 @@ async function pageFor(acts: readonly WorkspaceAct[], visibility?: string): Prom
   render(
     <AntApp>
       <EditingScopeWorkspaceProvider workspaceId={TEAM_WORKSPACE}>
-        <WorkspaceAccessSection />
+        <AdministrationModels section="access" admitted={false}>
+          <WorkspaceAccessSection />
+        </AdministrationModels>
       </EditingScopeWorkspaceProvider>
     </AntApp>,
   );
   await act(settled);
+}
+
+/** The editors' own Save, in the page's header row: it reads Saved at rest and Save with work pending. */
+function saveButton(): HTMLButtonElement | null {
+  const buttons = document.querySelectorAll('.rules-editor-header-actions button');
+  const save = [...buttons].find((button) => /^Saved?$/.test(button.textContent ?? ''));
+  return save instanceof HTMLButtonElement ? save : null;
 }
 
 /** A choice's radio: antd puts a Radio's test id on its input. */
@@ -174,11 +188,57 @@ describe('Administration Access page', () => {
     expect(radioOf('public').disabled).toBe(false);
   });
 
-  it('writes a choice at once', async () => {
+  it('holds a choice for Save under the unsaved dot, and the stored one pressed again is no change', async () => {
+    await pageFor(WHO_FLIPS_VISIBILITY);
+    expect(saveButton()?.textContent).toBe('Saved');
+    expect(saveButton()?.disabled).toBe(true);
+    expect(screen.queryByTestId('oh-setting-unsaved-dot')).toBeNull();
+
+    fireEvent.click(radioOf('internal'));
+    expect(radioOf('internal').checked).toBe(true);
+    expect(radioOf('private').checked).toBe(false);
+    const dots = screen.getAllByTestId('oh-setting-unsaved-dot');
+    expect(dots).toHaveLength(1);
+    expect(dots[0].parentElement?.textContent).toBe('Internal');
+    expect(saveButton()?.textContent).toBe('Save');
+    expect(saveButton()?.disabled).toBe(false);
+    expect(mockUpdate).not.toHaveBeenCalled();
+
+    fireEvent.click(radioOf('private'));
+    expect(radioOf('private').checked).toBe(true);
+    expect(screen.queryByTestId('oh-setting-unsaved-dot')).toBeNull();
+    expect(saveButton()?.textContent).toBe('Saved');
+  });
+
+  it('Save writes the choice, and says so once', async () => {
     await pageFor(WHO_FLIPS_VISIBILITY);
     fireEvent.click(radioOf('internal'));
+    fireEvent.click(saveButton() as HTMLButtonElement);
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith(TEAM_WORKSPACE, { visibility: 'internal' }));
-    expect(await screen.findByText('Workspace access updated')).toBeTruthy();
+    expect(await screen.findByText('Changes saved.')).toBeTruthy();
+    await waitFor(() => expect(saveButton()?.textContent).toBe('Saved'));
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('a choice that is not written stays unsaved, and it is said', async () => {
+    mockUpdate.mockResolvedValue({ success: false });
+    await pageFor(WHO_FLIPS_VISIBILITY);
+    fireEvent.click(radioOf('internal'));
+    fireEvent.click(saveButton() as HTMLButtonElement);
+    expect(await screen.findByText(/^Some changes were not saved: /)).toBeTruthy();
+    await waitFor(() => expect(saveButton()?.textContent).toBe('Save'));
+    expect(screen.getAllByTestId('oh-setting-unsaved-dot')).toHaveLength(1);
+  });
+
+  it('keeps the public link’s card on the stored choice while Public is wanted and not saved', async () => {
+    withThePublicLinkPlane();
+    await pageFor(WHO_FLIPS_AND_SHARES);
+    fireEvent.click(radioOf('public'));
+    expect(radioOf('public').checked).toBe(true);
+    const card = screen.getByTestId('workspace-public-share');
+    expect(within(card).getByText('No link')).toBeTruthy();
+    expect(mockStatus).not.toHaveBeenCalled();
+    expect(mockUpdate).not.toHaveBeenCalled();
   });
 
   it('offers Public only on a host with the public-link plane', async () => {
@@ -194,6 +254,12 @@ describe('Administration Access page', () => {
     expect(radioOf('public').disabled).toBe(true);
     expect(within(choiceOf('public')).getByText('Public links are off on this server.')).toBeTruthy();
     expect(screen.queryByTestId('workspace-public-share')).toBeNull();
+  });
+
+  it('gives who may not flip it no Save', async () => {
+    await pageFor(A_READERS);
+    expect(screen.getByTestId('workspace-access-fact')).toBeTruthy();
+    expect(saveButton()).toBeNull();
   });
 
   it('gives who may not flip it the fact and its sentence, and says who changes it', async () => {

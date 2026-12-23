@@ -2,23 +2,27 @@
  * The workspace's members in the Administration table (`AdminTable`),
  * one line a member: who it is, and the role held. An owner changes a
  * role from a box on the line and removes a member from the line's end;
- * both are written at once. A line the page does not change — an
- * owner's, a managed one, the server operator's — says its role as a
- * word and offers no removal, and so does every line for a reader who
- * may not change members. A line does not open: it has no more to say.
+ * both change the page's draft and wait for Save. A line the draft
+ * removes stays, with the way to take the removal back where its bin
+ * stood. A line the page does not change — an owner's, a managed one,
+ * the server operator's — says its role as a word and offers no removal,
+ * and so does every line for a reader who may not change members. A
+ * line does not open: it has no more to say.
  */
 
 import type { WorkspaceMemberRow } from '@openheaders/core/capabilities';
-import { Select, theme } from 'antd';
+import { Button, Select, theme } from 'antd';
 import type React from 'react';
 import { useLocale } from '@openheaders/ui/context/LocaleContext';
 import AdminTable, { type AdminRowAttributes } from '../AdminTable';
 import type { AdminColumn } from '../admin-columns';
 import { compareNames } from '../compare-names';
 import type { ColumnFilter } from '../list-filter';
+import RowActions from '../RowActions';
 import { isDirectoryRole, ROLE_LABELS } from '../users/directory-roles';
 import MemberCell from './MemberCell';
 import { ASSIGNABLE_ROLES, type AssignableRole, isAssignableRole, isTouchable } from './member-facts';
+import type { DraftedMemberState } from './members-draft';
 import { compareRoles } from './members-view';
 import RemoveMember from './RemoveMember';
 
@@ -35,15 +39,19 @@ const opensNothing = (): React.ReactNode => null;
 
 const MembersTable: React.FC<{
   members: readonly WorkspaceMemberRow[];
+  /** What the page's draft did to a member's line. */
+  stateOf: (member: WorkspaceMemberRow) => DraftedMemberState;
   /** The reader may change members: the boxes and the removals are drawn. */
   canChange: boolean;
-  writing: boolean;
+  /** A Save is being written: the draft is not changed under it. */
+  locked: boolean;
   onRole: (member: WorkspaceMemberRow, role: AssignableRole) => void;
   onRemove: (member: WorkspaceMemberRow) => void;
+  onUndo: (member: WorkspaceMemberRow) => void;
   filterOf: (column: string) => ColumnFilter | undefined;
   /** What the list says when a search or a filter leaves it no member. */
   empty: React.ReactNode;
-}> = ({ members, canChange, writing, onRole, onRemove, filterOf, empty }) => {
+}> = ({ members, stateOf, canChange, locked, onRole, onRemove, onUndo, filterOf, empty }) => {
   const { t, locale } = useLocale();
   const { token } = theme.useToken();
   const roleOptions = ASSIGNABLE_ROLES.map((role) => ({ value: role, label: t(ROLE_LABELS[role]) }));
@@ -54,7 +62,7 @@ const MembersTable: React.FC<{
       title: t('workbench.serverAdmin.members.columnMember'),
       sorter: (a, b) => compareNames(a.displayName, b.displayName, locale),
       filter: filterOf('member'),
-      render: (member) => <MemberCell member={member} />,
+      render: (member) => <MemberCell member={member} state={stateOf(member)} />,
     },
     {
       key: 'role',
@@ -69,7 +77,7 @@ const MembersTable: React.FC<{
             style={{ width: ROLE_BOX_WIDTH }}
             value={member.role}
             options={roleOptions}
-            disabled={writing}
+            disabled={locked || stateOf(member) === 'removed'}
             onChange={(next) => onRole(member, next)}
             data-testid={`workspace-members-role-${member.userId}`}
           />
@@ -88,10 +96,26 @@ const MembersTable: React.FC<{
     columns.push({
       key: 'remove',
       title: '',
-      width: 44,
+      width: 64,
       align: 'right',
-      render: (member) =>
-        isTouchable(member) ? <RemoveMember member={member} disabled={writing} onRemove={onRemove} /> : null,
+      render: (member) => {
+        if (!isTouchable(member)) return null;
+        return stateOf(member) === 'removed' ? (
+          <RowActions held>
+            <Button
+              type="text"
+              size="small"
+              disabled={locked}
+              onClick={() => onUndo(member)}
+              data-testid={`workspace-members-undo-${member.userId}`}
+            >
+              {t('workbench.serverAdmin.grants.undo')}
+            </Button>
+          </RowActions>
+        ) : (
+          <RemoveMember member={member} disabled={locked} onRemove={onRemove} />
+        );
+      },
     });
   }
 

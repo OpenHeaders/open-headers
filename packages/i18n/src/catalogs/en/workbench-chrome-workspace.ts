@@ -34,12 +34,7 @@ export const workbenchChromeWorkspace = {
   'workbench.workspace.members.operatorTag': 'Server operator',
   'workbench.workspace.members.managedTag': 'Managed',
   'workbench.workspace.members.managedTooltip': 'This grant is managed by the identity provider.',
-  'workbench.workspace.members.removeConfirm': 'Remove {name} from this workspace?',
-  'workbench.workspace.members.removeOk': 'Remove',
   'workbench.workspace.members.removeAria': 'Remove member',
-  'workbench.workspace.members.removedToast': 'Removed {name}',
-  'workbench.workspace.members.updatedToast': 'Updated {name}',
-  'workbench.workspace.members.addedToast': 'Added {name}',
   'workbench.workspace.members.noneToAdd': 'Everyone on this server already has access.',
   'workbench.workspace.members.readOnlyHint': 'Only a workspace owner can change members.',
   'workbench.workspace.members.rolesLead': 'What each role may do:',
@@ -48,7 +43,6 @@ export const workbenchChromeWorkspace = {
   'workbench.workspace.members.visibilityPrivateHint': 'Only invited members can see this workspace.',
   'workbench.workspace.members.visibilityInternalHint':
     'Every member of this server can view this workspace. Only members you add can edit.',
-  'workbench.workspace.members.visibilityUpdatedToast': 'Workspace access updated',
   'workbench.workspace.members.visibilityPublic': 'Public',
   'workbench.workspace.members.visibilityPublicHint':
     'Anyone with the link can view a shared read-only snapshot of this workspace. Only members you add can edit.',

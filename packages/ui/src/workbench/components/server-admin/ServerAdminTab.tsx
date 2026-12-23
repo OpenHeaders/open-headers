@@ -14,10 +14,11 @@
  * A host with no server-admin plane has nothing to probe: a server
  * domain's page leads to the desktop app.
  *
- * The tab holds what must outlive a move between its pages: the Users
- * page's model, whose draft is the tab's unsaved work. The shell's two
- * hooks — whether the tab holds unsaved work, and its save — are handed
- * on to it.
+ * The tab holds what must outlive a move between its pages
+ * (`AdministrationModels`): the models of the pages that hold a draft —
+ * Users, Members, Access — and the one Save over them, which is the
+ * tab's unsaved work. The shell's two hooks — whether the tab holds
+ * unsaved work, and its save — are handed on to it.
  */
 
 import { Empty, Spin } from 'antd';
@@ -32,8 +33,9 @@ import ServerAdminDevicesSection from './ServerAdminDevicesSection';
 import ServerAdminGitSection from './ServerAdminGitSection';
 import ServerAdminServerSection from './ServerAdminServerSection';
 import ServerAdminUsersSection from './ServerAdminUsersSection';
+import AdministrationModels from './tab-save/AdministrationModels';
+import type { TabSaveGate } from './tab-save/held-draft';
 import { type ServerAdminStatus, useServerAdminStatus } from './use-server-admin-status';
-import { type TabSaveGate, UsersModelProvider } from './users/UsersModel';
 import WorkspaceAccessSection from './WorkspaceAccessSection';
 import WorkspaceMembersSection from './WorkspaceMembersSection';
 import WorkspaceRolesSection from './WorkspaceRolesSection';
@@ -88,14 +90,14 @@ const ServerAdminTab: React.FC<{ section: AdministrationSection } & TabSaveGate>
   // The directory is read only for a reader the probe admits, as the page itself is shown only to one.
   const admitted = useServerAdminStatus() === 'admin';
   return (
-    <UsersModelProvider
-      shown={section === 'users' && !gated && admitted}
-      admitted={admitted}
+    <AdministrationModels
+      section={section}
+      admitted={admitted && !gated}
       onDirtyChange={onDirtyChange}
       registerSaveRef={registerSaveRef}
     >
       <AdministrationPage section={section} gated={gated} />
-    </UsersModelProvider>
+    </AdministrationModels>
   );
 };
 

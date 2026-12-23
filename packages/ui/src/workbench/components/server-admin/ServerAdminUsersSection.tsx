@@ -13,7 +13,7 @@
  * inside it (`EmptyList`). It
  * composes the pieces under `users/` over the page's model
  * (`UsersModel`), which holds the directory and the draft. A user's
- * roles wait in that draft until Save, as an editor's changes do; what
+ * roles wait in that draft until the tab's Save, as an editor's changes do; what
  * has a dialog or a confirm of its own is written at once. Rendering is
  * probe-gated for honesty of affordance only — the server re-gates every
  * call as the caller per frame.
@@ -32,6 +32,7 @@ import NoMatch from './NoMatch';
 import { AdministrationPageHead } from './page-head';
 import { ListPage } from './section-chrome';
 import { SERVER_ADMIN_SECTION_MAP } from './sections';
+import { useAdministrationSave } from './tab-save/AdministrationSave';
 import { useListFilters } from './use-list-filters';
 import { useServerAdminIdentity } from './use-server-admin-status';
 import AddUserDialog from './users/AddUserDialog';
@@ -45,7 +46,8 @@ import { listUsers, searchUsers } from './users/users-view';
 const ServerAdminUsersSection: React.FC = () => {
   const t = useT();
   const { token } = theme.useToken();
-  const { users, authMeta, serverWorkspaces, actions, draft, header } = useUsersModel();
+  const { users, authMeta, serverWorkspaces, actions, draft } = useUsersModel();
+  const header = useAdministrationSave();
   // Who the server says the reader is: a desktop app's operator is no
   // directory user, and no row is theirs.
   const selfEmail = useServerAdminIdentity()?.email ?? null;

@@ -2,12 +2,14 @@
  * Who can see the workspace: every choice with the sentence of what it
  * means, so a choice is read before it is pressed. A reader who may not
  * change it, and a stored word this host does not know, get the fact
- * alone. A press is written at once.
+ * alone. A press changes the page's draft and waits for Save: the choice
+ * wanted and not saved carries the unsaved dot.
  */
 
 import { Radio, theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import ModifiedDot from '../../../../shared/settings-rows/ModifiedDot';
 import NamedLine from '../NamedLine';
 import OpenCard from '../OpenCard';
 import { VISIBILITY_LABELS, VISIBILITY_SAYS, type Visibility } from './visibility';
@@ -21,13 +23,16 @@ export interface VisibilityChoice {
 const VisibilityCard: React.FC<{
   /** The stored word, as it stands. */
   stored: string | undefined;
-  /** The stored word as a choice of this host; null where it is none. */
+  /** The choice shown as taken — the one wanted, else the stored word as a choice of this host; null where it is none. */
   chosen: Visibility | null;
+  /** The choice wanted and not saved; null where the stored one stands. */
+  unsaved: Visibility | null;
   choices: readonly VisibilityChoice[];
   canChange: boolean;
-  writing: boolean;
+  /** A Save is being written: the draft is not changed under it. */
+  locked: boolean;
   onChoose: (next: Visibility) => void;
-}> = ({ stored, chosen, choices, canChange, writing, onChoose }) => {
+}> = ({ stored, chosen, unsaved, choices, canChange, locked, onChoose }) => {
   const t = useT();
   const { token } = theme.useToken();
   const rule = `1px solid ${token.colorBorderSecondary}`;
@@ -36,7 +41,7 @@ const VisibilityCard: React.FC<{
       {canChange && chosen !== null ? (
         <Radio.Group
           value={chosen}
-          disabled={writing}
+          disabled={locked}
           onChange={(event) => {
             const next = choices.find((choice) => choice.value === event.target.value);
             if (next !== undefined && next.value !== chosen) onChoose(next.value);
@@ -58,8 +63,16 @@ const VisibilityCard: React.FC<{
               }}
               data-testid={`workspace-access-choice-${choice.value}`}
             >
-              <div style={{ color: choice.refused === undefined ? token.colorText : token.colorTextDisabled }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  color: choice.refused === undefined ? token.colorText : token.colorTextDisabled,
+                }}
+              >
                 {t(VISIBILITY_LABELS[choice.value])}
+                {choice.value === unsaved && <ModifiedDot unsaved />}
               </div>
               <div style={{ fontSize: 12, color: token.colorTextSecondary }}>
                 {choice.refused ?? t(VISIBILITY_SAYS[choice.value])}

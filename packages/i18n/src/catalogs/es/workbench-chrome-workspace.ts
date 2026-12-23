@@ -37,12 +37,7 @@ export const workbenchChromeWorkspace = {
   'workbench.workspace.members.operatorTag': 'Operador del servidor',
   'workbench.workspace.members.managedTag': 'Gestionado',
   'workbench.workspace.members.managedTooltip': 'Este acceso lo gestiona el proveedor de identidad.',
-  'workbench.workspace.members.removeConfirm': '¿Quitar a {name} de este espacio de trabajo?',
-  'workbench.workspace.members.removeOk': 'Quitar',
   'workbench.workspace.members.removeAria': 'Quitar miembro',
-  'workbench.workspace.members.removedToast': '{name} quitado',
-  'workbench.workspace.members.updatedToast': '{name} actualizado',
-  'workbench.workspace.members.addedToast': '{name} añadido',
   'workbench.workspace.members.noneToAdd': 'Todos en este servidor ya tienen acceso.',
   'workbench.workspace.members.readOnlyHint': 'Solo un propietario del espacio de trabajo puede cambiar los miembros.',
   'workbench.workspace.members.rolesLead': 'Lo que cada rol puede hacer:',
@@ -52,7 +47,6 @@ export const workbenchChromeWorkspace = {
     'Solo los miembros invitados pueden ver este espacio de trabajo.',
   'workbench.workspace.members.visibilityInternalHint':
     'Todos los miembros de este servidor pueden ver este espacio de trabajo. Solo los miembros añadidos pueden editarlo.',
-  'workbench.workspace.members.visibilityUpdatedToast': 'Acceso al espacio de trabajo actualizado',
   'workbench.workspace.members.visibilityPublic': 'Público',
   'workbench.workspace.members.visibilityPublicHint':
     'Cualquiera con el enlace puede ver una instantánea compartida de solo lectura de este espacio de trabajo. ' +

@@ -9,15 +9,10 @@
 import { hostBridge } from '@openheaders/core/bridge';
 import { bucketScale } from '@openheaders/core/telemetry';
 import { trackProductTelemetryEvent } from '../../../../shared/product-telemetry';
+import type { DraftSaveOutcome } from '../tab-save/held-draft';
 import type { DirectoryUser } from '../use-server-directory';
 import type { DirectoryRole } from './directory-roles';
 import type { DraftChange } from './users-draft';
-
-export interface DraftSaveOutcome {
-  readonly sent: number;
-  /** What the first change that did not land said, or `null` when every one landed. */
-  readonly firstFailure: string | null;
-}
 
 /**
  * A grant that landed on a workspace the user was not on is a share sent
