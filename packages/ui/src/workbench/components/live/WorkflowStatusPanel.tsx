@@ -317,6 +317,7 @@ const WorkflowStatusPanel: React.FC<Props> = ({ info, onClose, onOpenWorkflow, o
             revealed={rowKeyOf(row.workflowUid, row.environmentId) === revealedRow}
             onRevealed={endReveal}
             mayRun={offers.run}
+            mayStop={offers.stop}
             mayPauseSchedule={offers.pauseSchedule}
             onRefresh={(runId) => handleRefresh(row.workflowUid, row.environmentId, runId)}
             onResetCircuit={() => void handleResetCircuit(row.workflowUid, row.environmentId)}
@@ -419,8 +420,10 @@ interface RowProps {
   /** A workflow's header led here: the row brings itself into view and lights, once. */
   revealed: boolean;
   onRevealed: () => void;
-  /** Run now, and the Stop of a run that goes, are drawn only for who may run a workflow. */
+  /** Run now is drawn only for who may run a workflow. */
   mayRun: boolean;
+  /** The Stop a going run's Run now turns into is drawn only for who may stop a run. */
+  mayStop: boolean;
   /** Pause and Resume are drawn only for who may pause a workflow's schedule. */
   mayPauseSchedule: boolean;
   /** Run the row's workflow under the id the row minted for the run. */
@@ -437,6 +440,7 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
   revealed,
   onRevealed,
   mayRun,
+  mayStop,
   mayPauseSchedule,
   onRefresh,
   onResetCircuit,
@@ -461,6 +465,7 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
   }, [revealed, onRevealed, token.colorPrimaryBg, token.colorPrimary, restBackground]);
   // The row's Stop reaches a run of any trigger: a press here or elsewhere, a schedule's fire, an agent's run.
   const rowRun = useRunByHand(workspaceId, row.workflowUid, row.environmentId, 'any');
+  const stopsTheRun = mayStop && rowRun.stoppableRunId !== null;
   // The page's newest run in the row's environment — going, or the one a person stopped.
   const latestRun = useSyncExternalStore(subscribeWorkflowRuns, () =>
     workspaceId === undefined
@@ -667,32 +672,31 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
       </div>
 
       {/* Row 3 — actions: none is drawn where the person holds none and the circuit needs no reset */}
-      {(mayRun || mayPauseSchedule || offersReset) && (
+      {(mayRun || stopsTheRun || mayPauseSchedule || offersReset) && (
         <div style={{ display: 'flex', gap: 6 }}>
-          {mayRun &&
-            (rowRun.stoppableRunId !== null ? (
-              <WorkflowStopButton
-                testId="wf-status-stop"
-                disabled={rowRun.stopping}
-                onStop={rowRun.stop}
-                runWord={runNow}
-              />
-            ) : (
-              <Button
-                type="primary"
-                size="small"
-                icon={<CaretRightOutlined />}
-                data-testid="wf-status-run"
-                disabled={!row.canRun}
-                onClick={() => void rowRun.press(onRefresh)}
-              >
-                {rowRun.stopsHere ? (
-                  <span {...heldLabel('run', t('workbench.editors.live.workflow.stop'))}>{runNow}</span>
-                ) : (
-                  runNow
-                )}
-              </Button>
-            ))}
+          {stopsTheRun ? (
+            <WorkflowStopButton
+              testId="wf-status-stop"
+              disabled={rowRun.stopping}
+              onStop={rowRun.stop}
+              runWord={runNow}
+            />
+          ) : mayRun ? (
+            <Button
+              type="primary"
+              size="small"
+              icon={<CaretRightOutlined />}
+              data-testid="wf-status-run"
+              disabled={!row.canRun}
+              onClick={() => void rowRun.press(onRefresh)}
+            >
+              {mayStop && rowRun.stopsHere ? (
+                <span {...heldLabel('run', t('workbench.editors.live.workflow.stop'))}>{runNow}</span>
+              ) : (
+                runNow
+              )}
+            </Button>
+          ) : null}
           {mayPauseSchedule && (
             <Button
               size="small"

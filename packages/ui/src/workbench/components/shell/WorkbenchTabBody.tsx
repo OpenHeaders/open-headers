@@ -741,6 +741,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         workflowUid={tab.liveWorkflowUid}
         seedSteps={tab.liveWorkflowSeedSteps}
         mayRun={editorOffers.workflow.run}
+        mayStop={editorOffers.workflow.stop}
         mayPauseSchedule={editorOffers.workflow.pauseSchedule}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}

@@ -23,6 +23,10 @@
  * the run ends (`press-proofs/workflow-runs`). An access token got or
  * refreshed: the token the host sets when the exchange ends
  * (`press-proofs/tokens`).
+ *
+ * One row sends nothing, a Stop: its control's call is the host's, no
+ * channel of the engine, and no batch follows it. The row has no batch
+ * to be held to; the pin is that none is sent.
  */
 
 import { WORKSPACE_ACTS, type WorkspaceAct } from '@openheaders/core/identity';
@@ -65,18 +69,23 @@ import { FILE_PROOFS } from '../../helpers/press-proofs/files';
 import { IMPORT_PROOFS } from '../../helpers/press-proofs/imports';
 import { LIST_PROOFS, SPEC_IMPORT_ROADS } from '../../helpers/press-proofs/lists';
 import { PANEL_ROADS } from '../../helpers/press-proofs/panel';
-import type { OtherRoad, Proof } from '../../helpers/press-proofs/proof';
+import {
+  type OtherRoad,
+  PRESSES_THAT_SEND_NOTHING,
+  type PressThatSends,
+  type Proof,
+} from '../../helpers/press-proofs/proof';
 import { REQUEST_PROOFS } from '../../helpers/press-proofs/requests';
 import { RULE_PROOFS } from '../../helpers/press-proofs/rules';
 import { SCRIPT_PACKAGE_PROOFS } from '../../helpers/press-proofs/script-packages';
 import { TEMPLATE_PROOFS } from '../../helpers/press-proofs/templates';
 import { TOKEN_PROOFS } from '../../helpers/press-proofs/tokens';
 import { VARIABLE_PROOFS, VAULT_SECRET_SAVE } from '../../helpers/press-proofs/variables';
-import { WORKFLOW_RUN_PROOFS } from '../../helpers/press-proofs/workflow-runs';
+import { WORKFLOW_RUN_PROOFS, WORKFLOW_STOP_CALLS } from '../../helpers/press-proofs/workflow-runs';
 import { WORKSPACE_PROOFS, WORKSPACE_ROADS } from '../../helpers/press-proofs/workspaces';
 
-/** Every row of the table has its proof: a row added without one does not compile. */
-const PROOFS: Record<Press, Proof> = {
+/** Every row of the table that sends has its proof: a row added without one does not compile. */
+const PROOFS: Record<PressThatSends, Proof> = {
   ...RULE_PROOFS,
   ...TEMPLATE_PROOFS,
   ...REQUEST_PROOFS,
@@ -136,7 +145,7 @@ function turnedAway(): unknown[] {
   return page.sent.filter((sent) => !sent.applied).map((sent) => sent.response);
 }
 
-const PRESSES = Object.keys(PROOFS) as Press[];
+const PRESSES = Object.keys(PROOFS) as PressThatSends[];
 
 describe('what the batches of a press ask is its row, no act more and none fewer', () => {
   it.each(PRESSES)('%s', async (press) => {
@@ -166,6 +175,18 @@ describe('a press reached by another road asks the same row, and the gate takes 
 
     expect(turnedAway()).toEqual([]);
   });
+});
+
+describe('a press that sends nothing', () => {
+  it.each(PRESSES_THAT_SEND_NOTHING)(
+    '%s: its call is no channel of the engine, and no batch is sent',
+    async (press) => {
+      page.seat([READ, ...PRESS_ACTS[press]]);
+
+      await expect(WORKFLOW_STOP_CALLS[press]()).rejects.toThrow('is not a channel the engine answers');
+      expect(page.sent).toEqual([]);
+    },
+  );
 });
 
 describe('a secret of the Vault has no row', () => {

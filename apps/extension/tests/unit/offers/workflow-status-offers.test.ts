@@ -7,8 +7,9 @@
  *   - a read-only member has none;
  *   - act by act, exactly the controls a person loses without it: a
  *     row's Run now with either of the two acts a run's writes ask, its
- *     Pause with a workflow's pause alone, and the empty window's Create
- *     workflow with either of the two a workflow's create asks.
+ *     Stop with a workflow's stop alone, its Pause with a workflow's
+ *     pause alone, and the empty window's Create workflow with either of
+ *     the two a workflow's create asks.
  */
 
 import { WORKSPACE_ACTS, type WorkspaceAct } from '@openheaders/core/identity';
@@ -21,6 +22,7 @@ const LOST_WITHOUT: Partial<Record<WorkspaceAct, readonly string[]>> = {
   'workflow:create': ['createWorkflow'],
   'workflow:update': ['createWorkflow', 'run'],
   'workflow:run': ['run'],
+  'workflow:stop': ['stop'],
   'workflow:pause': ['pauseSchedule'],
 };
 

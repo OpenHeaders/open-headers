@@ -17,8 +17,9 @@
  *     thing's update alone;
  *   - a workflow's Run, a live variable's Refresh and the Live Variables
  *     page's go together, with either of the two acts a run's writes
- *     ask; the schedule's Pause goes with a workflow's pause alone, and a
- *     live variable's override with a workflow's update;
+ *     ask; a run's Stop goes with a workflow's stop alone, the schedule's
+ *     Pause with a workflow's pause alone, and a live variable's override
+ *     with a workflow's update;
  *   - what the workspace's server answers about a mock's run goes with
  *     the run of a mock, and a call opened whole with a mock's calls;
  *   - what it answers about a request's send goes with the run of a
@@ -68,6 +69,7 @@ const LOST_WITHOUT: Partial<Record<WorkspaceAct, readonly string[]>> = {
     'workflow.run',
   ],
   'workflow:run': ['liveVariable.refresh', 'liveVariables.refresh', 'workflow.run'],
+  'workflow:stop': ['workflow.stop'],
   'workflow:pause': ['workflow.pauseSchedule'],
   'workflow:delete': ['liveVariables.delete'],
   'script:delete': ['packageLibrary.delete'],

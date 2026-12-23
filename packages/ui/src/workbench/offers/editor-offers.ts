@@ -59,8 +59,10 @@ export interface SpecEditorOffers {
 
 /** A workflow's tab. */
 export interface WorkflowEditorOffers {
-  /** Run, and the Stop of a run that goes. */
+  /** Run. */
   readonly run: boolean;
+  /** The Stop of a run that goes, and the header's way to one on its Workflow Status row. */
+  readonly stop: boolean;
   /** Pause schedule and Resume schedule, in the schedule's list. */
   readonly pauseSchedule: boolean;
 }
@@ -135,6 +137,7 @@ export function editorOffersOf(held: HeldActs): EditorOffers {
     mockAtServer: serverMockRunOffersOf(held),
     workflow: {
       run: offered('workflow.run'),
+      stop: offered('workflow.stop'),
       pauseSchedule: offered('workflow.pause-schedule'),
     },
     liveVariable: {

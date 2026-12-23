@@ -8,14 +8,18 @@
  * the same two builders make those writes and a person sends them, so
  * the row is held to what a run leaves and the gate takes it from who
  * holds exactly the row.
+ *
+ * A Stop is no write at all: its control calls the host a run goes on,
+ * by the run's id. The call is made here as the control makes it.
  */
 
+import { hostBridge } from '@openheaders/core/bridge';
 import { buildPutLiveValueBatch } from '@openheaders/core/sync-builders/mutations/live-value-mutations';
 import { buildUpdateLiveVariableBatch } from '@openheaders/core/sync-builders/mutations/live-variable-mutations';
 import { applySyncPayload } from '@openheaders/ui/shared/sync/apply-payload';
 import { applyLiveWorkflowSchedulePause } from '@openheaders/ui/shared/sync/live-workflow-write-client';
 import { aLiveVariableOf, aWorkflow } from './lists';
-import { landed, type ProofSlice } from './proof';
+import { type CallsThatSendNothing, landed, type ProofSlice } from './proof';
 
 export const WORKFLOW_RUN_PROOFS = {
   'workflow.run': async (page) => {
@@ -49,3 +53,7 @@ export const WORKFLOW_RUN_PROOFS = {
     };
   },
 } satisfies ProofSlice;
+
+export const WORKFLOW_STOP_CALLS: CallsThatSendNothing = {
+  'workflow.stop': () => hostBridge.call('stopLiveWorkflowRun', { runId: 'run-of-no-one' }),
+};

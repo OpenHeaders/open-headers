@@ -213,6 +213,7 @@ function renderEditor(requestOpeners?: StepRequestOpeners) {
             <LiveWorkflowEditor
               mode="edit"
               mayRun
+              mayStop
               mayPauseSchedule
               workflowUid={workflowState.uid}
               requestOpeners={requestOpeners}
@@ -1077,7 +1078,7 @@ describe('LiveWorkflowEditor — undo and redo', () => {
     <App>
       <AwarenessIdentityProvider value={testIdentity}>
         <InAShownWorkspace>
-          <LiveWorkflowEditor mode="edit" mayRun mayPauseSchedule workflowUid={workflowState.uid} />
+          <LiveWorkflowEditor mode="edit" mayRun mayStop mayPauseSchedule workflowUid={workflowState.uid} />
         </InAShownWorkspace>
       </AwarenessIdentityProvider>
     </App>
@@ -1714,7 +1715,7 @@ describe('LiveWorkflowEditor — the step picker', () => {
     render(
       <App>
         <AwarenessIdentityProvider value={testIdentity}>
-          <LiveWorkflowEditor mode="edit" mayRun mayPauseSchedule workflowUid={workflowState.uid} />
+          <LiveWorkflowEditor mode="edit" mayRun mayStop mayPauseSchedule workflowUid={workflowState.uid} />
         </AwarenessIdentityProvider>
       </App>,
     );
@@ -2309,7 +2310,7 @@ describe('LiveWorkflowEditor — moving the nodes', () => {
           <App>
             <AwarenessIdentityProvider value={testIdentity}>
               <EditingScopeWorkspaceProvider workspaceId="ws-places">
-                <LiveWorkflowEditor mode="edit" mayRun mayPauseSchedule workflowUid={workflowState.uid} />
+                <LiveWorkflowEditor mode="edit" mayRun mayStop mayPauseSchedule workflowUid={workflowState.uid} />
               </EditingScopeWorkspaceProvider>
             </AwarenessIdentityProvider>
           </App>
@@ -2482,7 +2483,7 @@ describe('LiveWorkflowEditor — the header is the toolbar', () => {
         <App>
           <AwarenessIdentityProvider value={testIdentity}>
             <EditingScopeWorkspaceProvider workspaceId="ws-toolbar">
-              <LiveWorkflowEditor mode="edit" mayRun mayPauseSchedule workflowUid={workflowState.uid} />
+              <LiveWorkflowEditor mode="edit" mayRun mayStop mayPauseSchedule workflowUid={workflowState.uid} />
             </EditingScopeWorkspaceProvider>
           </AwarenessIdentityProvider>
         </App>
@@ -3280,7 +3281,7 @@ describe('LiveWorkflowEditor — the place button', () => {
         <App>
           <AwarenessIdentityProvider value={testIdentity}>
             <EditingScopeWorkspaceProvider workspaceId="ws-places">
-              <LiveWorkflowEditor mode="edit" mayRun mayPauseSchedule workflowUid={workflowState.uid} />
+              <LiveWorkflowEditor mode="edit" mayRun mayStop mayPauseSchedule workflowUid={workflowState.uid} />
             </EditingScopeWorkspaceProvider>
           </AwarenessIdentityProvider>
         </App>
@@ -3345,12 +3346,12 @@ describe('LiveWorkflowEditor — the place button', () => {
 });
 
 // What the header carries by what the person holds: the tab's opener
-// hands in whether they may run a workflow and whether they may pause
-// its schedule.
+// hands in whether they may run a workflow, whether they may stop a run
+// and whether they may pause its schedule.
 
 describe('LiveWorkflowEditor — the header, by what the person holds', () => {
-  const NEITHER = { mayRun: false, mayPauseSchedule: false };
-  const renderAs = (answers: { mayRun: boolean; mayPauseSchedule: boolean }) =>
+  const NEITHER = { mayRun: false, mayStop: false, mayPauseSchedule: false };
+  const renderAs = (answers: { mayRun: boolean; mayStop: boolean; mayPauseSchedule: boolean }) =>
     render(
       <ConfigProvider theme={{ token: { motion: false } }}>
         <App>
@@ -3364,7 +3365,7 @@ describe('LiveWorkflowEditor — the header, by what the person holds', () => {
     );
 
   it('who may run a workflow and not pause its schedule has Run and the place button, and no Pause schedule', () => {
-    renderAs({ mayRun: true, mayPauseSchedule: false });
+    renderAs({ mayRun: true, mayStop: true, mayPauseSchedule: false });
 
     expect(runButton()).toHaveProperty('disabled', false);
     expect(screen.getByTestId('execution-place-chip')).toBeTruthy();
@@ -3397,7 +3398,7 @@ describe('LiveWorkflowEditor — the header, by what the person holds', () => {
   });
 
   it('who may pause a schedule and not run a workflow has Pause schedule, which pauses at once, and no Run', async () => {
-    renderAs({ mayRun: false, mayPauseSchedule: true });
+    renderAs({ mayRun: false, mayStop: false, mayPauseSchedule: true });
     fireEvent.click(screen.getByTestId('wf-header-schedule'));
 
     await act(async () => {

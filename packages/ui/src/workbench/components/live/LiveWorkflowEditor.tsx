@@ -210,8 +210,10 @@ interface EditProps {
    * per tab mount.
    */
   seedSteps?: WorkflowSeedStep[];
-  /** Run, its Stop and the place button are drawn only for who may run a workflow. */
+  /** Run and the place button are drawn only for who may run a workflow. */
   mayRun: boolean;
+  /** The Stop a Run turns into, and the way to one on a Workflow Status row, are drawn only for who may stop a run. */
+  mayStop: boolean;
   /** The schedule's Pause and Resume are listed only for who may pause one. */
   mayPauseSchedule: boolean;
   onDirtyChange?: (dirty: boolean) => void;
@@ -256,6 +258,7 @@ const EditMode: React.FC<EditProps> = ({
   workflowUid,
   seedSteps,
   mayRun,
+  mayStop,
   mayPauseSchedule,
   onDirtyChange,
   registerSaveRef,
@@ -578,23 +581,23 @@ const EditMode: React.FC<EditProps> = ({
           {runStatus.text}
         </Text>
       )}
-      {mayRun && runStatus !== null && shownRun !== null && stopsOnStatusRow(shownRun.record, byHand, runs) && (
+      {mayStop && runStatus !== null && shownRun !== null && stopsOnStatusRow(shownRun.record, byHand, runs) && (
         <StopInStatusLink workflowUid={workflow.uid} environmentId={shownRun.record.environmentId} />
       )}
     </>
   );
 
-  // The header's Run, the Stop it turns into, and the (i) that says why a Run is off.
+  // The header's Run, the Stop it turns into for who may stop a run, and the (i) that says why a Run is off.
   const runActions = (
     <>
-      {byHand.stoppableRunId !== null ? (
+      {mayStop && byHand.stoppableRunId !== null ? (
         <WorkflowStopButton
           testId="wf-stop"
           disabled={byHand.stopping}
           onStop={byHand.stop}
           runWord={t('workbench.editors.live.workflow.run')}
         />
-      ) : (
+      ) : mayRun ? (
         <PlaceRequiredHint
           active={placeBlocked}
           resolution={runPlace.resolved}
@@ -606,11 +609,11 @@ const EditMode: React.FC<EditProps> = ({
             disabled={!canRun || placeBlocked}
             running={byHand.pressed}
             onRun={() => void handleRefreshNow()}
-            stopWord={byHand.stopsHere ? t('workbench.editors.live.workflow.stop') : undefined}
+            stopWord={mayStop && byHand.stopsHere ? t('workbench.editors.live.workflow.stop') : undefined}
           />
         </PlaceRequiredHint>
-      )}
-      {!runsHere ? <RunUnavailableInfo /> : sessionRunsElsewhere(workflow) && <SessionRunElsewhereInfo />}
+      ) : null}
+      {mayRun && (!runsHere ? <RunUnavailableInfo /> : sessionRunsElsewhere(workflow) && <SessionRunElsewhereInfo />)}
     </>
   );
 
@@ -632,7 +635,7 @@ const EditMode: React.FC<EditProps> = ({
             : undefined
         }
       />
-      {mayRun && runActions}
+      {(mayRun || mayStop) && runActions}
     </>
   );
 

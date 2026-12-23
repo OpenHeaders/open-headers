@@ -13,8 +13,19 @@ export type PressIt = () => Promise<unknown>;
 /** Arrange what the press stands on; resolve the press itself. */
 export type Proof = (page: PageOverEngine) => Promise<PressIt>;
 
-/** One family's proofs: some of the table's rows. The suite holds the families together to every row. */
-export type ProofSlice = Partial<Record<Press, Proof>>;
+/** The presses no batch is sent for, by the page or by a host after it. */
+export const PRESSES_THAT_SEND_NOTHING = ['workflow.stop'] as const satisfies readonly Press[];
+
+export type PressThatSendsNothing = (typeof PRESSES_THAT_SEND_NOTHING)[number];
+
+/** A press whose batches hold its row. */
+export type PressThatSends = Exclude<Press, PressThatSendsNothing>;
+
+/** One family's proofs: some of the table's rows. The suite holds the families together to every row that sends. */
+export type ProofSlice = Partial<Record<PressThatSends, Proof>>;
+
+/** The call a press that sends nothing makes, as its control makes it. */
+export type CallsThatSendNothing = Record<PressThatSendsNothing, PressIt>;
 
 /** A press reached by another road than its row's own proof: held to the same row. */
 export interface OtherRoad {

@@ -1,13 +1,22 @@
 // @vitest-environment jsdom
 /**
- * A workflow's header and a going run its own Stop does not reach — a
- * schedule's fire: after the run's phrase stand the words that lead to
- * its Workflow Status row, where that run is stopped.
+ * A workflow's header and a going run, by whether the person may stop
+ * one.
+ *
+ * A run the header's own Stop does not reach — a schedule's fire: after
+ * the run's phrase stand the words that lead to its Workflow Status row,
+ * where that run is stopped. A run started by hand: the header's Run
+ * turns into its Stop.
  *
  * Pins:
- *   - who may run a workflow has the words, the row's Stop being theirs;
+ *   - who may stop a run has the words, the row's Stop being theirs, and
+ *     the Stop a Run turns into;
  *   - who may not reads the run's phrase alone: the row holds no Stop for
- *     them, so no words lead there.
+ *     them, so no words lead there;
+ *   - the Stop goes with stopping a run and the Run with running one,
+ *     each without the other: who may run and not stop keeps Run, with no
+ *     words and no Stop; who may stop and not run has the words and the
+ *     Stop, and no Run.
  */
 
 import type { LiveWorkflowRunEventWire, LiveWorkflowRunSnapshot } from '@openheaders/core/bridge';
@@ -153,21 +162,30 @@ async function feed(fact: WorkflowRunFact, runId: string): Promise<void> {
   });
 }
 
-/** A schedule's fire that began now, its one step going. */
-async function feedGoingFire(runId: string): Promise<void> {
+/** A run that began now, its one step going. */
+async function feedGoing(runId: string, trigger: 'schedule' | 'manual'): Promise<void> {
   const at = Date.now();
   const steps = WORKFLOW.steps.map(({ id, uid }) => ({ id, uid }));
-  await feed({ type: 'begin', at, steps, trigger: 'schedule' }, runId);
+  await feed({ type: 'begin', at, steps, trigger }, runId);
   await feed({ type: 'step-start', at, stepId: 'login', maxAttempts: 1 }, runId);
 }
 
-function renderHeader(mayRun: boolean) {
+const EVERY_ANSWER = { mayRun: true, mayStop: true };
+const NO_ANSWER = { mayRun: false, mayStop: false };
+
+function renderHeader({ mayRun, mayStop }: { mayRun: boolean; mayStop: boolean }) {
   return render(
     <ConfigProvider theme={{ token: { motion: false } }}>
       <App>
         <AwarenessIdentityProvider value={testIdentity}>
           <EditingScopeWorkspaceProvider workspaceId={WS}>
-            <LiveWorkflowEditor mode="edit" mayRun={mayRun} mayPauseSchedule={mayRun} workflowUid={WORKFLOW.uid} />
+            <LiveWorkflowEditor
+              mode="edit"
+              mayRun={mayRun}
+              mayStop={mayStop}
+              mayPauseSchedule={mayRun}
+              workflowUid={WORKFLOW.uid}
+            />
           </EditingScopeWorkspaceProvider>
         </AwarenessIdentityProvider>
       </App>
@@ -190,9 +208,9 @@ afterEach(() => {
 });
 
 describe("a schedule's going fire in a workflow's header", () => {
-  it('leads who may run a workflow to its Workflow Status row, where it is stopped', async () => {
-    renderHeader(true);
-    await feedGoingFire('run-fire');
+  it('leads who may stop a run to its Workflow Status row, where it is stopped', async () => {
+    renderHeader(EVERY_ANSWER);
+    await feedGoing('run-fire', 'schedule');
 
     expect(screen.getByTestId('wf-header-status').textContent).toContain('Running');
     expect(screen.getByTestId('wf-header-stop-link').textContent).toBe('Stop in Workflow Status');
@@ -200,13 +218,56 @@ describe("a schedule's going fire in a workflow's header", () => {
     expect(screen.queryByTestId('wf-stop')).toBeNull();
   });
 
-  it('is said to who may not run one by its phrase alone, with no words that lead to a Stop', async () => {
-    renderHeader(false);
-    await feedGoingFire('run-fire');
+  it('is said to who may neither run nor stop one by its phrase alone, with no words that lead to a Stop', async () => {
+    renderHeader(NO_ANSWER);
+    await feedGoing('run-fire', 'schedule');
 
     expect(screen.getByTestId('wf-header-status').textContent).toContain('Running');
     expect(screen.queryByTestId('wf-header-stop-link')).toBeNull();
     expect(screen.queryByTestId('wf-stop')).toBeNull();
+    expect(screen.queryByTestId('wf-run')).toBeNull();
+  });
+
+  it('leads nowhere for who may run a workflow and not stop a run: the phrase alone, and Run', async () => {
+    renderHeader({ mayRun: true, mayStop: false });
+    await feedGoing('run-fire', 'schedule');
+
+    expect(screen.getByTestId('wf-header-status').textContent).toContain('Running');
+    expect(screen.queryByTestId('wf-header-stop-link')).toBeNull();
+    expect(screen.getByTestId('wf-run')).toBeTruthy();
+  });
+
+  it('leads who may stop a run and not run a workflow to the row, with no Run', async () => {
+    renderHeader({ mayRun: false, mayStop: true });
+    await feedGoing('run-fire', 'schedule');
+
+    expect(screen.getByTestId('wf-header-stop-link').textContent).toBe('Stop in Workflow Status');
+    expect(screen.queryByTestId('wf-run')).toBeNull();
+  });
+});
+
+describe("a run by hand going in a workflow's header", () => {
+  it('turns the Run of who may stop a run into its Stop', async () => {
+    renderHeader(EVERY_ANSWER);
+    await feedGoing('run-by-hand', 'manual');
+
+    expect(screen.getByTestId('wf-stop')).toBeTruthy();
+    expect(screen.queryByTestId('wf-run')).toBeNull();
+  });
+
+  it('leaves the Run of who may not stop a run as it is, with no Stop', async () => {
+    renderHeader({ mayRun: true, mayStop: false });
+    await feedGoing('run-by-hand', 'manual');
+
+    expect(screen.getByTestId('wf-run')).toBeTruthy();
+    expect(screen.queryByTestId('wf-stop')).toBeNull();
+  });
+
+  it('is stopped by who may stop a run and not run a workflow: the Stop, and no Run', async () => {
+    renderHeader({ mayRun: false, mayStop: true });
+    await feedGoing('run-by-hand', 'manual');
+
+    expect(screen.getByTestId('wf-stop')).toBeTruthy();
     expect(screen.queryByTestId('wf-run')).toBeNull();
   });
 });

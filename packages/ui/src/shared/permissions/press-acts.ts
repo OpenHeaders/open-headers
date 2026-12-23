@@ -21,6 +21,11 @@
  * captured, and a draft variable brought live by its first value — and
  * an access token got or refreshed, the token the exchange came back
  * with.
+ *
+ * One press sends nothing and leaves nothing: a Stop cuts a run on the
+ * host it goes on. Its row is the act the control is offered on — the
+ * act an agent's Stop is judged by — and the same suite holds that no
+ * batch is sent for it.
  */
 
 import type { WorkspaceAct } from '@openheaders/core/identity';
@@ -107,6 +112,7 @@ export const PRESS_ACTS = {
   'workflow.rename': ['workflow:update'],
   'workflow.delete': ['workflow:delete'],
   'workflow.run': ['workflow:run', 'workflow:update'],
+  'workflow.stop': ['workflow:stop'],
   'workflow.pause-schedule': ['workflow:pause'],
   'live-variable.create': ['workflow:create'],
   'live-variable.rename': ['workflow:update'],

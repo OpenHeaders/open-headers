@@ -14,8 +14,10 @@ import type { HeldActs } from '@openheaders/ui/shared/permissions/held-acts';
 import { type Press, pressOffered } from '@openheaders/ui/shared/permissions/press-acts';
 
 export interface WorkflowStatusOffers {
-  /** A row's Run now, and the Stop of a run that goes. */
+  /** A row's Run now. */
   readonly run: boolean;
+  /** A row's Stop of a run that goes. */
+  readonly stop: boolean;
   /** A row's Pause and Resume, which are its workflow's schedule's. */
   readonly pauseSchedule: boolean;
   /** Create workflow, where the window lists none. */
@@ -26,6 +28,7 @@ export function workflowStatusOffersOf(held: HeldActs): WorkflowStatusOffers {
   const offered = (press: Press): boolean => pressOffered(held, press);
   return {
     run: offered('workflow.run'),
+    stop: offered('workflow.stop'),
     pauseSchedule: offered('workflow.pause-schedule'),
     createWorkflow: offered('workflow.create'),
   };
