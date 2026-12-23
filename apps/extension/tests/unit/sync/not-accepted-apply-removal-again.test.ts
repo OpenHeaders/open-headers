@@ -13,6 +13,7 @@
 import {
   clearIdentitySnapshot,
   ensureSyntheticIdentity,
+  getIdentitySnapshot,
   installIdentitySnapshot,
   type WorkspaceAct,
 } from '@openheaders/core/identity';
@@ -55,6 +56,7 @@ import {
   __setWireDepsFactoryForTests,
   dispose as disposeSyncService,
 } from '@openheaders/oracle/sync/service';
+import { madeFor } from '@openheaders/oracle/sync/write-source';
 import {
   bridgeExtensionWorkspaceSyncEngine,
   listWorkspaces,
@@ -228,6 +230,18 @@ describe('a refused removal of a workspace applied again by a person who holds i
     expect(removals[0].mutationId).not.toBe(refused.mutations[0].mutationId);
     const log = getGlobalMutationLog();
     expect([...((await log?.makersOf([removals[0].mutationId])) ?? []).values()]).toEqual(['person']);
+  });
+
+  it('names the person as the author of the removal where the host applies it for somebody named', async () => {
+    await refuse(removed(TEAM));
+    seat(OWNS);
+    const forJohnDoe = madeFor({ userId: 'user-john-doe', snapshot: getIdentitySnapshot() });
+
+    const outcomes = await applyNotAcceptedEntriesAgain(TEAM, [THE_REMOVAL], forJohnDoe);
+
+    expect(outcomes).toEqual([{ ...THE_REMOVAL, applied: true }]);
+    const removals = (await rowsOfTheList()).filter((env) => extensionWorkspaceRemovedBy(env.body) === TEAM);
+    expect(removals.map((env) => env.origin.userId)).toEqual(['user-john-doe']);
   });
 
   it("runs the removal alone where the list's writes kept before it are in the entry", async () => {

@@ -3,12 +3,15 @@
  * tool of a family the host has on, less a tool this caller can never
  * call whatever workspace a call names.
  *
- * A tool is one they can never call where it holds an ask that reads no
- * workspace — what is the host's own: its traffic, its vault, its active
- * workspace and active environment — and they do not hold it. A tool
- * whose asks all read a workspace stays, whoever lists: what a call of
- * it is answered turns on the workspace it names. So does a tool whose
- * asks are a reading of a call's arguments: it has no list before a call.
+ * A tool is one they can never call where every call of it is asked
+ * something that reads no workspace — what is the host's own: its
+ * traffic, its vault, its active workspace and active environment; and
+ * what is the server's: a new workspace — and they do not hold it. A
+ * tool whose asks all read a workspace stays, whoever lists: what a call
+ * of it is answered turns on the workspace it names. So does a tool
+ * whose asks are a reading of a call's arguments: it has no list before
+ * a call. An ask of some calls alone drops no tool: a call without the
+ * argument is not asked it.
  *
  * The caller's standing is resolved per listing, never cached, as the
  * gate resolves it per call: a grant given while a client is connected
@@ -21,21 +24,24 @@
 import {
   type IdentitySnapshot,
   isJudgedOnAWorkspace,
+  isServerAct,
   resolveDaemonPeerIdentitySnapshot,
 } from '@openheaders/core/identity';
 import { decisionOf, type McpPolicy } from './policy';
 import type { McpToolCallContext, McpToolDefinition } from './registry';
-import type { McpAsk } from './tool-asks';
+import { isAskedOfEveryCall, type McpAsk } from './tool-asks';
 
-/** Does an ask read the workspace it is asked on: an act, which is a workspace's, or a capability judged on one. */
+/** Does an ask read the workspace it is asked on: a workspace's act — never the server's — or a capability judged on one. */
 function readsAWorkspace(ask: McpAsk): boolean {
-  return ask.act !== undefined || isJudgedOnAWorkspace(ask.capability);
+  return ask.act === undefined ? isJudgedOnAWorkspace(ask.capability) : !isServerAct(ask.act);
 }
 
 /** Is the tool one this person can never call, whatever workspace a call names. */
 function isNeverTheirs(tool: McpToolDefinition, snapshot: IdentitySnapshot | null): boolean {
   if (typeof tool.asks === 'function') return false;
-  return tool.asks.some((ask) => !readsAWorkspace(ask) && !decisionOf(snapshot, ask, null).allow);
+  return tool.asks.some(
+    (ask) => isAskedOfEveryCall(ask) && !readsAWorkspace(ask) && !decisionOf(snapshot, ask, null).allow,
+  );
 }
 
 /** The tools of `tools` the calling user is listed, in their order. */

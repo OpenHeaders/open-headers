@@ -147,7 +147,7 @@ export const MATRIX: readonly MatrixRow[] = [
     gate: agent.beListedAWorkspaceThroughAnAgent,
     verdicts: READS,
   },
-  { label: 'create a workspace through an agent', gate: agent.createAWorkspaceThroughAnAgent, verdicts: OPERATES },
+  { label: 'create a workspace through an agent', gate: agent.createAWorkspaceThroughAnAgent, verdicts: CREATES },
   {
     label: 'switch the active workspace through an agent',
     gate: agent.switchTheActiveWorkspaceThroughAnAgent,

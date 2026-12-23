@@ -37,6 +37,7 @@ import {
 } from '@openheaders/oracle/sync/service';
 import { madeFor, type PersonWriteSource } from '@openheaders/oracle/sync/write-source';
 import { listWorkspaces } from '@openheaders/oracle/workspace/extension-workspace-store';
+import { WorkspaceWriteRejected } from '@openheaders/oracle/workspace/workspace-write-rejected';
 import * as v from 'valibot';
 import { McpPermissionDeniedError } from '../policy';
 import { MCP_SURFACE_ID, type McpToolCallContext, McpToolInputError } from '../registry';
@@ -249,4 +250,16 @@ export async function applyMcpMutation(payload: McpMutationPayload, caller: McpT
     }
     throw new McpToolInputError(`mutation rejected: ${detail}`);
   }
+}
+
+/**
+ * A write of the workspace list the store made for a tool's caller and
+ * the engine did not take, raised as a tool raises it: the door's refusal
+ * as {@link applyMcpMutation} raises one, any other as it came.
+ */
+export function raiseAsAToolDoes(err: unknown): never {
+  if (err instanceof WorkspaceWriteRejected && err.status === REFUSED_AT_THE_DOOR && err.detail !== undefined) {
+    throw new McpPermissionDeniedError(err.detail, REFUSED_AT_THE_DOOR);
+  }
+  throw err;
 }

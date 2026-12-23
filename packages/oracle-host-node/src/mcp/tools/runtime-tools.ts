@@ -9,7 +9,9 @@
  *   - `workspaces_create` / `workspaces_switch` → the workspace store's
  *     SW-internal write path, which emits the identical
  *     set/setActive `extensionWorkspace` batches the renderer's
- *     workspace switcher applies. The active-flip side-effect intent
+ *     workspace switcher applies. A create is written as the person the
+ *     token acts as, who then owns what they made; the active pointer is
+ *     the host's own. The active-flip side-effect intent
  *     drives the coordinator's per-workspace store swap; the switch
  *     tool awaits that swap settling before reporting post-state.
  *   - `environments_switch` → the per-workspace pointer keys
@@ -21,7 +23,6 @@
  *     an agent-readable error, not a silent no-op.
  */
 
-import { EXTENSION_WORKSPACE_GLOBAL_SCOPE } from '@openheaders/core/sync';
 import {
   getActiveEnvironmentId,
   getLoadedWorkspaceId,
@@ -37,12 +38,24 @@ import {
   setActiveWorkspaceById,
 } from '@openheaders/oracle/workspace/extension-workspace-store';
 import { MCP_SURFACE_ID, type McpToolDefinition, McpToolInputError } from '../registry';
-import { A_PLAIN_WRITE, THE_HOSTS_OWN_PERSON } from '../tool-asks';
-import { requireStringArg, requireWorkspace, resolveWorkspaceIdArg, WORKSPACE_ID_PROPERTY } from './common';
+import { CREATES_A_WORKSPACE, ofCallsThat, THE_HOSTS_OWN_PERSON } from '../tool-asks';
+import {
+  personActedFor,
+  raiseAsAToolDoes,
+  requireStringArg,
+  requireWorkspace,
+  resolveWorkspaceIdArg,
+  WORKSPACE_ID_PROPERTY,
+} from './common';
 
 /** How long a switch may take to settle before we report the honest,
  *  possibly still-flipping post-state instead of blocking the client. */
 const SWITCH_SETTLE_TIMEOUT_MS = 10_000;
+
+/** A create that also makes the new workspace the host's active one. */
+function activatesWhatItMakes(args: Record<string, unknown>): boolean {
+  return args.activate === true;
+}
 
 function workspaceRow(id: string): Record<string, unknown> {
   const ws = getWorkspace(id);
@@ -109,9 +122,10 @@ export function createRuntimeToolDefinitions(): McpToolDefinition[] {
       name: 'workspaces_create',
       title: 'Create workspace',
       description:
-        'Create a new, empty workspace on this host. The workspace starts as a background workspace — pass ' +
-        'activate: true (or call workspaces_switch) to make it the active one before creating rules, ' +
-        'requests, or environments in it.',
+        'Create a new, empty workspace on this host, owned by whoever the token acts as. The workspace starts ' +
+        'as a background workspace — pass activate: true (or call workspaces_switch) to make it the active ' +
+        'one before creating rules, requests, or environments in it. Only the operator of this host may make ' +
+        'a workspace active.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -126,15 +140,21 @@ export function createRuntimeToolDefinitions(): McpToolDefinition[] {
         additionalProperties: false,
       },
       tier: 'write',
-      // Workspace creation is a global-scope mutation — gate against the
-      // same scope the renderer's create batch resolves to.
-      asks: A_PLAIN_WRITE,
-      resolveWorkspaceId: () => EXTENSION_WORKSPACE_GLOBAL_SCOPE,
-      handler: async (args) => {
+      // A new workspace is the server's act: judged on no workspace —
+      // none is there yet — as a server judges a page's create. A create
+      // that also activates moves the host's own active workspace, the
+      // host's own person's alone, as workspaces_switch is.
+      asks: [...CREATES_A_WORKSPACE, ...ofCallsThat(activatesWhatItMakes, THE_HOSTS_OWN_PERSON)],
+      resolveWorkspaceId: () => null,
+      handler: async (args, ctx) => {
         const name = requireStringArg(args, 'name');
         const description = typeof args.description === 'string' ? args.description : undefined;
-        const created = await createWorkspace({ name, description }, { surfaceId: MCP_SURFACE_ID });
-        if (args.activate === true) {
+        const created = await createWorkspace(
+          { name, description },
+          { surfaceId: MCP_SURFACE_ID },
+          await personActedFor(ctx),
+        ).catch(raiseAsAToolDoes);
+        if (activatesWhatItMakes(args)) {
           await switchRuntimeWorkspace(created.id);
         }
         return {

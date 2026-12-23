@@ -14,6 +14,7 @@ import {
   ensureSyntheticIdentity,
   grantWorkspaceRole,
   refreshIdentitySnapshotFromHostStorage,
+  setDaemonUserWorkspaceCreate,
 } from '@openheaders/core/identity';
 import type { SyntheticIdentityRecord, WorkspaceRole } from '@openheaders/core/types';
 import type { McpToolCallContext } from '../../src/mcp/registry';
@@ -49,4 +50,13 @@ export async function anAgentOfAMember(
 
 export function anAgentOfAnEditor(displayName: string, workspaceId: string): Promise<AgentsToken> {
   return anAgentOfAMember(displayName, workspaceId, 'editor');
+}
+
+/** A second person of the host's directory who may make a workspace and holds no role on any, and a token that acts as them. */
+export async function anAgentOfACreator(displayName: string): Promise<AgentsToken> {
+  await anAgentOfTheOperator();
+  const created = await createDaemonUser({ displayName });
+  if (!created.ok) throw new Error(`no directory user for ${displayName}: ${created.reason}`);
+  await setDaemonUserWorkspaceCreate(created.record.user.id, true);
+  return { tokenId: `token-${created.record.user.id}`, userId: created.record.user.id };
 }

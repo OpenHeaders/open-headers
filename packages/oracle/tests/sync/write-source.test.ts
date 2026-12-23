@@ -18,6 +18,7 @@ import {
   isWriteMaker,
   madeFor,
   makerOf,
+  personNamedBy,
   type WriteMaker,
   type WriteSource,
 } from '../../src/sync/write-source';
@@ -78,6 +79,13 @@ describe('the source of a write', () => {
 
   it('a named person is kept as named, with what they may do', () => {
     expect(FOR_JANE_DOE).toEqual({ person: { userId: 'user-jane-doe', snapshot: null } });
+  });
+
+  it('names the person a batch is applied for, and nobody for every other source', () => {
+    expect(personNamedBy(FOR_JANE_DOE)).toEqual({ userId: 'user-jane-doe', snapshot: null });
+    expect(personNamedBy('person')).toBeNull();
+    expect(personNamedBy('host')).toBeNull();
+    expect(personNamedBy('inbound')).toBeNull();
   });
 
   it.each(STAMPED)('a batch that is %s is broadcast with the origin of its fields', async (_said, source, origin) => {

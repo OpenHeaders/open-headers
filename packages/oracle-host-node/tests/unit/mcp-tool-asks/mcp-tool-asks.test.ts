@@ -24,15 +24,16 @@
  * place there names no act of the list — a send's own suite holds who is
  * asked its act (`a-send-from-a-persons-own-device`).
  *
- * A tool whose act a later piece of the Permissions plan names still
- * asks the plain write; the last pin holds which.
+ * No tool is left on a write that names no act; the last pin holds it.
+ * A workspace made through an agent asks the server's own act, and is
+ * held where the workspace list is (`mcp-runtime-tools`).
  */
 
 import { WORKSPACE_ACTS, type WorkspaceAct } from '@openheaders/core/identity';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { McpPermissionDeniedError } from '../../../src/mcp/policy';
 import type { McpToolDefinition } from '../../../src/mcp/registry';
-import { A_PLAIN_WRITE, asksOfCall, type McpToolAsk } from '../../../src/mcp/tool-asks';
+import { asksOfCall, type McpToolAsk } from '../../../src/mcp/tool-asks';
 import { CALLS, CALLS_THAT_SEND_NOTHING, type ToolCall } from './calls';
 import { bootToolAsksRig, type ToolAsksRig, theWritingAndRunningTools } from './rig';
 
@@ -161,10 +162,22 @@ describe('who lacks one act of a list is refused at the gate, and nothing is sen
   });
 });
 
-describe('the tool still on the plain write', () => {
-  it('is the one whose act a later piece names: a workspace made through an agent', () => {
-    const plain = [...TOOLS.values()].filter((tool) => tool.asks === A_PLAIN_WRITE).map((tool) => tool.name);
+describe('no tool is left on a write that names no act', () => {
+  it('holds for every list of the tools that write and run', () => {
+    const plain = [...TOOLS.values()]
+      .filter(
+        (tool) =>
+          typeof tool.asks !== 'function' &&
+          tool.asks.some((ask) => ask.capability === 'workspace.write' && ask.act === undefined),
+      )
+      .map((tool) => tool.name);
 
-    expect(plain).toEqual(['workspaces_create']);
+    expect(plain).toEqual([]);
+  });
+
+  it('a workspace made through an agent asks the server’s own act, of every call', () => {
+    const asked = asksOfCall(TOOLS.get('workspaces_create')?.asks ?? [], {});
+
+    expect(asked.map((ask) => [ask.capability, ask.act])).toEqual([['workspace.create', 'workspace:create']]);
   });
 });

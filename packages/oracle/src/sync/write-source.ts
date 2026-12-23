@@ -42,6 +42,11 @@ export function personBehind(source: WriteSource): PersonWriteSource | null {
   return source === 'inbound' || source === 'host' ? null : source;
 }
 
+/** The person a batch is applied for who is not this host's own; `null` for every other source. */
+export function personNamedBy(source: WriteSource): NamedPerson | null {
+  return typeof source === 'string' ? null : source.person;
+}
+
 /**
  * Who made a write, as a log keeps it beside the row: a named person is
  * a person. A row whose append did not say — a seed, or one written

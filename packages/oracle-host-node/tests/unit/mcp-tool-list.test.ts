@@ -3,7 +3,8 @@
  * less a tool the caller can never call whatever workspace a call names.
  * Listed from the server's real definitions, to each of the people a
  * server judges (the matrix's): the host's own person, who administers
- * it, and everyone a role, a visibility or nothing stands for.
+ * it, who may make a workspace, and everyone a role, a visibility or
+ * nothing stands for.
  *
  * A listing offers and judges nobody: a tool that names a workspace
  * stays for a person the gate would refuse, and a call of a tool the
@@ -48,13 +49,18 @@ const THE_HOSTS_OWN_PERSONS = ['workspaces_switch', 'environments_switch', 'vari
 /** The host's traffic, read by who administers it: the family that observes, and the write made from an exchange. */
 const readsTheTraffic = (name: string): boolean => name.startsWith('traffic_');
 
-/** Everyone who neither is the host's own person nor administers it, whatever stands for them on the workspace. */
+/** The server's own act, held through the directory and never through a workspace's role: a new workspace. */
+const MAKES_A_WORKSPACE = 'workspaces_create';
+
+/**
+ * Everyone who neither is the host's own person nor administers it nor
+ * may make a workspace, whatever stands for them on the workspace.
+ */
 const MEMBERS = [
   'owner',
   'editor',
   'viewer',
   'unknownRole',
-  'creator',
   'internalReader',
   'guest',
   'serviceAccount',
@@ -82,7 +88,7 @@ function theTool(name: string): McpToolDefinition {
 
 describe('the tools a caller is listed', () => {
   it('names tools the server defines', () => {
-    expect(EVERY_TOOL).toEqual(expect.arrayContaining(THE_HOSTS_OWN_PERSONS));
+    expect(EVERY_TOOL).toEqual(expect.arrayContaining([...THE_HOSTS_OWN_PERSONS, MAKES_A_WORKSPACE]));
     expect(EVERY_TOOL.some(readsTheTraffic)).toBe(true);
   });
 
@@ -92,17 +98,41 @@ describe('the tools a caller is listed', () => {
     });
   });
 
-  it("lists who administers the server every tool but the host's own person's", async () => {
+  it("lists who administers the server every tool but the host's own person's and the one that makes a workspace", async () => {
     await withRig('serverAdmin', async (rig) => {
-      expect(await listedTo(rig)).toEqual(EVERY_TOOL.filter((name) => !THE_HOSTS_OWN_PERSONS.includes(name)));
+      expect(await listedTo(rig)).toEqual(
+        EVERY_TOOL.filter((name) => !THE_HOSTS_OWN_PERSONS.includes(name) && name !== MAKES_A_WORKSPACE),
+      );
     });
   });
 
-  it.each(MEMBERS)("lists %s neither the host's own person's tools nor the traffic's", async (person) => {
-    await withRig(person, async (rig) => {
+  it.each(MEMBERS)(
+    "lists %s neither the host's own person's tools nor the traffic's nor the one that makes a workspace",
+    async (person) => {
+      await withRig(person, async (rig) => {
+        expect(await listedTo(rig)).toEqual(
+          EVERY_TOOL.filter(
+            (name) => !THE_HOSTS_OWN_PERSONS.includes(name) && !readsTheTraffic(name) && name !== MAKES_A_WORKSPACE,
+          ),
+        );
+      });
+    },
+  );
+
+  it('lists who may make a workspace what a member is listed, and the tool that makes one', async () => {
+    await withRig('creator', async (rig) => {
       expect(await listedTo(rig)).toEqual(
         EVERY_TOOL.filter((name) => !THE_HOSTS_OWN_PERSONS.includes(name) && !readsTheTraffic(name)),
       );
+    });
+  });
+
+  it('keeps a tool for an ask of some calls alone: who may make a workspace is listed it, though never to activate', async () => {
+    await withRig('creator', async (rig) => {
+      expect(await listedTo(rig)).toContain(MAKES_A_WORKSPACE);
+
+      const called = gateMcpToolCall(theTool(MAKES_A_WORKSPACE), { activate: true }, EVERY_FAMILY_ON, tokenOf(rig));
+      await expect(called).rejects.toThrow('permission denied: daemon.operator (not-daemon-operator)');
     });
   });
 

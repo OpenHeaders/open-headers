@@ -8,12 +8,12 @@ import {
 import { logger } from '@openheaders/core/utils';
 
 import { holdWorkspace } from '../../entity/arrival-trust-store';
+import { grantOwnerOnCreatedWorkspaces } from '../../workspace/created-workspace-owner';
 import { getOracleHostHooks } from '../host-hooks';
 import { applySyncRequest } from '../service';
 import type { InboundMutationActor } from './actor';
 import { workspacesToHold } from './arrival';
 import { judgeOwnReceive } from './own-receive-gate';
-import { grantOwnerOnCreatedWorkspaces } from './owner-grant';
 import { judgePeerBatch } from './peer-gate';
 import { capturePriorsForActivity } from './priors';
 import { type InboundApplyOutcome, type InboundRefusal, NOTHING_REFUSED } from './refusal';

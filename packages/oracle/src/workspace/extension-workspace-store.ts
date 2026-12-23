@@ -80,7 +80,8 @@ import {
 } from '../sync/caches/extension-workspace-cache';
 import { getGlobalOracle, nextGlobalSwContext, whenGlobalHydrated } from '../sync/global-service';
 import { driftRecorder } from '../sync/storage-drift';
-import type { PersonWriteSource, WriteSource } from '../sync/write-source';
+import { type PersonWriteSource, personNamedBy, type WriteSource } from '../sync/write-source';
+import { grantOwnerOnCreatedWorkspaces } from './created-workspace-owner';
 import { WorkspaceWriteRejected } from './workspace-write-rejected';
 
 // Exported for the web host's mount-time seed (the A8 offline-first
@@ -236,14 +237,17 @@ export interface WorkspaceWriteOptions {
  * `extension-workspace-write-client.ts`; this helper is intentionally
  * not bridge-exposed.
  *
- * A person's create — a duplicate, an import, an adopt, an agent's tool.
+ * A person's create — a duplicate, an import, an adopt, an agent's tool:
+ * the host's own person's unless `by` names another, who is then granted
+ * the owner's role on what they made.
  * A workspace the host makes on its own goes through {@link seedWorkspace}.
  */
 export function createWorkspace(
   input: CreateWorkspaceInput,
   opts: WorkspaceWriteOptions = {},
+  by: PersonWriteSource = 'person',
 ): Promise<ExtensionWorkspace> {
-  return writeNewWorkspace(input, opts, 'person');
+  return writeNewWorkspace(input, opts, by);
 }
 
 /**
@@ -296,6 +300,8 @@ async function writeNewWorkspace(
   if (!created) {
     throw new Error(`WorkspaceStore.createWorkspace: post-commit lookup failed for ${id}`);
   }
+  const creator = personNamedBy(source);
+  if (creator !== null) await grantOwnerOnCreatedWorkspaces(creator, [id]);
   logger.info('WorkspaceStore', `Created workspace ${id} "${slot.name}"`);
   return created;
 }
@@ -418,7 +424,11 @@ async function applyExtensionWorkspaceMutationOrThrow(
   // The context mints after the replay so its HLC exceeds every logged
   // envelope's (the oracle folds the log's highest into the sequencer).
   await whenGlobalHydrated();
-  const ctx = nextGlobalSwContext({ surfaceId });
+  const minted = nextGlobalSwContext({ surfaceId });
+  // A write applied for a named person names them as its author, as a
+  // hub stamps a peer's from its credential.
+  const named = personNamedBy(source);
+  const ctx = named === null ? minted : { ...minted, userId: named.userId };
   const { batch } = factory(ctx);
   if (batch.mutations.length === 0) return;
   const result = await oracle.apply(batch, source);

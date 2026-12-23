@@ -6,10 +6,11 @@
  * An ask names the capability its decision is audited and refused under
  * and, where the table of acts has a name for what the tool does, the
  * act the resolver is asked: the shape a channel's rule and a peer's
- * gate have. An ask that names no act asks its capability — what is the
- * host's own (its list of workspaces, its traffic, its vault, its active
- * workspace and active environment), and the plain write of a tool whose
- * act is not named yet.
+ * gate have. An act is a workspace's, judged on each workspace the call
+ * resolves, or the server's — a new workspace — which names none. An ask
+ * that names no act asks its capability: what is the host's own (its
+ * list of workspaces, its traffic, its vault, its active workspace and
+ * active environment).
  *
  * A writing tool lists every act its batches may ask at the door, so a
  * call is refused whole before it writes. The lists are not typed from
@@ -20,17 +21,19 @@
  * gate for its one judge: the same suite holds that it sends none.
  *
  * A tool whose arguments name what it does — a run, of a workflow or of
- * a collection — holds a reading of the call in place of one list.
+ * a collection — holds a reading of the call in place of one list. A
+ * tool one argument adds to — a create that also activates — keeps its
+ * list, with an ask of those calls alone.
  */
 
-import type { Capability, WorkspaceAct } from '@openheaders/core/identity';
+import type { Act, Capability, WorkspaceAct } from '@openheaders/core/identity';
 
 /** What the resolver is asked for a call. */
 export interface McpAsk {
   /** The name the decision is audited under and a refusal carries. */
   readonly capability: Capability;
   /** The act the resolver is asked; absent where the capability itself is asked. */
-  readonly act?: WorkspaceAct;
+  readonly act?: Act;
 }
 
 export interface McpToolAsk extends McpAsk {
@@ -41,14 +44,33 @@ export interface McpToolAsk extends McpAsk {
    * table of acts, so the act is not asked of them there.
    */
   readonly onTheirOwnDevice?: McpAsk;
+  /**
+   * The calls this is asked of, read off their arguments as the handler
+   * reads them; absent where every call is asked it.
+   */
+  readonly ofCallsThat?: (args: Record<string, unknown>) => boolean;
 }
 
 /** A tool's asks as its definition holds them: one list for every call, or a reading of a call's arguments. */
 export type McpToolAsks = readonly McpToolAsk[] | ((args: Record<string, unknown>) => readonly McpToolAsk[]);
 
+/** Is an ask one every call of its tool is asked, whatever its arguments. */
+export function isAskedOfEveryCall(ask: McpToolAsk): boolean {
+  return ask.ofCallsThat === undefined;
+}
+
 /** What one call is asked. */
 export function asksOfCall(asks: McpToolAsks, args: Record<string, unknown>): readonly McpToolAsk[] {
-  return typeof asks === 'function' ? asks(args) : asks;
+  if (typeof asks === 'function') return asks(args);
+  return asks.filter((ask) => ask.ofCallsThat === undefined || ask.ofCallsThat(args));
+}
+
+/** Asks of some calls alone: the ones whose arguments `asked` answers yes to. */
+export function ofCallsThat(
+  asked: (args: Record<string, unknown>) => boolean,
+  asks: readonly McpToolAsk[],
+): readonly McpToolAsk[] {
+  return asks.map((ask) => ({ ...ask, ofCallsThat: asked }));
 }
 
 /** A read of a workspace, by the act the page's own channel for it asks. */
@@ -99,8 +121,12 @@ export const SENDS_FROM_THIS_HOST: readonly McpToolAsk[] = [
   },
 ];
 
-/** A write no act is named for yet: judged as a write with no name is, a plain write to its workspace. */
-export const A_PLAIN_WRITE: readonly McpToolAsk[] = [{ capability: 'workspace.write' }];
+/**
+ * A new workspace, by the server's act a server judges a page's create
+ * by, under the capability it audits one by. It names no workspace: none
+ * is there before the create.
+ */
+export const CREATES_A_WORKSPACE: readonly McpToolAsk[] = [{ capability: 'workspace.create', act: 'workspace:create' }];
 
 /** Which workspaces exist on the host: anyone admitted reads the list, and a row is its workspace's own. */
 export const READS_THE_WORKSPACE_LIST: readonly McpToolAsk[] = [{ capability: 'workspace.list' }];

@@ -4,12 +4,23 @@
  * (in-memory persistence) plus the workspace-coord runner wired the
  * same way `bootSyncEngine` wires it, so a switch exercises the actual
  * setActive batch → coordinator swap → environment-store hydration
- * chain, not a fake.
+ * chain, not a fake. A create is held to the person its token acts as on
+ * the same chain: the gate, the door, the write's author and the owner's
+ * grant.
  */
 
-import { installIdentitySnapshot, workspaceActsOfRole } from '@openheaders/core/identity';
+import {
+  installIdentitySnapshot,
+  ownWorkspaceRole,
+  type ResolvedAuditEntry,
+  resetAuditSink,
+  resolveDaemonPeerIdentitySnapshot,
+  setAuditSink,
+  workspaceActsOfRole,
+} from '@openheaders/core/identity';
 import { setHostLogger } from '@openheaders/core/logger';
 import { setHostStorage } from '@openheaders/core/storage';
+import type { MutationEnvelope } from '@openheaders/core/sync';
 import { logger as consoleLogger } from '@openheaders/core/utils';
 import {
   bridgeEnvironmentSyncEngine,
@@ -23,6 +34,7 @@ import {
   __initGlobalSyncServiceForTests,
   attachGlobalWorkspaceCoordRunner,
   disposeGlobal,
+  getGlobalMutationLog,
 } from '@openheaders/oracle/sync/global-service';
 import {
   __initSyncServiceForTests,
@@ -47,7 +59,13 @@ import { type McpToolDefinition, McpToolInputError } from '../../src/mcp/registr
 import { createRuntimeToolDefinitions } from '../../src/mcp/tools/runtime-tools';
 import { createWriteToolDefinitions } from '../../src/mcp/tools/write-tools';
 import { createHostStorageFake } from './_host-storage-fake';
-import { type AgentsToken, anAgentOfAnEditor, anAgentOfTheOperator, signInTheOperator } from './_operators-token';
+import {
+  type AgentsToken,
+  anAgentOfACreator,
+  anAgentOfAnEditor,
+  anAgentOfTheOperator,
+  signInTheOperator,
+} from './_operators-token';
 
 let CTX: AgentsToken;
 
@@ -141,6 +159,97 @@ describe('workspaces_create', () => {
     expect(result.workspace.loaded).toBe(true);
     expect(result.activeWorkspaceId).toBe(result.workspace.id);
     expect(getLoadedWorkspaceId()).toBe(result.workspace.id);
+  });
+});
+
+describe('workspaces_create is written as the person the token acts as', () => {
+  let audits: ResolvedAuditEntry[] = [];
+
+  beforeEach(() => {
+    audits = [];
+    setAuditSink((entry) => audits.push(entry));
+  });
+
+  afterEach(() => {
+    resetAuditSink();
+  });
+
+  /** The write that put a workspace on the list, as the list's own log keeps it. */
+  async function theWriteThatMade(workspaceId: string): Promise<MutationEnvelope | undefined> {
+    const log = getGlobalMutationLog();
+    if (!log) throw new Error('the workspace list keeps no log');
+    for await (const envelope of log.readAll()) {
+      if (envelope.body.kind === 'addToSet' && envelope.body.itemId === workspaceId) return envelope;
+    }
+    return undefined;
+  }
+
+  it('makes the workspace for who may make one: judged, written and owned as them', async () => {
+    const creator = await anAgentOfACreator('John Doe');
+
+    const made = (await callThroughTheGate('workspaces_create', { name: 'Theirs' }, creator)) as {
+      workspace: WorkspaceRow;
+    };
+
+    expect(listWorkspaces().some((ws) => ws.id === made.workspace.id)).toBe(true);
+    expect(audits.map((row) => [row.actorUserId, row.capability, row.act, row.decision.allow])).toEqual([
+      [creator.userId, 'workspace.create', 'workspace:create', true],
+      [creator.userId, 'workspace.write', undefined, true],
+    ]);
+    expect((await theWriteThatMade(made.workspace.id))?.origin.userId).toBe(creator.userId);
+    const theirs = await resolveDaemonPeerIdentitySnapshot(creator.userId);
+    expect(ownWorkspaceRole(theirs, made.workspace.id)).toBe('owner');
+  });
+
+  it('refuses at the gate who may not make one, naming the create, and nothing is made', async () => {
+    const editor = await anAgentOfAnEditor('John Doe', getActiveWorkspaceId());
+    const before = listWorkspaces().length;
+
+    await expect(callThroughTheGate('workspaces_create', { name: 'Never made' }, editor)).rejects.toThrow(
+      'permission denied: workspace.create (workspace-create-not-granted)',
+    );
+
+    expect(listWorkspaces()).toHaveLength(before);
+  });
+
+  it('is judged at the door as them too: past the gate, their create is refused in the door’s sentence', async () => {
+    const editor = await anAgentOfAnEditor('John Doe', getActiveWorkspaceId());
+    const before = listWorkspaces().length;
+
+    const called = theTool('workspaces_create').handler({ name: 'Never made' }, editor);
+
+    await expect(called).rejects.toBeInstanceOf(McpPermissionDeniedError);
+    await expect(called).rejects.toThrow(
+      /^permission denied: workspace:create on \S+ \(workspace-create-not-granted\)$/,
+    );
+    expect(listWorkspaces()).toHaveLength(before);
+  });
+
+  it('refuses whole a create that also activates from who is not the host’s own person', async () => {
+    const creator = await anAgentOfACreator('John Doe');
+    const before = listWorkspaces().length;
+    const active = getActiveWorkspaceId();
+
+    await expect(
+      callThroughTheGate('workspaces_create', { name: 'Never made', activate: true }, creator),
+    ).rejects.toThrow('permission denied: daemon.operator (not-daemon-operator)');
+
+    expect(listWorkspaces()).toHaveLength(before);
+    expect(peekActiveWorkspaceId()).toBe(active);
+  });
+
+  it('takes a create that also activates from the host’s own person, and names them its author', async () => {
+    const made = (await callThroughTheGate('workspaces_create', { name: 'Second', activate: true }, CTX)) as {
+      workspace: WorkspaceRow;
+    };
+
+    expect(made.workspace.active).toBe(true);
+    expect(audits.map((row) => [row.capability, row.decision.allow])).toEqual([
+      ['workspace.create', true],
+      ['daemon.operator', true],
+      ['workspace.write', true],
+    ]);
+    expect((await theWriteThatMade(made.workspace.id))?.origin.userId).toBe(CTX.userId);
   });
 });
 

@@ -5,7 +5,8 @@
  * `undefined` = skip), what a tool asks (an act where it names one, its
  * capability where it names none, every ask held or the call refused,
  * what stands in an ask's place on the caller's own device, a list read
- * from the call's arguments),
+ * from the call's arguments, the server's own act on no workspace, an
+ * ask of some calls alone),
  * and the per-call peer-subject resolution — the gate decides as the
  * CALLING user (operator localAdmin allow-all, directory grants, unknown
  * user fail-closed, revocation biting the very next call) and audits
@@ -24,6 +25,7 @@ import {
   revokeWorkspaceRole,
   setAuditSink,
   setDaemonUserDaemonAdmin,
+  setDaemonUserWorkspaceCreate,
   type WorkspaceAct,
 } from '@openheaders/core/identity';
 import { setHostStorage } from '@openheaders/core/storage';
@@ -40,7 +42,9 @@ import {
   type McpToolTier,
 } from '../../src/mcp/registry';
 import {
-  A_PLAIN_WRITE,
+  CREATES_A_WORKSPACE,
+  type McpToolAsk,
+  ofCallsThat,
   READS_OBSERVED_TRAFFIC,
   READS_THE_WORKSPACE,
   READS_THE_WORKSPACE_LIST,
@@ -53,6 +57,9 @@ import { openSqliteDatabase } from '../../src/sync/sqlite-database';
 import { createHostStorageFake } from './_host-storage-fake';
 
 const WS_ID = 'ws-openheaders-io';
+
+/** A write that names no act — no tool of the server's asks one: judged as a plain write to its workspace. */
+const A_PLAIN_WRITE: readonly McpToolAsk[] = [{ capability: 'workspace.write' }];
 
 function makeTool(overrides: Partial<McpToolDefinition> = {}): McpToolDefinition {
   return {
@@ -411,6 +418,73 @@ describe('gateMcpToolCall', () => {
           /asks nothing of this call: stub_tool/,
         );
         expect(audits).toEqual([]);
+      });
+    });
+
+    describe("a tool that asks the server's own act", () => {
+      const makesAWorkspace = aWriteTool({ asks: CREATES_A_WORKSPACE, resolveWorkspaceId: () => null });
+
+      it('asks it on no workspace, audited under the create with the act beside it', async () => {
+        const creator = await addUser('John Doe', null);
+        await setDaemonUserWorkspaceCreate(creator.user.id, true);
+
+        await expect(
+          gateMcpToolCall(makesAWorkspace, {}, policyOf('write'), ctxOf(creator.user.id)),
+        ).resolves.toBeUndefined();
+
+        expect(audits).toHaveLength(1);
+        expect(audits[0]).toMatchObject({
+          actorUserId: creator.user.id,
+          capability: 'workspace.create',
+          act: 'workspace:create',
+          decision: { allow: true },
+        });
+        expect(audits[0]?.workspaceId).toBeUndefined();
+      });
+
+      it('refuses who owns a workspace and holds no act of the server’s, naming the create and no workspace', async () => {
+        const owner = await addUser('John Doe', 'owner');
+
+        await expect(gateMcpToolCall(makesAWorkspace, {}, policyOf('write'), ctxOf(owner.user.id))).rejects.toThrow(
+          'permission denied: workspace.create (workspace-create-not-granted)',
+        );
+      });
+    });
+
+    describe('an ask of some calls alone', () => {
+      const makesAndMayActivate = aWriteTool({
+        asks: [...CREATES_A_WORKSPACE, ...ofCallsThat((args) => args.activate === true, THE_HOSTS_OWN_PERSON)],
+        resolveWorkspaceId: () => null,
+      });
+      const asked = (): Array<[string, boolean]> => audits.map((row) => [row.capability, row.decision.allow]);
+
+      it('is asked of a call whose arguments say so, after what every call is asked, and of no other call', async () => {
+        const creator = await addUser('John Doe', null);
+        await setDaemonUserWorkspaceCreate(creator.user.id, true);
+        const call = (args: Record<string, unknown>) =>
+          gateMcpToolCall(makesAndMayActivate, args, policyOf('write'), ctxOf(creator.user.id));
+
+        await expect(call({})).resolves.toBeUndefined();
+        await expect(call({ activate: false })).resolves.toBeUndefined();
+        expect(await reasonOf(call({ activate: true }))).toBe('not-daemon-operator');
+
+        expect(asked()).toEqual([
+          ['workspace.create', true],
+          ['workspace.create', true],
+          ['workspace.create', true],
+          ['daemon.operator', false],
+        ]);
+      });
+
+      it('is held by whoever holds it: the host’s own person makes the call', async () => {
+        await expect(
+          gateMcpToolCall(makesAndMayActivate, { activate: true }, policyOf('write'), ctxOf(operatorUserId)),
+        ).resolves.toBeUndefined();
+
+        expect(asked()).toEqual([
+          ['workspace.create', true],
+          ['daemon.operator', true],
+        ]);
       });
     });
   });
