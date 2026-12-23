@@ -10,22 +10,26 @@
  *     them while it holds, never once it has ended;
  *   - the row of the seats needed says none below the limit, one for
  *     each person at it, and the number that covers everyone above it;
+ *   - the bar fills with the seats in use, amber at the limit and red
+ *     above it;
  *   - the key's own number is said as its paid seats, in the License
  *     section, which stands only with a key;
  *   - a key that changes while the page stands open keeps the count;
  *   - a host with no server-admin plane (the extension) keeps the page
  *     in the list and shows the desktop teaser, asking no server; a
- *     member on a host that has the plane still sees no page.
+ *     member on a host that has the plane still sees no page;
+ *   - the page's description says who holds a seat.
  */
 
 import '../../helpers/resize-observer';
 import '@openheaders/ui/workbench/settings/categories';
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import type { LicenseSnapshot } from '@openheaders/core/licensing';
+import { DEFAULT_LOCALE, getTranslator } from '@openheaders/i18n';
 import LicensePane from '@openheaders/ui/workbench/settings/components/license-pane';
 import { getCategory } from '@openheaders/ui/workbench/settings/registry';
-import { act, cleanup, render, screen } from '@testing-library/react';
-import { App as AntApp } from 'antd';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { App as AntApp, theme } from 'antd';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { mockCall, mockSubscribe } = vi.hoisted(() => ({
@@ -81,6 +85,15 @@ async function openPage(snapshot: LicenseSnapshot, seatsInUse: number): Promise<
 }
 
 const said = (testId: string): string => screen.getByTestId(testId).textContent ?? '';
+
+const bar = (): HTMLElement => within(screen.getByTestId('license-seats-in-use')).getByRole('progressbar');
+
+/** The colour the bar is given, `''` where it wears the theme's own. */
+function barColour(): string {
+  const track = bar().querySelector<HTMLElement>('.ant-progress-track');
+  if (!track) throw new Error('the bar has no track');
+  return track.style.getPropertyValue('--progress-line-stroke-color');
+}
 
 beforeEach(() => {
   registerCapability('serverAdmin', () => true);
@@ -155,6 +168,21 @@ describe('the License page — seats', () => {
     expect(said('license-seats-needed')).toBe('Paid seats needed:None: 4 seats are open');
     expect(said('license-paid-seats')).toBe('Paid seats:4');
   });
+
+  it('the bar fills with the seats in use, amber at the limit and red above it', async () => {
+    const { colorWarning, colorError } = theme.getDesignToken();
+    await openPage(NO_KEY, 4);
+    expect(bar().getAttribute('aria-valuenow')).toBe('66');
+    expect(barColour()).toBe('');
+    cleanup();
+    await openPage(NO_KEY, 6);
+    expect(bar().getAttribute('aria-valuenow')).toBe('100');
+    expect(barColour()).toBe(colorWarning);
+    cleanup();
+    await openPage(ENDED, 8);
+    expect(bar().getAttribute('aria-valuenow')).toBe('100');
+    expect(barColour()).toBe(colorError);
+  });
 });
 
 describe('the License page — where a host shows it', () => {
@@ -191,5 +219,13 @@ describe('the License page — where a host shows it', () => {
     expect(teaser.contains(screen.getByTestId('desktop-teaser-cta'))).toBe(true);
     expect(screen.queryByTestId('license-seats-admits')).toBeNull();
     expect(mockCall).not.toHaveBeenCalledWith('oh.daemon.license.status');
+  });
+
+  it('its description says who holds a seat', () => {
+    const descriptionKey = getCategory('license')?.descriptionKey;
+    if (!descriptionKey) throw new Error('the License page has no description');
+    expect(getTranslator(DEFAULT_LOCALE)(descriptionKey)).toContain(
+      'Every user holds a seat until deactivated, signed in or not.',
+    );
   });
 });

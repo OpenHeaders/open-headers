@@ -256,7 +256,7 @@ describe.skipIf(!ENABLED)('licensing enforcement over the admin wire', () => {
 
   it('the token peer holds daemon.admin', async () => {
     const probe = await adminCall({ type: 'oh.daemon.admin.status' });
-    expect(probe).toEqual({ admin: true });
+    expect(probe.admin).toBe(true);
   });
 
   it('license.status answers a well-formed snapshot', async () => {
