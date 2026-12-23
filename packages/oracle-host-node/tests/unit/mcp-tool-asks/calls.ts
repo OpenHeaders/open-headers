@@ -3,6 +3,9 @@
  * batch the tool sends. A call first makes what it stands on, as who
  * holds every act, and answers the arguments the tool is then called
  * with.
+ *
+ * A tool that names an act and sends no batch has its calls apart: the
+ * suite holds that they send none.
  */
 
 import { snapshotCollectionPostStates, snapshotRequestCollectionPostStates } from '@openheaders/oracle/sync/service';
@@ -128,4 +131,9 @@ export const CALLS: Readonly<Record<string, readonly ToolCall[]>> = {
   ],
 
   traffic_to_rule: [async () => ({ uid: SOURCE_UID, requestId: EXCHANGE_ID })],
+};
+
+/** A Stop cuts the runs going on the host and writes nothing; none goes here, and it answers that it stopped none. */
+export const CALLS_THAT_SEND_NOTHING: Readonly<Record<string, readonly ToolCall[]>> = {
+  workflows_stop: [async (rig) => ({ uid: await aWorkflow(rig) })],
 };

@@ -14,6 +14,9 @@
  * call is refused whole before it writes. The lists are not typed from
  * memory: a suite runs each writing tool against the engine and holds
  * its list to the batches it sent (`mcp-tool-asks`).
+ *
+ * A tool that names an act and sends no batch — a Stop — has the gate
+ * for its one judge: the same suite holds that it sends none.
  */
 
 import type { Capability, WorkspaceAct } from '@openheaders/core/identity';
@@ -36,6 +39,13 @@ export function writes(...acts: WorkspaceAct[]): readonly McpToolAsk[] {
 }
 
 export const READS_THE_WORKSPACE: readonly McpToolAsk[] = reads('workspace:read');
+
+/**
+ * A Stop of a workflow's going runs, by the act a page's Stop is offered
+ * on. It cuts the runs and writes nothing: no batch asks for it at the
+ * door, and it is audited as the write it stood under.
+ */
+export const STOPS_GOING_RUNS: readonly McpToolAsk[] = [{ capability: 'workspace.write', act: 'workflow:stop' }];
 
 /** A write no act is named for yet: judged as a write with no name is, a plain write to its workspace. */
 export const A_PLAIN_WRITE: readonly McpToolAsk[] = [{ capability: 'workspace.write' }];

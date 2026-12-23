@@ -15,7 +15,7 @@ import { setLiveWorkflowField, unsetLiveWorkflowField } from '@openheaders/core/
 import type { LiveWorkflow } from '@openheaders/core/types';
 import { goingRunsOfWorkflow, stopWorkflowRun } from '@openheaders/oracle/live/workflow-run-stops';
 import type { McpToolDefinition } from '../registry';
-import { A_PLAIN_WRITE, writes } from '../tool-asks';
+import { STOPS_GOING_RUNS, writes } from '../tool-asks';
 import {
   applyMcpMutation,
   findWorkflow,
@@ -139,7 +139,7 @@ export function createWorkflowControlToolDefinitions(): McpToolDefinition[] {
         additionalProperties: false,
       },
       ...workspaceScoped,
-      asks: A_PLAIN_WRITE,
+      asks: STOPS_GOING_RUNS,
       handler: async (args) => {
         const workspaceId = requireWorkspace(args);
         const workflow = findWorkflow(workspaceId, requireStringArg(args, 'uid'));
