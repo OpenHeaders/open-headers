@@ -219,32 +219,33 @@ describe('gateMcpToolCall', () => {
       expect(await reasonOf(gateMcpToolCall(tool, {}, policyOf('read'), ctxOf(operatorUserId)))).toBe('tier-disabled');
     });
 
-    it('defaults to workspace.observe — distinct from workspace.read, so a viewer gets nothing', async () => {
-      const viewer = await addUser('Viewer', 'viewer');
-      const readTool = makeTool({ tier: 'read', resolveWorkspaceId: () => WS_ID });
-      await expect(gateMcpToolCall(readTool, {}, policyOf('read'), ctxOf(viewer.user.id))).resolves.toBeUndefined();
-
+    it("defaults to administering the host — no role on the workspace reads the host's traffic", async () => {
       const observeTool = makeTool({ tier: 'observe', resolveWorkspaceId: () => WS_ID });
-      expect(await reasonOf(gateMcpToolCall(observeTool, {}, policyOf('observe'), ctxOf(viewer.user.id)))).toBe(
-        'insufficient-workspace-role',
-      );
-      expect(audits.at(-1)).toMatchObject({
-        actorUserId: viewer.user.id,
-        capability: 'workspace.observe',
-        workspaceId: WS_ID,
-        decision: { allow: false },
-      });
+      for (const role of ['viewer', 'editor', 'owner'] as const) {
+        const person = await addUser(`John Doe (${role})`, role);
+        expect(await reasonOf(gateMcpToolCall(observeTool, {}, policyOf('observe'), ctxOf(person.user.id)))).toBe(
+          'not-daemon-admin',
+        );
+        expect(audits.at(-1)).toMatchObject({
+          actorUserId: person.user.id,
+          capability: 'daemon.admin',
+          workspaceId: WS_ID,
+          decision: { allow: false },
+        });
+      }
     });
 
-    it('allows editor grants and the operator, and audits workspace.observe as the capability', async () => {
-      const editor = await addUser('Editor', 'editor');
+    it('allows a person who administers the host, with no role on the workspace, and the operator', async () => {
+      const admin = await addUser('John Doe', null);
+      await setDaemonUserDaemonAdmin(admin.user.id, true);
       const observeTool = makeTool({ tier: 'observe', resolveWorkspaceId: () => WS_ID });
       await expect(
-        gateMcpToolCall(observeTool, {}, policyOf('observe'), ctxOf(editor.user.id)),
+        gateMcpToolCall(observeTool, {}, policyOf('observe'), ctxOf(admin.user.id)),
       ).resolves.toBeUndefined();
       expect(audits.at(-1)).toMatchObject({
-        actorUserId: editor.user.id,
-        capability: 'workspace.observe',
+        actorUserId: admin.user.id,
+        capability: 'daemon.admin',
+        workspaceId: WS_ID,
         decision: { allow: true },
       });
       await expect(

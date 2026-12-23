@@ -32,6 +32,7 @@ import { buildAddBatch as buildAddRuleBatch } from '@openheaders/core/sync-build
 import type { TrafficRecordProjection } from '@openheaders/core/traffic';
 import { generateUid, toFolderName } from '@openheaders/core/utils';
 import type { TrafficTap } from '../../traffic';
+import { assertCallerHolds, READS_OBSERVED_TRAFFIC } from '../policy';
 import { type McpToolDefinition, McpToolInputError } from '../registry';
 import {
   applyMcpMutation,
@@ -739,6 +740,9 @@ export function createTrafficToolDefinitions(deps: McpTrafficToolDeps): McpToolD
               'Open Headers → Settings → MCP in addition to Write access',
           );
         }
+        // The caller's own two rights, for the same reason: the write
+        // gate's, and the one the traffic it reads asks.
+        await assertCallerHolds(READS_OBSERVED_TRAFFIC, caller, workspaceId);
         const uid = requireSourceUid(deps, args);
         const requestId = requireStringArg(args, 'requestId');
         const record = deps.tap.getRecord(uid, requestId);

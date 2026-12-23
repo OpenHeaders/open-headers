@@ -20,8 +20,8 @@ import type { Capability } from '@openheaders/core/identity';
  *
  * `observe` (the agent-traffic plan §4) gates live-traffic observation —
  * deliberately NOT `read`: a token holding `read` gets nothing from the
- * traffic surface, and the default capability is `workspace.observe`,
- * distinct from `workspace.read`.
+ * traffic surface, and the default capability is the one the traffic's
+ * own channels ask — administering the host, never a workspace's role.
  */
 export type McpToolTier = 'read' | 'observe' | 'write' | 'execute' | 'secrets';
 

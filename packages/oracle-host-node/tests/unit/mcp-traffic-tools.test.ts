@@ -38,7 +38,7 @@ import type {
   TrafficWaitResult,
 } from '../../src/traffic';
 import { createHostStorageFake } from './_host-storage-fake';
-import { type AgentsToken, anAgentOfTheOperator } from './_operators-token';
+import { type AgentsToken, anAgentOfAnEditor, anAgentOfTheOperator } from './_operators-token';
 
 const WS = 'ws-traffic-tools';
 let CTX: AgentsToken;
@@ -895,6 +895,14 @@ describe('traffic_to_rule', () => {
     observeEnabled = false;
     await expect(call('traffic_to_rule', { uid: UID_M, requestId: 'm-fail' })).rejects.toThrow(
       /Traffic observation enabled/,
+    );
+    expect(snapshotRulePostStates(WS)).toHaveLength(0);
+  });
+
+  it("refuses an editor who does not administer the host — the write gate's right is not the traffic's", async () => {
+    CTX = await anAgentOfAnEditor('John Doe', WS);
+    await expect(call('traffic_to_rule', { uid: UID_M, requestId: 'm-fail' })).rejects.toThrow(
+      /permission denied: daemon\.admin/,
     );
     expect(snapshotRulePostStates(WS)).toHaveLength(0);
   });
