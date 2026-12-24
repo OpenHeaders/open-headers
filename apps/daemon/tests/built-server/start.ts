@@ -9,7 +9,8 @@
  * the same folders, which go at the last stop.
  *
  * Two doors for a suite: the tools' door (`callTool`, a person's or an
- * agent's word) and another host's wire (`openWire`).
+ * agent's word; `door`, the same as the bearer of another token) and
+ * another host's wire (`openWire`).
  *
  * Requires `pnpm --filter @openheaders/daemon build`; a suite skips on
  * `BUILT_SERVER` not being there.
@@ -46,12 +47,28 @@ export interface BuiltServerOptions {
   env?: Record<string, string>;
   /** Flags of the start, after the bind's and the data folder's. */
   args?: readonly string[];
+  /** Settings of the server, over the seeded ones: a family of tools the seed leaves off. */
+  settings?: Record<string, unknown>;
+}
+
+/** The tools' door as one caller meets it: the bearer of a token. */
+export interface ToolsDoor {
+  /** One tool call that must be answered; its answer, read as the shape the caller names. */
+  callTool<Answer>(name: string, args: Record<string, unknown>): Promise<Answer>;
+  /** One tool call that may be refused: its answer, or the refusal's sentence. */
+  askTool<Answer>(name: string, args: Record<string, unknown>): Promise<{ answer: Answer } | { refusal: string }>;
+  /** The names of the tools this caller is listed, in the server's order. */
+  listedTools(): Promise<string[]>;
 }
 
 export interface BuiltServer {
   readonly port: number;
+  /** The seeded token: the operator's, bound to nobody. */
+  readonly token: string;
   /** One tool call with the seeded token; its answer, read as the shape the caller names. */
   callTool<Answer>(name: string, args: Record<string, unknown>): Promise<Answer>;
+  /** The tools' door as the bearer of `token`: a person's own, minted over the wire. */
+  door(token: string): ToolsDoor;
   openWire(): Promise<Wire>;
   /** Every line the server wrote so far. */
   logLines(): string[];
@@ -104,14 +121,14 @@ function freePort(): Promise<number> {
 }
 
 /** The offline bootstrap: a known token's hash on the ledger, and the tools' door open for writes and sends. */
-function seedStorage(dataDir: string): string {
+function seedStorage(dataDir: string, settings: Record<string, unknown>): string {
   const token = `oh_${randomBytes(32).toString('base64url')}`;
   writeFileSync(
     path.join(dataDir, 'storage.json'),
     JSON.stringify({
       schemaVersion: 1,
       values: {
-        'oh.settings.user': { 'mcp.enabled': true, 'mcp.allowWrite': true, 'mcp.allowExecute': true },
+        'oh.settings.user': { 'mcp.enabled': true, 'mcp.allowWrite': true, 'mcp.allowExecute': true, ...settings },
         'oh.daemonAuthTokens': [
           {
             id: 'built-suite-token',
@@ -152,7 +169,7 @@ function scratchFor(options: BuiltServerOptions): Scratch {
   const home = path.join(root, 'home');
   mkdirSync(dataDir);
   mkdirSync(home);
-  const token = seedStorage(dataDir);
+  const token = seedStorage(dataDir, options.settings ?? {});
   const configPath = options.configFile === undefined ? null : path.join(root, 'daemon.json');
   if (configPath !== null) writeFileSync(configPath, JSON.stringify(options.configFile));
   return { root, dataDir, home, token, configPath };
@@ -230,6 +247,62 @@ async function cameUp(launched: Launched): Promise<boolean> {
   }
 }
 
+/** What a tool call's answer carries: its text, and whether the text is a refusal's. */
+interface ToolResult {
+  isError?: boolean;
+  content?: Array<{ text: string }>;
+}
+
+function toolsDoor(port: number, token: string): ToolsDoor {
+  /** One request of the door's protocol: its status, its body as it came, and the result the body carries. */
+  async function asked<Result>(
+    method: string,
+    params: Record<string, unknown>,
+  ): Promise<{ status: number; body: string; result: Result | undefined }> {
+    const response = await fetch(`http://127.0.0.1:${port}/mcp`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    });
+    const body = await response.text();
+    const answer: { result?: Result } = JSON.parse(body);
+    return { status: response.status, body, result: answer.result };
+  }
+
+  return {
+    callTool: async <Answer>(name: string, args: Record<string, unknown>): Promise<Answer> => {
+      const { status, body, result } = await asked<ToolResult>('tools/call', { name, arguments: args });
+      const text = result?.content?.[0]?.text;
+      if (status !== 200 || result?.isError === true || text === undefined) {
+        throw new Error(`the tool ${name} failed (${status}): ${body}`);
+      }
+      return JSON.parse(text);
+    },
+    askTool: async <Answer>(
+      name: string,
+      args: Record<string, unknown>,
+    ): Promise<{ answer: Answer } | { refusal: string }> => {
+      const { status, body, result } = await asked<ToolResult>('tools/call', { name, arguments: args });
+      const text = result?.content?.[0]?.text;
+      if (status !== 200 || text === undefined) {
+        throw new Error(`the tool ${name} was not answered (${status}): ${body}`);
+      }
+      return result?.isError === true ? { refusal: text } : { answer: JSON.parse(text) };
+    },
+    listedTools: async () => {
+      const { status, body, result } = await asked<{ tools?: Array<{ name: string }> }>('tools/list', {});
+      if (status !== 200 || result?.tools === undefined) {
+        throw new Error(`the tools were not listed (${status}): ${body}`);
+      }
+      return result.tools.map((tool) => tool.name);
+    },
+  };
+}
+
 /** One start over `scratch`, come up: the first of a suite, or a restart's. */
 async function started(scratch: Scratch, options: BuiltServerOptions): Promise<BuiltServer> {
   const launched = await launch(scratch, options);
@@ -241,24 +314,9 @@ async function started(scratch: Scratch, options: BuiltServerOptions): Promise<B
   const { token } = scratch;
   return {
     port,
-    callTool: async <Answer>(name: string, args: Record<string, unknown>): Promise<Answer> => {
-      const response = await fetch(`http://127.0.0.1:${port}/mcp`, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          accept: 'application/json, text/event-stream',
-          authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
-      });
-      const body = await response.text();
-      const answer: { result?: { isError?: boolean; content?: Array<{ text: string }> } } = JSON.parse(body);
-      const text = answer.result?.content?.[0]?.text;
-      if (response.status !== 200 || answer.result?.isError === true || text === undefined) {
-        throw new Error(`the tool ${name} failed (${response.status}): ${body}`);
-      }
-      return JSON.parse(text);
-    },
+    token,
+    callTool: toolsDoor(port, token).callTool,
+    door: (bearer) => toolsDoor(port, bearer),
     openWire: () => openWire(port, token),
     logLines: () => launched.output().split('\n'),
     restart: async (rewrite) => {
