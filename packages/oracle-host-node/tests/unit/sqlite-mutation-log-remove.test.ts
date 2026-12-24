@@ -50,6 +50,14 @@ describe('SqliteMutationLog.removeMutations', () => {
     expect(await idsOf(log.readAll())).toEqual(['m2']);
   });
 
+  it('returns them in stored order where their ids sort the other way', async () => {
+    await log.appendAll([env('a-newest', 3_000), env('z-oldest', 1_000)]);
+
+    const removed = await log.removeMutations(['a-newest', 'z-oldest']);
+
+    expect(removed.map((e) => e.mutationId)).toEqual(['z-oldest', 'a-newest']);
+  });
+
   it('forgets the dedup ids, so the same envelope appends again', async () => {
     await log.append(env('m1', 1_000));
     await log.removeMutations(['m1']);
