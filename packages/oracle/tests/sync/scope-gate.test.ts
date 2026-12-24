@@ -135,6 +135,58 @@ describe("a scope's gate", () => {
     expect(order).toEqual(['first in', 'first out', 'second in']);
   });
 
+  it('lets a holder alone that must wait in behind every holder already waiting, shared or alone', async () => {
+    const gate = createScopeGate();
+    const first = held();
+    const order: string[] = [];
+
+    const a = gate.alone(async () => {
+      await first.opened;
+      order.push('first alone');
+    });
+    const b = gate.shared(async () => {
+      order.push('shared');
+    });
+    const c = gate.alone(async () => {
+      order.push('second alone');
+    });
+    const d = gate.alone(async () => {
+      order.push('third alone');
+    });
+
+    first.open();
+    await Promise.all([a, b, c, d]);
+    expect(order).toEqual(['first alone', 'shared', 'second alone', 'third alone']);
+  });
+
+  it('lets the shared holders waiting behind a holder alone in together', async () => {
+    const gate = createScopeGate();
+    const remaking = held();
+    const first = held();
+    const second = held();
+    const order: string[] = [];
+
+    const alone = gate.alone(() => remaking.opened);
+    const a = gate.shared(async () => {
+      order.push('a in');
+      await first.opened;
+    });
+    const b = gate.shared(async () => {
+      order.push('b in');
+      await second.opened;
+    });
+
+    remaking.open();
+    await alone;
+    await turn();
+    expect(order).toEqual(['a in', 'b in']);
+
+    second.open();
+    await b;
+    first.open();
+    await a;
+  });
+
   it('is left by a holder that rejects, shared or alone', async () => {
     const gate = createScopeGate();
 

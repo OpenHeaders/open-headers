@@ -57,14 +57,13 @@ class SteppedLog extends InMemoryMutationLog {
 function engineOver(log: SteppedLog): { oracle: EntityOracle; heard: string[] } {
   const broadcast = new InMemoryBroadcast();
   const heard: string[] = [];
-  const hear = (word: string): void => {
-    if (heard.at(-1) !== word) heard.push(word);
-  };
+  // An item's envelopes are heard as one; every "re-made" is heard.
   broadcast.subscribe((event) => {
-    hear(`event ${event.envelope.body.id}`);
+    const word = `event ${event.envelope.body.id}`;
+    if (heard.at(-1) !== word) heard.push(word);
   });
   broadcast.subscribeRemade(() => {
-    hear('re-made');
+    heard.push('re-made');
   });
   const oracle = new EntityOracle({
     workspaceId: 'ws-1',

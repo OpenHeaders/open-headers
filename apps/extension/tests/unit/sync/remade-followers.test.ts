@@ -36,6 +36,7 @@ import {
   __initGlobalSyncServiceForTests,
   disposeGlobal,
   getGlobalOracle,
+  initGlobalSyncService,
   whenGlobalHydrated,
 } from '@openheaders/oracle/sync/global-service';
 import { InMemoryMutationLog } from '@openheaders/oracle/sync/mutation-log';
@@ -43,10 +44,15 @@ import { EntityOracle, type LockAcquirer } from '@openheaders/oracle/sync/oracle
 import { InMemoryPendingIntents } from '@openheaders/oracle/sync/pending-intents';
 import {
   __initSyncServiceForTests,
+  __setGracePeriodMsForTests,
+  __setWireDepsFactoryForTests,
   dispose as disposeSyncService,
   getOrCreateWorkspaceService,
   releaseWorkspaceService,
+  setRuntimeActive,
 } from '@openheaders/oracle/sync/service';
+import { productionDepsFactory } from '@openheaders/oracle/sync/service/build';
+import { setSyncPersistenceProvider } from '@openheaders/oracle/sync/sync-persistence-provider';
 import { createTreeSlotReconciler } from '@openheaders/oracle/sync/tree-slot-reconciler';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installBackingStorage, installHostStorage } from '../../helpers/chrome-storage-backing';
@@ -294,6 +300,86 @@ describe('the cache cores after a re-make', () => {
     expect(await hostStorage.get(wsKeys('ws-1').treeOrder)).toEqual(stored);
     cache.dispose();
   });
+
+  it('a disposed flat cache stores its projection no more', async () => {
+    const cache = createEnvironmentCache('ws-1', oracle, broadcast, ctxFactory);
+    const refused = seedEnvironment(makeEnvironment('env00002', 'Production'), ctxFactory());
+    await oracle.apply(seedEnvironment(makeEnvironment('env00001', 'Staging'), ctxFactory()), 'inbound');
+    await oracle.apply(refused, 'person');
+    await turn();
+    cache.dispose();
+
+    await undo(refused);
+    await turn();
+
+    expect((await hostStorage.get(wsKeys('ws-1').environments))?.map((e) => e.uid)).toEqual(['env00001', 'env00002']);
+  });
+
+  it('a disposed singleton cache stores and forgets no more', async () => {
+    const cache = createWorkspaceVariablesCache('ws-1', oracle, broadcast, ctxFactory);
+    const refused = setWorkspaceVar(ctxFactory(), {
+      variable: { uid: 'vrtoken01', name: 'token', value: 'abc', type: 'default' },
+    }).batch;
+    await oracle.apply(refused, 'person');
+    await turn();
+    cache.dispose();
+
+    await undo(refused);
+    await turn();
+
+    expect((await hostStorage.get(wsKeys('ws-1').workspaceVars))?.variables.map((v) => v.name)).toEqual(['token']);
+  });
+
+  it('the disposed collection cache stores its projection no more', async () => {
+    const cache = createCollectionCache('ws-1', oracle, broadcast, ctxFactory);
+    const refused = seedCollection(makeCollection('col00002'), ctxFactory());
+    await oracle.apply(seedCollection(makeCollection('col00001'), ctxFactory()), 'inbound');
+    await oracle.apply(refused, 'person');
+    await turn();
+    cache.dispose();
+
+    await undo(refused);
+    await turn();
+
+    expect((await hostStorage.get(wsKeys('ws-1').collections))?.map((c) => c.uid).sort()).toEqual([
+      'col00001',
+      'col00002',
+    ]);
+  });
+
+  it('a disposed folder cache stores its projection no more', async () => {
+    const cache = createFolderCache('ws-1', oracle, broadcast, ctxFactory);
+    await oracle.apply(seedCollection(makeCollection('col00001'), ctxFactory()), 'inbound');
+    const refused = folderIn('col00001', 'fol00002');
+    await oracle.apply(folderIn('col00001', 'fol00001'), 'inbound');
+    await oracle.apply(refused, 'person');
+    await turn();
+    cache.dispose();
+
+    await undo(refused);
+    await turn();
+
+    expect((await hostStorage.get(wsKeys('ws-1').folders))?.map((f) => f.uid).sort()).toEqual(['fol00001', 'fol00002']);
+  });
+
+  it('the disposed tree-order cache stores its record no more', async () => {
+    await oracle.apply(seedCollection(makeCollection('col00001'), ctxFactory()), 'inbound');
+    const refused = folderIn('col00001', 'fol00002');
+    await oracle.apply(folderIn('col00001', 'fol00001'), 'inbound');
+    await oracle.apply(refused, 'person');
+    const cache = createTreeOrderCache('ws-1', oracle, broadcast);
+    await cache.hydrateFromStorage();
+    await turn();
+    cache.dispose();
+    const key = treeContainerKey(COLLECTION_ENTITY_TYPE, 'col00001');
+
+    await undo(refused);
+    await turn();
+
+    expect((await hostStorage.get(wsKeys('ws-1').treeOrder))?.containers[key]).toEqual({
+      children: ['fol00001', 'fol00002'],
+    });
+  });
 });
 
 describe('the slot reconciler after a re-make', () => {
@@ -328,6 +414,18 @@ describe('the slot reconciler after a re-make', () => {
 
     expect(ruleSlots('col00001')).toEqual([]);
     reconciler.dispose();
+  });
+
+  it('looks no more once disposed', async () => {
+    await oracle.apply(seedCollection(makeCollection('col00001'), ctxFactory()), 'inbound');
+    const reconciler = createTreeSlotReconciler('ws-1', oracle, broadcast, ctxFactory);
+    await reconciler.hydrateFromStorage();
+    reconciler.dispose();
+
+    await remadeWithASlotLessRule();
+    await afterTheDebounce();
+
+    expect(ruleSlots('col00001')).toEqual([]);
   });
 });
 
@@ -364,6 +462,18 @@ describe('the Active workspace after a re-make', () => {
     expect(recompile).not.toHaveBeenCalled();
     releaseWorkspaceService('ws-2');
   });
+
+  it('a workspace that is Active no longer asks for none', async () => {
+    __initSyncServiceForTests('ws-1', { recompile });
+    const svc = await hydratedService('ws-1');
+    expect(await setRuntimeActive('ws-2')).toEqual({ ok: true });
+    recompile.mockClear();
+
+    await svc.oracle.remakeFromLog();
+
+    expect(recompile).not.toHaveBeenCalled();
+    releaseWorkspaceService('ws-1');
+  });
 });
 
 describe('the pages after a re-make', () => {
@@ -380,8 +490,15 @@ describe('the pages after a re-make', () => {
     setOracleHostHooks({});
   });
 
-  async function globalEngine(): Promise<EntityOracle> {
-    __initGlobalSyncServiceForTests();
+  /** The stores a host installs at its boot, held in memory. */
+  const installHostPersistence = (): void =>
+    setSyncPersistenceProvider({
+      createMutationLog: () => new InMemoryMutationLog(),
+      createPendingIntents: () => new InMemoryPendingIntents(),
+    });
+
+  async function globalEngine(start: () => void = __initGlobalSyncServiceForTests): Promise<EntityOracle> {
+    start();
     await whenGlobalHydrated();
     const engine = getGlobalOracle();
     if (!engine) throw new Error('the global engine did not start');
@@ -421,6 +538,19 @@ describe('the pages after a re-make', () => {
     releaseWorkspaceService('ws-1');
   });
 
+  it("a workspace's service built as a host builds it says the word with its own id", async () => {
+    installHostPersistence();
+    __setGracePeriodMsForTests(0);
+    __setWireDepsFactoryForTests(productionDepsFactory);
+    const svc = getOrCreateWorkspaceService('ws-1');
+    await svc.hydrated;
+
+    await svc.oracle.remakeFromLog();
+
+    expect(said).toEqual(['ws-1']);
+    releaseWorkspaceService('ws-1');
+  });
+
   it('a service that was disposed says nothing', async () => {
     __initSyncServiceForTests('ws-1');
     const svc = getOrCreateWorkspaceService('ws-2');
@@ -434,6 +564,15 @@ describe('the pages after a re-make', () => {
 
   it('the global service says the word with the global scope', async () => {
     const engine = await globalEngine();
+
+    await engine.remakeFromLog();
+
+    expect(said).toEqual([EXTENSION_WORKSPACE_GLOBAL_SCOPE]);
+  });
+
+  it('the global service started as a host starts it says the word with the global scope', async () => {
+    installHostPersistence();
+    const engine = await globalEngine(initGlobalSyncService);
 
     await engine.remakeFromLog();
 
