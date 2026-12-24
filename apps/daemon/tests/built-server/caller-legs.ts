@@ -8,7 +8,8 @@
  * them to ask about.
  */
 
-import type { BuiltServer, ToolsDoor } from './start';
+import type { BuiltServer } from './start';
+import type { ToolsDoor } from './tools-door';
 import type { Wire } from './wire';
 
 export const CALLERS = ['operator', 'owner', 'editor', 'viewer', 'serviceAccount', 'creator', 'administrator'] as const;

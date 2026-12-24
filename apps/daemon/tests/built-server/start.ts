@@ -9,8 +9,8 @@
  * the same folders, which go at the last stop.
  *
  * Two doors for a suite: the tools' door (`callTool`, a person's or an
- * agent's word; `door`, the same as the bearer of another token) and
- * another host's wire (`openWire`).
+ * agent's word; `door`, the same as the bearer of another token — both
+ * `tools-door.ts`'s) and another host's wire (`openWire`).
  *
  * Requires `pnpm --filter @openheaders/daemon build`; a suite skips on
  * `BUILT_SERVER` not being there.
@@ -24,6 +24,7 @@ import { createServer } from 'node:net';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { type ToolsDoor, toolsDoor } from './tools-door';
 import { openWire, type Wire } from './wire';
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..');
@@ -49,16 +50,13 @@ export interface BuiltServerOptions {
   args?: readonly string[];
   /** Settings of the server, over the seeded ones: a family of tools the seed leaves off. */
   settings?: Record<string, unknown>;
-}
-
-/** The tools' door as one caller meets it: the bearer of a token. */
-export interface ToolsDoor {
-  /** One tool call that must be answered; its answer, read as the shape the caller names. */
-  callTool<Answer>(name: string, args: Record<string, unknown>): Promise<Answer>;
-  /** One tool call that may be refused: its answer, or the refusal's sentence. */
-  askTool<Answer>(name: string, args: Record<string, unknown>): Promise<{ answer: Answer } | { refusal: string }>;
-  /** The names of the tools this caller is listed, in the server's order. */
-  listedTools(): Promise<string[]>;
+  /**
+   * Bound on every address of this machine, cleartext allowed, where a
+   * start is on loopback alone: another host then joins it at the
+   * machine's address on a network, as one joins a team's server. The
+   * suite's own doors still go by loopback.
+   */
+  everyAddress?: true;
 }
 
 export interface BuiltServer {
@@ -194,11 +192,12 @@ async function launch(scratch: Scratch, options: BuiltServerOptions): Promise<La
       '--data-dir',
       scratch.dataDir,
       '--bind-address',
-      '127.0.0.1',
+      options.everyAddress === true ? '0.0.0.0' : '127.0.0.1',
       '--bind-port',
       String(port),
       '--proxy-mode',
       'off',
+      ...(options.everyAddress === true ? ['--allow-insecure-lan'] : []),
       ...(options.args ?? []),
     ],
     { env: scratchEnvironment(scratch.home, scratch.configPath, options.env ?? {}) },
@@ -245,62 +244,6 @@ async function cameUp(launched: Launched): Promise<boolean> {
     }
     await delay(50);
   }
-}
-
-/** What a tool call's answer carries: its text, and whether the text is a refusal's. */
-interface ToolResult {
-  isError?: boolean;
-  content?: Array<{ text: string }>;
-}
-
-function toolsDoor(port: number, token: string): ToolsDoor {
-  /** One request of the door's protocol: its status, its body as it came, and the result the body carries. */
-  async function asked<Result>(
-    method: string,
-    params: Record<string, unknown>,
-  ): Promise<{ status: number; body: string; result: Result | undefined }> {
-    const response = await fetch(`http://127.0.0.1:${port}/mcp`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        accept: 'application/json, text/event-stream',
-        authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-    });
-    const body = await response.text();
-    const answer: { result?: Result } = JSON.parse(body);
-    return { status: response.status, body, result: answer.result };
-  }
-
-  return {
-    callTool: async <Answer>(name: string, args: Record<string, unknown>): Promise<Answer> => {
-      const { status, body, result } = await asked<ToolResult>('tools/call', { name, arguments: args });
-      const text = result?.content?.[0]?.text;
-      if (status !== 200 || result?.isError === true || text === undefined) {
-        throw new Error(`the tool ${name} failed (${status}): ${body}`);
-      }
-      return JSON.parse(text);
-    },
-    askTool: async <Answer>(
-      name: string,
-      args: Record<string, unknown>,
-    ): Promise<{ answer: Answer } | { refusal: string }> => {
-      const { status, body, result } = await asked<ToolResult>('tools/call', { name, arguments: args });
-      const text = result?.content?.[0]?.text;
-      if (status !== 200 || text === undefined) {
-        throw new Error(`the tool ${name} was not answered (${status}): ${body}`);
-      }
-      return result?.isError === true ? { refusal: text } : { answer: JSON.parse(text) };
-    },
-    listedTools: async () => {
-      const { status, body, result } = await asked<{ tools?: Array<{ name: string }> }>('tools/list', {});
-      if (status !== 200 || result?.tools === undefined) {
-        throw new Error(`the tools were not listed (${status}): ${body}`);
-      }
-      return result.tools.map((tool) => tool.name);
-    },
-  };
 }
 
 /** One start over `scratch`, come up: the first of a suite, or a restart's. */
