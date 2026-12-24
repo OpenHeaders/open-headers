@@ -1,8 +1,10 @@
 /**
  * The built command line (`apps/cli/dist/cli.js`) run against a host as
  * a person at a terminal runs it: one command, its exit code and the
- * lines it printed. It reads none of the caller's `OH_` variables, keeps
- * its config in a scratch folder of its own and reports nothing outward.
+ * lines it printed. It reads none of the caller's `OH_` variables nor a
+ * runner's `FORCE_COLOR` (it outranks `NO_COLOR`, and Node says so in a
+ * line of its own), keeps its config in a scratch folder of its own and
+ * reports nothing outward.
  *
  * Requires `pnpm --filter @openheaders/cli build`; a suite skips on
  * `BUILT_OH` not being there.
@@ -31,7 +33,9 @@ export interface BuiltOh {
 
 export function builtOh(): BuiltOh {
   const home = mkdtempSync(path.join(os.tmpdir(), 'oh-built-oh-'));
-  const inherited = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('OH_')));
+  const inherited = Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith('OH_') && name !== 'FORCE_COLOR'),
+  );
   return {
     run: (origin, token, ...command) =>
       new Promise<OhRun>((resolve, reject) => {
