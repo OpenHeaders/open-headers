@@ -32,6 +32,9 @@
     "test": {
       "dependsOn": ["^build"]
     },
+    "@openheaders/daemon#test": {
+      "dependsOn": ["^build", "build", "@openheaders/cli#build"]
+    },
     "lint": {},
     "scan:i18n": {
       "cache": false
