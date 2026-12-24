@@ -205,6 +205,10 @@ describe('a read-only member on their own host', () => {
     expect(audits).toEqual([]);
   });
 
+  it('has a landed row of the workspace list held home as a change, where a creation would leave', () => {
+    expect(evaluateOutboundEnvelope(theWorkspacesRow('internal'))).toEqual(heldHome('workspace:update'));
+  });
+
   it('has a write outside the table, the vault, leave toward a same-device back end', () => {
     expect(evaluateOutboundEnvelope(aVaultWrite())).toEqual({ allow: true });
   });

@@ -65,7 +65,7 @@ describe("a person's batch at the door", () => {
   it('is refused for the act a write asks, named with the workspace it was judged on', () => {
     const rule = aRuleWrite();
 
-    expect(judgedAs(VIEWER, [rule])).toEqual(
+    expect(judgedAs(VIEWER, [rule, aLayoutWrite()])).toEqual(
       denied(rule, `permission denied: rule:update on ${WORKSPACE} (insufficient-workspace-role)`),
     );
     expect(audits).toHaveLength(1);

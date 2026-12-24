@@ -344,6 +344,18 @@ describe('the person a write is applied as', () => {
     expect(apply).toHaveBeenCalledTimes(2);
   });
 
+  it("is the host's own for a batch the page says a door brought in", async () => {
+    const apply = theEnginesApply();
+
+    await send<SyncApplyResponse>({
+      type: 'oh.sync.apply',
+      batch: seedRequestCollection(aCollection(), ctx()),
+      arrival: true,
+    });
+
+    expect(apply).toHaveBeenLastCalledWith(expect.anything(), 'person');
+  });
+
   it('is the peer, with what that peer may do, for a batch and for a revert a hub routes', async () => {
     const operator = await ensureSyntheticIdentity({ hostKind: 'daemon', now: '2026-12-08T00:00:00.000Z' });
     await ensureWorkspaceRoleAssignments([wsId]);
