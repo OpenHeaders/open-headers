@@ -19,6 +19,7 @@ import {
   notAcceptedEntriesOf,
   notAcceptedEntriesShown,
   notAcceptedEntryKey,
+  PRE_BOOTSTRAP_ORG_ID,
   REQUEST_ENTITY_TYPE,
   RULE_ENTITY_TYPE,
 } from '../../../../src/sync';
@@ -115,6 +116,20 @@ describe('discardNotAccepted', () => {
   });
 });
 
+describe('a write of the record', () => {
+  it("carries its context's org, or the one that stands in where the context names none, and gives its batch the id the context names", () => {
+    const entry = renamed(LOGIN, 'Log in');
+    const { orgId: _orgId, ...namingNoOrg } = ctx();
+
+    const kept = keepNotAccepted({ ...ctx(), batchId: 'batch-1' }, { entry });
+    expect(kept.batch.batchId).toBe('batch-1');
+    expect(kept.batch.mutations[0].orgId).toBe('org-test');
+
+    const discarded = discardNotAccepted(namingNoOrg, entry);
+    expect(discarded.batch.mutations[0].orgId).toBe(PRE_BOOTSTRAP_ORG_ID);
+  });
+});
+
 describe('the record, written an entry at a time', () => {
   it('is read back with no create ever written, where the kind is a singleton', () => {
     const store = new InMemoryDocumentStore(AS_A_SINGLETON);
@@ -202,6 +217,13 @@ describe('an entry', () => {
     expect(isNotAcceptedEntry(null)).toBe(false);
   });
 
+  it('is not one with a name or an act that is no text, or a time before zero', () => {
+    const entry = renamed(LOGIN, 'Log in');
+    expect(isNotAcceptedEntry({ ...entry, name: 7 })).toBe(false);
+    expect(isNotAcceptedEntry({ ...entry, act: 7 })).toBe(false);
+    expect(isNotAcceptedEntry({ ...entry, refusedAt: -1 })).toBe(false);
+  });
+
   it('reads with the mark of a kept copy, and is not one where the mark says anything but yes', () => {
     const entry = renamed(LOGIN, 'Log in');
     expect(isNotAcceptedEntry({ ...entry, keptAsCopy: true })).toBe(true);
@@ -231,5 +253,13 @@ describe('how long an entry is kept', () => {
     const entries = [past, older, latest];
     expect(notAcceptedEntriesShown(entries, now)).toEqual([latest, older]);
     expect(entries).toEqual([past, older, latest]);
+  });
+});
+
+describe("the record's names", () => {
+  it("are the ones a host's log already holds: the kind, the record's id and the set of its entries", () => {
+    expect(NOT_ACCEPTED_ENTITY_TYPE).toBe('not-accepted');
+    expect(NOT_ACCEPTED_ID).toBe('not-accepted');
+    expect(NOT_ACCEPTED_ENTRIES_PATH).toBe('entries');
   });
 });

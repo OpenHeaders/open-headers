@@ -37,6 +37,7 @@ import { evaluateOutboundEnvelope } from '../../src/sync/outbound-gate';
 import { InMemoryPendingIntents } from '../../src/sync/pending-intents';
 import { projectNotAcceptedSingleton } from '../../src/sync/post-state/not-accepted-post-state';
 import { createNotAcceptedKeeper } from '../../src/sync/refusal/not-accepted/keeper';
+import type { WriteMaker } from '../../src/sync/write-source';
 
 const WORKSPACE = 'ws-1';
 const JOHN = '0190a000-0000-7000-8000-00000000000a';
@@ -71,8 +72,33 @@ const renamed = (id: string, name: string, refusedAt: number): NotAcceptedEntry 
   act: 'request:update',
 });
 
-function makeEngine(): { oracle: EntityOracle; log: InMemoryMutationLog } {
-  const log = new InMemoryMutationLog();
+/** A log whose append can be held. */
+class SteppedLog extends InMemoryMutationLog {
+  appendHeld: Promise<void> | null = null;
+
+  override async appendAll(envs: MutationEnvelope[], madeBy?: WriteMaker): Promise<void> {
+    if (this.appendHeld) await this.appendHeld;
+    await super.appendAll(envs, madeBy);
+  }
+}
+
+function latch(): { opened: Promise<void>; open: () => void } {
+  let open = (): void => {};
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { opened, open: () => open() };
+}
+
+const turn = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+function makeEngine({
+  log = new InMemoryMutationLog(),
+  validateLocalWrite = buildLocalWriteValidator(WORKSPACE_REGISTRY),
+}: {
+  log?: InMemoryMutationLog;
+  validateLocalWrite?: (type: string, data: unknown) => string | null;
+} = {}): { oracle: EntityOracle; log: InMemoryMutationLog } {
   const oracle = new EntityOracle({
     workspaceId: WORKSPACE,
     lock: async (_ws, _type, _id, fn) => fn(),
@@ -80,7 +106,7 @@ function makeEngine(): { oracle: EntityOracle; log: InMemoryMutationLog } {
     intents: new InMemoryPendingIntents(),
     broadcast: new InMemoryBroadcast(),
     schemas: buildSchemaRegistry(WORKSPACE_REGISTRY),
-    validateLocalWrite: buildLocalWriteValidator(WORKSPACE_REGISTRY),
+    validateLocalWrite,
   });
   return { oracle, log };
 }
@@ -210,5 +236,63 @@ describe("the record's pass at a workspace's load", () => {
 
     expect(await stored(log)).toHaveLength(before);
     expect(held(oracle)).toEqual([entry]);
+  });
+
+  it('is run by the member the registration builds for a workspace', async () => {
+    const { oracle } = makeEngine();
+    const now = Date.now();
+    const keptOne = renamed('req-login', 'Log in', now - HOUR_MS);
+    const pastOne = renamed('req-search', 'Search', now - NOT_ACCEPTED_KEPT_MS - HOUR_MS);
+    await keep(oracle, keptOne);
+    await keep(oracle, pastOne);
+    const member = NOT_ACCEPTED_REGISTRATION.createCache(WORKSPACE, oracle, new InMemoryBroadcast(), ctx);
+
+    await member.hydrateFromStorage();
+
+    expect(held(oracle)).toEqual([keptOne]);
+  });
+
+  it('goes on to the next entry where a discard is refused, and leaves the refused one held', async () => {
+    let refusing = false;
+    const { oracle } = makeEngine({
+      // The local-write gate refuses the first write it is asked about once it is armed.
+      validateLocalWrite: () => {
+        if (!refusing) return null;
+        refusing = false;
+        return 'refused for this case';
+      },
+    });
+    const now = 1_800_000_000_000;
+    const refusedOne = renamed('req-export', 'Export', now - 3 * NOT_ACCEPTED_KEPT_MS);
+    const pastOne = renamed('req-search', 'Search', now - 2 * NOT_ACCEPTED_KEPT_MS);
+    await keep(oracle, refusedOne);
+    await keep(oracle, pastOne);
+    const keeper = createNotAcceptedKeeper(WORKSPACE, oracle, ctx, () => now);
+    refusing = true;
+
+    await keeper.hydrateFromStorage();
+
+    expect(held(oracle)).toEqual([refusedOne]);
+  });
+
+  it('is not done while a discard is still on its way into the log', async () => {
+    const log = new SteppedLog();
+    const { oracle } = makeEngine({ log });
+    const now = 1_800_000_000_000;
+    await keep(oracle, renamed('req-search', 'Search', now - 2 * NOT_ACCEPTED_KEPT_MS));
+    const keeper = createNotAcceptedKeeper(WORKSPACE, oracle, ctx, () => now);
+    const append = latch();
+    log.appendHeld = append.opened;
+    let done = false;
+
+    const pass = keeper.hydrateFromStorage().then(() => {
+      done = true;
+    });
+    await turn();
+    expect(done).toBe(false);
+
+    append.open();
+    await pass;
+    expect(held(oracle)).toEqual([]);
   });
 });
