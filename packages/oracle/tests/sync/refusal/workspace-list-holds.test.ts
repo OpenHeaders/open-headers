@@ -95,6 +95,14 @@ describe('the write to the workspace list an undo leaves in place', () => {
     expect(workspaceListHolds([made, reordered], naming(reordered)).size).toBe(0);
   });
 
+  it('holds no reorder and no removal of a slot whose add the log does not hold', () => {
+    const reordered = moved('ws-team');
+    const gone = removed('ws-team');
+
+    expect(workspaceListHolds([reordered], naming(reordered)).size).toBe(0);
+    expect(workspaceListHolds([gone], naming(gone)).size).toBe(0);
+  });
+
   it('tells each slot apart', () => {
     const team = added('ws-team', 'Team');
     const docs = added('ws-docs', 'Docs');
