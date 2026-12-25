@@ -45,7 +45,7 @@ import {
   dispose as disposeSyncService,
   getOracleForWorkspace,
 } from '@openheaders/oracle/sync/service';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installBackingStorage } from '../../helpers/chrome-storage-backing';
 
 const WS = 'ws-1';
@@ -118,9 +118,9 @@ function entriesIn(): NotAcceptedEntry[] {
   );
 }
 
-async function rows(): Promise<MutationEnvelope[]> {
+async function rows(from: InMemoryMutationLog = log): Promise<MutationEnvelope[]> {
   const held: MutationEnvelope[] = [];
-  for await (const env of log.readAll()) held.push(env);
+  for await (const env of from.readAll()) held.push(env);
   return held;
 }
 
@@ -147,6 +147,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   disposeSyncService();
   setOracleHostHooks({});
   clearIdentitySnapshot();
@@ -221,6 +222,60 @@ describe('an entry applied again by a person who holds what its writes ask', () 
     expect([nameOf(PRODUCTION), nameOf(STAGING)]).toEqual(['Live', 'Test']);
     expect(entriesIn()).toEqual([]);
   });
+
+  it('applies the entry whose first change is the older first, though its last is the newer', async () => {
+    await oracle.apply(made(PRODUCTION, 'Production'), 'inbound');
+    await refuse(renamed(PRODUCTION, 'Live'), renamed(STAGING, 'Test'), renamed(PRODUCTION, 'Live again'));
+    expect(
+      entriesIn()
+        .map((entry) => entry.writes.length)
+        .sort(),
+    ).toEqual([1, 2]);
+    seat(EDITS);
+
+    const outcomes = await applyNotAcceptedEntriesAgain(
+      WS,
+      [anEnvironment(STAGING), anEnvironment(PRODUCTION)],
+      'person',
+    );
+
+    expect(outcomes).toEqual([
+      { ...anEnvironment(PRODUCTION), applied: true },
+      { ...anEnvironment(STAGING), applied: true },
+    ]);
+    expect([nameOf(PRODUCTION), nameOf(STAGING)]).toEqual(['Live again', 'Test']);
+    expect(entriesIn()).toEqual([]);
+  });
+
+  it('applies an entry of a workspace that is not resident, replayed first, and lets its scope go', async () => {
+    const OTHER = 'ws-2';
+    const inOther = (): MutatorContext => ({ ...ctx(), workspaceId: OTHER });
+    const seeded = seedEnvironment(environment(PRODUCTION, 'Production'), inOther());
+    const refused = renameEnvironment(inOther(), { envId: PRODUCTION, name: 'Live' }).batch;
+    const entry: NotAcceptedEntry = {
+      itemType: ENVIRONMENT_ENTITY_TYPE,
+      itemId: PRODUCTION,
+      name: 'Live',
+      writes: refused.mutations,
+      refusedAt: AT,
+    };
+    const others = new InMemoryMutationLog();
+    await others.appendAll(seeded.mutations, 'inbound');
+    await others.appendAll(keepNotAccepted(inOther(), { entry }).batch.mutations, 'host');
+    __initSyncServiceForTests(WS, { log: others });
+    // The server speaks for the first workspace alone: the other is the host's own.
+    seat(READS);
+    expect(getOracleForWorkspace(OTHER)).toBeNull();
+
+    const outcomes = await applyNotAcceptedEntriesAgain(OTHER, [anEnvironment(PRODUCTION)], 'person');
+
+    expect(outcomes).toEqual([{ ...anEnvironment(PRODUCTION), applied: true }]);
+    expect(getOracleForWorkspace(OTHER)).toBeNull();
+    const written = await rows(others);
+    expect(written.filter((env) => env.body.kind === 'setField' && env.body.value === 'Live')).toHaveLength(1);
+    const ofTheRecord = written.filter((env) => env.body.type === NOT_ACCEPTED_ENTITY_TYPE);
+    expect(ofTheRecord.filter((env) => env.body.kind === 'removeFromSet')).toHaveLength(1);
+  });
 });
 
 describe('an entry that is not applied again', () => {
@@ -286,6 +341,36 @@ describe('an entry that is not applied again', () => {
     expect(entriesIn()).toEqual([moved]);
   });
 
+  it("stays where the engine does not take the change for its kind's schema, said as not applied", async () => {
+    const unfit: NotAcceptedEntry = {
+      itemType: ENVIRONMENT_ENTITY_TYPE,
+      itemId: STAGING,
+      name: 'Staging',
+      writes: [
+        {
+          mutationId: 'm-unfit',
+          hlc: { physicalMs: 500, logical: 0, nodeId: 'node-a' },
+          origin: { surfaceId: 'workbench', deviceId: 'device-a' },
+          workspaceId: WS,
+          orgId: 'org-test',
+          mutatorVersion: ENVIRONMENT_MUTATOR_VERSION,
+          body: { kind: 'setField', type: ENVIRONMENT_ENTITY_TYPE, id: STAGING, path: 'name', value: 7 },
+        },
+      ],
+      refusedAt: AT,
+    };
+    expect((await oracle.apply(keepNotAccepted(ctx(), { entry: unfit }).batch, 'host')).ok).toBe(true);
+    const heldBefore = (await rows()).length;
+    seat(EDITS);
+
+    const outcomes = await applyNotAcceptedEntriesAgain(WS, [anEnvironment(STAGING)], 'person');
+
+    expect(outcomes).toEqual([{ ...anEnvironment(STAGING), applied: false, reason: 'not-applied' }]);
+    expect(nameOf(STAGING)).toBe('Staging');
+    expect(entriesIn()).toEqual([unfit]);
+    expect(await rows()).toHaveLength(heldBefore);
+  });
+
   it('answers an item the record holds no entry of first, and applies the others', async () => {
     await refuse(renamed(STAGING, 'Renamed'));
     seat(EDITS);
@@ -331,9 +416,39 @@ describe('the channel', () => {
     await refuse(renamed(STAGING, 'Renamed'));
     seat(EDITS);
 
-    for (const items of [undefined, [], 'env00001', [{ itemType: ENVIRONMENT_ENTITY_TYPE }, null]]) {
+    for (const items of [
+      undefined,
+      [],
+      'env00001',
+      [{ itemType: ENVIRONMENT_ENTITY_TYPE }, null],
+      ['env00001'],
+      [{ itemType: 7, itemId: STAGING }],
+      [{ itemType: ENVIRONMENT_ENTITY_TYPE, itemId: 7 }],
+    ]) {
       expect(await answerOf(frame(items))).toEqual({ outcomes: [] });
     }
+    expect(entriesIn()).toHaveLength(1);
+  });
+
+  it('answers no outcome to a frame that names no workspace, and nothing is applied', async () => {
+    await refuse(renamed(STAGING, 'Renamed'));
+    seat(EDITS);
+
+    const named = { type: 'oh.sync.applyNotAcceptedAgain', items: [anEnvironment(STAGING)] };
+    expect(await answerOf(named)).toEqual({ outcomes: [] });
+    expect(nameOf(STAGING)).toBe('Staging');
+    expect(entriesIn()).toHaveLength(1);
+  });
+
+  it('answers every named item as not applied where the apply itself fails, and keeps the entry', async () => {
+    await refuse(renamed(STAGING, 'Renamed'));
+    seat(EDITS);
+    vi.spyOn(oracle, 'apply').mockRejectedValueOnce(new Error('the log cannot append'));
+
+    expect(await answerOf(frame([anEnvironment(STAGING)]))).toEqual({
+      outcomes: [{ ...anEnvironment(STAGING), applied: false, reason: 'not-applied' }],
+    });
+    expect(nameOf(STAGING)).toBe('Staging');
     expect(entriesIn()).toHaveLength(1);
   });
 

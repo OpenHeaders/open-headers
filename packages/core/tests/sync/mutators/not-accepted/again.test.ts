@@ -21,6 +21,7 @@ import {
   notAcceptedEntryAppliesAgain,
   notAcceptedEntryKey,
   notAcceptedWorkspaceRemoval,
+  PRE_BOOTSTRAP_ORG_ID,
   REQUEST_ENTITY_TYPE,
 } from '../../../../src/sync';
 import { deriveSideEffectsForEnvelope } from '../../../../src/sync/mutators/derive-side-effects';
@@ -143,6 +144,17 @@ describe('applyNotAcceptedAgain', () => {
     const first = applyNotAcceptedAgain(atThePress(), { entry }).batch.batchId;
     const second = applyNotAcceptedAgain(atThePress(), { entry }).batch.batchId;
     expect(first).not.toBe(second);
+  });
+
+  it('names the pre-bootstrap Org on every write where the context names none', () => {
+    const { orgId: _named, ...withNoOrg } = atThePress();
+    const { mutations } = applyNotAcceptedAgain(withNoOrg, { entry: editedTwice() }).batch;
+
+    expect(mutations.map((envelope) => envelope.orgId)).toEqual([
+      PRE_BOOTSTRAP_ORG_ID,
+      PRE_BOOTSTRAP_ORG_ID,
+      PRE_BOOTSTRAP_ORG_ID,
+    ]);
   });
 
   it("puts the person's fields over the item and takes the entry out of the record", () => {

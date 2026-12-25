@@ -24,6 +24,7 @@ import {
 } from '@openheaders/core/sync';
 import { dispatchSyncRpc, PermissionDeniedError, type SyncRpcPeerContext } from '@openheaders/oracle/rpc';
 import { setOracleHostHooks } from '@openheaders/oracle/sync';
+import { acquireScopeEngine } from '@openheaders/oracle/sync/scope-engine-accessor';
 import {
   __initSyncServiceForTests,
   dispose as disposeSyncService,
@@ -78,6 +79,10 @@ async function keep(entry: NotAcceptedEntry): Promise<void> {
 
 const read = (channel: string, peer?: SyncRpcPeerContext) => dispatchSyncRpc({ type: channel, workspaceId: WS }, peer);
 
+/** A workspace of this host that is not the Active one. */
+const OTHER = '0193a8ff-c000-7000-8000-0000000000b2';
+const recordOf = (workspaceId: string) => dispatchSyncRpc({ type: 'oh.sync.snapshotNotAccepted', workspaceId });
+
 let audits: ResolvedAuditEntry[];
 let operatorId: string;
 
@@ -122,6 +127,26 @@ describe('the "Not accepted" record, read by a page of this host', () => {
 
   it('answers no record where nothing was refused', () => {
     expect(read('oh.sync.snapshotNotAccepted')).toEqual({ kind: 'sync', response: { entries: [] } });
+  });
+
+  it("answers the record of the workspace asked for, not the Active one's", async () => {
+    const theirs = renamed('req-login', 'Log in', Date.now() - HOUR_MS);
+    const scope = acquireScopeEngine(OTHER);
+    try {
+      await scope.hydrated;
+      const kept = keepNotAccepted({ ...ctx(), workspaceId: OTHER }, { entry: theirs }).batch;
+      expect((await scope.oracle.apply(kept, 'host')).failure).toBeUndefined();
+
+      expect(recordOf(OTHER)).toEqual({ kind: 'sync', response: { entries: [{ entries: [theirs] }] } });
+      expect(recordOf(WS)).toEqual({ kind: 'sync', response: { entries: [] } });
+    } finally {
+      scope.release();
+    }
+  });
+
+  it('answers no record for a workspace this host holds no engine of', () => {
+    expect(getOracleForWorkspace(OTHER)).toBeNull();
+    expect(recordOf(OTHER)).toEqual({ kind: 'sync', response: { entries: [] } });
   });
 
   it('is refused where nobody is signed in', () => {
