@@ -110,6 +110,7 @@ describe("the parts of a workspace's scope", () => {
         writes: [variable],
       },
     ]);
+    expect(parts.map((part) => 'name' in part)).toEqual([false, false]);
   });
 });
 
@@ -368,6 +369,7 @@ describe('the parts of the workspace list', () => {
     expect(parts).toEqual([
       { workspaceId: 'ws-docs', itemType: EXTENSION_WORKSPACE_ENTITY_TYPE, itemId: 'ws-docs', writes: [moveDocs] },
     ]);
+    expect('name' in parts[0]).toBe(false);
   });
 
   it('cuts a removal to the workspace it took off the list, with no name to read', () => {

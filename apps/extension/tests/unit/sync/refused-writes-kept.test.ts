@@ -51,7 +51,7 @@ import {
   getOracleForWorkspace,
 } from '@openheaders/oracle/sync/service';
 import type { WriteMaker } from '@openheaders/oracle/sync/write-source';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installBackingStorage, installHostStorage } from '../../helpers/chrome-storage-backing';
 import { clearTestIdentitySnapshot, installTestIdentitySnapshot } from '../../helpers/identity-snapshot';
 
@@ -90,6 +90,10 @@ async function rowsOf(log: InMemoryMutationLog): Promise<MutationEnvelope[]> {
 
 const ofTheRecord = (env: MutationEnvelope): boolean => env.body.type === NOT_ACCEPTED_ENTITY_TYPE;
 
+/** The entries a log holds of the record, read off its rows in the order written. */
+const entriesWrittenTo = async (log: InMemoryMutationLog): Promise<unknown[]> =>
+  (await rowsOf(log)).filter(ofTheRecord).map(({ body }) => (body.kind === 'addToSet' ? body.item : body.kind));
+
 /** A log that says what it held of the record when a removal began, and whose append of the record can be made to fail. */
 class SteppedLog extends InMemoryMutationLog {
   keepFails = false;
@@ -125,6 +129,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   disposeSyncService();
   disposeGlobal();
   setOracleHostHooks({});
@@ -139,8 +144,8 @@ describe("refused writes of a workspace's scope, kept then undone", () => {
   const staging = (): MutationBatch => seedEnvironment(environment('env00001', 'Staging'), ctxFor(WS));
   const production = (): MutationBatch => seedEnvironment(environment('env00002', 'Production'), ctxFor(WS));
   const renamed = (envId: string, name: string): MutationBatch => renameEnvironment(ctxFor(WS), { envId, name }).batch;
-  const deleted = (envId: string): MutationBatch => {
-    const ctx = ctxFor(WS);
+  const deleted = (envId: string, workspaceId = WS): MutationBatch => {
+    const ctx = ctxFor(workspaceId);
     return {
       batchId: `b-delete-${envId}`,
       mutations: [
@@ -148,7 +153,7 @@ describe("refused writes of a workspace's scope, kept then undone", () => {
           mutationId: `m-delete-${envId}`,
           hlc: ctx.hlc,
           origin: { surfaceId: 'workbench', deviceId: 'device-a' },
-          workspaceId: WS,
+          workspaceId,
           orgId: 'org-test',
           mutatorVersion: ENVIRONMENT_MUTATOR_VERSION,
           body: { kind: 'delete', type: ENVIRONMENT_ENTITY_TYPE, id: envId },
@@ -266,6 +271,31 @@ describe("refused writes of a workspace's scope, kept then undone", () => {
     expect(log.recordRowsAtRemoval).toBe(1);
   });
 
+  it('names an item a person deleted in a workspace that is not resident, and lets its scope go', async () => {
+    const OTHER = 'ws-2';
+    const made = seedEnvironment(environment('env00009', 'Staging'), ctxFor(OTHER));
+    const refused = deleted('env00009', OTHER);
+    const others = new InMemoryMutationLog();
+    await others.appendAll(made.mutations, 'inbound');
+    await others.appendAll(refused.mutations, 'person');
+    __initSyncServiceForTests(WS, { log: others });
+    expect(getOracleForWorkspace(OTHER)).toBeNull();
+
+    const result = await keepAndUndoRefusedWrites(OTHER, idsOf(refused), { act: 'environment:delete' }, () => AT);
+
+    const asWritten: NotAcceptedEntry = {
+      itemType: ENVIRONMENT_ENTITY_TYPE,
+      itemId: 'env00009',
+      writes: refused.mutations,
+      refusedAt: AT,
+      act: 'environment:delete',
+    };
+    const entry: NotAcceptedEntry = { ...asWritten, name: 'Staging' };
+    expect(await entriesWrittenTo(others)).toEqual([asWritten, entry]);
+    expect(result.kept).toEqual([{ workspaceId: OTHER, entry }]);
+    expect(getOracleForWorkspace(OTHER)).toBeNull();
+  });
+
   it('undoes nothing and rejects where the entry is not written', async () => {
     const refused = renamed('env00001', 'Renamed');
     await oracle.apply(refused, 'person');
@@ -273,6 +303,26 @@ describe("refused writes of a workspace's scope, kept then undone", () => {
     log.keepFails = true;
 
     await expect(keepAndUndoRefusedWrites(WS, idsOf(refused), {}, () => AT)).rejects.toThrow('the log cannot append');
+
+    expect((await rowsOf(log)).map((env) => env.mutationId)).toEqual(held);
+    expect(nameOf('env00001')).toBe('Renamed');
+    expect(log.recordRowsAtRemoval).toBeNull();
+    expect(said).toEqual([]);
+  });
+
+  it('undoes nothing and rejects, naming the entry, where the engine answers it as not written', async () => {
+    const refused = renamed('env00001', 'Renamed');
+    await oracle.apply(refused, 'person');
+    const held = (await rowsOf(log)).map((env) => env.mutationId);
+    vi.spyOn(oracle, 'apply').mockResolvedValueOnce({
+      ok: false,
+      outcomes: [],
+      failure: { mutationId: 'm-kept', status: 'schema-rejected', detail: 'the record takes no such entry' },
+    });
+
+    await expect(keepAndUndoRefusedWrites(WS, idsOf(refused), {}, () => AT)).rejects.toThrow(
+      `entry ${ENVIRONMENT_ENTITY_TYPE}:env00001 not written (ws=${WS}): schema-rejected — the record takes no such entry`,
+    );
 
     expect((await rowsOf(log)).map((env) => env.mutationId)).toEqual(held);
     expect(nameOf('env00001')).toBe('Renamed');
@@ -321,10 +371,7 @@ describe('refused writes of the workspace list, kept then undone', () => {
     return made;
   };
   /** The entries a workspace's own log holds, read off its rows. */
-  const entriesKeptIn = async (workspaceId: string): Promise<unknown[]> =>
-    (await rowsOf(logOf(workspaceId)))
-      .filter(ofTheRecord)
-      .map(({ body }) => (body.kind === 'addToSet' ? body.item : body.kind));
+  const entriesKeptIn = (workspaceId: string): Promise<unknown[]> => entriesWrittenTo(logOf(workspaceId));
 
   beforeEach(async () => {
     logs = new Map();
@@ -389,6 +436,40 @@ describe('refused writes of the workspace list, kept then undone', () => {
     expect(await entriesKeptIn('ws-docs')).toMatchObject([
       { itemId: 'ws-docs', name: 'Docs', writes: reorder.mutations },
     ]);
+  });
+
+  it("joins a workspace's second refusal in its own record, and says the joined entry kept", async () => {
+    const first = set(slot('ws-team', 'Renamed'), 'm');
+    await list.apply(first, 'person');
+    await keepAndUndoRefusedWrites(GLOBAL, idsOf(first), { act: 'workspace:update' }, () => AT);
+    expect(getOracleForWorkspace('ws-team')).toBeNull();
+    const second = set(slot('ws-team', 'Renamed again'), 'm');
+    await list.apply(second, 'person');
+
+    const result = await keepAndUndoRefusedWrites(
+      GLOBAL,
+      idsOf(second),
+      { act: 'workspace:update' },
+      () => AT + HOUR_MS,
+    );
+
+    const held: NotAcceptedEntry = {
+      itemType: EXTENSION_WORKSPACE_ENTITY_TYPE,
+      itemId: 'ws-team',
+      name: 'Renamed',
+      writes: first.mutations,
+      refusedAt: AT,
+      act: 'workspace:update',
+    };
+    const joined: NotAcceptedEntry = {
+      ...held,
+      name: 'Renamed again',
+      writes: [...first.mutations, ...second.mutations],
+      refusedAt: AT + HOUR_MS,
+    };
+    expect(await entriesKeptIn('ws-team')).toEqual([held, joined]);
+    expect(result.kept).toEqual([{ workspaceId: 'ws-team', entry: joined }]);
+    expect(heldName('ws-team')).toMatchObject({ name: 'Team' });
   });
 
   it("keeps a refused removal in the removed workspace's own record, named once the workspace is back", async () => {

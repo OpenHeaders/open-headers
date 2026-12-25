@@ -415,6 +415,20 @@ describe("the undo in a workspace's scope", () => {
     expect(called).toBe(0);
   });
 
+  it("hands a step the person's writes alone out of a mixed call", async () => {
+    const sent = renamed('env00001', 'From the back end');
+    const refused = renamed('env00001', 'Renamed');
+    await oracle.apply(sent, 'inbound');
+    await oracle.apply(refused, 'person');
+    const handed: MutationEnvelope[][] = [];
+
+    await undoRefusedWrites(WS, idsOf(sent, refused), async (taking) => {
+      handed.push([...taking.writes]);
+    });
+
+    expect(handed).toEqual([refused.mutations]);
+  });
+
   it('builds a scope that is not resident for the undo and lets it go after', async () => {
     const OTHER = 'ws-2';
     const made = seedEnvironment(environment('env00009', 'Staging'), ctxFor(OTHER));
