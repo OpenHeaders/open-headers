@@ -92,6 +92,7 @@ describe("a container's sign-in, stripped", () => {
       { uid: 'au000001', name: 'Team sign-in', config: OAUTH },
       { uid: 'au000002', name: 'Read key', config: API_KEY },
     ];
+    const handedIn = structuredClone(pool);
     const collection = aCollection({ auths: pool, auth: OAUTH });
 
     const stripped = stripPoolSecrets(collection);
@@ -102,7 +103,7 @@ describe("a container's sign-in, stripped", () => {
       { uid: 'au000002', name: 'Read key' },
     ]);
     expect(stripped.auths?.[1].config).toEqual(API_KEY);
-    expect(collection.auths).toEqual(pool);
+    expect(collection.auths).toEqual(handedIn);
   });
 
   it('hands back a container with no pool and no sign-in as it is', () => {

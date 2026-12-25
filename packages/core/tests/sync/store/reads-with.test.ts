@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { InMemoryDocumentStore, type MutationBody, type MutationEnvelope } from '../../../src/sync';
 
 const REQUEST = 'request';
+const FOLDER = 'folder';
 const LOGIN = 'req-login';
 const HEALTH = 'req-health';
 const HEADERS = 'headers';
@@ -28,6 +29,10 @@ const rename = (id: string, name: string): MutationEnvelope =>
 const addHeader = (id: string, itemId: string): MutationEnvelope =>
   write({ kind: 'addToSet', type: REQUEST, id, path: HEADERS, itemId, item: { name: itemId } });
 const remove = (id: string): MutationEnvelope => write({ kind: 'delete', type: REQUEST, id });
+const createFolder = (id: string, name: string): MutationEnvelope =>
+  write({ kind: 'create', type: FOLDER, id, payload: { name } });
+const renameFolder = (id: string, name: string): MutationEnvelope =>
+  write({ kind: 'setField', type: FOLDER, id, path: 'name', value: name });
 
 /** A store that holds two requests, the first with one header. */
 function aStore(): InMemoryDocumentStore {
@@ -99,10 +104,10 @@ describe('the reads of a store with writes folded over one entity', () => {
     expect(store.materializeOne(REQUEST, 'req-new')).toBeNull();
   });
 
-  it('do not read a write of another entity', () => {
+  it('do not read a write of another entity, of its kind or of another kind under its id', () => {
     const store = aStore();
 
-    const reads = store.readsWith(REQUEST, LOGIN, [rename(HEALTH, 'Status')]);
+    const reads = store.readsWith(REQUEST, LOGIN, [rename(HEALTH, 'Status'), renameFolder(LOGIN, 'Sign-in calls')]);
 
     expect(reads.materializeOne(REQUEST, LOGIN)).toEqual(store.materializeOne(REQUEST, LOGIN));
     expect(reads.materializeOne(REQUEST, HEALTH)?.data).toMatchObject({ name: 'Health' });
@@ -134,5 +139,28 @@ describe('the reads of a store with writes folded over one entity', () => {
     expect(store.readsWith(REQUEST, LOGIN, writes).materializeOne(REQUEST, LOGIN)).toBeNull();
     expect(store.readsWith(REQUEST, LOGIN, writes, { pastDelete: true }).materializeOne(REQUEST, LOGIN)).toBeNull();
     expect(store.isTombstoned(REQUEST, LOGIN)).toBe(false);
+  });
+
+  it('read another entity the store does not hold as nothing, and its sets as none', () => {
+    const store = aStore();
+
+    const reads = store.readsWith(REQUEST, LOGIN, [rename(LOGIN, 'Sign in')]);
+
+    expect(reads.materializeOne(REQUEST, 'req-search')).toBeNull();
+    expect(reads.liveSetItems(REQUEST, 'req-search', HEADERS)).toEqual([]);
+    expect(reads.liveOrderedSetItems(REQUEST, 'req-search', HEADERS)).toEqual([]);
+  });
+
+  it('list entities of two kinds by kind, then by id, two kinds under one id among them', () => {
+    const store = aStore();
+    store.apply(createFolder(LOGIN, 'Sign-in calls'));
+
+    const reads = store.readsWith(REQUEST, LOGIN, [rename(LOGIN, 'Sign in')]);
+
+    expect(reads.materializeAll().map(({ type, id, data }) => [type, id, data])).toEqual([
+      [FOLDER, LOGIN, { name: 'Sign-in calls' }],
+      [REQUEST, HEALTH, { name: 'Health', url: 'https://api.openheaders.io/req-health' }],
+      [REQUEST, LOGIN, { name: 'Sign in', url: 'https://api.openheaders.io/req-login', headers: [{ name: 'accept' }] }],
+    ]);
   });
 });

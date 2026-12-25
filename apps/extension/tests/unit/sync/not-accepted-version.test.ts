@@ -2,9 +2,11 @@
  * The person's version of a "Not accepted" entry's item (the Permissions
  * plan, section 5), against a real sync service and entries the host's
  * own undo kept: the item reads with the entry's writes over it as the
- * kind's own item, the engine and its log keep nothing of the fold, an
- * item deleted since is read as it last showed, and the channel answers
- * a page of this host and no peer.
+ * kind's own item, whatever the kind, the engine and its log keep
+ * nothing of the fold, an item deleted since is read as it last showed,
+ * a workspace that is not resident is replayed for the read and let go,
+ * and the channel answers a page of this host whose person reads the
+ * workspace, and no peer.
  */
 
 import {
@@ -13,33 +15,90 @@ import {
   installIdentitySnapshot,
   type WorkspaceAct,
 } from '@openheaders/core/identity';
-import { RuleSchema } from '@openheaders/core/schemas';
+import type { NotAcceptedVersion } from '@openheaders/core/protocol';
+import { MockSchema, RuleSchema } from '@openheaders/core/schemas';
 import {
+  COLLECTION_ENTITY_TYPE,
   ENVIRONMENT_ENTITY_TYPE,
   ENVIRONMENT_MUTATOR_VERSION,
   EXTENSION_WORKSPACE_ENTITY_TYPE,
   EXTENSION_WORKSPACE_GLOBAL_SCOPE,
   EXTENSION_WORKSPACE_ID,
   EXTENSION_WORKSPACES_SET_PATH,
+  FOLDER_ENTITY_TYPE,
+  folderChild,
+  GRAPHQL_REQUEST_ENTITY_TYPE,
+  GRPC_REQUEST_ENTITY_TYPE,
   keepNotAccepted,
+  LIVE_VARIABLE_ENTITY_TYPE,
+  LIVE_WORKFLOW_ENTITY_TYPE,
+  MOCK_ENTITY_TYPE,
+  MQTT_REQUEST_ENTITY_TYPE,
   type MutationBatch,
   type MutationEnvelope,
   type MutatorContext,
+  mintBatch,
   NOT_ACCEPTED_ENTITY_TYPE,
   NOT_ACCEPTED_ENTRIES_PATH,
   NOT_ACCEPTED_ID,
   type NotAcceptedEntry,
   notAcceptedEntriesOf,
+  REQUEST_COLLECTION_ENTITY_TYPE,
+  REQUEST_ENTITY_TYPE,
+  REQUEST_FOLDER_ENTITY_TYPE,
   RULE_ENTITY_TYPE,
   renameEnvironment,
+  requestFolderChild,
+  SPEC_ENTITY_TYPE,
+  TEMPLATE_COLLECTION_ENTITY_TYPE,
+  TEMPLATE_ENTITY_TYPE,
+  TEMPLATE_FOLDER_ENTITY_TYPE,
+  templateFolderChild,
   toggleEnabled,
+  WEBSOCKET_REQUEST_ENTITY_TYPE,
+  WORKSPACE_VARIABLES_ENTITY_TYPE,
+  WORKSPACE_VARIABLES_ID,
 } from '@openheaders/core/sync';
+import { seedCollection } from '@openheaders/core/sync-builders/projections/collection-projection';
 import { seedEnvironment } from '@openheaders/core/sync-builders/projections/env-projection';
+import { seedFolder } from '@openheaders/core/sync-builders/projections/folder-projection';
+import { seedGraphqlRequest } from '@openheaders/core/sync-builders/projections/graphql-request-projection';
+import { seedGrpcRequest } from '@openheaders/core/sync-builders/projections/grpc-request-projection';
+import { seedLiveVariable } from '@openheaders/core/sync-builders/projections/live-variable-projection';
+import { seedLiveWorkflow } from '@openheaders/core/sync-builders/projections/live-workflow-projection';
+import { seedMock } from '@openheaders/core/sync-builders/projections/mock-projection';
+import { seedMqttRequest } from '@openheaders/core/sync-builders/projections/mqtt-request-projection';
+import { seedRequestCollection } from '@openheaders/core/sync-builders/projections/request-collection-projection';
+import { seedRequestFolder } from '@openheaders/core/sync-builders/projections/request-folder-projection';
+import { seedRequest } from '@openheaders/core/sync-builders/projections/request-projection';
 import { seedRule } from '@openheaders/core/sync-builders/projections/rule-projection';
-import type { Environment, SyntheticIdentityRecord } from '@openheaders/core/types';
-import { buildEmptyRule } from '@openheaders/core/utils';
+import { seedSpec } from '@openheaders/core/sync-builders/projections/spec-projection';
+import { seedTemplateCollection } from '@openheaders/core/sync-builders/projections/template-collection-projection';
+import { seedTemplateFolder } from '@openheaders/core/sync-builders/projections/template-folder-projection';
+import { seedTemplate } from '@openheaders/core/sync-builders/projections/template-projection';
+import { seedWebSocketRequest } from '@openheaders/core/sync-builders/projections/websocket-request-projection';
+import { seedWorkspaceVariables } from '@openheaders/core/sync-builders/projections/workspace-variables-projection';
+import type {
+  Collection,
+  Environment,
+  Folder,
+  LiveVariable,
+  LiveWorkflow,
+  Spec,
+  SyntheticIdentityRecord,
+  Template,
+  WorkspaceVariables,
+} from '@openheaders/core/types';
+import {
+  buildEmptyGraphqlRequest,
+  buildEmptyGrpcRequest,
+  buildEmptyMqttRequest,
+  buildEmptyRequest,
+  buildEmptyRule,
+  buildEmptyWebSocketRequest,
+} from '@openheaders/core/utils';
 import { getEnvironmentsForWorkspace } from '@openheaders/oracle/entity/environment-store';
-import { dispatchSyncRpc } from '@openheaders/oracle/rpc';
+import { dispatchSyncRpc, PermissionDeniedError } from '@openheaders/oracle/rpc';
 import { setOracleHostHooks } from '@openheaders/oracle/sync';
 import { InMemoryMutationLog } from '@openheaders/oracle/sync/mutation-log';
 import { __resetMutationStreamBridgeForTests } from '@openheaders/oracle/sync/mutation-stream-bridge';
@@ -51,7 +110,7 @@ import {
   getOracleForWorkspace,
 } from '@openheaders/oracle/sync/service';
 import * as v from 'valibot';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installBackingStorage } from '../../helpers/chrome-storage-backing';
 
 const WS = 'ws-1';
@@ -122,6 +181,204 @@ const found = (uid: string, name: string, deletedSince = false) => ({
   version: { itemType: ENVIRONMENT_ENTITY_TYPE, item: { uid, name, variables: [] } },
 });
 
+const collection = (uid: string, name: string): Collection => ({
+  schemaVersion: 5,
+  uid,
+  path: `${name.toLowerCase()}-${uid}`,
+  name,
+  variables: [],
+  pinnedEnvironmentIds: [],
+  defaultEnvironmentId: null,
+});
+
+const folderOf = (parent: Collection, uid: string): Folder => ({
+  schemaVersion: 5,
+  uid,
+  path: `${parent.path}/sign-in-${uid}`,
+  name: 'Sign-in',
+});
+
+/** An item as its kind's version, the seed that makes it, and what its reader needs seated beside it. */
+interface Seeded {
+  version: NotAcceptedVersion;
+  itemId: string;
+  seed: MutationBatch;
+  beside?: MutationBatch[];
+}
+
+/**
+ * One item of every kind with a version but an environment and a rule.
+ * A folder reads through its parent's slot, so each has its collection's;
+ * a request or a template reads its path off the collection it is under.
+ */
+function oneOfEveryOtherKind(): Seeded[] {
+  const rules = collection('col00001', 'Team');
+  const rulesFolder = folderOf(rules, 'fld00001');
+  const requests = collection('rqc00001', 'Payments');
+  const requestsFolder = folderOf(requests, 'rqf00001');
+  const templates = collection('tpc00001', 'Shared');
+  const templatesFolder = folderOf(templates, 'tpf00001');
+  const request = buildEmptyRequest({ uid: 'rq000001', path: `${requests.path}/login-rq000001`, name: 'Login' });
+  const call = buildEmptyGrpcRequest({ uid: 'gr000001', path: `${requests.path}/greet-gr000001`, name: 'Greet' });
+  const socket = buildEmptyWebSocketRequest({
+    uid: 'wsrq0001',
+    path: `${requests.path}/events-wsrq0001`,
+    name: 'Events',
+    flavor: 'raw',
+  });
+  const broker = buildEmptyMqttRequest({ uid: 'mq000001', path: `${requests.path}/feed-mq000001`, name: 'Feed' });
+  const query = buildEmptyGraphqlRequest({ uid: 'gql00001', path: `${requests.path}/notes-gql00001`, name: 'Notes' });
+  const template: Template = {
+    schemaVersion: 5,
+    uid: 'tpl00001',
+    path: `${templates.path}/bearer-tpl00001`,
+    name: 'Bearer',
+    ruleType: 'header',
+    icon: 'shield',
+    description: '',
+    includes: { conditions: true, formValues: true },
+    conditions: [],
+    formValues: {},
+    createdAt: '2026-12-10T00:00:00.000Z',
+    updatedAt: '2026-12-10T00:00:00.000Z',
+  };
+  const variables: WorkspaceVariables = { schemaVersion: 5, variables: [] };
+  const workflow: LiveWorkflow = {
+    schemaVersion: 5,
+    uid: 'wf000001',
+    path: 'live-workflows/refresh-token-wf000001',
+    name: 'Refresh token',
+    enabled: true,
+    steps: [{ uid: 'stp00001', id: 's1', requestUid: request.uid, captures: [] }],
+    refresh: { kind: 'manual' },
+  };
+  const variable: LiveVariable = {
+    schemaVersion: 5,
+    uid: 'lv000001',
+    path: 'live-variables/token-lv000001',
+    name: 'TOKEN',
+    enabled: true,
+    workflowUid: workflow.uid,
+    stepId: 's1',
+    captureName: 'token',
+  };
+  const spec: Spec = {
+    schemaVersion: 5,
+    uid: 'spc00001',
+    path: 'specs/openheaders-api-spc00001',
+    name: 'OpenHeaders API',
+    format: 'openapi-3.1',
+    rootFileUid: 'fil00001',
+    files: [{ uid: 'fil00001', fileName: 'index.yaml', content: 'openapi: 3.1.0\n' }],
+  };
+  const mock = v.parse(MockSchema, {
+    schemaVersion: 5,
+    uid: 'mock0001',
+    path: 'mocks/notes-mock0001',
+    name: 'Notes',
+    key: 'notes',
+    port: 8141,
+    allowedOrigins: ['https://app.openheaders.io'],
+    routes: [{ uid: 'list0001', kind: 'list', path: '/notes', seedRows: '[]' }],
+  });
+
+  return [
+    {
+      version: { itemType: COLLECTION_ENTITY_TYPE, item: rules },
+      itemId: rules.uid,
+      seed: seedCollection(rules, ctx()),
+    },
+    {
+      version: { itemType: FOLDER_ENTITY_TYPE, item: rulesFolder },
+      itemId: rulesFolder.uid,
+      seed: seedFolder(rulesFolder, ctx()),
+      beside: [
+        mintBatch(ctx(), [folderChild.slotAdd(rulesFolder.uid, { type: COLLECTION_ENTITY_TYPE, uid: rules.uid })]),
+      ],
+    },
+    {
+      version: { itemType: REQUEST_ENTITY_TYPE, item: request },
+      itemId: request.uid,
+      seed: seedRequest(request, ctx()),
+    },
+    {
+      version: { itemType: GRPC_REQUEST_ENTITY_TYPE, item: call },
+      itemId: call.uid,
+      seed: seedGrpcRequest(call, ctx()),
+    },
+    {
+      version: { itemType: WEBSOCKET_REQUEST_ENTITY_TYPE, item: socket },
+      itemId: socket.uid,
+      seed: seedWebSocketRequest(socket, ctx()),
+    },
+    {
+      version: { itemType: MQTT_REQUEST_ENTITY_TYPE, item: broker },
+      itemId: broker.uid,
+      seed: seedMqttRequest(broker, ctx()),
+    },
+    {
+      version: { itemType: GRAPHQL_REQUEST_ENTITY_TYPE, item: query },
+      itemId: query.uid,
+      seed: seedGraphqlRequest(query, ctx()),
+    },
+    {
+      version: { itemType: REQUEST_COLLECTION_ENTITY_TYPE, item: requests },
+      itemId: requests.uid,
+      seed: seedRequestCollection(requests, ctx()),
+    },
+    {
+      version: { itemType: REQUEST_FOLDER_ENTITY_TYPE, item: requestsFolder },
+      itemId: requestsFolder.uid,
+      seed: seedRequestFolder(requestsFolder, ctx()),
+      beside: [
+        mintBatch(ctx(), [
+          requestFolderChild.slotAdd(requestsFolder.uid, { type: REQUEST_COLLECTION_ENTITY_TYPE, uid: requests.uid }),
+        ]),
+      ],
+    },
+    {
+      version: { itemType: TEMPLATE_ENTITY_TYPE, item: template },
+      itemId: template.uid,
+      seed: seedTemplate(template, ctx()),
+    },
+    {
+      version: { itemType: TEMPLATE_COLLECTION_ENTITY_TYPE, item: templates },
+      itemId: templates.uid,
+      seed: seedTemplateCollection(templates, ctx()),
+    },
+    {
+      version: { itemType: TEMPLATE_FOLDER_ENTITY_TYPE, item: templatesFolder },
+      itemId: templatesFolder.uid,
+      seed: seedTemplateFolder(templatesFolder, ctx()),
+      beside: [
+        mintBatch(ctx(), [
+          templateFolderChild.slotAdd(templatesFolder.uid, {
+            type: TEMPLATE_COLLECTION_ENTITY_TYPE,
+            uid: templates.uid,
+          }),
+        ]),
+      ],
+    },
+    {
+      version: { itemType: WORKSPACE_VARIABLES_ENTITY_TYPE, item: variables },
+      itemId: WORKSPACE_VARIABLES_ID,
+      seed: seedWorkspaceVariables(variables, ctx()),
+    },
+    {
+      version: { itemType: LIVE_WORKFLOW_ENTITY_TYPE, item: workflow },
+      itemId: workflow.uid,
+      seed: seedLiveWorkflow(workflow, ctx()),
+    },
+    {
+      version: { itemType: LIVE_VARIABLE_ENTITY_TYPE, item: variable },
+      itemId: variable.uid,
+      seed: seedLiveVariable(variable, ctx()),
+    },
+    { version: { itemType: SPEC_ENTITY_TYPE, item: spec }, itemId: spec.uid, seed: seedSpec(spec, ctx()) },
+    { version: { itemType: MOCK_ENTITY_TYPE, item: mock }, itemId: mock.uid, seed: seedMock(mock, ctx()) },
+  ];
+}
+
 let person: SyntheticIdentityRecord;
 let log: InMemoryMutationLog;
 let oracle: EntityOracle;
@@ -167,6 +424,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   disposeSyncService();
   setOracleHostHooks({});
   clearIdentitySnapshot();
@@ -186,6 +444,7 @@ describe("the version of an entry's item", () => {
     expect(entriesIn()).toEqual(kept);
     expect(await rows()).toHaveLength(heldBefore);
     expect(oracle.revision).toBe(revisionBefore);
+    expect(oracle.readsWith(ENVIRONMENT_ENTITY_TYPE, STAGING, []).revision).toBe(revisionBefore);
   });
 
   it("puts the person's field over what another person wrote there since", async () => {
@@ -244,6 +503,22 @@ describe("the version of an entry's item", () => {
     expect(oracle.materializeOne(RULE_ENTITY_TYPE, TEAM_HEADER)?.data).toMatchObject({ enabled: true });
   });
 
+  it('is the item of its own kind for every other kind a page shows whole', async () => {
+    const kinds = oneOfEveryOtherKind();
+    for (const { seed, beside = [] } of kinds) {
+      for (const batch of [seed, ...beside]) expect((await oracle.apply(batch, 'inbound')).ok).toBe(true);
+    }
+    for (const { version, itemId, seed } of kinds) {
+      const entry: NotAcceptedEntry = { itemType: version.itemType, itemId, writes: seed.mutations, refusedAt: AT };
+      expect((await oracle.apply(keepNotAccepted(ctx(), { entry }).batch, 'host')).ok).toBe(true);
+    }
+
+    for (const { version, itemId } of kinds) {
+      const read = await readNotAcceptedVersion(WS, { itemType: version.itemType, itemId });
+      expect(read, version.itemType).toMatchObject({ found: true, deletedSince: false, version });
+    }
+  });
+
   it('is none where the last of the writes deletes the item', async () => {
     await refuse(deleted(STAGING));
 
@@ -292,6 +567,28 @@ describe("the version of an entry's item", () => {
       reason: 'not-listed',
     });
   });
+
+  it('is read of a workspace that is not resident, replayed first, and lets its scope go', async () => {
+    const OTHER = 'ws-2';
+    const inOther = (): MutatorContext => ({ ...ctx(), workspaceId: OTHER });
+    const seeded = seedEnvironment(environment(PRODUCTION, 'Production'), inOther());
+    const refused = renameEnvironment(inOther(), { envId: PRODUCTION, name: 'Live' }).batch;
+    const entry: NotAcceptedEntry = {
+      itemType: ENVIRONMENT_ENTITY_TYPE,
+      itemId: PRODUCTION,
+      name: 'Live',
+      writes: refused.mutations,
+      refusedAt: AT,
+    };
+    const others = new InMemoryMutationLog();
+    await others.appendAll(seeded.mutations, 'inbound');
+    await others.appendAll(keepNotAccepted(inOther(), { entry }).batch.mutations, 'host');
+    __initSyncServiceForTests(WS, { log: others });
+    expect(getOracleForWorkspace(OTHER)).toBeNull();
+
+    expect(await readNotAcceptedVersion(OTHER, anEnvironment(PRODUCTION))).toMatchObject(found(PRODUCTION, 'Live'));
+    expect(getOracleForWorkspace(OTHER)).toBeNull();
+  });
 });
 
 describe('the channel', () => {
@@ -330,5 +627,25 @@ describe('the channel', () => {
     await refuse(renamed(STAGING, 'Renamed'));
 
     expect(dispatchSyncRpc(frame(anEnvironment(STAGING)), { userId: person.user.id })).toBeNull();
+  });
+
+  it('is refused to a person who does not hold the read of the workspace, and where nobody is signed in', async () => {
+    await refuse(renamed(STAGING, 'Renamed'));
+    const asked = frame(anEnvironment(STAGING));
+
+    seat([]);
+    expect(() => dispatchSyncRpc(asked)).toThrow(PermissionDeniedError);
+
+    clearIdentitySnapshot();
+    expect(() => dispatchSyncRpc(asked)).toThrow(PermissionDeniedError);
+  });
+
+  it('answers an item with no version where the read itself fails', async () => {
+    await refuse(renamed(STAGING, 'Renamed'));
+    vi.spyOn(oracle, 'readsWith').mockImplementation(() => {
+      throw new Error('the engine failed');
+    });
+
+    expect(await answerOf(frame(anEnvironment(STAGING)))).toEqual({ found: false, reason: 'no-version' });
   });
 });

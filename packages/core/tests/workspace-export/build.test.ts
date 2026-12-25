@@ -421,7 +421,7 @@ describe('buildWorkspaceExport — strip rules', () => {
     });
   });
 
-  it('blanks OAuth1 consumerSecret and drops tokenSecret from request.auth', () => {
+  it('blanks OAuth1 consumerSecret and drops tokenSecret and privateKey from request.auth', () => {
     const input = baseInput();
     input.entities.requests = [
       makeRequest({
@@ -432,6 +432,7 @@ describe('buildWorkspaceExport — strip rules', () => {
           token: 'tok_openheaders',
           tokenSecret: 'also-sensitive-DO-NOT-EXPORT',
           signatureMethod: 'HMAC-SHA1',
+          privateKey: '-----BEGIN PRIVATE KEY-----\nDO-NOT-EXPORT\n-----END PRIVATE KEY-----',
           paramsLocation: 'header',
         },
       }),
@@ -445,7 +446,70 @@ describe('buildWorkspaceExport — strip rules', () => {
     expect(builtAuth.consumerSecret).toBe('');
     expect(builtAuth.token).toBe('tok_openheaders');
     expect('tokenSecret' in builtAuth).toBe(false);
+    expect('privateKey' in builtAuth).toBe(false);
     expect(builtAuth.signatureMethod).toBe('HMAC-SHA1');
+  });
+
+  it('blanks the Hawk authKey and keeps the id, algorithm and signed attributes', () => {
+    const input = baseInput();
+    input.entities.requests = [
+      makeRequest({
+        auth: {
+          type: 'hawk',
+          authId: 'dh37fgj492je',
+          authKey: 'super-sensitive-DO-NOT-EXPORT',
+          algorithm: 'sha256',
+          ext: 'app-data',
+          app: 'openheaders',
+          includePayloadHash: true,
+        },
+      }),
+    ];
+
+    const exp = buildWorkspaceExport(input);
+    expect(exp.entities.requests[0].auth).toEqual({
+      type: 'hawk',
+      authId: 'dh37fgj492je',
+      authKey: '',
+      algorithm: 'sha256',
+      ext: 'app-data',
+      app: 'openheaders',
+      includePayloadHash: true,
+    });
+  });
+
+  it('blanks both JWT key fields and keeps the claims, header and placement', () => {
+    const input = baseInput();
+    input.entities.requests = [
+      makeRequest({
+        auth: {
+          type: 'jwt',
+          algorithm: 'HS256',
+          secret: 'super-sensitive-DO-NOT-EXPORT',
+          secretBase64: true,
+          privateKey: 'also-sensitive',
+          payload: '{"iss":"openheaders"}',
+          headers: '{"kid":"key-1"}',
+          addTo: 'header',
+          headerPrefix: 'Bearer',
+          expiresInSeconds: 600,
+        },
+      }),
+    ];
+
+    const exp = buildWorkspaceExport(input);
+    expect(exp.entities.requests[0].auth).toEqual({
+      type: 'jwt',
+      algorithm: 'HS256',
+      secret: '',
+      secretBase64: true,
+      privateKey: '',
+      payload: '{"iss":"openheaders"}',
+      headers: '{"kid":"key-1"}',
+      addTo: 'header',
+      headerPrefix: 'Bearer',
+      expiresInSeconds: 600,
+    });
   });
 
   it('canonicalizes path via toFolderName(name, uid) regardless of input', () => {
