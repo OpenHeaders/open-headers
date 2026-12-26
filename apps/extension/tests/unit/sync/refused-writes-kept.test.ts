@@ -296,6 +296,34 @@ describe("refused writes of a workspace's scope, kept then undone", () => {
     expect(getOracleForWorkspace(OTHER)).toBeNull();
   });
 
+  it("leaves an entry without its name, and answers it as written, where the name's write is refused", async () => {
+    const refused = deleted('env00001');
+    await oracle.apply(refused, 'person');
+    // The entry's own write goes through; the write of its name, once the delete is out, is answered as not written.
+    const apply = oracle.apply.bind(oracle);
+    vi.spyOn(oracle, 'apply')
+      .mockImplementationOnce(apply)
+      .mockResolvedValueOnce({
+        ok: false,
+        outcomes: [],
+        failure: { mutationId: 'm-named', status: 'schema-rejected', detail: 'the record takes no such name' },
+      });
+
+    const result = await keepAndUndoRefusedWrites(WS, idsOf(refused), { act: 'environment:delete' }, () => AT);
+
+    const asWritten: NotAcceptedEntry = {
+      itemType: ENVIRONMENT_ENTITY_TYPE,
+      itemId: 'env00001',
+      writes: refused.mutations,
+      refusedAt: AT,
+      act: 'environment:delete',
+    };
+    expect(result.kept).toEqual([{ workspaceId: WS, entry: asWritten }]);
+    expect(result.removed).toEqual(refused.mutations);
+    expect(entriesIn(oracle)).toEqual([asWritten]);
+    expect(nameOf('env00001')).toBe('Staging');
+  });
+
   it('undoes nothing and rejects where the entry is not written', async () => {
     const refused = renamed('env00001', 'Renamed');
     await oracle.apply(refused, 'person');

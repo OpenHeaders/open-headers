@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import {
   EXTENSION_WORKSPACE_ENTITY_TYPE,
   EXTENSION_WORKSPACE_ID,
+  EXTENSION_WORKSPACES_SET_PATH,
   type ExtensionWorkspaceSlot,
   extensionWorkspaceRemovedBy,
   type MutationBody,
@@ -65,8 +66,10 @@ describe('the workspace a write takes off the list', () => {
       path: 'headers',
       itemId: 'ws-team',
     };
+    const offARequestAtTheListsPath: MutationBody = { ...offARequest, path: EXTENSION_WORKSPACES_SET_PATH };
 
     expect(extensionWorkspaceRemovedBy(offAnotherSet)).toBeUndefined();
     expect(extensionWorkspaceRemovedBy(offARequest)).toBeUndefined();
+    expect(extensionWorkspaceRemovedBy(offARequestAtTheListsPath)).toBeUndefined();
   });
 });

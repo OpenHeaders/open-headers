@@ -6,8 +6,9 @@
  * judged at the door, this host's pointer moved to a neighbour, and the
  * entry leaves the workspace's record after it; the list's writes kept
  * before the removal are not run; and the entry stays, the workspace
- * with it, where the workspace is the last of its place and where the
- * person does not hold the delete.
+ * with it, where the workspace is the last of its place, where the
+ * person does not hold the delete and where the list does not take the
+ * removal — and stays too where the workspace has left the list by then.
  */
 
 import {
@@ -63,7 +64,7 @@ import {
   peekActiveWorkspaceId,
   __resetForTests as resetWorkspaceStore,
 } from '@openheaders/oracle/workspace/extension-workspace-store';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installBackingStorage, installHostStorage } from '../../helpers/chrome-storage-backing';
 
 const GLOBAL = EXTENSION_WORKSPACE_GLOBAL_SCOPE;
@@ -201,6 +202,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   disposeSyncService();
   disposeGlobal();
   setOracleHostHooks({});
@@ -287,6 +289,40 @@ describe('a refused removal of a workspace that is not applied again', () => {
     expect(outcomes).toEqual([{ ...THE_REMOVAL, applied: false, reason: 'permission-denied' }]);
     expect(listed()).toEqual([TEAM, DOCS]);
     expect(peekActiveWorkspaceId()).toBe(TEAM);
+    expect(await entriesOf(TEAM)).toEqual(kept);
+    expect(await rowsOfTheList()).toHaveLength(heldBefore);
+  });
+
+  it('stays, and is answered as not applied, where the workspace has left the list by then', async () => {
+    await refuse(removed(TEAM));
+    await list.apply(removed(TEAM), 'inbound');
+    expect(listed()).toEqual([DOCS]);
+    const kept = await entriesOf(TEAM);
+    expect(kept).toMatchObject([THE_REMOVAL]);
+    seat(OWNS);
+
+    const outcomes = await applyNotAcceptedEntriesAgain(TEAM, [THE_REMOVAL], 'person');
+
+    expect(outcomes).toEqual([{ ...THE_REMOVAL, applied: false, reason: 'not-applied' }]);
+    expect(await entriesOf(TEAM)).toEqual(kept);
+  });
+
+  it('stays, the workspace with it, as not applied and not as refused, where the list does not take the removal', async () => {
+    await refuse(removed(TEAM));
+    const kept = await entriesOf(TEAM);
+    const heldBefore = (await rowsOfTheList()).length;
+    seat(OWNS);
+    // The list's engine answers the removal as not written, for a reason that is not the door's.
+    vi.spyOn(list, 'apply').mockResolvedValueOnce({
+      ok: false,
+      outcomes: [],
+      failure: { mutationId: 'm-removed', status: 'schema-rejected', detail: 'the list takes no such removal' },
+    });
+
+    const outcomes = await applyNotAcceptedEntriesAgain(TEAM, [THE_REMOVAL], 'person');
+
+    expect(outcomes).toEqual([{ ...THE_REMOVAL, applied: false, reason: 'not-applied' }]);
+    expect(listed()).toEqual([TEAM, DOCS]);
     expect(await entriesOf(TEAM)).toEqual(kept);
     expect(await rowsOfTheList()).toHaveLength(heldBefore);
   });

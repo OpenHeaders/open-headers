@@ -2,9 +2,11 @@
  * The REAL workspace-tree runtime for a unit test: `createWorkspaceTreeRuntime`
  * bound to a temp folder it makes a repo of, its engine on in-memory
  * persistence (the boot of `mcp-runtime-tools.test.ts`), real watchers,
- * real git isolated from the machine's config. What the host logged and
- * every status frame it sent are kept for the test to wait on. It answers
- * once the tree's watch is live: a test's first hand write is heard.
+ * real git isolated from the machine's config — or the git runner a test
+ * hands it. What the host logged and every status frame it sent are kept
+ * for the test to wait on. It answers once the tree's watch is live: a
+ * test's first hand write is heard. One more workspace can be bound to a
+ * folder of its own.
  *
  * Leading underscore: not a test file.
  */
@@ -26,6 +28,7 @@ import {
   getActiveWorkspaceId,
   peekActiveWorkspaceId,
   __resetForTests as resetWorkspaceStore,
+  seedWorkspace,
 } from '@openheaders/oracle/workspace/extension-workspace-store';
 import { createGitExec } from '../../src/git/git-exec';
 import {
@@ -56,9 +59,13 @@ const IDENTITY_ENV = {
  */
 const TREE_WATCH_LIVE_MS = 500;
 
-export interface RuntimeHarness {
-  readonly rootDir: string;
+/** A workspace bound to a folder of its own. */
+export interface BoundFolder {
   readonly workspaceId: string;
+  readonly rootDir: string;
+}
+
+export interface RuntimeHarness extends BoundFolder {
   readonly runtime: WorkspaceTreeRuntime;
   /** The device's storage the runtime and its engine write. */
   readonly storage: HostStorageFake;
@@ -68,6 +75,8 @@ export interface RuntimeHarness {
   readonly frames: WorkspaceTreeGitStatusRpcResult[];
   /** A plain git in the bound folder, as from a terminal; answers its trimmed output. */
   git(...args: string[]): Promise<string>;
+  /** One more workspace, made by the host and bound to a folder of its own; answers once its watch is live. */
+  bindAnother(name: string): Promise<BoundFolder>;
   dispose(): Promise<void>;
 }
 
@@ -80,8 +89,9 @@ export async function until(what: string, check: () => boolean | Promise<boolean
   }
 }
 
+/** `gitRunner` stands in for the machine's git — one that is not there, say; absent, the real one runs. */
 export async function openRuntimeHarness(
-  options: Pick<WorkspaceTreeRuntimeOptions, 'keepsArrivalTrust'> = {},
+  options: Pick<WorkspaceTreeRuntimeOptions, 'keepsArrivalTrust' | 'gitRunner'> = {},
 ): Promise<RuntimeHarness> {
   const logged: string[] = [];
   const capture =
@@ -107,18 +117,30 @@ export async function openRuntimeHarness(
   const workspaceId = getActiveWorkspaceId();
   __initSyncServiceForTests(workspaceId);
 
-  const rootDir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'oh-tree-runtime-')));
+  const roots: string[] = [];
+  const makeRoot = async (): Promise<string> => {
+    const made = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'oh-tree-runtime-')));
+    roots.push(made);
+    return made;
+  };
   const frames: WorkspaceTreeGitStatusRpcResult[] = [];
   const base = createGitExec({ audit: () => undefined });
   const runtime = createWorkspaceTreeRuntime({
     hostId: 'host-harness',
     ...options,
-    gitRunner: (args, options) => base(args, { ...options, env: { ...IDENTITY_ENV, ...options.env } }),
+    gitRunner:
+      options.gitRunner ??
+      ((args, invocation) => base(args, { ...invocation, env: { ...IDENTITY_ENV, ...invocation.env } })),
     onGitStatus: (_workspaceId, status) => frames.push(status),
   });
-  const bound = await runtime.bind(workspaceId, rootDir);
-  if (!bound.ok) throw new Error(`the harness could not bind ${rootDir}: ${bound.reason}`);
-  await delay(TREE_WATCH_LIVE_MS);
+  const bind = async (id: string): Promise<BoundFolder> => {
+    const rootDir = await makeRoot();
+    const bound = await runtime.bind(id, rootDir);
+    if (!bound.ok) throw new Error(`the harness could not bind ${rootDir}: ${bound.reason}`);
+    await delay(TREE_WATCH_LIVE_MS);
+    return { workspaceId: id, rootDir };
+  };
+  const { rootDir } = await bind(workspaceId);
 
   return {
     rootDir,
@@ -129,12 +151,13 @@ export async function openRuntimeHarness(
     frames,
     git: async (...args) =>
       (await run('git', args, { cwd: rootDir, env: { ...process.env, ...IDENTITY_ENV } })).stdout.trim(),
+    bindAnother: async (name) => bind((await seedWorkspace({ name })).id),
     dispose: async () => {
       await runtime.dispose();
       disposeSyncService();
       disposeGlobal();
       resetWorkspaceStore();
-      await fs.rm(rootDir, { recursive: true, force: true });
+      for (const root of roots) await fs.rm(root, { recursive: true, force: true });
     },
   };
 }
