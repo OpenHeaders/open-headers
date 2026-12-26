@@ -11,7 +11,7 @@ import {
   type SyncMutationRefusal,
 } from '@openheaders/core/protocol';
 import { EXTENSION_WORKSPACE_GLOBAL_SCOPE } from '@openheaders/core/sync';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   handleIncomingMutationReplyFrame,
   setMutationReplyRefusalSink,
@@ -44,14 +44,28 @@ const REMOVAL_REFUSED: SyncMutationRefusal = {
 };
 
 let taken: RefusedWrites[][];
+let uncaught: unknown[];
 
 const takes = async (refused: readonly RefusedWrites[]): Promise<void> => {
   taken.push([...refused]);
 };
 
+const noteUncaught = (reason: unknown): void => {
+  uncaught.push(reason);
+};
+
+/** The process tells of a rejection nobody caught once a turn of the loop has passed. */
+const turn = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
 beforeEach(() => {
   taken = [];
+  uncaught = [];
+  process.on('unhandledRejection', noteUncaught);
   setMutationReplyRefusalSink(takes);
+});
+
+afterEach(() => {
+  process.off('unhandledRejection', noteUncaught);
 });
 
 describe('handleIncomingMutationReplyFrame', () => {
@@ -142,16 +156,20 @@ describe('handleIncomingMutationReplyFrame', () => {
   });
 
   it('does not wait for the sink, and stays whole where the sink rejects', async () => {
-    const rejects = vi.fn(() => Promise.reject(new Error('not taken')));
-    setMutationReplyRefusalSink(rejects);
+    let asked = 0;
+    setMutationReplyRefusalSink(() => {
+      asked += 1;
+      return Promise.reject(new Error('not taken'));
+    });
 
     expect(handleIncomingMutationReplyFrame({ type: REPLY, payload: RENAME_REFUSED }, TEAM_SERVER)).toBe(true);
-    await Promise.resolve();
+    await turn();
 
     setMutationReplyRefusalSink(takes);
     handleIncomingMutationReplyFrame({ type: REPLY, payload: REMOVAL_REFUSED }, TEAM_SERVER);
 
-    expect(rejects).toHaveBeenCalledTimes(1);
+    expect(asked).toBe(1);
     expect(taken.map(([refused]) => refused?.mutationIds)).toEqual([['removal']]);
+    expect(uncaught).toEqual([]);
   });
 });

@@ -1,9 +1,10 @@
 /**
  * The outbound plane's hand-off of the writes its gate withholds from
  * the host's person, as refused writes: one as it is forwarded, a drain's
- * together once the drain has ended — one refusal a scope — a queued one
- * out of the queue only after the sink has taken it, and nothing changed
- * where no sink is installed.
+ * together once the drain has ended — one refusal a scope and act — a
+ * queued one out of the queue only after the sink has taken it, another
+ * layer's drop told to nobody, and nothing changed where no sink is
+ * installed.
  */
 
 import { applyBackendActsMessage } from '@openheaders/core/backends';
@@ -56,11 +57,13 @@ const ANOTHER_WORKSPACE = '01900000-aaaa-7000-8000-000000000002';
 const RUNS_ONLY: readonly WorkspaceAct[] = ['workspace:read', 'activity:read', 'workflow:run'];
 
 const NO_RULE_EDIT = 'rule:update';
+const NO_RULE_DELETE = 'rule:delete';
 
 let plane: OutboundMutationPlane;
 let queue: InMemoryPendingOutQueue;
 let happened: string[];
 let taken: RefusedWrites[][];
+let uncaught: unknown[];
 
 const idsOf = (refused: readonly RefusedWrites[]): string =>
   refused.flatMap(({ mutationIds }) => mutationIds).join(',');
@@ -69,6 +72,13 @@ const takes = async (refused: readonly RefusedWrites[]): Promise<void> => {
   taken.push([...refused]);
   happened.push(`taken ${idsOf(refused)}`);
 };
+
+const noteUncaught = (reason: unknown): void => {
+  uncaught.push(reason);
+};
+
+/** The process tells of a rejection nobody caught once a turn of the loop has passed. */
+const turn = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(async () => {
   clearIdentitySnapshot();
@@ -108,6 +118,8 @@ beforeEach(async () => {
 
   happened = [];
   taken = [];
+  uncaught = [];
+  process.on('unhandledRejection', noteUncaught);
   queue = new InMemoryPendingOutQueue();
   plane = createOutboundMutationPlane({
     resolveBackendId: () => TEAM_SERVER,
@@ -121,6 +133,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  process.off('unhandledRejection', noteUncaught);
   __resetOutboundGateForTests();
   clearIdentitySnapshot();
 });
@@ -144,6 +157,8 @@ const aRuleWrite = (id: string, physicalMs: number, orgId?: string): MutationEnv
     { kind: 'setField', type: RULE_ENTITY_TYPE, id: 'rule0001', path: 'name', value: 'Renamed' },
     orgId,
   );
+const aRuleDelete = (id: string, physicalMs: number): MutationEnvelope =>
+  write(id, physicalMs, { kind: 'delete', type: RULE_ENTITY_TYPE, id: 'rule0001' });
 const aRefreshedValue = (id: string, physicalMs: number): MutationEnvelope =>
   write(id, physicalMs, {
     kind: 'addToSet',
@@ -200,9 +215,10 @@ describe('a write withheld as it is forwarded', () => {
 
     plane.forward(committed(aRuleWrite('rule-edit', 1_000)));
     plane.forward(committed(aRefreshedValue('value', 1_001)));
-    await Promise.resolve();
+    await turn();
 
     expect(happened).toEqual(['sent oh.sync.mutation']);
+    expect(uncaught).toEqual([]);
   });
 
   it('goes nowhere and tells nobody with no sink', async () => {
@@ -246,6 +262,33 @@ describe('the writes a drain withholds', () => {
     expect(await queue.size(TEAM_SERVER)).toBe(0);
   });
 
+  it('are two refusals where one workspace is refused on two acts, each with its act', async () => {
+    await queue.enqueue(TEAM_SERVER, aRuleDelete('rule-gone', 1_004));
+    await queue.enqueue(TEAM_SERVER, aRuleWrite('rule-last', 1_005));
+    plane.setWithheldSink(takes);
+
+    await plane.flush(TEAM_SERVER);
+
+    expect(taken).toEqual([
+      [
+        { scopeId: WORKSPACE, mutationIds: ['rule-early', 'rule-late', 'rule-last'], act: NO_RULE_EDIT },
+        { scopeId: WORKSPACE, mutationIds: ['rule-gone'], act: NO_RULE_DELETE },
+      ],
+    ]);
+    expect(await queue.size(TEAM_SERVER)).toBe(0);
+  });
+
+  it('are not handed where another layer withheld them, and leave the queue all the same', async () => {
+    await queue.enqueue(TEAM_SERVER, aLayoutWrite('layout', 1_004));
+    await queue.enqueue(TEAM_SERVER, aRuleWrite('own-rule', 1_005, AN_ORG_NOT_CONSUMED));
+    plane.setWithheldSink(takes);
+
+    await plane.flush(TEAM_SERVER);
+
+    expect(taken).toEqual([[{ scopeId: WORKSPACE, mutationIds: ['rule-early', 'rule-late'], act: NO_RULE_EDIT }]]);
+    expect(await queue.size(TEAM_SERVER)).toBe(0);
+  });
+
   it('stay queued where the sink rejects, and are handed again at the next flush', async () => {
     plane.setWithheldSink(() => Promise.reject(new Error('not taken')));
 
@@ -263,6 +306,18 @@ describe('the writes a drain withholds', () => {
   });
 
   it('leave the queue in silence with no sink', async () => {
+    await plane.flush(TEAM_SERVER);
+
+    expect(happened).toEqual(['sent oh.sync.mutation']);
+    expect(await queue.size(TEAM_SERVER)).toBe(0);
+  });
+});
+
+describe('a drain that withholds nothing', () => {
+  it('sends what it drained and tells the sink nothing', async () => {
+    await queue.enqueue(TEAM_SERVER, aRefreshedValue('value', 1_000));
+    plane.setWithheldSink(takes);
+
     await plane.flush(TEAM_SERVER);
 
     expect(happened).toEqual(['sent oh.sync.mutation']);

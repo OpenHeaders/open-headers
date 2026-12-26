@@ -2,7 +2,8 @@
  * The inbound bridge's gate, by who is judged: a client taking a batch
  * its back end sent asks whether its own person reads the workspace; a
  * hub judging a peer asks whether the peer may write it. Both are
- * audited under the name the gate has always had.
+ * audited under the name the gate has always had, and the own person's
+ * no is answered whole, with the scope the batch was sent for.
  */
 
 import {
@@ -13,8 +14,10 @@ import {
   type ResolvedAuditEntry,
   resetAuditSink,
   setAuditSink,
+  type WorkspaceAct,
 } from '@openheaders/core/identity';
 import { type MutationBatch, RULE_ENTITY_TYPE } from '@openheaders/core/sync';
+import type { SyntheticIdentityRecord } from '@openheaders/core/types';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { __resetMutationStreamBridgeForTests, applyInboundMutationBatch } from '../../src/sync/mutation-stream-bridge';
 
@@ -23,6 +26,7 @@ const PEER_USER_ID = '01900000-aaaa-7000-8000-000000000aaa';
 const PEER_PRINCIPAL_ID = '01900000-aaaa-7000-8000-000000000ccc';
 const NOW = '2026-12-01T00:00:00.000Z';
 
+let ownRecord: SyntheticIdentityRecord;
 let ownUserId: string;
 let ownOrgId: string;
 let audits: ResolvedAuditEntry[];
@@ -30,10 +34,10 @@ let audits: ResolvedAuditEntry[];
 beforeEach(async () => {
   clearIdentitySnapshot();
   __resetMutationStreamBridgeForTests();
-  const record = await bootstrapSyntheticIdentity({ hostInstallId: 'host-install-1', hostKind: 'browser', now: NOW });
-  installIdentitySnapshot({ record, wras: [] });
-  ownUserId = record.user.id;
-  ownOrgId = record.org.id;
+  ownRecord = await bootstrapSyntheticIdentity({ hostInstallId: 'host-install-1', hostKind: 'browser', now: NOW });
+  installIdentitySnapshot({ record: ownRecord, wras: [] });
+  ownUserId = ownRecord.user.id;
+  ownOrgId = ownRecord.org.id;
   audits = [];
   setAuditSink((entry) => audits.push(entry));
 });
@@ -97,6 +101,27 @@ describe("the inbound bridge's gate", () => {
       act: 'workspace:read',
       workspaceId: WORKSPACE,
       decision: { allow: true },
+    });
+  });
+
+  it('answers a batch its own person may not read with the refusal whole and the scope the batch was sent for', async () => {
+    installIdentitySnapshot({
+      record: ownRecord,
+      wras: [],
+      saidActsByWorkspaceId: new Map([[WORKSPACE, new Set<WorkspaceAct>()]]),
+    });
+
+    const answer = await applyInboundMutationBatch(aBatchFromTheBackEnd());
+
+    expect(answer).toEqual({
+      refused: {
+        capability: 'workspace.write',
+        act: 'workspace:read',
+        workspaceId: WORKSPACE,
+        reason: 'insufficient-workspace-role',
+      },
+      scopeId: WORKSPACE,
+      mutationIds: ['mutation-1'],
     });
   });
 

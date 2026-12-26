@@ -13,7 +13,7 @@
 
 import type { GuardedRead } from '@openheaders/core/storage';
 import type { MutationBatch } from '@openheaders/core/sync';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InMemoryBroadcast } from '../../src/sync/broadcast';
 import {
   createSingletonEntityCache,
@@ -66,9 +66,24 @@ function entityMutation(): Parameters<InMemoryBroadcast['publish']>[0] {
   >[0];
 }
 
+let uncaught: unknown[];
+
+const noteUncaught = (reason: unknown): void => {
+  uncaught.push(reason);
+};
+
+/** The process tells of a rejection nobody caught once a turn of the loop has passed. */
+const turn = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
 describe('singleton-entity-cache — undecryptable-baseline lock', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    uncaught = [];
+    process.on('unhandledRejection', noteUncaught);
+  });
+
+  afterEach(() => {
+    process.off('unhandledRejection', noteUncaught);
   });
 
   it('locks and refuses to seed when the persisted blob is undecryptable', async () => {
@@ -193,6 +208,21 @@ describe('singleton-entity-cache — undecryptable-baseline lock', () => {
     expect(project).not.toHaveBeenCalled();
     expect(cache.getSnapshot()).toBe(EMPTY);
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('a re-made store that holds no row is followed whole where the forget fails', async () => {
+    const forget = (): Promise<void> => Promise.reject(new Error('storage refused'));
+    const { cache, broadcast } = makeCache({ status: 'absent' }, { forget });
+    await cache.hydrateFromStorage();
+    const listener = vi.fn();
+    cache.onChange(listener);
+
+    broadcast.publishRemade();
+    await turn();
+
+    expect(cache.getSnapshot()).toBe(EMPTY);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(uncaught).toEqual([]);
   });
 
   it('a re-made store that holds the entity is projected and stored again, nothing forgotten', async () => {

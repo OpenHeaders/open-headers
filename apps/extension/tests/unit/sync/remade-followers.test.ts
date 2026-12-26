@@ -19,7 +19,16 @@ import {
 } from '@openheaders/core/sync';
 import { seedCollection } from '@openheaders/core/sync-builders/projections/collection-projection';
 import { seedEnvironment } from '@openheaders/core/sync-builders/projections/env-projection';
+import { seedLayoutState } from '@openheaders/core/sync-builders/projections/layout-state-projection';
+import { seedLiveFallbackPriority } from '@openheaders/core/sync-builders/projections/live-fallback-priority-projection';
+import { seedOAuthBundle } from '@openheaders/core/sync-builders/projections/oauth-bundle-projection';
+import { seedPauseMarkers } from '@openheaders/core/sync-builders/projections/pause-markers-projection';
+import { seedPeople } from '@openheaders/core/sync-builders/projections/people-projection';
 import { seedRule } from '@openheaders/core/sync-builders/projections/rule-projection';
+import { seedSpecRules } from '@openheaders/core/sync-builders/projections/spec-rules-projection';
+import { seedTrustedRoots } from '@openheaders/core/sync-builders/projections/trusted-roots-projection';
+import { seedVault } from '@openheaders/core/sync-builders/projections/vault-projection';
+import { seedWorkspaceRoots } from '@openheaders/core/sync-builders/projections/workspace-roots-projection';
 import { type Collection, type Environment, type Rule, treeContainerKey } from '@openheaders/core/types';
 import { getEnvironmentsForWorkspace } from '@openheaders/oracle/entity/environment-store';
 import { wsKeys } from '@openheaders/oracle/storage';
@@ -28,8 +37,16 @@ import { InMemoryBroadcast } from '@openheaders/oracle/sync/broadcast';
 import { createCollectionCache } from '@openheaders/oracle/sync/caches/collection-cache';
 import { createEnvironmentCache } from '@openheaders/oracle/sync/caches/environment-cache';
 import { createFolderCache } from '@openheaders/oracle/sync/caches/folder-cache';
+import { createLayoutStateCache } from '@openheaders/oracle/sync/caches/layout-state-cache';
+import { createLiveFallbackPriorityCache } from '@openheaders/oracle/sync/caches/live-fallback-priority-cache';
+import { createOAuthBundleCache } from '@openheaders/oracle/sync/caches/oauth-bundle-cache';
+import { createPauseMarkersCache } from '@openheaders/oracle/sync/caches/pause-markers-cache';
+import { createPeopleCache } from '@openheaders/oracle/sync/caches/people-cache';
+import { createSpecRulesCache } from '@openheaders/oracle/sync/caches/spec-rules-cache';
 import { createTreeOrderCache } from '@openheaders/oracle/sync/caches/tree-order-cache';
+import { createTrustedRootsCache } from '@openheaders/oracle/sync/caches/trusted-roots-cache';
 import { createVaultCache } from '@openheaders/oracle/sync/caches/vault-cache';
+import { createWorkspaceRootsCache } from '@openheaders/oracle/sync/caches/workspace-roots-cache';
 import { createWorkspaceVariablesCache } from '@openheaders/oracle/sync/caches/workspace-variables-cache';
 import { buildSchemaRegistry, WORKSPACE_REGISTRY } from '@openheaders/oracle/sync/entity-registry';
 import {
@@ -121,6 +138,86 @@ async function undo(refused: MutationBatch): Promise<void> {
     await log.removeMutations(refused.mutations.map((env) => env.mutationId));
   });
 }
+
+const A_HOST = '01900000-aaaa-7000-8000-000000000ccc';
+
+/** A singleton cache, the first write of its record, and the read of the key it stores under. */
+interface SingletonAndItsFirstWrite {
+  readonly name: string;
+  readonly build: () => { dispose(): void };
+  readonly firstWrite: () => MutationBatch;
+  readonly stored: () => Promise<unknown>;
+}
+
+/** Every singleton cache that gives a forget but the variables', which has cases of its own. */
+const theOtherSingletons = (): SingletonAndItsFirstWrite[] => [
+  {
+    name: 'layout state',
+    build: () => createLayoutStateCache('ws-1', oracle, broadcast, ctxFactory),
+    firstWrite: () => seedLayoutState({ sidebarRatio: 0.2, inspectorRatio: 0.25, bottomRatio: 0.3 }, ctxFactory()),
+    stored: () => hostStorage.get(wsKeys('ws-1').panelLayout),
+  },
+  {
+    name: 'live fallback priority',
+    build: () => createLiveFallbackPriorityCache('ws-1', oracle, broadcast, ctxFactory),
+    firstWrite: () =>
+      seedLiveFallbackPriority(
+        { schemaVersion: 5, members: { [A_HOST]: { principalId: A_HOST, order: 0, label: 'This browser' } } },
+        ctxFactory(),
+      ),
+    stored: () => hostStorage.get(wsKeys('ws-1').liveFallbackPriority),
+  },
+  {
+    name: 'OAuth bundle',
+    build: () => createOAuthBundleCache('ws-1', oracle, broadcast, ctxFactory),
+    firstWrite: () => seedOAuthBundle({ schemaVersion: 5, tokens: {}, configs: {}, refreshErrors: {} }, ctxFactory()),
+    stored: () => hostStorage.get(wsKeys('ws-1').oauth),
+  },
+  {
+    name: 'pause markers',
+    build: () => createPauseMarkersCache('ws-1', oracle, broadcast, ctxFactory),
+    firstWrite: () => seedPauseMarkers({ markers: {}, entries: [] }, ctxFactory()),
+    stored: () => hostStorage.get(wsKeys('ws-1').pauseMarkers),
+  },
+  {
+    name: 'people',
+    build: () => createPeopleCache('ws-1', oracle, broadcast, ctxFactory),
+    firstWrite: () => seedPeople({ schemaVersion: 5, rows: [] }, ctxFactory()),
+    stored: () => hostStorage.get(wsKeys('ws-1').people),
+  },
+  {
+    name: 'spec rules',
+    build: () => createSpecRulesCache('ws-1', oracle, broadcast, ctxFactory),
+    firstWrite: () => seedSpecRules({ text: 'rules: {}\n' }, ctxFactory()),
+    stored: () => hostStorage.get(wsKeys('ws-1').specRules),
+  },
+  {
+    name: 'trusted roots',
+    build: () => createTrustedRootsCache('ws-1', oracle, broadcast, ctxFactory),
+    firstWrite: () => seedTrustedRoots({ schemaVersion: 5, roots: [] }, ctxFactory()),
+    stored: () => hostStorage.get(wsKeys('ws-1').trustedRoots),
+  },
+  {
+    name: 'vault',
+    build: () => createVaultCache('ws-1', oracle, broadcast, ctxFactory),
+    firstWrite: () =>
+      seedVault(
+        { schemaVersion: 5, secrets: [{ uid: 'scaxxxxxx', kind: 'string', name: 'A', value: '1' }] },
+        ctxFactory(),
+      ),
+    stored: () => hostStorage.get(wsKeys('ws-1').vault),
+  },
+  {
+    name: 'workspace roots',
+    build: () => createWorkspaceRootsCache('ws-1', oracle, broadcast, ctxFactory),
+    firstWrite: () =>
+      seedWorkspaceRoots(
+        { schemaVersion: 5, ruleCollections: ['col00001'], requestCollections: [], templateCollections: [] },
+        ctxFactory(),
+      ),
+    stored: () => hostStorage.get(wsKeys('ws-1').workspaceRoots),
+  },
+];
 
 beforeEach(async () => {
   installBackingStorage();
@@ -220,6 +317,22 @@ describe('the cache cores after a re-make', () => {
     expect(await hostStorage.get(wsKeys('ws-1').workspaceVars)).toBeUndefined();
     expect(cache.getWorkspaceVariables().variables).toEqual([]);
     cache.dispose();
+  });
+
+  it('every other singleton whose only write is undone is stored no longer', async () => {
+    for (const { name, build, firstWrite, stored } of theOtherSingletons()) {
+      const cache = build();
+      const refused = firstWrite();
+      expect((await oracle.apply(refused, 'person')).ok, name).toBe(true);
+      await turn();
+      expect(await stored(), name).toBeDefined();
+
+      await undo(refused);
+      await turn();
+
+      expect(await stored(), name).toBeUndefined();
+      cache.dispose();
+    }
   });
 
   it('the collection cache projects the re-made store and tells its listeners once', async () => {
