@@ -20,7 +20,12 @@ vi.mock('@/background/modules/workspace/workspace-store', () => ({
   getActiveWorkspaceId: vi.fn(() => 'ws-oauth'),
 }));
 
-import { installBackingStorage, installHostStorage, snapshotStorage } from '../helpers/chrome-storage-backing';
+import {
+  installBackingStorage,
+  installHostStorage,
+  seedSensitiveStorage,
+  snapshotStorage,
+} from '../helpers/chrome-storage-backing';
 
 const ACTIVE = 'ws-oauth';
 const OTHER = 'ws-payments';
@@ -228,6 +233,33 @@ describe('oauth-token-store — a workspace that is not the active one', () => {
     await store.getTokenBundle('cred-1', OTHER);
 
     expect(service.getOracleForWorkspace(OTHER)).toBeNull();
+  });
+});
+
+describe('oauth-token-store — a realm that holds no engine', () => {
+  // A workspace no other case writes: a put an earlier case is still storing lands in a slot of its own.
+  const STORED_IN = 'ws-billing';
+
+  it("reads a workspace's stored slot and builds no service for it", async () => {
+    const built: string[] = [];
+    service.__setWireDepsFactoryForTests((id) => {
+      built.push(id);
+      throw new Error('this realm builds no service');
+    });
+    await seedSensitiveStorage(`oh.ws.${STORED_IN}.oauth`, {
+      schemaVersion: 5,
+      tokens: { 'cred-1': fixtureBundle({ accessToken: 'stored' }) },
+      configs: { 'cred-1': refreshConfig },
+      refreshErrors: {},
+    });
+
+    store.readOAuthBundlesOffStoredSlots();
+
+    expect((await store.getTokenBundle('cred-1', STORED_IN))?.accessToken).toBe('stored');
+    expect(await store.getRefreshConfig('cred-1', STORED_IN)).toEqual(refreshConfig);
+    expect(await store.listTokenBundles(STORED_IN)).toEqual({ 'cred-1': fixtureBundle({ accessToken: 'stored' }) });
+    expect(await store.getTokenBundle('cred-2', STORED_IN)).toBeNull();
+    expect(built).toEqual([]);
   });
 });
 

@@ -21,6 +21,10 @@
  * workspace. A read of that workspace is off the mirror; a read of any
  * other is off its own engine's cache.
  *
+ * A realm that holds no engine — a page that runs beside its host —
+ * says so ({@link readOAuthBundlesOffStoredSlots}): its reads are off
+ * the stored slot, and it makes no write.
+ *
  * Sensitivity: the entity is §12.1 schema-marked sensitive in full
  * (access/refresh tokens, embedded `clientSecret`). The bundle is
  * non-syncing in v1 (§12.3) — local convergence only across same-machine
@@ -67,6 +71,19 @@ const EMPTY_SNAPSHOT: OAuthBundleSnapshot = {
 
 let mirror: OAuthBundleSnapshot = EMPTY_SNAPSHOT;
 let mirrorWorkspaceId: string | null = null;
+
+// ── A realm with no engine ────────────────────────────────────────
+
+let offStoredSlots = false;
+
+/**
+ * Say this realm holds no sync engine: every read here is off the
+ * workspace's stored slot, which the host's engine keeps, and no
+ * service is built for one.
+ */
+export function readOAuthBundlesOffStoredSlots(): void {
+  offStoredSlots = true;
+}
 
 // ── Change listeners ──────────────────────────────────────────────
 
@@ -239,8 +256,13 @@ function bundleHeldIn(workspaceId: string): OAuthBundleSnapshot {
   return cache ? cache.getSnapshot() : EMPTY_SNAPSHOT;
 }
 
-/** The bundle of `workspaceId`: the mirror's for the workspace it follows, its own engine's for any other. */
+/**
+ * The bundle of `workspaceId`: the mirror's for the workspace it
+ * follows, its own engine's for any other — and its stored slot's in a
+ * realm that holds no engine.
+ */
 async function bundleOf(workspaceId: string): Promise<OAuthBundleSnapshot> {
+  if (offStoredSlots) return readSnapshot(workspaceId);
   if (workspaceId === mirrorWorkspaceId) return mirror;
   return inWorkspace(workspaceId, async () => bundleHeldIn(workspaceId));
 }
@@ -338,6 +360,7 @@ function truncate(s: string, max: number): string {
 export function __resetForTests(): void {
   mirror = EMPTY_SNAPSHOT;
   mirrorWorkspaceId = null;
+  offStoredSlots = false;
   listeners.clear();
   if (cacheUnsubscribe) {
     cacheUnsubscribe();

@@ -1,4 +1,6 @@
 import '@/host/install-host-storage';
+// The sessions and the scripts that run in this page read a token as it is stored.
+import '@/host/install-oauth-stored-reads';
 import '@/host/install-host-bridge';
 import '@/host/install-error-report-sink';
 // AFTER install-host-bridge: decorates the installed bridge with the
