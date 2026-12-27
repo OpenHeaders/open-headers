@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import {
   EXTENSION_WORKSPACE_ENTITY_TYPE,
   EXTENSION_WORKSPACE_ID,
+  EXTENSION_WORKSPACES_SET_PATH,
   type ExtensionWorkspaceSlot,
   extensionWorkspaceNamedBy,
   type MutationBody,
@@ -61,6 +62,7 @@ describe('the workspace a write of the list names', () => {
       path: 'headers',
       itemId: 'ws-team',
     };
+    const ofARequestAtTheListsPath: MutationBody = { ...ofARequest, path: EXTENSION_WORKSPACES_SET_PATH };
     const ofAField: MutationBody = {
       kind: 'setField',
       type: EXTENSION_WORKSPACE_ENTITY_TYPE,
@@ -71,6 +73,7 @@ describe('the workspace a write of the list names', () => {
 
     expect(extensionWorkspaceNamedBy(ofAnotherSet)).toBeUndefined();
     expect(extensionWorkspaceNamedBy(ofARequest)).toBeUndefined();
+    expect(extensionWorkspaceNamedBy(ofARequestAtTheListsPath)).toBeUndefined();
     expect(extensionWorkspaceNamedBy(ofAField)).toBeUndefined();
   });
 });

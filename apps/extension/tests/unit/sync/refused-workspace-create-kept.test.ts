@@ -3,22 +3,26 @@
  * Permissions plan, section 5), against the real engine of the workspace
  * list, the workspace store over it and each workspace's own engine:
  *   - the workspace is copied into the person's own Org under its name,
- *     its unsent items in the copy, and the copy's record holds one entry
- *     of the copy itself, marked as kept, with the person's refused
- *     writes of the list;
+ *     its unsent items and its secrets in the copy, and the copy's record
+ *     holds one entry of the copy itself, marked as kept, with the
+ *     person's refused writes of the list that name it;
  *   - the pointer moves to the copy where the person stood in the
  *     refused workspace, and stays where they stood elsewhere;
  *   - the refused workspace leaves whole: the list's writes that name it,
- *     its own log, and its queued writes by the host's drop; a refusal
- *     that arrives after it does nothing;
- *   - what the refused workspace's record held moves into the copy's, and
+ *     its own log, its engine where a reader holds it open, and its
+ *     queued writes by the host's drop, kept all the same where that drop
+ *     fails; the set of writes already seen forgets the writes taken out;
+ *     a refusal that arrives after it does nothing;
+ *   - what the refused workspace's record held moves into the copy's,
+ *     an entry joining the one the record already holds of its item, and
  *     is applied again there;
  *   - a workspace the person took off the list themselves gets no copy,
  *     whichever of its two refusals came first;
  *   - a workspace a person did not make is left as it is;
  *   - where no copy can be made nothing is taken off, and where the list
  *     does not let the workspace go the copy is taken off again, so the
- *     same refusal handed over once more is kept once.
+ *     same refusal handed over once more is kept once; the keep rejects
+ *     with the list's first refusal whatever the taking back met.
  */
 
 import {
@@ -47,9 +51,13 @@ import {
   PURGE_WORKSPACE_DATA,
   setExtensionWorkspace,
   setWorkspaceOrgResolver,
+  VAULT_ENTITY_TYPE,
+  VAULT_ID,
+  VAULT_PATH,
 } from '@openheaders/core/sync';
 import { seedEnvironment } from '@openheaders/core/sync-builders/projections/env-projection';
-import type { Environment, ExtensionWorkspace, SyntheticIdentityRecord } from '@openheaders/core/types';
+import { seedVault } from '@openheaders/core/sync-builders/projections/vault-projection';
+import type { Environment, ExtensionWorkspace, SyntheticIdentityRecord, Vault } from '@openheaders/core/types';
 import { type BlobBackend, setBlobBackend } from '@openheaders/oracle/files';
 import { setOracleHostHooks } from '@openheaders/oracle/sync';
 import {
@@ -60,13 +68,18 @@ import {
   whenGlobalHydrated,
 } from '@openheaders/oracle/sync/global-service';
 import { InMemoryMutationLog } from '@openheaders/oracle/sync/mutation-log';
-import { __resetMutationStreamBridgeForTests } from '@openheaders/oracle/sync/mutation-stream-bridge';
+import {
+  __resetMutationStreamBridgeForTests,
+  hasRecentlyApplied,
+} from '@openheaders/oracle/sync/mutation-stream-bridge';
+import { rememberApplied } from '@openheaders/oracle/sync/mutation-stream-bridge/seen';
 import { InMemoryPendingIntents } from '@openheaders/oracle/sync/pending-intents';
 import {
   applyNotAcceptedEntriesAgain,
   keepAndUndoRefusedWrites,
   keepRefusedWorkspaceCreate,
 } from '@openheaders/oracle/sync/refusal';
+import { keepNotAcceptedEntries } from '@openheaders/oracle/sync/refusal/not-accepted/writer';
 import { acquireScopeEngine } from '@openheaders/oracle/sync/scope-engine-accessor';
 import {
   __initSyncServiceForTests,
@@ -98,15 +111,13 @@ const AT = 1_800_000_000_000;
 const READS: readonly WorkspaceAct[] = ['workspace:read'];
 const STAGING = { itemType: ENVIRONMENT_ENTITY_TYPE, itemId: 'env00001' };
 
-/** The workspace list's log, which can be made to refuse one removal. */
+/** The workspace list's log, which refuses one removal for each word it is given, in their order. */
 class ListLog extends InMemoryMutationLog {
-  refusesTheNextRemoval = false;
+  refusals: string[] = [];
 
   override async removeMutations(mutationIds: readonly string[]): Promise<MutationEnvelope[]> {
-    if (this.refusesTheNextRemoval) {
-      this.refusesTheNextRemoval = false;
-      throw new Error('the log cannot remove');
-    }
+    const refusal = this.refusals.shift();
+    if (refusal !== undefined) throw new Error(refusal);
     return super.removeMutations(mutationIds);
   }
 }
@@ -208,6 +219,20 @@ async function stagingIn(workspaceId: string): Promise<string | undefined> {
   }
 }
 
+/** The secrets the workspace's engine reads in its vault. */
+async function secretsIn(workspaceId: string): Promise<unknown[]> {
+  const scope = acquireScopeEngine(workspaceId);
+  try {
+    await scope.hydrated;
+    return scope.oracle.liveOrderedSetItems(VAULT_ENTITY_TYPE, VAULT_ID, VAULT_PATH).map(({ item }) => item);
+  } finally {
+    scope.release();
+  }
+}
+
+const seen = (writes: readonly MutationEnvelope[]): boolean[] =>
+  writes.map((env) => hasRecentlyApplied(env.mutationId));
+
 async function purgesPending(): Promise<string[]> {
   const intents = getGlobalPendingIntents();
   if (!intents) throw new Error('the workspace list has no intents');
@@ -243,11 +268,11 @@ async function madeThenDemoted(): Promise<{ create: MutationEnvelope; staging: M
   return { create, staging };
 }
 
-/** The person renames "Payments API" in the list, as an owner. */
-async function renamedTo(name: string): Promise<MutationEnvelope> {
+/** The slot of "Payments API" written again under `name`: by the person as an owner, or by the host on its own. */
+async function slotWritten(name: string, by: 'person' | 'host'): Promise<MutationEnvelope> {
   const held = getWorkspace(PAYMENTS);
   const list = getGlobalOracle();
-  if (!held || !list) throw new Error('nothing to rename');
+  if (!held || !list) throw new Error('no slot to write again');
   const slot: ExtensionWorkspaceSlot = {
     id: held.id,
     kind: held.kind,
@@ -258,10 +283,13 @@ async function renamedTo(name: string): Promise<MutationEnvelope> {
   };
   seat(WORKSPACE_ACTS);
   const batch = setExtensionWorkspace(ctxOf(GLOBAL, TEAM_ORG), { slot, orderKey: 'm' }).batch;
-  expect((await list.apply(batch, 'person')).ok).toBe(true);
+  expect((await list.apply(batch, by)).ok).toBe(true);
   seat(READS);
   return batch.mutations[0];
 }
+
+/** The person renames "Payments API" in the list, as an owner. */
+const renamedTo = (name: string): Promise<MutationEnvelope> => slotWritten(name, 'person');
 
 beforeEach(async () => {
   installBackingStorage();
@@ -387,6 +415,80 @@ describe('a refused create of a workspace', () => {
     expect(kept).toMatchObject({ outcome: 'kept', entry: { name: 'Payments v2', writes: [create, rename] } });
     expect(await rowsNaming(PAYMENTS)).toEqual([]);
   });
+
+  it('holds the writes that name it alone, where the person made another workspace too', async () => {
+    await createWorkspace({ id: DOCS, name: 'Docs' });
+    const { create } = await madeThenDemoted();
+
+    const kept = await keepRefusedWorkspaceCreate(PAYMENTS, {}, keeping);
+
+    expect(kept).toMatchObject({ outcome: 'kept', entry: { writes: [create] } });
+  });
+
+  it("holds the person's writes alone, where the host wrote its slot again on its own", async () => {
+    const { create } = await madeThenDemoted();
+    await slotWritten('Payments API', 'host');
+
+    const kept = await keepRefusedWorkspaceCreate(PAYMENTS, {}, keeping);
+
+    expect(kept).toMatchObject({ outcome: 'kept', entry: { writes: [create] } });
+  });
+
+  it('carries its secrets into the copy', async () => {
+    await madeThenDemoted();
+    const vault: Vault = {
+      schemaVersion: 5,
+      secrets: [{ uid: 'sec00001', kind: 'string', name: 'API key', value: 'k-0001' }],
+    };
+    seat(WORKSPACE_ACTS);
+    const scope = acquireScopeEngine(PAYMENTS);
+    try {
+      await scope.hydrated;
+      expect((await scope.oracle.apply(seedVault(vault, ctxOf(PAYMENTS, TEAM_ORG)), 'person')).ok).toBe(true);
+    } finally {
+      scope.release();
+    }
+    seat(READS);
+
+    await keepRefusedWorkspaceCreate(PAYMENTS, {}, keeping);
+
+    expect(await secretsIn(theCopy().id)).toEqual(vault.secrets);
+  });
+
+  it('is forgotten by the set of writes already seen: the writes taken out, and no other', async () => {
+    const { create, staging } = await madeThenDemoted();
+    const [homeMade] = await rowsNaming(HOME);
+    for (const env of [create, ...staging, homeMade]) rememberApplied(env);
+
+    await keepRefusedWorkspaceCreate(PAYMENTS, {}, keeping);
+
+    expect(seen([create, ...staging, homeMade])).toEqual([false, ...staging.map(() => false), true]);
+  });
+
+  it('leaves its engine with no item to read, where a reader held it open through the keep', async () => {
+    await madeThenDemoted();
+    const open = acquireScopeEngine(PAYMENTS);
+    try {
+      await open.hydrated;
+
+      await keepRefusedWorkspaceCreate(PAYMENTS, {}, keeping);
+
+      expect(await stagingIn(PAYMENTS)).toBeUndefined();
+    } finally {
+      open.release();
+    }
+  });
+
+  it('is kept all the same where its queued writes are not dropped', async () => {
+    await madeThenDemoted();
+    const dropFails = async (): Promise<number> => {
+      throw new Error('the queue cannot drop');
+    };
+
+    const kept = await keepRefusedWorkspaceCreate(PAYMENTS, {}, { now: () => AT, dropQueued: dropFails });
+
+    expect(kept.outcome).toBe('kept');
+  });
 });
 
 describe("what the refused workspace's own record held", () => {
@@ -420,21 +522,39 @@ describe("what the refused workspace's own record held", () => {
     expect(getWorkspace(PAYMENTS)?.name).toBe('Payments API');
     expect(await entriesOf(PAYMENTS)).toMatchObject([{ itemId: PAYMENTS, writes: [rename] }]);
 
-    await keepRefusedWorkspaceCreate(PAYMENTS, { act: 'workspace:create' }, keeping);
+    const kept = await keepRefusedWorkspaceCreate(PAYMENTS, { act: 'workspace:create' }, keeping);
 
     const copy = theCopy();
     expect(copy.name).toBe('Payments API');
-    expect(await entriesOf(copy.id)).toEqual([
-      {
-        itemType: EXTENSION_WORKSPACE_ENTITY_TYPE,
-        itemId: copy.id,
-        name: 'Payments API',
-        writes: [create, rename],
-        refusedAt: AT,
-        act: 'workspace:create',
-        keptAsCopy: true,
-      },
-    ]);
+    const joined: NotAcceptedEntry = {
+      itemType: EXTENSION_WORKSPACE_ENTITY_TYPE,
+      itemId: copy.id,
+      name: 'Payments API',
+      writes: [create, rename],
+      refusedAt: AT,
+      act: 'workspace:create',
+      keptAsCopy: true,
+    };
+    expect(kept).toMatchObject({ outcome: 'kept', entry: joined });
+    expect(await entriesOf(copy.id)).toEqual([joined]);
+  });
+
+  it('joins an entry kept whole with the one the record already holds of its item', async () => {
+    const [made] = seedEnvironment(environment(STAGING.itemId, 'Staging'), ctxOf(HOME, homeOrg)).mutations;
+    const [madeAgain] = seedEnvironment(environment(STAGING.itemId, 'Staging v2'), ctxOf(HOME, homeOrg)).mutations;
+    const held: NotAcceptedEntry = {
+      ...STAGING,
+      name: 'Staging',
+      writes: [made],
+      refusedAt: AT - 1,
+      act: 'environment:create',
+    };
+    const later: NotAcceptedEntry = { ...STAGING, writes: [madeAgain], refusedAt: AT, act: 'environment:update' };
+
+    await keepNotAcceptedEntries(HOME, [held]);
+    await keepNotAcceptedEntries(HOME, [later]);
+
+    expect(await entriesOf(HOME)).toEqual([{ ...later, name: 'Staging', writes: [made, madeAgain] }]);
   });
 });
 
@@ -520,9 +640,20 @@ describe('a refused create that is not kept at once', () => {
     expect(dropped).toEqual([]);
   });
 
+  it("takes nothing off where no Org of the person's own is read", async () => {
+    const { create } = await madeThenDemoted();
+    clearIdentitySnapshot();
+
+    await expect(keepRefusedWorkspaceCreate(PAYMENTS, {}, keeping)).rejects.toThrow(/no Org of the person's own/);
+
+    expect(listed()).toEqual([HOME, PAYMENTS]);
+    expect(await rowsNaming(PAYMENTS)).toEqual([create]);
+    expect(dropped).toEqual([]);
+  });
+
   it('takes the copy off again where the list does not let the workspace go, and is kept once when handed over again', async () => {
     const { create } = await madeThenDemoted();
-    listLog.refusesTheNextRemoval = true;
+    listLog.refusals = ['the log cannot remove'];
 
     await expect(keepRefusedWorkspaceCreate(PAYMENTS, {}, keeping)).rejects.toThrow('the log cannot remove');
 
@@ -539,5 +670,14 @@ describe('a refused create that is not kept at once', () => {
     expect(listed()).toEqual([HOME, copy.id]);
     expect(peekActiveWorkspaceId()).toBe(copy.id);
     expect(await stagingIn(copy.id)).toBe('Staging');
+  });
+
+  it("rejects with the list's first refusal where the copy is not taken off again either", async () => {
+    const { create } = await madeThenDemoted();
+    listLog.refusals = ['the log cannot remove', 'nor take the copy off'];
+
+    await expect(keepRefusedWorkspaceCreate(PAYMENTS, {}, keeping)).rejects.toThrow('the log cannot remove');
+
+    expect(await rowsNaming(PAYMENTS)).toEqual([create]);
   });
 });
