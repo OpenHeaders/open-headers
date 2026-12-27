@@ -6,6 +6,9 @@
  * a value is taken at once and the menu stays, so several are picked in
  * one visit; Clear lets them all go and closes it. The funnel is filled
  * in the primary colour while it narrows the list.
+ *
+ * The menu is its own piece (`ColumnFilterMenu`): a list that filters
+ * from a bar hangs it from a button of its own.
  */
 
 import { FilterFilled, FilterOutlined } from '@ant-design/icons';
@@ -27,11 +30,14 @@ const CLEAR = 'oh:clear';
 /** The tick is the row's to press: a press on the tick alone would be heard twice. */
 const TICK: React.CSSProperties = { pointerEvents: 'none' };
 
-const ColumnFilterButton: React.FC<{ title: string; filter: ColumnFilter; testId: string }> = ({
-  title,
-  filter,
-  testId,
-}) => {
+interface ColumnFilterMenuProps {
+  filter: ColumnFilter;
+  testId: string;
+  /** The button the menu hangs from: it takes the ref, so a menu closed from inside hands it the focus back. */
+  trigger: (ref: React.RefObject<HTMLButtonElement | null>, on: boolean) => React.ReactElement;
+}
+
+export const ColumnFilterMenu: React.FC<ColumnFilterMenuProps> = ({ filter, testId, trigger }) => {
   const t = useT();
   const { token } = theme.useToken();
   const [open, setOpen] = useState(false);
@@ -123,24 +129,42 @@ const ColumnFilterButton: React.FC<{ title: string; filter: ColumnFilter; testId
         },
       }}
     >
-      <Button
-        ref={fit.triggerRef}
-        type="text"
-        size="small"
-        icon={on ? <FilterFilled /> : <FilterOutlined />}
-        aria-label={t('workbench.serverAdmin.list.filterBy', { column: title })}
-        aria-pressed={on}
-        style={{
-          flex: 'none',
-          width: 20,
-          minWidth: 20,
-          height: 20,
-          fontSize: 12,
-          color: on ? token.colorPrimary : token.colorTextTertiary,
-        }}
-        data-testid={testId}
-      />
+      {trigger(fit.triggerRef, on)}
     </Dropdown>
+  );
+};
+
+const ColumnFilterButton: React.FC<{ title: string; filter: ColumnFilter; testId: string }> = ({
+  title,
+  filter,
+  testId,
+}) => {
+  const t = useT();
+  const { token } = theme.useToken();
+  return (
+    <ColumnFilterMenu
+      filter={filter}
+      testId={testId}
+      trigger={(ref, on) => (
+        <Button
+          ref={ref}
+          type="text"
+          size="small"
+          icon={on ? <FilterFilled /> : <FilterOutlined />}
+          aria-label={t('workbench.serverAdmin.list.filterBy', { column: title })}
+          aria-pressed={on}
+          style={{
+            flex: 'none',
+            width: 20,
+            minWidth: 20,
+            height: 20,
+            fontSize: 12,
+            color: on ? token.colorPrimary : token.colorTextTertiary,
+          }}
+          data-testid={testId}
+        />
+      )}
+    />
   );
 };
 

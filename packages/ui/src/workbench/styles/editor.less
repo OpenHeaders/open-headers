@@ -2960,13 +2960,15 @@ button.oh-wf-steps-grip {
 // The Log tab: the calls, the newest first; a call opened sits beside
 // them where the pane has the room and takes the pane where it has
 // not, and the foot says what a log keeps. The rows are a workflow's
-// History rows (`.oh-wf-history-row`) on the log's own columns.
+// History rows (`.oh-wf-history-row`) on the log's own columns. Over
+// them the bar that narrows them has a row of its own, of no height
+// where the log shows none.
 .oh-mock-log {
   flex: 1;
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   font-size: 13px;
   line-height: 1.4;
   color: var(--oh-wf-text);
@@ -2980,7 +2982,43 @@ button.oh-wf-steps-grip {
   }
 }
 
+// The bar: a box for a part of the path, then the menus, and at its end
+// how many calls it leaves.
+.oh-mock-log-bar {
+  grid-row-start: 1;
+  grid-column-start: 1;
+  grid-column-end: -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  padding: 6px 16px 0;
+
+  > .oh-mock-log-bar-path {
+    flex: 1 1 140px;
+    max-width: 260px;
+  }
+
+  > .oh-mock-log-bar-menu {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 6px;
+  }
+
+  > .oh-mock-log-bar-count {
+    flex: none;
+    margin-left: auto;
+    font-size: 11px;
+    white-space: nowrap;
+    color: var(--ant-color-text-secondary);
+  }
+}
+
 .oh-mock-log-list {
+  grid-row-start: 2;
   min-width: 0;
   overflow-y: auto;
 }
@@ -3023,6 +3061,7 @@ button.oh-wf-steps-grip {
 
 .oh-mock-log-foot {
   // The longhands: the stylesheet's compiler would divide a `1 / -1`.
+  grid-row-start: 3;
   grid-column-start: 1;
   grid-column-end: -1;
   padding: 6px 16px;
@@ -3031,6 +3070,7 @@ button.oh-wf-steps-grip {
 
 // One call opened: its line, then its two halves.
 .oh-mock-call-pane {
+  grid-row-start: 2;
   min-width: 0;
   padding: 8px 16px 16px;
   overflow-y: auto;
@@ -3171,10 +3211,28 @@ button.oh-wf-steps-grip {
   }
 }
 
-// A pane too narrow for five columns, whether a call is opened or not.
+// A pane too narrow for five columns, whether a call is opened or not,
+// and for the bar on one line: its box takes the first — with the
+// count after it, where the bar shows one — and its menus the second.
 @container mock-run (max-width: 480px) {
   .oh-mock-log {
     .oh-mock-log-four-columns();
+  }
+
+  .oh-mock-log-bar {
+    > .oh-mock-log-bar-path {
+      flex-basis: 100%;
+      max-width: none;
+    }
+
+    // Room for the count and for no menu beside it.
+    &[data-filtered='true'] > .oh-mock-log-bar-path {
+      flex-basis: calc(100% - 90px);
+    }
+
+    > .oh-mock-log-bar-menu {
+      order: 1;
+    }
   }
 }
 
@@ -3184,7 +3242,8 @@ button.oh-wf-steps-grip {
   .oh-mock-log[data-opened='true'] {
     grid-template-columns: minmax(0, 1fr);
 
-    > .oh-mock-log-list {
+    > .oh-mock-log-list,
+    > .oh-mock-log-bar {
       display: none;
     }
   }

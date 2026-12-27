@@ -30,6 +30,12 @@
  *       Response pane says the mock is not running, with Start; started
  *       from there, the same send is answered, and the card opens the
  *       mock.
+ *   D8  the Log's filter: a part of the path in the box lists the calls
+ *       that hold it and says how many of the log's, the row of the
+ *       Start waiting meanwhile; a menu offers what the log holds and
+ *       its pick narrows the list; picks that leave no call say so, and
+ *       "Clear filters" brings every row back. The tab's count stays the
+ *       log's.
  *
  * Nothing is seeded: the mock is made by the sidebar's own `+`, the
  * request is the sample collection's first. Requires
@@ -333,4 +339,54 @@ test('D7 — a request whose address lands on the mock: the chip, a send nothing
   await card.getByTestId('mock-landing-open').click();
   await expect(card).toHaveCount(0);
   await expect(editor()).toBeVisible();
+});
+
+test("D8 — the Log's filter: the path box, a menu's picks, no call left and the way back", async () => {
+  // D7's Start opened a new log, and its send is that log's first call.
+  expect((await fetch(`${ADDRESS}/notes`)).status).toBe(200);
+  expect((await fetch(`${ADDRESS}/nothing`)).status).toBe(404);
+  expect((await postNote('Buy milk')).status).toBe(201);
+
+  const log = editor().getByTestId('mock-log');
+  const calls = log.locator('[data-testid^="mock-log-row-"]');
+  const count = editor().getByTestId('mock-tab-log').getByTestId('oh-section-count');
+  const shown = log.getByTestId('mock-log-filter-count');
+  await expect(calls).toHaveCount(4);
+  await expect(count).toHaveText('4');
+  await expect(shown).toHaveCount(0);
+
+  // A part of the path: the one call that holds it, and no row that is no call.
+  const box = log.getByTestId('mock-log-filter-path');
+  await box.fill('NOTH');
+  await expect(calls).toHaveCount(1);
+  await expect(log.getByTestId('mock-log-row-3')).toBeVisible();
+  await expect(shown).toHaveText('1 of 4');
+  await expect(log.getByTestId('mock-log-event-started')).toHaveCount(0);
+  await expect(count).toHaveText('4');
+  await box.fill('');
+  await expect(calls).toHaveCount(4);
+  await expect(log.getByTestId('mock-log-event-started')).toHaveCount(1);
+
+  // The Method menu offers what the log holds, each with its count; its pick narrows the list.
+  const method = log.getByTestId('mock-log-filter-method');
+  await method.click();
+  await expect(page.getByTestId('mock-log-filter-method-value-GET')).toHaveText('GET2');
+  await page.getByTestId('mock-log-filter-method-value-POST').click();
+  await expect(calls).toHaveCount(2);
+  await expect(method).toHaveText('POST');
+  await page.keyboard.press('Escape');
+
+  // A status no POST came back with: no call is left, and the Log says so.
+  await log.getByTestId('mock-log-filter-status').click();
+  await page.getByTestId('mock-log-filter-status-value-404').click();
+  await page.keyboard.press('Escape');
+  await expect(calls).toHaveCount(0);
+  await expect(shown).toHaveText('0 of 4');
+  await expect(log.getByTestId('mock-log-no-match')).toContainText('No call matches.');
+
+  await log.getByTestId('mock-log-filter-clear').click();
+  await expect(calls).toHaveCount(4);
+  await expect(method).toHaveText('Method');
+  await expect(shown).toHaveCount(0);
+  await expect(log.getByTestId('mock-log-event-started')).toHaveCount(1);
 });

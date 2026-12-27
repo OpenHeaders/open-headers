@@ -12,7 +12,11 @@
  * the log gave the call up, the place gave its bodies up, or the place
  * could not be asked. A call opened in another log is shut. Where the
  * tab is told to open a call masked it asks for that view, shows what
- * came, and says nothing of bodies that were never to come.
+ * came, and says nothing of bodies that were never to come. Over the
+ * calls a bar narrows them — a part of the path, the method, the
+ * status, when — and says how many it leaves; the rows that are no call
+ * wait while it does, a filter that leaves no call says so with the way
+ * to let it go, and an opened call stays opened.
  */
 
 import {
@@ -26,12 +30,14 @@ import {
   setHostBridge,
 } from '@openheaders/core/bridge';
 import type { Mock, MockRoute } from '@openheaders/core/types';
+import { type MockLogFilter, NO_LOG_FILTER } from '@openheaders/ui/workbench/components/mock/mock-log-filter';
 import type { OpenedMockCall } from '@openheaders/ui/workbench/components/mock/use-mock-calls';
 import type { MockCallsReading } from '@openheaders/ui/workbench/data/mock-calls-store';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App, ConfigProvider } from 'antd';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import '../helpers/resize-observer';
 
 // The viewer mounts the code editor, which jsdom cannot host — the
 // pane's own job here is which text each half hands it.
@@ -141,9 +147,10 @@ interface HarnessProps {
   callView?: MockCallViewWire;
 }
 
-/** The tab with the opened call held as its editor holds it. */
+/** The tab with the opened call and the filter held as its editor holds them. */
 function Harness({ reading, running = true, mock = makeMock(), callView = 'raw' }: HarnessProps) {
   const [opened, setOpened] = useState<OpenedMockCall | null>(null);
+  const [filter, setFilter] = useState<MockLogFilter>(NO_LOG_FILTER);
   return (
     <ConfigProvider theme={{ token: { motion: false } }}>
       <App>
@@ -156,6 +163,8 @@ function Harness({ reading, running = true, mock = makeMock(), callView = 'raw' 
           reading={reading}
           opened={opened}
           onOpen={setOpened}
+          filter={filter}
+          onFilterChange={setFilter}
           onOpenRoute={onOpenRoute}
         />
       </App>
@@ -479,5 +488,138 @@ describe('the Log tab — a call opened', () => {
     view.rerender(<Harness reading={makeReading([makeRow(1)], { startedAt: STARTED + 60_000 })} />);
     expect(screen.queryByTestId('mock-call-pane')).toBeNull();
     expect(screen.getByTestId('mock-log').getAttribute('data-opened')).toBeNull();
+  });
+});
+
+describe('the Log tab — the filter', () => {
+  const STARTED_ROW: MockLogEventWire = { kind: 'started', at: STARTED, afterSeq: 0, port: 8141 };
+  const CALLS = [
+    makeRow(1, { method: 'POST', path: '/auth/token', status: 401 }),
+    makeRow(2, { path: '/notes/archived' }),
+    makeRow(3, { method: 'POST', path: '/notes', status: 201 }),
+  ];
+  const typePath = (text: string): void => {
+    fireEvent.change(screen.getByTestId('mock-log-filter-path'), { target: { value: text } });
+  };
+  const menu = (name: 'method' | 'status' | 'time'): HTMLButtonElement =>
+    screen.getByTestId<HTMLButtonElement>(`mock-log-filter-${name}`);
+  const eventRows = (): number => screen.getByTestId('mock-log').querySelectorAll('.oh-mock-log-event').length;
+
+  it('stands over a log that holds a call, and not over one that holds none', () => {
+    const view = render(<Harness reading={makeReading([], { events: [STARTED_ROW] })} />);
+    expect(screen.queryByTestId('mock-log-filter')).toBeNull();
+
+    view.rerender(<Harness reading={makeReading(CALLS, { events: [STARTED_ROW] })} />);
+    expect(screen.getByTestId('mock-log-filter-path').getAttribute('placeholder')).toBe('Filter path');
+    expect([menu('method').textContent, menu('status').textContent, menu('time').textContent]).toEqual([
+      'Method',
+      'Status',
+      'Time',
+    ]);
+    expect(screen.queryByTestId('mock-log-filter-count')).toBeNull();
+  });
+
+  it('a text in the box lists the calls whose path holds it, and says how many of the log’s', () => {
+    render(<Harness reading={makeReading(CALLS)} />);
+    typePath('NOTES');
+    expect(rowIds()).toEqual(['mock-log-row-3', 'mock-log-row-2']);
+    expect(screen.getByTestId('mock-log-filter-count').textContent).toBe('2 of 3');
+
+    typePath('');
+    expect(rowIds()).toEqual(['mock-log-row-3', 'mock-log-row-2', 'mock-log-row-1']);
+    expect(screen.queryByTestId('mock-log-filter-count')).toBeNull();
+  });
+
+  it('a menu offers what the log holds with its counts; its picks narrow the list and its button reads them', () => {
+    render(<Harness reading={makeReading(CALLS)} />);
+    fireEvent.click(menu('method'));
+    expect(screen.getByTestId('mock-log-filter-method-value-GET').textContent).toBe('GET1');
+    expect(screen.getByTestId('mock-log-filter-method-value-POST').textContent).toBe('POST2');
+
+    fireEvent.click(screen.getByTestId('mock-log-filter-method-value-POST'));
+    expect(rowIds()).toEqual(['mock-log-row-3', 'mock-log-row-1']);
+    expect(menu('method').textContent).toBe('POST');
+    expect(menu('method').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('mock-log-filter-count').textContent).toBe('2 of 3');
+
+    fireEvent.click(menu('status'));
+    expect(screen.getByTestId('mock-log-filter-status-value-200').textContent).toBe('2000');
+    fireEvent.click(screen.getByTestId('mock-log-filter-status-value-201'));
+    expect(rowIds()).toEqual(['mock-log-row-3']);
+
+    fireEvent.click(screen.getByTestId('mock-log-filter-status-value-401'));
+    expect(rowIds()).toEqual(['mock-log-row-3', 'mock-log-row-1']);
+    expect(menu('status').textContent).toBe('Status2');
+
+    fireEvent.click(screen.getByTestId('mock-log-filter-status-clear'));
+    expect(menu('status').textContent).toBe('Status');
+    expect(rowIds()).toEqual(['mock-log-row-3', 'mock-log-row-1']);
+  });
+
+  it('the time menu is off for a log whose calls are all older than its spans, and lists by the clock for one that is not', () => {
+    const view = render(<Harness reading={makeReading(CALLS)} />);
+    expect(menu('time').disabled).toBe(true);
+
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(STARTED + 62_500);
+    try {
+      view.rerender(<Harness reading={makeReading([...CALLS])} />);
+      expect(menu('time').disabled).toBe(false);
+      fireEvent.click(menu('time'));
+      fireEvent.click(screen.getByTestId('mock-log-filter-time-value-minute'));
+      expect(rowIds()).toEqual(['mock-log-row-3']);
+      expect(menu('time').textContent).toBe('Last minute');
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('the rows that are no call wait while a filter stands, and come back when it is let go', () => {
+    render(
+      <Harness
+        reading={makeReading(CALLS, { events: [STARTED_ROW, { kind: 'stopped', at: STARTED + 9000, afterSeq: 3 }] })}
+        running={false}
+      />,
+    );
+    expect(eventRows()).toBe(2);
+    typePath('notes');
+    expect(eventRows()).toBe(0);
+    expect(rowIds()).toEqual(['mock-log-row-3', 'mock-log-row-2']);
+    typePath('');
+    expect(eventRows()).toBe(2);
+  });
+
+  it('a filter that leaves no call says so under the heads, with the way to let it all go', () => {
+    render(<Harness reading={makeReading(CALLS, { events: [STARTED_ROW] })} />);
+    typePath('/nothing');
+    expect(rowIds()).toEqual([]);
+    expect(screen.getByTestId('mock-log').querySelector('.oh-mock-log-head')).not.toBeNull();
+    expect(screen.getByTestId('mock-log-no-match').textContent).toBe('No call matches.Clear filters');
+    expect(screen.getByTestId('mock-log-filter-count').textContent).toBe('0 of 3');
+
+    fireEvent.click(screen.getByTestId('mock-log-filter-clear'));
+    expect(screen.queryByTestId('mock-log-no-match')).toBeNull();
+    expect(screen.getByTestId<HTMLInputElement>('mock-log-filter-path').value).toBe('');
+    expect(rowIds()).toEqual(['mock-log-row-3', 'mock-log-row-2', 'mock-log-row-1']);
+  });
+
+  it('a filter that stands over a log a new Start emptied still says so, with its bar', () => {
+    const view = render(<Harness reading={makeReading(CALLS)} />);
+    typePath('notes');
+    view.rerender(<Harness reading={makeReading([], { startedAt: STARTED + 60_000, events: [STARTED_ROW] })} />);
+    expect(screen.getByTestId<HTMLInputElement>('mock-log-filter-path').value).toBe('notes');
+    expect(screen.getByTestId('mock-log-no-match')).toBeTruthy();
+    expect(eventRows()).toBe(0);
+  });
+
+  it('an opened call stays opened when the filter leaves its row out', async () => {
+    detailAnswer = { detail: makeDetail(CALLS[0]) };
+    render(<Harness reading={makeReading(CALLS)} />);
+    fireEvent.click(screen.getByTestId('mock-log-row-1'));
+    await screen.findByTestId('mock-call');
+
+    typePath('notes');
+    expect(rowIds()).toEqual(['mock-log-row-3', 'mock-log-row-2']);
+    expect(screen.getByTestId('mock-call-pane')).toBeTruthy();
+    expect(screen.getByTestId('mock-log').getAttribute('data-opened')).toBe('true');
   });
 });

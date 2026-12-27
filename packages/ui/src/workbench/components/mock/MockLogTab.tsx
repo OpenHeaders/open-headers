@@ -11,6 +11,12 @@
  * when the mock started, was updated, stopped: its time and one
  * sentence, and a press opens nothing.
  *
+ * Over the calls a bar narrows them (ruling 40): a part of the path,
+ * the method, the status, when the call came. While it narrows the Log
+ * the rows that are no call are left out, and a filter that leaves no
+ * call says so where the rows would stand, with the way to let it go.
+ * An opened call stays opened whether the filter lists its row or not.
+ *
  * The rows are the place's log as the page read it: kept after the mock
  * stops — its "Stopped" row says so, or a line over the rows where the
  * place writes no such row — and emptied when it starts again. The foot
@@ -21,11 +27,20 @@ import type { MockCallViewWire } from '@openheaders/core/bridge';
 import { MOCK_LOG_ROWS } from '@openheaders/core/mock';
 import type { Mock } from '@openheaders/core/types';
 import { useLocale } from '@openheaders/ui/context/LocaleContext';
-import { Empty } from 'antd';
+import { Button, Empty } from 'antd';
 import type React from 'react';
+import { useEffect, useState } from 'react';
 import type { MockCallsReading } from '../../data/mock-calls-store';
 import { methodTag } from '../sidebar/icons';
 import MockCallPane from './MockCallPane';
+import MockLogFilterBar from './MockLogFilterBar';
+import {
+  isLogFiltered,
+  isLogFilteredByTime,
+  type MockLogFilter,
+  NO_LOG_FILTER,
+  narrowMockLog,
+} from './mock-log-filter';
 import { describeCallAnswer, describeLogEvent, formatCallTime, mockLogRows } from './mock-log-words';
 import { mockReadRefusalSentence } from './mock-run-words';
 import { statusTone } from './status-tone';
@@ -43,7 +58,22 @@ interface MockLogTabProps {
   reading: MockCallsReading;
   opened: OpenedMockCall | null;
   onOpen: (opened: OpenedMockCall | null) => void;
+  /** What narrows the calls listed — the mock's tab keeps it. */
+  filter: MockLogFilter;
+  onFilterChange: (filter: MockLogFilter) => void;
   onOpenRoute: (routeUid: string) => void;
+}
+
+const CLOCK_MS = 5_000;
+
+/** While a span of time narrows the Log, what it lists changes as the clock runs: it is read again every few seconds. */
+function useClock(running: boolean): void {
+  const [, setReads] = useState(0);
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => setReads((reads) => reads + 1), CLOCK_MS);
+    return () => clearInterval(timer);
+  }, [running]);
 }
 
 const MockLogTab: React.FC<MockLogTabProps> = ({
@@ -55,10 +85,15 @@ const MockLogTab: React.FC<MockLogTabProps> = ({
   reading,
   opened,
   onOpen,
+  filter,
+  onFilterChange,
   onOpenRoute,
 }) => {
   const { locale, t } = useLocale();
   const { startedAt, calls, events, refused } = reading;
+  const filtered = isLogFiltered(filter);
+  useClock(isLogFilteredByTime(filter));
+  const narrowed = narrowMockLog(calls, filter, Date.now(), t);
   // A place that writes the log's "Stopped" row has said it; the line below is for one that writes none.
   const stoppedSaid = events[events.length - 1]?.kind === 'stopped';
   // A call stays opened only in the log it was opened in, and while the page holds its row.
@@ -101,6 +136,9 @@ const MockLogTab: React.FC<MockLogTabProps> = ({
         </div>
       )}
       <div className="oh-mock-log" data-testid="mock-log" data-opened={openedRow !== null ? 'true' : undefined}>
+        {(calls.length > 0 || filtered) && (
+          <MockLogFilterBar filter={filter} onChange={onFilterChange} narrowed={narrowed} total={calls.length} />
+        )}
         <div className="oh-mock-log-list">
           <div className="oh-wf-card-columns oh-mock-log-grid oh-mock-log-head">
             <span>{t('workbench.editors.mock.log.colTime')}</span>
@@ -109,7 +147,20 @@ const MockLogTab: React.FC<MockLogTabProps> = ({
             <span className="oh-mock-log-answer">{t('workbench.editors.mock.log.colAnswer')}</span>
             <span className="oh-mock-log-status">{t('workbench.editors.mock.answer.status')}</span>
           </div>
-          {mockLogRows(calls, events).map((entry) => {
+          {filtered && narrowed.shown.length === 0 && (
+            <div className="oh-mock-run-line" data-testid="mock-log-no-match">
+              {t('workbench.editors.mock.log.filter.noMatch')}
+              <Button
+                type="link"
+                size="small"
+                data-testid="mock-log-filter-clear"
+                onClick={() => onFilterChange(NO_LOG_FILTER)}
+              >
+                {t('workbench.serverAdmin.list.clearFilters')}
+              </Button>
+            </div>
+          )}
+          {mockLogRows(narrowed.shown, filtered ? [] : events).map((entry) => {
             if (entry.kind === 'event') {
               return (
                 <div

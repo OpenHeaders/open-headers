@@ -73,6 +73,7 @@ import { MockAddress, MockRunButton } from './MockRunControls';
 import MockScreen from './MockScreen';
 import MockSettingsTab from './MockSettingsTab';
 import MockStateTab from './MockStateTab';
+import { type MockLogFilter, NO_LOG_FILTER } from './mock-log-filter';
 import { isPortHeld, mockReadRefusalSentence, mockRunFailureSentence } from './mock-run-words';
 import {
   conflictsAfter,
@@ -171,6 +172,8 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
   useWatchMockCalls(workspaceId, mockUid, !placeBlocked, placeBackendId);
   const calls = useMockCalls(workspaceId, mockUid);
   const [openedCall, setOpenedCall] = useState<OpenedMockCall | null>(null);
+  // What narrows the Log: this tab's own, kept while it is open — through the State tab and a new Start.
+  const [logFilter, setLogFilter] = useState<MockLogFilter>(NO_LOG_FILTER);
   // The lists the mock keeps, read while the State tab is the right side's shown one.
   useWatchMockState(workspaceId, mockUid, runTab === 'state' && !placeBlocked, placeBackendId);
   const state = useMockState(workspaceId, mockUid);
@@ -497,6 +500,8 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
                   reading={calls}
                   opened={openedCall}
                   onOpen={setOpenedCall}
+                  filter={logFilter}
+                  onFilterChange={setLogFilter}
                   onOpenRoute={(uid) => {
                     selectRoute(uid);
                     setAnswersTab('routes');
