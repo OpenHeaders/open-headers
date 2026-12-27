@@ -308,13 +308,15 @@ const SPEC_MARK_WIDTH = 47;
  * Right-aligned in a column of its own width so the specs' names line
  * up whatever each is written in; where it stands alone, on a spec's
  * tab, `inColumn` is false and it takes its own width. `title` is the
- * format's full name, said at a hover where one is given.
+ * format's full name, said at a hover where one is given. `testId` names
+ * the mark where it is not a spec's own.
  */
 export function specFormatTag(
   word: string,
   version: string | null,
   title: string | null,
   inColumn = true,
+  testId = 'spec-format-tag',
 ): React.ReactNode {
   const text = { fontSize: 9, fontFamily: "'SF Mono', monospace" };
   return createElement(
@@ -322,7 +324,7 @@ export function specFormatTag(
     {
       key: 'spec-format',
       title: title ?? undefined,
-      'data-testid': 'spec-format-tag',
+      'data-testid': testId,
       style: {
         display: 'inline-flex',
         minWidth: inColumn ? SPEC_MARK_WIDTH : undefined,

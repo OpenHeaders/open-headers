@@ -172,7 +172,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.singleton.workspaceVariables': 'Workspace Variables',
   'workbench.sidebar.singleton.liveVariables': 'Live Variables',
   'workbench.sidebar.singleton.packageLibrary': 'Package Library',
-  'workbench.sidebar.singleton.rulesFile': 'Rules file',
+  'workbench.sidebar.singleton.rulesFile': 'Spec rules',
 
   // ── Sidebar: default entity names ───────────────────────────────────
   // (New Rules/Requests Collection promoted to `shared.defaults.*` when
@@ -194,7 +194,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': 'Failed to create specification',
   'workbench.sidebar.toast.renameSpecFailed': 'Failed to rename specification',
   'workbench.sidebar.toast.deleteSpecFailed': 'Failed to delete specification',
-  'workbench.sidebar.toast.deleteRulesFileFailed': 'Failed to delete the rules file',
+  'workbench.sidebar.toast.deleteRulesFileFailed': 'Failed to delete the spec rules',
   'workbench.sidebar.toast.createMockFailed': 'Failed to create mock',
   'workbench.sidebar.toast.renameMockFailed': 'Failed to rename mock',
   'workbench.sidebar.toast.duplicateMockFailed': 'Failed to duplicate mock',

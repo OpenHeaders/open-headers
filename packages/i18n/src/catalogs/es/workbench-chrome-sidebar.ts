@@ -189,7 +189,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.singleton.workspaceVariables': 'Variables del espacio de trabajo',
   'workbench.sidebar.singleton.liveVariables': 'Variables Live',
   'workbench.sidebar.singleton.packageLibrary': 'Biblioteca de paquetes',
-  'workbench.sidebar.singleton.rulesFile': 'Archivo de reglas',
+  'workbench.sidebar.singleton.rulesFile': 'Reglas de especificación',
 
   // ── Sidebar: default entity names ───────────────────────────────────
   'workbench.sidebar.defaults.newFolder': 'Nueva carpeta',
@@ -208,7 +208,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': 'No se pudo crear la especificación',
   'workbench.sidebar.toast.renameSpecFailed': 'No se pudo renombrar la especificación',
   'workbench.sidebar.toast.deleteSpecFailed': 'No se pudo eliminar la especificación',
-  'workbench.sidebar.toast.deleteRulesFileFailed': 'No se pudo eliminar el archivo de reglas',
+  'workbench.sidebar.toast.deleteRulesFileFailed': 'No se pudieron eliminar las reglas de especificación',
   'workbench.sidebar.toast.createMockFailed': 'No se pudo crear el mock',
   'workbench.sidebar.toast.renameMockFailed': 'No se pudo renombrar el mock',
   'workbench.sidebar.toast.duplicateMockFailed': 'No se pudo duplicar el mock',

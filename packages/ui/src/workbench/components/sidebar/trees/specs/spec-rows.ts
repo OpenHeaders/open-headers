@@ -46,6 +46,8 @@ export interface SpecFacts {
   readonly kinds: readonly SpecCreateKind[];
   /** A collection made from the spec has drifted from it. */
   readonly drifted: boolean;
+  /** The spec's tab holds unsaved work. */
+  readonly dirty: boolean;
 }
 
 /** What every row under a spec's knows of the spec. */
@@ -86,6 +88,7 @@ export interface SpecRowsInput {
   /** What each spec's open tab says of its text; a spec with no tab is read from its saved text. */
   live: ReadonlyMap<string, SpecLiveOutline>;
   driftedSpecUids: ReadonlySet<string>;
+  dirtySpecUids: ReadonlySet<string> | undefined;
   isExpandedKey: (id: string) => boolean;
   lowerFilter: string;
   t: Translate;
@@ -196,6 +199,7 @@ export function specRows(input: SpecRowsInput): SpecsRow[] {
         formatLabel: specFormatLabel(spec.format, version),
         kinds: sameKinds(specRequestKinds(spec.format, () => input.outlineOf(spec))),
         drifted: input.driftedSpecUids.has(spec.uid),
+        dirty: input.dirtySpecUids?.has(spec.uid) ?? false,
       },
     });
 

@@ -73,8 +73,10 @@ export const workbenchEditorsSpec = {
     }),
   'workbench.editors.spec.problems.line': 'Línea {line}',
   'workbench.editors.spec.rules.builtIn': 'Reglas de {format}, integradas',
-  'workbench.editors.spec.rules.fromRulesFile': 'Reglas de {format}, del archivo de reglas',
-  'workbench.editors.spec.rules.rulesFileNotUsed': 'Reglas de {format}, integradas: no se usó el archivo de reglas',
+  'workbench.editors.spec.rules.fromRulesFile':
+    'Reglas de {format}, de las reglas de especificación de este espacio de trabajo',
+  'workbench.editors.spec.rules.rulesFileNotUsed':
+    'Reglas de {format}, integradas: no se usaron las reglas de especificación de este espacio de trabajo',
   'workbench.editors.spec.rules.leftOut': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: '{count} hallazgo más sin listar',
@@ -105,19 +107,38 @@ export const workbenchEditorsSpec = {
     'Ejecútalo desde la raíz de la carpeta del espacio de trabajo para comprobar el archivo guardado.',
   'workbench.editors.spec.lint.command.pathHeld':
     'La ruta de esta especificación tiene caracteres que un shell lee a su manera: escríbela en lugar de {placeholder}.',
-  'workbench.editors.spec.rulesFile.empty': 'Este espacio de trabajo no tiene archivo de reglas.',
-  'workbench.editors.spec.rulesFile.start': 'Empezar un archivo de reglas',
-  'workbench.editors.spec.rulesFile.reads': 'El archivo de reglas es válido',
-  'workbench.editors.spec.rulesFile.elsewhere': 'Un archivo de reglas se comprueba en Chrome y Edge',
+  'workbench.editors.spec.rulesFile.empty': 'Este espacio de trabajo no tiene reglas de especificación propias.',
+  'workbench.editors.spec.rulesFile.none.title': 'Aún no hay reglas de especificación',
+  'workbench.editors.spec.rulesFile.none.sentence':
+    'Las reglas con las que se comprueban las especificaciones OpenAPI y AsyncAPI de este espacio de trabajo. Sin unas propias, se aplican las reglas integradas.',
+  'workbench.editors.spec.rulesFile.start.builtIn.label': 'Empezar con las reglas integradas',
+  'workbench.editors.spec.rulesFile.start.builtIn.description': 'Los dos conjuntos integrados, sin cambios',
+  'workbench.editors.spec.rulesFile.start.regrade.label': 'Desactivar una regla o convertirla en error',
+  'workbench.editors.spec.rulesFile.start.regrade.description': 'Con un ejemplo de cada caso activado',
+  'workbench.editors.spec.rulesFile.start.ownRule.label': 'Escribir una regla propia',
+  'workbench.editors.spec.rulesFile.start.ownRule.description': 'Con una regla de ejemplo activada',
+  'workbench.editors.spec.rulesFile.start.preview': 'Así empieza el texto',
+  'workbench.editors.spec.rulesFile.says':
+    'Cada especificación OpenAPI y AsyncAPI de este espacio de trabajo se comprueba con estas reglas.',
+  'workbench.editors.spec.rulesFile.info.title': 'Qué hacen las reglas de especificación',
+  'workbench.editors.spec.rulesFile.info.summary':
+    'Las lee el comando {command}, y se aplican mientras escribes en Chrome y Edge.',
+  'workbench.editors.spec.rulesFile.info.examples': 'Ejemplos',
+  'workbench.editors.spec.rulesFile.info.off': 'desactiva una regla integrada',
+  'workbench.editors.spec.rulesFile.info.grade': 'convierte una en error',
+  'workbench.editors.spec.rulesFile.info.ownRule': 'añade una regla propia',
+  'workbench.editors.spec.rulesFile.reads': 'Las reglas de especificación son válidas',
+  'workbench.editors.spec.rulesFile.elsewhere': 'Las reglas de especificación se comprueban en Chrome y Edge',
   'workbench.editors.spec.rulesFile.tooLong':
-    'El archivo de reglas es demasiado largo para guardarlo: {max} caracteres como máximo.',
-  'workbench.editors.spec.rulesFile.saveFailed': 'No se pudo guardar el archivo de reglas.',
-  'workbench.editors.spec.rulesFile.refusal.tooLarge': 'El texto supera el tamaño permitido para un archivo de reglas',
+    'Las reglas de especificación son demasiado largas para guardarlas: {max} caracteres como máximo.',
+  'workbench.editors.spec.rulesFile.saveFailed': 'No se pudieron guardar las reglas de especificación.',
+  'workbench.editors.spec.rulesFile.refusal.tooLarge':
+    'El texto supera el tamaño permitido para unas reglas de especificación',
   'workbench.editors.spec.rulesFile.refusal.unreadable': 'El texto no se lee como YAML ni como JSON',
   'workbench.editors.spec.rulesFile.refusal.notARulesFile':
-    'Esto no es un archivo de reglas: no contiene ni rules ni extends',
+    'Esto no son reglas de especificación: el texto no contiene ni rules ni extends',
   'workbench.editors.spec.rulesFile.refusal.unknownKey':
-    '«{name}» no es una clave que un archivo de reglas pueda tener aquí',
+    '«{name}» no es una clave que las reglas de especificación puedan tener aquí',
   'workbench.editors.spec.rulesFile.refusal.unknownSet': '«{name}» no es un conjunto integrado',
   'workbench.editors.spec.rulesFile.refusal.unknownSetUnnamed': 'Esto no es el nombre de un conjunto integrado',
   'workbench.editors.spec.rulesFile.refusal.ruleName': '«{name}» no es un nombre que una regla pueda tener',
@@ -125,30 +146,31 @@ export const workbenchEditorsSpec = {
     'Ningún conjunto que este archivo extiende contiene una regla llamada «{name}»',
   'workbench.editors.spec.rulesFile.refusal.unknownFunction': '«{name}» no es una de las funciones de las reglas',
   'workbench.editors.spec.rulesFile.refusal.unknownFunctionUnnamed': 'Esta regla no nombra ninguna función',
-  'workbench.editors.spec.rulesFile.refusal.evaluatedText': 'Un archivo de reglas no puede contener {mark} en un texto',
+  'workbench.editors.spec.rulesFile.refusal.evaluatedText':
+    'Las reglas de especificación no pueden contener {mark} en un texto',
   'workbench.editors.spec.rulesFile.refusal.fieldAsPath': 'Aquí field es un nombre, no una ruta que empieza por $',
   'workbench.editors.spec.rulesFile.refusal.given.other':
-    'Este given no es uno que un archivo de reglas pueda escribir',
+    'Este given no es uno que las reglas de especificación puedan escribir',
   'workbench.editors.spec.rulesFile.refusal.given.noRoot': 'Un given empieza en la raíz del documento, $',
   'workbench.editors.spec.rulesFile.refusal.given.tooLong': 'Este given supera la longitud permitida',
   'workbench.editors.spec.rulesFile.refusal.given.unknownStep':
-    'Este given da un paso que un archivo de reglas no puede escribir',
+    'Este given da un paso que las reglas de especificación no pueden escribir',
   'workbench.editors.spec.rulesFile.refusal.given.openName':
     'Un nombre entre comillas de este given no está cerrado, o contiene una barra invertida o un salto de línea',
   'workbench.editors.spec.rulesFile.refusal.given.unclosed':
     'Un filtro de este given no está cerrado, o hay texto después del final de la ruta',
   'workbench.editors.spec.rulesFile.refusal.given.call':
-    'Un filtro de este given llama a algo, y un archivo de reglas no puede hacerlo',
+    'Un filtro de este given llama a algo, y las reglas de especificación no pueden hacerlo',
   'workbench.editors.spec.rulesFile.refusal.given.computedMember':
     'Un filtro de este given accede a un miembro por algo que no es un nombre ni un índice',
   'workbench.editors.spec.rulesFile.refusal.given.refusedName':
-    'Este given usa un nombre que un archivo de reglas no puede usar',
+    'Este given usa un nombre que las reglas de especificación no pueden usar',
   'workbench.editors.spec.rulesFile.refusal.given.unknownWord':
-    'Un filtro de este given contiene una palabra o un signo que un archivo de reglas no conoce',
+    'Un filtro de este given contiene una palabra o un signo que las reglas de especificación no conocen',
   'workbench.editors.spec.rulesFile.refusal.given.tooDeep':
     'Los filtros de este given están anidados a demasiada profundidad',
   'workbench.editors.spec.rulesFile.refusal.engine': 'El motor de reglas rechazó este archivo',
-  'workbench.editors.spec.rulesFile.refusal.unnamed': 'Un archivo de reglas no puede contener esto',
+  'workbench.editors.spec.rulesFile.refusal.unnamed': 'Las reglas de especificación no pueden contener esto',
   'workbench.editors.spec.outline.rootBadge': 'RAÍZ',
   'workbench.editors.spec.outline.makeRoot': 'Marcar como archivo raíz',
   'workbench.editors.spec.outline.groups.servers': 'Servers',
@@ -298,8 +320,11 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.lack.components.channelBindings': 'Lo que un canal fija para su protocolo.',
   'workbench.editors.spec.visual.lack.components.operationBindings': 'Lo que una operación fija para su protocolo.',
   'workbench.editors.spec.visual.lack.components.messageBindings': 'Lo que un mensaje fija para su protocolo.',
-  'workbench.editors.spec.preview.empty': 'Abre una especificación para leer aquí la parte bajo su cursor.',
-  'workbench.editors.spec.preview.unread': 'Este texto no se puede analizar, así que no hay ninguna parte que leer.',
+  'workbench.editors.spec.preview.none.title': 'No hay ninguna especificación que previsualizar',
+  'workbench.editors.spec.preview.none.hint':
+    'Abre una especificación y coloca el cursor en una parte: aquí se lee como documentación.',
+  'workbench.editors.spec.preview.unread.title': 'Este texto no se puede analizar',
+  'workbench.editors.spec.preview.unread.hint': 'No hay ninguna parte que leer hasta que se pueda.',
   'workbench.editors.spec.preview.button': 'Vista previa',
   'workbench.editors.spec.preview.behind':
     'Este texto no se puede analizar. La tarjeta es del último texto que sí se pudo analizar.',

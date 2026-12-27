@@ -5,16 +5,21 @@
  * is a file to remove, for who may remove it; the row stays after it.
  * Under a filter the row is kept by its name, like any other.
  *
+ * The row leads with the rules' mark and ends with one dot while its tab
+ * holds a started file that is not made yet, or unsaved work.
+ *
  * A list of one row or none, and the face that draws it.
  */
 
 import { DeleteOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { useUiTheme } from '@openheaders/ui/context/ui-theme';
 import { useSteadyActions } from '@openheaders/ui/shared/steady-inputs';
 import { createElement, useMemo } from 'react';
 import type { RowOffers } from '../../../../offers/row-offers';
-import { RulesFileIcon } from '../../../specs/rules-file/rules-file-icon';
-import { iconEl, specMarkSlot } from '../../icons';
+import { rulesFileMark } from '../../../specs/rules-file/rules-file-mark';
+import { useRulesFileStarted } from '../../../specs/rules-file/rules-file-started';
+import { composeBadge } from '../../icons';
 import { NO_ROWS } from '../../no-rows';
 import { useKeptRows } from '../../rows/keep-rows';
 import type { FaceOf, SidebarTree } from '../../rows/tree-row';
@@ -30,6 +35,10 @@ export interface RulesFileRowData {
   workspaceShown: boolean;
   /** Whether the shown workspace has a rules file; false until the page knows. */
   fileExists: boolean;
+  /** The shown workspace: its rules tab says whether a started file is not made yet. */
+  workspaceId: string | null;
+  /** Whether the rules file's tab holds unsaved work. */
+  dirty: boolean;
   filterText: string;
 }
 
@@ -42,11 +51,18 @@ export interface RulesFileRowActions {
 
 const NO_RULES_FILE_ROW: readonly RulesFileRow[] = NO_ROWS;
 
+/** The grey of a thing not made yet — a create tab's own dot. */
+const NOT_MADE_YET_TONE = '#999';
+
 export function useRulesFileTree(data: RulesFileRowData, actions: RulesFileRowActions): SidebarTree {
   const t = useT();
+  const { dirtyTone } = useUiTheme();
   const act = useSteadyActions(actions);
   const lowerFilter = data.filterText.toLowerCase();
   const shown = data.sectionOpen && data.workspaceShown;
+  const started = useRulesFileStarted(data.workspaceId);
+  // One dot: the unsaved tone over a tab that holds work, grey over a started file that is not made yet.
+  const dot = data.dirty ? dirtyTone : started ? NOT_MADE_YET_TONE : null;
 
   const walked = useMemo(
     () =>
@@ -66,7 +82,8 @@ export function useRulesFileTree(data: RulesFileRowData, actions: RulesFileRowAc
       return {
         ...placeOf(row),
         // In the specs' own mark column, so its name lines up with theirs.
-        icon: specMarkSlot(iconEl(RulesFileIcon, 'var(--ant-color-text-tertiary, #999)')),
+        icon: rulesFileMark(true),
+        badge: composeBadge(null, dot, undefined, t),
         canRename: false,
         canDelete: mayRemove,
         canAddChild: false,
@@ -88,7 +105,7 @@ export function useRulesFileTree(data: RulesFileRowData, actions: RulesFileRowAc
           : {}),
       };
     },
-    [mayRemoveFile, act, t],
+    [mayRemoveFile, act, t, dot],
   );
 
   return useMemo(() => ({ rows, faceOf }), [rows, faceOf]);

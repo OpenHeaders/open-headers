@@ -38,7 +38,7 @@ const DAEMON_PORT = 23437;
 
 const SPEC_NAME = 'Notes OpenAPI';
 const NOT_CHECKED_HERE = 'The OpenAPI rules did not check this text here; the command oh spec lint does.';
-const NO_RULES_FILE = 'This workspace has no rules file.';
+const NO_RULES_FILE = 'This workspace has no spec rules of its own.';
 // A house rule a spec's info must keep.
 const HOUSE_RULES_TEXT =
   '{"extends":["spectral:oas"],"rules":{"house-owner":{"given":"$.info","severity":"error","then":{"field":"x-owner","function":"truthy"}}}}';
@@ -110,13 +110,13 @@ test.afterAll(async () => {
 
 // ── S1: the section, a spec's tab and its outline ───────────────────
 
-test('S1 — Specs with no spec holds the Rules file row alone; a spec from the menu opens its tab with the toolbar row and its outline under its row', async () => {
+test('S1 — Specs with no spec holds the Spec rules row alone; a spec from the menu opens its tab with the toolbar row and its outline under its row', async () => {
   // A fresh profile has Specs folded. Opened, it holds the one row and draws no empty block of its own.
   const emptyBlocks = page.locator('.rules-sidebar-empty-state').filter({ visible: true });
   const emptyBefore = await emptyBlocks.count();
   const specsHeader = page.getByRole('button', { name: /SPECS/ }).filter({ visible: true }).first();
   if ((await specsHeader.getAttribute('aria-expanded')) !== 'true') await specsHeader.click();
-  await expect(page.locator('[data-item-id="rules-file"]').filter({ visible: true })).toHaveText('Rules file');
+  await expect(page.locator('[data-item-id="rules-file"]').filter({ visible: true })).toHaveText('LINTSpec rules');
   await expect(page.locator('[data-item-id^="spec-"]')).toHaveCount(0);
   await expect(emptyBlocks).toHaveCount(emptyBefore);
 
@@ -275,7 +275,7 @@ test('S2 — Lint opens by the keyboard and holds focus; In this editor says the
 
 // ── S3: the workspace's rules file ──────────────────────────────────
 
-test('S3 — the Rules file row is the first of Specs; its tab starts and saves a rules file with no strip where no rules run; Delete on the row takes the file and the row stays', async () => {
+test('S3 — the Spec rules row is the first of Specs; its tab starts and saves a rules file with no strip where no rules run; Delete on the row takes the file and the row stays', async () => {
   const rulesRow = page.locator('[data-item-id="rules-file"]').filter({ visible: true });
   const rulesRowMenu = rulesRow.locator('.rules-sidebar-item-menu');
   const rulesTab = page.getByTestId('rules-file-tab').filter({ visible: true });
@@ -291,11 +291,11 @@ test('S3 — the Rules file row is the first of Specs; its tab starts and saves 
   await expect(rulesRow).toHaveClass(/(^|\s)selected(\s|$)/);
   await rulesRow.hover();
   await expect(rulesRowMenu).toHaveCount(0);
-  await expect(rulesTab.getByTestId('rules-file-header-name')).toHaveText('Rules file');
-  await expect(rulesTab.getByTestId('rules-file-empty').locator('.ant-empty-description')).toHaveText(NO_RULES_FILE);
+  await expect(rulesTab.getByTestId('rules-file-header-name')).toHaveText('Spec rules');
+  await expect(rulesTab.getByTestId('rules-file-empty-title')).toHaveText('No spec rules yet');
 
   // Start writes the starter into the editor; where no rules run the tab draws no strip under it.
-  await rulesTab.getByTestId('rules-file-start').click();
+  await rulesTab.getByTestId('rules-file-start-built-in').click();
   await expect.poll(() => workbench.monacoText(0), { timeout: 5_000 }).toContain('spectral:oas');
   await expect(rulesTab.locator('[data-testid^="spec-problems"]')).toHaveCount(0);
 

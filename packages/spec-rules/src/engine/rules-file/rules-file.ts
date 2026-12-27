@@ -60,7 +60,10 @@ function buildDefinition(file: Record<string, unknown>, refuse: Refuse): Record<
   const extended = 'extends' in file ? buildExtendedSets(file.extends, ['extends'], refuse) : null;
   const definition: Record<string, unknown> = {};
   if (extended !== null) definition.extends = extended.sets;
-  if ('rules' in file) definition.rules = buildRules(file.rules, extended?.ruleNames ?? new Set(), refuse);
+  // A `rules` with nothing under it — every rule commented out — holds no rule of the file's own.
+  if ('rules' in file && file.rules !== null) {
+    definition.rules = buildRules(file.rules, extended?.ruleNames ?? new Set(), refuse);
+  }
   return definition;
 }
 

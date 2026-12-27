@@ -2,7 +2,7 @@
 /**
  * RulesFileStrip — the strip under the rules file's text: no strip on a
  * host that says nothing of a rules file; nothing said while the first
- * answer is out; "The rules file reads" on a text that reads; the red
+ * answer is out; "The spec rules read" on a text that reads; the red
  * count on a refused one, which opens the list of refusals (closed until
  * pressed), a row with a place handing that place back; at its right
  * that a rules file is checked on another browser, that the reading did
@@ -27,7 +27,7 @@ const REFUSED: RulesFileCheckStanding = {
   ],
 };
 const PROBLEMS: SpecProblem[] = [
-  { severity: 'error', source: 'document', message: 'The text is larger than a rules file may be', place: null },
+  { severity: 'error', source: 'document', message: 'The text is larger than spec rules may be', place: null },
   { severity: 'error', source: 'document', message: '“checkOwner” is not one of the rules’ functions', place: PLACE },
 ];
 const NONE: SpecProblem[] = [];
@@ -63,7 +63,7 @@ describe('RulesFileStrip', () => {
 
   it('says the rules file reads', () => {
     strip({ kind: 'read' });
-    expect(screen.getByTestId('spec-problems-clean').textContent).toBe('The rules file reads');
+    expect(screen.getByTestId('spec-problems-clean').textContent).toBe('The spec rules read');
     expect(screen.queryByTestId('spec-rules-line')).toBeNull();
   });
 
@@ -81,7 +81,7 @@ describe('RulesFileStrip', () => {
     fireEvent.click(screen.getByTestId('spec-problems-errors'));
     const [whole, placed] = screen.getAllByTestId('spec-problem-row');
     expect(whole.tagName).toBe('DIV');
-    expect(whole.textContent).toBe('The text is larger than a rules file may be');
+    expect(whole.textContent).toBe('The text is larger than spec rules may be');
     expect(placed.tagName).toBe('BUTTON');
     expect(placed.textContent).toBe('“checkOwner” is not one of the rules’ functionsLine 4');
     expect(screen.queryByTestId('spec-problem-rule')).toBeNull();
@@ -94,12 +94,12 @@ describe('RulesFileStrip', () => {
     fireEvent.click(screen.getByTestId('spec-problems-errors'));
     redraw({ kind: 'read' });
     expect(screen.queryByTestId('spec-problems-list')).toBeNull();
-    expect(screen.getByTestId('spec-problems-clean').textContent).toBe('The rules file reads');
+    expect(screen.getByTestId('spec-problems-clean').textContent).toBe('The spec rules read');
   });
 
   it('says where a rules file is checked on a browser that reads none, and no more', () => {
     strip({ kind: 'elsewhere' });
-    expect(screen.getByTestId('spec-rules-line').textContent).toBe('A rules file is checked in Chrome and Edge');
+    expect(screen.getByTestId('spec-rules-line').textContent).toBe('Spec rules are checked in Chrome and Edge');
     expect(screen.queryByTestId('spec-problems-clean')).toBeNull();
     expect(screen.queryByTestId('spec-rules-again')).toBeNull();
   });

@@ -379,6 +379,8 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     dirtyRuleUids,
     dirtyRequestUids,
     dirtyWorkflowUids,
+    dirtySpecUids,
+    rulesFileDirty,
     unresolvableWorkflowUids,
   } = useEntityStatusSets({
     rules,
@@ -1379,6 +1381,8 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
           unresolvableRuleUids={unresolvableRuleUids}
           dirtyRequestUids={dirtyRequestUids}
           dirtyWorkflowUids={dirtyWorkflowUids}
+          dirtySpecUids={dirtySpecUids}
+          rulesFileDirty={rulesFileDirty}
           unresolvableWorkflowUids={unresolvableWorkflowUids}
           sidebarState={sidebarState}
           activeTab={activeTab}
@@ -1432,6 +1436,8 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       unresolvableRuleUids,
       dirtyRequestUids,
       dirtyWorkflowUids,
+      dirtySpecUids,
+      rulesFileDirty,
       unresolvableWorkflowUids,
       sidebarState,
       openLiveVariableEdit,

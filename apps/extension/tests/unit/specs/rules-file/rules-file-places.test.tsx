@@ -5,11 +5,11 @@
  * Pins:
  *   - its opener opens one tab under the kind's own word, and switches to
  *     the one already open;
- *   - the tab reads "Rules file" in the person's language whatever its
+ *   - the tab reads "Spec rules" in the person's language whatever its
  *     stored label says, and sits under Specs in the footer;
  *   - the tab strip and the command palette draw the rules file's own
  *     mark;
- *   - the command palette lists "Open Rules File" with the workspace's
+ *   - the command palette lists "Open Spec Rules" with the workspace's
  *     other pages, and not where no workspace is shown;
  *   - to the shell, the tab in front is the workspace's rules file.
  */
@@ -67,8 +67,12 @@ const NOTHING_LOADED: TabDisplayLookups = {
   mocks: [],
 };
 
-const drawsTheRulesFileMark = (icon: ReactNode): boolean =>
+/** The rules' glyph, where a list is led by glyphs. */
+const drawsTheRulesFileGlyph = (icon: ReactNode): boolean =>
   render(icon).container.querySelector('.anticon-file-done') !== null;
+/** The rules' word, where a spec wears its format's. */
+const drawsTheRulesFileMark = (icon: ReactNode): boolean =>
+  render(icon).container.querySelector('[data-testid="rules-file-mark"]')?.textContent === 'LINT';
 
 afterEach(cleanup);
 
@@ -86,7 +90,7 @@ describe("the Rules file tab's opener", () => {
     const { openRulesFile, addTab, switchTab } = openersOver([]);
     openRulesFile();
     expect(addTab.mock.calls).toEqual([
-      [{ id: 'rules-file', label: 'Rules file', ruleType: '', dirty: false, mode: 'rules-file' }],
+      [{ id: 'rules-file', label: 'Spec rules', ruleType: '', dirty: false, mode: 'rules-file' }],
     ]);
     expect(switchTab).not.toHaveBeenCalled();
   });
@@ -100,18 +104,18 @@ describe("the Rules file tab's opener", () => {
 });
 
 describe("the Rules file tab's name", () => {
-  it('reads "Rules file" whatever the stored label says', () => {
-    expect(tabDisplayLabel(RULES_FILE_TAB, NOTHING_LOADED, t)).toBe('Rules file');
+  it('reads "Spec rules" whatever the stored label says', () => {
+    expect(tabDisplayLabel(RULES_FILE_TAB, NOTHING_LOADED, t)).toBe('Spec rules');
   });
 
   it("follows the person's language", async () => {
     await loadCatalog('de');
-    expect(tabDisplayLabel(RULES_FILE_TAB, NOTHING_LOADED, getTranslator('de'))).toBe('Regeldatei');
+    expect(tabDisplayLabel(RULES_FILE_TAB, NOTHING_LOADED, getTranslator('de'))).toBe('Spezifikationsregeln');
   });
 
   it('sits under Specs in the footer', () => {
     const label = tabDisplayLabel(RULES_FILE_TAB, NOTHING_LOADED, t);
-    expect(computeBreadcrumbs(RULES_FILE_TAB, label, [], [], [], [], [], t)).toEqual(['Specs', 'Rules file']);
+    expect(computeBreadcrumbs(RULES_FILE_TAB, label, [], [], [], [], [], t)).toEqual(['Specs', 'Spec rules']);
   });
 });
 
@@ -162,15 +166,15 @@ describe('the command palette', () => {
   const entryOf = (palette: ReturnType<typeof paletteWith>) =>
     palette.sections.flatMap((section) => section.items).find((item) => item.id === 'cmd-open-rules-file');
 
-  it("lists Open Rules File with the workspace's other pages, under the rules file's mark", () => {
+  it("lists Open Spec Rules with the workspace's other pages, under the rules file's glyph", () => {
     const openRulesFile = vi.fn();
     const palette = paletteWith(openRulesFile, false);
     const pages = palette.sections.find((section) => section.id === 'variables')?.items.map((item) => item.id);
     expect(pages).toContain('cmd-open-rules-file');
 
     const entry = entryOf(palette);
-    expect(entry?.label).toBe('Open Rules File');
-    expect(drawsTheRulesFileMark(entry?.icon)).toBe(true);
+    expect(entry?.label).toBe('Open Spec Rules');
+    expect(drawsTheRulesFileGlyph(entry?.icon)).toBe(true);
     entry?.onSelect();
     expect(openRulesFile).toHaveBeenCalledTimes(1);
   });
@@ -211,6 +215,6 @@ describe('the tab in front', () => {
     );
 
     expect(result.current.activeTabEntity).toEqual({ entityType: SPEC_RULES_ENTITY_TYPE, entityId: SPEC_RULES_ID });
-    expect(result.current.activeBreadcrumbSegments).toEqual(['Specs', 'Rules file']);
+    expect(result.current.activeBreadcrumbSegments).toEqual(['Specs', 'Spec rules']);
   });
 });

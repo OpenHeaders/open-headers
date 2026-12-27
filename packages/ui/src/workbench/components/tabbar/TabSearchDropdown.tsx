@@ -14,7 +14,9 @@ import type React from 'react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useUiTheme } from '@openheaders/ui/context/ui-theme';
+import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
 import type { ClosedTab, WorkbenchTab } from '../../types';
+import { useRulesFileStarted } from '../specs/rules-file/rules-file-started';
 import { type TabEntityLookups, isCreateDraftMode, tabIcon } from './tab-format';
 
 interface TabSearchProps extends TabEntityLookups {
@@ -55,6 +57,7 @@ const TabSearchDropdown: React.FC<TabSearchProps> = ({
 }) => {
   const { token } = theme.useToken();
   const { dirtyTone } = useUiTheme();
+  const rulesFileStarted = useRulesFileStarted(useWorkbenchEditingScopeWorkspaceId());
   const t = useT();
   const [search, setSearch] = useState('');
   const [focusedIndex, setFocusedIndex] = useState(0);
@@ -208,13 +211,16 @@ const TabSearchDropdown: React.FC<TabSearchProps> = ({
                     </span>
                   )}
                 </span>
-                {(isCreateDraftMode(tab) || tab.dirty) && (
+                {(isCreateDraftMode(tab) || (tab.mode === 'rules-file' && rulesFileStarted) || tab.dirty) && (
                   <span
                     style={{
                       width: 6,
                       height: 6,
                       borderRadius: '50%',
-                      background: isCreateDraftMode(tab) ? '#999' : dirtyTone,
+                      background:
+                        isCreateDraftMode(tab) || (tab.mode === 'rules-file' && rulesFileStarted && !tab.dirty)
+                          ? '#999'
+                          : dirtyTone,
                       flexShrink: 0,
                     }}
                   />

@@ -4,11 +4,12 @@
  *
  * Pins:
  *   - until the page knows whether the workspace has a rules file the tab
- *     says neither; with none it shows one sentence and the button that
- *     starts one;
- *   - the button puts the starter text in the editor and writes nothing:
- *     Save is offered, and the tab holds no work until the text is typed
- *     in;
+ *     says neither; with none it says what the rules are and lists the
+ *     three ways to begin;
+ *   - a row puts its text in the editor and writes nothing: Save is
+ *     offered, the tab holds no work until the text is typed in, and
+ *     until then it says the file is not made yet;
+ *   - over a text the tab says what the rules are for, in one line;
  *   - Save writes the tab's text whole into the workspace shown, an
  *     emptied text too;
  *   - a text nobody typed in follows the saved one, a removal included; a
@@ -18,7 +19,7 @@
  *   - another workspace shown is another body: its own rules file or its
  *     empty state, never the text typed or started for the one before;
  *   - a person who may only read reads the line, gets no Save and no
- *     start button, and can still type;
+ *     way to begin, and can still type;
  *   - where the host reads a rules file, the text is asked about at once
  *     when it arrives and after the typing pause from then on, and a
  *     refused text's refusals are counted under it.
@@ -28,12 +29,17 @@ import { clearIdentitySnapshot, setWorkspaceOrgsProvider, type WorkspaceAct } fr
 import { installSpecRulesHost, type RulesFileCheckOutcome, type SpecRulesHost } from '@openheaders/spec-rules/host';
 import type { SpecRulesFile } from '@openheaders/ui/shared/hooks/readers/useSpecRulesFile';
 import type { SpecRulesSetResult } from '@openheaders/ui/shared/sync/spec-rules-write-client';
-import { RULES_FILE_STARTER } from '@openheaders/ui/workbench/components/specs/rules-file/rules-file-starter';
+import { useRulesFileStarted } from '@openheaders/ui/workbench/components/specs/rules-file/rules-file-started';
+import {
+  RULES_FILE_STARTS,
+  rulesFileStarter,
+} from '@openheaders/ui/workbench/components/specs/rules-file/rules-file-starter';
 import { TEXT_PAUSE_MS } from '@openheaders/ui/workbench/components/specs/text-pause';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { App, ConfigProvider } from 'antd';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installBackingStorage } from '../../../helpers/chrome-storage-backing';
+import '../../../helpers/resize-observer';
 import {
   A_READERS,
   OWN_WORKSPACE,
@@ -141,9 +147,11 @@ function mountTab(initial: SpecRulesFile) {
 /** The header's Save, by the word it shows: "Save" over edits, "Saved" over none. */
 const headerSave = (word: 'Save' | 'Saved'): HTMLButtonElement | null =>
   screen.queryAllByRole<HTMLButtonElement>('button').find((each) => each.textContent === word) ?? null;
-/** The empty state's sentence — the mark above it carries a title of its own. */
-const emptySentence = (): string | null | undefined =>
-  screen.getByTestId('rules-file-empty').querySelector('.ant-empty-description')?.textContent;
+const RULES_FILE_STARTER = rulesFileStarter('built-in');
+/** The start page's title. */
+const emptyTitle = (): string | null => screen.getByTestId('rules-file-empty-title').textContent;
+/** Whether the tab says its workspace's rules file is started and not made yet. */
+const saysNotMadeYet = (): boolean => renderHook(() => useRulesFileStarted(TEAM_WORKSPACE)).result.current;
 const editor = (): HTMLTextAreaElement => screen.getByTestId('code-editor') as HTMLTextAreaElement;
 const types = (text: string) => fireEvent.change(editor(), { target: { value: text } });
 const holdsWork = (onDirtyChange: ReturnType<typeof vi.fn>) => onDirtyChange.mock.calls.at(-1)?.[0];
@@ -169,45 +177,65 @@ afterEach(() => {
 describe('the Rules file tab — a workspace with no rules file', () => {
   it('says neither until the page knows whether the workspace has one', () => {
     mountTab(NOT_KNOWN);
-    expect(screen.getByTestId('rules-file-header-name').textContent).toBe('Rules file');
+    expect(screen.getByTestId('rules-file-header-name').textContent).toBe('Spec rules');
     expect(screen.queryByTestId('rules-file-empty')).toBeNull();
     expect(screen.queryByTestId('code-editor')).toBeNull();
   });
 
   it('draws the rules file’s own mark beside its name', () => {
     mountTab(NOT_KNOWN);
-    expect(screen.getByTestId('rules-file-tab').querySelector('.anticon-file-done')).not.toBeNull();
+    expect(screen.getByTestId('rules-file-mark').textContent).toBe('LINT');
   });
 
-  it('shows one sentence and the button that starts a rules file', () => {
+  it('says what the rules are and lists the three ways to begin', () => {
     const { onDirtyChange } = mountTab(saved(null));
-    expect(emptySentence()).toBe('This workspace has no rules file.');
-    expect(screen.getByTestId('rules-file-start').textContent).toBe('Start a rules file');
+    expect(emptyTitle()).toBe('No spec rules yet');
+    expect(
+      RULES_FILE_STARTS.map(
+        (start) => screen.getByTestId(`rules-file-start-${start}`).querySelector('.oh-empty-action-label')?.textContent,
+      ),
+    ).toEqual(['Start from the built-in rules', 'Turn a rule off, or make one an error', 'Write a rule of your own']);
     expect(screen.queryByTestId('code-editor')).toBeNull();
+    expect(screen.queryByTestId('rules-file-says')).toBeNull();
     expect(headerSave('Saved')?.disabled).toBe(true);
     expect(holdsWork(onDirtyChange)).toBe(false);
   });
 
-  it('puts the starter text in the editor at the press and writes nothing: Save is offered, the tab holds no work', () => {
+  it('puts a row’s own text in the editor at the press', () => {
+    for (const start of RULES_FILE_STARTS) {
+      mountTab(saved(null));
+      fireEvent.click(screen.getByTestId(`rules-file-start-${start}`));
+      expect(editor().value).toBe(rulesFileStarter(start));
+      cleanup();
+    }
+  });
+
+  it('writes nothing at the press: Save is offered, the tab holds no work and says the file is not made yet', () => {
     const { onDirtyChange } = mountTab(saved(null));
-    fireEvent.click(screen.getByTestId('rules-file-start'));
+    expect(saysNotMadeYet()).toBe(false);
+    fireEvent.click(screen.getByTestId('rules-file-start-built-in'));
     expect(editor().value).toBe(RULES_FILE_STARTER);
     expect(screen.queryByTestId('rules-file-empty')).toBeNull();
+    expect(screen.getByTestId('rules-file-says').querySelector('span')?.textContent).toBe(
+      'Every OpenAPI and AsyncAPI spec in this workspace is checked against these rules.',
+    );
+    expect(saysNotMadeYet()).toBe(true);
     expect(headerSave('Save')?.disabled).toBe(false);
     expect(holdsWork(onDirtyChange)).toBe(false);
     expect(saveText).not.toHaveBeenCalled();
   });
 
-  it('holds work once the started text is typed in', () => {
+  it('holds work once the started text is typed in, and no longer says the file is not made yet', () => {
     const { onDirtyChange } = mountTab(saved(null));
-    fireEvent.click(screen.getByTestId('rules-file-start'));
+    fireEvent.click(screen.getByTestId('rules-file-start-built-in'));
     types(`${RULES_FILE_STARTER}# ours\n`);
     expect(holdsWork(onDirtyChange)).toBe(true);
+    expect(saysNotMadeYet()).toBe(false);
   });
 
   it('saves a started rules file whole into the workspace shown, and is clean once it is the saved one', async () => {
     const { shows, onDirtyChange } = mountTab(saved(null));
-    fireEvent.click(screen.getByTestId('rules-file-start'));
+    fireEvent.click(screen.getByTestId('rules-file-start-built-in'));
     await act(async () => headerSave('Save')?.click());
     expect(saveText).toHaveBeenCalledTimes(1);
     expect(saveText.mock.calls[0][0]).toEqual({ text: RULES_FILE_STARTER });
@@ -216,6 +244,7 @@ describe('the Rules file tab — a workspace with no rules file', () => {
     shows(saved(RULES_FILE_STARTER));
     expect(headerSave('Saved')?.disabled).toBe(true);
     expect(holdsWork(onDirtyChange)).toBe(false);
+    expect(saysNotMadeYet()).toBe(false);
   });
 });
 
@@ -266,7 +295,7 @@ describe('the Rules file tab — a workspace with a rules file', () => {
     mountTab(saved(HOUSE));
     types(TEAMMATES);
     await act(async () => headerSave('Save')?.click());
-    expect(await screen.findByText('The rules file is too long to save: at most 200,000 characters.')).toBeTruthy();
+    expect(await screen.findByText('The spec rules are too long to save: at most 200,000 characters.')).toBeTruthy();
     expect(editor().value).toBe(TEAMMATES);
     expect(headerSave('Save')?.disabled).toBe(false);
   });
@@ -276,7 +305,7 @@ describe('the Rules file tab — a workspace with a rules file', () => {
     mountTab(saved(HOUSE));
     types(TEAMMATES);
     await act(async () => headerSave('Save')?.click());
-    expect(await screen.findByText('Could not save the rules file.')).toBeTruthy();
+    expect(await screen.findByText('Could not save the spec rules.')).toBeTruthy();
   });
 });
 
@@ -293,7 +322,7 @@ describe('the Rules file tab — another workspace shown', () => {
 
   it('shows the empty state of a workspace with no rules file after a started one', () => {
     const { showsWorkspace } = mountTab(saved(null));
-    fireEvent.click(screen.getByTestId('rules-file-start'));
+    fireEvent.click(screen.getByTestId('rules-file-start-built-in'));
     expect(editor().value).toBe(RULES_FILE_STARTER);
 
     showsWorkspace(OWN_WORKSPACE, saved(null));
@@ -314,10 +343,11 @@ describe('the Rules file tab — a person who may only read', () => {
     expect(headerSave('Saved')).toBeNull();
   });
 
-  it('reads the sentence of a workspace with no rules file, with no button to start one', () => {
+  it('reads what the rules are where the workspace has none, with no way to begin', () => {
     mountTab(saved(null));
-    expect(emptySentence()).toBe('This workspace has no rules file.');
-    expect(screen.queryByTestId('rules-file-start')).toBeNull();
+    expect(emptyTitle()).toBe('No spec rules yet');
+    expect(screen.getByTestId('rules-file-empty').querySelector('button')).toBeNull();
+    expect(screen.queryByTestId('rules-file-start-preview')).toBeNull();
     expect(screen.getByText(LINE)).toBeTruthy();
   });
 });
@@ -364,7 +394,7 @@ describe('the Rules file tab — a host that reads a rules file', () => {
     mountTab(saved(HOUSE));
     expect(asks.map((ask) => ask.rules)).toEqual([HOUSE]);
     await asks[0].answer({ kind: 'read' });
-    expect(screen.getByTestId('spec-problems-clean').textContent).toBe('The rules file reads');
+    expect(screen.getByTestId('spec-problems-clean').textContent).toBe('The spec rules read');
   });
 
   it('asks about a typed text once it has stood for the pause, saved or not, and counts its refusals', async () => {
@@ -396,7 +426,7 @@ describe('the Rules file tab — a host that reads a rules file', () => {
     const asks = installFakeHost();
     mountTab(saved(null));
     expect(asks).toHaveLength(0);
-    fireEvent.click(screen.getByTestId('rules-file-start'));
+    fireEvent.click(screen.getByTestId('rules-file-start-built-in'));
     expect(asks.map((ask) => ask.rules)).toEqual([RULES_FILE_STARTER]);
   });
 });

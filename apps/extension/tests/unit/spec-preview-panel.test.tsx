@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
  * SpecPreviewPanel — the right dock's window that reads the part of the
- * focused spec tab its caret is in: one quiet sentence with no spec
- * tab, the card of the caret's part from what the tab says of its text,
+ * focused spec tab its caret is in: with no spec tab it says so and
+ * lists the workspace's specs to open, the card of the caret's part from what the tab says of its text,
  * one line over a text that no longer parses, a name in the card that
  * leads to its part, a plain value drawn as text, a description drawn
  * as markdown with a picture as a link — the part's, and a field's own
@@ -34,6 +34,14 @@ import { NOTE_TOPICS } from '../__fixtures__/asyncapi-note-topics';
 import { NOTES_HTTP } from '../__fixtures__/openapi-notes';
 import { NOTES_20 } from '../__fixtures__/openapi-notes-20';
 import { ORDER_SIGN_IN_31, ORDER_SIGN_IN_32 } from '../__fixtures__/openapi-order-sign-in';
+
+/** The workspace's specs, as the window's list reads them. */
+const held = vi.hoisted(() => ({ specs: [] as { uid: string; name: string }[] }));
+vi.mock('@openheaders/ui/shared/hooks/readers/useSpecs', () => ({ useSpecs: () => held.specs }));
+// A spec's mark is its tab's own drawing: here a span that says whose it is.
+vi.mock('@openheaders/ui/workbench/components/specs/SpecTabMark', () => ({
+  SpecTabMark: ({ specUid }: { specUid?: string }) => <span data-testid="spec-mark">{specUid}</span>,
+}));
 
 // The code view is the app's Monaco host: here a field that holds what it was given.
 vi.mock('@openheaders/ui/workbench/components/shared/CodeEditor', () => ({
@@ -119,8 +127,18 @@ function sayAsyncOutline(text = NOTE_TOPICS): void {
   });
 }
 
+const onOpenSpec = vi.fn<(uid: string, name: string) => void>();
+
 function renderPanel(activeTab: WorkbenchTab | null, active = true) {
-  return render(<SpecPreviewPanel info={PANEL_INFO} onClose={() => {}} activeTab={activeTab} active={active} />);
+  return render(
+    <SpecPreviewPanel
+      info={PANEL_INFO}
+      onClose={() => {}}
+      activeTab={activeTab}
+      active={active}
+      onOpenSpec={onOpenSpec}
+    />,
+  );
 }
 
 const textOf = (testId: string): string => screen.getByTestId(testId).textContent ?? '';
@@ -144,7 +162,6 @@ function writers(): Element[] {
 
 const headings = (): (string | null)[] => screen.getAllByTestId('spec-card-heading').map((node) => node.textContent);
 
-
 /** The names a strip of the card holds, the one shown marked with a star. */
 const turns = (strip: Element): string[] =>
   within(strip as HTMLElement)
@@ -152,6 +169,8 @@ const turns = (strip: Element): string[] =>
     .map((turn) => `${turn.getAttribute('data-name')}${turn.getAttribute('data-on') === 'true' ? '*' : ''}`);
 
 afterEach(() => {
+  held.specs = [];
+  onOpenSpec.mockReset();
   cleanup();
   __resetSpecLiveOutlinesForTests();
   __resetSpecLiveCaretsForTests();
@@ -160,16 +179,38 @@ afterEach(() => {
 });
 
 describe('SpecPreviewPanel', () => {
-  it('says one quiet sentence while no spec tab has the focus', () => {
+  it('says there is no spec to preview while no spec tab has the focus', () => {
     sayOutline();
     renderPanel(RULE_TAB);
-    expect(textOf('spec-preview-empty')).toBe('Open a spec to read the part under its caret here.');
+    expect(textOf('spec-preview-none-title')).toBe('No spec to preview');
+    expect(textOf('spec-preview-empty')).toContain(
+      'Open a spec and put the caret in a part: it is read here as documentation.',
+    );
+    expect(screen.queryAllByTestId('spec-preview-open-spec')).toEqual([]);
     expect(screen.queryByTestId('spec-card')).toBeNull();
   });
 
-  it('says the text does not parse for a spec tab whose text never has', () => {
+  it('lists the workspace’s specs there under their marks, five at most, and a press opens one', () => {
+    held.specs = ['a', 'b', 'c', 'd', 'e', 'f'].map((letter) => ({ uid: `spc0000${letter}`, name: `Notes ${letter}` }));
+    renderPanel(RULE_TAB);
+    const rows = screen.getAllByTestId('spec-preview-open-spec');
+    expect(rows.map((row) => row.textContent)).toEqual([
+      'spc0000aNotes a',
+      'spc0000bNotes b',
+      'spc0000cNotes c',
+      'spc0000dNotes d',
+      'spc0000eNotes e',
+    ]);
+    fireEvent.click(rows[1]);
+    expect(onOpenSpec).toHaveBeenCalledExactlyOnceWith('spc0000b', 'Notes b');
+  });
+
+  it('says the text does not parse for a spec tab whose text never has, and lists no spec', () => {
+    held.specs = [{ uid: 'spc0000a', name: 'Notes a' }];
     renderPanel(SPEC_TAB);
-    expect(textOf('spec-preview-unread')).toBe('This text does not parse, so there is no part to read.');
+    expect(textOf('spec-preview-none-title')).toBe('This text does not parse');
+    expect(textOf('spec-preview-unread')).toContain('There is no part to read until it does.');
+    expect(screen.queryAllByTestId('spec-preview-open-spec')).toEqual([]);
     expect(screen.queryByTestId('spec-card')).toBeNull();
   });
 

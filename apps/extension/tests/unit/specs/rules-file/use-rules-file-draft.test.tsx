@@ -8,11 +8,15 @@
  */
 
 import type { SpecRulesFile } from '@openheaders/ui/shared/hooks/readers/useSpecRulesFile';
-import { RULES_FILE_STARTER } from '@openheaders/ui/workbench/components/specs/rules-file/rules-file-starter';
+import {
+  RULES_FILE_STARTS,
+  rulesFileStarter,
+} from '@openheaders/ui/workbench/components/specs/rules-file/rules-file-starter';
 import { useRulesFileDraft } from '@openheaders/ui/workbench/components/specs/rules-file/use-rules-file-draft';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+const RULES_FILE_STARTER = rulesFileStarter('built-in');
 const HOUSE = '# Payments house rules\nrules:\n  operation-description: error\n';
 const TEAMMATES = `${HOUSE}  operation-tags: warn\n`;
 
@@ -60,15 +64,24 @@ describe('useRulesFileDraft', () => {
 
   it('starts a rules file with the starter text: offered to Save, and no work until it is typed in', () => {
     const { result } = mount(saved(null));
-    act(() => result.current.start());
+    act(() => result.current.start(RULES_FILE_STARTER));
     expect(result.current).toMatchObject({ text: RULES_FILE_STARTER, isDirty: true, nothingTyped: true });
     act(() => result.current.setText(`${RULES_FILE_STARTER}# ours\n`));
     expect(result.current).toMatchObject({ isDirty: true, nothingTyped: false });
   });
 
+  it('counts the text of every start as nothing typed', () => {
+    for (const start of RULES_FILE_STARTS) {
+      const { result, unmount } = mount(saved(null));
+      act(() => result.current.start(rulesFileStarter(start)));
+      expect(result.current).toMatchObject({ text: rulesFileStarter(start), isDirty: true, nothingTyped: true });
+      unmount();
+    }
+  });
+
   it('is clean once a started rules file is saved', () => {
     const { result, rerender } = mount(saved(null));
-    act(() => result.current.start());
+    act(() => result.current.start(RULES_FILE_STARTER));
     rerender({ file: saved(RULES_FILE_STARTER) });
     expect(result.current).toMatchObject({ text: RULES_FILE_STARTER, isDirty: false, nothingTyped: false });
   });

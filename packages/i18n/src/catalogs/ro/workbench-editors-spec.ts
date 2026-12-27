@@ -76,8 +76,10 @@ export const workbenchEditorsSpec = {
     plural(locale, Number(count), { one: '{count} sugestie', few: '{count} sugestii', other: '{count} de sugestii' }),
   'workbench.editors.spec.problems.line': 'Linia {line}',
   'workbench.editors.spec.rules.builtIn': 'Reguli {format}, incluse',
-  'workbench.editors.spec.rules.fromRulesFile': 'Reguli {format}, din fișierul de reguli',
-  'workbench.editors.spec.rules.rulesFileNotUsed': 'Reguli {format}, incluse: fișierul de reguli nu a fost folosit',
+  'workbench.editors.spec.rules.fromRulesFile':
+    'Reguli {format}, din regulile de specificații ale acestui spațiu de lucru',
+  'workbench.editors.spec.rules.rulesFileNotUsed':
+    'Reguli {format}, incluse: regulile de specificații ale acestui spațiu de lucru nu au fost folosite',
   'workbench.editors.spec.rules.leftOut': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'încă {count} constatare, nelistată',
@@ -107,18 +109,36 @@ export const workbenchEditorsSpec = {
     'Rulați din rădăcina folderului spațiului de lucru pentru a verifica fișierul salvat.',
   'workbench.editors.spec.lint.command.pathHeld':
     'Calea acestei specificații are caractere pe care un shell le citește în felul lui: tastați-o în loc de {placeholder}.',
-  'workbench.editors.spec.rulesFile.empty': 'Acest spațiu de lucru nu are fișier de reguli.',
-  'workbench.editors.spec.rulesFile.start': 'Începere fișier de reguli',
-  'workbench.editors.spec.rulesFile.reads': 'Fișierul de reguli este valid',
-  'workbench.editors.spec.rulesFile.elsewhere': 'Un fișier de reguli este verificat în Chrome și Edge',
+  'workbench.editors.spec.rulesFile.empty': 'Acest spațiu de lucru nu are reguli de specificații proprii.',
+  'workbench.editors.spec.rulesFile.none.title': 'Nicio regulă de specificații încă',
+  'workbench.editors.spec.rulesFile.none.sentence':
+    'Regulile după care sunt verificate specificațiile OpenAPI și AsyncAPI din acest spațiu de lucru. Fără reguli proprii, se aplică regulile incluse.',
+  'workbench.editors.spec.rulesFile.start.builtIn.label': 'Începere de la regulile incluse',
+  'workbench.editors.spec.rulesFile.start.builtIn.description': 'Ambele seturi incluse, nimic schimbat',
+  'workbench.editors.spec.rulesFile.start.regrade.label': 'Dezactivarea unei reguli sau transformarea ei în eroare',
+  'workbench.editors.spec.rulesFile.start.regrade.description': 'Cu câte un exemplu activat',
+  'workbench.editors.spec.rulesFile.start.ownRule.label': 'Scrierea unei reguli proprii',
+  'workbench.editors.spec.rulesFile.start.ownRule.description': 'Cu o regulă de exemplu activată',
+  'workbench.editors.spec.rulesFile.start.preview': 'Textul de pornire',
+  'workbench.editors.spec.rulesFile.says':
+    'Fiecare specificație OpenAPI și AsyncAPI din acest spațiu de lucru este verificată după aceste reguli.',
+  'workbench.editors.spec.rulesFile.info.title': 'Ce fac regulile de specificații',
+  'workbench.editors.spec.rulesFile.info.summary':
+    'Citite de comanda {command} și în timp ce tastați în Chrome și Edge.',
+  'workbench.editors.spec.rulesFile.info.examples': 'Exemple',
+  'workbench.editors.spec.rulesFile.info.off': 'dezactivează o regulă inclusă',
+  'workbench.editors.spec.rulesFile.info.grade': 'transformă una în eroare',
+  'workbench.editors.spec.rulesFile.info.ownRule': 'adaugă o regulă proprie',
+  'workbench.editors.spec.rulesFile.reads': 'Regulile de specificații sunt valide',
+  'workbench.editors.spec.rulesFile.elsewhere': 'Regulile de specificații sunt verificate în Chrome și Edge',
   'workbench.editors.spec.rulesFile.tooLong':
-    'Fișierul de reguli este prea lung pentru a fi salvat: cel mult {max} de caractere.',
-  'workbench.editors.spec.rulesFile.saveFailed': 'Fișierul de reguli nu a putut fi salvat.',
-  'workbench.editors.spec.rulesFile.refusal.tooLarge': 'Textul este mai mare decât poate fi un fișier de reguli',
+    'Regulile de specificații sunt prea lungi pentru a fi salvate: cel mult {max} de caractere.',
+  'workbench.editors.spec.rulesFile.saveFailed': 'Regulile de specificații nu au putut fi salvate.',
+  'workbench.editors.spec.rulesFile.refusal.tooLarge': 'Textul este mai mare decât pot fi regulile de specificații',
   'workbench.editors.spec.rulesFile.refusal.unreadable': 'Textul nu poate fi citit nici ca YAML, nici ca JSON',
   'workbench.editors.spec.rulesFile.refusal.notARulesFile':
-    'Acesta nu este un fișier de reguli: nu conține nici cheia rules, nici cheia extends',
-  'workbench.editors.spec.rulesFile.refusal.unknownKey': 'Cheia „{name}” nu poate sta aici într-un fișier de reguli',
+    'Acestea nu sunt reguli de specificații: textul nu conține nici cheia rules, nici cheia extends',
+  'workbench.editors.spec.rulesFile.refusal.unknownKey': 'Cheia „{name}” nu poate sta aici în regulile de specificații',
   'workbench.editors.spec.rulesFile.refusal.unknownSet': 'Setul „{name}” nu este un set inclus',
   'workbench.editors.spec.rulesFile.refusal.unknownSetUnnamed': 'Acesta nu este numele unui set inclus',
   'workbench.editors.spec.rulesFile.refusal.ruleName': 'Numele „{name}” nu poate fi al unei reguli',
@@ -127,30 +147,30 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.rulesFile.refusal.unknownFunction': 'Funcția „{name}” nu este una dintre funcțiile regulilor',
   'workbench.editors.spec.rulesFile.refusal.unknownFunctionUnnamed': 'Această regulă nu numește nicio funcție',
   'workbench.editors.spec.rulesFile.refusal.evaluatedText':
-    'Un fișier de reguli nu poate conține marcajul {mark} într-un text',
+    'Regulile de specificații nu pot conține marcajul {mark} într-un text',
   'workbench.editors.spec.rulesFile.refusal.fieldAsPath':
     'Aici cheia field este un nume, nu o cale care începe cu simbolul $',
   'workbench.editors.spec.rulesFile.refusal.given.other':
-    'Această cale given nu poate fi scrisă într-un fișier de reguli',
+    'Această cale given nu poate fi scrisă în regulile de specificații',
   'workbench.editors.spec.rulesFile.refusal.given.noRoot': 'O cale given începe la rădăcina documentului, simbolul $',
   'workbench.editors.spec.rulesFile.refusal.given.tooLong': 'Această cale given este mai lungă decât se permite',
   'workbench.editors.spec.rulesFile.refusal.given.unknownStep':
-    'Această cale given are un pas care nu poate fi scris într-un fișier de reguli',
+    'Această cale given are un pas care nu poate fi scris în regulile de specificații',
   'workbench.editors.spec.rulesFile.refusal.given.openName':
     'Un nume între ghilimele din această cale given nu este închis sau conține o bară oblică inversă ori un sfârșit de linie',
   'workbench.editors.spec.rulesFile.refusal.given.unclosed':
     'Un filtru din această cale given nu este închis sau urmează text după sfârșitul căii',
   'workbench.editors.spec.rulesFile.refusal.given.call':
-    'Un filtru din această cale given apelează ceva, iar un fișier de reguli nu are voie',
+    'Un filtru din această cale given apelează ceva, iar regulile de specificații nu au voie',
   'workbench.editors.spec.rulesFile.refusal.given.computedMember':
     'Un filtru din această cale given ajunge la un membru altfel decât printr-un nume sau un index',
   'workbench.editors.spec.rulesFile.refusal.given.refusedName':
-    'Această cale given folosește un nume nepermis într-un fișier de reguli',
+    'Această cale given folosește un nume nepermis în regulile de specificații',
   'workbench.editors.spec.rulesFile.refusal.given.unknownWord':
-    'Un filtru din această cale given conține un cuvânt sau un semn necunoscut unui fișier de reguli',
+    'Un filtru din această cale given conține un cuvânt sau un semn necunoscut regulilor de specificații',
   'workbench.editors.spec.rulesFile.refusal.given.tooDeep': 'Filtrele din această cale given sunt imbricate prea adânc',
   'workbench.editors.spec.rulesFile.refusal.engine': 'Motorul de reguli a respins acest fișier',
-  'workbench.editors.spec.rulesFile.refusal.unnamed': 'Un fișier de reguli nu poate conține așa ceva',
+  'workbench.editors.spec.rulesFile.refusal.unnamed': 'Regulile de specificații nu pot conține așa ceva',
   'workbench.editors.spec.outline.rootBadge': 'ROOT',
   'workbench.editors.spec.outline.makeRoot': 'Marcare ca fișier Root',
   'workbench.editors.spec.outline.groups.servers': 'Servers',
@@ -299,8 +319,11 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.lack.components.channelBindings': 'Ce stabilește un canal pentru protocolul său.',
   'workbench.editors.spec.visual.lack.components.operationBindings': 'Ce stabilește o operație pentru protocolul ei.',
   'workbench.editors.spec.visual.lack.components.messageBindings': 'Ce stabilește un mesaj pentru protocolul său.',
-  'workbench.editors.spec.preview.empty': 'Deschideți o specificație pentru a citi aici partea de sub cursor.',
-  'workbench.editors.spec.preview.unread': 'Acest text nu poate fi analizat, deci nu există nicio parte de citit.',
+  'workbench.editors.spec.preview.none.title': 'Nicio specificație de previzualizat',
+  'workbench.editors.spec.preview.none.hint':
+    'Deschideți o specificație și puneți cursorul într-o parte: aceasta se citește aici ca documentație.',
+  'workbench.editors.spec.preview.unread.title': 'Acest text nu poate fi analizat',
+  'workbench.editors.spec.preview.unread.hint': 'Nu există nicio parte de citit până când poate fi analizat.',
   'workbench.editors.spec.preview.button': 'Previzualizare',
   'workbench.editors.spec.preview.behind':
     'Acest text nu poate fi analizat. Fișa este a ultimului text care a putut fi analizat.',

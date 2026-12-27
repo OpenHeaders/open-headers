@@ -172,7 +172,9 @@ describe('SpecProblemsStrip — what the rules say', () => {
 
   it('says the rules came from the rules file where the workspace’s own checked the text', () => {
     strip([], ran(0, { kind: 'read' }));
-    expect(screen.getByTestId('spec-rules-sentence').textContent).toBe('OpenAPI rules, from the rules file');
+    expect(screen.getByTestId('spec-rules-sentence').textContent).toBe(
+      'OpenAPI rules, from this workspace’s spec rules',
+    );
     expect(screen.getByTestId('spec-problems-clean')).toBeTruthy();
     expect(screen.queryByTestId('spec-rules-again')).toBeNull();
   });
@@ -187,7 +189,7 @@ describe('SpecProblemsStrip — what the rules say', () => {
     };
     strip([OF_A_RULE], ran(0, refused));
     expect(screen.getByTestId('spec-rules-sentence').textContent).toBe(
-      'OpenAPI rules, built in: the rules file was not used',
+      'OpenAPI rules, built in: this workspace’s spec rules were not used',
     );
     expect(screen.getByTestId('spec-problems-warnings').textContent).toBe('1 warning');
     expect(screen.queryByTestId('spec-rules-again')).toBeNull();
@@ -204,14 +206,16 @@ describe('SpecProblemsStrip — what the rules say', () => {
 
     const read = drawn({ kind: 'read' });
     expect(screen.getByTestId('spec-rules-sentence').tagName).toBe('BUTTON');
-    expect(screen.getByTestId('spec-rules-sentence').textContent).toBe('OpenAPI rules, from the rules file');
+    expect(screen.getByTestId('spec-rules-sentence').textContent).toBe(
+      'OpenAPI rules, from this workspace’s spec rules',
+    );
     fireEvent.click(screen.getByTestId('spec-rules-sentence'));
     expect(openRulesFile).toHaveBeenCalledTimes(1);
     read.unmount();
 
     const refused = drawn({ kind: 'refused', refusals: [{ reason: 'unknown-key', about: 'functions', line: 0 }] });
     expect(screen.getByTestId('spec-rules-sentence').textContent).toBe(
-      'OpenAPI rules, built in: the rules file was not used',
+      'OpenAPI rules, built in: this workspace’s spec rules were not used',
     );
     fireEvent.click(screen.getByTestId('spec-rules-sentence'));
     expect(openRulesFile).toHaveBeenCalledTimes(2);

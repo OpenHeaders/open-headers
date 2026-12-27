@@ -33,7 +33,7 @@ import { MockTabDot } from '../mock/MockRunControls';
 import { METHOD_COLORS, mockDot } from '../sidebar/icons';
 import { scopeBadge } from '../shared/scope-colors';
 import { renderTwoToneIcon } from '../shared/TwoToneIconPicker';
-import { RulesFileIcon } from '../specs/rules-file/rules-file-icon';
+import { rulesFileMark } from '../specs/rules-file/rules-file-mark';
 import { SpecTabMark } from '../specs/SpecTabMark';
 
 // ── Icon helper ─────────────────────────────────────────────────────
@@ -120,7 +120,7 @@ export function tabIcon(
         whileUnknown={<FileTextOutlined style={{ fontSize: 12, color: TAB_ICON_GRAY }} />}
       />
     );
-  if (tab.mode === 'rules-file') return <RulesFileIcon style={{ fontSize: 12, color: TAB_ICON_GRAY }} />;
+  if (tab.mode === 'rules-file') return rulesFileMark(false);
   if (tab.mode === 'mock-edit') return tab.mockUid ? <MockTabDot mockUid={tab.mockUid} /> : mockDot();
   if (tab.mode === 'workspace-vars') return scopeBadge('workspace');
   if (tab.mode === 'vault') return scopeBadge('vault');

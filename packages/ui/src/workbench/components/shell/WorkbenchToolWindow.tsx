@@ -139,6 +139,8 @@ interface WorkbenchToolWindowProps {
   unresolvableRuleUids: EntityStatusSets['unresolvableRuleUids'];
   dirtyRequestUids: EntityStatusSets['dirtyRequestUids'];
   dirtyWorkflowUids: EntityStatusSets['dirtyWorkflowUids'];
+  dirtySpecUids: EntityStatusSets['dirtySpecUids'];
+  rulesFileDirty: EntityStatusSets['rulesFileDirty'];
   unresolvableWorkflowUids: EntityStatusSets['unresolvableWorkflowUids'];
 
   // Sidebar tree-expansion state (useWorkbenchSidebarState).
@@ -208,6 +210,8 @@ const WorkbenchToolWindow: React.FC<WorkbenchToolWindowProps> = ({
   unresolvableRuleUids,
   dirtyRequestUids,
   dirtyWorkflowUids,
+  dirtySpecUids,
+  rulesFileDirty,
   unresolvableWorkflowUids,
   sidebarState,
   activeTab,
@@ -327,6 +331,8 @@ const WorkbenchToolWindow: React.FC<WorkbenchToolWindowProps> = ({
           unresolvableRuleUids={unresolvableRuleUids}
           dirtyRequestUids={dirtyRequestUids}
           dirtyWorkflowUids={dirtyWorkflowUids}
+          dirtySpecUids={dirtySpecUids}
+          rulesFileDirty={rulesFileDirty}
           unresolvableWorkflowUids={unresolvableWorkflowUids}
           onHide={() => tl.closeDock(slot)}
           expandedKeys={sidebarState.expandedKeys}
@@ -409,6 +415,7 @@ const WorkbenchToolWindow: React.FC<WorkbenchToolWindowProps> = ({
           onClose={() => tl.toggleWindow('spec-preview')}
           activeTab={activeTab ?? null}
           active={tl.state.docks[slot].active === 'spec-preview'}
+          onOpenSpec={openSpecEdit}
         />
       );
     case 'var-scope':

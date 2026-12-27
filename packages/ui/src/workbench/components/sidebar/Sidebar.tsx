@@ -46,6 +46,9 @@ export interface SidebarDataProps {
   dirtyRuleUids?: ReadonlySet<string>;
   dirtyRequestUids?: ReadonlySet<string>;
   dirtyWorkflowUids?: ReadonlySet<string>;
+  dirtySpecUids?: ReadonlySet<string>;
+  /** Whether the rules file's tab holds unsaved work. */
+  rulesFileDirty?: boolean;
   /** Rules whose references do not resolve — the shell's one reading, the tab strip's too. */
   unresolvableRuleUids?: ReadonlySet<string>;
   unresolvableWorkflowUids?: ReadonlySet<string>;
@@ -174,6 +177,8 @@ const Sidebar: React.FC<SidebarProps> = ({
   dirtyRuleUids,
   dirtyRequestUids,
   dirtyWorkflowUids,
+  dirtySpecUids,
+  rulesFileDirty,
   unresolvableRuleUids,
   unresolvableWorkflowUids,
   expandedKeys,
@@ -196,6 +201,8 @@ const Sidebar: React.FC<SidebarProps> = ({
       dirtyRuleUids={dirtyRuleUids}
       dirtyRequestUids={dirtyRequestUids}
       dirtyWorkflowUids={dirtyWorkflowUids}
+      dirtySpecUids={dirtySpecUids}
+      rulesFileDirty={rulesFileDirty}
       unresolvableRuleUids={unresolvableRuleUids}
       unresolvableWorkflowUids={unresolvableWorkflowUids}
       expandedKeys={expandedKeys}

@@ -184,7 +184,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.singleton.workspaceVariables': 'Arbeitsbereich-Variablen',
   'workbench.sidebar.singleton.liveVariables': 'Live-Variablen',
   'workbench.sidebar.singleton.packageLibrary': 'Paketbibliothek',
-  'workbench.sidebar.singleton.rulesFile': 'Regeldatei',
+  'workbench.sidebar.singleton.rulesFile': 'Spezifikationsregeln',
 
   // ── Sidebar: default entity names ───────────────────────────────────
   'workbench.sidebar.defaults.newFolder': 'Neuer Ordner',
@@ -203,7 +203,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': 'Spezifikation konnte nicht erstellt werden',
   'workbench.sidebar.toast.renameSpecFailed': 'Spezifikation konnte nicht umbenannt werden',
   'workbench.sidebar.toast.deleteSpecFailed': 'Spezifikation konnte nicht gelöscht werden',
-  'workbench.sidebar.toast.deleteRulesFileFailed': 'Regeldatei konnte nicht gelöscht werden',
+  'workbench.sidebar.toast.deleteRulesFileFailed': 'Spezifikationsregeln konnten nicht gelöscht werden',
   'workbench.sidebar.toast.createMockFailed': 'Mock konnte nicht erstellt werden',
   'workbench.sidebar.toast.renameMockFailed': 'Mock konnte nicht umbenannt werden',
   'workbench.sidebar.toast.duplicateMockFailed': 'Mock konnte nicht dupliziert werden',

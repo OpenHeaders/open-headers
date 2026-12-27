@@ -87,8 +87,9 @@ export const workbenchEditorsSpec = {
     }),
   'workbench.editors.spec.problems.line': 'Строка {line}',
   'workbench.editors.spec.rules.builtIn': 'Правила {format}, встроенные',
-  'workbench.editors.spec.rules.fromRulesFile': 'Правила {format}, из файла правил',
-  'workbench.editors.spec.rules.rulesFileNotUsed': 'Правила {format}, встроенные: файл правил не использован',
+  'workbench.editors.spec.rules.fromRulesFile': 'Правила {format}, из правил спецификаций этого рабочего пространства',
+  'workbench.editors.spec.rules.rulesFileNotUsed':
+    'Правила {format}, встроенные: правила спецификаций этого рабочего пространства не использованы',
   'workbench.editors.spec.rules.leftOut': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'ещё {count} замечание не показано',
@@ -119,17 +120,37 @@ export const workbenchEditorsSpec = {
     'Запустите из корня папки рабочего пространства, чтобы проверить сохранённый файл.',
   'workbench.editors.spec.lint.command.pathHeld':
     'В пути этой спецификации есть символы, которые оболочка читает по-своему: введите его вместо {placeholder}.',
-  'workbench.editors.spec.rulesFile.empty': 'В этом рабочем пространстве нет файла правил.',
-  'workbench.editors.spec.rulesFile.start': 'Начать файл правил',
-  'workbench.editors.spec.rulesFile.reads': 'Файл правил корректен',
-  'workbench.editors.spec.rulesFile.elsewhere': 'Файл правил проверяется в Chrome и Edge',
-  'workbench.editors.spec.rulesFile.tooLong': 'Файл правил слишком длинный для сохранения: не более {max} символов.',
-  'workbench.editors.spec.rulesFile.saveFailed': 'Не удалось сохранить файл правил.',
-  'workbench.editors.spec.rulesFile.refusal.tooLarge': 'Текст больше, чем допускается для файла правил',
+  'workbench.editors.spec.rulesFile.empty': 'В этом рабочем пространстве нет собственных правил спецификаций.',
+  'workbench.editors.spec.rulesFile.none.title': 'Правил спецификаций пока нет',
+  'workbench.editors.spec.rulesFile.none.sentence':
+    'Правила, по которым проверяются спецификации OpenAPI и AsyncAPI этого рабочего пространства. Без собственных действуют встроенные правила.',
+  'workbench.editors.spec.rulesFile.start.builtIn.label': 'Начать со встроенных правил',
+  'workbench.editors.spec.rulesFile.start.builtIn.description': 'Оба встроенных набора, без изменений',
+  'workbench.editors.spec.rulesFile.start.regrade.label': 'Отключить правило или сделать его ошибкой',
+  'workbench.editors.spec.rulesFile.start.regrade.description': 'С включённым примером каждого случая',
+  'workbench.editors.spec.rulesFile.start.ownRule.label': 'Написать собственное правило',
+  'workbench.editors.spec.rulesFile.start.ownRule.description': 'С одним включённым правилом-примером',
+  'workbench.editors.spec.rulesFile.start.preview': 'Начальный текст',
+  'workbench.editors.spec.rulesFile.says':
+    'Каждая спецификация OpenAPI и AsyncAPI в этом рабочем пространстве проверяется по этим правилам.',
+  'workbench.editors.spec.rulesFile.info.title': 'Что делают правила спецификаций',
+  'workbench.editors.spec.rulesFile.info.summary':
+    'Их читает команда {command}, а в Chrome и Edge они применяются при вводе.',
+  'workbench.editors.spec.rulesFile.info.examples': 'Примеры',
+  'workbench.editors.spec.rulesFile.info.off': 'отключает встроенное правило',
+  'workbench.editors.spec.rulesFile.info.grade': 'делает правило ошибкой',
+  'workbench.editors.spec.rulesFile.info.ownRule': 'добавляет собственное правило',
+  'workbench.editors.spec.rulesFile.reads': 'Правила спецификаций корректны',
+  'workbench.editors.spec.rulesFile.elsewhere': 'Правила спецификаций проверяются в Chrome и Edge',
+  'workbench.editors.spec.rulesFile.tooLong':
+    'Правила спецификаций слишком длинные для сохранения: не более {max} символов.',
+  'workbench.editors.spec.rulesFile.saveFailed': 'Не удалось сохранить правила спецификаций.',
+  'workbench.editors.spec.rulesFile.refusal.tooLarge': 'Текст больше, чем допускается для правил спецификаций',
   'workbench.editors.spec.rulesFile.refusal.unreadable': 'Текст не читается ни как YAML, ни как JSON',
   'workbench.editors.spec.rulesFile.refusal.notARulesFile':
-    'Это не файл правил: в нём нет ни ключа rules, ни ключа extends',
-  'workbench.editors.spec.rulesFile.refusal.unknownKey': 'Ключ «{name}» не может находиться здесь в файле правил',
+    'Это не правила спецификаций: в тексте нет ни ключа rules, ни ключа extends',
+  'workbench.editors.spec.rulesFile.refusal.unknownKey':
+    'Ключ «{name}» не может находиться здесь в правилах спецификаций',
   'workbench.editors.spec.rulesFile.refusal.unknownSet': 'Набор «{name}» не является встроенным',
   'workbench.editors.spec.rulesFile.refusal.unknownSetUnnamed': 'Это не имя встроенного набора',
   'workbench.editors.spec.rulesFile.refusal.ruleName': 'Имя «{name}» не подходит для правила',
@@ -137,29 +158,30 @@ export const workbenchEditorsSpec = {
     'Ни один набор, который расширяет этот файл, не содержит правила с именем «{name}»',
   'workbench.editors.spec.rulesFile.refusal.unknownFunction': 'Функция «{name}» не входит в функции правил',
   'workbench.editors.spec.rulesFile.refusal.unknownFunctionUnnamed': 'Это правило не называет функцию',
-  'workbench.editors.spec.rulesFile.refusal.evaluatedText': 'Файл правил не может содержать метку {mark} в тексте',
+  'workbench.editors.spec.rulesFile.refusal.evaluatedText':
+    'Правила спецификаций не могут содержать метку {mark} в тексте',
   'workbench.editors.spec.rulesFile.refusal.fieldAsPath':
     'Здесь ключ field задаёт имя, а не путь, начинающийся с символа $',
-  'workbench.editors.spec.rulesFile.refusal.given.other': 'Такой путь given нельзя записать в файле правил',
+  'workbench.editors.spec.rulesFile.refusal.given.other': 'Такой путь given нельзя записать в правилах спецификаций',
   'workbench.editors.spec.rulesFile.refusal.given.noRoot': 'Путь given начинается с корня документа, символа $',
   'workbench.editors.spec.rulesFile.refusal.given.tooLong': 'Этот путь given длиннее допустимого',
   'workbench.editors.spec.rulesFile.refusal.given.unknownStep':
-    'В этом пути given есть шаг, который нельзя записать в файле правил',
+    'В этом пути given есть шаг, который нельзя записать в правилах спецификаций',
   'workbench.editors.spec.rulesFile.refusal.given.openName':
     'Имя в кавычках в этом пути given не закрыто либо содержит обратную косую черту или перевод строки',
   'workbench.editors.spec.rulesFile.refusal.given.unclosed':
     'Фильтр в этом пути given не закрыт, либо после конца пути идёт текст',
   'workbench.editors.spec.rulesFile.refusal.given.call':
-    'Фильтр в этом пути given что-то вызывает, а в файле правил это запрещено',
+    'Фильтр в этом пути given что-то вызывает, а в правилах спецификаций это запрещено',
   'workbench.editors.spec.rulesFile.refusal.given.computedMember':
     'Фильтр в этом пути given обращается к элементу не по имени и не по индексу',
   'workbench.editors.spec.rulesFile.refusal.given.refusedName':
-    'Этот путь given использует имя, недопустимое в файле правил',
+    'Этот путь given использует имя, недопустимое в правилах спецификаций',
   'workbench.editors.spec.rulesFile.refusal.given.unknownWord':
-    'Фильтр в этом пути given содержит слово или знак, неизвестный файлу правил',
+    'Фильтр в этом пути given содержит слово или знак, неизвестный правилам спецификаций',
   'workbench.editors.spec.rulesFile.refusal.given.tooDeep': 'Фильтры в этом пути given вложены слишком глубоко',
   'workbench.editors.spec.rulesFile.refusal.engine': 'Движок правил отклонил этот файл',
-  'workbench.editors.spec.rulesFile.refusal.unnamed': 'Файл правил не может этого содержать',
+  'workbench.editors.spec.rulesFile.refusal.unnamed': 'Правила спецификаций не могут этого содержать',
   'workbench.editors.spec.outline.rootBadge': 'ROOT',
   'workbench.editors.spec.outline.makeRoot': 'Пометить как файл Root',
   'workbench.editors.spec.outline.groups.servers': 'Servers',
@@ -305,8 +327,11 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.lack.components.channelBindings': 'Что канал задаёт для своего протокола.',
   'workbench.editors.spec.visual.lack.components.operationBindings': 'Что операция задаёт для своего протокола.',
   'workbench.editors.spec.visual.lack.components.messageBindings': 'Что сообщение задаёт для своего протокола.',
-  'workbench.editors.spec.preview.empty': 'Откройте спецификацию, чтобы прочитать здесь часть под курсором.',
-  'workbench.editors.spec.preview.unread': 'Этот текст не разбирается, поэтому читать нечего.',
+  'workbench.editors.spec.preview.none.title': 'Нет спецификации для просмотра',
+  'workbench.editors.spec.preview.none.hint':
+    'Откройте спецификацию и поставьте курсор в её часть: она читается здесь как документация.',
+  'workbench.editors.spec.preview.unread.title': 'Этот текст не разбирается',
+  'workbench.editors.spec.preview.unread.hint': 'Читать нечего, пока он не разбирается.',
   'workbench.editors.spec.preview.button': 'Просмотр',
   'workbench.editors.spec.preview.behind':
     'Этот текст не разбирается. Карточка — по последнему тексту, который разобрался.',

@@ -55,6 +55,22 @@ const workflowTab = (uid: string, dirty: boolean): WorkbenchTab => ({
   liveWorkflowUid: uid,
 });
 
+const specTab = (uid: string, dirty: boolean): WorkbenchTab => ({
+  id: `spec-${uid}`,
+  label: 'Notes API',
+  ruleType: '',
+  dirty,
+  mode: 'spec-edit',
+  specUid: uid,
+});
+const rulesFileTab = (dirty: boolean): WorkbenchTab => ({
+  id: 'rules-file',
+  label: 'Spec rules',
+  ruleType: '',
+  dirty,
+  mode: 'rules-file',
+});
+
 const WORKSPACE = {
   rules: [],
   localCollections: [],
@@ -105,6 +121,29 @@ describe('the dirty sets', () => {
     rerender({ allTabs: [ruleTab('rule0001', false)] });
     expect(result.current.dirtyRuleUids).not.toBe(dirty);
     expect([...result.current.dirtyRuleUids]).toEqual([]);
+  });
+});
+
+describe('the specs and the rules file', () => {
+  it('hold the specs whose tab holds unsaved work, the same set while they are the same', () => {
+    const { result, rerender } = setsOver([specTab('spc00001', true), specTab('spc00002', false)]);
+    const first = result.current.dirtySpecUids;
+    expect([...first]).toEqual(['spc00001']);
+
+    rerender({ allTabs: [specTab('spc00002', false), specTab('spc00001', true), ruleTab('rule0001', true)] });
+    expect(result.current.dirtySpecUids).toBe(first);
+
+    rerender({ allTabs: [specTab('spc00001', false)] });
+    expect([...result.current.dirtySpecUids]).toEqual([]);
+  });
+
+  it('say whether the rules file’s tab holds unsaved work', () => {
+    const { result, rerender } = setsOver([rulesFileTab(false), specTab('spc00001', true)]);
+    expect(result.current.rulesFileDirty).toBe(false);
+    rerender({ allTabs: [rulesFileTab(true)] });
+    expect(result.current.rulesFileDirty).toBe(true);
+    rerender({ allTabs: [] });
+    expect(result.current.rulesFileDirty).toBe(false);
   });
 });
 

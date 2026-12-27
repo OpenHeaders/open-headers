@@ -3,8 +3,9 @@
  * (`RulesFileTab`): the text, its Save and how it stands.
  *
  * A workspace has one rules file or none. With none the tab shows the
- * empty state, whose button puts a starter text in the editor; nothing
- * is written until Save. With one, the text follows the saved one until
+ * start page, whose rows each put their text in the editor; nothing is
+ * written until Save, and until a key is typed the tab says the file is
+ * not made yet (`rules-file-started`). With one, the text follows the saved one until
  * the person types in it (`use-rules-file-draft`), and Save writes it
  * whole — an emptied text too, which is never a removal.
  *
@@ -19,7 +20,7 @@ import { SPEC_RULES_ENTITY_TYPE, SPEC_RULES_ID } from '@openheaders/core/sync';
 import { getNumberFormat } from '@openheaders/i18n';
 import { App, Typography, theme } from 'antd';
 import type React from 'react';
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useLocale } from '@openheaders/ui/context/LocaleContext';
 import { EntityScopeProvider, PresenceBadge, useLocalInstanceId } from '@openheaders/ui/shared/awareness';
 import { useEditorShell } from '@openheaders/ui/shared/editor-shell';
@@ -29,7 +30,9 @@ import EditorHeader from '../../shell/EditorHeader';
 import { TEXT_PAUSE_MS } from '../text-pause';
 import RulesFileEditor from './RulesFileEditor';
 import RulesFileEmptyState from './RulesFileEmptyState';
-import { RulesFileIcon } from './rules-file-icon';
+import RulesFileSaysLine from './RulesFileSaysLine';
+import { rulesFileMark } from './rules-file-mark';
+import { setRulesFileStarted } from './rules-file-started';
 import { useRulesFileCheck } from './use-rules-file-check';
 import { useRulesFileDraft } from './use-rules-file-draft';
 import { useSettledText } from './use-settled-text';
@@ -52,7 +55,14 @@ const RulesFileTabBody: React.FC<RulesFileTabBodyProps> = ({ workspaceId, onDirt
   const check = useRulesFileCheck(useSettledText(draft.text, TEXT_PAUSE_MS));
   const { saveText } = useSpecRulesMutator({ workspaceId, surfaceId: SURFACE_ID });
 
-  const { text, isDirty } = draft;
+  const { text, isDirty, nothingTyped } = draft;
+
+  // A started text nobody typed in is a rules file not made yet: the tab's pill and the row say so.
+  useEffect(() => {
+    if (workspaceId === null || !nothingTyped) return;
+    setRulesFileStarted(workspaceId, true);
+    return () => setRulesFileStarted(workspaceId, false);
+  }, [workspaceId, nothingTyped]);
   const handleSave = useCallback(async () => {
     if (text === null || !isDirty) return;
     const result = await saveText(text);
@@ -74,7 +84,7 @@ const RulesFileTabBody: React.FC<RulesFileTabBodyProps> = ({ workspaceId, onDirt
     entityType: SPEC_RULES_ENTITY_TYPE,
     entityId: SPEC_RULES_ID,
     isDirty,
-    nothingTyped: draft.nothingTyped,
+    nothingTyped,
     onSave: handleSaveSync,
     onDirtyChange,
     registerSaveRef,
@@ -85,7 +95,7 @@ const RulesFileTabBody: React.FC<RulesFileTabBodyProps> = ({ workspaceId, onDirt
 
   const headerTitle = (
     <>
-      <RulesFileIcon style={{ fontSize: 13, color: token.colorTextTertiary }} />
+      {rulesFileMark(false)}
       <Typography.Text strong style={{ fontSize: 13 }} data-testid="rules-file-header-name">
         {t('workbench.sidebar.singleton.rulesFile')}
       </Typography.Text>
@@ -100,6 +110,7 @@ const RulesFileTabBody: React.FC<RulesFileTabBodyProps> = ({ workspaceId, onDirt
         data-testid="rules-file-tab"
       >
         <EditorHeader title={headerTitle} shell={shell.headerProps} />
+        {text !== null && <RulesFileSaysLine />}
         {text !== null ? (
           <RulesFileEditor
             text={text}

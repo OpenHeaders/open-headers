@@ -3,7 +3,7 @@
  *
  * A spec's row is led by its format's word and the version its text
  * declares and ended, in the quiet text of a row's own facts, by the
- * request kinds it feeds. Under it one row a part: a group (Servers,
+ * request kinds it feeds, then the dot of a tab that holds unsaved work. Under it one row a part: a group (Servers,
  * Paths, Components …) leads with its glyph; an operation leads with the
  * request tree's method tag; a plain name leads with nothing, so it sits
  * under its group's label. A row ends with nothing but what its own part
@@ -62,6 +62,8 @@ export interface SpecsFaceContext {
   /** What the person may do to a spec's row and to a row of its files. A group's "+" adds text to the open tab's draft and stays for everyone. */
   readonly offers: RowOffers['specs'];
   readonly t: Translate;
+  /** The tone of a row's unsaved dot. */
+  readonly dirtyTone: string;
   /** The actions behind the door: each calls the function handed last. */
   readonly act: SpecListActions;
 }
@@ -209,7 +211,7 @@ function specFace(row: SpecsRow, facts: SpecFacts, ctx: SpecsFaceContext): TreeN
       facts.drifted
         ? { label: t('workbench.sidebar.badge.specDrift'), color: 'var(--ant-color-warning, #faad14)' }
         : null,
-      null,
+      facts.dirty ? ctx.dirtyTone : null,
       facts.kinds.map(requestKindMeta).map((kind) => ({ label: kind.code, color: QUIET, title: t(kind.labelKey) })),
       t,
     ),

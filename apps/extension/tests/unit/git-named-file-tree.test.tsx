@@ -314,7 +314,7 @@ describe('NamedFileTree', () => {
         handleRef={null}
       />,
     );
-    expect(screen.getByText('Rules file')).toBeTruthy();
+    expect(screen.getByText('Spec rules')).toBeTruthy();
     expect(document.body.textContent).not.toContain(SPEC_RULES_FILE);
   });
 

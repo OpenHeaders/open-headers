@@ -177,7 +177,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.singleton.workspaceVariables': 'ワークスペース変数',
   'workbench.sidebar.singleton.liveVariables': 'ライブ変数',
   'workbench.sidebar.singleton.packageLibrary': 'パッケージライブラリ',
-  'workbench.sidebar.singleton.rulesFile': 'ルールファイル',
+  'workbench.sidebar.singleton.rulesFile': '仕様ルール',
 
   // ── Sidebar: default entity names ───────────────────────────────────
   // (New Rules/Requests Collection promoted to `shared.defaults.*` when
@@ -199,7 +199,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': '仕様の作成に失敗しました',
   'workbench.sidebar.toast.renameSpecFailed': '仕様の名前変更に失敗しました',
   'workbench.sidebar.toast.deleteSpecFailed': '仕様の削除に失敗しました',
-  'workbench.sidebar.toast.deleteRulesFileFailed': 'ルールファイルの削除に失敗しました',
+  'workbench.sidebar.toast.deleteRulesFileFailed': '仕様ルールの削除に失敗しました',
   'workbench.sidebar.toast.createMockFailed': 'モックの作成に失敗しました',
   'workbench.sidebar.toast.renameMockFailed': 'モックの名前変更に失敗しました',
   'workbench.sidebar.toast.duplicateMockFailed': 'モックの複製に失敗しました',

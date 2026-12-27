@@ -174,7 +174,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.singleton.workspaceVariables': '工作区变量',
   'workbench.sidebar.singleton.liveVariables': 'Live 变量',
   'workbench.sidebar.singleton.packageLibrary': '包库',
-  'workbench.sidebar.singleton.rulesFile': '规则文件',
+  'workbench.sidebar.singleton.rulesFile': '规范规则',
 
   // ── Sidebar: default entity names ───────────────────────────────────
   'workbench.sidebar.defaults.newFolder': '新建文件夹',
@@ -193,7 +193,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': '创建规范失败',
   'workbench.sidebar.toast.renameSpecFailed': '重命名规范失败',
   'workbench.sidebar.toast.deleteSpecFailed': '删除规范失败',
-  'workbench.sidebar.toast.deleteRulesFileFailed': '删除规则文件失败',
+  'workbench.sidebar.toast.deleteRulesFileFailed': '删除规范规则失败',
   'workbench.sidebar.toast.createMockFailed': '创建 Mock 失败',
   'workbench.sidebar.toast.renameMockFailed': '重命名 Mock 失败',
   'workbench.sidebar.toast.duplicateMockFailed': '创建 Mock 副本失败',

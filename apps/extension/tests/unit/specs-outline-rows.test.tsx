@@ -87,7 +87,13 @@ const rowId = (outlineKey: string) => specOutlineNodeId('spc00001', outlineKey);
 
 function nodesOf(
   specs: Spec[],
-  options: { expanded?: string[]; filterText?: string; drifted?: string[]; sectionOpen?: boolean } = {},
+  options: {
+    expanded?: string[];
+    filterText?: string;
+    drifted?: string[];
+    dirty?: string[];
+    sectionOpen?: boolean;
+  } = {},
 ) {
   const calls = {
     toggleExpand: vi.fn(),
@@ -110,6 +116,7 @@ function nodesOf(
         sectionOpen: options.sectionOpen ?? true,
         outlineOf: useSpecOutlines(specs),
         driftedSpecUids: drifted,
+        dirtySpecUids: new Set(options.dirty ?? []),
         filterText: options.filterText ?? '',
         // A live filter reveals every branch, as the sidebar's own predicate does.
         isExpandedKey: (id) => (options.filterText ? true : expanded.has(id)),
@@ -787,6 +794,18 @@ describe('what a spec feeds, at its row’s end', () => {
     const groups = specValidation.buildSpecOutlineGroups(ASYNCAPI_30_MQTT_SCAFFOLD, 'asyncapi') ?? [];
     publishSpecLiveOutline('spc00001', { ...liveOutline(groups, 'yaml'), format: 'asyncapi' });
     expect(endOf([spec])).toEqual([['MQTT', 'MQTT']]);
+  });
+
+  it('a spec whose tab holds unsaved work ends with the unsaved dot, and one that holds none does not', () => {
+    const dotsOf = (dirty: string[]): number => {
+      const [node] = nodesOf([makeSpec()], { dirty }).nodes;
+      const { container, unmount } = render(<span>{node.badge}</span>);
+      const dots = container.querySelectorAll('[aria-label]').length;
+      unmount();
+      return dots;
+    };
+    expect(dotsOf([])).toBe(0);
+    expect(dotsOf(['spc00001'])).toBe(1);
   });
 
   it('a spec whose collection has moved on says so first, then what it feeds', () => {

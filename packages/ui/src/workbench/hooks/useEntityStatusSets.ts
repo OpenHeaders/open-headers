@@ -24,6 +24,9 @@ export interface EntityStatusSets {
   dirtyRuleUids: Set<string>;
   dirtyRequestUids: Set<string>;
   dirtyWorkflowUids: Set<string>;
+  dirtySpecUids: Set<string>;
+  /** Whether the rules file's tab holds unsaved work. */
+  rulesFileDirty: boolean;
   unresolvableWorkflowUids: Set<string>;
 }
 
@@ -132,6 +135,17 @@ export function useEntityStatusSets({
     }, [allTabs]),
     sameSet,
   );
+  const dirtySpecUids = useSameWhileEqual(
+    useMemo(() => {
+      const out = new Set<string>();
+      for (const tab of allTabs) {
+        if (tab.mode === 'spec-edit' && tab.dirty && tab.specUid) out.add(tab.specUid);
+      }
+      return out;
+    }, [allTabs]),
+    sameSet,
+  );
+  const rulesFileDirty = allTabs.some((tab) => tab.mode === 'rules-file' && tab.dirty);
   // A workflow is "unresolved" if any of its step requests has
   // unresolvable template refs in the active scope chain — reuses the
   // per-request resolvability set already computed above. Structural
@@ -157,6 +171,8 @@ export function useEntityStatusSets({
     dirtyRuleUids,
     dirtyRequestUids,
     dirtyWorkflowUids,
+    dirtySpecUids,
+    rulesFileDirty,
     unresolvableWorkflowUids,
   };
 }

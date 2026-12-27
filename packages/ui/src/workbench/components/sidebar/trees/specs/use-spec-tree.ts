@@ -6,6 +6,7 @@
 
 import type { Spec } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { useUiTheme } from '@openheaders/ui/context/ui-theme';
 import { useSteadyActions } from '@openheaders/ui/shared/steady-inputs';
 import { useMemo, useSyncExternalStore } from 'react';
 import type { RowOffers } from '../../../../offers/row-offers';
@@ -30,6 +31,8 @@ export interface SpecListData {
   outlineOf: SpecOutlineReader;
   /** Specs with a linked collection that has drifted — the row's badge; derived at read time, never cached. */
   driftedSpecUids: ReadonlySet<string>;
+  /** Specs whose tab holds unsaved work — the row's dot. */
+  dirtySpecUids?: ReadonlySet<string>;
   filterText: string;
   isExpandedKey: (id: string) => boolean;
 }
@@ -38,6 +41,7 @@ const NO_SPEC_ROWS: readonly SpecsRow[] = NO_ROWS;
 
 export function useSpecTree(data: SpecListData, actions: SpecListActions): SidebarTree {
   const t = useT();
+  const { dirtyTone } = useUiTheme();
   const act = useSteadyActions(actions);
   const live = useSyncExternalStore(subscribeSpecLiveOutlines, getSpecLiveOutlines);
   const lowerFilter = data.filterText.toLowerCase();
@@ -50,19 +54,30 @@ export function useSpecTree(data: SpecListData, actions: SpecListActions): Sideb
             outlineOf: data.outlineOf,
             live,
             driftedSpecUids: data.driftedSpecUids,
+            dirtySpecUids: data.dirtySpecUids,
             isExpandedKey: data.isExpandedKey,
             lowerFilter,
             t,
           })
         : NO_SPEC_ROWS,
-    [data.sectionOpen, data.specs, data.outlineOf, live, data.driftedSpecUids, data.isExpandedKey, lowerFilter, t],
+    [
+      data.sectionOpen,
+      data.specs,
+      data.outlineOf,
+      live,
+      data.driftedSpecUids,
+      data.dirtySpecUids,
+      data.isExpandedKey,
+      lowerFilter,
+      t,
+    ],
   );
   const rows = useKeptRows(walked);
 
   const faceOf = useMemo((): FaceOf => {
-    const ctx = { offers: data.offers, t, act };
+    const ctx = { offers: data.offers, t, dirtyTone, act };
     return (row) => (isSpecsRow(row) ? specsFace(row, ctx) : null);
-  }, [data.offers, t, act]);
+  }, [data.offers, t, dirtyTone, act]);
 
   return useMemo(() => ({ rows, faceOf }), [rows, faceOf]);
 }

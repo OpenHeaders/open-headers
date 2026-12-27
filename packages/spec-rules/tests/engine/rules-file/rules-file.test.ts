@@ -108,6 +108,14 @@ describe('readRulesFile — the built-in sets by name', () => {
     expect(found.find((one) => one.rule === 'operation-operationId')?.grade).toBe('error');
   });
 
+  it('takes a rules key with nothing under it as no rule of its own', async () => {
+    const commentedOut = 'extends: spectral:oas\nrules:\n  # info-contact: off\n';
+    expect(await findingsOf(commentedOut)).toEqual(await findingsOf('extends: spectral:oas\n'));
+    expect(await findingsOf('{"extends": ["spectral:oas"], "rules": null}')).toEqual(
+      await findingsOf('extends: spectral:oas\n'),
+    );
+  });
+
   it('reads a rules file written in JSON', async () => {
     const rules = JSON.stringify({ extends: ['spectral:oas'], rules: { 'info-contact': false } }, null, 2);
     const found = rulesOf(await findingsOf(rules));

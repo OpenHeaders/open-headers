@@ -15,7 +15,9 @@ import { CloseOutlined, PushpinFilled } from '@ant-design/icons';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useUiTheme } from '@openheaders/ui/context/ui-theme';
+import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
 import type { WorkbenchTab } from '../../types';
+import { useRulesFileStarted } from '../specs/rules-file/rules-file-started';
 import { type TabEntityLookups, isCreateDraftMode, isRuleDraftTab, renderTabLabel, tabIcon } from './tab-format';
 
 interface TabPillContentProps extends TabEntityLookups {
@@ -46,6 +48,9 @@ const TabPillContent: React.FC<TabPillContentProps> = ({
 }) => {
   const t = useT();
   const { dirtyTone } = useUiTheme();
+  const rulesFileStarted = useRulesFileStarted(useWorkbenchEditingScopeWorkspaceId());
+  // Not made yet: a create tab, and the rules' tab over a started text nobody typed in.
+  const notMadeYet = isCreateDraftMode(tab) || (tab.mode === 'rules-file' && rulesFileStarted && !tab.dirty);
   const inner = (
     <>
       <span className="rules-type-badge">
@@ -73,8 +78,8 @@ const TabPillContent: React.FC<TabPillContentProps> = ({
           over the dirty tone so the "scratch vs real entity" distinction
           reads regardless of dirty edits). The dirty dot only fires on a
           persisted entity whose form has uncommitted edits. */}
-      {(isCreateDraftMode(tab) || tab.dirty) && (
-        <span className="rules-tab-unsaved" style={{ background: isCreateDraftMode(tab) ? '#999' : dirtyTone }} />
+      {(notMadeYet || tab.dirty) && (
+        <span className="rules-tab-unsaved" style={{ background: notMadeYet ? '#999' : dirtyTone }} />
       )}
       {onClose && (
         <CloseOutlined

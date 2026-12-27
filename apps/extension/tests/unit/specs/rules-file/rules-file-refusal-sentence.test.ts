@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vitest';
 const t = getTranslator(DEFAULT_LOCALE);
 const say = (reason: RulesFileRefusalReason, about: string | null = null) => rulesFileRefusalSentence(t, reason, about);
 
-const PLAIN_GIVEN = 'This given is not one a rules file may write';
+const PLAIN_GIVEN = 'This given is not one spec rules may write';
 
 describe('a refusal’s sentence', () => {
   it('has a sentence for every reason, with and without what it is about, and never a key', () => {
@@ -31,12 +31,12 @@ describe('a refusal’s sentence', () => {
   });
 
   it('says a refusal of the whole text', () => {
-    expect(say('too-large')).toBe('The text is larger than a rules file may be');
-    expect(say('not-a-rules-file')).toBe('This is not a rules file: it holds neither rules nor extends');
+    expect(say('too-large')).toBe('The text is larger than spec rules may be');
+    expect(say('not-a-rules-file')).toBe('These are not spec rules: the text holds neither rules nor extends');
   });
 
   it('quotes the key or the name a refusal is about', () => {
-    expect(say('unknown-key', 'functions')).toBe('“functions” is not a key a rules file may hold here');
+    expect(say('unknown-key', 'functions')).toBe('“functions” is not a key spec rules may hold here');
     expect(say('unknown-set', 'payments:house')).toBe('“payments:house” is not a built-in set');
     expect(say('rule-name', 'no spaces')).toBe('“no spaces” is not a name a rule may have');
     expect(say('unknown-rule', 'operation-tagz')).toBe('No set this file extends holds a rule named “operation-tagz”');
@@ -46,9 +46,9 @@ describe('a refusal’s sentence', () => {
   it('says a reason that names nothing without a name', () => {
     expect(say('unknown-set')).toBe('This is not the name of a built-in set');
     expect(say('unknown-function')).toBe('This rule names no function');
-    expect(say('unknown-key')).toBe('A rules file may not hold this');
-    expect(say('rule-name')).toBe('A rules file may not hold this');
-    expect(say('unknown-rule')).toBe('A rules file may not hold this');
+    expect(say('unknown-key')).toBe('Spec rules may not hold this');
+    expect(say('rule-name')).toBe('Spec rules may not hold this');
+    expect(say('unknown-rule')).toBe('Spec rules may not hold this');
   });
 
   it('shows the parser’s and the engine’s own sentences as they came, and its own where none came', () => {
@@ -61,7 +61,7 @@ describe('a refusal’s sentence', () => {
   });
 
   it('names the mark a text may not hold, and says a field is no path', () => {
-    expect(say('evaluated-text')).toBe('A rules file may not hold #{{ in a text');
+    expect(say('evaluated-text')).toBe('Spec rules may not hold #{{ in a text');
     expect(say('field-as-path')).toBe('A field is a name here, not a path that starts with $');
   });
 
@@ -70,7 +70,7 @@ describe('a refusal’s sentence', () => {
     expect(new Set(sentences).size).toBe(GIVEN_FAULTS.length);
     expect(sentences).not.toContain(PLAIN_GIVEN);
     expect(say('given', 'no-root')).toBe('A given starts at the document’s root, $');
-    expect(say('given', 'call')).toBe('A filter in this given calls something, which a rules file may not');
+    expect(say('given', 'call')).toBe('A filter in this given calls something, which spec rules may not');
   });
 
   it('falls back to the plain sentence for a given whose reason it does not know', () => {
@@ -89,7 +89,7 @@ describe('a rules file’s refusals as problems', () => {
         { reason: 'unknown-function', about: 'checkOwner', place },
       ]),
     ).toEqual([
-      { severity: 'error', source: 'document', message: 'The text is larger than a rules file may be', place: null },
+      { severity: 'error', source: 'document', message: 'The text is larger than spec rules may be', place: null },
       {
         severity: 'error',
         source: 'document',

@@ -419,6 +419,8 @@ const RULES_FILE_DATA: RulesFileData = {
   sectionOpen: true,
   workspaceShown: true,
   fileExists: true,
+  workspaceId: 'ws-payments',
+  dirty: false,
   filterText: '',
 };
 const rulesFileActions = (): RulesFileActions => ({

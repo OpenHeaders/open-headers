@@ -176,7 +176,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.singleton.workspaceVariables': '워크스페이스 변수',
   'workbench.sidebar.singleton.liveVariables': '라이브 변수',
   'workbench.sidebar.singleton.packageLibrary': '패키지 라이브러리',
-  'workbench.sidebar.singleton.rulesFile': '규칙 파일',
+  'workbench.sidebar.singleton.rulesFile': '사양 규칙',
 
   // ── Sidebar: default entity names ───────────────────────────────────
   // (New Rules/Requests Collection promoted to `shared.defaults.*` when
@@ -198,7 +198,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': '사양을 만들지 못했습니다',
   'workbench.sidebar.toast.renameSpecFailed': '사양 이름을 바꾸지 못했습니다',
   'workbench.sidebar.toast.deleteSpecFailed': '사양을 삭제하지 못했습니다',
-  'workbench.sidebar.toast.deleteRulesFileFailed': '규칙 파일을 삭제하지 못했습니다',
+  'workbench.sidebar.toast.deleteRulesFileFailed': '사양 규칙을 삭제하지 못했습니다',
   'workbench.sidebar.toast.createMockFailed': 'Mock을 만들지 못했습니다',
   'workbench.sidebar.toast.renameMockFailed': 'Mock 이름을 바꾸지 못했습니다',
   'workbench.sidebar.toast.duplicateMockFailed': 'Mock을 복제하지 못했습니다',

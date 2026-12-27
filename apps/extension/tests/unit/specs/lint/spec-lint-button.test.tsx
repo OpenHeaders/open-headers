@@ -324,7 +324,7 @@ describe('the Lint panel — the foot', () => {
     lint({ standing: NO_RULES_STANDING, runHere: false, rulesFile: { known: true, text: null } });
     press();
     expect(inFoot('spec-lint-no-rules-file')).toBe(true);
-    expect(text('spec-lint-no-rules-file')).toBe('This workspace has no rules file.');
+    expect(text('spec-lint-no-rules-file')).toBe('This workspace has no spec rules of its own.');
     cleanup();
 
     lint({ standing: NO_RULES_STANDING, runHere: false });
@@ -352,7 +352,7 @@ describe('the Lint panel — the way to the rules file', () => {
     lint({ rulesFile: { known: true, text: null } }, openRulesFile);
     press();
     show('CI');
-    expect(text('spec-lint-open-rules-file')).toBe('Open Rules File');
+    expect(text('spec-lint-open-rules-file')).toBe('Open Spec Rules');
 
     fireEvent.click(screen.getByTestId('spec-lint-open-rules-file'));
 
@@ -363,12 +363,12 @@ describe('the Lint panel — the way to the rules file', () => {
   it('hands it before the page knows of a rules file, and where no rules checked the text here', () => {
     lint({}, vi.fn());
     press();
-    expect(text('spec-lint-open-rules-file')).toBe('Open Rules File');
+    expect(text('spec-lint-open-rules-file')).toBe('Open Spec Rules');
     cleanup();
 
     lint({ standing: NO_RULES_STANDING, runHere: false }, vi.fn());
     press();
-    expect(text('spec-lint-open-rules-file')).toBe('Open Rules File');
+    expect(text('spec-lint-open-rules-file')).toBe('Open Spec Rules');
   });
 
   it('draws no press where no shell hands the way', () => {
@@ -385,7 +385,7 @@ describe('the Lint panel — the way to the rules file', () => {
     expect(screen.queryByTestId('spec-lint-open-rules-file')).toBeNull();
     const sentence = screen.getByTestId('spec-rules-sentence');
     expect(sentence.tagName).toBe('BUTTON');
-    expect(sentence.textContent).toBe('OpenAPI rules, from the rules file');
+    expect(sentence.textContent).toBe('OpenAPI rules, from this workspace’s spec rules');
 
     fireEvent.click(sentence);
 
