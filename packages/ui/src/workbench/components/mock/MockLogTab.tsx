@@ -7,11 +7,14 @@
  * the Log's pane has room for the two, where a second press shuts it;
  * in a narrower pane the call takes the pane, with a way back to the
  * list (ruling 31 as amended). The call opens in the view its place
- * gives the person: whole, or masked.
+ * gives the person: whole, or masked. Among the calls a quiet row says
+ * when the mock started, was updated, stopped: its time and one
+ * sentence, and a press opens nothing.
  *
  * The rows are the place's log as the page read it: kept after the mock
- * stops, with a line that says so, and emptied when it starts again. The
- * foot says how many calls a log keeps.
+ * stops — its "Stopped" row says so, or a line over the rows where the
+ * place writes no such row — and emptied when it starts again. The foot
+ * says how many calls a log keeps.
  */
 
 import type { MockCallViewWire } from '@openheaders/core/bridge';
@@ -23,7 +26,7 @@ import type React from 'react';
 import type { MockCallsReading } from '../../data/mock-calls-store';
 import { methodTag } from '../sidebar/icons';
 import MockCallPane from './MockCallPane';
-import { describeCallAnswer, formatCallTime } from './mock-log-words';
+import { describeCallAnswer, describeLogEvent, formatCallTime, mockLogRows } from './mock-log-words';
 import { mockReadRefusalSentence } from './mock-run-words';
 import { statusTone } from './status-tone';
 import { type OpenedMockCall, useMockCallDetail } from './use-mock-calls';
@@ -55,7 +58,9 @@ const MockLogTab: React.FC<MockLogTabProps> = ({
   onOpenRoute,
 }) => {
   const { locale, t } = useLocale();
-  const { startedAt, calls, refused } = reading;
+  const { startedAt, calls, events, refused } = reading;
+  // A place that writes the log's "Stopped" row has said it; the line below is for one that writes none.
+  const stoppedSaid = events[events.length - 1]?.kind === 'stopped';
   // A call stays opened only in the log it was opened in, and while the page holds its row.
   const openedRow =
     opened !== null && opened.startedAt === startedAt ? (calls.find((row) => row.seq === opened.seq) ?? null) : null;
@@ -73,7 +78,7 @@ const MockLogTab: React.FC<MockLogTabProps> = ({
       </div>
     );
 
-  if (calls.length === 0 || startedAt === null) {
+  if ((calls.length === 0 && events.length === 0) || startedAt === null) {
     return (
       <>
         {refusedLine}
@@ -90,7 +95,7 @@ const MockLogTab: React.FC<MockLogTabProps> = ({
   return (
     <>
       {refusedLine}
-      {!running && (
+      {!running && !stoppedSaid && (
         <div className="oh-mock-run-line" data-testid="mock-log-stopped">
           {t('workbench.editors.mock.log.stopped')}
         </div>
@@ -104,7 +109,20 @@ const MockLogTab: React.FC<MockLogTabProps> = ({
             <span className="oh-mock-log-answer">{t('workbench.editors.mock.log.colAnswer')}</span>
             <span className="oh-mock-log-status">{t('workbench.editors.mock.answer.status')}</span>
           </div>
-          {[...calls].reverse().map((row) => {
+          {mockLogRows(calls, events).map((entry) => {
+            if (entry.kind === 'event') {
+              return (
+                <div
+                  key={`event ${entry.key}`}
+                  className="oh-wf-card-row oh-mock-log-grid oh-mock-log-row oh-mock-log-event"
+                  data-testid={`mock-log-event-${entry.event.kind}`}
+                >
+                  <span className="oh-wf-history-cell">{formatCallTime(entry.event.at, locale)}</span>
+                  <span className="oh-wf-history-cell oh-mock-log-event-words">{describeLogEvent(entry.event, t)}</span>
+                </div>
+              );
+            }
+            const row = entry.call;
             const shown = row.seq === openedRow?.seq;
             const words = describeCallAnswer(row, mock, t);
             return (

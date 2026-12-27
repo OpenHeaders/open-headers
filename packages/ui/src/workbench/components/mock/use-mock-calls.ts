@@ -35,7 +35,7 @@ export function useWatchMockCalls(
   }, [workspaceId, mockUid, ready, backendId]);
 }
 
-const NO_CALLS: MockCallsReading = { startedAt: null, calls: [], refused: null };
+const NO_CALLS: MockCallsReading = { startedAt: null, calls: [], events: [], refused: null };
 
 /** The calls of a mock as the page last read them. */
 export function useMockCalls(workspaceId: string | null, mockUid: string): MockCallsReading {

@@ -1,12 +1,13 @@
 /**
  * A mock's calls in words (the mocks plan, the Log tab): what answered a
- * call, when it came, and its body as a viewer reads it. The place
- * answers facts — a row names its route and its answer by id — and the
- * mock as saved gives them their names. Pure: the tab and its suite
- * derive from here.
+ * call, when it came, and its body as a viewer reads it; and the Log's
+ * rows in their order, with what happened to the mock — it started, was
+ * updated, stopped — set among the calls. The place answers facts — a
+ * row names its route and its answer by id — and the mock as saved gives
+ * them their names. Pure: the tab and its suite derive from here.
  */
 
-import type { MockCallRowWire } from '@openheaders/core/bridge';
+import type { MockCallRowWire, MockLogEventWire } from '@openheaders/core/bridge';
 import { isFixedAnswer, isKnownRoute, type MockCallPair } from '@openheaders/core/mock';
 import type { Mock, MockRoute } from '@openheaders/core/types';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
@@ -49,6 +50,46 @@ export function describeCallAnswer(row: MockCallRowWire, mock: Mock, t: Translat
     missed: false,
     route,
   };
+}
+
+/** A row of the Log: a call, or what happened to the mock among the calls. */
+export type MockLogRow =
+  | { kind: 'call'; call: MockCallRowWire }
+  | { kind: 'event'; key: string; event: MockLogEventWire };
+
+/**
+ * The Log's rows, the newest first: the calls, with each row that is no
+ * call set after the call whose number it names.
+ */
+export function mockLogRows(calls: readonly MockCallRowWire[], events: readonly MockLogEventWire[]): MockLogRow[] {
+  const rows: MockLogRow[] = [];
+  let next = 0;
+  let nth = 0;
+  const placeBefore = (seq: number): void => {
+    for (; next < events.length && events[next].afterSeq < seq; next += 1) {
+      const event = events[next];
+      nth = next > 0 && events[next - 1].afterSeq === event.afterSeq ? nth + 1 : 0;
+      rows.push({ kind: 'event', key: `${event.afterSeq}.${nth}`, event });
+    }
+  };
+  for (const call of calls) {
+    placeBefore(call.seq);
+    rows.push({ kind: 'call', call });
+  }
+  placeBefore(Number.POSITIVE_INFINITY);
+  return rows.reverse();
+}
+
+/** What happened to the mock, as its row says it. */
+export function describeLogEvent(event: MockLogEventWire, t: Translate): string {
+  switch (event.kind) {
+    case 'started':
+      return t('workbench.editors.mock.log.event.started', { port: event.port });
+    case 'updated':
+      return t('workbench.editors.mock.log.event.updated');
+    case 'stopped':
+      return t('workbench.editors.mock.log.event.stopped');
+  }
 }
 
 /** When a call came, on the clock, to the second. */

@@ -12,6 +12,7 @@ import {
   type HostBridge,
   type MockCallRowWire,
   type MockCallsChangedWire,
+  type MockLogEventWire,
   setHostBridge,
 } from '@openheaders/core/bridge';
 import { MOCK_LOG_ROWS } from '@openheaders/core/mock';
@@ -41,7 +42,12 @@ function row(seq: number, overrides: Partial<MockCallRowWire> = {}): MockCallRow
 }
 
 type CallsAnswer =
-  | { startedAt: number | null; calls: MockCallRowWire[]; refused?: { reason: 'place-unreachable' | 'no-place' } }
+  | {
+      startedAt: number | null;
+      calls: MockCallRowWire[];
+      events?: MockLogEventWire[];
+      refused?: { reason: 'place-unreachable' | 'no-place' };
+    }
   | Record<string, never>;
 
 let answers: Array<Promise<CallsAnswer>> = [];
@@ -94,13 +100,18 @@ describe('the store of a mock’s calls', () => {
       executionPlace: { backendId: 'backend-app' },
     });
     expect(listener).toHaveBeenCalledTimes(1);
-    expect(getMockCalls('ws-1', 'mock0001')).toEqual({ startedAt: STARTED, calls: [row(1), row(2)], refused: null });
+    expect(getMockCalls('ws-1', 'mock0001')).toEqual({
+      startedAt: STARTED,
+      calls: [row(1), row(2)],
+      events: [],
+      refused: null,
+    });
     expect(getMockCalls('ws-1', 'mock0002').calls).toEqual([]);
 
     stopFirst();
     expect(getMockCalls('ws-1', 'mock0001').calls).toHaveLength(2);
     stopSecond();
-    expect(getMockCalls('ws-1', 'mock0001')).toEqual({ startedAt: null, calls: [], refused: null });
+    expect(getMockCalls('ws-1', 'mock0001')).toEqual({ startedAt: null, calls: [], events: [], refused: null });
   });
 
   it('asks this engine’s own door where no place is named', async () => {
@@ -163,6 +174,43 @@ describe('the store of a mock’s calls', () => {
     expect(getMockCalls('ws-1', 'mock0001')).toEqual({
       startedAt: RESTARTED,
       calls: [row(1, { path: '/again' })],
+      events: [],
+      refused: null,
+    });
+  });
+
+  it('takes the log’s rows that are no call whole at every read, and none from a place that writes none', async () => {
+    installMockCallsStore();
+    const startedRow: MockLogEventWire = { kind: 'started', at: STARTED, afterSeq: 0, port: 8141 };
+    const stoppedRow: MockLogEventWire = { kind: 'stopped', at: STARTED + 5000, afterSeq: 1 };
+    answers = [Promise.resolve({ startedAt: STARTED, calls: [row(1)], events: [startedRow] })];
+    watchMockCalls('ws-1', 'mock0001', null);
+    await settled();
+    expect(getMockCalls('ws-1', 'mock0001').events).toEqual([startedRow]);
+
+    // The mock stopped: the read after call 1 brings no call, and the rows whole.
+    answers = [Promise.resolve({ startedAt: STARTED, calls: [], events: [startedRow, stoppedRow] })];
+    heard.get('runningMocksChanged')?.();
+    await settled();
+    expect(getMockCalls('ws-1', 'mock0001')).toEqual({
+      startedAt: STARTED,
+      calls: [row(1)],
+      events: [startedRow, stoppedRow],
+      refused: null,
+    });
+
+    answers = [Promise.resolve({ startedAt: null, calls: [], refused: { reason: 'no-place' } })];
+    heard.get('runningMocksChanged')?.();
+    await settled();
+    expect(getMockCalls('ws-1', 'mock0001').events).toEqual([startedRow, stoppedRow]);
+
+    answers = [Promise.resolve({ startedAt: STARTED, calls: [] })];
+    heard.get('runningMocksChanged')?.();
+    await settled();
+    expect(getMockCalls('ws-1', 'mock0001')).toEqual({
+      startedAt: STARTED,
+      calls: [row(1)],
+      events: [],
       refused: null,
     });
   });
@@ -195,6 +243,7 @@ describe('the store of a mock’s calls', () => {
     expect(getMockCalls('ws-1', 'mock0001')).toEqual({
       startedAt: STARTED,
       calls: [row(1)],
+      events: [],
       refused: { reason: 'no-place' },
     });
 
@@ -209,13 +258,19 @@ describe('the store of a mock’s calls', () => {
     expect(getMockCalls('ws-1', 'mock0001')).toEqual({
       startedAt: STARTED,
       calls: [row(1)],
+      events: [],
       refused: { reason: 'place-unreachable' },
     });
 
     answers = [Promise.resolve({ startedAt: STARTED, calls: [row(2)] })];
     tick(2);
     await settled();
-    expect(getMockCalls('ws-1', 'mock0001')).toEqual({ startedAt: STARTED, calls: [row(1), row(2)], refused: null });
+    expect(getMockCalls('ws-1', 'mock0001')).toEqual({
+      startedAt: STARTED,
+      calls: [row(1), row(2)],
+      events: [],
+      refused: null,
+    });
   });
 
   it('drops an earlier read that answers after a later one', async () => {

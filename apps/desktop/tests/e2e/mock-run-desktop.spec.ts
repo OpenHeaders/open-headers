@@ -10,9 +10,10 @@
  *       runner's own 404 — naming the call — for one no route takes.
  *   D3  the Log tab, in view beside the left side with no press: its
  *       count follows the calls, a row a call with the newest first, a
- *       call no route took marked apart; a call opens with both halves
- *       and their bodies and is shut by what its face shows, and "Open
- *       the route" lands on the Routes tab.
+ *       call no route took marked apart, the row of the Start under
+ *       them; a call opens with both halves and their bodies and is shut
+ *       by what its face shows, and "Open the route" lands on the Routes
+ *       tab.
  *   D4  the State tab: a list route saved while the mock runs is handed
  *       over with no press; its rows follow the calls that write it, as
  *       JSON; Clear puts the list back to its seed rows.
@@ -21,8 +22,8 @@
  *       version, and Update hands it over, its state kept.
  *   D6  Stop: the address and the marks go quiet, nothing
  *       listens on the port, the State tab says a mock keeps state only
- *       while it runs, and the Log keeps its rows under a line that says
- *       the mock is stopped.
+ *       while it runs, and the Log keeps its calls with the rows of what
+ *       happened among them: the Start, the two hand-overs, the Stop.
  *
  * Nothing is seeded: the mock is made by the sidebar's own `+`. Requires
  * `pnpm turbo build --filter=@openheaders/desktop`.
@@ -157,6 +158,9 @@ test('D3 — the Log tab counts the calls, lists them newest first beside the le
   await expect(log.getByTestId('mock-log-row-2')).toContainText('No route matched');
   await expect(log.getByTestId('mock-log-row-2')).toHaveAttribute('data-missed', 'true');
   await expect(log.getByTestId('mock-log-foot')).toHaveText('The latest 500 calls, kept until the mock starts again.');
+  // Under the calls, the row of D1's Start: no call, and not counted as one.
+  await expect(log.locator('.oh-mock-log-row').last()).toHaveAttribute('data-testid', 'mock-log-event-started');
+  await expect(log.getByTestId('mock-log-event-started')).toContainText(`Started on :${MOCK_PORT}`);
 
   await log.getByTestId('mock-log-row-3').click();
   const pane = log.getByTestId('mock-call-pane');
@@ -264,9 +268,14 @@ test('D6 — Stop: the address and the marks go quiet, nothing listens, the stat
   await expect(editor().getByTestId('mock-state-empty')).toContainText('A mock keeps state only while it runs.');
 
   await editor().getByTestId('mock-tab-log').click();
-  await expect(editor().getByTestId('mock-log-stopped')).toHaveText(
-    'The mock is stopped. These are the calls of its last run.',
-  );
+  const log = editor().getByTestId('mock-log');
   // Three calls of D2 and D3, three of D4 (two POSTs, one GET), one of D5.
-  await expect(editor().locator('[data-testid^="mock-log-row-"]')).toHaveCount(7);
+  await expect(log.locator('[data-testid^="mock-log-row-"]')).toHaveCount(7);
+  // Among them what happened to the mock: its Start under every call, D4's save and D5's Update
+  // each handing it the saved mock, its Stop over every call — which says what the line did.
+  await expect(log.locator('.oh-mock-log-row').first()).toHaveAttribute('data-testid', 'mock-log-event-stopped');
+  await expect(log.getByTestId('mock-log-event-stopped')).toContainText('Stopped');
+  await expect(log.getByTestId('mock-log-event-updated')).toHaveCount(2);
+  await expect(log.locator('.oh-mock-log-row').last()).toHaveAttribute('data-testid', 'mock-log-event-started');
+  await expect(editor().getByTestId('mock-log-stopped')).toHaveCount(0);
 });

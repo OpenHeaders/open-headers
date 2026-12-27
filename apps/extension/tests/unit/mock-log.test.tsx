@@ -4,7 +4,9 @@
  * the path, what answered and the status — with a call nothing of the
  * mock answered marked apart; the lines for a mock that never started,
  * one with no calls yet, one that stopped, and calls that could not be
- * read; the foot that says what a log keeps. A press opens the call raw
+ * read; the foot that says what a log keeps. The rows that are no call
+ * — the mock started, was updated, stopped — sit among the calls, open
+ * nothing, and say "stopped" in the line's place. A press opens the call raw
  * beside the list, by its number: its line with "Open the route", its
  * two halves — the query, the headers, the body — and what is said when
  * the log gave the call up, the place gave its bodies up, or the place
@@ -19,6 +21,7 @@ import {
   type MockCallDetailWire,
   type MockCallRowWire,
   type MockCallViewWire,
+  type MockLogEventWire,
   type MockReadRefusalWire,
   setHostBridge,
 } from '@openheaders/core/bridge';
@@ -89,7 +92,7 @@ function makeRow(seq: number, overrides: Partial<MockCallRowWire> = {}): MockCal
 }
 
 function makeReading(calls: MockCallRowWire[], overrides: Partial<MockCallsReading> = {}): MockCallsReading {
-  return { startedAt: STARTED, calls, refused: null, ...overrides };
+  return { startedAt: STARTED, calls, events: [], refused: null, ...overrides };
 }
 
 function makeDetail(row: MockCallRowWire, overrides: Partial<MockCallDetailWire> = {}): MockCallDetailWire {
@@ -250,6 +253,65 @@ describe('the Log tab — the rows', () => {
     expect(answerOf(2)).toBe('Refused');
     expect(answerOf(3)).toBe('No answer matched');
     expect([1, 2, 3].every(missed)).toBe(true);
+  });
+});
+
+describe('the Log tab — the rows that are no call', () => {
+  const STARTED_ROW: MockLogEventWire = { kind: 'started', at: STARTED, afterSeq: 0, port: 8141 };
+  const UPDATED_ROW: MockLogEventWire = { kind: 'updated', at: STARTED + 2500, afterSeq: 2 };
+  const STOPPED_ROW: MockLogEventWire = { kind: 'stopped', at: STARTED + 9000, afterSeq: 3 };
+  const everyRowId = (): string[] =>
+    [...screen.getByTestId('mock-log').querySelectorAll('.oh-mock-log-row')].map(
+      (el) => el.getAttribute('data-testid') ?? '',
+    );
+  const wordsOf = (kind: MockLogEventWire['kind']): string =>
+    screen.getAllByTestId(`mock-log-event-${kind}`)[0].querySelector('.oh-mock-log-event-words')?.textContent ?? '';
+
+  it('a mock that just started shows its "Started" row with the port, in place of "No calls yet."', () => {
+    render(<Harness reading={makeReading([], { events: [STARTED_ROW] })} />);
+    expect(screen.queryByTestId('mock-log-empty')).toBeNull();
+    expect(wordsOf('started')).toBe('Started on :8141');
+    expect(rowIds()).toEqual([]);
+  });
+
+  it('sets each among the calls, the newest first, after the call whose number it names', () => {
+    render(
+      <Harness
+        reading={makeReading([makeRow(1), makeRow(2), makeRow(3)], {
+          events: [STARTED_ROW, UPDATED_ROW, { ...UPDATED_ROW, at: STARTED + 2600 }, STOPPED_ROW],
+        })}
+        running={false}
+      />,
+    );
+    expect(everyRowId()).toEqual([
+      'mock-log-event-stopped',
+      'mock-log-row-3',
+      'mock-log-event-updated',
+      'mock-log-event-updated',
+      'mock-log-row-2',
+      'mock-log-row-1',
+      'mock-log-event-started',
+    ]);
+    expect([wordsOf('updated'), wordsOf('stopped')]).toEqual(['Updated', 'Stopped']);
+    expect(rowIds()).toEqual(['mock-log-row-3', 'mock-log-row-2', 'mock-log-row-1']);
+  });
+
+  it('the "Stopped" row says the mock is stopped: no line over the rows, and a run with no calls still shows', () => {
+    render(
+      <Harness reading={makeReading([], { events: [STARTED_ROW, { ...STOPPED_ROW, afterSeq: 0 }] })} running={false} />,
+    );
+    expect(screen.queryByTestId('mock-log-stopped')).toBeNull();
+    expect(screen.queryByTestId('mock-log-empty')).toBeNull();
+    expect(everyRowId()).toEqual(['mock-log-event-stopped', 'mock-log-event-started']);
+  });
+
+  it('a press on one opens nothing', () => {
+    render(<Harness reading={makeReading([makeRow(1)], { events: [STARTED_ROW] })} />);
+    const started = screen.getByTestId('mock-log-event-started');
+    expect(started.tagName).toBe('DIV');
+    fireEvent.click(started);
+    expect(screen.getByTestId('mock-log').getAttribute('data-opened')).toBeNull();
+    expect(call).not.toHaveBeenCalled();
   });
 });
 

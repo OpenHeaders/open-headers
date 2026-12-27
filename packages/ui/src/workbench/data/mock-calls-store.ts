@@ -7,15 +7,21 @@
  * Nothing polls. The calls are read when a surface begins to watch the
  * mock, at a tick that tells of a call the page does not hold
  * (`mockCallsChanged` carries the latest number and no row), and when the
- * list of what runs changed — a Start opens a new log. A read asks for
- * the calls after the number the page holds; the answer says which log
- * it is of by the time that log opened, so rows of another log are
- * dropped and the new one is read from its first call. A place that
- * could not be asked leaves the rows as they are with the fact beside
- * them.
+ * list of what runs changed — a Start opens a new log, an Update and a
+ * Stop each leave it a row. A read asks for the calls after the number
+ * the page holds, and takes the log's rows that are no call whole; the
+ * answer says which log it is of by the time that log opened, so rows of
+ * another log are dropped and the new one is read from its first call.
+ * A place that could not be asked leaves the rows as they are with the
+ * fact beside them.
  */
 
-import { hostBridge, type MockCallRowWire, type MockReadRefusalWire } from '@openheaders/core/bridge';
+import {
+  hostBridge,
+  type MockCallRowWire,
+  type MockLogEventWire,
+  type MockReadRefusalWire,
+} from '@openheaders/core/bridge';
 import { MOCK_LOG_ROWS } from '@openheaders/core/mock';
 
 export interface MockCallsReading {
@@ -23,11 +29,17 @@ export interface MockCallsReading {
   startedAt: number | null;
   /** The calls held, the oldest first — at most what a place keeps. */
   calls: readonly MockCallRowWire[];
+  /**
+   * The log's rows that are no call — the mock started, was updated,
+   * stopped — the oldest first, as the latest read gave them. None from
+   * a place that writes none.
+   */
+  events: readonly MockLogEventWire[];
   /** Why the place could not be asked; `null` when it answered. */
   refused: MockReadRefusalWire | null;
 }
 
-const NO_CALLS: MockCallsReading = { startedAt: null, calls: [], refused: null };
+const NO_CALLS: MockCallsReading = { startedAt: null, calls: [], events: [], refused: null };
 
 interface Watch {
   workspaceId: string;
@@ -87,7 +99,7 @@ async function read(watch: Watch): Promise<void> {
   }
   if (answer.startedAt !== held.startedAt && afterSeq > 0) {
     // Another log answered: what the page holds is dropped, and the new log is read from its first call.
-    watch.reading = { startedAt: answer.startedAt, calls: [], refused: null };
+    watch.reading = { startedAt: answer.startedAt, calls: [], events: [], refused: null };
     notify();
     await read(watch);
     return;
@@ -95,6 +107,7 @@ async function read(watch: Watch): Promise<void> {
   watch.reading = {
     startedAt: answer.startedAt,
     calls: latest([...held.calls, ...answer.calls.filter((row) => row.seq > afterSeq)]),
+    events: answer.events ?? [],
     refused: null,
   };
   notify();
