@@ -111,7 +111,6 @@ export const sharedComponents = {
   'shared.templateInput.live.runAgain': '再実行',
   'shared.templateInput.call.filledByCall': 'モックが応答する呼び出しごとに値が入ります。',
   'shared.templateInput.call.noMember': '呼び出しのどの値も指していないため、入力のまま残ります。',
-  'shared.templateInput.mock.notRunning': '実行されていません。',
 
   // Save dispatch results (update + create + toast surface).
   'shared.templateInput.save.pickScope': '「追加先」からスコープを選択してください',
@@ -234,7 +233,6 @@ export const sharedComponents = {
   'shared.scopeColors.file': 'ファイル参照',
   'shared.scopeColors.dynamic': '動的生成器',
   'shared.scopeColors.call': '呼び出しの値',
-  'shared.scopeColors.mock': 'モック',
 
   // ── Value editors: in-field edit tooltips ──────────────────────────
   'shared.valueEditors.editTooltip.jwt': 'JWT として編集',

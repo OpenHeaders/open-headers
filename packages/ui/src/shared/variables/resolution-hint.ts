@@ -46,8 +46,6 @@ function unsetInScopeKey(error: ResolutionError): MessageKey {
       return 'shared.resolutionHint.unset.step';
     case 'dynamic':
       return 'shared.resolutionHint.unset.dynamic';
-    case 'mock':
-      return 'shared.resolutionHint.unset.mock';
     default:
       return 'shared.resolutionHint.unset.generic';
   }
@@ -65,16 +63,6 @@ export function resolutionHint(t: Translate, error: ResolutionError): string {
       return t('shared.resolutionHint.stepOutOfContext');
     case 'call-out-of-context':
       return t('shared.resolutionHint.callOutOfContext');
-    case 'mock-out-of-context':
-      return t('shared.resolutionHint.mockOutOfContext');
-    case 'mock-not-running':
-      return t('shared.resolutionHint.mockNotRunning');
-    case 'mock-no-place':
-      return t('shared.resolutionHint.mockNoPlace');
-    case 'mock-unasked':
-      return t('shared.resolutionHint.mockUnasked');
-    case 'mock-unreachable':
-      return t('shared.resolutionHint.mockUnreachable');
     case 'unresolved':
       return t('shared.resolutionHint.unresolved');
     case 'secret-authorization-required':

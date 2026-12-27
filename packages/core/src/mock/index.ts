@@ -1,3 +1,4 @@
+export { runningMockAddress } from './address';
 export { neverGivenAnswerUids, selectAnswer, whenHolds } from './answers';
 export {
   CALL_MEMBER_FORMS,
@@ -13,22 +14,9 @@ export {
   readCallMember,
 } from './call';
 export { addAnswer, moveAnswer, patchAnswer, patchRoute, removeAnswer } from './edit';
-export { duplicateKeyMockUids, foldMockKey, mockForKey, mockReference, namesMockKey, suggestMockKey } from './key';
+export { duplicateKeyMockUids, mockForKey, suggestMockKey } from './key';
 export { MOCK_LOG_ROWS } from './log';
 export { FIRST_MOCK_PORT, nextMockPort } from './port';
-export {
-  type MockReferenceInput,
-  type MockReferenceState,
-  mockKeyOfReference,
-  mockReferenceStateOf,
-  mockReferenceStates,
-  mockRegistryOf,
-  placeReachesMocks,
-  type ReferencedMock,
-  type RunningMockAddress,
-  type RunningMocksFact,
-  runningMockAddress,
-} from './reference-state';
 export { mockReferences, mockTemplateTexts } from './references';
 export { type MockValues, resolveForCall } from './resolve';
 export { callPathSegments, parseRoutePath, type RouteSegment } from './route-path';

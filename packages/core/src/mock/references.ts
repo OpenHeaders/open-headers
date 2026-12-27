@@ -9,14 +9,12 @@
  * not know: the place reads none of them.
  *
  * `{{call.…}}` and `{{dynamic.…}}` are the place's own to make and never
- * travel. Neither does `{{mock.…}}`: an answer names no mock — the
- * values are handed at Start, before the mock's own address is known —
- * so it stays as written at the place. A reference that does not parse
- * stays as written too and is not listed.
+ * travel. A reference that does not parse stays as written at the place
+ * and is not listed.
  */
 
 import type { Mock } from '../types/mock';
-import { CALL_NAMESPACE, MOCK_NAMESPACE, parseReference, type VariableReference } from '../variables/namespaces';
+import { CALL_NAMESPACE, parseReference, type VariableReference } from '../variables/namespaces';
 import { TEMPLATE_REGEX } from '../variables/resolver/template';
 import { isFixedAnswer, isKnownRoute, isKnownWhenRow } from './unknown';
 
@@ -51,7 +49,7 @@ export function mockReferences(mock: Mock): VariableReference[] {
       const parsed = parseReference(match[1] ?? '');
       if (!parsed.ok) continue;
       const { ref } = parsed;
-      if (ref.namespace === CALL_NAMESPACE || ref.namespace === 'dynamic' || ref.namespace === MOCK_NAMESPACE) continue;
+      if (ref.namespace === CALL_NAMESPACE || ref.namespace === 'dynamic') continue;
       if (!references.has(ref.raw)) references.set(ref.raw, ref);
     }
   }

@@ -3,9 +3,8 @@
  *
  * Renders scope pill + reference + masked value preview + optional
  * stale / disabled badges; a live variable with no value says where it
- * stands, in its popover's words, and a mock says its address or the
- * one thing between its reference and an address. Kept in its own file
- * so unit tests can mount it without wrestling the full Mentions surface.
+ * stands, in its popover's words. Kept in its own file so unit tests can
+ * mount it without wrestling the full Mentions surface.
  *
  * Masking discipline (per plan locked decision #6): the raw value is
  * passed through for parent-controlled reveal, but the default render
@@ -22,7 +21,6 @@ import type React from 'react';
 import { CALL_MEMBER_LABEL } from '../shared/call-member-labels';
 import { namespaceToScopeKey, SCOPE_COLORS, scopeBadge } from '../shared/scope-colors';
 import { liveReferenceFace } from '../live/live-reference-face';
-import { mockReferenceFace } from '../mock/mock-reference-face';
 
 const { Text } = Typography;
 
@@ -85,21 +83,6 @@ function renderPreview(suggestion: VariableSuggestion, reveal: boolean, t: Trans
           {liveReferenceFace(preview.state, preview.activeEnvironmentName, t).line}
         </Text>
       );
-    case 'mock-state': {
-      const face = mockReferenceFace(preview.state, t);
-      if (face.tone === 'address') {
-        return (
-          <Text code style={{ fontSize: 11 }}>
-            {face.line}
-          </Text>
-        );
-      }
-      return (
-        <Text type={face.tone} italic style={{ fontSize: 11 }}>
-          {face.line}
-        </Text>
-      );
-    }
     case 'step-runtime':
       return (
         <Text type="secondary" italic style={{ fontSize: 11 }}>

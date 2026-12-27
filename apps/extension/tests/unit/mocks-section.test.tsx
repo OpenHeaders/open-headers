@@ -3,8 +3,8 @@
  * The sidebar's MOCKS section and a mock's tab chrome: a row a mock, a
  * child row a route in stored order — the request tree's method tag
  * and the path, a list route by its path, a route of a kind this build
- * does not know by its kind with "needs update"; "duplicate key" on
- * the mock another answers for; a mock that runs in the running dot
+ * does not know by its kind with "needs update"; no mark on a mock
+ * whose stored key another holds; a mock that runs in the running dot
  * with its port at the row's end; the filter by a mock's name or a
  * route's path; the row's rename, duplicate and delete; the header's
  * `+`; the tab's label by the mock's live name and its breadcrumbs.
@@ -132,18 +132,17 @@ describe('the mocks tree', () => {
     expect(calls.onSelectMock).toHaveBeenCalledWith('mock0001', 'Notes');
   });
 
-  it('reads "duplicate key" on the mock another answers for — the lowest uid keeps the key', () => {
-    const winner = makeMock({ uid: 'aaaa0001', name: 'Notes' });
-    const loser = makeMock({ uid: 'bbbb0002', name: 'Notes copy', key: 'NOTES' });
-    const { nodes } = nodesOf([loser, winner]);
-    render(<span data-testid="badge">{nodes[0].badge}</span>);
-    expect(screen.getByTestId('badge').textContent).toBe('duplicate key');
+  it('says nothing of a mock whose stored key another holds: the key is on no surface', () => {
+    const first = makeMock({ uid: 'aaaa0001', name: 'Notes' });
+    const second = makeMock({ uid: 'bbbb0002', name: 'Notes copy', key: 'NOTES' });
+    const { nodes } = nodesOf([second, first]);
+    expect(nodes[0].badge).toBeUndefined();
     expect(nodes[1].badge).toBeUndefined();
   });
 
-  it('a mock that runs wears the running dot and its port at the row’s end, before "duplicate key"', () => {
+  it('a mock that runs wears the running dot and its port at the row’s end', () => {
     const winner = makeMock({ uid: 'aaaa0001' });
-    const loser = makeMock({ uid: 'bbbb0002', name: 'Notes copy', key: 'NOTES' });
+    const loser = makeMock({ uid: 'bbbb0002', name: 'Notes copy' });
     const running: RunningMockWire = {
       workspaceId: 'ws-1',
       mockUid: 'bbbb0002',
@@ -163,7 +162,7 @@ describe('the mocks tree', () => {
     expect(screen.getByTestId('stopped').firstElementChild?.getAttribute('data-running')).toBe('false');
     expect(screen.getByTestId('running').firstElementChild?.getAttribute('data-running')).toBe('true');
     expect(screen.getByTestId('mock-row-port').textContent).toBe(':8142');
-    expect(screen.getByTestId('running-end').textContent).toBe(':8142duplicate key');
+    expect(screen.getByTestId('running-end').textContent).toBe(':8142');
     expect(nodes[0].badge).toBeUndefined();
   });
 

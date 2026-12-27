@@ -5,7 +5,6 @@
  */
 
 import type { RunningMockWire } from '@openheaders/core/bridge';
-import { duplicateKeyMockUids } from '@openheaders/core/mock';
 import type { Mock } from '@openheaders/core/types';
 import { mockRouteLabel } from '../../../mock/route-face';
 import type { TreeRow } from '../../rows/tree-row';
@@ -19,8 +18,6 @@ export interface MockFacts {
   readonly mock: Mock;
   /** The port the mock runs on; absent while it does not run. */
   readonly port: number | undefined;
-  /** Another mock answers to this one's key. */
-  readonly duplicateKey: boolean;
 }
 
 export interface MockRouteFacts {
@@ -59,7 +56,6 @@ export interface MockRowsInput {
 
 export function mockRows({ mocks, runningMocks, isExpandedKey, lowerFilter }: MockRowsInput): MocksRow[] {
   const rows: MocksRow[] = [];
-  const duplicates = duplicateKeyMockUids(mocks);
   const portByMock = new Map<string, number>();
   for (const running of runningMocks) {
     if (!portByMock.has(running.mockUid)) portByMock.set(running.mockUid, running.port);
@@ -81,7 +77,7 @@ export function mockRows({ mocks, runningMocks, isExpandedKey, lowerFilter }: Mo
       label: mock.name,
       depth: 0,
       expandable: hasRoutes,
-      of: { type: 'mock', mock, port: portByMock.get(mock.uid), duplicateKey: duplicates.has(mock.uid) },
+      of: { type: 'mock', mock, port: portByMock.get(mock.uid) },
     });
 
     if (!hasRoutes || !isExpandedKey(id)) continue;

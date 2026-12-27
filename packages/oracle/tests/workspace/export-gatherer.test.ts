@@ -295,14 +295,14 @@ describe('gatherWorkspaceExport — mocks', () => {
     expect(res!.input.entities.mocks).toEqual([]);
   });
 
-  it('a selection ships no mock, even one a picked request names', async () => {
+  it('a selection ships no mock, even one a picked request calls', async () => {
     const request = {
       schemaVersion: 5,
       uid: 'req00001',
       path: 'requests/c1/list-notes-req00001',
       name: 'List notes',
       method: 'GET',
-      url: '{{mock.notes}}/notes',
+      url: `http://127.0.0.1:${mock.port}/notes`,
     } as Request;
     seedWorkspace({ requests: [request] });
     blobs.set('oh.ws.ws-test.mocks', [mock]);

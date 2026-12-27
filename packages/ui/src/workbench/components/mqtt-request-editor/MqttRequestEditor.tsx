@@ -99,7 +99,6 @@ import MqttSettingsTab from './MqttSettingsTab';
 import MqttSpecTab from './MqttSpecTab';
 import SessionLock from '../shared/SessionLock';
 import { useUnresolvedTemplateGroups } from '../shared/unresolved-template-groups';
-import { useHeldMockRegistry } from '../mock/mock-references';
 import { type AutoSuggestionContextValue, SuggestionContextProvider } from '../template-input';
 import MqttTargetRow from './MqttTargetRow';
 import VersionGateLine from './VersionGateLine';
@@ -213,7 +212,6 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
   const { unresolvedGroups, hasUnresolvedRefs } = useUnresolvedTemplateGroups(
     templateGroups,
     ancestry?.collection.uid,
-    useHeldMockRegistry(workspaceId),
   );
 
   // Last-primed entity — the saved side of every unsaved comparison
@@ -521,7 +519,7 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
 
   return (
     <EntityScopeProvider shell={shell.scopeProps}>
-      <SuggestionContextProvider value={suggestionContext} requestPlace={session.executionPlace.place}>
+      <SuggestionContextProvider value={suggestionContext}>
         {/* tabIndex -1: clicks on non-focusable space inside the editor
           keep focus within so the ⌘/Ctrl+Enter chord always reaches the
           capture handler. */}

@@ -22,7 +22,6 @@ import { useVariableSuggestions } from '@openheaders/ui/shared/hooks/variables/u
 import { claimEscape } from '@openheaders/ui/shared/popover';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useMockReferences } from '../mock/mock-references';
 import { type CreateTarget, detectCreateTarget } from './create-target';
 import { addRecent, listRecents, pruneRecents, type VariableRecents } from './recents';
 
@@ -49,7 +48,7 @@ export interface SuggestionListApi {
 }
 
 export function useSuggestionList({ context, isOpen, query, measureDouble }: SuggestionListInputs): SuggestionListApi {
-  const { suggestions: allSuggestions } = useVariableSuggestions(context, useMockReferences()?.states ?? null);
+  const { suggestions: allSuggestions } = useVariableSuggestions(context);
   const { activeWorkspaceId } = useWorkspaces();
   const t = useT();
   const [activeIndex, setActiveIndex] = useState(0);

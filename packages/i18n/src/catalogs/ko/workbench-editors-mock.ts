@@ -1,6 +1,6 @@
 /**
  * Workbench editors — the mock editor, ko. Wire vocabulary (a
- * method, a path, `{{mock.<key>}}`) rides raw inside keyed values.
+ * method, a path) rides raw inside keyed values.
  */
 
 import { plural } from '../../runtime';
@@ -8,7 +8,6 @@ import type { Catalog } from '../../types';
 
 export const workbenchEditorsMock = {
   'workbench.editors.mock.notFound': 'Mock을 찾을 수 없습니다.',
-  'workbench.editors.mock.key': '키',
   'workbench.editors.mock.port': '포트',
   'workbench.editors.mock.routes.title': '라우트',
   'workbench.editors.mock.routes.empty': '아직 라우트가 없습니다.',
@@ -59,14 +58,6 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.list.seedRows': '초기 행',
   'workbench.editors.mock.list.seedUnread': 'JSON 목록이 아니어서 목록은 빈 상태로 시작합니다.',
   'workbench.editors.mock.settings.title': '설정',
-  'workbench.editors.mock.settings.keyHint': '요청은 이 Mock을 {reference}(으)로 가리킵니다.',
-  'workbench.editors.mock.settings.keyInvalid':
-    '영문자, 숫자, 하이픈, 밑줄만 쓸 수 있으며 영문자나 숫자로 시작해야 합니다.',
-  'workbench.editors.mock.settings.keyDuplicate': '키 중복: {reference}은(는) Mock "{name}"에 도달합니다.',
-  'workbench.editors.mock.settings.keyShared':
-    'Mock "{name}"도 이 키를 가지고 있습니다. {reference}은(는) 이 Mock에 도달합니다.',
-  'workbench.editors.mock.settings.keyInUse': ({ count, reference }, locale) =>
-    `${plural(locale, Number(count), { other: '요청 {count}개가' })} ${reference}을(를) 가리키며, 새 키를 따라가지 않습니다.`,
   'workbench.editors.mock.settings.portHint': '데스크톱 앱이 이 포트에서 이 Mock으로 응답합니다.',
   'workbench.editors.mock.deletedElsewhere': '이 Mock은 삭제되었습니다.',
   'workbench.editors.mock.saveFailed': 'Mock을 저장하지 못했습니다.',

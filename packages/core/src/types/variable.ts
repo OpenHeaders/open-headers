@@ -57,21 +57,8 @@ import type {
  * `dynamic` resolves a built-in generator (`{{dynamic.uuid}}`,
  * `{{dynamic.timestamp}}`, …) — a fresh value per resolution pass.
  * Only reachable via the explicit form; never part of the flat walk.
- *
- * `mock` resolves the address a running mock answers on —
- * `{{mock.<key>}}`. Only reachable via the explicit form, and only
- * where the resolver was told what runs.
  */
-export type VariableScope =
-  | 'vault'
-  | 'environment'
-  | 'collection'
-  | 'workspace'
-  | 'file'
-  | 'live'
-  | 'step'
-  | 'dynamic'
-  | 'mock';
+export type VariableScope = 'vault' | 'environment' | 'collection' | 'workspace' | 'file' | 'live' | 'step' | 'dynamic';
 
 // ── Variable ───────────────────────────────────────────────────────
 

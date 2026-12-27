@@ -7,9 +7,8 @@
  * at a time, with "never given" on one stored after an answer that
  * always holds; a "when" row as a pick and a name; a list route's seed
  * rows; a route of a kind this build does not know, kept and said to
- * be so — the Settings tab's two rows: a key held as typed with the
- * line that stands under it (no key, "duplicate key", requests that
- * name the saved key, else the reference), and the port — and the tab's
+ * be so — the Settings tab's one row, the port, with no key and no
+ * reference on any surface — and the tab's
  * own duties: dirty, one save of the draft against what it was held to,
  * a draft that follows what another surface saves to the routes it
  * left alone, and the banner over a field or a route changed here and
@@ -115,26 +114,6 @@ vi.mock('@openheaders/ui/shared/hooks/readers/useMocks', () => ({
 }));
 vi.mock('@openheaders/ui/shared/sync/mock-write-client', () => ({
   applyMockSave: saveMock,
-}));
-
-// ── The workspace's requests, where a key is looked for ────────────
-
-interface HeldRequest {
-  uid: string;
-  url: string;
-}
-let httpRequests: HeldRequest[] = [];
-let graphqlRequests: HeldRequest[] = [];
-
-vi.mock('@openheaders/ui/shared/hooks/readers/useRequests', () => ({
-  useRequests: () => ({
-    collections: [],
-    requests: httpRequests,
-    grpcRequests: [],
-    websocketRequests: [],
-    mqttRequests: [],
-    graphqlRequests,
-  }),
 }));
 
 // ── The heavy leaves: a buffer and a table, each as one plain control ──
@@ -244,8 +223,6 @@ afterEach(() => {
   unseatThePerson();
   window.localStorage.clear();
   mocksState = [makeMock()];
-  httpRequests = [];
-  graphqlRequests = [];
   saveMock.mockClear();
 });
 
@@ -303,7 +280,7 @@ describe('the Routes tab — the routes', () => {
     const rows = Array.from(screen.getByTestId('mock-routes').querySelectorAll('.oh-mock-route-row'));
     expect(rows.map((row) => row.textContent)).toEqual(['LIST/notes', 'GET/notes/:id', 'stream']);
     expect(screen.getByTestId('mock-route-list0001').getAttribute('data-selected')).toBe('true');
-    expect(screen.getByTestId('mock-editor-reference').textContent).toBe('{{mock.notes}}');
+    expect(screen.getByTestId('mock-editor').textContent).not.toContain('{{mock.');
     expect(saveButton().disabled).toBe(true);
   });
 
@@ -554,97 +531,28 @@ describe('the Routes tab — one route', () => {
 describe('the Settings tab', () => {
   function openSettings() {
     fireEvent.click(screen.getByTestId('mock-tab-settings'));
-    return {
-      key: screen.getByTestId('mock-settings-key') as HTMLInputElement,
-      port: screen.getByTestId('mock-settings-port') as HTMLInputElement,
-    };
+    return { port: screen.getByTestId('mock-settings-port') as HTMLInputElement };
   }
 
-  it('shows the key with the reference a request names the mock by, and the port', () => {
+  it('shows the port, and the mock’s stored key nowhere', () => {
     renderTab();
-    const { key, port } = openSettings();
-    expect(key.value).toBe('notes');
+    const { port } = openSettings();
     expect(port.value).toBe('8141');
-    expect(screen.getByTestId('mock-settings-key-row-hint').textContent).toContain('{{mock.notes}}');
-    expect(screen.queryByTestId('mock-settings-key-row-warning')).toBeNull();
+    expect(screen.queryByTestId('mock-settings-key')).toBeNull();
+    expect(screen.getByTestId('mock-settings').textContent).not.toContain('notes');
     expect(within(screen.getByTestId('mock-tab-settings')).queryByTestId('oh-section-unsaved')).toBeNull();
   });
 
-  it('holds a key as typed, marks the tab, keeps the header on the saved key, and saves it', async () => {
+  it('edits the port, marks its row and the tab, and saves it with the key as it was stored', async () => {
     const { calls } = renderTab();
-    const { key } = openSettings();
-    fireEvent.change(key, { target: { value: 'Notes-V2' } });
-    expect((screen.getByTestId('mock-settings-key') as HTMLInputElement).value).toBe('Notes-V2');
-    expect(screen.getByTestId('mock-settings-key-row-hint').textContent).toContain('{{mock.Notes-V2}}');
-    expect(screen.getByTestId('mock-editor-reference').textContent).toBe('{{mock.notes}}');
-    expect(within(screen.getByTestId('mock-tab-settings')).getByTestId('oh-section-unsaved')).toBeTruthy();
-    expect(within(screen.getByTestId('mock-tab-routes')).queryByTestId('oh-section-unsaved')).toBeNull();
-    await waitFor(() => expect(calls.onDirtyChange).toHaveBeenLastCalledWith(true));
-
-    fireEvent.click(saveButton());
-    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
-    expect(lastSave().next).toMatchObject({ key: 'Notes-V2', port: 8141 });
-  });
-
-  it('says what a key is made of where the text is none, and holds the save back', async () => {
-    renderTab();
-    const { key } = openSettings();
-    fireEvent.change(key, { target: { value: 'my notes' } });
-    expect(screen.getByTestId('mock-settings-key-row-error').textContent).toContain('Letters, digits');
-    expect(screen.queryByTestId('mock-settings-key-row-hint')).toBeNull();
-
-    fireEvent.click(saveButton());
-    expect(await screen.findByText(/Key is invalid/)).toBeTruthy();
-    expect(saveMock).not.toHaveBeenCalled();
-    expect(saveButton().disabled).toBe(false);
-  });
-
-  it('reads "duplicate key" where a mock with a lower id holds the key, and names it', () => {
-    mocksState = [makeMock(), makeMock({ uid: 'aaaa0001', name: 'Archive', key: 'archive' })];
-    renderTab();
-    const { key } = openSettings();
-    fireEvent.change(key, { target: { value: 'Archive' } });
-    const warning = screen.getByTestId('mock-settings-key-row-warning').textContent;
-    expect(warning).toContain('Duplicate key');
-    expect(warning).toContain('"Archive"');
-  });
-
-  it('says a mock with a higher id has the key too', () => {
-    mocksState = [makeMock(), makeMock({ uid: 'zzzz0009', name: 'Tasks', key: 'tasks' })];
-    renderTab();
-    const { key } = openSettings();
-    fireEvent.change(key, { target: { value: 'tasks' } });
-    const warning = screen.getByTestId('mock-settings-key-row-warning').textContent;
-    expect(warning).toContain('"Tasks" has this key too');
-  });
-
-  it('warns that requests name the saved key once it is changed — every kind of request counted', () => {
-    httpRequests = [
-      { uid: 'req00001', url: '{{mock.notes}}/notes' },
-      { uid: 'req00002', url: 'https://openheaders.io/notes' },
-    ];
-    graphqlRequests = [{ uid: 'gql00001', url: '{{mock.NOTES}}/graphql' }];
-    renderTab();
-    const { key } = openSettings();
-    expect(screen.queryByTestId('mock-settings-key-row-warning')).toBeNull();
-
-    // Two keys that differ only by case are one key: no reference breaks.
-    fireEvent.change(key, { target: { value: 'Notes' } });
-    expect(screen.queryByTestId('mock-settings-key-row-warning')).toBeNull();
-
-    fireEvent.change(screen.getByTestId('mock-settings-key'), { target: { value: 'memos' } });
-    expect(screen.getByTestId('mock-settings-key-row-warning').textContent).toBe(
-      '2 requests name {{mock.notes}} and will not follow the new key.',
-    );
-  });
-
-  it('edits the port, marks its row, and saves it', async () => {
-    renderTab();
     const { port } = openSettings();
     const row = within(screen.getByTestId('mock-settings-port-row'));
     expect(row.queryByTestId('oh-setting-unsaved-dot')).toBeNull();
     fireEvent.change(port, { target: { value: '9000' } });
     expect(row.getByTestId('oh-setting-unsaved-dot')).toBeTruthy();
+    expect(within(screen.getByTestId('mock-tab-settings')).getByTestId('oh-section-unsaved')).toBeTruthy();
+    expect(within(screen.getByTestId('mock-tab-routes')).queryByTestId('oh-section-unsaved')).toBeNull();
+    await waitFor(() => expect(calls.onDirtyChange).toHaveBeenLastCalledWith(true));
     fireEvent.click(saveButton());
     await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
     expect(lastSave().next).toMatchObject({ key: 'notes', port: 9000 });
@@ -738,15 +646,27 @@ describe('the tab where another surface saved what the draft changed', () => {
     expect(screen.queryByTestId('mock-route-route001')).toBeNull();
   });
 
-  it('tells of a key changed on both sides, over the Settings tab too', () => {
+  it('tells of a port changed on both sides, over the Settings tab too', () => {
     const { rerender } = renderTab();
     fireEvent.click(screen.getByTestId('mock-tab-settings'));
-    fireEvent.change(screen.getByTestId('mock-settings-key'), { target: { value: 'mine' } });
-    mocksState = [makeMock({ key: 'theirs' })];
+    fireEvent.change(screen.getByTestId('mock-settings-port'), { target: { value: '9000' } });
+    mocksState = [makeMock({ port: 9100 })];
     rerender();
     expect(screen.getByText(/changed externally/)).toBeTruthy();
     fireEvent.click(screen.getByText('Use all saved'));
-    expect((screen.getByTestId('mock-settings-key') as HTMLInputElement).value).toBe('theirs');
+    expect((screen.getByTestId('mock-settings-port') as HTMLInputElement).value).toBe('9100');
+  });
+
+  it('takes a key saved elsewhere without a word: nothing here edits it', async () => {
+    const { rerender } = renderTab();
+    fireEvent.click(screen.getByTestId('mock-tab-settings'));
+    fireEvent.change(screen.getByTestId('mock-settings-port'), { target: { value: '9000' } });
+    mocksState = [makeMock({ key: 'theirs' })];
+    rerender();
+    expect(screen.queryByText(/changed externally/)).toBeNull();
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    expect(lastSave().next).toMatchObject({ key: 'theirs', port: 9000 });
   });
 
   it('the dialog shows the mock’s file three ways, refuses a result that is no mock, and takes one that is', async () => {

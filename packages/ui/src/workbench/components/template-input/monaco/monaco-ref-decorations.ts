@@ -1,6 +1,6 @@
 /**
- * `{{ref}}` decorations for Monaco buffers — the line input's states
- * (resolved, unresolved, waiting, editing) as inline decorations over
+ * `{{ref}}` decorations for Monaco buffers — the line input's three
+ * states (resolved, unresolved, editing) as inline decorations over
  * the lines in view. Pure: the hook hands in the visible lines, the
  * caret and the grammar, this returns the ranges and their state. A
  * closed reference the caret sits inside is `editing`, and so is the
@@ -35,8 +35,8 @@ export interface MonacoRefDecoration {
 }
 
 /** The decorations Monaco paints for the classified ranges: the whole
- *  range wears the state; every state but editing also marks its first
- *  and last character, the editing state paints nothing to edge. */
+ *  range wears the state; a resolved or unresolved one also marks its
+ *  first and last character, the editing state paints nothing to edge. */
 export function toMonacoRefDecorations(decorations: ReadonlyArray<RefDecoration>): MonacoRefDecoration[] {
   const out: MonacoRefDecoration[] = [];
   for (const { range, state } of decorations) {

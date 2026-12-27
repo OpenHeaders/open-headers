@@ -2,9 +2,9 @@
  * What a mock's header shows of its run (the mocks plan, rulings 30 and
  * the look page's told rows): Start where the request bar has Send and
  * Stop as its other face — the request editors' own two buttons; the
- * address a running mock answers on, after its reference, with a copy
- * mark and the running dot — the port alone in a narrow pane; and the
- * mock's mark on its tab.
+ * address a running mock answers on, after its name, with a copy mark
+ * and the running dot — the port alone in a narrow pane; and the mock's
+ * mark on its tab.
  */
 
 import { CaretRightOutlined } from '@ant-design/icons';

@@ -118,8 +118,6 @@ export const sharedComponents = {
   // A reference to a value of the call, in a mock's answer.
   'shared.templateInput.call.filledByCall': 'Each call the mock answers fills it in.',
   'shared.templateInput.call.noMember': 'Names no value of the call, so it stays as written.',
-  // A reference to a mock, where a request is written.
-  'shared.templateInput.mock.notRunning': 'Not running.',
 
   // Save dispatch results (update + create + toast surface).
   'shared.templateInput.save.pickScope': 'Pick a scope from "Add to"',
@@ -241,7 +239,6 @@ export const sharedComponents = {
   'shared.scopeColors.file': 'File reference',
   'shared.scopeColors.dynamic': 'Dynamic generator',
   'shared.scopeColors.call': 'Value of the call',
-  'shared.scopeColors.mock': 'Mock',
 
   // ── Value editors: in-field edit tooltips ──────────────────────────
   'shared.valueEditors.editTooltip.jwt': 'Edit as JWT',

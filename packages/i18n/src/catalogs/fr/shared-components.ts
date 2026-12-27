@@ -105,7 +105,6 @@ export const sharedComponents = {
   'shared.templateInput.live.runAgain': 'Exécuter à nouveau',
   'shared.templateInput.call.filledByCall': 'Chaque appel auquel le mock répond la renseigne.',
   'shared.templateInput.call.noMember': "Ne nomme aucune valeur de l'appel : elle reste telle quelle.",
-  'shared.templateInput.mock.notRunning': "Ne s'exécute pas.",
 
   // Save dispatch results (update + create + toast surface).
   'shared.templateInput.save.pickScope': 'Choisissez une portée dans « Ajouter à »',
@@ -230,7 +229,6 @@ export const sharedComponents = {
   'shared.scopeColors.file': 'Référence de fichier',
   'shared.scopeColors.dynamic': 'Générateur dynamique',
   'shared.scopeColors.call': "Valeur de l'appel",
-  'shared.scopeColors.mock': 'Mock',
 
   // ── Value editors: in-field edit tooltips ──────────────────────────
   'shared.valueEditors.editTooltip.jwt': 'Modifier comme JWT',

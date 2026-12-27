@@ -17,7 +17,7 @@ import type { Catalog } from '../../types';
 export const sharedResolutionHints = {
   'shared.resolutionHint.empty': '引用为空。请使用 {{name}} 或 {{namespace.name}}。',
   'shared.resolutionHint.unknownNamespace':
-    '未知的命名空间。有效的命名空间：env、vault、collection、workspace、file、live、step、dynamic、call、mock。',
+    '未知的命名空间。有效的命名空间：env、vault、collection、workspace、file、live、step、dynamic、call。',
   'shared.resolutionHint.unset.envActive': '在“环境”→ 活动环境中设置此变量（或在默认环境中设置，作为后备）。',
   'shared.resolutionHint.unset.envNoActive': '未选择活动环境。请在“环境”中选择一个，或设置默认环境。',
   'shared.resolutionHint.unset.vault': '在 Vault 中设置此机密。',
@@ -28,16 +28,9 @@ export const sharedResolutionHints = {
   'shared.resolutionHint.unset.step': '在此工作流运行中找不到该步骤 id 或捕获名称。请检查工作流步骤配置。',
   'shared.resolutionHint.unset.dynamic':
     '没有同名的内置生成器。请从建议列表中选择一个（{{dynamic.uuid}}、{{dynamic.timestamp}} 等）。',
-  'shared.resolutionHint.unset.mock': '没有 Mock 使用这个键。Mock 的键在它的“设置”选项卡中。',
   'shared.resolutionHint.unset.generic': '在此作用域中未设置。',
   'shared.resolutionHint.stepOutOfContext': '步骤引用（{{step.<stepId>.<captureName>}}）只在 Live 工作流步骤内有效。',
   'shared.resolutionHint.callOutOfContext': '调用引用（{{call.<value>}}）只在 Mock 的响应内有效。',
-  'shared.resolutionHint.mockOutOfContext': 'Mock 引用（{{mock.<key>}}）只在编写请求的地方有效。',
-  'shared.resolutionHint.mockNotRunning': '这个 Mock 没有在运行。请启动它，然后重新发送。',
-  'shared.resolutionHint.mockNoPlace': '这里无法运行 Mock：Mock 需要桌面应用。',
-  'shared.resolutionHint.mockUnasked': '桌面应用没有应答，因此无法得知这个 Mock 是否在运行。请重试。',
-  'shared.resolutionHint.mockUnreachable':
-    '这个 Mock 在桌面应用上运行，在服务器上运行的请求无法访问它。请在这台计算机上运行请求。',
   'shared.resolutionHint.unresolved': '在 vault、环境、集合或工作区中都找不到。请在其中一个作用域中定义它。',
   'shared.resolutionHint.secretAuthorizationRequired':
     '存放此条目的机密管理器需要授权。请在管理器中解锁或批准访问后重试。',

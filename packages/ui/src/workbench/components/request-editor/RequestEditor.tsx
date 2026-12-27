@@ -105,7 +105,6 @@ import { type SseStreamSession, useLiveSendStream } from './useLiveSendStream';
 import { useRequestEditorLayout } from './useRequestEditorLayout';
 import { useSectionUnresolved } from './useSectionUnresolved';
 import type { AutoSuggestionContextValue } from '../template-input';
-import { useHeldMockRegistry } from '../mock/mock-references';
 import { SuggestionContextProvider } from '../template-input';
 import { useRequestConflicts } from './use-request-conflicts';
 import { useRequestConflictSurface } from './use-request-conflict-surface';
@@ -358,11 +357,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
   // flag the footer pill and the Variable Scope panel read. The user
   // sees exactly which section's refs are broken (inline red-dashed
   // mirror + tab dots) before the send answers with the miss.
-  const { sectionUnresolved, hasUnresolvedRefs } = useSectionUnresolved(
-    draftUpdates,
-    draftCollectionId,
-    useHeldMockRegistry(editingScopeWorkspaceId),
-  );
+  const { sectionUnresolved, hasUnresolvedRefs } = useSectionUnresolved(draftUpdates, draftCollectionId);
 
   // Form-fingerprint: structural projection of the draft. Empty string
   // pre-init so useReprime has a stable input; `enabled` gates seeding
@@ -1011,7 +1006,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
 
   return (
     <EntityScopeProvider shell={shell.scopeProps}>
-      <SuggestionContextProvider value={suggestionContext} requestPlace={executionPlace.place}>
+      <SuggestionContextProvider value={suggestionContext}>
         {/* tabIndex -1: clicks on non-focusable space inside the editor
             (e.g. the response empty state) land focus on this root
             instead of falling out to <body>, so the ⌘/Ctrl+Enter Send

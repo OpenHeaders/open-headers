@@ -11,7 +11,6 @@
 import { leavesCaretInside, type SuggestionContext, type VariableSuggestion } from '@openheaders/core/variables';
 import type React from 'react';
 import { type ClipboardEvent, type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { useStatedRequest } from '../mock/mock-references';
 import { getCaretOffset, setCaretOffset } from './caret';
 import { createEditableHistory, type EditableHistory, type EditableHistoryEntry } from './editable-history';
 import { type RefState, renderHighlightedHtml } from './highlight';
@@ -89,9 +88,6 @@ export function useTemplateSuggestions({
   // Shared hover-popover host — single instance per app root, owns
   // open-state + close-grace timer. We just emit hover events.
   const popoverHost = useVariablePopover();
-  // The request this field is written in, handed to the card a token
-  // opens: the host is drawn outside every editor.
-  const statedRequest = useStatedRequest();
 
   // Re-rendering innerHTML on every keystroke replaces span nodes —
   // a tracked anchor would point to a detached element. Tell the host
@@ -461,7 +457,6 @@ export function useTemplateSuggestions({
           value: row?.value ?? '',
           onSave: pathParams.onValueChange,
           collectionId: effectiveContext.collectionId,
-          request: statedRequest,
         });
         return;
       }
@@ -472,10 +467,9 @@ export function useTemplateSuggestions({
         reference: ref,
         collectionId: effectiveContext.collectionId,
         mockAnswer: effectiveContext.mockAnswer,
-        request: statedRequest,
       });
     },
-    [popoverHost, effectiveContext.collectionId, effectiveContext.mockAnswer, pathParams, statedRequest],
+    [popoverHost, effectiveContext.collectionId, effectiveContext.mockAnswer, pathParams],
   );
 
   const handleEditableMouseOut = useCallback(

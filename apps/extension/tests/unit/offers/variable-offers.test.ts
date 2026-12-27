@@ -10,9 +10,8 @@
  *     environment's variables and the workspace's go together, a
  *     collection's with its own tree's update alone, a live variable's
  *     override with a workflow's update, its workflow's run with either
- *     of the two acts a run's writes ask, the road to a new workflow
- *     with either of the two its create asks, and what the workspace's
- *     server answers a mock's card with the act each answer is judged by.
+ *     of the two acts a run's writes ask, and the road to a new workflow
+ *     with either of the two its create asks.
  */
 
 import { WORKSPACE_ACTS, type WorkspaceAct } from '@openheaders/core/identity';
@@ -29,8 +28,6 @@ const LOST_WITHOUT: Partial<Record<WorkspaceAct, readonly string[]>> = {
   'workflow:create': ['liveCreateWorkflow'],
   'workflow:update': ['liveCreateWorkflow', 'liveOverride', 'liveRun'],
   'workflow:run': ['liveRun'],
-  'mock:run': ['mockAtServer.run'],
-  'mock:calls': ['mockAtServer.rawCalls'],
 };
 
 describe('what a variable card may write', () => {

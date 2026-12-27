@@ -128,7 +128,6 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.off': 'выключено',
   'workbench.sidebar.badge.incomplete': 'не завершено',
   'workbench.sidebar.badge.needsUpdate': 'нужно обновление',
-  'workbench.sidebar.badge.duplicateKey': 'дубликат ключа',
   'workbench.sidebar.badge.scratch': 'набросок',
   'workbench.sidebar.badge.notTrusted': 'не доверено',
   'workbench.sidebar.badge.specDrift': 'изменено',

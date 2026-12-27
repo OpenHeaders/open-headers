@@ -74,7 +74,6 @@ import { getWorkbenchTerminalTabs } from './components/panels/terminal/terminal-
 import { toggleTerminalTabSearch } from './components/panels/terminal/terminal-tab-search-toggle';
 import MigrationReportModal from './components/import/MigrationReportModal';
 import { WorkflowRunScopePublisher } from './components/live/WorkflowRunScopePublisher';
-import { useHeldMockRegistry } from './components/mock/mock-references';
 import SaveToCollectionModal from './components/save/SaveToCollectionModal';
 import ShellLayout from './components/shell/ShellLayout';
 import type { SidebarView } from './components/sidebar/types';
@@ -389,7 +388,6 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     requestCollections: requestsApi.collections,
     workflows: liveWorkflowsApi.workflows,
     allTabs,
-    mockRegistry: useHeldMockRegistry(editingScopeWorkspaceId),
   });
 
   // ── Tab lifecycle (dirty confirmation, leaf-scoped batch ops) ──

@@ -124,7 +124,6 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.off': 'dezactivat',
   'workbench.sidebar.badge.incomplete': 'incomplet',
   'workbench.sidebar.badge.needsUpdate': 'necesită actualizare',
-  'workbench.sidebar.badge.duplicateKey': 'cheie duplicată',
   'workbench.sidebar.badge.scratch': 'schiță',
   'workbench.sidebar.badge.notTrusted': 'nu este de încredere',
   'workbench.sidebar.badge.specDrift': 'modificat',

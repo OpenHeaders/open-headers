@@ -542,9 +542,8 @@ export function buildImportPlan(
   // ── new-uid for environments / specs / live-* (no tree, just regen). ───
   applyFlatNewUid(environments.entries, uidRemap);
   applyFlatNewUid(specs.entries, uidRemap);
-  // A mock's key and port ride as they are: a request names the mock by
-  // its key, and two mocks holding one key or one port are answered for
-  // by the duplicate rule and by Start.
+  // A mock's key and port ride as they are: two mocks holding one key
+  // or one port are answered for by the duplicate rule and by Start.
   applyFlatNewUid(mocks.entries, uidRemap);
   applyFlatNewUid(liveWorkflows.entries, uidRemap);
   // Live variables rebind their workflowUid through uidRemap.

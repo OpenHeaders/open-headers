@@ -25,7 +25,6 @@
 import type { SuggestionContext } from '@openheaders/core/variables';
 import type * as monaco from 'monaco-editor';
 import { useEffect, useRef } from 'react';
-import { useStatedRequest } from '../../mock/mock-references';
 import { useAutoSuggestionContext } from '../SuggestionContextProvider';
 import { useVariablePopover } from '../VariablePopoverHost';
 import { findRefAt, MONACO_REF_CLASS, MONACO_REF_EDITING_CLASS } from './monaco-ref-decorations';
@@ -46,8 +45,6 @@ export function useMonacoRefHover(
   const autoContext = useAutoSuggestionContext();
   const context = contextOverride ?? autoContext;
   const { collectionId, mockAnswer } = context;
-  // The request this buffer is a body of, handed to the card: the host is drawn outside every editor.
-  const request = useStatedRequest();
   const popoverHost = useVariablePopover();
   const hostRef = useRef(popoverHost);
   hostRef.current = popoverHost;
@@ -92,7 +89,7 @@ export function useMonacoRefHover(
         const key = `${position.lineNumber}:${ref.startColumn}`;
         if (key === hoveredRef.current) return;
         hoveredRef.current = key;
-        hostRef.current.open({ anchorEl: span, reference: ref.inner, collectionId, mockAnswer, request });
+        hostRef.current.open({ anchorEl: span, reference: ref.inner, collectionId, mockAnswer });
       }),
       editor.onMouseLeave((e) => leave(e.event.browserEvent.relatedTarget)),
       editor.onDidChangeModelContent(() => {
@@ -107,5 +104,5 @@ export function useMonacoRefHover(
       resumeNativeHover();
       hoveredRef.current = null;
     };
-  }, [editor, enabled, collectionId, mockAnswer, request, grammar]);
+  }, [editor, enabled, collectionId, mockAnswer, grammar]);
 }

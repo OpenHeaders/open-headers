@@ -97,14 +97,6 @@ describe('mockReferences', () => {
     expect(rawsOf({ body: '{{call.path.id}} {{dynamic.uuid}} {{vault.key}} {{call.nothing}}' })).toEqual(['vault.key']);
   });
 
-  it('leaves out a mock’s reference: an answer names no mock, and the place leaves it as written', () => {
-    const body = '{"next":"{{mock.notes}}/notes?page=2","by":"{{host}}"}';
-    expect(rawsOf({ body })).toEqual(['host']);
-    expect(resolveForCall(body, makeCall({ method: 'GET' }), new Map([['host', 'openheaders.io']]))).toBe(
-      '{"next":"{{mock.notes}}/notes?page=2","by":"openheaders.io"}',
-    );
-  });
-
   it('leaves out a reference that does not parse', () => {
     expect(rawsOf({ body: '{{nope.x}} {{}} {{env.}} {{ }} {{workspace.region}}' })).toEqual(['workspace.region']);
   });

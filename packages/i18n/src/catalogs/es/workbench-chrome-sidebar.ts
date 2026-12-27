@@ -116,7 +116,6 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.off': 'inactiva',
   'workbench.sidebar.badge.incomplete': 'incompleta',
   'workbench.sidebar.badge.needsUpdate': 'requiere actualización',
-  'workbench.sidebar.badge.duplicateKey': 'clave duplicada',
   'workbench.sidebar.badge.scratch': 'provisional',
   'workbench.sidebar.badge.notTrusted': 'no es de confianza',
   'workbench.sidebar.badge.specDrift': 'modificada',

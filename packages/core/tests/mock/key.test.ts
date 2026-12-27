@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { duplicateKeyMockUids, mockForKey, mockReference, namesMockKey, suggestMockKey } from '../../src/mock';
+import { duplicateKeyMockUids, mockForKey, suggestMockKey } from '../../src/mock';
 import { isValidMockKey, isValidMockPort } from '../../src/schemas';
 
 const first = { uid: 'aaaa0001', key: 'notes' };
@@ -60,27 +60,7 @@ describe('duplicateKeyMockUids', () => {
   });
 });
 
-describe('namesMockKey', () => {
-  it('finds the reference a request names a mock by, wherever it stands in a text', () => {
-    expect(mockReference('notes')).toBe('{{mock.notes}}');
-    expect(namesMockKey(['{{mock.notes}}/notes/1'], 'notes')).toBe(true);
-    expect(namesMockKey(['https://openheaders.io', 'Bearer {{vault.token}} {{ mock.notes }}'], 'notes')).toBe(true);
-  });
-
-  it('compares the key without case, and the whole key', () => {
-    expect(namesMockKey(['{{mock.Notes}}'], 'notes')).toBe(true);
-    expect(namesMockKey(['{{mock.notes}}'], 'NOTES')).toBe(true);
-    expect(namesMockKey(['{{mock.notes-v2}}'], 'notes')).toBe(false);
-    expect(namesMockKey(['{{mock.note}}'], 'notes')).toBe(false);
-  });
-
-  it('reads no other name as the mock’s', () => {
-    expect(namesMockKey(['{{notes}}', '{{env.notes}}', '{{Mock.notes}}', 'mock.notes'], 'notes')).toBe(false);
-    expect(namesMockKey([], 'notes')).toBe(false);
-  });
-});
-
-describe('a key and a port as the editor checks them', () => {
+describe('a key and a port as the schema reads them', () => {
   it('reads a key by the schema’s rule', () => {
     expect(isValidMockKey('notes-v2_a')).toBe(true);
     expect(isValidMockKey('9lives')).toBe(true);

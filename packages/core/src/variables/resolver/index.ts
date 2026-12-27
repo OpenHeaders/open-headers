@@ -22,7 +22,6 @@ export {
   refusesSend,
   type ScopedResolution,
   type UnresolvedReferences,
-  waitsForValue,
 } from './errors';
 export {
   type DeferredVaultMode,
@@ -31,9 +30,6 @@ export {
   EMPTY_SECRET_MANAGER_REGISTRY,
   EMPTY_TOTP_REGISTRY,
   type LiveRegistry,
-  type MockContext,
-  type MockRegistry,
-  type MockStanding,
   type ResolvedLiveValue,
   type SecretManagerFailures,
   type SecretManagerRegistry,

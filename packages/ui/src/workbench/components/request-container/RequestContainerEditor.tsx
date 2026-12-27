@@ -480,7 +480,7 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
               padding: 24,
             }}
           >
-            <SuggestionContextProvider value={{ collectionId: collectionUid }} requestPlace={null}>
+            <SuggestionContextProvider value={{ collectionId: collectionUid }}>
               <AuthPoolSection
                 kind={kind}
                 pool={draft.pool}
@@ -502,7 +502,7 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
               padding: 24,
             }}
           >
-            <SuggestionContextProvider value={{ collectionId: collectionUid }} requestPlace={null}>
+            <SuggestionContextProvider value={{ collectionId: collectionUid }}>
               <ScriptsTab
                 scope="container"
                 scripts={draft.scripts}
@@ -526,7 +526,7 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
               overflow: 'auto',
             }}
           >
-            <SuggestionContextProvider value={{ collectionId: collectionUid }} requestPlace={null}>
+            <SuggestionContextProvider value={{ collectionId: collectionUid }}>
               <SettingsSection
                 settings={draft.settings}
                 onChange={(settings) => setDraft((d) => ({ ...d, settings }))}

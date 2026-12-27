@@ -1,6 +1,6 @@
 /**
  * Workbench editors — the mock editor, ja. Wire vocabulary (a
- * method, a path, `{{mock.<key>}}`) rides raw inside keyed values.
+ * method, a path) rides raw inside keyed values.
  */
 
 import { plural } from '../../runtime';
@@ -8,7 +8,6 @@ import type { Catalog } from '../../types';
 
 export const workbenchEditorsMock = {
   'workbench.editors.mock.notFound': 'モックが見つかりません。',
-  'workbench.editors.mock.key': 'キー',
   'workbench.editors.mock.port': 'ポート',
   'workbench.editors.mock.routes.title': 'ルート',
   'workbench.editors.mock.routes.empty': 'ルートはまだありません。',
@@ -59,14 +58,6 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.list.seedRows': '初期行',
   'workbench.editors.mock.list.seedUnread': 'JSON のリストではないため、リストは空で始まります。',
   'workbench.editors.mock.settings.title': '設定',
-  'workbench.editors.mock.settings.keyHint': 'リクエストはこのモックを {reference} と書いて指します。',
-  'workbench.editors.mock.settings.keyInvalid':
-    '英字、数字、ハイフン、アンダースコアのみで、先頭は英字か数字にします。',
-  'workbench.editors.mock.settings.keyDuplicate': 'キーが重複: {reference} はモック「{name}」に届きます。',
-  'workbench.editors.mock.settings.keyShared':
-    'モック「{name}」も同じキーを持っています。{reference} はこのモックに届きます。',
-  'workbench.editors.mock.settings.keyInUse': ({ count, reference }, locale) =>
-    `${plural(locale, Number(count), { other: '{count} 件のリクエストが' })} ${reference} を指しており、新しいキーには追従しません。`,
   'workbench.editors.mock.settings.portHint': 'デスクトップアプリはこのポートでこのモックに応答します。',
   'workbench.editors.mock.deletedElsewhere': 'このモックは削除されました。',
   'workbench.editors.mock.saveFailed': 'モックを保存できませんでした。',

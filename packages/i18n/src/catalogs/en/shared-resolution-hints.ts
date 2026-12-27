@@ -21,7 +21,7 @@ import type { Catalog } from '../../types';
 export const sharedResolutionHints = {
   'shared.resolutionHint.empty': 'Reference is empty. Use {{name}} or {{namespace.name}}.',
   'shared.resolutionHint.unknownNamespace':
-    'Unknown namespace. Valid namespaces: env, vault, collection, workspace, file, live, step, dynamic, call, mock.',
+    'Unknown namespace. Valid namespaces: env, vault, collection, workspace, file, live, step, dynamic, call.',
   'shared.resolutionHint.unset.envActive':
     'Set this variable in Environments → active environment (or in the default environment as a fallback).',
   'shared.resolutionHint.unset.envNoActive':
@@ -36,19 +36,10 @@ export const sharedResolutionHints = {
     'Step id or capture name not found in this workflow run. Check the workflow step configuration.',
   'shared.resolutionHint.unset.dynamic':
     'No built-in generator by that name. Pick one from the suggestion list ({{dynamic.uuid}}, {{dynamic.timestamp}}, …).',
-  'shared.resolutionHint.unset.mock': "No mock has this key. A mock's key is on its Settings tab.",
   'shared.resolutionHint.unset.generic': 'Not set in this scope.',
   'shared.resolutionHint.stepOutOfContext':
     'Step references ({{step.<stepId>.<captureName>}}) are only valid inside a Live Workflow step.',
   'shared.resolutionHint.callOutOfContext': "Call references ({{call.<value>}}) are only valid inside a mock's answer.",
-  'shared.resolutionHint.mockOutOfContext':
-    'Mock references ({{mock.<key>}}) are only valid where a request is written.',
-  'shared.resolutionHint.mockNotRunning': 'This mock is not running. Start it, then send again.',
-  'shared.resolutionHint.mockNoPlace': 'Mocks cannot run here: a mock needs the desktop app.',
-  'shared.resolutionHint.mockUnasked':
-    'The desktop app did not answer, so it is not known whether this mock runs. Try again.',
-  'shared.resolutionHint.mockUnreachable':
-    'This mock runs on the desktop app, which a request run on a server cannot reach. Run the request on this computer.',
   'shared.resolutionHint.unresolved':
     'Not found in vault, environment, collection, or workspace. Define it in one of those scopes.',
   'shared.resolutionHint.secretAuthorizationRequired':

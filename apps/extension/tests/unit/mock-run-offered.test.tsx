@@ -110,16 +110,6 @@ vi.mock('@openheaders/ui/shared/hooks/readers/useMocks', () => ({
 vi.mock('@openheaders/ui/shared/sync/mock-write-client', () => ({
   applyMockSave: saveMock,
 }));
-vi.mock('@openheaders/ui/shared/hooks/readers/useRequests', () => ({
-  useRequests: () => ({
-    collections: [],
-    requests: [],
-    grpcRequests: [],
-    websocketRequests: [],
-    mqttRequests: [],
-    graphqlRequests: [],
-  }),
-}));
 
 // The code editor and the merge dialog's editor stay out of jsdom.
 vi.mock('@openheaders/ui/workbench/components/shared/CodeEditor', () => ({ default: () => null }));
@@ -280,9 +270,9 @@ function saveButton(): HTMLButtonElement {
   return button;
 }
 
-async function saveAnotherKey(): Promise<void> {
+async function saveAnotherPort(): Promise<void> {
   fireEvent.click(screen.getByTestId('mock-tab-settings'));
-  fireEvent.change(screen.getByTestId('mock-settings-key'), { target: { value: 'memos' } });
+  fireEvent.change(screen.getByTestId('mock-settings-port'), { target: { value: '9000' } });
   await waitFor(() => expect(saveButton().disabled).toBe(false));
   fireEvent.click(saveButton());
   await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
@@ -342,7 +332,7 @@ describe('a mock that runs at the workspace’s server — a person the server a
     listed = [RUNNING];
     renderTab(A_HOLDER);
     await screen.findByTestId('mock-stop');
-    await saveAnotherKey();
+    await saveAnotherPort();
     await waitFor(() => expect(payloadsOf('updateMock')).toEqual([NAMING_THE_SERVER]));
   });
 });
@@ -419,7 +409,7 @@ describe('a mock that runs at the workspace’s server — a read-only member', 
     listed = [RUNNING];
     renderTab(A_READER);
     await screen.findByTestId('mock-editor-address');
-    await saveAnotherKey();
+    await saveAnotherPort();
     await settled();
     expect(payloadsOf('updateMock')).toEqual([]);
   });

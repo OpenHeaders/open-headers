@@ -112,7 +112,6 @@ export const sharedComponents = {
   'shared.templateInput.live.runAgain': '다시 실행',
   'shared.templateInput.call.filledByCall': 'Mock이 응답하는 호출마다 값이 채워집니다.',
   'shared.templateInput.call.noMember': '호출의 어떤 값도 가리키지 않아서 입력한 그대로 남습니다.',
-  'shared.templateInput.mock.notRunning': '실행 중이 아닙니다.',
 
   // Save dispatch results (update + create + toast surface).
   'shared.templateInput.save.pickScope': '“추가 위치”에서 범위를 선택하세요',
@@ -235,7 +234,6 @@ export const sharedComponents = {
   'shared.scopeColors.file': '파일 참조',
   'shared.scopeColors.dynamic': '동적 생성기',
   'shared.scopeColors.call': '호출의 값',
-  'shared.scopeColors.mock': 'Mock',
 
   // ── Value editors: in-field edit tooltips ──────────────────────────
   'shared.valueEditors.editTooltip.jwt': 'JWT 형식으로 편집',

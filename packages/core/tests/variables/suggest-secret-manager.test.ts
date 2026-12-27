@@ -9,7 +9,6 @@ const EMPTY_REGS: SuggestionRegistries = {
   collections: [],
   workspaceVariables: [],
   liveStates: new Map(),
-  mockStates: null,
 };
 
 describe('buildSuggestions — vault secret-manager entries', () => {

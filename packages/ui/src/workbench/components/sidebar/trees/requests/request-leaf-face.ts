@@ -15,7 +15,7 @@ import {
   REQUEST_ENTITY_TYPE,
   WEBSOCKET_REQUEST_ENTITY_TYPE,
 } from '@openheaders/core/sync';
-import { isRequestComplete, requestReadsUnresolved } from '@openheaders/core/utils';
+import { isRequestComplete, isRequestResolvable } from '@openheaders/core/utils';
 import { exportNodeFields } from '../../export-fields';
 import { composeBadge, graphqlTag, grpcTag, methodTag, mqttTag, websocketTag } from '../../icons';
 import { offeredRowWrites } from '../../offered-row';
@@ -35,18 +35,14 @@ function draftBadge(ctx: RequestsFaceContext, complete: boolean, dirty: boolean)
   );
 }
 
-/**
- * Whether no reference of a complete request is a miss, read against
- * the collection it lives in. A reference that only waits — a mock that
- * is not running — leaves the row as it is.
- */
+/** Whether every reference of a complete request resolves, read against the collection it lives in. */
 function resolves(ctx: RequestsFaceContext, request: NonNullable<HttpRequestFacts['request']>): boolean {
   const requestPath = typeof request.path === 'string' ? request.path : '';
   const owner = requestPath
     ? ctx.requestCollections.find((collection) => requestPath.startsWith(`${collection.path}/`))
     : undefined;
   const context = owner ? { collectionId: owner.uid } : undefined;
-  return !requestReadsUnresolved(
+  return isRequestResolvable(
     request,
     (name) => ctx.resolver.resolve(name, context),
     (name, namespace) => ctx.resolver.resolveScopedWithDiagnostics(name, namespace, context),

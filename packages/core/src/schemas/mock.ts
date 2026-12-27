@@ -11,10 +11,10 @@
  * What the stored text means, pinned by the pure functions in
  * `../mock`:
  *
- *   - `key` names the mock in a request: `{{mock.<key>}}/notes`. Two
- *     mocks of a workspace with one key (compared without case) may
- *     arrive by sync, an import or a pull; the one with the lowest uid
- *     answers to it, the other reads as a duplicate.
+ *   - `key` is stored with the mock and shown on no surface: a
+ *     released build requires it. Two mocks of a workspace with one key
+ *     (compared without case) may arrive by sync, an import or a pull;
+ *     the one with the lowest uid answers to it.
  *   - `port` is the desktop app's. A server gives its own address.
  *   - Routes are tried by path: a literal segment before a path value
  *     (`/notes/archived` before `/notes/:id`), a tie by stored order.

@@ -27,15 +27,6 @@ export type ResolutionErrorReason =
   | 'unset-in-scope' // `{{env.X}}` but X not in active env (and no default fallback)
   | 'step-out-of-context' // `{{step.X.Y}}` outside an active Live Workflow step
   | 'call-out-of-context' // `{{call.X}}` anywhere but a mock's answer
-  | 'mock-out-of-context' // `{{mock.X}}` anywhere but where a request is written
-  // `{{mock.X}}` names a mock the workspace holds, and no address
-  // answers for it on this send (see MockStanding). Four distinct
-  // reasons because the fixes differ: start the mock, connect the place
-  // that runs mocks, ask again, or run the request where the mock runs.
-  | 'mock-not-running'
-  | 'mock-no-place'
-  | 'mock-unasked'
-  | 'mock-unreachable'
   | 'unresolved' // `{{X}}` — nowhere in the 4-scope chain
   // `{{vault.X}}` names a secret-manager entry whose provider resolution
   // failed with a typed reason (see SecretManagerFailures). Four
@@ -56,8 +47,7 @@ export type ResolutionErrorReason =
 /**
  * Return shape of the diagnostic scoped-resolver. `failureReason` is
  * set when resolution failed for a reason richer than "not in scope" —
- * `step-out-of-context`, `call-out-of-context`, the `mock-*` standings
- * of a mock that gives no address, and the typed `secret-*` failures from the
+ * `step-out-of-context`, `call-out-of-context`, and the typed `secret-*` failures from the
  * secret-manager registry. `resolveTemplate` passes any failureReason
  * straight through to the emitted {@link ResolutionError}.
  */
@@ -152,7 +142,7 @@ export function buildHint(
     case 'empty':
       return 'Reference is empty. Use {{name}} or {{namespace.name}}.';
     case 'unknown-namespace':
-      return 'Unknown namespace. Valid namespaces: env, vault, collection, workspace, file, live, step, dynamic, call, mock.';
+      return 'Unknown namespace. Valid namespaces: env, vault, collection, workspace, file, live, step, dynamic, call.';
     case 'unset-in-scope':
       if (namespace === 'env') {
         return activeEnvironmentId
@@ -169,22 +159,11 @@ export function buildHint(
         return 'Step id or capture name not found in this workflow run. Check the workflow step configuration.';
       if (namespace === 'dynamic')
         return 'No built-in generator by that name. Pick one from the suggestion list ({{dynamic.uuid}}, {{dynamic.timestamp}}, …).';
-      if (namespace === 'mock') return "No mock has this key. A mock's key is on its Settings tab.";
       return 'Not set in this scope.';
     case 'step-out-of-context':
       return 'Step references ({{step.<stepId>.<captureName>}}) are only valid inside a Live Workflow step.';
     case 'call-out-of-context':
       return "Call references ({{call.<value>}}) are only valid inside a mock's answer.";
-    case 'mock-out-of-context':
-      return 'Mock references ({{mock.<key>}}) are only valid where a request is written.';
-    case 'mock-not-running':
-      return 'This mock is not running. Start it, then send again.';
-    case 'mock-no-place':
-      return 'Mocks cannot run here: a mock needs the desktop app.';
-    case 'mock-unasked':
-      return 'The desktop app did not answer, so it is not known whether this mock runs. Try again.';
-    case 'mock-unreachable':
-      return 'This mock runs on the desktop app, which a request run on a server cannot reach. Run the request on this computer.';
     case 'secret-authorization-required':
       return 'The secret manager holding this entry needs authorization. Unlock or approve access in the manager, then retry.';
     case 'secret-not-found':
@@ -225,11 +204,7 @@ export function collectUnresolvedReferences(errors: readonly ResolutionError[], 
  * credential that could not be fetched on this send (authorize, fix
  * the reference, make the manager available, connect the desktop app):
  * its slot is never meant to carry a placeholder, so the send waits
- * for the fix. A mock the workspace holds that gives no address on
- * this send is the same: the reference stands where an address goes,
- * and written out it dials nothing. A key no mock holds, and a mock
- * named where no request is written, are plain misses. One rule by
- * reason, on every host.
+ * for the fix. One rule by reason, on every host.
  */
 export function refusesSend(error: ResolutionError): boolean {
   switch (error.reason) {
@@ -237,30 +212,6 @@ export function refusesSend(error: ResolutionError): boolean {
     case 'secret-not-found':
     case 'secret-unavailable':
     case 'secret-broker-unreachable':
-    case 'mock-not-running':
-    case 'mock-no-place':
-    case 'mock-unasked':
-    case 'mock-unreachable':
-      return true;
-    default:
-      return false;
-  }
-}
-
-/**
- * Whether an unresolved reference WAITS: it names a thing the workspace
- * holds, and what stands between it and a value is no part of the text
- * — a mock that is not running, a place that could not be asked. A
- * surface paints it apart from a miss, and a row that marks an entity
- * unresolved leaves it out: nothing is to be mended where the reference
- * is written.
- */
-export function waitsForValue(error: ResolutionError): boolean {
-  switch (error.reason) {
-    case 'mock-not-running':
-    case 'mock-no-place':
-    case 'mock-unasked':
-    case 'mock-unreachable':
       return true;
     default:
       return false;

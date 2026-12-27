@@ -1,6 +1,6 @@
 /**
  * Workbench editors — the mock editor, fr. Wire vocabulary (a
- * method, a path, `{{mock.<key>}}`) rides raw inside keyed values.
+ * method, a path) rides raw inside keyed values.
  */
 
 import { plural } from '../../runtime';
@@ -8,7 +8,6 @@ import type { Catalog } from '../../types';
 
 export const workbenchEditorsMock = {
   'workbench.editors.mock.notFound': 'Mock introuvable.',
-  'workbench.editors.mock.key': 'Clé',
   'workbench.editors.mock.port': 'Port',
   'workbench.editors.mock.routes.title': 'Routes',
   'workbench.editors.mock.routes.empty': 'Aucune route pour le moment.',
@@ -59,17 +58,6 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.list.seedRows': 'Lignes de départ',
   'workbench.editors.mock.list.seedUnread': "Ce n'est pas une liste JSON : la liste commence vide.",
   'workbench.editors.mock.settings.title': 'Paramètres',
-  'workbench.editors.mock.settings.keyHint': 'Une requête nomme ce mock {reference}.',
-  'workbench.editors.mock.settings.keyInvalid':
-    'Lettres, chiffres, tirets et tirets bas, en commençant par une lettre ou un chiffre.',
-  'workbench.editors.mock.settings.keyDuplicate': 'Clé en double : {reference} atteint le mock « {name} ».',
-  'workbench.editors.mock.settings.keyShared': 'Le mock « {name} » a aussi cette clé ; {reference} atteint celui-ci.',
-  'workbench.editors.mock.settings.keyInUse': ({ count, reference }, locale) =>
-    `${plural(locale, Number(count), {
-      one: '{count} requête nomme',
-      many: '{count} requêtes nomment',
-      other: '{count} requêtes nomment',
-    })} ${reference} et ne suivront pas la nouvelle clé.`,
   'workbench.editors.mock.settings.portHint': "L'application de bureau répond pour ce mock sur ce port.",
   'workbench.editors.mock.deletedElsewhere': 'Ce mock a été supprimé.',
   'workbench.editors.mock.saveFailed': "Le mock n'a pas pu être enregistré.",

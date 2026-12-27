@@ -4,8 +4,7 @@
  *
  * The mock's row carries the dot a workflow's row has — the mark of
  * something that runs, in the running tone with its port at the row's
- * end while it does — and reads "duplicate key" where another mock
- * answers to its key. A route's row is the request tree's method tag and
+ * end while it does. A route's row is the request tree's method tag and
  * the path; a list route is tagged LIST, a route of a kind this build
  * does not know is quiet and reads "needs update". A route's row opens
  * the mock's tab on that route.
@@ -62,19 +61,13 @@ interface MocksFaceContext {
 const WARNING = 'var(--ant-color-warning, #faad14)';
 const QUIET = 'var(--ant-color-text-tertiary, #999)';
 
-/** The row's end: a running mock's port in the quiet tone, before what the row says of its key. */
-function rowEnd(port: number | undefined, duplicate: React.ReactNode): React.ReactNode {
-  if (port === undefined) return duplicate;
-  const portNode = createElement(
-    'span',
-    { key: 'port', 'data-testid': 'mock-row-port', style: { fontSize: 9, color: QUIET } },
-    `:${port}`,
-  );
+/** The row's end: a running mock's port in the quiet tone. */
+function rowEnd(port: number | undefined): React.ReactNode {
+  if (port === undefined) return undefined;
   return createElement(
     'span',
-    { style: { marginLeft: 'auto', display: 'inline-flex', gap: 8, alignItems: 'center' } },
-    portNode,
-    duplicate,
+    { 'data-testid': 'mock-row-port', style: { marginLeft: 'auto', fontSize: 9, color: QUIET } },
+    `:${port}`,
   );
 }
 
@@ -97,12 +90,7 @@ function mocksFace(row: MocksRow, { offers, t, act }: MocksFaceContext): TreeNod
   return {
     ...placeOf(row),
     icon: mockDot(facts.port !== undefined),
-    badge: rowEnd(
-      facts.port,
-      facts.duplicateKey
-        ? composeBadge({ label: t('workbench.sidebar.badge.duplicateKey'), color: WARNING }, null, undefined, t)
-        : undefined,
-    ),
+    badge: rowEnd(facts.port),
     canAddChild: false,
     // Same idiom as a request row with saved examples: opening also toggles the route rows.
     onOpen: () => {

@@ -1,10 +1,8 @@
 /**
  * MockEditorTab — a mock's tab: the editor of what the mock answers.
- * The header names the mock and shows the reference a request names it
- * by — the saved key's, the one that names it now; the Routes tab holds
- * its routes and their answers, the Log tab the calls it took, the
- * State tab the lists it keeps while it runs, the Settings tab its key
- * and its port.
+ * The header names the mock; the Routes tab holds its routes and their
+ * answers, the Log tab the calls it took, the State tab the lists it
+ * keeps while it runs, the Settings tab its port.
  *
  * The header starts and stops the mock where the request bar sends:
  * Start runs the SAVED mock at the place the button after Save names,
@@ -35,12 +33,13 @@
  * both, and two on one route keep the later save. That last case — a
  * field or a route the draft changed, saved elsewhere since — is told
  * by the editors' banner, with its two whole answers and the merge
- * dialog. A save is held back over a key or a port that does not read:
- * the write would be refused whole.
+ * dialog. A save is held back over a port that does not read: the write
+ * would be refused whole. The mock's stored key rides the draft as it
+ * was saved and is shown nowhere.
  */
 
 import { ThunderboltOutlined } from '@ant-design/icons';
-import { mockReference } from '@openheaders/core/mock';
+import { isValidMockPort } from '@openheaders/core/schemas';
 import { canonicalJson, MOCK_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { Mock, MockRoute } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -73,7 +72,6 @@ import {
   type DraftConflicts,
   draftFingerprint,
   draftFromMock,
-  firstInvalidMockSetting,
   type MockDraft,
   type MockSettings,
   NO_CONFLICTS,
@@ -228,13 +226,8 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
 
   const handleSave = useCallback(async () => {
     if (mock === null || draft === null || workspaceId === null) return;
-    const invalid = firstInvalidMockSetting(draft);
-    if (invalid !== null) {
-      message.error(
-        t('workbench.editors.request.toast.invalidSetting', {
-          label: t(invalid === 'key' ? 'workbench.editors.mock.key' : 'workbench.editors.mock.port'),
-        }),
-      );
+    if (!isValidMockPort(draft.port)) {
+      message.error(t('workbench.editors.request.toast.invalidSetting', { label: t('workbench.editors.mock.port') }));
       return;
     }
     // A save while the mock runs hands the running mock what was saved — an Update, sent where one is offered.
@@ -294,8 +287,7 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
     setPickedUid(uid);
     onSelectRoute?.(uid);
   };
-  const settingsUnsaved = draft.key !== mock.key || draft.port !== mock.port;
-  const reference = mockReference(mock.key);
+  const settingsUnsaved = draft.port !== mock.port;
   const quietLine =
     listRefused !== null
       ? mockReadRefusalSentence(listRefused, t)
@@ -316,17 +308,11 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
           title={
             <>
               {mockDot(isRunning)}
-              {/* In a narrow pane the name and the reference are cut short, never wrapped. */}
+              {/* In a narrow pane the name is cut short, never wrapped. */}
               <Typography.Text strong ellipsis style={{ fontSize: 13, minWidth: 0 }}>
                 {mock.name}
               </Typography.Text>
               <PresenceBadge entityType={MOCK_ENTITY_TYPE} entityId={mock.uid} excludeInstanceId={localInstanceId} />
-              <span className="oh-mock-reference" data-testid="mock-editor-reference">
-                <Typography.Text ellipsis style={{ fontSize: 12, fontFamily: token.fontFamilyCode }}>
-                  {reference}
-                </Typography.Text>
-                <Typography.Text copyable={{ text: reference }} />
-              </span>
               {running !== null && <MockAddress running={running} />}
             </>
           }
@@ -488,9 +474,7 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
             onClear={() => void run.clear()}
           />
         )}
-        {tabKey === 'settings' && (
-          <MockSettingsTab mockUid={mock.uid} mocks={mocks} value={draft} saved={mock} onChange={setSettings} />
-        )}
+        {tabKey === 'settings' && <MockSettingsTab value={draft} saved={mock} onChange={setSettings} />}
         <EntityConflictDialog
           open={isConflictDialogOpen}
           savedText={savedText}

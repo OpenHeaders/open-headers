@@ -112,7 +112,6 @@ export const sharedComponents = {
   'shared.templateInput.live.runAgain': '再次运行',
   'shared.templateInput.call.filledByCall': 'Mock 响应的每次调用都会填入该值。',
   'shared.templateInput.call.noMember': '未指明调用的任何值，因此按原样保留。',
-  'shared.templateInput.mock.notRunning': '未运行。',
 
   // Save dispatch results (update + create + toast surface).
   'shared.templateInput.save.pickScope': '请从“添加到”中选择作用域',
@@ -233,7 +232,6 @@ export const sharedComponents = {
   'shared.scopeColors.file': '文件引用',
   'shared.scopeColors.dynamic': '动态生成器',
   'shared.scopeColors.call': '调用的值',
-  'shared.scopeColors.mock': 'Mock',
 
   // ── Value editors: in-field edit tooltips ──────────────────────────
   'shared.valueEditors.editTooltip.jwt': '以 JWT 编辑',

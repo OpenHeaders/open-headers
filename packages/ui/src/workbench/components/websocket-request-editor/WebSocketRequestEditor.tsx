@@ -60,7 +60,6 @@ import type { OpenContainerScripts } from '../script-editor/AncestorScriptsLine'
 import { scriptSlotValuesOf, withScriptSlot } from '../script-editor/script-slots';
 import SessionLock from '../shared/SessionLock';
 import { useUnresolvedTemplateGroups } from '../shared/unresolved-template-groups';
-import { useHeldMockRegistry } from '../mock/mock-references';
 import { type AutoSuggestionContextValue, SuggestionContextProvider } from '../template-input';
 import SpecTabLabel from '../shared/SpecTabLabel';
 import ExecutionPlaceControl from '../../execution-place/ExecutionPlaceControl';
@@ -225,7 +224,6 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
   const { unresolvedGroups, hasUnresolvedRefs } = useUnresolvedTemplateGroups(
     templateGroups,
     ancestry?.collection.uid,
-    useHeldMockRegistry(workspaceId),
   );
 
   // "Open in Request" prefill — a saved example's captured request
@@ -487,7 +485,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
 
   return (
     <EntityScopeProvider shell={shell.scopeProps}>
-      <SuggestionContextProvider value={suggestionContext} requestPlace={session.executionPlace.place}>
+      <SuggestionContextProvider value={suggestionContext}>
         {/* tabIndex -1: clicks on non-focusable space inside the editor
           keep focus within so the ⌘/Ctrl+Enter chord always reaches the
           capture handler. */}

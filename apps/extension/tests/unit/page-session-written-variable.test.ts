@@ -34,7 +34,6 @@ function inputsWith(workspaceVariables: WorkspaceVariables): RendererResolverInp
     collections: { ruleCollections: [], requestCollections: [], templateCollections: [] },
     files: [],
     liveRegistry: new Map(),
-    mockRegistry: null,
   };
 }
 

@@ -31,15 +31,9 @@ describe('resolutionHint', () => {
       err('live.token', 'unset-in-scope'),
       err('step.s1.capture', 'unset-in-scope'),
       err('dynamic.nope', 'unset-in-scope'),
-      err('mock.nope', 'unset-in-scope'),
       err('FLAT_NAME', 'unset-in-scope'),
       err('step.s1.capture', 'step-out-of-context'),
       err('call.path.id', 'call-out-of-context'),
-      err('mock.notes', 'mock-out-of-context'),
-      err('mock.notes', 'mock-not-running'),
-      err('mock.notes', 'mock-no-place'),
-      err('mock.notes', 'mock-unasked'),
-      err('mock.notes', 'mock-unreachable'),
       err('FLAT_NAME', 'unresolved'),
     ];
     for (const e of errors) {

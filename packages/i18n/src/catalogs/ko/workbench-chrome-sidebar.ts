@@ -111,7 +111,6 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.off': '꺼짐',
   'workbench.sidebar.badge.incomplete': '미완성',
   'workbench.sidebar.badge.needsUpdate': '업데이트 필요',
-  'workbench.sidebar.badge.duplicateKey': '키 중복',
   'workbench.sidebar.badge.scratch': '스크래치',
   'workbench.sidebar.badge.notTrusted': '신뢰되지 않음',
   'workbench.sidebar.badge.specDrift': '변경됨',

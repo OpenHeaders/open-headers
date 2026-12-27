@@ -36,7 +36,6 @@ const resolver: RendererResolverInputs = {
   collections: { ruleCollections: [], requestCollections: [], templateCollections: [] },
   files: [],
   liveRegistry: new Map(),
-  mockRegistry: null,
 };
 
 const probe: MqttRequest = {

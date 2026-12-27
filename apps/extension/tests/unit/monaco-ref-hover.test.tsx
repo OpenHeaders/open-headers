@@ -12,7 +12,6 @@
  * caret (editing) opens nothing; an edit closes the popover at once.
  */
 
-import type { StatedRequest } from '@openheaders/ui/workbench/components/mock/mock-references';
 import { OH_API_REF_GRAMMAR } from '@openheaders/ui/workbench/components/script-editor/script-ref-grammar';
 import { findRefAt } from '@openheaders/ui/workbench/components/template-input/monaco/monaco-ref-decorations';
 import { useMonacoRefHover } from '@openheaders/ui/workbench/components/template-input/monaco/use-monaco-ref-hover';
@@ -46,16 +45,8 @@ vi.mock('@openheaders/ui/workbench/components/template-input/VariablePopoverHost
   VariablePopoverProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-const stated = vi.hoisted(() => ({ request: undefined as StatedRequest | undefined }));
-
-vi.mock('@openheaders/ui/workbench/components/mock/mock-references', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  useStatedRequest: () => stated.request,
-}));
-
 beforeEach(() => {
   for (const fn of Object.values(host)) fn.mockClear();
-  stated.request = undefined;
 });
 afterEach(cleanup);
 
@@ -167,20 +158,6 @@ describe('useMonacoRefHover', () => {
       reference: 'call.path.id',
       collectionId: undefined,
       mockAnswer: true,
-    });
-  });
-
-  it('hands the popover the request the buffer is a body of', () => {
-    stated.request = { workspaceId: 'ws000001', place: 'desktop-app' };
-    const fake = fakeEditor('{ "base": "{{mock.notes}}" }');
-    render(<Harness editor={fake.editor} />);
-    const el = span();
-    act(() => fake.moveOver(el, 14));
-    expect(host.open).toHaveBeenCalledWith({
-      anchorEl: el,
-      reference: 'mock.notes',
-      collectionId: 'col-1',
-      request: { workspaceId: 'ws000001', place: 'desktop-app' },
     });
   });
 

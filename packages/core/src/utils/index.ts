@@ -132,7 +132,6 @@ export {
   isRequestResolvable,
   missingPathParamKeys,
   requestIncompleteReason,
-  requestReadsUnresolved,
 } from './request-validation';
 export type { RuleSeed } from './rule-defaults';
 export { buildEmptyRule } from './rule-defaults';

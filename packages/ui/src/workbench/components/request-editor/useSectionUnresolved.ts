@@ -22,7 +22,6 @@
 
 import { collectRequestTemplateGroups, type RequestTemplateSource } from '@openheaders/core/live';
 import { missingPathParamKeys } from '@openheaders/core/utils';
-import type { MockContext } from '@openheaders/core/variables';
 import { useMemo } from 'react';
 import { useUnresolvedTemplateGroups } from '../shared/unresolved-template-groups';
 
@@ -38,10 +37,9 @@ export interface SectionUnresolved {
 export function useSectionUnresolved(
   draftUpdates: RequestTemplateSource,
   draftCollectionId: string | undefined,
-  mockRegistry: MockContext = null,
 ): { sectionUnresolved: SectionUnresolved; hasUnresolvedRefs: boolean } {
   const groups = useMemo(() => collectRequestTemplateGroups(draftUpdates), [draftUpdates]);
-  const { unresolvedGroups, hasUnresolvedRefs } = useUnresolvedTemplateGroups(groups, draftCollectionId, mockRegistry);
+  const { unresolvedGroups, hasUnresolvedRefs } = useUnresolvedTemplateGroups(groups, draftCollectionId);
   const pathParamMissing = useMemo(
     () => missingPathParamKeys(draftUpdates.url, draftUpdates.pathParams).length > 0,
     [draftUpdates.url, draftUpdates.pathParams],

@@ -1570,8 +1570,6 @@
   --scope-dynamic-bg:        #F5F5F4;
   --scope-call-color:        #737373;
   --scope-call-bg:           #F5F5F4;
-  --scope-mock-color:        #C41D7F;
-  --scope-mock-bg:           #FFF0F6;
   --scope-neutral-color:     #595959;
   --scope-neutral-bg:        #F0F0F0;
 }
@@ -1596,8 +1594,6 @@
   --scope-dynamic-bg:        #262626;
   --scope-call-color:        #A3A3A3;
   --scope-call-bg:           #262626;
-  --scope-mock-color:        #F759AB;
-  --scope-mock-bg:           #291321;
   --scope-neutral-color:     #A6A6A6;
   --scope-neutral-bg:        #333333;
 }

@@ -16,7 +16,7 @@ import type { Catalog } from '../../types';
 export const sharedResolutionHints = {
   'shared.resolutionHint.empty': 'Die Referenz ist leer. Verwende {{name}} oder {{namespace.name}}.',
   'shared.resolutionHint.unknownNamespace':
-    'Unbekannter Namespace. Gültige Namespaces: env, vault, collection, workspace, file, live, step, dynamic, call, mock.',
+    'Unbekannter Namespace. Gültige Namespaces: env, vault, collection, workspace, file, live, step, dynamic, call.',
   'shared.resolutionHint.unset.envActive':
     'Setze diese Variable in Umgebungen → aktive Umgebung (oder in der Standardumgebung als Fallback).',
   'shared.resolutionHint.unset.envNoActive':
@@ -34,21 +34,11 @@ export const sharedResolutionHints = {
   'shared.resolutionHint.unset.dynamic':
     'Kein integrierter Generator mit diesem Namen. Wähle einen aus der Vorschlagsliste ({{dynamic.uuid}}, ' +
     '{{dynamic.timestamp}}, …).',
-  'shared.resolutionHint.unset.mock':
-    'Kein Mock hat diesen Schlüssel. Der Schlüssel eines Mocks steht auf seinem Tab „Einstellungen“.',
   'shared.resolutionHint.unset.generic': 'In diesem Geltungsbereich nicht gesetzt.',
   'shared.resolutionHint.stepOutOfContext':
     'Schritt-Referenzen ({{step.<stepId>.<captureName>}}) sind nur innerhalb eines Live-Workflow-Schritts gültig.',
   'shared.resolutionHint.callOutOfContext':
     'Aufruf-Referenzen ({{call.<value>}}) sind nur innerhalb der Antwort eines Mocks gültig.',
-  'shared.resolutionHint.mockOutOfContext':
-    'Mock-Referenzen ({{mock.<key>}}) sind nur dort gültig, wo eine Anfrage geschrieben wird.',
-  'shared.resolutionHint.mockNotRunning': 'Dieser Mock läuft nicht. Starte ihn und sende dann erneut.',
-  'shared.resolutionHint.mockNoPlace': 'Mocks können hier nicht laufen: Ein Mock braucht die Desktop-App.',
-  'shared.resolutionHint.mockUnasked':
-    'Die Desktop-App hat nicht geantwortet; ob dieser Mock läuft, ist daher nicht bekannt. Versuche es erneut.',
-  'shared.resolutionHint.mockUnreachable':
-    'Dieser Mock läuft in der Desktop-App, die eine auf einem Server ausgeführte Anfrage nicht erreicht. Führe die Anfrage auf diesem Computer aus.',
   'shared.resolutionHint.unresolved':
     'Weder in vault noch Umgebung, Sammlung oder Arbeitsbereich gefunden. Definiere sie in einem dieser ' +
     'Geltungsbereiche.',

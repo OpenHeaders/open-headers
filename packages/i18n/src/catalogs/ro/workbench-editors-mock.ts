@@ -1,6 +1,6 @@
 /**
  * Workbench editors — the mock editor, ro. Wire vocabulary (a
- * method, a path, `{{mock.<key>}}`) rides raw inside keyed values.
+ * method, a path) rides raw inside keyed values.
  */
 
 import { plural } from '../../runtime';
@@ -8,7 +8,6 @@ import type { Catalog } from '../../types';
 
 export const workbenchEditorsMock = {
   'workbench.editors.mock.notFound': 'Mockul nu a fost găsit.',
-  'workbench.editors.mock.key': 'Cheie',
   'workbench.editors.mock.port': 'Port',
   'workbench.editors.mock.routes.title': 'Rute',
   'workbench.editors.mock.routes.empty': 'Nicio rută încă.',
@@ -62,17 +61,6 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.list.seedRows': 'Rânduri inițiale',
   'workbench.editors.mock.list.seedUnread': 'Aceasta nu este o listă JSON, deci lista pornește goală.',
   'workbench.editors.mock.settings.title': 'Setări',
-  'workbench.editors.mock.settings.keyHint': 'O cerere numește acest mock {reference}.',
-  'workbench.editors.mock.settings.keyInvalid':
-    'Litere, cifre, cratime și liniuțe de subliniere, începând cu o literă sau o cifră.',
-  'workbench.editors.mock.settings.keyDuplicate': 'Cheie duplicată: {reference} ajunge la mockul „{name}”.',
-  'workbench.editors.mock.settings.keyShared': 'Mockul „{name}” are și el această cheie; {reference} ajunge la acesta.',
-  'workbench.editors.mock.settings.keyInUse': ({ count, reference }, locale) =>
-    `${plural(locale, Number(count), {
-      one: '{count} cerere numește',
-      few: '{count} cereri numesc',
-      other: '{count} de cereri numesc',
-    })} ${reference} și nu vor urma noua cheie.`,
   'workbench.editors.mock.settings.portHint': 'Aplicația desktop răspunde pentru acest mock pe acest port.',
   'workbench.editors.mock.deletedElsewhere': 'Acest mock a fost șters.',
   'workbench.editors.mock.saveFailed': 'Mockul nu a putut fi salvat.',

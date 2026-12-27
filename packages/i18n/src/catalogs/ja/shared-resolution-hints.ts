@@ -12,7 +12,7 @@ import type { Catalog } from '../../types';
 export const sharedResolutionHints = {
   'shared.resolutionHint.empty': '参照が空です。{{name}} または {{namespace.name}} を使ってください。',
   'shared.resolutionHint.unknownNamespace':
-    '不明な名前空間です。有効な名前空間：env、vault、collection、workspace、file、live、step、dynamic、call、mock。',
+    '不明な名前空間です。有効な名前空間：env、vault、collection、workspace、file、live、step、dynamic、call。',
   'shared.resolutionHint.unset.envActive':
     'この変数を環境 → アクティブな環境で設定してください（またはフォールバックとしてデフォルト環境で）。',
   'shared.resolutionHint.unset.envNoActive':
@@ -27,18 +27,10 @@ export const sharedResolutionHints = {
     'このワークフロー実行にステップ ID またはキャプチャ名が見つかりません。ワークフローのステップ設定を確認してください。',
   'shared.resolutionHint.unset.dynamic':
     'その名前の組み込み生成器はありません。候補リストから選択してください（{{dynamic.uuid}}、{{dynamic.timestamp}}、…）。',
-  'shared.resolutionHint.unset.mock': 'このキーを持つモックはありません。モックのキーは「設定」タブにあります。',
   'shared.resolutionHint.unset.generic': 'このスコープには設定されていません。',
   'shared.resolutionHint.stepOutOfContext':
     'ステップ参照（{{step.<stepId>.<captureName>}}）はライブワークフローのステップ内でのみ有効です。',
   'shared.resolutionHint.callOutOfContext': '呼び出し参照（{{call.<value>}}）はモックの応答内でのみ有効です。',
-  'shared.resolutionHint.mockOutOfContext': 'モック参照（{{mock.<key>}}）はリクエストを書く場所でのみ有効です。',
-  'shared.resolutionHint.mockNotRunning': 'このモックは実行されていません。開始してから、もう一度送信してください。',
-  'shared.resolutionHint.mockNoPlace': 'ここではモックを実行できません。モックにはデスクトップアプリが必要です。',
-  'shared.resolutionHint.mockUnasked':
-    'デスクトップアプリが応答しなかったため、このモックが実行中かどうかわかりません。もう一度お試しください。',
-  'shared.resolutionHint.mockUnreachable':
-    'このモックはデスクトップアプリで実行されており、サーバーで実行されるリクエストからは到達できません。このコンピューターでリクエストを実行してください。',
   'shared.resolutionHint.unresolved':
     'vault、環境、コレクション、ワークスペースのいずれにも見つかりません。いずれかのスコープで定義してください。',
   'shared.resolutionHint.secretAuthorizationRequired':

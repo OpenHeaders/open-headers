@@ -112,7 +112,6 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.off': 'オフ',
   'workbench.sidebar.badge.incomplete': '未完了',
   'workbench.sidebar.badge.needsUpdate': '要更新',
-  'workbench.sidebar.badge.duplicateKey': 'キーが重複',
   'workbench.sidebar.badge.scratch': 'スクラッチ',
   'workbench.sidebar.badge.notTrusted': '信頼されていません',
   'workbench.sidebar.badge.specDrift': '変更あり',

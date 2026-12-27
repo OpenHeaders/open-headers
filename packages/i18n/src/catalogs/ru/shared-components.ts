@@ -123,7 +123,6 @@ export const sharedComponents = {
   'shared.templateInput.live.runAgain': 'Запустить снова',
   'shared.templateInput.call.filledByCall': 'Заполняется каждым вызовом, на который отвечает мок.',
   'shared.templateInput.call.noMember': 'Не называет ни одного значения вызова, поэтому остаётся как написано.',
-  'shared.templateInput.mock.notRunning': 'Не запущен.',
 
   // Save dispatch results (update + create + toast surface).
   'shared.templateInput.save.pickScope': 'Выберите область в поле «Добавить в»',
@@ -249,7 +248,6 @@ export const sharedComponents = {
   'shared.scopeColors.file': 'Ссылка на файл',
   'shared.scopeColors.dynamic': 'Динамический генератор',
   'shared.scopeColors.call': 'Значение вызова',
-  'shared.scopeColors.mock': 'Мок',
 
   // ── Value editors: in-field edit tooltips ──────────────────────────
   'shared.valueEditors.editTooltip.jwt': 'Изменить как JWT',

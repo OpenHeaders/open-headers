@@ -124,7 +124,6 @@ export const sharedComponents = {
   'shared.templateInput.live.runAgain': 'Rulare din nou',
   'shared.templateInput.call.filledByCall': 'Se completează la fiecare apel la care răspunde mockul.',
   'shared.templateInput.call.noMember': 'Nu numește nicio valoare a apelului, așa că rămâne cum este scrisă.',
-  'shared.templateInput.mock.notRunning': 'Nu rulează.',
 
   // Save dispatch results (update + create + toast surface).
   'shared.templateInput.save.pickScope': 'Alegeți o sferă din „Adăugare la”',
@@ -247,7 +246,6 @@ export const sharedComponents = {
   'shared.scopeColors.file': 'Referință la fișier',
   'shared.scopeColors.dynamic': 'Generator dinamic',
   'shared.scopeColors.call': 'Valoare a apelului',
-  'shared.scopeColors.mock': 'Mock',
 
   // ── Value editors: in-field edit tooltips ──────────────────────────
   'shared.valueEditors.editTooltip.jwt': 'Editare ca JWT',

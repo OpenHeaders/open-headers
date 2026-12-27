@@ -13,19 +13,11 @@
  * allowed. The consumer {@link useAutoSuggestionContext} merges the
  * provider's defaults with optional caller-side overrides so mount
  * sites only specify the fields they need to change.
- *
- * A request's editor also states here that a request is written under
- * it, by the place it runs on (`requestPlace`): the fields beneath then
- * read `{{mock.<key>}}` against the workspace's mocks. A surface that
- * states none — a rule's editor, a mock's answer — leaves a mock's
- * reference out of context.
  */
 
-import type { ExecutionPlaceRole } from '@openheaders/core/types';
 import type { SuggestionContext } from '@openheaders/core/variables';
 import type React from 'react';
 import { createContext, useContext, useMemo } from 'react';
-import { RequestMockReferences } from '../mock/mock-references';
 
 export interface AutoSuggestionContextValue {
   /** Current collection for mount sites that resolve `{{collection.X}}`. */
@@ -46,9 +38,6 @@ const SuggestionContextCtx = createContext<AutoSuggestionContextValue>({});
 
 export interface SuggestionContextProviderProps {
   value: AutoSuggestionContextValue;
-  /** Set where a request is written: the place it runs on, or `null`
-   *  for fields no one request sends (a collection's, a folder's). */
-  requestPlace?: ExecutionPlaceRole | null;
   children: React.ReactNode;
 }
 
@@ -57,11 +46,7 @@ export interface SuggestionContextProviderProps {
  * TemplateInput instances pick up `collectionId` / `workflowStep`
  * automatically via {@link useAutoSuggestionContext}.
  */
-export const SuggestionContextProvider: React.FC<SuggestionContextProviderProps> = ({
-  value,
-  requestPlace,
-  children,
-}) => {
+export const SuggestionContextProvider: React.FC<SuggestionContextProviderProps> = ({ value, children }) => {
   // Memoize the provider value so consumers only re-render when the
   // logical context changes (not on every parent re-render).
   const memo = useMemo(
@@ -74,9 +59,7 @@ export const SuggestionContextProvider: React.FC<SuggestionContextProviderProps>
     }),
     [value.collectionId, value.workflowStep, value.mockAnswer, value.allowed, value.maskAll],
   );
-  const provided = <SuggestionContextCtx.Provider value={memo}>{children}</SuggestionContextCtx.Provider>;
-  if (requestPlace === undefined) return provided;
-  return <RequestMockReferences place={requestPlace}>{provided}</RequestMockReferences>;
+  return <SuggestionContextCtx.Provider value={memo}>{children}</SuggestionContextCtx.Provider>;
 };
 
 /**

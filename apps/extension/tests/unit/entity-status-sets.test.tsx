@@ -6,28 +6,18 @@
  * change. A dirty set is the same object for as long as the same
  * entities are dirty, so what is drawn from it is drawn again only when
  * a dot appears or goes.
- *
- * A request is read through the workspace's mocks: one it names that
- * is not running leaves its row as it is, and a key no mock holds marks
- * it.
  */
 
-import { mockReferenceStates, mockRegistryOf } from '@openheaders/core/mock';
-import type { Request } from '@openheaders/core/types';
-import { buildEmptyRequest } from '@openheaders/core/utils';
-import { type MockContext, VariableResolver } from '@openheaders/core/variables';
 import { useEntityStatusSets } from '@openheaders/ui/workbench/hooks/useEntityStatusSets';
 import type { WorkbenchTab } from '@openheaders/ui/workbench/types';
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-const { resolver, told } = vi.hoisted(() => ({
+const { resolver } = vi.hoisted(() => ({
   resolver: { resolve: () => undefined, resolveScopedWithDiagnostics: () => undefined },
-  /** The resolver a caller that hands a mock registry gets, made from that registry. */
-  told: { make: null as ((mocks: unknown) => unknown) | null },
 }));
 vi.mock('@openheaders/ui/shared/hooks/variables/useVariableResolver', () => ({
-  useVariableResolver: (mocks?: unknown) => (mocks && told.make ? told.make(mocks) : resolver),
+  useVariableResolver: () => resolver,
 }));
 
 const ruleTab = (uid: string, dirty: boolean, label = 'Bearer token'): WorkbenchTab => ({
@@ -71,14 +61,7 @@ const rulesFileTab = (dirty: boolean): WorkbenchTab => ({
   mode: 'rules-file',
 });
 
-const WORKSPACE = {
-  rules: [],
-  localCollections: [],
-  requests: [],
-  requestCollections: [],
-  workflows: [],
-  mockRegistry: null,
-};
+const WORKSPACE = { rules: [], localCollections: [], requests: [], requestCollections: [], workflows: [] };
 
 function setsOver(first: WorkbenchTab[]) {
   return renderHook(({ allTabs }) => useEntityStatusSets({ ...WORKSPACE, allTabs }), {
@@ -144,39 +127,5 @@ describe('the specs and the rules file', () => {
     expect(result.current.rulesFileDirty).toBe(true);
     rerender({ allTabs: [] });
     expect(result.current.rulesFileDirty).toBe(false);
-  });
-});
-
-describe('the unresolved requests', () => {
-  const request = (uid: string, url: string): Request => ({
-    ...buildEmptyRequest({ uid, path: `requests/${uid}`, name: 'List notes' }),
-    url,
-  });
-  const held = mockRegistryOf(
-    mockReferenceStates({
-      mocks: [{ uid: 'mock0001', key: 'notes' }],
-      runs: { kind: 'unasked' },
-      reachable: true,
-    }),
-  );
-
-  it('leave out a request whose mock is not running, and hold one that names a key no mock has', () => {
-    const resolvers = new Map<unknown, VariableResolver>();
-    told.make = (mocks) => {
-      const made = resolvers.get(mocks) ?? new VariableResolver();
-      made.setMockRegistry(mocks as MockContext);
-      resolvers.set(mocks, made);
-      return made;
-    };
-    const { result } = renderHook(() =>
-      useEntityStatusSets({
-        ...WORKSPACE,
-        requests: [request('req00001', '{{mock.notes}}/notes'), request('req00002', '{{mock.ghost}}/notes')],
-        allTabs: [],
-        mockRegistry: held,
-      }),
-    );
-    expect([...result.current.unresolvableRequestUids]).toEqual(['req00002']);
-    told.make = null;
   });
 });

@@ -1,6 +1,6 @@
 /**
  * Workbench editors — the mock editor, zh-CN. Wire vocabulary (a
- * method, a path, `{{mock.<key>}}`) rides raw inside keyed values.
+ * method, a path) rides raw inside keyed values.
  */
 
 import { plural } from '../../runtime';
@@ -8,7 +8,6 @@ import type { Catalog } from '../../types';
 
 export const workbenchEditorsMock = {
   'workbench.editors.mock.notFound': '未找到 Mock。',
-  'workbench.editors.mock.key': '键',
   'workbench.editors.mock.port': '端口',
   'workbench.editors.mock.routes.title': '路由',
   'workbench.editors.mock.routes.empty': '还没有路由。',
@@ -58,12 +57,6 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.list.seedRows': '初始行',
   'workbench.editors.mock.list.seedUnread': '这不是 JSON 列表，因此列表从空开始。',
   'workbench.editors.mock.settings.title': '设置',
-  'workbench.editors.mock.settings.keyHint': '请求以 {reference} 指向此 Mock。',
-  'workbench.editors.mock.settings.keyInvalid': '只能使用字母、数字、连字符和下划线，并以字母或数字开头。',
-  'workbench.editors.mock.settings.keyDuplicate': '键重复：{reference} 会到达 Mock“{name}”。',
-  'workbench.editors.mock.settings.keyShared': 'Mock“{name}”也使用此键；{reference} 会到达当前这个 Mock。',
-  'workbench.editors.mock.settings.keyInUse': ({ count, reference }, locale) =>
-    `${plural(locale, Number(count), { other: '有 {count} 个请求指向' })} ${reference}，它们不会跟随新的键。`,
   'workbench.editors.mock.settings.portHint': '桌面应用在此端口上为此 Mock 作出响应。',
   'workbench.editors.mock.deletedElsewhere': '此 Mock 已被删除。',
   'workbench.editors.mock.saveFailed': '无法保存 Mock。',

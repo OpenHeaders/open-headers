@@ -11,17 +11,12 @@
  * workflow's value, that workflow's run, and the road to a new workflow
  * where none fills the name.
  *
- * A mock's card starts the mock: where that goes to the workspace's
- * server, the card follows the server's answers (`mock-run-offers`).
- *
- * Each answer is one press of the table, and a mock's are those of the
- * server it may run at: nothing here names an act.
+ * Each answer is one press of the table: nothing here names an act.
  */
 
 import type { HeldActs } from '@openheaders/ui/shared/permissions/held-acts';
 import { type Press, pressOffered } from '@openheaders/ui/shared/permissions/press-acts';
 import type { CollectionFamily } from '@openheaders/ui/shared/variables';
-import { EVERY_MOCK_RUN_OFFER, type MockRunOffers, serverMockRunOffersOf } from './mock-run-offers';
 
 export interface VariableOffers {
   readonly save: {
@@ -38,8 +33,6 @@ export interface VariableOffers {
   readonly liveRun: boolean;
   /** The card's road to a new workflow, where no workflow fills the name. */
   readonly liveCreateWorkflow: boolean;
-  /** A mock's card, where its Start goes to the workspace's server: what that server answers the person. */
-  readonly mockAtServer: MockRunOffers;
 }
 
 /** Every write offered — what a card has on a surface that hands it no answers. */
@@ -52,7 +45,6 @@ export const EVERY_VARIABLE_OFFER: VariableOffers = {
   liveOverride: true,
   liveRun: true,
   liveCreateWorkflow: true,
-  mockAtServer: EVERY_MOCK_RUN_OFFER,
 };
 
 export function variableOffersOf(held: HeldActs): VariableOffers {
@@ -70,6 +62,5 @@ export function variableOffersOf(held: HeldActs): VariableOffers {
     liveOverride: offered('live-variable.override'),
     liveRun: offered('workflow.run'),
     liveCreateWorkflow: offered('workflow.create'),
-    mockAtServer: serverMockRunOffersOf(held),
   };
 }

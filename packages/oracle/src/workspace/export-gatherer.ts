@@ -534,8 +534,8 @@ export async function gatherWorkspaceExport(
     // file the workspace checks them against.
     specs = [];
     specRules = undefined;
-    // Nor are mocks: nothing picks one, and a request's `{{mock.<key>}}`
-    // does not pull its mock in.
+    // Nor are mocks: nothing picks one, and a request that calls a
+    // mock's address does not pull the mock in.
     mocks = [];
     envelopeScope = 'selection';
 

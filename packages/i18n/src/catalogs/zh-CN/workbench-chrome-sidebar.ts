@@ -109,7 +109,6 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.off': '关',
   'workbench.sidebar.badge.incomplete': '不完整',
   'workbench.sidebar.badge.needsUpdate': '需要更新',
-  'workbench.sidebar.badge.duplicateKey': '键重复',
   'workbench.sidebar.badge.scratch': '暂存',
   'workbench.sidebar.badge.notTrusted': '未受信任',
   'workbench.sidebar.badge.specDrift': '已更改',

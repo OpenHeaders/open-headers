@@ -1,6 +1,6 @@
 /**
  * Workbench editors — the mock editor, ru. Wire vocabulary (a
- * method, a path, `{{mock.<key>}}`) rides raw inside keyed values.
+ * method, a path) rides raw inside keyed values.
  */
 
 import { plural } from '../../runtime';
@@ -8,7 +8,6 @@ import type { Catalog } from '../../types';
 
 export const workbenchEditorsMock = {
   'workbench.editors.mock.notFound': 'Мок не найден.',
-  'workbench.editors.mock.key': 'Ключ',
   'workbench.editors.mock.port': 'Порт',
   'workbench.editors.mock.routes.title': 'Маршруты',
   'workbench.editors.mock.routes.empty': 'Маршрутов пока нет.',
@@ -59,17 +58,6 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.list.seedRows': 'Начальные строки',
   'workbench.editors.mock.list.seedUnread': 'Это не список JSON, поэтому список начинается пустым.',
   'workbench.editors.mock.settings.title': 'Настройки',
-  'workbench.editors.mock.settings.keyHint': 'Запрос называет этот мок так: {reference}.',
-  'workbench.editors.mock.settings.keyInvalid': 'Буквы, цифры, дефисы и подчёркивания; первой идёт буква или цифра.',
-  'workbench.editors.mock.settings.keyDuplicate': 'Дубликат ключа: {reference} ведёт к моку «{name}».',
-  'workbench.editors.mock.settings.keyShared': 'У мока «{name}» тот же ключ; {reference} ведёт к этому моку.',
-  'workbench.editors.mock.settings.keyInUse': ({ count, reference }, locale) =>
-    `${plural(locale, Number(count), {
-      one: '{count} запрос называет',
-      few: '{count} запроса называют',
-      many: '{count} запросов называют',
-      other: '{count} запросов называют',
-    })} ${reference} и за новым ключом не последуют.`,
   'workbench.editors.mock.settings.portHint': 'Настольное приложение отвечает за этот мок на этом порту.',
   'workbench.editors.mock.deletedElsewhere': 'Этот мок был удалён.',
   'workbench.editors.mock.saveFailed': 'Не удалось сохранить мок.',
