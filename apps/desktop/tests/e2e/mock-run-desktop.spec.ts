@@ -24,8 +24,15 @@
  *       listens on the port, the State tab says a mock keeps state only
  *       while it runs, and the Log keeps its calls with the rows of what
  *       happened among them: the Start, the two hand-overs, the Stop.
+ *   D7  a request whose address lands on the mock: the chip after the
+ *       address says the mock is not running and its card offers Start;
+ *       the send goes out all the same, nothing answers, and the
+ *       Response pane says the mock is not running, with Start; started
+ *       from there, the same send is answered, and the card opens the
+ *       mock.
  *
- * Nothing is seeded: the mock is made by the sidebar's own `+`. Requires
+ * Nothing is seeded: the mock is made by the sidebar's own `+`, the
+ * request is the sample collection's first. Requires
  * `pnpm turbo build --filter=@openheaders/desktop`.
  */
 
@@ -278,4 +285,52 @@ test('D6 — Stop: the address and the marks go quiet, nothing listens, the stat
   await expect(log.getByTestId('mock-log-event-updated')).toHaveCount(2);
   await expect(log.locator('.oh-mock-log-row').last()).toHaveAttribute('data-testid', 'mock-log-event-started');
   await expect(editor().getByTestId('mock-log-stopped')).toHaveCount(0);
+});
+
+test('D7 — a request whose address lands on the mock: the chip, a send nothing answers and its word, Start, the answer', async () => {
+  const workbench = new WorkbenchPage(page);
+  const chip = page.getByTestId('mock-landing-chip').filter({ visible: true });
+  const card = page.getByTestId('mock-landing-card').filter({ visible: true });
+
+  // The sample's first request opens; the address it comes with lands on no mock.
+  await page.getByTestId('sidebar-add-sample-collection').click();
+  const input = workbench.urlInput();
+  await expect(input).toContainText('/auth/token');
+  await expect(chip).toHaveCount(0);
+
+  await input.click();
+  await input.evaluate((el) => document.getSelection()?.selectAllChildren(el));
+  await page.keyboard.insertText(`${ADDRESS}/notes`);
+  await page.keyboard.press('Escape');
+
+  // D6 stopped the mock: it is known by its saved port, and the chip says where it stands.
+  await expect(chip).toHaveAttribute('data-standing', 'not-running');
+  await expect(chip).toHaveAttribute('aria-label', 'Mock · Notes · not running');
+  await chip.click();
+  await expect(card.getByTestId('mock-landing-address')).toHaveText(ADDRESS);
+  await expect(card.getByTestId('mock-start')).toBeVisible();
+  await chip.click();
+  await expect(card).toHaveCount(0);
+
+  // The send goes out — something else may answer on the port. Nothing does, and the pane says why.
+  await workbench.send();
+  await workbench.responseErrorText();
+  const note = page.getByTestId('mock-not-running-note').filter({ visible: true });
+  await expect(note).toContainText('The mock "Notes" is not running.');
+  await expect(fetch(`${ADDRESS}/`)).rejects.toThrow();
+
+  // Start is offered there, and pressed by the person alone.
+  await note.getByTestId('mock-start').click();
+  await expect(chip).toHaveAttribute('data-standing', 'running');
+  await expect(note).toHaveCount(0);
+
+  // The same send, answered by the mock's list.
+  await workbench.send();
+  expect(await workbench.responseStatusText()).toContain('201');
+
+  // The card's way to the mock.
+  await chip.click();
+  await card.getByTestId('mock-landing-open').click();
+  await expect(card).toHaveCount(0);
+  await expect(editor()).toBeVisible();
 });

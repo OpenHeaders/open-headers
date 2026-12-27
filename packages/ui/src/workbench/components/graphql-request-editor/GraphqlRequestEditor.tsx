@@ -84,6 +84,8 @@ import AuthorizationTab from '../request-editor/AuthorizationTab';
 import DocsTab from '../request-editor/DocsTab';
 import { TabDot } from '../request-editor/request-tab-items';
 import { graphqlResponseFacts } from '../request-editor/response/graphql-response';
+import MockLandingChip, { MockNotRunningNote } from '../mock/MockLandingChip';
+import { useMockLanding } from '../mock/use-mock-landing';
 import ResponsePanel from '../request-editor/response/ResponsePanel';
 import ScriptsTab from '../request-editor/ScriptsTab';
 import ScriptsTabTag from '../request-editor/ScriptsTabTag';
@@ -154,6 +156,8 @@ export interface GraphqlRequestEditorProps {
   onOpenContainerSettings?: (kind: 'collection' | 'folder', uid: string, name: string) => void;
   /** Open the Package Library tab (the Scripts tab's Packages popover footer). */
   onOpenPackageLibrary?: () => void;
+  /** Show a mock's tab — the chip of the mock this request's endpoint lands on opens it. */
+  onOpenMock?: (uid: string, name: string) => void;
   /** Whether the person may make a spec — a schema file is imported as one. */
   mayImportSpec: boolean;
   /** Whether the person may save a response as an example — the response pane's Save Response. */
@@ -201,6 +205,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
   onOpenContainerScripts,
   onOpenContainerSettings,
   onOpenPackageLibrary,
+  onOpenMock,
   mayImportSpec,
   maySaveResponse,
   maySendAtServer,
@@ -268,6 +273,9 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
     preference: placePreference,
     secretManagerReferences: useSecretManagerReferenceCount(draft),
   });
+  // The mock the endpoint lands on: its chip after the endpoint, and
+  // the Response pane's word where nothing answered a query.
+  const mockLanding = useMockLanding(editingScopeWorkspaceId, draft.url, ancestry?.collection.uid, queryPlace.place);
   const schemaState = useGraphqlSchema({
     entity,
     draft,
@@ -571,6 +579,9 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
         style={{ flex: 1, minWidth: 0, fontFamily: "'SF Mono', monospace", fontSize: 12 }}
         data-testid="graphql-url-input"
       />
+      {mockLanding !== null && (
+        <MockLandingChip landing={mockLanding} workspaceId={editingScopeWorkspaceId} onOpenMock={onOpenMock} />
+      )}
       {showOperationSelect && (
         <Tooltip title={t('workbench.editors.graphql.operation.tooltip')} placement="bottom">
           <Select
@@ -980,6 +991,11 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
                       onSaveResponse={maySaveResponse ? () => void handleSaveResponse() : undefined}
                       {...(maySend ? { onResend: () => void handleQuery() } : {})}
                       graphql={graphqlFacts}
+                      failureNote={
+                        mockLanding?.standing === 'not-running' && (
+                          <MockNotRunningNote landing={mockLanding} workspaceId={editingScopeWorkspaceId} />
+                        )
+                      }
                     />
                   )}
                 </ResponseLeafProvider>

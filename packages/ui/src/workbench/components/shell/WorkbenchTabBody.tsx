@@ -112,6 +112,7 @@ interface WorkbenchTabBodyProps {
   openWebSocketRequestEditTab: UseTabOpenersApi['openWebSocketRequestEditTab'];
   openMqttRequestEditTab: UseTabOpenersApi['openMqttRequestEditTab'];
   openGraphqlRequestEditTab: UseTabOpenersApi['openGraphqlRequestEditTab'];
+  openMockEdit: UseTabOpenersApi['openMockEdit'];
   openRequestCollectionAuth: UseTabOpenersApi['openRequestCollectionAuth'];
   openRequestFolderAuth: UseTabOpenersApi['openRequestFolderAuth'];
   openRequestCollectionSettings: UseTabOpenersApi['openRequestCollectionSettings'];
@@ -173,6 +174,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
   openWebSocketRequestEditTab,
   openMqttRequestEditTab,
   openGraphqlRequestEditTab,
+  openMockEdit,
   openRequestCollectionAuth,
   openRequestFolderAuth,
   openRequestCollectionSettings,
@@ -511,6 +513,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
           onOpenPackageLibrary={openScriptPackages}
           onOpenResponseExample={openResponseExampleTab}
           onOpenGraphqlRequest={openGraphqlRequestEditTab}
+          onOpenMock={openMockEdit}
           onOpenContainerAuth={openContainerAuth}
           onOpenContainerScripts={openContainerScripts}
           onOpenContainerSettings={openContainerSettings}
@@ -597,6 +600,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         <GraphqlRequestEditorTab
           graphqlRequestUid={tab.graphqlRequestUid}
           workspaceId={editingScopeWorkspaceId}
+          onOpenMock={openMockEdit}
           onOpenResponseExample={openResponseExampleTab}
           onOpenContainerAuth={openContainerAuth}
           onOpenContainerScripts={openContainerScripts}
@@ -641,6 +645,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
           draftName={tab.draftName ?? tab.label}
           workspaceId={editingScopeWorkspaceId}
           onOpenPackageLibrary={openScriptPackages}
+          onOpenMock={openMockEdit}
           seedRequestContent={tab.seedRequestContent}
           preferredCollectionId={tab.preferredCollectionId}
           preferredFolderPath={tab.preferredFolderPath}

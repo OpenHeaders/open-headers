@@ -88,6 +88,13 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.valuesChanged':
     'Valorile s-au schimbat: mockul care rulează răspunde cu cele anterioare.',
   'workbench.editors.mock.run.refresh': 'Reîmprospătează',
+  'workbench.editors.mock.landing.chip': 'Mock · {name}',
+  'workbench.editors.mock.landing.chipNotRunning': 'Mock · {name} · nu rulează',
+  'workbench.editors.mock.landing.open': 'Deschide mockul',
+  'workbench.editors.mock.landing.notRunning': 'Acest mock nu rulează.',
+  'workbench.editors.mock.landing.unreachable':
+    'O cerere rulată pe server nu poate ajunge la un mock de pe acest computer.',
+  'workbench.editors.mock.landing.noAnswer': 'Mockul „{name}” nu rulează.',
   'workbench.editors.mock.log.title': 'Jurnal',
   'workbench.editors.mock.log.colTime': 'Ora',
   'workbench.editors.mock.log.colAnswer': 'Răspuns',

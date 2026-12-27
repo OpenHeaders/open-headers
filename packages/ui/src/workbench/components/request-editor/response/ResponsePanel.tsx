@@ -167,6 +167,9 @@ interface ResponsePanelProps {
    *  meta strip's tags — derived by the GraphQL editor, absent for an
    *  HTTP send. */
   graphql?: GraphqlResponseFacts | null;
+  /** What the editor knows of a send nothing answered, said under the
+   *  failure — the mock its address lands on is not running. */
+  failureNote?: React.ReactNode;
 }
 
 const ResponsePanel: React.FC<ResponsePanelProps> = ({
@@ -183,6 +186,7 @@ const ResponsePanel: React.FC<ResponsePanelProps> = ({
   mayCreateWorkflow = false,
   onResend,
   graphql,
+  failureNote,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
@@ -324,6 +328,7 @@ const ResponsePanel: React.FC<ResponsePanelProps> = ({
               sentAsWritten={response.sentAsWritten}
               layout={layout}
               onResend={onResend}
+              note={failureNote}
             />
           ) : (
             <ResponseEmptyState sending={sending} />

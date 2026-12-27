@@ -125,7 +125,9 @@ const ResponseErrorState: React.FC<{
   layout: RequestEditorLayout;
   /** Resend after a trust gesture (the node remedy, a held send once trusted). */
   onResend?: () => void;
-}> = ({ error, advice, hint, heldBack, sentAsWritten, layout, onResend }) => {
+  /** What the editor knows of this failure, under the fact — a mock that is not running. */
+  note?: React.ReactNode;
+}> = ({ error, advice, hint, heldBack, sentAsWritten, layout, onResend, note }) => {
   const { token } = theme.useToken();
   const t = useT();
   const leaf = useResponseLeaf();
@@ -181,6 +183,7 @@ const ResponseErrorState: React.FC<{
       ) : (
         <FactAndAdvice error={error} advice={advice} />
       )}
+      {note}
       {hint?.kind === 'open-in-tab' && (
         // Split vocabulary: layout 'vertical' stacks the panes, so the
         // response pane spans the editor's width → steps fit in a row;

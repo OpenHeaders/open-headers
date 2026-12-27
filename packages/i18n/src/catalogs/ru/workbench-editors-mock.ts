@@ -84,6 +84,13 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.update': 'Обновить',
   'workbench.editors.mock.run.valuesChanged': 'Значения изменились: работающий мок отвечает прежними.',
   'workbench.editors.mock.run.refresh': 'Обновить значения',
+  'workbench.editors.mock.landing.chip': 'Мок · {name}',
+  'workbench.editors.mock.landing.chipNotRunning': 'Мок · {name} · не запущен',
+  'workbench.editors.mock.landing.open': 'Открыть мок',
+  'workbench.editors.mock.landing.notRunning': 'Этот мок не запущен.',
+  'workbench.editors.mock.landing.unreachable':
+    'Запрос, выполняемый на сервере, не может обратиться к моку на этом компьютере.',
+  'workbench.editors.mock.landing.noAnswer': 'Мок «{name}» не запущен.',
   'workbench.editors.mock.log.title': 'Журнал',
   'workbench.editors.mock.log.colTime': 'Время',
   'workbench.editors.mock.log.colAnswer': 'Ответ',

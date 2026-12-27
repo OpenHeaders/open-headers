@@ -45,6 +45,22 @@ describe('ResponseErrorState', () => {
     expect(screen.getByTestId('oh-response-error').textContent).toBe('Request timed out after 5000 ms.');
     expect(screen.queryByTestId('oh-response-error-advice')).toBeNull();
   });
+
+  it('says what the editor knows of the failure under the fact, the fact and its advice as they are', () => {
+    render(
+      <ResponseErrorState
+        error="127.0.0.1 refused the connection on port 8141 (net::ERR_CONNECTION_REFUSED). Nothing is listening there."
+        advice="Is the service running, and on this port?"
+        layout="vertical"
+        note={<div data-testid="editor-note">The mock "Notes" is not running.</div>}
+      />,
+    );
+    const state = screen.getByTestId('oh-response-error');
+    expect(state.textContent).toContain('Is the service running, and on this port?');
+    const note = screen.getByTestId('editor-note');
+    expect(state.contains(note)).toBe(false);
+    expect(state.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
 
 describe('ResponseErrorState for a send that went without', () => {

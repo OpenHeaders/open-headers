@@ -1082,6 +1082,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
           openWebSocketRequestEditTab={openWebSocketRequestEditTab}
           openMqttRequestEditTab={openMqttRequestEditTab}
           openGraphqlRequestEditTab={openGraphqlRequestEditTab}
+          openMockEdit={openMockEdit}
           openRequestCollectionAuth={openRequestCollectionAuth}
           openRequestFolderAuth={openRequestFolderAuth}
           openRequestCollectionSettings={openRequestCollectionSettings}

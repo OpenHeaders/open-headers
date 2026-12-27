@@ -97,6 +97,8 @@ import {
 } from '../shared/inherited-settings/inherited-settings';
 import RequestTabContent from './RequestTabContent';
 import ScriptsTabTag from './ScriptsTabTag';
+import MockLandingChip, { MockNotRunningNote } from '../mock/MockLandingChip';
+import { useMockLanding } from '../mock/use-mock-landing';
 import RequestUrlBar from './RequestUrlBar';
 import { takeHandoffResponse } from './response-handoff';
 import { capturedResponseFromSnapshot } from '../response-example/example-draft';
@@ -154,6 +156,8 @@ interface RequestEditorProps {
   /** Open a GraphQL request's editor — called once "Convert to GraphQL
    *  request" landed the new entity (this tab closes with its own). */
   onOpenGraphqlRequest?: (uid: string, name: string) => void;
+  /** Show a mock's tab — the chip of the mock this request's address lands on opens it. */
+  onOpenMock?: (uid: string, name: string) => void;
   /** Opens a container's Authorization section — the Auth tab's
    *  "Edit in …" opener under Inherit. */
   onOpenContainerAuth?: (kind: 'collection' | 'folder', uid: string, name: string) => void;
@@ -198,6 +202,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
   onOpenPackageLibrary,
   onOpenResponseExample,
   onOpenGraphqlRequest,
+  onOpenMock,
   onOpenContainerAuth,
   onOpenContainerScripts,
   onOpenContainerSettings,
@@ -762,6 +767,9 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
   // A send the workspace's server would refuse the person is not
   // offered: no Send, and no other road into it.
   const maySend = sendOfferedAt(executionPlace, maySendAtServer);
+  // The mock this request's address lands on: its chip after the
+  // address, and the Response pane's word where nothing answered.
+  const mockLanding = useMockLanding(editingScopeWorkspaceId, draft.url, draftCollectionId, executionPlace.place);
 
   const handleSend = useCallback(async () => {
     if (sending || !maySend) return;
@@ -873,7 +881,16 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
   // interaction + save in a single line (request-name label dropped:
   // the tab pill already carries that identity).
   const headerTitle = (
-    <RequestUrlBar draft={draft} setDraft={setDraft} onSend={() => void handleSend()} />
+    <RequestUrlBar
+      draft={draft}
+      setDraft={setDraft}
+      onSend={() => void handleSend()}
+      addressEnd={
+        mockLanding !== null && (
+          <MockLandingChip landing={mockLanding} workspaceId={editingScopeWorkspaceId} onOpenMock={onOpenMock} />
+        )
+      }
+    />
   );
 
   // ⋯ menu — snippet copies of the CURRENT draft (unsaved edits
@@ -1179,6 +1196,11 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
                     extractRequiresSave={isCreateMode}
                     mayCreateWorkflow={mayCreateWorkflow}
                     {...(maySend ? { onResend: () => void handleSend() } : {})}
+                    failureNote={
+                      mockLanding?.standing === 'not-running' && (
+                        <MockNotRunningNote landing={mockLanding} workspaceId={editingScopeWorkspaceId} />
+                      )
+                    }
                   />
                 </ResponseLeafProvider>
               </Allotment.Pane>

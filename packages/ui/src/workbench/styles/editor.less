@@ -2509,6 +2509,82 @@ button.oh-wf-steps-grip {
   }
 }
 
+// The mock a request's address lands on, a chip after the address: the
+// mock's dot and its words, the warning tone while a send would not be
+// answered by it — the dot alone once the editor's pane is narrow.
+.oh-mock-landing-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  box-sizing: border-box;
+  height: 20px;
+  max-width: 220px;
+  padding: 0 8px;
+  border: 1px solid var(--ant-color-border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ant-color-text-secondary);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--ant-color-primary-border-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ant-color-primary-border);
+    outline-offset: 1px;
+  }
+
+  &[data-standing='not-running'],
+  &[data-standing='unreachable'] {
+    border-color: var(--ant-color-warning-border);
+    background: var(--ant-color-warning-bg);
+    color: var(--ant-color-warning-text);
+  }
+
+  > .oh-mock-landing-chip-words,
+  > .oh-mock-landing-chip-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  > .oh-mock-landing-chip-name {
+    display: none;
+  }
+}
+
+// The address keeps its room: under 900 of the pane the mock's name
+// alone, under 640 the dot alone.
+@container editor (max-width: 900px) {
+  .oh-mock-landing-chip {
+    max-width: 130px;
+
+    > .oh-mock-landing-chip-words {
+      display: none;
+    }
+
+    > .oh-mock-landing-chip-name {
+      display: inline;
+    }
+  }
+}
+
+@container editor (max-width: 640px) {
+  .oh-mock-landing-chip {
+    padding: 0 5px;
+
+    > .oh-mock-landing-chip-name {
+      display: none;
+    }
+  }
+}
+
 // What the tab says of its run under the header: plain, never a warning.
 .oh-mock-run-line {
   flex: none;

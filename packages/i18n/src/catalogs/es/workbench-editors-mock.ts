@@ -89,6 +89,13 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.valuesChanged':
     'Los valores han cambiado: el mock en ejecución responde con los anteriores.',
   'workbench.editors.mock.run.refresh': 'Refrescar',
+  'workbench.editors.mock.landing.chip': 'Mock · {name}',
+  'workbench.editors.mock.landing.chipNotRunning': 'Mock · {name} · no está en ejecución',
+  'workbench.editors.mock.landing.open': 'Abrir el mock',
+  'workbench.editors.mock.landing.notRunning': 'Este mock no está en ejecución.',
+  'workbench.editors.mock.landing.unreachable':
+    'Una solicitud ejecutada en el servidor no puede alcanzar un mock de este equipo.',
+  'workbench.editors.mock.landing.noAnswer': 'El mock «{name}» no está en ejecución.',
   'workbench.editors.mock.log.title': 'Registro',
   'workbench.editors.mock.log.colTime': 'Hora',
   'workbench.editors.mock.log.colAnswer': 'Respuesta',

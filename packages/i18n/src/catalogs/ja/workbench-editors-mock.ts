@@ -85,6 +85,13 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.update': '更新',
   'workbench.editors.mock.run.valuesChanged': '値が変更されました。実行中のモックは以前の値で応答しています。',
   'workbench.editors.mock.run.refresh': '値を更新',
+  'workbench.editors.mock.landing.chip': 'モック · {name}',
+  'workbench.editors.mock.landing.chipNotRunning': 'モック · {name} · 実行されていません',
+  'workbench.editors.mock.landing.open': 'モックを開く',
+  'workbench.editors.mock.landing.notRunning': 'このモックは実行されていません。',
+  'workbench.editors.mock.landing.unreachable':
+    'サーバーで実行するリクエストは、このコンピューターのモックに到達できません。',
+  'workbench.editors.mock.landing.noAnswer': 'モック「{name}」は実行されていません。',
   'workbench.editors.mock.log.title': 'ログ',
   'workbench.editors.mock.log.colTime': '時刻',
   'workbench.editors.mock.log.colAnswer': '応答',

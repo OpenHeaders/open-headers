@@ -15,6 +15,15 @@ export {
 } from './call';
 export { addAnswer, moveAnswer, patchAnswer, patchRoute, removeAnswer } from './edit';
 export { duplicateKeyMockUids, mockForKey, suggestMockKey } from './key';
+export {
+  type MockLanding,
+  type MockLandingInput,
+  type MockLandingStanding,
+  mockLandingOf,
+  placeReachesMocks,
+  type RunningMockRow,
+  type RunningMocksFact,
+} from './landing';
 export { MOCK_LOG_ROWS } from './log';
 export { FIRST_MOCK_PORT, nextMockPort } from './port';
 export { mockReferences, mockTemplateTexts } from './references';

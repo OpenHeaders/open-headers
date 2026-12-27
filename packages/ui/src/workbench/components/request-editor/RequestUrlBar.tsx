@@ -31,9 +31,11 @@ interface RequestUrlBarProps {
   setDraft: React.Dispatch<React.SetStateAction<Draft>>;
   /** Fired on Enter inside the URL field. */
   onSend: () => void;
+  /** What stands after the address — the chip of the mock it lands on. */
+  addressEnd?: React.ReactNode;
 }
 
-const RequestUrlBar: React.FC<RequestUrlBarProps> = ({ draft, setDraft, onSend }) => {
+const RequestUrlBar: React.FC<RequestUrlBarProps> = ({ draft, setDraft, onSend, addressEnd }) => {
   const t = useT();
   const sizes = useEditorSizes();
   const importText = useImportText();
@@ -147,6 +149,7 @@ const RequestUrlBar: React.FC<RequestUrlBarProps> = ({ draft, setDraft, onSend }
         )}
         </div>
       </EntityField>
+      {addressEnd}
     </div>
   );
 };
