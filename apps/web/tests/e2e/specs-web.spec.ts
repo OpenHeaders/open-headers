@@ -5699,3 +5699,51 @@ test('T36 — Visual writes into an AsyncAPI 2.x text its own way: a way to sign
   await expect(lines).toContainText('- live');
   await expect(lines).toContainText('subscribe: operationId: sendCreateNote');
 });
+
+// ── T37: the schema a message of an AsyncAPI 2.x operation writes ────
+
+test('T37 — Visual writes the schema of the message an AsyncAPI 2.x operation is of as it writes a reusable one: a property’s type is a pick of the seven types, its fold ticks it required and takes a keyword more, and the values it then allows are chips', async () => {
+  await createOlderSpec('Note Topics Schemas');
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const operation = visual.locator('[data-testid="spec-visual-row"][data-part-key="asyncOperation:sendCreateNote"]');
+  await openRow(operation);
+  await unfoldParts(operation);
+  const title = operation.locator('[data-testid="spec-card-field"][data-field="title"]');
+  await expect(lineCells(title)).toHaveText(['title', 'string']);
+
+  // The type is one of a set: a press opens the set's list, and the member pressed is written.
+  await title.getByTestId('spec-card-field-type').getByTestId('spec-visual-value').click();
+  await expect(page.getByTestId('spec-visual-value-pick-option')).toHaveText([
+    'array',
+    'boolean',
+    'integer',
+    'null',
+    'number',
+    'object',
+    'string',
+  ]);
+  await page.locator('[data-testid="spec-visual-value-pick-option"][data-value="integer"]').click();
+  await expect(lineCells(title)).toHaveText(['title', 'integer']);
+
+  // The property's fold: a tick writes its name into the list its schema requires by, which the text wrote none of.
+  await unfoldFields(operation);
+  const tick = title.getByTestId('spec-visual-mark');
+  await expect(tick).not.toBeChecked();
+  await tick.click();
+  await expect(tick).toBeChecked();
+  await expect(lineCells(title)).toHaveText(['title', 'integer', 'Required']);
+
+  // A keyword more, of the ones an integer takes: the values it allows, each a chip from then on.
+  await title.locator('[data-testid="spec-visual-field-add"][data-field="enum"]').click();
+  await expect(title.getByTestId('spec-visual-member')).toHaveText(['0']);
+  await expect(title.locator('[data-testid="spec-visual-field-add"][data-field="enum"]')).toHaveCount(0);
+
+  // The text says each where a 2.x text writes a message: under the operation its channel writes.
+  await page.getByTestId('spec-face-code').filter({ visible: true }).click();
+  await page.getByTestId('spec-copy').filter({ visible: true }).click();
+  const text = await copiedText();
+  expect(text).toContain('    publish:\n      operationId: sendCreateNote\n');
+  expect(text).toContain('            title:\n              type: integer\n              enum:\n                - 0\n');
+  expect(text).toContain('          required:\n            - title\n');
+});

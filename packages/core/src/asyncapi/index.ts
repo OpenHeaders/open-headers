@@ -32,6 +32,7 @@ export {
   asyncApiOperationMessageName,
   asyncApiOperationMessageSteps,
 } from './channel-operations';
+export { asyncApiInMessage } from './message-places';
 export { parseAsyncApi } from './parse';
 export { ASYNCAPI_NEWEST_RULE, ASYNCAPI_RULES, type AsyncApiRule, asyncApiRule } from './rule';
 export { type SynthesizedPayload, synthesizeExamplePayload } from './synthesize';

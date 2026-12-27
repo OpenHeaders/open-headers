@@ -45,7 +45,8 @@
  *
  * A schema the card's part writes itself — a reusable schema, the
  * payload and the headers a message writes in place, those of a
- * channel's own message — says where its plain values are written
+ * channel's own message, the one a parameter says under a key of its
+ * own — says where its plain values are written
  * (`schema-fields`): a field's type and what it says beside it, its
  * description where the text writes it as a text, the
  * list that names the fields it requires and the list of the values it
@@ -72,10 +73,9 @@ import { type AsyncApiComponentKind, asyncApiComponentGroupKey } from './asyncap
 import type { AsyncApiFollowed, AsyncApiPart, AsyncApiReading } from './asyncapi-reading';
 import {
   asyncApiSchemaAllowsAt,
-  asyncApiSchemaAt,
-  asyncApiSchemaFormatRead,
   asyncApiSchemaHeld,
   asyncApiSchemaPlace,
+  asyncApiSchemaReadAt,
   asyncApiSchemaRequiresAt,
 } from './asyncapi-schemas';
 import { asyncApiSignIn } from './asyncapi-security';
@@ -112,7 +112,7 @@ import {
   standsFor,
   unread,
 } from './spec-reading-card';
-import { namedFields, schemaPartCard } from './spec-schema-card';
+import { namedFields, schemaKeyField, schemaPartCard } from './spec-schema-card';
 
 /** The entries of each kind of part a card reads another way than as the document wrote them. */
 interface Reads {
@@ -178,7 +178,7 @@ function asyncApiReader(reading: AsyncApiReading): Reader {
       requiresAt: (at) => asyncApiSchemaRequiresAt(reading, at) && reading.takesWordsAt(at),
       allowsAt: (at) => asyncApiSchemaAllowsAt(reading, at) && reading.plainItemsAt(at) !== null,
       describesAt: (at) => reading.takesTextAt(at),
-      takesAt: (at) => asyncApiSchemaAt(asyncApiSchemaFormatRead(reading), at) && reading.takesFieldsAt(at),
+      takesAt: (at) => asyncApiSchemaReadAt(reading, at) && reading.takesFieldsAt(at),
     },
   };
 }
@@ -247,7 +247,7 @@ function schemaSection(
   schema: AsyncApiFollowed,
   written: boolean,
 ): SpecCardSection {
-  const held = asyncApiSchemaHeld(schema.value);
+  const held = asyncApiSchemaHeld(reader.reading.rule, schema.value);
   const at = written && schema.ref === undefined ? asyncApiSchemaPlace(held, schema.path) : undefined;
   return fieldsSection(heading, schemaFields(reader.dialect, held.schema, at), {
     of: schema.ref !== undefined ? [namePart(reader.reading, schema.ref)] : [],
@@ -591,7 +591,8 @@ function exampleSection(reader: Reader, message: unknown, payload: AsyncApiFollo
     .map((example) => own(example, 'payload'))
     .find((example) => example !== undefined);
   if (written !== undefined) return [linesSection(heading, JSON.stringify(written, null, 2))];
-  const made = synthesizeExamplePayload(asyncApiSchemaHeld(payload.value).schema, schemaBodies(reader.reading.root));
+  const { rule, root } = reader.reading;
+  const made = synthesizeExamplePayload(asyncApiSchemaHeld(rule, payload.value).schema, schemaBodies(root));
   return made === null
     ? []
     : [{ ...linesSection(heading, JSON.stringify(made.value, null, 2)), note: 'madeFromSchema' }];
@@ -652,6 +653,27 @@ const plainCard: PartCard = (reader, base, part, read) => {
   };
 };
 
+/**
+ * A reusable parameter: a plain part, but for the schema it says under
+ * a key of its own in a text whose parameters say one — its type and
+ * what it says beside it, one field under that key.
+ */
+const parameterCard: PartCard = (reader, base, part, read) => {
+  const { reading, dialect } = reader;
+  const key = reading.rule.parameterSchema;
+  if (key === null) return plainCard(reader, base, part, read);
+  const { fields, lines } = unread(reading, read, new Set([...DESCRIBED, key]));
+  return {
+    ...base,
+    ...describedAt(reading, read),
+    sections: [
+      ...fieldsIfAny([...schemaKeyField(reading, dialect, read, key), ...fields]),
+      ...lines,
+      usedBySection(reader, part),
+    ],
+  };
+};
+
 const PART_CARDS: Partial<Record<AsyncApiComponentKind, PartCard>> = {
   servers: serverCard,
   channels: channelCard,
@@ -659,6 +681,7 @@ const PART_CARDS: Partial<Record<AsyncApiComponentKind, PartCard>> = {
   messages: messageCard,
   schemas: schemaCard,
   replies: replyCard,
+  parameters: parameterCard,
 };
 
 /** What the document's head says of itself (`headFacts`), its tags after its plain facts. */

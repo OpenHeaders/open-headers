@@ -2,7 +2,8 @@
  * What a card says of a schema read through its document's reader
  * (`spec-reading`), said once for each format's cards
  * (`asyncapi-card`, `openapi-card`): a reusable schema's own card, and
- * a map of named entries that speak in a schema's keywords.
+ * a map of named entries that speak in a schema's keywords, and the
+ * schema one such entry says under a key of its own.
  *
  * Which reference is a part of the text, which keywords a field says
  * beside its type and where the text takes a value anew are the
@@ -28,15 +29,48 @@ import {
   type SpecCardField,
 } from './spec-card-shapes';
 import { isRecord, own, refOf, text, valueAt } from './spec-doc-values';
-import { placeUnder, type SpecFollowed, type SpecPart, type SpecReading } from './spec-reading';
+import { heldBy, placeUnder, type SpecFollowed, type SpecPart, type SpecReading } from './spec-reading';
 import { described, describedAt, namePart } from './spec-reading-card';
+
+/**
+ * What an entry says in the schema it writes under a key of its own:
+ * the schema's type, and what it says beside it. Each says where it is
+ * written, for a page that writes it anew, where the entry writes the
+ * schema itself; one read through a reference is another part's to
+ * change and says no place.
+ */
+function saidInSchema(
+  reading: SpecReading,
+  dialect: SchemaDialect,
+  entry: SpecFollowed,
+  schemaKey: string,
+): Pick<SpecCardField, 'type' | 'facts'> {
+  const schema = own(entry.value, schemaKey);
+  const held = heldBy(entry, reading.follow(schema, [...entry.path, schemaKey]));
+  const at = placeUnder(held);
+  return { type: schemaType(dialect, schema, at), facts: schemaFacts(dialect, held.value, at) };
+}
+
+/**
+ * The schema an entry says under a key of its own, as one field under
+ * that key; none where the entry says no schema.
+ */
+export function schemaKeyField(
+  reading: SpecReading,
+  dialect: SchemaDialect,
+  entry: SpecFollowed,
+  schemaKey: string,
+): SpecCardField[] {
+  if (own(entry.value, schemaKey) === undefined) return [];
+  return [plainField(schemaKey, saidInSchema(reading, dialect, entry, schemaKey))];
+}
 
 /**
  * A map of named entries that each say a default, allowed values or
  * examples — a server's variables, a channel's parameters. An entry
  * says them itself, or — where its format has it say a schema under a
  * key of its own (`schemaKey`) — in that schema, whose type it then
- * says too.
+ * says too, each where it is written.
  */
 export function namedFields(
   reading: SpecReading,
@@ -48,16 +82,15 @@ export function namedFields(
   const entries = own(read.value, keyword);
   if (!isRecord(entries)) return [];
   return Object.entries(entries).map(([name, raw]) => {
-    const entry = reading.follow(raw, [...read.path, keyword, name]);
+    const entry = heldBy(read, reading.follow(raw, [...read.path, keyword, name]));
     const location = text(own(entry.value, 'location'));
-    const schema = schemaKey === null ? undefined : own(entry.value, schemaKey);
-    const says = schemaKey === null ? entry.value : reading.follow(schema, [...entry.path, schemaKey]).value;
+    const said =
+      schemaKey === null
+        ? { type: [], facts: schemaFacts(dialect, entry.value) }
+        : saidInSchema(reading, dialect, entry, schemaKey);
     return plainField(name, {
-      type: entry.ref !== undefined ? [namePart(reading, entry.ref)] : schemaType(dialect, schema),
-      facts: [
-        ...schemaFacts(dialect, says),
-        ...(location !== undefined ? [{ keyword: 'location', text: location }] : []),
-      ],
+      type: entry.ref !== undefined ? [namePart(reading, entry.ref)] : said.type,
+      facts: [...said.facts, ...(location !== undefined ? [{ keyword: 'location', text: location }] : [])],
       ...described(entry.value),
     });
   });

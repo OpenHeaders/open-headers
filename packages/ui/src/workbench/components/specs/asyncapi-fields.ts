@@ -37,10 +37,11 @@
  *
  * A schema says what its type takes (`schema-keywords`), and
  * is asked wherever one in the format's own dialect is written
- * (`asyncapi-schemas`): a reusable schema, and any schema written
- * inside one or inside a message — a property, an array's items. One
- * written under a schema format of another language says its own
- * keywords, and what stands beside a schema format is no schema's.
+ * (`asyncapi-schemas`): a reusable schema, the one a parameter says
+ * under a key of its own, and any schema written inside one or inside a
+ * message — a property, an array's items. One written under a schema
+ * format of another language says its own keywords, and what stands
+ * beside a schema format is no schema's.
  *
  * A field is listed only where the text takes one: under a mapping in
  * block style (`yaml-mapping`). What is written in flow style, and a
@@ -63,7 +64,7 @@ import type { YAMLMap } from 'yaml';
 import { isMap, isScalar } from 'yaml';
 import { ASYNCAPI_COMPONENT_KINDS, type AsyncApiComponentKind } from './asyncapi-part-keys';
 import type { AsyncApiReading } from './asyncapi-reading';
-import { type AsyncApiSchemaFormatAt, asyncApiSchemaAt, asyncApiSchemaFormatRead } from './asyncapi-schemas';
+import { type AsyncApiWritten, asyncApiSchemaAt, asyncApiWrittenRead } from './asyncapi-schemas';
 import {
   asyncApiChannelOperationSnippet,
   lastChannelRef,
@@ -382,9 +383,9 @@ function fieldsOf(kind: AsyncApiComponentKind, type: string | undefined, { decla
   );
 }
 
-/** What the value written at a place says that its fields go by, and how a schema format is read of its text. */
+/** What the value written at a place says that its fields go by, and what its text writes under a key of a place. */
 interface Written extends SchemaSaid {
-  formatAt: AsyncApiSchemaFormatAt;
+  written: AsyncApiWritten;
 }
 
 const schemaField = ({ keyword, snippet }: SchemaKeyword): Field => ({ keyword, text: () => snippet });
@@ -395,7 +396,7 @@ const schemaField = ({ keyword, snippet }: SchemaKeyword): Field => ({ keyword, 
  * any other kind what its kind does.
  */
 function fieldsAt(path: readonly string[], said: Written, form: Form): readonly Field[] {
-  if (asyncApiSchemaAt(said.formatAt, path)) return schemaKeywords(said).map(schemaField);
+  if (asyncApiSchemaAt(form.rule, said.written, path)) return schemaKeywords(said).map(schemaField);
   const kind = kindAt(path, form.rule);
   return kind === null ? [] : fieldsOf(kind, said.type, form);
 }
@@ -415,7 +416,7 @@ export function asyncApiLackedFields(reading: AsyncApiReading, at: readonly stri
   const written = valueAt(reading.root, at);
   if (!isRecord(written) || refOf(written) !== undefined || !reading.takesFieldsAt(at)) return [];
   const says = (keyword: string) => Object.hasOwn(written, keyword);
-  const said: Written = { type: text(own(written, 'type')), says, formatAt: asyncApiSchemaFormatRead(reading) };
+  const said: Written = { type: text(own(written, 'type')), says, written: asyncApiWrittenRead(reading) };
   return fieldsAt(at, said, formRead(reading))
     .filter((field) => !says(field.keyword))
     .map((field) => ({ path: at, keyword: field.keyword }));
@@ -439,13 +440,18 @@ export function asyncApiFieldValues(reading: AsyncApiReading, at: readonly strin
   return typeof set === 'function' ? set(form.declared) : set;
 }
 
-/** The schema format a place of a text wraps its schema under, as the text's syntax reads it. */
-function formatWritten(root: YAMLMap): AsyncApiSchemaFormatAt {
-  return (at) => {
-    const holder = mapAt(root, [...at]);
-    const format = holder === null ? null : findPair(holder, 'schemaFormat')?.value;
-    const wraps = holder !== null && findPair(holder, 'schema') !== null;
-    return wraps && isScalar(format) && typeof format.value === 'string' ? format.value : undefined;
+/** What a text writes under a key of a place, as the text's syntax reads it. */
+function writtenIn(root: YAMLMap): AsyncApiWritten {
+  const under = (holder: readonly string[], key: string) => {
+    const map = mapAt(root, [...holder]);
+    return map === null ? null : findPair(map, key);
+  };
+  return {
+    word: (holder, key) => {
+      const said = under(holder, key)?.value;
+      return isScalar(said) && typeof said.value === 'string' ? said.value : undefined;
+    },
+    has: (holder, key) => under(holder, key) !== null,
   };
 }
 
@@ -467,8 +473,8 @@ function schemaSnippet(root: YAMLMap, path: readonly string[], keyword: string):
  * one it says already.
  */
 export function asyncApiFieldSnippet(root: YAMLMap, { path, keyword }: SpecPartField): SpecSnippet | null {
-  if (asyncApiSchemaAt(formatWritten(root), path)) return schemaSnippet(root, path, keyword);
   const form = formOf(scalarString(root, 'asyncapi'));
+  if (asyncApiSchemaAt(form.rule, writtenIn(root), path)) return schemaSnippet(root, path, keyword);
   const kind = kindAt(path, form.rule);
   const name = path[path.length - 1];
   const section = kind === null ? null : mapAt(root, path.slice(0, -1));

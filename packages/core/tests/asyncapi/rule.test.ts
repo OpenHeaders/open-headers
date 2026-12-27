@@ -35,6 +35,7 @@ describe('the rule an AsyncAPI text is read by', () => {
       serverPath: 'pathname',
       byName: false,
       parameterSchema: null,
+      schemaFormatOf: null,
       ownFacts: ['info'],
     });
   });
@@ -51,6 +52,7 @@ describe('the rule an AsyncAPI text is read by', () => {
       serverPath: null,
       byName: true,
       parameterSchema: 'schema',
+      schemaFormatOf: 'payload',
       ownFacts: [],
     });
   });

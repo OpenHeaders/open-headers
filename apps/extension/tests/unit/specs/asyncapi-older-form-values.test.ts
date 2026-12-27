@@ -4,25 +4,31 @@
  * which what names them by name follows; the servers a channel lists by
  * their names, ticked; the word an operation is written under, written
  * as the other while its channel has room; how a part may sign in, as
- * ways that name their schemes with the scopes asked of each; and the
- * types a scheme of the text's version is one of.
+ * ways that name their schemes with the scopes asked of each; the types
+ * a scheme of the text's version is one of; and the schemas a message
+ * an operation is of and a parameter write — a type as a pick, what a
+ * schema requires and allows as lists, a keyword more — with the
+ * content types known for such a message.
  */
 
 import { buildAsyncApiOutline } from '@openheaders/ui/workbench/components/specs/asyncapi-outline';
 import {
   buildSpecCardOf,
   readSpecCardSource,
+  type SpecCardField,
   type SpecCardSource,
 } from '@openheaders/ui/workbench/components/specs/spec-card';
 import type { SpecInsertion, SpecReplacement } from '@openheaders/ui/workbench/components/specs/spec-insertion';
 import type { SpecOutlineNode } from '@openheaders/ui/workbench/components/specs/spec-outline';
 import {
+  planSpecField,
   planSpecListed,
   planSpecMember,
   planSpecName,
   planSpecRename,
   planSpecScheme,
 } from '@openheaders/ui/workbench/components/specs/spec-part-edits';
+import { specFieldsAt } from '@openheaders/ui/workbench/components/specs/spec-part-fields';
 import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
 import { specValueKind } from '@openheaders/ui/workbench/components/specs/spec-value-kinds';
 import { specValueList } from '@openheaders/ui/workbench/components/specs/spec-value-lists';
@@ -395,5 +401,178 @@ describe('what else a 2.x text takes written in place', () => {
     );
     // An operation such a channel writes lists no messages: it is of the ones it writes.
     expect(specValueList(sourceOf(DECLARED), [...COMMANDS, 'publish', 'messages'])).toBeNull();
+  });
+});
+
+describe('the schemas a 2.x text writes in a message an operation is of, and in a parameter', () => {
+  const STATUS = ['channels', 'notes/presence', 'subscribe', 'message', 'oneOf', '1'];
+  const PRESENCE = ['channels', 'notes/presence', 'publish', 'message'];
+  const NOTE_ID = [...EVENTS, 'parameters', 'noteId'];
+  const TYPES = ['array', 'boolean', 'integer', 'null', 'number', 'object', 'string'];
+  const STATUS_KEY = 'channel:notes/presence:message:status';
+  const PRESENCE_KEY = 'channel:notes/presence:message:presence';
+
+  /** The fixture with a property that allows two values, in the second message of a list. */
+  const ALLOWED = NOTE_TOPICS_26.replace(
+    '                online:\n                  type: boolean\n    publish:',
+    '                online:\n                  type: boolean\n                mood:\n                  type: string\n' +
+      '                  enum: [here, away]\n    publish:',
+  );
+  /** The fixture with a parameter whose schema allows two values. */
+  const NUMBERED = NOTE_TOPICS_26.replace("          examples: ['42']\n", '          enum: [first, second]\n');
+  /** The fixture with the payload of the message an operation writes said in another language. */
+  const AVRO = NOTE_TOPICS_26.replace(
+    'application/vnd.aai.asyncapi;version=2.6.0',
+    'application/vnd.apache.avro;version=1.9.0',
+  );
+  /** The fixture with a content type said by the message an operation writes, and by one of a list. */
+  const TYPED = NOTE_TOPICS_26.replace(
+    '        name: presence\n',
+    '        name: presence\n        contentType: application/cloudevents+json\n',
+  ).replace('          - name: status\n', '          - name: status\n            contentType: text/plain\n');
+  /** The fixture with a reusable parameter as its last part. */
+  const KEPT = `${NOTE_TOPICS_26}  parameters:
+    noteId:
+      description: The note's number
+      schema:
+        type: string
+`;
+
+  /** The fields a card lists under a heading, whatever kind of heading it is. */
+  function fieldsOf(text: string, outlineKey: string, heading: string | null): SpecCardField[] {
+    const sections = buildSpecCardOf(sourceOf(text), outlineKey)?.sections ?? [];
+    return sections.flatMap((section) => {
+      if (section.kind !== 'fields') return [];
+      const said = section.heading;
+      const word = said === null ? null : said.kind === 'label' ? said.label : said.kind === 'names' ? null : said.text;
+      return word === heading ? section.fields : [];
+    });
+  }
+
+  it('take a type as one of the seven: a payload’s, a property’s, and the schema’s a parameter says', () => {
+    const source = sourceOf(NOTE_TOPICS_26);
+    const types = [
+      [...STATUS, 'payload', 'type'],
+      [...STATUS, 'payload', 'properties', 'online', 'type'],
+      [...PRESENCE, 'payload', 'properties', 'online', 'type'],
+      [...NOTE_ID, 'schema', 'type'],
+    ];
+    for (const at of types) expect(specValueKind(source, at), at.join('/')).toEqual({ kind: 'oneOf', values: TYPES });
+    // What a message and a parameter say beside their schema is no schema's.
+    expect(specValueKind(source, [...PRESENCE, 'name'])).toEqual({ kind: 'text' });
+    expect(specValueKind(source, [...NOTE_ID, 'description'])).toEqual({ kind: 'text' });
+    // A text of the newest form writes no operation in a channel, and no schema in a parameter.
+    const newer = sourceOf(declaring('3.0.0'));
+    for (const at of types) expect(specValueKind(newer, at), at.join('/')).toEqual({ kind: 'text' });
+  });
+
+  it('say where a property is written and where its schema lists what it requires, on every card that writes it', () => {
+    const payload = [...STATUS, 'payload'];
+    const online = {
+      name: 'online',
+      required: true,
+      type: [{ text: 'boolean', at: [...payload, 'properties', 'online', 'type'] }],
+      at: [...payload, 'properties', 'online'],
+      requiredAt: [...payload, 'required'],
+    };
+    expect(fieldsOf(NOTE_TOPICS_26, STATUS_KEY, 'payload')).toMatchObject([online]);
+    // The operation that writes the message, and its channel, say the same places.
+    expect(fieldsOf(NOTE_TOPICS_26, 'asyncOperation:subscribe:notes/presence', 'status')).toMatchObject([online]);
+    expect(fieldsOf(NOTE_TOPICS_26, 'channel:notes/presence', 'status')).toMatchObject([online]);
+    // A message that says the format's own schema format beside its payload: the list is one it writes none of yet.
+    expect(fieldsOf(NOTE_TOPICS_26, PRESENCE_KEY, 'payload')).toMatchObject([
+      {
+        name: 'online',
+        required: false,
+        at: [...PRESENCE, 'payload', 'properties', 'online'],
+        requiredAt: [...PRESENCE, 'payload', 'required'],
+      },
+    ]);
+  });
+
+  it('hold the values a schema allows as members, which take one more', () => {
+    const at = [...STATUS, 'payload', 'properties', 'mood', 'enum'];
+    expect(specValueMembers(sourceOf(ALLOWED), at)).toEqual({ kind: 'string', members: ['here', 'away'] });
+    const [, mood] = fieldsOf(ALLOWED, STATUS_KEY, 'payload');
+    expect(mood.facts).toMatchObject([{ keyword: 'enum', text: 'here, away', listAt: at }]);
+    const more = planSpecMember(ALLOWED, 'asyncapi', 'yaml', { path: at, text: 'busy', held: true });
+    expect(written(ALLOWED, more?.plan)).toContain('                  enum: [here, away, busy]\n');
+  });
+
+  it('take a keyword more, of the ones their type takes', () => {
+    const source = sourceOf(NOTE_TOPICS_26);
+    const online = [...STATUS, 'payload', 'properties', 'online'];
+    expect(specFieldsAt(source, online).map((field) => field.keyword)).toEqual([
+      'description',
+      'const',
+      'default',
+      'enum',
+      'examples',
+      'deprecated',
+    ]);
+    const plan = planSpecField(NOTE_TOPICS_26, 'asyncapi', 'yaml', { path: online, keyword: 'default' });
+    expect(written(NOTE_TOPICS_26, plan ?? undefined)).toContain(
+      '                  type: boolean\n                  default: true\n',
+    );
+    expect(specFieldsAt(source, [...NOTE_ID, 'schema']).map((field) => field.keyword)).toEqual([
+      'description',
+      'format',
+      'const',
+      'default',
+      'enum',
+      'minLength',
+      'maxLength',
+      'pattern',
+      'deprecated',
+    ]);
+  });
+
+  it('say a channel’s parameter by its schema: the type and the values it allows, each where it is written', () => {
+    const [noteId] = fieldsOf(NUMBERED, 'channel:notes/{noteId}/events', 'parameters');
+    expect(noteId).toMatchObject({
+      name: 'noteId',
+      type: [{ text: 'string', at: [...NOTE_ID, 'schema', 'type'] }],
+      facts: [{ keyword: 'enum', text: 'first, second', listAt: [...NOTE_ID, 'schema', 'enum'] }],
+      description: "The note's number",
+    });
+    expect(specValueMembers(sourceOf(NUMBERED), [...NOTE_ID, 'schema', 'enum'])).toEqual({
+      kind: 'string',
+      members: ['first', 'second'],
+    });
+    // The parameter's own line takes no keyword of a schema: its description is the parameter's.
+    expect(noteId.at).toBeUndefined();
+  });
+
+  it('say a reusable parameter’s schema as one field under its key, its type a pick', () => {
+    const at = ['components', 'parameters', 'noteId', 'schema', 'type'];
+    expect(fieldsOf(KEPT, 'component:parameters:noteId', null)).toMatchObject([
+      { name: 'schema', type: [{ text: 'string', at }], facts: [] },
+    ]);
+    expect(specValueKind(sourceOf(KEPT), at)).toEqual({ kind: 'oneOf', values: TYPES });
+  });
+
+  it('leave a payload said in another language as the text wrote it', () => {
+    const source = sourceOf(AVRO);
+    const online = [...PRESENCE, 'payload', 'properties', 'online'];
+    expect(specValueKind(source, [...online, 'type'])).toEqual({ kind: 'text' });
+    expect(specFieldsAt(source, online)).toEqual([]);
+    const [field] = fieldsOf(AVRO, PRESENCE_KEY, 'payload');
+    expect(field.at).toBeUndefined();
+    expect(field.requiredAt).toBeUndefined();
+    expect(planSpecField(AVRO, 'asyncapi', 'yaml', { path: online, keyword: 'default' })).toBeNull();
+    // The message beside it in the same channel says no format, and is the format's own.
+    expect(specValueKind(source, [...STATUS, 'payload', 'type'])).toEqual({ kind: 'oneOf', values: TYPES });
+  });
+
+  it('know the content types for the one such a message says, and what it says for every other place', () => {
+    const source = sourceOf(TYPED);
+    const known = ['application/cloudevents+json', 'application/json', 'text/plain'];
+    expect(specValueKind(source, [...PRESENCE, 'contentType'])).toEqual({ kind: 'text', known });
+    expect(specValueKind(source, [...STATUS, 'contentType'])).toEqual({ kind: 'text', known });
+    expect(specValueKind(source, ['defaultContentType'])).toEqual({ kind: 'text', known });
+    // No other key of such a message, and nothing a channel of the newest form would list, is of the set.
+    expect(specValueKind(source, [...PRESENCE, 'summary'])).toEqual({ kind: 'text' });
+    const newer = sourceOf(TYPED.replace('asyncapi: 2.6.0', 'asyncapi: 3.0.0'));
+    expect(specValueKind(newer, ['defaultContentType'])).toEqual({ kind: 'text', known: ['application/json'] });
   });
 });

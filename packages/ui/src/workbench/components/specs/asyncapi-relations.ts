@@ -35,11 +35,10 @@
 
 import {
   ASYNCAPI_CHANNEL_SERVERS,
-  ASYNCAPI_MESSAGE_CHOICE,
-  ASYNCAPI_OPERATION_MESSAGE,
   type AsyncApiRule,
-  asyncApiChannelOperation,
+  asyncApiInMessage,
   asyncApiNamesServers,
+  asyncApiOperationWrittenAt,
 } from '@openheaders/core/asyncapi';
 import type { AsyncApiPart, AsyncApiReading } from './asyncapi-reading';
 import { isLocalRef, list, own, pointerOf, pointerSegments, refOf, text, valueAt } from './spec-doc-values';
@@ -50,60 +49,39 @@ const REUSABLE = 'components';
 /** What names other parts: an operation, a reply, a channel, a message. */
 type Sayer = 'operation' | 'reply' | 'channel' | 'message';
 
-function sayerOf(
-  reusable: boolean,
-  section: string,
-  inner: string | undefined,
-  innerName: string | undefined,
-): Sayer | null {
-  if (inner === undefined) {
+/**
+ * What names other parts in a text whose operations are a section of
+ * their own, a message apart, by the names that lead on from its
+ * section's entry: a channel, an operation, the reply it writes in
+ * place and a reusable reply.
+ */
+function sayerOf(reusable: boolean, section: string, inner: readonly string[]): Sayer | null {
+  if (inner.length === 0) {
     if (section === 'operations') return 'operation';
     if (section === 'channels') return 'channel';
-    if (reusable && section === 'replies') return 'reply';
-    return reusable && section === 'messages' ? 'message' : null;
+    return reusable && section === 'replies' ? 'reply' : null;
   }
-  if (innerName === undefined) return section === 'operations' && inner === 'reply' ? 'reply' : null;
-  return section === 'channels' && inner === 'messages' ? 'message' : null;
+  return inner.length === 1 && section === 'operations' && inner[0] === 'reply' ? 'reply' : null;
 }
 
 /**
  * What is written at a place, where it is one that names other parts,
- * and whether it is written among the reusable parts: an operation, the
- * reply it writes in place or a reusable reply, a channel, a reusable
- * message or a channel's own; null for any other place.
+ * and whether it is written among the reusable parts: a message,
+ * wherever a text of the rule writes one; a channel; an operation — the
+ * one a channel writes under a word, or an entry of the operations'
+ * own section with the reply it writes in place and a reusable reply;
+ * null for any other place.
  */
 function sayerAt(rule: AsyncApiRule, at: readonly string[]): { sayer: Sayer; reusable: boolean } | null {
   const reusable = at[0] === REUSABLE;
-  const inside = reusable ? at.slice(1) : at;
-  const [section, name, inner, innerName, ...deeper] = inside;
+  if (asyncApiInMessage(rule, at)?.length === 0) return { sayer: 'message', reusable };
+  if (asyncApiOperationWrittenAt(rule, at) !== null) return { sayer: 'operation', reusable };
+  const [section, name, ...inner] = reusable ? at.slice(1) : at;
   if (name === undefined) return null;
-  if (rule.inChannels) {
-    const sayer = sayerWritten(rule, reusable, section, inside.slice(2));
-    return sayer === null ? null : { sayer, reusable };
-  }
-  if (deeper.length > 0) return null;
-  const sayer = sayerOf(reusable, section, inner, innerName);
+  // A text whose channels write their operations has no section of them, and no reply.
+  if (rule.inChannels) return inner.length === 0 && section === 'channels' ? { sayer: 'channel', reusable } : null;
+  const sayer = sayerOf(reusable, section, inner);
   return sayer === null ? null : { sayer, reusable };
-}
-
-/**
- * The same in a text whose channels write their operations themselves:
- * a channel, the operation it writes under a word, the message such an
- * operation writes — its one, or one of a list — and a reusable
- * message. `inner` is the names that lead on from the section's entry.
- */
-function sayerWritten(rule: AsyncApiRule, reusable: boolean, section: string, inner: readonly string[]): Sayer | null {
-  const [key, ...steps] = inner;
-  if (key === undefined) {
-    if (section === 'channels') return 'channel';
-    return reusable && section === 'messages' ? 'message' : null;
-  }
-  if (section !== 'channels' || asyncApiChannelOperation(rule, key) === null) return null;
-  if (steps.length === 0) return 'operation';
-  const [message, choice, index, ...deeper] = steps;
-  if (message !== ASYNCAPI_OPERATION_MESSAGE || deeper.length > 0) return null;
-  const one = choice === undefined;
-  return one || (choice === ASYNCAPI_MESSAGE_CHOICE && index !== undefined && /^\d+$/.test(index)) ? 'message' : null;
 }
 
 /**
