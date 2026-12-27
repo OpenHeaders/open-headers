@@ -6,10 +6,12 @@
  *     is kept as a copy with its items and the items' own refusal, handed
  *     ahead of it, finds a workspace the list no longer holds;
  *   - a refused rename is undone and kept, the create beside it standing;
- *   - one refusal at a time: a second hand waits for the first, and a
- *     hand that rejects leaves the next one taken;
+ *   - one refusal at a time: a second hand waits for the first, so the
+ *     writes of a workspace are taken once its refused removal is undone,
+ *     and a hand that rejects leaves the next one taken;
  *   - a refusal of a workspace the list does not hold builds nothing;
- *   - a back end's refusal is taken for the Orgs bound to it alone;
+ *   - a back end's refusal is taken for the Orgs bound to it alone, the
+ *     host's own for an Org bound to one too;
  *   - a refused removal waits for its purge to end, and the workspace's
  *     stored data is whole after the undo.
  */
@@ -261,6 +263,16 @@ async function renamedTo(name: string): Promise<MutationEnvelope> {
   return batch.mutations[0];
 }
 
+/** The person removes "Payments API" from the list, as an owner. */
+async function removedFromTheList(): Promise<MutationEnvelope> {
+  seat(WORKSPACE_ACTS);
+  await deleteWorkspace(PAYMENTS);
+  seat(READS);
+  const removal = (await rowsNaming(PAYMENTS)).find((env) => extensionWorkspaceRemovedBy(env.body) === PAYMENTS);
+  if (!removal) throw new Error('the delete left no removal');
+  return removal;
+}
+
 beforeEach(async () => {
   installBackingStorage();
   await installHostStorage();
@@ -362,6 +374,20 @@ describe("a host's refusal sink, one refusal at a time", () => {
     expect(await entriesOf(copy.id)).toHaveLength(1);
   });
 
+  it("takes a second hand, of a workspace's own writes, after the first has undone that workspace's removal", async () => {
+    const { staging } = await madeThenDemoted();
+    await setActiveWorkspaceById(HOME);
+    const removal = await removedFromTheList();
+
+    const first = sink([{ scopeId: GLOBAL, mutationIds: [removal.mutationId] }]);
+    const second = sink([{ scopeId: PAYMENTS, mutationIds: staging }]);
+    await Promise.all([first, second]);
+
+    expect(listed()).toEqual([HOME, PAYMENTS]);
+    expect(await stagingIn(PAYMENTS)).toBeUndefined();
+    expect(await entriesOf(PAYMENTS)).toContainEqual(expect.objectContaining({ ...STAGING, name: 'Staging' }));
+  });
+
   it('rejects where a step does, and takes the same refusal handed again', async () => {
     const { create } = await madeThenDemoted();
     const refused = [{ scopeId: GLOBAL, mutationIds: [create.mutationId] }];
@@ -394,9 +420,9 @@ describe("a host's refusal sink, what it drops", () => {
     expect(await stagingIn(PAYMENTS)).toBe('Staging');
     expect(await entriesOf(PAYMENTS)).toEqual([]);
 
-    await sink([{ scopeId: PAYMENTS, mutationIds: staging, backendId: TEAMS_BACKEND }]);
+    await sink([{ scopeId: PAYMENTS, mutationIds: staging, backendId: TEAMS_BACKEND, act: 'environment:create' }]);
     expect(await stagingIn(PAYMENTS)).toBeUndefined();
-    expect(await entriesOf(PAYMENTS)).toMatchObject([{ ...STAGING, name: 'Staging' }]);
+    expect(await entriesOf(PAYMENTS)).toMatchObject([{ ...STAGING, name: 'Staging', act: 'environment:create' }]);
   });
 
   it("takes the list's refusal from the back end each write's Org is bound to, and drops another's", async () => {
@@ -411,6 +437,16 @@ describe("a host's refusal sink, what it drops", () => {
     await sink([{ scopeId: GLOBAL, mutationIds: [rename.mutationId], backendId: TEAMS_BACKEND }]);
     expect(getWorkspace(PAYMENTS)?.name).toBe('Payments API');
     expect(await entriesOf(PAYMENTS)).toMatchObject([{ itemId: PAYMENTS, writes: [rename] }]);
+  });
+
+  it("takes the host's own refusal, which names no back end, for an Org bound to one", async () => {
+    const { staging } = await madeThenDemoted();
+    await teamBoundToItsBackend();
+
+    await sink([{ scopeId: PAYMENTS, mutationIds: staging }]);
+
+    expect(await stagingIn(PAYMENTS)).toBeUndefined();
+    expect(await entriesOf(PAYMENTS)).toMatchObject([{ ...STAGING, name: 'Staging' }]);
   });
 });
 
@@ -435,11 +471,7 @@ describe("a host's refusal sink, a refused removal whose purge is still running"
     const stored = storedKeysOf(PAYMENTS);
     expect(stored.length).toBeGreaterThan(1);
 
-    seat(WORKSPACE_ACTS);
-    await deleteWorkspace(PAYMENTS);
-    seat(READS);
-    const removal = (await rowsNaming(PAYMENTS)).find((env) => extensionWorkspaceRemovedBy(env.body) === PAYMENTS);
-    if (!removal) throw new Error('the delete left no removal');
+    const removal = await removedFromTheList();
 
     const taken = sink([{ scopeId: GLOBAL, mutationIds: [removal.mutationId], act: 'workspace:delete' }]);
     await new Promise((resolve) => setTimeout(resolve, 20));
