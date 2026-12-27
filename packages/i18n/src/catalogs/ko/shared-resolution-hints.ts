@@ -14,7 +14,7 @@ import type { Catalog } from '../../types';
 export const sharedResolutionHints = {
   'shared.resolutionHint.empty': '참조가 비어 있습니다. {{name}} 또는 {{namespace.name}} 형식을 사용하세요.',
   'shared.resolutionHint.unknownNamespace':
-    '알 수 없는 네임스페이스입니다. 유효한 네임스페이스: env, vault, collection, workspace, file, live, step, dynamic, call.',
+    '알 수 없는 네임스페이스입니다. 유효한 네임스페이스: env, vault, collection, workspace, file, live, step, dynamic, call, mock.',
   'shared.resolutionHint.unset.envActive':
     '이 변수를 환경 → 활성 환경에서 설정하세요 (또는 대체값으로 기본 환경에서 설정하세요).',
   'shared.resolutionHint.unset.envNoActive':
@@ -29,10 +29,18 @@ export const sharedResolutionHints = {
     '이 워크플로 실행에서 단계 id 또는 캡처 이름을 찾을 수 없습니다. 워크플로 단계 구성을 확인하세요.',
   'shared.resolutionHint.unset.dynamic':
     '그런 이름의 내장 생성기가 없습니다. 제안 목록에서 하나를 선택하세요 ({{dynamic.uuid}}, {{dynamic.timestamp}}, …).',
+  'shared.resolutionHint.unset.mock': '이 키를 가진 Mock이 없습니다. Mock의 키는 설정 탭에 있습니다.',
   'shared.resolutionHint.unset.generic': '이 범위에 설정되어 있지 않습니다.',
   'shared.resolutionHint.stepOutOfContext':
     '단계 참조({{step.<stepId>.<captureName>}})는 라이브 워크플로 단계 안에서만 유효합니다.',
   'shared.resolutionHint.callOutOfContext': '호출 참조({{call.<value>}})는 Mock의 응답 안에서만 유효합니다.',
+  'shared.resolutionHint.mockOutOfContext': 'Mock 참조({{mock.<key>}})는 요청을 작성하는 곳에서만 유효합니다.',
+  'shared.resolutionHint.mockNotRunning': '이 Mock은 실행 중이 아닙니다. 시작한 다음 다시 보내세요.',
+  'shared.resolutionHint.mockNoPlace': '여기서는 Mock을 실행할 수 없습니다. Mock에는 데스크톱 앱이 필요합니다.',
+  'shared.resolutionHint.mockUnasked':
+    '데스크톱 앱이 응답하지 않아 이 Mock이 실행 중인지 알 수 없습니다. 다시 시도하세요.',
+  'shared.resolutionHint.mockUnreachable':
+    '이 Mock은 데스크톱 앱에서 실행되며, 서버에서 실행되는 요청은 여기에 닿을 수 없습니다. 이 컴퓨터에서 요청을 실행하세요.',
   'shared.resolutionHint.unresolved':
     'vault, 환경, 컬렉션, 워크스페이스 중 어디에서도 찾을 수 없습니다. 이 범위 중 하나에 정의하세요.',
   'shared.resolutionHint.secretAuthorizationRequired':

@@ -70,6 +70,13 @@ describe('parseReference', () => {
     });
   });
 
+  it('parses the mock namespace, the key kept as written', () => {
+    expect(parseReference('mock.Notes-v2')).toEqual({
+      ok: true,
+      ref: { namespace: 'mock', name: 'Notes-v2', raw: 'mock.Notes-v2' },
+    });
+  });
+
   it('trims whitespace around the inner expression', () => {
     expect(parseReference('  env.X  ')).toEqual({
       ok: true,
@@ -101,7 +108,7 @@ describe('parseReference', () => {
 
 describe('isVariableNamespace', () => {
   it('accepts registered namespaces', () => {
-    for (const ns of ['env', 'vault', 'collection', 'workspace', 'dynamic', 'file', 'live', 'step', 'call']) {
+    for (const ns of ['env', 'vault', 'collection', 'workspace', 'dynamic', 'file', 'live', 'step', 'call', 'mock']) {
       expect(isVariableNamespace(ns)).toBe(true);
     }
   });

@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Environment, Variable, Vault, WorkspaceVariables } from '../../src/types';
-import { type ResolvedLiveValue, resolveTemplate, VariableResolver } from '../../src/variables';
+import {
+  type MockRegistry,
+  type MockStanding,
+  type ResolutionErrorReason,
+  type ResolvedLiveValue,
+  resolveTemplate,
+  VariableResolver,
+} from '../../src/variables';
 
 // ── Factories ──────────────────────────────────────────────────────
 
@@ -34,6 +41,11 @@ function makeVault(secrets: Array<{ name: string; value: string }>): Vault {
 
 function makeWorkspaceVars(vars: Variable[]): WorkspaceVariables {
   return { schemaVersion: 5, variables: vars };
+}
+
+/** A registry that answers the keys it was given, exactly as written. */
+function makeMockRegistry(standings: Record<string, MockStanding>): MockRegistry {
+  return { standingOf: (key) => standings[key] ?? null };
 }
 
 // ── Tests ──────────────────────────────────────────────────────────
@@ -777,6 +789,77 @@ describe('VariableResolver — structured resolution errors', () => {
       expect(resolver.resolveTemplate(`{{${reference}}}`).errors[0]).toMatchObject({ reason: 'call-out-of-context' });
     }
     expect(resolver.resolveScoped('method', 'call')).toBeNull();
+  });
+
+  it('emits mock-out-of-context for {{mock.X}} where nothing was told of what runs', () => {
+    const { result, errors } = resolver.resolveTemplate('{{mock.notes}}/notes');
+    expect(result).toBe('{{mock.notes}}/notes');
+    expect(errors[0]).toMatchObject({
+      reference: 'mock.notes',
+      reason: 'mock-out-of-context',
+      namespace: 'mock',
+      variableName: 'notes',
+    });
+    expect(errors[0].hint).toMatch(/only valid where a request is written/);
+  });
+
+  it('resolves {{mock.X}} to the address its registry answers, as a value of the mock scope', () => {
+    resolver.setMockRegistry(makeMockRegistry({ notes: { kind: 'running', address: 'http://127.0.0.1:8141' } }));
+    const { result, errors, variables } = resolver.resolveTemplate('{{mock.notes}}/notes');
+    expect(result).toBe('http://127.0.0.1:8141/notes');
+    expect(errors).toEqual([]);
+    expect(variables[0]).toMatchObject({ name: 'mock.notes', resolved: true, scope: 'mock', isSensitive: false });
+  });
+
+  it('hands the registry the key as written — how two keys compare is the registry’s own', () => {
+    const asked: string[] = [];
+    resolver.setMockRegistry({
+      standingOf: (key) => {
+        asked.push(key);
+        return null;
+      },
+    });
+    resolver.resolveTemplate('{{mock.Notes}} {{ mock.notes-v2 }}');
+    expect(asked).toEqual(['Notes', 'notes-v2']);
+  });
+
+  it('emits unset-in-scope for a key no mock holds', () => {
+    resolver.setMockRegistry(makeMockRegistry({}));
+    const { result, errors } = resolver.resolveTemplate('{{mock.notes}}/notes');
+    expect(result).toBe('{{mock.notes}}/notes');
+    expect(errors[0]).toMatchObject({ reason: 'unset-in-scope', namespace: 'mock', variableName: 'notes' });
+    expect(errors[0].hint).toMatch(/No mock has this key/);
+  });
+
+  it('emits the standing of a mock that gives no address as the reason, each with a hint of its own', () => {
+    const reasons: Array<[Exclude<MockStanding['kind'], 'running'>, ResolutionErrorReason]> = [
+      ['not-running', 'mock-not-running'],
+      ['no-place', 'mock-no-place'],
+      ['unasked', 'mock-unasked'],
+      ['unreachable', 'mock-unreachable'],
+    ];
+    const hints = new Set<string>();
+    for (const [kind, reason] of reasons) {
+      resolver.setMockRegistry(makeMockRegistry({ notes: { kind } }));
+      const { result, errors } = resolver.resolveTemplate('{{mock.notes}}/notes');
+      expect(result, kind).toBe('{{mock.notes}}/notes');
+      expect(errors[0], kind).toMatchObject({ reference: 'mock.notes', reason, namespace: 'mock' });
+      hints.add(errors[0].hint);
+    }
+    expect(hints.size).toBe(reasons.length);
+  });
+
+  it('never reaches a mock through the flat walk', () => {
+    resolver.setMockRegistry(makeMockRegistry({ notes: { kind: 'running', address: 'http://127.0.0.1:8141' } }));
+    expect(resolver.resolve('notes')).toBeNull();
+    expect(resolver.resolveTemplate('{{notes}}').errors[0]).toMatchObject({ reason: 'unresolved' });
+  });
+
+  it('setMockRegistry(null) toggles back to mock-out-of-context', () => {
+    resolver.setMockRegistry(makeMockRegistry({ notes: { kind: 'running', address: 'http://127.0.0.1:8141' } }));
+    expect(resolver.resolveTemplate('{{mock.notes}}').errors).toEqual([]);
+    resolver.setMockRegistry(null);
+    expect(resolver.resolveTemplate('{{mock.notes}}').errors[0]).toMatchObject({ reason: 'mock-out-of-context' });
   });
 
   it('emits an empty error for whitespace-only {{   }}', () => {

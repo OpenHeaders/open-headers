@@ -25,7 +25,8 @@ export type VariableNamespace =
   | 'file'
   | 'live'
   | 'step'
-  | 'call';
+  | 'call'
+  | 'mock';
 
 /**
  * Namespaces that resolve against the user's variable scopes (the ones
@@ -64,7 +65,17 @@ export type ScopeNamespace = (typeof SCOPE_NAMESPACES)[number];
  */
 export const CALL_NAMESPACE = 'call';
 
-const ALL_NAMESPACES: readonly string[] = [...SCOPE_NAMESPACES, CALL_NAMESPACE];
+/**
+ * `mock` is the address a running mock answers on — `{{mock.<key>}}`,
+ * the key a mock holds (`../mock/key.ts`), the scheme included. It is
+ * no scope of the user's either: nothing stores the address, it is
+ * read from what runs when a request is sent. A resolver that was not
+ * told what runs — a rule's, a mock's own answer's — surfaces a
+ * `mock-out-of-context` structured error.
+ */
+export const MOCK_NAMESPACE = 'mock';
+
+const ALL_NAMESPACES: readonly string[] = [...SCOPE_NAMESPACES, CALL_NAMESPACE, MOCK_NAMESPACE];
 
 export function isVariableNamespace(s: string): s is VariableNamespace {
   return ALL_NAMESPACES.includes(s);
@@ -104,6 +115,7 @@ export type ParseResult =
  *   "step.login.sessionId"   → { namespace: "step", name: "login.sessionId" }
  *   "dynamic.uuid"           → { namespace: "dynamic", name: "uuid" }
  *   "call.body.title"        → { namespace: "call", name: "body.title" }
+ *   "mock.notes"             → { namespace: "mock", name: "notes" }
  *
  * Rejected:
  *   ""           → empty
@@ -158,6 +170,8 @@ export function describeNamespace(ns: VariableNamespace): string {
       return 'Live Workflow step captures — {{step.<stepId>.<captureName>}}';
     case 'call':
       return 'the call a mock is answering — {{call.method}}, {{call.path.<name>}}, {{call.body.<json path>}}';
+    case 'mock':
+      return 'the address a running mock answers on — {{mock.<key>}}';
   }
 }
 

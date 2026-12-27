@@ -232,6 +232,7 @@ export const sharedComponents = {
   'shared.scopeColors.file': '文件引用',
   'shared.scopeColors.dynamic': '动态生成器',
   'shared.scopeColors.call': '调用的值',
+  'shared.scopeColors.mock': 'Mock',
 
   // ── Value editors: in-field edit tooltips ──────────────────────────
   'shared.valueEditors.editTooltip.jwt': '以 JWT 编辑',

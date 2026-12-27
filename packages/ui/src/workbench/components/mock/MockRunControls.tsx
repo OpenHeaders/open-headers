@@ -9,12 +9,12 @@
 
 import { CaretRightOutlined } from '@ant-design/icons';
 import type { RunningMockWire } from '@openheaders/core/bridge';
+import { runningMockAddress } from '@openheaders/core/mock';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, ConfigProvider, Typography, theme } from 'antd';
 import type React from 'react';
 import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
 import { mockDot } from '../sidebar/icons';
-import { runningMockAddress } from './mock-run-words';
 import type { MockRun } from './use-mock-run';
 import { useRunningMock } from './use-running-mocks';
 

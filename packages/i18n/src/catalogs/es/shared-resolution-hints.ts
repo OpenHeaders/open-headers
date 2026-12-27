@@ -13,7 +13,7 @@ export const sharedResolutionHints = {
   'shared.resolutionHint.empty': 'La referencia está vacía. Usa {{name}} o {{namespace.name}}.',
   'shared.resolutionHint.unknownNamespace':
     'Espacio de nombres desconocido. Espacios de nombres válidos: env, vault, collection, workspace, file, ' +
-    'live, step, dynamic, call.',
+    'live, step, dynamic, call, mock.',
   'shared.resolutionHint.unset.envActive':
     'Define esta variable en Entornos → entorno activo (o en el entorno por defecto como respaldo).',
   'shared.resolutionHint.unset.envNoActive':
@@ -31,12 +31,23 @@ export const sharedResolutionHints = {
   'shared.resolutionHint.unset.dynamic':
     'No hay ningún generador integrado con ese nombre. Elige uno de la lista de sugerencias ({{dynamic.uuid}}, ' +
     '{{dynamic.timestamp}}, …).',
+  'shared.resolutionHint.unset.mock':
+    'Ningún mock tiene esta clave. La clave de un mock está en su pestaña Configuración.',
   'shared.resolutionHint.unset.generic': 'No está definida en este ámbito.',
   'shared.resolutionHint.stepOutOfContext':
     'Las referencias de paso ({{step.<stepId>.<captureName>}}) solo son válidas dentro de un paso de Live ' +
     'Workflow.',
   'shared.resolutionHint.callOutOfContext':
     'Las referencias de llamada ({{call.<value>}}) solo son válidas dentro de la respuesta de un mock.',
+  'shared.resolutionHint.mockOutOfContext':
+    'Las referencias de mock ({{mock.<key>}}) solo son válidas donde se escribe una solicitud.',
+  'shared.resolutionHint.mockNotRunning': 'Este mock no se está ejecutando. Inícialo y vuelve a enviar.',
+  'shared.resolutionHint.mockNoPlace':
+    'Los mocks no pueden ejecutarse aquí: un mock necesita la aplicación de escritorio.',
+  'shared.resolutionHint.mockUnasked':
+    'La aplicación de escritorio no respondió, así que no se sabe si este mock se está ejecutando. Inténtalo de nuevo.',
+  'shared.resolutionHint.mockUnreachable':
+    'Este mock se ejecuta en la aplicación de escritorio, a la que no llega una solicitud ejecutada en un servidor. Ejecuta la solicitud en este equipo.',
   'shared.resolutionHint.unresolved':
     'No se encuentra en el vault, el entorno, la colección ni el espacio de trabajo. Defínela en uno de esos ' +
     'ámbitos.',

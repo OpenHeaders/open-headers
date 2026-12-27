@@ -11,6 +11,7 @@ export {
   CALL_NAMESPACE,
   describeNamespace,
   isVariableNamespace,
+  MOCK_NAMESPACE,
   parseReference,
   parseStepRefName,
   SCOPE_NAMESPACES,
@@ -19,6 +20,9 @@ export { collectTemplateStringsDeep, collectTemplateVariableNames } from './refe
 export type {
   DeferredVaultMode,
   LiveRegistry,
+  MockContext,
+  MockRegistry,
+  MockStanding,
   ResolutionEnvSnapshot,
   ResolutionError,
   ResolutionErrorParams,

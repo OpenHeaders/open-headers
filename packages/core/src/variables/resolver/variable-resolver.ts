@@ -11,8 +11,8 @@ import type {
   WorkspaceVariables,
 } from '../../types';
 import { resolveDynamicValue } from '../dynamic';
-import { CALL_NAMESPACE, parseStepRefName, type VariableNamespace } from '../namespaces';
-import type { ResolutionEnvSnapshot, ResolutionError, ScopedResolution } from './errors';
+import { CALL_NAMESPACE, MOCK_NAMESPACE, parseStepRefName, type VariableNamespace } from '../namespaces';
+import type { ResolutionEnvSnapshot, ResolutionError, ResolutionErrorReason, ScopedResolution } from './errors';
 import {
   type DeferredVaultMode,
   EMPTY_LIVE_REGISTRY,
@@ -20,6 +20,8 @@ import {
   EMPTY_SECRET_MANAGER_REGISTRY,
   EMPTY_TOTP_REGISTRY,
   type LiveRegistry,
+  type MockContext,
+  type MockStanding,
   type SecretManagerFailures,
   type SecretManagerRegistry,
   type StepCaptureContext,
@@ -27,8 +29,8 @@ import {
 } from './registries';
 import { resolveTemplate, TEMPLATE_REGEX, type TemplateVariable } from './template';
 
-/** Map an explicit namespace to the scope it resolves from. */
-const NAMESPACE_TO_SCOPE: Partial<Record<VariableNamespace, VariableScope>> = {
+/** Map an explicit namespace to the scope it resolves from — a mock's is read apart, from what runs. */
+const NAMESPACE_TO_SCOPE: Partial<Record<VariableNamespace, Exclude<VariableScope, 'mock'>>> = {
   vault: 'vault',
   env: 'environment',
   collection: 'collection',
@@ -37,6 +39,14 @@ const NAMESPACE_TO_SCOPE: Partial<Record<VariableNamespace, VariableScope>> = {
   live: 'live',
   step: 'step',
   dynamic: 'dynamic',
+};
+
+/** Why a mock the workspace holds gives no address — the reason its reference fails by. */
+const MOCK_STANDING_REASON: Record<Exclude<MockStanding['kind'], 'running'>, ResolutionErrorReason> = {
+  'not-running': 'mock-not-running',
+  'no-place': 'mock-no-place',
+  unasked: 'mock-unasked',
+  unreachable: 'mock-unreachable',
 };
 
 // ── VariableResolver ───────────────────────────────────────────────
@@ -59,6 +69,7 @@ export class VariableResolver {
   private secretManagerFailures: SecretManagerFailures;
   private deferredVaultMode: DeferredVaultMode;
   private stepCaptures: StepCaptureContext;
+  private mocks: MockContext;
 
   constructor() {
     this.vault = { schemaVersion: 5, secrets: [] };
@@ -74,6 +85,7 @@ export class VariableResolver {
     this.secretManagerFailures = EMPTY_SECRET_MANAGER_FAILURES;
     this.deferredVaultMode = 'reject';
     this.stepCaptures = null;
+    this.mocks = null;
   }
 
   // ── Scope setters ────────────────────────────────────────────────
@@ -210,6 +222,17 @@ export class VariableResolver {
    */
   setStepCaptures(ctx: StepCaptureContext): void {
     this.stepCaptures = ctx;
+  }
+
+  /**
+   * Tell the resolver what it may read of the workspace's mocks — the
+   * registry a context builds where a request is written or sent.
+   * `null` (the default) means nothing was told: `{{mock.X}}` surfaces
+   * `mock-out-of-context`, which is what a rule's compile and a mock's
+   * own hand-over read.
+   */
+  setMockRegistry(registry: MockContext): void {
+    this.mocks = registry;
   }
 
   // ── Internal helpers ─────────────────────────────────────────────
@@ -392,6 +415,7 @@ export class VariableResolver {
     // A call exists only at the place running a mock, while it answers
     // one — this resolver is never handed one.
     if (namespace === CALL_NAMESPACE) return { resolved: null, failureReason: 'call-out-of-context' };
+    if (namespace === MOCK_NAMESPACE) return this.resolveMock(name);
     const scope = NAMESPACE_TO_SCOPE[namespace];
     if (!scope) return { resolved: null };
 
@@ -525,6 +549,21 @@ export class VariableResolver {
         };
       }
     }
+  }
+
+  /**
+   * `{{mock.<key>}}` — the address the mock answers on, where it runs.
+   * Three failure modes: nothing was told of what runs
+   * (`mock-out-of-context`), no mock holds the key (plain
+   * `unset-in-scope`), or the mock gives no address on this send — its
+   * standing is the reason.
+   */
+  private resolveMock(key: string): ScopedResolution {
+    if (this.mocks === null) return { resolved: null, failureReason: 'mock-out-of-context' };
+    const standing = this.mocks.standingOf(key);
+    if (standing === null) return { resolved: null };
+    if (standing.kind !== 'running') return { resolved: null, failureReason: MOCK_STANDING_REASON[standing.kind] };
+    return { resolved: { name: key, value: standing.address, scope: 'mock', isSensitive: false } };
   }
 
   /**

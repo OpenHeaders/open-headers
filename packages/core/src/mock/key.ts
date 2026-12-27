@@ -15,14 +15,15 @@ import { TEMPLATE_REGEX } from '../variables/resolver/template';
 
 type KeyedMock = Pick<Mock, 'uid' | 'key'>;
 
-function fold(key: string): string {
+/** A key as two keys are compared: without case. */
+export function foldMockKey(key: string): string {
   return key.toLowerCase();
 }
 
 function winnersByKey<M extends KeyedMock>(mocks: readonly M[]): Map<string, M> {
   const winners = new Map<string, M>();
   for (const mock of mocks) {
-    const folded = fold(mock.key);
+    const folded = foldMockKey(mock.key);
     const held = winners.get(folded);
     if (held === undefined || mock.uid < held.uid) winners.set(folded, mock);
   }
@@ -31,7 +32,7 @@ function winnersByKey<M extends KeyedMock>(mocks: readonly M[]): Map<string, M> 
 
 /** The mock a key names among a workspace's mocks, or `null` when none holds it. */
 export function mockForKey<M extends KeyedMock>(mocks: readonly M[], key: string): M | null {
-  return winnersByKey(mocks).get(fold(key)) ?? null;
+  return winnersByKey(mocks).get(foldMockKey(key)) ?? null;
 }
 
 /** The uids of the mocks whose key another mock answers to. */
@@ -39,7 +40,7 @@ export function duplicateKeyMockUids(mocks: readonly KeyedMock[]): Set<string> {
   const winners = winnersByKey(mocks);
   const losers = new Set<string>();
   for (const mock of mocks) {
-    if (winners.get(fold(mock.key))?.uid !== mock.uid) losers.add(mock.uid);
+    if (winners.get(foldMockKey(mock.key))?.uid !== mock.uid) losers.add(mock.uid);
   }
   return losers;
 }
@@ -58,11 +59,11 @@ export function mockReference(key: string): string {
  * this first.
  */
 export function namesMockKey(texts: Iterable<string>, key: string): boolean {
-  const named = `${REFERENCE_PREFIX}${fold(key)}`;
+  const named = `${REFERENCE_PREFIX}${foldMockKey(key)}`;
   for (const text of texts) {
     for (const match of text.matchAll(TEMPLATE_REGEX)) {
       const inner = (match[1] ?? '').trim();
-      if (inner.startsWith(REFERENCE_PREFIX) && fold(inner) === named) return true;
+      if (inner.startsWith(REFERENCE_PREFIX) && foldMockKey(inner) === named) return true;
     }
   }
   return false;
@@ -72,7 +73,7 @@ const FALLBACK_KEY = 'mock';
 
 /** A key for a new mock: its title as a slug, numbered when the workspace already holds that key. */
 export function suggestMockKey(name: string, takenKeys: readonly string[]): string {
-  const taken = new Set(takenKeys.map(fold));
+  const taken = new Set(takenKeys.map(foldMockKey));
   const base = slugify(name) || FALLBACK_KEY;
   if (!taken.has(base)) return base;
   let n = 2;

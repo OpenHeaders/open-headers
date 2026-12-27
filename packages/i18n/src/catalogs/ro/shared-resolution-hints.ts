@@ -17,7 +17,7 @@ import type { Catalog } from '../../types';
 export const sharedResolutionHints = {
   'shared.resolutionHint.empty': 'Referința este goală. Folosiți {{name}} sau {{namespace.name}}.',
   'shared.resolutionHint.unknownNamespace':
-    'Spațiu de nume necunoscut. Spații de nume valide: env, vault, collection, workspace, file, live, step, dynamic, call.',
+    'Spațiu de nume necunoscut. Spații de nume valide: env, vault, collection, workspace, file, live, step, dynamic, call, mock.',
   'shared.resolutionHint.unset.envActive':
     'Setați această variabilă în „Medii” → mediul activ (sau în mediul implicit, ca rezervă).',
   'shared.resolutionHint.unset.envNoActive':
@@ -32,11 +32,21 @@ export const sharedResolutionHints = {
     'Id-ul pasului sau numele capturii nu a fost găsit în această rulare a fluxului de lucru. Verificați configurația pasului.',
   'shared.resolutionHint.unset.dynamic':
     'Nu există niciun generator încorporat cu acest nume. Alegeți unul din lista de sugestii ({{dynamic.uuid}}, {{dynamic.timestamp}}, …).',
+  'shared.resolutionHint.unset.mock':
+    'Niciun mock nu are această cheie. Cheia unui mock se află în fila Setări a acestuia.',
   'shared.resolutionHint.unset.generic': 'Nu este setată în această sferă.',
   'shared.resolutionHint.stepOutOfContext':
     'Referințele la pași ({{step.<stepId>.<captureName>}}) sunt valide doar în interiorul unui pas de flux de lucru Live.',
   'shared.resolutionHint.callOutOfContext':
     'Referințele la apel ({{call.<value>}}) sunt valide doar în interiorul răspunsului unui mock.',
+  'shared.resolutionHint.mockOutOfContext':
+    'Referințele la mock ({{mock.<key>}}) sunt valide doar acolo unde se scrie o cerere.',
+  'shared.resolutionHint.mockNotRunning': 'Acest mock nu rulează. Porniți-l, apoi trimiteți din nou.',
+  'shared.resolutionHint.mockNoPlace': 'Mockurile nu pot rula aici: un mock are nevoie de aplicația desktop.',
+  'shared.resolutionHint.mockUnasked':
+    'Aplicația desktop nu a răspuns, așa că nu se știe dacă acest mock rulează. Încercați din nou.',
+  'shared.resolutionHint.mockUnreachable':
+    'Acest mock rulează în aplicația desktop, la care o cerere rulată pe un server nu poate ajunge. Rulați cererea pe acest computer.',
   'shared.resolutionHint.unresolved':
     'Nu a fost găsită nici în vault, nici în mediu, colecție sau spațiul de lucru. Definiți-o în una dintre aceste sfere.',
   'shared.resolutionHint.secretAuthorizationRequired':

@@ -1,21 +1,13 @@
 /**
- * A running mock in words: the address a caller uses, and the one
- * sentence each refusal reads as. The engine answers facts
- * (`MockStartAnswer`, `MockRiderAnswer`); this is where a surface words
- * them.
+ * A running mock in words: the one sentence each refusal reads as. The
+ * engine answers facts (`MockStartAnswer`, `MockRiderAnswer`); this is
+ * where a surface words them.
  */
 
-import type { MockReadRefusalWire, RunningMockWire } from '@openheaders/core/bridge';
+import type { MockReadRefusalWire } from '@openheaders/core/bridge';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import { formatBytes } from '../request-editor/response/response-format';
 import type { MockRunAct, MockRunFailure } from './use-mock-run';
-
-/** The first address that answers, as a caller writes it — an IPv6 literal in its brackets. */
-export function runningMockAddress(running: Pick<RunningMockWire, 'addresses' | 'port'>): string | null {
-  const [host] = running.addresses;
-  if (host === undefined) return null;
-  return `http://${host.includes(':') ? `[${host}]` : host}:${running.port}`;
-}
 
 /** Whether Start on another port answers this refusal: something else holds the mock's own. */
 export function isPortHeld(failure: MockRunFailure | null): boolean {

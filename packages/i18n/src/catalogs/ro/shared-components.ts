@@ -246,6 +246,7 @@ export const sharedComponents = {
   'shared.scopeColors.file': 'Referință la fișier',
   'shared.scopeColors.dynamic': 'Generator dinamic',
   'shared.scopeColors.call': 'Valoare a apelului',
+  'shared.scopeColors.mock': 'Mock',
 
   // ── Value editors: in-field edit tooltips ──────────────────────────
   'shared.valueEditors.editTooltip.jwt': 'Editare ca JWT',

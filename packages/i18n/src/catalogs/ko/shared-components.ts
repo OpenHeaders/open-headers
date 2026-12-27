@@ -234,6 +234,7 @@ export const sharedComponents = {
   'shared.scopeColors.file': '파일 참조',
   'shared.scopeColors.dynamic': '동적 생성기',
   'shared.scopeColors.call': '호출의 값',
+  'shared.scopeColors.mock': 'Mock',
 
   // ── Value editors: in-field edit tooltips ──────────────────────────
   'shared.valueEditors.editTooltip.jwt': 'JWT 형식으로 편집',

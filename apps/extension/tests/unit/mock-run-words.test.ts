@@ -1,5 +1,5 @@
 /**
- * A running mock in words: the address a caller writes, the one
+ * A running mock in words: the one
  * sentence each refusal reads as, and the place button's words for a
  * mock — the list's title, the hint, the surface's own row, "connect"
  * told from "update" by the roster — beside a request's, which stay as
@@ -12,7 +12,6 @@ import {
   isPortHeld,
   mockReadRefusalSentence,
   mockRunFailureSentence,
-  runningMockAddress,
 } from '@openheaders/ui/workbench/components/mock/mock-run-words';
 import type { MockRunFailure } from '@openheaders/ui/workbench/components/mock/use-mock-run';
 import {
@@ -25,14 +24,6 @@ import {
 import { describe, expect, it } from 'vitest';
 
 const t = getTranslator(DEFAULT_LOCALE);
-
-describe('a running mock’s address', () => {
-  it('is the first address that answers, an IPv6 literal in its brackets', () => {
-    expect(runningMockAddress({ addresses: ['127.0.0.1', '::1'], port: 8141 })).toBe('http://127.0.0.1:8141');
-    expect(runningMockAddress({ addresses: ['::1'], port: 9000 })).toBe('http://[::1]:9000');
-    expect(runningMockAddress({ addresses: [], port: 8141 })).toBeNull();
-  });
-});
 
 describe('a refusal in words', () => {
   const bind = (refusal: Partial<Extract<MockRunFailure, { reason: 'bind-refused' }>['refusal']>): MockRunFailure => ({

@@ -12,7 +12,7 @@ export const sharedResolutionHints = {
   'shared.resolutionHint.empty': 'La référence est vide. Utilisez {{name}} ou {{namespace.name}}.',
   'shared.resolutionHint.unknownNamespace':
     'Espace de noms inconnu. Espaces de noms valides : env, vault, collection, workspace, file, live, step, ' +
-    'dynamic, call.',
+    'dynamic, call, mock.',
   'shared.resolutionHint.unset.envActive':
     "Définissez cette variable dans Environnements → environnement actif (ou dans l'environnement par défaut " +
     'comme repli).',
@@ -32,12 +32,23 @@ export const sharedResolutionHints = {
   'shared.resolutionHint.unset.dynamic':
     'Aucun générateur intégré de ce nom. Choisissez-en un dans la liste de suggestions ({{dynamic.uuid}}, ' +
     '{{dynamic.timestamp}}, …).',
+  'shared.resolutionHint.unset.mock':
+    "Aucun mock n'a cette clé. La clé d'un mock se trouve dans son onglet Paramètres.",
   'shared.resolutionHint.unset.generic': 'Non définie dans cette portée.',
   'shared.resolutionHint.stepOutOfContext':
     "Les références d'étape ({{step.<stepId>.<captureName>}}) ne sont valides qu'à l'intérieur d'une étape de " +
     'Live Workflow.',
   'shared.resolutionHint.callOutOfContext':
     "Les références d'appel ({{call.<value>}}) ne sont valides qu'à l'intérieur de la réponse d'un mock.",
+  'shared.resolutionHint.mockOutOfContext':
+    'Les références de mock ({{mock.<key>}}) ne sont valides que là où une requête est écrite.',
+  'shared.resolutionHint.mockNotRunning': "Ce mock ne s'exécute pas. Démarrez-le, puis renvoyez.",
+  'shared.resolutionHint.mockNoPlace':
+    "Les mocks ne peuvent pas s'exécuter ici : un mock a besoin de l'application de bureau.",
+  'shared.resolutionHint.mockUnasked':
+    "L'application de bureau n'a pas répondu ; on ne sait donc pas si ce mock s'exécute. Réessayez.",
+  'shared.resolutionHint.mockUnreachable':
+    "Ce mock s'exécute sur l'application de bureau, qu'une requête exécutée sur un serveur ne peut pas atteindre. Exécutez la requête sur cet ordinateur.",
   'shared.resolutionHint.unresolved':
     "Introuvable dans le vault, l'environnement, la collection ou l'espace de travail. Définissez-la dans " +
     'une de ces portées.',

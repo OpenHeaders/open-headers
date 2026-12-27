@@ -25,6 +25,7 @@ export const SCOPE_COLORS = {
   file: { color: '#475569', bg: '#E2E8F0', letter: 'F', labelKey: 'shared.scopeColors.file' },
   dynamic: { color: '#737373', bg: '#F5F5F4', letter: '$', labelKey: 'shared.scopeColors.dynamic' },
   call: { color: '#737373', bg: '#F5F5F4', letter: '↙', labelKey: 'shared.scopeColors.call' },
+  mock: { color: '#C41D7F', bg: '#FFF0F6', letter: 'M', labelKey: 'shared.scopeColors.mock' },
 } as const satisfies Record<string, ScopeColorDef>;
 
 export type ScopeKey = keyof typeof SCOPE_COLORS;

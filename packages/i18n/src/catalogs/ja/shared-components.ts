@@ -233,6 +233,7 @@ export const sharedComponents = {
   'shared.scopeColors.file': 'ファイル参照',
   'shared.scopeColors.dynamic': '動的生成器',
   'shared.scopeColors.call': '呼び出しの値',
+  'shared.scopeColors.mock': 'モック',
 
   // ── Value editors: in-field edit tooltips ──────────────────────────
   'shared.valueEditors.editTooltip.jwt': 'JWT として編集',

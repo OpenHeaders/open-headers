@@ -121,3 +121,35 @@ export type DeferredVaultMode = 'reject' | 'defer';
  * stepId / captureName falls through to `unset-in-scope`.
  */
 export type StepCaptureContext = ReadonlyMap<string, ReadonlyMap<string, string>> | null;
+
+// ── Mock registry ──────────────────────────────────────────────────
+
+/**
+ * Where the mock a `{{mock.<key>}}` reference names stands for one
+ * send: it runs and answers on `address`, or the one thing between the
+ * reference and an address — it does not run, no place runs mocks from
+ * here, the place could not be asked, or the place the send runs on
+ * cannot reach the place the mock runs on.
+ */
+export type MockStanding =
+  | { kind: 'running'; address: string }
+  | { kind: 'not-running' | 'no-place' | 'unasked' | 'unreachable' };
+
+/**
+ * What a resolver is told of the workspace's mocks — built by the
+ * context that sends (`../../mock/reference-state.ts`) from the mocks
+ * it holds and what runs. `standingOf` answers `null` for a key no
+ * mock holds; how two keys compare is the registry's own.
+ */
+export interface MockRegistry {
+  standingOf(key: string): MockStanding | null;
+}
+
+/**
+ * Presence is the signal, as for a step's captures: `null` means the
+ * resolver was told nothing of what runs — a rule's compile, a mock's
+ * own hand-over — and `{{mock.X}}` surfaces `mock-out-of-context`; a
+ * registry means a request is being written or sent, and a key none
+ * holds falls through to `unset-in-scope`.
+ */
+export type MockContext = MockRegistry | null;

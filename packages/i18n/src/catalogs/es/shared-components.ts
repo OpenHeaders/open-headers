@@ -232,6 +232,7 @@ export const sharedComponents = {
   'shared.scopeColors.file': 'Referencia de archivo',
   'shared.scopeColors.dynamic': 'Generador dinámico',
   'shared.scopeColors.call': 'Valor de la llamada',
+  'shared.scopeColors.mock': 'Mock',
 
   // ── Value editors: in-field edit tooltips ──────────────────────────
   'shared.valueEditors.editTooltip.jwt': 'Editar como JWT',
