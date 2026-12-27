@@ -16,6 +16,11 @@
  * surface under no such statement reads `null`: no request is written
  * there, and a mock's reference is out of context.
  *
+ * A card a reference opens is drawn at the page's root, outside every
+ * editor: its opener hands it the statement it stands under
+ * (`useStatedRequest`), and the card's host states it again around the
+ * card.
+ *
  * A mark of "unresolved" — a row of the sidebar, an editor's tab dot —
  * asks less (`useHeldMockRegistry`): a reference that waits marks
  * nothing, so it reads the mocks' keys alone and stands still while
@@ -39,13 +44,18 @@ import { useExecutionPlace } from '../../execution-place/useExecutionPlace';
 import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
 import { useRunningMocks, useRunningMocksReads } from './use-running-mocks';
 
-export interface MockReferences {
+/** A request as its editor states it: the workspace it is written in and the place it runs on. */
+export interface StatedRequest {
+  workspaceId: string | null;
+  /** `null` for fields no one request sends. */
+  place: ExecutionPlaceRole | null;
+}
+
+export interface MockReferences extends StatedRequest {
   /** Every mock's state by its key, as two keys are compared. */
   states: ReadonlyMap<string, MockReferenceState<ReferencedMock>>;
   /** What a resolver is fed. */
   registry: MockRegistry;
-  /** The place the request runs on — `null` for fields no one request sends. */
-  place: ExecutionPlaceRole | null;
 }
 
 const NO_PLACE: RunningMocksFact = { kind: 'no-place' };
@@ -73,8 +83,8 @@ export function useMockReferenceStates(workspaceId: string | null, place: Execut
 
   return useMemo(() => {
     const states = mockReferenceStates<ReferencedMock>({ mocks, runs, reachable });
-    return { states, registry: mockRegistryOf(states), place };
-  }, [mocks, runs, reachable, place]);
+    return { states, registry: mockRegistryOf(states), workspaceId, place };
+  }, [mocks, runs, reachable, workspaceId, place]);
 }
 
 /**
@@ -90,17 +100,30 @@ export function useHeldMockRegistry(workspaceId: string | null): MockRegistry {
 
 const MockReferencesContext = createContext<MockReferences | null>(null);
 
+interface RequestMockReferencesProps {
+  place: ExecutionPlaceRole | null;
+  /** The request's workspace where its editor is not around this — a card's host; the shown one otherwise. */
+  workspaceId?: string | null;
+  children: React.ReactNode;
+}
+
 /** States, for everything under it, that a request is written here and where it runs. */
-export const RequestMockReferences: React.FC<{ place: ExecutionPlaceRole | null; children: React.ReactNode }> = ({
-  place,
-  children,
-}) => {
-  const workspaceId = useWorkbenchEditingScopeWorkspaceId();
-  const references = useMockReferenceStates(workspaceId, place);
+export const RequestMockReferences: React.FC<RequestMockReferencesProps> = ({ place, workspaceId, children }) => {
+  const shownWorkspaceId = useWorkbenchEditingScopeWorkspaceId();
+  const references = useMockReferenceStates(workspaceId === undefined ? shownWorkspaceId : workspaceId, place);
   return <MockReferencesContext.Provider value={references}>{children}</MockReferencesContext.Provider>;
 };
 
 /** The states of the request this surface stands in — `null` where no request is written. */
 export function useMockReferences(): MockReferences | null {
   return useContext(MockReferencesContext);
+}
+
+/** The statement this surface stands under, as a card opened from it is handed it — `undefined` under none. */
+export function useStatedRequest(): StatedRequest | undefined {
+  const references = useMockReferences();
+  const stated = references !== null;
+  const workspaceId = references?.workspaceId ?? null;
+  const place = references?.place ?? null;
+  return useMemo(() => (stated ? { workspaceId, place } : undefined), [stated, workspaceId, place]);
 }
