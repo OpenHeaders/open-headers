@@ -1,9 +1,14 @@
 /**
- * MockCallPane — one call opened, beside the Log tab's list (the mocks
- * plan, ruling 31): its line — method, path, status, what answered it,
- * and the way to that route — then its two halves, the call and the
- * reply. A half is its headers as plain rows (the call's query before
- * them) and its body in the timelines' own message viewer.
+ * MockCallPane — one call opened in the Log tab (the mocks plan, ruling
+ * 31): its line — method, path, status, what answered it, and the way
+ * to that route — then its two halves, the call and the reply. A half
+ * is its headers as plain rows (the call's query before them) and its
+ * body in the timelines' own message viewer.
+ *
+ * Where the Log has room the call sits beside the list and its line
+ * ends in a close mark; in a pane too narrow for the two it takes the
+ * pane, under the way back to the list. Both are mounted, and the
+ * stylesheet shows the one its face uses (`.oh-mock-log`).
  *
  * Read from the place when the row is pressed — whole, or masked for a
  * person the place gives no more. A call the log gave up, bodies the
@@ -12,7 +17,7 @@
  * nothing of them.
  */
 
-import { CloseOutlined } from '@ant-design/icons';
+import { CloseOutlined, LeftOutlined } from '@ant-design/icons';
 import type { MockCallBodiesWire, MockCallRowWire } from '@openheaders/core/bridge';
 import type { MockCallPair } from '@openheaders/core/mock';
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -146,6 +151,16 @@ const MockCallPane: React.FC<MockCallPaneProps> = ({ row, words, read, onOpenRou
 
   return (
     <div className="oh-mock-call" data-testid="mock-call-pane">
+      <Button
+        className="oh-mock-call-back"
+        type="link"
+        size="small"
+        icon={<LeftOutlined style={{ fontSize: 10 }} />}
+        onClick={onClose}
+        data-testid="mock-call-back"
+      >
+        {t('workbench.editors.mock.log.allCalls')}
+      </Button>
       <div className="oh-mock-call-head">
         {methodTag(row.method)}
         <span className="oh-mock-route-path">{row.path}</span>

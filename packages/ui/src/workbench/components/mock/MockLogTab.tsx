@@ -3,9 +3,11 @@
  * call, the newest first — when it came, its method and path, what
  * answered it, its status. A call nothing of the mock answered — no
  * route took it, it was refused, no answer's "when" held — reads in the
- * warning tone. A press of a row opens that call beside the list, under
- * it in a narrow pane; a second press shuts it. The call opens in the
- * view its place gives the person: whole, or masked.
+ * warning tone. A press of a row opens that call: beside the list where
+ * the Log's pane has room for the two, where a second press shuts it;
+ * in a narrower pane the call takes the pane, with a way back to the
+ * list (ruling 31 as amended). The call opens in the view its place
+ * gives the person: whole, or masked.
  *
  * The rows are the place's log as the page read it: kept after the mock
  * stops, with a line that says so, and emptied when it starts again. The

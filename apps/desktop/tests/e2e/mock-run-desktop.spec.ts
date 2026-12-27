@@ -8,10 +8,11 @@
  *       end shows the port.
  *   D2  the address answers: the route's answer for a call it takes, the
  *       runner's own 404 — naming the call — for one no route takes.
- *   D3  the Log tab: its count follows the calls with no press, a row a
- *       call with the newest first, a call no route took marked apart;
- *       a call opens beside the list with both halves and their bodies,
- *       and "Open the route" lands on the Routes tab.
+ *   D3  the Log tab, in view beside the left side with no press: its
+ *       count follows the calls, a row a call with the newest first, a
+ *       call no route took marked apart; a call opens with both halves
+ *       and their bodies and is shut by what its face shows, and "Open
+ *       the route" lands on the Routes tab.
  *   D4  the State tab: a list route saved while the mock runs is handed
  *       over with no press; its rows follow the calls that write it, as
  *       JSON; Clear puts the list back to its seed rows.
@@ -132,7 +133,7 @@ test('D2 — the address answers: the route for a call it takes, the 404 for a c
   expect(await missed.json()).toEqual({ error: 'No route matched', method: 'GET', path: '/nothing' });
 });
 
-test('D3 — the Log tab counts the calls, lists them newest first, and opens one beside the list', async () => {
+test('D3 — the Log tab counts the calls, lists them newest first beside the left side, and opens one', async () => {
   // The count follows the two calls of D2 with no press: the engine told the window of them.
   const label = editor().getByTestId('mock-tab-log');
   await expect(label.getByTestId('oh-section-count')).toHaveText('2');
@@ -145,8 +146,10 @@ test('D3 — the Log tab counts the calls, lists them newest first, and opens on
   expect(posted.status).toBe(404);
   await expect(label.getByTestId('oh-section-count')).toHaveText('3');
 
-  await label.click();
+  // The Log is in view with no press of its tab, beside the Settings tab D1 left shown.
   const log = editor().getByTestId('mock-log');
+  await expect(log).toBeVisible();
+  await expect(editor().getByTestId('mock-settings')).toBeVisible();
   await expect(log.locator('[data-testid^="mock-log-row-"]')).toHaveCount(3);
   await expect(log.locator('[data-testid^="mock-log-row-"]').first()).toHaveAttribute('data-testid', 'mock-log-row-3');
   await expect(log.getByTestId('mock-log-row-1')).toContainText('Unnamed');
@@ -164,6 +167,12 @@ test('D3 — the Log tab counts the calls, lists them newest first, and opens on
   await expect(pane.getByTestId('mock-reply-message-viewer')).toContainText('error');
   await expect(pane.getByTestId('mock-call-open-route')).toHaveCount(0);
 
+  // The call is shut by what its face shows: the way back where it took the pane, the close mark beside the list.
+  await pane
+    .locator('[data-testid="mock-call-back"], [data-testid="mock-call-close"]')
+    .filter({ visible: true })
+    .click();
+  await expect(pane).toHaveCount(0);
   await log.getByTestId('mock-log-row-1').click();
   await expect(pane.getByTestId('mock-call-answer')).toHaveText('Unnamed');
   await pane.getByTestId('mock-call-open-route').click();
@@ -182,8 +191,13 @@ function postNote(title: string): Promise<Response> {
 }
 
 test('D4 — the State tab: a list saved while the mock runs is handed over, its rows follow the calls, Clear puts it back', async () => {
-  // D3 left the Routes tab shown.
-  await editor().getByTestId('mock-routes-add').click();
+  // D3 left the Routes tab shown. What adds a route is the list's own, or the one under the
+  // picker line where the window leaves the list no room beside the route.
+  const picker = editor().getByTestId('mock-route-picker');
+  if (await picker.isVisible()) {
+    await picker.click();
+    await page.getByTestId('mock-picker-routes-add').click();
+  } else await editor().getByTestId('mock-routes-add').click();
   await menuItem('Add a list route').click();
   await editor().getByTestId('mock-route-path').fill('/notes');
   await editor().locator('button').filter({ hasText: 'Save' }).click();

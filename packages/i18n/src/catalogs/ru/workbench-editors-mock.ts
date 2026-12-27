@@ -98,6 +98,7 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.log.stopped': 'Мок остановлен. Это вызовы его последнего запуска.',
   'workbench.editors.mock.log.foot': 'Последние вызовы, не более {limit}; хранятся до следующего запуска мока.',
   'workbench.editors.mock.log.openRoute': 'Открыть маршрут',
+  'workbench.editors.mock.log.allCalls': 'Все вызовы',
   'workbench.editors.mock.log.call': 'Вызов',
   'workbench.editors.mock.log.reply': 'Ответ',
   'workbench.editors.mock.log.noHeaders': 'Заголовков нет.',

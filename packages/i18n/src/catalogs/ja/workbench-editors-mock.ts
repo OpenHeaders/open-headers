@@ -99,6 +99,7 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.log.stopped': 'モックは停止しています。前回の実行での呼び出しです。',
   'workbench.editors.mock.log.foot': '最新の {limit} 件の呼び出しを、モックが次に開始するまで保持します。',
   'workbench.editors.mock.log.openRoute': 'ルートを開く',
+  'workbench.editors.mock.log.allCalls': 'すべての呼び出し',
   'workbench.editors.mock.log.call': '呼び出し',
   'workbench.editors.mock.log.reply': '返信',
   'workbench.editors.mock.log.noHeaders': 'ヘッダーなし。',

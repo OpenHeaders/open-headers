@@ -102,6 +102,7 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.log.stopped': 'Mockul este oprit. Acestea sunt apelurile ultimei sale rulări.',
   'workbench.editors.mock.log.foot': 'Ultimele {limit} de apeluri, păstrate până când mockul pornește din nou.',
   'workbench.editors.mock.log.openRoute': 'Deschide ruta',
+  'workbench.editors.mock.log.allCalls': 'Toate apelurile',
   'workbench.editors.mock.log.call': 'Apelul',
   'workbench.editors.mock.log.reply': 'Răspunsul',
   'workbench.editors.mock.log.noHeaders': 'Niciun antet.',

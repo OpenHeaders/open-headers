@@ -2534,14 +2534,153 @@ button.oh-wf-steps-grip {
   }
 }
 
+// The one screen: what the mock answers, and docked beside it what its
+// run left, on one grid. Side by side the docked track is
+// `--oh-mock-run-width` — four tenths of the pane until a drag sets it,
+// six tenths at most; in an editor pane too narrow for the two the
+// run's pane goes under, and the track is `--oh-mock-run-height`. A
+// divider's drag writes its one property and nothing else. Both
+// dividers are mounted, and the layout shows the one it uses.
+.oh-mock-screen {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(var(--oh-mock-run-width, 40%), 60%);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+// The left side: its routes lay themselves out by the room it has.
+.oh-mock-answers {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  container: mock-answers / inline-size;
+}
+
+.oh-mock-run {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  border-left: 1px solid var(--oh-wf-card-border);
+
+  > .oh-sash--y {
+    display: none;
+  }
+}
+
+// The right side's pane: the Log lays itself out by the room it has,
+// beside the routes or under them.
+.oh-mock-run-body {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  container: mock-run / inline-size;
+}
+
+@container editor (max-width: 680px) {
+  .oh-mock-screen {
+    grid-template-columns: minmax(0, 1fr);
+    // Under, the run's pane rests at four tenths of the tab — its least
+    // height (160px) in a short one — and a drag takes it to 80% at most.
+    grid-template-rows: minmax(0, 1fr) min(var(--oh-mock-run-height, max(160px, 40%)), 80%);
+  }
+
+  .oh-mock-run {
+    border-left: 0;
+    border-top: 1px solid var(--oh-wf-card-border);
+
+    > .oh-sash--x {
+      display: none;
+    }
+
+    > .oh-sash--y {
+      display: block;
+    }
+  }
+}
+
 .oh-mock-routes {
   flex: 1;
   min-height: 0;
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   font-size: 13px;
   line-height: 1.4;
   color: var(--oh-wf-text);
+}
+
+// The routes folded into one line over the route shown: the route's
+// own face, and under a press of it the list.
+.oh-mock-route-picker {
+  display: none;
+  min-width: 0;
+  padding: 8px 16px 0;
+}
+
+.oh-mock-route-picker-face {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--ant-color-border);
+  border-radius: var(--ant-border-radius-sm);
+  background: var(--ant-color-bg-container);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--ant-color-primary-hover);
+  }
+
+  > .anticon {
+    flex: none;
+    color: var(--ant-color-text-tertiary);
+  }
+}
+
+.oh-mock-route-picker-list {
+  width: 280px;
+  max-height: 320px;
+  padding: 6px 0;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--oh-wf-text);
+}
+
+// The left side too narrow for the list beside a route — by its own
+// room, wherever the divider stands — and the stacked screen: the
+// picker line over the route.
+.oh-mock-routes-folded() {
+  .oh-mock-routes {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .oh-mock-route-list {
+    display: none;
+  }
+
+  .oh-mock-route-picker {
+    display: block;
+  }
+}
+
+@container mock-answers (max-width: 589px) {
+  .oh-mock-routes-folded();
+}
+
+@container editor (max-width: 680px) {
+  .oh-mock-routes-folded();
 }
 
 .oh-mock-routes-empty {
@@ -2743,7 +2882,8 @@ button.oh-wf-steps-grip {
 }
 
 // The Log tab: the calls, the newest first; a call opened sits beside
-// them, and the foot says what a log keeps. The rows are a workflow's
+// them where the pane has the room and takes the pane where it has
+// not, and the foot says what a log keeps. The rows are a workflow's
 // History rows (`.oh-wf-history-row`) on the log's own columns.
 .oh-mock-log {
   flex: 1;
@@ -2809,6 +2949,15 @@ button.oh-wf-steps-grip {
   min-width: 0;
   padding: 8px 16px 16px;
   overflow-y: auto;
+}
+
+// The way back to the list, over the call's line: drawn where the call
+// takes the pane.
+.oh-mock-call-back.ant-btn {
+  display: none;
+  height: auto;
+  margin-bottom: 6px;
+  padding: 0;
 }
 
 .oh-mock-call-head {
@@ -2911,51 +3060,56 @@ button.oh-wf-steps-grip {
   }
 }
 
-// Between the two widths the list gives up its Answer column, and a
-// call nothing answered keeps its tone on the path.
-@container editor (max-width: 900px) and (min-width: 701px) {
+// The widths below are the Log's own pane's (`mock-run`), beside the
+// routes or under them.
+
+// The list without its Answer column: a call nothing answered keeps
+// its tone on the path.
+.oh-mock-log-four-columns() {
+  .oh-mock-log-grid {
+    grid-template-columns: 84px 30px minmax(0, 1fr) 34px;
+  }
+
+  .oh-mock-log-answer {
+    display: none;
+  }
+
+  .oh-mock-log-row[data-missed='true'] > .oh-mock-route-path {
+    color: var(--ant-color-warning-text);
+  }
+}
+
+// Room for a call beside the list, not for the list's five columns too.
+@container mock-run (max-width: 900px) and (min-width: 700px) {
   .oh-mock-log[data-opened='true'] {
-    .oh-mock-log-grid {
-      grid-template-columns: 84px 30px minmax(0, 1fr) 34px;
-    }
-
-    .oh-mock-log-answer {
-      display: none;
-    }
-
-    .oh-mock-log-row[data-missed='true'] > .oh-mock-route-path {
-      color: var(--ant-color-warning-text);
-    }
+    .oh-mock-log-four-columns();
   }
 }
 
-// A pane too narrow for five columns: the same, whether a call is opened or not.
-@container editor (max-width: 480px) {
+// A pane too narrow for five columns, whether a call is opened or not.
+@container mock-run (max-width: 480px) {
   .oh-mock-log {
-    .oh-mock-log-grid {
-      grid-template-columns: 84px 30px minmax(0, 1fr) 34px;
-    }
-
-    .oh-mock-log-answer {
-      display: none;
-    }
-
-    .oh-mock-log-row[data-missed='true'] > .oh-mock-route-path {
-      color: var(--ant-color-warning-text);
-    }
+    .oh-mock-log-four-columns();
   }
 }
 
-// A narrow pane: the opened call under the list, its halves one under the other.
-@container editor (max-width: 700px) {
+// A pane too narrow for a call beside the list: the opened call takes
+// the pane under its way back, its halves one under the other.
+@container mock-run (max-width: 699px) {
   .oh-mock-log[data-opened='true'] {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: fit-content(150px) minmax(0, 1fr) auto;
 
     > .oh-mock-log-list {
-      border-right: 0;
-      border-bottom: 1px solid var(--oh-wf-card-border);
+      display: none;
     }
+  }
+
+  .oh-mock-call-back.ant-btn {
+    display: inline-flex;
+  }
+
+  .oh-mock-call-head > .ant-btn-text {
+    display: none;
   }
 
   .oh-mock-call-halves {

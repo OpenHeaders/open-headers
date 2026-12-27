@@ -98,6 +98,7 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.log.stopped': 'Mock이 중지되었습니다. 마지막 실행의 호출입니다.',
   'workbench.editors.mock.log.foot': '최근 호출 {limit}개를 Mock이 다시 시작할 때까지 보관합니다.',
   'workbench.editors.mock.log.openRoute': '라우트 열기',
+  'workbench.editors.mock.log.allCalls': '모든 호출',
   'workbench.editors.mock.log.call': '호출',
   'workbench.editors.mock.log.reply': '회신',
   'workbench.editors.mock.log.noHeaders': '헤더 없음.',

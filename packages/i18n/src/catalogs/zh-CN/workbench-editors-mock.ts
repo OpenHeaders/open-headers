@@ -96,6 +96,7 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.log.stopped': 'Mock 已停止。这些是它上次运行的调用。',
   'workbench.editors.mock.log.foot': '保留最近 {limit} 次调用，直到 Mock 再次启动。',
   'workbench.editors.mock.log.openRoute': '打开路由',
+  'workbench.editors.mock.log.allCalls': '所有调用',
   'workbench.editors.mock.log.call': '调用',
   'workbench.editors.mock.log.reply': '回复',
   'workbench.editors.mock.log.noHeaders': '没有标头。',

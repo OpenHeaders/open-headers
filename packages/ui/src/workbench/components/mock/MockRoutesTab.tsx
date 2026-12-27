@@ -1,33 +1,26 @@
 /**
  * MockRoutesTab — a mock's routes in two panes: the routes on the left
- * in the order they stand, the route shown on the right. A row's grip
- * drags a route to its place, its mark removes it; the list's foot adds
- * a route or a list route. A mock with no route shows the two actions
- * alone.
+ * in the order they stand, the route shown on the right. A mock with no
+ * route shows the two actions that add one, alone.
+ *
+ * Where the tab is too narrow for the two side by side the list folds
+ * into one picker line over the route shown — the route's own face, and
+ * under a press of it the same list, with its grips, its remove marks
+ * and what adds a route. Which of the two shows is the stylesheet's
+ * (`.oh-mock-routes`): both are mounted.
  */
 
-import { CloseOutlined, DownOutlined, HolderOutlined } from '@ant-design/icons';
-import type { DragEndEvent, Modifier } from '@dnd-kit/core';
-import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
-import {
-  arrayMove,
-  SortableContext,
-  sortableKeyboardCoordinates,
-  useSortable,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
+import { DownOutlined } from '@ant-design/icons';
 import { isKnownRoute } from '@openheaders/core/mock';
 import type { KnownMockRoute, MockRoute } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { Button, Dropdown, Empty, theme } from 'antd';
+import { Button, Empty, Popover } from 'antd';
 import type React from 'react';
+import { useState } from 'react';
+import MockRouteList from './MockRouteList';
 import MockRoutePane from './MockRoutePane';
 import { newAnswersRoute, newListRoute } from './mock-draft';
 import { mockRouteLabel, mockRouteTag } from './route-face';
-
-// A row moves up and down its list alone.
-const restrictVertical: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
 interface MockRoutesTabProps {
   routes: readonly MockRoute[];
@@ -37,70 +30,9 @@ interface MockRoutesTabProps {
   onSelect: (routeUid: string) => void;
 }
 
-interface RouteRowProps {
-  route: MockRoute;
-  selected: boolean;
-  onSelect: () => void;
-  onRemove: () => void;
-}
-
-const RouteRow: React.FC<RouteRowProps> = ({ route, selected, onSelect, onRemove }) => {
-  const { token } = theme.useToken();
-  const t = useT();
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
-    id: route.uid,
-  });
-  return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: the row is the route's press, made wide
-    <div
-      ref={setNodeRef}
-      className="oh-mock-route-row"
-      data-testid={`mock-route-${route.uid}`}
-      data-selected={selected ? 'true' : undefined}
-      data-dragging={isDragging ? 'true' : undefined}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      onClick={onSelect}
-      onKeyDown={() => {}}
-    >
-      <button
-        type="button"
-        ref={setActivatorNodeRef}
-        className="oh-wf-steps-grip"
-        data-testid={`mock-route-grip-${route.uid}`}
-        {...attributes}
-        {...listeners}
-        onClick={(e) => e.stopPropagation()}
-        aria-label={t('workbench.editors.live.panel.dragToReorder')}
-      >
-        <HolderOutlined />
-      </button>
-      {mockRouteTag(route)}
-      <span className={isKnownRoute(route) ? 'oh-mock-route-path' : 'oh-mock-route-path oh-wf-quiet'}>
-        {mockRouteLabel(route)}
-      </span>
-      <Button
-        className="oh-mock-route-remove"
-        type="text"
-        size="small"
-        icon={<CloseOutlined style={{ fontSize: 10 }} />}
-        onClick={(e) => {
-          e.stopPropagation();
-          onRemove();
-        }}
-        style={{ color: token.colorTextTertiary }}
-        aria-label={t('workbench.editors.mock.routes.remove')}
-        data-testid={`mock-route-remove-${route.uid}`}
-      />
-    </div>
-  );
-};
-
 const MockRoutesTab: React.FC<MockRoutesTabProps> = ({ routes, onChange, selectedUid, onSelect }) => {
   const t = useT();
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const add = (route: KnownMockRoute) => {
     onChange([...routes, route]);
@@ -126,48 +58,54 @@ const MockRoutesTab: React.FC<MockRoutesTabProps> = ({ routes, onChange, selecte
 
   const shown = routes.find((route) => route.uid === selectedUid) ?? routes[0];
 
-  const handleDragEnd = ({ active, over }: DragEndEvent) => {
-    if (over === null || active.id === over.id) return;
-    const from = routes.findIndex((route) => route.uid === active.id);
-    const to = routes.findIndex((route) => route.uid === over.id);
-    if (from !== -1 && to !== -1) onChange(arrayMove([...routes], from, to));
-  };
-
   return (
     <div className="oh-mock-routes" data-testid="mock-routes">
-      <div className="oh-mock-route-list">
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          modifiers={[restrictVertical]}
-          onDragEnd={handleDragEnd}
-        >
-          <SortableContext items={routes.map((route) => route.uid)} strategy={verticalListSortingStrategy}>
-            {routes.map((route) => (
-              <RouteRow
-                key={route.uid}
-                route={route}
-                selected={route.uid === shown.uid}
-                onSelect={() => onSelect(route.uid)}
-                onRemove={() => onChange(routes.filter((held) => held.uid !== route.uid))}
+      <div className="oh-mock-route-picker">
+        <Popover
+          content={
+            <div className="oh-mock-route-picker-list" data-testid="mock-route-picker-list">
+              <MockRouteList
+                id="mock-picker"
+                routes={routes}
+                shownUid={shown.uid}
+                onChange={onChange}
+                onSelect={(uid) => {
+                  onSelect(uid);
+                  setPickerOpen(false);
+                }}
+                onAdd={(route) => {
+                  add(route);
+                  setPickerOpen(false);
+                }}
               />
-            ))}
-          </SortableContext>
-        </DndContext>
-        <Dropdown
-          trigger={['click']}
-          menu={{
-            items: [
-              { key: 'route', label: t('workbench.editors.mock.routes.addRoute'), onClick: () => add(newAnswersRoute()) },
-              { key: 'list', label: t('workbench.editors.mock.routes.addList'), onClick: () => add(newListRoute()) },
-            ],
-          }}
+            </div>
+          }
+          trigger="click"
+          placement="bottomLeft"
+          arrow={false}
+          open={pickerOpen}
+          onOpenChange={setPickerOpen}
+          destroyOnHidden
+          styles={{ container: { padding: 0 } }}
         >
-          <Button type="link" size="small" className="oh-mock-route-add" data-testid="mock-routes-add">
-            {t('workbench.editors.mock.routes.add')}
+          <button type="button" className="oh-mock-route-picker-face" data-testid="mock-route-picker">
+            {mockRouteTag(shown)}
+            <span className={isKnownRoute(shown) ? 'oh-mock-route-path' : 'oh-mock-route-path oh-wf-quiet'}>
+              {mockRouteLabel(shown)}
+            </span>
             <DownOutlined style={{ fontSize: 9 }} />
-          </Button>
-        </Dropdown>
+          </button>
+        </Popover>
+      </div>
+      <div className="oh-mock-route-list">
+        <MockRouteList
+          id="mock"
+          routes={routes}
+          shownUid={shown.uid}
+          onChange={onChange}
+          onSelect={onSelect}
+          onAdd={add}
+        />
       </div>
       <div className="oh-mock-route-pane" data-testid="mock-route-pane">
         {/* Keyed by the route: which answer is open is the route's own. */}

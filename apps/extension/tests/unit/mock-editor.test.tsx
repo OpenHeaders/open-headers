@@ -20,8 +20,12 @@
  * stopped, the port that answers once it runs — a held port said in words with "Start on
  * another port this once", a save that hands the running mock what was
  * saved, and the lines for unsaved edits and a list that was not read —
- * and the Log tab's place in the tab: its count from the calls read when
- * the tab opens, and "Open the route" back onto the Routes tab — and the
+ * and the one screen: Routes and Settings the left side's tabs, the Log
+ * and the State the right side's, each side showing one of its own; the
+ * routes' picker line and the same list under it — and the Log tab's
+ * place in the tab: its count from the calls read when the tab opens,
+ * its rows beside the routes, an opened call's way back to the list,
+ * and "Open the route" onto the left side's Routes tab — and the
  * State tab's: the lists read while it is shown, with no count, and Clear
  * — and the running mock held against the saved one: the banner with
  * Update over a mock that differs, the plain line with Refresh over
@@ -334,6 +338,39 @@ describe('the Routes tab — the routes', () => {
     expect(lastSave().next.routes.map((route) => route.uid)).toEqual(['route001', 'route002']);
   });
 
+  it('the picker line reads as the route shown, and under a press holds the same list: a row there shows its route', async () => {
+    const { calls } = renderTab('route001');
+    const picker = screen.getByTestId('mock-route-picker');
+    expect(picker.textContent).toBe('GET/notes/:id');
+    expect(screen.queryByTestId('mock-route-picker-list')).toBeNull();
+
+    fireEvent.click(picker);
+    const list = await screen.findByTestId('mock-route-picker-list');
+    const rows = Array.from(list.querySelectorAll('.oh-mock-route-row'));
+    expect(rows.map((row) => row.textContent)).toEqual(['LIST/notes', 'GET/notes/:id', 'stream']);
+    expect(within(list).getByTestId('mock-picker-route-route001').getAttribute('data-selected')).toBe('true');
+    expect(within(list).getByTestId('mock-picker-routes-add')).toBeTruthy();
+
+    fireEvent.click(within(list).getByTestId('mock-picker-route-list0001'));
+    expect(calls.onSelectRoute).toHaveBeenCalledWith('list0001');
+    await waitFor(() => expect(screen.queryByTestId('mock-route-picker-list')).toBeNull());
+  });
+
+  it('a route removed under the picker line leaves the draft, and the list stays open', async () => {
+    renderTab();
+    fireEvent.click(screen.getByTestId('mock-route-picker'));
+    const list = await screen.findByTestId('mock-route-picker-list');
+    fireEvent.click(within(list).getByTestId('mock-picker-route-remove-list0001'));
+    expect(within(list).queryByTestId('mock-picker-route-list0001')).toBeNull();
+    expect(within(list).getByTestId('mock-picker-route-route001')).toBeTruthy();
+    expect(screen.queryByTestId('mock-route-list0001')).toBeNull();
+    expect(screen.getByTestId('mock-route-picker').textContent).toBe('GET/notes/:id');
+
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    expect(lastSave().next.routes.map((route) => route.uid)).toEqual(['route001', 'route002']);
+  });
+
   it('keeps a route of a kind it does not know as it came, and says it needs a newer version', async () => {
     renderTab('route002');
     expect(screen.getByTestId('mock-route-unknown').textContent).toContain('stream');
@@ -536,12 +573,27 @@ describe('the Settings tab', () => {
     return { port: screen.getByTestId('mock-settings-port') as HTMLInputElement };
   }
 
-  it('stands beside Routes, before the Log and the State', () => {
-    renderTab();
-    const order = [...screen.getByTestId('mock-editor').querySelectorAll('[data-testid^="mock-tab-"]')].map((tab) =>
+  function tabsOf(side: string): (string | null)[] {
+    return [...screen.getByTestId(side).querySelectorAll('[data-testid^="mock-tab-"]')].map((tab) =>
       tab.getAttribute('data-testid'),
     );
-    expect(order).toEqual(['mock-tab-routes', 'mock-tab-settings', 'mock-tab-log', 'mock-tab-state']);
+  }
+
+  it('stands beside Routes on the left side; the Log and the State are the right side’s', () => {
+    renderTab();
+    expect(tabsOf('mock-answers')).toEqual(['mock-tab-routes', 'mock-tab-settings']);
+    expect(tabsOf('mock-run')).toEqual(['mock-tab-log', 'mock-tab-state']);
+  });
+
+  it('takes the left side alone: the Log stays in view beside it', () => {
+    renderTab();
+    expect(within(screen.getByTestId('mock-answers')).getByTestId('mock-routes')).toBeTruthy();
+    expect(within(screen.getByTestId('mock-run')).getByTestId('mock-log-empty')).toBeTruthy();
+
+    openSettings();
+    expect(within(screen.getByTestId('mock-answers')).getByTestId('mock-settings')).toBeTruthy();
+    expect(screen.queryByTestId('mock-routes')).toBeNull();
+    expect(within(screen.getByTestId('mock-run')).getByTestId('mock-log-empty')).toBeTruthy();
   });
 
   it('shows the port, and the mock’s stored key nowhere', () => {
@@ -933,7 +985,7 @@ describe('the header where this app runs mocks', () => {
     expect((await screen.findByTestId('execution-place-popover')).textContent).toContain('Run mock on');
   });
 
-  it('the Log tab counts the calls read when the tab opens, by its workspace and its mock', async () => {
+  it('the Log tab counts the calls read when the tab opens, by its workspace and its mock, and lists them beside the routes', async () => {
     listed = [RUNNING];
     logged = [TAKEN, { ...TAKEN, seq: 2 }];
     renderTab();
@@ -941,9 +993,9 @@ describe('the header where this app runs mocks', () => {
     await waitFor(() => expect(within(label).getByTestId('oh-section-count').textContent).toBe('2'));
     expect(payloadsOf('getMockCalls')).toEqual([{ workspaceId: 'ws-1', mockUid: 'mock0001' }]);
 
-    fireEvent.click(label);
-    expect(screen.getByTestId('mock-log-row-2')).toBeTruthy();
-    expect(screen.queryByTestId('mock-routes')).toBeNull();
+    // With no press: the Log is the right side's, the routes stay on the left.
+    expect(within(screen.getByTestId('mock-run')).getByTestId('mock-log-row-2')).toBeTruthy();
+    expect(within(screen.getByTestId('mock-answers')).getByTestId('mock-routes')).toBeTruthy();
   });
 
   it('with no call the Log tab carries no count, and says there are none yet', async () => {
@@ -952,16 +1004,14 @@ describe('the header where this app runs mocks', () => {
     await screen.findByTestId('mock-stop');
     const label = screen.getByTestId('mock-tab-log');
     expect(within(label).queryByTestId('oh-section-count')).toBeNull();
-
-    fireEvent.click(label);
     expect(screen.getByTestId('mock-log-empty').textContent).toContain('No calls yet.');
   });
 
-  it('"Open the route" on an opened call shows that route on the Routes tab', async () => {
+  it('"Open the route" on an opened call shows that route on the left side, over Settings too, and the call stays opened', async () => {
     listed = [RUNNING];
     logged = [TAKEN];
     const { calls } = renderTab();
-    fireEvent.click(screen.getByTestId('mock-tab-log'));
+    fireEvent.click(screen.getByTestId('mock-tab-settings'));
     fireEvent.click(await screen.findByTestId('mock-log-row-1'));
     expect(payloadsOf('getMockCallDetail')).toEqual([
       { workspaceId: 'ws-1', mockUid: 'mock0001', seq: 1, view: 'raw' },
@@ -970,8 +1020,22 @@ describe('the header where this app runs mocks', () => {
     fireEvent.click(await screen.findByTestId('mock-call-open-route'));
     expect(calls.onSelectRoute).toHaveBeenCalledWith('route001');
     expect(screen.getByTestId('mock-routes')).toBeTruthy();
-    expect(screen.queryByTestId('mock-log')).toBeNull();
+    expect(screen.queryByTestId('mock-settings')).toBeNull();
     expect(screen.getByTestId('mock-route-route001').getAttribute('data-selected')).toBe('true');
+    expect(screen.getByTestId('mock-call-pane')).toBeTruthy();
+  });
+
+  it('an opened call carries the way back to the list, which shuts it', async () => {
+    listed = [RUNNING];
+    logged = [TAKEN];
+    renderTab();
+    fireEvent.click(await screen.findByTestId('mock-log-row-1'));
+    const back = await screen.findByTestId('mock-call-back');
+    expect(back.textContent).toBe('All calls');
+
+    fireEvent.click(back);
+    expect(screen.queryByTestId('mock-call-pane')).toBeNull();
+    expect(screen.getByTestId('mock-log-row-1')).toBeTruthy();
   });
 
   it('the State tab reads the lists while it is shown, carries no count, and Clear puts them back', async () => {
@@ -996,7 +1060,9 @@ describe('the header where this app runs mocks', () => {
     expect(within(label).queryByTestId('oh-section-count')).toBeNull();
     expect(within(section).getByTestId('mock-state-rows').textContent).toBe('2 rows');
     expect(JSON.parse(within(section).getByTestId('call-body').textContent ?? '')).toHaveLength(2);
-    expect(screen.queryByTestId('mock-routes')).toBeNull();
+    // The State takes the right side alone: the routes stay on the left.
+    expect(screen.queryByTestId('mock-log-empty')).toBeNull();
+    expect(screen.getByTestId('mock-routes')).toBeTruthy();
 
     fireEvent.click(screen.getByTestId('mock-state-clear'));
     await waitFor(() => expect(screen.getByTestId('mock-state-rows').textContent).toBe('1 row'));

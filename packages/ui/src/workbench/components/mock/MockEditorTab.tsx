@@ -1,8 +1,11 @@
 /**
  * MockEditorTab — a mock's tab: the editor of what the mock answers.
- * The header names the mock; the Routes tab holds its routes and their
- * answers, the Settings tab its port, the Log tab the calls it took,
- * the State tab the lists it keeps while it runs.
+ * The header names the mock; under it the tab is one screen
+ * (`MockScreen`). On the left what the mock answers: the Routes tab
+ * holds its routes and their answers, the Settings tab its port. Beside
+ * it, always in view, what its run left: the Log tab holds the calls it
+ * took, the State tab the lists it keeps while it runs. Each side shows
+ * a tab of its own.
  *
  * The header starts and stops the mock where the request bar sends:
  * Start runs the SAVED mock at the place the button after Save names,
@@ -67,6 +70,7 @@ import { mockDot } from '../sidebar/icons';
 import MockLogTab from './MockLogTab';
 import MockRoutesTab from './MockRoutesTab';
 import { MockAddress, MockRunButton } from './MockRunControls';
+import MockScreen from './MockScreen';
 import MockSettingsTab from './MockSettingsTab';
 import MockStateTab from './MockStateTab';
 import { isPortHeld, mockReadRefusalSentence, mockRunFailureSentence } from './mock-run-words';
@@ -87,9 +91,10 @@ import { useMockRun } from './use-mock-run';
 import { useMockState, useWatchMockState } from './use-mock-state';
 import { useRunningMock, useRunningMocks, useRunningMocksReads, useWatchRunningMocks } from './use-running-mocks';
 
-type MockTabKey = 'routes' | 'settings' | 'log' | 'state';
-
-const TAB_KEYS: readonly MockTabKey[] = ['routes', 'settings', 'log', 'state'];
+/** The left side's tabs: what the mock answers. */
+type MockAnswersTab = 'routes' | 'settings';
+/** The right side's tabs: what its run left. */
+type MockRunTab = 'log' | 'state';
 
 /** The draft, and what it is to tell of: the two change together when another surface saves. */
 interface MockEditing {
@@ -131,12 +136,13 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
 
   // The route shown is the tab's record where a tab keeps one, else this mount's own.
   const [pickedUid, setPickedUid] = useState<string | undefined>(routeUid);
-  const [tabKey, setTabKey] = useState<MockTabKey>('routes');
+  const [answersTab, setAnswersTab] = useState<MockAnswersTab>('routes');
+  const [runTab, setRunTab] = useState<MockRunTab>('log');
   // A route named from outside — its row in the sidebar — is shown on the Routes tab.
   const [namedUid, setNamedUid] = useState(routeUid);
   if (routeUid !== namedUid) {
     setNamedUid(routeUid);
-    setTabKey('routes');
+    setAnswersTab('routes');
   }
   const [editing, setEditing] = useState<MockEditing | null>(() => (mock ? editingOf(draftFromMock(mock)) : null));
   const draft = editing?.draft ?? null;
@@ -165,8 +171,8 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
   useWatchMockCalls(workspaceId, mockUid, !placeBlocked, placeBackendId);
   const calls = useMockCalls(workspaceId, mockUid);
   const [openedCall, setOpenedCall] = useState<OpenedMockCall | null>(null);
-  // The lists the mock keeps, read while the State tab is shown.
-  useWatchMockState(workspaceId, mockUid, tabKey === 'state' && !placeBlocked, placeBackendId);
+  // The lists the mock keeps, read while the State tab is the right side's shown one.
+  useWatchMockState(workspaceId, mockUid, runTab === 'state' && !placeBlocked, placeBackendId);
   const state = useMockState(workspaceId, mockUid);
   // The running mock held against the saved one — not while this tab's own save is on its way to it.
   const [handingOver, setHandingOver] = useState(false);
@@ -417,79 +423,97 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
           onKeepAllMine={handleKeepAllMine}
           onUseAllSaved={handleUseAllSaved}
         />
-        <Tabs
-          className="oh-mock-tabs"
-          size="small"
-          activeKey={tabKey}
-          onChange={(key) => setTabKey(TAB_KEYS.find((held) => held === key) ?? 'routes')}
-          items={[
-            {
-              key: 'routes',
-              label: (
-                <span data-testid="mock-tab-routes">
-                  {t('workbench.editors.mock.routes.title')}
-                  {toneDot(false, routesUnsaved, false)}
-                </span>
-              ),
-            },
-            {
-              key: 'settings',
-              label: (
-                <span data-testid="mock-tab-settings">
-                  {t('workbench.editors.mock.settings.title')}
-                  {toneDot(false, settingsUnsaved, false)}
-                </span>
-              ),
-            },
-            {
-              key: 'log',
-              label: (
-                <span data-testid="mock-tab-log">
-                  {t('workbench.editors.mock.log.title')}
-                  {calls.calls.length > 0 && <TabCount n={calls.calls.length} />}
-                </span>
-              ),
-            },
-            {
-              key: 'state',
-              label: <span data-testid="mock-tab-state">{t('workbench.editors.mock.state.title')}</span>,
-            },
-          ]}
+        <MockScreen
+          answers={
+            <>
+              <Tabs
+                className="oh-mock-tabs"
+                size="small"
+                activeKey={answersTab}
+                onChange={(key) => setAnswersTab(key === 'settings' ? 'settings' : 'routes')}
+                items={[
+                  {
+                    key: 'routes',
+                    label: (
+                      <span data-testid="mock-tab-routes">
+                        {t('workbench.editors.mock.routes.title')}
+                        {toneDot(false, routesUnsaved, false)}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: 'settings',
+                    label: (
+                      <span data-testid="mock-tab-settings">
+                        {t('workbench.editors.mock.settings.title')}
+                        {toneDot(false, settingsUnsaved, false)}
+                      </span>
+                    ),
+                  },
+                ]}
+              />
+              {answersTab === 'routes' ? (
+                <MockRoutesTab
+                  routes={draft.routes}
+                  onChange={setRoutes}
+                  selectedUid={routeUid ?? pickedUid}
+                  onSelect={selectRoute}
+                />
+              ) : (
+                <MockSettingsTab value={draft} saved={mock} onChange={setSettings} />
+              )}
+            </>
+          }
+          run={
+            <>
+              <Tabs
+                className="oh-mock-tabs"
+                size="small"
+                activeKey={runTab}
+                onChange={(key) => setRunTab(key === 'state' ? 'state' : 'log')}
+                items={[
+                  {
+                    key: 'log',
+                    label: (
+                      <span data-testid="mock-tab-log">
+                        {t('workbench.editors.mock.log.title')}
+                        {calls.calls.length > 0 && <TabCount n={calls.calls.length} />}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: 'state',
+                    label: <span data-testid="mock-tab-state">{t('workbench.editors.mock.state.title')}</span>,
+                  },
+                ]}
+              />
+              {runTab === 'log' ? (
+                <MockLogTab
+                  workspaceId={workspaceId}
+                  mock={mock}
+                  backendId={placeBackendId}
+                  callView={runOffers.rawCalls ? 'raw' : 'masked'}
+                  running={isRunning}
+                  reading={calls}
+                  opened={openedCall}
+                  onOpen={setOpenedCall}
+                  onOpenRoute={(uid) => {
+                    selectRoute(uid);
+                    setAnswersTab('routes');
+                  }}
+                />
+              ) : (
+                <MockStateTab
+                  mock={mock}
+                  running={isRunning}
+                  reading={state}
+                  mayClear={runOffers.run}
+                  onClear={() => void run.clear()}
+                />
+              )}
+            </>
+          }
         />
-        {tabKey === 'routes' && (
-          <MockRoutesTab
-            routes={draft.routes}
-            onChange={setRoutes}
-            selectedUid={routeUid ?? pickedUid}
-            onSelect={selectRoute}
-          />
-        )}
-        {tabKey === 'log' && (
-          <MockLogTab
-            workspaceId={workspaceId}
-            mock={mock}
-            backendId={placeBackendId}
-            callView={runOffers.rawCalls ? 'raw' : 'masked'}
-            running={isRunning}
-            reading={calls}
-            opened={openedCall}
-            onOpen={setOpenedCall}
-            onOpenRoute={(uid) => {
-              selectRoute(uid);
-              setTabKey('routes');
-            }}
-          />
-        )}
-        {tabKey === 'state' && (
-          <MockStateTab
-            mock={mock}
-            running={isRunning}
-            reading={state}
-            mayClear={runOffers.run}
-            onClear={() => void run.clear()}
-          />
-        )}
-        {tabKey === 'settings' && <MockSettingsTab value={draft} saved={mock} onChange={setSettings} />}
         <EntityConflictDialog
           open={isConflictDialogOpen}
           savedText={savedText}
