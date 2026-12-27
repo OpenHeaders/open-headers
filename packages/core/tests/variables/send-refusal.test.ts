@@ -3,9 +3,18 @@
  * secret manager's typed failure refuses the send, and so does a mock
  * the workspace holds that gives no address; every other miss rides as
  * written.
+ *
+ * `waitsForValue` — the one rule every surface that marks a miss
+ * applies: a mock the workspace holds that gives no address waits, and
+ * every other reason is a miss.
  */
 
-import { buildPostResolveError, type ResolutionErrorReason, refusesSend } from '@openheaders/core/variables';
+import {
+  buildPostResolveError,
+  type ResolutionErrorReason,
+  refusesSend,
+  waitsForValue,
+} from '@openheaders/core/variables';
 import { describe, expect, it } from 'vitest';
 
 const error = (reference: string, reason: ResolutionErrorReason) => buildPostResolveError(reference, reason, undefined);
@@ -39,5 +48,36 @@ describe('refusesSend', () => {
     expect(refusesSend(error('step.s1.token', 'step-out-of-context'))).toBe(false);
     expect(refusesSend(error('call.path.id', 'call-out-of-context'))).toBe(false);
     expect(refusesSend(error('env.HOST', 'invalid-resolved-value'))).toBe(false);
+  });
+});
+
+describe('waitsForValue', () => {
+  it('a mock the workspace holds that gives no address waits, whatever stands between', () => {
+    expect(waitsForValue(error('mock.notes', 'mock-not-running'))).toBe(true);
+    expect(waitsForValue(error('mock.notes', 'mock-no-place'))).toBe(true);
+    expect(waitsForValue(error('mock.notes', 'mock-unasked'))).toBe(true);
+    expect(waitsForValue(error('mock.notes', 'mock-unreachable'))).toBe(true);
+  });
+
+  it('a key no mock holds, and a mock named where no request is written, are misses', () => {
+    expect(waitsForValue(error('mock.nope', 'unset-in-scope'))).toBe(false);
+    expect(waitsForValue(error('mock.notes', 'mock-out-of-context'))).toBe(false);
+  });
+
+  it("a secret manager's typed failure refuses a send and is still a miss to mend", () => {
+    expect(waitsForValue(error('vault.token', 'secret-authorization-required'))).toBe(false);
+    expect(waitsForValue(error('vault.token', 'secret-not-found'))).toBe(false);
+    expect(waitsForValue(error('vault.token', 'secret-unavailable'))).toBe(false);
+    expect(waitsForValue(error('vault.token', 'secret-broker-unreachable'))).toBe(false);
+  });
+
+  it('every plain miss is a miss', () => {
+    expect(waitsForValue(error('waat', 'unresolved'))).toBe(false);
+    expect(waitsForValue(error('env.HOST', 'unset-in-scope'))).toBe(false);
+    expect(waitsForValue(error('foo.X', 'unknown-namespace'))).toBe(false);
+    expect(waitsForValue(error('', 'empty'))).toBe(false);
+    expect(waitsForValue(error('step.s1.token', 'step-out-of-context'))).toBe(false);
+    expect(waitsForValue(error('call.path.id', 'call-out-of-context'))).toBe(false);
+    expect(waitsForValue(error('env.HOST', 'invalid-resolved-value'))).toBe(false);
   });
 });

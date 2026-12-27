@@ -11,6 +11,7 @@ import {
   mockReferenceStateOf,
   mockReferenceStates,
   mockRegistryOf,
+  placeReachesMocks,
   runningMockAddress,
 } from '../../src/mock';
 import { VariableResolver } from '../../src/variables';
@@ -36,6 +37,23 @@ describe('runningMockAddress', () => {
     expect(runningMockAddress({ addresses: ['127.0.0.1', '::1'], port: 8141 })).toBe('http://127.0.0.1:8141');
     expect(runningMockAddress({ addresses: ['::1'], port: 9000 })).toBe('http://[::1]:9000');
     expect(runningMockAddress({ addresses: [], port: 8141 })).toBeNull();
+  });
+});
+
+describe('placeReachesMocks', () => {
+  it('reaches a mock on the same machine: this surface and the desktop app beside it are one', () => {
+    expect(placeReachesMocks('here', 'here')).toBe(true);
+    expect(placeReachesMocks('here', 'desktop-app')).toBe(true);
+    expect(placeReachesMocks('desktop-app', 'desktop-app')).toBe(true);
+    expect(placeReachesMocks('desktop-app', 'here')).toBe(true);
+    expect(placeReachesMocks('workspace-server', 'workspace-server')).toBe(true);
+  });
+
+  it('never reaches across to or from the workspace’s server', () => {
+    expect(placeReachesMocks('workspace-server', 'here')).toBe(false);
+    expect(placeReachesMocks('workspace-server', 'desktop-app')).toBe(false);
+    expect(placeReachesMocks('here', 'workspace-server')).toBe(false);
+    expect(placeReachesMocks('desktop-app', 'workspace-server')).toBe(false);
   });
 });
 

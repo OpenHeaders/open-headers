@@ -92,6 +92,7 @@ const INPUTS: RendererResolverInputs = {
   collections: { ruleCollections: [], requestCollections: [], templateCollections: [] },
   files: [],
   liveRegistry: new Map(),
+  mockRegistry: null,
 };
 
 const ARRIVED: Collection = {

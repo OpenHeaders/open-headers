@@ -108,6 +108,7 @@ export const sharedComponents = {
   'shared.templateInput.live.runAgain': 'Ejecutar de nuevo',
   'shared.templateInput.call.filledByCall': 'Se rellena con cada llamada que responde el mock.',
   'shared.templateInput.call.noMember': 'No nombra ningún valor de la llamada, así que se queda tal cual.',
+  'shared.templateInput.mock.notRunning': 'No se está ejecutando.',
 
   // Save dispatch results (update + create + toast surface).
   'shared.templateInput.save.pickScope': 'Elige un ámbito en «Añadir a»',

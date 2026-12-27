@@ -41,7 +41,7 @@ import { getCaretOffset, setCaretOffset } from './caret';
 import { useEditorSizes } from '../editor-sizes';
 import { createActionLabel } from './create-target';
 import { buildEditableStyle, splitLayoutSurfaceStyle } from './editable-style';
-import { type RefState, renderHighlightedHtml, TEMPLATE_REGEX } from './highlight';
+import { type RefState, renderHighlightedHtml, TEMPLATE_REGEX, worstRefState } from './highlight';
 import { useAutoSuggestionContext } from './SuggestionContextProvider';
 import SuggestionPopover from './SuggestionPopover';
 import type { TemplateInputProps } from './types';
@@ -123,15 +123,14 @@ const TemplateInput = forwardRef<HTMLDivElement, TemplateInputProps>(
     // row with a value whose templates resolve is resolved; no row, a
     // blank value or a missing reference inside it is unresolved — the
     // segment goes out as written either way, which is what red says.
+    // A value whose references only wait reads as they do.
     const classifyPathParam = useMemo(() => {
       if (!pathParams) return undefined;
       return (name: string): RefState => {
         const row = pathParams.rows.find((p) => p.key === name);
         if (!row || row.value.trim() === '') return 'unresolved';
-        for (const m of row.value.matchAll(new RegExp(TEMPLATE_REGEX.source, TEMPLATE_REGEX.flags))) {
-          if (classify(m[1]) === 'unresolved') return 'unresolved';
-        }
-        return 'resolved';
+        const references = row.value.matchAll(new RegExp(TEMPLATE_REGEX.source, TEMPLATE_REGEX.flags));
+        return worstRefState(Array.from(references, (m) => classify(m[1])));
       };
     }, [pathParams, classify]);
 

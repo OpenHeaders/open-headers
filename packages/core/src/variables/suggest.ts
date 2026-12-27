@@ -15,7 +15,7 @@
  * The engine's scope catalogue mirrors the resolver's — any new
  * namespace added to `SCOPE_NAMESPACES` should get an arm here. Scope
  * priority follows the resolver walk order (vault > env > collection >
- * workspace > live > step > file > dynamic).
+ * workspace > live > step > mock > file > dynamic).
  *
  * Pure function — no I/O, no React, no framework deps. See
  * the variable-autocomplete plan for the full design.
@@ -23,20 +23,23 @@
 
 import type { LiveReferenceState } from '../live/reference-state';
 import { CALL_MEMBER_FORMS, type CallMemberKind, callMemberTakesName, parseCallMember } from '../mock/call';
+import type { MockReferenceState, ReferencedMock } from '../mock/reference-state';
 import { formatSecretLocator } from '../secret-providers/locator';
 import type { SecretLocator, SecretProviderId } from '../types';
 import { DYNAMIC_GENERATORS } from './dynamic';
-import { CALL_NAMESPACE, parseReference, type ScopeNamespace } from './namespaces';
+import { CALL_NAMESPACE, MOCK_NAMESPACE, parseReference, type ScopeNamespace } from './namespaces';
 
 // ── Types: the scope universe the engine knows about ──────────────
 
 /**
  * Every namespace the suggester can offer. `file` is treated as
  * reserved here (shown disabled with a "coming soon" subtitle) until
- * the file-blob registry ships. `call` is no scope of the user's: it is
- * offered only where the site says it stands in a mock's answer.
+ * the file-blob registry ships. `call` and `mock` are no scopes of the
+ * user's: `call` is offered only where the site says it stands in a
+ * mock's answer, `mock` only where the registries hold the mocks'
+ * states — where a request is written.
  */
-export type SuggestionScope = ScopeNamespace | typeof CALL_NAMESPACE;
+export type SuggestionScope = ScopeNamespace | typeof CALL_NAMESPACE | typeof MOCK_NAMESPACE;
 
 // ── Types: the context a mount site supplies ──────────────────────
 
@@ -149,6 +152,10 @@ export interface SuggestionRegistries {
   /** Where every live variable stands, by its name: one with no value yet
    *  is offered too, saying what it waits for. */
   liveStates: ReadonlyMap<string, LiveReferenceState>;
+  /** Where every mock of the workspace stands, by its key — `null`
+   *  where no request is written. Presence is the signal, as it is for
+   *  the resolver's own registry: no rows are offered without it. */
+  mockStates: ReadonlyMap<string, MockReferenceState<ReferencedMock>> | null;
 }
 
 // ── Types: output ─────────────────────────────────────────────────
@@ -169,6 +176,9 @@ export interface SuggestionRegistries {
  *   - `live-state` — a live variable that holds no value: the preview
  *     carries where it stands, and the UI says it in the words the
  *     reference's own popover uses.
+ *   - `mock-state` — a mock of the workspace: the preview carries where
+ *     it stands, and the UI says its address or the one thing between
+ *     the reference and an address.
  *   - `step-runtime` — step captures have no value until the chain
  *     runs, so previews carry no value; the UI shows "Captured at
  *     runtime" or similar.
@@ -194,6 +204,7 @@ export type SuggestionPreview =
   | { kind: 'reserved'; subtitle: string }
   | { kind: 'namespace'; subtitle: string }
   | { kind: 'live-state'; state: LiveReferenceState; activeEnvironmentName: string | null }
+  | { kind: 'mock-state'; state: MockReferenceState<ReferencedMock> }
   | { kind: 'step-runtime' }
   | { kind: 'dynamic'; subtitle: string }
   | { kind: 'call-member'; member: CallMemberKind; takesName: boolean }
@@ -245,9 +256,10 @@ const SCOPE_PRIORITY: Record<SuggestionScope, number> = {
   workspace: 3,
   live: 4,
   step: 5,
-  file: 6,
-  call: 7,
-  dynamic: 8,
+  mock: 6,
+  file: 7,
+  call: 8,
+  dynamic: 9,
 };
 
 /** Priority baseline each entry gets before adjustments (stale, disabled). */
@@ -490,6 +502,24 @@ export function buildSuggestions(registries: SuggestionRegistries, context: Sugg
     }
   }
 
+  // 7. mock — only where a request is written. A row a mock, by the key
+  // it holds; one that runs and is reached leads. No scaffold: nothing
+  // is created from a reference, a mock is made in the sidebar.
+  if (registries.mockStates !== null && scopeAllowed(MOCK_NAMESPACE, context)) {
+    let order = 0;
+    for (const state of registries.mockStates.values()) {
+      if (state.kind === 'no-mock') continue;
+      out.push({
+        reference: `${MOCK_NAMESPACE}.${state.mock.key}`,
+        scope: MOCK_NAMESPACE,
+        name: state.mock.key,
+        preview: { kind: 'mock-state', state },
+        priority: BASE_PRIORITY - order - (state.kind === 'running' ? 0 : STALE_PENALTY),
+      });
+      order++;
+    }
+  }
+
   // Namespace scaffolds — every user-creatable scope the site allows
   // surfaces UNCONDITIONALLY (even when the scope already contributed
   // concrete entries above), so the bottom of the list is a stable
@@ -514,7 +544,7 @@ export function buildSuggestions(registries: SuggestionRegistries, context: Sugg
     });
   }
 
-  // 7. file — reserved/disabled in v1.
+  // 8. file — reserved/disabled in v1.
   // `file` lives in SCOPE_NAMESPACES in the resolver, but the plan
   // treats it as reserved until a full file-blob registry ships (v2).
   if (scopeAllowed('file', context)) {
@@ -528,7 +558,7 @@ export function buildSuggestions(registries: SuggestionRegistries, context: Sugg
     });
   }
 
-  // 8. dynamic — one pinned `dynamic.` scaffold plus one concrete row
+  // 9. dynamic — one pinned `dynamic.` scaffold plus one concrete row
   // per built-in generator. The scaffold is the always-visible entry
   // point (sticky first row); the generator rows stay hidden until the
   // query commits to the scope (see `filterSuggestions`), so the
@@ -556,7 +586,7 @@ export function buildSuggestions(registries: SuggestionRegistries, context: Sugg
     }
   }
 
-  // 9. call — only in a mock's answer. One pinned `call.` scaffold and
+  // 10. call — only in a mock's answer. One pinned `call.` scaffold and
   // a row a member, in the order a picker lists them; like the
   // generators, the member rows stay hidden until the query commits to
   // the scope. A member that takes a name is written to its dot.

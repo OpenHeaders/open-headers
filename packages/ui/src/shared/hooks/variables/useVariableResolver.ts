@@ -20,12 +20,18 @@
  * {@link useVariableResolverInputs} + {@link buildRendererResolver}
  * with a computed TOTP registry and the default `'reject'` mode, so an
  * in-page send never ships a placeholder where a code belongs.
+ *
+ * A resolver is told of the workspace's mocks only where a request is
+ * written or sent: the caller hands the registry (the mocks' states are
+ * a request surface's own read, `use-mock-references`), and every other
+ * surface leaves it out — there a `{{mock.<key>}}` reads out of context.
  */
 
 import type { Collection, Environment, FileRef, Vault, WorkspaceVariables } from '@openheaders/core/types';
 import {
   type DeferredVaultMode,
   type LiveRegistry,
+  type MockContext,
   type TotpRegistry,
   VariableResolver,
 } from '@openheaders/core/variables';
@@ -51,12 +57,14 @@ export interface RendererResolverInputs {
   };
   files: FileRef[];
   liveRegistry: LiveRegistry;
+  /** What the resolver is told of the workspace's mocks — `null` where no request is written. */
+  mockRegistry: MockContext;
 }
 
 /** Gather the renderer scope snapshot from the store subscriptions —
  *  the input side of {@link useVariableResolver}, exposed so executing
  *  consumers can build their own resolver from the same snapshot. */
-export function useVariableResolverInputs(): RendererResolverInputs {
+export function useVariableResolverInputs(mockRegistry: MockContext = null): RendererResolverInputs {
   const { environments, activeEnvironmentId, defaultEnvironmentId, workspaceVariables, vault } = useEnvVarVault();
   const { localCollections, templateCollections } = useRules();
   const { collections: requestCollections } = useRequests();
@@ -77,6 +85,7 @@ export function useVariableResolverInputs(): RendererResolverInputs {
       },
       files,
       liveRegistry,
+      mockRegistry,
     }),
     [
       vault,
@@ -89,6 +98,7 @@ export function useVariableResolverInputs(): RendererResolverInputs {
       templateCollections,
       files,
       liveRegistry,
+      mockRegistry,
     ],
   );
 }
@@ -115,13 +125,14 @@ export function buildRendererResolver(
   // `unset-in-scope`, matching the executor's gate.
   r.setFileRegistry(inputs.files);
   r.setLiveRegistry(inputs.liveRegistry);
+  r.setMockRegistry(inputs.mockRegistry);
   if (options?.totpRegistry !== undefined) r.setTotpRegistry(options.totpRegistry);
   if (options?.deferredVaultMode !== undefined) r.setDeferredVaultMode(options.deferredVaultMode);
   return r;
 }
 
-export function useVariableResolver(): VariableResolver {
-  const inputs = useVariableResolverInputs();
+export function useVariableResolver(mockRegistry: MockContext = null): VariableResolver {
+  const inputs = useVariableResolverInputs(mockRegistry);
   // Renderer surfaces (template-input syntax highlighting, Inspector)
   // only need to know whether a `{{vault.X}}` reference is resolvable;
   // the actual TOTP code is computed at request execution time in the

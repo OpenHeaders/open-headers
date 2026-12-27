@@ -11,9 +11,13 @@
  * One resolver pass per group, memoized on the groups' identity; the
  * caller derives the groups from the same save projection its dirty
  * fingerprint reads, so a keystroke re-walks once.
+ *
+ * A request's editor hands the workspace's mocks, so a mock it names
+ * resolves; a reference that only waits — a mock that is not running —
+ * is no miss and marks no group.
  */
 
-import { resolveTemplate } from '@openheaders/core/variables';
+import { type MockContext, resolveTemplate, waitsForValue } from '@openheaders/core/variables';
 import { useVariableResolver } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
 import { useMemo } from 'react';
 
@@ -27,8 +31,9 @@ export interface UnresolvedTemplateGroups<G extends string> {
 export function useUnresolvedTemplateGroups<G extends string>(
   groups: Readonly<Record<G, readonly string[]>>,
   collectionId: string | undefined,
+  mockRegistry: MockContext = null,
 ): UnresolvedTemplateGroups<G> {
-  const resolver = useVariableResolver();
+  const resolver = useVariableResolver(mockRegistry);
   return useMemo(() => {
     const context = collectionId ? { collectionId } : undefined;
     const flat = (name: string) => resolver.resolve(name, context);
@@ -38,7 +43,7 @@ export function useUnresolvedTemplateGroups<G extends string>(
     for (const group in groups) {
       for (const s of groups[group]) {
         if (!s) continue;
-        if (resolveTemplate(s, flat, scoped).errors.length > 0) {
+        if (resolveTemplate(s, flat, scoped).errors.some((error) => !waitsForValue(error))) {
           unresolvedGroups.add(group);
           break;
         }

@@ -246,3 +246,23 @@ export function refusesSend(error: ResolutionError): boolean {
       return false;
   }
 }
+
+/**
+ * Whether an unresolved reference WAITS: it names a thing the workspace
+ * holds, and what stands between it and a value is no part of the text
+ * — a mock that is not running, a place that could not be asked. A
+ * surface paints it apart from a miss, and a row that marks an entity
+ * unresolved leaves it out: nothing is to be mended where the reference
+ * is written.
+ */
+export function waitsForValue(error: ResolutionError): boolean {
+  switch (error.reason) {
+    case 'mock-not-running':
+    case 'mock-no-place':
+    case 'mock-unasked':
+    case 'mock-unreachable':
+      return true;
+    default:
+      return false;
+  }
+}

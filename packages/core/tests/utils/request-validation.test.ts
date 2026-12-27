@@ -7,6 +7,7 @@ import {
   isRequestResolvable,
   missingPathParamKeys,
   requestIncompleteReason,
+  requestReadsUnresolved,
 } from '../../src/utils/request-validation';
 
 function makeRequest(overrides: Partial<Request> = {}): Request {
@@ -480,5 +481,43 @@ describe('collectRequestResolutionErrors', () => {
     const req = makeRequest();
     delete (req as Partial<Request>).body;
     expect(collectRequestResolutionErrors(req, () => null)).toEqual([]);
+  });
+});
+
+describe('requestReadsUnresolved', () => {
+  const standing = (reason: 'mock-not-running' | 'mock-unreachable' | 'mock-out-of-context' | null) =>
+    ((name, namespace) =>
+      namespace === 'mock' && name === 'notes' && reason !== null
+        ? { resolved: null, failureReason: reason }
+        : { resolved: null }) satisfies Parameters<typeof requestReadsUnresolved>[2];
+
+  it('a request whose references all resolve does not', () => {
+    expect(requestReadsUnresolved(makeRequest(), () => null)).toBe(false);
+  });
+
+  it('a mock it names that gives no address leaves the row as it is', () => {
+    const req = makeRequest({ url: '{{mock.notes}}/notes' });
+    expect(requestReadsUnresolved(req, () => null, standing('mock-not-running'))).toBe(false);
+    expect(requestReadsUnresolved(req, () => null, standing('mock-unreachable'))).toBe(false);
+  });
+
+  it('a mock named where the reading was told of none, and a key no mock holds, are misses', () => {
+    const req = makeRequest({ url: '{{mock.notes}}/notes' });
+    expect(requestReadsUnresolved(req, () => null, standing('mock-out-of-context'))).toBe(true);
+    expect(requestReadsUnresolved(req, () => null, standing(null))).toBe(true);
+  });
+
+  it('one miss beside a mock that waits still marks the row', () => {
+    const req = makeRequest({
+      url: '{{mock.notes}}/notes',
+      headers: [{ uid: 'authhdr1', key: 'Authorization', value: 'Bearer {{TOKEN}}', enabled: true }],
+    });
+    expect(requestReadsUnresolved(req, () => null, standing('mock-not-running'))).toBe(true);
+  });
+
+  it('a malformed request reads unresolved, as it is not resolvable', () => {
+    const req = makeRequest();
+    delete (req as Partial<Request>).body;
+    expect(requestReadsUnresolved(req, () => null)).toBe(true);
   });
 });

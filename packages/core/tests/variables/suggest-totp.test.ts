@@ -9,6 +9,7 @@ const EMPTY_REGS: SuggestionRegistries = {
   collections: [],
   workspaceVariables: [],
   liveStates: new Map(),
+  mockStates: null,
 };
 
 describe('buildSuggestions — vault TOTP entries', () => {

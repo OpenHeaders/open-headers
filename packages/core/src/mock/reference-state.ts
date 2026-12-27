@@ -12,11 +12,15 @@
  */
 
 import type { Mock } from '../types/mock';
+import type { ExecutionPlaceRole } from '../types/request';
 import { MOCK_NAMESPACE, parseReference } from '../variables/namespaces';
 import type { MockRegistry, MockStanding } from '../variables/resolver/registries';
 import { duplicateKeyMockUids, foldMockKey } from './key';
 
 type KeyedMock = Pick<Mock, 'uid' | 'key'>;
+
+/** What a surface says of the mock a reference names: its name beside its key. */
+export type ReferencedMock = Pick<Mock, 'uid' | 'key' | 'name'>;
 
 /** A mock that runs, as its place lists it. */
 export interface RunningMockAddress {
@@ -55,6 +59,16 @@ export interface MockReferenceInput<M extends KeyedMock = KeyedMock> {
   runs: RunningMocksFact;
   /** Whether the place the request runs on reaches the place the mocks run on. */
   reachable: boolean;
+}
+
+/**
+ * Whether a send run at one place dials the address a mock at another
+ * answers on. A mock answers on its own machine's loopback, so the two
+ * have to be on one machine: this surface and the desktop app beside it
+ * are one, the workspace's server is another.
+ */
+export function placeReachesMocks(sendPlace: ExecutionPlaceRole, mocksPlace: ExecutionPlaceRole): boolean {
+  return (sendPlace === 'workspace-server') === (mocksPlace === 'workspace-server');
 }
 
 const NO_MOCK: MockReferenceState<never> = { kind: 'no-mock' };

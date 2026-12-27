@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LiveReferenceState } from '../../src/live/reference-state';
+import type { MockReferenceState, ReferencedMock } from '../../src/mock';
 import type { LiveVariable } from '../../src/types/live';
 import {
   buildSuggestions,
@@ -26,6 +27,7 @@ function makeRegistries(overrides: Partial<SuggestionRegistries> = {}): Suggesti
     collections: [],
     workspaceVariables: [],
     liveStates: new Map<string, LiveReferenceState>(),
+    mockStates: null,
     ...overrides,
   };
 }
@@ -782,5 +784,67 @@ describe('the call, in a mock’s answer', () => {
         expect(typedCallMemberSuggestion(query)).toBeNull();
       }
     });
+  });
+});
+
+describe('a mock, where a request is written', () => {
+  const notes: ReferencedMock = { uid: 'aaaa0001', key: 'notes', name: 'Notes' };
+  const tasks: ReferencedMock = { uid: 'bbbb0002', key: 'Tasks', name: 'Tasks' };
+  const runningNotes: MockReferenceState<ReferencedMock> = {
+    kind: 'running',
+    mock: notes,
+    address: 'http://127.0.0.1:8141',
+  };
+  const stoppedTasks: MockReferenceState<ReferencedMock> = { kind: 'not-running', mock: tasks };
+  const states = (...each: MockReferenceState<ReferencedMock>[]) => {
+    const byKey = new Map<string, MockReferenceState<ReferencedMock>>();
+    for (const state of each) {
+      if (state.kind !== 'no-mock') byKey.set(state.mock.key.toLowerCase(), state);
+    }
+    return byKey;
+  };
+  const mockRows = (out: VariableSuggestion[]) => out.filter((s) => s.scope === 'mock');
+
+  it('offers a row a mock, by the key the mock holds, its state as the preview', () => {
+    const out = mockRows(buildSuggestions(makeRegistries({ mockStates: states(stoppedTasks, runningNotes) }), {}));
+    expect(out.map((s) => [s.reference, s.name, s.preview])).toEqual([
+      ['mock.Tasks', 'Tasks', { kind: 'mock-state', state: stoppedTasks }],
+      ['mock.notes', 'notes', { kind: 'mock-state', state: runningNotes }],
+    ]);
+  });
+
+  it('leads with the one that runs and is reached', () => {
+    const unreachable: MockReferenceState<ReferencedMock> = { ...runningNotes, kind: 'unreachable' };
+    const ranked = (first: MockReferenceState<ReferencedMock>) =>
+      filterSuggestions(buildSuggestions(makeRegistries({ mockStates: states(stoppedTasks, first) }), {}), 'mock.');
+    expect(ranked(runningNotes).map((s) => s.reference)).toEqual(['mock.notes', 'mock.Tasks']);
+    expect(ranked(unreachable).map((s) => s.reference)).toEqual(['mock.Tasks', 'mock.notes']);
+  });
+
+  it('offers none where no request is written, and none the site turned off', () => {
+    expect(mockRows(buildSuggestions(makeRegistries(), {}))).toEqual([]);
+    expect(
+      mockRows(buildSuggestions(makeRegistries({ mockStates: states(runningNotes) }), { allowed: { mock: false } })),
+    ).toEqual([]);
+  });
+
+  it('offers no scaffold and nothing to finish: a pick closes the reference', () => {
+    const out = mockRows(buildSuggestions(makeRegistries({ mockStates: states(runningNotes) }), {}));
+    expect(out).toHaveLength(1);
+    expect(leavesCaretInside(out[0] as VariableSuggestion)).toBe(false);
+    expect(out.some((s) => s.preview.kind === 'namespace')).toBe(false);
+  });
+
+  it('sits after a step’s captures and before the reserved rows', () => {
+    const context: SuggestionContext = {
+      workflowStep: {
+        workflowUid: 'wfxxxxxx',
+        currentStepIndex: 1,
+        steps: [{ id: 'signIn', captures: [{ name: 'token' }] }],
+      },
+    };
+    const out = filterSuggestions(buildSuggestions(makeRegistries({ mockStates: states(runningNotes) }), context), 'o');
+    const order = out.map((s) => s.scope);
+    expect(order.indexOf('step')).toBeLessThan(order.indexOf('mock'));
   });
 });

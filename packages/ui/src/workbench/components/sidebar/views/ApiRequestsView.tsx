@@ -21,6 +21,7 @@ import { offersRequestWithNoPlace } from '../../../offers/create-offers';
 import CreateWorkflowFromRequestsModal, {
   type WorkflowFromRequestsTarget,
 } from '../../live/CreateWorkflowFromRequestsModal';
+import { useHeldMockRegistry } from '../../mock/mock-references';
 import { useRunningMocks } from '../../mock/use-running-mocks';
 import { useDriftedSpecUids } from '../../specs/use-spec-drift';
 import { buildRequestImportMenuItems } from '../build-sidebar-menus';
@@ -98,7 +99,8 @@ const ApiRequestsView: React.FC<SidebarViewProps> = ({
   // What the person is offered in the shown workspace: read once here,
   // handed to every builder, menu and section below.
   const offers = useSidebarOffers(activeWorkspaceId);
-  const resolver = useVariableResolver();
+  // A request's row reads through the workspace's mocks: one it names is no unknown reference.
+  const resolver = useVariableResolver(useHeldMockRegistry(activeWorkspaceId));
 
   // ── Specs (workspace-level API specification documents) ──────────
   const specs = useSpecs(activeWorkspaceId);

@@ -1,7 +1,7 @@
 /**
  * `{{ref}}` highlighting for TemplateInput — turns the plain value into
  * HTML where each reference is wrapped in a classified span. The caller
- * supplies a `classify` fn (resolved / unresolved); a ref the caret
+ * supplies a `classify` fn (resolved / unresolved / waiting); a ref the caret
  * currently sits inside renders with the neutral `editing` class so it
  * doesn't flicker red/blue mid-edit.
  *
@@ -15,7 +15,22 @@
 
 import { parsePathParamSpans } from '@openheaders/core/utils';
 
-export type RefState = 'resolved' | 'unresolved';
+/**
+ * How a reference reads. `waiting` names a thing the workspace holds
+ * that gives no value as things stand (core's `waitsForValue`): the
+ * text is right, so it is no `unresolved`.
+ */
+export type RefState = 'resolved' | 'unresolved' | 'waiting';
+
+/** The reading of a value that holds several references: one miss makes it a miss, else one that waits makes it wait. */
+export function worstRefState(states: Iterable<RefState>): RefState {
+  let worst: RefState = 'resolved';
+  for (const state of states) {
+    if (state === 'unresolved') return 'unresolved';
+    if (state === 'waiting') worst = 'waiting';
+  }
+  return worst;
+}
 
 export const TEMPLATE_REGEX = /\{\{([^}]*)\}\}/g;
 

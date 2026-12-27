@@ -92,6 +92,7 @@ import GrpcStreamPane from './GrpcStreamPane';
 import { grpcInvokePulse } from './grpc-invoke-pulse';
 import SessionLock from '../shared/SessionLock';
 import { useUnresolvedTemplateGroups } from '../shared/unresolved-template-groups';
+import { useHeldMockRegistry } from '../mock/mock-references';
 import { type AutoSuggestionContextValue, SuggestionContextProvider } from '../template-input';
 import SpecTabLabel from '../shared/SpecTabLabel';
 import GrpcTargetRow from './GrpcTargetRow';
@@ -205,6 +206,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
   const { unresolvedGroups, hasUnresolvedRefs } = useUnresolvedTemplateGroups(
     templateGroups,
     ancestry?.collection.uid,
+    useHeldMockRegistry(workspaceId),
   );
 
   const reprime = useReprime({
@@ -484,7 +486,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
 
   return (
     <EntityScopeProvider shell={shell.scopeProps}>
-      <SuggestionContextProvider value={suggestionContext}>
+      <SuggestionContextProvider value={suggestionContext} requestPlace={invoke.executionPlace.place}>
         {/* tabIndex -1: clicks on non-focusable space inside the editor
           keep focus within so the ⌘/Ctrl+Enter chord always reaches the
           capture handler. */}

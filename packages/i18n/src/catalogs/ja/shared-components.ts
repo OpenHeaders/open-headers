@@ -111,6 +111,7 @@ export const sharedComponents = {
   'shared.templateInput.live.runAgain': '再実行',
   'shared.templateInput.call.filledByCall': 'モックが応答する呼び出しごとに値が入ります。',
   'shared.templateInput.call.noMember': '呼び出しのどの値も指していないため、入力のまま残ります。',
+  'shared.templateInput.mock.notRunning': '実行されていません。',
 
   // Save dispatch results (update + create + toast surface).
   'shared.templateInput.save.pickScope': '「追加先」からスコープを選択してください',

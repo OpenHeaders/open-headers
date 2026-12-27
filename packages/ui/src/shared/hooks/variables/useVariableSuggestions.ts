@@ -13,6 +13,8 @@
  *
  * The live rows are {@link useLiveReferences}'s states: every live
  * variable is offered, one with no value saying what it waits for.
+ * The mock rows are the caller's: a surface where a request is written
+ * hands the mocks' states, any other hands `null` and is offered none.
  *
  * See the variable-autocomplete plan Phase B.
  */
@@ -35,7 +37,10 @@ export interface UseVariableSuggestionsApi {
   isReady: boolean;
 }
 
-export function useVariableSuggestions(context: SuggestionContext): UseVariableSuggestionsApi {
+export function useVariableSuggestions(
+  context: SuggestionContext,
+  mockStates: SuggestionRegistries['mockStates'] = null,
+): UseVariableSuggestionsApi {
   const {
     environments,
     activeEnvironmentId,
@@ -63,6 +68,7 @@ export function useVariableSuggestions(context: SuggestionContext): UseVariableS
       ].map((c) => ({ uid: c.uid, variables: c.variables ?? [] })),
       workspaceVariables: workspaceVariables.variables,
       liveStates,
+      mockStates,
     }),
     [
       vault,
@@ -74,6 +80,7 @@ export function useVariableSuggestions(context: SuggestionContext): UseVariableS
       templateCollections,
       workspaceVariables,
       liveStates,
+      mockStates,
     ],
   );
 

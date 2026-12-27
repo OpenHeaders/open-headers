@@ -53,7 +53,13 @@
 import { collectRequestTemplateStrings } from '../live/request-scan';
 import type { PathParam, Request } from '../types/request';
 import type { ResolvedVariable } from '../types/variable';
-import { type ResolutionEnvSnapshot, type ResolutionError, resolveTemplate, type ScopedLookupFn } from '../variables';
+import {
+  type ResolutionEnvSnapshot,
+  type ResolutionError,
+  resolveTemplate,
+  type ScopedLookupFn,
+  waitsForValue,
+} from '../variables';
 import { logger } from './logger';
 import { parsePathParamNames } from './url';
 
@@ -276,6 +282,23 @@ export function collectRequestResolutionErrors(
     logger.debug('RequestValidation', `malformed request yields no resolution errors: ${(err as Error).message}`);
   }
   return [...byReference.values()];
+}
+
+/**
+ * Whether a request's row reads "unresolved": a reference of its fails
+ * to resolve, and not merely by waiting (`waitsForValue`) — a mock it
+ * names that is not running leaves the row as it is. A malformed
+ * request reads unresolved, as it is not resolvable under
+ * {@link isRequestResolvable}.
+ */
+export function requestReadsUnresolved(
+  request: Request | Omit<Request, 'uid' | 'path' | 'schemaVersion' | 'version'>,
+  lookup: (name: string) => ResolvedVariable | null,
+  scopedLookup?: ScopedLookupFn,
+): boolean {
+  if (isRequestResolvable(request, lookup, scopedLookup)) return false;
+  const errors = collectRequestResolutionErrors(request, lookup, scopedLookup);
+  return errors.length === 0 || errors.some((error) => !waitsForValue(error));
 }
 
 export function requestIncompleteReason(

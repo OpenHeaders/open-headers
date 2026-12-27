@@ -216,6 +216,17 @@
   border: 1px dashed var(--ant-color-error-border, rgba(255, 77, 79, 0.5));
 }
 
+/* A reference that waits: the text is right and no value stands behind
+ * it yet (a mock that is not running). The warning tone, a solid edge
+ * like a resolved one — nothing is to be mended where it is written.
+ * The ink is the ladder's deeper step: the base warning is too pale to
+ * read over its own tint. */
+.oh-template-ref-waiting {
+  color: var(--ant-color-warning-text-active, #d48806);
+  background: var(--ant-color-warning-bg, rgba(250, 173, 20, 0.1));
+  border-color: var(--ant-color-warning-border, rgba(250, 173, 20, 0.45));
+}
+
 /* Dark variants. antd's dark ladder puts `colorPrimary` / `colorError`
  * one step too deep to read as ink (#1668dc over a #15325b fill on the
  * default accent), so the token reads the ladder's next step up —
@@ -234,6 +245,12 @@
   color: var(--ant-color-error-text-hover, #e86e6b);
   background: color-mix(in srgb, var(--ant-color-error-text-hover, #e86e6b) 12%, transparent);
   border-color: color-mix(in srgb, var(--ant-color-error-text-hover, #e86e6b) 45%, transparent);
+}
+
+[data-theme='dark'] .oh-template-ref-waiting {
+  color: var(--ant-color-warning-text-hover, #e8b339);
+  background: color-mix(in srgb, var(--ant-color-warning-text-hover, #e8b339) 12%, transparent);
+  border-color: color-mix(in srgb, var(--ant-color-warning-text-hover, #e8b339) 40%, transparent);
 }
 
 /* Neutral state applied while the caret sits inside a ref's braces.
@@ -329,7 +346,7 @@
 
 /* ── Monaco body editors ──────────────────────────────────────────
  *
- * The same three states as inline decorations over a Monaco buffer
+ * The same states as inline decorations over a Monaco buffer
  * (`monaco/use-monaco-ref-decorations.ts`). No padding and no border:
  * Monaco measures glyphs, and a span wider than its text drags the
  * caret off its column — the outline rides `outline`, which takes no
@@ -375,6 +392,13 @@
   outline-offset: 0;
 }
 
+.monaco-editor .oh-monaco-ref-waiting {
+  color: var(--ant-color-warning-text-active, #d48806) !important;
+  background: var(--ant-color-warning-bg, rgba(250, 173, 20, 0.1));
+  outline: 1px solid var(--ant-color-warning-border, rgba(250, 173, 20, 0.45));
+  outline-offset: 0;
+}
+
 /* The same dark leg over the Monaco decorations. */
 [data-theme='dark'] .monaco-editor .oh-monaco-ref-resolved {
   color: var(--ant-color-primary-text-hover, #3c89e8) !important;
@@ -386,4 +410,10 @@
   color: var(--ant-color-error-text-hover, #e86e6b) !important;
   background: color-mix(in srgb, var(--ant-color-error-text-hover, #e86e6b) 12%, transparent);
   outline-color: color-mix(in srgb, var(--ant-color-error-text-hover, #e86e6b) 45%, transparent);
+}
+
+[data-theme='dark'] .monaco-editor .oh-monaco-ref-waiting {
+  color: var(--ant-color-warning-text-hover, #e8b339) !important;
+  background: color-mix(in srgb, var(--ant-color-warning-text-hover, #e8b339) 12%, transparent);
+  outline-color: color-mix(in srgb, var(--ant-color-warning-text-hover, #e8b339) 40%, transparent);
 }

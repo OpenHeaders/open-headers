@@ -119,6 +119,7 @@ import {
   graphqlSettingsSlice,
 } from './draft';
 import GraphqlHeadersTab from './GraphqlHeadersTab';
+import { useHeldMockRegistry } from '../mock/mock-references';
 import { type AutoSuggestionContextValue, SuggestionContextProvider, TemplateInput } from '../template-input';
 import GraphqlQueryTab from './GraphqlQueryTab';
 import GraphqlSchemaTab from './GraphqlSchemaTab';
@@ -347,6 +348,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
   const { unresolvedGroups, hasUnresolvedRefs } = useUnresolvedTemplateGroups(
     templateGroups,
     ancestry?.collection.uid,
+    useHeldMockRegistry(workspaceId),
   );
 
   const reprime = useReprime({
@@ -712,7 +714,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
 
   return (
     <EntityScopeProvider shell={shell.scopeProps}>
-      <SuggestionContextProvider value={suggestionContext}>
+      <SuggestionContextProvider value={suggestionContext} requestPlace={executionPlace.place}>
         {/* tabIndex -1: clicks on non-focusable space land focus on this
             root instead of <body>, so the ⌘/Ctrl+Enter chord keeps
             working anywhere within the editor — and only within it. */}

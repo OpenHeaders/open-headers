@@ -1,6 +1,7 @@
 import { callStepsOf } from '@openheaders/core/live';
 import type { Collection, LiveWorkflow, Request, Rule } from '@openheaders/core/types';
-import { isRequestResolvable, isRuleResolvable, missingPathParamKeys } from '@openheaders/core/utils';
+import { isRuleResolvable, missingPathParamKeys, requestReadsUnresolved } from '@openheaders/core/utils';
+import type { MockContext } from '@openheaders/core/variables';
 import { useVariableResolver } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
 import { sameSet, useSameWhileEqual } from '@openheaders/ui/shared/steady-inputs';
 import { useMemo } from 'react';
@@ -13,6 +14,8 @@ interface UseEntityStatusSetsOptions {
   requestCollections: Collection[];
   workflows: LiveWorkflow[];
   allTabs: WorkbenchTab[];
+  /** The workspace's mocks, as a request is read through them (`useHeldMockRegistry`). */
+  mockRegistry: MockContext;
 }
 
 export interface EntityStatusSets {
@@ -35,7 +38,9 @@ export interface EntityStatusSets {
  *     (`useSectionUnresolved`), so the sidebar badge and the tab dot
  *     never disagree. Matches the DNR compile gate's discipline: an
  *     entity with unresolved refs can't run, so the UI treats it like
- *     draft/paused.
+ *     draft/paused. A request is read through the workspace's mocks, and
+ *     a reference that only waits (a mock that is not running) is no
+ *     miss: the row stays as it is. A rule is told of no mock.
  *   • dirty* — tab-derived (tabs are the source of truth for dirty). The
  *     tab list is another array at every switch, open, close and label
  *     change; a dirty set is the same object for as long as the same
@@ -49,8 +54,10 @@ export function useEntityStatusSets({
   requestCollections,
   workflows,
   allTabs,
+  mockRegistry,
 }: UseEntityStatusSetsOptions): EntityStatusSets {
   const variableResolver = useVariableResolver();
+  const requestResolver = useVariableResolver(mockRegistry);
   const unresolvableRuleUids = useMemo(() => {
     const out = new Set<string>();
     for (const rule of rules) {
@@ -77,17 +84,17 @@ export function useEntityStatusSets({
       const owner = requestPath ? requestCollections.find((c) => requestPath.startsWith(`${c.path}/`)) : undefined;
       const context = owner ? { collectionId: owner.uid } : undefined;
       if (
-        !isRequestResolvable(
+        requestReadsUnresolved(
           request,
-          (name) => variableResolver.resolve(name, context),
-          (name, ns) => variableResolver.resolveScopedWithDiagnostics(name, ns, context),
+          (name) => requestResolver.resolve(name, context),
+          (name, ns) => requestResolver.resolveScopedWithDiagnostics(name, ns, context),
         ) ||
         missingPathParamKeys(request.url, request.pathParams).length > 0
       )
         out.add(request.uid);
     }
     return out;
-  }, [requests, requestCollections, variableResolver]);
+  }, [requests, requestCollections, requestResolver]);
 
   // Project tab-level dirty state down to per-entity sets so the
   // sidebar can mirror the tab-bar dirty dot. The tab is the source

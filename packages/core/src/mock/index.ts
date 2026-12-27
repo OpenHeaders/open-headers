@@ -23,6 +23,8 @@ export {
   mockReferenceStateOf,
   mockReferenceStates,
   mockRegistryOf,
+  placeReachesMocks,
+  type ReferencedMock,
   type RunningMockAddress,
   type RunningMocksFact,
   runningMockAddress,
