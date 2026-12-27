@@ -7,6 +7,7 @@
  * tests use.
  */
 
+import type { WorkspaceAct } from '@openheaders/core/identity';
 import type { OAuth2TokenBundle } from '@openheaders/core/oauth';
 import type { OAuth2Auth } from '@openheaders/core/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -103,6 +104,9 @@ describe('oauth-token-store', () => {
     const all = await store.listTokenBundles();
     expect(all['cred-1']?.accessToken).toBe('one');
     expect(all['cred-2']?.accessToken).toBe('two');
+
+    all['cred-3'] = fixtureBundle({ accessToken: 'three' });
+    expect(await store.listTokenBundles()).not.toHaveProperty('cred-3');
   });
 
   it('deleteTokenBundle returns true when removing, false when absent', async () => {
@@ -117,6 +121,16 @@ describe('oauth-token-store', () => {
     await vi.waitFor(() => expect(snapshotStorage()[SLOT_OF_ACTIVE]).toBeDefined());
     await store.purgeOAuthForWorkspace(ACTIVE);
     expect(snapshotStorage()[SLOT_OF_ACTIVE]).toBeUndefined();
+  });
+
+  it('getTokenBundle answers null after a purge of the workspace the mirror follows', async () => {
+    await store.putTokenBundle('cred-1', fixtureBundle({ accessToken: 'mirrored' }), 'person');
+    store.wireOAuthSyncEngine();
+    expect((await store.getTokenBundle('cred-1'))?.accessToken).toBe('mirrored');
+
+    await store.purgeOAuthForWorkspace(ACTIVE);
+
+    expect(await store.getTokenBundle('cred-1')).toBeNull();
   });
 
   it('lands every one of several puts made at once', async () => {
@@ -207,5 +221,53 @@ describe('oauth-token-store — a workspace that is not the active one', () => {
     unsub();
 
     expect(told).toEqual([OTHER]);
+  });
+
+  it('leaves no engine of it resident after a put and a read', async () => {
+    await store.putTokenBundle('cred-1', fixtureBundle(), 'host', undefined, OTHER);
+    await store.getTokenBundle('cred-1', OTHER);
+
+    expect(service.getOracleForWorkspace(OTHER)).toBeNull();
+  });
+});
+
+describe('oauth-token-store — a workspace whose server says what the person holds', () => {
+  // A credential no other case writes: a slot an earlier case's put is still storing can seed its own into this one.
+  const SEATED = 'cred-seated';
+  const READS: readonly WorkspaceAct[] = ['workspace:read'];
+  const RUNS: readonly WorkspaceAct[] = [...READS, 'request:run'];
+
+  let seat: (acts: readonly WorkspaceAct[]) => void;
+
+  beforeEach(async () => {
+    const { ensureSyntheticIdentity, installIdentitySnapshot } = await import('@openheaders/core/identity');
+    const person = await ensureSyntheticIdentity({ hostKind: 'browser', now: '2026-12-10T00:00:00.000Z' });
+    seat = (acts) => {
+      installIdentitySnapshot({ record: person, wras: [], saidActsByWorkspaceId: new Map([[OTHER, new Set(acts)]]) });
+    };
+  });
+
+  it("refuses a put of a person who may not run requests there, and takes the host's renewal", async () => {
+    seat(READS);
+
+    await expect(
+      store.putTokenBundle(SEATED, fixtureBundle({ accessToken: 'pressed' }), 'person', undefined, OTHER),
+    ).rejects.toThrow('permission-denied');
+    expect(await store.getTokenBundle(SEATED, OTHER)).toBeNull();
+
+    await store.putTokenBundle(SEATED, fixtureBundle({ accessToken: 'renewed' }), 'host', undefined, OTHER);
+    expect((await store.getTokenBundle(SEATED, OTHER))?.accessToken).toBe('renewed');
+  });
+
+  it("refuses that person's delete and keeps the bundle, and takes the host's count of a failure", async () => {
+    seat(RUNS);
+    await store.putTokenBundle(SEATED, fixtureBundle({ accessToken: 'kept' }), 'person', undefined, OTHER);
+    seat(READS);
+
+    await expect(store.deleteTokenBundle(SEATED, OTHER)).rejects.toThrow('permission-denied');
+    expect((await store.getTokenBundle(SEATED, OTHER))?.accessToken).toBe('kept');
+
+    const counted = await store.recordRefreshError(SEATED, 'the token endpoint said 500', OTHER);
+    expect(counted.consecutiveFailures).toBe(1);
   });
 });
