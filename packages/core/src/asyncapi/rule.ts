@@ -85,3 +85,11 @@ export const ASYNCAPI_RULES: readonly AsyncApiRule[] = [ASYNCAPI_NEWEST_RULE, BE
 export function asyncApiRule(declared: SpecVersion | null): AsyncApiRule {
   return declared !== null && specVersionBefore(declared, 3) ? BEFORE_3 : ASYNCAPI_NEWEST_RULE;
 }
+
+/** The key a list of tags is written under: the document's own, and a part's. */
+export const ASYNCAPI_TAGS = 'tags';
+
+/** Where a text lists the document's own tags: the names from its root down to the list. */
+export function asyncApiOwnTagsAt(rule: AsyncApiRule): readonly string[] {
+  return [...rule.ownFacts, ASYNCAPI_TAGS];
+}

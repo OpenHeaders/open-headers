@@ -2,7 +2,8 @@
  * The outline keys an AsyncAPI document's parts go by — said once, so
  * the outline that lists a part and the reader that names one say the
  * same key. A top section's group goes by the section's own name
- * (`servers`, `channels`, `operations`, `components`).
+ * (`servers`, `channels`, `operations`, `components`), and so does the
+ * group of the document's own tags (`tags`).
  */
 
 import { ASYNCAPI_NAMED_COMPONENT_KINDS, type AsyncApiNamedComponentKind } from '@openheaders/core/asyncapi';
@@ -27,6 +28,11 @@ export function asyncApiChannelMessageKey(channel: string, message: string): str
 
 export function asyncApiOperationKey(name: string): string {
   return `asyncOperation:${name}`;
+}
+
+/** A tag the document lists as its own, by its name; one that says none by where it stands. */
+export function asyncApiTagKey(name: string | null, index: number): string {
+  return `tag:${name ?? index}`;
 }
 
 export function asyncApiComponentGroupKey(kind: AsyncApiComponentKind): string {

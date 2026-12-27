@@ -260,6 +260,9 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.more.fieldsNote': 'What this part can also say, and does not yet.',
   'workbench.editors.spec.visual.lack.servers': 'Where the application is reached: a host and its protocol.',
   'workbench.editors.spec.visual.lack.tags': 'A name that groups operations.',
+  'workbench.editors.spec.visual.lack.asyncTags': 'A name that groups parts of the document.',
+  'workbench.editors.spec.visual.uses': ({ count }, locale) =>
+    plural(locale, Number(count), { one: '{count} use', other: '{count} uses' }),
   'workbench.editors.spec.visual.lack.paths': 'An address that calls go to, with the operations it takes.',
   'workbench.editors.spec.visual.lack.security': 'The schemes every call must carry.',
   'workbench.editors.spec.visual.lack.channels': 'An address that messages travel on.',

@@ -59,6 +59,14 @@ describe('the parts of an AsyncAPI document', () => {
     ]);
   });
 
+  it('lists the tags the document lists as its own, each by the name it says and where its item is written', () => {
+    expect(reading().tags).toEqual([
+      // One written as a reference goes by the name its reusable tag says.
+      { kind: 'tags', name: 'notes', path: ['info', 'tags', '0'], outlineKey: 'tag:notes' },
+      { kind: 'tags', name: 'presence', path: ['info', 'tags', '1'], outlineKey: 'tag:presence' },
+    ]);
+  });
+
   it('knows a channel’s message and a reusable part of any kind by key and by place', () => {
     const held = reading();
     expect(partOf(held, 'channel:noteCommands:message:createNote')).toEqual({
@@ -201,9 +209,14 @@ describe('what refers to a part', () => {
     ]);
   });
 
-  it('names a place that is no part by the section it is in', () => {
+  it('names a place that is no part by the section it is in, and a tag the document lists as the part it is', () => {
+    const docs = read(
+      'asyncapi: 3.0.0\ninfo:\n  title: T\n  version: 1.0.0\n  externalDocs:\n    $ref: "#/components/externalDocs/guide"\ncomponents:\n  externalDocs:\n    guide:\n      url: https://openheaders.io/docs\n',
+    );
+    if (docs === null) throw new Error('the fixture has no reader');
+    expect(names(docs, 'component:externalDocs:guide')).toEqual([['info', undefined]]);
     const held = reading();
-    expect(names(held, 'component:tags:notes')).toEqual([['info', undefined]]);
+    expect(names(held, 'component:tags:notes')).toEqual([['notes', 'tag:notes']]);
   });
 
   it('says nothing for a part nothing refers to, and counts a reference by where it leads, not by its last name', () => {
@@ -261,7 +274,7 @@ describe('what refers to a part or to anything under it', () => {
       ['noteReplies', 'channel:noteReplies'],
       ['NoteEvent', 'message:NoteEvent'],
     ]);
-    expect(names(held, 'component:tags:notes')).toEqual([['info', undefined]]);
+    expect(names(held, 'component:tags:notes')).toEqual([['notes', 'tag:notes']]);
   });
 
   it('says nothing for a part nothing refers to, nor for one whose name another part’s name starts with', () => {

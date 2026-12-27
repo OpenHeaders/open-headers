@@ -228,6 +228,27 @@ describe('what a part of an AsyncAPI 3 text can say and does not yet', () => {
   });
 });
 
+describe('what a tag the document lists as its own can say and does not yet', () => {
+  it('is what a reusable tag says, in a text of either form, and nothing where it is written as a reference', () => {
+    expect(lacked(ASYNCAPI_30_WEBSOCKET_SCAFFOLD, 'tag:notes')).toEqual(['externalDocs']);
+    const bare = `${BARE}  tags:\n    - name: notes\n`;
+    expect(lacked(bare, 'tag:notes')).toEqual(['description', 'externalDocs']);
+    expect(written(bare, 'tag:notes', 'description')).toEqual({
+      lines: '      description: Tag description\n',
+      selected: 'Tag description',
+    });
+    const older = 'asyncapi: 2.6.0\ninfo:\n  title: T\n  version: 1.0.0\nchannels: {}\ntags:\n  - name: notes\n';
+    expect(lacked(older, 'tag:notes')).toEqual(['description', 'externalDocs']);
+    expect(write(older, 'tag:notes', 'externalDocs')).toBe(
+      `${older}    externalDocs:\n      url: https://openheaders.com/docs\n`,
+    );
+    // One that says no name takes one, a word of its own: no key names it.
+    const nameless = `${BARE}  tags:\n    - description: Says no name\n`;
+    expect(written(nameless, 'tag:0', 'name')).toEqual({ lines: '      name: newTag\n', selected: 'newTag' });
+    expect(lacked(NOTE_TOPICS, 'tag:notes')).toEqual([]);
+  });
+});
+
 describe('a field written into its part', () => {
   it('lands as the part’s last lines, before the blank line that follows the part, its value selected', () => {
     const text = ASYNCAPI_30_WEBSOCKET_SCAFFOLD;

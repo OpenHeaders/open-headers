@@ -12,7 +12,8 @@
  * a 2.x text takes each part its own way (`asyncapi-older-form-writes`
  * holds the whole of it). A reusable part of each of the seventeen
  * other kinds lands under its own section of `components`, a binding of
- * the protocol the last server speaks.
+ * the protocol the last server speaks. A tag of the document's own is
+ * an item of the list a text of its version keeps them in.
  */
 
 import { ASYNCAPI_NAMED_COMPONENT_KINDS, type AsyncApiNamedComponentKind } from '@openheaders/core/asyncapi';
@@ -288,5 +289,35 @@ describe('an Add of a reusable part of every other kind', () => {
     expect(
       ASYNCAPI_NAMED_COMPONENT_KINDS.filter((section) => planSpecInsertion(older, component(section)) !== null),
     ).toEqual(ASYNCAPI_NAMED_COMPONENT_KINDS.filter((section) => !since3.includes(section)));
+  });
+});
+
+describe('a tag of the document’s own', () => {
+  const TAG: SpecInsertTarget = { kind: 'asyncTag' };
+
+  it('lands as the last item of the list a text of its version keeps them in, the list’s key with it where it writes none', () => {
+    const tagged = apply(BARE, TAG);
+    expect(tagged).toBe(`${BARE}  tags:\n    - name: newTag\n      description: Tag description\n`);
+    expect(selected(BARE, TAG)).toBe('newTag');
+    // The plan says where the tag starts, which is not where its name does: the page marks the row of that part.
+    const plan = planSpecInsertion(BARE, TAG);
+    expect(tagged.slice(plan?.part, plan?.selectionStart)).toBe('name: ');
+    expect(buildAsyncApiOutline(tagged)?.[4].children[0].offset).toBe(plan?.part);
+    // A second says a name apart from the first's, and stands after it.
+    expect(apply(tagged, TAG)).toBe(`${tagged}    - name: newTag2\n      description: Tag description\n`);
+    expect(labels(apply(tagged, TAG), 4)).toEqual(['newTag', 'newTag2']);
+    expect(readSpecProblems(apply(tagged, TAG), 'asyncapi')).toEqual([]);
+    // A 2.x text keeps its tags at its root.
+    const older = 'asyncapi: 2.6.0\ninfo:\n  title: Bare\n  version: 1.0.0\nchannels: {}\n';
+    expect(apply(older, TAG)).toBe(`${older}tags:\n  - name: newTag\n    description: Tag description\n`);
+    expect(labels(apply(older, TAG), 4)).toEqual(['newTag']);
+  });
+
+  it('lands among the scaffold’s own, before the blank line that follows them', () => {
+    const next = apply(ASYNCAPI_30_WEBSOCKET_SCAFFOLD, TAG);
+    expect(next).toContain(
+      '    - name: notes\n      description: Notes and their changes\n    - name: newTag\n      description: Tag description\n\nservers:\n',
+    );
+    expect(readSpecProblems(next, 'asyncapi')).toEqual([]);
   });
 });

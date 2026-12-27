@@ -284,6 +284,13 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.more.fieldsNote': 'Ce que cette partie peut aussi dire et ne dit pas encore.',
   'workbench.editors.spec.visual.lack.servers': "Où l'application est jointe : un hôte et son protocole.",
   'workbench.editors.spec.visual.lack.tags': 'Un nom qui regroupe des opérations.',
+  'workbench.editors.spec.visual.lack.asyncTags': 'Un nom qui regroupe des parties du document.',
+  'workbench.editors.spec.visual.uses': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} utilisation',
+      many: '{count} utilisations',
+      other: '{count} utilisations',
+    }),
   'workbench.editors.spec.visual.lack.paths':
     'Une adresse à laquelle vont les appels, avec les opérations qu’elle accepte.',
   'workbench.editors.spec.visual.lack.security': 'Les schémas que chaque appel doit porter.',

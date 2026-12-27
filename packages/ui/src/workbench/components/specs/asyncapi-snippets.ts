@@ -18,6 +18,9 @@
  * a channel carries is its operations'. An operation such a channel
  * writes is the word for its direction, the id it goes by and its own
  * message.
+ *
+ * A tag of the document's own is an item of a list: it says its name
+ * itself, apart from the names the list's other tags say.
  */
 
 import {
@@ -106,6 +109,12 @@ export function newBindingKey(root: YAMLMap): string {
   const protocol = lastEntryProp(root, SERVERS, 'protocol') ?? DEFAULT_PROTOCOL;
   return yamlScalar(Object.hasOwn(BINDING_KEYS, protocol) ? BINDING_KEYS[protocol] : protocol);
 }
+
+/** A tag of the document's own: an item of a list, which says its name itself and so starts at its first line. */
+export const ASYNCAPI_TAG_SNIPPET: AsyncApiSnippet = (_root, taken) => {
+  const token = uniqueName('newTag', taken, '');
+  return { lines: [`name: ${token}`, 'description: Tag description'], token, headed: true };
+};
 
 const server: AsyncApiSnippet = (root, taken, rule) =>
   named('newServer', taken, () => [

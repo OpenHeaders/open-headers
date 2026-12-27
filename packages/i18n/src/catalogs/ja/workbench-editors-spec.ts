@@ -266,6 +266,9 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.more.fieldsNote': 'この部分がさらに記述できて、まだ記述していないもの。',
   'workbench.editors.spec.visual.lack.servers': 'アプリケーションの接続先。ホストとそのプロトコルです。',
   'workbench.editors.spec.visual.lack.tags': 'オペレーションをまとめる名前。',
+  'workbench.editors.spec.visual.lack.asyncTags': 'ドキュメントの各部分をまとめる名前。',
+  'workbench.editors.spec.visual.uses': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} 件の使用' }),
   'workbench.editors.spec.visual.lack.paths': '呼び出しの宛先となるアドレスと、そこで受け付けるオペレーション。',
   'workbench.editors.spec.visual.lack.security': 'すべての呼び出しが備えるべきスキーム。',
   'workbench.editors.spec.visual.lack.channels': 'メッセージが流れるアドレスです。',

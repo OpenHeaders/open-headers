@@ -27,7 +27,7 @@ import {
   asyncApiChannelOperations,
   asyncApiOperationMessageName,
 } from './channel-operations';
-import { asyncApiRule } from './rule';
+import { asyncApiOwnTagsAt, asyncApiRule } from './rule';
 import {
   type AsyncApiCensus,
   type AsyncApiChannel,
@@ -38,6 +38,7 @@ import {
   AsyncApiParseError,
   type AsyncApiSchema,
   type AsyncApiServer,
+  type AsyncApiTag,
 } from './types';
 
 // ── AST helpers ────────────────────────────────────────────────────
@@ -77,6 +78,18 @@ function keyString(pair: Pair): string | null {
 /** The pair for `key` on a map, or null — offsets need the Pair, not the value. */
 function findPair(map: YAMLMap, key: string): Pair | null {
   return map.items.find((item) => keyString(item) === key) ?? null;
+}
+
+/** The pair written at a place, by the names from `root` down to it; null where a name on the way is no mapping's. */
+function pairAt(root: YAMLMap, path: readonly string[]): Pair | null {
+  let holder: unknown = root;
+  let pair: Pair | null = null;
+  for (const name of path) {
+    pair = isMap(holder) ? findPair(holder, name) : null;
+    if (pair === null) return null;
+    holder = pair.value;
+  }
+  return pair;
 }
 
 /** Scalar string property of a map node, e.g. a server's `protocol`. */
@@ -454,6 +467,22 @@ export function parseAsyncApi(source: string): AsyncApiCensus {
     }
   }
 
+  const tags: AsyncApiTag[] = [];
+  const tagsAt = asyncApiOwnTagsAt(rule);
+  const tagsPair = pairAt(root, tagsAt);
+  if (tagsPair !== null && isSeq(tagsPair.value)) {
+    sectionOffsets.tags = pairOffset(tagsPair);
+    tagsPair.value.items.forEach((item, index) => {
+      // A tag written as a reference says the name its reusable tag says.
+      const resolved = builder.deref(item, `${tagsAt.join('.')}.${index}`);
+      tags.push({
+        name: resolved === null ? null : scalarProp(resolved.node, 'name'),
+        offset: nodeOffset(item) ?? pairOffset(tagsPair),
+        end: nodeEnd(item),
+      });
+    });
+  }
+
   return {
     version,
     title,
@@ -463,6 +492,7 @@ export function parseAsyncApi(source: string): AsyncApiCensus {
     componentMessages,
     componentSchemas,
     componentSections,
+    tags,
     sectionOffsets,
     issues: builder.issues,
   };

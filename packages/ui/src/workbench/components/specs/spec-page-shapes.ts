@@ -68,6 +68,8 @@ export interface SpecPageRow {
   ref?: SpecCardTypePart;
   /** One line, as the document wrote it. */
   summary?: string;
+  /** How many parts say the part by its name, where that is how it is used: a tag. Its line ends with the count. */
+  uses?: number;
   /** The parts this one names, said before the row is opened. */
   relations: SpecCardLink[];
 }

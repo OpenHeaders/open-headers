@@ -250,6 +250,9 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.more.fieldsNote': '此部分还可以说明、但尚未说明的内容。',
   'workbench.editors.spec.visual.lack.servers': '应用所在之处：主机及其协议。',
   'workbench.editors.spec.visual.lack.tags': '为操作分组的名称。',
+  'workbench.editors.spec.visual.lack.asyncTags': '为文档各部分分组的名称。',
+  'workbench.editors.spec.visual.uses': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} 处使用' }),
   'workbench.editors.spec.visual.lack.paths': '调用所到达的地址，以及它接受的操作。',
   'workbench.editors.spec.visual.lack.security': '每次调用都必须携带的方案。',
   'workbench.editors.spec.visual.lack.channels': '消息传输所用的地址。',

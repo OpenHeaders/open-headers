@@ -35,6 +35,10 @@
  * text written for it would pick for the person. An example is of its
  * message's payload; a binding's fields are its protocol's.
  *
+ * A tag the document lists as its own is an item of a list, wherever a
+ * text of its version keeps the list: it says what a reusable tag says,
+ * and its name is a word of its own, since it is written under none.
+ *
  * A schema says what its type takes (`schema-keywords`), and
  * is asked wherever one in the format's own dialect is written
  * (`asyncapi-schemas`): a reusable schema, the one a parameter says
@@ -56,6 +60,7 @@ import {
   type AsyncApiOperationAction,
   type AsyncApiRule,
   asyncApiChannelOperation,
+  asyncApiOwnTagsAt,
   asyncApiRule,
   asyncApiSecuritySchemeTypes,
 } from '@openheaders/core/asyncapi';
@@ -139,6 +144,9 @@ const NAME = plain('name', ({ name }) => yamlScalar(name));
 const TAGS = under('tags', 'newTag', (tag) => [`- name: ${tag}`]);
 const EXTERNAL_DOCS = under('externalDocs', DOCS_URL, (url) => [`url: ${url}`]);
 const SECURITY = under('security', 'userPassword', (type) => [`- type: ${type}`]);
+const TAG_DESCRIPTION = description('Tag');
+/** What a tag the document lists as its own can say: an item of a list, which no key names. */
+const OWN_TAG_FIELDS: readonly Field[] = [plain('name', 'newTag'), TAG_DESCRIPTION, EXTERNAL_DOCS];
 const BINDINGS = under(
   'bindings',
   ({ root }) => newBindingKey(root),
@@ -229,7 +237,7 @@ const FIELDS: Readonly<Record<AsyncApiComponentKind, readonly Field[]>> = {
   correlationIds: [description('Correlation ID'), plain('location', '$message.header#/correlationId')],
   operationTraits: operationFields('Operation trait'),
   messageTraits: messageFields('Message trait', []),
-  tags: [NAME, description('Tag'), EXTERNAL_DOCS],
+  tags: [NAME, TAG_DESCRIPTION, EXTERNAL_DOCS],
   externalDocs: [description('External docs'), plain('url', DOCS_URL)],
   serverBindings: [],
   channelBindings: [],
@@ -370,6 +378,12 @@ function kindAt(path: readonly string[], rule: AsyncApiRule): AsyncApiComponentK
   return ASYNCAPI_COMPONENT_KINDS.find((kind) => kind === section) ?? null;
 }
 
+/** Whether a place is a tag's the document lists as its own: an item of the list a text of the rule keeps them in. */
+function isOwnTag(path: readonly string[], rule: AsyncApiRule): boolean {
+  const listed = asyncApiOwnTagsAt(rule);
+  return path.length === listed.length + 1 && listed.every((name, index) => path[index] === name);
+}
+
 function fieldsOf(kind: AsyncApiComponentKind, type: string | undefined, { declared, rule }: Form): readonly Field[] {
   const newest = rule === ASYNCAPI_NEWEST_RULE;
   const listed = (newest ? FIELDS : WRITTEN_IN_CHANNELS)[kind];
@@ -397,6 +411,7 @@ const schemaField = ({ keyword, snippet }: SchemaKeyword): Field => ({ keyword, 
  */
 function fieldsAt(path: readonly string[], said: Written, form: Form): readonly Field[] {
   if (asyncApiSchemaAt(form.rule, said.written, path)) return schemaKeywords(said).map(schemaField);
+  if (isOwnTag(path, form.rule)) return OWN_TAG_FIELDS;
   const kind = kindAt(path, form.rule);
   return kind === null ? [] : fieldsOf(kind, said.type, form);
 }
@@ -466,6 +481,19 @@ function schemaSnippet(root: YAMLMap, path: readonly string[], keyword: string):
   return schemaKeywords(said).find((known) => known.keyword === keyword)?.snippet ?? null;
 }
 
+/** The text a tag the document lists as its own first says a keyword with; null where it takes none. */
+function ownTagSnippet(
+  root: YAMLMap,
+  rule: AsyncApiRule,
+  path: readonly string[],
+  keyword: string,
+): SpecSnippet | null {
+  const tag = yamlMappingAt(root, path);
+  if (tag === null || findPair(tag, '$ref') !== null || findPair(tag, keyword) !== null) return null;
+  const field = OWN_TAG_FIELDS.find((known) => known.keyword === keyword);
+  return field === undefined ? null : field.text({ root, rule, name: path[path.length - 1] ?? '' });
+}
+
 /**
  * The text a field is first written with, into the document whose root
  * mapping is `root`; null for a place that holds neither a part nor a
@@ -475,6 +503,7 @@ function schemaSnippet(root: YAMLMap, path: readonly string[], keyword: string):
 export function asyncApiFieldSnippet(root: YAMLMap, { path, keyword }: SpecPartField): SpecSnippet | null {
   const form = formOf(scalarString(root, 'asyncapi'));
   if (asyncApiSchemaAt(form.rule, writtenIn(root), path)) return schemaSnippet(root, path, keyword);
+  if (isOwnTag(path, form.rule)) return ownTagSnippet(root, form.rule, path, keyword);
   const kind = kindAt(path, form.rule);
   const name = path[path.length - 1];
   const section = kind === null ? null : mapAt(root, path.slice(0, -1));

@@ -1,7 +1,8 @@
 /**
  * An AsyncAPI 3 text read as a page — the head with no list of its own,
  * the sections the text holds with their counts, a row's folded facts
- * by the kind of its part, no page for a text of a format with none
+ * by the kind of its part, the document's own tags as a section of rows
+ * that say how many parts say each, no page for a text of a format with none
  * (a 2.x text's page is `asyncapi-older-form`'s), and the
  * card an open row's body draws: the part's card, with the values the
  * row's line draws as its mark and its box first among its fields, what
@@ -20,6 +21,7 @@ import {
   type SpecPage,
   type SpecPageRow,
 } from '@openheaders/ui/workbench/components/specs/spec-page';
+import { specPartUsers } from '@openheaders/ui/workbench/components/specs/spec-part-users';
 import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
 import { describe, expect, it } from 'vitest';
 import { NOTE_SCHEMAS } from '../../__fixtures__/asyncapi-note-schemas';
@@ -66,7 +68,6 @@ describe('the head of an AsyncAPI page', () => {
       ['contact', [undefined]],
       ['id', [['id']]],
       ['defaultContentType', [['defaultContentType']]],
-      ['tags', [undefined, undefined]],
     ]);
   });
 
@@ -89,6 +90,7 @@ describe('the sections of an AsyncAPI page', () => {
       ['channels', 3],
       ['operations', 2],
       ['components', 9],
+      ['tags', 2],
     ]);
   });
 
@@ -117,6 +119,98 @@ describe('the sections of an AsyncAPI page', () => {
   });
 });
 
+describe('the tags of an AsyncAPI page', () => {
+  const TAGGED = `asyncapi: 3.0.0
+info:
+  title: Tagged
+  version: 1.0.0
+  tags:
+    - $ref: '#/components/tags/notes'
+    - name: presence
+      description: |
+        Who is online.
+        Kept for a minute.
+    - name: unused
+servers:
+  production:
+    host: mqtt.openheaders.io
+    protocol: mqtt
+    tags:
+      - name: presence
+channels:
+  notes:
+    address: notes
+    tags:
+      - $ref: '#/components/tags/notes'
+    messages:
+      changed:
+        tags:
+          - name: presence
+          - name: presence
+        payload:
+          type: object
+      copied:
+        $ref: '#/components/messages/Copied'
+operations:
+  onChanged:
+    action: receive
+    channel:
+      $ref: '#/channels/notes'
+    tags:
+      - name: notes
+components:
+  messages:
+    Copied:
+      tags:
+        - name: unused
+      payload:
+        type: object
+  tags:
+    notes:
+      name: notes
+      description: Notes and their changes
+`;
+
+  it('are a section of rows after Components: each its name, the first line of what it is for, and how many parts say it', () => {
+    const read = pageOf(TAGGED);
+    const tags = read?.sections.at(-1);
+    expect(tags).toMatchObject({ outlineKey: 'tags', count: 3, insert: { kind: 'asyncTag' }, groups: [] });
+    expect(tags?.rows).toEqual([
+      {
+        outlineKey: 'tag:notes',
+        name: 'notes',
+        relations: [],
+        // One written as a reference stands for its reusable tag, and says what that says.
+        ref: { text: 'notes', outlineKey: 'component:tags:notes' },
+        summary: 'Notes and their changes',
+        // The channel says it by a reference to the reusable tag, the operation in place.
+        uses: 2,
+      },
+      // A part that says a tag twice says it once.
+      { outlineKey: 'tag:presence', name: 'presence', relations: [], summary: 'Who is online.', uses: 2 },
+      // A channel's message written as a reference says what its reusable message says: that one alone is counted.
+      { outlineKey: 'tag:unused', name: 'unused', relations: [], uses: 1 },
+    ]);
+  });
+
+  it('say to a Delete the parts that say them by their name, which stay as written', () => {
+    const groups = buildSpecOutlineGroups(TAGGED, 'asyncapi');
+    if (groups === null) throw new Error('the fixture does not parse');
+    const source = readSpecCardSource(TAGGED, 'asyncapi', groups);
+    expect(specPartUsers(source, 'tag:presence')).toEqual(['production', 'changed']);
+    expect(specPartUsers(source, 'tag:notes')).toEqual(['notes', 'onChanged']);
+    // A reusable tag is named by references: the document's own entry, and the channel's.
+    expect(specPartUsers(source, 'component:tags:notes')).toEqual(['notes']);
+  });
+
+  it('take no other name by their row: a tag’s name is a value it says, and no key', () => {
+    expect(rowOf('tag:presence').renames).toBeUndefined();
+    expect(rowOf('component:tags:notes').renames).toBe(true);
+    // A reusable tag is named by references, and its row counts no part.
+    expect(rowOf('component:tags:notes').uses).toBeUndefined();
+  });
+});
+
 describe('what an Add writes at a head of an AsyncAPI page', () => {
   it('is the section’s own part at a top section’s head, and nothing at the head of Components', () => {
     expect(page().sections.map(({ outlineKey, insert }) => [outlineKey, insert])).toEqual([
@@ -124,6 +218,7 @@ describe('what an Add writes at a head of an AsyncAPI page', () => {
       ['channels', { kind: 'asyncChannel' }],
       ['operations', { kind: 'asyncOperation' }],
       ['components', undefined],
+      ['tags', { kind: 'asyncTag' }],
     ]);
   });
 
@@ -168,7 +263,9 @@ describe('what an AsyncAPI text lacks', () => {
       { outlineKey: 'components:schemas', text: 'schemas', insert: { kind: 'asyncSchema' } },
       { outlineKey: 'components:messages', text: 'messages', insert: { kind: 'asyncMessage' } },
     ]);
-    expect(read?.lacks).toHaveLength(21);
+    // The document's own tags are the last kind a text can lack.
+    expect(read?.lacks.at(-1)).toEqual({ outlineKey: 'tags', text: 'tags', insert: { kind: 'asyncTag' } });
+    expect(read?.lacks).toHaveLength(22);
     const { sections, lacks } = page();
     const listed = [
       ...sections.flatMap((section) =>
@@ -176,8 +273,8 @@ describe('what an AsyncAPI text lacks', () => {
       ),
       ...lacks.map((lack) => lack.outlineKey),
     ];
-    expect(listed).toHaveLength(22);
-    expect(new Set(listed).size).toBe(22);
+    expect(listed).toHaveLength(23);
+    expect(new Set(listed).size).toBe(23);
   });
 });
 

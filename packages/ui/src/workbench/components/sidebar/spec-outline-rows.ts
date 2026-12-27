@@ -131,6 +131,7 @@ const INSERT_LABEL_KEYS: Record<Exclude<SpecInsertTarget['kind'], 'asyncComponen
   asyncOperation: 'workbench.editors.spec.outline.add.operation',
   asyncSchema: 'workbench.editors.spec.outline.add.schema',
   asyncMessage: 'workbench.editors.spec.outline.add.message',
+  asyncTag: 'workbench.editors.spec.outline.add.tag',
   graphqlField: 'workbench.editors.spec.outline.add.field',
   graphqlType: 'workbench.editors.spec.outline.add.type',
   graphqlInterface: 'workbench.editors.spec.outline.add.interface',

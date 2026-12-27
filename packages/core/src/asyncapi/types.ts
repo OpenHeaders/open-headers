@@ -126,6 +126,14 @@ export interface AsyncApiOperation {
   end: number | null;
 }
 
+/** A tag the document lists as its own: an entry of a list, known by the name it says. */
+export interface AsyncApiTag {
+  /** The name the tag says, read through a reference where it is written as one; null where it says none. */
+  name: string | null;
+  offset: number;
+  end: number | null;
+}
+
 export type AsyncApiIssueKind = 'unresolved-ref' | 'unknown-channel' | 'invalid-node' | 'unsupported-version';
 
 export interface AsyncApiIssue {
@@ -153,9 +161,13 @@ export interface AsyncApiCensus {
   /** Every other section of `components` that holds a part, in the
    *  kinds' own order. */
   componentSections: AsyncApiComponentSection[];
-  /** Where each section the text writes as a mapping is declared, by its
-   *  path from the document's root: `servers`, `channels`, `operations`,
-   *  `components`, and `components.<kind>` for a kind of reusable part. */
+  /** The document's own tags, in the order their list writes them. */
+  tags: AsyncApiTag[];
+  /** Where each section the text writes is declared, by its path from
+   *  the document's root: `servers`, `channels`, `operations`,
+   *  `components`, `components.<kind>` for a kind of reusable part, and
+   *  `tags` for the list of the document's own tags, wherever a text of
+   *  its version keeps it. */
   sectionOffsets: Record<string, number>;
   issues: AsyncApiIssue[];
 }

@@ -375,6 +375,9 @@ describe('SpecPreviewPanel', () => {
       'developmentlocalhost:1883 · mqtt',
       '↓onNoteEventnotes/{noteId}/events',
       '↑sendCreateNotenotes/commands',
+      // The document's own tags, each a name that leads to its tag.
+      'notesNotes and their changes',
+      'presenceWho is online',
     ]);
     expect(screen.getAllByTestId('spec-card-link-action').map((node) => node.getAttribute('title'))).toEqual([
       'Receive',
@@ -439,7 +442,6 @@ describe('SpecPreviewPanel', () => {
       'ContactJohn Doejohn.doe@openheaders.io',
       'IDurn:openheaders:notes',
       'Content typeapplication/json',
-      'Tagsnotespresence',
     ]);
     expect(writers()).toEqual([]);
     expect(screen.queryByTestId('spec-visual-value')).toBeNull();

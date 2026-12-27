@@ -146,7 +146,7 @@ describe('the parts of a 2.x text', () => {
 });
 
 describe('the cards of a 2.x text', () => {
-  it('say the document’s tags, written beside its info, and its servers by their URL', () => {
+  it('say the document’s tags, written beside its info, as names that lead to them, and its servers by their URL', () => {
     const head = buildSpecCard(sourceOf(NOTE_TOPICS_26), []);
     expect(head).toMatchObject({ title: 'Note Topics', chip: 'AsyncAPI 2.6', subtitle: '2.0.0' });
     const facts = head.sections[0];
@@ -155,7 +155,18 @@ describe('the cards of a 2.x text', () => {
       'id',
       'defaultContentType',
       'externalDocs',
-      'tags',
+    ]);
+    expect(linksOf(head, 'tags')).toEqual([
+      { label: 'notes', outlineKey: 'tag:notes', detail: 'Notes and their changes' },
+    ]);
+    // A tag the document lists is a part: its name a value of its own, and the operation that says it.
+    const tag = cardOf('tag:notes');
+    expect(tag.lineFields?.map((field) => [field.name, field.type])).toEqual([
+      ['name', [{ text: 'notes', at: ['tags', '0', 'name'] }]],
+    ]);
+    expect(tag).toMatchObject({ description: 'Notes and their changes', descriptionAt: ['tags', '0', 'description'] });
+    expect(linksOf(tag, 'usedBy')).toEqual([
+      { label: 'onNoteEvent', outlineKey: 'asyncOperation:onNoteEvent', detail: 'operations' },
     ]);
     expect(linksOf(head, 'servers').map((link) => link.detail)).toEqual([
       '{region}.mqtt.openheaders.io:8883 · mqtts',
@@ -301,6 +312,10 @@ describe('the page of a 2.x text', () => {
       ['channels', 3],
       ['operations', 4],
       ['components', 6],
+      ['tags', 1],
+    ]);
+    expect(page().sections[4].rows).toEqual([
+      { outlineKey: 'tag:notes', name: 'notes', relations: [], summary: 'Notes and their changes', uses: 1 },
     ]);
     expect(page().sections[3].groups.map((group) => group.outlineKey)).toEqual([
       'components:schemas',
@@ -360,6 +375,7 @@ describe('the page of a 2.x text', () => {
       ['channels', 'asyncChannel'],
       ['operations', 'asyncOperation'],
       ['components', undefined],
+      ['tags', 'asyncTag'],
     ]);
     expect(page().sections[3].groups.map((group) => group.insert)).toEqual([
       { kind: 'asyncSchema' },

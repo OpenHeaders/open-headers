@@ -16,7 +16,10 @@
  * is written, for a page that writes it under the other — and the
  * messages it writes itself; a server and an operation how a connection
  * may sign in, as ways that name their schemes (`asyncapi-security`);
- * the document its tags beside its info.
+ * the document its tags beside its info. A tag the document lists as
+ * its own says its name — a value of its own, which the parts that say
+ * the tag say again — and the parts that say it (`asyncapi-tags`); the
+ * document's head lists none of them.
  *
  * The readings every format shares are `spec-reading-card`'s. What a
  * card has no reading of it draws as the document wrote it: a
@@ -79,6 +82,7 @@ import {
   asyncApiSchemaRequiresAt,
 } from './asyncapi-schemas';
 import { asyncApiSignIn } from './asyncapi-security';
+import { asyncApiTagUsers } from './asyncapi-tags';
 import { joinedTypes, type SchemaDialect, schemaFields } from './schema-fields';
 import { SCHEMA_FACTS } from './schema-keywords';
 import {
@@ -141,6 +145,7 @@ const OPERATION_READ = ['description', 'security', 'tags', 'traits'];
 const CHANNEL_LISTS = ['address', 'messages'];
 const OPERATION_NAMES = ['action', 'channel', 'messages', 'reply'];
 const TAGS = 'tags';
+const TAG_READ: ReadonlySet<string> = new Set(['name', 'description']);
 const MESSAGE_READ: ReadonlySet<string> = new Set([
   'description',
   'contentType',
@@ -207,22 +212,28 @@ function securitySection(reader: Reader, read: AsyncApiFollowed): SpecCardSectio
   return linksIfAny(AUTHORIZATION, links);
 }
 
-/** The tags a part has, as one field of their names: a reusable tag's leads to it, and each says its description. */
+/**
+ * The tags a part has, as one field of their names, each saying its
+ * description: a reusable tag's leads to it, and one written in place
+ * to the tag the document lists by its name, where it lists one.
+ */
 function tagsField(reader: Reader, read: AsyncApiFollowed): SpecCardField[] {
-  const links = namedLinks(reader.reading, own(read.value, 'tags'), [...read.path, 'tags'], (tag) => {
+  const { reading } = reader;
+  const links = namedLinks(reading, own(read.value, 'tags'), [...read.path, 'tags'], (tag) => {
     const label = text(own(tag, 'name'));
     const detail = text(own(tag, 'description'));
     return { ...(label !== undefined ? { label } : {}), ...(detail !== undefined ? { detail } : {}) };
   });
   if (links.length === 0) return [];
-  const type = links.map(
-    ({ label, outlineKey, detail, external }): SpecCardTypePart => ({
+  const type = links.map(({ label, outlineKey, detail, external }): SpecCardTypePart => {
+    const leadsTo = outlineKey ?? reading.tags.find((tag) => tag.name === label)?.outlineKey;
+    return {
       text: label,
-      ...(outlineKey !== undefined ? { outlineKey } : {}),
+      ...(leadsTo !== undefined ? { outlineKey: leadsTo } : {}),
       ...(detail !== undefined ? { detail } : {}),
       ...(external === true ? { external } : {}),
-    }),
-  );
+    };
+  });
   return [plainField('tags', { type, marks: true })];
 }
 
@@ -274,10 +285,15 @@ function messageSection(reader: Reader, name: string, path: readonly string[], l
   };
 }
 
-/** The section a part is listed under: the one it is written in, but for an operation its channel writes. */
+/**
+ * The section a part is listed under: the one it is written in, but for
+ * an operation its channel writes and a tag of the document's own,
+ * which a text keeps where its version does.
+ */
 function sectionOf(part: AsyncApiPart): string {
   if (part.written !== undefined) return part.kind;
-  return part.path[0] === 'components' ? part.path[1] : part.path[0];
+  if (part.path[0] === 'components') return part.path[1];
+  return part.kind === 'tags' ? part.kind : part.path[0];
 }
 
 function usedBySection(reader: Reader, part: AsyncApiPart): SpecCardSection {
@@ -674,6 +690,26 @@ const parameterCard: PartCard = (reader, base, part, read) => {
   };
 };
 
+/**
+ * A tag: one the document lists as its own says its name, what else it
+ * says as the document wrote it, and the parts that say it. A reusable
+ * one is a plain part, which references name.
+ */
+const tagCard: PartCard = (reader, base, part, read) => {
+  const { reading } = reader;
+  if (!reading.tags.includes(part)) return plainCard(reader, base, part, read);
+  const { fields, lines } = unread(reading, read, TAG_READ);
+  const users = asyncApiTagUsers(reading, part.name).map(
+    (user): SpecCardLink => ({ label: user.name, outlineKey: user.outlineKey, detail: sectionOf(user) }),
+  );
+  return {
+    ...base,
+    ...lineFields(reading, read, ['name']),
+    ...describedAt(reading, read),
+    sections: [...fieldsIfAny(fields), ...lines, linksSection({ kind: 'label', label: 'usedBy' }, users)],
+  };
+};
+
 const PART_CARDS: Partial<Record<AsyncApiComponentKind, PartCard>> = {
   servers: serverCard,
   channels: channelCard,
@@ -682,17 +718,16 @@ const PART_CARDS: Partial<Record<AsyncApiComponentKind, PartCard>> = {
   schemas: schemaCard,
   replies: replyCard,
   parameters: parameterCard,
+  tags: tagCard,
 };
 
-/** What the document's head says of itself (`headFacts`), its tags after its plain facts. */
+/** What the document's head says of itself (`headFacts`): its tags are parts of their own. */
 export function asyncApiHeadFacts(reading: AsyncApiReading, label: string): SpecCardBody {
-  const reader = asyncApiReader(reading);
-  const { ownFacts } = reading.rule;
-  const said: AsyncApiFollowed = { value: valueAt(reading.root, ownFacts), path: ownFacts };
-  return headFacts(reading, label, { info: reader.reads.info, root: reader.reads.head }, tagsField(reader, said));
+  const { reads } = asyncApiReader(reading);
+  return headFacts(reading, label, { info: reads.info, root: reads.head });
 }
 
-/** The head's card: what it says of itself, then its servers and its operations as names that lead to them. */
+/** The head's card: what it says of itself, then its servers, its operations and its tags as names that lead to them. */
 export function asyncApiHeadCard(reading: AsyncApiReading, label: string): SpecCardBody {
   const facts = asyncApiHeadFacts(reading, label);
   return {
@@ -727,6 +762,18 @@ export function asyncApiHeadCard(reading: AsyncApiReading, label: string): SpecC
                 return operationLink(reading, operation, text(own(channel.value, 'address')));
               }),
               'operations',
+            ),
+          ]
+        : []),
+      ...(reading.tags.length > 0
+        ? [
+            linksSection(
+              groupHeading('tags', 'tags'),
+              reading.tags.map((tag): SpecCardLink => {
+                const detail = text(own(reading.read(tag).value, 'description'));
+                return { label: tag.name, outlineKey: tag.outlineKey, ...(detail !== undefined ? { detail } : {}) };
+              }),
+              'tags',
             ),
           ]
         : []),

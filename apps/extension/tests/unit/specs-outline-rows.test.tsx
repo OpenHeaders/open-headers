@@ -533,7 +533,11 @@ components:
       ['Operations', 'Add operation'],
       ['Schemas', 'Add schema'],
       ['Messages', 'Add message'],
+      ['Tags', 'Add tag'],
     ]);
+    const addTag = byId(nodes, rowId('tags')).addMenuItems?.[0];
+    if (addTag && 'onClick' in addTag) addTag.onClick?.({} as never);
+    expect(takeSpecEditorCommand('spc00001')).toEqual({ kind: 'insert', target: { kind: 'asyncTag' } });
 
     const add = byId(nodes, rowId('channels')).addMenuItems?.[0];
     if (add && 'onClick' in add) add.onClick?.({} as never);

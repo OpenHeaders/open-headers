@@ -8,7 +8,8 @@
  * glyphs) / Components with Schemas and Messages subgroups, with
  * declaration offsets for editor navigation. Components lists a
  * subgroup too for every other kind of reusable part the text holds,
- * and none for a kind it lacks.
+ * and none for a kind it lacks. After Components stand the document's
+ * own tags, a row each, by the name each says.
  *
  * A group that holds a part stands where its section is declared, so a
  * caret on the group is on no part of it. A group whose parts are
@@ -21,11 +22,12 @@
  * (`asyncapi-rule`): a group of a kind of reusable part the version
  * keeps no section for takes none, and in a text whose channels write
  * their operations themselves Operations takes one while a channel has
- * room for it.
+ * room for it. Tags takes one in a text of either form.
  */
 
 import { type AsyncApiCensus, parseAsyncApi } from '@openheaders/core/asyncapi';
 import {
+  ASYNCAPI_TAG_INSERT,
   type AsyncApiTopSection,
   asyncApiComponentInsert,
   asyncApiSectionInsert,
@@ -39,6 +41,7 @@ import {
   asyncApiComponentKey,
   asyncApiOperationKey,
   asyncApiServerKey,
+  asyncApiTagKey,
 } from './asyncapi-part-keys';
 import { asyncApiRuleSaid } from './asyncapi-rule';
 import type { SpecOutlineNode } from './spec-outline';
@@ -159,6 +162,16 @@ export function asyncApiOutlineGroups(census: AsyncApiCensus): SpecOutlineNode[]
       ),
     ),
   ];
+  const tags = census.tags.map(
+    (tag, index): SpecOutlineNode => ({
+      key: asyncApiTagKey(tag.name, index),
+      label: tag.name ?? `tags[${index}]`,
+      kind: 'tag',
+      offset: tag.offset,
+      ...endOf(tag.end),
+      children: [],
+    }),
+  );
   const held = kinds.flatMap((kind) => (kind.offset === null ? [] : [{ offset: kind.offset }]));
   const takesOperation = asyncApiTakesOperation(
     rule,
@@ -179,6 +192,7 @@ export function asyncApiOutlineGroups(census: AsyncApiCensus): SpecOutlineNode[]
     topGroup('channels', census.channels, channels),
     topGroup('operations', census.operations, operations),
     group('components', 'components', placeOf('components', held), kinds),
+    group('tags', 'tags', placeOf('tags', census.tags), tags, ASYNCAPI_TAG_INSERT),
   ];
 }
 

@@ -371,7 +371,7 @@ describe('SpecVisualPage', () => {
     expect(screen.getByTestId('spec-visual-title').textContent).toBe('Note Topics');
     expect(screen.getByTestId('spec-visual').textContent).toContain('Live changes to notes.');
     expect(screen.getAllByTestId('spec-visual-section').map((section) => section.getAttribute('data-section'))).toEqual(
-      ['servers', 'channels', 'operations', 'components'],
+      ['servers', 'channels', 'operations', 'components', 'tags'],
     );
     expect(screen.getAllByTestId('spec-visual-group').map((group) => group.getAttribute('data-group'))).toEqual([
       'components:schemas',
@@ -383,7 +383,7 @@ describe('SpecVisualPage', () => {
       'components:operationTraits',
       'components:tags',
     ]);
-    expect(screen.getAllByTestId('spec-visual-row')).toHaveLength(16);
+    expect(screen.getAllByTestId('spec-visual-row')).toHaveLength(18);
   });
 
   it('says on a folded row what its part is: direction, name and where it is reached, and no more', () => {
@@ -628,6 +628,7 @@ describe('SpecVisualPage', () => {
       'Add schema',
       'Add message',
       'Add security scheme',
+      'Add tag',
     ]);
     expect(screen.getByTestId('spec-visual-more')).toBeTruthy();
     // An open part is taken out, takes a field more and a new name, and what it says is a press, as a newer text's.
@@ -715,7 +716,7 @@ describe('SpecVisualPage', () => {
     expect(screen.getByTestId('spec-visual-behind').textContent).toBe(
       'This text does not parse. The page is of the last text that did.',
     );
-    expect(screen.getAllByTestId('spec-visual-row')).toHaveLength(16);
+    expect(screen.getAllByTestId('spec-visual-row')).toHaveLength(18);
   });
 
   it('reads nothing while the face does not show', () => {
@@ -786,7 +787,7 @@ describe('how the page lays a part out', () => {
     ]);
   });
 
-  it('draws who the document names as a name that leads to its address, and its tags as marks that say their description', () => {
+  it('draws who the document names as a name that leads to its address, and its tags as rows of their own section, each with how many parts say it', () => {
     sayOutline(
       NOTE_TOPICS.replace('    name: John Doe\n', '    name: John Doe\n    url: https://openheaders.io/team\n'),
     );
@@ -799,14 +800,37 @@ describe('how the page lays a part out', () => {
       'noreferrer',
     ]);
     expect(web.textContent).toBe('John Doe');
-    const marks = box.getAllByTestId('spec-card-mark');
-    expect(marks.map((mark) => [mark.textContent, mark.getAttribute('title')])).toEqual([
-      ['notes', 'Notes and their changes'],
-      ['presence', 'Who is online'],
+    // The head lists no tag: the document's own are parts, a section after Components.
+    expect(box.queryByTestId('spec-card-mark')).toBeNull();
+    const tags = screen.getAllByTestId('spec-visual-section').at(-1);
+    if (tags === undefined) throw new Error('the page has no section');
+    expect(tags.getAttribute('data-section')).toBe('tags');
+    expect(within(tags).getByTestId('spec-visual-add').textContent).toBe('Add tag');
+    const said = (row: HTMLElement, testId: string) => within(row).getByTestId(testId).textContent;
+    expect(
+      within(tags)
+        .getAllByTestId('spec-visual-row')
+        .map((row) => ['name', 'summary', 'uses'].map((fact) => said(row, `spec-visual-row-${fact}`))),
+    ).toEqual([
+      ['notes', 'Notes and their changes', '0 uses'],
+      ['presence', 'Who is online', '0 uses'],
     ]);
-    // A reusable tag's name leads to its part; one written in place is its name alone.
-    expect(within(marks[0]).getByTestId('spec-card-go').getAttribute('data-outline-key')).toBe('component:tags:notes');
-    expect(within(marks[1]).queryByTestId('spec-card-go')).toBeNull();
+    // One written as a reference says the reusable tag it stands for, which leads there.
+    expect(within(rowOf('tag:notes')).getByTestId('spec-card-go').getAttribute('data-outline-key')).toBe(
+      'component:tags:notes',
+    );
+    expect(within(rowOf('tag:presence')).queryByTestId('spec-card-go')).toBeNull();
+  });
+
+  it('counts the parts that say a tag on its row, one alone in the singular', () => {
+    sayOutline(NOTE_TOPICS.replace('  production:\n', '  production:\n    tags:\n      - name: presence\n'));
+    renderFace();
+    expect(within(rowOf('tag:presence')).getByTestId('spec-visual-row-uses').textContent).toBe('1 use');
+    // Open, its card says the part that says it, which leads there; its name is a value, so its row takes no Rename.
+    fireEvent.click(within(rowOf('tag:presence')).getByTestId('spec-visual-row-press'));
+    const open = within(rowOf('tag:presence'));
+    expect(open.getAllByTestId('spec-card-link').map((link) => link.textContent)).toEqual(['productionservers']);
+    expect(open.queryByTestId('spec-visual-row-rename')).toBeNull();
   });
 
   it('draws no box for a document that says its name alone', () => {
@@ -914,6 +938,8 @@ describe('an Add on the page', () => {
       'Add parameter',
       'Add operation trait',
       'Add tag',
+      // The document's own tags, after the reusable ones.
+      'Add tag',
     ]);
     const components = screen
       .getAllByTestId('spec-visual-section')
@@ -932,7 +958,7 @@ describe('an Add on the page', () => {
       [{ kind: 'asyncComponent', section: 'serverVariables' }],
     ]);
     expect(asked.onReveal).not.toHaveBeenCalled();
-    expect(screen.getAllByTestId('spec-visual-row')).toHaveLength(16);
+    expect(screen.getAllByTestId('spec-visual-row')).toHaveLength(18);
   });
 
   it('is offered on no text that takes no part: one written in JSON, one that no longer parses', () => {
@@ -992,10 +1018,12 @@ describe('what the text lacks, on the page', () => {
     sayOutline('asyncapi: 3.0.0\ninfo:\n  title: Bare\n  version: 1.0.0\n');
     render(<Face {...asks()} />);
     fireEvent.click(screen.getByTestId('spec-visual-more-press'));
-    expect(lacks()).toHaveLength(22);
+    expect(lacks()).toHaveLength(23);
     const said = lacks().map((lack) => lack.querySelector('span')?.textContent ?? '');
     expect(said.every((sentence) => sentence.endsWith('.'))).toBe(true);
-    expect(new Set(said).size).toBe(22);
+    expect(new Set(said).size).toBe(23);
+    // A text's own tags group its parts: the sentence is this format's, not the one another format's tags have.
+    expect(lacks().at(-1)?.textContent).toBe('TagsA name that groups parts of the document.Add');
     expect(screen.queryByTestId('spec-visual-section')).toBeNull();
   });
 
@@ -1015,7 +1043,7 @@ describe('what the text lacks, on the page', () => {
     sayOutline(text);
     render(<Face {...asks()} />);
     expect(screen.queryByTestId('spec-visual-more')).toBeNull();
-    expect(screen.getAllByTestId('spec-visual-row')).toHaveLength(22);
+    expect(screen.getAllByTestId('spec-visual-row')).toHaveLength(23);
   });
 });
 
@@ -4365,12 +4393,18 @@ describe('the sections’ tabs on the page', () => {
     }
     return container;
   }
-  const AT_ITS_TOP = { servers: 120, channels: 300, operations: 520, components: 760 };
+  const AT_ITS_TOP = { servers: 120, channels: 300, operations: 520, components: 760, tags: 980 };
 
   it('stand in the page, under its head and over its sections, each with how many parts it holds', () => {
     sayOutline();
     renderFace();
-    expect(tabs().map((tab) => tab.textContent)).toEqual(['Servers2', 'Channels3', 'Operations2', 'Components9']);
+    expect(tabs().map((tab) => tab.textContent)).toEqual([
+      'Servers2',
+      'Channels3',
+      'Operations2',
+      'Components9',
+      'Tags2',
+    ]);
     const strip = screen.getByTestId('spec-visual-strip');
     expect(screen.getByTestId('spec-visual').contains(strip)).toBe(true);
     const follows = (first: Element, second: Element) =>
@@ -4412,7 +4446,7 @@ describe('the sections’ tabs on the page', () => {
   it('mark the last section once the page is at its end, its heading with no room to reach the top', () => {
     sayOutline();
     renderFace();
-    const container = layOut({ servers: -600, channels: -400, operations: 60, components: 200 });
+    const container = layOut({ servers: -600, channels: -400, operations: 60, components: 200, tags: 320 });
     Object.defineProperty(container, 'clientHeight', { value: 400, configurable: true });
     Object.defineProperty(container, 'scrollHeight', { value: 1200, configurable: true });
     container.scrollTop = 700;
@@ -4420,7 +4454,7 @@ describe('the sections’ tabs on the page', () => {
     expect(marked()).toEqual(['channels']);
     container.scrollTop = 800;
     fireEvent.scroll(container);
-    expect(marked()).toEqual(['components']);
+    expect(marked()).toEqual(['tags']);
   });
 
   it('bring a section asked for by its name under them at every ask, the caret moving or not, and mark it until the page is scrolled', () => {

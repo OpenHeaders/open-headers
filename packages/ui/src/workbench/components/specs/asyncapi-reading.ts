@@ -4,7 +4,8 @@
  * names and what names it is every format's reader's (`spec-reading`).
  *
  * A part is an entry the outline has a row for: a server, a channel,
- * a channel's message, an operation, a reusable part of any kind. It is
+ * a channel's message, an operation, a reusable part of any kind, a tag
+ * the document lists as its own. It is
  * known by where it is written and by its row's outline key, so a name
  * in the document leads to its part only where the outline holds one.
  *
@@ -19,6 +20,11 @@
  * and a security scheme by name where it writes no reference
  * (`@openheaders/core/asyncapi`), and what names one so refers to it as
  * a reference does.
+ *
+ * The document's own tags are a list, kept where a text of its version
+ * keeps it: each item is a part of the kind a reusable tag is, known by
+ * the name it says — one written as a reference by the name its
+ * reusable tag says.
  */
 
 import {
@@ -35,6 +41,7 @@ import {
   asyncApiNamesServers,
   asyncApiOperationMessageName,
   asyncApiOperationMessageSteps,
+  asyncApiOwnTagsAt,
   asyncApiRule,
 } from '@openheaders/core/asyncapi';
 import { readDeclaredSpecVersion, type SpecVersion } from '@openheaders/core/spec-version';
@@ -47,6 +54,7 @@ import {
   asyncApiComponentKey,
   asyncApiOperationKey,
   asyncApiServerKey,
+  asyncApiTagKey,
 } from './asyncapi-part-keys';
 import { isLocalRef, isRecord, type Json, list, own, pointerSegments, refOf, valueAt } from './spec-doc-values';
 import type { SpecOutlineNode } from './spec-outline';
@@ -85,6 +93,8 @@ export interface AsyncApiReading extends SpecReading<AsyncApiPart> {
   servers: readonly AsyncApiPart[];
   channels: readonly AsyncApiPart[];
   operations: readonly AsyncApiPart[];
+  /** The tags the document lists as its own, in the order their list writes them. */
+  tags: readonly AsyncApiPart[];
   /** The reusable parts of one kind, in the order the document writes them. */
   componentsOf(kind: AsyncApiComponentKind): readonly AsyncApiPart[];
   /**
@@ -117,12 +127,15 @@ class Reading extends SpecDocumentReading<AsyncApiPart> implements AsyncApiReadi
   readonly servers: AsyncApiPart[] = [];
   readonly channels: AsyncApiPart[] = [];
   readonly operations: AsyncApiPart[] = [];
+  readonly tags: AsyncApiPart[] = [];
+  private readonly tagsAt: readonly string[];
   private readonly components = new Map<AsyncApiComponentKind, AsyncApiPart[]>();
 
   constructor(doc: Document, content: string, root: Json, held: ReadonlySet<string>) {
     super(doc, content, root, held);
     this.declared = readDeclaredSpecVersion(content, 'asyncapi');
     this.rule = asyncApiRule(this.declared);
+    this.tagsAt = asyncApiOwnTagsAt(this.rule);
     for (const name of entryNames(root.servers)) {
       this.add(this.servers, { kind: 'servers', name, path: ['servers', name], outlineKey: asyncApiServerKey(name) });
     }
@@ -167,6 +180,16 @@ class Reading extends SpecDocumentReading<AsyncApiPart> implements AsyncApiReadi
       }
       this.components.set(kind, listed);
     }
+    list(valueAt(root, this.tagsAt)).forEach((tag, index) => {
+      const path = [...this.tagsAt, String(index)];
+      const said = saidName(own(this.follow(tag, path).value, 'name'));
+      this.add(this.tags, {
+        kind: 'tags',
+        name: said ?? `tags[${index}]`,
+        path,
+        outlineKey: asyncApiTagKey(said, index),
+      });
+    });
   }
 
   componentsOf(kind: AsyncApiComponentKind): readonly AsyncApiPart[] {
@@ -211,12 +234,19 @@ class Reading extends SpecDocumentReading<AsyncApiPart> implements AsyncApiReadi
   }
 
   /**
-   * The part a place is inside: a reusable part, or an entry of a top
+   * The part a place is inside: a reusable part, an entry of a top
    * section — and, before its channel, the operation a channel writes
-   * itself.
+   * itself — or a tag of the document's own.
    */
   protected holderOf(path: readonly string[]): AsyncApiUse {
-    const depth = path[0] === REUSABLE ? 3 : TOP_SECTIONS.some((section) => section === path[0]) ? 2 : 0;
+    const ownTag = this.tagsAt.every((name, index) => path[index] === name);
+    const depth = ownTag
+      ? this.tagsAt.length + 1
+      : path[0] === REUSABLE
+        ? 3
+        : TOP_SECTIONS.some((section) => section === path[0])
+          ? 2
+          : 0;
     const inner = depth === 2 && path.length > 2 ? this.partAt(path.slice(0, 3)) : undefined;
     const part =
       inner?.written !== undefined

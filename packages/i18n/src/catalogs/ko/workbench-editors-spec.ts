@@ -267,6 +267,9 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.more.fieldsNote': '이 부분이 더 말할 수 있지만 아직 말하지 않은 것입니다.',
   'workbench.editors.spec.visual.lack.servers': '애플리케이션에 닿는 곳: 호스트와 그 프로토콜입니다.',
   'workbench.editors.spec.visual.lack.tags': '오퍼레이션을 묶는 이름입니다.',
+  'workbench.editors.spec.visual.lack.asyncTags': '문서의 부분을 묶는 이름입니다.',
+  'workbench.editors.spec.visual.uses': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '사용 {count}건' }),
   'workbench.editors.spec.visual.lack.paths': '호출이 향하는 주소와 그 주소가 받는 오퍼레이션입니다.',
   'workbench.editors.spec.visual.lack.security': '모든 호출이 지녀야 하는 스킴입니다.',
   'workbench.editors.spec.visual.lack.channels': '메시지가 오가는 주소입니다.',

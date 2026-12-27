@@ -290,6 +290,13 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.more.fieldsNote': 'Ce mai poate spune această parte și nu spune încă.',
   'workbench.editors.spec.visual.lack.servers': 'Unde este de găsit aplicația: o gazdă și protocolul ei.',
   'workbench.editors.spec.visual.lack.tags': 'Un nume care grupează operații.',
+  'workbench.editors.spec.visual.lack.asyncTags': 'Un nume care grupează părți ale documentului.',
+  'workbench.editors.spec.visual.uses': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} utilizare',
+      few: '{count} utilizări',
+      other: '{count} de utilizări',
+    }),
   'workbench.editors.spec.visual.lack.paths': 'O adresă la care merg apelurile, cu operațiile pe care le primește.',
   'workbench.editors.spec.visual.lack.security': 'Schemele pe care trebuie să le poarte orice apel.',
   'workbench.editors.spec.visual.lack.channels': 'O adresă pe care circulă mesajele.',

@@ -1,13 +1,16 @@
 /**
  * AsyncAPI's page — an AsyncAPI document as rows, read through its
  * reader (`asyncapi-reading`): its servers, channels and operations,
- * then its reusable parts, a group for each kind the text holds.
+ * then its reusable parts, a group for each kind the text holds, then
+ * the tags it lists as its own.
  *
  * A row reads only what it shows folded. A server, a channel and an
  * operation are their name and where they are reached, no more: a
  * server its host and its protocol, a channel its address, an operation
  * its direction, its channel's address and that it says a reply. Any
- * other part its summary and the type it says. A part's card is read
+ * other part its summary and the type it says; a tag of the document's
+ * own the first line of what it says it is for, and how many parts say
+ * it (`asyncapi-tags`). A part's card is read
  * when its row is opened, not here. A server's, a channel's and an
  * operation's parts start folded there (`folds`), each saying how many
  * it holds: those say more than a row's body has the room to start open.
@@ -23,11 +26,15 @@
  * The kinds are the ones the text's version keeps a section for. In a
  * text whose channels write their operations themselves, Operations
  * says an Add while a channel has room for one, and none after.
+ *
+ * A tag of the document's own goes by the name it says, which is a
+ * value of its own and no key: its row takes no other name.
  */
 
 import { ASYNCAPI_OPERATION_ID } from '@openheaders/core/asyncapi';
 import { asyncApiHeadFacts } from './asyncapi-card';
 import {
+  ASYNCAPI_TAG_INSERT,
   type AsyncApiTopSection,
   asyncApiComponentInsert,
   asyncApiSectionInsert,
@@ -36,6 +43,7 @@ import {
 import { actionOf, addressOf, channelOf } from './asyncapi-links';
 import { ASYNCAPI_COMPONENT_KINDS, type AsyncApiComponentKind, asyncApiComponentGroupKey } from './asyncapi-part-keys';
 import type { AsyncApiFollowed, AsyncApiPart, AsyncApiReading } from './asyncapi-reading';
+import { asyncApiTagUsers } from './asyncapi-tags';
 import { own, text, valueAt } from './spec-doc-values';
 import type { SpecInsertTarget } from './spec-outline-insert';
 import type { SpecPageBody, SpecPageGroup, SpecPageLack, SpecPageRow, SpecPageSection } from './spec-page-shapes';
@@ -98,6 +106,7 @@ const ROW_FACTS: Partial<Record<AsyncApiComponentKind, RowFacts>> = {
  * operation its channel writes, the id it says, where it says one.
  */
 function renames(reading: AsyncApiReading, part: AsyncApiPart): boolean {
+  if (reading.tags.includes(part)) return false;
   return part.written === undefined || text(own(valueAt(reading.root, part.path), ASYNCAPI_OPERATION_ID)) !== undefined;
 }
 
@@ -112,6 +121,20 @@ function rowOf(reading: AsyncApiReading, part: AsyncApiPart): SpecPageRow {
     ...(ROW_FACTS[part.kind] !== undefined ? { folds: true } : {}),
     ...(ROW_FACTS[part.kind] ?? plainFacts)(reading, part, read),
   };
+}
+
+/** The document's own tags, a row each: the first line of what it is for, and how many parts say it. */
+function tagRows(reading: AsyncApiReading): SpecPageRow[] {
+  return reading.tags.map((tag): SpecPageRow => {
+    const line = text(own(reading.read(tag).value, 'description'))
+      ?.split(/\r?\n/)
+      .find((written) => written.trim() !== '');
+    return {
+      ...rowOf(reading, tag),
+      ...(line !== undefined ? { summary: line.trim() } : {}),
+      uses: asyncApiTagUsers(reading, tag.name).length,
+    };
+  });
 }
 
 /** A kind of part as the page lists it: a section or a group where the text holds one, a lack where it holds none. */
@@ -171,6 +194,7 @@ export function asyncApiPage(reading: AsyncApiReading, label: string): SpecPageB
       reading.componentsOf(kind),
     ),
   );
+  const tags: Listed = { outlineKey: 'tags', text: 'tags', writes: ASYNCAPI_TAG_INSERT, rows: tagRows(reading) };
   const held = (kind: Listed) => kind.rows.length > 0;
   const headed = ({ writes, ...kind }: Listed) => (writes !== undefined ? { ...kind, insert: writes } : kind);
   const groups: SpecPageGroup[] = kinds.filter(held).map(headed);
@@ -186,14 +210,14 @@ export function asyncApiPage(reading: AsyncApiReading, label: string): SpecPageB
             groups,
           },
         ];
+  const rowsSection = (section: Listed): SpecPageSection => ({
+    ...headed(section),
+    count: section.rows.length,
+    groups: [],
+  });
   return {
     head: asyncApiHeadFacts(reading, label),
-    sections: [
-      ...top
-        .filter(held)
-        .map((section): SpecPageSection => ({ ...headed(section), count: section.rows.length, groups: [] })),
-      ...components,
-    ],
-    lacks: [...top, ...kinds].filter((kind) => !held(kind)).flatMap(lackOf),
+    sections: [...top.filter(held).map(rowsSection), ...components, ...[tags].filter(held).map(rowsSection)],
+    lacks: [...top, ...kinds, tags].filter((kind) => !held(kind)).flatMap(lackOf),
   };
 }

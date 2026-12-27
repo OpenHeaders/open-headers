@@ -497,6 +497,17 @@ describe('a part taken out of a spec’s text', () => {
   });
 });
 
+describe('a tag an AsyncAPI text lists as its own taken out of it', () => {
+  it('takes the item’s own lines, and the list’s key with its last', () => {
+    expect(removed(NOTE_TOPICS, 'tag:presence')).toBe(
+      NOTE_TOPICS.replace('    - name: presence\n      description: Who is online\n', ''),
+    );
+    expect(removed(NOTE_TOPICS, 'tag:notes')).toBe(NOTE_TOPICS.replace("    - $ref: '#/components/tags/notes'\n", ''));
+    const lone = 'asyncapi: 2.6.0\ninfo:\n  title: T\n  version: 1.0.0\ntags:\n  - name: notes\nchannels: {}\n';
+    expect(removed(lone, 'tag:notes')).toBe(lone.replace('tags:\n  - name: notes\n', ''));
+  });
+});
+
 describe('a part a list holds taken out of a spec’s text', () => {
   const httpOutline = (content: string) => {
     const groups = buildOpenApiOutline(content);

@@ -847,6 +847,7 @@ test('T8 — Visual reads an AsyncAPI text as a page in place of the text and of
     'Channels2',
     'Operations3',
     'Components4',
+    'Tags1',
   ]);
   await expect(stripSection('servers')).toHaveAttribute('aria-current', 'true');
   expect(await underTabs('servers')).toBeGreaterThan(0);
@@ -1018,6 +1019,7 @@ test('T9 — Visual adds a part where its kind stands: at a section’s head, at
     'Add operation',
     'Add schema',
     'Add message',
+    'Add tag',
   ]);
 
   // Add channel at the section's head: the channel is written under the last one and its row is the open one.
@@ -4144,14 +4146,14 @@ test('T28 — Visual lays a part out to be read down: what the document says of 
     await expect(facts.getByTestId('spec-card-fact-label').first()).toHaveText('Contact');
     await expect(facts.getByTestId('spec-card-fact-label').first()).toHaveAttribute('title', 'contact');
     await expect(facts.getByTestId('spec-card-fact-label').nth(1)).toHaveText('License');
-    // Who the document names reads as a name that leads to the address written beside it, then its email;
-    // its tags as marks that say their description on hover.
+    // Who the document names reads as a name that leads to the address written beside it, then its email.
+    // Its tags are no fact of its head: they are parts, a section of their own.
     const fact = (keyword: string) => facts.locator(`[data-testid="spec-card-field"][data-field="${keyword}"]`);
     await expect(fact('contact')).toHaveText('ContactOpenHeaderscontact@openheaders.com');
     await expect(fact('contact').getByTestId('spec-card-web')).toHaveAttribute('href', 'https://openheaders.com');
     await expect(fact('license').getByTestId('spec-card-web')).toHaveText('Apache 2.0');
-    await expect(fact('tags').getByTestId('spec-card-mark')).toHaveText(['notes']);
-    await expect(fact('tags').getByTestId('spec-card-mark')).toHaveAttribute('title', 'Notes and their changes');
+    await expect(fact('tags')).toHaveCount(0);
+    await expect(visualRow('tag:notes').getByTestId('spec-visual-row-summary')).toHaveText('Notes and their changes');
     // Each label stands in one column and each value in the next.
     const labels = await leftsOf(facts.getByTestId('spec-card-fact-label'));
     const values = await leftsOf(facts.getByTestId('spec-card-fact-value'));
@@ -5335,6 +5337,9 @@ test('T32 — an OpenAPI 2.0 text is upgraded to 3.1 at the press of its format 
       new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
     );
   }, NOTES_2_0);
+  // The editor takes a paste a moment after it is handed one, and a caret key pressed before then takes it back:
+  // the pasted text's last lines stand in view first.
+  await expect(lines).toContainText('definitions:');
   await toTop();
   await expect(format).toHaveText('OpenAPI 2.0');
   await expect(tabMark).toHaveText('OAS2.0');
@@ -5472,6 +5477,7 @@ test('T33 — Visual reads an AsyncAPI 2.x text as a page: the sections a 3.x te
     'Channels2',
     'Operations2',
     'Components2',
+    'Tags1',
   ]);
 
   // A server its one URL; a channel the address it is written under, once.
@@ -5576,6 +5582,7 @@ test('T35 — Visual gives an AsyncAPI 2.x text its parts its own way: each head
     'Add operation',
     'Add schema',
     'Add message',
+    'Add tag',
   ]);
   await expect(stripSection('operations')).toHaveText('Operations3');
 
@@ -5746,4 +5753,77 @@ test('T37 — Visual writes the schema of the message an AsyncAPI 2.x operation 
   expect(text).toContain('    publish:\n      operationId: sendCreateNote\n');
   expect(text).toContain('            title:\n              type: integer\n              enum:\n                - 0\n');
   expect(text).toContain('          required:\n            - title\n');
+});
+
+// ── T38: the tags an AsyncAPI text lists as its own ─────────────────
+
+test('T38 — Visual lists the tags an AsyncAPI text says as its own in a section after Components: a row a tag, with what it is for and how many parts say it; Add tag writes one into the text’s own list, its row open; a part that says the tag is counted on its row and named on its card, and leads there from its own; Delete asks first where a part says it, and takes its item out', async () => {
+  await createSpec(/AsyncAPI 3\.0/, 'Note Tags');
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const visualRow = (outlineKey: string) =>
+    visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
+  const headAdd = (outlineKey: string) =>
+    visual.locator(`[data-part-key="${outlineKey}"]:not([data-testid]) [data-testid="spec-visual-add"]`);
+  const stripSection = (outlineKey: string) =>
+    visual.locator(`[data-testid="spec-visual-strip-section"][data-section="${outlineKey}"]`);
+  /** The whole text, as the Code face's own Copy hands it to the platform. */
+  const textNow = async () => {
+    await page.getByTestId('spec-copy').filter({ visible: true }).click();
+    return copiedText();
+  };
+  const SERVER = 'server:production';
+  const NOTES = 'tag:notes';
+  const NEW = 'tag:newTag';
+
+  // The section stands last, its tab with it; the head lists no tag. A row says its tag's name, the first
+  // line of what it is for, and how many parts say it.
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await expect(visual.getByTestId('spec-visual-section').last()).toHaveAttribute('data-section', 'tags');
+  await expect(stripSection('tags')).toHaveText('Tags1');
+  await expect(visual.getByTestId('spec-visual-head-facts').locator('[data-field="tags"]')).toHaveCount(0);
+  await expect(visualRow(NOTES).getByTestId('spec-visual-row-name')).toHaveText('notes');
+  await expect(visualRow(NOTES).getByTestId('spec-visual-row-summary')).toHaveText('Notes and their changes');
+  await expect(visualRow(NOTES).getByTestId('spec-visual-row-uses')).toHaveText('0 uses');
+
+  // A server takes a tag of its own from what it can also say: a name the document lists no tag by yet.
+  const server = visualRow(SERVER);
+  await openRow(server);
+  await server.getByTestId('spec-visual-fields-press').click();
+  await server.locator('[data-testid="spec-visual-field-add"][data-field="tags"]').click();
+  const said = server.locator('[data-testid="spec-card-field"][data-field="tags"]');
+  await expect(said.getByTestId('spec-card-mark')).toHaveText(['newTag']);
+  await expect(said.getByTestId('spec-card-go')).toHaveCount(0);
+
+  // Add tag at the section's head writes the document's own: its row is the open one, and counts the server.
+  await headAdd('tags').click();
+  const written = visualRow(NEW);
+  await expect(written).toHaveAttribute('data-open', 'true');
+  await expect(written).toHaveAttribute('data-fresh', 'true');
+  await expect(stripSection('tags')).toHaveText('Tags2');
+  await expect(written.getByTestId('spec-visual-row-uses')).toHaveText('1 use');
+  await expect(written.getByTestId('spec-visual-row-rename')).toHaveCount(0);
+  await expect(written.getByTestId('spec-card-link')).toHaveText(['productionservers']);
+  // The server's own tag leads to the tag the document now lists by its name.
+  await expect(said.getByTestId('spec-card-go')).toHaveAttribute('data-outline-key', NEW);
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The text holds the tag as the last item of its own list, beside its info's facts.
+  await page.getByTestId('spec-face-code').filter({ visible: true }).click();
+  expect(await textNow()).toContain(
+    '    - name: notes\n      description: Notes and their changes\n    - name: newTag\n      description: Tag description\n',
+  );
+
+  // Delete asks first where a part says the tag, and names it; the item goes, and the server's own stays.
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await openRow(written);
+  await written.getByTestId('spec-visual-row-delete').click();
+  const confirm = page.locator('.ant-popconfirm').filter({ visible: true });
+  await expect(confirm).toContainText('production');
+  await confirm.getByRole('button', { name: 'Delete' }).click();
+  await expect(written).toHaveCount(0);
+  await expect(stripSection('tags')).toHaveText('Tags1');
+  await openRow(server);
+  await expect(said.getByTestId('spec-card-mark')).toHaveText(['newTag']);
+  await expect(said.getByTestId('spec-card-go')).toHaveCount(0);
+  await expect(cleanStrip()).toHaveText('No problems found');
 });

@@ -18,11 +18,12 @@ import {
 import { describe, expect, it } from 'vitest';
 
 describe('buildAsyncApiOutline', () => {
-  it('derives the four groups from the scaffold in vendor anatomy order', () => {
+  it('derives the five groups from the scaffold in vendor anatomy order, the document’s own tags last', () => {
     const groups = buildAsyncApiOutline(ASYNCAPI_30_WEBSOCKET_SCAFFOLD);
     expect(groups).not.toBeNull();
     if (groups === null) return;
-    expect(groups.map((g) => g.key)).toEqual(['servers', 'channels', 'operations', 'components']);
+    expect(groups.map((g) => g.key)).toEqual(['servers', 'channels', 'operations', 'components', 'tags']);
+    expect(groups[4].children.map((n) => [n.key, n.label, n.kind])).toEqual([['tag:notes', 'notes', 'tag']]);
     expect(groups[0].children.map((n) => n.label)).toEqual(['production', 'development']);
     expect(groups[1].children.map((n) => n.label)).toEqual(['/notes/events', '/notes/presence']);
     expect(groups[2].children.map((n) => n.label)).toEqual(['sendSubscribe', 'onNoteEvent', 'sendPing']);
@@ -35,7 +36,7 @@ describe('buildAsyncApiOutline', () => {
     const groups = buildAsyncApiOutline(ASYNCAPI_30_MQTT_SCAFFOLD);
     expect(groups).not.toBeNull();
     if (groups === null) return;
-    expect(groups.map((g) => g.key)).toEqual(['servers', 'channels', 'operations', 'components']);
+    expect(groups.map((g) => g.key)).toEqual(['servers', 'channels', 'operations', 'components', 'tags']);
     expect(groups[0].children.map((n) => [n.label, n.protocol])).toEqual([
       ['production', 'mqtts'],
       ['development', 'mqtt'],
@@ -89,7 +90,7 @@ describe('buildAsyncApiOutline', () => {
     const groups = buildAsyncApiOutline('asyncapi: 3.0.0\ninfo:\n  title: Empty\n');
     expect(groups).not.toBeNull();
     if (groups === null) return;
-    expect(groups.map((g) => g.children.length)).toEqual([0, 0, 0, 2]);
+    expect(groups.map((g) => g.children.length)).toEqual([0, 0, 0, 2, 0]);
     expect(groups[3].children.map((n) => n.children.length)).toEqual([0, 0]);
     expect(groups[0].offset).toBeNull();
   });
@@ -136,11 +137,13 @@ components:
 
   it('a top group stands where its section is declared; a 2.x document’s operations, written under its channels, at the first of them', () => {
     const groups = buildAsyncApiOutline(ASYNCAPI_30_WEBSOCKET_SCAFFOLD);
-    expect(groups?.map((group) => group.offset)).toEqual(
-      ['servers:', 'channels:', 'operations:', 'components:'].map(
+    expect(groups?.map((group) => group.offset)).toEqual([
+      ...['servers:', 'channels:', 'operations:', 'components:'].map(
         (section) => ASYNCAPI_30_WEBSOCKET_SCAFFOLD.indexOf(`\n${section}`) + 1,
       ),
-    );
+      // The document's own tags stand where their list is declared: beside its info's facts.
+      ASYNCAPI_30_WEBSOCKET_SCAFFOLD.indexOf('\n  tags:') + 3,
+    ]);
     const older =
       'asyncapi: 2.6.0\ninfo:\n  title: Older\nchannels:\n  notes/events:\n    subscribe:\n      operationId: onNote\n';
     const [, channels, operations] = buildAsyncApiOutline(older) ?? [];
@@ -159,6 +162,7 @@ components:
       ['channels', 'asyncChannel'],
       ['operations', 'asyncOperation'],
       ['components', undefined],
+      ['tags', 'asyncTag'],
       ['components:schemas', 'asyncSchema'],
       ['components:messages', 'asyncMessage'],
     ]);
@@ -168,6 +172,7 @@ components:
       ['channels', 'asyncChannel'],
       ['operations', undefined],
       ['components', undefined],
+      ['tags', 'asyncTag'],
       ['components:schemas', 'asyncSchema'],
       ['components:messages', 'asyncMessage'],
     ]);
@@ -178,6 +183,39 @@ components:
     // A part under a group takes none: a channel's messages are written by hand.
     const channel = buildAsyncApiOutline(ASYNCAPI_30_WEBSOCKET_SCAFFOLD)?.[1].children[0];
     expect(channel?.insert).toBeUndefined();
+  });
+
+  it('Tags lists the document’s own tags where a text of its version keeps them, each by the name it says', () => {
+    const newer = `asyncapi: 3.0.0
+info:
+  title: Tagged
+  tags:
+    - $ref: '#/components/tags/notes'
+    - name: presence
+    - description: Says no name
+components:
+  tags:
+    notes:
+      name: notes
+`;
+    const tags = buildAsyncApiOutline(newer)?.[4];
+    expect(tags?.children.map((tag) => [tag.key, tag.label, tag.kind])).toEqual([
+      // One written as a reference goes by the name its reusable tag says.
+      ['tag:notes', 'notes', 'tag'],
+      ['tag:presence', 'presence', 'tag'],
+      ['tag:2', 'tags[2]', 'tag'],
+    ]);
+    expect(tags?.offset).toBe(newer.indexOf('tags:'));
+    const presence = tags?.children[1];
+    // A tag starts where its item does, after the list's own mark.
+    expect(newer.slice(presence?.offset ?? 0, presence?.end)).toBe('name: presence\n');
+    // A 3.x text keeps none at its root, and a 2.x text none beside its info's facts.
+    const stray = 'asyncapi: 3.0.0\ninfo:\n  title: Tagged\ntags:\n  - name: notes\n';
+    expect(buildAsyncApiOutline(stray)?.[4].children).toEqual([]);
+    const older = 'asyncapi: 2.6.0\ninfo:\n  title: Tagged\n  tags:\n    - name: inside\ntags:\n  - name: notes\n';
+    const held = buildAsyncApiOutline(older)?.[4];
+    expect(held?.children.map((tag) => tag.key)).toEqual(['tag:notes']);
+    expect(held?.offset).toBe(older.indexOf('\ntags:') + 1);
   });
 
   it('returns null when the buffer does not parse as AsyncAPI', () => {

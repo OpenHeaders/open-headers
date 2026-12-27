@@ -3,8 +3,9 @@
  * it is one line: an operation's method, or its direction and that it
  * says a reply (`SpecVisualMarks`), the part's name — struck where the
  * document says the part is no longer to be used — a server's protocol
- * after it, where it is reached, its summary, then the parts it names
- * and its mark. An
+ * after it, where it is reached, its summary, then the parts it names,
+ * how many parts say it where it is used by its name — a tag — and its
+ * mark. An
  * open row has no mark of being open: its body under its line says so.
  * Open, its body is the
  * part's card, read when the row opens and drawn as the Spec Preview
@@ -384,6 +385,14 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
             )}
           </span>
         ))}
+        {row.uses !== undefined && (
+          <span
+            style={{ color: token.colorTextSecondary, fontSize: SPEC_SMALL, whiteSpace: 'nowrap' }}
+            data-testid="spec-visual-row-uses"
+          >
+            {t('workbench.editors.spec.visual.uses', { count: row.uses })}
+          </span>
+        )}
         {row.chip !== undefined && (
           <Tag style={MARK_STYLE} data-testid="spec-visual-row-chip">
             {row.chip}

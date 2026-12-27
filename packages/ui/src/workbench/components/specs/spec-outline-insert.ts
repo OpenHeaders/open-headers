@@ -56,6 +56,7 @@ function yamlInsertPlan(content: string, root: YAMLMap, target: YamlInsertTarget
     case 'asyncSchema':
     case 'asyncMessage':
     case 'asyncComponent':
+    case 'asyncTag':
       return asyncApiInsertPlan(root, target);
     default:
       return openApiInsertPlan(root, target, openApiInsertRulesOf(content));

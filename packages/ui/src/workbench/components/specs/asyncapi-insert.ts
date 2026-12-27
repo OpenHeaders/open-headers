@@ -13,6 +13,10 @@
  * section for them names the last channel. With no room in any, such a
  * text takes none.
  *
+ * A tag of the document's own is an item of the list a text of its
+ * version keeps them in (`@openheaders/core/asyncapi`), written as the
+ * list's last, the list's key with it where the text writes none yet.
+ *
  * A part that is in the text takes what it does not say yet the same
  * way: the field's text is `asyncapi-fields`', and it lands as the
  * part's last lines. A list of references takes its next the same way
@@ -25,14 +29,16 @@
 import {
   ASYNCAPI_NAMED_COMPONENT_KINDS,
   ASYNCAPI_OPERATION_ID,
+  ASYNCAPI_TAGS,
   type AsyncApiChannelOperation,
   type AsyncApiNamedComponentKind,
   type AsyncApiRule,
   asyncApiChannelOperationKeys,
   asyncApiChannelOperationRoom,
+  asyncApiOwnTagsAt,
 } from '@openheaders/core/asyncapi';
 import type { YAMLMap } from 'yaml';
-import { isMap, isScalar } from 'yaml';
+import { isMap, isScalar, isSeq } from 'yaml';
 import { asyncApiFieldSnippet } from './asyncapi-fields';
 import type { AsyncApiComponentKind } from './asyncapi-part-keys';
 import { asyncApiRuleSaid } from './asyncapi-rule';
@@ -43,6 +49,7 @@ import {
   ASYNCAPI_OPERATION_SNIPPET,
   ASYNCAPI_SCHEMA_SNIPPET,
   ASYNCAPI_SERVER_SNIPPET,
+  ASYNCAPI_TAG_SNIPPET,
   type AsyncApiSnippet,
   asyncApiChannelOperationSnippet,
   scalarString,
@@ -56,6 +63,8 @@ export type AsyncApiInsertTarget =
   | { kind: 'asyncOperation' }
   | { kind: 'asyncSchema' }
   | { kind: 'asyncMessage' }
+  /** A tag of the document's own. */
+  | { kind: 'asyncTag' }
   /** A reusable part of any other kind, under its section of `components`. */
   | { kind: 'asyncComponent'; section: AsyncApiNamedComponentKind };
 
@@ -72,6 +81,9 @@ const TOP_TARGETS: Readonly<Record<AsyncApiTopSection, AsyncApiInsertTarget>> = 
 export function asyncApiSectionInsert(section: AsyncApiTopSection): AsyncApiInsertTarget {
   return TOP_TARGETS[section];
 }
+
+/** What an Add on the document's own tags writes. */
+export const ASYNCAPI_TAG_INSERT: AsyncApiInsertTarget = { kind: 'asyncTag' };
 
 function isNamedKind(kind: AsyncApiComponentKind): kind is AsyncApiNamedComponentKind {
   return ASYNCAPI_NAMED_COMPONENT_KINDS.some((named) => named === kind);
@@ -121,7 +133,29 @@ function channelOperationPlan(root: YAMLMap, rule: AsyncApiRule): YamlInsertPlan
   };
 }
 
-function written(target: AsyncApiInsertTarget): { path: string[]; snippet: AsyncApiSnippet } {
+/** The names the document's own tags say, as the text's syntax reads them. */
+function ownTagNames(root: YAMLMap, rule: AsyncApiRule): Set<string> {
+  const names = new Set<string>();
+  const holder = mapAt(root, [...rule.ownFacts]);
+  const tags = holder === null ? null : findPair(holder, ASYNCAPI_TAGS)?.value;
+  for (const tag of isSeq(tags) ? tags.items : []) {
+    const name = isMap(tag) ? scalarString(tag, 'name') : null;
+    if (name !== null) names.add(name);
+  }
+  return names;
+}
+
+/** A tag written as the last of the list the document keeps its own in. */
+function tagPlan(root: YAMLMap, rule: AsyncApiRule): YamlInsertPlan {
+  return {
+    snippet: ASYNCAPI_TAG_SNIPPET(root, ownTagNames(root, rule), rule),
+    section: { path: [...asyncApiOwnTagsAt(rule)], seq: true },
+  };
+}
+
+type AsyncApiKeyedTarget = Exclude<AsyncApiInsertTarget, { kind: 'asyncTag' }>;
+
+function written(target: AsyncApiKeyedTarget): { path: string[]; snippet: AsyncApiSnippet } {
   switch (target.kind) {
     case 'asyncServer':
       return { path: ['servers'], snippet: ASYNCAPI_SERVER_SNIPPET };
@@ -157,6 +191,7 @@ export function asyncApiTakesOperation(rule: AsyncApiRule, held: readonly number
 export function asyncApiInsertPlan(root: YAMLMap, target: AsyncApiInsertTarget): YamlInsertPlan | null {
   const rule = asyncApiRuleWritten(root);
   if (rule === null) return null;
+  if (target.kind === 'asyncTag') return tagPlan(root, rule);
   if (target.kind === 'asyncOperation' && rule.inChannels) return channelOperationPlan(root, rule);
   if (target.kind === 'asyncComponent' && !rule.namedKinds.includes(target.section)) return null;
   const { path, snippet } = written(target);

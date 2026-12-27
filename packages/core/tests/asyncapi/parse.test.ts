@@ -195,6 +195,40 @@ components:
     });
   });
 
+  it('reads the document’s own tags where a text of its version keeps them, each by the name it says', () => {
+    const newer = [
+      'asyncapi: 3.0.0',
+      'info:',
+      '  title: Tagged',
+      '  tags:',
+      "    - $ref: '#/components/tags/notes'",
+      '    - name: presence',
+      '    - description: Says no name',
+      "    - $ref: '#/components/tags/gone'",
+      'tags:',
+      '  - name: stray',
+      'components:',
+      '  tags:',
+      '    notes:',
+      '      name: notes',
+      '',
+    ].join('\n');
+    const census = parseAsyncApi(newer);
+    // One written as a reference goes by the name its reusable tag says; a 3.x text keeps none at its root.
+    expect(census.tags.map((tag) => tag.name)).toEqual(['notes', 'presence', null, null]);
+    expect(census.tags[1].offset).toBe(newer.indexOf('name: presence'));
+    expect(census.sectionOffsets.tags).toBe(newer.indexOf('tags:'));
+    expect(census.issues).toEqual([
+      { kind: 'unresolved-ref', reference: '#/components/tags/gone', scope: 'info.tags.3' },
+    ]);
+    // A 2.x text keeps them at its root, and none beside its info's facts.
+    const older = 'asyncapi: 2.6.0\ninfo:\n  title: Tagged\n  tags:\n    - name: inside\ntags:\n  - name: notes\n';
+    const read = parseAsyncApi(older);
+    expect(read.tags.map((tag) => tag.name)).toEqual(['notes']);
+    expect(read.sectionOffsets.tags).toBe(older.indexOf('\ntags:') + 1);
+    expect(parseAsyncApi(STREAMING_DOC).tags).toEqual([]);
+  });
+
   it('parses a JSON document through the same census', () => {
     const census = parseAsyncApi(
       JSON.stringify({

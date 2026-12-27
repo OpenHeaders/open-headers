@@ -114,13 +114,6 @@ describe('the head of an AsyncAPI document', () => {
       plain('contact', { type: [{ text: 'John Doe' }], facts: [{ text: 'john.doe@openheaders.io' }] }),
       plain('id', { type: [{ text: 'urn:openheaders:notes', at: ['id'] }] }),
       plain('defaultContentType', { type: [{ text: 'application/json', at: ['defaultContentType'] }] }),
-      plain('tags', {
-        type: [
-          { text: 'notes', outlineKey: 'component:tags:notes', detail: 'Notes and their changes' },
-          { text: 'presence', detail: 'Who is online' },
-        ],
-        marks: true,
-      }),
     ]);
   });
 
@@ -274,19 +267,40 @@ describe('the head of an AsyncAPI document', () => {
     expect(places(cardOf(json))).toEqual(['Json', undefined]);
   });
 
-  it('lists its tags as one field of their names, a reusable one leading to its part, each saying its description', () => {
-    expect(fieldsOf(head.sections[0]).at(-1)).toEqual(
-      plain('tags', {
-        type: [
-          { text: 'notes', outlineKey: 'component:tags:notes', detail: 'Notes and their changes' },
-          { text: 'presence', detail: 'Who is online' },
-        ],
-        marks: true,
-      }),
+  it('lists its tags as names that lead to them, each saying what it is for; a tag’s card says its name and what says the tag', () => {
+    expect(grouped(head, 'tags')).toMatchObject({ headingKey: 'tags' });
+    expect(linksOf(grouped(head, 'tags'))).toEqual([
+      // One written as a reference says what its reusable tag says.
+      { label: 'notes', outlineKey: 'tag:notes', detail: 'Notes and their changes' },
+      { label: 'presence', outlineKey: 'tag:presence', detail: 'Who is online' },
+    ]);
+    const presence = card('tag:presence');
+    expect(presence.lineFields).toEqual([
+      plain('name', { type: [{ text: 'presence', at: ['info', 'tags', '1', 'name'] }] }),
+    ]);
+    expect(presence).toMatchObject({
+      title: 'presence',
+      description: 'Who is online',
+      descriptionAt: ['info', 'tags', '1', 'description'],
+    });
+    expect(linksOf(labelled(presence, 'usedBy'))).toEqual([]);
+    // One written as a reference stands for its reusable tag, and writes nothing of its own.
+    const notes = card('tag:notes');
+    expect(notes.ref).toEqual({ text: 'notes', outlineKey: 'component:tags:notes' });
+    expect(notes.lineFields).toEqual([plain('name', { type: [{ text: 'notes' }] })]);
+    expect(notes.descriptionAt).toBeUndefined();
+  });
+
+  it('says of a tag the parts that say it by its name, and leads a part’s own tag to the one the document lists', () => {
+    const text = NOTE_TOPICS.replace(
+      '  production:\n',
+      '  production:\n    tags:\n      - name: presence\n      - name: elsewhere\n',
     );
-    expect(
-      head.sections.some((section) => section.heading?.kind === 'group' && section.heading.outlineKey === 'tags'),
-    ).toBe(false);
+    expect(linksOf(labelled(cardOf(text, 'tag:presence'), 'usedBy'))).toEqual([
+      { label: 'production', outlineKey: 'server:production', detail: 'servers' },
+    ]);
+    const tags = fieldsOf(cardOf(text, 'server:production').sections[0]).find((field) => field.name === 'tags');
+    expect(tags?.type).toEqual([{ text: 'presence', outlineKey: 'tag:presence' }, { text: 'elsewhere' }]);
   });
 
   it('lists its servers with host and protocol, and its operations with direction and address', () => {
@@ -964,7 +978,13 @@ describe('a reusable part’s card', () => {
       plain('enum', { type: [{ text: 'eu, us' }] }),
       plain('default', { type: [{ text: 'eu', at: ['components', 'serverVariables', 'region', 'default'] }] }),
     ]);
-    expect(linksOf(labelled(card('component:tags:notes'), 'usedBy'))).toEqual([{ label: 'info' }]);
+    const docs =
+      'asyncapi: 3.0.0\ninfo:\n  title: T\n  version: 1.0.0\n  externalDocs:\n    $ref: "#/components/externalDocs/guide"\ncomponents:\n  externalDocs:\n    guide:\n      url: https://openheaders.io/docs\n';
+    expect(linksOf(labelled(cardOf(docs, 'component:externalDocs:guide'), 'usedBy'))).toEqual([{ label: 'info' }]);
+    // A tag the document lists as a reference is a part, and names its reusable tag as one.
+    expect(linksOf(labelled(card('component:tags:notes'), 'usedBy'))).toEqual([
+      { label: 'notes', outlineKey: 'tag:notes', detail: 'tags' },
+    ]);
   });
 
   it('reads a reusable server as a server, and says what stands for it in place of the channels on it', () => {
@@ -1737,6 +1757,6 @@ describe('the card of a part by its key', () => {
   it('says the head’s own facts apart from its lists', () => {
     const head = card();
     const lists = head.sections.filter((section) => section.kind === 'links' && section.headingKey !== undefined);
-    expect(lists.map((section) => section.headingKey)).toEqual(['servers', 'operations']);
+    expect(lists.map((section) => section.headingKey)).toEqual(['servers', 'operations', 'tags']);
   });
 });

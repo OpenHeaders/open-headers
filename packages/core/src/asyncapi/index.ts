@@ -34,7 +34,14 @@ export {
 } from './channel-operations';
 export { asyncApiInMessage } from './message-places';
 export { parseAsyncApi } from './parse';
-export { ASYNCAPI_NEWEST_RULE, ASYNCAPI_RULES, type AsyncApiRule, asyncApiRule } from './rule';
+export {
+  ASYNCAPI_NEWEST_RULE,
+  ASYNCAPI_RULES,
+  ASYNCAPI_TAGS,
+  type AsyncApiRule,
+  asyncApiOwnTagsAt,
+  asyncApiRule,
+} from './rule';
 export { type SynthesizedPayload, synthesizeExamplePayload } from './synthesize';
 export {
   ASYNCAPI_NAMED_COMPONENT_KINDS,
@@ -51,4 +58,5 @@ export {
   AsyncApiParseError,
   type AsyncApiSchema,
   type AsyncApiServer,
+  type AsyncApiTag,
 } from './types';
