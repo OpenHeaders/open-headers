@@ -226,10 +226,11 @@ describe('Start again', () => {
     expect(JSON.parse((await send(port, 'GET /notes')).body)).toHaveLength(1);
     expect(runner.calls(WORKSPACE, MOCK)).toHaveLength(1);
     expect(listener.list()).toMatchObject([{ name: 'Notes v2', port }]);
+    expect(runner.logEvents(WORKSPACE, MOCK)).toMatchObject([{ kind: 'started', port, afterSeq: 0 }]);
   });
 
   it('on another port moves there and closes the old one', async () => {
-    const { listener } = rig();
+    const { listener, runner } = rig();
     const first = await started(listener);
     const free = await hold('127.0.0.1');
     if (free === null) throw new Error('no IPv4 loopback');
@@ -240,6 +241,7 @@ describe('Start again', () => {
     expect((await send(free, 'GET /notes')).status).toBe(200);
     await expect(send(first, 'GET /notes')).rejects.toMatchObject({ code: 'ECONNREFUSED' });
     expect(listener.list()).toHaveLength(1);
+    expect(runner.logEvents(WORKSPACE, MOCK)).toMatchObject([{ kind: 'started', port: free }]);
   });
 });
 
@@ -260,6 +262,10 @@ describe('Update', () => {
     expect((await send(port, 'GET /jobs/7')).body).toBe('{"id":"7"}');
     expect(JSON.parse((await send(port, 'GET /notes')).body)).toHaveLength(2);
     expect(runner.calls(WORKSPACE, MOCK)).toHaveLength(3);
+    expect(runner.logEvents(WORKSPACE, MOCK)).toMatchObject([
+      { kind: 'started', port, afterSeq: 0 },
+      { kind: 'updated', afterSeq: 1 },
+    ]);
   });
 
   it('starts nothing', () => {
@@ -297,6 +303,7 @@ describe('Stop', () => {
     await expect(send(port, 'GET /notes')).rejects.toMatchObject({ code: 'ECONNREFUSED' });
     expect(listener.list()).toEqual([]);
     expect(runner.list()).toEqual([]);
+    expect(runner.logEvents(WORKSPACE, MOCK).map((event) => event.kind)).toEqual(['started', 'stopped']);
     expect(await hold('127.0.0.1', port)).toBe(port);
   });
 

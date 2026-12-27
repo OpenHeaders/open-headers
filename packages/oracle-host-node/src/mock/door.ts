@@ -65,6 +65,7 @@ export function createMockDoor(options: MockDoorOptions): MockDoor {
     calls: (workspaceId, mockUid, afterSeq) => ({
       startedAt: runner.logStartedAt(workspaceId, mockUid),
       calls: runner.calls(workspaceId, mockUid, afterSeq),
+      events: runner.logEvents(workspaceId, mockUid),
     }),
     callDetail: (workspaceId, mockUid, seq, view) => runner.callDetail(workspaceId, mockUid, seq, view),
     state: (workspaceId, mockUid) => runner.state(workspaceId, mockUid),

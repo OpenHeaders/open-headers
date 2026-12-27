@@ -198,6 +198,19 @@ describe('the door over a wire — the frame each call leaves as', () => {
     expect(await door.calls(WORKSPACE, MOCK, 3)).toEqual({ startedAt: 1_764_500_000_000, calls: [row] });
     expect(left()).toEqual({ type: DELEGATE_MOCK_CALLS_CHANNEL, workspaceId: WORKSPACE, mockUid: MOCK, afterSeq: 3 });
 
+    // The log's rows that are no call come beside the calls; one of a kind this build does not know is passed by.
+    const started = { kind: 'started', at: 1_764_500_000_000, afterSeq: 0, port: 8141 };
+    call.mockResolvedValue({
+      startedAt: 1_764_500_000_000,
+      calls: [row],
+      events: [started, { kind: 'faulted', at: 2, afterSeq: 4 }],
+    });
+    expect(await door.calls(WORKSPACE, MOCK, 3)).toEqual({
+      startedAt: 1_764_500_000_000,
+      calls: [row],
+      events: [started],
+    });
+
     call.mockResolvedValue({ detail: null });
     expect(await door.callDetail(WORKSPACE, MOCK, 4, 'raw')).toBeNull();
     expect(left()).toEqual({

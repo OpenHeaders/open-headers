@@ -27,6 +27,7 @@ import type {
   MockCallsChangedWire,
   MockCallViewWire,
   MockListStateWire,
+  MockLogEventWire,
   MockSameness,
   RunningMockWire,
 } from './channels/mock';
@@ -181,7 +182,7 @@ export interface DelegatedMockAnswers {
   [DELEGATE_MOCK_CLEAR_CHANNEL]: DelegatedMockRiderAnswer;
   [DELEGATE_MOCK_STOP_CHANNEL]: DelegatedMockRiderAnswer;
   [DELEGATE_MOCK_LIST_CHANNEL]: { mocks: RunningMockWire[] };
-  [DELEGATE_MOCK_CALLS_CHANNEL]: { startedAt: number | null; calls: MockCallRowWire[] };
+  [DELEGATE_MOCK_CALLS_CHANNEL]: { startedAt: number | null; calls: MockCallRowWire[]; events?: MockLogEventWire[] };
   [DELEGATE_MOCK_CALL_DETAIL_CHANNEL]: { detail: MockCallDetailWire | null };
   [DELEGATE_MOCK_STATE_CHANNEL]: { lists: MockListStateWire[] | null };
 }
@@ -214,6 +215,29 @@ const CallRowSchema = v.object({
   routeUid: v.nullable(v.string()),
   answerUid: v.nullable(v.string()),
 });
+
+const eventPlace = { at: v.number(), afterSeq: CountSchema };
+
+const LogEventSchema = v.variant('kind', [
+  v.object({ kind: v.literal('started'), port: v.number(), ...eventPlace }),
+  v.object({ kind: v.literal('updated'), ...eventPlace }),
+  v.object({ kind: v.literal('stopped'), ...eventPlace }),
+]);
+
+/**
+ * A log's rows that are no call, each held to a kind this build knows.
+ * A row of any other kind is passed by: a newer place's row never
+ * refuses the calls beside it.
+ */
+const LogEventsSchema = v.pipe(
+  v.array(v.unknown()),
+  v.transform((rows): MockLogEventWire[] =>
+    rows.flatMap((row) => {
+      const parsed = v.safeParse(LogEventSchema, row);
+      return parsed.success ? [parsed.output] : [];
+    }),
+  ),
+);
 
 const ANSWER_SCHEMAS: { [C in DelegatedMockChannel]: v.GenericSchema<unknown, DelegatedMockAnswers[C]> } = {
   [DELEGATE_MOCK_START_CHANNEL]: v.variant('success', [
@@ -249,7 +273,11 @@ const ANSWER_SCHEMAS: { [C in DelegatedMockChannel]: v.GenericSchema<unknown, De
       }),
     ),
   }),
-  [DELEGATE_MOCK_CALLS_CHANNEL]: v.object({ startedAt: v.nullable(v.number()), calls: v.array(CallRowSchema) }),
+  [DELEGATE_MOCK_CALLS_CHANNEL]: v.object({
+    startedAt: v.nullable(v.number()),
+    calls: v.array(CallRowSchema),
+    events: v.optional(LogEventsSchema),
+  }),
   [DELEGATE_MOCK_CALL_DETAIL_CHANNEL]: v.object({
     detail: v.nullable(
       v.object({

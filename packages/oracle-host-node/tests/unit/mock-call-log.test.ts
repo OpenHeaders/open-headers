@@ -43,7 +43,7 @@ describe('the ring', () => {
   it('is emptied when its mock starts again, and numbers from one', () => {
     const logs = createMockCallLogs(10, 1000);
     logs.record('a', fact(), exchange());
-    logs.open('a', 1_700_000_000_500);
+    logs.open('a', 1_700_000_000_500, 4310);
     expect(logs.rows('a')).toEqual([]);
     expect(logs.record('a', fact(), exchange()).seq).toBe(1);
   });
@@ -60,11 +60,88 @@ describe('the ring', () => {
   it('says when it was opened: at its mock’s start, and at each start again', () => {
     const logs = createMockCallLogs(10, 1000);
     expect(logs.openedAt('a')).toBeNull();
-    logs.open('a', 1_700_000_000_100);
+    logs.open('a', 1_700_000_000_100, 4310);
     logs.record('a', fact(), exchange());
     expect(logs.openedAt('a')).toBe(1_700_000_000_100);
-    logs.open('a', 1_700_000_000_900);
+    logs.open('a', 1_700_000_000_900, 4310);
     expect(logs.openedAt('a')).toBe(1_700_000_000_900);
+  });
+});
+
+describe('the rows that are no call', () => {
+  const kinds = (logs: ReturnType<typeof createMockCallLogs>) =>
+    logs.events('a').map(({ kind, afterSeq }) => [kind, afterSeq]);
+
+  it('opens a log on its "started" row, with the port', () => {
+    const logs = createMockCallLogs(10, 1000);
+    expect(logs.events('a')).toEqual([]);
+    logs.open('a', 1_700_000_000_100, 4310);
+    expect(logs.events('a')).toEqual([{ kind: 'started', at: 1_700_000_000_100, afterSeq: 0, port: 4310 }]);
+  });
+
+  it('sets a row after the latest call, and gives it no number', () => {
+    const logs = createMockCallLogs(10, 1000);
+    logs.open('a', 1_700_000_000_100, 4310);
+    logs.record('a', fact(), exchange());
+    logs.record('a', fact(), exchange());
+    logs.note('a', 'updated', 1_700_000_000_200);
+    expect(logs.record('a', fact(), exchange()).seq).toBe(3);
+    logs.note('a', 'stopped', 1_700_000_000_300);
+    expect(kinds(logs)).toEqual([
+      ['started', 0],
+      ['updated', 2],
+      ['stopped', 3],
+    ]);
+    expect(logs.events('a')[2]).toEqual({ kind: 'stopped', at: 1_700_000_000_300, afterSeq: 3 });
+  });
+
+  it('takes none of the calls’ places', () => {
+    const logs = createMockCallLogs(2, 1000);
+    logs.open('a', 1_700_000_000_100, 4310);
+    logs.record('a', fact('/1'), exchange());
+    logs.note('a', 'updated', 1_700_000_000_200);
+    logs.record('a', fact('/2'), exchange());
+    expect(logs.rows('a').map((row) => row.path)).toEqual(['/1', '/2']);
+  });
+
+  it('lets a row go once a call that came after it has left the ring', () => {
+    const logs = createMockCallLogs(2, 1000);
+    logs.open('a', 1_700_000_000_100, 4310);
+    logs.record('a', fact('/1'), exchange());
+    logs.note('a', 'updated', 1_700_000_000_200);
+    logs.record('a', fact('/2'), exchange());
+    expect(kinds(logs)).toEqual([
+      ['started', 0],
+      ['updated', 1],
+    ]);
+    logs.record('a', fact('/3'), exchange());
+    expect(kinds(logs)).toEqual([['updated', 1]]);
+    logs.record('a', fact('/4'), exchange());
+    expect(kinds(logs)).toEqual([]);
+  });
+
+  it('keeps no more of them than of calls, the latest to stay', () => {
+    const logs = createMockCallLogs(2, 1000);
+    logs.open('a', 1_700_000_000_100, 4310);
+    logs.note('a', 'updated', 1_700_000_000_200);
+    logs.note('a', 'updated', 1_700_000_000_300);
+    expect(logs.events('a').map((event) => event.at)).toEqual([1_700_000_000_200, 1_700_000_000_300]);
+  });
+
+  it('is emptied with its log when the mock starts again', () => {
+    const logs = createMockCallLogs(10, 1000);
+    logs.open('a', 1_700_000_000_100, 4310);
+    logs.record('a', fact(), exchange());
+    logs.note('a', 'stopped', 1_700_000_000_200);
+    logs.open('a', 1_700_000_000_900, 4311);
+    expect(logs.events('a')).toEqual([{ kind: 'started', at: 1_700_000_000_900, afterSeq: 0, port: 4311 }]);
+  });
+
+  it('writes nothing for a mock that has no log', () => {
+    const logs = createMockCallLogs(10, 1000);
+    logs.note('a', 'stopped', 1_700_000_000_200);
+    expect(logs.events('a')).toEqual([]);
+    expect(logs.openedAt('a')).toBeNull();
   });
 });
 
@@ -143,7 +220,7 @@ describe('the body budget', () => {
     logs.record('a', fact(), body(60));
     logs.record('b', fact(), body(40));
     expect(logs.detail('a', 2, 'raw')?.bodies).not.toBeNull();
-    logs.open('a', 1_700_000_000_500);
+    logs.open('a', 1_700_000_000_500, 4310);
     logs.record('b', fact(), body(60));
     expect(logs.detail('b', 2, 'raw')?.bodies).not.toBeNull();
   });

@@ -18,7 +18,8 @@
  * holds a mock and its values against what runs and says, of each, only
  * whether it is the same. Clear puts the store back to the seed rows.
  * Stop ends the mock and its store; its log stays until it starts
- * again. Nothing outlives the process.
+ * again. A Start, an Update and a Stop each leave a row in the log,
+ * among the calls. Nothing outlives the process.
  */
 
 import { validateHeaderName, validateHeaderValue } from 'node:http';
@@ -38,7 +39,13 @@ import { MAX_MOCK_DELAY_MS } from '@openheaders/core/schemas';
 import type { FixedMockAnswer, JsonObject, JsonValue, ListMockRoute, Mock, MockAnswer } from '@openheaders/core/types';
 import type { DynamicRuntime } from '@openheaders/core/variables';
 import { shapeBodyContent } from '../daemon/proxy/body-store';
-import { createMockCallLogs, type MockCallDetail, type MockCallRow, type MockCallView } from './call-log';
+import {
+  createMockCallLogs,
+  type MockCallDetail,
+  type MockCallRow,
+  type MockCallView,
+  type MockLogEvent,
+} from './call-log';
 import { MOCK_CALL_BODY_CAP_BYTES, MOCK_LOG_BODY_BUDGET, MOCK_LOG_ROWS, MOCK_STORE_CAP_BYTES } from './caps';
 import { createMockListStore, type ListWrite, type MockListState, type MockListStore } from './list-store';
 import { type MockPlacePolicy, refusalOf } from './who-may-call';
@@ -91,8 +98,12 @@ export interface MockRunnerOptions {
 }
 
 export interface MockRunner {
-  /** Start a mock, or start it again: the store is seeded, the log emptied. */
-  start(handed: HandedMock): void;
+  /**
+   * Start a mock, or start it again: the store is seeded, the log
+   * emptied. `port` is the one its door answers on — the mock's own
+   * unless the door says another — and only the log's first row reads it.
+   */
+  start(handed: HandedMock, port?: number): void;
   /** Swap a running mock's routes and values; the store and the log are kept. False when it is not running. */
   update(handed: HandedMock): boolean;
   /** Swap a running mock's values alone, whole. False when it is not running. */
@@ -109,6 +120,8 @@ export interface MockRunner {
   list(): RunningMock[];
   /** The calls a mock's log keeps after call number `afterSeq` — all of them from 0. */
   calls(workspaceId: string, mockUid: string, afterSeq?: number): MockCallRow[];
+  /** The rows of a mock's log that are no call — it started, was updated, stopped — the oldest first. */
+  logEvents(workspaceId: string, mockUid: string): MockLogEvent[];
   /** When the log a mock's calls are read from was opened; `null` for a mock that has never started. */
   logStartedAt(workspaceId: string, mockUid: string): number | null;
   callDetail(workspaceId: string, mockUid: string, seq: number, view: MockCallView): MockCallDetail | null;
@@ -337,8 +350,14 @@ export function createMockRunner(options: MockRunnerOptions): MockRunner {
     return origin === undefined ? given : { ...given, reply: readableFrom(given.reply, origin) };
   }
 
+  function end(key: string, running: Running): void {
+    runs.delete(key);
+    running.stopped.abort();
+    logs.note(key, 'stopped', now());
+  }
+
   return {
-    start(handed) {
+    start(handed, port = handed.mock.port) {
       const { workspaceId, mock } = handed;
       const key = keyOf(workspaceId, mock.uid);
       runs.get(key)?.stopped.abort();
@@ -353,14 +372,16 @@ export function createMockRunner(options: MockRunnerOptions): MockRunner {
         startedAt,
         stopped: new AbortController(),
       });
-      logs.open(key, startedAt);
+      logs.open(key, startedAt, port);
     },
     update(handed) {
-      const running = runs.get(keyOf(handed.workspaceId, handed.mock.uid));
+      const key = keyOf(handed.workspaceId, handed.mock.uid);
+      const running = runs.get(key);
       if (running === undefined) return false;
       running.mock = handed.mock;
       running.values = valuesOf(handed.values);
       running.store.adopt(listRoutesOf(handed.mock));
+      logs.note(key, 'updated', now());
       return true;
     },
     refresh(workspaceId, mockUid, values) {
@@ -387,13 +408,11 @@ export function createMockRunner(options: MockRunnerOptions): MockRunner {
       const key = keyOf(workspaceId, mockUid);
       const running = runs.get(key);
       if (running === undefined) return false;
-      runs.delete(key);
-      running.stopped.abort();
+      end(key, running);
       return true;
     },
     stopAll() {
-      for (const running of runs.values()) running.stopped.abort();
-      runs.clear();
+      for (const [key, running] of [...runs]) end(key, running);
     },
     async handle(workspaceId, mockUid, incoming) {
       const key = keyOf(workspaceId, mockUid);
@@ -443,6 +462,9 @@ export function createMockRunner(options: MockRunnerOptions): MockRunner {
     },
     calls(workspaceId, mockUid, afterSeq) {
       return logs.rows(keyOf(workspaceId, mockUid), afterSeq);
+    },
+    logEvents(workspaceId, mockUid) {
+      return logs.events(keyOf(workspaceId, mockUid));
     },
     logStartedAt(workspaceId, mockUid) {
       return logs.openedAt(keyOf(workspaceId, mockUid));

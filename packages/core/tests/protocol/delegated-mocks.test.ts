@@ -167,6 +167,18 @@ describe('parseDelegatedMockAnswer', () => {
       DELEGATE_MOCK_CALLS_CHANNEL,
       { startedAt: 1_764_500_000_000, calls: [{ ...row, routeUid: null, answerUid: null }] },
     ],
+    [
+      DELEGATE_MOCK_CALLS_CHANNEL,
+      {
+        startedAt: 1_764_500_000_000,
+        calls: [{ ...row, routeUid: null, answerUid: null }],
+        events: [
+          { kind: 'started', at: 1_764_500_000_000, afterSeq: 0, port: 8141 },
+          { kind: 'updated', at: 1_764_500_001_000, afterSeq: 3 },
+          { kind: 'stopped', at: 1_764_500_002_000, afterSeq: 3 },
+        ],
+      },
+    ],
     [DELEGATE_MOCK_CALL_DETAIL_CHANNEL, { detail: null }],
     [DELEGATE_MOCK_CALL_DETAIL_CHANNEL, { detail }],
     [DELEGATE_MOCK_CALL_DETAIL_CHANNEL, { detail: { ...detail, bodies: null } }],
@@ -182,6 +194,27 @@ describe('parseDelegatedMockAnswer', () => {
   it('drops a field the answer does not have', () => {
     expect(parseDelegatedMockAnswer(DELEGATE_MOCK_STOP_CHANNEL, { success: true, stoppedBy: 'user-2' })).toEqual({
       success: true,
+    });
+  });
+
+  it('passes by a row of the log that is of no kind it knows, and keeps the calls and the rows beside it', () => {
+    const calls = [{ ...row, routeUid: null, answerUid: null }];
+    const started = { kind: 'started', at: 1_764_500_000_000, afterSeq: 0, port: 8141 };
+    const answer = {
+      startedAt: 1_764_500_000_000,
+      calls,
+      events: [
+        started,
+        { kind: 'faulted', at: 1_764_500_000_500, afterSeq: 1, fault: 'slow' },
+        { kind: 'started', at: 1_764_500_000_600, afterSeq: 1 },
+        { kind: 'stopped', at: 1_764_500_001_000, afterSeq: 3, by: 'user-2' },
+        'loose',
+      ],
+    };
+    expect(parseDelegatedMockAnswer(DELEGATE_MOCK_CALLS_CHANNEL, answer)).toEqual({
+      startedAt: 1_764_500_000_000,
+      calls,
+      events: [started, { kind: 'stopped', at: 1_764_500_001_000, afterSeq: 3 }],
     });
   });
 

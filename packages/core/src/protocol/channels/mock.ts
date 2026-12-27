@@ -108,6 +108,22 @@ export interface MockCallRowWire {
   answerUid: string | null;
 }
 
+interface MockLogEventPlace {
+  /** ms since epoch. */
+  at: number;
+  /** The number of the call before it — 0 where no call came first: where the row sits among the calls. */
+  afterSeq: number;
+}
+
+/**
+ * A row of a mock's log that is no call: the mock started — a log's
+ * first row, with the port the mock answers on — was handed the saved
+ * mock again, or stopped. It holds no number and opens nothing.
+ */
+export type MockLogEventWire =
+  | ({ kind: 'started'; port: number } & MockLogEventPlace)
+  | ({ kind: 'updated' | 'stopped' } & MockLogEventPlace);
+
 export interface MockCallBodiesWire {
   call: string;
   callEncoding?: 'base64';
@@ -205,10 +221,12 @@ export interface MockRpc {
    * The calls a mock took after call number `afterSeq` — every call it
    * keeps when absent. `startedAt` says which log answered: a reader
    * that holds rows of another one drops them. `null` = no log.
+   * `events` are the log's rows that are no call, whole at every read
+   * and the oldest first; absent from a place that writes none.
    */
   getMockCalls: {
     req: MockTarget & { afterSeq?: number };
-    res: MockReadAnswer & { startedAt: number | null; calls: MockCallRowWire[] };
+    res: MockReadAnswer & { startedAt: number | null; calls: MockCallRowWire[]; events?: MockLogEventWire[] };
   };
   /** One call opened, by its number; `null` when the log no longer keeps it. */
   getMockCallDetail: {

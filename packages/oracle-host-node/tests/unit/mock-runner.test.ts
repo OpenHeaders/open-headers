@@ -543,6 +543,40 @@ describe('Stop, Clear, Update and Start again', () => {
     expect(runner.calls(WORKSPACE, MOCK, 1)).toEqual([]);
   });
 
+  it('leaves a row in the log at a Start, an Update and a Stop, and at nothing else', async () => {
+    let at = 1_700_000_000_000;
+    const runner = createMockRunner({ policy: localPolicy, now: () => at, dynamic });
+    expect(runner.logEvents(WORKSPACE, MOCK)).toEqual([]);
+    runner.start(hand());
+    await call(runner, 'GET /tasks/1');
+    at = 1_700_000_001_000;
+    runner.update(hand());
+    runner.refresh(WORKSPACE, MOCK, {});
+    runner.clear(WORKSPACE, MOCK);
+    await call(runner, 'GET /tasks/2');
+    at = 1_700_000_002_000;
+    runner.stop(WORKSPACE, MOCK);
+
+    expect(runner.logEvents(WORKSPACE, MOCK)).toEqual([
+      { kind: 'started', at: 1_700_000_000_000, afterSeq: 0, port: 8141 },
+      { kind: 'updated', at: 1_700_000_001_000, afterSeq: 1 },
+      { kind: 'stopped', at: 1_700_000_002_000, afterSeq: 2 },
+    ]);
+    expect(runner.calls(WORKSPACE, MOCK).map((row) => row.seq)).toEqual([1, 2]);
+  });
+
+  it('opens the log on the port its door says, the mock’s own where it says none, at each Start', () => {
+    const runner = runnerOf();
+    runner.start(hand(), 9020);
+    expect(runner.logEvents(WORKSPACE, MOCK)).toEqual([
+      { kind: 'started', at: 1_700_000_000_000, afterSeq: 0, port: 9020 },
+    ]);
+    runner.start(hand());
+    expect(runner.logEvents(WORKSPACE, MOCK)).toEqual([
+      { kind: 'started', at: 1_700_000_000_000, afterSeq: 0, port: 8141 },
+    ]);
+  });
+
   it('tells of each call as its row is written, before a held answer is given', async () => {
     vi.useFakeTimers();
     const told: string[] = [];
@@ -568,5 +602,7 @@ describe('Stop, Clear, Update and Start again', () => {
     runner.stopAll();
     expect(runner.list()).toEqual([]);
     expect(await runner.handle(WORKSPACE, MOCK, incoming('GET /notes'))).toBeNull();
+    expect(runner.logEvents(WORKSPACE, MOCK).map((event) => event.kind)).toEqual(['started', 'stopped']);
+    expect(runner.logEvents('workspace-2', MOCK).map((event) => event.kind)).toEqual(['started', 'stopped']);
   });
 });

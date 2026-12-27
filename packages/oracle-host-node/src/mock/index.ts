@@ -9,6 +9,7 @@ export type {
   MockCallDetail,
   MockCallRow,
   MockCallView,
+  MockLogEvent,
 } from './call-log';
 export {
   MOCK_CALL_BODY_CAP_BYTES,

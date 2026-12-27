@@ -60,6 +60,7 @@ export type {
   MockCallViewWire,
   MockCompareAnswer,
   MockListStateWire,
+  MockLogEventWire,
   MockPlaceFailureWire,
   MockReadRefusalWire,
   MockRiderAnswer,

@@ -260,6 +260,23 @@ describe('the mock route toward a named place', () => {
     await expect(send(port, 'GET /tasks/7')).rejects.toMatchObject({ code: 'ECONNREFUSED' });
     expect(await rpc('listRunningMocks')).toEqual({ mocks: [] });
   });
+
+  it('reads the log’s rows that are no call from the place, whole: started on its port, updated, stopped', async () => {
+    await seedMock();
+    const port = await start({ environmentId: null });
+    await send(port, 'GET /tasks/7');
+    expect(await rpc('updateMock', { environmentId: null })).toEqual({ success: true });
+    expect(await rpc('stopMock')).toEqual({ success: true });
+
+    expect(await rpc('getMockCalls', { afterSeq: 1 })).toMatchObject({
+      calls: [],
+      events: [
+        { kind: 'started', port, afterSeq: 0 },
+        { kind: 'updated', afterSeq: 1 },
+        { kind: 'stopped', afterSeq: 1 },
+      ],
+    });
+  });
 });
 
 // ── A place that did not take the call ──────────────────────────────

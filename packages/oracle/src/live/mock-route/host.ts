@@ -21,6 +21,7 @@ import type {
   MockCallRowWire,
   MockCallViewWire,
   MockListStateWire,
+  MockLogEventWire,
   MockReadRefusalWire,
   MockSameness,
   RunningMockWire,
@@ -53,7 +54,12 @@ export interface MockRouteDoor {
   stop(workspaceId: string, mockUid: string): Promise<boolean>;
   /** The mocks of one workspace that run here. */
   list(workspaceId: string): RunningMockWire[];
-  calls(workspaceId: string, mockUid: string, afterSeq: number): { startedAt: number | null; calls: MockCallRowWire[] };
+  /** `events` are the log's rows that are no call, whole; absent from a place that writes none. */
+  calls(
+    workspaceId: string,
+    mockUid: string,
+    afterSeq: number,
+  ): { startedAt: number | null; calls: MockCallRowWire[]; events?: MockLogEventWire[] };
   callDetail(workspaceId: string, mockUid: string, seq: number, view: MockCallViewWire): MockCallDetailWire | null;
   /** `null` when the mock does not run. */
   state(workspaceId: string, mockUid: string): MockListStateWire[] | null;

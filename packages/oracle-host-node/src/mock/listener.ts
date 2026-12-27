@@ -260,7 +260,7 @@ export function createMockListener(options: MockListenerOptions): MockListener {
     const current = doors.get(key);
     if (current !== undefined && (current.asked === port || current.port === port)) {
       current.name = mock.name;
-      runner.start(handed);
+      runner.start(handed, current.port);
       return { ok: true, port: current.port, addresses: [...current.addresses] };
     }
     if (port !== 0) {
@@ -285,7 +285,7 @@ export function createMockListener(options: MockListenerOptions): MockListener {
       const { code } = opened;
       return { ok: false, refusal: { reason: bindRefusalReason(code), port, heldBy: null, code } };
     }
-    runner.start(handed);
+    runner.start(handed, door.port);
     doors.set(key, door);
     if (current !== undefined) await closeDoor(current);
     return { ok: true, port: door.port, addresses: [...door.addresses] };
