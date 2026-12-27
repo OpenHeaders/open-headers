@@ -501,7 +501,7 @@ describe('the Log tab — the filter', () => {
   const typePath = (text: string): void => {
     fireEvent.change(screen.getByTestId('mock-log-filter-path'), { target: { value: text } });
   };
-  const menu = (name: 'method' | 'status' | 'time'): HTMLButtonElement =>
+  const menu = (name: 'method' | 'status' | 'time' | 'header'): HTMLButtonElement =>
     screen.getByTestId<HTMLButtonElement>(`mock-log-filter-${name}`);
   const eventRows = (): number => screen.getByTestId('mock-log').querySelectorAll('.oh-mock-log-event').length;
 
@@ -511,12 +511,38 @@ describe('the Log tab — the filter', () => {
 
     view.rerender(<Harness reading={makeReading(CALLS, { events: [STARTED_ROW] })} />);
     expect(screen.getByTestId('mock-log-filter-path').getAttribute('placeholder')).toBe('Filter path');
-    expect([menu('method').textContent, menu('status').textContent, menu('time').textContent]).toEqual([
+    expect([menu('method'), menu('status'), menu('time'), menu('header')].map((button) => button.textContent)).toEqual([
       'Method',
       'Status',
       'Time',
+      'Header',
     ]);
     expect(screen.queryByTestId('mock-log-filter-count')).toBeNull();
+  });
+
+  it('the header menu is off toward a place that names no call’s headers, and offers the names of one that does', () => {
+    const view = render(<Harness reading={makeReading(CALLS)} />);
+    expect(menu('header').disabled).toBe(true);
+
+    const named = [
+      { ...CALLS[0], headerNames: ['host', 'authorization'] },
+      { ...CALLS[1], headerNames: ['host'] },
+      { ...CALLS[2], headerNames: ['host', 'authorization', 'x-trace'] },
+    ];
+    view.rerender(<Harness reading={makeReading(named)} />);
+    expect(menu('header').disabled).toBe(false);
+    fireEvent.click(menu('header'));
+    expect(screen.getByTestId('mock-log-filter-header-value-authorization').textContent).toBe('authorization2');
+    expect(screen.getByTestId('mock-log-filter-header-value-host').textContent).toBe('host3');
+
+    fireEvent.click(screen.getByTestId('mock-log-filter-header-value-x-trace'));
+    expect(rowIds()).toEqual(['mock-log-row-3']);
+    expect(menu('header').textContent).toBe('x-trace');
+    expect(screen.getByTestId('mock-log-filter-count').textContent).toBe('1 of 3');
+
+    fireEvent.click(screen.getByTestId('mock-log-filter-header-value-authorization'));
+    expect(rowIds()).toEqual(['mock-log-row-3', 'mock-log-row-1']);
+    expect(menu('header').textContent).toBe('Header2');
   });
 
   it('a text in the box lists the calls whose path holds it, and says how many of the log’s', () => {

@@ -7,7 +7,8 @@
  * The place keeps real values. A masked read gives the headers and the
  * query with their secrets as markers (the traffic log's masker) and no
  * body; a raw read gives everything as it came. Who may read raw is the
- * wire's to say.
+ * wire's to say. A row says which headers its call carried by their
+ * names alone, as a masked read shows them: never a value.
  *
  * Bodies are bounded across every mock: past the budget the oldest calls
  * give theirs up first, never the call being recorded. A log is kept
@@ -35,6 +36,8 @@ export interface MockCallRow {
   routeUid: string | null;
   /** The answer given; null for a list route and where no answer held. */
   answerUid: string | null;
+  /** The names of the headers the call carried, lower-cased, each once. */
+  headerNames: string[];
 }
 
 export interface MockCallBodies {
@@ -78,7 +81,8 @@ export interface MockCallLogs {
   open(key: string, at: number, port: number): void;
   /** When the log was opened; `null` for a mock that has never started. */
   openedAt(key: string): number | null;
-  record(key: string, fact: Omit<MockCallRow, 'seq'>, exchange: MockCallExchange): MockCallRow;
+  /** Write a call's row: the log numbers it and names the headers it carried. */
+  record(key: string, fact: Omit<MockCallRow, 'seq' | 'headerNames'>, exchange: MockCallExchange): MockCallRow;
   /** A mock was handed the saved mock again, or stopped: a row after the latest call. Nothing for a mock with no log. */
   note(key: string, kind: 'updated' | 'stopped', at: number): void;
   /** The rows the log keeps after call number `afterSeq` — all of them from 0. */
@@ -102,6 +106,10 @@ interface Log {
   kept: Kept[];
   events: MockLogEvent[];
   nextSeq: number;
+}
+
+function namesOf(headers: readonly MockCallPair[]): string[] {
+  return [...new Set(headers.map(({ key }) => key.toLowerCase()))];
 }
 
 function maskHeaders(headers: readonly MockCallPair[]): MockCallPair[] {
@@ -139,7 +147,7 @@ export function createMockCallLogs(maxRows: number, bodyBudget: number): MockCal
         logs.set(key, log);
       }
       const entry: Kept = {
-        row: { seq: log.nextSeq++, ...fact },
+        row: { seq: log.nextSeq++, ...fact, headerNames: namesOf(exchange.callHeaders) },
         query: exchange.query,
         callHeaders: exchange.callHeaders,
         replyHeaders: exchange.replyHeaders,

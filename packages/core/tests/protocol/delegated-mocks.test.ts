@@ -179,6 +179,13 @@ describe('parseDelegatedMockAnswer', () => {
         ],
       },
     ],
+    [
+      DELEGATE_MOCK_CALLS_CHANNEL,
+      {
+        startedAt: 1_764_500_000_000,
+        calls: [{ ...row, routeUid: null, answerUid: null, headerNames: ['host', 'authorization'] }],
+      },
+    ],
     [DELEGATE_MOCK_CALL_DETAIL_CHANNEL, { detail: null }],
     [DELEGATE_MOCK_CALL_DETAIL_CHANNEL, { detail }],
     [DELEGATE_MOCK_CALL_DETAIL_CHANNEL, { detail: { ...detail, bodies: null } }],
@@ -216,6 +223,21 @@ describe('parseDelegatedMockAnswer', () => {
       calls,
       events: [started, { kind: 'stopped', at: 1_764_500_001_000, afterSeq: 3 }],
     });
+  });
+
+  it('passes by header names of a shape it does not read, and keeps the call that carries them', () => {
+    const call = { ...row, routeUid: null, answerUid: null };
+    const answer = {
+      startedAt: 1_764_500_000_000,
+      calls: [
+        { ...call, headerNames: [{ name: 'host', count: 2 }] },
+        { ...call, seq: 4, headerNames: 'host' },
+        { ...call, seq: 5, headerNames: ['host'] },
+      ],
+    };
+    const held = parseDelegatedMockAnswer(DELEGATE_MOCK_CALLS_CHANNEL, answer);
+    expect(held?.calls.map((each) => each.seq)).toEqual([3, 4, 5]);
+    expect(held?.calls.map((each) => each.headerNames)).toEqual([undefined, undefined, ['host']]);
   });
 
   it.each([

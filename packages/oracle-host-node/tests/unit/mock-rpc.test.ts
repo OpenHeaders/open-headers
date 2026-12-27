@@ -268,12 +268,17 @@ describe('the mock route over the node host’s door', () => {
     await send(port, 'GET /tasks/7');
     await send(port, 'GET /nowhere');
 
-    const all = (await rpc('getMockCalls')) as { startedAt: number; calls: Array<{ seq: number; status: number }> };
+    const all = (await rpc('getMockCalls')) as {
+      startedAt: number;
+      calls: Array<{ seq: number; status: number; headerNames: string[] }>;
+    };
     expect(all.calls.map((row) => [row.seq, row.status])).toEqual([
       [1, 201],
       [2, 200],
       [3, 404],
     ]);
+    expect(all.calls.map((row) => row.headerNames.includes('authorization'))).toEqual([true, false, false]);
+    expect(all.calls[0].headerNames).toContain('host');
     const [running] = ((await rpc('listRunningMocks')) as { mocks: Array<{ startedAt: number }> }).mocks;
     expect(all.startedAt).toBe(running.startedAt);
     expect(await rpc('getMockCalls', { afterSeq: 2 })).toMatchObject({

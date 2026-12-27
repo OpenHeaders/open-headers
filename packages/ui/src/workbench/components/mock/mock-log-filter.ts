@@ -1,8 +1,9 @@
 /**
  * What narrows a mock's Log (the mocks plan, ruling 40): the text its
  * path box holds, and what its menus picked — methods, statuses, a span
- * of time. A call is listed while its path holds the text and every
- * menu holds it; a menu with nothing picked holds every call.
+ * of time, header names. A call is listed while its path holds the text
+ * and every menu holds it; a menu with nothing picked holds every call.
+ * A header's name holds the calls that carried it, whatever its value.
  *
  * The menus read as the Administration lists' do (`list-filter`): each
  * offers what the log holds, with how many calls it would list beside
@@ -24,10 +25,10 @@ import {
   offeredValues,
 } from '../server-admin/list-filter';
 
-export type MockLogMenu = 'method' | 'status' | 'time';
+export type MockLogMenu = 'method' | 'status' | 'time' | 'header';
 
 /** The menus, in the bar's order. */
-export const MOCK_LOG_MENUS: readonly MockLogMenu[] = ['method', 'status', 'time'];
+export const MOCK_LOG_MENUS: readonly MockLogMenu[] = ['method', 'status', 'time', 'header'];
 
 export interface MockLogFilter {
   /** What the path box holds, as typed. */
@@ -72,6 +73,15 @@ function statusValues(calls: readonly MockCallRowWire[], picked: readonly string
   return [...held].sort((a, b) => Number(a) - Number(b));
 }
 
+/** The header names to offer, by name. None from a place that sends none. */
+function headerValues(calls: readonly MockCallRowWire[], picked: readonly string[]): string[] {
+  const held = new Set(picked);
+  for (const row of calls) {
+    for (const name of row.headerNames ?? []) held.add(name);
+  }
+  return [...held].sort();
+}
+
 function menuFilters(
   calls: readonly MockCallRowWire[],
   filter: MockLogFilter,
@@ -94,7 +104,11 @@ function menuFilters(
       return span !== undefined && now - row.at <= span.ms;
     },
   };
-  return { method, status, time };
+  const header: ListFilter<MockCallRowWire> = {
+    values: headerValues(calls, picksOf(filter, 'header')).map((value) => ({ value, label: value })),
+    has: (row, value) => row.headerNames?.includes(value) === true,
+  };
+  return { method, status, time, header };
 }
 
 export interface NarrowedMockLog {

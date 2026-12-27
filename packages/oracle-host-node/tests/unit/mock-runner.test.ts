@@ -153,6 +153,7 @@ describe('a call no route takes', () => {
         status: 404,
         routeUid: null,
         answerUid: null,
+        headerNames: ['host'],
       },
     ]);
   });

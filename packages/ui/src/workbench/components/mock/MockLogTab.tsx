@@ -12,10 +12,12 @@
  * sentence, and a press opens nothing.
  *
  * Over the calls a bar narrows them (ruling 40): a part of the path,
- * the method, the status, when the call came. While it narrows the Log
- * the rows that are no call are left out, and a filter that leaves no
- * call says so where the rows would stand, with the way to let it go.
- * An opened call stays opened whether the filter lists its row or not.
+ * the method, the status, when the call came, a header it carried —
+ * the last where the place names each call's headers. While it narrows
+ * the Log the rows that are no call are left out, and a filter that
+ * leaves no call says so where the rows would stand, with the way to
+ * let it go. An opened call stays opened whether the filter lists its
+ * row or not.
  *
  * The rows are the place's log as the page read it: kept after the mock
  * stops — its "Stopped" row says so, or a line over the rows where the

@@ -1,9 +1,10 @@
 /**
  * MockLogFilterBar — the bar over a mock's Log (the mocks plan, ruling
  * 40): a box for a part of the path, then a menu each for the method,
- * the status and when the call came. The box and the buttons are the
- * timelines' own strip — a small search box, a word with a down arrow —
- * and each menu is the Administration lists' (`ColumnFilterMenu`): what
+ * the status, when the call came and the headers it carried. The box
+ * and the buttons are the timelines' own strip — a small search box, a
+ * word with a down arrow — and each menu is the Administration lists'
+ * (`ColumnFilterMenu`): what
  * the log holds, each value with how many calls it would list, several
  * picked in one visit, then Clear.
  *
@@ -36,6 +37,7 @@ const MENU_NAMES: Record<MockLogMenu, MessageKey> = {
   method: 'workbench.editors.mock.route.method',
   status: 'workbench.editors.mock.answer.status',
   time: 'workbench.editors.mock.log.colTime',
+  header: 'workbench.editors.mock.when.source.header',
 };
 
 interface MockLogFilterBarProps {

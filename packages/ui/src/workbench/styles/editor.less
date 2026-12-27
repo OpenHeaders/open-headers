@@ -3005,7 +3005,15 @@ button.oh-wf-steps-grip {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    max-width: 100%;
     padding: 0 6px;
+
+    // A long value picked — a header's name — is cut short inside the bar.
+    > span:first-child {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
   }
 
   > .oh-mock-log-bar-count {

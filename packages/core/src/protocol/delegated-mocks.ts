@@ -214,6 +214,8 @@ const CallRowSchema = v.object({
   status: v.number(),
   routeUid: v.nullable(v.string()),
   answerUid: v.nullable(v.string()),
+  // Names of a shape this build does not read are passed by: they never refuse the call that carries them.
+  headerNames: v.fallback(v.optional(v.array(v.string())), undefined),
 });
 
 const eventPlace = { at: v.number(), afterSeq: CountSchema };

@@ -227,11 +227,16 @@ describe('the mock route toward a named place', () => {
     await send(port, 'POST /notes', { headers: { Authorization: 'Bearer abc123' }, body: '{"title":"Call John Doe"}' });
     await send(port, 'GET /tasks/7');
 
-    const all = (await rpc('getMockCalls')) as { startedAt: number; calls: Array<{ seq: number; status: number }> };
+    const all = (await rpc('getMockCalls')) as {
+      startedAt: number;
+      calls: Array<{ seq: number; status: number; headerNames: string[] }>;
+    };
     expect(all.calls.map((row) => [row.seq, row.status])).toEqual([
       [1, 201],
       [2, 200],
     ]);
+    // The names of each call's headers cross the wire on its row.
+    expect(all.calls.map((row) => row.headerNames.includes('authorization'))).toEqual([true, false]);
     expect(await rpc('getMockCalls', { afterSeq: 1 })).toMatchObject({
       startedAt: all.startedAt,
       calls: [{ seq: 2, method: 'GET', path: '/tasks/7', status: 200 }],

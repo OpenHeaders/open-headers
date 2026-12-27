@@ -36,6 +36,10 @@
  *       its pick narrows the list; picks that leave no call say so, and
  *       "Clear filters" brings every row back. The tab's count stays the
  *       log's.
+ *   D9  the Log's Header menu: it offers the names of the headers the
+ *       calls carried, each with its count — the name every call carried
+ *       with the log's, a call's own header with one, lower-cased; its
+ *       pick lists that call, and the menu's Clear brings every row back.
  *
  * Nothing is seeded: the mock is made by the sidebar's own `+`, the
  * request is the sample collection's first. Requires
@@ -389,4 +393,29 @@ test("D8 — the Log's filter: the path box, a menu's picks, no call left and th
   await expect(method).toHaveText('Method');
   await expect(shown).toHaveCount(0);
   await expect(log.getByTestId('mock-log-event-started')).toHaveCount(1);
+});
+
+test("D9 — the Log's Header menu: the names the calls carried, a name's pick and Clear", async () => {
+  expect((await fetch(`${ADDRESS}/notes`, { headers: { 'X-Trace-Id': 'trace-1' } })).status).toBe(200);
+
+  const log = editor().getByTestId('mock-log');
+  const calls = log.locator('[data-testid^="mock-log-row-"]');
+  await expect(calls).toHaveCount(5);
+
+  // A name every call carried reads the log's count; the one call's own name reads one, however it was spelled.
+  const header = log.getByTestId('mock-log-filter-header');
+  await expect(header).toHaveText('Header');
+  await header.click();
+  await expect(page.getByTestId('mock-log-filter-header-value-host')).toHaveText('host5');
+  await expect(page.getByTestId('mock-log-filter-header-value-x-trace-id')).toHaveText('x-trace-id1');
+
+  await page.getByTestId('mock-log-filter-header-value-x-trace-id').click();
+  await expect(calls).toHaveCount(1);
+  await expect(log.getByTestId('mock-log-row-5')).toBeVisible();
+  await expect(header).toHaveText('x-trace-id');
+  await expect(log.getByTestId('mock-log-filter-count')).toHaveText('1 of 5');
+
+  await page.getByTestId('mock-log-filter-header-clear').click();
+  await expect(calls).toHaveCount(5);
+  await expect(header).toHaveText('Header');
 });

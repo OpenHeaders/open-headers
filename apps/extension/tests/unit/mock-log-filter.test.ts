@@ -2,7 +2,8 @@
  * What narrows a mock's Log, with no page: a call is listed while its
  * path holds the box's text and every menu holds it; a menu offers what
  * the log holds — the methods in their usual order, the statuses
- * rising, the spans of time a call is in — each with how many calls it
+ * rising, the spans of time a call is in, the names of the headers the
+ * calls carried — each with how many calls it
  * would list beside the box and the other menus; a span is one pick,
  * read at the moment given.
  */
@@ -13,6 +14,7 @@ import {
   isLogFiltered,
   isLogFilteredByTime,
   type MockLogFilter,
+  type MockLogMenu,
   NO_LOG_FILTER,
   narrowMockLog,
 } from '@openheaders/ui/workbench/components/mock/mock-log-filter';
@@ -34,20 +36,22 @@ function makeRow(seq: number, overrides: Partial<MockCallRowWire> = {}): MockCal
   };
 }
 
+const SIGNED = ['host', 'content-type', 'authorization'];
+
 const CALLS: MockCallRowWire[] = [
-  makeRow(1, { method: 'POST', path: '/auth/token', status: 401, at: NOW - 7_200_000 }),
-  makeRow(2, { method: 'POST', path: '/auth/token', at: NOW - 1_800_000 }),
-  makeRow(3, { path: '/notes/archived', at: NOW - 200_000 }),
-  makeRow(4, { path: '/Note', status: 404, at: NOW - 30_000 }),
-  makeRow(5, { method: 'POST', status: 201 }),
-  makeRow(6, { method: 'PURGE', status: 204 }),
+  makeRow(1, { method: 'POST', path: '/auth/token', status: 401, at: NOW - 7_200_000, headerNames: SIGNED }),
+  makeRow(2, { method: 'POST', path: '/auth/token', at: NOW - 1_800_000, headerNames: SIGNED }),
+  makeRow(3, { path: '/notes/archived', at: NOW - 200_000, headerNames: ['host'] }),
+  makeRow(4, { path: '/Note', status: 404, at: NOW - 30_000, headerNames: ['host', 'x-trace'] }),
+  makeRow(5, { method: 'POST', status: 201, headerNames: ['host', 'content-type'] }),
+  makeRow(6, { method: 'PURGE', status: 204, headerNames: ['host'] }),
 ];
 
 const filterOf = (overrides: Partial<MockLogFilter>): MockLogFilter => ({ ...NO_LOG_FILTER, ...overrides });
 const seqs = (rows: readonly MockCallRowWire[]): number[] => rows.map((row) => row.seq);
 const narrow = (filter: MockLogFilter, calls: readonly MockCallRowWire[] = CALLS) =>
   narrowMockLog(calls, filter, NOW, t);
-const offered = (filter: MockLogFilter, menu: 'method' | 'status' | 'time') =>
+const offered = (filter: MockLogFilter, menu: MockLogMenu) =>
   narrow(filter)
     .offered(menu)
     .map(({ label, count }) => `${label} ${count}`);
@@ -84,6 +88,15 @@ describe('the calls a filter leaves', () => {
     expect(seqs(narrow(filterOf({ path: 'auth', picks: { method: ['POST'], status: ['201'] } })).shown)).toEqual([]);
   });
 
+  it('a header’s name holds the calls that carried it, any of the names picked, beside the other menus', () => {
+    expect(seqs(narrow(filterOf({ picks: { header: ['authorization'] } })).shown)).toEqual([1, 2]);
+    expect(seqs(narrow(filterOf({ picks: { header: ['authorization', 'x-trace'] } })).shown)).toEqual([1, 2, 4]);
+    expect(seqs(narrow(filterOf({ picks: { header: ['content-type'], status: ['200', '201'] } })).shown)).toEqual([
+      2, 5,
+    ]);
+    expect(isLogFiltered(filterOf({ picks: { header: ['x-trace'] } }))).toBe(true);
+  });
+
   it('a span of time holds the calls that came in it, at the moment given', () => {
     expect(seqs(narrow(filterOf({ picks: { time: ['minute'] } })).shown)).toEqual([4, 5, 6]);
     expect(seqs(narrow(filterOf({ picks: { time: ['five'] } })).shown)).toEqual([3, 4, 5, 6]);
@@ -108,6 +121,28 @@ describe('what a menu offers', () => {
     expect(narrow(NO_LOG_FILTER).single('time')).toBe(true);
     expect(narrow(NO_LOG_FILTER).single('method')).toBe(false);
     expect(narrow(NO_LOG_FILTER).single('status')).toBe(false);
+  });
+
+  it('the header names the log holds, by name: one every call carried reads the log’s whole count', () => {
+    expect(offered(NO_LOG_FILTER, 'header')).toEqual(['authorization 2', 'content-type 3', 'host 6', 'x-trace 1']);
+    expect(offered(filterOf({ picks: { method: ['GET'], header: ['host'] } }), 'header')).toEqual([
+      'authorization 0',
+      'content-type 0',
+      'host 2',
+      'x-trace 1',
+    ]);
+    expect(narrow(NO_LOG_FILTER).single('header')).toBe(false);
+  });
+
+  it('no header name from a place that names none: the menu has nothing to offer, unless one is picked', () => {
+    const unnamed = [makeRow(1), makeRow(2, { method: 'POST' })];
+    expect(narrow(NO_LOG_FILTER, unnamed).offers('header')).toBe(false);
+    expect(narrow(NO_LOG_FILTER, unnamed).offered('header')).toEqual([]);
+    expect(narrow(NO_LOG_FILTER).offers('header')).toBe(true);
+    const picked = narrow(filterOf({ picks: { header: ['authorization'] } }), unnamed);
+    expect(picked.offers('header')).toBe(true);
+    expect(picked.offered('header').map((each) => `${each.value} ${each.count}`)).toEqual(['authorization 0']);
+    expect(picked.shown).toEqual([]);
   });
 
   it('counts beside the box and the other menus, never beside its own picks', () => {

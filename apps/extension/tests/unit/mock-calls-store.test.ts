@@ -114,6 +114,23 @@ describe('the store of a mock’s calls', () => {
     expect(getMockCalls('ws-1', 'mock0001')).toEqual({ startedAt: null, calls: [], events: [], refused: null });
   });
 
+  it('holds each call’s header names as its row carried them, and none for a row that carried none', async () => {
+    const stopStore = installMockCallsStore();
+    answers = [Promise.resolve({ startedAt: STARTED, calls: [row(1, { headerNames: ['host', 'authorization'] })] })];
+    watchMockCalls('ws-1', 'mock0001', null);
+    await settled();
+
+    answers = [Promise.resolve({ startedAt: STARTED, calls: [row(2, { headerNames: ['host'] }), row(3)] })];
+    tick(3);
+    await settled();
+    expect(getMockCalls('ws-1', 'mock0001').calls.map((held) => held.headerNames)).toEqual([
+      ['host', 'authorization'],
+      ['host'],
+      undefined,
+    ]);
+    stopStore();
+  });
+
   it('asks this engine’s own door where no place is named', async () => {
     watchMockCalls('ws-1', 'mock0001', null);
     await settled();

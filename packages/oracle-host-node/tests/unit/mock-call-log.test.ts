@@ -57,6 +57,25 @@ describe('the ring', () => {
     expect(logs.rows('a', 9)).toEqual([]);
   });
 
+  it('names on a row the headers its call carried: lower-cased, each once, and no value', () => {
+    const logs = createMockCallLogs(10, 1000);
+    const row = logs.record(
+      'a',
+      fact(),
+      exchange({
+        callHeaders: [
+          { key: 'Host', value: 'localhost:4310' },
+          { key: 'Authorization', value: `Bearer ${TOKEN}` },
+          { key: 'X-Trace', value: 'one' },
+          { key: 'x-trace', value: 'two' },
+        ],
+      }),
+    );
+    expect(row).toEqual({ seq: 1, ...fact(), headerNames: ['host', 'authorization', 'x-trace'] });
+    expect(logs.rows('a')).toEqual([row]);
+    expect(logs.record('a', fact(), exchange()).headerNames).toEqual([]);
+  });
+
   it('says when it was opened: at its mock’s start, and at each start again', () => {
     const logs = createMockCallLogs(10, 1000);
     expect(logs.openedAt('a')).toBeNull();

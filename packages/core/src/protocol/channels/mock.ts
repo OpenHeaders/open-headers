@@ -106,6 +106,8 @@ export interface MockCallRowWire {
   routeUid: string | null;
   /** The answer given; null for a list route and where no answer held. */
   answerUid: string | null;
+  /** The names of the headers the call carried, lower-cased, each once; absent from a place that sends none. */
+  headerNames?: string[];
 }
 
 interface MockLogEventPlace {
