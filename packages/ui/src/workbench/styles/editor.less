@@ -2479,13 +2479,18 @@ button.oh-wf-steps-grip {
 // panes. The rows of a "when" are the workflow criteria card's
 // (`.oh-wf-criteria-grid`), the grips its steps card's.
 
-// A running mock's address in its header: the dot, then the whole
-// address — the port alone once the editor's pane is narrow.
+// A mock's address in its header, a pill before Start as tall as the
+// buttons beside it: the dot, then the whole address — the port alone
+// once the editor's pane is narrow.
 .oh-mock-address {
   flex: none;
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--ant-color-border);
+  border-radius: var(--ant-border-radius-sm);
   white-space: nowrap;
 
   > .oh-mock-address-port {

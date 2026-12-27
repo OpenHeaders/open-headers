@@ -1,14 +1,16 @@
 /**
  * MockEditorTab — a mock's tab: the editor of what the mock answers.
  * The header names the mock; the Routes tab holds its routes and their
- * answers, the Log tab the calls it took, the State tab the lists it
- * keeps while it runs, the Settings tab its port.
+ * answers, the Settings tab its port, the Log tab the calls it took,
+ * the State tab the lists it keeps while it runs.
  *
  * The header starts and stops the mock where the request bar sends:
  * Start runs the SAVED mock at the place the button after Save names,
- * and is off under its hint where no place runs one. While the mock
- * runs the header shows the address that answers, a save hands the
- * running mock what was saved, and unsaved edits are said not to run.
+ * and is off under its hint where no place runs one. Before Start sits
+ * the mock's address: the one that answers while the mock runs, and
+ * while it is stopped the saved port's on the desktop app, quiet —
+ * shown only where that app is the mock's place. While the mock runs a
+ * save hands it what was saved, and unsaved edits are said not to run.
  * What kept a Start, a Stop or that hand-over from taking is one
  * sentence under the header.
  *
@@ -39,6 +41,7 @@
  */
 
 import { ThunderboltOutlined } from '@ant-design/icons';
+import { runningMockAddress, savedMockAddress } from '@openheaders/core/mock';
 import { isValidMockPort } from '@openheaders/core/schemas';
 import { canonicalJson, MOCK_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { Mock, MockRoute } from '@openheaders/core/types';
@@ -84,9 +87,9 @@ import { useMockRun } from './use-mock-run';
 import { useMockState, useWatchMockState } from './use-mock-state';
 import { useRunningMock, useRunningMocks, useRunningMocksReads, useWatchRunningMocks } from './use-running-mocks';
 
-type MockTabKey = 'routes' | 'log' | 'state' | 'settings';
+type MockTabKey = 'routes' | 'settings' | 'log' | 'state';
 
-const TAB_KEYS: readonly MockTabKey[] = ['routes', 'log', 'state', 'settings'];
+const TAB_KEYS: readonly MockTabKey[] = ['routes', 'settings', 'log', 'state'];
 
 /** The draft, and what it is to tell of: the two change together when another surface saves. */
 interface MockEditing {
@@ -294,6 +297,11 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
       : isRunning && isDirty
         ? t('workbench.editors.mock.run.unsaved')
         : null;
+  // The address the header shows: the one that answers while the mock runs; before Start the saved
+  // port's on the desktop app, where that app is the mock's place — an address a caller here can use.
+  const startsOnDesktopApp = executionPlace.state === 'ready' && executionPlace.place !== 'workspace-server';
+  const address =
+    running !== null ? runningMockAddress(running) : startsOnDesktopApp ? savedMockAddress(mock.port) : null;
   const runsOlder = compared?.mock === 'different';
   const valuesChanged = compared?.mock === 'same' && compared.values === 'different';
 
@@ -307,32 +315,39 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
         <EditorHeader
           title={
             <>
-              {mockDot(isRunning)}
+              {/* The header's one dot is the address's; the name carries it where no address shows. */}
+              {address === null && mockDot(isRunning)}
               {/* In a narrow pane the name is cut short, never wrapped. */}
               <Typography.Text strong ellipsis style={{ fontSize: 13, minWidth: 0 }}>
                 {mock.name}
               </Typography.Text>
               <PresenceBadge entityType={MOCK_ENTITY_TYPE} entityId={mock.uid} excludeInstanceId={localInstanceId} />
-              {running !== null && <MockAddress running={running} />}
             </>
           }
           actions={
-            runOffers.run ? (
-              <PlaceRequiredHint
-                active={placeBlocked}
-                resolution={executionPlace}
-                reason={executionPlaceCopy(executionPlace, t, placeSubject).reason}
-                onChoose={() => setPlaceOpen(true)}
-                subject={placeSubject}
-              >
-                <MockRunButton
-                  running={isRunning}
-                  busy={run.busy}
-                  blocked={placeBlocked}
-                  onStart={() => void run.start()}
-                  onStop={() => void run.stop()}
-                />
-              </PlaceRequiredHint>
+            address !== null || runOffers.run ? (
+              <>
+                {address !== null && (
+                  <MockAddress address={address} port={running?.port ?? mock.port} running={isRunning} />
+                )}
+                {runOffers.run && (
+                  <PlaceRequiredHint
+                    active={placeBlocked}
+                    resolution={executionPlace}
+                    reason={executionPlaceCopy(executionPlace, t, placeSubject).reason}
+                    onChoose={() => setPlaceOpen(true)}
+                    subject={placeSubject}
+                  >
+                    <MockRunButton
+                      running={isRunning}
+                      busy={run.busy}
+                      blocked={placeBlocked}
+                      onStart={() => void run.start()}
+                      onStop={() => void run.stop()}
+                    />
+                  </PlaceRequiredHint>
+                )}
+              </>
             ) : undefined
           }
           trailing={
@@ -418,6 +433,15 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
               ),
             },
             {
+              key: 'settings',
+              label: (
+                <span data-testid="mock-tab-settings">
+                  {t('workbench.editors.mock.settings.title')}
+                  {toneDot(false, settingsUnsaved, false)}
+                </span>
+              ),
+            },
+            {
               key: 'log',
               label: (
                 <span data-testid="mock-tab-log">
@@ -429,15 +453,6 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
             {
               key: 'state',
               label: <span data-testid="mock-tab-state">{t('workbench.editors.mock.state.title')}</span>,
-            },
-            {
-              key: 'settings',
-              label: (
-                <span data-testid="mock-tab-settings">
-                  {t('workbench.editors.mock.settings.title')}
-                  {toneDot(false, settingsUnsaved, false)}
-                </span>
-              ),
             },
           ]}
         />

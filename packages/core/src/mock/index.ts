@@ -1,4 +1,4 @@
-export { runningMockAddress } from './address';
+export { runningMockAddress, savedMockAddress } from './address';
 export { neverGivenAnswerUids, selectAnswer, whenHolds } from './answers';
 export {
   CALL_MEMBER_FORMS,

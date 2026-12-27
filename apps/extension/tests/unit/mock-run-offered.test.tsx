@@ -10,7 +10,8 @@
  * runs, its address, its log and its state stay, and so does the place
  * button. A role taken while the tab is open takes the controls with
  * it. Where the mock runs on the desktop app nothing follows the
- * server's answers.
+ * server's answers, and the address shows before Start; at the server
+ * it shows only while the mock answers.
  *
  * The place is the real reader's answer over a browser surface's facts,
  * handed to the tab through the place hook.
@@ -294,16 +295,23 @@ describe('the rig', () => {
 });
 
 describe('a mock that runs at the workspace’s server — a person the server answers', () => {
-  it('has Start, and Stop as its other face, each naming the server', async () => {
+  it('has Start, and Stop as its other face, each naming the server; the address shows only while the mock answers', async () => {
     renderTab(A_HOLDER);
-    fireEvent.click(await screen.findByTestId('mock-start'));
+    const start = await screen.findByTestId('mock-start');
+    expect(screen.queryByTestId('mock-editor-address')).toBeNull();
+    const title = screen.getByTestId('mock-editor').querySelector('.rules-editor-header-title');
+    expect(title?.querySelector('[data-running]')?.getAttribute('data-running')).toBe('false');
+
+    fireEvent.click(start);
     const stop = await screen.findByTestId('mock-stop');
     expect(payloadsOf('startMock')).toEqual([NAMING_THE_SERVER]);
     expect(screen.getByTestId('mock-editor-address').textContent).toContain('http://10.0.0.7:8141');
+    expect(title?.querySelector('[data-running]')).toBeNull();
 
     fireEvent.click(stop);
     await screen.findByTestId('mock-start');
     expect(payloadsOf('stopMock')).toEqual([NAMING_THE_SERVER]);
+    expect(screen.queryByTestId('mock-editor-address')).toBeNull();
   });
 
   it('has the running mock held against the saved one, with Update', async () => {
@@ -354,9 +362,9 @@ describe('a mock that runs at the workspace’s server — a read-only member', 
   it('sees a teammate’s running mock and its address, with no Stop', async () => {
     listed = [RUNNING];
     renderTab(A_READER);
-    expect((await screen.findByTestId('mock-editor-address')).textContent).toContain('http://10.0.0.7:8141');
-    const title = screen.getByTestId('mock-editor').querySelector('.rules-editor-header-title');
-    expect(title?.querySelector('[data-running]')?.getAttribute('data-running')).toBe('true');
+    const address = await screen.findByTestId('mock-editor-address');
+    expect(address.textContent).toContain('http://10.0.0.7:8141');
+    expect(address.querySelector('[data-running]')?.getAttribute('data-running')).toBe('true');
     expect(screen.queryByTestId('mock-stop')).toBeNull();
     expect(screen.queryByTestId('mock-start')).toBeNull();
   });
@@ -499,6 +507,14 @@ describe('a mock that runs at the workspace’s server — a role taken while th
 describe('a mock that runs on the desktop app — nothing follows the server’s answers', () => {
   beforeEach(() => {
     h.place = AT_THE_DESKTOP_APP;
+  });
+
+  it('the address shows before Start, quiet: the saved port’s on this computer', async () => {
+    renderTab(A_READER);
+    await screen.findByTestId('mock-start');
+    const address = screen.getByTestId('mock-editor-address');
+    expect(address.textContent).toContain('http://127.0.0.1:8141');
+    expect(address.querySelector('[data-running]')?.getAttribute('data-running')).toBe('false');
   });
 
   it('a read-only member has Start, the question asked, Update, Clear, and a call opened whole', async () => {

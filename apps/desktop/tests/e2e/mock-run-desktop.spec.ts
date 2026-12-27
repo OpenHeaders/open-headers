@@ -3,8 +3,9 @@
  * window, where the main process holds the door:
  *
  *   D1  a new mock with one route, moved to this spec's port and saved,
- *       starts: the header shows the address that answers, the row and
- *       the tab turn to the running mark, the row's end shows the port.
+ *       shows its address before Start, quiet, and starts: the address
+ *       turns to the running mark with the row and the tab, the row's
+ *       end shows the port.
  *   D2  the address answers: the route's answer for a call it takes, the
  *       runner's own 404 — naming the call — for one no route takes.
  *   D3  the Log tab: its count follows the calls with no press, a row a
@@ -17,7 +18,7 @@
  *   D5  a save from outside the tab — the row renamed in the sidebar —
  *       hands nothing over: the banner says the mock runs an older
  *       version, and Update hands it over, its state kept.
- *   D6  Stop: the address leaves the header, the marks go quiet, nothing
+ *   D6  Stop: the address and the marks go quiet, nothing
  *       listens on the port, the State tab says a mock keeps state only
  *       while it runs, and the Log keeps its rows under a line that says
  *       the mock is stopped.
@@ -44,6 +45,7 @@ let page: Page;
 let mockNodeId: string;
 
 const editor = (): Locator => page.getByTestId('mock-editor');
+const address = (): Locator => editor().getByTestId('mock-editor-address');
 const row = (): Locator => page.locator(`[data-item-id="${mockNodeId}"]`);
 const tab = (): Locator => page.locator(`[data-tab-id="${mockNodeId}"]`);
 
@@ -107,12 +109,15 @@ test('D1 — a new mock with one route starts: the address, the marks and the po
   await editor().locator('button').filter({ hasText: 'Save' }).click();
   await expect(editor().locator('button').filter({ hasText: 'Saved' })).toBeVisible();
 
-  await expect(editor().getByTestId('mock-editor-address')).toHaveCount(0);
+  // The saved port's address stands before Start, quiet.
+  await expect(address()).toContainText(ADDRESS);
+  await expect(address().locator('[data-running="false"]')).toHaveCount(1);
   await editor().getByTestId('mock-start').click();
 
   await expect(editor().getByTestId('mock-run-refusal')).toHaveCount(0);
   await expect(editor().getByTestId('mock-stop')).toBeVisible();
-  await expect(editor().getByTestId('mock-editor-address')).toContainText(ADDRESS);
+  await expect(address()).toContainText(ADDRESS);
+  await expect(address().locator('[data-running="true"]')).toHaveCount(1);
   await expect(row().locator('[data-running="true"]')).toHaveCount(1);
   await expect(row().getByTestId('mock-row-port')).toHaveText(`:${MOCK_PORT}`);
   await expect(tab().locator('[data-running="true"]')).toHaveCount(1);
@@ -231,11 +236,12 @@ test('D5 — a save from outside the tab: the banner says an older version runs,
   await expect(state.getByTestId('mock-state-rows')).toHaveText('1 row');
 });
 
-test('D6 — Stop: the address leaves, the marks go quiet, nothing listens, the state is gone, the Log keeps its rows', async () => {
+test('D6 — Stop: the address and the marks go quiet, nothing listens, the state is gone, the Log keeps its rows', async () => {
   await editor().getByTestId('mock-stop').click();
 
   await expect(editor().getByTestId('mock-start')).toBeVisible();
-  await expect(editor().getByTestId('mock-editor-address')).toHaveCount(0);
+  await expect(address()).toContainText(ADDRESS);
+  await expect(address().locator('[data-running="false"]')).toHaveCount(1);
   await expect(row().locator('[data-running="true"]')).toHaveCount(0);
   await expect(row().getByTestId('mock-row-port')).toHaveCount(0);
   await expect(tab().locator('[data-running="true"]')).toHaveCount(0);

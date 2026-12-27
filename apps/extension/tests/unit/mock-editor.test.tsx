@@ -7,15 +7,17 @@
  * at a time, with "never given" on one stored after an answer that
  * always holds; a "when" row as a pick and a name; a list route's seed
  * rows; a route of a kind this build does not know, kept and said to
- * be so — the Settings tab's one row, the port, with no key and no
- * reference on any surface — and the tab's
+ * be so — the Settings tab, beside Routes, and its one row, the port,
+ * with no key and no reference on any surface — and the tab's
  * own duties: dirty, one save of the draft against what it was held to,
  * a draft that follows what another surface saves to the routes it
  * left alone, and the banner over a field or a route changed here and
  * saved elsewhere, with its two whole answers and the merge dialog —
  * and the header's run: Start off under a mock's own hint where no
- * place runs one; Start and Stop naming the workspace and the mock, the
- * address that answers, a held port said in words with "Start on
+ * place runs one, with no address and the dot left to the name; Start
+ * and Stop naming the workspace and the mock, the address before Start
+ * with the header's one dot — the saved port's while the mock is
+ * stopped, the port that answers once it runs — a held port said in words with "Start on
  * another port this once", a save that hands the running mock what was
  * saved, and the lines for unsaved edits and a list that was not read —
  * and the Log tab's place in the tab: its count from the calls read when
@@ -534,6 +536,14 @@ describe('the Settings tab', () => {
     return { port: screen.getByTestId('mock-settings-port') as HTMLInputElement };
   }
 
+  it('stands beside Routes, before the Log and the State', () => {
+    renderTab();
+    const order = [...screen.getByTestId('mock-editor').querySelectorAll('[data-testid^="mock-tab-"]')].map((tab) =>
+      tab.getAttribute('data-testid'),
+    );
+    expect(order).toEqual(['mock-tab-routes', 'mock-tab-settings', 'mock-tab-log', 'mock-tab-state']);
+  });
+
   it('shows the port, and the mock’s stored key nowhere', () => {
     renderTab();
     const { port } = openSettings();
@@ -688,11 +698,13 @@ describe('the tab where another surface saved what the draft changed', () => {
 });
 
 describe('the header where nothing here runs a mock', () => {
-  it('Start is off under the hint, in a mock’s words', async () => {
+  it('Start is off under the hint, in a mock’s words, and no address shows: the name keeps the dot', async () => {
     renderTab();
     const start = screen.getByTestId('mock-start') as HTMLButtonElement;
     expect(start.disabled).toBe(true);
     expect(screen.queryByTestId('mock-editor-address')).toBeNull();
+    const title = screen.getByTestId('mock-editor').querySelector('.rules-editor-header-title');
+    expect(title?.querySelector('[data-running]')?.getAttribute('data-running')).toBe('false');
 
     fireEvent.mouseEnter(start.parentElement as HTMLElement);
     const hint = await screen.findByTestId('execution-place-hint');
@@ -802,23 +814,53 @@ describe('the header where this app runs mocks', () => {
     call.mockClear();
   });
 
-  it('Start runs the mock by its workspace and its id; the header shows the address; Stop is its other face', async () => {
+  /** The header's dots, each by whether it says the mock runs. */
+  const headerDots = (): (string | null)[] =>
+    [...screen.getByTestId('mock-editor').querySelectorAll('.rules-editor-header [data-running]')].map((dot) =>
+      dot.getAttribute('data-running'),
+    );
+  const addressDot = (): string | null | undefined =>
+    screen.getByTestId('mock-editor-address').querySelector('[data-running]')?.getAttribute('data-running');
+
+  it('Start runs the mock by its workspace and its id; its address stands before it, with the header’s one dot; Stop is its other face', async () => {
     renderTab();
     await waitFor(() => expect(payloadsOf('listRunningMocks')).toEqual([{ workspaceId: 'ws-1' }]));
-    const title = (): Element | null => screen.getByTestId('mock-editor').querySelector('.rules-editor-header-title');
-    expect(title()?.querySelector('[data-running]')?.getAttribute('data-running')).toBe('false');
+    const address = screen.getByTestId('mock-editor-address');
+    expect(address.textContent).toContain('http://127.0.0.1:8141');
+    expect(headerDots()).toEqual(['false']);
+    expect(addressDot()).toBe('false');
+    const start = screen.getByTestId('mock-start');
+    expect(address.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    fireEvent.click(screen.getByTestId('mock-start'));
+    fireEvent.click(start);
     const stop = await screen.findByTestId('mock-stop');
     expect(payloadsOf('startMock')).toEqual([{ workspaceId: 'ws-1', mockUid: 'mock0001' }]);
     expect(screen.getByTestId('mock-editor-address').textContent).toContain('http://127.0.0.1:8141');
-    expect(title()?.querySelector('[data-running]')?.getAttribute('data-running')).toBe('true');
+    expect(headerDots()).toEqual(['true']);
+    expect(addressDot()).toBe('true');
     expect(screen.queryByTestId('mock-run-line')).toBeNull();
 
     fireEvent.click(stop);
     await screen.findByTestId('mock-start');
     expect(payloadsOf('stopMock')).toEqual([{ workspaceId: 'ws-1', mockUid: 'mock0001' }]);
-    expect(screen.queryByTestId('mock-editor-address')).toBeNull();
+    expect(screen.getByTestId('mock-editor-address').textContent).toContain('http://127.0.0.1:8141');
+    expect(headerDots()).toEqual(['false']);
+  });
+
+  it('a stopped mock’s address is the saved port’s, whatever the Settings tab holds unsaved', () => {
+    renderTab();
+    fireEvent.click(screen.getByTestId('mock-tab-settings'));
+    fireEvent.change(screen.getByTestId('mock-settings-port'), { target: { value: '9000' } });
+    expect(screen.getByTestId('mock-editor-address').textContent).toContain('http://127.0.0.1:8141');
+  });
+
+  it('a mock started on another port shows the port that answers', async () => {
+    listed = [{ ...RUNNING, port: 52000 }];
+    renderTab();
+    await screen.findByTestId('mock-stop');
+    const address = screen.getByTestId('mock-editor-address');
+    expect(address.querySelector('.oh-mock-address-whole')?.textContent).toContain('http://127.0.0.1:52000');
+    expect(address.querySelector('.oh-mock-address-port')?.textContent).toContain(':52000');
   });
 
   it('a held port is said in words, naming our own mock, and "Start on another port this once" starts it', async () => {
