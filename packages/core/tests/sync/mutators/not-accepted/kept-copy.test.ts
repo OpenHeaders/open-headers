@@ -8,6 +8,8 @@ import {
   type NotAcceptedEntry,
   notAcceptedKeptCopyOf,
   REQUEST_ENTITY_TYPE,
+  REQUEST_FOLDER_ENTITY_TYPE,
+  REQUEST_FOLDER_ITEMS_PATH,
 } from '../../../../src/sync';
 
 const JOHN = '0190a000-0000-7000-8000-00000000000a';
@@ -41,6 +43,14 @@ const RENAME: MutationBody = {
   path: 'name',
   value: 'Sign in',
 };
+const PLACED_IN_A_FOLDER: MutationBody = {
+  kind: 'addToSet',
+  type: REQUEST_FOLDER_ENTITY_TYPE,
+  id: 'folder-auth',
+  path: REQUEST_FOLDER_ITEMS_PATH,
+  itemId: 'req-login',
+  item: { id: 'req-login' },
+};
 
 const entryOf = (bodies: MutationBody[], keptAsCopy: boolean): NotAcceptedEntry => ({
   itemType: EXTENSION_WORKSPACE_ENTITY_TYPE,
@@ -58,6 +68,10 @@ describe('the workspace a kept copy was kept from', () => {
 
   it('is read past a write that names no workspace', () => {
     expect(notAcceptedKeptCopyOf(entryOf([RENAME, SLOT_ADDED], true))).toBe(REFUSED);
+  });
+
+  it('is read past a write to another list, whatever item that write names', () => {
+    expect(notAcceptedKeptCopyOf(entryOf([PLACED_IN_A_FOLDER, SLOT_ADDED], true))).toBe(REFUSED);
   });
 
   it('is none for an entry that is not a kept copy, whatever its writes name', () => {
