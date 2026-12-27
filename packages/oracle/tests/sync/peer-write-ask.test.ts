@@ -12,6 +12,9 @@ import {
   EXTENSION_WORKSPACE_ENTITY_TYPE,
   EXTENSION_WORKSPACE_ID,
   EXTENSION_WORKSPACES_SET_PATH,
+  FILES_ENTITY_TYPE,
+  FILES_ID,
+  FILES_REFS_PATH,
   type MutationBody,
   PAUSE_MARKERS_ENTITY_TYPE,
   PAUSE_MARKERS_ID,
@@ -99,6 +102,26 @@ describe("what a peer's write to a workspace asks", () => {
     };
     expect(whatAWorkspaceWriteAsks(WORKSPACE, unknown, HOLDS_NOTHING)).toEqual([
       { act: 'workspace:update', workspaceId: WORKSPACE },
+    ]);
+  });
+
+  it("judges a file's row by what the workspace holds: a create where it is not held, an update where it is", () => {
+    const row: MutationBody = {
+      kind: 'addToSet',
+      type: FILES_ENTITY_TYPE,
+      id: FILES_ID,
+      path: FILES_REFS_PATH,
+      itemId: 'file0001',
+      item: { id: 'file0001' },
+    };
+    const holdsTheFile: PriorOfWrite = {
+      setMember: ({ itemId }) => (itemId === 'file0001' ? { id: 'file0001' } : undefined),
+    };
+    expect(whatAWorkspaceWriteAsks(WORKSPACE, row, HOLDS_NOTHING)).toEqual([
+      { act: 'file:create', workspaceId: WORKSPACE },
+    ]);
+    expect(whatAWorkspaceWriteAsks(WORKSPACE, row, holdsTheFile)).toEqual([
+      { act: 'file:update', workspaceId: WORKSPACE },
     ]);
   });
 });
