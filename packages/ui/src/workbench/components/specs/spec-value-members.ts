@@ -18,8 +18,9 @@
  * part, so a page leads there from it. Any word is a tag, and the tags
  * the text says elsewhere are the ones known for a new word.
  *
- * So are the scopes a way to sign in of an OpenAPI text asks of a
- * scheme (`openapi-security`): a list its key has to say, so it stays
+ * So are the scopes a way to sign in asks of a scheme — of an OpenAPI
+ * text, and of an AsyncAPI text that names its schemes by their names
+ * (`openapi-security`, `asyncapi-security`): a list its key has to say, so it stays
  * with its last word gone, and is one on a sequence's `- ` too. Any
  * word is a scope, and the ones known are those the scheme declares. A
  * scheme that takes no scope and is asked none has no list here: the
@@ -34,6 +35,7 @@
  */
 
 import { asyncApiSchemaAllowsAt } from './asyncapi-schemas';
+import { asyncApiScopesDeclared, asyncApiScopesWrittenAt } from './asyncapi-security';
 import { openApiContentTypesAt, openApiContentTypesKnown } from './openapi-open-sets';
 import { openApiSchemaAllowsAt } from './openapi-schemas';
 import { openApiScopesAt, openApiScopesDeclared } from './openapi-security';
@@ -84,9 +86,13 @@ export function specValueMembers(source: SpecCardSource, at: readonly string[]):
     const known = openApiContentTypesKnown(document.reading, words);
     return { kind: 'string', members: words, ...(known.length > 0 ? { known } : {}) };
   }
-  if (document.format === 'openapi' && openApiScopesAt(at)) {
+  const scopes = document.format === 'openapi' ? openApiScopesAt(at) : asyncApiScopesWrittenAt(document.reading, at);
+  if (scopes) {
     const words = wordsAt(document.reading, at, true);
-    const declared = openApiScopesDeclared(document.reading, at);
+    const declared =
+      document.format === 'openapi'
+        ? openApiScopesDeclared(document.reading, at)
+        : asyncApiScopesDeclared(document.reading, at);
     if (words === null || (declared === null && words.length === 0)) return null;
     const known = declared?.filter((scope) => !words.includes(scope)) ?? [];
     return { kind: 'string', members: words, ...(known.length > 0 ? { known } : {}) };

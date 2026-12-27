@@ -64,7 +64,8 @@ export interface SpecPartValue {
 /**
  * A part a list of a spec's text names from now on, or names no longer:
  * the list by the names from the text's root down to it, the part by
- * the reference the text writes for it.
+ * what the text writes for it there: a reference, or its name where the
+ * list names its parts by name.
  */
 export interface SpecPartListed {
   path: readonly string[];
@@ -114,8 +115,9 @@ export interface SpecPartScheme {
 /**
  * The name an entry of a spec's text goes by, written anew, for an
  * entry that is no part with a row of its own — the content type a body
- * is written under: the entry by the names from the text's root down to
- * it, and the name it goes by next.
+ * is written under, the word an operation is written under in its
+ * channel: the entry by the names from the text's root down to it, and
+ * the name it goes by next.
  */
 export interface SpecPartName {
   path: readonly string[];

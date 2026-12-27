@@ -350,6 +350,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.fact.protocolVersion': 'Versión del protocolo',
   'workbench.editors.spec.preview.fact.address': 'Dirección',
   'workbench.editors.spec.preview.fact.action': 'Acción',
+  'workbench.editors.spec.preview.fact.direction': 'Dirección',
   'workbench.editors.spec.preview.fact.channel': 'Channel',
   'workbench.editors.spec.preview.fact.messages': 'Messages',
   'workbench.editors.spec.preview.fact.name': 'Nombre',

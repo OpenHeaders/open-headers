@@ -319,6 +319,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.fact.protocolVersion': 'プロトコルバージョン',
   'workbench.editors.spec.preview.fact.address': 'アドレス',
   'workbench.editors.spec.preview.fact.action': 'アクション',
+  'workbench.editors.spec.preview.fact.direction': '方向',
   'workbench.editors.spec.preview.fact.channel': 'Channel',
   'workbench.editors.spec.preview.fact.messages': 'Messages',
   'workbench.editors.spec.preview.fact.name': '名前',

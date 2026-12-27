@@ -93,16 +93,12 @@ const ROW_FACTS: Partial<Record<AsyncApiComponentKind, RowFacts>> = {
 
 /**
  * Whether a part's name is one a page writes anew: the key it is
- * written under, which every reference to it follows — or, of an
- * operation its channel writes, the id it says, where it says one. Not,
- * in a text that names so, a server or a security scheme, which another
- * part names by its name.
+ * written under, which every reference to it follows, and what names it
+ * by its name where the text names so (`asyncapi-names`) — or, of an
+ * operation its channel writes, the id it says, where it says one.
  */
 function renames(reading: AsyncApiReading, part: AsyncApiPart): boolean {
-  if (part.written !== undefined) {
-    return text(own(valueAt(reading.root, part.path), ASYNCAPI_OPERATION_ID)) !== undefined;
-  }
-  return !(reading.rule.byName && (part.kind === 'servers' || part.kind === 'securitySchemes'));
+  return part.written === undefined || text(own(valueAt(reading.root, part.path), ASYNCAPI_OPERATION_ID)) !== undefined;
 }
 
 function rowOf(reading: AsyncApiReading, part: AsyncApiPart): SpecPageRow {

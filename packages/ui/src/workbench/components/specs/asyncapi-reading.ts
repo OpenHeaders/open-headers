@@ -16,22 +16,28 @@
  * direction (`AsyncApiPart.written`), and says the channel it is in
  * (`under`); a channel's messages are then the ones its operations
  * write, each where its operation writes it. Such a text names a server
- * and a security scheme by name where it writes no reference, and what
- * names one so refers to it as a reference does.
+ * and a security scheme by name where it writes no reference
+ * (`@openheaders/core/asyncapi`), and what names one so refers to it as
+ * a reference does.
  */
 
 import {
+  ASYNCAPI_CHANNEL_SERVERS,
   ASYNCAPI_MESSAGE_CHOICE,
   ASYNCAPI_OPERATION_ID,
   ASYNCAPI_OPERATION_MESSAGE,
+  ASYNCAPI_SECURITY,
   type AsyncApiChannelOperation,
   type AsyncApiRule,
-  asyncApiChannelOperation,
+  asyncApiAsksSchemes,
   asyncApiChannelOperationName,
   asyncApiChannelOperations,
+  asyncApiNamesServers,
   asyncApiOperationMessageName,
   asyncApiOperationMessageSteps,
+  asyncApiRule,
 } from '@openheaders/core/asyncapi';
+import { readDeclaredSpecVersion, type SpecVersion } from '@openheaders/core/spec-version';
 import type { Document } from 'yaml';
 import {
   ASYNCAPI_COMPONENT_KINDS,
@@ -42,7 +48,6 @@ import {
   asyncApiOperationKey,
   asyncApiServerKey,
 } from './asyncapi-part-keys';
-import { asyncApiRuleOf } from './asyncapi-rule';
 import { isLocalRef, isRecord, type Json, list, own, pointerSegments, refOf, valueAt } from './spec-doc-values';
 import type { SpecOutlineNode } from './spec-outline';
 import {
@@ -73,6 +78,8 @@ export interface AsyncApiMessagePlace {
 }
 
 export interface AsyncApiReading extends SpecReading<AsyncApiPart> {
+  /** The version the text declares; null where it declares none a reader numbers. */
+  declared: SpecVersion | null;
   /** How the text writes its parts: its declared version's way. */
   rule: AsyncApiRule;
   servers: readonly AsyncApiPart[];
@@ -105,6 +112,7 @@ function saidName(value: unknown): string | null {
 }
 
 class Reading extends SpecDocumentReading<AsyncApiPart> implements AsyncApiReading {
+  readonly declared: SpecVersion | null;
   readonly rule: AsyncApiRule;
   readonly servers: AsyncApiPart[] = [];
   readonly channels: AsyncApiPart[] = [];
@@ -113,7 +121,8 @@ class Reading extends SpecDocumentReading<AsyncApiPart> implements AsyncApiReadi
 
   constructor(doc: Document, content: string, root: Json, held: ReadonlySet<string>) {
     super(doc, content, root, held);
-    this.rule = asyncApiRuleOf(content);
+    this.declared = readDeclaredSpecVersion(content, 'asyncapi');
+    this.rule = asyncApiRule(this.declared);
     for (const name of entryNames(root.servers)) {
       this.add(this.servers, { kind: 'servers', name, path: ['servers', name], outlineKey: asyncApiServerKey(name) });
     }
@@ -224,19 +233,13 @@ class Reading extends SpecDocumentReading<AsyncApiPart> implements AsyncApiReadi
    * the security schemes they ask for.
    */
   protected namedBy(record: Json, path: readonly string[]): readonly (readonly string[])[] {
-    if (!this.rule.byName) return [];
-    const reusable = path[0] === REUSABLE;
-    const [section, name, key, ...deeper] = reusable ? path.slice(1) : path;
-    if (name === undefined || deeper.length > 0) return [];
-    if (section === 'channels' && key === undefined) {
-      return list(record.servers).flatMap((server) => (typeof server === 'string' ? [['servers', server]] : []));
+    if (asyncApiNamesServers(this.rule, path)) {
+      return list(record[ASYNCAPI_CHANNEL_SERVERS]).flatMap((server) =>
+        typeof server === 'string' ? [['servers', server]] : [],
+      );
     }
-    const asks =
-      key === undefined
-        ? section === 'servers' || (reusable && section === 'operationTraits')
-        : section === 'channels' && asyncApiChannelOperation(this.rule, key) !== null;
-    if (!asks) return [];
-    return list(record.security).flatMap((requirement) =>
+    if (!asyncApiAsksSchemes(this.rule, path)) return [];
+    return list(record[ASYNCAPI_SECURITY]).flatMap((requirement) =>
       entryNames(requirement).map((scheme) => [REUSABLE, SCHEMES, scheme]),
     );
   }

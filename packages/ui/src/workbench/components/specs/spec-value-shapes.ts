@@ -38,7 +38,7 @@ export type SpecValueKind =
 
 /** A part of the text a list can name. */
 export interface SpecListPart {
-  /** The pointer to the part, as the text writes one. */
+  /** What the list writes to name the part: a pointer to it, or its name where the list names by name. */
   written: string;
   name: string;
   /** The key of the part's row, where the outline has one: its name leads there. */
@@ -47,7 +47,7 @@ export interface SpecListPart {
   said: boolean;
 }
 
-/** A reference a list holds that names none of the parts it can, as the text writes it. */
+/** A reference — or a name — a list holds that names none of the parts it can, as the text writes it. */
 export interface SpecListStray {
   written: string;
   /** Whether the format says the list names those parts and no other. */
@@ -109,6 +109,12 @@ export interface SpecValueName {
   known: readonly string[];
   /** Whether a text is a member of the set at all, where not every text is: a status. */
   fits?: (name: string) => boolean;
+  /**
+   * The names the entry can go by, the one it has among them, where
+   * they are a set the format closes and no other is one: the words an
+   * operation of an AsyncAPI text is written under in its channel.
+   */
+  oneOf?: readonly string[];
 }
 
 /** A reusable part of the text a list can be given a reference to: a parameter an operation names. */

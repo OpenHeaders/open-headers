@@ -5435,9 +5435,9 @@ const NOTE_TOPICS_2_6 = [
   '',
 ].join('\n');
 
-test('T33 — Visual reads an AsyncAPI 2.x text as a page: the sections a 3.x text has, a channel named by the address it is written under, an operation’s mark the word the text writes, its channel a name that leads there, its own message; a scheme says what names it by name; and the page writes no value of the text in place', async () => {
-  const NAME = 'Note Topics Older';
-  await createSpec(/AsyncAPI 3\.0/, NAME);
+/** A spec of the 2.6 text above, made from a newer starter and written over whole; answers with its text's lines. */
+async function createOlderSpec(name: string) {
+  await createSpec(/AsyncAPI 3\.0/, name);
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   const toolbar = page.getByTestId('spec-toolbar').filter({ visible: true });
   // The tab's own text: the editor that stands under the row, whatever box another window shows.
@@ -5456,6 +5456,11 @@ test('T33 — Visual reads an AsyncAPI 2.x text as a page: the sections a 3.x te
   await expect(lines).toContainText('type: userPassword');
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowUp' : 'Control+Home');
   await expect(toolbar.getByTestId('spec-format')).toHaveText('AsyncAPI 2.6');
+  return lines;
+}
+
+test('T33 — Visual reads an AsyncAPI 2.x text as a page: the sections a 3.x text has, a channel named by the address it is written under, an operation’s mark the word the text writes, its channel a name that leads there, the word it is written under a pick of two, its own message; a scheme says what names it by name', async () => {
+  await createOlderSpec('Note Topics Older');
 
   await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
@@ -5484,17 +5489,20 @@ test('T33 — Visual reads an AsyncAPI 2.x text as a page: the sections a 3.x te
   await expect(arrives.getByTestId('spec-visual-row-action')).toHaveAttribute('data-action', 'receive');
   await expect(sends.getByTestId('spec-visual-row-place')).toHaveText('notes/commands');
 
-  // Open, it names the channel it is written in and draws its own message; nothing in it is a press that writes.
+  // Open, it names the channel it is written in, says its word beside the other one, and draws its own message.
   await sends.getByTestId('spec-visual-row-press').click();
   await expect(sends).toHaveAttribute('data-open', 'true');
   const body = sends.getByTestId('spec-visual-row-body');
   await expect(body.locator('[data-field="channel"]').getByTestId('spec-card-go')).toHaveText('notes/commands');
   await expect(body.locator('[data-field="action"]')).toHaveCount(0);
+  await expect(body.locator('[data-field="direction"]').getByTestId('spec-visual-value-choice-option')).toHaveText([
+    'publish',
+    'subscribe',
+  ]);
   await expect(body.getByTestId('spec-card-heading').filter({ hasText: 'createNote' })).toHaveCount(1);
   await expect(body.getByTestId('spec-visual-list')).toHaveCount(0);
   await expect(sends.getByTestId('spec-visual-row-code')).toHaveCount(1);
-  await expect(sends.getByTestId('spec-visual-row-rename')).toHaveCount(0);
-  await expect(visual.getByTestId('spec-visual-value')).toHaveCount(0);
+  await expect(sends.getByTestId('spec-visual-row-rename')).toHaveCount(1);
 
   // The name leads to the channel's own row.
   await body.locator('[data-field="channel"]').getByTestId('spec-card-go').click();
@@ -5628,4 +5636,66 @@ test('T35 — Visual gives an AsyncAPI 2.x text its parts its own way: each head
   await expect(page.getByTestId('spec-toolbar').filter({ visible: true }).getByTestId('spec-format')).toHaveText(
     'AsyncAPI 2.6',
   );
+});
+
+// ── T36: the page of an AsyncAPI 2.x text writes a value in place ───
+
+test('T36 — Visual writes into an AsyncAPI 2.x text its own way: a way to sign in is taken out and given back by its scheme’s name; a server named anew is followed by the channel that lists it by name; a channel’s servers are ticks; an operation is written under the other word', async () => {
+  const lines = await createOlderSpec('Note Topics Values');
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const rowOf = (key: string) => visual.locator(`[data-testid="spec-visual-row"][data-part-key="${key}"]`);
+  /** A part of an open row that stands folded, opened by its heading. */
+  const unfold = async (row: Locator, heading: string) => {
+    const fold = row.locator(`[data-testid="spec-card-fold"][aria-label="${heading}"]`);
+    if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click();
+    await expect(fold).toHaveAttribute('aria-expanded', 'true');
+  };
+
+  // A server's one way: its scheme is taken out, and the list then takes its first way with nothing before it.
+  const server = rowOf('server:production');
+  await openRow(server);
+  await unfold(server, 'Authorization');
+  await expect(server.getByTestId('spec-visual-scheme')).toHaveText(['userPassword']);
+  await server.getByRole('button', { name: 'Remove userPassword' }).click();
+  await expect(server.getByTestId('spec-visual-scheme')).toHaveCount(0);
+  const first = server.getByTestId('spec-card-way-first');
+  await first.getByTestId('spec-visual-scheme-add').click();
+  await page.getByTestId('spec-visual-value-pick-option').filter({ hasText: 'userPassword' }).click();
+  await expect(server.getByTestId('spec-visual-scheme')).toHaveText(['userPassword']);
+
+  // The server named anew: the channel that lists it by its name lists it by the new one.
+  await server.getByTestId('spec-visual-row-rename').click();
+  await expect(visual.getByTestId('spec-visual-row-name-input')).toBeFocused();
+  await page.keyboard.insertText('live');
+  await page.keyboard.press('Enter');
+  await expect(rowOf('server:live')).toHaveCount(1);
+  await expect(rowOf('server:production')).toHaveCount(0);
+  const channel = rowOf('channel:notes/{noteId}/events');
+  await openRow(channel);
+  await unfold(channel, 'Servers');
+  const tick = channel.locator('[data-testid="spec-visual-list-part"][data-value="live"]');
+  await expect(tick).toHaveAttribute('data-listed', 'true');
+
+  // A tick takes the server out of the list, and one gives it back.
+  await tick.getByRole('checkbox').click();
+  await expect(tick).toHaveAttribute('data-listed', 'false');
+  await tick.getByRole('checkbox').click();
+  await expect(tick).toHaveAttribute('data-listed', 'true');
+
+  // An operation is written under the other word while its channel writes none there: its mark says it.
+  const operation = rowOf('asyncOperation:sendCreateNote');
+  await openRow(operation);
+  await operation
+    .locator('[data-field="direction"]')
+    .locator('[data-testid="spec-visual-value-choice-option"][data-value="subscribe"]')
+    .click();
+  await expect(operation.getByTestId('spec-visual-row-action')).toHaveText('subscribe');
+  await expect(operation.getByTestId('spec-visual-row-action')).toHaveAttribute('data-action', 'receive');
+
+  // The text says what the page wrote, the 2.x way. The editor draws the lines about the caret, which stands in the
+  // operation: the channel above it lists the server by its new name, and the operation is written under the other word.
+  await page.getByTestId('spec-face-code').filter({ visible: true }).click();
+  await expect(lines).toContainText('- live');
+  await expect(lines).toContainText('subscribe: operationId: sendCreateNote');
 });

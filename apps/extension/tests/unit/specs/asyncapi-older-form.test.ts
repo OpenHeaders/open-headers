@@ -3,8 +3,9 @@
  * parts where a 2.x text writes them (an operation inside its channel,
  * under the word for its direction; a message where its operation
  * writes it), what names a part by its name alone, the cards by a 2.x
- * text's own keywords, and a page that reads the text and writes
- * nothing into it.
+ * text's own keywords — how a part may sign in as ways that name their
+ * schemes, an operation's direction as the word it is written under —
+ * and a page that reads the text and writes into it its own way.
  */
 
 import { buildAsyncApiOutline } from '@openheaders/ui/workbench/components/specs/asyncapi-outline';
@@ -22,16 +23,10 @@ import {
   type SpecCardSource,
 } from '@openheaders/ui/workbench/components/specs/spec-card';
 import { parseSpecDocument } from '@openheaders/ui/workbench/components/specs/spec-doc-path';
-import {
-  buildSpecPage,
-  type SpecPage,
-  type SpecPageRow,
-  specPageWrites,
-} from '@openheaders/ui/workbench/components/specs/spec-page';
+import { buildSpecPage, type SpecPage, type SpecPageRow } from '@openheaders/ui/workbench/components/specs/spec-page';
 import { specPartFields } from '@openheaders/ui/workbench/components/specs/spec-part-fields';
 import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
 import { specValueKind } from '@openheaders/ui/workbench/components/specs/spec-value-kinds';
-import { specValueList } from '@openheaders/ui/workbench/components/specs/spec-value-lists';
 import { describe, expect, it } from 'vitest';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
 import { NOTE_TOPICS_26 } from '../../__fixtures__/asyncapi-note-topics-26';
@@ -88,6 +83,9 @@ function headingOf(section: SpecCardSection): string | null {
 
 const linksOf = (card: SpecCard, heading: string) =>
   card.sections.flatMap((section) => (section.kind === 'links' && headingOf(section) === heading ? section.links : []));
+
+/** How a card says its part may sign in. */
+const signInOf = (card: SpecCard) => card.sections.find((section) => section.kind === 'ways');
 
 describe('the parts of a 2.x text', () => {
   it('are a channel under its address, and the operations each channel writes, in its order', () => {
@@ -171,14 +169,35 @@ describe('the cards of a 2.x text', () => {
     ]);
   });
 
-  it('say a server’s URL, the schemes it asks for by name with their scopes, and the channels on it', () => {
+  it('say a server’s URL, the ways it may sign in by its schemes’ names with their scopes, and the channels on it', () => {
     const card = cardOf('server:production');
     expect(card).toMatchObject({ chip: 'MQTTS', url: { path: '{region}.mqtt.openheaders.io:8883' } });
     expect(card.lineFields?.map((field) => field.name)).toEqual(['url', 'protocol']);
-    expect(linksOf(card, 'authorization')).toEqual([
-      { label: 'userPassword', outlineKey: 'component:securitySchemes:userPassword' },
-      { label: 'tokens', outlineKey: 'component:securitySchemes:tokens', detail: 'notes:read, notes:write' },
-    ]);
+    const list = ['servers', 'production', 'security'];
+    // A way an entry of the list, each scheme a name that leads to it; no word of whose the ways are.
+    expect(signInOf(card)).toEqual({
+      kind: 'ways',
+      heading: { kind: 'label', label: 'authorization' },
+      chips: [],
+      at: list,
+      ways: [
+        {
+          schemes: [{ name: 'userPassword', outlineKey: 'component:securitySchemes:userPassword', scopes: [] }],
+          at: [...list, '0'],
+        },
+        {
+          schemes: [
+            { name: 'tokens', outlineKey: 'component:securitySchemes:tokens', scopes: ['notes:read', 'notes:write'] },
+          ],
+          at: [...list, '1'],
+        },
+      ],
+    });
+    // A server that asks for none says where its list would be written, and no way.
+    expect(signInOf(cardOf('server:development'))).toMatchObject({
+      ways: [],
+      at: ['servers', 'development', 'security'],
+    });
     // A channel that names no server is on every one; its address is its name and is said once.
     expect(linksOf(card, 'channels')).toEqual([
       { label: 'notes/{noteId}/events', outlineKey: 'channel:notes/{noteId}/events' },
@@ -196,6 +215,8 @@ describe('the cards of a 2.x text', () => {
     expect(card.url).toEqual({ path: 'notes/{noteId}/events' });
     expect(card.lineFields).toBeUndefined();
     expect(linksOf(card, 'servers')).toEqual([{ label: 'production', outlineKey: 'server:production' }]);
+    // The list of names says its place, for a page that ticks them.
+    expect(card.sections[0]).toMatchObject({ listAt: ['channels', 'notes/{noteId}/events', 'servers'] });
     const parameters = card.sections.find((section) => headingOf(section) === 'parameters');
     expect(parameters?.kind === 'fields' ? parameters.fields : []).toMatchObject([
       {
@@ -210,31 +231,55 @@ describe('the cards of a 2.x text', () => {
     ]);
     expect(card.sections.map(headingOf)).toEqual(['servers', 'parameters', 'operations', 'NoteEvent']);
     const everywhere = cardOf('channel:notes/presence');
-    expect(everywhere.sections[0]).toMatchObject({ kind: 'links', links: [], note: 'everyServer' });
+    expect(everywhere.sections[0]).toMatchObject({
+      kind: 'links',
+      links: [],
+      note: 'everyServer',
+      listAt: ['channels', 'notes/presence', 'servers'],
+    });
     expect(everywhere.sections.map(headingOf)).toEqual(['servers', 'operations', 'NoteEvent', 'status', 'presence']);
   });
 
   it('say an operation’s direction by its word, its channel as a name with no place, and the messages it writes', () => {
     const card = cardOf('asyncOperation:sendCreateNote');
     expect(card).toMatchObject({ action: 'send', url: { path: 'notes/commands' } });
-    expect(card.lineFields).toBeUndefined();
+    // The word is the key the operation is written under, and says where, for a page that writes the other.
+    expect(card.lineFields).toEqual([
+      {
+        name: 'direction',
+        type: [{ text: 'publish', keyAt: ['channels', 'notes/commands', 'publish'] }],
+        facts: [],
+        required: false,
+        deprecated: false,
+        unkeyed: true,
+      },
+    ]);
     const [facts] = card.sections;
     expect(facts.kind === 'fields' ? facts.fields.map((field) => [field.name, field.type]) : []).toMatchObject([
       ['channel', [{ text: 'notes/commands', outlineKey: 'channel:notes/commands' }]],
       ['summary', [{ text: 'Create a note' }]],
     ]);
     expect(facts.kind === 'fields' ? facts.fields[0].type[0].at : null).toBeUndefined();
-    expect(linksOf(card, 'authorization')).toEqual([
-      { label: 'userPassword', outlineKey: 'component:securitySchemes:userPassword' },
-    ]);
-    // No list ticked from its channel's, no traits to tick, no reply: its own message, then what it says beside.
-    expect(card.sections.map(headingOf)).toEqual([null, 'authorization', 'CreateNote', 'bindings']);
+    expect(signInOf(card)).toMatchObject({
+      at: ['channels', 'notes/commands', 'publish', 'security'],
+      ways: [{ schemes: [{ name: 'userPassword', scopes: [] }] }],
+    });
+    // No list ticked from its channel's, no reply: where its traits would be listed, its own message, then what
+    // it says beside.
+    expect(card.sections.map(headingOf)).toEqual([null, 'authorization', 'traits', 'CreateNote', 'bindings']);
     expect(card.sections[2]).toMatchObject({
+      kind: 'links',
+      links: [],
+      listAt: ['channels', 'notes/commands', 'publish', 'traits'],
+    });
+    expect(card.sections[3]).toMatchObject({
       headingKey: 'channel:notes/commands:message:CreateNote',
       ref: { text: 'CreateNote', outlineKey: 'message:CreateNote' },
     });
     const listed = cardOf('asyncOperation:subscribe:notes/presence');
-    expect(listed.sections.map(headingOf)).toEqual([null, 'NoteEvent', 'status']);
+    // One that asks for no scheme says where its list would be written: its version has one.
+    expect(listed.sections.map(headingOf)).toEqual([null, 'authorization', 'traits', 'NoteEvent', 'status']);
+    expect(signInOf(listed)).toMatchObject({ ways: [] });
   });
 
   it('say what uses a part named by name, each by the section it is listed under', () => {
@@ -294,23 +339,22 @@ describe('the page of a 2.x text', () => {
     expect(newer?.sections.flatMap((section) => section.rows).some((row) => row.said !== undefined)).toBe(false);
   });
 
-  it('says a server’s one URL, and that no rename follows a part named by name', () => {
+  it('says a server’s one URL, and takes another name for a part named by name', () => {
     expect(rowOf('server:production')).toEqual({
       outlineKey: 'server:production',
       name: 'production',
+      renames: true,
       relations: [],
       folds: true,
       place: '{region}.mqtt.openheaders.io:8883',
       protocol: 'mqtts',
     });
-    expect(rowOf('component:securitySchemes:tokens').renames).toBeUndefined();
+    expect(rowOf('component:securitySchemes:tokens').renames).toBe(true);
     expect(rowOf('schema:Note').renames).toBe(true);
   });
 
-  it('takes a part more and a field more its own way, and no value written in place', () => {
+  it('takes a part more, a field more and a value written in place its own way', () => {
     const source = sourceOf(NOTE_TOPICS_26);
-    expect(specPageWrites(source)).toBe(false);
-    expect(specPageWrites(sourceOf(NOTE_TOPICS))).toBe(true);
     expect(page().sections.map((section) => [section.text, section.insert?.kind])).toEqual([
       ['servers', 'asyncServer'],
       ['channels', 'asyncChannel'],
@@ -341,7 +385,9 @@ describe('the page of a 2.x text', () => {
       'tags',
       'bindings',
     ]);
-    expect(specValueList(source, ['channels', 'notes/{noteId}/events', 'servers'])).toBeNull();
     expect(specValueKind(source, ['servers', 'production', 'protocol'])).toMatchObject({ kind: 'text' });
+    expect(specValueKind(source, ['servers', 'production', 'protocol'])).toHaveProperty('known');
+    // A server's one URL is an address, as a newer text's host is.
+    expect(specValueKind(source, ['servers', 'production', 'url'])).toEqual({ kind: 'text', address: true });
   });
 });

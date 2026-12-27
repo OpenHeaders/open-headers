@@ -320,6 +320,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.fact.protocolVersion': '프로토콜 버전',
   'workbench.editors.spec.preview.fact.address': '주소',
   'workbench.editors.spec.preview.fact.action': '동작',
+  'workbench.editors.spec.preview.fact.direction': '방향',
   'workbench.editors.spec.preview.fact.channel': 'Channel',
   'workbench.editors.spec.preview.fact.messages': 'Messages',
   'workbench.editors.spec.preview.fact.name': '이름',

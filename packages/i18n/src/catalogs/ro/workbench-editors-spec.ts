@@ -349,6 +349,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.fact.protocolVersion': 'Versiunea protocolului',
   'workbench.editors.spec.preview.fact.address': 'Adresă',
   'workbench.editors.spec.preview.fact.action': 'Acțiune',
+  'workbench.editors.spec.preview.fact.direction': 'Direcție',
   'workbench.editors.spec.preview.fact.channel': 'Channel',
   'workbench.editors.spec.preview.fact.messages': 'Messages',
   'workbench.editors.spec.preview.fact.name': 'Nume',

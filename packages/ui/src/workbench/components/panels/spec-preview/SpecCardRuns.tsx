@@ -14,7 +14,7 @@ import { Fragment } from 'react';
 import { METHOD_COLORS, methodTagText } from '../../sidebar/icons';
 import { specOutlineActionMark } from '../../sidebar/spec-outline-rows';
 import type { SpecCardTypePart } from '../../specs/spec-card';
-import type { DrawValue, Reveal } from './spec-card-draws';
+import type { DrawName, DrawValue, Reveal } from './spec-card-draws';
 import { SPEC_SMALL } from './spec-card-sizes';
 
 export const MONO = "'SF Mono', 'Fira Code', monospace";
@@ -91,10 +91,12 @@ export const TypeText: React.FC<{
   parts: readonly SpecCardTypePart[];
   onReveal: Reveal;
   drawValue?: DrawValue;
+  /** How a run that is an entry's key is drawn, where the text takes another key for the entry. */
+  drawName?: DrawName;
   plain?: boolean;
   /** Each run is a name of a list, drawn as a mark of its own. */
   marks?: boolean;
-}> = ({ parts, onReveal, drawValue, plain = false, marks = false }) => (
+}> = ({ parts, onReveal, drawValue, drawName, plain = false, marks = false }) => (
   <span style={plain ? PLAIN_STYLE : TYPE_STYLE}>
     {parts.map((part, index) => {
       const lead =
@@ -114,10 +116,12 @@ export const TypeText: React.FC<{
             {part.text}
           </Typography.Link>
         ) : undefined;
+      const keyed = part.keyAt !== undefined ? (drawName?.(part.keyAt, part.text) ?? null) : null;
       const run =
-        part.at !== undefined && drawValue !== undefined
+        keyed ??
+        (part.at !== undefined && drawValue !== undefined
           ? drawValue(part.at, part.text, lead)
-          : (lead ?? <span>{part.text}</span>);
+          : (lead ?? <span>{part.text}</span>));
       return (
         // biome-ignore lint/suspicious/noArrayIndexKey: the runs of one declared type never reorder
         <Fragment key={index}>

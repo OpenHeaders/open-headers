@@ -605,7 +605,7 @@ describe('SpecVisualPage', () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 
-  it('reads a 2.x text as a page that takes a part, a field and a Delete, and no value in place: the text’s own word on an operation’s mark, a channel by its address', () => {
+  it('reads a 2.x text as a page that takes a part, a field, a Delete, a new name and a value in place: the text’s own word on an operation’s mark, a channel by its address', () => {
     sayOutline(NOTE_TOPICS_26);
     renderFace();
     expect(screen.queryByTestId('spec-visual-none')).toBeNull();
@@ -630,14 +630,83 @@ describe('SpecVisualPage', () => {
       'Add security scheme',
     ]);
     expect(screen.getByTestId('spec-visual-more')).toBeTruthy();
-    // An open part is taken out and takes a field more; no value of it is a press, and no Rename is offered.
+    // An open part is taken out, takes a field more and a new name, and what it says is a press, as a newer text's.
     fireEvent.click(within(rowOf('asyncOperation:sendCreateNote')).getByTestId('spec-visual-row-press'));
     const open = within(rowOf('asyncOperation:sendCreateNote'));
     expect(open.getByTestId('spec-visual-row-code')).toBeTruthy();
     expect(open.getByTestId('spec-visual-row-delete')).toBeTruthy();
     expect(open.getByTestId('spec-visual-fields')).toBeTruthy();
-    expect(open.queryByTestId('spec-visual-row-rename')).toBeNull();
-    expect(open.queryByTestId('spec-visual-value')).toBeNull();
+    expect(open.getByTestId('spec-visual-row-rename')).toBeTruthy();
+    expect(open.getAllByTestId('spec-visual-value').map((value) => value.textContent)).toContain('Create a note');
+  });
+
+  it('writes into a 2.x text its own way: the other word for an operation, a way to sign in by a scheme’s name, a channel’s servers by theirs', () => {
+    sayOutline(NOTE_TOPICS_26);
+    const asked = asks();
+    render(<Face {...asked} />);
+    const OPERATION = 'asyncOperation:sendCreateNote';
+    const PUBLISH = ['channels', 'notes/commands', 'publish'];
+    fireEvent.click(within(rowOf(OPERATION)).getByTestId('spec-visual-row-press'));
+    unfoldParts();
+    const operation = within(rowOf(OPERATION));
+    // The word the operation is written under stands with the other one; the label is the card's own word.
+    const direction = operation
+      .getAllByTestId('spec-card-field')
+      .find((field) => field.getAttribute('data-field') === 'direction');
+    if (direction === undefined) throw new Error('the row says no direction');
+    const label = within(direction).getByTestId('spec-card-fact-label');
+    expect(label.textContent).toBe('Direction');
+    expect(label.getAttribute('title')).toBeNull();
+    const words = within(direction).getAllByTestId('spec-visual-value-choice-option');
+    expect(words.map((word) => word.getAttribute('data-value'))).toEqual(['publish', 'subscribe']);
+    fireEvent.click(words[1]);
+    expect(asked.onName.mock.calls).toEqual([[{ path: PUBLISH, name: 'subscribe' }]]);
+    // Its one way has a press that takes its scheme out, and its list one that gives it a way more.
+    const chips = operation.getAllByTestId('spec-visual-scheme');
+    expect(chips.map((chip) => chip.getAttribute('data-value'))).toEqual(['userPassword']);
+    fireEvent.click(operation.getByRole('button', { name: 'Remove userPassword' }));
+    expect(asked.onScheme.mock.calls).toEqual([
+      [{ path: [...PUBLISH, 'security', '0'], name: 'userPassword', held: false }],
+    ]);
+    const adds = operation.getAllByTestId('spec-visual-scheme-add');
+    expect(adds).toHaveLength(2);
+    fireEvent.click(adds[1]);
+    const offered = screen.getAllByTestId('spec-visual-value-pick-option');
+    expect(offered.map((option) => option.getAttribute('data-value'))).toEqual(['tokens', 'spare']);
+    fireEvent.click(offered[1]);
+    expect(asked.onScheme.mock.calls[1]).toEqual([{ path: [...PUBLISH, 'security'], name: 'spare', held: true }]);
+    expect(asked.onWays).not.toHaveBeenCalled();
+    // A channel's servers are ticks, each asked of the tab by the server's name.
+    const CHANNEL = 'channel:notes/{noteId}/events';
+    fireEvent.click(within(rowOf(CHANNEL)).getByTestId('spec-visual-row-press'));
+    unfoldParts();
+    const ticks = within(rowOf(CHANNEL)).getAllByTestId('spec-visual-list-part');
+    expect(ticks.map((tick) => [tick.getAttribute('data-value'), tick.getAttribute('data-listed')])).toEqual([
+      ['production', 'true'],
+      ['development', 'false'],
+    ]);
+    fireEvent.click(within(ticks[1]).getByRole('checkbox'));
+    expect(asked.onListed.mock.calls).toEqual([
+      [{ path: ['channels', 'notes/{noteId}/events', 'servers'], written: 'development', listed: true }],
+    ]);
+  });
+
+  it('gives a part of a 2.x text that asks for no scheme its first way, with nothing before it', () => {
+    sayOutline(NOTE_TOPICS_26);
+    const asked = asks();
+    render(<Face {...asked} />);
+    fireEvent.click(within(rowOf('server:development')).getByTestId('spec-visual-row-press'));
+    unfoldParts();
+    const server = within(rowOf('server:development'));
+    const first = server.getByTestId('spec-card-way-first');
+    expect(first.textContent).toBe('');
+    fireEvent.click(within(first).getByTestId('spec-visual-scheme-add'));
+    const offered = screen.getAllByTestId('spec-visual-value-pick-option');
+    expect(offered.map((option) => option.getAttribute('data-value'))).toEqual(['userPassword', 'tokens', 'spare']);
+    fireEvent.click(offered[0]);
+    expect(asked.onScheme.mock.calls).toEqual([
+      [{ path: ['servers', 'development', 'security'], name: 'userPassword', held: true }],
+    ]);
   });
 
   it('says so over a text that no longer parses, and keeps the page of the last text that did', () => {

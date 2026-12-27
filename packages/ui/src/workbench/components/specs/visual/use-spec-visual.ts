@@ -16,7 +16,7 @@ import { getSpecLiveCarets, subscribeSpecLiveCarets } from '../spec-live-caret';
 import { getSpecLiveOutlines, subscribeSpecLiveOutlines } from '../spec-live-outline';
 import { specLiveSource } from '../spec-live-source';
 import { specAcceptsInserts } from '../spec-outline-insert';
-import { buildSpecPage, type SpecPage, specPageWrites } from '../spec-page';
+import { buildSpecPage, type SpecPage } from '../spec-page';
 
 export interface SpecVisual {
   /** What the page and an open row's card are read from. */
@@ -28,13 +28,11 @@ export interface SpecVisual {
   /** The tab's text no longer parses: the page is of the last text that did. */
   behind: boolean;
   /**
-   * The text takes a new part, a field more and a part taken out: it
-   * has a page, parses as it stands, and is written in a syntax the
-   * parts come in.
+   * The text takes an edit from its page — a new part, a field more, a
+   * part taken out, a value written in place: it has a page, parses as
+   * it stands, and is written in a syntax the page writes.
    */
   takesParts: boolean;
-  /** The text takes a value written in place too: it takes parts, and is one its page writes values into. */
-  takesValues: boolean;
 }
 
 const NO_CHAIN: readonly string[] = [];
@@ -56,9 +54,8 @@ export function useSpecVisual(specUid: string, shown: boolean): SpecVisual | nul
     source.document !== null &&
     !behind &&
     specAcceptsInserts(outline.format, outline.syntax);
-  const takesValues = takesParts && source !== null && specPageWrites(source);
   return useMemo(
-    () => (source === null ? null : { source, page, chain: chain ?? NO_CHAIN, behind, takesParts, takesValues }),
-    [source, page, chain, behind, takesParts, takesValues],
+    () => (source === null ? null : { source, page, chain: chain ?? NO_CHAIN, behind, takesParts }),
+    [source, page, chain, behind, takesParts],
   );
 }

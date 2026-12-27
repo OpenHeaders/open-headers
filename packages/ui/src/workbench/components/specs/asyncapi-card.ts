@@ -11,10 +11,12 @@
  * (`asyncapi-rule`): a server its one URL; a channel the address it is
  * written under, its servers by their names, and the operations it
  * writes itself; such an operation the channel it is written in, which
- * it has no reference to and so no place to name another at, and the
- * messages it writes itself; a server and an operation the security
- * schemes they ask for by their names; the document its tags beside
- * its info.
+ * it has no reference to and so no place to name another at, the word
+ * it is written under as its direction — which says where the operation
+ * is written, for a page that writes it under the other — and the
+ * messages it writes itself; a server and an operation how a connection
+ * may sign in, as ways that name their schemes (`asyncapi-security`);
+ * the document its tags beside its info.
  *
  * The readings every format shares are `spec-reading-card`'s. What a
  * card has no reading of it draws as the document wrote it: a
@@ -56,16 +58,18 @@
  */
 
 import {
+  ASYNCAPI_CHANNEL_SERVERS,
   ASYNCAPI_OPERATION_ID,
   ASYNCAPI_OPERATION_MESSAGE,
+  type AsyncApiChannelOperation,
   type AsyncApiRule,
+  asyncApiChannelListsServers,
   asyncApiChannelOperationKeys,
   synthesizeExamplePayload,
 } from '@openheaders/core/asyncapi';
 import { actionOf, addressOf, operationLink, operationsOn } from './asyncapi-links';
 import { type AsyncApiComponentKind, asyncApiComponentGroupKey } from './asyncapi-part-keys';
 import type { AsyncApiFollowed, AsyncApiPart, AsyncApiReading } from './asyncapi-reading';
-import { asyncApiPageWrites } from './asyncapi-rule';
 import {
   asyncApiSchemaAllowsAt,
   asyncApiSchemaAt,
@@ -74,6 +78,7 @@ import {
   asyncApiSchemaPlace,
   asyncApiSchemaRequiresAt,
 } from './asyncapi-schemas';
+import { asyncApiSignIn } from './asyncapi-security';
 import { joinedTypes, type SchemaDialect, schemaFields } from './schema-fields';
 import { SCHEMA_FACTS } from './schema-keywords';
 import {
@@ -88,9 +93,10 @@ import {
   type SpecCardLink,
   type SpecCardSection,
   type SpecCardTypePart,
+  waysSection,
 } from './spec-card-shapes';
 import { isLocalRef, isRecord, type Json, list, own, pointerSegments, refOf, text, valueAt } from './spec-doc-values';
-import { heldBy } from './spec-reading';
+import { heldBy, writesItself } from './spec-reading';
 import {
   described,
   describedAt,
@@ -135,7 +141,6 @@ const OPERATION_READ = ['description', 'security', 'tags', 'traits'];
 const CHANNEL_LISTS = ['address', 'messages'];
 const OPERATION_NAMES = ['action', 'channel', 'messages', 'reply'];
 const TAGS = 'tags';
-const SCHEMES = ['components', 'securitySchemes'];
 const MESSAGE_READ: ReadonlySet<string> = new Set([
   'description',
   'contentType',
@@ -178,33 +183,28 @@ function asyncApiReader(reading: AsyncApiReading): Reader {
   };
 }
 
-/** The security schemes a list asks for by name, each leading to its scheme where the text holds one, with the scopes it asks of it. */
-function schemesByName(reading: AsyncApiReading, asked: unknown): SpecCardLink[] {
-  return list(asked).flatMap((requirement) =>
-    Object.entries(isRecord(requirement) ? requirement : {}).map(([scheme, scopes]): SpecCardLink => {
-      const part = reading.partAt([...SCHEMES, scheme]);
-      const detail = list(scopes)
-        .flatMap((scope) => text(scope) ?? [])
-        .join(', ');
-      return {
-        label: scheme,
-        ...(part !== undefined ? { outlineKey: part.outlineKey } : {}),
-        ...(detail !== '' ? { detail } : {}),
-      };
-    }),
-  );
-}
+const AUTHORIZATION: SpecCardHeading = { kind: 'label', label: 'authorization' };
 
+/**
+ * How a connection may sign in to a part: the ways it names its schemes
+ * by, where the text names them so, which say where they are written
+ * for a page that changes them; the schemes it writes in place or
+ * refers to, where it does not.
+ */
 function securitySection(reader: Reader, read: AsyncApiFollowed): SpecCardSection[] {
   const { reading } = reader;
-  const asked = own(read.value, 'security');
-  const links = reading.rule.byName
-    ? schemesByName(reading, asked)
-    : namedLinks(reading, asked, [...read.path, 'security'], (scheme) => {
-        const type = text(own(scheme, 'type'));
-        return type !== undefined ? { label: type } : {};
-      });
-  return linksIfAny({ kind: 'label', label: 'authorization' }, links);
+  const signIn = asyncApiSignIn(reading, read);
+  if (signIn !== null) {
+    const { ways, at } = signIn;
+    return ways.length === 0 && at === undefined
+      ? []
+      : [waysSection(AUTHORIZATION, ways, at !== undefined ? { at } : {})];
+  }
+  const links = namedLinks(reading, own(read.value, 'security'), [...read.path, 'security'], (scheme) => {
+    const type = text(own(scheme, 'type'));
+    return type !== undefined ? { label: type } : {};
+  });
+  return linksIfAny(AUTHORIZATION, links);
 }
 
 /** The tags a part has, as one field of their names: a reusable tag's leads to it, and each says its description. */
@@ -226,18 +226,9 @@ function tagsField(reader: Reader, read: AsyncApiFollowed): SpecCardField[] {
   return [plainField('tags', { type, marks: true })];
 }
 
-/**
- * Where a part writes a list of names, for a page that ticks them: none
- * in a text a page writes nothing into, where a list with no name in it
- * is no place of the card's.
- */
-function tickedAt(reader: Reader, read: AsyncApiFollowed, keyword: string): readonly string[] | undefined {
-  return asyncApiPageWrites(reader.reading.rule) ? listedAt(reader.reading, read, keyword) : undefined;
-}
-
 function traitsSection(reader: Reader, read: AsyncApiFollowed, kind: AsyncApiComponentKind): SpecCardSection[] {
   const links = namedLinks(reader.reading, own(read.value, 'traits'), [...read.path, 'traits'], () => ({}));
-  const at = tickedAt(reader, read, 'traits');
+  const at = listedAt(reader.reading, read, 'traits');
   if (links.length === 0 && at === undefined) return [];
   return [linksSection(groupHeading(asyncApiComponentGroupKey(kind), 'traits'), links, undefined, at)];
 }
@@ -369,19 +360,31 @@ const serverCard: PartCard = (reader, base, part, read) => {
   };
 };
 
+/**
+ * Where a channel writes the servers it lists by their names, for a
+ * page to tick them: a list of words, where the channel writes itself,
+ * the text takes a word there, and its version has the list — or the
+ * channel writes one already.
+ */
+function namedServersAt(reading: AsyncApiReading, read: AsyncApiFollowed): readonly string[] | undefined {
+  const at = [...read.path, ASYNCAPI_CHANNEL_SERVERS];
+  const lists =
+    own(read.value, ASYNCAPI_CHANNEL_SERVERS) !== undefined || asyncApiChannelListsServers(reading.declared);
+  return lists && writesItself(read) && reading.takesWordsAt(at) ? at : undefined;
+}
+
 function channelServersSection(reader: Reader, read: AsyncApiFollowed): SpecCardSection[] {
   const { reading } = reader;
   if (reading.servers.length === 0) return [];
-  const said = own(read.value, 'servers');
-  // A text that names its servers by name has no list of references for a page to tick.
+  const said = own(read.value, ASYNCAPI_CHANNEL_SERVERS);
   const links = reading.rule.byName
     ? list(said).flatMap((name): SpecCardLink[] => {
         if (typeof name !== 'string') return [];
         const server = reading.partAt(['servers', name]);
         return [{ label: name, ...(server !== undefined ? { outlineKey: server.outlineKey } : {}) }];
       })
-    : namedLinks(reading, said, [...read.path, 'servers'], () => ({}));
-  const at = reading.rule.byName ? undefined : tickedAt(reader, read, 'servers');
+    : namedLinks(reading, said, [...read.path, ASYNCAPI_CHANNEL_SERVERS], () => ({}));
+  const at = reading.rule.byName ? namedServersAt(reading, read) : listedAt(reading, read, ASYNCAPI_CHANNEL_SERVERS);
   const section = linksSection(groupHeading('servers', 'servers'), links, 'servers', at);
   return [links.length === 0 ? { ...section, note: 'everyServer' } : section];
 }
@@ -529,6 +532,16 @@ function channelField(reader: Reader, part: AsyncApiPart, read: AsyncApiFollowed
   ];
 }
 
+/**
+ * The direction of an operation its channel writes, as a field: the
+ * word it is written under, which is the key of the operation's own
+ * entry and says where that is, where the operation writes itself.
+ */
+function directionField(written: AsyncApiChannelOperation, read: AsyncApiFollowed): SpecCardField {
+  const run: SpecCardTypePart = { text: written.key, ...(writesItself(read) ? { keyAt: read.path } : {}) };
+  return plainField('direction', { type: [run], unkeyed: true });
+}
+
 const operationCard: PartCard = (reader, base, part, read) => {
   const { reading } = reader;
   const { value } = read;
@@ -549,7 +562,9 @@ const operationCard: PartCard = (reader, base, part, read) => {
     ...(action !== undefined ? { action } : {}),
     ...(address !== undefined ? { url: { path: address } } : {}),
     // The box is the channel's address, which is the channel's to say: the operation lists its direction alone.
-    ...lineFields(reader.reading, read, ['action']),
+    ...(part.written !== undefined
+      ? { lineFields: [directionField(part.written, read)] }
+      : lineFields(reader.reading, read, ['action'])),
     ...describedAt(reading, read),
     sections: [
       ...fieldsIfAny([...named, ...fields, ...tagsField(reader, read)]),

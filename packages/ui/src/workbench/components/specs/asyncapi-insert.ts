@@ -15,10 +15,11 @@
  *
  * A part that is in the text takes what it does not say yet the same
  * way: the field's text is `asyncapi-fields`', and it lands as the
- * part's last lines. A list of names takes its next the same way too,
- * in a text a page writes values into: a reference to the part, written
- * as the list's last item, the list's key with it where the part writes
- * none yet.
+ * part's last lines. A list of references takes its next the same way
+ * too: a reference to the part, written as the list's last item, the
+ * list's key with it where the part writes none yet. A list that names
+ * its parts by their names is a list of words, and the syntax's to
+ * write (`yaml-plain-list`).
  */
 
 import {
@@ -34,7 +35,7 @@ import type { YAMLMap } from 'yaml';
 import { isMap, isScalar } from 'yaml';
 import { asyncApiFieldSnippet } from './asyncapi-fields';
 import type { AsyncApiComponentKind } from './asyncapi-part-keys';
-import { asyncApiPageWrites, asyncApiRuleSaid } from './asyncapi-rule';
+import { asyncApiRuleSaid } from './asyncapi-rule';
 import {
   ASYNCAPI_CHANNEL_SNIPPET,
   ASYNCAPI_COMPONENT_SNIPPETS,
@@ -83,15 +84,9 @@ export function asyncApiComponentInsert(kind: AsyncApiComponentKind): AsyncApiIn
 }
 
 /** How a text writes its parts; null for one that declares no version of the format. */
-function ruleWritten(root: YAMLMap): AsyncApiRule | null {
+export function asyncApiRuleWritten(root: YAMLMap): AsyncApiRule | null {
   const version = scalarString(root, 'asyncapi');
   return version === null ? null : asyncApiRuleSaid(version);
-}
-
-/** Whether a text declares a version of the format a page writes values into. */
-function pageWritesInto(root: YAMLMap): boolean {
-  const rule = ruleWritten(root);
-  return rule !== null && asyncApiPageWrites(rule);
 }
 
 /**
@@ -160,7 +155,7 @@ export function asyncApiTakesOperation(rule: AsyncApiRule, held: readonly number
  * operation where no channel has room for one.
  */
 export function asyncApiInsertPlan(root: YAMLMap, target: AsyncApiInsertTarget): YamlInsertPlan | null {
-  const rule = ruleWritten(root);
+  const rule = asyncApiRuleWritten(root);
   if (rule === null) return null;
   if (target.kind === 'asyncOperation' && rule.inChannels) return channelOperationPlan(root, rule);
   if (target.kind === 'asyncComponent' && !rule.namedKinds.includes(target.section)) return null;
@@ -175,7 +170,7 @@ export function asyncApiInsertPlan(root: YAMLMap, target: AsyncApiInsertTarget):
  * field (`asyncapi-fields`).
  */
 export function asyncApiFieldPlan(root: YAMLMap, field: SpecPartField): YamlInsertPlan | null {
-  if (ruleWritten(root) === null) return null;
+  if (asyncApiRuleWritten(root) === null) return null;
   const snippet = asyncApiFieldSnippet(root, field);
   return snippet === null ? null : { snippet, section: { path: [...field.path], seq: false } };
 }
@@ -186,7 +181,7 @@ export function asyncApiFieldPlan(root: YAMLMap, field: SpecPartField): YamlInse
  * a channel writes itself, the id it says. Null for any other part.
  */
 export function asyncApiSaidNameAt(root: YAMLMap, offset: number): string[] | null {
-  const rule = ruleWritten(root);
+  const rule = asyncApiRuleWritten(root);
   if (rule === null) return null;
   for (const held of mapAt(root, ['channels'])?.items ?? []) {
     const channel = keyString(held);
@@ -209,10 +204,10 @@ export function asyncApiListedIndex(items: readonly unknown[], written: string):
 /**
  * A part a list of the text names from now on, written as the list's
  * last item: a reference to it, which is what ends up selected. Null
- * for a text a page writes no value into.
+ * for a text that declares no version.
  */
 export function asyncApiListedPlan(root: YAMLMap, { path, written }: SpecPartListed): YamlInsertPlan | null {
-  if (!pageWritesInto(root)) return null;
+  if (asyncApiRuleWritten(root) === null) return null;
   const token = yamlScalar(written);
   return { snippet: { lines: [`$ref: ${token}`], token }, section: { path: [...path], seq: true } };
 }

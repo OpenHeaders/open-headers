@@ -356,6 +356,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.fact.protocolVersion': 'Версия протокола',
   'workbench.editors.spec.preview.fact.address': 'Адрес',
   'workbench.editors.spec.preview.fact.action': 'Действие',
+  'workbench.editors.spec.preview.fact.direction': 'Направление',
   'workbench.editors.spec.preview.fact.channel': 'Channel',
   'workbench.editors.spec.preview.fact.messages': 'Messages',
   'workbench.editors.spec.preview.fact.name': 'Имя',

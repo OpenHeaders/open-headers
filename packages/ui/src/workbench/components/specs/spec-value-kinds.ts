@@ -17,6 +17,7 @@
  * asks nothing here.
  */
 
+import type { AsyncApiRule } from '@openheaders/core/asyncapi';
 import { asyncApiFieldValues } from './asyncapi-fields';
 import { asyncApiKnownAt } from './asyncapi-open-sets';
 import { asyncApiNamedAt } from './asyncapi-relations';
@@ -48,11 +49,15 @@ function openApiServerUrlAt(at: readonly string[]): boolean {
   return at[last] === 'url' && (at[last - 2] === 'servers' || at[last - 1] === 'server');
 }
 
-/** Whether a place of an AsyncAPI text writes where a part is reached: a server's host or pathname, a channel's address. */
-function asyncApiAddressAt(at: readonly string[]): boolean {
+/**
+ * Whether a place of an AsyncAPI text writes where a part is reached: a
+ * server's host and the path on it, under the keys a text of its
+ * version says them by, and a channel's address.
+ */
+function asyncApiAddressAt({ serverHost, serverPath }: AsyncApiRule, at: readonly string[]): boolean {
   const last = at.length - 1;
   const holder = at[last - 2];
-  if (holder === 'servers') return at[last] === 'host' || at[last] === 'pathname';
+  if (holder === 'servers') return at[last] === serverHost || at[last] === serverPath;
   return holder === 'channels' && at[last] === 'address';
 }
 
@@ -65,7 +70,7 @@ function asyncApiAddressAt(at: readonly string[]): boolean {
  * (`openapi-relations`), the tags a tag's parent can name
  * (`openapi-tags`) and the known formats of a schema
  * (`openapi-open-sets`), and that a server's URL is an address. An
- * AsyncAPI text says the same of a server's host and pathname and of a
+ * AsyncAPI text says the same of where a server is reached and of a
  * channel's address.
  */
 export function specValueKind(source: SpecCardSource, at: readonly string[]): SpecValueKind {
@@ -86,7 +91,7 @@ export function specValueKind(source: SpecCardSource, at: readonly string[]): Sp
   if (values !== null) return { kind: 'oneOf', values };
   const parts = asyncApiNamedAt(document.reading, at);
   if (parts !== null) return { kind: 'part', parts };
-  return textOf(asyncApiKnownAt(document.reading, at), asyncApiAddressAt(at));
+  return textOf(asyncApiKnownAt(document.reading, at), asyncApiAddressAt(document.reading.rule, at));
 }
 
 /** Whether a text typed for a value of a kind is one the text would not take as that kind. */

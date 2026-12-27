@@ -77,8 +77,9 @@ export interface DrawWays {
   chip: (at: readonly string[], scheme: string | null, reads: React.ReactNode) => React.ReactNode;
   /**
    * What gives a way a scheme more, after its last, or a list a way
-   * more, under its last: the way, or the list, by where it is written.
-   * Nothing where the host gives none there.
+   * more, under its last — its first, where it holds none yet: the way,
+   * or the list, by where it is written. Nothing where the host gives
+   * none there.
    */
   more: (at: readonly string[]) => React.ReactNode;
   /**

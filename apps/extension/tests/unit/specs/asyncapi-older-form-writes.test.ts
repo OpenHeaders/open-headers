@@ -5,8 +5,8 @@
  * under an address; an operation is written inside a channel, under the
  * word that channel does not write yet, in the last channel with room
  * for one, and goes by the id it says; a part lists the keywords its
- * own version has. A value written in place is not here: a page writes
- * none into such a text.
+ * own version has. A value written in place is
+ * `asyncapi-older-form-values`'.
  */
 
 import { readSpecProblems } from '@openheaders/core/spec-problems';

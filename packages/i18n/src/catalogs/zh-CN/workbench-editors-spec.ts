@@ -300,6 +300,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.fact.protocolVersion': '协议版本',
   'workbench.editors.spec.preview.fact.address': '地址',
   'workbench.editors.spec.preview.fact.action': '动作',
+  'workbench.editors.spec.preview.fact.direction': '方向',
   'workbench.editors.spec.preview.fact.channel': 'Channel',
   'workbench.editors.spec.preview.fact.messages': 'Messages',
   'workbench.editors.spec.preview.fact.name': '名称',

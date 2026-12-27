@@ -5,9 +5,7 @@
  *
  * An AsyncAPI text has a page (`asyncapi-page`) and so has an OpenAPI
  * text (`openapi-page`). A text of another format, and one no reader
- * reads, has none. A page reads its text and gives it parts and fields;
- * whether it writes a value in place too is its format's to say
- * (`specPageWrites`). The page's shapes are `spec-page-shapes`; what it is
+ * reads, has none. The page's shapes are `spec-page-shapes`; what it is
  * read from is the cards' own source (`spec-card`), so one text is
  * parsed once for both.
  *
@@ -16,7 +14,6 @@
  */
 
 import { asyncApiPage } from './asyncapi-page';
-import { asyncApiPageWrites } from './asyncapi-rule';
 import { openApiPage } from './openapi-page';
 import { buildSpecCardOf, namesAnotherFile, type SpecCard, type SpecCardSource } from './spec-card';
 import { factsSection, type SpecCardField, type SpecCardSection } from './spec-card-shapes';
@@ -37,16 +34,6 @@ export function buildSpecPage(source: SpecCardSource): SpecPage | null {
   const { head, ...body } =
     document.format === 'asyncapi' ? asyncApiPage(document.reading, label) : openApiPage(document.reading, label);
   return { head: { where: [], ...head, external: namesAnotherFile(head) }, ...body };
-}
-
-/**
- * Whether a page writes in place what the text it is read from says: a
- * value typed anew, a name, a pick, a list. A text of a version whose
- * values the page reads and does not yet write takes none from it; a
- * part more, a field more and a part taken out are every page's.
- */
-export function specPageWrites({ document }: SpecCardSource): boolean {
-  return document !== null && (document.format !== 'asyncapi' || asyncApiPageWrites(document.reading.rule));
 }
 
 /**

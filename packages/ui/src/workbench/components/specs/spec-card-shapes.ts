@@ -141,6 +141,13 @@ export interface SpecCardTypePart {
    * reference to that part is written.
    */
   at?: readonly string[];
+  /**
+   * Where the text writes the entry this run is the key of, when a page
+   * can write the entry under another key: the names from the text's
+   * root down to the entry — the word an operation is written under in
+   * its channel.
+   */
+  keyAt?: readonly string[];
 }
 
 /** One thing the document says beside a type: a format, a default, the allowed values. */
@@ -177,6 +184,8 @@ export interface SpecCardField {
   deprecated: boolean;
   /** The type's runs are names of a list, each a mark of its own: the tags a part has. */
   marks?: true;
+  /** The name is the card's own word for what the part says under no keyword of its own: its label says none. */
+  unkeyed?: true;
   /** The reusable part the field stands for, where the document wrote a reference: a parameter, a header. */
   ref?: SpecCardTypePart;
   /**
@@ -464,7 +473,9 @@ export type SpecCardSection =
        * from the text's root down to the list's key, which may not be
        * written yet. A section that says it with no way, and not that
        * no sign-in is asked, is that place alone. Under its own ways it
-       * is where a page gives the list one more.
+       * is where a page gives the list one more — and so under the ways
+       * of a part that says its own alone (no `whose`), whose list it
+       * gives its first too.
        */
       at?: readonly string[];
     })

@@ -72,6 +72,7 @@ const FACT_KEYS: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey>([
   ['protocolVersion', 'workbench.editors.spec.preview.fact.protocolVersion'],
   ['address', 'workbench.editors.spec.preview.fact.address'],
   ['action', 'workbench.editors.spec.preview.fact.action'],
+  ['direction', 'workbench.editors.spec.preview.fact.direction'],
   ['channel', 'workbench.editors.spec.preview.fact.channel'],
   ['messages', 'workbench.editors.spec.preview.fact.messages'],
   ['name', 'workbench.editors.spec.preview.fact.name'],

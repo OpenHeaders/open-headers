@@ -341,8 +341,9 @@ const SchemeChip: React.FC<{
  * The accepted ways to sign in, a row a way: what sets it apart from
  * the way before, the schemes it needs, the scopes asked of them. Where
  * a way needs two schemes, the scopes of each are led by its name.
- * `listAt` is where the part's own list is written: under its own ways
- * a host gives it a way more. A way that says its place has the scopes
+ * `another` is what a host gives the part's own list a way more by,
+ * where it does: it stands under the ways, and alone where the list
+ * holds none yet. A way that says its place has the scopes
  * of each scheme at the scheme's name under it: a host draws them
  * there, also where the scheme asks none yet.
  */
@@ -350,10 +351,10 @@ const WayRows: React.FC<{
   ways: readonly SpecCardWay[];
   whose: SpecCardWaysOf | undefined;
   documentKey: string | undefined;
-  listAt: readonly string[] | undefined;
+  another: React.ReactNode;
   onReveal: Reveal;
   drawWays: DrawWays | undefined;
-}> = ({ ways, whose, documentKey, listAt, onReveal, drawWays }) => {
+}> = ({ ways, whose, documentKey, another, onReveal, drawWays }) => {
   const { token } = theme.useToken();
   const t = useT();
   // None is asked where the part says so, and where it takes the document's and the document asks for none.
@@ -364,8 +365,14 @@ const WayRows: React.FC<{
       </div>
     );
   }
-  if (ways.length === 0) return null;
-  const another = whose === 'own' && listAt !== undefined ? (drawWays?.more(listAt) ?? null) : null;
+  if (ways.length === 0) {
+    // A list that holds no way yet is given its first with no "or" before it.
+    return another !== null ? (
+      <div style={{ padding: '3px 0' }} data-testid="spec-card-way-first">
+        {another}
+      </div>
+    ) : null;
+  }
   // The line that gives the list a way more is led by "or" too.
   const many = ways.length > 1 || another !== null;
   const quiet = token.colorTextSecondary;
@@ -684,6 +691,11 @@ const Section: React.FC<SectionProps> = ({
   // A sign-in that reads no way and does not say none is asked is its list's place alone: the host's to draw.
   const waysAlone = section.kind === 'ways' && whose !== undefined && whose !== 'none' && section.ways.length === 0;
   if (waysAlone && choice === null) return null;
+  // A part's own list takes a way more from the host: where it says whose its ways are, under its own alone.
+  const anotherWay =
+    waysAt !== undefined && (whose === 'own' || whose === undefined) ? (drawWays?.more(waysAt) ?? null) : null;
+  // The ways of a part that says its own alone, where it says none, are its list's place alone: the host's to draw.
+  if (section.kind === 'ways' && whose === undefined && section.ways.length === 0 && anotherWay === null) return null;
   const nothingRefers =
     section.kind === 'links' && section.links.length === 0 && heading?.kind === 'label' && heading.label === 'usedBy';
   const listAt = section.kind === 'links' ? section.listAt : undefined;
@@ -844,7 +856,7 @@ const Section: React.FC<SectionProps> = ({
           ways={section.ways}
           whose={section.whose}
           documentKey={section.documentKey}
-          listAt={section.at}
+          another={anotherWay}
           onReveal={onReveal}
           drawWays={drawWays}
         />

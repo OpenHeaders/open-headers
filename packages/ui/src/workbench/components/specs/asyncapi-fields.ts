@@ -21,8 +21,9 @@
  * operation's direction, a security scheme's type, and where a key a
  * scheme asks for is carried. A set the format leaves open — a server's
  * protocol, a content type — is none here: any text is one of it, and
- * its known members are `asyncapi-open-sets`'. The sets are a page's
- * to pick from in a text it writes values into.
+ * its known members are `asyncapi-open-sets`'. A set a version of the
+ * format grew is the set of the text's own version: a security scheme's
+ * types (`@openheaders/core/asyncapi`).
  *
  * A field that names one other part of the text — the channel an
  * operation or a reply is on — is first written naming the document's
@@ -55,13 +56,13 @@ import {
   type AsyncApiRule,
   asyncApiChannelOperation,
   asyncApiRule,
+  asyncApiSecuritySchemeTypes,
 } from '@openheaders/core/asyncapi';
 import { numberedSpecVersion, type SpecVersion, specVersionAtLeast } from '@openheaders/core/spec-version';
 import type { YAMLMap } from 'yaml';
 import { isMap, isScalar } from 'yaml';
 import { ASYNCAPI_COMPONENT_KINDS, type AsyncApiComponentKind } from './asyncapi-part-keys';
 import type { AsyncApiReading } from './asyncapi-reading';
-import { asyncApiPageWrites } from './asyncapi-rule';
 import { type AsyncApiSchemaFormatAt, asyncApiSchemaAt, asyncApiSchemaFormatRead } from './asyncapi-schemas';
 import {
   asyncApiChannelOperationSnippet,
@@ -88,8 +89,8 @@ interface Place {
 interface Field {
   keyword: string;
   text: (place: Place) => SpecSnippet;
-  /** The values the format takes under the keyword, where it takes no other. */
-  oneOf?: readonly string[];
+  /** The values the format takes under the keyword, where it takes no other: a set, or the set of a text's version. */
+  oneOf?: readonly string[] | ((declared: SpecVersion | null) => readonly string[]);
   /** The version that brought the keyword, where a text's form is older than it: its two numbers. */
   since?: readonly [number, number];
 }
@@ -99,7 +100,7 @@ type Said = string | ((place: Place) => string);
 const say = (said: Said, place: Place): string => (typeof said === 'string' ? said : said(place));
 
 /** A field that says one value on its keyword's line; the value is what ends up selected. */
-function plain(keyword: string, value: Said, oneOf?: readonly string[]): Field {
+function plain(keyword: string, value: Said, oneOf?: Field['oneOf']): Field {
   return {
     keyword,
     text: (place) => {
@@ -127,21 +128,7 @@ const since = (major: number, minor: number, field: Field): Field => ({ ...field
 const DOCS_URL = 'https://openheaders.com/docs';
 
 const OPERATION_ACTIONS: readonly AsyncApiOperationAction[] = ['send', 'receive'];
-const SCHEME_TYPES = [
-  'userPassword',
-  'apiKey',
-  'X509',
-  'symmetricEncryption',
-  'asymmetricEncryption',
-  'httpApiKey',
-  'http',
-  'oauth2',
-  'openIdConnect',
-  'plain',
-  'scramSha256',
-  'scramSha512',
-  'gssapi',
-] as const;
+const SCHEME_TYPES = asyncApiSecuritySchemeTypes;
 
 const title = (part: string) => plain('title', `${part} title`);
 const summary = (part: string) => plain('summary', `${part} summary`);
@@ -437,17 +424,19 @@ export function asyncApiLackedFields(reading: AsyncApiReading, at: readonly stri
 /**
  * The values the format takes at a place, where the place is a field of
  * a part that takes one of a set and no other; null for any other
- * place, and in a text a page writes no value into.
+ * place.
  */
 export function asyncApiFieldValues(reading: AsyncApiReading, at: readonly string[]): readonly string[] | null {
   const path = at.slice(0, -1);
   const kind = kindAt(path, reading.rule);
   const written = valueAt(reading.root, path);
-  if (kind === null || !isRecord(written) || !asyncApiPageWrites(reading.rule)) return null;
-  const field = fieldsOf(kind, text(own(written, 'type')), formRead(reading)).find(
+  if (kind === null || !isRecord(written)) return null;
+  const form = formRead(reading);
+  const set = fieldsOf(kind, text(own(written, 'type')), form).find(
     (known) => known.keyword === at[at.length - 1],
-  );
-  return field?.oneOf ?? null;
+  )?.oneOf;
+  if (set === undefined) return null;
+  return typeof set === 'function' ? set(form.declared) : set;
 }
 
 /** The schema format a place of a text wraps its schema under, as the text's syntax reads it. */

@@ -5,7 +5,9 @@
  * `planSpecRename` answers which stretches of the text another name for
  * a part is written over — its key, and every reference that goes
  * through the part, or the name the part says where it goes by one
- * (`asyncapi-insert`) — and where the caret stands before and after;
+ * (`asyncapi-insert`), and what names the part by its name where the
+ * text names so (`asyncapi-names`) — and where the caret stands before
+ * and after;
  * `planSpecRemoval` which lines go for a part to be gone, and where the
  * caret stands after. A part is named by where its outline row says it
  * starts, in the same text; how a name is written, what refers to an
@@ -17,7 +19,9 @@
  * body of an OpenAPI text is written under, the status a response of an
  * operation is, the name a header of a response is (`openapi-open-sets`),
  * and the name an example of a content type, a parameter or a header
- * goes by, which is any text (`openapi-examples`).
+ * goes by, which is any text (`openapi-examples`); and the word an
+ * operation of an AsyncAPI text is written under in its channel, which
+ * is the other word while the channel has room (`asyncapi-names`).
  * `planSpecEntry` answers what such an entry is first written with, as
  * the last of the map that holds it — with that map's key where the
  * text writes none yet — and which lines go for it to be gone: a
@@ -92,11 +96,20 @@
  * by neither door. Null too while the text does not parse.
  */
 
+import { asyncApiScopesAt, asyncApiSecurityAt } from '@openheaders/core/asyncapi';
 import { readDeclaredSpecVersion } from '@openheaders/core/spec-version';
 import type { SpecFormat } from '@openheaders/core/types';
 import type { Document, YAMLMap } from 'yaml';
 import { isMap } from 'yaml';
-import { asyncApiFieldPlan, asyncApiListedIndex, asyncApiListedPlan, asyncApiSaidNameAt } from './asyncapi-insert';
+import {
+  asyncApiFieldPlan,
+  asyncApiListedIndex,
+  asyncApiListedPlan,
+  asyncApiRuleWritten,
+  asyncApiSaidNameAt,
+} from './asyncapi-insert';
+import { asyncApiNamedUses, asyncApiOperationTurn } from './asyncapi-names';
+import { asyncApiNamesAt } from './asyncapi-relations';
 import { openApiBodyRuleOf } from './openapi-bodies';
 import {
   OPENAPI_EXAMPLE,
@@ -143,11 +156,12 @@ import {
 import type { SpecOutlineNode } from './spec-outline';
 import { type SpecTextSyntax, specFormatHasTextSyntax } from './spec-text-syntax';
 import { yamlDataLines } from './yaml-data';
+import { yamlEntryAt, yamlEntryPath } from './yaml-entry';
 import { planYamlEntryLines, yamlEntrySaidAt, yamlEntryTakesAt } from './yaml-entry-lines';
 import { findPair, mapAt, nodeRange, parseYamlRoot, placeYamlSnippet } from './yaml-insert';
 import { type YamlList, yamlItemAt, yamlListAt } from './yaml-list';
 import { yamlMappingAt } from './yaml-mapping';
-import { planYamlPlainItem } from './yaml-plain-list';
+import { planYamlPlainItem, type YamlPlainItemPlan } from './yaml-plain-list';
 import { planYamlEntryRemoval, planYamlItemRemoval, planYamlRemoval } from './yaml-remove';
 import { planYamlRename, planYamlRenameAt, type YamlRename } from './yaml-rename';
 import { planYamlText } from './yaml-text';
@@ -233,7 +247,13 @@ export function planSpecRename(
     return over === null ? null : { stretches: [over], caret: { from: over.offset, to: over.offset } };
   }
   const plan = planYamlRename(root, offset, name);
-  return plan === null ? null : renaming(plan);
+  if (plan === null) return null;
+  if (format !== 'asyncapi') return renaming(plan);
+  // What names the part by its name follows it as a reference does.
+  const entry = yamlEntryAt(root, offset);
+  const place = entry === null ? null : yamlEntryPath(root, entry);
+  const uses = place === null ? [] : asyncApiNamedUses(root, place, name.trim());
+  return renaming({ ...plan, references: [...plan.references, ...uses].sort((a, b) => a.offset - b.offset) });
 }
 
 /** A key and its references as the stretches a tab writes, in the text's order, with where the caret stands. */
@@ -262,7 +282,8 @@ function nameFitsAt(path: readonly string[], name: string): boolean {
  * Another name for an entry of `content` that is no part with a row of
  * its own — the content type a body of an OpenAPI text is written
  * under, the status a response of an operation is, the name an example
- * goes by: its key, and every
+ * goes by, and the word an operation of an AsyncAPI text is written
+ * under in its channel (`asyncapi-names`): its key, and every
  * reference of the text that goes through the entry. The entry is named
  * by where it is written, so the plan is of the text as it stands. No
  * plan for a place whose name the format leaves no page to write, a
@@ -275,10 +296,16 @@ export function planSpecName(
   syntax: SpecTextSyntax,
   named: SpecPartName,
 ): SpecRenaming | null {
-  if (!specFormatHasTextSyntax(format) || format === 'asyncapi' || syntax !== 'yaml') return null;
-  if (!nameFitsAt(named.path, named.name.trim())) return null;
+  if (!specFormatHasTextSyntax(format) || syntax !== 'yaml') return null;
   const root = parseYamlRoot(content);
-  const plan = root === null ? null : planYamlRenameAt(root, named.path, named.name);
+  if (root === null) return null;
+  // Of an AsyncAPI text the entry is an operation its channel writes: the other word, while the channel has room.
+  const fits =
+    format === 'asyncapi'
+      ? asyncApiOperationTurn(root, named.path) === named.name
+      : nameFitsAt(named.path, named.name.trim());
+  if (!fits) return null;
+  const plan = planYamlRenameAt(root, named.path, named.name);
   return plan === null ? null : renaming(plan);
 }
 
@@ -472,7 +499,9 @@ export function planSpecValue(
  * it is, so the plan is of the text as it stands. No plan for a list a
  * page cannot change by itself, a part the list names already, and a
  * reference it does not hold. Of an OpenAPI text the list is one of
- * parameters (`openApiListed`).
+ * parameters (`openApiListed`). A list of an AsyncAPI text that names
+ * its parts by their names (`asyncapi-relations`) takes the part's name
+ * as a word, in the style it stands in (`yaml-plain-list`).
  */
 export function planSpecListed(
   content: string,
@@ -482,8 +511,14 @@ export function planSpecListed(
 ): SpecListedPlan | null {
   if (!specFormatHasTextSyntax(format) || syntax !== 'yaml') return null;
   const root = parseYamlRoot(content);
-  const list = root === null ? null : yamlListAt(root, content, listed.path);
-  if (root === null || list === null) return null;
+  if (root === null) return null;
+  const rule = format === 'asyncapi' ? asyncApiRuleWritten(root) : null;
+  // A list that names its parts by their names is one of words: the part's name joins it, or leaves it.
+  if (rule !== null && asyncApiNamesAt(rule, listed.path)) {
+    return plainListed(planYamlPlainItem(root, content, listed.path, listed.written, listed.listed));
+  }
+  const list = yamlListAt(root, content, listed.path);
+  if (list === null) return null;
   if (format !== 'asyncapi') return openApiListed(content, root, list, listed);
   const index = asyncApiListedIndex(list.items, listed.written);
   if (listed.listed) {
@@ -493,6 +528,12 @@ export function planSpecListed(
   }
   const plan = index === -1 ? null : planYamlItemRemoval(content, root, list, index);
   return plan === null ? null : { kind: 'take', plan: { ...plan, caret: list.holder ?? 0 } };
+}
+
+/** A word a list of plain values holds from now on, or no longer, as a list's plan. */
+function plainListed(written: YamlPlainItemPlan | null): SpecListedPlan | null {
+  if (written === null) return null;
+  return written.kind === 'add' ? written : { kind: 'take', plan: { ...written.plan, caret: written.caret } };
 }
 
 /** Whether what a list is written under says what another says: a reference, which takes no list of its own. */
@@ -563,9 +604,9 @@ export function planSpecItem(
  * text that is no value of that kind, a value the list holds already,
  * and one it does not hold.
  *
- * The scopes a way to sign in of an OpenAPI text asks of a scheme are a
- * list that stays (`openapi-security`): its last word goes by itself,
- * and the scheme's name is left saying an empty list.
+ * The scopes a way to sign in asks of a scheme are a list that stays
+ * (`openapi-security`, `asyncapi-security`): its last word goes by
+ * itself, and the scheme's name is left saying an empty list.
  */
 export function planSpecMember(
   content: string,
@@ -576,10 +617,10 @@ export function planSpecMember(
   if (!specFormatHasTextSyntax(format) || syntax !== 'yaml') return null;
   const root = parseYamlRoot(content);
   const { path, text, held, kind } = member;
-  const stays = format !== 'asyncapi' && openApiScopesAt(path);
-  const written = root === null ? null : planYamlPlainItem(root, content, path, text, held, kind, stays);
-  if (written === null) return null;
-  return written.kind === 'add' ? written : { kind: 'take', plan: { ...written.plan, caret: written.caret } };
+  if (root === null) return null;
+  const rule = format === 'asyncapi' ? asyncApiRuleWritten(root) : null;
+  const stays = format === 'asyncapi' ? rule !== null && asyncApiScopesAt(rule, path) : openApiScopesAt(path);
+  return plainListed(planYamlPlainItem(root, content, path, text, held, kind, stays));
 }
 
 /** What a parsed text says, as plain values; undefined for one whose aliases cannot be written out. */
@@ -628,9 +669,14 @@ export function planSpecWays(
  * left in the way while it stands, on its list's key once it is gone,
  * and above the list where that went too.
  *
+ * A part of an AsyncAPI text that names its schemes by their names
+ * (`asyncapi-security`) writes its ways the same way, and its list
+ * takes its first way with its key, there being no document's ways for
+ * it to take.
+ *
  * No plan for a place that is neither, a list a page cannot change by
- * itself, one that holds no way yet, a scheme the way names already,
- * and one it does not name.
+ * itself, one of an OpenAPI text that holds no way yet, a scheme the
+ * way names already, and one it does not name.
  */
 export function planSpecScheme(
   content: string,
@@ -638,13 +684,17 @@ export function planSpecScheme(
   syntax: SpecTextSyntax,
   scheme: SpecPartScheme,
 ): SpecEntryPlan | null {
-  if (!specFormatHasTextSyntax(format) || format === 'asyncapi' || syntax !== 'yaml') return null;
+  if (!specFormatHasTextSyntax(format) || syntax !== 'yaml') return null;
   const { path, name, held } = scheme;
-  const place = openApiSecurityAt(path);
   const root = parseYamlRoot(content);
-  if (place === null || root === null) return null;
+  if (root === null) return null;
+  const rule = format === 'asyncapi' ? asyncApiRuleWritten(root) : null;
+  const place = format === 'asyncapi' ? rule !== null && asyncApiSecurityAt(rule, path) : openApiSecurityAt(path);
+  if (place === null || place === false) return null;
   const list = yamlListAt(root, content, place === 'list' ? path : path.slice(0, -1));
-  if (list === null || list.items.length === 0) return null;
+  // A part of an AsyncAPI text says its own ways alone, so its list takes its first way; an operation of an
+  // OpenAPI text says whose its ways are first.
+  if (list === null || (list.items.length === 0 && !(format === 'asyncapi' && place === 'list'))) return null;
   if (place === 'list') {
     if (!held || name === null) return null;
     const plan = placeYamlSnippet(content, root, {

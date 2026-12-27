@@ -171,6 +171,7 @@ export const FactRow: React.FC<SpecCardFieldProps> = ({
   drawMark,
   drawFlag,
   drawMore,
+  drawName,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
@@ -184,8 +185,8 @@ export const FactRow: React.FC<SpecCardFieldProps> = ({
       <span
         className={word !== null ? 'oh-spec-card-fact-label' : 'oh-spec-card-fact-label oh-spec-card-fact-keyword'}
         style={field.deprecated ? STRUCK : undefined}
-        // A worded label says on hover the keyword the document writes.
-        title={word !== null ? field.name : undefined}
+        // A worded label says on hover the keyword the document writes, where it writes one.
+        title={word !== null && field.unkeyed !== true ? field.name : undefined}
         data-testid="spec-card-fact-label"
       >
         {word ?? field.name}
@@ -197,6 +198,7 @@ export const FactRow: React.FC<SpecCardFieldProps> = ({
               parts={field.type}
               onReveal={onReveal}
               drawValue={drawValue}
+              drawName={drawName}
               plain
               marks={field.marks === true}
             />

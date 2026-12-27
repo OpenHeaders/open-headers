@@ -737,9 +737,10 @@ describe('a part a list of a spec’s text names from now on, or no longer', () 
     expect(planSpecListed(NOTE_TOPICS, 'asyncapi', 'json', ask)).toBeNull();
     expect(planSpecListed(NOTE_TOPICS, 'graphql', 'yaml', ask)).toBeNull();
     expect(planSpecListed(NOTE_TOPICS, 'openapi-3.1', 'yaml', ask)).toBeNull();
-    // A text that writes its parts another way takes no item either.
-    const old = NOTE_TOPICS.replace('asyncapi: 3.0.0', 'asyncapi: 2.6.0');
-    expect(planSpecListed(old, 'asyncapi', 'yaml', ask)).toBeNull();
+    // A text that declares no version takes no item either: nothing says how it writes one.
+    const undeclared = NOTE_TOPICS.replace('asyncapi: 3.0.0\n', '');
+    expect(undeclared).not.toBe(NOTE_TOPICS);
+    expect(planSpecListed(undeclared, 'asyncapi', 'yaml', ask)).toBeNull();
   });
 });
 

@@ -6,6 +6,19 @@
  */
 
 export {
+  ASYNCAPI_CHANNEL_SERVERS,
+  ASYNCAPI_SECURITY,
+  asyncApiAsksSchemes,
+  asyncApiChannelListsServers,
+  asyncApiNamesServers,
+  asyncApiOperationWrittenAt,
+  asyncApiSchemeTakesScopes,
+  asyncApiScopesAt,
+  asyncApiSecurityAt,
+  asyncApiSecuritySchemeTypes,
+  asyncApiTakesSecurity,
+} from './by-name';
+export {
   ASYNCAPI_MESSAGE_CHOICE,
   ASYNCAPI_OPERATION_ID,
   ASYNCAPI_OPERATION_MESSAGE,
