@@ -20,6 +20,8 @@ import {
 import {
   __resetSpecLiveCaretsForTests,
   publishSpecLiveCaret,
+  publishSpecLiveOpened,
+  retractSpecLiveOpened,
 } from '@openheaders/ui/workbench/components/specs/spec-live-caret';
 import {
   __resetSpecLiveOutlinesForTests,
@@ -293,6 +295,25 @@ describe('SpecPreviewPanel', () => {
     expect(textOf('spec-card-title')).toBe('Note');
     expect(screen.getAllByTestId('spec-card-link').map((node) => node.textContent)).toEqual(['GET/notesList notes']);
     expect(screen.queryByTestId('spec-card-external')).toBeNull();
+  });
+
+  it('shows the part a row’s press opened on the tab’s page in place of the caret’s, and the caret’s again once the tab says none', () => {
+    sayOutline();
+    publishSpecLiveCaret('spc00001', ['paths', 'path:/notes', 'operation:/notes:get']);
+    renderPanel(SPEC_TAB);
+    expect(textOf('spec-card-title')).toBe('List notes');
+    // A row another spec's tab opened is not this tab's.
+    act(() => publishSpecLiveOpened('spc00002', ['components', 'components:schemas', 'schema:Orphan']));
+    expect(textOf('spec-card-title')).toBe('List notes');
+
+    act(() => publishSpecLiveOpened('spc00001', ['components', 'components:schemas', 'schema:Note']));
+    expect(textOf('spec-card-where')).toBe('Components › Schemas › Note');
+    expect(textOf('spec-card-title')).toBe('Note');
+    // The window is the row's for as long as the tab says it, wherever the caret stands.
+    act(() => publishSpecLiveCaret('spc00001', ['components', 'components:schemas', 'schema:Orphan']));
+    expect(textOf('spec-card-title')).toBe('Note');
+    act(() => retractSpecLiveOpened('spc00001'));
+    expect(textOf('spec-card-where')).toBe('Components › Schemas › Orphan');
   });
 
   it('draws at the tightest of the app’s size steps: its text, its smaller text and its controls', () => {

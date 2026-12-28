@@ -2,7 +2,8 @@
  * specOutlinePartAt — the part of a spec a place in its text is in: the
  * innermost part whose span holds the place, the nearest part above
  * where none does, nothing above every part. And the store an open tab
- * says its caret's part through, with the part the sidebar marks.
+ * says its caret's part through, with the part the sidebar marks and
+ * the part a row's press last opened on its page.
  */
 
 import type { SpecFormat } from '@openheaders/core/types';
@@ -10,11 +11,15 @@ import {
   __resetSpecLiveCaretsForTests,
   getSpecLiveCarets,
   getSpecLiveMarks,
+  getSpecLiveOpened,
   publishSpecLiveCaret,
   publishSpecLiveMark,
+  publishSpecLiveOpened,
   retractSpecLiveCaret,
+  retractSpecLiveOpened,
   subscribeSpecLiveCarets,
   subscribeSpecLiveMarks,
+  subscribeSpecLiveOpened,
 } from '@openheaders/ui/workbench/components/specs/spec-live-caret';
 import { specOutlinePartAt } from '@openheaders/ui/workbench/components/specs/spec-outline-part';
 import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
@@ -213,16 +218,46 @@ describe('the live caret', () => {
     expect(getSpecLiveCarets().get('spec-1')).toEqual(['components']);
   });
 
-  it('a tab that closes says neither its caret nor its mark any longer', () => {
+  it('holds the part a row’s press opened apart: no caret and no mark is told of it, and it is said no longer once retracted', () => {
+    const caretHeard = vi.fn();
+    const markHeard = vi.fn();
+    const openedHeard = vi.fn();
+    subscribeSpecLiveCarets(caretHeard);
+    subscribeSpecLiveMarks(markHeard);
+    subscribeSpecLiveOpened(openedHeard);
+    publishSpecLiveCaret('spec-1', ['paths']);
+    expect(getSpecLiveOpened().has('spec-1')).toBe(false);
+    expect(openedHeard).not.toHaveBeenCalled();
+
+    publishSpecLiveOpened('spec-1', ['components', 'schema:Note']);
+    publishSpecLiveOpened('spec-1', ['components', 'schema:Note']);
+    expect(openedHeard).toHaveBeenCalledTimes(1);
+    expect(getSpecLiveOpened().get('spec-1')).toEqual(['components', 'schema:Note']);
+    expect(getSpecLiveCarets().get('spec-1')).toEqual(['paths']);
+    expect(caretHeard).toHaveBeenCalledTimes(1);
+    expect(markHeard).not.toHaveBeenCalled();
+
+    retractSpecLiveOpened('spec-1');
+    retractSpecLiveOpened('spec-1');
+    expect(getSpecLiveOpened().has('spec-1')).toBe(false);
+    expect(openedHeard).toHaveBeenCalledTimes(2);
+    expect(getSpecLiveCarets().get('spec-1')).toEqual(['paths']);
+  });
+
+  it('a tab that closes says neither its caret, nor its mark, nor a row a press opened any longer', () => {
     publishSpecLiveCaret('spec-1', ['paths']);
     publishSpecLiveMark('spec-1', ['paths']);
     publishSpecLiveMark('spec-2', ['tags']);
+    publishSpecLiveOpened('spec-1', ['components']);
+    publishSpecLiveOpened('spec-2', ['tags']);
     const markHeard = vi.fn();
     subscribeSpecLiveMarks(markHeard);
     retractSpecLiveCaret('spec-1');
     expect(getSpecLiveCarets().has('spec-1')).toBe(false);
     expect(getSpecLiveMarks().has('spec-1')).toBe(false);
+    expect(getSpecLiveOpened().has('spec-1')).toBe(false);
     expect(getSpecLiveMarks().get('spec-2')).toEqual(['tags']);
+    expect(getSpecLiveOpened().get('spec-2')).toEqual(['tags']);
     expect(markHeard).toHaveBeenCalledTimes(1);
   });
 });

@@ -10,6 +10,11 @@
  * its text. Under the tab's page it is the part a row of the sidebar
  * last led to: nothing asked from the page moves it. A tab that has
  * said no mark yet is marked by its spec's own row.
+ *
+ * A third thing the tab says is the part a row's own press last opened
+ * on its page: the preview shows that part's card in place of the
+ * caret's, while no caret moved. The tab says it no longer once its
+ * caret is led or used anew, and once its text shows.
  * Nothing is stored: the maps live for the page.
  */
 
@@ -55,6 +60,7 @@ function liveChains() {
 
 const carets = liveChains();
 const marks = liveChains();
+const opened = liveChains();
 
 export function publishSpecLiveCaret(specUid: string, chain: readonly string[]): void {
   carets.publish(specUid, chain);
@@ -64,10 +70,20 @@ export function publishSpecLiveMark(specUid: string, chain: readonly string[]): 
   marks.publish(specUid, chain);
 }
 
-/** The tab closed: it says neither its caret nor its mark any longer. */
+export function publishSpecLiveOpened(specUid: string, chain: readonly string[]): void {
+  opened.publish(specUid, chain);
+}
+
+/** The caret was led or used anew, or the tab shows its text: the preview is the caret's again. */
+export function retractSpecLiveOpened(specUid: string): void {
+  opened.retract(specUid);
+}
+
+/** The tab closed: it says neither its caret, nor its mark, nor a row a press opened any longer. */
 export function retractSpecLiveCaret(specUid: string): void {
   carets.retract(specUid);
   marks.retract(specUid);
+  opened.retract(specUid);
 }
 
 /** Observe publishes and retractions. Returns unsubscribe. */
@@ -90,7 +106,18 @@ export function getSpecLiveMarks(): ReadonlyMap<string, readonly string[]> {
   return marks.get();
 }
 
+/** Observe publishes and retractions. Returns unsubscribe. */
+export function subscribeSpecLiveOpened(listener: () => void): () => void {
+  return opened.subscribe(listener);
+}
+
+/** The part a row's own press last opened on each open tab's page, by spec uid — a new map on every change. */
+export function getSpecLiveOpened(): ReadonlyMap<string, readonly string[]> {
+  return opened.get();
+}
+
 export function __resetSpecLiveCaretsForTests(): void {
   carets.reset();
   marks.reset();
+  opened.reset();
 }

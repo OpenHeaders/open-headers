@@ -6,7 +6,8 @@
  * the text it was read from (`spec-live-outline`) and the chain of keys
  * down to its caret's part (`spec-live-caret`) — so the page is of the
  * text as it stands, saved or not, and the caret is the one focus the
- * page and the Spec Preview window share. The row the sidebar marks is
+ * page and the Spec Preview window share; a row its own press opened is
+ * the window's until the caret is led anew. The row the sidebar marks is
  * another thing the tab says, which nothing asked from the page moves.
  * A text that takes no edit from its page is read as what it holds
  * alone: a kind it holds none of would say only what an Add writes.

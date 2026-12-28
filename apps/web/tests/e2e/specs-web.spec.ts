@@ -36,8 +36,9 @@
  *   T8  Visual reads an AsyncAPI text as a page in place of the text:
  *       the section strip where the text's buttons were, a sidebar row
  *       and a name in a card leading the page as they lead the caret,
- *       Spec Preview following, the face kept by spec, and Code back on
- *       the same part. A GraphQL spec (T5) has no face switch.
+ *       Spec Preview following the caret and the row a press opens, the
+ *       face kept by spec, and Code back on the same part, the window
+ *       the caret's alone. A GraphQL spec (T5) has no face switch.
  *   T9  Visual adds a part where its kind stands: at a section's head,
  *       at a group's head, and at the head of a kind the text holds
  *       none of; the new part opens in view with its name a field, which
@@ -972,15 +973,35 @@ test('T8 — Visual reads an AsyncAPI text as a page in place of the text and of
   await expect(message.getByTestId('spec-card-heading')).toHaveText(['Payload', 'Example', 'Used by']);
   await expect(openRows).toHaveCount(3);
 
-  // Spec Preview follows the caret under Visual: the part a sidebar row leads to. A row pressed on the page
-  // moves no caret, so the window stays on that part.
+  // Spec Preview follows the caret under Visual: the part a sidebar row leads to. A row's own press that
+  // folds it leaves the window where it is; the press that opens it moves no caret and no mark, and the
+  // window shows that row's part, also once the row is folded again. A sidebar row pressed for the part the
+  // caret stands in already makes the window the caret's again.
   const preview = page.getByTestId('spec-preview').filter({ visible: true });
+  const previewed = preview.getByTestId('spec-card').getByTestId('spec-card-title');
   await page.getByTestId('spec-preview-open').filter({ visible: true }).click();
   await row('asyncOperation:sendSubscribe').click();
-  await expect(preview.getByTestId('spec-card').getByTestId('spec-card-title')).toHaveText('sendSubscribe');
+  await expect(previewed).toHaveText('sendSubscribe');
   await message.getByTestId('spec-visual-row-press').click();
   await expect(message).toHaveAttribute('data-open', 'false');
-  await expect(preview.getByTestId('spec-card').getByTestId('spec-card-title')).toHaveText('sendSubscribe');
+  await expect(previewed).toHaveText('sendSubscribe');
+  await message.getByTestId('spec-visual-row-press').click();
+  await expect(message).toHaveAttribute('data-open', 'true');
+  await expect(previewed).toHaveText('Subscribe');
+  await expect(row('asyncOperation:sendSubscribe')).toHaveClass(marked);
+  await message.getByTestId('spec-visual-row-press').click();
+  await expect(message).toHaveAttribute('data-open', 'false');
+  await expect(previewed).toHaveText('Subscribe');
+  await row('asyncOperation:sendSubscribe').click();
+  await expect(previewed).toHaveText('sendSubscribe');
+  // A name in an open card leads the caret: the window is the caret's part again, not the row a press
+  // opened before it.
+  await message.getByTestId('spec-visual-row-press').click();
+  await expect(previewed).toHaveText('Subscribe');
+  await operation.locator('[data-testid="spec-card-go"][data-outline-key="channel:noteEvents"]').click();
+  await expect(previewed).toHaveText('noteEvents');
+  await message.getByTestId('spec-visual-row-press').click();
+  await expect(message).toHaveAttribute('data-open', 'false');
 
   // The face is kept by spec: another spec shows its text, and this one its page on the way back.
   await specTab(/Note Cards/).click();
@@ -1000,9 +1021,15 @@ test('T8 — Visual reads an AsyncAPI text as a page in place of the text and of
   await row('components:messages').click();
   await row('message:Subscribe').click();
   await expect(visualRow('message:Subscribe')).toHaveAttribute('data-open', 'true');
+  // On Code the window is the caret's alone: the row a press opened under the page is shown no longer.
+  await received.getByTestId('spec-visual-row-press').click();
+  await received.getByTestId('spec-visual-row-press').click();
+  await expect(received).toHaveAttribute('data-open', 'true');
+  await expect(previewed).toHaveText('onNoteEvent');
   await page.getByTestId('spec-face-code').filter({ visible: true }).click();
   await expect(visual).toHaveCount(0);
   await expect(editor).toHaveCount(1);
+  await expect(previewed).toHaveText('Subscribe');
   await expect(toolbar.getByTestId('spec-format')).toHaveText('AsyncAPI 3.0');
   await expect(toolbar.getByTestId('spec-toolbar-buttons')).toHaveCount(1);
   await expect(page.locator('.oh-spec-nav-section').filter({ visible: true }).first()).toBeVisible();

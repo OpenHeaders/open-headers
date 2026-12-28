@@ -36,7 +36,9 @@
  * in a card and a problem's row lead here as they lead the text. A
  * row's own press is the page's alone: it opens the row where it
  * stands, or folds it, and moves no caret — the page stays where the
- * eye is, and neither the sidebar nor the Spec Preview window follows.
+ * eye is, and the sidebar does not follow. A press that opens a row is
+ * said to the tab, so the Spec Preview window shows that row's part; a
+ * press that folds one says nothing.
  * Any number of rows stand open: one folds at its own press alone,
  * whatever part the caret reaches. What else is pressed or typed here
  * moves the caret, which the page and the Spec Preview window follow;
@@ -418,6 +420,8 @@ interface SpecVisualPageProps {
   revealed: SpecVisualRevealed | null;
   /** Moves the caret of the spec's tab to the part with this outline key. */
   onReveal: (outlineKey: string) => void;
+  /** Says the part of a row its own press opened, which moved no caret. */
+  onOpened: (outlineKey: string) => void;
   /** Adds a part to the text of the spec's tab. */
   onInsert: (target: SpecInsertTarget) => void;
   /** Writes another name for the part with this outline key. */
@@ -464,6 +468,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   added,
   revealed,
   onReveal,
+  onOpened,
   onInsert,
   onRename,
   onRemove,
@@ -960,14 +965,18 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   // The part the caret stands on itself: a group that is a part — a path — has its tools at its head then.
   const caretKey = chain[chain.length - 1] ?? null;
 
-  // A row's own press is the page's alone: it moves no caret, so nothing beside the page follows it.
-  const handleToggle = useCallback((outlineKey: string) => {
-    setOpened((held) => {
-      const next = new Set(held);
-      if (!next.delete(outlineKey)) next.add(outlineKey);
-      return next;
-    });
-  }, []);
+  // A row's own press is the page's alone: it moves no caret, so the sidebar does not follow it. The row
+  // it opens is said to the tab; the one it folds is not.
+  const handleToggle = useCallback(
+    (outlineKey: string) => {
+      const next = new Set(opened);
+      const opens = !next.delete(outlineKey);
+      if (opens) next.add(outlineKey);
+      setOpened(next);
+      if (opens) onOpened(outlineKey);
+    },
+    [opened, onOpened],
+  );
 
   // The focus brought into view: the caret's part, else the group it is in; the head for a caret above
   // every part. `page` is among the reasons so a text read anew is followed too — but a text read anew
@@ -1126,8 +1135,11 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
               ? handleToggle
               : (outlineKey) => {
                   setPressedIn(new Map(pressedIn).set(outlineKey, under.list.group.outlineKey));
-                  // One more listing of an open part: it is now the part's own row, and the caret stays.
-                  if (also && opened.has(outlineKey)) return;
+                  // One more listing of an open part: it is now the part's own row, open here, and the caret stays.
+                  if (also && opened.has(outlineKey)) {
+                    onOpened(outlineKey);
+                    return;
+                  }
                   handleToggle(outlineKey);
                 }
           }

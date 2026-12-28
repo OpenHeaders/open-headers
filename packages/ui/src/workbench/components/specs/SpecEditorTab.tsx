@@ -31,7 +31,9 @@
  * (`spec-live-outline`), so those rows follow unsaved edits, says which
  * part its caret is in and which the sidebar marks (`spec-live-caret`:
  * the caret's while the text shows; under the page the one a row of the
- * sidebar last led to, whatever the page asks for), and takes
+ * sidebar last led to, whatever the page asks for), says the part a
+ * row's own press last opened on the page until its caret is led or
+ * used anew, which the Spec Preview window shows meanwhile, and takes
  * the rows' commands (`spec-editor-commands`): a reveal puts the caret
  * on a part and marks its section; an insert splices a scaffold snippet
  * into the BUFFER via `executeEdits` — undoable, dirty derives, the
@@ -105,6 +107,7 @@ import { useProblemsInText } from './problems/use-problems-in-text';
 import { useSpecRules } from './problems/use-spec-rules';
 import {
   postSpecEditorCommand,
+  type SpecEditorCommand,
   type SpecHistoryStep,
   subscribeSpecEditorCommands,
   takeSpecEditorCommand,
@@ -114,10 +117,17 @@ import SpecEditorToolbar from './SpecEditorToolbar';
 import SpecFaceSwitch from './SpecFaceSwitch';
 import { SpecFormatMark } from './SpecFormatMark';
 import SpecUpgradeNotice from './SpecUpgradeNotice';
+import { findOutlineChain } from './outline-card';
 import { setSpecFace, specFormatHasVisual, useSpecFace } from './spec-face';
 import { specFormatLabel } from './spec-format-labels';
 import { setSpecGrouping, useSpecGrouping } from './spec-grouping';
-import { publishSpecLiveCaret, publishSpecLiveMark, retractSpecLiveCaret } from './spec-live-caret';
+import {
+  publishSpecLiveCaret,
+  publishSpecLiveMark,
+  publishSpecLiveOpened,
+  retractSpecLiveCaret,
+  retractSpecLiveOpened,
+} from './spec-live-caret';
 import { publishSpecLiveOutline, retractSpecLiveOutline } from './spec-live-outline';
 import { findSpecOutlineSpan } from './spec-outline';
 import { planSpecInsertion, type SpecInsertTarget, specAcceptsInserts } from './spec-outline-insert';
@@ -409,6 +419,12 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   // it, or the marked part goes by another name from now on.
   const markRef = useRef<readonly string[] | null>(null);
   const leadsMarkRef = useRef(false);
+  // The row a press of the page last opened, which the Spec Preview
+  // window shows in place of the caret's part, and whether the caret
+  // was led or used since it was last said: the window is then the
+  // caret's again.
+  const openedRef = useRef<string | null>(null);
+  const caretUsedRef = useRef(false);
   const writeInsertion = useCallback(
     (plan: SpecInsertion, source: string, part: boolean) => {
       const editor = editorRef.current;
@@ -921,9 +937,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   const analysisRan = readProblems !== null;
   useEffect(() => {
     if (!editorMounted || !analysisRan) return;
-    const run = () => {
-      const command = takeSpecEditorCommand(specUid);
-      if (command === null) return;
+    const carry = (command: SpecEditorCommand) => {
       if (command.kind === 'insert') {
         // The caret is said once the text written has been read: the mark then goes with it to the new part.
         if (handleInsert(command.target) && command.fromRows === true) leadsMarkRef.current = true;
@@ -990,10 +1004,16 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
       handleNavigate(span.offset, span.end);
       if (faceRef.current === 'visual') setRevealed({ outlineKey: command.outlineKey });
       // A row of the sidebar is marked at its own press, the caret already in its part or not.
-      if (command.fromRows === true) {
-        leadsMarkRef.current = true;
-        sayCaretRef.current();
-      }
+      if (command.fromRows === true) leadsMarkRef.current = true;
+    };
+    // Whatever is asked of the tab leads or uses its caret, which is said anew at every ask: it may stand
+    // where it stood and say nothing by itself.
+    const run = () => {
+      const command = takeSpecEditorCommand(specUid);
+      if (command === null) return;
+      caretUsedRef.current = true;
+      carry(command);
+      sayCaretRef.current();
     };
     run();
     return subscribeSpecEditorCommands(specUid, run);
@@ -1041,7 +1061,8 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   // text on screen — its read came, or the text is back to the one last
   // read, which no read follows. The part the sidebar marks is said
   // with it while the text shows; under the page, only where a row of
-  // the sidebar led the caret there.
+  // the sidebar led the caret there. The row a press of the page opened
+  // is said for as long as the caret is neither led nor used.
   useEffect(() => {
     const editor = editorRef.current;
     if (!editorMounted || !editor) return;
@@ -1060,11 +1081,26 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
         markRef.current = chain;
         publishSpecLiveMark(specUid, chain);
       }
+      if (openedRef.current !== null) {
+        // A text that holds the part no longer leaves the window the caret's too.
+        const pressed = caretUsedRef.current ? [] : findOutlineChain(outline ?? [], openedRef.current);
+        if (pressed.length === 0) {
+          openedRef.current = null;
+          retractSpecLiveOpened(specUid);
+        } else {
+          publishSpecLiveOpened(specUid, pressed);
+        }
+      }
+      caretUsedRef.current = false;
       setAdded((held) => (held !== null && !chain.includes(held.outlineKey) ? null : held));
     };
     sayCaretRef.current = tell;
     tell();
-    const subscription = editor.onDidChangeCursorPosition(tell);
+    // The editor is hidden under the page: a caret that moves there was led by what was asked from outside it.
+    const subscription = editor.onDidChangeCursorPosition(() => {
+      caretUsedRef.current = true;
+      tell();
+    });
     return () => subscription.dispose();
   }, [specUid, editorMounted, outline]);
   useEffect(() => () => retractSpecLiveCaret(specUid), [specUid]);
@@ -1146,12 +1182,26 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     },
     [specUid],
   );
-  // A part is the new one, and the one asked for, on the face it was
-  // pressed on.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the other face has no new part and was asked for none
+  // A row's own press opened it: the page's alone, so no caret moves and
+  // the sidebar's mark stays, and the Spec Preview window shows its part.
+  const handlePageOpened = useCallback(
+    (outlineKey: string) => {
+      const chain = findOutlineChain(outlineRef.current ?? [], outlineKey);
+      if (chain.length === 0) return;
+      openedRef.current = outlineKey;
+      caretUsedRef.current = false;
+      publishSpecLiveOpened(specUid, chain);
+    },
+    [specUid],
+  );
+  // A part is the new one, the one asked for, and the one a press
+  // opened, on the face it was pressed on.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the other face has no new part, was asked for none and opened none
   useEffect(() => {
     setAdded(null);
     setRevealed(null);
+    openedRef.current = null;
+    retractSpecLiveOpened(specUid);
   }, [face]);
   // Back on the text from the page, the editor is laid out again and
   // its caret, which kept moving under the page, is brought into view:
@@ -1403,6 +1453,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
                 added={added}
                 revealed={revealed}
                 onReveal={handleReveal}
+                onOpened={handlePageOpened}
                 onInsert={handlePageInsert}
                 onRename={handlePageRename}
                 onRemove={handlePageRemove}

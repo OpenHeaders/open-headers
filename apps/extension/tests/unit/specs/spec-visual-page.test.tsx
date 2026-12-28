@@ -133,6 +133,7 @@ const sayCaret = (...chain: string[]) => act(() => publishSpecLiveCaret(SPEC, ch
 
 interface Asks {
   onReveal: (outlineKey: string) => void;
+  onOpened: (outlineKey: string) => void;
   onInsert: (target: SpecInsertTarget) => void;
   onRename: (outlineKey: string, name: string) => void;
   onRemove: (outlineKey: string) => void;
@@ -159,6 +160,7 @@ const Face: React.FC<
   added = null,
   revealed = null,
   onReveal,
+  onOpened,
   onInsert,
   onRename,
   onRemove,
@@ -189,6 +191,7 @@ const Face: React.FC<
       added={added}
       revealed={revealed}
       onReveal={onReveal}
+      onOpened={onOpened}
       onInsert={onInsert}
       onRename={onRename}
       onRemove={onRemove}
@@ -237,6 +240,7 @@ beforeAll(() => {
 function asks() {
   return {
     onReveal: vi.fn<Asks['onReveal']>(),
+    onOpened: vi.fn<Asks['onOpened']>(),
     onInsert: vi.fn<Asks['onInsert']>(),
     onRename: vi.fn<Asks['onRename']>(),
     onRemove: vi.fn<Asks['onRemove']>(),
@@ -550,6 +554,25 @@ describe('SpecVisualPage', () => {
     press('server:production');
     expect(openRows()).toEqual(['server:production', 'channel:noteCommands']);
     expect(onReveal).not.toHaveBeenCalled();
+  });
+
+  it('says to the tab the part of a row its press opened, and nothing of a row a press folds or the caret opened', () => {
+    sayOutline();
+    const asked = asks();
+    render(<Face {...asked} />);
+    press('server:production');
+    press('channel:noteCommands');
+    expect(asked.onOpened.mock.calls).toEqual([['server:production'], ['channel:noteCommands']]);
+    press('server:production');
+    expect(openRows()).toEqual(['channel:noteCommands']);
+    expect(asked.onOpened).toHaveBeenCalledTimes(2);
+    // A row the caret opened says nothing, nor does the press that folds it; the press that opens it again does.
+    sayCaret('operations', 'asyncOperation:onNoteEvent');
+    press('asyncOperation:onNoteEvent');
+    expect(asked.onOpened).toHaveBeenCalledTimes(2);
+    press('asyncOperation:onNoteEvent');
+    expect(asked.onOpened.mock.calls[2]).toEqual(['asyncOperation:onNoteEvent']);
+    expect(asked.onReveal).not.toHaveBeenCalled();
   });
 
   it('keeps every row opened before open, as many as were pressed: a row folds at its own press alone', () => {
@@ -5724,10 +5747,13 @@ describe('an OpenAPI text on the page', () => {
       expect(listings(CREATE).map((row) => row.getAttribute('data-open'))).toEqual(['false', 'true']);
       expect(listings(CREATE)[1].getAttribute('data-part-key')).toBe(CREATE);
       expect(listings(CREATE)[0].getAttribute('data-part-also')).toBe(CREATE);
-      // A press on a listing of a part the caret is not in opens it beside the first, and asks the tab for nothing.
+      // The listing opened here: its part is said to the tab as any row's a press opens.
+      expect(asked.onOpened.mock.calls).toEqual([[CREATE]]);
+      // A press on a listing of a part the caret is not in opens it beside the first, and asks the tab for no caret.
       fireEvent.click(within(listings(LIST_NOTES)[0]).getByTestId('spec-visual-row-press'));
       expect(listings(LIST_NOTES)[0].getAttribute('data-open')).toBe('true');
       expect(listings(CREATE).map((row) => row.getAttribute('data-open'))).toEqual(['false', 'true']);
+      expect(asked.onOpened.mock.calls).toEqual([[CREATE], [LIST_NOTES]]);
       expect(asked.onReveal).not.toHaveBeenCalled();
     });
 

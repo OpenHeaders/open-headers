@@ -1,6 +1,7 @@
 /**
  * SpecPreviewPanel — the right dock's "Spec Preview" window: the part
- * of the focused spec tab the caret is in, read as documentation.
+ * of the focused spec tab the caret is in, or the one a row's press
+ * last opened on its page, read as documentation.
  *
  * It follows the focused editor's tab as Variable Scope does, and with
  * two specs side by side the one with the focus. With no spec tab, and
