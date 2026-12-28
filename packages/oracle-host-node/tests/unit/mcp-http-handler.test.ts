@@ -33,7 +33,7 @@ import type { McpPolicy } from '../../src/mcp/policy';
 import { createMcpToolRegistry, type McpToolDefinition } from '../../src/mcp/registry';
 import { READS_THE_WORKSPACE, THE_HOSTS_OWN_PERSON } from '../../src/mcp/tool-asks';
 import { setMcpUsageObserver } from '../../src/mcp/usage-observer';
-import { createHostStorageFake } from './_host-storage-fake';
+import { createHostStorageFake, type HostStorageFake } from './_host-storage-fake';
 
 const ECHO_TOOL: McpToolDefinition = {
   name: 'echo_args',
@@ -123,10 +123,12 @@ const INITIALIZE_PARAMS = {
 describe('MCP HTTP handler', () => {
   let harness: Harness;
   let secret: string;
+  let storage: HostStorageFake;
 
   beforeEach(async () => {
     setHostLogger(consoleLogger);
-    setHostStorage(createHostStorageFake());
+    storage = createHostStorageFake();
+    setHostStorage(storage);
     clearIdentitySnapshot();
     // The auth gate resolves the token's user post-validation; an
     // unbound token maps to the operator's synthetic identity, which
@@ -146,6 +148,7 @@ describe('MCP HTTP handler', () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await new Promise<void>((resolve, reject) => {
       harness.server.close((err) => (err ? reject(err) : resolve()));
     });
@@ -233,6 +236,17 @@ describe('MCP HTTP handler', () => {
     const { client } = (await listDaemonAuthTokens())[0];
     expect(client).toMatchObject({ kind: 'cli', version: '2026.11.3', platform: 'macos' });
     expect(client).not.toHaveProperty('name');
+  });
+
+  it('answers an initialize though the ledger refuses the note of what the agent calls itself, the token left without it', async () => {
+    const refused = vi.spyOn(storage, 'set').mockRejectedValue(new Error('the disk is full'));
+    const { status, json } = await postRpc(harness.baseUrl, secret, 'initialize', INITIALIZE_PARAMS);
+    expect(status).toBe(200);
+    expect((json.result as { serverInfo: { name: string } }).serverInfo.name).toBe('open-headers');
+    expect(refused).toHaveBeenCalledWith(expect.anything(), [
+      expect.objectContaining({ client: expect.objectContaining({ kind: 'agent', name: 'openheaders-test-client' }) }),
+    ]);
+    expect((await listDaemonAuthTokens())[0]).not.toHaveProperty('client');
   });
 
   it('lists only tools whose tier is enabled', async () => {
