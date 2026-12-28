@@ -16,14 +16,12 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, Popover, Typography, theme } from 'antd';
 import type React from 'react';
 import { useState } from 'react';
-import { useRequestExecutionPlaces } from '../../execution-place/local-place';
-import { useExecutionPlace } from '../../execution-place/useExecutionPlace';
 import { mockDot } from '../sidebar/icons';
 import { MockRunButton } from './MockRunControls';
 import { mockReadRefusalSentence, mockRunFailureSentence } from './mock-run-words';
 import type { RequestMockLanding } from './use-mock-landing';
 import { useMockRun } from './use-mock-run';
-import { useRunningMocks } from './use-running-mocks';
+import { useMockPlace } from './use-running-mocks';
 
 const { Text } = Typography;
 
@@ -31,8 +29,7 @@ const { Text } = Typography;
 const MockLandingStart: React.FC<{ workspaceId: string | null; mockUid: string }> = ({ workspaceId, mockUid }) => {
   const { token } = theme.useToken();
   const t = useT();
-  const places = useRequestExecutionPlaces(workspaceId);
-  const place = useExecutionPlace({ kind: 'mock', preference: places.placeOf(mockUid) ?? 'auto' });
+  const place = useMockPlace(workspaceId, mockUid);
   const run = useMockRun(workspaceId, mockUid, place.target);
   if (place.state !== 'ready' || place.place === 'workspace-server') return null;
   return (
@@ -46,7 +43,7 @@ const MockLandingStart: React.FC<{ workspaceId: string | null; mockUid: string }
       />
       {run.failure !== null && (
         <div data-testid="mock-landing-failure" style={{ flexBasis: '100%', fontSize: 11, color: token.colorError }}>
-          {mockRunFailureSentence(run.failure, t)}
+          {mockRunFailureSentence(run.failure, t, false)}
         </div>
       )}
     </>
@@ -65,15 +62,14 @@ const MockLandingCard: React.FC<MockLandingProps & { onOpen: (() => void) | unde
 }) => {
   const { token } = theme.useToken();
   const t = useT();
-  const refused = useRunningMocks(workspaceId).refused;
-  const { mock, address, standing } = landing;
+  const { mock, address, standing, refused } = landing;
   const line =
     standing === 'not-running'
       ? t('workbench.editors.mock.landing.notRunning')
       : standing === 'unreachable'
         ? t('workbench.editors.mock.landing.unreachable')
         : standing === 'unasked' && refused !== null
-          ? mockReadRefusalSentence(refused, t)
+          ? mockReadRefusalSentence(refused, t, landing.atServer)
           : null;
   return (
     <div

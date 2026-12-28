@@ -96,3 +96,73 @@ describe('placeReachesMocks', () => {
     expect(placeReachesMocks('workspace-server', 'workspace-server')).toBe(true);
   });
 });
+
+describe('mockLandingOf — a mock its place answers at a path of the place’s one address', () => {
+  const AT = 'https://mocks.openheaders.io';
+
+  function served(mockUid: string, path: string, address = AT): RunningMockRow {
+    return { mockUid, port: 443, addresses: ['mocks.openheaders.io'], address: `${address}/${path}` };
+  }
+
+  function atServer(rows: RunningMockRow[], more: Partial<MockLandingInput<typeof NOTES>> = {}) {
+    return { ...listed(), served: rows, ...more };
+  }
+
+  it('finds a running mock by its whole address, and by any path under it', () => {
+    const input = atServer([served('m-notes', 'notes-7f3k9q2m'), served('m-tasks', 'tasks-0a1b2c3d')]);
+    const notes = { mock: NOTES, address: `${AT}/notes-7f3k9q2m`, standing: 'running' };
+    expect(mockLandingOf(`${AT}/notes-7f3k9q2m`, input)).toEqual(notes);
+    expect(mockLandingOf(`${AT}/notes-7f3k9q2m/notes/1?done=1`, input)).toEqual(notes);
+    expect(mockLandingOf(`${AT}/tasks-0a1b2c3d/`, input)?.mock).toBe(TASKS);
+  });
+
+  it('tells two mocks of one address apart by their letters, never by the host and port they share', () => {
+    const input = atServer([served('m-notes', 'notes-7f3k9q2m'), served('m-tasks', 'tasks-0a1b2c3d')]);
+    expect(mockLandingOf(`${AT}/tasks-0a1b2c3d/notes`, input)?.mock).toBe(TASKS);
+    expect(mockLandingOf(`${AT}/other-zzzzzzzz`, input)).toBeNull();
+    expect(mockLandingOf(AT, input)).toBeNull();
+  });
+
+  it('finds a renamed mock by the letters alone, as the place’s door does', () => {
+    const input = atServer([served('m-notes', 'notes-7f3k9q2m')]);
+    expect(mockLandingOf(`${AT}/shopping-list-7f3k9q2m/notes`, input)?.mock).toBe(NOTES);
+    expect(mockLandingOf(`${AT}/7f3k9q2m`, input)?.mock).toBe(NOTES);
+  });
+
+  it('holds the address to its scheme, its host and its port', () => {
+    const input = atServer([served('m-notes', 'notes-7f3k9q2m')]);
+    expect(mockLandingOf('http://mocks.openheaders.io/notes-7f3k9q2m', input)).toBeNull();
+    expect(mockLandingOf('https://mocks.openheaders.io:8443/notes-7f3k9q2m', input)).toBeNull();
+    expect(mockLandingOf('https://other.openheaders.io/notes-7f3k9q2m', input)).toBeNull();
+    expect(mockLandingOf('https://mocks.openheaders.io:443/notes-7f3k9q2m', input)?.mock).toBe(NOTES);
+  });
+
+  it('reads a plain-http address with a port of its own the same way', () => {
+    const lan = 'http://192.168.1.20:8139';
+    const input = atServer([served('m-notes', 'notes-7f3k9q2m', lan), served('m-tasks', 'tasks-0a1b2c3d', lan)]);
+    expect(mockLandingOf(`${lan}/tasks-0a1b2c3d/notes`, input)).toEqual({
+      mock: TASKS,
+      address: `${lan}/tasks-0a1b2c3d`,
+      standing: 'running',
+    });
+  });
+
+  it('is reached from wherever the request runs: the address is one any caller writes', () => {
+    const input = atServer([served('m-notes', 'notes-7f3k9q2m')], { reachable: false });
+    expect(mockLandingOf(`${AT}/notes-7f3k9q2m`, input)?.standing).toBe('running');
+  });
+
+  it('lands on nothing while the mock is stopped: its path is the place’s to give', () => {
+    expect(mockLandingOf(`${AT}/notes-7f3k9q2m`, atServer([]))).toBeNull();
+  });
+
+  it('lands on nothing where the running row names a mock the workspace no longer holds', () => {
+    expect(mockLandingOf(`${AT}/gone-9z9z9z9z`, atServer([served('m-gone', 'gone-9z9z9z9z')]))).toBeNull();
+  });
+
+  it('a stopped mock is known by its saved port only where its own Start goes to a place that answers it there', () => {
+    const onlyTasks = atServer([], { startsAtSavedPort: (mock) => mock.uid === 'm-tasks' });
+    expect(mockLandingOf('http://127.0.0.1:8141', onlyTasks)).toBeNull();
+    expect(mockLandingOf('http://127.0.0.1:8142', onlyTasks)?.mock).toBe(TASKS);
+  });
+});

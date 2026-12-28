@@ -2,12 +2,12 @@
  * The execution-place reader for a MOCK: it runs here only where the
  * surface's engine has a door (`mockRunner`), and is handed to a place
  * only where the surface's Start honours one (`delegatedMockDispatch`)
- * AND that place's own backend said it runs mocks (the stored
- * `OH.backendMockPlaces`). The six request kinds read as before — their
+ * AND that place's own backend said it takes one (the stored
+ * `OH.backendMockPlaces`, and a server's `OH.backendMockAddresses`). The six request kinds read as before — their
  * suite (`execution-place-resolve.test.ts`) passes unmodified.
  */
 
-import { type BackendMockPlaces, setBackendRunsMocks } from '@openheaders/core/backends';
+import { type BackendMockPlaces, setBackendMocksAddress, setBackendRunsMocks } from '@openheaders/core/backends';
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import {
   type ExecutionPlaceFacts,
@@ -264,6 +264,25 @@ describe('a mock on the extension — handed to a place that said it runs mocks'
     expect(roster(EXTENSION, 'not-connected', SERVER_UP)[2]?.reason).toBe('not-forwarded');
   });
 
+  it('a server that runs mocks and has no address stated for them is no place, and its row says so', () => {
+    const noAddress = { ...SERVER_UP, serverMocksAddressMissing: true };
+    expect(resolve(EXTENSION, 'not-connected', noAddress)).toMatchObject({
+      place: 'desktop-app',
+      state: 'needs-companion',
+      alternatives: [],
+    });
+    expect(roster(EXTENSION, 'not-connected', noAddress)[2]).toEqual({
+      role: 'workspace-server',
+      available: false,
+      reason: 'server-no-mocks-address',
+      cta: null,
+    });
+    // Its switch and its wire are read before its word, as for a server that takes a mock.
+    const down = { ...SERVER_DOWN, serverMocksAddressMissing: true };
+    expect(roster(EXTENSION, 'not-connected', down)[2]?.reason).toBe('server-not-connected');
+    expect(roster(EXTENSION, 'not-connected', { ...noAddress, serverAllowed: false })[2]?.reason).toBe('server-off');
+  });
+
   it('a server that said so runs it when the desktop app cannot', () => {
     expect(resolve(EXTENSION, 'not-connected', { ...SERVER_UP, ...SERVER_RUNS })).toEqual({
       place: 'workspace-server',
@@ -445,6 +464,31 @@ describe('useExecutionPlace — the stored word, live', () => {
     expect(result.current.target).toBeNull();
   });
 
+  it('offers the server once its welcome stated an address for its mocks, says so where it stated none, and withdraws both with the entry', async () => {
+    h.desktopApp = 'not-connected';
+    h.server = { backendId: 'backend-acme', name: 'Acme', connected: true };
+    const { result } = renderHook(() => useExecutionPlace({ kind: 'mock' }));
+    expect(result.current.roster[2]?.reason).toBe('not-forwarded');
+
+    await act(() => setBackendMocksAddress('backend-acme', { address: null }));
+    await waitFor(() => expect(result.current.roster[2]?.reason).toBe('server-no-mocks-address'));
+    expect(result.current).toMatchObject({ state: 'needs-companion', target: null });
+
+    await act(() => setBackendMocksAddress('backend-acme', { address: 'https://mocks.openheaders.io' }));
+    await waitFor(() => expect(result.current.state).toBe('ready'));
+    expect(result.current).toMatchObject({
+      place: 'workspace-server',
+      placeName: 'Acme',
+      target: { backendId: 'backend-acme' },
+      mocksAddress: 'https://mocks.openheaders.io',
+    });
+    expect(result.current.roster[2]).toEqual({ role: 'workspace-server', available: true, reason: null, cta: null });
+
+    await act(() => setBackendMocksAddress('backend-acme', null));
+    await waitFor(() => expect(result.current.roster[2]?.reason).toBe('not-forwarded'));
+    expect(result.current.target).toBeNull();
+  });
+
   it('reads an entry that stood before the surface opened', async () => {
     seedStorage(OH.backendMockPlaces.key, { [DESKTOP_RECORD.id]: true });
     const { result } = renderHook(() => useExecutionPlace({ kind: 'mock' }));
@@ -463,5 +507,6 @@ describe('useExecutionPlace — the stored word, live', () => {
     expect(result.current).toMatchObject({ state: 'unsupported', reason: { kind: 'no-runtime' }, target: null });
     const reads = vi.mocked(chrome.storage.local.get).mock.calls.map(([keys]) => JSON.stringify(keys));
     expect(reads.some((keys) => keys.includes(OH.backendMockPlaces.key))).toBe(false);
+    expect(reads.some((keys) => keys.includes(OH.backendMockAddresses.key))).toBe(false);
   });
 });

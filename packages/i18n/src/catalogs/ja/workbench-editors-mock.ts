@@ -76,6 +76,12 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.unreachable':
     'デスクトップアプリから応答がありません。そこで開始したモックはまだ実行中の可能性があります。',
   'workbench.editors.mock.run.refused': 'デスクトップアプリが拒否しました: {error}',
+  'workbench.editors.mock.run.serverNoPlace': 'サーバーはモックを受け付けません。',
+  'workbench.editors.mock.run.serverTooLarge': 'このモックは {size} です。サーバーが受け取れるのは {max} までです。',
+  'workbench.editors.mock.run.serverUnreachable':
+    'サーバーから応答がありません。そこで開始したモックはまだ実行中の可能性があります。',
+  'workbench.editors.mock.run.serverRefused': 'サーバーが拒否しました: {error}',
+  'workbench.editors.mock.run.serverBindRefused': 'サーバーはモック用のポート {port} で待ち受けできませんでした。',
   'workbench.editors.mock.run.startFailed': 'モックを開始できませんでした。',
   'workbench.editors.mock.run.stopFailed': 'モックを停止できませんでした。',
   'workbench.editors.mock.run.updateFailed': '実行中のモックを更新できませんでした。',
@@ -106,6 +112,7 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.log.stopped': 'モックは停止しています。前回の実行での呼び出しです。',
   'workbench.editors.mock.log.foot': '最新の {limit} 件の呼び出しを、モックが次に開始するまで保持します。',
   'workbench.editors.mock.log.event.started': ':{port} で開始しました',
+  'workbench.editors.mock.log.event.startedAtServer': '開始しました',
   'workbench.editors.mock.log.event.updated': '更新しました',
   'workbench.editors.mock.log.event.stopped': '停止しました',
   'workbench.editors.mock.log.openRoute': 'ルートを開く',

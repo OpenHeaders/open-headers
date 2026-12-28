@@ -16,7 +16,8 @@ type MockRoute = Mock['routes'][number];
 export interface MockFacts {
   readonly type: 'mock';
   readonly mock: Mock;
-  /** The port the mock runs on; absent while it does not run. */
+  readonly running: boolean;
+  /** The port the mock runs on; absent while it does not run, and where its place answers it at a path of its own. */
   readonly port: number | undefined;
 }
 
@@ -48,7 +49,7 @@ export function mockRouteNodeId(mockUid: string, routeUid: string): string {
 
 export interface MockRowsInput {
   mocks: readonly Mock[];
-  /** The workspace's mocks that run, as the page last read them. */
+  /** The workspace's mocks that run, each at the place its own Start goes to, as the page last read them. */
   runningMocks: readonly RunningMockWire[];
   isExpandedKey: (id: string) => boolean;
   lowerFilter: string;
@@ -56,9 +57,9 @@ export interface MockRowsInput {
 
 export function mockRows({ mocks, runningMocks, isExpandedKey, lowerFilter }: MockRowsInput): MocksRow[] {
   const rows: MocksRow[] = [];
-  const portByMock = new Map<string, number>();
+  const runningByMock = new Map<string, RunningMockWire>();
   for (const running of runningMocks) {
-    if (!portByMock.has(running.mockUid)) portByMock.set(running.mockUid, running.port);
+    if (!runningByMock.has(running.mockUid)) runningByMock.set(running.mockUid, running);
   }
 
   for (const mock of mocks) {
@@ -69,6 +70,7 @@ export function mockRows({ mocks, runningMocks, isExpandedKey, lowerFilter }: Mo
     if (!nameMatches && routes.length === 0) continue;
 
     const id = mockNodeId(mock.uid);
+    const running = runningByMock.get(mock.uid);
     const hasRoutes = mock.routes.length > 0;
     rows.push({
       id,
@@ -77,7 +79,12 @@ export function mockRows({ mocks, runningMocks, isExpandedKey, lowerFilter }: Mo
       label: mock.name,
       depth: 0,
       expandable: hasRoutes,
-      of: { type: 'mock', mock, port: portByMock.get(mock.uid) },
+      of: {
+        type: 'mock',
+        mock,
+        running: running !== undefined,
+        port: running?.address === undefined ? running?.port : undefined,
+      },
     });
 
     if (!hasRoutes || !isExpandedKey(id)) continue;

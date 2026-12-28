@@ -649,6 +649,12 @@ export const sharedComponents = {
     'Обновите настольное приложение, чтобы запустить этот мок — редактирование и сохранение работают здесь.',
   'shared.executionPlace.mock.reason.delegatedDesktopApp':
     'Выполняется в настольном приложении. Этот браузер передаёт ему мок и значения, которые тот называет, и настольное приложение на этом компьютере отвечает на вызовы.',
+  'shared.executionPlace.mock.roster.reason.serverNoAddress': 'Нет адреса для моков',
+  'shared.executionPlace.mock.reason.delegatedServer':
+    'Выполняется на {place}. Этот браузер передаёт мок и значения, которые тот называет, включая секреты, и на вызовы отвечают там.',
+  'shared.executionPlace.mock.hint.setTo': 'Этот мок настроен на выполнение: {place}.',
+  'shared.executionPlace.mock.reason.preferenceUnavailable':
+    'Для этого мока задано место выполнения: {place}. Отсюда оно пока недоступно.',
   'shared.executionPlace.mock.roster.reason.kindNotHere': 'Мок нельзя запустить в браузере',
   'shared.executionPlace.mock.hint.cannotRunHere':
     'Мок нельзя запустить в браузере. Запустите его в настольном приложении.',

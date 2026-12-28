@@ -12,6 +12,7 @@
  * already forwards by construction (the web tab).
  */
 
+import type { BackendMockAddresses } from '../backends/mock-addresses';
 import type { BackendMockPlaces } from '../backends/mock-places';
 import type { ExecutionPlaceTarget } from '../bridge';
 import {
@@ -20,6 +21,7 @@ import {
   type ExecutionPlaceMarkers,
   type ExecutionPlacePreference,
   type ExecutionPlaceResolution,
+  type ExecutionPlaceRole,
   type ExecutionPlaceRosterRow,
   type ExecutionRequestKind,
   type MqttTransport,
@@ -51,6 +53,10 @@ export interface ExecutionPlaceFacts {
   /** The backends that said, on their open wire, that they run mocks,
    *  by record id (`OH.backendMockPlaces`); absent = none said so. */
   mockPlaces?: BackendMockPlaces;
+  /** What each backend said, on its open wire, of its one address for
+   *  mocks, by record id (`OH.backendMockAddresses`): the address, or
+   *  `null` where it runs mocks and states none; absent = none said. */
+  mockAddresses?: BackendMockAddresses;
 }
 
 /** What one send brings to the reader beside the device's facts. */
@@ -72,6 +78,10 @@ export interface ResolvedExecutionPlace extends ExecutionPlaceResolution {
   target: ExecutionPlaceTarget | null;
   /** Every place this host knows for this send, available or not — the picker's rows. */
   roster: readonly ExecutionPlaceRosterRow[];
+  /** A mock only — the one address the resolved place answers its mocks
+   *  at, a path a mock, where the place stated one; absent where a mock
+   *  answers at a port of its own. */
+  mocksAddress?: string;
 }
 
 /** What a workflow brings to the reader beside the device's facts. */
@@ -97,12 +107,16 @@ export function resolveExecutionPlaceFromFacts(
     ...(mqttTransport !== undefined ? { mqttTransport } : {}),
     ...deviceInputOf(facts),
     ...(mockPlaces.length > 0 ? { mockPlaces } : {}),
+    ...(request.kind === 'mock' && serverMocksAddressMissing(facts) ? { serverMocksAddressMissing: true } : {}),
     ...(preference !== undefined ? { preference } : {}),
     ...(inapplicableKnobs !== undefined ? { inapplicableKnobs } : {}),
     ...(delegationKnobs !== undefined ? { delegationKnobs } : {}),
     ...(secretManagerReferences !== undefined ? { secretManagerReferences } : {}),
   };
-  return withTarget(facts, resolveExecutionPlace(input), resolveExecutionPlaceRoster(input));
+  const resolved = withTarget(facts, resolveExecutionPlace(input), resolveExecutionPlaceRoster(input));
+  const mocksAddress =
+    request.kind === 'mock' && resolved.target !== null ? statedAddress(facts, resolved.target.backendId) : null;
+  return mocksAddress !== null ? { ...resolved, mocksAddress } : resolved;
 }
 
 /** A workflow's place from the same facts, by the same rule: one place for every step's connection. */
@@ -129,7 +143,7 @@ export function resolveWorkflowPlaceFromFacts(
 export type WorkflowRunPlace = Pick<ResolvedExecutionPlace, 'place' | 'placeName' | 'state' | 'reason' | 'target'>;
 
 /** The device's facts a run's place rests on — none of the ladder's. */
-export type RunPlaceFacts = Omit<ExecutionPlaceFacts, 'desktopAppLaunchable' | 'mockPlaces'>;
+export type RunPlaceFacts = Omit<ExecutionPlaceFacts, 'desktopAppLaunchable' | 'mockPlaces' | 'mockAddresses'>;
 
 /**
  * A workflow's place for a run that no page stands behind. The desktop
@@ -180,16 +194,55 @@ function withTarget(
 
 const NO_MOCK_PLACES: NonNullable<ExecutionPlaceInput['mockPlaces']> = [];
 
-/** The places of this surface whose own record said it runs mocks —
+/** The address a backend stated for its mocks on its open wire, or `null`. */
+function statedAddress(facts: ExecutionPlaceFacts, backendId: string): string | null {
+  return facts.mockAddresses?.[backendId] ?? null;
+}
+
+/** Whether a backend's own record said it takes a mock: that it runs
+ *  mocks, or the address it answers them at. */
+function takesMocks(facts: ExecutionPlaceFacts, backendId: string): boolean {
+  return facts.mockPlaces?.[backendId] === true || statedAddress(facts, backendId) !== null;
+}
+
+/** Whether the workspace's server said it runs mocks and has no address stated for them. */
+function serverMocksAddressMissing(facts: ExecutionPlaceFacts): boolean {
+  const { server, mockAddresses } = facts;
+  return server !== null && mockAddresses !== undefined && mockAddresses[server.backendId] === null;
+}
+
+/** The places of this surface whose own record said it takes a mock —
  *  the desktop app's record, the workspace server's. */
 function mockPlacesOf(facts: ExecutionPlaceFacts): NonNullable<ExecutionPlaceInput['mockPlaces']> {
-  const declared = facts.mockPlaces;
-  if (declared === undefined) return NO_MOCK_PLACES;
   const { desktopAppBackendId, server } = facts;
-  return [
-    ...(desktopAppBackendId !== null && declared[desktopAppBackendId] === true ? (['desktop-app'] as const) : []),
-    ...(server !== null && declared[server.backendId] === true ? (['workspace-server'] as const) : []),
+  const places = [
+    ...(desktopAppBackendId !== null && takesMocks(facts, desktopAppBackendId) ? (['desktop-app'] as const) : []),
+    ...(server !== null && takesMocks(facts, server.backendId) ? (['workspace-server'] as const) : []),
   ];
+  return places.length > 0 ? places : NO_MOCK_PLACES;
+}
+
+/** A place a mock can be started on from this surface. */
+export interface MockStartPlace {
+  role: ExecutionPlaceRole;
+  /** The backend a call names; `null` for the surface's own door. */
+  backendId: string | null;
+  /** The one address the place answers its mocks at, a path a mock; `null` where a mock answers at a port of its own. */
+  mocksAddress: string | null;
+}
+
+/**
+ * Every place a mock can be started on from this surface now. A mock is
+ * read at the one its own Start goes to.
+ */
+export function mockStartPlacesFromFacts(facts: ExecutionPlaceFacts): readonly MockStartPlace[] {
+  const { roster } = resolveExecutionPlaceFromFacts(facts, { kind: 'mock' });
+  return roster
+    .filter((row) => row.available)
+    .map((row) => {
+      const place = resolveExecutionPlaceFromFacts(facts, { kind: 'mock', preference: row.role });
+      return { role: row.role, backendId: place.target?.backendId ?? null, mocksAddress: place.mocksAddress ?? null };
+    });
 }
 
 /** The explicit backend a READY delegated send names — its socket

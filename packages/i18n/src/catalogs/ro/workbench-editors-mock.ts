@@ -78,6 +78,12 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.unreachable':
     'Aplicația desktop nu a răspuns; un mock pornit acolo poate rula în continuare.',
   'workbench.editors.mock.run.refused': 'Aplicația desktop a refuzat: {error}',
+  'workbench.editors.mock.run.serverNoPlace': 'Serverul nu primește niciun mock.',
+  'workbench.editors.mock.run.serverTooLarge': 'Acest mock are {size}; serverul acceptă cel mult {max}.',
+  'workbench.editors.mock.run.serverUnreachable':
+    'Serverul nu a răspuns; un mock pornit acolo poate rula în continuare.',
+  'workbench.editors.mock.run.serverRefused': 'Serverul a refuzat: {error}',
+  'workbench.editors.mock.run.serverBindRefused': 'Serverul nu a putut asculta pentru mockuri pe portul {port}.',
   'workbench.editors.mock.run.startFailed': 'Mockul nu a putut fi pornit.',
   'workbench.editors.mock.run.stopFailed': 'Mockul nu a putut fi oprit.',
   'workbench.editors.mock.run.updateFailed': 'Mockul care rulează nu a putut fi actualizat.',
@@ -109,6 +115,7 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.log.stopped': 'Mockul este oprit. Acestea sunt apelurile ultimei sale rulări.',
   'workbench.editors.mock.log.foot': 'Ultimele {limit} de apeluri, păstrate până când mockul pornește din nou.',
   'workbench.editors.mock.log.event.started': 'Pornit pe :{port}',
+  'workbench.editors.mock.log.event.startedAtServer': 'Pornit',
   'workbench.editors.mock.log.event.updated': 'Actualizat',
   'workbench.editors.mock.log.event.stopped': 'Oprit',
   'workbench.editors.mock.log.openRoute': 'Deschide ruta',

@@ -588,6 +588,11 @@ export const sharedComponents = {
   'shared.executionPlace.mock.reason.updateRequired': '更新桌面应用以启动此 Mock——编辑和保存在这里可用。',
   'shared.executionPlace.mock.reason.delegatedDesktopApp':
     '在桌面应用中运行。此浏览器把 Mock 及其引用的值交给本机上的桌面应用，由其应答调用。',
+  'shared.executionPlace.mock.roster.reason.serverNoAddress': '没有 Mock 地址',
+  'shared.executionPlace.mock.reason.delegatedServer':
+    '在 {place} 上运行。此浏览器把 Mock 及其引用的值（包括密钥）交给它，由其应答调用。',
+  'shared.executionPlace.mock.hint.setTo': '此 Mock 已设置为在 {place} 上运行。',
+  'shared.executionPlace.mock.reason.preferenceUnavailable': '此 Mock 被设置为在 {place} 上运行，从这里尚无法做到。',
   'shared.executionPlace.mock.roster.reason.kindNotHere': 'Mock 无法在浏览器中运行',
   'shared.executionPlace.mock.hint.cannotRunHere': 'Mock 无法在浏览器中运行。请在桌面应用中运行。',
   'shared.executionPlace.workflow.picker.title': '工作流运行位置',

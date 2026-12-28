@@ -196,7 +196,7 @@ const { shown, counts, counted, writes, manyRules } = vi.hoisted(() => {
       mocks: [],
       specs: [],
       noSpecDrift: new Set<string>(),
-      runningMocks: { mocks: [], refused: null },
+      runningMocks: [],
       rulesFile: { known: true, text: null },
       httpExamples: new Map(),
       grpcExamples: new Map(),
@@ -313,7 +313,7 @@ vi.mock('@openheaders/ui/workbench/components/specs/use-spec-drift', () => ({
   useDriftedSpecUids: () => shown.noSpecDrift,
 }));
 vi.mock('@openheaders/ui/workbench/components/mock/use-running-mocks', () => ({
-  useRunningMocks: () => shown.runningMocks,
+  useOwnRunningMocks: () => shown.runningMocks,
 }));
 vi.mock('@openheaders/ui/shared/hooks/variables/useVariableResolver', () => ({
   useVariableResolver: () => shown.resolver,

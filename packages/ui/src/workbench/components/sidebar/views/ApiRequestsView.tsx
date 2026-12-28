@@ -21,7 +21,7 @@ import { offersRequestWithNoPlace } from '../../../offers/create-offers';
 import CreateWorkflowFromRequestsModal, {
   type WorkflowFromRequestsTarget,
 } from '../../live/CreateWorkflowFromRequestsModal';
-import { useRunningMocks } from '../../mock/use-running-mocks';
+import { useOwnRunningMocks } from '../../mock/use-running-mocks';
 import { useDriftedSpecUids } from '../../specs/use-spec-drift';
 import { buildRequestImportMenuItems } from '../build-sidebar-menus';
 import EnvironmentsSection from '../EnvironmentsSection';
@@ -255,7 +255,7 @@ const ApiRequestsView: React.FC<SidebarViewProps> = ({
   // ── Mocks (an address a request can dial, answered by its routes) ──
   const mocks = useMocks(activeWorkspaceId);
   const mockWrites = useMockWrites(activeWorkspaceId, { ...offers.rows.mocks, create: offers.creates.mock });
-  const { mocks: runningMocks } = useRunningMocks(activeWorkspaceId);
+  const runningMocks = useOwnRunningMocks(activeWorkspaceId, mocks);
   const mockTree = useMockTree(
     {
       offers: offers.rows.mocks,

@@ -37,9 +37,11 @@ const h = vi.hoisted((): { place: ResolvedExecutionPlace | null; execute: Return
   execute: vi.fn(),
 }));
 
-vi.mock('@openheaders/ui/workbench/execution-place/useExecutionPlace', () => ({
-  useExecutionPlace: () => h.place,
-}));
+// A request's editor also reads where mocks start, for the mock its address lands on: nowhere, here.
+vi.mock('@openheaders/ui/workbench/execution-place/useExecutionPlace', async () => {
+  const { NO_MOCK_PLACE_FACTS } = await import('../../helpers/place-facts');
+  return { useExecutionPlace: () => h.place, useExecutionPlaceFacts: () => NO_MOCK_PLACE_FACTS };
+});
 
 const ORDERS: Request = {
   ...buildEmptyRequest({ uid: 'req00001', path: 'requests/shop-col00001/orders-req00001', name: 'Orders' }),

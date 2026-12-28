@@ -80,11 +80,18 @@ export function mockLogRows(calls: readonly MockCallRowWire[], events: readonly 
   return rows.reverse();
 }
 
-/** What happened to the mock, as its row says it. */
-export function describeLogEvent(event: MockLogEventWire, t: Translate): string {
+/**
+ * What happened to the mock, as its row says it. A Start names the port
+ * the mock answers on — but at the workspace's server a mock answers at
+ * a path of the server's address, and the port is no door a caller
+ * writes: the row says the word alone.
+ */
+export function describeLogEvent(event: MockLogEventWire, t: Translate, atServer: boolean): string {
   switch (event.kind) {
     case 'started':
-      return t('workbench.editors.mock.log.event.started', { port: event.port });
+      return atServer
+        ? t('workbench.editors.mock.log.event.startedAtServer')
+        : t('workbench.editors.mock.log.event.started', { port: event.port });
     case 'updated':
       return t('workbench.editors.mock.log.event.updated');
     case 'stopped':

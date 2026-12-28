@@ -636,6 +636,12 @@ export const sharedComponents = {
     'Aktualisiere die Desktop-App, um diesen Mock zu starten — Bearbeiten und Speichern funktioniert hier.',
   'shared.executionPlace.mock.reason.delegatedDesktopApp':
     'Läuft in der Desktop-App. Dieser Browser übergibt ihr den Mock und die Werte, die er nennt, und die Desktop-App auf diesem Computer beantwortet die Aufrufe.',
+  'shared.executionPlace.mock.roster.reason.serverNoAddress': 'Keine Adresse für Mocks',
+  'shared.executionPlace.mock.reason.delegatedServer':
+    'Läuft auf {place}. Dieser Browser übergibt den Mock und die Werte, die er nennt, Geheimnisse eingeschlossen; die Aufrufe werden dort beantwortet.',
+  'shared.executionPlace.mock.hint.setTo': 'Dieser Mock ist auf {place} eingestellt.',
+  'shared.executionPlace.mock.reason.preferenceUnavailable':
+    'Dieser Mock soll auf {place} laufen; von hier aus ist das noch nicht möglich.',
   'shared.executionPlace.mock.roster.reason.kindNotHere': 'Ein Mock kann nicht im Browser laufen',
   'shared.executionPlace.mock.hint.cannotRunHere':
     'Ein Mock kann nicht im Browser laufen. Führe ihn in der Desktop-App aus.',

@@ -1,8 +1,9 @@
 /**
- * What runs, by workspace (the mocks plan, the surface): the mocks of a
- * workspace that run at the place this page starts them on — kept for
- * this page's life at the workbench level, so the sidebar's row, a tab's
- * mark and a mock's own tab read one list.
+ * What runs, by workspace and by place (the mocks plan, the surface):
+ * the mocks of a workspace that run at a place this page starts them on
+ * — kept for this page's life at the workbench level, so the sidebar's
+ * row, a tab's mark and a mock's own tab read one list a place. A mock is
+ * read at the place its own Start goes to.
  *
  * Nothing polls. A list is read when a surface begins to watch its
  * workspace and place, and read again when the engine says the list
@@ -42,8 +43,30 @@ function keyOf(workspaceId: string, backendId: string | null): string {
   return `${workspaceId} ${backendId ?? ''}`;
 }
 
+/**
+ * Every list this page holds, as one value that is another one whenever
+ * any of them changed: what a surface that reads several mocks at once
+ * derives from.
+ */
+export interface RunningMocksSnapshot {
+  reading(workspaceId: string, backendId: string | null): RunningMocksReading;
+  reads(workspaceId: string, backendId: string | null): number;
+  mock(workspaceId: string, backendId: string | null, mockUid: string): RunningMockWire | null;
+}
+
+function snapshotNow(): RunningMocksSnapshot {
+  return { reading: getRunningMocks, reads: getRunningMocksReads, mock: getRunningMock };
+}
+
+let snapshot = snapshotNow();
+
 function notify(): void {
+  snapshot = snapshotNow();
   for (const listener of listeners) listener();
+}
+
+export function getRunningMocksSnapshot(): RunningMocksSnapshot {
+  return snapshot;
 }
 
 async function read(watch: Watch): Promise<void> {
@@ -105,28 +128,23 @@ export function subscribeRunningMocks(listener: () => void): () => void {
   };
 }
 
-/** What runs in a workspace, as this page last read it — nothing where no surface watches it. */
-export function getRunningMocks(workspaceId: string): RunningMocksReading {
-  for (const watch of watched.values()) {
-    if (watch.workspaceId === workspaceId) return watch.reading;
-  }
-  return NOTHING_RUNS;
+/** What runs in a workspace at one place, as this page last read it — nothing where no surface watches it there. */
+export function getRunningMocks(workspaceId: string, backendId: string | null): RunningMocksReading {
+  return watched.get(keyOf(workspaceId, backendId))?.reading ?? NOTHING_RUNS;
 }
 
-/** How many reads of a workspace's list answered since a surface began to watch it. */
-export function getRunningMocksReads(workspaceId: string): number {
-  for (const watch of watched.values()) {
-    if (watch.workspaceId === workspaceId) return watch.reads;
-  }
-  return 0;
+/** How many reads of a workspace's list at one place answered since a surface began to watch it there. */
+export function getRunningMocksReads(workspaceId: string, backendId: string | null): number {
+  return watched.get(keyOf(workspaceId, backendId))?.reads ?? 0;
 }
 
-/** One mock's row in its workspace's list — `null` when it does not run there. */
-export function getRunningMock(workspaceId: string, mockUid: string): RunningMockWire | null {
-  return getRunningMocks(workspaceId).mocks.find((mock) => mock.mockUid === mockUid) ?? null;
+/** One mock's row in its workspace's list at one place — `null` when it does not run there. */
+export function getRunningMock(workspaceId: string, backendId: string | null, mockUid: string): RunningMockWire | null {
+  return getRunningMocks(workspaceId, backendId).mocks.find((mock) => mock.mockUid === mockUid) ?? null;
 }
 
 export function __resetRunningMocksStoreForTests(): void {
   watched.clear();
   listeners.clear();
+  snapshot = snapshotNow();
 }

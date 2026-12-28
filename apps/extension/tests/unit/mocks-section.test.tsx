@@ -166,6 +166,22 @@ describe('the mocks tree', () => {
     expect(nodes[0].badge).toBeUndefined();
   });
 
+  it('a mock the workspace’s server runs wears the running dot and no port: it answers at a path, behind no port of its own', () => {
+    const served: RunningMockWire = {
+      workspaceId: 'ws-1',
+      mockUid: 'mock0001',
+      name: 'Notes',
+      port: 443,
+      addresses: ['mocks.openheaders.io'],
+      address: 'https://mocks.openheaders.io/notes-7f3k9q2m',
+      startedAt: 1,
+    };
+    const { nodes } = nodesOf([makeMock()], { running: [served] });
+    render(<span data-testid="running">{nodes[0].icon}</span>);
+    expect(screen.getByTestId('running').firstElementChild?.getAttribute('data-running')).toBe('true');
+    expect(nodes[0].badge).toBeUndefined();
+  });
+
   it('opening a mock toggles its routes and opens its tab; a route’s row opens the tab on that route', () => {
     const { nodes, calls } = nodesOf([makeMock()], { expanded: ['mock-mock0001'] });
     nodes[0].onOpen?.();

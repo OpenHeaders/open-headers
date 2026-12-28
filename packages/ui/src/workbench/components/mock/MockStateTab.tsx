@@ -19,7 +19,10 @@ import type React from 'react';
 import { useMemo, useState } from 'react';
 import type { MockStateReading } from '../../data/mock-state-store';
 import { buildHexDump, encodeBodyBytes, toBase64 } from '../request-editor/response/response-encoding';
-import TimelineMessageViewer, { type TimelineViewerModes, useTimelineViewerModes } from '../shared/TimelineMessageViewer';
+import TimelineMessageViewer, {
+  type TimelineViewerModes,
+  useTimelineViewerModes,
+} from '../shared/TimelineMessageViewer';
 import { routeTag } from '../sidebar/icons';
 import { mockReadRefusalSentence } from './mock-run-words';
 import { LIST_ROUTE_TAG, mockRouteLabel } from './route-face';
@@ -29,6 +32,8 @@ interface MockStateTabProps {
   mock: Mock;
   running: boolean;
   reading: MockStateReading;
+  /** The place the state was read from is the workspace's server. */
+  atServer: boolean;
   mayClear: boolean;
   onClear: () => void;
 }
@@ -79,7 +84,7 @@ const StateList: React.FC<StateListProps> = ({ list, index, mock, viewers, wrapL
   );
 };
 
-const MockStateTab: React.FC<MockStateTabProps> = ({ mock, running, reading, mayClear, onClear }) => {
+const MockStateTab: React.FC<MockStateTabProps> = ({ mock, running, reading, atServer, mayClear, onClear }) => {
   const t = useT();
   const viewers = useTimelineViewerModes();
   const [wrapLines, setWrapLines] = useState(true);
@@ -87,7 +92,7 @@ const MockStateTab: React.FC<MockStateTabProps> = ({ mock, running, reading, may
   const refusedLine =
     refused === null ? null : (
       <div className="oh-mock-run-line" data-testid="mock-state-refused">
-        {mockReadRefusalSentence(refused, t)}
+        {mockReadRefusalSentence(refused, t, atServer)}
       </div>
     );
 

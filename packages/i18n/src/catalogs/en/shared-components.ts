@@ -646,6 +646,12 @@ export const sharedComponents = {
     'Update the desktop app to start this mock — editing and saving work here.',
   'shared.executionPlace.mock.reason.delegatedDesktopApp':
     'Runs on the desktop app. This browser hands it the mock and the values it names, and the desktop app on this computer answers the calls.',
+  'shared.executionPlace.mock.roster.reason.serverNoAddress': 'No address for mocks',
+  'shared.executionPlace.mock.reason.delegatedServer':
+    'Runs on {place}. This browser hands it the mock and the values it names, secrets included, and {place} answers the calls.',
+  'shared.executionPlace.mock.hint.setTo': 'This mock is set to run on {place}.',
+  'shared.executionPlace.mock.reason.preferenceUnavailable':
+    'This mock is set to run on {place}, which cannot run it from here yet.',
   'shared.executionPlace.mock.roster.reason.kindNotHere': 'A mock cannot run in the browser',
   'shared.executionPlace.mock.hint.cannotRunHere': 'A mock cannot run in the browser. Run it on the desktop app.',
   // A workflow's words on the same button: every step's connection opens at the one place.

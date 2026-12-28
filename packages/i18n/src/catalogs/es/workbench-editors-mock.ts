@@ -79,6 +79,12 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.unreachable':
     'La aplicación de escritorio no respondió; un mock iniciado allí puede seguir en ejecución.',
   'workbench.editors.mock.run.refused': 'La aplicación de escritorio lo rechazó: {error}',
+  'workbench.editors.mock.run.serverNoPlace': 'El servidor no acepta ningún mock.',
+  'workbench.editors.mock.run.serverTooLarge': 'Este mock ocupa {size}; el servidor acepta como máximo {max}.',
+  'workbench.editors.mock.run.serverUnreachable':
+    'El servidor no respondió; un mock iniciado allí puede seguir en ejecución.',
+  'workbench.editors.mock.run.serverRefused': 'El servidor lo rechazó: {error}',
+  'workbench.editors.mock.run.serverBindRefused': 'El servidor no pudo escuchar para los mocks en el puerto {port}.',
   'workbench.editors.mock.run.startFailed': 'No se pudo iniciar el mock.',
   'workbench.editors.mock.run.stopFailed': 'No se pudo detener el mock.',
   'workbench.editors.mock.run.updateFailed': 'No se pudo actualizar el mock en ejecución.',
@@ -110,6 +116,7 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.log.stopped': 'El mock está detenido. Estas son las llamadas de su última ejecución.',
   'workbench.editors.mock.log.foot': 'Las últimas {limit} llamadas, guardadas hasta que el mock se inicie de nuevo.',
   'workbench.editors.mock.log.event.started': 'Iniciado en :{port}',
+  'workbench.editors.mock.log.event.startedAtServer': 'Iniciado',
   'workbench.editors.mock.log.event.updated': 'Actualizado',
   'workbench.editors.mock.log.event.stopped': 'Detenido',
   'workbench.editors.mock.log.openRoute': 'Abrir la ruta',

@@ -145,10 +145,11 @@ interface HarnessProps {
   running?: boolean;
   mock?: Mock;
   callView?: MockCallViewWire;
+  atServer?: boolean;
 }
 
 /** The tab with the opened call and the filter held as its editor holds them. */
-function Harness({ reading, running = true, mock = makeMock(), callView = 'raw' }: HarnessProps) {
+function Harness({ reading, running = true, mock = makeMock(), callView = 'raw', atServer = false }: HarnessProps) {
   const [opened, setOpened] = useState<OpenedMockCall | null>(null);
   const [filter, setFilter] = useState<MockLogFilter>(NO_LOG_FILTER);
   return (
@@ -158,6 +159,7 @@ function Harness({ reading, running = true, mock = makeMock(), callView = 'raw' 
           workspaceId="ws-1"
           mock={mock}
           backendId={null}
+          atServer={atServer}
           callView={callView}
           running={running}
           reading={reading}
@@ -281,6 +283,13 @@ describe('the Log tab — the rows that are no call', () => {
     expect(screen.queryByTestId('mock-log-empty')).toBeNull();
     expect(wordsOf('started')).toBe('Started on :8141');
     expect(rowIds()).toEqual([]);
+  });
+
+  it('at the workspace’s server the row says "Started" alone: the port is no door a caller writes', () => {
+    const served: MockLogEventWire = { kind: 'started', at: STARTED, afterSeq: 0, port: 443 };
+    render(<Harness atServer reading={makeReading([], { events: [served] })} />);
+    expect(screen.queryByTestId('mock-log-empty')).toBeNull();
+    expect(wordsOf('started')).toBe('Started');
   });
 
   it('sets each among the calls, the newest first, after the call whose number it names', () => {

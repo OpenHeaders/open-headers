@@ -591,6 +591,12 @@ export const sharedComponents = {
     'このモックを開始するにはデスクトップアプリを更新してください。編集と保存はここでできます。',
   'shared.executionPlace.mock.reason.delegatedDesktopApp':
     'デスクトップアプリで実行します。このブラウザーがモックとそれが参照する値をこのコンピューター上のデスクトップアプリに渡し、そこで呼び出しに応答します。',
+  'shared.executionPlace.mock.roster.reason.serverNoAddress': 'モック用のアドレスがありません',
+  'shared.executionPlace.mock.reason.delegatedServer':
+    '{place} で実行します。このブラウザーがモックとそれが参照する値をシークレットも含めて渡し、そこで呼び出しに応答します。',
+  'shared.executionPlace.mock.hint.setTo': 'このモックは {place} で実行するよう設定されています。',
+  'shared.executionPlace.mock.reason.preferenceUnavailable':
+    'このモックは{place}で実行するように設定されていますが、ここからはまだ実行できません。',
   'shared.executionPlace.mock.roster.reason.kindNotHere': 'モックはブラウザーでは実行できません',
   'shared.executionPlace.mock.hint.cannotRunHere':
     'モックはブラウザーでは実行できません。デスクトップアプリで実行してください。',

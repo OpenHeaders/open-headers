@@ -75,6 +75,12 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.unreachable':
     'The desktop app did not answer; a mock started there may still be running.',
   'workbench.editors.mock.run.refused': 'The desktop app refused: {error}',
+  'workbench.editors.mock.run.serverNoPlace': 'The server takes no mock.',
+  'workbench.editors.mock.run.serverTooLarge': 'This mock is {size}; the server takes at most {max}.',
+  'workbench.editors.mock.run.serverUnreachable':
+    'The server did not answer; a mock started there may still be running.',
+  'workbench.editors.mock.run.serverRefused': 'The server refused: {error}',
+  'workbench.editors.mock.run.serverBindRefused': 'The server could not listen for mocks on port {port}.',
   'workbench.editors.mock.run.startFailed': 'The mock could not be started.',
   'workbench.editors.mock.run.stopFailed': 'The mock could not be stopped.',
   'workbench.editors.mock.run.updateFailed': 'The running mock could not be updated.',
@@ -104,6 +110,7 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.log.stopped': 'The mock is stopped. These are the calls of its last run.',
   'workbench.editors.mock.log.foot': 'The latest {limit} calls, kept until the mock starts again.',
   'workbench.editors.mock.log.event.started': 'Started on :{port}',
+  'workbench.editors.mock.log.event.startedAtServer': 'Started',
   'workbench.editors.mock.log.event.updated': 'Updated',
   'workbench.editors.mock.log.event.stopped': 'Stopped',
   'workbench.editors.mock.log.openRoute': 'Open the route',

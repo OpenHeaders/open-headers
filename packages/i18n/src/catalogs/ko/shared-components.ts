@@ -588,6 +588,12 @@ export const sharedComponents = {
     '이 Mock을 시작하려면 데스크톱 앱을 업데이트하세요. 편집과 저장은 여기에서 할 수 있습니다.',
   'shared.executionPlace.mock.reason.delegatedDesktopApp':
     '데스크톱 앱에서 실행됩니다. 이 브라우저가 Mock과 Mock이 참조하는 값을 이 컴퓨터의 데스크톱 앱에 전달하며, 그곳에서 호출에 응답합니다.',
+  'shared.executionPlace.mock.roster.reason.serverNoAddress': 'Mock용 주소 없음',
+  'shared.executionPlace.mock.reason.delegatedServer':
+    '{place}에서 실행됩니다. 이 브라우저가 Mock과 Mock이 참조하는 값을 비밀을 포함해 전달하며, 그곳에서 호출에 응답합니다.',
+  'shared.executionPlace.mock.hint.setTo': '이 Mock은 {place}에서 실행하도록 설정되어 있습니다.',
+  'shared.executionPlace.mock.reason.preferenceUnavailable':
+    '이 Mock은 {place}에서 실행하도록 설정되어 있지만, 여기에서는 아직 실행할 수 없습니다.',
   'shared.executionPlace.mock.roster.reason.kindNotHere': 'Mock은 브라우저에서 실행할 수 없습니다',
   'shared.executionPlace.mock.hint.cannotRunHere':
     'Mock은 브라우저에서 실행할 수 없습니다. 데스크톱 앱에서 실행하세요.',

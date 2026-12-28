@@ -162,13 +162,15 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
   // What the place the mock resolves to answers this person: a server judges them, the desktop app does not.
   const runOffers = mockRunOffersAt(executionPlace, serverRunOffers);
   const [placeOpen, setPlaceOpen] = useState(false);
+  // What runs is read at the place this mock's Start goes to: another place may run it too, and is not this one.
+  const placeBackendId = executionPlace.target?.backendId ?? null;
+  const atServer = executionPlace.place === 'workspace-server';
   useWatchRunningMocks(workspaceId);
-  const running = useRunningMock(workspaceId, mockUid);
-  const listRefused = useRunningMocks(workspaceId).refused;
+  const running = useRunningMock(workspaceId, placeBackendId, mockUid);
+  const listRefused = useRunningMocks(workspaceId, placeBackendId).refused;
   const run = useMockRun(workspaceId, mockUid, executionPlace.target);
   const isRunning = running !== null;
   // The calls the mock took, read while its tab is open: the Log tab's count and its rows.
-  const placeBackendId = executionPlace.target?.backendId ?? null;
   useWatchMockCalls(workspaceId, mockUid, !placeBlocked, placeBackendId);
   const calls = useMockCalls(workspaceId, mockUid);
   const [openedCall, setOpenedCall] = useState<OpenedMockCall | null>(null);
@@ -181,7 +183,7 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
   const [handingOver, setHandingOver] = useState(false);
   const savedMock = useMemo(() => (mock === null ? '' : canonicalJson(mock)), [mock]);
   const { activeEnvironmentId } = useEnvironments();
-  const listReads = useRunningMocksReads(workspaceId);
+  const listReads = useRunningMocksReads(workspaceId, placeBackendId);
   const compared = useMockCompare(workspaceId, mockUid, placeBackendId, {
     startedAt: running?.startedAt ?? null,
     listReads,
@@ -278,7 +280,9 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
   const draftRoutes = draft?.routes;
   const routesUnsaved = useMemo(
     () =>
-      savedRoutes !== undefined && draftRoutes !== undefined && canonicalJson(savedRoutes) !== canonicalJson(draftRoutes),
+      savedRoutes !== undefined &&
+      draftRoutes !== undefined &&
+      canonicalJson(savedRoutes) !== canonicalJson(draftRoutes),
     [savedRoutes, draftRoutes],
   );
 
@@ -302,15 +306,16 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
   const settingsUnsaved = draft.port !== mock.port;
   const quietLine =
     listRefused !== null
-      ? mockReadRefusalSentence(listRefused, t)
+      ? mockReadRefusalSentence(listRefused, t, atServer)
       : isRunning && isDirty
         ? t('workbench.editors.mock.run.unsaved')
         : null;
   // The address the header shows: the one that answers while the mock runs; before Start the saved
-  // port's on the desktop app, where that app is the mock's place — an address a caller here can use.
-  const startsOnDesktopApp = executionPlace.state === 'ready' && executionPlace.place !== 'workspace-server';
+  // port's, where the mock's place answers it there — an address a caller here can use. A place that
+  // answers a mock at a path of its own address gives that path at Start, so none shows before it.
+  const startsAtSavedPort = executionPlace.state === 'ready' && executionPlace.mocksAddress === undefined;
   const address =
-    running !== null ? runningMockAddress(running) : startsOnDesktopApp ? savedMockAddress(mock.port) : null;
+    running !== null ? runningMockAddress(running) : startsAtSavedPort ? savedMockAddress(mock.port) : null;
   const runsOlder = compared?.mock === 'different';
   const valuesChanged = compared?.mock === 'same' && compared.values === 'different';
 
@@ -336,9 +341,7 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
           actions={
             address !== null || runOffers.run ? (
               <>
-                {address !== null && (
-                  <MockAddress address={address} port={running?.port ?? mock.port} running={isRunning} />
-                )}
+                {address !== null && <MockAddress address={address} running={isRunning} />}
                 {runOffers.run && (
                   <PlaceRequiredHint
                     active={placeBlocked}
@@ -380,9 +383,10 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
             closable
             onClose={run.dismiss}
             data-testid="mock-run-refusal"
-            title={mockRunFailureSentence(run.failure, t)}
+            title={mockRunFailureSentence(run.failure, t, atServer)}
             action={
-              isPortHeld(run.failure) && runOffers.run ? (
+              // A server answers every mock behind one port of its own: another port is nothing a Start can ask of it.
+              isPortHeld(run.failure) && !atServer ? (
                 <Button size="small" data-testid="mock-start-other-port" onClick={() => void run.start(0)}>
                   {t('workbench.editors.mock.run.otherPort')}
                 </Button>
@@ -495,6 +499,7 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
                   workspaceId={workspaceId}
                   mock={mock}
                   backendId={placeBackendId}
+                  atServer={atServer}
                   callView={runOffers.rawCalls ? 'raw' : 'masked'}
                   running={isRunning}
                   reading={calls}
@@ -512,6 +517,7 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
                   mock={mock}
                   running={isRunning}
                   reading={state}
+                  atServer={atServer}
                   mayClear={runOffers.run}
                   onClear={() => void run.clear()}
                 />

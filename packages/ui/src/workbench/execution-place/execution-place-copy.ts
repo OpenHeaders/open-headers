@@ -99,6 +99,19 @@ const CANNOT_RUN_HERE_KEY = {
   workflow: 'shared.executionPlace.workflow.hint.cannotRunHere',
 } as const satisfies Record<SubjectKind, MessageKey>;
 
+/** A subject set to a place this surface cannot honour for it. */
+const SET_TO_KEY = {
+  request: 'shared.executionPlace.hint.setTo',
+  mock: 'shared.executionPlace.mock.hint.setTo',
+  workflow: 'shared.executionPlace.workflow.hint.setTo',
+} as const satisfies Record<SubjectKind, MessageKey>;
+
+const PREFERENCE_UNAVAILABLE_KEY = {
+  request: 'shared.executionPlace.reason.preferenceUnavailable',
+  mock: 'shared.executionPlace.mock.reason.preferenceUnavailable',
+  workflow: 'shared.executionPlace.workflow.reason.preferenceUnavailable',
+} as const satisfies Record<SubjectKind, MessageKey>;
+
 const DELEGATED_DESKTOP_APP_KEY = {
   request: 'shared.executionPlace.reason.delegatedDesktopApp',
   mock: 'shared.executionPlace.mock.reason.delegatedDesktopApp',
@@ -139,6 +152,8 @@ export function executionPlaceRosterReason(
       return t('shared.executionPlace.roster.reason.serverOff');
     case 'not-forwarded':
       return t('shared.executionPlace.roster.reason.notForwarded');
+    case 'server-no-mocks-address':
+      return t('shared.executionPlace.mock.roster.reason.serverNoAddress');
     case 'in-extension':
       return t('shared.executionPlace.roster.reason.inExtension');
     case 'in-desktop-app':
@@ -157,10 +172,7 @@ export function executionPlaceHintTitle(
 ): string {
   const { reason } = resolution;
   if (reason.kind === 'server-off' || reason.kind === 'preference-unavailable') {
-    return t(
-      subject?.kind === 'workflow' ? 'shared.executionPlace.workflow.hint.setTo' : 'shared.executionPlace.hint.setTo',
-      { place: roleName(resolution.place, resolution.placeName, t) },
-    );
+    return t(SET_TO_KEY[kindOf(subject)], { place: roleName(resolution.place, resolution.placeName, t) });
   }
   return t(CANNOT_RUN_HERE_KEY[kindOf(subject)]);
 }
@@ -307,7 +319,11 @@ export function executionPlaceCopy(
       }
       return {
         chip: t('shared.executionPlace.tip.remoteServer', { place }),
-        reason: delegatedServerReason(place, reason.secretManagers, workflow, t),
+        // A mock is handed over, not sent: the server keeps it and answers its calls.
+        reason:
+          subject?.kind === 'mock'
+            ? t('shared.executionPlace.mock.reason.delegatedServer', { place })
+            : delegatedServerReason(place, reason.secretManagers, workflow, t),
         knobs,
       };
     }
@@ -315,12 +331,7 @@ export function executionPlaceCopy(
       const preferred = roleName(reason.preferred, null, t);
       return {
         chip: t('shared.executionPlace.tip.cannotRunOn', { place: preferred }),
-        reason: t(
-          workflow
-            ? 'shared.executionPlace.workflow.reason.preferenceUnavailable'
-            : 'shared.executionPlace.reason.preferenceUnavailable',
-          { place: preferred },
-        ),
+        reason: t(PREFERENCE_UNAVAILABLE_KEY[kindOf(subject)], { place: preferred }),
         knobs: null,
       };
     }

@@ -54,6 +54,8 @@ interface MockLogTabProps {
   mock: Mock;
   /** The place the calls are read from; `null` = this engine's own door. */
   backendId: string | null;
+  /** The place is the workspace's server: a mock there answers at a path of the server's address, on no port of its own. */
+  atServer: boolean;
   /** The view a pressed row opens its call in. */
   callView: MockCallViewWire;
   running: boolean;
@@ -82,6 +84,7 @@ const MockLogTab: React.FC<MockLogTabProps> = ({
   workspaceId,
   mock,
   backendId,
+  atServer,
   callView,
   running,
   reading,
@@ -111,7 +114,7 @@ const MockLogTab: React.FC<MockLogTabProps> = ({
   const refusedLine =
     refused === null ? null : (
       <div className="oh-mock-run-line" data-testid="mock-log-refused">
-        {mockReadRefusalSentence(refused, t)}
+        {mockReadRefusalSentence(refused, t, atServer)}
       </div>
     );
 
@@ -171,7 +174,9 @@ const MockLogTab: React.FC<MockLogTabProps> = ({
                   data-testid={`mock-log-event-${entry.event.kind}`}
                 >
                   <span className="oh-wf-history-cell">{formatCallTime(entry.event.at, locale)}</span>
-                  <span className="oh-wf-history-cell oh-mock-log-event-words">{describeLogEvent(entry.event, t)}</span>
+                  <span className="oh-wf-history-cell oh-mock-log-event-words">
+                    {describeLogEvent(entry.event, t, atServer)}
+                  </span>
                 </div>
               );
             }
@@ -208,6 +213,7 @@ const MockLogTab: React.FC<MockLogTabProps> = ({
               row={openedRow}
               words={describeCallAnswer(openedRow, mock, t)}
               read={read}
+              atServer={atServer}
               onOpenRoute={onOpenRoute}
               onClose={() => onOpen(null)}
             />

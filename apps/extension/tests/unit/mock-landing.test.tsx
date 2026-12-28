@@ -5,8 +5,9 @@
  * nothing answered. The address is read with its variables filled in,
  * against the workspace's mocks and what the desktop app says runs. A
  * stopped mock reads "not running" with Start — offered, never pressed
- * for the person. Where no desktop app runs this surface's mocks a
- * request lands on nothing and no place is asked.
+ * for the person. A mock the workspace's server runs is known by its
+ * whole address, and only while it runs. Where no place runs this
+ * surface's mocks a request lands on nothing and no place is asked.
  *
  * The place is the real reader's answer over a browser surface's facts,
  * handed to the reading through the place hook.
@@ -21,7 +22,7 @@ import {
 } from '@openheaders/core/bridge';
 import {
   type ExecutionPlaceFacts,
-  type ResolvedExecutionPlace,
+  type ExecutionPlaceRequest,
   resolveExecutionPlaceFromFacts,
 } from '@openheaders/core/execution-place';
 import type { ExecutionPlaceRole, Mock } from '@openheaders/core/types';
@@ -53,23 +54,31 @@ const FACTS: ExecutionPlaceFacts = {
   serverSendOffered: true,
 };
 
-/** The desktop app is connected and said it runs mocks. */
-const AT_THE_DESKTOP_APP = resolveExecutionPlaceFromFacts(
-  { ...FACTS, desktopApp: 'connected', mockPlaces: { 'backend-desktop': true } },
-  { kind: 'mock' },
-);
-/** No desktop app is connected; the workspace's server said it runs mocks. */
-const AT_THE_SERVER = resolveExecutionPlaceFromFacts(
-  { ...FACTS, mockPlaces: { 'backend-acme': true } },
-  { kind: 'mock' },
-);
-/** Nothing runs a mock from here. */
-const NO_PLACE = resolveExecutionPlaceFromFacts({ ...FACTS, server: null }, { kind: 'mock' });
+const SERVER_ADDRESS = 'https://mocks.openheaders.io';
 
-const h = vi.hoisted(() => ({ place: null as ResolvedExecutionPlace | null }));
+/** The desktop app is connected and said it runs mocks. */
+const AT_THE_DESKTOP_APP: ExecutionPlaceFacts = {
+  ...FACTS,
+  desktopApp: 'connected',
+  mockPlaces: { 'backend-desktop': true },
+};
+/** No desktop app is connected; the workspace's server stated its address for mocks. */
+const AT_THE_SERVER: ExecutionPlaceFacts = { ...FACTS, mockAddresses: { 'backend-acme': SERVER_ADDRESS } };
+/** Both: the desktop app first, the server beside it. */
+const AT_BOTH: ExecutionPlaceFacts = { ...AT_THE_DESKTOP_APP, mockAddresses: { 'backend-acme': SERVER_ADDRESS } };
+/** Nothing runs a mock from here. */
+const NO_PLACE: ExecutionPlaceFacts = { ...FACTS, server: null };
+
+const h = vi.hoisted(() => ({ facts: null as ExecutionPlaceFacts | null }));
+
+function factsNow(): ExecutionPlaceFacts {
+  if (h.facts === null) throw new Error('no place facts were set');
+  return h.facts;
+}
 
 vi.mock('@openheaders/ui/workbench/execution-place/useExecutionPlace', () => ({
-  useExecutionPlace: () => h.place,
+  useExecutionPlace: (request: ExecutionPlaceRequest) => resolveExecutionPlaceFromFacts(factsNow(), request),
+  useExecutionPlaceFacts: () => factsNow(),
 }));
 
 // ── The workspace's mocks and its variables ─────────────────────────
@@ -130,13 +139,27 @@ const PORT_HELD: MockStartAnswer = {
   refusal: { reason: 'port-in-use', port: 8141, heldBy: null, code: null },
 };
 
+/** The same mock as the workspace's server lists it: at a path of the server's one address. */
+const SERVED: RunningMockWire = {
+  ...RUNNING,
+  port: 443,
+  addresses: ['mocks.openheaders.io'],
+  address: `${SERVER_ADDRESS}/notes-7f3k9q2m`,
+};
+
 let listed: RunningMockWire[] = [];
+/** What the workspace's server lists, where it is not what every place does. */
+let listedAtServer: RunningMockWire[] | null = null;
 let listAnswer: (() => unknown) | null = null;
 let startAnswer: MockStartAnswer = STARTED;
 
-const call = vi.fn(async (type: string, _payload?: unknown): Promise<unknown> => {
+const placeOf = (payload: unknown): string | null =>
+  (payload as { executionPlace?: { backendId: string } } | undefined)?.executionPlace?.backendId ?? null;
+
+const call = vi.fn(async (type: string, payload?: unknown): Promise<unknown> => {
   switch (type) {
     case 'listRunningMocks':
+      if (listedAtServer !== null && placeOf(payload) === 'backend-acme') return { mocks: listedAtServer };
       return listAnswer === null ? { mocks: listed } : listAnswer();
     case 'startMock':
       if (startAnswer.success) listed = [RUNNING];
@@ -151,7 +174,7 @@ const payloadsOf = (type: string): unknown[] =>
 let bridgeBefore: HostBridge | null = null;
 
 beforeEach(() => {
-  h.place = AT_THE_DESKTOP_APP;
+  h.facts = AT_THE_DESKTOP_APP;
   bridgeBefore = getHostBridge();
   setHostBridge({
     call,
@@ -168,6 +191,7 @@ afterEach(() => {
   if (bridgeBefore !== null) setHostBridge(bridgeBefore);
   mocksState = [makeMock()];
   listed = [];
+  listedAtServer = null;
   listAnswer = null;
   startAnswer = STARTED;
   call.mockClear();
@@ -324,19 +348,75 @@ describe('a request that lands on no mock', () => {
   });
 
   it('shows nothing and asks nothing where no place runs mocks from here', async () => {
-    h.place = NO_PLACE;
+    h.facts = NO_PLACE;
     renderRequest({ address: 'http://127.0.0.1:8141/notes' });
     await settled();
     expect(screen.queryByTestId('mock-landing-chip')).toBeNull();
     expect(payloadsOf('listRunningMocks')).toEqual([]);
   });
 
-  it('shows nothing where the place is the workspace’s server', async () => {
-    h.place = AT_THE_SERVER;
+  it('shows nothing at a saved port where the mock’s place is the workspace’s server: no port is the mock’s there', async () => {
+    h.facts = AT_THE_SERVER;
     renderRequest({ address: 'http://127.0.0.1:8141/notes' });
     await settled();
     expect(screen.queryByTestId('mock-landing-chip')).toBeNull();
-    expect(payloadsOf('listRunningMocks')).toEqual([]);
+  });
+
+  it('shows nothing toward a server’s stopped mock: its path is the server’s to give', async () => {
+    h.facts = AT_THE_SERVER;
+    renderRequest({ address: `${SERVER_ADDRESS}/notes-7f3k9q2m/notes` });
+    await settled();
+    expect(screen.queryByTestId('mock-landing-chip')).toBeNull();
+    expect(payloadsOf('listRunningMocks')).toEqual([
+      { workspaceId: 'ws-1', executionPlace: { backendId: 'backend-acme' } },
+    ]);
+  });
+});
+
+describe('a request whose address lands on a mock the workspace’s server runs', () => {
+  it('shows a running mock by its whole address, with no Start', async () => {
+    h.facts = AT_THE_SERVER;
+    listed = [SERVED];
+    renderRequest({ address: `${SERVER_ADDRESS}/notes-7f3k9q2m/notes?done=1` });
+
+    const card = await openCard('running');
+    expect(screen.getByTestId('mock-landing-chip').getAttribute('aria-label')).toBe('Mock · Notes');
+    expect(within(card).getByTestId('mock-landing-address').textContent).toBe(
+      'https://mocks.openheaders.io/notes-7f3k9q2m',
+    );
+    expect(within(card).queryByTestId('mock-landing-line')).toBeNull();
+    expect(within(card).queryByTestId('mock-start')).toBeNull();
+  });
+
+  it('tells the server’s mocks apart by their paths, though they share a host and a port', async () => {
+    h.facts = AT_THE_SERVER;
+    mocksState = [makeMock(), makeMock({ uid: 'mock0002', name: 'Tasks', port: 8142 })];
+    const tasks = { ...SERVED, mockUid: 'mock0002', name: 'Tasks', address: `${SERVER_ADDRESS}/tasks-0a1b2c3d` };
+    listed = [SERVED, tasks];
+    renderRequest({ address: `${SERVER_ADDRESS}/tasks-0a1b2c3d/tasks` });
+
+    const chip = await chipStanding('running');
+    expect(chip.getAttribute('aria-label')).toBe('Mock · Tasks');
+  });
+
+  it('is reached by a request the server runs too: the address is one any caller writes', async () => {
+    h.facts = AT_THE_SERVER;
+    listed = [SERVED];
+    renderRequest({ address: `${SERVER_ADDRESS}/notes-7f3k9q2m`, sendPlace: 'workspace-server' });
+    await chipStanding('running');
+  });
+
+  it('with the desktop app beside the server, each address lands on what runs at its own place', async () => {
+    h.facts = AT_BOTH;
+    listedAtServer = [SERVED];
+    renderRequest({ address: `${SERVER_ADDRESS}/notes-7f3k9q2m/notes` });
+    await chipStanding('running');
+    cleanup();
+
+    // The same mock by its saved port: stopped at the desktop app, where its own Start goes.
+    renderRequest({ address: 'http://127.0.0.1:8141/notes' });
+    await chipStanding('not-running');
+    expect(new Set(payloadsOf('listRunningMocks').map(placeOf))).toEqual(new Set(['backend-desktop', 'backend-acme']));
   });
 });
 

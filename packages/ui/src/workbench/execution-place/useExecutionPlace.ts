@@ -19,6 +19,7 @@ import {
   resolveExecutionPlaceFromFacts,
 } from '@openheaders/core/execution-place';
 import { desktopAppRecord, useBackends } from '@openheaders/ui/shared/backend';
+import { useBackendMockAddresses } from '@openheaders/ui/shared/hooks/useBackendMockAddresses';
 import { useBackendMockPlaces } from '@openheaders/ui/shared/hooks/useBackendMockPlaces';
 import { getCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import { useDesktopCompanion } from '@openheaders/ui/shared/status';
@@ -66,9 +67,11 @@ export function useExecutionPlaceFacts(): ExecutionPlaceFacts {
     mockRunner,
     delegatedMockDispatch,
   } = readMarkers();
-  // The places' own word that they run mocks — read only where this
-  // surface's Start could hand one a mock.
+  // The places' own word about mocks — that they run them, and a
+  // server's address for them — read only where this surface's Start
+  // could hand one a mock.
   const mockPlaces = useBackendMockPlaces(delegatedMockDispatch === true);
+  const mockAddresses = useBackendMockAddresses(delegatedMockDispatch === true);
   return useMemo(
     () => ({
       markers: {
@@ -89,6 +92,7 @@ export function useExecutionPlaceFacts(): ExecutionPlaceFacts {
       serverAllowed,
       serverSendOffered,
       mockPlaces,
+      mockAddresses,
     }),
     [
       requestRuntime,
@@ -107,6 +111,7 @@ export function useExecutionPlaceFacts(): ExecutionPlaceFacts {
       serverAllowed,
       serverSendOffered,
       mockPlaces,
+      mockAddresses,
     ],
   );
 }

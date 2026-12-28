@@ -49,9 +49,11 @@ const h = vi.hoisted(
   } => ({ place: null, subscription: null, planeAnswer: null, executeGraphql: vi.fn(), none: [] }),
 );
 
-vi.mock('@openheaders/ui/workbench/execution-place/useExecutionPlace', () => ({
-  useExecutionPlace: () => h.place,
-}));
+// A request's editor also reads where mocks start, for the mock its address lands on: nowhere, here.
+vi.mock('@openheaders/ui/workbench/execution-place/useExecutionPlace', async () => {
+  const { NO_MOCK_PLACE_FACTS } = await import('../../helpers/place-facts');
+  return { useExecutionPlace: () => h.place, useExecutionPlaceFacts: () => NO_MOCK_PLACE_FACTS };
+});
 
 vi.mock('@openheaders/ui/workbench/components/graphql-request-editor/useGraphqlSubscriptionPlane', () => ({
   useGraphqlSubscriptionPlane: (input: { maySendAtServer: boolean }) => {

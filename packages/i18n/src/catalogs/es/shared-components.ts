@@ -613,6 +613,12 @@ export const sharedComponents = {
     'Actualiza la aplicación de escritorio para iniciar este mock — editar y guardar funciona aquí.',
   'shared.executionPlace.mock.reason.delegatedDesktopApp':
     'Se ejecuta en la aplicación de escritorio. Este navegador le entrega el mock y los valores que nombra, y la aplicación de escritorio de este equipo responde a las llamadas.',
+  'shared.executionPlace.mock.roster.reason.serverNoAddress': 'Sin dirección para mocks',
+  'shared.executionPlace.mock.reason.delegatedServer':
+    'Se ejecuta en {place}. Este navegador entrega el mock y los valores que nombra, secretos incluidos, y las llamadas se responden allí.',
+  'shared.executionPlace.mock.hint.setTo': 'Este mock está configurado para ejecutarse en {place}.',
+  'shared.executionPlace.mock.reason.preferenceUnavailable':
+    'Este mock está configurado para ejecutarse en {place}, lo que aún no es posible desde aquí.',
   'shared.executionPlace.mock.roster.reason.kindNotHere': 'Un mock no puede ejecutarse en el navegador',
   'shared.executionPlace.mock.hint.cannotRunHere':
     'Un mock no puede ejecutarse en el navegador. Ejecútalo en la aplicación de escritorio.',

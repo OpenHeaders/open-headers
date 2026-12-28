@@ -4,7 +4,8 @@
  * read again when the engine says the list changed or a surface asks; a
  * place that could not be asked leaves the list empty with the fact
  * beside it; an answer that comes late is dropped; unwatched, a
- * workspace reads as nothing running.
+ * workspace reads as nothing running. A list is kept by workspace and by
+ * place.
  */
 
 import { type HostBridge, type RunningMockWire, setHostBridge } from '@openheaders/core/bridge';
@@ -13,6 +14,7 @@ import {
   getRunningMock,
   getRunningMocks,
   getRunningMocksReads,
+  getRunningMocksSnapshot,
   installRunningMocksStore,
   refreshRunningMocks,
   subscribeRunningMocks,
@@ -74,15 +76,15 @@ describe('the store of what runs', () => {
       executionPlace: { backendId: 'backend-app' },
     });
     expect(heard).toHaveBeenCalledTimes(1);
-    expect(getRunningMocks('ws-1')).toEqual({ mocks: [NOTES], refused: null });
-    expect(getRunningMock('ws-1', 'mock0001')).toBe(NOTES);
-    expect(getRunningMock('ws-1', 'mock0002')).toBeNull();
-    expect(getRunningMocks('ws-2').mocks).toEqual([]);
+    expect(getRunningMocks('ws-1', 'backend-app')).toEqual({ mocks: [NOTES], refused: null });
+    expect(getRunningMock('ws-1', 'backend-app', 'mock0001')).toBe(NOTES);
+    expect(getRunningMock('ws-1', 'backend-app', 'mock0002')).toBeNull();
+    expect(getRunningMocks('ws-2', null).mocks).toEqual([]);
 
     stopFirst();
-    expect(getRunningMocks('ws-1').mocks).toEqual([NOTES]);
+    expect(getRunningMocks('ws-1', 'backend-app').mocks).toEqual([NOTES]);
     stopSecond();
-    expect(getRunningMocks('ws-1').mocks).toEqual([]);
+    expect(getRunningMocks('ws-1', 'backend-app').mocks).toEqual([]);
   });
 
   it('asks this engine’s own door where no place is named', async () => {
@@ -102,13 +104,13 @@ describe('the store of what runs', () => {
     listChanged?.();
     await settled();
     expect(call).toHaveBeenCalledTimes(4);
-    expect(getRunningMocks('ws-1').mocks).toEqual([NOTES]);
+    expect(getRunningMocks('ws-1', null).mocks).toEqual([NOTES]);
 
     answers = [Promise.resolve({ mocks: [] })];
     refreshRunningMocks('ws-1');
     await settled();
     expect(call).toHaveBeenCalledTimes(5);
-    expect(getRunningMocks('ws-1').mocks).toEqual([]);
+    expect(getRunningMocks('ws-1', null).mocks).toEqual([]);
 
     stopStore();
     expect(listChanged).toBeNull();
@@ -118,33 +120,33 @@ describe('the store of what runs', () => {
     answers = [Promise.resolve({ mocks: [NOTES] })];
     watchRunningMocks('ws-1', null);
     await settled();
-    expect(getRunningMocksReads('ws-1')).toBe(1);
+    expect(getRunningMocksReads('ws-1', null)).toBe(1);
 
     // The same list again is a read all the same: an Update changes nothing a list shows.
     answers = [Promise.resolve({ mocks: [NOTES] })];
     refreshRunningMocks('ws-1');
     await settled();
-    expect(getRunningMocksReads('ws-1')).toBe(2);
-    expect(getRunningMocksReads('ws-2')).toBe(0);
+    expect(getRunningMocksReads('ws-1', null)).toBe(2);
+    expect(getRunningMocksReads('ws-2', null)).toBe(0);
   });
 
   it('a place that could not be asked leaves the list empty with the fact beside it', async () => {
     answers = [Promise.resolve({ mocks: [], refused: { reason: 'no-place' } })];
     watchRunningMocks('ws-1', 'backend-app');
     await settled();
-    expect(getRunningMocks('ws-1')).toEqual({ mocks: [], refused: { reason: 'no-place' } });
+    expect(getRunningMocks('ws-1', 'backend-app')).toEqual({ mocks: [], refused: { reason: 'no-place' } });
   });
 
   it('a call that fails, or answers with no list, reads as a place that did not answer', async () => {
     answers = [Promise.reject(new Error('no handler'))];
     watchRunningMocks('ws-1', null);
     await settled();
-    expect(getRunningMocks('ws-1')).toEqual({ mocks: [], refused: { reason: 'place-unreachable' } });
+    expect(getRunningMocks('ws-1', null)).toEqual({ mocks: [], refused: { reason: 'place-unreachable' } });
 
     answers = [Promise.resolve({})];
     refreshRunningMocks('ws-1');
     await settled();
-    expect(getRunningMocks('ws-1').refused).toEqual({ reason: 'place-unreachable' });
+    expect(getRunningMocks('ws-1', null).refused).toEqual({ reason: 'place-unreachable' });
   });
 
   it('drops an earlier read that answers after a later one', async () => {
@@ -158,10 +160,43 @@ describe('the store of what runs', () => {
     watchRunningMocks('ws-1', null);
     refreshRunningMocks('ws-1');
     await settled();
-    expect(getRunningMocks('ws-1').mocks).toEqual([NOTES]);
+    expect(getRunningMocks('ws-1', null).mocks).toEqual([NOTES]);
 
     answerEarlier({ mocks: [] });
     await settled();
-    expect(getRunningMocks('ws-1').mocks).toEqual([NOTES]);
+    expect(getRunningMocks('ws-1', null).mocks).toEqual([NOTES]);
+  });
+
+  it('keeps a workspace’s list a place: what runs at one is not what runs at the other', async () => {
+    const SERVED: RunningMockWire = {
+      ...NOTES,
+      port: 443,
+      addresses: ['mocks.openheaders.io'],
+      address: 'https://mocks.openheaders.io/notes-7f3k9q2m',
+    };
+    answers = [Promise.resolve({ mocks: [] }), Promise.resolve({ mocks: [SERVED] })];
+    watchRunningMocks('ws-1', 'backend-app');
+    watchRunningMocks('ws-1', 'backend-server');
+    await settled();
+
+    expect(getRunningMock('ws-1', 'backend-app', 'mock0001')).toBeNull();
+    expect(getRunningMock('ws-1', 'backend-server', 'mock0001')).toBe(SERVED);
+    expect(getRunningMocksReads('ws-1', 'backend-app')).toBe(1);
+    expect(getRunningMocksReads('ws-1', null)).toBe(0);
+  });
+
+  it('hands out one value for every list, another one whenever any list changed', async () => {
+    const before = getRunningMocksSnapshot();
+    expect(getRunningMocksSnapshot()).toBe(before);
+
+    answers = [Promise.resolve({ mocks: [NOTES] })];
+    watchRunningMocks('ws-1', null);
+    await settled();
+
+    const after = getRunningMocksSnapshot();
+    expect(after).not.toBe(before);
+    expect(after.mock('ws-1', null, 'mock0001')).toBe(NOTES);
+    expect(after.reading('ws-1', null).mocks).toEqual([NOTES]);
+    expect(after.reads('ws-1', null)).toBe(1);
   });
 });

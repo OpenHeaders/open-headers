@@ -34,21 +34,23 @@ describe('a refusal in words', () => {
 
   it('a held port names our own mock when one holds it, and only then offers another port', () => {
     const ours = bind({ heldBy: { workspaceId: 'ws-1', mockUid: 'mock0002', name: 'Billing' } });
-    expect(mockRunFailureSentence(ours, t)).toBe('Port 8141 is in use by the mock "Billing".');
-    expect(mockRunFailureSentence(bind({}), t)).toBe('Port 8141 is in use by another program.');
+    expect(mockRunFailureSentence(ours, t, false)).toBe('Port 8141 is in use by the mock "Billing".');
+    expect(mockRunFailureSentence(bind({}), t, false)).toBe('Port 8141 is in use by another program.');
     expect(isPortHeld(ours)).toBe(true);
     expect(isPortHeld(bind({ reason: 'port-not-allowed' }))).toBe(false);
     expect(isPortHeld(null)).toBe(false);
   });
 
   it('a port the system does not give, and a bind that failed with and without the system’s code', () => {
-    expect(mockRunFailureSentence(bind({ reason: 'port-not-allowed', port: 80 }), t)).toBe(
+    expect(mockRunFailureSentence(bind({ reason: 'port-not-allowed', port: 80 }), t, false)).toBe(
       'This computer does not allow port 80.',
     );
-    expect(mockRunFailureSentence(bind({ reason: 'bind-failed', code: 'EADDRNOTAVAIL' }), t)).toBe(
+    expect(mockRunFailureSentence(bind({ reason: 'bind-failed', code: 'EADDRNOTAVAIL' }), t, false)).toBe(
       'The mock could not listen on port 8141 (EADDRNOTAVAIL).',
     );
-    expect(mockRunFailureSentence(bind({ reason: 'bind-failed' }), t)).toBe('The mock could not listen on port 8141.');
+    expect(mockRunFailureSentence(bind({ reason: 'bind-failed' }), t, false)).toBe(
+      'The mock could not listen on port 8141.',
+    );
   });
 
   it('what kept a mock from its place: both sizes, no answer, the place’s own words', () => {
@@ -56,38 +58,85 @@ describe('a refusal in words', () => {
       mockRunFailureSentence(
         { success: false, reason: 'too-large', bytes: 9 * 1024 * 1024, maxBytes: 8 * 1024 * 1024 },
         t,
+        false,
       ),
     ).toBe('This mock is 9.0 MB; the desktop app takes at most 8.0 MB.');
-    expect(mockRunFailureSentence({ success: false, reason: 'place-unreachable' }, t)).toBe(
+    expect(mockRunFailureSentence({ success: false, reason: 'place-unreachable' }, t, false)).toBe(
       'The desktop app did not answer; a mock started there may still be running.',
     );
-    expect(mockRunFailureSentence({ success: false, reason: 'place-refused', error: 'Not allowed.' }, t)).toBe(
+    expect(mockRunFailureSentence({ success: false, reason: 'place-refused', error: 'Not allowed.' }, t, false)).toBe(
       'The desktop app refused: Not allowed.',
     );
-    expect(mockRunFailureSentence({ success: false, reason: 'no-place' }, t)).toBe(
+    expect(mockRunFailureSentence({ success: false, reason: 'no-place' }, t, false)).toBe(
       'Update the desktop app to run mocks.',
     );
-    expect(mockRunFailureSentence({ success: false, reason: 'no-mock' }, t)).toBe('This mock is not saved here yet.');
+    expect(mockRunFailureSentence({ success: false, reason: 'no-mock' }, t, false)).toBe(
+      'This mock is not saved here yet.',
+    );
   });
 
   it('a call that got no fact says which act did not take; a refused read uses a call’s words', () => {
-    expect(mockRunFailureSentence({ success: false, reason: 'failed', act: 'start' }, t)).toBe(
+    expect(mockRunFailureSentence({ success: false, reason: 'failed', act: 'start' }, t, false)).toBe(
       'The mock could not be started.',
     );
-    expect(mockRunFailureSentence({ success: false, reason: 'failed', act: 'stop' }, t)).toBe(
+    expect(mockRunFailureSentence({ success: false, reason: 'failed', act: 'stop' }, t, false)).toBe(
       'The mock could not be stopped.',
     );
-    expect(mockRunFailureSentence({ success: false, reason: 'failed', act: 'update' }, t)).toBe(
+    expect(mockRunFailureSentence({ success: false, reason: 'failed', act: 'update' }, t, false)).toBe(
       'The running mock could not be updated.',
     );
-    expect(mockRunFailureSentence({ success: false, reason: 'failed', act: 'refresh' }, t)).toBe(
+    expect(mockRunFailureSentence({ success: false, reason: 'failed', act: 'refresh' }, t, false)).toBe(
       'The values could not be refreshed.',
     );
-    expect(mockRunFailureSentence({ success: false, reason: 'failed', act: 'clear' }, t)).toBe(
+    expect(mockRunFailureSentence({ success: false, reason: 'failed', act: 'clear' }, t, false)).toBe(
       'The state could not be cleared.',
     );
-    expect(mockReadRefusalSentence({ reason: 'place-unreachable' }, t)).toBe(
+    expect(mockReadRefusalSentence({ reason: 'place-unreachable' }, t, false)).toBe(
       'The desktop app did not answer; a mock started there may still be running.',
+    );
+  });
+});
+
+describe('a refusal in words, where the mock’s place is the workspace’s server', () => {
+  it('names the server, never the desktop app', () => {
+    expect(
+      mockRunFailureSentence(
+        { success: false, reason: 'too-large', bytes: 9 * 1024 * 1024, maxBytes: 8 * 1024 * 1024 },
+        t,
+        true,
+      ),
+    ).toBe('This mock is 9.0 MB; the server takes at most 8.0 MB.');
+    expect(mockRunFailureSentence({ success: false, reason: 'place-unreachable' }, t, true)).toBe(
+      'The server did not answer; a mock started there may still be running.',
+    );
+    expect(mockRunFailureSentence({ success: false, reason: 'place-refused', error: 'Not allowed.' }, t, true)).toBe(
+      'The server refused: Not allowed.',
+    );
+    expect(mockRunFailureSentence({ success: false, reason: 'no-place' }, t, true)).toBe('The server takes no mock.');
+    expect(mockReadRefusalSentence({ reason: 'place-unreachable' }, t, true)).toBe(
+      'The server did not answer; a mock started there may still be running.',
+    );
+  });
+
+  it('says a refused bind of the server’s own port, whatever the cause: no port is a Start’s to pick there', () => {
+    const refused = (reason: 'port-in-use' | 'port-not-allowed' | 'bind-failed'): MockRunFailure => ({
+      success: false,
+      reason: 'bind-refused',
+      refusal: { reason, port: 8139, heldBy: null, code: 'EADDRINUSE' },
+    });
+    for (const reason of ['port-in-use', 'port-not-allowed', 'bind-failed'] as const) {
+      expect(mockRunFailureSentence(refused(reason), t, true)).toBe(
+        'The server could not listen for mocks on port 8139.',
+      );
+    }
+  });
+
+  it('keeps the sentences that name no place', () => {
+    expect(mockRunFailureSentence({ success: false, reason: 'no-mock' }, t, true)).toBe(
+      'This mock is not saved here yet.',
+    );
+    expect(mockRunFailureSentence({ success: false, reason: 'failed', act: 'start' }, t, true)).toBe(
+      'The mock could not be started.',
     );
   });
 });
@@ -152,5 +201,41 @@ describe('the place button’s words for a mock', () => {
     expect(executionPlaceRosterReason('kind-not-here', t, mock())).toBe('A mock cannot run in the browser');
     expect(executionPlaceRosterReason('kind-not-here', t)).toBe('This request kind cannot run in the browser');
     expect(executionPlaceRosterReason('desktop-no-mocks', t, mock())).toBe('Update to run mocks');
+  });
+
+  it('says a server that runs mocks has no address for them, beside the row of one that said nothing', () => {
+    expect(executionPlaceRosterReason('server-no-mocks-address', t, mock())).toBe('No address for mocks');
+    expect(executionPlaceRosterReason('not-forwarded', t, mock())).toBe('Not available here yet');
+  });
+
+  it('handed to the server, says what is handed over and who answers; a request’s sentence stays as it was', () => {
+    const delegated = resolution({
+      place: 'workspace-server',
+      placeName: 'Acme',
+      state: 'ready',
+      reason: { kind: 'delegated', role: 'workspace-server', knobs: [], secretManagers: 0 },
+    });
+    const words = executionPlaceCopy(delegated, t, mock());
+    expect(words.chip).toBe('Runs remotely: on Acme');
+    expect(words.reason).toBe(
+      'Runs on Acme. This browser hands it the mock and the values it names, secrets included, and Acme answers the calls.',
+    );
+    expect(executionPlaceCopy(delegated, t).reason).toContain('The request is filled in here first');
+  });
+
+  it('a mock set to a server that cannot take it says so of a mock, not of a request', () => {
+    const set = resolution({
+      place: 'workspace-server',
+      state: 'unsupported',
+      reason: { kind: 'preference-unavailable', preferred: 'workspace-server' },
+    });
+    expect(executionPlaceHintTitle(set, t, mock())).toBe('This mock is set to run on the server.');
+    expect(executionPlaceCopy(set, t, mock()).reason).toBe(
+      'This mock is set to run on the server, which cannot run it from here yet.',
+    );
+    expect(executionPlaceHintTitle(set, t)).toBe('This request is set to run on the server.');
+    expect(executionPlaceCopy(set, t).reason).toBe(
+      'This request is set to run on the server, which cannot run it from here yet.',
+    );
   });
 });

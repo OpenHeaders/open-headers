@@ -651,6 +651,12 @@ export const sharedComponents = {
     'Actualizați aplicația desktop pentru a porni acest mock — editarea și salvarea funcționează aici.',
   'shared.executionPlace.mock.reason.delegatedDesktopApp':
     'Rulează în aplicația desktop. Acest browser îi predă mockul și valorile pe care le numește, iar aplicația desktop de pe acest computer răspunde la apeluri.',
+  'shared.executionPlace.mock.roster.reason.serverNoAddress': 'Nicio adresă pentru mockuri',
+  'shared.executionPlace.mock.reason.delegatedServer':
+    'Rulează pe {place}. Acest browser predă mockul și valorile pe care le numește, inclusiv secretele, iar apelurile primesc răspuns acolo.',
+  'shared.executionPlace.mock.hint.setTo': 'Acest mock este setat să ruleze pe {place}.',
+  'shared.executionPlace.mock.reason.preferenceUnavailable':
+    'Locul de rulare setat pentru acest mock este {place}, indisponibil de aici deocamdată.',
   'shared.executionPlace.mock.roster.reason.kindNotHere': 'Un mock nu poate rula în browser',
   'shared.executionPlace.mock.hint.cannotRunHere': 'Un mock nu poate rula în browser. Rulați-l în aplicația desktop.',
   'shared.executionPlace.workflow.picker.title': 'Rulează fluxul de lucru pe',

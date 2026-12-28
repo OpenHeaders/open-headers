@@ -40,9 +40,10 @@
  * A mock is the one kind no runtime decides: it runs here only where
  * the surface's engine has a door (`mockRunner` — the desktop app) and
  * is handed to a place only where the surface's Start honours one
- * (`delegatedMockDispatch` — the extension) AND that place said it runs
- * mocks (`mockPlaces`, the welcome's word kept by backend). A connected
- * place that did not say so is never a leg: with no leg the mock
+ * (`delegatedMockDispatch` — the extension) AND that place said it takes
+ * one (`mockPlaces`, the welcome's word kept by backend: a desktop app
+ * that it runs mocks, a server the address it answers them at). A
+ * connected place that did not say so is never a leg: with no leg the mock
  * resolves as a gRPC invoke does, `needs-companion` with the ladder
  * rung — none when the app is connected, since no rung makes it run
  * mocks. A surface with neither marker (the web tab) is `unsupported`.
@@ -168,6 +169,12 @@ export interface ExecutionPlaceInput {
    * only when it is named here.
    */
   mockPlaces?: readonly Exclude<ExecutionPlaceRole, 'here'>[];
+  /**
+   * A mock only — the workspace's server said, on its open wire, that it
+   * runs mocks and has no address stated for them: it takes no mock, and
+   * its row says why. Absent = it said no such thing.
+   */
+  serverMocksAddressMissing?: boolean;
   /** The resolved role from the settings layers or the per-send pick; absent = Auto. */
   preference?: ExecutionPlacePreference;
   /** Knobs a page-realm session would leave unapplied (the draft's, before Connect). */
@@ -549,8 +556,10 @@ export type ExecutionPlaceRosterReason =
   /** This device's own switch keeps every send off any server (Settings › API Requests). */
   | 'server-off'
   /** The surface's send does not honour a place for this kind — or, for
-   *  a mock, the connected server did not say it runs mocks. */
+   *  a mock, the connected server said nothing of mocks. */
   | 'not-forwarded'
+  /** The connected server runs mocks and has no address stated for them. */
+  | 'server-no-mocks-address'
   /** A served tab's discovery rows: the place exists on another surface, never for this tab. */
   | 'in-extension'
   | 'in-desktop-app';
@@ -610,8 +619,10 @@ function serverRow(input: ExecutionPlaceInput, honoured: boolean): ExecutionPlac
     return { role: 'workspace-server', available: false, reason: 'server-not-connected', cta: null };
   // The wire comes before the place's word: only an open wire carries
   // it, so a server that is down reads as down.
-  if (!placeRuns(input, 'workspace-server'))
-    return { role: 'workspace-server', available: false, reason: 'not-forwarded', cta: null };
+  if (!placeRuns(input, 'workspace-server')) {
+    const reason = input.serverMocksAddressMissing === true ? 'server-no-mocks-address' : 'not-forwarded';
+    return { role: 'workspace-server', available: false, reason, cta: null };
+  }
   return { role: 'workspace-server', available: true, reason: null, cta: null };
 }
 

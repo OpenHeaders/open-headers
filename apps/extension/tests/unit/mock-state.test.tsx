@@ -65,7 +65,14 @@ function tree(reading: MockStateReading, running: boolean, mock: Mock, mayClear:
   return (
     <ConfigProvider theme={{ token: { motion: false } }}>
       <App>
-        <MockStateTab mock={mock} running={running} reading={reading} mayClear={mayClear} onClear={onClear} />
+        <MockStateTab
+          mock={mock}
+          running={running}
+          reading={reading}
+          atServer={false}
+          mayClear={mayClear}
+          onClear={onClear}
+        />
       </App>
     </ConfigProvider>
   );

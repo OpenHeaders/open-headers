@@ -9,6 +9,8 @@ export { deriveDesktopCompanionState } from './desktop-companion-state';
 export {
   type ExecutionPlaceFacts,
   type ExecutionPlaceRequest,
+  type MockStartPlace,
+  mockStartPlacesFromFacts,
   type ResolvedExecutionPlace,
   type RunPlaceFacts,
   resolveExecutionPlaceFromFacts,

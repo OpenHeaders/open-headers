@@ -3,18 +3,20 @@
  * 37): Start where the request bar has Send and Stop as its other face
  * — the request editors' own two buttons; before them the mock's
  * address as a pill — the header's one dot, the address and its copy
- * mark, quiet while the mock is stopped, the port alone in a narrow
- * pane; and the mock's mark on its tab.
+ * mark, quiet while the mock is stopped; in a narrow pane what tells it
+ * from its place's other mocks alone, its port or its path; and the
+ * mock's mark on its tab.
  */
 
 import { CaretRightOutlined } from '@ant-design/icons';
+import { mockAddressTail } from '@openheaders/core/mock';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, ConfigProvider, Typography, theme } from 'antd';
 import type React from 'react';
 import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
 import { mockDot } from '../sidebar/icons';
 import type { MockRun } from './use-mock-run';
-import { useRunningMock } from './use-running-mocks';
+import { useMockPlace, useRunningMock } from './use-running-mocks';
 
 interface MockRunButtonProps {
   running: boolean;
@@ -64,12 +66,11 @@ export const MockRunButton: React.FC<MockRunButtonProps> = ({ running, busy, blo
 
 interface MockAddressProps {
   address: string;
-  port: number;
   running: boolean;
 }
 
-/** The address a mock answers on. Each form is one text with its own copy mark: both copy the whole address. */
-export const MockAddress: React.FC<MockAddressProps> = ({ address, port, running }) => {
+/** The address a mock answers on, whole and as its port or path alone. Each form is one text with its own copy mark: both copy the whole address. */
+export const MockAddress: React.FC<MockAddressProps> = ({ address, running }) => {
   const { token } = theme.useToken();
   const style = {
     fontSize: 12,
@@ -83,14 +84,15 @@ export const MockAddress: React.FC<MockAddressProps> = ({ address, port, running
         {address}
       </Typography.Text>
       <Typography.Text copyable={{ text: address }} className="oh-mock-address-port" style={style}>
-        {`:${port}`}
+        {mockAddressTail(address)}
       </Typography.Text>
     </span>
   );
 };
 
-/** A mock's mark on its tab: the dot, in the running tone while the mock runs in the shown workspace. */
+/** A mock's mark on its tab: the dot, in the running tone while the mock runs in the shown workspace, at the place its Start goes to. */
 export const MockTabDot: React.FC<{ mockUid: string }> = ({ mockUid }) => {
   const workspaceId = useWorkbenchEditingScopeWorkspaceId();
-  return <>{mockDot(useRunningMock(workspaceId, mockUid) !== null)}</>;
+  const backendId = useMockPlace(workspaceId, mockUid).target?.backendId ?? null;
+  return <>{mockDot(useRunningMock(workspaceId, backendId, mockUid) !== null)}</>;
 };

@@ -25,7 +25,10 @@ import { Button, theme } from 'antd';
 import type React from 'react';
 import { Fragment, useState } from 'react';
 import { buildHexDump, toBase64 } from '../request-editor/response/response-encoding';
-import TimelineMessageViewer, { type TimelineViewerModes, useTimelineViewerModes } from '../shared/TimelineMessageViewer';
+import TimelineMessageViewer, {
+  type TimelineViewerModes,
+  useTimelineViewerModes,
+} from '../shared/TimelineMessageViewer';
 import { methodTag } from '../sidebar/icons';
 import { type MockCallAnswerWords, type MockCallBody, mockCallBody } from './mock-log-words';
 import { mockReadRefusalSentence } from './mock-run-words';
@@ -37,6 +40,8 @@ interface MockCallPaneProps {
   words: MockCallAnswerWords;
   /** What the place answered for this call; `null` until it has. */
   read: MockCallRead | null;
+  /** The place the call was read from is the workspace's server. */
+  atServer: boolean;
   onOpenRoute: (routeUid: string) => void;
   onClose: () => void;
 }
@@ -140,7 +145,7 @@ function bodiesOf(
   };
 }
 
-const MockCallPane: React.FC<MockCallPaneProps> = ({ row, words, read, onOpenRoute, onClose }) => {
+const MockCallPane: React.FC<MockCallPaneProps> = ({ row, words, read, atServer, onOpenRoute, onClose }) => {
   const t = useT();
   const { token } = theme.useToken();
   const viewers = useTimelineViewerModes();
@@ -187,7 +192,7 @@ const MockCallPane: React.FC<MockCallPaneProps> = ({ row, words, read, onOpenRou
       </div>
       {read !== null && read.refused !== null && (
         <div className="oh-wf-quiet" data-testid="mock-call-refused">
-          {mockReadRefusalSentence(read.refused, t)}
+          {mockReadRefusalSentence(read.refused, t, atServer)}
         </div>
       )}
       {read !== null && read.refused === null && detail === null && (

@@ -75,6 +75,12 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.unreachable':
     '데스크톱 앱이 응답하지 않았습니다. 그곳에서 시작한 Mock은 아직 실행 중일 수 있습니다.',
   'workbench.editors.mock.run.refused': '데스크톱 앱이 거부했습니다: {error}',
+  'workbench.editors.mock.run.serverNoPlace': '서버가 Mock을 받지 않습니다.',
+  'workbench.editors.mock.run.serverTooLarge': '이 Mock의 크기: {size}. 서버가 받는 최대 크기: {max}.',
+  'workbench.editors.mock.run.serverUnreachable':
+    '서버가 응답하지 않았습니다. 그곳에서 시작한 Mock은 아직 실행 중일 수 있습니다.',
+  'workbench.editors.mock.run.serverRefused': '서버가 거부했습니다: {error}',
+  'workbench.editors.mock.run.serverBindRefused': '서버가 Mock용 {port}번 포트에서 수신 대기하지 못했습니다.',
   'workbench.editors.mock.run.startFailed': 'Mock을 시작하지 못했습니다.',
   'workbench.editors.mock.run.stopFailed': 'Mock을 중지하지 못했습니다.',
   'workbench.editors.mock.run.updateFailed': '실행 중인 Mock을 업데이트하지 못했습니다.',
@@ -104,6 +110,7 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.log.stopped': 'Mock이 중지되었습니다. 마지막 실행의 호출입니다.',
   'workbench.editors.mock.log.foot': '최근 호출 {limit}개를 Mock이 다시 시작할 때까지 보관합니다.',
   'workbench.editors.mock.log.event.started': ':{port}에서 시작됨',
+  'workbench.editors.mock.log.event.startedAtServer': '시작됨',
   'workbench.editors.mock.log.event.updated': '업데이트됨',
   'workbench.editors.mock.log.event.stopped': '중지됨',
   'workbench.editors.mock.log.openRoute': '라우트 열기',

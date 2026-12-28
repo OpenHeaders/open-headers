@@ -89,7 +89,7 @@ function mocksFace(row: MocksRow, { offers, t, act }: MocksFaceContext): TreeNod
   const { mock } = facts;
   return {
     ...placeOf(row),
-    icon: mockDot(facts.port !== undefined),
+    icon: mockDot(facts.running),
     badge: rowEnd(facts.port),
     canAddChild: false,
     // Same idiom as a request row with saved examples: opening also toggles the route rows.
