@@ -79,6 +79,32 @@
   gap: 2px 16px;
 }
 
+/* A list of names: a box as a field's, as wide as the room it stands
+ * in, the names it lists as chips and after them the press that lists
+ * one more — which reads as a field's quiet words while the box holds
+ * no name. */
+.oh-spec-visual-box {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 22px;
+  padding: 1px 7px;
+  border: 1px solid var(--ant-color-border);
+  border-radius: 4px;
+  background: var(--ant-color-bg-container);
+}
+
+.oh-spec-visual-box > .ant-tag {
+  margin-inline-end: 0;
+}
+
+.oh-spec-visual-box > .oh-spec-visual-tool {
+  color: var(--ant-color-text-quaternary);
+}
+
 /* The press beside a description: it makes the description a field. The
  * description holds links of its own, so it is no press itself. */
 .oh-spec-visual-edit {

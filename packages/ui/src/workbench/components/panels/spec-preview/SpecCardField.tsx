@@ -13,13 +13,17 @@
  * in one order: the ticks a host draws for the two marks, what the
  * document says beside its type, what a host stands for what it does
  * not say yet, and what it says by sections of its own — the examples a
- * parameter gives. A field that says none of these has no fold.
+ * parameter gives. A field that says none of these has no fold. One
+ * its host lays open (`laid`) has all of it under its line with no fold
+ * to press, and no line for what it does not say yet: each such thing
+ * is a field of a section of its own there.
  *
  * What a part itself says under one of the document's keywords
  * (`FactRow`) is a label, then its value, with its marks and what a
  * host stands for what it lacks at the value's end. One the part does
  * not say yet has in its value's place what its host draws for it, and
- * the name its part goes by the host's press for another.
+ * the name its part goes by the host's press for another. The sentence
+ * a field says of its list stands under its line (`note`).
  */
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -30,7 +34,7 @@ import type { SpecCardField } from '../../specs/spec-card';
 import SpecCardFieldFold from './SpecCardFieldFold';
 import { markdownOf, STRUCK, StandsFor, TypeText } from './SpecCardRuns';
 import type { Reveal, SpecCardDraws } from './spec-card-draws';
-import { factWord, placeText } from './spec-card-words';
+import { factWord, noteText, placeText } from './spec-card-words';
 
 export interface SpecCardFieldProps extends SpecCardDraws {
   field: SpecCardField;
@@ -99,10 +103,33 @@ export const FieldRow: React.FC<SpecCardFieldProps> = ({ field, ticks, onReveal,
   const required = t('workbench.editors.spec.preview.required');
   const mark = requiredTick({ field, drawMark, drawFlag }, required);
   const flag = deprecatedTick({ field, drawFlag }, t('workbench.editors.spec.preview.deprecated'));
-  const more = field.at !== undefined ? (drawMore?.(field.at, 'fold') ?? null) : null;
+  const laid = field.laid === true;
+  // What a field laid open does not say yet stands in place, each a field of a section of its own.
+  const more = field.at !== undefined && !laid ? (drawMore?.(field.at, 'fold') ?? null) : null;
   const description = fieldDescription({ field, drawText });
   const marked = mark !== null || flag !== null;
   const says = field.facts.length > 0;
+  const beyond = (
+    <>
+      {marked && (
+        <div className="oh-spec-card-prop-ticks" data-testid="spec-card-field-ticks">
+          {mark}
+          {flag}
+        </div>
+      )}
+      {says && (
+        <div className="oh-spec-card-prop-facts" data-testid="spec-card-field-facts">
+          <FactsRun field={field} drawValue={drawValue} drawList={drawList} />
+        </div>
+      )}
+      {more}
+      {under !== null && (
+        <div className="oh-spec-card-prop-under" data-testid="spec-card-field-under">
+          {under}
+        </div>
+      )}
+    </>
+  );
   return (
     <div className="oh-spec-card-prop" data-testid="spec-card-field" data-field={field.name}>
       <span
@@ -137,27 +164,14 @@ export const FieldRow: React.FC<SpecCardFieldProps> = ({ field, ticks, onReveal,
           {description}
         </div>
       )}
-      {(marked || says || more !== null || under !== null) && (
-        <SpecCardFieldFold>
-          {marked && (
-            <div className="oh-spec-card-prop-ticks" data-testid="spec-card-field-ticks">
-              {mark}
-              {flag}
-            </div>
-          )}
-          {says && (
-            <div className="oh-spec-card-prop-facts" data-testid="spec-card-field-facts">
-              <FactsRun field={field} drawValue={drawValue} drawList={drawList} />
-            </div>
-          )}
-          {more}
-          {under !== null && (
-            <div className="oh-spec-card-prop-under" data-testid="spec-card-field-under">
-              {under}
-            </div>
-          )}
-        </SpecCardFieldFold>
-      )}
+      {(marked || says || more !== null || under !== null) &&
+        (laid ? (
+          <div className="oh-spec-card-prop-laid" data-testid="spec-card-field-laid">
+            {beyond}
+          </div>
+        ) : (
+          <SpecCardFieldFold>{beyond}</SpecCardFieldFold>
+        ))}
     </div>
   );
 };
@@ -231,6 +245,14 @@ export const FactRow: React.FC<SpecCardFieldProps> = ({
       {description !== null && (
         <div className="oh-spec-card-fact-description" data-testid="spec-card-field-description">
           {description}
+        </div>
+      )}
+      {field.note !== undefined && (
+        <div
+          className="oh-spec-card-fact-description oh-spec-card-fact-note"
+          data-testid="spec-card-field-note"
+        >
+          {noteText(field.note, t)}
         </div>
       )}
     </div>

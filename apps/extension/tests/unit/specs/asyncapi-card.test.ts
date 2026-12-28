@@ -453,6 +453,10 @@ describe('a channel’s card', () => {
     expect(linksOf(grouped(events, 'servers'))).toEqual([{ label: 'production', outlineKey: 'server:production' }]);
     expect(grouped(events, 'servers').note).toBeUndefined();
     expect(grouped(commands, 'servers')).toMatchObject({ links: [], note: 'everyServer', headingKey: 'servers' });
+    // They say where the channel itself stands: a host that stands a part's fields in place stands them among those.
+    expect(grouped(events, 'servers')).toMatchObject({ among: true });
+    expect(grouped(commands, 'servers')).toMatchObject({ among: true });
+    expect(grouped(card('asyncOperation:onNoteEvent'), 'components:operationTraits')).not.toHaveProperty('among');
   });
 
   it('says where it writes the list of its servers: where it writes one, and where it writes none yet', () => {
@@ -518,27 +522,49 @@ describe('a channel’s card', () => {
     const createNote = ['channels', 'noteCommands', 'messages', 'createNote'];
     const payload = [...createNote, 'payload', 'properties'];
     const requiredAt = [...createNote, 'payload', 'required'];
-    // One the channel writes in place says all a message says, and where it takes what it does not say yet.
+    // One the channel writes in place says all a message says, and the description it does not say yet.
     const written = named(commands, 'createNote');
     expect(written).toMatchObject({
       kind: 'parts',
       heading: { kind: 'text', text: 'createNote' },
       headingKey: 'channel:noteCommands:message:createNote',
       chips: [],
-      moreAt: createNote,
+      describes: { path: createNote, keyword: 'description' },
     });
+    expect(written).not.toHaveProperty('moreAt');
     const said = written.kind === 'parts' ? written.sections : [];
-    // Its facts, the place of its traits' list, its payload, then an example made of that.
+    // Its facts, the place of its traits' list, its headers, its payload, an example made of that, then its tags,
+    // its docs and its bindings: each heading there though the message says nothing under it.
     expect(said.map(({ heading }) => (heading?.kind === 'label' ? heading.label : (heading?.kind ?? null)))).toEqual([
       null,
       'group',
+      'headerParameters',
       'payload',
       'example',
+      'group',
+      'group',
+      'bindings',
     ]);
+    expect(said.map((section) => section.lacks?.keyword ?? null)).toEqual([
+      null,
+      null,
+      'headers',
+      null,
+      null,
+      'tags',
+      'externalDocs',
+      'bindings',
+    ]);
+    // What else it does not say yet stands after what it says, what names it first.
+    const unsaid = (keyword: string) => plain(keyword, { lacks: { path: createNote, keyword } });
     expect(fieldsOf(said[0])).toEqual([
       plain('summary', { type: [{ text: 'The fields a new note carries', at: [...createNote, 'summary'] }] }),
+      unsaid('name'),
+      unsaid('title'),
+      unsaid('contentType'),
+      unsaid('correlationId'),
     ]);
-    expect(said[2]).toEqual({
+    expect(said[3]).toEqual({
       kind: 'fields',
       heading: { kind: 'label', label: 'payload' },
       chips: [],
@@ -1087,6 +1113,45 @@ describe('the sections a server, a channel and an operation always have', () => 
 
   it('say none for a part read through a reference: what it would say is that part’s', () => {
     expect(lacks(card('server:development')).every((keyword) => keyword === null)).toBe(true);
+  });
+
+  it('are a message’s too where its holder writes it in place, and none where the message is another part’s to change', () => {
+    const lacksIn = (section: SpecCardSection) =>
+      section.kind === 'parts' ? section.sections.map((inner) => inner.lacks?.keyword ?? null) : [];
+    const at = ['channels', 'noteCommands', 'messages', 'ping'];
+    const ping = named(card('channel:noteCommands'), 'ping');
+    // Its facts, the place of its traits' list, its headers, its payload, then its tags, docs and bindings.
+    expect(lacksIn(ping)).toEqual([null, null, 'headers', null, 'tags', 'externalDocs', 'bindings']);
+    // It says no fact yet: each it can say stands among them, and its description is its entry's to say.
+    expect(ping.kind === 'parts' ? fieldsOf(ping.sections[0]) : []).toEqual(
+      ['name', 'title', 'summary', 'contentType', 'correlationId'].map((keyword) =>
+        plain(keyword, { lacks: { path: at, keyword } }),
+      ),
+    );
+    expect(ping).toMatchObject({ describes: { path: at, keyword: 'description' } });
+    // In the card of an operation that lists it, a message is its channel's to change.
+    const listed = named(card('asyncOperation:sendCreateNote'), 'createNote');
+    expect(lacksIn(listed).every((keyword) => keyword === null)).toBe(true);
+    expect(listed).not.toHaveProperty('describes');
+    expect(listed.kind === 'parts' ? fieldsOf(listed.sections[0]).map(({ name }) => name) : []).toEqual(['summary']);
+    // A reusable message's own card stands none: its row's foot lists what it lacks.
+    expect(card('message:NoteEvent').sections.every((section) => section.lacks === undefined)).toBe(true);
+  });
+
+  it('say a message’s tags, docs and bindings as its holder says its own, where a holder’s card says the message', () => {
+    const text = NOTE_TOPICS.replace(
+      '      ping:\n',
+      '      ping:\n        tags:\n          - name: presence\n        bindings:\n          mqtt:\n            qos: 1\n',
+    );
+    expect(text).not.toBe(NOTE_TOPICS);
+    const ping = named(cardOf(text, 'channel:noteCommands'), 'ping');
+    const said = ping.kind === 'parts' ? ping.sections : [];
+    const tags = said.find((section) => section.heading?.kind === 'group' && section.heading.outlineKey === 'tags');
+    expect(tags).toMatchObject({ kind: 'links', links: [{ label: 'presence', outlineKey: 'tag:presence' }] });
+    const bindings = said.find((section) => section.heading?.kind === 'label' && section.heading.label === 'bindings');
+    expect(bindings).toMatchObject({ kind: 'lines', text: 'mqtt:\n  qos: 1' });
+    // Its facts say no tag: the section does.
+    expect(fieldsOf(said[0]).map(({ name }) => name)).not.toContain('tags');
   });
 
   it('say a part’s docs as plain values, each where the part writes it, and its tags as names', () => {

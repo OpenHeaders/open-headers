@@ -19,7 +19,8 @@
  * list, a number typed — a value of an open set, typed with the set's
  * known members under it, a value that names another part, its name the
  * link to it and a press beside it listing the parts it can name, a
- * list of names, each part it can name a tick, a description, read as
+ * list of names, a box of the parts it lists as chips with a press over
+ * the ones it can still name, a description, read as
  * markdown with a press beside it that makes it a field of many lines,
  * a schema's values — its own type and what it says beside it first in
  * its open row, a field's type and each fact that is one value a press —
@@ -685,16 +686,18 @@ describe('SpecVisualPage', () => {
     fireEvent.click(offered[1]);
     expect(asked.onScheme.mock.calls[1]).toEqual([{ path: [...PUBLISH, 'security'], name: 'spare', held: true }]);
     expect(asked.onWays).not.toHaveBeenCalled();
-    // A channel's servers are ticks, each asked of the tab by the server's name.
+    // A channel's servers are a box among its own fields, each asked of the tab by the server's name.
     const CHANNEL = 'channel:notes/{noteId}/events';
     fireEvent.click(within(rowOf(CHANNEL)).getByTestId('spec-visual-row-press'));
     unfoldParts();
-    const ticks = within(rowOf(CHANNEL)).getAllByTestId('spec-visual-list-part');
-    expect(ticks.map((tick) => [tick.getAttribute('data-value'), tick.getAttribute('data-listed')])).toEqual([
-      ['production', 'true'],
-      ['development', 'false'],
+    const box = within(within(rowOf(CHANNEL)).getByTestId('spec-visual-names'));
+    expect(box.getAllByTestId('spec-visual-names-part').map((chip) => chip.getAttribute('data-value'))).toEqual([
+      'production',
     ]);
-    fireEvent.click(within(ticks[1]).getByRole('checkbox'));
+    fireEvent.click(box.getByTestId('spec-visual-names-add'));
+    const servers = screen.getAllByTestId('spec-visual-value-pick-option');
+    expect(servers.map((option) => option.getAttribute('data-value'))).toEqual(['development']);
+    fireEvent.click(servers[0]);
     expect(asked.onListed.mock.calls).toEqual([
       [{ path: ['channels', 'notes/{noteId}/events', 'servers'], written: 'development', listed: true }],
     ]);
@@ -1449,14 +1452,35 @@ describe('a Rename on an open row', () => {
 describe('what an open row’s body stands in place', () => {
   const SERVER = 'server:production';
   const CHANNEL = 'channel:noteCommands';
-  const prompts = (outlineKey: string) => within(rowOf(outlineKey)).queryAllByTestId('spec-visual-prompt');
+  /** Whether an element stands under a heading of the row's card: what a message written in place says does. */
+  const headed = (el: Element) => el.closest('section.oh-spec-card-headed');
+  /** The words of the row's own part: a message it writes in place has its own, under the message's heading. */
+  const prompts = (outlineKey: string) =>
+    within(rowOf(outlineKey))
+      .queryAllByTestId('spec-visual-prompt')
+      .filter((el) => headed(el) === null);
+  /** The sections of the row's own part, under their headings: none that stands inside another. */
+  const ownSections = (outlineKey: string) =>
+    Array.from(rowOf(outlineKey).querySelectorAll<HTMLElement>('section.oh-spec-card-headed')).filter(
+      (section) => section.parentElement !== null && headed(section.parentElement) === null,
+    );
+  const ownSection = (outlineKey: string, heading: string): HTMLElement => {
+    const found = ownSections(outlineKey).find(
+      (section) => headingWords(within(section).getAllByTestId('spec-card-heading')[0]) === heading,
+    );
+    if (found === undefined) throw new Error(`the row ${outlineKey} has no ${heading}`);
+    return found;
+  };
   const prompt = (outlineKey: string, keyword: string): HTMLElement => {
     const found = prompts(outlineKey).find((el) => el.getAttribute('data-field') === keyword);
     if (found === undefined) throw new Error(`the row ${outlineKey} prompts for no ${keyword}`);
     return found;
   };
-  /** The press of each section that holds nothing yet. */
-  const firsts = (outlineKey: string) => within(rowOf(outlineKey)).queryAllByTestId('spec-visual-first');
+  /** The press of each of the row's own sections that holds nothing yet. */
+  const firsts = (outlineKey: string) =>
+    ownSections(outlineKey).flatMap((section) =>
+      section.hasAttribute('data-lacks') ? within(section).queryAllByTestId('spec-visual-first') : [],
+    );
   const typed = () => screen.getByTestId('spec-visual-prompt-input') as HTMLInputElement;
   const typing = () => screen.queryAllByTestId('spec-visual-prompt-input');
   const nameOf = (outlineKey: string) =>
@@ -1477,9 +1501,11 @@ describe('what an open row’s body stands in place', () => {
 
   it('says each plain value its part does not say yet as quiet words after its label, in the order its format lists them', () => {
     renderOpen(NOTE_TOPICS, 'channels', CHANNEL);
-    expect(fieldsOf(CHANNEL).slice(0, 4)).toEqual([
+    // The servers it is on stand among its fields, after what it says and before what it does not say yet.
+    expect(fieldsOf(CHANNEL).slice(0, 5)).toEqual([
       'NamenoteCommands',
       'Addressnotes/commands',
+      'ServersAdd serversOn every server of the document.',
       'TitleAdd title',
       'SummaryAdd summary',
     ]);
@@ -1572,10 +1598,11 @@ describe('what an open row’s body stands in place', () => {
     );
     expect(written).not.toBe(NOTE_TOPICS);
     act(() => sayOutline(written));
-    expect(fieldsOf(CHANNEL).slice(0, 4)).toEqual([
+    expect(fieldsOf(CHANNEL).slice(0, 5)).toEqual([
       'NamenoteCommands',
       'Addressnotes/commands',
       'TitleNote commands',
+      'ServersAdd serversOn every server of the document.',
       'SummaryAdd summary',
     ]);
     expect(valuePress(CHANNEL, 'title').textContent).toBe('Note commands');
@@ -1587,13 +1614,13 @@ describe('what an open row’s body stands in place', () => {
   it('has a section for what its part says by lines of its own, there though it holds nothing, where what it would say stands', () => {
     renderOpen(NOTE_TOPICS, 'channels', CHANNEL);
     const sections = () =>
-      Array.from(rowOf(CHANNEL).querySelectorAll('section.oh-spec-card-headed'), (section) => [
-        headingWords(within(section as HTMLElement).getAllByTestId('spec-card-heading')[0]),
+      ownSections(CHANNEL).map((section) => [
+        headingWords(within(section).getAllByTestId('spec-card-heading')[0]),
         section.getAttribute('data-lacks'),
         section.getAttribute('data-folded'),
       ]);
+    // The servers it is on are no section: they stand among its fields.
     expect(sections()).toEqual([
-      ['Servers', null, 'true'],
       ['Parameters', 'parameters', 'true'],
       ['createNote', null, 'true'],
       ['ping', null, 'true'],
@@ -1604,7 +1631,7 @@ describe('what an open row’s body stands in place', () => {
       ['Operations', null, 'true'],
     ]);
     // It says no number: it holds nothing. Open, it is the one press that writes its first, in words.
-    const tags = rowOf(CHANNEL).querySelector('[data-lacks="tags"]') as HTMLElement;
+    const tags = ownSection(CHANNEL, 'Tags');
     expect(within(tags).queryByTestId('spec-card-count')).toBeNull();
     fireEvent.click(within(tags).getByTestId('spec-card-fold'));
     expect(tags.getAttribute('data-folded')).toBe('false');
@@ -1618,8 +1645,8 @@ describe('what an open row’s body stands in place', () => {
 
   it('asks the tab at the press for the first of the section, and the page takes the focus', () => {
     const asked = renderOpen(NOTE_TOPICS, 'channels', CHANNEL);
-    const tags = rowOf(CHANNEL).querySelector('[data-lacks="tags"]') as HTMLElement;
-    fireEvent.click(within(tags).getByTestId('spec-card-fold'));
+    const tags = ownSection(CHANNEL, 'Tags');
+    fireEvent.click(within(tags).getAllByTestId('spec-card-fold')[0]);
     const first = within(tags).getByTestId('spec-visual-first');
     first.focus();
     fireEvent.click(first);
@@ -1632,9 +1659,7 @@ describe('what an open row’s body stands in place', () => {
     );
     expect(written).not.toBe(NOTE_TOPICS);
     act(() => sayOutline(written));
-    const said = Array.from(rowOf(CHANNEL).querySelectorAll('section.oh-spec-card-headed')).find(
-      (section) => headingWords(within(section as HTMLElement).getAllByTestId('spec-card-heading')[0]) === 'Tags',
-    ) as HTMLElement;
+    const said = ownSection(CHANNEL, 'Tags');
     expect(said.getAttribute('data-lacks')).toBeNull();
     expect(said.getAttribute('data-folded')).toBe('false');
     // The name leads to the tag the document lists by it.
@@ -1734,13 +1759,157 @@ describe('what an open row’s body stands in place', () => {
     expect(prompts(nameless).map((el) => el.textContent)).toContain('Add operation ID');
   });
 
+  it('lays an entry its part writes under a name open under its line: no fold to press, and each thing it does not say yet a label and what a press adds', () => {
+    const EVENTS = 'channel:noteEvents';
+    const AT = ['channels', 'noteEvents', 'parameters', 'noteId'];
+    const text = NOTE_TOPICS.replace(
+      "      noteId:\n        $ref: '#/components/parameters/noteId'\n    messages:",
+      '      noteId:\n        description: The number of the note\n    messages:',
+    );
+    expect(text).not.toBe(NOTE_TOPICS);
+    const asked = renderOpen(text, 'channels', EVENTS);
+    const entry = within(rowOf(EVENTS))
+      .getAllByTestId('spec-card-field')
+      .find((el) => el.getAttribute('data-field') === 'noteId') as HTMLElement;
+    expect(within(entry).queryByTestId('spec-card-field-fold')).toBeNull();
+    expect(within(entry).queryByTestId('spec-visual-field-more')).toBeNull();
+    const laid = within(within(entry).getByTestId('spec-card-field-laid'));
+    expect(
+      laid
+        .getAllByTestId('spec-card-field')
+        .map((el) => [el.getAttribute('data-field'), el.getAttribute('data-lacked'), el.textContent]),
+    ).toEqual([
+      ['enum', 'true', 'Allowed valuesAdd allowed values'],
+      ['default', 'true', 'DefaultAdd default'],
+      ['examples', 'true', 'ExamplesAdd examples'],
+      ['location', 'true', 'LocationAdd location'],
+    ]);
+    // One plain value is typed where it would stand; what takes lines of its own is the press that writes its first.
+    expect(laid.getAllByTestId('spec-visual-prompt').map((el) => el.getAttribute('data-field'))).toEqual([
+      'default',
+      'location',
+    ]);
+    expect(laid.getAllByTestId('spec-visual-first').map((el) => el.getAttribute('data-field'))).toEqual([
+      'enum',
+      'examples',
+    ]);
+    fireEvent.click(laid.getAllByTestId('spec-visual-prompt')[0]);
+    fireEvent.change(typed(), { target: { value: '42' } });
+    enter(typed());
+    fireEvent.click(laid.getAllByTestId('spec-visual-first')[0]);
+    expect(asked.onField.mock.calls).toEqual([
+      [{ path: AT, keyword: 'default', text: '42' }],
+      [{ path: AT, keyword: 'enum' }],
+    ]);
+    // Once the tab says the value it stands beside the entry's line, a press, and its label is gone from under it.
+    act(() => sayOutline(text.replace('The number of the note\n', 'The number of the note\n        default: 42\n')));
+    const written = within(rowOf(EVENTS))
+      .getAllByTestId('spec-card-field')
+      .find((el) => el.getAttribute('data-field') === 'noteId') as HTMLElement;
+    expect(within(written).getByTestId('spec-card-field-facts').textContent).toBe('default: 42');
+    expect(
+      within(within(written).getByTestId('spec-card-field-laid'))
+        .getAllByTestId('spec-card-field')
+        .map((el) => el.getAttribute('data-field')),
+    ).toEqual(['enum', 'examples', 'location']);
+  });
+
+  it('keeps the fold of an entry another part writes, and of one on a text that takes no edit from the page', () => {
+    // A parameter named by a reference is the reusable parameter's to change.
+    renderOpen(NOTE_TOPICS, 'channels', 'channel:noteEvents');
+    const named = within(rowOf('channel:noteEvents'))
+      .getAllByTestId('spec-card-field')
+      .find((el) => el.getAttribute('data-field') === 'noteId') as HTMLElement;
+    expect(within(named).queryByTestId('spec-card-field-laid')).toBeNull();
+    expect(within(named).getByTestId('spec-card-field-fold').getAttribute('data-open')).toBe('false');
+  });
+
+  it('says a message its part writes in place the same way: what it lacks among its facts, its description’s words where one would stand, a closed fold for what it says by lines of its own', () => {
+    const AT = ['channels', 'noteCommands', 'messages', 'createNote'];
+    const asked = renderOpen(NOTE_TOPICS, 'channels', CHANNEL);
+    const message = Array.from(rowOf(CHANNEL).querySelectorAll<HTMLElement>('section.oh-spec-card-headed')).find(
+      (section) => headingWords(within(section).getAllByTestId('spec-card-heading')[0]) === 'createNote',
+    ) as HTMLElement;
+    const held = within(message);
+    expect(held.queryByTestId('spec-visual-field-more')).toBeNull();
+    // Its own facts: what it says, then what it does not say yet, what names it first.
+    const facts = message.querySelector('.oh-spec-card-facts') as HTMLElement;
+    expect(
+      Array.from(facts.children, (fact) => [
+        fact.getAttribute('data-field'),
+        fact.getAttribute('data-lacked'),
+        fact.textContent,
+      ]),
+    ).toEqual([
+      ['summary', null, 'SummaryThe fields a new note carries'],
+      ['name', 'true', 'NameAdd name'],
+      ['title', 'true', 'TitleAdd title'],
+      ['contentType', 'true', 'Content typeAdd content type'],
+      ['correlationId', 'true', 'Correlation IDAdd correlation ID'],
+    ]);
+    expect(held.getByTestId('spec-card-part-describes').textContent).toBe('Add description');
+    // What it says by lines of its own has a heading that is always there, folded while it holds nothing.
+    const lacked = () =>
+      Array.from(message.querySelectorAll('[data-lacks]'), (section) => [
+        section.getAttribute('data-lacks'),
+        section.getAttribute('data-folded'),
+      ]);
+    expect(lacked()).toEqual([
+      ['headers', 'true'],
+      ['tags', 'true'],
+      ['externalDocs', 'true'],
+      ['bindings', 'true'],
+    ]);
+    expect(held.getAllByTestId('spec-card-heading').map(headingWords)).toEqual([
+      'createNote',
+      'Headers',
+      'Payload',
+      'Example',
+      'Tags',
+      'External Docs',
+      'Bindings',
+    ]);
+    // A plain value is typed in place; one that takes lines of its own is the press that writes its first.
+    fireEvent.click(within(facts).getAllByTestId('spec-visual-prompt')[1]);
+    fireEvent.change(typed(), { target: { value: 'New note' } });
+    enter(typed());
+    fireEvent.click(within(facts).getByTestId('spec-visual-first'));
+    fireEvent.click(held.getByTestId('spec-card-part-describes').querySelector('button') as HTMLElement);
+    fireEvent.change(typed(), { target: { value: 'What a new note carries.' } });
+    enter(typed());
+    const headers = message.querySelector('[data-lacks="headers"]') as HTMLElement;
+    fireEvent.click(within(headers).getByTestId('spec-card-fold'));
+    expect(lacked()[0]).toEqual(['headers', 'false']);
+    expect(within(headers).getByTestId('spec-visual-first').textContent).toBe('Add headers');
+    fireEvent.click(within(headers).getByTestId('spec-visual-first'));
+    expect(asked.onField.mock.calls).toEqual([
+      [{ path: AT, keyword: 'title', text: 'New note' }],
+      [{ path: AT, keyword: 'correlationId' }],
+      [{ path: AT, keyword: 'description', text: 'What a new note carries.' }],
+      [{ path: AT, keyword: 'headers' }],
+    ]);
+  });
+
+  it('stands none of it in the row of an operation that lists the message, which is its channel’s to change', () => {
+    renderOpen(NOTE_TOPICS, 'operations', 'asyncOperation:sendCreateNote');
+    const message = Array.from(
+      rowOf('asyncOperation:sendCreateNote').querySelectorAll<HTMLElement>('section.oh-spec-card-headed'),
+    ).find(
+      (section) => headingWords(within(section).getAllByTestId('spec-card-heading')[0]) === 'createNote',
+    ) as HTMLElement;
+    expect(within(message).queryAllByTestId('spec-visual-prompt')).toEqual([]);
+    expect(message.querySelector('[data-lacks]')).toBeNull();
+    expect(within(message).queryByTestId('spec-card-part-describes')).toBeNull();
+  });
+
   it('reads the name as text, and says no value a part lacks, on a text that takes no edit from the page', () => {
     sayOutline(NOTE_TOPICS, false, 'json');
     render(<Face {...asks()} />);
     sayCaret('channels', CHANNEL);
-    expect(fieldsOf(CHANNEL).slice(0, 3)).toEqual([
+    expect(fieldsOf(CHANNEL).slice(0, 4)).toEqual([
       'NamenoteCommands',
       'Addressnotes/commands',
+      'ServersOn every server of the document.',
       // The first of its fields under a heading: a message's.
       'SummaryThe fields a new note carries',
     ]);
@@ -3063,6 +3232,8 @@ describe('a list of names of an open row', () => {
   const MESSAGES = ['operations', 'sendCreateNote', 'messages'];
   const CREATE = '#/channels/noteCommands/messages/createNote';
   const PING = '#/channels/noteCommands/messages/ping';
+  const PRODUCTION = '#/servers/production';
+  const DEVELOPMENT = '#/servers/development';
   /** The fixture with the sending operation put on the channel of the events: it still lists a message of the one it was on. */
   const MOVED = NOTE_TOPICS.replace(
     "    channel:\n      $ref: '#/channels/noteCommands'\n",
@@ -3078,83 +3249,112 @@ describe('a list of names of an open row', () => {
     return asked;
   }
 
-  /** The heading of the card's section a list stands in. */
-  const headingOver = (list: HTMLElement) => {
-    const heading = list.closest('section')?.querySelector('[data-testid="spec-card-heading"]');
+  /** The heading of the card's section a box stands in; none for one that stands among its part's own fields. */
+  const headingOver = (box: HTMLElement) => {
+    const heading = box.closest('section')?.querySelector('[data-testid="spec-card-heading"]');
     return heading ? headingWords(heading) : null;
   };
-  /** The lists an open row draws; under one heading of its card where one is said. */
-  const listsOf = (outlineKey: string, heading?: string): HTMLElement[] =>
+  /** The boxes an open row draws its lists of names in; under one heading of its card where one is said. */
+  const boxesOf = (outlineKey: string, heading?: string): HTMLElement[] =>
     within(rowOf(outlineKey))
-      .queryAllByTestId('spec-visual-list')
-      .filter((list) => heading === undefined || headingOver(list) === heading);
-  const listOf = (outlineKey: string, heading?: string): HTMLElement | null => {
-    const lists = listsOf(outlineKey, heading);
-    if (lists.length > 1) throw new Error(`the row ${outlineKey} draws ${lists.length} lists there`);
-    return lists[0] ?? null;
+      .queryAllByTestId('spec-visual-names')
+      .filter((box) => heading === undefined || headingOver(box) === heading);
+  const boxOf = (outlineKey: string, heading?: string): HTMLElement | null => {
+    const boxes = boxesOf(outlineKey, heading);
+    if (boxes.length > 1) throw new Error(`the row ${outlineKey} draws ${boxes.length} boxes there`);
+    return boxes[0] ?? null;
   };
   const itemsOf = (outlineKey: string, testId: string, heading?: string): HTMLElement[] =>
-    listsOf(outlineKey, heading).flatMap((list) => within(list).queryAllByTestId(testId));
-  /** The parts a list draws a tick for: the reference each goes by, the name it reads, whether it is marked. */
+    boxesOf(outlineKey, heading).flatMap((box) => within(box).queryAllByTestId(testId));
+  /** The parts a box holds a chip for: the reference each goes by, and the name it reads. */
   const parts = (outlineKey: string, heading?: string) =>
-    itemsOf(outlineKey, 'spec-visual-list-part', heading).map((item) => [
+    itemsOf(outlineKey, 'spec-visual-names-part', heading).map((item) => [
       item.getAttribute('data-value'),
       item.textContent,
-      within(item).getByRole<HTMLInputElement>('checkbox').checked,
     ]);
+  /** What a box holds that is none of its parts: the text each reads, and whether the format rules it out. */
   const strays = (outlineKey: string, heading?: string) =>
-    itemsOf(outlineKey, 'spec-visual-list-stray', heading).map((item) => [
+    itemsOf(outlineKey, 'spec-visual-names-stray', heading).map((item) => [
       item.textContent,
-      within(item).getByRole<HTMLInputElement>('checkbox').checked,
-      item.getAttribute('data-ruled-out'),
+      item.querySelector('[data-ruled-out]')?.getAttribute('data-ruled-out') ?? null,
     ]);
-  /** The tick of a reference, in whichever of the row's lists holds it. */
-  function tick(outlineKey: string, written: string): HTMLInputElement {
+  /** The chip of a reference, in whichever of the row's boxes holds it. */
+  function chip(outlineKey: string, written: string): HTMLElement {
     const item = [
-      ...itemsOf(outlineKey, 'spec-visual-list-part'),
-      ...itemsOf(outlineKey, 'spec-visual-list-stray'),
+      ...itemsOf(outlineKey, 'spec-visual-names-part'),
+      ...itemsOf(outlineKey, 'spec-visual-names-stray'),
     ].find((el) => el.getAttribute('data-value') === written);
-    if (item === undefined) throw new Error(`the row ${outlineKey} draws no tick for ${written}`);
-    return within(item).getByRole<HTMLInputElement>('checkbox');
+    if (item === undefined) throw new Error(`the row ${outlineKey} draws no chip for ${written}`);
+    return item;
   }
+  /** The press of a chip that takes its reference out. */
+  const out = (outlineKey: string, written: string): HTMLElement =>
+    within(chip(outlineKey, written)).getByRole('button');
+  /** The press that lists one more, in the row's one box — the one under a heading where one is said; null where it has none. */
+  const more = (outlineKey: string, heading?: string): HTMLElement | null => {
+    const box = boxOf(outlineKey, heading);
+    if (box === null) throw new Error(`the row ${outlineKey} draws no box there`);
+    return within(box).queryByTestId('spec-visual-names-add');
+  };
+  /** That press, pressed: the list of the parts the box can still name stands open. */
+  function pressMore(outlineKey: string, heading?: string): void {
+    const add = more(outlineKey, heading);
+    if (add === null) throw new Error(`the box of ${outlineKey} has no press`);
+    fireEvent.click(add);
+  }
+  const options = () => screen.getAllByTestId('spec-visual-value-pick-option');
+  /** The parts an open list offers: the reference each would be written as, and the name it reads. */
+  const offered = () => options().map((option) => [option.getAttribute('data-value'), option.textContent]);
   const headings = (outlineKey: string) =>
     within(rowOf(outlineKey)).queryAllByTestId('spec-card-heading').map(headingWords);
-  const linkRows = (outlineKey: string) =>
-    within(rowOf(outlineKey))
-      .queryAllByTestId('spec-card-link')
-      .map((link) => link.textContent);
+  /** The field of an open row's own facts the servers stand in. */
+  function serversField(outlineKey: string): HTMLElement {
+    const field = within(rowOf(outlineKey))
+      .queryAllByTestId('spec-card-field')
+      .find((el) => el.getAttribute('data-field') === 'servers');
+    if (field === undefined) throw new Error(`the row ${outlineKey} says no servers`);
+    return field;
+  }
+  const marks = (outlineKey: string) =>
+    within(serversField(outlineKey))
+      .queryAllByTestId('spec-card-mark')
+      .map((mark) => mark.textContent);
 
-  it('is a tick for every part it can name where the card lists the names, the ones it names marked: a channel’s servers', () => {
+  it('is a box among the channel’s own fields, a chip a part it lists and a press over the ones it can still name: a channel’s servers', () => {
     renderOpen(NOTE_TOPICS, 'channels', EVENTS);
-    expect(parts(EVENTS)).toEqual([
-      ['#/servers/production', 'production', true],
-      ['#/servers/development', 'development', false],
-    ]);
+    expect(parts(EVENTS)).toEqual([[PRODUCTION, 'production']]);
     expect(strays(EVENTS)).toEqual([]);
-    // Each tick is named by its part, and stands under the Servers heading in place of the names listed there.
-    const production = tick(EVENTS, '#/servers/production');
-    expect([production.getAttribute('aria-label'), production.getAttribute('data-testid')]).toEqual([
-      'production',
-      'spec-visual-list-tick',
-    ]);
-    expect(headingOver(listOf(EVENTS) as HTMLElement)).toBe('Servers');
-    expect(linkRows(EVENTS)).not.toContain('production');
-    expect(within(rowOf(EVENTS)).queryByTestId('spec-card-note')).toBeNull();
+    // The box stands on a line of the channel's facts, under its own label and no heading.
+    const box = boxOf(EVENTS) as HTMLElement;
+    expect(box.closest('[data-testid="spec-card-field"]')).toBe(serversField(EVENTS));
+    expect(within(serversField(EVENTS)).getByTestId('spec-card-fact-label').textContent).toBe('Servers');
+    expect(headings(EVENTS)).not.toContain('Servers');
+    // A chip's press is named by its part, and the names the card lists are not drawn again.
+    expect(out(EVENTS, PRODUCTION).getAttribute('aria-label')).toBe('Remove production');
+    expect(marks(EVENTS)).toEqual([]);
+    // After the chips the press is its mark alone, and opens the list of the servers not named yet.
+    expect(more(EVENTS)?.textContent).toBe('');
+    pressMore(EVENTS);
+    expect(offered()).toEqual([[DEVELOPMENT, 'development']]);
+    expect(within(rowOf(EVENTS)).queryByTestId('spec-card-field-note')).toBeNull();
   });
 
-  it('marks none, under the note that says what that means, where the part lists none', () => {
+  it('holds no chip, says what its press adds, and stands over the note that says what that means, where the part lists none', () => {
     renderOpen(NOTE_TOPICS, 'channels', COMMANDS);
-    expect(parts(COMMANDS)).toEqual([
-      ['#/servers/production', 'production', false],
-      ['#/servers/development', 'development', false],
-    ]);
-    // The channel's own note leads: a message it writes in place says, further down, where its example came from.
-    expect(within(rowOf(COMMANDS)).getAllByTestId('spec-card-note')[0].textContent).toBe(
+    expect(parts(COMMANDS)).toEqual([]);
+    expect(more(COMMANDS)?.textContent).toBe('Add servers');
+    expect(within(serversField(COMMANDS)).getByTestId('spec-card-field-note').textContent).toBe(
       'On every server of the document.',
     );
+    pressMore(COMMANDS);
+    expect(offered()).toEqual([
+      [PRODUCTION, 'production'],
+      [DEVELOPMENT, 'development'],
+    ]);
     sayCaret('operations', RECEIVE);
     unfoldParts();
-    expect(parts(RECEIVE, 'Messages')).toEqual([['#/channels/noteEvents/messages/noteEvent', 'noteEvent', false]]);
+    expect(parts(RECEIVE, 'Messages')).toEqual([]);
+    expect(more(RECEIVE, 'Messages')?.textContent).toBe('Add messages');
     expect(within(rowOf(RECEIVE)).getByTestId('spec-card-note').textContent).toBe(
       'No message is listed, so every message of the channel applies.',
     );
@@ -3176,11 +3376,10 @@ describe('a list of names of an open row', () => {
       'External Docs',
       'Bindings',
     ]);
-    expect(parts(SEND, 'Messages')).toEqual([
-      [CREATE, 'createNote', true],
-      [PING, 'ping', false],
-    ]);
-    expect(listsOf(SEND).map(headingOver)).toEqual(['Messages', 'Reply', 'Operation Traits']);
+    expect(parts(SEND, 'Messages')).toEqual([[CREATE, 'createNote']]);
+    expect(boxesOf(SEND).map(headingOver)).toEqual(['Messages', 'Reply', 'Operation Traits']);
+    pressMore(SEND, 'Messages');
+    expect(offered()).toEqual([[PING, 'ping']]);
     // No sentence says every message applies: the one note is the example's.
     expect(
       within(rowOf(SEND))
@@ -3189,28 +3388,30 @@ describe('a list of names of an open row', () => {
     ).toEqual(['Made from the schema.']);
   });
 
-  it('asks the tab for the part ticked, by where the list is written and a pointer to the part, and keeps none itself', () => {
+  it('asks the tab for the part picked, by where the list is written and a pointer to the part, and keeps none itself', () => {
     const asked = renderOpen(NOTE_TOPICS, 'channels', EVENTS);
-    fireEvent.click(tick(EVENTS, '#/servers/development'));
-    expect(asked.onListed.mock.calls).toEqual([[{ path: SERVERS, written: '#/servers/development', listed: true }]]);
-    // The mark follows the text, which has not changed.
-    expect(parts(EVENTS).map(([, , marked]) => marked)).toEqual([true, false]);
+    pressMore(EVENTS);
+    fireEvent.click(options()[0]);
+    expect(asked.onListed.mock.calls).toEqual([[{ path: SERVERS, written: DEVELOPMENT, listed: true }]]);
+    // The chips follow the text, which has not changed.
+    expect(parts(EVENTS)).toEqual([[PRODUCTION, 'production']]);
     expect(openRows()).toEqual([EVENTS]);
     expect(asked.onReveal).not.toHaveBeenCalled();
   });
 
-  it('asks the tab to take out the part whose mark is pressed, by the reference the list writes for it', () => {
+  it('asks the tab to take out the part whose chip is pressed, by the reference the list writes for it', () => {
     const asked = renderOpen(NOTE_TOPICS, 'operations', SEND);
-    fireEvent.click(tick(SEND, CREATE));
-    fireEvent.click(tick(SEND, PING));
+    fireEvent.click(out(SEND, CREATE));
+    pressMore(SEND, 'Messages');
+    fireEvent.click(options()[0]);
     expect(asked.onListed.mock.calls).toEqual([
       [{ path: MESSAGES, written: CREATE, listed: false }],
       [{ path: MESSAGES, written: PING, listed: true }],
     ]);
-    expect(parts(SEND, 'Messages').map(([, , marked]) => marked)).toEqual([true, false]);
+    expect(parts(SEND, 'Messages')).toEqual([[CREATE, 'createNote']]);
   });
 
-  it('reads the text the tab then says: the marks, and the note once the list is gone', () => {
+  it('reads the text the tab then says: the chips, no press once every part is named, and the note once the list is gone', () => {
     renderOpen(NOTE_TOPICS, 'channels', EVENTS);
     act(() =>
       sayOutline(
@@ -3220,43 +3421,46 @@ describe('a list of names of an open row', () => {
         ),
       ),
     );
-    expect(parts(EVENTS).map(([, , marked]) => marked)).toEqual([true, true]);
+    expect(parts(EVENTS)).toEqual([
+      [PRODUCTION, 'production'],
+      [DEVELOPMENT, 'development'],
+    ]);
+    expect(more(EVENTS)).toBeNull();
     act(() => sayOutline(NOTE_TOPICS.replace("    servers:\n      - $ref: '#/servers/production'\n", '')));
-    expect(parts(EVENTS).map(([, , marked]) => marked)).toEqual([false, false]);
-    expect(within(rowOf(EVENTS)).getByTestId('spec-card-note').textContent).toBe('On every server of the document.');
+    expect(parts(EVENTS)).toEqual([]);
+    expect(within(rowOf(EVENTS)).getByTestId('spec-card-field-note').textContent).toBe(
+      'On every server of the document.',
+    );
     expect(openRows()).toEqual([EVENTS]);
   });
 
-  it('keeps a part’s name the link that leads to it, and no part of its tick', () => {
+  it('keeps a part’s name the link that leads to it, and no part of its chip’s press', () => {
     const asked = renderOpen(NOTE_TOPICS, 'channels', EVENTS);
-    const leads = within(listOf(EVENTS) as HTMLElement).getAllByTestId('spec-card-go');
+    const leads = within(boxOf(EVENTS) as HTMLElement).getAllByTestId('spec-card-go');
     expect(leads.map((lead) => [lead.textContent, lead.getAttribute('data-outline-key')])).toEqual([
       ['production', 'server:production'],
-      ['development', 'server:development'],
     ]);
-    fireEvent.click(leads[1]);
-    expect(asked.onReveal.mock.calls).toEqual([['server:development']]);
+    fireEvent.click(leads[0]);
+    expect(asked.onReveal.mock.calls).toEqual([['server:production']]);
     expect(asked.onListed).not.toHaveBeenCalled();
   });
 
-  it('draws what the list holds that is none of its parts as the text writes it, marked, after them; its tick takes it out', () => {
+  it('draws what the list holds that is none of its parts as the text writes it, a chip after them; its press takes it out', () => {
     const asked = renderOpen(MOVED, 'operations', SEND);
-    expect(parts(SEND, 'Messages')).toEqual([['#/channels/noteEvents/messages/noteEvent', 'noteEvent', false]]);
-    expect(strays(SEND)).toEqual([[CREATE, true, 'true']]);
-    const stray = tick(SEND, CREATE);
-    expect(stray.getAttribute('aria-label')).toBe(CREATE);
+    expect(parts(SEND, 'Messages')).toEqual([]);
+    expect(strays(SEND)).toEqual([[CREATE, 'true']]);
+    const stray = out(SEND, CREATE);
+    expect(stray.getAttribute('aria-label')).toBe(`Remove ${CREATE}`);
     // It names no part the page can lead to.
-    expect(
-      within(stray.closest('[data-testid="spec-visual-list-stray"]') as HTMLElement).queryByTestId('spec-card-go'),
-    ).toBeNull();
-    act(() => stray.focus());
+    expect(within(chip(SEND, CREATE)).queryByTestId('spec-card-go')).toBeNull();
     fireEvent.click(stray);
     expect(asked.onListed.mock.calls).toEqual([[{ path: MESSAGES, written: CREATE, listed: false }]]);
-    // It leaves the row with its item, so the page holds the focus its tick had.
+    // It leaves the row with its chip, so the page holds the focus.
     expect(document.activeElement).toBe(screen.getByTestId('spec-visual'));
     act(() => sayOutline(MOVED.replace(`    messages:\n      - $ref: '${CREATE}'\n`, '')));
     expect(strays(SEND)).toEqual([]);
-    expect(parts(SEND, 'Messages')).toEqual([['#/channels/noteEvents/messages/noteEvent', 'noteEvent', false]]);
+    pressMore(SEND, 'Messages');
+    expect(offered()).toEqual([['#/channels/noteEvents/messages/noteEvent', 'noteEvent']]);
   });
 
   it('draws in the warning colour what its format rules out, and not what it may hold: a reusable channel’s servers', () => {
@@ -3276,15 +3480,10 @@ describe('a list of names of an open row', () => {
       ].join('\n'),
     );
     renderOpen(text, 'components', 'components:channels', AUDIT);
-    // A reusable channel can name any server the text holds, and one of another file.
-    expect(parts(AUDIT)).toEqual([
-      ['#/servers/production', 'production', false],
-      ['#/servers/development', 'development', false],
-      ['#/components/servers/local', 'local', true],
-    ]);
+    expect(parts(AUDIT)).toEqual([['#/components/servers/local', 'local']]);
     expect(strays(AUDIT)).toEqual([
-      ['shared.yaml#/servers/edge', true, 'false'],
-      ['#/servers/gone', true, 'true'],
+      ['shared.yaml#/servers/edge', 'false'],
+      ['#/servers/gone', 'true'],
     ]);
     const asStyle = (colour: string) => {
       const probe = document.createElement('span');
@@ -3292,44 +3491,55 @@ describe('a list of names of an open row', () => {
       return probe.style.color;
     };
     const colourOf = (written: string) => {
-      const said = tick(AUDIT, written).closest('[data-testid="spec-visual-list-stray"]')?.lastElementChild;
+      const said = chip(AUDIT, written).querySelector('[data-ruled-out]');
       if (!(said instanceof HTMLElement)) throw new Error(`the row draws no ${written}`);
       return said.style.color;
     };
     const { colorWarningText } = theme.getDesignToken();
     expect(colourOf('#/servers/gone')).toBe(asStyle(colorWarningText));
     expect(colourOf('shared.yaml#/servers/edge')).not.toBe(asStyle(colorWarningText));
+    // A reusable channel can name any server the text holds.
+    pressMore(AUDIT);
+    expect(offered()).toEqual([
+      [PRODUCTION, 'production'],
+      [DEVELOPMENT, 'development'],
+    ]);
   });
 
-  it('leaves the focus on a part’s tick that was pressed, where the press gave it none too', () => {
+  it('hands the focus back to its press once a part is picked, and leaves it to the page with the last part there is to name', () => {
+    renderOpen(NOTE_TOPICS, 'channels', COMMANDS);
+    pressMore(COMMANDS);
+    fireEvent.click(options()[0]);
+    expect(document.activeElement).toBe(more(COMMANDS));
+    cleanup();
     renderOpen(NOTE_TOPICS, 'channels', EVENTS);
-    const development = tick(EVENTS, '#/servers/development');
-    expect(document.activeElement).not.toBe(development);
-    fireEvent.click(development);
-    expect(document.activeElement).toBe(development);
-    fireEvent.click(tick(EVENTS, '#/servers/production'));
-    expect(document.activeElement).toBe(tick(EVENTS, '#/servers/production'));
+    pressMore(EVENTS);
+    fireEvent.click(options()[0]);
+    expect(document.activeElement).toBe(screen.getByTestId('spec-visual'));
   });
 
-  it('leaves the undo keys the page’s from a tick, which has the focus back', () => {
+  it('leaves the focus to the page with a chip taken out, and the undo keys the page’s from the box’s press', () => {
     const asked = renderOpen(NOTE_TOPICS, 'channels', EVENTS);
-    const production = tick(EVENTS, '#/servers/production');
-    act(() => production.focus());
-    expect(fireEvent.keyDown(production, { key: 'z', ...mod })).toBe(false);
-    fireEvent.keyDown(production, { key: 'z', shiftKey: true, ...mod });
+    const add = more(EVENTS) as HTMLElement;
+    act(() => add.focus());
+    expect(fireEvent.keyDown(add, { key: 'z', ...mod })).toBe(false);
+    fireEvent.keyDown(add, { key: 'z', shiftKey: true, ...mod });
     expect(asked.onHistory.mock.calls).toEqual([['undo'], ['redo']]);
-    expect(document.activeElement).toBe(production);
+    expect(document.activeElement).toBe(add);
+    fireEvent.click(out(EVENTS, PRODUCTION));
+    expect(asked.onListed.mock.calls).toEqual([[{ path: SERVERS, written: PRODUCTION, listed: false }]]);
+    expect(document.activeElement).toBe(screen.getByTestId('spec-visual'));
   });
 
-  it('is the names as the card lists them, with no tick, for a list the text writes in flow style', () => {
+  it('is the names as marks that lead to their parts, with no box, for a list the text writes in flow style', () => {
     const flow = NOTE_TOPICS.replace(
       "    servers:\n      - $ref: '#/servers/production'\n",
       "    servers: [{ $ref: '#/servers/production' }]\n",
     );
     expect(flow).not.toBe(NOTE_TOPICS);
     renderOpen(flow, 'channels', EVENTS);
-    expect(listOf(EVENTS)).toBeNull();
-    expect(linkRows(EVENTS)).toContain('production');
+    expect(boxOf(EVENTS)).toBeNull();
+    expect(marks(EVENTS)).toEqual(['production']);
     expect(rowOf(EVENTS).querySelector('input')).toBeNull();
   });
 
@@ -3337,10 +3547,13 @@ describe('a list of names of an open row', () => {
     sayOutline(NOTE_TOPICS, false, 'json');
     render(<Face {...asks()} />);
     sayCaret('channels', EVENTS);
-    expect(listOf(EVENTS)).toBeNull();
-    expect(linkRows(EVENTS)).toContain('production');
+    expect(boxOf(EVENTS)).toBeNull();
+    expect(marks(EVENTS)).toEqual(['production']);
+    // A channel that lists none still says what that means, under its own line.
+    sayCaret('channels', COMMANDS);
+    expect(serversField(COMMANDS).textContent).toBe('ServersOn every server of the document.');
     sayCaret('operations', SEND);
-    expect(listOf(SEND)).toBeNull();
+    expect(boxOf(SEND)).toBeNull();
     expect(headings(SEND)).toEqual(['createNote', 'Payload', 'Example', 'Reply']);
     expect(rowOf(SEND).querySelector('input')).toBeNull();
   });
@@ -3375,43 +3588,56 @@ describe('a reply’s messages and a part’s traits of an open row', () => {
   }
   const headings = (outlineKey: string) =>
     within(rowOf(outlineKey)).queryAllByTestId('spec-card-heading').map(headingWords);
-  const listIn = (outlineKey: string, heading: string) =>
-    within(sectionOf(outlineKey, heading)).queryByTestId('spec-visual-list');
-  /** What a section's list draws: each part's reference, name and mark, then each stray's text and whether it is ruled out. */
+  const boxIn = (outlineKey: string, heading: string) =>
+    within(sectionOf(outlineKey, heading)).queryByTestId('spec-visual-names');
+  /** What a section's box holds: each part's reference and name, then each stray's text and whether it is ruled out. */
   const drawn = (outlineKey: string, heading: string) => {
     const section = within(sectionOf(outlineKey, heading));
     return [
       ...section
-        .queryAllByTestId('spec-visual-list-part')
-        .map((item) => [
-          item.getAttribute('data-value'),
-          item.textContent,
-          within(item).getByRole<HTMLInputElement>('checkbox').checked,
-        ]),
+        .queryAllByTestId('spec-visual-names-part')
+        .map((item) => [item.getAttribute('data-value'), item.textContent]),
       ...section
-        .queryAllByTestId('spec-visual-list-stray')
-        .map((item) => [item.textContent, item.getAttribute('data-ruled-out')]),
+        .queryAllByTestId('spec-visual-names-stray')
+        .map((item) => [
+          item.textContent,
+          item.querySelector('[data-ruled-out]')?.getAttribute('data-ruled-out') ?? null,
+        ]),
     ];
   };
-  const tickIn = (outlineKey: string, heading: string, written: string): HTMLInputElement => {
+  /** The press of a section's chip that takes its reference out. */
+  const outIn = (outlineKey: string, heading: string, written: string): HTMLElement => {
     const item = sectionOf(outlineKey, heading).querySelector(`[data-value="${written}"]`);
-    if (!(item instanceof HTMLElement)) throw new Error(`${heading} of ${outlineKey} draws no tick for ${written}`);
-    return within(item).getByRole<HTMLInputElement>('checkbox');
+    if (!(item instanceof HTMLElement)) throw new Error(`${heading} of ${outlineKey} draws no chip for ${written}`);
+    return within(item).getByRole('button');
   };
+  /** The press of a section's box that lists one more; null where it has none. */
+  const moreIn = (outlineKey: string, heading: string) =>
+    within(sectionOf(outlineKey, heading)).queryByTestId('spec-visual-names-add');
+  /** That press, pressed, and the parts its list offers: the reference each would be written as, and the name it reads. */
+  function offeredIn(outlineKey: string, heading: string) {
+    const add = moreIn(outlineKey, heading);
+    if (add === null) throw new Error(`${heading} of ${outlineKey} has no press`);
+    fireEvent.click(add);
+    return screen
+      .getAllByTestId('spec-visual-value-pick-option')
+      .map((option) => [option.getAttribute('data-value'), option.textContent]);
+  }
   const fieldsIn = (outlineKey: string, heading: string) =>
     within(sectionOf(outlineKey, heading))
       .queryAllByTestId('spec-card-field')
       .map((field) => [field.getAttribute('data-field'), field.textContent]);
 
-  it('draws a part’s traits under their heading: a tick for every reusable trait of its kind, the ones it lists marked', () => {
+  it('draws a part’s traits under their heading: a chip for every trait it lists, and no press once it lists them all', () => {
     renderOpen(NOTE_TOPICS, 'operations', RECEIVE);
-    expect(drawn(RECEIVE, 'Operation Traits')).toEqual([[DELIVERED, 'delivered', true]]);
-    // The name stands once, beside its tick: the names the card lists are not drawn again.
+    expect(drawn(RECEIVE, 'Operation Traits')).toEqual([[DELIVERED, 'delivered']]);
+    // The name stands once, in its chip: the names the card lists are not drawn again.
     expect(within(sectionOf(RECEIVE, 'Operation Traits')).queryAllByTestId('spec-card-link')).toEqual([]);
-    expect(tickIn(RECEIVE, 'Operation Traits', DELIVERED).getAttribute('aria-label')).toBe('delivered');
+    expect(outIn(RECEIVE, 'Operation Traits', DELIVERED).getAttribute('aria-label')).toBe('Remove delivered');
+    expect(moreIn(RECEIVE, 'Operation Traits')).toBeNull();
   });
 
-  it('draws them unmarked, with no sentence, for a part that lists none', () => {
+  it('draws the box with its press alone, and no sentence, for a part that lists none', () => {
     renderOpen(NOTE_TOPICS, 'operations', SEND);
     // What it says, then the headings of what it does not say yet, each where what it would say stands.
     expect(headings(SEND)).toEqual([
@@ -3426,7 +3652,9 @@ describe('a reply’s messages and a part’s traits of an open row', () => {
       'External Docs',
       'Bindings',
     ]);
-    expect(drawn(SEND, 'Operation Traits')).toEqual([[DELIVERED, 'delivered', false]]);
+    expect(drawn(SEND, 'Operation Traits')).toEqual([]);
+    expect(moreIn(SEND, 'Operation Traits')?.textContent).toBe('Add operation traits');
+    expect(offeredIn(SEND, 'Operation Traits')).toEqual([[DELIVERED, 'delivered']]);
     // The one note is the example's of the message the operation lists.
     expect(
       within(rowOf(SEND))
@@ -3437,11 +3665,11 @@ describe('a reply’s messages and a part’s traits of an open row', () => {
 
   it('draws a reply’s messages in the reply’s `messages` field, in place of the names joined there', () => {
     renderOpen(NOTE_TOPICS, 'operations', SEND);
-    expect(drawn(SEND, 'Reply')).toEqual([[CREATED, 'noteCreated', true]]);
-    const field = listIn(SEND, 'Reply')?.closest('[data-testid="spec-card-field"]');
-    if (!(field instanceof HTMLElement)) throw new Error('the list stands in no field');
+    expect(drawn(SEND, 'Reply')).toEqual([[CREATED, 'noteCreated']]);
+    const field = boxIn(SEND, 'Reply')?.closest('[data-testid="spec-card-field"]');
+    if (!(field instanceof HTMLElement)) throw new Error('the box stands in no field');
     expect([field.getAttribute('data-field'), field.textContent]).toEqual(['messages', 'MessagesnoteCreated']);
-    // The name stands once, the link beside its tick.
+    // The name stands once, the link in its chip.
     expect(
       within(field)
         .getAllByTestId('spec-card-go')
@@ -3450,24 +3678,25 @@ describe('a reply’s messages and a part’s traits of an open row', () => {
     expect(fieldsIn(SEND, 'Reply').map(([name]) => name)).toEqual(['channel', 'address', 'messages']);
   });
 
-  it('asks the tab by where the reply and the part write their lists, and keeps no mark itself', () => {
+  it('asks the tab by where the reply and the part write their lists, and keeps no chip itself', () => {
     const asked = renderOpen(NOTE_TOPICS, 'operations', SEND);
-    fireEvent.click(tickIn(SEND, 'Reply', CREATED));
-    fireEvent.click(tickIn(SEND, 'Operation Traits', DELIVERED));
+    fireEvent.click(outIn(SEND, 'Reply', CREATED));
+    offeredIn(SEND, 'Operation Traits');
+    fireEvent.click(screen.getAllByTestId('spec-visual-value-pick-option')[0]);
     expect(asked.onListed.mock.calls).toEqual([
       [{ path: ['operations', 'sendCreateNote', 'reply', 'messages'], written: CREATED, listed: false }],
       [{ path: ['operations', 'sendCreateNote', 'traits'], written: DELIVERED, listed: true }],
     ]);
-    expect(drawn(SEND, 'Reply')).toEqual([[CREATED, 'noteCreated', true]]);
-    expect(drawn(SEND, 'Operation Traits')).toEqual([[DELIVERED, 'delivered', false]]);
+    expect(drawn(SEND, 'Reply')).toEqual([[CREATED, 'noteCreated']]);
+    expect(drawn(SEND, 'Operation Traits')).toEqual([]);
     expect(openRows()).toEqual([SEND]);
   });
 
-  it('reads the text the tab then says: the field stays, its tick unmarked, once the reply lists none', () => {
+  it('reads the text the tab then says: the field stays, its box saying what its press adds, once the reply lists none', () => {
     renderOpen(NOTE_TOPICS, 'operations', SEND);
     act(() => sayOutline(NOTE_TOPICS.replace(REPLY_LISTED, '')));
-    expect(drawn(SEND, 'Reply')).toEqual([[CREATED, 'noteCreated', false]]);
-    expect(fieldsIn(SEND, 'Reply')).toContainEqual(['messages', 'MessagesnoteCreated']);
+    expect(drawn(SEND, 'Reply')).toEqual([]);
+    expect(fieldsIn(SEND, 'Reply')).toContainEqual(['messages', 'MessagesAdd messages']);
     act(() =>
       sayOutline(
         NOTE_TOPICS.replace(
@@ -3476,7 +3705,7 @@ describe('a reply’s messages and a part’s traits of an open row', () => {
         ),
       ),
     );
-    expect(drawn(SEND, 'Operation Traits')).toEqual([[DELIVERED, 'delivered', true]]);
+    expect(drawn(SEND, 'Operation Traits')).toEqual([[DELIVERED, 'delivered']]);
     expect(openRows()).toEqual([SEND]);
   });
 
@@ -3485,17 +3714,19 @@ describe('a reply’s messages and a part’s traits of an open row', () => {
     expect(lost).not.toBe(NOTE_TOPICS);
     renderOpen(lost, 'operations', SEND);
     expect(drawn(SEND, 'Reply')).toEqual([[CREATED, 'true']]);
+    // No part stands to name: the box has its chip alone.
+    expect(moreIn(SEND, 'Reply')).toBeNull();
     act(() => sayOutline(lost.replace(REPLY_LISTED, '')));
-    // No name stands to tick: the place alone draws nothing.
-    expect(listIn(SEND, 'Reply')).toBeNull();
+    // No name stands to list: the place alone draws nothing.
+    expect(boxIn(SEND, 'Reply')).toBeNull();
     expect(fieldsIn(SEND, 'Reply')).toEqual([['address', 'Address$message.header#/replyTo']]);
   });
 
-  it('draws no traits for a message in a text with no trait of a message, and a tick for each once it holds one', () => {
+  it('draws no traits for a message in a text with no trait of a message, and a box over each once it holds one', () => {
     renderOpen(NOTE_TOPICS, 'components', 'components:messages', NOTE_EVENT);
     expect(openRows()).toEqual([NOTE_EVENT]);
     expect(headings(NOTE_EVENT)).not.toContain('Message Traits');
-    expect(within(rowOf(NOTE_EVENT)).queryByTestId('spec-visual-list')).toBeNull();
+    expect(within(rowOf(NOTE_EVENT)).queryByTestId('spec-visual-names')).toBeNull();
     act(() =>
       sayOutline(
         NOTE_TOPICS.replace(
@@ -3504,7 +3735,8 @@ describe('a reply’s messages and a part’s traits of an open row', () => {
         ),
       ),
     );
-    expect(drawn(NOTE_EVENT, 'Message Traits')).toEqual([['#/components/messageTraits/traced', 'traced', false]]);
+    expect(drawn(NOTE_EVENT, 'Message Traits')).toEqual([]);
+    expect(offeredIn(NOTE_EVENT, 'Message Traits')).toEqual([['#/components/messageTraits/traced', 'traced']]);
   });
 
   it('draws a trait of another file as the text writes it, and marks ruled out a pointer that is no trait of the kind', () => {
@@ -3515,10 +3747,10 @@ describe('a reply’s messages and a part’s traits of an open row', () => {
     expect(others).not.toBe(NOTE_TOPICS);
     renderOpen(others, 'operations', RECEIVE);
     expect(drawn(RECEIVE, 'Operation Traits')).toEqual([
-      [DELIVERED, 'delivered', false],
       ['shared.yaml#/traits/audited', 'false'],
       ['#/components/operationTraits/gone', 'true'],
     ]);
+    expect(offeredIn(RECEIVE, 'Operation Traits')).toEqual([[DELIVERED, 'delivered']]);
   });
 
   it('is the names alone on a text that takes no edit from the page: a reply’s joined in its field, a part’s traits as links', () => {
@@ -3532,7 +3764,7 @@ describe('a reply’s messages and a part’s traits of an open row', () => {
         .queryAllByTestId('spec-card-link')
         .map((link) => link.textContent),
     ).toEqual(['delivered']);
-    expect(within(rowOf(RECEIVE)).queryByTestId('spec-visual-list')).toBeNull();
+    expect(within(rowOf(RECEIVE)).queryByTestId('spec-visual-names')).toBeNull();
     expect(rowOf(RECEIVE).querySelector('input')).toBeNull();
   });
 });
@@ -4714,17 +4946,16 @@ describe('what a field can also say, in its fold', () => {
     expect(asked.onHistory.mock.calls).toEqual([['undo'], ['redo']]);
   });
 
-  it('is a line of the fold of a parameter a channel writes: what the parameter lacks, then what its schema does', () => {
+  it('stands under the line of a parameter a channel writes, laid open: what the parameter lacks, then what its schema does, each a label and its press', () => {
     const EVENTS = 'channel:notes/{noteId}/events';
     const NOTE_ID = ['channels', 'notes/{noteId}/events', 'parameters', 'noteId'];
     const asked = renderOpen(NOTE_TOPICS_26, 'channels', EVENTS);
-    unfoldParts();
-    fireEvent.click(foldPress(EVENTS, 'noteId'));
-    expect(heldBy(fieldOf(EVENTS, 'noteId')).map(([kind]) => kind)).toEqual([
-      'spec-card-field-facts',
-      'spec-visual-field-more',
-    ]);
-    expect(pressesOf(EVENTS, 'noteId').map((el) => el.textContent)).toEqual([
+    const noteId = within(fieldOf(EVENTS, 'noteId'));
+    // No fold stands to press, and no line of keywords: each stands by itself.
+    expect(noteId.queryByTestId('spec-card-field-fold')).toBeNull();
+    expect(mores()).toEqual([]);
+    const laid = within(noteId.getByTestId('spec-card-field-laid'));
+    expect(laid.getAllByTestId('spec-card-field').map((el) => el.getAttribute('data-field'))).toEqual([
       'location',
       'format',
       'const',
@@ -4735,18 +4966,25 @@ describe('what a field can also say, in its fold', () => {
       'pattern',
       'deprecated',
     ]);
+    // The parameter's own plain value is typed in place; a keyword of its schema is first written as its type words it.
+    expect(laid.getAllByTestId('spec-visual-prompt').map((el) => el.getAttribute('data-field'))).toEqual(['location']);
+    const first = laid.getAllByTestId('spec-visual-first').find((el) => el.getAttribute('data-field') === 'enum');
+    if (first === undefined) throw new Error('the parameter offers no enum');
+    fireEvent.click(first);
+    fireEvent.click(laid.getByTestId('spec-visual-prompt'));
+    const typed = screen.getByTestId('spec-visual-prompt-input');
+    fireEvent.change(typed, { target: { value: '$message.payload#/id' } });
+    fireEvent.keyDown(typed, { key: 'Enter', code: 'Enter', keyCode: 13 });
     // A keyword of the schema is asked for under the schema, one of the parameter under the parameter.
-    fireEvent.click(keywordPress(EVENTS, 'noteId', 'enum'));
-    fireEvent.click(keywordPress(EVENTS, 'noteId', 'location'));
     expect(asked.onField.mock.calls).toEqual([
       [{ path: [...NOTE_ID, 'schema'], keyword: 'enum' }],
-      [{ path: NOTE_ID, keyword: 'location' }],
+      [{ path: NOTE_ID, keyword: 'location', text: '$message.payload#/id' }],
     ]);
     // Its description is the parameter's own, and a press.
-    expect(within(fieldOf(EVENTS, 'noteId')).getAllByTestId('spec-visual-text-press')).toHaveLength(1);
+    expect(noteId.getAllByTestId('spec-visual-text-press')).toHaveLength(1);
   });
 
-  it('stands on the line of a message a channel writes in place, whose folded line says its content type', () => {
+  it('stands on no line of a message a channel writes in place, whose folded line says its content type: what it lacks stands where it would', () => {
     const COMMANDS = 'channel:noteCommands';
     const typed = NOTE_TOPICS.replace(
       '        summary: The fields a new note carries\n',
@@ -4759,40 +4997,47 @@ describe('what a field can also say, in its fold', () => {
     expect(row.getAllByTestId('spec-card-heading').map(headingWords)).toContain(
       'createNoteapplication/cloudevents+json',
     );
-    unfoldParts();
     // Open, the content type is a value of the message's own, a press as any plain value is.
     expect(valuePress(COMMANDS, 'contentType').textContent).toBe('application/cloudevents+json');
-    // Each message has its own line for what it can also say: all a message says and it does not.
-    const lines = row.getAllByTestId('spec-visual-field-more-press');
-    expect(lines.map((line) => line.textContent)).toEqual(['More fields8', 'More fields10']);
-    fireEvent.click(lines[1]);
-    const offered = row.getAllByTestId('spec-visual-field-add');
-    expect(offered.map((press) => press.textContent)).toEqual([
-      'headers',
-      'correlationId',
-      'contentType',
+    expect(row.queryAllByTestId('spec-visual-field-more-press')).toEqual([]);
+    expect(mores()).toEqual([]);
+    // A message that says none has the words for one among its facts: the text typed is asked of the tab.
+    const ping = Array.from(rowOf(COMMANDS).querySelectorAll<HTMLElement>('section.oh-spec-card-headed')).find(
+      (section) => headingWords(within(section).getAllByTestId('spec-card-heading')[0]) === 'ping',
+    );
+    if (ping === undefined) throw new Error('the channel says no ping');
+    const words = within(ping).getAllByTestId('spec-visual-prompt');
+    expect(words.map((el) => el.getAttribute('data-field'))).toEqual([
+      'description',
       'name',
       'title',
       'summary',
-      'description',
-      'tags',
-      'externalDocs',
-      'bindings',
+      'contentType',
     ]);
-    fireEvent.click(offered[2]);
+    fireEvent.click(words[4]);
+    const field = screen.getByTestId('spec-visual-prompt-input');
+    fireEvent.change(field, { target: { value: 'application/json' } });
+    fireEvent.keyDown(field, { key: 'Enter', code: 'Enter', keyCode: 13 });
     expect(asked.onField.mock.calls).toEqual([
-      [{ path: ['channels', 'noteCommands', 'messages', 'ping'], keyword: 'contentType' }],
+      [{ path: ['channels', 'noteCommands', 'messages', 'ping'], keyword: 'contentType', text: 'application/json' }],
     ]);
   });
 
-  it('is a line of the fold of a variable a server writes, whose values are each a press', () => {
+  it('stands under the line of a variable a server writes, laid open, whose values are each a press', () => {
     const SERVER = 'server:production';
     const REGION = ['servers', 'production', 'variables', 'region'];
     const asked = renderOpen(NOTE_TOPICS_26, 'servers', SERVER);
     unfoldParts();
-    fireEvent.click(foldPress(SERVER, 'region'));
-    expect(pressesOf(SERVER, 'region').map((el) => el.textContent)).toEqual(['description', 'examples']);
     const region = within(fieldOf(SERVER, 'region'));
+    expect(region.queryByTestId('spec-card-field-fold')).toBeNull();
+    expect(
+      within(region.getByTestId('spec-card-field-laid'))
+        .getAllByTestId('spec-card-field')
+        .map((el) => [el.getAttribute('data-field'), el.textContent]),
+    ).toEqual([
+      ['description', 'DescriptionAdd description'],
+      ['examples', 'ExamplesAdd examples'],
+    ]);
     // What it allows is a chip a value; its default is a press that makes it a field.
     expect(region.getAllByTestId('spec-visual-member').map((chip) => chip.textContent)).toEqual(['eu', 'us']);
     expect(region.getAllByTestId('spec-visual-value').map((value) => value.textContent)).toEqual(['eu']);

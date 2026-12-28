@@ -54,6 +54,13 @@
   overflow-wrap: anywhere;
 }
 
+/* The sentence a fact says under its line — what a list that names no
+ * part yet stands for: quieter than a description, in the small letters. */
+.oh-spec-card-fact-note {
+  font-size: var(--oh-spec-small);
+  color: var(--ant-color-text-tertiary);
+}
+
 /* The sentence that says a section is defined by its reference, and
  * the name it speaks of at its end: after its last word, wherever the
  * sentence wraps, the name and its press kept together. */
@@ -192,6 +199,22 @@
 
 .oh-spec-card-prop-fold-body[hidden] {
   display: none;
+}
+
+/* A field laid open: what it says beyond its line and its description
+ * under them with no press, at the name's own edge; what it does not
+ * say yet a label and its press a line, in the small letters. */
+.oh-spec-card-prop-laid {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  row-gap: 5px;
+  min-width: 0;
+  padding-top: 6px;
+}
+
+.oh-spec-card-prop-laid .oh-spec-card-facts {
+  font-size: var(--oh-spec-small);
 }
 
 /* The ticks a host draws for a field's two marks, side by side. */

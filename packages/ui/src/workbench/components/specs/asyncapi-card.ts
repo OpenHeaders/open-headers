@@ -47,7 +47,9 @@
  * draws each message it lists under the message's own heading. Where
  * a reply lists no message, and a part no trait, the field and the
  * section are the list's place alone: which parts the list could name
- * is not the card's to say (`asyncapi-relations`).
+ * is not the card's to say (`asyncapi-relations`). The servers a
+ * channel is on say where the channel itself stands (`among`): a host
+ * that stands a part's fields in place stands them among the channel's.
  *
  * The plain values a card draws as its mark and its box — a server's
  * host, pathname and protocol, a channel's address, an operation's
@@ -79,7 +81,13 @@
  * A message a channel or an operation writes in place is no row of a
  * page: its holder's card says it whole under its name, as a reusable
  * message's own card does, the content type it says a mark beside that
- * name and a value among its facts.
+ * name and a value among its facts. Under a holder it says its headers,
+ * its payload, its tags, its docs and its bindings under headings that
+ * are always there, as its holder says its own; what else it can say
+ * and does not yet stands among its facts, each a field that says no
+ * value (`lacks`), and the description it does not say yet is its
+ * entry's (`describes`) — where its holder writes it and the text takes
+ * a field under it.
  */
 
 import {
@@ -124,6 +132,7 @@ import {
   waysSection,
 } from './spec-card-shapes';
 import { isLocalRef, isRecord, type Json, list, own, pointerSegments, refOf, text, valueAt } from './spec-doc-values';
+import type { SpecPartField } from './spec-insertion';
 import { heldBy, placeUnder, writesItself } from './spec-reading';
 import {
   described,
@@ -182,6 +191,13 @@ const MESSAGE_READ: ReadonlySet<string> = new Set([
   'tags',
   'traits',
 ]);
+/** The same of a message its holder's card says, whose docs and bindings have sections of their own. */
+const HELD_MESSAGE_READ: ReadonlySet<string> = new Set([...MESSAGE_READ, DOCS, BINDINGS]);
+/** What such a message says under a heading that is always there. */
+const MESSAGE_HEADED: ReadonlySet<string> = new Set(['headers', 'payload', TAGS, DOCS, BINDINGS]);
+/** The order what such a message does not say yet stands in among its facts: what names it first. */
+const MESSAGE_UNSAID: readonly string[] = ['messageId', 'name', 'title', 'summary', 'contentType', 'correlationId'];
+const DESCRIPTION = 'description';
 
 /** The entries a card reads another way, by how the text writes its parts. */
 function readsOf(rule: AsyncApiRule): Reads {
@@ -220,6 +236,8 @@ const AUTHORIZATION: SpecCardHeading = { kind: 'label', label: 'authorization' }
 const VARIABLES_HEADING: SpecCardHeading = { kind: 'label', label: 'variables' };
 const REPLY_HEADING: SpecCardHeading = { kind: 'label', label: 'reply' };
 const BINDINGS_HEADING: SpecCardHeading = { kind: 'label', label: 'bindings' };
+const HEADERS_HEADING: SpecCardHeading = { kind: 'label', label: 'headerParameters' };
+const PAYLOAD_HEADING: SpecCardHeading = { kind: 'label', label: 'payload' };
 const TAGS_HEADING = groupHeading(TAGS, TAGS);
 const DOCS_HEADING = groupHeading(asyncApiComponentGroupKey(DOCS), DOCS);
 const PARAMETERS_HEADING = groupHeading(asyncApiComponentGroupKey('parameters'), 'parameters');
@@ -406,21 +424,53 @@ function exampleSection(reader: Reader, message: unknown, payload: AsyncApiFollo
  * headers and its payload as fields, an example, then what the card has
  * no reading of. A schema it writes itself says where its values are
  * written; under a message that is another part's to change none does.
+ *
+ * `lacks` where a holder's card says the message: what it can say and
+ * does not yet, none where it is another part's to change. Its headers
+ * and its payload then stand under headings that are always there, and
+ * so do its tags, its docs and its bindings, sections of their own as
+ * its holder's are; what else it lacks, but for its description, stands
+ * after its facts, each a field that says no value.
  */
-function messageSections(reader: Reader, read: AsyncApiFollowed, first: SpecCardField[] = []): SpecCardSection[] {
+function messageSections(
+  reader: Reader,
+  read: AsyncApiFollowed,
+  first: SpecCardField[] = [],
+  lacks?: readonly SpecPartField[],
+): SpecCardSection[] {
   const { reading } = reader;
   const { value } = read;
-  const { fields, lines } = unread(reading, read, MESSAGE_READ);
+  const held = lacks !== undefined;
+  const { fields, lines } = unread(reading, read, held ? HELD_MESSAGE_READ : MESSAGE_READ);
   const headers = reading.follow(own(value, 'headers'), [...read.path, 'headers']);
   const payload = reading.follow(own(value, 'payload'), [...read.path, 'payload']);
   const said = (schema: AsyncApiFollowed) => schema.ref !== undefined || schema.value !== undefined;
   const written = writesItself(read);
+  const lacked = new Set((lacks ?? []).map((field) => field.keyword));
+  const rank = (keyword: string) => MESSAGE_UNSAID.indexOf(keyword) + 1 || MESSAGE_UNSAID.length + 1;
+  const unsaid = (lacks ?? [])
+    .filter(({ keyword }) => !MESSAGE_HEADED.has(keyword) && keyword !== DESCRIPTION)
+    .sort((one, other) => rank(one.keyword) - rank(other.keyword))
+    .map((field) => plainField(field.keyword, { lacks: field }));
   return [
-    ...fieldsIfAny([...first, ...fields, ...tagsField(reader, read)]),
+    ...fieldsIfAny([...first, ...fields, ...(held ? [] : tagsField(reader, read)), ...unsaid]),
     ...traitsSection(reader, read, 'messageTraits'),
-    ...(said(headers) ? [schemaSection(reader, { kind: 'label', label: 'headerParameters' }, headers, written)] : []),
-    ...(said(payload) ? [schemaSection(reader, { kind: 'label', label: 'payload' }, payload, written)] : []),
+    ...saidOrLacked(
+      lacked,
+      read,
+      'headers',
+      HEADERS_HEADING,
+      said(headers) ? [schemaSection(reader, HEADERS_HEADING, headers, written)] : [],
+    ),
+    ...saidOrLacked(
+      lacked,
+      read,
+      'payload',
+      PAYLOAD_HEADING,
+      said(payload) ? [schemaSection(reader, PAYLOAD_HEADING, payload, written)] : [],
+    ),
     ...exampleSection(reader, value, payload),
+    ...(held ? closingSections(reader, read, lacked) : []),
     ...lines,
   ];
 }
@@ -434,8 +484,8 @@ function schemaBodies(root: Json): { name: string; body: unknown }[] {
  * A message as a channel or an operation lists it, under its name, the
  * content type it says a mark beside it. One written in place says all
  * a message says (`messageSections`), the content type it writes first
- * among its facts, and where it is written, for a page that writes
- * under it what it does not say yet. One written as a reference says
+ * among its facts, and what it can say and does not yet, each in the
+ * place it would stand. One written as a reference says
  * the reusable message it stands for, its one line and its payload's
  * fields: the rest is that part's to say. `listed` says the card's part
  * writes the list's messages itself, as a channel does its own; an
@@ -463,11 +513,15 @@ function messageSection(reader: Reader, name: string, path: readonly string[], l
     };
   }
   const at = placeUnder(message);
+  const lacks = at !== undefined ? asyncApiLackedFields(reading, at) : [];
+  const describes = lacks.find((field) => field.keyword === DESCRIPTION);
   const typed = lineFields(reading, message, ['contentType']).lineFields ?? [];
   return {
-    ...partsSection(heading, messageSections(reader, message, typed), describedAt(reading, message)),
+    ...partsSection(heading, messageSections(reader, message, typed, lacks), {
+      ...describedAt(reading, message),
+      ...(describes !== undefined ? { describes } : {}),
+    }),
     ...marked,
-    ...(at !== undefined && reading.takesFieldsAt(at) ? { moreAt: at } : {}),
   };
 }
 
@@ -595,7 +649,7 @@ function channelServersSection(reader: Reader, read: AsyncApiFollowed): SpecCard
       })
     : namedLinks(reading, said, [...read.path, ASYNCAPI_CHANNEL_SERVERS], () => ({}));
   const at = reading.rule.byName ? namedServersAt(reading, read) : listedAt(reading, read, ASYNCAPI_CHANNEL_SERVERS);
-  const section = linksSection(groupHeading('servers', 'servers'), links, 'servers', at);
+  const section = linksSection(groupHeading('servers', 'servers'), links, 'servers', at, true);
   return [links.length === 0 ? { ...section, note: 'everyServer' } : section];
 }
 

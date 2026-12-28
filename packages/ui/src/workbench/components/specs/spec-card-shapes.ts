@@ -40,7 +40,16 @@
  * tags, bindings its part can say and does not yet. It holds nothing,
  * and stands where the section the part would then say stands: its
  * host draws there what writes its first, and a view that changes no
- * text draws none of it.
+ * text draws none of it. An entry written in place says the description
+ * it does not say yet the way a card does (`describes`).
+ *
+ * A list of names that says where its part itself stands — the servers
+ * a channel is on — says so (`among`): a host that stands its part's
+ * fields in place stands the list among them, one field whose names are
+ * marks, with the sentence the section says under it (`note`). A field
+ * such a host lays open (`laid`) has what it says beyond its line under
+ * that line with no fold to press, and what it can say and does not yet
+ * as fields of a section of its own there.
  *
  * An entry a part writes in place that is no part of the document — a
  * response, a request body — has no card to lead to: the card says it
@@ -209,6 +218,14 @@ export interface SpecCardField {
    * with every reference to the part: the part's outline key.
    */
   renames?: string;
+  /** A fixed sentence under the field's line, worded by the view: what a list that names no part yet stands for. */
+  note?: SpecCardNote;
+  /**
+   * What the field says beyond its line stands open under it, with no
+   * fold of its own: its host stands there, too, what the field can say
+   * and does not yet — the fields of a section of its own (`sections`).
+   */
+  laid?: true;
   /** The reusable part the field stands for, where the document wrote a reference: a parameter, a header. */
   ref?: SpecCardTypePart;
   /**
@@ -485,6 +502,12 @@ export type SpecCardSection =
        * place alone.
        */
       listAt?: readonly string[];
+      /**
+       * The names say where the part itself stands — the servers a
+       * channel is on: a host that stands its part's fields in place
+       * stands them among those fields, on one line.
+       */
+      among?: true;
     })
   /**
    * The accepted ways to sign in, any one of them enough, in the order
@@ -543,6 +566,12 @@ export type SpecCardSection =
        * the text's root down to it.
        */
       descriptionAt?: readonly string[];
+      /**
+       * The description the entry can say and does not yet, where its
+       * host stands every field in place: what a page asks the text to
+       * write for it.
+       */
+      describes?: SpecPartField;
       /**
        * Where the text writes the map the sections are the entries of,
        * when the part writes it itself and a page can write an entry
@@ -722,6 +751,7 @@ export function linksSection(
   links: SpecCardLink[],
   headingKey?: string,
   listAt?: readonly string[],
+  among = false,
 ): SpecCardSection {
   return {
     kind: 'links',
@@ -730,6 +760,7 @@ export function linksSection(
     links,
     ...(headingKey !== undefined ? { headingKey } : {}),
     ...(listAt !== undefined ? { listAt } : {}),
+    ...(among ? { among: true } : {}),
   };
 }
 
@@ -783,6 +814,7 @@ export function partsSection(
     summary?: string;
     description?: string;
     descriptionAt?: readonly string[];
+    describes?: SpecPartField;
     at?: readonly string[];
     keyed?: SpecCardKeyLabel;
   } = {},
@@ -796,6 +828,7 @@ export function partsSection(
     ...(more.summary !== undefined ? { summary: more.summary } : {}),
     ...(more.description !== undefined ? { description: more.description } : {}),
     ...(more.descriptionAt !== undefined ? { descriptionAt: more.descriptionAt } : {}),
+    ...(more.describes !== undefined ? { describes: more.describes } : {}),
     ...(more.at !== undefined ? { at: more.at } : {}),
     ...(more.keyed !== undefined ? { keyed: more.keyed } : {}),
   };

@@ -527,12 +527,12 @@ describe('SpecPreviewPanel', () => {
     expect(writers()).toEqual([]);
   });
 
-  it('draws the servers a channel is on as the names that lead to them, with no tick', () => {
+  it('draws the servers a channel is on as the names that lead to them, in no box', () => {
     sayAsyncOutline();
     publishSpecLiveCaret('spc00001', ['channels', 'channel:noteEvents']);
     renderPanel(SPEC_TAB);
     expect(screen.getAllByTestId('spec-card-link').map((node) => node.textContent)).toContain('production');
-    expect(screen.queryByTestId('spec-visual-list')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-names')).toBeNull();
     expect(writers()).toEqual([]);
   });
 
@@ -547,7 +547,7 @@ describe('SpecPreviewPanel', () => {
       'Example',
       'Reply',
     ]);
-    expect(screen.queryByTestId('spec-visual-list')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-names')).toBeNull();
     expect(writers()).toEqual([]);
   });
 
@@ -573,7 +573,7 @@ describe('SpecPreviewPanel', () => {
     const LISTED = "      messages:\n        - $ref: '#/channels/noteReplies/messages/noteCreated'\n";
     act(() => sayAsyncOutline(NOTE_TOPICS.replace(LISTED, '')));
     expect(fields()).toEqual(['ChannelnoteRepliesnotes/replies', 'Address$message.header#/replyTo']);
-    expect(screen.queryByTestId('spec-visual-list')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-names')).toBeNull();
     expect(writers()).toEqual([]);
   });
 
@@ -909,7 +909,7 @@ describe('SpecPreviewPanel', () => {
     expect(screen.getAllByTestId('spec-card-link').map((node) => node.textContent)).toContain('delivered');
     act(() => publishSpecLiveCaret('spc00001', ['components', 'components:messages', 'message:NoteEvent']));
     expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).not.toContain('Message Traits');
-    expect(screen.queryByTestId('spec-visual-list')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-names')).toBeNull();
   });
 
   it('words a reusable part’s kind as the sidebar does, and says so when nothing refers to it', () => {

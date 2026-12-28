@@ -95,12 +95,24 @@
  *
  * A list of names an open row's part writes itself — the messages an
  * operation or its reply lists, the servers a channel is on, the traits
- * an operation or a message takes — is a row of ticks where the card
- * lists the names (`SpecVisualList`): the page asks by where the list
- * is written which parts it can name (`spec-value-lists`), and a tick
- * asks the tab for a part listed, or listed no longer. A list that
- * holds no name and can name none draws nothing. The caret stays in
- * the part, so its row stays open.
+ * an operation or a message takes — is a box where the card lists the
+ * names (`SpecVisualNames`): a chip a part listed, with the press that
+ * lists it no longer, and the press that opens the list of the parts it
+ * does not name yet. The page asks by where the list is written which
+ * parts it can name (`spec-value-lists`), and both presses ask the tab
+ * for a part listed, or listed no longer. A list that holds no name and
+ * can name none draws nothing. The caret stays in the part, so its row
+ * stays open. The servers a channel is on stand among the channel's
+ * own fields, on one line.
+ *
+ * An entry an open row's part writes under a name — a server's
+ * variable, a channel's parameter — is laid open under its line: each
+ * thing it can say and does not yet is a label and, in its value's
+ * place, the words that say what a press adds, or the press that writes
+ * its first where it is no one plain value. A message such a row writes
+ * in place says what it lacks the same way, among its facts, and its
+ * headers, payload, tags, docs and bindings under headings that are
+ * always there.
  *
  * A property of a schema an open row's part writes itself has in its
  * fold a tick and the word that says its schema requires it
@@ -246,8 +258,9 @@
  * page holds the focus for the step and hands it back to the member.
  * So the keys still land here, the page takes the focus when a control
  * that held it is gone — a deleted row's, a name's field, the press of
- * a field now written, the tick of a name its list holds no longer and
- * cannot name, the press of a member or a scheme taken out, the press
+ * a field now written, the press of a name its list holds no longer,
+ * the press that listed the last part there was to name, the press of a
+ * member or a scheme taken out, the press
  * of the last scheme there was to give, the word of a response taken
  * out — and whatever control a step of the history itself takes away:
  * the press of a value the step unwrites. A value's field hands it back
@@ -295,7 +308,7 @@ import type {
 import type { SpecGrouping } from '../spec-grouping';
 import type { SpecInsertTarget } from '../spec-outline-insert';
 import type { SpecPage, SpecPageGroup, SpecPageRow, SpecPageSection } from '../spec-page';
-import { type SpecPartField, specFieldsAt } from '../spec-part-fields';
+import { type SpecPartField, specFieldSaysValue, specFieldsAt } from '../spec-part-fields';
 import { specValueNewItem, specValueOffers } from '../spec-value-items';
 import { type SpecValueKind, specValueKind } from '../spec-value-kinds';
 import { specValueList } from '../spec-value-lists';
@@ -313,10 +326,10 @@ import SpecVisualGroupBy from './SpecVisualGroupBy';
 import SpecVisualGroupHead from './SpecVisualGroupHead';
 import SpecVisualHeadCard from './SpecVisualHeadCard';
 import SpecVisualKnown from './SpecVisualKnown';
-import SpecVisualList from './SpecVisualList';
 import SpecVisualMark from './SpecVisualMark';
 import SpecVisualMembers from './SpecVisualMembers';
 import SpecVisualMore from './SpecVisualMore';
+import SpecVisualNames from './SpecVisualNames';
 import SpecVisualOut from './SpecVisualOut';
 import SpecVisualPick from './SpecVisualPick';
 import SpecVisualPrompt from './SpecVisualPrompt';
@@ -722,12 +735,13 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   const drawList = useMemo<DrawList | undefined>(
     () =>
       takesParts
-        ? (at, code) => {
+        ? (at, code, word) => {
             const list = specValueList(source, at);
             if (list !== null) {
               return (
-                <SpecVisualList
+                <SpecVisualNames
                   list={list}
+                  word={word}
                   onReveal={onReveal}
                   onListed={(written, listed, leaves) => {
                     if (leaves) keepFocus();
@@ -830,7 +844,8 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
     () =>
       takesParts
         ? (field, word, where) =>
-            where === 'section' ? (
+            // A field that is no one plain value is first written as its format words it, as a section's first is.
+            where === 'section' || !specFieldSaysValue(source, field) ? (
               // The press goes with the nothing it stood for: the page takes the focus it held.
               <SpecVisualFirst keyword={field.keyword} word={word} onFirst={() => handleField(field)} />
             ) : (
@@ -842,7 +857,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
               />
             )
         : undefined,
-    [takesParts, onField, handleField],
+    [takesParts, source, onField, handleField],
   );
   /** By a part's key: the names the parts listed beside it go by — a name typed for it is none of them — and whether its own is an address. */
   const namesBeside = useMemo(() => {

@@ -21,12 +21,14 @@ export type DrawValue = (at: readonly string[], text: string, lead?: React.React
 
 /**
  * How a host draws a list the text takes an item into and out of — of
- * names, or of plain values: the list by where it is written, and
- * whether its values are written in the letters of code — the content
- * types a heading names. Nothing where the host draws none there, and
+ * names, or of plain values: the list by where it is written, whether
+ * its values are written in the letters of code — the content types a
+ * heading names — and the word for what it lists, as the label or the
+ * heading it stands under reads: a list of names that holds none says
+ * by it what a press adds. Nothing where the host draws none there, and
  * what the card reads of it stands.
  */
-export type DrawList = (at: readonly string[], code?: boolean) => React.ReactNode;
+export type DrawList = (at: readonly string[], code?: boolean, word?: string) => React.ReactNode;
 
 /**
  * How a host draws a description the text takes anew — a part's, or a
@@ -67,9 +69,11 @@ export type DrawMore = (at: readonly string[], where: 'fold' | 'line') => React.
  * How a host draws what a part can say and does not yet, in the place
  * it would stand: what the text would write for it, the word for it as
  * the card words its label or its heading, and where it stands — where
- * a plain value would, or in a section that holds nothing yet. Nothing
- * where the host writes none: the card then draws none of the field,
- * and none of the section.
+ * a field's value would, or in a section that holds nothing yet. A
+ * field that is one plain value has it typed there; one that is not has
+ * there what writes its first, as a section has. Nothing where the host
+ * writes none: the card then draws none of the field, and none of the
+ * section.
  */
 export type DrawLack = (field: SpecPartField, word: string, where: 'value' | 'section') => React.ReactNode;
 

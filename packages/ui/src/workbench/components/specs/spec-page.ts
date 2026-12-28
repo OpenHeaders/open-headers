@@ -14,7 +14,11 @@
  * (`inPlace`) has the card lead with the name the part goes by and list,
  * after what the part says, each plain value it can say and does not
  * yet (`spec-part-fields`); the description it does not say yet is the
- * card's own to stand.
+ * card's own to stand. A list of names the card says stands among the
+ * part's fields (`among`) is one of them there, after what the part
+ * says; and an entry the part writes under a name — a server's
+ * variable, a channel's parameter — is laid open (`laid`), with what it
+ * can say and does not yet under its line.
  */
 
 import { asyncApiPage } from './asyncapi-page';
@@ -22,7 +26,7 @@ import { openApiPage } from './openapi-page';
 import { buildSpecCardOf, namesAnotherFile, type SpecCard, type SpecCardSource } from './spec-card';
 import { factsSection, plainField, type SpecCardField, type SpecCardSection } from './spec-card-shapes';
 import type { SpecPage, SpecPageRow } from './spec-page-shapes';
-import { specFieldSaysValue, specPartFields } from './spec-part-fields';
+import { specFieldSaysValue, specFieldsAt, specPartFields } from './spec-part-fields';
 import { fieldsIfAny } from './spec-reading-card';
 
 export type {
@@ -73,10 +77,53 @@ function nameField(row: SpecPageRow): SpecCardField[] {
 }
 
 /**
+ * The names a section says stand among its part's fields, as one of
+ * them: under the keyword the section is of, each name the link it was,
+ * saying where the list is written and the sentence the section says.
+ * None for any other section.
+ */
+function amongField(section: SpecCardSection): SpecCardField[] {
+  if (section.kind !== 'links' || section.among !== true || section.heading?.kind !== 'group') return [];
+  const type = section.links.map(({ label, outlineKey }) => ({
+    text: label,
+    ...(outlineKey !== undefined ? { outlineKey } : {}),
+  }));
+  return [
+    plainField(section.heading.text, {
+      type,
+      marks: true,
+      ...(section.listAt !== undefined ? { listAt: section.listAt } : {}),
+      ...(section.note !== undefined ? { note: section.note } : {}),
+    }),
+  ];
+}
+
+/**
+ * An entry a part writes under a name, laid open: what it can say and
+ * does not yet stands under its line, each a field that says no value,
+ * after what it says by sections of its own. One the text takes no
+ * field under reads as it did.
+ */
+function laidOpen(source: SpecCardSource, field: SpecCardField): SpecCardField {
+  if (field.at === undefined) return field;
+  const lacked = specFieldsAt(source, field.at).map((lack) => plainField(lack.keyword, { lacks: lack }));
+  const sections = [...(field.sections ?? []), ...fieldsIfAny(lacked)];
+  return { ...field, laid: true, ...(sections.length > 0 ? { sections } : {}) };
+}
+
+/** A section with the entries it lists by their names laid open; what a part itself says has none. */
+function withEntriesLaid(source: SpecCardSource, section: SpecCardSection): SpecCardSection {
+  if (section.kind !== 'fields' || section.keywords === true) return section;
+  return { ...section, fields: section.fields.map((field) => laidOpen(source, field)) };
+}
+
+/**
  * A row's card with its part's fields in place: the name first, then
- * what the part says, then each plain value it can say and does not
- * yet, in the order its format lists them. A description is no fact:
- * one the part lacks is the card's to say apart.
+ * what the part says, the names that stand among its fields, then each
+ * plain value it can say and does not yet, in the order its format
+ * lists them. A description is no fact: one the part lacks is the
+ * card's to say apart. The entries its sections list by name are laid
+ * open.
  */
 function inPlace(source: SpecCardSource, card: SpecCard, row: SpecPageRow): SpecCard {
   const lacked = specPartFields(source, row.outlineKey).filter((field) => specFieldSaysValue(source, field));
@@ -84,11 +131,14 @@ function inPlace(source: SpecCardSource, card: SpecCard, row: SpecPageRow): Spec
   const prompts = lacked
     .filter((field) => field.keyword !== DESCRIPTION)
     .map((field) => plainField(field.keyword, { lacks: field }));
-  const [first, ...rest] = card.sections;
+  const among = card.sections.flatMap(amongField);
+  const [first, ...rest] = card.sections
+    .filter((section) => amongField(section).length === 0)
+    .map((section) => withEntriesLaid(source, section));
   const sections =
     first?.kind === 'fields' && first.heading === null && first.keywords === true
-      ? [{ ...first, fields: [...nameField(row), ...first.fields, ...prompts] }, ...rest]
-      : [...fieldsIfAny([...nameField(row), ...prompts]), ...card.sections];
+      ? [{ ...first, fields: [...nameField(row), ...first.fields, ...among, ...prompts] }, ...rest]
+      : [...fieldsIfAny([...nameField(row), ...among, ...prompts]), ...(first !== undefined ? [first] : []), ...rest];
   return { ...card, sections, ...(describes !== undefined ? { describes } : {}) };
 }
 

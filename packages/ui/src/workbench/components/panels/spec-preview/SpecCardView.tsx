@@ -88,7 +88,11 @@
  * names no example yet, and the examples themselves where no content
  * type gives one. And so is a section of what its part can say and
  * does not yet (`lacks`): it stands, under its heading, only where a
- * host draws what writes its first.
+ * host draws what writes its first. Inside an entry written in place —
+ * a message — such a section is a fold of its own, closed: its heading
+ * alone until it is pressed. The description such an entry does not say
+ * yet is the host's to draw too, where a description stands
+ * (`describes`).
  *
  * Under a card's name every section with a heading stands under that
  * heading over a rule, with a caret at the heading's end that folds
@@ -129,7 +133,7 @@
  * stands on a line of its own under the last way, led by "or".
  */
 
-import { useT } from '@openheaders/ui/context/LocaleContext';
+import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons';
 import { Tag, theme } from 'antd';
 import type React from 'react';
@@ -166,7 +170,15 @@ import SpecCardStrip from './SpecCardStrip';
 import type { DrawEntries, DrawLack, DrawList, DrawText, DrawWays, Reveal, SpecCardDraws } from './spec-card-draws';
 import { SpecCardReadingScope, useSpecCardReading } from './spec-card-reading';
 import { SPEC_SMALL, SPEC_TEXT } from './spec-card-sizes';
-import { descriptionWord, headingText, keyLabelText, noteText, readingText, typedText } from './spec-card-words';
+import {
+  descriptionWord,
+  factWord,
+  headingText,
+  keyLabelText,
+  noteText,
+  readingText,
+  typedText,
+} from './spec-card-words';
 import './spec-card.css';
 
 export { ActionMark, CHIP_STYLE, CODE_STYLE, MethodMark, PartLink, STRUCK, StandsFor } from './SpecCardRuns';
@@ -273,13 +285,23 @@ function drawnFields(
   section: SpecCardSection,
   drawList: DrawList | undefined,
   drawLack: DrawLack | undefined,
+  t: Translate,
 ): DrawnField[] {
   if (section.kind !== 'fields') return [];
   return section.fields.flatMap((field) => {
     if (field.lacks !== undefined && drawLack === undefined) return [];
-    const ticks = field.listAt !== undefined ? (drawList?.(field.listAt) ?? null) : null;
-    return ticks === null && field.listAt !== undefined && field.type.length === 0 ? [] : [{ field, ticks }];
+    const word = factWord(field.name, t) ?? field.name;
+    const ticks = field.listAt !== undefined ? (drawList?.(field.listAt, false, word) ?? null) : null;
+    // A list's place alone stands where the host ticks it, and where the field says a sentence of its own.
+    const alone = field.listAt !== undefined && field.type.length === 0 && field.note === undefined;
+    return ticks === null && alone ? [] : [{ field, ticks }];
   });
+}
+
+/** Whether a section is of fields its part does not say yet and no more: it stands only where a host draws them. */
+function lacksAlone(section: SpecCardSection): boolean {
+  if (section.kind !== 'fields' || section.heading !== null || section.of.length > 0) return false;
+  return section.fields.length > 0 && section.fields.every((field) => field.lacks !== undefined);
 }
 
 const LinkRow: React.FC<{ link: SpecCardLink; onReveal: Reveal }> = ({ link, onReveal }) => {
@@ -705,6 +727,11 @@ const Section: React.FC<SectionProps> = ({
   const shared = section.kind === 'readings' && section.at !== undefined ? (drawShared?.(section.at) ?? null) : null;
   // What an entry can say and does not yet is the host's to write, beside the entry's one line.
   const lacked = section.moreAt !== undefined ? (drawMore?.(section.moreAt, 'line') ?? null) : null;
+  // The description an entry written in place does not say yet is the host's to draw, where a description stands.
+  const describes =
+    section.kind === 'parts' && section.description === undefined && section.describes !== undefined
+      ? (drawLack?.(section.describes, descriptionWord(t), 'value') ?? null)
+      : null;
   const whose = section.kind === 'ways' ? section.whose : undefined;
   const waysAt = section.kind === 'ways' ? section.at : undefined;
   const choice = waysAt !== undefined && whose !== undefined ? (drawWays?.whose(waysAt, whose) ?? null) : null;
@@ -719,7 +746,8 @@ const Section: React.FC<SectionProps> = ({
   const nothingRefers =
     section.kind === 'links' && section.links.length === 0 && heading?.kind === 'label' && heading.label === 'usedBy';
   const listAt = section.kind === 'links' ? section.listAt : undefined;
-  const ticks = listAt !== undefined ? (drawList?.(listAt) ?? null) : null;
+  const listWord = heading !== null ? headingText(heading, t) : undefined;
+  const ticks = listAt !== undefined ? (drawList?.(listAt, false, listWord) ?? null) : null;
   // The names a heading is, where the text takes one more and one out, are the host's to draw as their list is.
   const namesListed =
     heading?.kind === 'names' && heading.listAt !== undefined ? (drawList?.(heading.listAt, true) ?? null) : null;
@@ -733,7 +761,7 @@ const Section: React.FC<SectionProps> = ({
           </span>
         )))
       : null;
-  const fields = drawnFields(section, drawList, drawLack);
+  const fields = drawnFields(section, drawList, drawLack, t);
   // What the part itself says is a label and its value; a field listed by its name has a column a thing it says.
   const says = section.kind === 'fields' && section.keywords === true;
   const Row = says ? FactRow : FieldRow;
@@ -754,14 +782,15 @@ const Section: React.FC<SectionProps> = ({
   // What a folded section holds is said by its number: the names it lists, the fields it says.
   const holds = !(counted && folds) ? 0 : section.kind === 'links' ? section.links.length : fields.length;
   const Caret = open ? CaretDownOutlined : CaretRightOutlined;
-  /** What a field says by sections of its own, for its row to stand in its fold. */
-  const underOf = (field: SpecCardField): React.ReactNode =>
-    field.sections !== undefined && field.sections.length > 0
-      ? field.sections.map((inner, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: a field's sections are built in one fixed order
-          <Section key={index} section={inner} onReveal={onReveal} flush {...draws} />
-        ))
-      : null;
+  /** What a field says by sections of its own, for its row to stand in its fold: none the view would draw nothing of. */
+  const underOf = (field: SpecCardField): React.ReactNode => {
+    const stood = (field.sections ?? []).filter((inner) => drawLack !== undefined || !lacksAlone(inner));
+    if (stood.length === 0) return null;
+    return stood.map((inner, index) => (
+      // biome-ignore lint/suspicious/noArrayIndexKey: a field's sections are built in one fixed order
+      <Section key={index} section={inner} onReveal={onReveal} flush {...draws} />
+    ));
+  };
   // What a box or a strip holds starts at its own edge, and so does what a section with no head holds; what stands
   // under a plain heading is set in from it.
   const set =
@@ -819,6 +848,11 @@ const Section: React.FC<SectionProps> = ({
           {partDescription(section.description, section.descriptionAt, drawText)}
         </div>
       )}
+      {describes !== null && (
+        <div style={{ padding: '3px 0' }} data-testid="spec-card-part-describes">
+          {describes}
+        </div>
+      )}
       {section.kind === 'parts' && section.keyed !== undefined && heading !== null && (
         // The key the entry is written under, said again as a part's own fact is: a label, then its value — the
         // host's press where the text takes another — and at the line's end what the host takes the entry out by.
@@ -840,10 +874,16 @@ const Section: React.FC<SectionProps> = ({
       )}
       {section.kind === 'parts' && section.sections.length > 0 && (
         <div className={set}>
-          {section.sections.map((inner, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: an entry's sections are built in one fixed order
-            <Section key={index} section={inner} onReveal={onReveal} flush {...draws} />
-          ))}
+          {section.sections.map((inner, index) =>
+            inner.lacks !== undefined ? (
+              // One the entry does not say yet is a fold of its own, closed: its heading alone until it is pressed.
+              // biome-ignore lint/suspicious/noArrayIndexKey: an entry's sections are built in one fixed order
+              <Section key={index} section={inner} onReveal={onReveal} flush box="fold" closed {...draws} />
+            ) : (
+              // biome-ignore lint/suspicious/noArrayIndexKey: an entry's sections are built in one fixed order
+              <Section key={index} section={inner} onReveal={onReveal} flush {...draws} />
+            ),
+          )}
         </div>
       )}
       {fields.length > 0 && (
