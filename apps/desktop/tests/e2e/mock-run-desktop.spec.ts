@@ -40,6 +40,9 @@
  *       calls carried, each with its count — the name every call carried
  *       with the log's, a call's own header with one, lower-cased; its
  *       pick lists that call, and the menu's Clear brings every row back.
+ *   D10 the Activity Monitor: its Mocks row says one runs and at which
+ *       port; its arrow fronts API Requests and nothing ends; stopped
+ *       where it is listed, the row says none runs.
  *
  * Nothing is seeded: the mock is made by the sidebar's own `+`, the
  * request is the sample collection's first. Requires
@@ -418,4 +421,28 @@ test("D9 — the Log's Header menu: the names the calls carried, a name's pick a
   await page.getByTestId('mock-log-filter-header-clear').click();
   await expect(calls).toHaveCount(5);
   await expect(header).toHaveText('Header');
+});
+
+test('D10 — the Activity Monitor says a mock runs and at which port, leads to API Requests, and ends nothing', async () => {
+  // The window stays put away until it is asked for: the System pill's link opens it.
+  await page.getByTestId('status-pill').click();
+  await page.getByTestId('status-open-activity-monitor').click();
+  const mocks = page.getByTestId('activity-monitor-panel').getByTestId('activity-monitor-service').filter({
+    hasText: 'Mocks',
+  });
+  await expect(mocks).toContainText(`1 running · port ${MOCK_PORT}`);
+  // The row leads to its surface: it offers no Stop of its own.
+  await expect(mocks.getByRole('button')).toHaveCount(1);
+
+  // The window that owns the mocks is put away first, so the arrow is what fronts it.
+  const requests = page.locator('[role="tab"][data-tool-window="api-requests"]').first();
+  if ((await requests.getAttribute('aria-selected')) === 'true') await requests.click();
+  await expect(requests).toHaveAttribute('aria-selected', 'false');
+  await mocks.getByRole('button', { name: 'Open API Requests' }).click();
+  await expect(requests).toHaveAttribute('aria-selected', 'true');
+  expect((await fetch(`${ADDRESS}/notes`)).status).toBe(200);
+
+  // Stopped where it is listed, the row says none runs at its next read.
+  await editor().getByTestId('mock-stop').click();
+  await expect(mocks).toContainText('none running', { timeout: 15_000 });
 });
