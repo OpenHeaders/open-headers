@@ -3,7 +3,8 @@
  * plan — the roles page's "Anyone with the link" column): written from
  * the WELCOME that rode the backend's own wire, by that wire's record
  * id, on or off; dropped by a WELCOME that does not say; and still
- * standing after the wire closes, as the said acts are.
+ * standing after the wire closes, as the said acts are. A write the
+ * storage refuses is said as a warning.
  *
  * The initiator is stubbed to capture what each wire hands it; the slot
  * and its writer run for real on a host-storage fake.
@@ -12,7 +13,8 @@
 import { BACKEND_REACH, HANDSHAKE_ROLES } from '@openheaders/core/protocol';
 import { hostStorage, OH, setHostStorage } from '@openheaders/core/storage';
 import type { BackendConnection } from '@openheaders/core/types';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { logger } from '@openheaders/core/utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type OnServesPublicCopies = (serves: boolean | null) => void;
 type WireListener = (wire: BackendWireHandle) => void;
@@ -107,6 +109,10 @@ beforeEach(() => {
   setHostStorage(createHostStorageFake());
 });
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe("a wire's WELCOME and what its backend said of public links", () => {
   it('a backend that says on or off is kept by its own record id', async () => {
     createSyncHandshakeForWire(makeWire(BACKEND_A), WIRE_DEPS);
@@ -128,6 +134,24 @@ describe("a wire's WELCOME and what its backend said of public links", () => {
     saidOf(0)(null);
 
     await expectKept({ [BACKEND_B]: false });
+  });
+
+  it('a word the storage refuses to keep is said as a warning', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    const refused = new Error('storage write failed');
+    setHostStorage({
+      ...createHostStorageFake(),
+      set: async () => {
+        throw refused;
+      },
+    });
+    createSyncHandshakeForWire(makeWire(BACKEND_A), WIRE_DEPS);
+
+    saidOf(0)(true);
+
+    await vi.waitFor(() =>
+      expect(warn).toHaveBeenCalledWith(expect.any(String), 'backendPublicCopies write failed', refused),
+    );
   });
 });
 
