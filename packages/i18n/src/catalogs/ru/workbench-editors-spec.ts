@@ -405,6 +405,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.heading.responses': 'Ответы',
   'workbench.editors.spec.preview.heading.schema': 'Schema',
   'workbench.editors.spec.preview.heading.variables': 'Переменные',
+  'workbench.editors.spec.preview.heading.bindings': 'Bindings',
   'workbench.editors.spec.preview.heading.usedBy': 'Используется в',
   'workbench.editors.spec.preview.usedByNone': 'На это ничто не ссылается.',
   'workbench.editors.spec.preview.ways.or': 'или',

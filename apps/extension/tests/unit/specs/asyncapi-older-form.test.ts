@@ -309,7 +309,12 @@ describe('the cards of a 2.x text', () => {
     expect(linksOf(card, 'operations')).toMatchObject([
       { label: 'onNoteEvent', action: 'receive', detail: 'A note changed' },
     ]);
-    expect(card.sections.map(headingOf)).toEqual(['servers', 'parameters', 'operations', 'NoteEvent']);
+    // What it says itself, then — where it says none — its bindings' place, then who is on it.
+    expect(card.sections.map(headingOf)).toEqual(['servers', 'parameters', 'NoteEvent', 'bindings', 'operations']);
+    expect(card.sections[3]).toMatchObject({
+      fields: [],
+      lacks: { path: ['channels', 'notes/{noteId}/events'], keyword: 'bindings' },
+    });
     const everywhere = cardOf('channel:notes/presence');
     expect(everywhere.sections[0]).toMatchObject({
       kind: 'links',
@@ -317,7 +322,15 @@ describe('the cards of a 2.x text', () => {
       note: 'everyServer',
       listAt: ['channels', 'notes/presence', 'servers'],
     });
-    expect(everywhere.sections.map(headingOf)).toEqual(['servers', 'operations', 'NoteEvent', 'status', 'presence']);
+    expect(everywhere.sections.map(headingOf)).toEqual([
+      'servers',
+      'parameters',
+      'NoteEvent',
+      'status',
+      'presence',
+      'bindings',
+      'operations',
+    ]);
   });
 
   it('say an operation’s direction by its word, its channel as a name with no place, and the messages it writes', () => {
@@ -346,19 +359,45 @@ describe('the cards of a 2.x text', () => {
     });
     // No list ticked from its channel's, no reply: where its traits would be listed, its own message, then what
     // it says beside.
-    expect(card.sections.map(headingOf)).toEqual([null, 'authorization', 'traits', 'CreateNote', 'bindings']);
-    expect(card.sections[2]).toMatchObject({
+    expect(card.sections.map(headingOf)).toEqual([
+      null,
+      'CreateNote',
+      'authorization',
+      'traits',
+      'tags',
+      'externalDocs',
+      'bindings',
+    ]);
+    expect(card.sections.map((section) => section.lacks?.keyword ?? null)).toEqual([
+      null,
+      null,
+      null,
+      null,
+      'tags',
+      'externalDocs',
+      null,
+    ]);
+    expect(card.sections[3]).toMatchObject({
       kind: 'links',
       links: [],
       listAt: ['channels', 'notes/commands', 'publish', 'traits'],
     });
-    expect(card.sections[3]).toMatchObject({
+    expect(card.sections[1]).toMatchObject({
       headingKey: 'channel:notes/commands:message:CreateNote',
       ref: { text: 'CreateNote', outlineKey: 'message:CreateNote' },
     });
     const listed = cardOf('asyncOperation:subscribe:notes/presence');
     // One that asks for no scheme says where its list would be written: its version has one.
-    expect(listed.sections.map(headingOf)).toEqual([null, 'authorization', 'traits', 'NoteEvent', 'status']);
+    expect(listed.sections.map(headingOf)).toEqual([
+      null,
+      'NoteEvent',
+      'status',
+      'authorization',
+      'traits',
+      'tags',
+      'externalDocs',
+      'bindings',
+    ]);
     expect(signInOf(listed)).toMatchObject({ ways: [] });
   });
 

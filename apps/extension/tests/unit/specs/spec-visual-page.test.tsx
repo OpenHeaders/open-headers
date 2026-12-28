@@ -636,7 +636,13 @@ describe('SpecVisualPage', () => {
     const open = within(rowOf('asyncOperation:sendCreateNote'));
     expect(open.getByTestId('spec-visual-row-code')).toBeTruthy();
     expect(open.getByTestId('spec-visual-row-delete')).toBeTruthy();
-    expect(open.getByTestId('spec-visual-fields')).toBeTruthy();
+    // What it does not say yet by lines of its own has a section each, and its foot lists nothing more.
+    expect(
+      Array.from(rowOf('asyncOperation:sendCreateNote').querySelectorAll('[data-lacks]'), (section) =>
+        section.getAttribute('data-lacks'),
+      ),
+    ).toEqual(['tags', 'externalDocs']);
+    expect(open.queryByTestId('spec-visual-fields')).toBeNull();
     // It goes by the id it says: the first of its fields, a press for another, so its line has no Rename.
     expect(open.queryByTestId('spec-visual-row-rename')).toBeNull();
     expect(fieldsOf('asyncOperation:sendCreateNote')[0]).toBe('Operation IDsendCreateNote');
@@ -879,19 +885,22 @@ describe('how the page lays a part out', () => {
           heading.closest('section')?.getAttribute('data-folded'),
         ]);
     expect(said()).toEqual([
-      ['Authorization', '1', 'true'],
       ['Variables', '1', 'true'],
+      ['Authorization', '1', 'true'],
+      // What the server does not say yet has its heading all the same, and no number: it holds nothing.
+      ['Tags', null, 'true'],
+      ['External Docs', null, 'true'],
       // Lines of the file say no number: they are no list of names or of fields.
-      ['bindings', null, 'true'],
+      ['Bindings', null, 'true'],
       ['Channels', '3', 'true'],
     ]);
     // A folded part keeps what it holds, out of sight; its heading's press opens it, and it alone.
-    const variables = server.getAllByTestId('spec-card-heading')[1];
+    const variables = server.getAllByTestId('spec-card-heading')[0];
     const held = variables.closest('section')?.querySelector('.oh-spec-card-headed-body');
     expect(held?.hasAttribute('hidden')).toBe(true);
     fireEvent.click(within(variables).getByTestId('spec-card-fold'));
     expect(held?.hasAttribute('hidden')).toBe(false);
-    expect(said().map(([, , folded]) => folded)).toEqual(['true', 'false', 'true', 'true']);
+    expect(said().map(([, , folded]) => folded)).toEqual(['false', 'true', 'true', 'true', 'true', 'true']);
     // The part's own facts stand open over them, led by its name: they are under no heading.
     expect(fieldsOf('server:production')[0]).toBe('Nameproduction');
     expect(fieldsOf('server:production')[1]).toContain('Host');
@@ -1446,6 +1455,8 @@ describe('what an open row’s body stands in place', () => {
     if (found === undefined) throw new Error(`the row ${outlineKey} prompts for no ${keyword}`);
     return found;
   };
+  /** The press of each section that holds nothing yet. */
+  const firsts = (outlineKey: string) => within(rowOf(outlineKey)).queryAllByTestId('spec-visual-first');
   const typed = () => screen.getByTestId('spec-visual-prompt-input') as HTMLInputElement;
   const typing = () => screen.queryAllByTestId('spec-visual-prompt-input');
   const nameOf = (outlineKey: string) =>
@@ -1553,7 +1564,7 @@ describe('what an open row’s body stands in place', () => {
     ]);
   });
 
-  it('reads the value in the words’ place once the tab says it, a press as any other, and lists it at the foot no more', () => {
+  it('reads the value in the words’ place once the tab says it, a press as any other, and has no foot for what stands in place', () => {
     renderOpen(NOTE_TOPICS, 'channels', CHANNEL);
     const written = NOTE_TOPICS.replace(
       '  noteCommands:\n    address: notes/commands\n',
@@ -1569,12 +1580,84 @@ describe('what an open row’s body stands in place', () => {
     ]);
     expect(valuePress(CHANNEL, 'title').textContent).toBe('Note commands');
     expect(prompts(CHANNEL).map((el) => el.getAttribute('data-field'))).toEqual(['description', 'summary']);
-    fireEvent.click(within(rowOf(CHANNEL)).getByTestId('spec-visual-fields-press'));
+    // What else it lacks has a section of its own: nothing is left for a fold at the row's foot.
+    expect(within(rowOf(CHANNEL)).queryByTestId('spec-visual-fields')).toBeNull();
+  });
+
+  it('has a section for what its part says by lines of its own, there though it holds nothing, where what it would say stands', () => {
+    renderOpen(NOTE_TOPICS, 'channels', CHANNEL);
+    const sections = () =>
+      Array.from(rowOf(CHANNEL).querySelectorAll('section.oh-spec-card-headed'), (section) => [
+        headingWords(within(section as HTMLElement).getAllByTestId('spec-card-heading')[0]),
+        section.getAttribute('data-lacks'),
+        section.getAttribute('data-folded'),
+      ]);
+    expect(sections()).toEqual([
+      ['Servers', null, 'true'],
+      ['Parameters', 'parameters', 'true'],
+      ['createNote', null, 'true'],
+      ['ping', null, 'true'],
+      ['Tags', 'tags', 'true'],
+      ['External Docs', 'externalDocs', 'true'],
+      ['Bindings', 'bindings', 'true'],
+      // Who is on the channel stands after what the channel itself says.
+      ['Operations', null, 'true'],
+    ]);
+    // It says no number: it holds nothing. Open, it is the one press that writes its first, in words.
+    const tags = rowOf(CHANNEL).querySelector('[data-lacks="tags"]') as HTMLElement;
+    expect(within(tags).queryByTestId('spec-card-count')).toBeNull();
+    fireEvent.click(within(tags).getByTestId('spec-card-fold'));
+    expect(tags.getAttribute('data-folded')).toBe('false');
+    expect(firsts(CHANNEL).map((el) => [el.getAttribute('data-field'), el.textContent])).toEqual([
+      ['parameters', 'Add parameters'],
+      ['tags', 'Add tags'],
+      ['externalDocs', 'Add external docs'],
+      ['bindings', 'Add bindings'],
+    ]);
+  });
+
+  it('asks the tab at the press for the first of the section, and the page takes the focus', () => {
+    const asked = renderOpen(NOTE_TOPICS, 'channels', CHANNEL);
+    const tags = rowOf(CHANNEL).querySelector('[data-lacks="tags"]') as HTMLElement;
+    fireEvent.click(within(tags).getByTestId('spec-card-fold'));
+    const first = within(tags).getByTestId('spec-visual-first');
+    first.focus();
+    fireEvent.click(first);
+    expect(asked.onField.mock.calls).toEqual([[{ path: ['channels', 'noteCommands'], keyword: 'tags' }]]);
+    expect(document.activeElement).toBe(screen.getByTestId('spec-visual'));
+    // The section the fold opened then reads what the part says, open as it stood, with how many it holds.
+    const written = NOTE_TOPICS.replace(
+      '  noteCommands:\n    address: notes/commands\n',
+      '  noteCommands:\n    address: notes/commands\n    tags:\n      - name: presence\n',
+    );
+    expect(written).not.toBe(NOTE_TOPICS);
+    act(() => sayOutline(written));
+    const said = Array.from(rowOf(CHANNEL).querySelectorAll('section.oh-spec-card-headed')).find(
+      (section) => headingWords(within(section as HTMLElement).getAllByTestId('spec-card-heading')[0]) === 'Tags',
+    ) as HTMLElement;
+    expect(said.getAttribute('data-lacks')).toBeNull();
+    expect(said.getAttribute('data-folded')).toBe('false');
+    // The name leads to the tag the document lists by it.
     expect(
-      within(rowOf(CHANNEL))
-        .getAllByTestId('spec-visual-field-add')
-        .map((el) => el.textContent),
-    ).toEqual(['parameters', 'tags', 'externalDocs', 'bindings']);
+      within(said)
+        .getAllByTestId('spec-card-link')
+        .map((link) => link.textContent),
+    ).toEqual(['presence']);
+    expect(within(said).getByTestId('spec-card-go').getAttribute('data-outline-key')).toBe('tag:presence');
+    expect(within(said).getByTestId('spec-card-count').textContent).toBe('1');
+    expect(firsts(CHANNEL).map((el) => el.getAttribute('data-field'))).toEqual([
+      'parameters',
+      'externalDocs',
+      'bindings',
+    ]);
+  });
+
+  it('has none of them on a text that takes no edit from the page', () => {
+    sayOutline(NOTE_TOPICS, false, 'json');
+    render(<Face {...asks()} />);
+    sayCaret('channels', CHANNEL);
+    expect(rowOf(CHANNEL).querySelector('[data-lacks]')).toBeNull();
+    expect(firsts(CHANNEL)).toEqual([]);
   });
 
   it('stands none for a row that stands for another part: what it says is that part’s', () => {
@@ -1672,6 +1755,10 @@ describe('what a part can also say, at its open row’s foot', () => {
   const foldPress = (outlineKey: string) => within(rowOf(outlineKey)).getByTestId('spec-visual-fields-press');
   const presses = (outlineKey: string) => within(rowOf(outlineKey)).queryAllByTestId('spec-visual-field-add');
 
+  // A row whose body stands nothing in place: a reusable part that is no server, channel or operation.
+  const MESSAGE = 'message:NoteEvent';
+  const CHAIN = ['components', 'components:messages'];
+
   function renderOpen(...chain: string[]) {
     sayOutline();
     const asked = asks();
@@ -1682,34 +1769,35 @@ describe('what a part can also say, at its open row’s foot', () => {
 
   it('stands behind one closed fold under the part’s card, which says how many fields it holds', () => {
     const read = vi.spyOn(specPartFields, 'specPartFields');
-    renderOpen('channels', 'channel:noteCommands');
+    renderOpen(...CHAIN, MESSAGE);
     // What a part lacks is read for the open row alone, as its card is.
-    expect(new Set(read.mock.calls.map(([, outlineKey]) => outlineKey))).toEqual(new Set(['channel:noteCommands']));
-    const body = within(rowOf('channel:noteCommands')).getByTestId('spec-visual-row-body');
-    expect(body.lastElementChild).toBe(fold('channel:noteCommands'));
-    expect(fold('channel:noteCommands')?.getAttribute('data-open')).toBe('false');
-    // What is one plain value stands in the body: the foot lists what is left.
-    expect(foldPress('channel:noteCommands').textContent).toBe('More fields4');
-    expect(foldPress('channel:noteCommands').getAttribute('aria-expanded')).toBe('false');
-    expect(presses('channel:noteCommands')).toHaveLength(0);
+    expect(new Set(read.mock.calls.map(([, outlineKey]) => outlineKey))).toEqual(new Set([MESSAGE]));
+    const body = within(rowOf(MESSAGE)).getByTestId('spec-visual-row-body');
+    expect(body.lastElementChild).toBe(fold(MESSAGE));
+    expect(fold(MESSAGE)?.getAttribute('data-open')).toBe('false');
+    expect(foldPress(MESSAGE).textContent).toBe('More fields6');
+    expect(foldPress(MESSAGE).getAttribute('aria-expanded')).toBe('false');
+    expect(presses(MESSAGE)).toHaveLength(0);
     // A folded row reads nothing of its part, so the page holds the open row's fold alone.
     expect(screen.getAllByTestId('spec-visual-fields')).toHaveLength(1);
   });
 
   it('lists, open, one sentence and a press a field, each worded by the keyword the text would write', () => {
-    renderOpen('channels', 'channel:noteCommands');
-    fireEvent.click(foldPress('channel:noteCommands'));
-    expect(fold('channel:noteCommands')?.getAttribute('data-open')).toBe('true');
-    expect(foldPress('channel:noteCommands').getAttribute('aria-expanded')).toBe('true');
-    expect(fold('channel:noteCommands')?.textContent).toContain('What this part can also say, and does not yet.');
-    expect(presses('channel:noteCommands').map((el) => el.textContent)).toEqual([
-      'parameters',
+    renderOpen(...CHAIN, MESSAGE);
+    fireEvent.click(foldPress(MESSAGE));
+    expect(fold(MESSAGE)?.getAttribute('data-open')).toBe('true');
+    expect(foldPress(MESSAGE).getAttribute('aria-expanded')).toBe('true');
+    expect(fold(MESSAGE)?.textContent).toContain('What this part can also say, and does not yet.');
+    expect(presses(MESSAGE).map((el) => el.textContent)).toEqual([
+      'name',
+      'summary',
+      'description',
       'tags',
       'externalDocs',
       'bindings',
     ]);
-    fireEvent.click(foldPress('channel:noteCommands'));
-    expect(presses('channel:noteCommands')).toHaveLength(0);
+    fireEvent.click(foldPress(MESSAGE));
+    expect(presses(MESSAGE)).toHaveLength(0);
   });
 
   it('asks the tab for the field of its part at the press, changes nothing itself, and the page takes the focus', () => {
@@ -1742,33 +1830,46 @@ describe('what a part can also say, at its open row’s foot', () => {
   });
 
   it('is closed again when its row is opened anew', () => {
-    renderOpen('channels', 'channel:noteCommands');
-    fireEvent.click(foldPress('channel:noteCommands'));
-    press('channel:noteCommands');
+    renderOpen(...CHAIN, MESSAGE);
+    fireEvent.click(foldPress(MESSAGE));
+    press(MESSAGE);
     expect(openRows()).toEqual([]);
-    sayCaret('channels', 'channel:noteCommands', 'channel:noteCommands:message:ping');
-    expect(openRows()).toEqual(['channel:noteCommands']);
-    expect(fold('channel:noteCommands')?.getAttribute('data-open')).toBe('false');
+    sayCaret(...CHAIN);
+    sayCaret(...CHAIN, MESSAGE);
+    expect(openRows()).toEqual([MESSAGE]);
+    expect(fold(MESSAGE)?.getAttribute('data-open')).toBe('false');
   });
 
   it('has no fold for a part written as a reference, nor on a text that takes no edit from the page', () => {
     renderOpen('servers', 'server:development');
     expect(openRows()).toEqual(['server:development']);
     expect(fold('server:development')).toBeNull();
-    sayCaret('servers', 'server:production');
-    expect(fold('server:production')).not.toBeNull();
+    sayCaret(...CHAIN, MESSAGE);
+    expect(fold(MESSAGE)).not.toBeNull();
     cleanup();
     __resetSpecLiveOutlinesForTests();
     sayOutline(NOTE_TOPICS, false, 'json');
     render(<Face {...asks()} />);
-    sayCaret('servers', 'server:production');
-    expect(fold('server:production')).toBeNull();
+    sayCaret(...CHAIN, MESSAGE);
+    expect(fold(MESSAGE)).toBeNull();
     cleanup();
     __resetSpecLiveOutlinesForTests();
     sayOutline(NOTE_TOPICS, true);
     render(<Face {...asks()} />);
-    sayCaret('servers', 'server:production');
-    expect(fold('server:production')).toBeNull();
+    sayCaret(...CHAIN, MESSAGE);
+    expect(fold(MESSAGE)).toBeNull();
+  });
+
+  it('has none for a part whose every field stands in its row’s body: a server, a channel, an operation', () => {
+    renderOpen('servers', 'server:production');
+    for (const [chain, outlineKey] of [
+      [['servers'], 'server:production'],
+      [['channels'], 'channel:noteCommands'],
+      [['operations'], 'asyncOperation:onNoteEvent'],
+    ] as const) {
+      sayCaret(...chain, outlineKey);
+      expect(fold(outlineKey)).toBeNull();
+    }
   });
 });
 
@@ -3062,12 +3163,24 @@ describe('a list of names of an open row', () => {
   it('stands for an operation’s messages under a heading of its own, before the messages it lists', () => {
     renderOpen(NOTE_TOPICS, 'operations', SEND);
     // The message it lists is its channel's, written in place: it is said whole under its name.
-    expect(headings(SEND)).toEqual(['Operation Traits', 'Messages', 'createNote', 'Payload', 'Example', 'Reply']);
+    // What it says, then the headings of what it does not say yet, each where what it would say stands.
+    expect(headings(SEND)).toEqual([
+      'Messages',
+      'createNote',
+      'Payload',
+      'Example',
+      'Reply',
+      'Authorization',
+      'Operation Traits',
+      'Tags',
+      'External Docs',
+      'Bindings',
+    ]);
     expect(parts(SEND, 'Messages')).toEqual([
       [CREATE, 'createNote', true],
       [PING, 'ping', false],
     ]);
-    expect(listsOf(SEND).map(headingOver)).toEqual(['Operation Traits', 'Messages', 'Reply']);
+    expect(listsOf(SEND).map(headingOver)).toEqual(['Messages', 'Reply', 'Operation Traits']);
     // No sentence says every message applies: the one note is the example's.
     expect(
       within(rowOf(SEND))
@@ -3300,7 +3413,19 @@ describe('a reply’s messages and a part’s traits of an open row', () => {
 
   it('draws them unmarked, with no sentence, for a part that lists none', () => {
     renderOpen(NOTE_TOPICS, 'operations', SEND);
-    expect(headings(SEND)).toEqual(['Operation Traits', 'Messages', 'createNote', 'Payload', 'Example', 'Reply']);
+    // What it says, then the headings of what it does not say yet, each where what it would say stands.
+    expect(headings(SEND)).toEqual([
+      'Messages',
+      'createNote',
+      'Payload',
+      'Example',
+      'Reply',
+      'Authorization',
+      'Operation Traits',
+      'Tags',
+      'External Docs',
+      'Bindings',
+    ]);
     expect(drawn(SEND, 'Operation Traits')).toEqual([[DELIVERED, 'delivered', false]]);
     // The one note is the example's of the message the operation lists.
     expect(

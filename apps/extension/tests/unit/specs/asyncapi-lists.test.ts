@@ -149,11 +149,11 @@ describe('where a card says a list of names is written', () => {
       ['channels', 'noteEvents', 'servers'],
       ['channels', 'noteCommands', 'servers'],
       ['channels', 'noteReplies', 'servers'],
-      ['operations', 'onNoteEvent', 'traits'],
       ['operations', 'onNoteEvent', 'messages'],
-      ['operations', 'sendCreateNote', 'traits'],
+      ['operations', 'onNoteEvent', 'traits'],
       ['operations', 'sendCreateNote', 'messages'],
       ['operations', 'sendCreateNote', 'reply', 'messages'],
+      ['operations', 'sendCreateNote', 'traits'],
     ];
     expect(everyTickable(NOTE_TOPICS)).toEqual(drawn);
     // The fixture holds no trait of a message: its message's card says the place, and no name stands there.

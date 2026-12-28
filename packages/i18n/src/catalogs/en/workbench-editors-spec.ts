@@ -362,6 +362,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.heading.responses': 'Responses',
   'workbench.editors.spec.preview.heading.schema': 'Schema',
   'workbench.editors.spec.preview.heading.variables': 'Variables',
+  'workbench.editors.spec.preview.heading.bindings': 'Bindings',
   'workbench.editors.spec.preview.heading.usedBy': 'Used by',
   'workbench.editors.spec.preview.usedByNone': 'Nothing refers to it.',
   // The accepted ways to sign in: what stands between two ways, between two schemes of one way, and for none.

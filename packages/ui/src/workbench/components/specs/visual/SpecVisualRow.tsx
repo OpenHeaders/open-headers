@@ -20,8 +20,9 @@
  * its part's fields stand in place (`inPlace`), the body leads with the
  * name the part goes by — a press for another, so the line has no
  * Rename — and has, where a plain value the part does not say yet would
- * stand, what its host draws for it (`drawLack`); the foot then lists
- * what is left. A row that
+ * stand, what its host draws for it (`drawLack`). What the card says
+ * under a heading that is always there, the foot lists no more; it
+ * lists what is left, and is gone where nothing is. A row that
  * stands under others of its section — a tag under its parents — leads
  * its name with the way down to it, quiet (`SpecVisualWay`), and stands
  * where every other row does.
@@ -250,12 +251,15 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
     () => (open && onRemove !== null ? specPartUsers(source, row.outlineKey) : NO_USERS),
     [open, onRemove, source, row.outlineKey],
   );
-  // What the body stands in place is no more a line of the foot.
+  // What the body stands in place is no more a line of the foot: a plain value, and what has a section of its own.
   const fields = useMemo(() => {
     if (!open || onField === null) return NO_FIELDS;
     const lacked = specPartFields(source, row.outlineKey);
-    return inPlace ? lacked.filter((field) => !specFieldSaysValue(source, field)) : lacked;
-  }, [open, onField, source, row.outlineKey, inPlace]);
+    const stood = new Set(card?.sections.flatMap((section) => section.lacks?.keyword ?? []));
+    return lacked.filter(
+      (field) => !stood.has(field.keyword) && !(inPlace && specFieldSaysValue(source, field)),
+    );
+  }, [open, onField, source, row.outlineKey, inPlace, card]);
   const protocol = row.protocol !== undefined ? <ProtocolMark protocol={row.protocol} /> : null;
   // In a list by tags where the part is written leads its line, and the tag over it is not said again.
   const placed = tagged && row.under !== row.name ? row.under : undefined;

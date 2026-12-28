@@ -68,7 +68,10 @@
  * nothing. A row that stands its part's fields in place has, where a
  * plain value the part does not say yet would stand, the words that
  * say what a press adds (`SpecVisualPrompt`): the text typed there is
- * asked of the tab as that field written saying it. Such a row's body
+ * asked of the tab as that field written saying it. What such a part
+ * says by lines of its own — its tags, its docs, its bindings — has a
+ * section that is always there: one that holds nothing yet has the
+ * press that asks the tab for its first (`SpecVisualFirst`). Such a row's body
  * leads with the name its part goes by, a press as a plain value is,
  * which asks the tab for another name as a Rename does; the row then
  * stands under its new name, and the page takes the focus the press
@@ -305,6 +308,7 @@ import SpecVisualChip from './SpecVisualChip';
 import SpecVisualData from './SpecVisualData';
 import SpecVisualFieldMore from './SpecVisualFieldMore';
 import SpecVisualFields from './SpecVisualFields';
+import SpecVisualFirst from './SpecVisualFirst';
 import SpecVisualGroupBy from './SpecVisualGroupBy';
 import SpecVisualGroupHead from './SpecVisualGroupHead';
 import SpecVisualHeadCard from './SpecVisualHeadCard';
@@ -825,14 +829,18 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   const drawLack = useMemo<DrawLack | undefined>(
     () =>
       takesParts
-        ? (field, word) => (
-            <SpecVisualPrompt
-              keyword={field.keyword}
-              word={word}
-              // A field left for another control keeps the focus where it went; one a key closed leaves it to the page.
-              onGive={(typed, left) => (left ? onField : handleField)({ ...field, text: typed })}
-            />
-          )
+        ? (field, word, where) =>
+            where === 'section' ? (
+              // The press goes with the nothing it stood for: the page takes the focus it held.
+              <SpecVisualFirst keyword={field.keyword} word={word} onFirst={() => handleField(field)} />
+            ) : (
+              <SpecVisualPrompt
+                keyword={field.keyword}
+                word={word}
+                // A field left for another control keeps the focus where it went; one a key closed leaves it to the page.
+                onGive={(typed, left) => (left ? onField : handleField)({ ...field, text: typed })}
+              />
+            )
         : undefined,
     [takesParts, onField, handleField],
   );

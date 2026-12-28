@@ -1,7 +1,7 @@
 /**
  * SpecVisualPrompt — a plain value a part of a spec's text can say and
  * does not yet, in the place the value would stand: quiet words that
- * say what a press adds. The press makes the field the value is typed
+ * say what a press adds (`spec-prompt-words`). The press makes the field the value is typed
  * in (`SpecVisualInput`), empty. Enter, or leaving the field, gives the
  * text typed, which the spec's tab writes under the field's keyword;
  * Escape and no text give none, and the words stand again.
@@ -19,17 +19,10 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import SpecVisualInput from './SpecVisualInput';
+import { promptText } from './spec-prompt-words';
 import './spec-visual.css';
 
 const FIELD_STYLE: React.CSSProperties = { fontFamily: 'inherit', fontSize: 'inherit', fontWeight: 'inherit' };
-
-/** A word as it reads inside a sentence: its first letter small, but for a word that starts in capitals. */
-function inSentence(word: string): string {
-  const [first = '', second = ''] = word;
-  return second !== '' && second === second.toLocaleUpperCase() && second !== second.toLocaleLowerCase()
-    ? word
-    : `${first.toLocaleLowerCase()}${word.slice(first.length)}`;
-}
 
 interface SpecVisualPromptProps {
   /** The keyword the text would write the value under. */
@@ -80,7 +73,7 @@ const SpecVisualPrompt: React.FC<SpecVisualPromptProps> = ({ keyword, word, onGi
       data-testid="spec-visual-prompt"
       data-field={keyword}
     >
-      {t('workbench.editors.spec.visual.prompt', { field: word, fieldInSentence: inSentence(word) })}
+      {promptText(word, t)}
     </button>
   );
 };

@@ -184,7 +184,7 @@ export const FactRow: React.FC<SpecCardFieldProps> = ({
   const flag = deprecatedTick({ field, drawFlag }, t('workbench.editors.spec.preview.deprecated'));
   const description = fieldDescription({ field, drawText });
   const word = factWord(field.name, t);
-  const lacked = field.lacks !== undefined ? (drawLack?.(field.lacks, word ?? field.name) ?? null) : null;
+  const lacked = field.lacks !== undefined ? (drawLack?.(field.lacks, word ?? field.name, 'value') ?? null) : null;
   const [named] = field.type;
   const renamed =
     field.renames !== undefined && named !== undefined ? (drawRename?.(field.renames, named.text) ?? null) : null;

@@ -362,12 +362,14 @@ describe('SpecPreviewPanel', () => {
     expect(textOf('spec-card-action')).toBe('↓ Receive');
     expect(textOf('spec-card-title')).toBe('onNoteEvent');
     expect(textOf('spec-card-url')).toBe('notes/{noteId}/events');
+    // What the operation can say and does not yet — a reply, how it signs in, tags — the window draws none of.
     expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual([
-      'Operation Traits',
       'Messages',
       // The content type the message says is the mark beside its name.
       'noteEventapplication/cloudevents+json→ NoteEventNote',
+      'Operation Traits',
     ]);
+    expect(document.querySelector('[data-lacks]')).toBeNull();
     expect(textOf('spec-card-note')).toBe('No message is listed, so every message of the channel applies.');
 
     act(() => publishSpecLiveCaret('spc00001', []));
@@ -402,9 +404,9 @@ describe('SpecPreviewPanel', () => {
     renderPanel(SPEC_TAB);
     expect(textOf('spec-card-lines')).toBe('mqtt:\n  clientId: notes-client # as issued\n  keepAlive: 60');
     expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual([
-      'Authorization',
       'Variables',
-      'bindings',
+      'Authorization',
+      'Bindings',
       'Channels',
     ]);
 

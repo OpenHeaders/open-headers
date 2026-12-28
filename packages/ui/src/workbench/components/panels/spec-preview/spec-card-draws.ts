@@ -64,12 +64,14 @@ export type DrawFlag = (at: readonly string[], said: boolean, word: string, plai
 export type DrawMore = (at: readonly string[], where: 'fold' | 'line') => React.ReactNode;
 
 /**
- * How a host draws a plain value a part can say and does not yet, in
- * the place the value would stand: what the text would write for it,
- * and the word for it as the card words its label. Nothing where the
- * host writes none: the card then draws none of the field.
+ * How a host draws what a part can say and does not yet, in the place
+ * it would stand: what the text would write for it, the word for it as
+ * the card words its label or its heading, and where it stands — where
+ * a plain value would, or in a section that holds nothing yet. Nothing
+ * where the host writes none: the card then draws none of the field,
+ * and none of the section.
  */
-export type DrawLack = (field: SpecPartField, word: string) => React.ReactNode;
+export type DrawLack = (field: SpecPartField, word: string, where: 'value' | 'section') => React.ReactNode;
 
 /**
  * How a host draws the name a part goes by, where the text takes

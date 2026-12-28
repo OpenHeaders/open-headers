@@ -21,6 +21,18 @@
  * the tag say again — and the parts that say it (`asyncapi-tags`); the
  * document's head lists none of them.
  *
+ * A server, a channel and an operation say what they say by lines of
+ * its own under headings that are always there: a server its
+ * variables, how a connection signs in, its tags, its docs and its
+ * bindings; a channel its parameters, tags, docs and bindings; an
+ * operation its reply, its sign-in, its tags, its docs and its
+ * bindings. Where the part says one, the section says it — its tags as
+ * names that lead to the tags the document lists, its docs as plain
+ * values written anew, its bindings as their lines of the file. Where
+ * it says none and the text takes it (`asyncapi-fields`), the section
+ * holds nothing and says what would write its first (`lacks`), in the
+ * same place.
+ *
  * The readings every format shares are `spec-reading-card`'s. What a
  * card has no reading of it draws as the document wrote it: a
  * plain value as a field under its own keyword, anything deeper as its
@@ -81,6 +93,7 @@ import {
   synthesizeExamplePayload,
 } from '@openheaders/core/asyncapi';
 import { asyncApiAllowsAt, asyncApiEntryKindAt } from './asyncapi-entries';
+import { asyncApiLackedFields } from './asyncapi-fields';
 import { actionOf, addressOf, operationLink, operationsOn } from './asyncapi-links';
 import { type AsyncApiComponentKind, asyncApiComponentGroupKey } from './asyncapi-part-keys';
 import type { AsyncApiFollowed, AsyncApiPart, AsyncApiReading } from './asyncapi-reading';
@@ -97,6 +110,7 @@ import { SCHEMA_FACTS } from './schema-keywords';
 import {
   factsSection,
   fieldsSection,
+  lackedSection,
   linesSection,
   linksSection,
   partsSection,
@@ -123,6 +137,7 @@ import {
   namedLinks,
   namedPart,
   namePart,
+  plainValueField,
   standsFor,
   unread,
 } from './spec-reading-card';
@@ -148,9 +163,11 @@ type PartCard = (reader: Reader, base: SpecCardBody, part: AsyncApiPart, read: A
 const DESCRIBED: ReadonlySet<string> = new Set(['description']);
 const HEAD_READ = ['asyncapi', 'info', 'servers', 'channels', 'operations', 'components'];
 const INFO_READ = ['title', 'version', 'description'];
-const SERVER_READ = ['description', 'protocol', 'security', 'tags', 'variables'];
-const CHANNEL_READ = ['description', 'servers', 'parameters', 'tags'];
-const OPERATION_READ = ['description', 'security', 'tags', 'traits'];
+const DOCS = 'externalDocs';
+const BINDINGS = 'bindings';
+const SERVER_READ = ['description', 'protocol', 'security', 'tags', 'variables', DOCS, BINDINGS];
+const CHANNEL_READ = ['description', 'servers', 'parameters', 'tags', DOCS, BINDINGS];
+const OPERATION_READ = ['description', 'security', 'tags', 'traits', DOCS, BINDINGS];
 /** What a channel and an operation say of each other where the operations are a section of their own. */
 const CHANNEL_LISTS = ['address', 'messages'];
 const OPERATION_NAMES = ['action', 'channel', 'messages', 'reply'];
@@ -200,6 +217,34 @@ function asyncApiReader(reading: AsyncApiReading): Reader {
 }
 
 const AUTHORIZATION: SpecCardHeading = { kind: 'label', label: 'authorization' };
+const VARIABLES_HEADING: SpecCardHeading = { kind: 'label', label: 'variables' };
+const REPLY_HEADING: SpecCardHeading = { kind: 'label', label: 'reply' };
+const BINDINGS_HEADING: SpecCardHeading = { kind: 'label', label: 'bindings' };
+const TAGS_HEADING = groupHeading(TAGS, TAGS);
+const DOCS_HEADING = groupHeading(asyncApiComponentGroupKey(DOCS), DOCS);
+const PARAMETERS_HEADING = groupHeading(asyncApiComponentGroupKey('parameters'), 'parameters');
+
+/** The keywords a part can say and does not yet, where it writes itself and the text takes a field under it. */
+function lackedIn(reader: Reader, read: AsyncApiFollowed): ReadonlySet<string> {
+  if (!writesItself(read)) return new Set();
+  return new Set(asyncApiLackedFields(reader.reading, read.path).map((field) => field.keyword));
+}
+
+/**
+ * What a part says under a keyword, as the sections that say it — or,
+ * where it says nothing there and lacks the keyword, the section that
+ * holds nothing yet, under the same heading and in the same place.
+ */
+function saidOrLacked(
+  lacked: ReadonlySet<string>,
+  read: AsyncApiFollowed,
+  keyword: string,
+  heading: SpecCardHeading,
+  said: SpecCardSection[],
+): SpecCardSection[] {
+  if (said.length > 0 || !lacked.has(keyword)) return said;
+  return [lackedSection(heading, { path: read.path, keyword })];
+}
 
 /**
  * How a connection may sign in to a part: the ways it names its schemes
@@ -246,6 +291,71 @@ function tagsField(reader: Reader, read: AsyncApiFollowed): SpecCardField[] {
     };
   });
   return [plainField('tags', { type, marks: true })];
+}
+
+/**
+ * The tags a part has, a section of their own: each a name that leads
+ * to the tag the document lists by it — a reusable one to its part —
+ * with what the tag says it is for beside it.
+ */
+function tagsSection(reader: Reader, read: AsyncApiFollowed): SpecCardSection[] {
+  const { reading } = reader;
+  const links = namedLinks(reading, own(read.value, TAGS), [...read.path, TAGS], (tag) => {
+    const label = text(own(tag, 'name'));
+    const detail = text(own(tag, 'description'));
+    return { ...(label !== undefined ? { label } : {}), ...(detail !== undefined ? { detail } : {}) };
+  }).map((link): SpecCardLink => {
+    const leadsTo = link.outlineKey ?? reading.tags.find((tag) => tag.name === link.label)?.outlineKey;
+    return leadsTo !== undefined ? { ...link, outlineKey: leadsTo } : link;
+  });
+  return linksIfAny(TAGS_HEADING, links);
+}
+
+/** A part another names by a reference under a keyword, as the one name of a section: the link that leads to it. */
+function namedSection(reader: Reader, heading: SpecCardHeading, ref: string): SpecCardSection {
+  const { text: label, outlineKey, external } = namePart(reader.reading, ref);
+  const link: SpecCardLink = {
+    label,
+    ...(outlineKey !== undefined ? { outlineKey } : {}),
+    ...(external === true ? { external } : {}),
+  };
+  return linksSection(heading, [link]);
+}
+
+/**
+ * Where more is written of a part, a section of its own: each plain
+ * value it says a fact under its keyword, which says where the part
+ * writes it itself; one written as a reference, the name it stands for.
+ */
+function docsSection(reader: Reader, read: AsyncApiFollowed): SpecCardSection[] {
+  const { reading } = reader;
+  const docs = heldBy(read, reading.follow(own(read.value, DOCS), [...read.path, DOCS]));
+  if (docs.ref !== undefined) return [namedSection(reader, DOCS_HEADING, docs.ref)];
+  if (!isRecord(docs.value)) return [];
+  const fields = Object.entries(docs.value).flatMap(([keyword, entry]) => {
+    const said = text(entry);
+    return said === undefined ? [] : [plainValueField(reading, docs, keyword, said)];
+  });
+  return fields.length > 0 ? [factsSection(DOCS_HEADING, fields)] : [];
+}
+
+/** What a part sets for its protocols, a section of its own: the lines the file writes them in. */
+function bindingsSection(reader: Reader, read: AsyncApiFollowed): SpecCardSection[] {
+  const { reading } = reader;
+  const bindings = reading.follow(own(read.value, BINDINGS), [...read.path, BINDINGS]);
+  if (bindings.ref !== undefined) return [namedSection(reader, BINDINGS_HEADING, bindings.ref)];
+  if (!isRecord(bindings.value)) return [];
+  const written = reading.linesAt(bindings.path);
+  return written !== undefined && written !== '' ? [linesSection(BINDINGS_HEADING, written)] : [];
+}
+
+/** A part's tags, its docs and its bindings, each under a heading that is always there. */
+function closingSections(reader: Reader, read: AsyncApiFollowed, lacked: ReadonlySet<string>): SpecCardSection[] {
+  return [
+    ...saidOrLacked(lacked, read, TAGS, TAGS_HEADING, tagsSection(reader, read)),
+    ...saidOrLacked(lacked, read, DOCS, DOCS_HEADING, docsSection(reader, read)),
+    ...saidOrLacked(lacked, read, BINDINGS, BINDINGS_HEADING, bindingsSection(reader, read)),
+  ];
 }
 
 function traitsSection(reader: Reader, read: AsyncApiFollowed, kind: AsyncApiComponentKind): SpecCardSection[] {
@@ -419,6 +529,7 @@ const serverCard: PartCard = (reader, base, part, read) => {
   const protocol = text(own(value, 'protocol'));
   const { fields, lines } = unread(reader.reading, read, reader.reads.server);
   const variables = namedFields(reading, reader.dialect, read, 'variables');
+  const lacked = lackedIn(reader, read);
   // A channel that names no server is on every one.
   const channels =
     part.path[0] === 'servers'
@@ -434,9 +545,16 @@ const serverCard: PartCard = (reader, base, part, read) => {
     ...lineFields(reader.reading, read, [serverHost, ...(serverPath !== null ? [serverPath] : []), 'protocol']),
     ...describedAt(reading, read),
     sections: [
-      ...fieldsIfAny([...fields, ...tagsField(reader, read)]),
-      ...securitySection(reader, read),
-      ...(variables.length > 0 ? [fieldsSection({ kind: 'label', label: 'variables' }, variables)] : []),
+      ...fieldsIfAny(fields),
+      ...saidOrLacked(
+        lacked,
+        read,
+        'variables',
+        VARIABLES_HEADING,
+        variables.length > 0 ? [fieldsSection(VARIABLES_HEADING, variables)] : [],
+      ),
+      ...saidOrLacked(lacked, read, 'security', AUTHORIZATION, securitySection(reader, read)),
+      ...closingSections(reader, read, lacked),
       ...lines,
       ...(channels.length > 0
         ? [
@@ -487,6 +605,7 @@ const channelCard: PartCard = (reader, base, part, read) => {
   const { fields, lines } = unread(reader.reading, read, reader.reads.channel);
   const parameters = namedFields(reading, reader.dialect, read, 'parameters', reading.rule.parameterSchema);
   const operations = operationsOn(reading, part);
+  const lacked = lackedIn(reader, read);
   return {
     ...base,
     ...(address !== undefined ? { url: { path: address } } : {}),
@@ -494,11 +613,21 @@ const channelCard: PartCard = (reader, base, part, read) => {
     ...lineFields(reader.reading, read, reading.rule.inChannels ? [] : ['address']),
     ...describedAt(reading, read),
     sections: [
-      ...fieldsIfAny([...fields, ...tagsField(reader, read)]),
+      ...fieldsIfAny(fields),
       ...channelServersSection(reader, read),
-      ...(parameters.length > 0
-        ? [fieldsSection(groupHeading(asyncApiComponentGroupKey('parameters'), 'parameters'), parameters)]
-        : []),
+      ...saidOrLacked(
+        lacked,
+        read,
+        'parameters',
+        PARAMETERS_HEADING,
+        parameters.length > 0 ? [fieldsSection(PARAMETERS_HEADING, parameters)] : [],
+      ),
+      ...reading
+        .messagesOf(read)
+        .map((message) => messageSection(reader, message.name, message.path, read.ref === undefined)),
+      ...closingSections(reader, read, lacked),
+      ...lines,
+      // Who is on the channel stands after what the channel itself says.
       ...(operations.length > 0
         ? [
             linksSection(
@@ -510,10 +639,6 @@ const channelCard: PartCard = (reader, base, part, read) => {
             ),
           ]
         : []),
-      ...reading
-        .messagesOf(read)
-        .map((message) => messageSection(reader, message.name, message.path, read.ref === undefined)),
-      ...lines,
       ...usedByIfNamed(reader, part),
     ],
   };
@@ -595,7 +720,7 @@ function replySection(reader: Reader, read: AsyncApiFollowed): SpecCardSection[]
   return [
     {
       // What an operation read through a reference says of its reply is that operation's to change.
-      ...factsSection({ kind: 'label', label: 'reply' }, replyFields(reader, heldBy(read, reply))),
+      ...factsSection(REPLY_HEADING, replyFields(reader, heldBy(read, reply))),
       ...standsFor(reader.reading, reply),
     },
   ];
@@ -649,6 +774,7 @@ const operationCard: PartCard = (reader, base, part, read) => {
           .messagesIn(part)
           .map((message) => messageSection(reader, message.name, message.path, read.ref === undefined))
       : operationMessages(reader, read, channel);
+  const lacked = lackedIn(reader, read);
   return {
     ...base,
     ...(action !== undefined ? { action } : {}),
@@ -659,12 +785,15 @@ const operationCard: PartCard = (reader, base, part, read) => {
       : lineFields(reader.reading, read, ['action'])),
     ...describedAt(reading, read),
     sections: [
-      ...fieldsIfAny([...named, ...fields, ...tagsField(reader, read)]),
-      ...securitySection(reader, read),
-      ...traitsSection(reader, read, 'operationTraits'),
+      ...fieldsIfAny([...named, ...fields]),
       ...messages,
       // A reply is said where the operations are a section of their own.
-      ...(part.under === undefined ? replySection(reader, read) : []),
+      ...(part.under === undefined
+        ? saidOrLacked(lacked, read, 'reply', REPLY_HEADING, replySection(reader, read))
+        : []),
+      ...saidOrLacked(lacked, read, 'security', AUTHORIZATION, securitySection(reader, read)),
+      ...traitsSection(reader, read, 'operationTraits'),
+      ...closingSections(reader, read, lacked),
       ...lines,
       ...usedByIfNamed(reader, part),
     ],

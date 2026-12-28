@@ -344,6 +344,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.heading.responses': '响应',
   'workbench.editors.spec.preview.heading.schema': 'Schema',
   'workbench.editors.spec.preview.heading.variables': '变量',
+  'workbench.editors.spec.preview.heading.bindings': 'Bindings',
   'workbench.editors.spec.preview.heading.usedBy': '被引用于',
   'workbench.editors.spec.preview.usedByNone': '没有内容引用它。',
   'workbench.editors.spec.preview.ways.or': '或',

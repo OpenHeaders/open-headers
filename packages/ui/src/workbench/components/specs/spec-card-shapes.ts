@@ -36,6 +36,11 @@
  * does not say yet (`describes`), and the name the part goes by
  * (`renames`), which leads its fields. Each is its host's to draw: a
  * view that changes no text draws none of a field that says no value.
+ * A section says the same of all it would hold (`lacks`): variables,
+ * tags, bindings its part can say and does not yet. It holds nothing,
+ * and stands where the section the part would then say stands: its
+ * host draws there what writes its first, and a view that changes no
+ * text draws none of it.
  *
  * An entry a part writes in place that is no part of the document — a
  * response, a request body — has no card to lead to: the card says it
@@ -330,6 +335,7 @@ export type SpecCardHeadingLabel =
   | 'reply'
   | 'operations'
   | 'variables'
+  | 'bindings'
   | 'usedBy';
 
 export type SpecCardHeading =
@@ -418,6 +424,12 @@ interface SpecCardSectionBase {
    * content type, and each of the two ways an example says its value.
    */
   entry?: true;
+  /**
+   * The section is of what the part can say and does not yet: it holds
+   * nothing, and this is what a page asks the text to write for its
+   * first.
+   */
+  lacks?: SpecPartField;
   /** The type of the schema the section says, in a word a view sets beside the heading. */
   typed?: string;
   /**
@@ -698,6 +710,11 @@ export function factsSection(
   more: { of?: SpecCardTypePart[] } = {},
 ): SpecCardSection {
   return { kind: 'fields', heading, chips: [], of: more.of ?? [], fields, keywords: true };
+}
+
+/** A section of what a part can say and does not yet, in the place of the one it would then say: it holds nothing. */
+export function lackedSection(heading: SpecCardHeading, lacks: SpecPartField): SpecCardSection {
+  return { kind: 'fields', heading, chips: [], of: [], fields: [], lacks };
 }
 
 export function linksSection(

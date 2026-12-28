@@ -86,7 +86,9 @@
  * parameter yet: it stands, and is one of those picked by name, only
  * where a host draws what writes a first. So is a content type that
  * names no example yet, and the examples themselves where no content
- * type gives one.
+ * type gives one. And so is a section of what its part can say and
+ * does not yet (`lacks`): it stands, under its heading, only where a
+ * host draws what writes its first.
  *
  * Under a card's name every section with a heading stands under that
  * heading over a rule, with a caret at the heading's end that folds
@@ -685,6 +687,12 @@ const Section: React.FC<SectionProps> = ({
   // A section that is the place of a map of entries alone is the host's to draw, by what writes a first there.
   const another = anotherOf(section, drawEntries);
   if (isPlaceAlone(section) && !drawsFirst(section, drawEntries)) return null;
+  // So is one of what its part does not say yet, by what writes its first.
+  const first =
+    section.lacks !== undefined && heading !== null
+      ? (drawLack?.(section.lacks, headingText(heading, t), 'section') ?? null)
+      : null;
+  if (section.lacks !== undefined && first === null) return null;
   // Lines read as code stand in a box: what takes their entry out stands in its corner, and a value the text
   // takes anew whole is the host's to draw there.
   const code = section.kind === 'lines' && section.code !== undefined ? section : null;
@@ -858,6 +866,11 @@ const Section: React.FC<SectionProps> = ({
           {another}
         </div>
       )}
+      {first !== null && (
+        <div className="oh-spec-card-foot" data-testid="spec-card-first">
+          {first}
+        </div>
+      )}
       {section.kind === 'links' &&
         (ticks ??
           section.links.map((link) => (
@@ -936,6 +949,7 @@ const Section: React.FC<SectionProps> = ({
       className={!boxed ? undefined : folds ? 'oh-spec-card-headed' : 'oh-spec-card-box'}
       style={{ marginTop: flush ? 0 : folds ? HEADED_GAP : SECTION_GAP }}
       data-folded={folds ? !open : undefined}
+      data-lacks={section.lacks?.keyword}
       data-strip-led={folds && leadsWithStrip(section) ? true : undefined}
     >
       {heading !== null && !listed && (
@@ -1032,7 +1046,7 @@ export const SpecCardText: React.FC<{ card: SpecCard; drawText?: DrawText; drawL
   const t = useT();
   const { description, descriptionAt, describes } = card;
   if (description === undefined) {
-    const lacked = describes !== undefined ? (drawLack?.(describes, descriptionWord(t)) ?? null) : null;
+    const lacked = describes !== undefined ? (drawLack?.(describes, descriptionWord(t), 'value') ?? null) : null;
     if (lacked === null) return null;
     return (
       <div className="oh-spec-card-description" style={{ marginTop: flush ? 0 : 6 }} data-testid="spec-card-describes">

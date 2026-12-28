@@ -317,6 +317,19 @@ const offeredIn = (field: Locator) => field.getByTestId('spec-visual-field-add')
 /** The words that stand where a part does not say a plain value yet, by the keyword the text would write it under. */
 const promptOf = (holder: Locator, keyword: string) =>
   holder.locator(`[data-testid="spec-visual-prompt"][data-field="${keyword}"]`);
+/**
+ * Presses, in the section a row has for what its part does not say yet under a keyword, what writes its first:
+ * the section's heading opens it where it stands folded.
+ */
+function firstOf(row: Locator, keyword: string) {
+  const section = row.locator(`section[data-lacks="${keyword}"]`);
+  return {
+    click: async () => {
+      if ((await section.getAttribute('data-folded')) === 'true') await section.getByTestId('spec-card-fold').click();
+      await section.getByTestId('spec-visual-first').click();
+    },
+  };
+}
 /** The fields a row's card draws of what its part says: one it does not say yet is none of them. */
 const saidIn = (holder: Locator) => holder.locator('[data-testid="spec-card-field"]:not([data-lacked])');
 
@@ -1194,10 +1207,11 @@ test('T11 — Visual lists what an open part can also say behind one closed fold
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   const undo = `${mod}+Z`;
   const redo = `${mod}+Shift+Z`;
-  const server = 'server:production';
+  // A reusable message: a server's, a channel's and an operation's row stand what they lack in their body (T40).
+  const message = 'message:NoteEvent';
   await createSpec(/AsyncAPI 3\.0/, 'Note Fields');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
-  const row = visual.locator(`[data-testid="spec-visual-row"][data-part-key="${server}"]`);
+  const row = visual.locator(`[data-testid="spec-visual-row"][data-part-key="${message}"]`);
   const rowPress = row.getByTestId('spec-visual-row-press');
   const fold = row.getByTestId('spec-visual-fields-press');
   const presses = row.getByTestId('spec-visual-field-add');
@@ -1211,41 +1225,50 @@ test('T11 — Visual lists what an open part can also say behind one closed fold
   await rowPress.click();
   await expect(row).toHaveAttribute('data-open', 'true');
   await expect(visual.getByTestId('spec-visual-fields')).toHaveCount(1);
-  // What is one plain value stands in the body: the foot counts what is left.
-  await expect(fold).toHaveText('More fields5');
+  await expect(fold).toHaveText('More fields9');
   await expect(presses).toHaveCount(0);
 
-  // Open, it says one sentence and a press a field the server does not say, by the text's own keywords.
+  // Open, it says one sentence and a press a field the message does not say, by the text's own keywords.
   await fold.click();
   await expect(row).toContainText('What this part can also say, and does not yet.');
-  await expect(presses).toHaveText(['variables', 'security', 'tags', 'externalDocs', 'bindings']);
+  await expect(presses).toHaveText([
+    'headers',
+    'correlationId',
+    'contentType',
+    'name',
+    'title',
+    'description',
+    'tags',
+    'externalDocs',
+    'bindings',
+  ]);
 
-  // A press writes the field under the server's last line. The row stays the open one and reads it, the fold
+  // A press writes the field under the message's last line. The row stays the open one and reads it, the fold
   // stays open with one field fewer, and the page holds the focus the press had.
   await field('tags').click();
   await expect(body).toContainText('newTag');
   await expect(row).toHaveAttribute('data-open', 'true');
-  await expect(fold).toHaveText('More fields4');
+  await expect(fold).toHaveText('More fields8');
   await expect(field('tags')).toHaveCount(0);
   await expect(visual).toBeFocused();
   await expect(cleanStrip()).toHaveText('No problems found');
 
   // A field of plain values under a key of its own is read by the card as the rest of the part is.
   await field('externalDocs').click();
-  await expect(fold).toHaveText('More fields3');
+  await expect(fold).toHaveText('More fields7');
   await expect(body).toContainText('https://openheaders.com/docs');
   await expect(cleanStrip()).toHaveText('No problems found');
 
   // The page's undo key takes the last field back, then the one before; redo writes the first again.
   await page.keyboard.press(undo);
-  await expect(fold).toHaveText('More fields4');
+  await expect(fold).toHaveText('More fields8');
   await expect(body).not.toContainText('https://openheaders.com/docs');
   await expect(row).toHaveAttribute('data-open', 'true');
   await page.keyboard.press(undo);
-  await expect(fold).toHaveText('More fields5');
+  await expect(fold).toHaveText('More fields9');
   await expect(body).not.toContainText('newTag');
   await page.keyboard.press(redo);
-  await expect(fold).toHaveText('More fields4');
+  await expect(fold).toHaveText('More fields8');
   await expect(body).toContainText('newTag');
   await expect(row).toHaveAttribute('data-open', 'true');
 
@@ -1258,8 +1281,8 @@ test('T11 — Visual lists what an open part can also say behind one closed fold
     await fold.evaluate((el) => el.scrollIntoView({ block: 'start' }));
     await expect(rowPress).not.toBeInViewport();
     await expect(fold).toBeInViewport();
-    await field('variables').click();
-    await expect(fold).toHaveText('More fields3');
+    await field('title').click();
+    await expect(fold).toHaveText('More fields7');
     await expect(fold).toBeInViewport();
     await expect(rowPress).not.toBeInViewport();
   } finally {
@@ -1267,12 +1290,12 @@ test('T11 — Visual lists what an open part can also say behind one closed fold
   }
   await expect(cleanStrip()).toHaveText('No problems found');
 
-  // The text's own face holds both fields in the server's lines, and the docs undone are not there.
+  // The text's own face holds both fields in the message's lines, and the docs undone are not there.
   await row.getByTestId('spec-visual-row-code').click();
   await expect(visual).toHaveCount(0);
   const lines = page.locator('.monaco-editor').filter({ visible: true }).locator('.view-lines');
   await expect(lines).toContainText('- name: newTag');
-  await expect(lines).toContainText('newVariable:');
+  await expect(lines).toContainText('title: Message title');
   await expect(lines).not.toContainText('externalDocs');
 });
 
@@ -2158,7 +2181,8 @@ test('T18 — Visual lets a part list the parts it names: an operation that list
     visualRow(outlineKey).getByTestId('spec-card-note').filter({ hasNotText: 'Made from the schema.' });
   const operation = visualRow(OPERATION);
   const channel = visualRow(CHANNEL);
-  const headings = operation.getByTestId('spec-card-heading');
+  // The headings of what the operation says: one of what it does not say yet is always there, and none of these.
+  const headings = operation.locator('section:not([data-lacks]) > [data-testid="spec-card-heading"]');
 
   // An operation that lists no message: a tick for every message of its channel, none marked, under the
   // note that says what that means, and the card reads them all.
@@ -5651,7 +5675,7 @@ test('T35 — Visual gives an AsyncAPI 2.x text its parts its own way: each head
   const commands = visualRow('channel:notes/commands');
   await openRow(commands);
   await commands.getByTestId('spec-visual-fields-press').click();
-  await expect(commands.getByTestId('spec-visual-field-add')).toHaveText(['subscribe', 'parameters', 'bindings']);
+  await expect(commands.getByTestId('spec-visual-field-add')).toHaveText(['subscribe']);
   await commands.locator('[data-testid="spec-visual-field-add"][data-field="subscribe"]').click();
   await expect(stripSection('operations')).toHaveText('Operations5');
   await expect(mark('asyncOperation:newOperation')).toHaveText('subscribe');
@@ -5826,13 +5850,12 @@ test('T38 — Visual lists the tags an AsyncAPI text says as its own in a sectio
   await expect(visualRow(NOTES).getByTestId('spec-visual-row-summary')).toHaveText('Notes and their changes');
   await expect(visualRow(NOTES).getByTestId('spec-visual-row-uses')).toHaveText('0 uses');
 
-  // A server takes a tag of its own from what it can also say: a name the document lists no tag by yet.
+  // A server takes a tag of its own in the section it has for them: a name the document lists no tag by yet.
   const server = visualRow(SERVER);
   await openRow(server);
-  await server.getByTestId('spec-visual-fields-press').click();
-  await server.locator('[data-testid="spec-visual-field-add"][data-field="tags"]').click();
-  const said = server.locator('[data-testid="spec-card-field"][data-field="tags"]');
-  await expect(said.getByTestId('spec-card-mark')).toHaveText(['newTag']);
+  await firstOf(server, 'tags').click();
+  const said = server.getByTestId('spec-card-link').filter({ hasText: 'newTag' });
+  await expect(said).toHaveCount(1);
   await expect(said.getByTestId('spec-card-go')).toHaveCount(0);
 
   // Add tag at the section's head writes the document's own: its row is the open one, and counts the server.
@@ -5864,7 +5887,7 @@ test('T38 — Visual lists the tags an AsyncAPI text says as its own in a sectio
   await expect(written).toHaveCount(0);
   await expect(stripSection('tags')).toHaveText('Tags1');
   await openRow(server);
-  await expect(said.getByTestId('spec-card-mark')).toHaveText(['newTag']);
+  await expect(said).toHaveCount(1);
   await expect(said.getByTestId('spec-card-go')).toHaveCount(0);
   await expect(cleanStrip()).toHaveText('No problems found');
 });
@@ -5911,10 +5934,9 @@ test('T39 — Visual says a message an AsyncAPI operation writes itself whole un
   await openRow(channel);
   await expect(messageHead(channel)).toHaveText('createNoteapplication/cloudevents+json');
 
-  // A parameter the channel names, written from the row's foot: its fold lists what it lacks, and once it says a
-  // schema, what that schema can say too.
-  await channel.getByTestId('spec-visual-fields-press').click();
-  await offer(channel, 'parameters').click();
+  // A parameter the channel names, written in the section it has for them: its fold lists what it lacks, and once
+  // it says a schema, what that schema can say too.
+  await firstOf(channel, 'parameters').click();
   await unfoldParts(channel);
   const parameter = field(channel, 'newParameter');
   await unfoldFields(channel);
@@ -5950,7 +5972,7 @@ test('T39 — Visual says a message an AsyncAPI operation writes itself whole un
 
 // ── T40: what a part does not say yet, typed in place ───────────────
 
-test('T40 — Visual stands in an open server’s, channel’s and operation’s row, where the part does not say a plain value yet, the words that say what a press adds: the press makes an empty field, Enter writes the field saying the text typed and the row reads it as a value, the page holding the focus; Escape writes nothing; the page’s undo and redo keys take the field back and write it again; a text YAML would read as something else is written as a string; a field left for another control writes; a description is typed where one would stand; the foot lists what is left, and Spec Preview draws none of it', async () => {
+test('T40 — Visual stands in an open server’s, channel’s and operation’s row what the part does not say yet — a section that is always there for its variables, sign-in, tags, docs and bindings, with the press that writes its first, and where a plain value would stand the words that say what a press adds: the press makes an empty field, Enter writes the field saying the text typed and the row reads it as a value, the page holding the focus; Escape writes nothing; the page’s undo and redo keys take the field back and write it again; a text YAML would read as something else is written as a string; a field left for another control writes; a description is typed where one would stand; the row has no fold at its foot, and Spec Preview draws none of it', async () => {
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   await createSpec(/AsyncAPI 3\.0/, 'Note Prompts');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
@@ -5978,8 +6000,36 @@ test('T40 — Visual stands in an open server’s, channel’s and operation’s
     'TitleAdd title',
     'SummaryAdd summary',
   ]);
-  // The foot lists what is no one value on a line.
-  await expect(server.getByTestId('spec-visual-fields-press')).toHaveText('More fields5');
+  // What it does not say yet by lines of its own has a section each, there though it holds nothing, folded, with
+  // no number; nothing is left for a fold at the row's foot.
+  const lacked = server.locator('section[data-lacks]');
+  await expect(lacked.getByTestId('spec-card-heading')).toHaveText([
+    'Variables',
+    'Authorization',
+    'Tags',
+    'External Docs',
+    'Bindings',
+  ]);
+  await expect(lacked.getByTestId('spec-card-count')).toHaveCount(0);
+  await expect(server.getByTestId('spec-visual-fields')).toHaveCount(0);
+
+  // Open, such a section is the one press that writes its first, in words. The section then reads what the server
+  // says, open as it stood and with how many it holds; the page holds the focus, and one undo takes it back.
+  const tags = server.locator('section[data-lacks="tags"]');
+  await tags.getByTestId('spec-card-fold').click();
+  await expect(tags.getByTestId('spec-visual-first')).toHaveText('Add tags');
+  await tags.getByTestId('spec-visual-first').click();
+  const tagged = server.locator('section.oh-spec-card-headed').filter({ hasText: 'newTag' });
+  await expect(tagged).toHaveAttribute('data-folded', 'false');
+  await expect(tagged.getByTestId('spec-card-heading')).toHaveText('Tags1');
+  await expect(tagged.getByTestId('spec-card-link')).toHaveText(['newTag']);
+  await expect(lacked).toHaveCount(4);
+  await expect(visual).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+  await page.keyboard.press(`${mod}+Z`);
+  await expect(lacked).toHaveCount(5);
+  await expect(server.getByTestId('spec-card-link').filter({ hasText: 'newTag' })).toHaveCount(0);
+  await expect(server).toHaveAttribute('data-open', 'true');
 
   // A press makes an empty field that holds the focus; Escape writes nothing and the words stand again.
   await promptOf(server, 'title').click();

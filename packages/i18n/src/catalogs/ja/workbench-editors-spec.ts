@@ -363,6 +363,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.heading.responses': 'レスポンス',
   'workbench.editors.spec.preview.heading.schema': 'Schema',
   'workbench.editors.spec.preview.heading.variables': '変数',
+  'workbench.editors.spec.preview.heading.bindings': 'Bindings',
   'workbench.editors.spec.preview.heading.usedBy': '使用元',
   'workbench.editors.spec.preview.usedByNone': 'これを参照しているものはありません。',
   'workbench.editors.spec.preview.ways.or': 'または',

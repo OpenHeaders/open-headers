@@ -34,6 +34,7 @@ const HEADING_KEYS: Record<SpecCardHeadingLabel, MessageKey> = {
   reply: 'workbench.editors.spec.preview.heading.reply',
   operations: 'workbench.editors.spec.outline.groups.operations',
   variables: 'workbench.editors.spec.preview.heading.variables',
+  bindings: 'workbench.editors.spec.preview.heading.bindings',
   usedBy: 'workbench.editors.spec.preview.heading.usedBy',
 };
 
@@ -61,6 +62,7 @@ const FACT_KEYS: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey>([
   ['contentType', 'workbench.editors.spec.preview.fact.contentType'],
   ['tags', 'workbench.editors.spec.preview.fact.tags'],
   ['title', 'workbench.editors.spec.preview.fact.title'],
+  ['description', 'workbench.editors.spec.preview.fact.description'],
   ['summary', 'workbench.editors.spec.preview.fact.summary'],
   ['host', 'workbench.editors.spec.preview.fact.host'],
   ['basePath', 'workbench.editors.spec.preview.fact.basePath'],

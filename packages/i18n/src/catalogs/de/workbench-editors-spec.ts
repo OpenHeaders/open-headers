@@ -384,6 +384,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.heading.responses': 'Antworten',
   'workbench.editors.spec.preview.heading.schema': 'Schema',
   'workbench.editors.spec.preview.heading.variables': 'Variablen',
+  'workbench.editors.spec.preview.heading.bindings': 'Bindings',
   'workbench.editors.spec.preview.heading.usedBy': 'Verwendet von',
   'workbench.editors.spec.preview.usedByNone': 'Nichts verweist darauf.',
   'workbench.editors.spec.preview.ways.or': 'oder',

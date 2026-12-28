@@ -311,8 +311,13 @@ describe('the head of an AsyncAPI document', () => {
     expect(linksOf(labelled(cardOf(text, 'tag:presence'), 'usedBy'))).toEqual([
       { label: 'production', outlineKey: 'server:production', detail: 'servers' },
     ]);
-    const tags = fieldsOf(cardOf(text, 'server:production').sections[0]).find((field) => field.name === 'tags');
-    expect(tags?.type).toEqual([{ text: 'presence', outlineKey: 'tag:presence' }, { text: 'elsewhere' }]);
+    // A part's tags are a section of their own, each a name: the one the document lists leads to it.
+    const tagged = cardOf(text, 'server:production');
+    expect(linksOf(grouped(tagged, 'tags'))).toEqual([
+      { label: 'presence', outlineKey: 'tag:presence' },
+      { label: 'elsewhere' },
+    ]);
+    expect(fieldsOf(tagged.sections[0]).some((field) => field.name === 'tags')).toBe(false);
   });
 
   it('lists its servers with host and protocol, and its operations with direction and address', () => {
@@ -390,8 +395,10 @@ describe('a server’s card', () => {
     ]);
   });
 
-  it('draws what it has no reading of as the file’s own lines, under the keyword', () => {
-    expect(linesOf(named(production, 'bindings'))).toBe('mqtt:\n  clientId: notes-client # as issued\n  keepAlive: 60');
+  it('draws its bindings as the file’s own lines, under their heading', () => {
+    expect(linesOf(labelled(production, 'bindings'))).toBe(
+      'mqtt:\n  clientId: notes-client # as issued\n  keepAlive: 60',
+    );
   });
 
   it('lists the channels on it: the ones that name it, and every one that names no server', () => {
@@ -740,7 +747,15 @@ describe('an operation’s card', () => {
         listAt: ['operations', 'sendCreateNote', 'reply', 'messages'],
       }),
     ]);
-    expect(receive.sections.some((s) => s.heading?.kind === 'label' && s.heading.label === 'reply')).toBe(false);
+    // An operation that says none has the section all the same: it holds nothing, and says what writes one.
+    expect(labelled(receive, 'reply')).toEqual({
+      kind: 'fields',
+      heading: { kind: 'label', label: 'reply' },
+      chips: [],
+      of: [],
+      fields: [],
+      lacks: { path: ['operations', 'onNoteEvent'], keyword: 'reply' },
+    });
   });
 
   it('keeps its reply’s `messages` as the list’s place alone where the reply lists none', () => {
@@ -1022,13 +1037,85 @@ describe('a reusable part’s card', () => {
   it('reads a reusable server as a server, and says what stands for it in place of the channels on it', () => {
     const local = card('component:servers:local');
     expect(local).toMatchObject({ title: 'local', chip: 'MQTT', url: { path: 'localhost:1883' } });
-    expect(local.sections).toEqual([
-      {
-        kind: 'links',
-        heading: { kind: 'label', label: 'usedBy' },
-        chips: [],
-        links: [{ label: 'development', outlineKey: 'server:development', detail: 'servers' }],
-      },
+    // It says a host and a protocol alone: every section but the last holds nothing, and says what writes its first.
+    expect(local.sections.map((section) => section.lacks?.keyword ?? null)).toEqual([
+      'variables',
+      'security',
+      'tags',
+      'externalDocs',
+      'bindings',
+      null,
+    ]);
+    expect(local.sections[local.sections.length - 1]).toEqual({
+      kind: 'links',
+      heading: { kind: 'label', label: 'usedBy' },
+      chips: [],
+      links: [{ label: 'development', outlineKey: 'server:development', detail: 'servers' }],
+    });
+  });
+});
+
+describe('the sections a server, a channel and an operation always have', () => {
+  const lacks = (of: SpecCard) => of.sections.map((section) => section.lacks?.keyword ?? null);
+
+  it('hold nothing where the part says none and the text takes it, each where what the part would say stands', () => {
+    const commands = card('channel:noteCommands');
+    // Its servers, its parameters, its two messages, its tags, docs and bindings, then who is on it.
+    expect(lacks(commands)).toEqual([null, 'parameters', null, null, 'tags', 'externalDocs', 'bindings', null]);
+    expect(commands.sections[1]).toEqual({
+      kind: 'fields',
+      heading: { kind: 'group', outlineKey: 'components:parameters', text: 'parameters' },
+      chips: [],
+      of: [],
+      fields: [],
+      lacks: { path: ['channels', 'noteCommands'], keyword: 'parameters' },
+    });
+    expect(commands.sections[commands.sections.length - 1]).toMatchObject({ kind: 'links', headingKey: 'operations' });
+    // An operation: its facts, its messages, then its reply, its sign-in, its traits, its tags, docs and bindings.
+    expect(lacks(card('asyncOperation:onNoteEvent'))).toEqual([
+      null,
+      null,
+      null,
+      'reply',
+      'security',
+      null,
+      'tags',
+      'externalDocs',
+      'bindings',
+    ]);
+  });
+
+  it('say none for a part read through a reference: what it would say is that part’s', () => {
+    expect(lacks(card('server:development')).every((keyword) => keyword === null)).toBe(true);
+  });
+
+  it('say a part’s docs as plain values, each where the part writes it, and its tags as names', () => {
+    const text = NOTE_TOPICS.replace(
+      '  production:\n',
+      '  production:\n    externalDocs:\n      url: https://openheaders.io/docs\n      description: The broker’s manual\n',
+    );
+    const docs = grouped(cardOf(text, 'server:production'), 'components:externalDocs');
+    expect(docs).toMatchObject({ kind: 'fields', keywords: true });
+    expect(docs.lacks).toBeUndefined();
+    expect(fieldsOf(docs)).toEqual([
+      plain('url', {
+        type: [{ text: 'https://openheaders.io/docs', at: ['servers', 'production', 'externalDocs', 'url'] }],
+      }),
+      plain('description', {
+        type: [{ text: 'The broker’s manual', at: ['servers', 'production', 'externalDocs', 'description'] }],
+      }),
+    ]);
+    // A section the part says is none it lacks: the others stand as they did.
+    expect(lacks(cardOf(text, 'server:production'))).toEqual([null, null, null, 'tags', null, null, null]);
+  });
+
+  it('say what a part names by a reference as the name that leads to it', () => {
+    const text = NOTE_TOPICS.replace(
+      '  production:\n',
+      "  production:\n    externalDocs:\n      $ref: '#/components/externalDocs/manual'\n",
+    ).replace('components:\n', 'components:\n  externalDocs:\n    manual:\n      url: https://openheaders.io/docs\n');
+    expect(linksOf(grouped(cardOf(text, 'server:production'), 'components:externalDocs'))).toEqual([
+      { label: 'manual', outlineKey: 'component:externalDocs:manual' },
     ]);
   });
 });
