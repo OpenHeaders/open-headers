@@ -19,8 +19,8 @@
  *       subprotocol tag persist through a full page reload; a filled
  *       URL ENABLES Connect.
  *   B3  context-create socketio: the sibling menu entry pre-sets the
- *       flavor — SIO sidebar tag, Socket.IO editor flavor tag, the
- *       same needs-url gate.
+ *       flavor — SIO sidebar tag, the editor's Events tab, which the
+ *       flavor alone has, the same needs-url gate.
  *   B4  AsyncAPI binding: a spec created from the SPECS `+` menu's
  *       AsyncAPI 3.0 scaffold binds through the editor's spec picker,
  *       the footer names the link, and the specLink persists.
@@ -362,10 +362,12 @@ test('the sibling menu entry creates a Socket.IO-flavored request', async () => 
   const row = await websocketRow(SIO_NAME);
   await expect(row.getByText('S.IO', { exact: true }).first()).toBeVisible();
 
-  // The editor header names the flavor; the fresh entity's empty URL
-  // is the only Connect gate.
+  // The editor is the flavor's own: it has the Events tab a raw
+  // WebSocket request has none of. (The flavor's name is on the `+`
+  // menu's item alone, which is closing by now.) The fresh entity's
+  // empty URL is the only Connect gate.
   await urlInput().waitFor({ state: 'visible', timeout: 5_000 });
-  await expect(page.getByText('Socket.IO', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Events' }).filter({ visible: true }).first()).toBeVisible();
   await expectConnectNeedsUrl();
 });
 
