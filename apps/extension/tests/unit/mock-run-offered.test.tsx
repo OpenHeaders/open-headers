@@ -347,6 +347,28 @@ describe('a mock that runs at the workspace’s server — a person the server a
     expect(screen.queryByTestId('mock-editor-address')).toBeNull();
   });
 
+  it('says that anyone with the address can call the mock while the server runs it with no key, with a way to ask one', async () => {
+    renderTab(A_HOLDER);
+    fireEvent.click(await screen.findByTestId('mock-start'));
+    const line = await screen.findByTestId('mock-open-line');
+    expect(line.textContent).toBe('Anyone with this address can call this mock.Require a key');
+
+    fireEvent.click(screen.getByTestId('mock-require-key'));
+    expect(screen.getByTestId('mock-settings-caller-key-row')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('mock-stop'));
+    await screen.findByTestId('mock-start');
+    expect(screen.queryByTestId('mock-open-line')).toBeNull();
+  });
+
+  it('says nothing of the address where the server holds callers to the mock’s key', async () => {
+    listed = [{ ...RUNNING, requiresKey: true }];
+    renderTab(A_HOLDER);
+    await screen.findByTestId('mock-stop');
+    expect(screen.queryByTestId('mock-open-line')).toBeNull();
+    expect(screen.queryByTestId('mock-key-unchecked-line')).toBeNull();
+  });
+
   it('has the running mock held against the saved one, with Update', async () => {
     listed = [RUNNING];
     compareAnswer = OLDER;

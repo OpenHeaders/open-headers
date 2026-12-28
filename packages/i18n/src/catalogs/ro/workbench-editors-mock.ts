@@ -62,6 +62,19 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.list.seedUnread': 'Aceasta nu este o listă JSON, deci lista pornește goală.',
   'workbench.editors.mock.settings.title': 'Setări',
   'workbench.editors.mock.settings.portHint': 'Aplicația desktop răspunde pentru acest mock pe acest port.',
+  'workbench.editors.mock.settings.origins': 'Pagini care pot apela',
+  'workbench.editors.mock.settings.originsPlaceholder': 'Nicio pagină numită',
+  'workbench.editors.mock.settings.originsHint':
+    'O pagină a unui site numit aici poate apela acest mock, de exemplu https://openheaders.com.',
+  'workbench.editors.mock.settings.originRefused':
+    '„{entry}” nu numește nicio pagină: scrieți o schemă și o gazdă, de exemplu https://openheaders.com.',
+  'workbench.editors.mock.settings.callerKey': 'Cere o cheie',
+  'workbench.editors.mock.settings.callerKeyHint': 'Un apel trebuie să trimită cheia în antetul {header}.',
+  'workbench.editors.mock.settings.callerKeySecret': 'Secret',
+  'workbench.editors.mock.settings.callerKeySecretPlaceholder': 'Alegeți un secret',
+  'workbench.editors.mock.settings.callerKeySecretHint':
+    'Mockul păstrează numele secretului; valoarea lui este predată la pornire.',
+  'workbench.editors.mock.settings.callerKeyNoSecrets': 'Vault nu conține încă niciun secret.',
   'workbench.editors.mock.deletedElsewhere': 'Acest mock a fost șters.',
   'workbench.editors.mock.saveFailed': 'Mockul nu a putut fi salvat.',
   'workbench.editors.mock.run.start': 'Pornire',
@@ -94,6 +107,9 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.valuesChanged':
     'Valorile s-au schimbat: mockul care rulează răspunde cu cele anterioare.',
   'workbench.editors.mock.run.refresh': 'Reîmprospătează',
+  'workbench.editors.mock.run.anyoneWithAddress': 'Oricine are această adresă poate apela acest mock.',
+  'workbench.editors.mock.run.keyUnchecked': 'Aplicația desktop răspunde fără cheie până când este actualizată.',
+  'workbench.editors.mock.run.noCallerKey': 'Secretul cheii nu are nicio valoare aici.',
   'workbench.editors.mock.landing.chip': 'Mock · {name}',
   'workbench.editors.mock.landing.chipNotRunning': 'Mock · {name} · nu rulează',
   'workbench.editors.mock.landing.open': 'Deschide mockul',

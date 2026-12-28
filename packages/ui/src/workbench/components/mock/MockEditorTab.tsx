@@ -2,7 +2,8 @@
  * MockEditorTab — a mock's tab: the editor of what the mock answers.
  * The header names the mock; under it the tab is one screen
  * (`MockScreen`). On the left what the mock answers: the Routes tab
- * holds its routes and their answers, the Settings tab its port. Beside
+ * holds its routes and their answers, the Settings tab its port, the
+ * pages it lets call and the key it asks of a caller. Beside
  * it, always in view, what its run left: the Log tab holds the calls it
  * took, the State tab the lists it keeps while it runs. Each side shows
  * a tab of its own.
@@ -22,6 +23,11 @@
  * told by the editors' warning banner with Update; values that differ
  * are a plain line with Refresh. Update carries the values too, so the
  * line shows only where the mock itself is the one saved.
+ *
+ * Who a running mock answers is a plain line too, where it is more than
+ * the person may think: at the workspace's server, anyone who holds the
+ * address, until the mock asks a key; on a desktop app that reads no
+ * key, every caller, though the saved mock asks one.
  *
  * Where the mock runs at the workspace's server, the server judges the
  * person, and the tab follows its answers (`mock-run-offers`): one who
@@ -44,7 +50,7 @@
  */
 
 import { ThunderboltOutlined } from '@ant-design/icons';
-import { runningMockAddress, savedMockAddress } from '@openheaders/core/mock';
+import { isMockCallerKey, runningMockAddress, savedMockAddress } from '@openheaders/core/mock';
 import { isValidMockPort } from '@openheaders/core/schemas';
 import { canonicalJson, MOCK_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { Mock, MockRoute } from '@openheaders/core/types';
@@ -80,10 +86,12 @@ import {
   type DraftConflicts,
   draftFingerprint,
   draftFromMock,
+  draftWithSettings,
   type MockDraft,
   type MockSettings,
   NO_CONFLICTS,
   rebaseDraft,
+  sameOrigins,
 } from './mock-draft';
 import { type OpenedMockCall, useMockCalls, useWatchMockCalls } from './use-mock-calls';
 import { useMockCompare } from './use-mock-compare';
@@ -244,6 +252,15 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
       message.error(t('workbench.editors.request.toast.invalidSetting', { label: t('workbench.editors.mock.port') }));
       return;
     }
+    // A key asked with no secret picked, or a reference that does not read: the write would be refused whole.
+    if (draft.callerKey !== undefined && !isMockCallerKey(draft.callerKey)) {
+      message.error(
+        t('workbench.editors.request.toast.invalidSetting', {
+          label: t('workbench.editors.mock.settings.callerKeySecret'),
+        }),
+      );
+      return;
+    }
     // A save while the mock runs hands the running mock what was saved — an Update, sent where one is offered.
     const handsOver = isRunning && runOffers.run;
     setHandingOver(handsOver);
@@ -298,12 +315,18 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
   const editDraft = (patch: Partial<MockDraft>) =>
     setEditing((current) => (current === null ? current : { ...current, draft: { ...current.draft, ...patch } }));
   const setRoutes = (routes: MockRoute[]) => editDraft({ routes });
-  const setSettings = (patch: Partial<MockSettings>) => editDraft(patch);
+  const setSettings = (settings: MockSettings) =>
+    setEditing((current) =>
+      current === null ? current : { ...current, draft: draftWithSettings(current.draft, settings) },
+    );
   const selectRoute = (uid: string) => {
     setPickedUid(uid);
     onSelectRoute?.(uid);
   };
-  const settingsUnsaved = draft.port !== mock.port;
+  const settingsUnsaved =
+    draft.port !== mock.port ||
+    !sameOrigins(draft.allowedOrigins, mock.allowedOrigins) ||
+    draft.callerKey !== mock.callerKey;
   const quietLine =
     listRefused !== null
       ? mockReadRefusalSentence(listRefused, t, atServer)
@@ -318,6 +341,13 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
     running !== null ? runningMockAddress(running) : startsAtSavedPort ? savedMockAddress(mock.port) : null;
   const runsOlder = compared?.mock === 'different';
   const valuesChanged = compared?.mock === 'same' && compared.values === 'different';
+  // Who the running mock answers. At a server the address is all a caller needs, unless the mock holds
+  // callers to a key. A desktop app that reads no key says nothing of one: the saved mock runs there
+  // and answers without it.
+  const heldToKey = running?.requiresKey === true;
+  const openToAddress = atServer && isRunning && !heldToKey;
+  const keyUnchecked =
+    !atServer && isRunning && !heldToKey && mock.callerKey !== undefined && compared?.mock === 'same';
 
   return (
     <EntityScopeProvider shell={shell.scopeProps}>
@@ -420,6 +450,19 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
             <Button type="link" size="small" data-testid="mock-refresh-values" onClick={() => void run.refresh()}>
               {t('workbench.editors.mock.run.refresh')}
             </Button>
+          </div>
+        )}
+        {openToAddress && (
+          <div className="oh-mock-run-line" data-testid="mock-open-line">
+            {t('workbench.editors.mock.run.anyoneWithAddress')}
+            <Button type="link" size="small" data-testid="mock-require-key" onClick={() => setAnswersTab('settings')}>
+              {t('workbench.editors.mock.settings.callerKey')}
+            </Button>
+          </div>
+        )}
+        {keyUnchecked && (
+          <div className="oh-mock-run-line" data-testid="mock-key-unchecked-line">
+            {t('workbench.editors.mock.run.keyUnchecked')}
           </div>
         )}
         {/* No field of the tab carries a chip of its own, so one conflict shows the banner too. */}

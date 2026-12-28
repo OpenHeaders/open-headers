@@ -18,6 +18,10 @@
  *
  * Update, Refresh and Compare look for the running mock first: values
  * are resolved — a secret manager asked — only for a mock that runs.
+ *
+ * A mock that asks its callers a key whose secret has no value here is
+ * handed to no place — it would refuse every call: Start, Update and
+ * Refresh answer `no-caller-key`.
  */
 
 import type {
@@ -27,9 +31,11 @@ import type {
   MockRiderAnswer,
   MockStartAnswer,
 } from '@openheaders/core/bridge';
+import { callerKeyName } from '@openheaders/core/mock';
+import type { Mock } from '@openheaders/core/types';
 import { executionPlaceBackendIdOf } from '../execution-place-target';
 import { buildMockHandOver, getMockInWorkspace, resolveMockValues } from './hand-over';
-import { type AwaitedMockRouteDoor, MockPlaceFailure, type MockWayOut } from './host';
+import { type AwaitedMockRouteDoor, type MockHandedValues, MockPlaceFailure, type MockWayOut } from './host';
 
 const MOCK_WRITE_TYPES = [
   'startMock',
@@ -64,7 +70,19 @@ interface Refused<Reason extends string> {
 
 const NO_PLACE: Refused<'no-place'> = { success: false, reason: 'no-place' };
 const NO_MOCK: Refused<'no-mock'> = { success: false, reason: 'no-mock' };
+const NO_CALLER_KEY: Refused<'no-caller-key'> = { success: false, reason: 'no-caller-key' };
 const NOT_RUNNING: Refused<'not-running'> = { success: false, reason: 'not-running' };
+
+/**
+ * Whether a mock asks its callers a key that no value answers to here.
+ * Handed over so, it would refuse every call: nothing is handed.
+ */
+function lacksCallerKey(mock: Mock, values: MockHandedValues): boolean {
+  if (mock.callerKey === undefined) return false;
+  const name = callerKeyName(mock);
+  const value: string | undefined = name === null ? undefined : values[name];
+  return value === undefined || value === '';
+}
 
 function stringOf(value: unknown): string {
   return typeof value === 'string' ? value : '';
@@ -95,6 +113,7 @@ export async function handleStartMock(
     environmentOf(message),
   );
   if (handed === null) return NO_MOCK;
+  if (lacksCallerKey(handed.mock, handed.values)) return NO_CALLER_KEY;
   const started = await door.start(handed, typeof message.port === 'number' ? message.port : undefined);
   if (!started.ok) return { success: false, reason: 'bind-refused', refusal: started.refusal };
   const { port, addresses, address } = started;
@@ -111,6 +130,7 @@ export async function handleUpdateMock(
   if (!(await isRunning(door, workspaceId, mockUid))) return NOT_RUNNING;
   const handed = await buildMockHandOver(workspaceId, mockUid, environmentOf(message));
   if (handed === null) return NO_MOCK;
+  if (lacksCallerKey(handed.mock, handed.values)) return NO_CALLER_KEY;
   return riderAnswer(await door.update(handed));
 }
 
@@ -125,6 +145,7 @@ export async function handleRefreshMockValues(
   const mock = getMockInWorkspace(mockUid, workspaceId);
   if (mock === null) return NO_MOCK;
   const values = await resolveMockValues(mock, workspaceId, environmentOf(message));
+  if (lacksCallerKey(mock, values)) return NO_CALLER_KEY;
   return riderAnswer(await door.refresh(workspaceId, mockUid, values));
 }
 

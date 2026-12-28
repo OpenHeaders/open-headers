@@ -24,14 +24,18 @@ export interface MockCallAnswerWords {
 }
 
 /**
- * What answered a call. A call with no route was refused (403), taken by
- * no route (404), or answered by the mock itself — a browser's preflight,
- * a body past the cap. A route or an answer removed since reads so.
+ * What answered a call. A call with no route was refused — its Host or
+ * its Origin (403), or it came without the key the mock asks (401) —
+ * taken by no route (404), or answered by the mock itself: a browser's
+ * preflight, a body past the cap. A route or an answer removed since
+ * reads so.
  */
 export function describeCallAnswer(row: MockCallRowWire, mock: Mock, t: Translate): MockCallAnswerWords {
   if (row.routeUid === null) {
     if (row.status === 404) return { text: t('workbench.editors.mock.log.noRoute'), missed: true, route: null };
-    if (row.status === 403) return { text: t('workbench.editors.mock.log.refused'), missed: true, route: null };
+    if (row.status === 403 || row.status === 401) {
+      return { text: t('workbench.editors.mock.log.refused'), missed: true, route: null };
+    }
     return { text: t('workbench.editors.mock.log.ownAnswer'), missed: false, route: null };
   }
   const route = mock.routes.find((held) => held.uid === row.routeUid);

@@ -265,6 +265,12 @@ describe('the Log tab — the rows', () => {
     expect(answerOf(3)).toBe('No answer matched');
     expect([1, 2, 3].every(missed)).toBe(true);
   });
+
+  it('reads a call that came without the key the mock asks as refused too', () => {
+    render(<Harness reading={makeReading([makeRow(1, { routeUid: null, answerUid: null, status: 401 })])} />);
+    expect(answerOf(1)).toBe('Refused');
+    expect(missed(1)).toBe(true);
+  });
 });
 
 describe('the Log tab — the rows that are no call', () => {

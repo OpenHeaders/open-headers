@@ -187,17 +187,23 @@ function keyBelow(risingKeys: readonly string[], floor: string | null, ceiling: 
   return ceiling === null || above < ceiling ? above : ceiling;
 }
 
+/** The fields of a mock a write may take away — the ones a mock may stand without. */
+export type MockUnsetField = 'callerKey';
+
 /**
  * One batch for an editor's save: the changed fields and the route
- * writes together, so a save lands whole or not at all.
+ * writes together, so a save lands whole or not at all. `unset` names
+ * the fields the save takes away.
  */
 export function buildSaveMockBatch(
   mockUid: string,
   fields: MockFieldUpdates,
   routes: MockRouteWrites,
   ctx: MutatorContext,
+  unset: readonly MockUnsetField[] = [],
 ): MockMutationPayload {
   const bodies = fieldBodies(mockUid, fields);
+  for (const path of unset) bodies.push({ kind: 'unsetField', type: MOCK_ENTITY_TYPE, id: mockUid, path });
   for (const uid of routes.remove) {
     bodies.push({ kind: 'removeFromSet', type: MOCK_ENTITY_TYPE, id: mockUid, path: MOCK_ROUTES_PATH, itemId: uid });
   }

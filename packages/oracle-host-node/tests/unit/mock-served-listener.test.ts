@@ -112,6 +112,18 @@ describe('a mock started on a server', () => {
     expect([reply.status, reply.body]).toEqual([200, NOTES]);
   });
 
+  it('says on its row that it holds callers to a key where the mock asks one, and marks the refusal too', async () => {
+    const { listener, port } = await rig();
+    await listener.start(hand(makeMock({ callerKey: '{{vault.mockKey}}' }), { 'vault.mockKey': 'open-sesame' }));
+    expect(listener.list()[0].requiresKey).toBe(true);
+    const refused = await call(port, `GET /notes-${LETTERS}/notes`);
+    expect([refused.status, refused.headers['content-security-policy']]).toEqual([401, ISOLATION]);
+    const carried = await call(port, `GET /notes-${LETTERS}/notes`, { headers: { 'X-Api-Key': 'open-sesame' } });
+    expect([carried.status, carried.body]).toEqual([200, NOTES]);
+    listener.update(hand());
+    expect(listener.list()[0]).not.toHaveProperty('requiresKey');
+  });
+
   it('takes its path off before the runner: the routes stay written from the root, the query kept', async () => {
     const { listener, runner, port } = await rig();
     await listener.start(hand());

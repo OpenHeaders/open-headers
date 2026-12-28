@@ -52,15 +52,22 @@ export interface RunningMockWire {
    * its mocks). Absent from a place that answers a mock at a port's root.
    */
   address?: string;
+  /**
+   * Set where the place holds each caller to the key the running mock
+   * asks. Absent where the mock asks none — and from a place that reads
+   * no key, whatever the mock asks.
+   */
+  requiresKey?: boolean;
   /** ms since epoch. */
   startedAt: number;
 }
 
 /**
  * Why the engine handed nothing over: its copy of the workspace holds
- * no such mock, or this host runs no mocks.
+ * no such mock, this host runs no mocks, or the mock asks its callers a
+ * key whose secret has no value here — no caller could pass.
  */
-export type MockRouteRefusal = 'no-mock' | 'no-place';
+export type MockRouteRefusal = 'no-mock' | 'no-place' | 'no-caller-key';
 
 /** Why a place a call names did not take it. */
 export type MockPlaceFailureWire =

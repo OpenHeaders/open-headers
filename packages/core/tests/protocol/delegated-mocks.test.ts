@@ -264,6 +264,21 @@ describe('parseDelegatedMockAnswer', () => {
     ]);
   });
 
+  it('keeps a running row’s word that its place holds callers to a key, and passes by one it does not read', () => {
+    const listed = parseDelegatedMockAnswer(DELEGATE_MOCK_LIST_CHANNEL, {
+      mocks: [
+        { ...running, requiresKey: true },
+        { ...running, mockUid: 'mock0002' },
+        { ...running, mockUid: 'mock0003', requiresKey: 'x-api-key' },
+      ],
+    });
+    expect(listed?.mocks.map((each) => [each.mockUid, each.requiresKey])).toEqual([
+      ['mock0001', true],
+      ['mock0002', undefined],
+      ['mock0003', undefined],
+    ]);
+  });
+
   it.each([
     ['nothing', DELEGATE_MOCK_LIST_CHANNEL, undefined],
     ['text', DELEGATE_MOCK_STOP_CHANNEL, 'done'],

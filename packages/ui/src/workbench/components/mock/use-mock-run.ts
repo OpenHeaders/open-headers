@@ -51,6 +51,7 @@ function failureOf(answer: MockStartAnswer | MockRiderAnswer | null, act: MockRu
       return null;
     case 'no-mock':
     case 'no-place':
+    case 'no-caller-key':
       return { success: false, reason: answer.reason };
     case 'bind-refused':
     case 'too-large':

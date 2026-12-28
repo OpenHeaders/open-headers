@@ -22,12 +22,15 @@
  * among the calls. Nothing outlives the process.
  */
 
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { validateHeaderName, validateHeaderValue } from 'node:http';
 import { isDeepStrictEqual } from 'node:util';
 import {
+  callerKeyName,
   isFixedAnswer,
   isKnownRoute,
   isKnownWhenRow,
+  MOCK_CALLER_KEY_HEADER,
   type MockCall,
   type MockCallPair,
   type MockValues,
@@ -85,6 +88,8 @@ export interface MockReply {
 export interface RunningMock {
   workspaceId: string;
   mockUid: string;
+  /** Set where the mock as it runs asks its callers a key — every call is held to it. */
+  requiresKey?: boolean;
   /** ms since epoch. */
   startedAt: number;
 }
@@ -258,6 +263,24 @@ function readableFrom(reply: MockReply, origin: string): MockReply {
   };
 }
 
+/** Whether two texts are the same, told in a time that says nothing of where they part. */
+function sameSecret(sent: string, asked: string): boolean {
+  const digest = (text: string): Buffer => createHash('sha256').update(text).digest();
+  return timingSafeEqual(digest(sent), digest(asked));
+}
+
+/**
+ * Whether a call carries the key its mock asks. A key no value was
+ * handed for is one no caller can send: the mock refuses every call
+ * rather than answer without it.
+ */
+function carriesKey(mock: Mock, values: MockValues, headers: readonly MockCallPair[]): boolean {
+  const name = callerKeyName(mock);
+  const asked = name === null ? undefined : values.get(name);
+  const sent = headerOf(headers, MOCK_CALLER_KEY_HEADER);
+  return asked !== undefined && asked !== '' && sent !== undefined && sameSecret(sent, asked);
+}
+
 function heldBack(ms: number, stopped: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     const done = (): void => {
@@ -338,15 +361,28 @@ export function createMockRunner(options: MockRunnerOptions): MockRunner {
     }
   }
 
+  /**
+   * Whether a call comes without the key its mock asks. A browser's
+   * preflight carries no header of the page's own, so the runner's own
+   * answer to one asks no key; the call that follows it does.
+   */
+  function lacksKey(running: Running, call: UnroutedCall): boolean {
+    const { mock } = running;
+    if (mock.callerKey === undefined || carriesKey(mock, running.values, call.headers)) return false;
+    return matchRoute(mock.routes, call.method, call.path).kind !== 'runner-options';
+  }
+
   /** The reply to a call a mock may not take, or the one its routes give. */
   function answer(running: Running, call: UnroutedCall, tooLarge: boolean): Given {
     const origin = headerOf(call.headers, 'origin');
     const refusal = refusalOf(headerOf(call.headers, 'host'), origin, running.mock.allowedOrigins, policy);
     if (refusal?.kind === 'host') return unrouted(json(403, { error: 'Host not allowed', host: refusal.host }));
     if (refusal?.kind === 'origin') return unrouted(json(403, { error: 'Origin not allowed', origin: refusal.origin }));
-    const given = tooLarge
-      ? unrouted(json(413, { error: 'Body too large', limitBytes: MOCK_CALL_BODY_CAP_BYTES }))
-      : give(running, call);
+    const given = lacksKey(running, call)
+      ? unrouted(json(401, { error: 'Caller key required', header: MOCK_CALLER_KEY_HEADER }))
+      : tooLarge
+        ? unrouted(json(413, { error: 'Body too large', limitBytes: MOCK_CALL_BODY_CAP_BYTES }))
+        : give(running, call);
     return origin === undefined ? given : { ...given, reply: readableFrom(given.reply, origin) };
   }
 
@@ -457,6 +493,7 @@ export function createMockRunner(options: MockRunnerOptions): MockRunner {
       return [...runs.values()].map(({ workspaceId, mock, startedAt }) => ({
         workspaceId,
         mockUid: mock.uid,
+        ...(mock.callerKey !== undefined ? { requiresKey: true } : {}),
         startedAt,
       }));
     },

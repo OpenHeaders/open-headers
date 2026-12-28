@@ -6,7 +6,9 @@
  * values, its body, and an `equals` row's value. Those are the texts
  * read here — never a pattern, a route's path or seed rows, and never a
  * header row turned off, a route or an answer of a kind this build does
- * not know: the place reads none of them.
+ * not know: the place reads none of them. The key a mock asks of its
+ * callers is one more reference: its value travels the same way, and
+ * the place holds each call's key to it.
  *
  * `{{call.…}}` and `{{dynamic.…}}` are the place's own to make and never
  * travel. A reference that does not parse stays as written at the place
@@ -18,9 +20,10 @@ import { CALL_NAMESPACE, parseReference, type VariableReference } from '../varia
 import { TEMPLATE_REGEX } from '../variables/resolver/template';
 import { isFixedAnswer, isKnownRoute, isKnownWhenRow } from './unknown';
 
-/** Every text of a mock the place resolves a call. */
+/** Every text of a mock whose references the place reads: the caller key's, then what it resolves a call. */
 export function mockTemplateTexts(mock: Mock): string[] {
   const texts: string[] = [];
+  if (mock.callerKey !== undefined) texts.push(mock.callerKey);
   for (const route of mock.routes) {
     if (!isKnownRoute(route) || route.kind !== 'answers') continue;
     for (const answer of route.answers) {

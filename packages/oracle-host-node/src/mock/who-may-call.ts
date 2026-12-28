@@ -9,6 +9,9 @@
  * An origin is allowed when the mock names it, or when the place allows
  * it without being named. What a place allows is its own rule and is
  * never stored in the mock.
+ *
+ * A mock may ask its callers a key as well. That is held after these
+ * two, by the runner, which holds the value the key was handed as.
  */
 
 export interface MockPlacePolicy {

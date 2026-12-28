@@ -235,7 +235,7 @@ describe('applyMockUpdate', () => {
 describe('applyMockSave', () => {
   const mock = makeMock();
   const [list, read] = mock.routes;
-  const base = { key: mock.key, port: mock.port, routes: mock.routes };
+  const base = { key: mock.key, port: mock.port, allowedOrigins: mock.allowedOrigins, routes: mock.routes };
 
   it('fires nothing where nothing was edited', async () => {
     expect(await applyMockSave(mock.uid, base, base, optsFor([mock]))).toEqual({ ok: true });
@@ -248,7 +248,7 @@ describe('applyMockSave', () => {
     const result = await applyMockSave(
       mock.uid,
       base,
-      { key: 'notes-v2', port: mock.port, routes: [added, edited] },
+      { ...base, key: 'notes-v2', routes: [added, edited] },
       optsFor([mock]),
     );
     expect(result).toEqual({ ok: true });
@@ -262,6 +262,34 @@ describe('applyMockSave', () => {
     expect(bodies[3]).toMatchObject({ itemId: read.uid, item: edited, orderKey: 'n' });
     const addedKey = (bodies[2] as { orderKey?: string }).orderKey ?? '';
     expect(addedKey < 'n').toBe(true);
+  });
+
+  it('writes the pages whole and the caller key, each only where it changed', async () => {
+    const pages = ['https://app.openheaders.io'];
+    await applyMockSave(
+      mock.uid,
+      base,
+      { ...base, allowedOrigins: pages, callerKey: '{{vault.mockKey}}' },
+      optsFor([mock]),
+    );
+    const bodies = lastBatch().mutations.map((m) => m.body);
+    expect(bodies.map((body) => body.kind)).toEqual(['setField', 'setField']);
+    expect(bodies[0]).toMatchObject({ path: 'allowedOrigins', value: pages });
+    expect(bodies[1]).toMatchObject({ path: 'callerKey', value: '{{vault.mockKey}}' });
+
+    mockCall.mockClear();
+    const keyed = { ...base, allowedOrigins: pages, callerKey: '{{vault.mockKey}}' };
+    expect(await applyMockSave(mock.uid, keyed, { ...keyed, allowedOrigins: [...pages] }, optsFor([mock]))).toEqual({
+      ok: true,
+    });
+    expect(mockCall).not.toHaveBeenCalled();
+  });
+
+  it('takes the caller key off the mock where the editor no longer asks one', async () => {
+    const keyed = { ...base, callerKey: '{{vault.mockKey}}' };
+    await applyMockSave(mock.uid, keyed, base, optsFor([makeMock({ callerKey: keyed.callerKey })]));
+    const bodies = lastBatch().mutations.map((m) => m.body);
+    expect(bodies).toEqual([expect.objectContaining({ kind: 'unsetField', path: 'callerKey' })]);
   });
 
   it('moves a route that only changed place', async () => {

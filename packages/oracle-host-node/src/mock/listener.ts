@@ -68,8 +68,15 @@ export interface ListeningMock {
   addresses: string[];
   /** The mock's whole address, where its door gives it one. */
   address?: string;
+  /** Set where the mock as it runs asks its callers a key. */
+  requiresKey?: boolean;
   /** ms since epoch. */
   startedAt: number;
+}
+
+/** What a running row says of the key: the word where the mock asks one, nothing where it asks none. */
+export function keyWordOf(running: { requiresKey?: boolean }): Pick<ListeningMock, 'requiresKey'> {
+  return running.requiresKey === true ? { requiresKey: true } : {};
 }
 
 export interface MockListenerOptions {
@@ -283,7 +290,15 @@ export function createMockListener(options: MockListenerOptions): MockListener {
         const row = running.find((each) => each.workspaceId === door.workspaceId && each.mockUid === door.mockUid);
         if (row === undefined) continue;
         const { workspaceId, mockUid, name, port, addresses } = door;
-        rows.push({ workspaceId, mockUid, name, port, addresses: [...addresses], startedAt: row.startedAt });
+        rows.push({
+          workspaceId,
+          mockUid,
+          name,
+          port,
+          addresses: [...addresses],
+          ...keyWordOf(row),
+          startedAt: row.startedAt,
+        });
       }
       return rows;
     },

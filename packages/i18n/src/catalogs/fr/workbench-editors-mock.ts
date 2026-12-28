@@ -59,6 +59,19 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.list.seedUnread': "Ce n'est pas une liste JSON : la liste commence vide.",
   'workbench.editors.mock.settings.title': 'Paramètres',
   'workbench.editors.mock.settings.portHint': "L'application de bureau répond pour ce mock sur ce port.",
+  'workbench.editors.mock.settings.origins': 'Pages autorisées à appeler',
+  'workbench.editors.mock.settings.originsPlaceholder': 'Aucune page nommée',
+  'workbench.editors.mock.settings.originsHint':
+    "Une page d'un site nommé ici peut appeler ce mock, par exemple https://openheaders.com.",
+  'workbench.editors.mock.settings.originRefused':
+    '« {entry} » ne nomme aucune page : écrivez un schéma et un hôte, par exemple https://openheaders.com.',
+  'workbench.editors.mock.settings.callerKey': 'Exiger une clé',
+  'workbench.editors.mock.settings.callerKeyHint': "Un appel doit envoyer la clé dans l'en-tête {header}.",
+  'workbench.editors.mock.settings.callerKeySecret': 'Secret',
+  'workbench.editors.mock.settings.callerKeySecretPlaceholder': 'Choisir un secret',
+  'workbench.editors.mock.settings.callerKeySecretHint':
+    'Le mock conserve le nom du secret ; sa valeur est transmise au démarrage.',
+  'workbench.editors.mock.settings.callerKeyNoSecrets': 'Le vault ne contient encore aucun secret.',
   'workbench.editors.mock.deletedElsewhere': 'Ce mock a été supprimé.',
   'workbench.editors.mock.saveFailed': "Le mock n'a pas pu être enregistré.",
   'workbench.editors.mock.run.start': 'Démarrer',
@@ -91,6 +104,10 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.valuesChanged':
     "Les valeurs ont changé : le mock en cours d'exécution répond avec les précédentes.",
   'workbench.editors.mock.run.refresh': 'Actualiser',
+  'workbench.editors.mock.run.anyoneWithAddress': 'Toute personne disposant de cette adresse peut appeler ce mock.',
+  'workbench.editors.mock.run.keyUnchecked':
+    "L'application de bureau répond sans la clé tant qu'elle n'est pas mise à jour.",
+  'workbench.editors.mock.run.noCallerKey': "Le secret de la clé n'a pas de valeur ici.",
   'workbench.editors.mock.landing.chip': 'Mock · {name}',
   'workbench.editors.mock.landing.chipNotRunning': "Mock · {name} · à l'arrêt",
   'workbench.editors.mock.landing.open': 'Ouvrir le mock',

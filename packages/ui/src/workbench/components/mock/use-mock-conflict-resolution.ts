@@ -21,6 +21,7 @@ import {
   draftFromMock,
   draftWithSaved,
   type MockDraft,
+  mockWithDraft,
   NO_CONFLICTS,
   standingConflicts,
 } from './mock-draft';
@@ -45,7 +46,7 @@ export interface MockConflictResolution {
   mineText: string;
 }
 
-const fileText = (mock: Mock, edited: MockDraft): string => serializeMock(freshDocument({ ...mock, ...edited }));
+const fileText = (mock: Mock, edited: MockDraft): string => serializeMock(freshDocument(mockWithDraft(mock, edited)));
 
 export function useMockConflictResolution({
   mock,

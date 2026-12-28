@@ -75,6 +75,12 @@ describe('a refusal in words', () => {
     );
   });
 
+  it('a key the mock asks of its callers whose secret has no value, said the same at either place', () => {
+    const noKey: MockRunFailure = { success: false, reason: 'no-caller-key' };
+    expect(mockRunFailureSentence(noKey, t, false)).toBe("The key's secret has no value here.");
+    expect(mockRunFailureSentence(noKey, t, true)).toBe("The key's secret has no value here.");
+  });
+
   it('a call that got no fact says which act did not take; a refused read uses a call’s words', () => {
     expect(mockRunFailureSentence({ success: false, reason: 'failed', act: 'start' }, t, false)).toBe(
       'The mock could not be started.',

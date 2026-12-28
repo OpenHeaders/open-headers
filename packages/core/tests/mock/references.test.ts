@@ -70,6 +70,14 @@ describe('mockTemplateTexts', () => {
     expect(mockTemplateTexts(mock)).toEqual([]);
     expect(mockReferences(mock)).toEqual([]);
   });
+
+  it('reads the reference of the key a mock asks of its callers, first: its value travels with the rest', () => {
+    const answer = makeAnswer({ headers: [], body: '{{env.host}} {{vault.mockKey}}' });
+    const mock = makeMock({ callerKey: '{{vault.mockKey}}', routes: [makeRoute({ answers: [answer] })] });
+
+    expect(mockTemplateTexts(mock)).toEqual(['{{vault.mockKey}}', '{{env.host}} {{vault.mockKey}}']);
+    expect(mockReferences(mock).map((reference) => reference.raw)).toEqual(['vault.mockKey', 'env.host']);
+  });
 });
 
 describe('mockReferences', () => {

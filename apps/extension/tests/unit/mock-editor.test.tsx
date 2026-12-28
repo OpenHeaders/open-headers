@@ -46,7 +46,8 @@ import {
   setHostBridge,
 } from '@openheaders/core/bridge';
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
-import type { Mock, MockRoute } from '@openheaders/core/types';
+import type { Mock, MockRoute, VaultSecret } from '@openheaders/core/types';
+import type { VaultContextValue } from '@openheaders/ui/context';
 import type { MergeConflictModalProps } from '@openheaders/ui/shared/merge-editor';
 import type { KeyValueRow } from '@openheaders/ui/workbench/components/request-editor/KeyValueTable';
 import { __resetMockCallsStoreForTests } from '@openheaders/ui/workbench/data/mock-calls-store';
@@ -218,6 +219,7 @@ vi.mock('@openheaders/ui/shared/merge-editor', () => {
 });
 
 const { default: MockEditorTab } = await import('@openheaders/ui/workbench/components/mock/MockEditorTab');
+const { VaultContext } = await import('@openheaders/ui/context');
 const { AwarenessIdentityProvider } = await import('@openheaders/ui/shared/awareness');
 const { resolveWorkbenchIdentity } = await import('@/host/surface-identity-resolvers');
 const testIdentity = resolveWorkbenchIdentity();
@@ -266,6 +268,22 @@ function renderTab(routeUid?: string, serverRunOffers: MockRunOffers = EVERY_MOC
   const calls = makeCalls();
   const view = render(tree(routeUid, calls, serverRunOffers));
   return { calls, rerender: (nextRouteUid?: string) => view.rerender(tree(nextRouteUid, calls, serverRunOffers)) };
+}
+
+/** The tab over a Vault that holds these secrets. */
+function renderWithSecrets(secrets: VaultSecret[]): void {
+  const done = async () => ({ ok: true as const });
+  const vault: VaultContextValue = {
+    vault: { schemaVersion: 5, secrets },
+    isReady: true,
+    isLocked: false,
+    setVaultSecret: done,
+    removeVaultSecret: done,
+    replaceVault: done,
+  };
+  render(
+    <VaultContext.Provider value={vault}>{tree(undefined, makeCalls(), EVERY_MOCK_RUN_OFFER)}</VaultContext.Provider>,
+  );
 }
 
 /** The header's Save, by the word it shows: "Save" over edits, "Saved" over none. */
@@ -618,6 +636,83 @@ describe('the Settings tab', () => {
     fireEvent.click(saveButton());
     await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
     expect(lastSave().next).toMatchObject({ key: 'notes', port: 9000 });
+  });
+
+  function nameAPage(text: string): void {
+    const box = within(screen.getByTestId('mock-settings-origins-row')).getByRole('combobox');
+    fireEvent.change(box, { target: { value: `${text},` } });
+  }
+
+  it('names the pages a mock lets call as a browser sends them, and saves the list whole', async () => {
+    renderTab();
+    openSettings();
+    nameAPage('https://App.OpenHeaders.io/notes');
+    const row = screen.getByTestId('mock-settings-origins-row');
+    expect(row.textContent).toContain('https://app.openheaders.io');
+    expect(within(row).getByTestId('oh-setting-unsaved-dot')).toBeTruthy();
+    expect(within(screen.getByTestId('mock-tab-settings')).getByTestId('oh-section-unsaved')).toBeTruthy();
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    expect(lastSave().next).toMatchObject({ allowedOrigins: ['https://app.openheaders.io'] });
+    expect(lastSave().next).not.toHaveProperty('callerKey');
+  });
+
+  it('leaves out an entry that names no page, and says so under the row', () => {
+    renderTab();
+    openSettings();
+    const hint = screen.getByTestId('mock-settings-origins-row-hint');
+    expect(hint.textContent).toBe('A page of a site named here may call this mock, such as https://openheaders.com.');
+    nameAPage('openheaders.io');
+    expect(hint.textContent).toBe(
+      '"openheaders.io" names no page: write a scheme and a host, such as https://openheaders.com.',
+    );
+    expect(saveButton().disabled).toBe(true);
+  });
+
+  it('asks a key by its switch: a save waits for a secret, and saves the secret’s reference alone', async () => {
+    renderWithSecrets([
+      { uid: 'secret01', kind: 'string', name: 'mockKey', value: 'open-sesame' },
+      {
+        uid: 'secret02',
+        kind: 'totp',
+        name: 'oneTime',
+        seed: 'JBSWY3DPEHPK3PXP',
+        algorithm: 'SHA1',
+        digits: 6,
+        period: 30,
+      },
+    ]);
+    openSettings();
+    expect(screen.queryByTestId('mock-settings-caller-key-secret-row')).toBeNull();
+    fireEvent.click(screen.getByTestId('mock-settings-caller-key'));
+    expect(screen.getByTestId('mock-settings-caller-key-row-hint').textContent).toBe(
+      'A call must send the key in the x-api-key header.',
+    );
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('Secret is invalid — fix it in Settings before saving.')).toBeTruthy();
+    expect(saveMock).not.toHaveBeenCalled();
+
+    const picker = within(screen.getByTestId('mock-settings-caller-key-secret-row')).getByRole('combobox');
+    fireEvent.mouseDown(picker);
+    fireEvent.click(picker);
+    expect(screen.queryByText('oneTime', { selector: '.ant-select-item-option-content' })).toBeNull();
+    fireEvent.click(screen.getByText('mockKey', { selector: '.ant-select-item-option-content' }));
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    expect(lastSave().next).toMatchObject({ callerKey: '{{vault.mockKey}}' });
+  });
+
+  it('shows the secret a mock names though this Vault holds none of that name, and the switch takes the key off', async () => {
+    mocksState = [makeMock({ callerKey: '{{vault.teamKey}}' })];
+    renderTab();
+    openSettings();
+    expect(screen.getByTestId('mock-settings-caller-key-secret-row').textContent).toContain('teamKey');
+    fireEvent.click(screen.getByTestId('mock-settings-caller-key'));
+    expect(screen.queryByTestId('mock-settings-caller-key-secret-row')).toBeNull();
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    expect(lastSave().base).toMatchObject({ callerKey: '{{vault.teamKey}}' });
+    expect(lastSave().next).not.toHaveProperty('callerKey');
   });
 
   it('a route named from outside is shown on the Routes tab', () => {
@@ -1075,6 +1170,41 @@ describe('the header where this app runs mocks', () => {
     expect((await screen.findByTestId('mock-state-empty')).textContent).toContain(
       'A mock keeps state only while it runs.',
     );
+  });
+
+  it('says so where the saved mock asks a key and the place that runs it holds no caller to one', async () => {
+    mocksState = [makeMock({ callerKey: '{{vault.mockKey}}' })];
+    listed = [RUNNING];
+    compareAnswer = SAME;
+    renderTab();
+    const line = await screen.findByTestId('mock-key-unchecked-line');
+    expect(line.textContent).toBe('The desktop app answers without the key until it is updated.');
+    expect(screen.queryByTestId('mock-open-line')).toBeNull();
+  });
+
+  it('says nothing of the key where the place holds callers to it, and where the mock asks none', async () => {
+    mocksState = [makeMock({ callerKey: '{{vault.mockKey}}' })];
+    listed = [{ ...RUNNING, requiresKey: true }];
+    compareAnswer = SAME;
+    const { rerender } = renderTab();
+    await waitFor(() => expect(payloadsOf('compareMock')).toHaveLength(1));
+    expect(screen.queryByTestId('mock-key-unchecked-line')).toBeNull();
+
+    mocksState = [makeMock()];
+    listed = [RUNNING];
+    rerender();
+    await waitFor(() => expect(payloadsOf('compareMock')).toHaveLength(2));
+    expect(screen.queryByTestId('mock-key-unchecked-line')).toBeNull();
+    expect(screen.queryByTestId('mock-open-line')).toBeNull();
+  });
+
+  it('a Start the engine refuses over a key with no value says so', async () => {
+    startAnswer = { success: false, reason: 'no-caller-key' };
+    renderTab();
+    fireEvent.click(await screen.findByTestId('mock-start'));
+    const refusal = await screen.findByTestId('mock-run-refusal');
+    expect(refusal.textContent).toContain("The key's secret has no value here.");
+    expect(screen.queryByTestId('mock-start-other-port')).toBeNull();
   });
 
   it('a running mock that differs from the saved one is told by the banner, and Update hands it the saved mock', async () => {

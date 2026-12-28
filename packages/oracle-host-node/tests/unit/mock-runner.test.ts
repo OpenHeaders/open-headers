@@ -311,6 +311,99 @@ describe('a preflight', () => {
   });
 });
 
+describe('a caller key', () => {
+  const KEY = { 'vault.mockKey': 'open-sesame' };
+  const keyed = (values: Record<string, string> = KEY) => hand(makeMock({ callerKey: '{{vault.mockKey}}' }), values);
+
+  it('refuses a call without the key, and one with another, in words — and takes the call that carries it', async () => {
+    const runner = runnerOf();
+    runner.start(keyed());
+    for (const headers of [{}, { 'X-Api-Key': 'open-sesam' }, { 'x-api-key': '' }]) {
+      const reply = await call(runner, 'GET /notes', headers);
+      expect(reply.status).toBe(401);
+      expect(JSON.parse(reply.body)).toEqual({ error: 'Caller key required', header: 'x-api-key' });
+    }
+    expect((await call(runner, 'GET /notes', { 'X-Api-Key': 'open-sesame' })).status).toBe(200);
+    expect(runner.calls(WORKSPACE, MOCK).map((row) => [row.status, row.routeUid])).toEqual([
+      [401, null],
+      [401, null],
+      [401, null],
+      [200, 'list0001'],
+    ]);
+  });
+
+  it('touches no store for a call it refuses, and lets an allowed page read the refusal', async () => {
+    const runner = runnerOf();
+    runner.start(keyed());
+    const reply = await call(runner, 'POST /notes', { Origin: 'http://localhost:5173' }, '{"title":"x"}');
+    expect([reply.status, header(reply, 'access-control-allow-origin')]).toEqual([401, 'http://localhost:5173']);
+    expect(runner.state(WORKSPACE, MOCK)?.[0].rows).toHaveLength(1);
+  });
+
+  it('judges the Host and the Origin before the key', async () => {
+    const runner = runnerOf();
+    runner.start(keyed());
+    const carried = { 'X-Api-Key': 'open-sesame' };
+    expect((await call(runner, 'GET /notes', { ...carried, Origin: 'https://openheaders.io' })).status).toBe(403);
+    expect((await call(runner, 'GET /notes', { ...carried, Host: 'notes.openheaders.io' })).status).toBe(403);
+  });
+
+  it('asks no key of a preflight the runner answers itself, and asks it of a route that declares OPTIONS', async () => {
+    const runner = runnerOf();
+    const declared = makeRoute({ method: 'OPTIONS', answers: [makeAnswer({ status: 200, body: 'mine' })] });
+    runner.start(hand(makeMock({ callerKey: '{{vault.mockKey}}', routes: [makeListRoute(), declared] }), KEY));
+    const asked = { Origin: 'http://localhost:5173', 'Access-Control-Request-Headers': 'x-api-key' };
+    const preflight = await call(runner, 'OPTIONS /notes', asked);
+    expect([preflight.status, header(preflight, 'access-control-allow-headers')]).toEqual([204, 'x-api-key']);
+    expect((await call(runner, 'OPTIONS /tasks/1', asked)).status).toBe(401);
+  });
+
+  it('refuses every call where no value was handed for the key, or its reference does not read', async () => {
+    const unreadable = hand(makeMock({ callerKey: '{{nowhere.mockKey}}' }), { 'nowhere.mockKey': 'open-sesame' });
+    for (const handed of [keyed({}), keyed({ 'vault.mockKey': '' }), unreadable]) {
+      const runner = runnerOf();
+      runner.start(handed);
+      for (const sent of ['', 'open-sesame']) {
+        expect((await call(runner, 'GET /notes', { 'X-Api-Key': sent })).status).toBe(401);
+      }
+    }
+  });
+
+  it('holds a call to the key as a Refresh and an Update last handed it', async () => {
+    const runner = runnerOf();
+    runner.start(keyed());
+    runner.refresh(WORKSPACE, MOCK, { 'vault.mockKey': 'second' });
+    expect((await call(runner, 'GET /notes', { 'X-Api-Key': 'open-sesame' })).status).toBe(401);
+    expect((await call(runner, 'GET /notes', { 'X-Api-Key': 'second' })).status).toBe(200);
+    runner.update(hand());
+    expect((await call(runner, 'GET /notes')).status).toBe(200);
+  });
+
+  it('says on its row that the mock asks a key, and nothing where it asks none', () => {
+    const runner = runnerOf();
+    runner.start(keyed());
+    expect(runner.list()).toEqual([
+      { workspaceId: WORKSPACE, mockUid: MOCK, requiresKey: true, startedAt: 1_700_000_000_000 },
+    ]);
+    runner.update(hand());
+    expect(runner.list()).toEqual([{ workspaceId: WORKSPACE, mockUid: MOCK, startedAt: 1_700_000_000_000 }]);
+  });
+
+  it('masks the key in a masked read of the log, whatever its shape', async () => {
+    const runner = runnerOf();
+    runner.start(keyed());
+    await call(runner, 'GET /notes', { 'X-Api-Key': 'open-sesame' });
+    expect(runner.callDetail(WORKSPACE, MOCK, 1, 'raw')?.callHeaders).toContainEqual({
+      key: 'X-Api-Key',
+      value: 'open-sesame',
+    });
+    expect(runner.callDetail(WORKSPACE, MOCK, 1, 'masked')?.callHeaders).toContainEqual({
+      key: 'X-Api-Key',
+      value: expect.stringMatching(/^\[redacted:/),
+    });
+  });
+});
+
 describe('the caps', () => {
   it('refuses a call whose body ran past the cap, in words', async () => {
     const runner = runnerOf();

@@ -7,17 +7,22 @@
  * out, seed rows that are no list, a pattern that does not compile).
  */
 
-import type { KnownMockWhenRow, MockRoute } from '@openheaders/core/types';
+import type { KnownMockWhenRow, Mock, MockRoute } from '@openheaders/core/types';
 import {
   conflictCount,
   conflictsAfter,
   draftAncestor,
+  draftFromMock,
   draftWithSaved,
+  draftWithSettings,
   headerLeftOut,
   type MockDraft,
+  mockWithDraft,
   NO_CONFLICTS,
+  namedOrigins,
   patternCompiles,
   rebaseDraft,
+  sameOrigins,
   seedRowsAreList,
   standingConflicts,
   whenRowWithKind,
@@ -106,6 +111,7 @@ describe('rebaseDraft', () => {
   const draftOf = (routes: MockRoute[], fields: Partial<MockDraft> = {}): MockDraft => ({
     key: 'notes',
     port: 8141,
+    allowedOrigins: [],
     routes,
     ...fields,
   });
@@ -151,6 +157,75 @@ describe('rebaseDraft', () => {
     const saved = draftOf([added, list, theirs, write]);
     expect(rebaseDraft(base, draft, saved).routes).toEqual([write, list, theirs, added]);
   });
+
+  it('takes the pages and the caller key it left alone, and keeps the ones it changed', () => {
+    const keyed = draftOf([list], { allowedOrigins: ['https://app.openheaders.io'], callerKey: '{{vault.mockKey}}' });
+    const saved = draftOf([list], { allowedOrigins: ['https://openheaders.io'] });
+    expect(rebaseDraft(keyed, keyed, saved)).toEqual(saved);
+    expect(rebaseDraft(keyed, keyed, saved)).not.toHaveProperty('callerKey');
+    const draft = draftOf([list], { allowedOrigins: [], callerKey: '{{vault.other}}' });
+    expect(rebaseDraft(keyed, draft, saved)).toEqual(draft);
+  });
+});
+
+describe('the pages a mock names', () => {
+  it('keeps each page as a browser sends it, once, and says the last entry that names none', () => {
+    expect(
+      namedOrigins(['https://App.OpenHeaders.io/', 'https://app.openheaders.io', 'http://localhost:5173/notes']),
+    ).toEqual({ origins: ['https://app.openheaders.io', 'http://localhost:5173'], refused: null });
+    expect(namedOrigins(['openheaders.io', 'https://openheaders.io', 'null'])).toEqual({
+      origins: ['https://openheaders.io'],
+      refused: 'null',
+    });
+  });
+
+  it('are one value, in their order', () => {
+    const pages = ['https://app.openheaders.io', 'https://openheaders.io'];
+    expect(sameOrigins(pages, [...pages])).toBe(true);
+    expect(sameOrigins(pages, [...pages].reverse())).toBe(false);
+    expect(sameOrigins(pages, pages.slice(0, 1))).toBe(false);
+  });
+});
+
+describe('a draft and its mock', () => {
+  const route: MockRoute = { uid: 'list0001', kind: 'list', path: '/notes', seedRows: '[]' };
+  const mock: Mock = {
+    schemaVersion: 5,
+    uid: 'mock0001',
+    path: 'mocks/notes-mock0001',
+    name: 'Notes',
+    key: 'notes',
+    port: 8141,
+    allowedOrigins: ['https://app.openheaders.io'],
+    callerKey: '{{vault.mockKey}}',
+    routes: [route],
+  };
+  const { callerKey, ...keyless } = mock;
+
+  it('holds the key, the port, the pages, the caller key and the routes — no caller key where none is asked', () => {
+    expect(draftFromMock(mock)).toEqual({
+      key: 'notes',
+      port: 8141,
+      allowedOrigins: ['https://app.openheaders.io'],
+      callerKey,
+      routes: [route],
+    });
+    expect(draftFromMock(keyless)).not.toHaveProperty('callerKey');
+  });
+
+  it('gives the mock its save would leave: the caller key gone where the draft asks none', () => {
+    expect(mockWithDraft(mock, draftFromMock(mock))).toEqual(mock);
+    const asksNone = mockWithDraft(mock, draftFromMock(keyless));
+    expect(asksNone).toEqual(keyless);
+    expect(asksNone).not.toHaveProperty('callerKey');
+  });
+
+  it('takes the Settings tab’s fields, and no caller key where the tab asks none', () => {
+    const draft = draftFromMock(mock);
+    const asked = draftWithSettings(draft, { port: 8150, allowedOrigins: [], callerKey: '' });
+    expect(asked).toEqual({ key: 'notes', port: 8150, allowedOrigins: [], callerKey: '', routes: [route] });
+    expect(draftWithSettings(draft, { port: 8150, allowedOrigins: [] })).not.toHaveProperty('callerKey');
+  });
 });
 
 describe('what a draft tells of once another surface has saved', () => {
@@ -160,6 +235,7 @@ describe('what a draft tells of once another surface has saved', () => {
   const draftOf = (routes: MockRoute[], fields: Partial<MockDraft> = {}): MockDraft => ({
     key: 'notes',
     port: 8141,
+    allowedOrigins: [],
     routes,
     ...fields,
   });
@@ -179,6 +255,28 @@ describe('what a draft tells of once another surface has saved', () => {
     const told = conflictsAfter(NO_CONFLICTS, base, draft, saved);
     expect(told).toEqual({ key: 'notes', port: 8141, routes: { route001: read } });
     expect(conflictCount(told)).toBe(3);
+  });
+
+  it('the pages and the caller key each changed here and saved otherwise — as each stood before', () => {
+    const routes = [list, read, write];
+    const draft = draftOf(routes, { allowedOrigins: ['https://app.openheaders.io'], callerKey: '{{vault.mine}}' });
+    const saved = draftOf(routes, { allowedOrigins: ['https://openheaders.io'], callerKey: '{{vault.theirs}}' });
+    const told = conflictsAfter(NO_CONFLICTS, base, draft, saved);
+    expect(told).toEqual({ allowedOrigins: [], callerKey: null, routes: {} });
+    expect(conflictCount(told)).toBe(2);
+    expect(standingConflicts(told, draft, saved)).toEqual(told);
+    expect(standingConflicts(told, saved, saved)).toEqual(NO_CONFLICTS);
+    expect(draftWithSaved(told, draft, saved)).toEqual(saved);
+    expect(draftAncestor(told, draft, saved)).toEqual(base);
+    expect(draftAncestor(told, draft, saved)).not.toHaveProperty('callerKey');
+  });
+
+  it('nothing where both named the same pages, or both took the caller key off', () => {
+    const keyed = draftOf([list], { allowedOrigins: ['https://app.openheaders.io'], callerKey: '{{vault.mockKey}}' });
+    const both = draftOf([list], { allowedOrigins: ['https://openheaders.io'] });
+    expect(
+      conflictsAfter(NO_CONFLICTS, keyed, both, draftOf([list], { allowedOrigins: [...both.allowedOrigins] })),
+    ).toEqual(NO_CONFLICTS);
   });
 
   it('nothing where both came to the same, and nothing for a route the draft removed', () => {

@@ -280,6 +280,8 @@ const ANSWER_SCHEMAS: { [C in DelegatedMockChannel]: v.GenericSchema<unknown, De
         port: v.number(),
         addresses: v.array(v.string()),
         address: WholeAddressSchema,
+        // A word of a shape this build does not read is passed by: the row stands without it.
+        requiresKey: v.fallback(v.optional(v.boolean()), undefined),
         startedAt: v.number(),
       }),
     ),

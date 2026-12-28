@@ -34,7 +34,7 @@ import { extractUid, toFolderName } from '@openheaders/core/utils';
 import { createPeerRateLimiter, type RateLimiterOptions } from '../daemon/rate-limiter';
 import { MOCK_MAX_CONNECTIONS } from './caps';
 import { boundCallTimes, closeServer, codeOf, listenOn, pairsOf, readCallBody, writeReply } from './http-call';
-import { bindRefusalReason, type ListeningMock, type MockListener } from './listener';
+import { bindRefusalReason, keyWordOf, type ListeningMock, type MockListener } from './listener';
 import type { MockPathLetters } from './path-letters';
 import type { MockReply, MockRunner } from './runner';
 
@@ -282,6 +282,7 @@ export function createServedMockListener(options: ServedMockListenerOptions): Se
           port: statedPort,
           addresses: [statedHost],
           address: addressOf(mock),
+          ...keyWordOf(row),
           startedAt: row.startedAt,
         });
       }

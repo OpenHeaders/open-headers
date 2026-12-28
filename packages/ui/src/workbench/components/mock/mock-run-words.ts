@@ -36,6 +36,8 @@ export function mockRunFailureSentence(failure: MockRunFailure, t: Translate, at
     }
     case 'no-mock':
       return t('workbench.editors.mock.run.noMock');
+    case 'no-caller-key':
+      return t('workbench.editors.mock.run.noCallerKey');
     case 'no-place':
       return t(atServer ? 'workbench.editors.mock.run.serverNoPlace' : 'workbench.editors.mock.run.noPlace');
     case 'too-large':

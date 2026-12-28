@@ -344,6 +344,15 @@ describe('a save through the store', () => {
     expect(batch.mutations).toEqual([]);
   });
 
+  it('takes the caller key off the mock where the save no longer asks one, with what else it writes', () => {
+    const writes = planMockRouteWrites(notes.routes, heldKeys(), notes.routes);
+    const { batch } = buildSaveMockBatch('mock0001', { port: 8150 }, writes, ctx(3_000), ['callerKey']);
+    expect(batch.mutations.map((envelope) => envelope.body.kind)).toEqual(['setField', 'unsetField']);
+    expect(read(storeWith(seed, batch))).toEqual(
+      makeMock({ port: 8150, allowedOrigins: notes.allowedOrigins, routes: notes.routes }),
+    );
+  });
+
   it('writes a changed route whole at the key it holds, and no other route', () => {
     const edited = patchAnswer(byId, 'answer01', { status: 404 });
     const { writes, saved } = saveTo([list, edited, archived]);

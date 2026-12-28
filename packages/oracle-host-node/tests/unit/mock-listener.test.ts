@@ -82,6 +82,17 @@ describe('a started mock', () => {
     }
   });
 
+  it('says on its row that it holds callers to a key where the mock asks one, and holds them to it', async () => {
+    const { listener } = rig();
+    const keyed = hand(makeMock({ callerKey: '{{vault.mockKey}}' }), { 'vault.mockKey': 'open-sesame' });
+    const port = await started(listener, keyed);
+    expect(listener.list()[0].requiresKey).toBe(true);
+    expect((await send(port, 'GET /notes')).status).toBe(401);
+    expect((await send(port, 'GET /notes', { headers: { 'X-Api-Key': 'open-sesame' } })).status).toBe(200);
+    listener.update(hand());
+    expect(listener.list()[0]).not.toHaveProperty('requiresKey');
+  });
+
   it('reads the call off the socket and writes the reply with its length', async () => {
     const { listener, runner } = rig();
     const port = await started(listener);

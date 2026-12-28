@@ -17,7 +17,7 @@
  */
 
 import { nextMockPort, suggestMockKey } from '@openheaders/core/mock';
-import { keyBetween } from '@openheaders/core/sync';
+import { canonicalJson, keyBetween } from '@openheaders/core/sync';
 import {
   buildAddMockBatch,
   buildDeleteMockBatch,
@@ -40,7 +40,7 @@ import {
   type SyncSimpleResult,
 } from './apply-payload';
 
-export type MockUpdates = Partial<Pick<Mock, 'name' | 'key' | 'port' | 'allowedOrigins'>>;
+export type MockUpdates = Partial<Pick<Mock, 'name' | 'key' | 'port' | 'allowedOrigins' | 'callerKey'>>;
 
 export type MockMutationResult =
   | { ok: true; mock: Mock }
@@ -128,16 +128,23 @@ export async function applyMockUpdate(
   return { ok: false, reason: 'other', message: ack.message };
 }
 
-/** What a mock's editor edits: its key, its port, and its routes in the order they stand. */
-export type MockEdited = Pick<Mock, 'key' | 'port'> & { routes: readonly MockRoute[] };
+/**
+ * What a mock's editor edits: its key, its port, the pages it names,
+ * the key it asks of its callers, and its routes in the order they
+ * stand.
+ */
+export type MockEdited = Pick<Mock, 'key' | 'port' | 'allowedOrigins' | 'callerKey'> & {
+  routes: readonly MockRoute[];
+};
 
 /**
  * The editor's save, in one batch. `base` is what the editor showed
  * when its edits began, `next` what it holds now: only what changed
  * between the two is written — a field, a route whole at the key it
  * holds, a new, moved or removed route — so what another surface wrote
- * to the rest of the mock meanwhile stands. A save with no change
- * writes nothing.
+ * to the rest of the mock meanwhile stands. The pages are one value,
+ * written whole; a caller key the editor no longer asks is taken off
+ * the mock. A save with no change writes nothing.
  */
 export async function applyMockSave(
   mockUid: string,
@@ -151,10 +158,15 @@ export async function applyMockSave(
   const fields: MockUpdates = {
     ...(next.key !== base.key ? { key: next.key } : {}),
     ...(next.port !== base.port ? { port: next.port } : {}),
+    ...(canonicalJson(next.allowedOrigins) !== canonicalJson(base.allowedOrigins)
+      ? { allowedOrigins: next.allowedOrigins }
+      : {}),
+    ...(next.callerKey !== undefined && next.callerKey !== base.callerKey ? { callerKey: next.callerKey } : {}),
   };
+  const unset = next.callerKey === undefined && base.callerKey !== undefined ? (['callerKey'] as const) : [];
   const writes = planMockRouteWrites(base.routes, mirror.liveRouteOrderKeys(mockUid), next.routes);
   const ctx = resolveRendererContext(opts).next(opts.batchId ? { batchId: opts.batchId } : undefined);
-  return applySyncPayload(buildSaveMockBatch(mockUid, fields, writes, ctx));
+  return applySyncPayload(buildSaveMockBatch(mockUid, fields, writes, ctx, unset));
 }
 
 export async function applyMockDelete(mockUid: string, opts: MockWriteOptions): Promise<MockSimpleResult> {

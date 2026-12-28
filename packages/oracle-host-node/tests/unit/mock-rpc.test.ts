@@ -11,6 +11,7 @@ import type { MockCallsChangedWire } from '@openheaders/core/bridge';
 import { setHostLogger } from '@openheaders/core/logger';
 import { setHostStorage } from '@openheaders/core/storage';
 import { buildAddMockBatch, buildUpdateMockBatch } from '@openheaders/core/sync-builders/mutations/mock-mutations';
+import { buildSetVaultSecretBatch } from '@openheaders/core/sync-builders/mutations/vault-mutations';
 import type { Mock } from '@openheaders/core/types';
 import { handleMockRpc, isMockRpc } from '@openheaders/oracle/live/mock-route/route';
 import { hostStorage, wsKeys } from '@openheaders/oracle/storage';
@@ -50,6 +51,11 @@ function notesMock(overrides: Partial<Mock> = {}): Mock {
 
 async function seedMock(mock: Mock = notesMock()): Promise<void> {
   await applyMcpMutation(buildAddMockBatch(mock, mintMcpContext(wsId, CTX)), CTX);
+}
+
+async function seedSecret(name: string, value: string): Promise<void> {
+  const secret = { uid: 'secret01', kind: 'string' as const, name, value };
+  await applyMcpMutation(buildSetVaultSecretBatch({ secret }, mintMcpContext(wsId, CTX)), CTX);
 }
 
 async function seedStaging(): Promise<string> {
@@ -197,6 +203,29 @@ describe('the mock route over the node host’s door', () => {
       },
     });
     expect(changed).toBe(1);
+  });
+
+  it('hands over the value of the key a mock asks of its callers, and the door holds them to it', async () => {
+    await seedMock(notesMock({ callerKey: '{{vault.mockKey}}' }));
+    await seedSecret('mockKey', 'open-sesame');
+    const port = await start();
+    expect((await send(port, 'GET /notes')).status).toBe(401);
+    expect((await send(port, 'GET /notes', { headers: { 'X-Api-Key': 'open-sesame' } })).status).toBe(200);
+    expect(await rpc('listRunningMocks')).toMatchObject({ mocks: [{ mockUid: MOCK, requiresKey: true }] });
+  });
+
+  it('hands no place a mock whose key has no value here: Start, Update and Refresh say so', async () => {
+    await seedMock();
+    const port = await start();
+    const keyed = buildUpdateMockBatch(MOCK, { callerKey: '{{vault.mockKey}}' }, mintMcpContext(wsId, CTX));
+    await applyMcpMutation(keyed, CTX);
+    const refused = { success: false, reason: 'no-caller-key' };
+    expect(await rpc('updateMock')).toEqual(refused);
+    expect(await rpc('refreshMockValues')).toEqual(refused);
+    expect((await send(port, 'GET /notes')).status).toBe(200);
+    await rpc('stopMock');
+    expect(await rpc('startMock', { port: 0 })).toEqual(refused);
+    expect(await rpc('listRunningMocks')).toEqual({ mocks: [] });
   });
 
   it('Compare tells the mock and the values apart; Update takes the saved mock, Refresh the values alone', async () => {

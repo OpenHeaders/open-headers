@@ -20,7 +20,7 @@
  * the call that came before it and leaves with the calls around it.
  */
 
-import type { MockCallPair } from '@openheaders/core/mock';
+import { MOCK_CALLER_KEY_HEADER, type MockCallPair } from '@openheaders/core/mock';
 import { isTokenShapedValue, redactHeaderValue, redactionMarker } from '@openheaders/core/traffic';
 
 export interface MockCallRow {
@@ -112,8 +112,13 @@ function namesOf(headers: readonly MockCallPair[]): string[] {
   return [...new Set(headers.map(({ key }) => key.toLowerCase()))];
 }
 
+/** A caller's key is a secret whatever its shape: the masker's own reading is by shape alone. */
+function maskHeader(key: string, value: string): string {
+  return key.toLowerCase() === MOCK_CALLER_KEY_HEADER ? redactionMarker(value) : redactHeaderValue(key, value);
+}
+
 function maskHeaders(headers: readonly MockCallPair[]): MockCallPair[] {
-  return headers.map(({ key, value }) => ({ key, value: redactHeaderValue(key, value) }));
+  return headers.map(({ key, value }) => ({ key, value: maskHeader(key, value) }));
 }
 
 function maskQuery(query: readonly MockCallPair[]): MockCallPair[] {
