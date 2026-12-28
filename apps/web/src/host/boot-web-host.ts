@@ -16,6 +16,7 @@
  * persist — same posture as the headless daemon.
  */
 
+import { resetBackendMockAddresses } from '@openheaders/core/backends';
 import {
   ensureSyntheticIdentity,
   ensureWorkspaceRoleAssignments,
@@ -103,6 +104,11 @@ export async function bootWebHost(): Promise<void> {
   const refusalSink = createRefusedWritesSink({ dropQueued: dropQueuedOverWire });
   setWireWithheldSink(refusalSink);
   setMutationReplyRefusalSink(refusalSink);
+  // What the serving daemon said of mocks is its open wire's, and none
+  // is open yet: a word kept from the last visit is dropped.
+  await resetBackendMockAddresses().catch((err: unknown) => {
+    logger.warn(SCOPE, 'backendMockAddresses reset failed', err);
+  });
   await hydrateDaemonToken();
 
   // U1.6 / U1.7 — materialize the synthetic identity-row tuple before

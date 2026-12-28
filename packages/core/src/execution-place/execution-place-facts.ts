@@ -114,9 +114,19 @@ export function resolveExecutionPlaceFromFacts(
     ...(secretManagerReferences !== undefined ? { secretManagerReferences } : {}),
   };
   const resolved = withTarget(facts, resolveExecutionPlace(input), resolveExecutionPlaceRoster(input));
-  const mocksAddress =
-    request.kind === 'mock' && resolved.target !== null ? statedAddress(facts, resolved.target.backendId) : null;
+  const mocksAddress = request.kind === 'mock' ? mocksAddressOf(facts, resolved) : null;
   return mocksAddress !== null ? { ...resolved, mocksAddress } : resolved;
+}
+
+/**
+ * The one address the place a mock resolved to answers its mocks at,
+ * read by that place's own record: a served tab names no target for its
+ * one place, and that place stated its address all the same.
+ */
+function mocksAddressOf(facts: ExecutionPlaceFacts, resolved: ExecutionPlaceResolution): string | null {
+  if (resolved.state !== 'ready' || resolved.reason.kind !== 'delegated') return null;
+  const backendId = resolved.place === 'desktop-app' ? facts.desktopAppBackendId : (facts.server?.backendId ?? null);
+  return backendId !== null ? statedAddress(facts, backendId) : null;
 }
 
 /** A workflow's place from the same facts, by the same rule: one place for every step's connection. */

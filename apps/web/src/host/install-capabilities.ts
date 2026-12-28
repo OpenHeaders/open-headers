@@ -86,6 +86,12 @@ if (isPublicView()) {
   registerCapability('delegatedSessionDispatch', () => true);
   registerCapability('delegatedGrpcDispatch', () => true);
 
+  // A mock's Start honours the tab's one place the same way: the tab
+  // reads the mock and resolves its values, and the serving daemon runs
+  // it (`tab-mocks-rpc.ts`) — offered where that daemon stated the
+  // address its mocks answer at.
+  registerCapability('delegatedMockDispatch', () => true);
+
   // …and the scripts around them run HERE, in the tab's Safe sandbox
   // (`install-script-sandbox.ts`) — Safe alone: a browser tab has no
   // full-Node runtime, so the fact sheet states the posture and never

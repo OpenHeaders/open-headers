@@ -38,6 +38,8 @@ export interface ServedServerOptions {
   port: number;
   /** A short name for the spec: the data dir's prefix and the admin wire's node id. */
   label: string;
+  /** The port the server's door for mocks listens on — a spec's own, where it starts a mock; absent, the server's default. */
+  mocksPort?: number;
 }
 
 /** What the admin plane answers a call that names a person. */
@@ -69,7 +71,7 @@ export interface ServedServer {
   log(): string;
 }
 
-export async function startServedServer({ port, label }: ServedServerOptions): Promise<ServedServer> {
+export async function startServedServer({ port, label, mocksPort }: ServedServerOptions): Promise<ServedServer> {
   const dataDir = await mkdtemp(path.join(os.tmpdir(), `oh-served-${label}-`));
   const storagePath = path.join(dataDir, 'storage.json');
   const origin = `http://127.0.0.1:${port}`;
@@ -123,6 +125,7 @@ export async function startServedServer({ port, label }: ServedServerOptions): P
           ...process.env,
           ELECTRON_RUN_AS_NODE: '1',
           ...(publicLinks === null ? {} : { OH_PUBLIC_WORKSPACES: publicLinks ? '1' : '0' }),
+          ...(mocksPort === undefined ? {} : { OH_DAEMON_MOCKS_PORT: String(mocksPort) }),
         },
       },
     );

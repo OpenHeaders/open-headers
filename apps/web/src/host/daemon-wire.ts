@@ -21,13 +21,15 @@
  * Inbound frames route: handshake-flow → the initiator; migration pull
  * broadcasts → `wire-migration-mirror.ts`; a delegated send's or
  * socket's frames → `delegated-wire.ts`; live send-stream frames →
- * `wire-request-stream.ts`; mutation + awareness → `wire-inbound.ts`;
+ * `wire-request-stream.ts`; what the daemon tells of its mocks →
+ * `tab-mocks-rpc.ts`; mutation + awareness → `wire-inbound.ts`;
  * `pong` and anything else drop.
  */
 
+import { setBackendMocksAddress } from '@openheaders/core/backends';
 import { recordJoinedOrg } from '@openheaders/core/identity';
 import { hostLogger as logger } from '@openheaders/core/logger';
-import { HANDSHAKE_ROLES, type HandshakeRejectReason } from '@openheaders/core/protocol';
+import { HANDSHAKE_ROLES, type HandshakeRejectReason, type SyncWelcomeMocks } from '@openheaders/core/protocol';
 import { EXTENSION_WORKSPACE_GLOBAL_SCOPE } from '@openheaders/core/sync';
 import { detectBrowser, detectPlatform, readHostProbe } from '@openheaders/core/utils';
 import {
@@ -50,6 +52,7 @@ import { report } from '@openheaders/ui/shared/status';
 import { peekDaemonToken } from './daemon-token';
 import { handleIncomingDelegatedSocketFrame, handleIncomingDelegatedStreamFrame } from './delegated-wire';
 import { reportServedBackendSlot } from './served-backend-slot';
+import { handleIncomingMockFrame, setTabMockWireLink } from './tab-mocks-rpc';
 import { WEB_DAEMON_BACKEND_ID } from './web-backend-id';
 import { broadcastLocal } from './web-broadcast';
 import { consumedWorkspaceIds, createWireAdoption } from './wire-adoption';
@@ -142,6 +145,15 @@ export function installDaemonWire(): DaemonWire {
   let wanted = false;
   const transportSubscribers = new Set<(state: TransportState) => void>();
   const hostProbe = readHostProbe(navigator);
+  /** The frame limit the daemon stated at its welcome; null while it stated none. */
+  let statedMaxFrameBytes: number | null = null;
+
+  /** Keep what the daemon said of its address for mocks; `null` — it said nothing, or the wire closed — keeps no entry. */
+  function keepMocksWord(said: SyncWelcomeMocks | null): void {
+    void setBackendMocksAddress(WEB_DAEMON_BACKEND_ID, said).catch((err: unknown) =>
+      logger.warn(SCOPE, 'backendMockAddresses write failed', err),
+    );
+  }
 
   const initiator = createSyncHandshakeInitiator({
     send: (frame) => transport.send(frame as Record<string, unknown>),
@@ -220,6 +232,16 @@ export function installDaemonWire(): DaemonWire {
     },
     onTellsActs: (tells) => heedWelcomeTellsActs(WEB_DAEMON_BACKEND_ID, tells),
     onServesPublicCopies: (serves) => heedWelcomeServesPublicCopies(WEB_DAEMON_BACKEND_ID, serves),
+    // A server's own word on mocks, kept under the tab's one backend:
+    // the address its mocks answer at, or that none is stated. The yes
+    // of a place that answers a mock at a port of its own is not kept:
+    // such a port is that computer's, and a tab may be open on another.
+    onMocksAddress: (said) => keepMocksWord(said),
+    // What a mock's frame is held to before it leaves; a daemon that
+    // states no limit leaves the one the wire opened with.
+    onMaxFrameBytes: (bytes) => {
+      statedMaxFrameBytes = bytes;
+    },
     // First-join only — a reconnect must not re-adopt over a local
     // active-workspace switch the user made since. The WELCOME pointer
     // is the operator's host-global active — a HINT, not the target
@@ -258,6 +280,9 @@ export function installDaemonWire(): DaemonWire {
       if (handleIncomingDelegatedSocketFrame(frame)) return;
       // Live send-stream frames for a forwarded Send — same posture.
       if (handleIncomingRequestStreamFrame(frame)) return;
+      // What the daemon tells the peers that hand it mocks: what runs
+      // there changed, a mock took calls — passed on to the surfaces.
+      if (handleIncomingMockFrame(frame)) return;
       const claimed = await handleInboundWireFrame(frame);
       if (claimed) return;
       const type = (frame as { type?: unknown })?.type;
@@ -282,6 +307,9 @@ export function installDaemonWire(): DaemonWire {
     },
     onClose: () => {
       initiator.reset();
+      // What the daemon said of mocks rode this socket: the next welcome says it again.
+      statedMaxFrameBytes = null;
+      keepMocksWord(null);
     },
     onMessage: (data) => {
       let frame: unknown;
@@ -318,10 +346,16 @@ export function installDaemonWire(): DaemonWire {
   // caller hostage until the response timeout. Refusing here turns the
   // race into the fast 'daemon wire is not connected' rejection, and
   // callers re-ask off the handshake signal.
-  setWireRpcSender((frame) => {
+  const welcomed = (): boolean => {
     const state = initiator.state();
-    if (state !== 'welcomed' && state !== 'catching-up' && state !== 'synced') return false;
-    return transport.send(frame);
+    return state === 'welcomed' || state === 'catching-up' || state === 'synced';
+  };
+  setWireRpcSender((frame) => (welcomed() ? transport.send(frame) : false));
+  // A mock's frame asks the same of the wire before it leaves, and is
+  // held to the limit the daemon stated.
+  setTabMockWireLink({
+    connected: welcomed,
+    maxFrameBytes: () => statedMaxFrameBytes ?? transport.maxFrameBytes(),
   });
 
   initiator.subscribe((state) => {

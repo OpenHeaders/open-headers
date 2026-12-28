@@ -70,6 +70,32 @@ describe('install-capabilities — workflows', () => {
   });
 });
 
+// A mock runs in no browser: a signed-in tab's Start hands it to the
+// place that serves the tab, and the tab's own engine runs none. The
+// public view has no wire to hand anything over.
+describe('install-capabilities — mocks', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.stubGlobal('__WORKFLOW_SESSION_AUTHORING__', false);
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('a signed-in tab’s Start honours its one place, and its own engine runs no mock', async () => {
+    h.publicView = false;
+    const { getCapability, hasCapability } = await installed();
+    expect(getCapability('delegatedMockDispatch')?.()).toBe(true);
+    expect(hasCapability('mockRunner')).toBe(false);
+  });
+
+  it('the public view honours no place for a mock', async () => {
+    h.publicView = true;
+    const { hasCapability } = await installed();
+    expect(hasCapability('delegatedMockDispatch')).toBe(false);
+    expect(hasCapability('mockRunner')).toBe(false);
+  });
+});
+
 // The tab's page shares its host's realm: the host's start hands the
 // identity mirror its workspace list, so the page declares no realm of
 // its own — signed in or not.

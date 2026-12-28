@@ -89,22 +89,37 @@ export function handleWireRpcResponseFrame(raw: unknown): boolean {
   return true;
 }
 
+/**
+ * A call the wire itself could not carry: no wire to send on, or no
+ * answer in time. The daemon's own refusal is never one — it rejects
+ * as a plain error carrying the daemon's words.
+ */
+export class WireRpcFailure extends Error {
+  constructor(
+    readonly kind: 'not-connected' | 'timeout',
+    message: string,
+  ) {
+    super(message);
+    this.name = 'WireRpcFailure';
+  }
+}
+
 function sendAndAwait(message: Record<string, unknown>, channel: string, timeoutMs: number): Promise<unknown> {
   return new Promise<unknown>((resolve, reject) => {
     const send = sender;
     if (!send) {
-      reject(new Error('daemon wire is not installed'));
+      reject(new WireRpcFailure('not-connected', 'daemon wire is not installed'));
       return;
     }
     const timer = setTimeout(() => {
       pendingByChannel.delete(channel);
-      reject(new Error(`daemon did not answer ${channel}`));
+      reject(new WireRpcFailure('timeout', `daemon did not answer ${channel}`));
     }, timeoutMs);
     pendingByChannel.set(channel, { resolve, reject, timer });
     if (!send(message)) {
       pendingByChannel.delete(channel);
       clearTimeout(timer);
-      reject(new Error('daemon wire is not connected'));
+      reject(new WireRpcFailure('not-connected', 'daemon wire is not connected'));
     }
   });
 }

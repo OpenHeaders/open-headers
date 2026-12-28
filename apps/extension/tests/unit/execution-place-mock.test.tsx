@@ -75,7 +75,7 @@ const EXTENSION: ExecutionPlaceMarkers = {
   delegatedGrpcDispatch: true,
   delegatedMockDispatch: true,
 };
-/** The desktop app's window: its own engine runs mocks; a mock's Start honours no place. */
+/** The desktop app's window: its own engine runs mocks, and its Start honours the workspace's server. */
 const DESKTOP: ExecutionPlaceMarkers = {
   requestRuntime: 'node',
   remoteRequestDispatch: null,
@@ -85,8 +85,9 @@ const DESKTOP: ExecutionPlaceMarkers = {
   delegatedSessionDispatch: true,
   delegatedGrpcDispatch: true,
   mockRunner: true,
+  delegatedMockDispatch: true,
 };
-/** The served tab: neither marker — its one server declares nothing. */
+/** The served tab: no engine of its own for a mock; its Start honours the one place that serves it. */
 const WEB: ExecutionPlaceMarkers = {
   requestRuntime: 'node',
   remoteRequestDispatch: 'Acme',
@@ -95,6 +96,7 @@ const WEB: ExecutionPlaceMarkers = {
   delegatedRequestDispatch: true,
   delegatedSessionDispatch: true,
   delegatedGrpcDispatch: true,
+  delegatedMockDispatch: true,
 };
 const SERVER_UP = { workspaceServer: { name: 'Acme', connected: true } };
 const SERVER_DOWN = { workspaceServer: { name: 'Acme', connected: false } };
@@ -125,7 +127,7 @@ function roster(
 }
 
 describe('a mock on the desktop app — its own engine runs it', () => {
-  it('runs here, and no other place is offered — not even a server that says it runs mocks', () => {
+  it('runs here whatever the server says; a server that said it takes a mock is the other place', () => {
     for (const extra of [{}, SERVER_UP, { ...SERVER_UP, ...SERVER_RUNS }]) {
       expect(resolve(DESKTOP, 'connected', extra)).toMatchObject({
         place: 'here',
@@ -133,23 +135,36 @@ describe('a mock on the desktop app — its own engine runs it', () => {
         state: 'ready',
         reason: { kind: 'runs-here' },
         cta: null,
-        alternatives: [],
       });
     }
+    expect(resolve(DESKTOP, 'connected', SERVER_UP).alternatives).toEqual([]);
+    expect(resolve(DESKTOP, 'connected', { ...SERVER_UP, ...SERVER_RUNS }).alternatives).toEqual(['workspace-server']);
   });
 
-  it('lists itself available and the server as not offered from here', () => {
+  it('lists itself and the server: offered where it said so, with why where it did not', () => {
     expect(roster(DESKTOP, 'connected', { ...SERVER_UP, ...SERVER_RUNS })).toEqual([
       { role: 'here', available: true, reason: null, cta: null },
-      { role: 'workspace-server', available: false, reason: 'not-forwarded', cta: null },
+      { role: 'workspace-server', available: true, reason: null, cta: null },
     ]);
+    expect(roster(DESKTOP, 'connected', SERVER_UP)[1]?.reason).toBe('not-forwarded');
+    expect(roster(DESKTOP, 'connected', { ...SERVER_UP, serverMocksAddressMissing: true })[1]?.reason).toBe(
+      'server-no-mocks-address',
+    );
+    expect(roster(DESKTOP, 'connected', { ...SERVER_DOWN, ...SERVER_RUNS })[1]?.reason).toBe('server-not-connected');
     expect(roster(DESKTOP)[1]?.reason).toBe('no-server');
   });
 
-  it('a server asked for by preference is not honoured, the app itself still on offer', () => {
+  it('a server asked for by preference is honoured where it said so, the app itself beside it', () => {
     expect(
       resolve(DESKTOP, 'connected', { ...SERVER_UP, ...SERVER_RUNS, preference: 'workspace-server' }),
     ).toMatchObject({
+      place: 'workspace-server',
+      placeName: 'Acme',
+      state: 'ready',
+      reason: { kind: 'delegated', role: 'workspace-server' },
+      alternatives: ['here'],
+    });
+    expect(resolve(DESKTOP, 'connected', { ...SERVER_UP, preference: 'workspace-server' })).toMatchObject({
       place: 'workspace-server',
       state: 'unsupported',
       reason: { kind: 'preference-unavailable', preferred: 'workspace-server' },
@@ -157,8 +172,24 @@ describe('a mock on the desktop app — its own engine runs it', () => {
     });
   });
 
+  it('an engine that runs mocks and whose Start honours no place offers no server, whatever it says', () => {
+    const own = { ...DESKTOP, delegatedMockDispatch: false };
+    expect(resolve(own, 'connected', { ...SERVER_UP, ...SERVER_RUNS }).alternatives).toEqual([]);
+    expect(roster(own, 'connected', { ...SERVER_UP, ...SERVER_RUNS })[1]).toEqual({
+      role: 'workspace-server',
+      available: false,
+      reason: 'not-forwarded',
+      cta: null,
+    });
+    expect(resolve(own, 'connected', { ...SERVER_UP, ...SERVER_RUNS, preference: 'workspace-server' })).toMatchObject({
+      state: 'unsupported',
+      reason: { kind: 'preference-unavailable' },
+      alternatives: ['here'],
+    });
+  });
+
   it('a node runtime alone says nothing about mocks — without the marker nothing runs here', () => {
-    const bare = { ...DESKTOP, mockRunner: false };
+    const bare = { ...DESKTOP, mockRunner: false, delegatedMockDispatch: false };
     expect(resolve(bare, 'connected')).toEqual({
       place: 'desktop-app',
       placeName: null,
@@ -359,20 +390,63 @@ describe('a mock on the extension — handed to a place that said it runs mocks'
   });
 });
 
-describe('a mock on the served tab — its one server declares nothing', () => {
-  it('is not available, under the discovery rows', () => {
-    expect(resolve(WEB, 'not-connected', SERVER_UP)).toEqual({
-      place: 'desktop-app',
-      placeName: null,
-      state: 'unsupported',
-      reason: { kind: 'no-runtime' },
+describe('a mock on the served tab — its one place is the server that serves it', () => {
+  const DISCOVERY = { role: 'desktop-app', available: false, reason: 'in-desktop-app', cta: 'download-desktop-app' };
+  const NOT_AVAILABLE = {
+    place: 'desktop-app',
+    placeName: null,
+    state: 'unsupported',
+    reason: { kind: 'no-runtime' },
+    cta: null,
+    alternatives: [],
+    serverName: 'Acme',
+  };
+
+  it('a server that said nothing of mocks takes none: not available, under the desktop app’s discovery row', () => {
+    expect(resolve(WEB, 'not-connected', SERVER_UP)).toEqual(NOT_AVAILABLE);
+    expect(roster(WEB, 'not-connected', SERVER_UP)).toEqual([
+      DISCOVERY,
+      { role: 'workspace-server', available: false, reason: 'not-forwarded', cta: null },
+    ]);
+  });
+
+  it('lists no extension: a mock runs in no browser', () => {
+    const roles = roster(WEB, 'not-connected', { ...SERVER_UP, ...SERVER_RUNS }).map((row) => row.role);
+    expect(roles).toEqual(['desktop-app', 'workspace-server']);
+  });
+
+  it('runs on its server where the server said it takes a mock, with no other place beside it', () => {
+    expect(resolve(WEB, 'not-connected', { ...SERVER_UP, ...SERVER_RUNS })).toEqual({
+      place: 'workspace-server',
+      placeName: 'Acme',
+      state: 'ready',
+      reason: { kind: 'delegated', role: 'workspace-server', knobs: [], secretManagers: 0 },
       cta: null,
       alternatives: [],
       serverName: 'Acme',
     });
-    expect(roster(WEB, 'not-connected', SERVER_UP)).toEqual([
-      { role: 'here', available: false, reason: 'in-extension', cta: 'install-extension' },
-      { role: 'desktop-app', available: false, reason: 'in-desktop-app', cta: 'download-desktop-app' },
+    expect(roster(WEB, 'not-connected', { ...SERVER_UP, ...SERVER_RUNS })).toEqual([
+      DISCOVERY,
+      { role: 'workspace-server', available: true, reason: null, cta: null },
+    ]);
+  });
+
+  it('its server row reads its wire before its word, and never this device’s switch', () => {
+    expect(roster(WEB, 'not-connected', { ...SERVER_DOWN, ...SERVER_RUNS })[1]?.reason).toBe('server-not-connected');
+    expect(resolve(WEB, 'not-connected', { ...SERVER_DOWN, ...SERVER_RUNS })).toEqual(NOT_AVAILABLE);
+    expect(roster(WEB, 'not-connected', { ...SERVER_UP, serverMocksAddressMissing: true })[1]?.reason).toBe(
+      'server-no-mocks-address',
+    );
+    const switchedOff = { ...SERVER_UP, ...SERVER_RUNS, serverAllowed: false };
+    expect(resolve(WEB, 'not-connected', switchedOff)).toMatchObject({ place: 'workspace-server', state: 'ready' });
+    expect(roster(WEB, 'not-connected', switchedOff)[1]).toMatchObject({ available: true });
+  });
+
+  it('a tab whose Start honours no place offers none, whatever its server said', () => {
+    const bare = { ...WEB, delegatedMockDispatch: false };
+    expect(resolve(bare, 'not-connected', { ...SERVER_UP, ...SERVER_RUNS })).toEqual(NOT_AVAILABLE);
+    expect(roster(bare, 'not-connected', { ...SERVER_UP, ...SERVER_RUNS })).toEqual([
+      DISCOVERY,
       { role: 'workspace-server', available: false, reason: 'not-forwarded', cta: null },
     ]);
   });
