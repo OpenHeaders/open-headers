@@ -226,6 +226,16 @@ describe('daemon auth tokens', () => {
     expect(rows[1]).not.toHaveProperty('client');
   });
 
+  it('a note lands on the token it names, and on no other live one', async () => {
+    const named = await mintDaemonAuthToken({ label: 'named' });
+    await mintDaemonAuthToken({ label: 'other' });
+    await noteDaemonAuthTokenClient(named.record.id, { kind: 'agent', name: 'openheaders-test-client' }, () => 7_000);
+    const rows = (await hostStorage.get(OH.daemonAuthTokens)) ?? [];
+    expect(rows[0].client).toEqual({ kind: 'agent', name: 'openheaders-test-client', saidAt: 7_000 });
+    expect(rows[1].revokedAt).toBeNull();
+    expect(rows[1]).not.toHaveProperty('client');
+  });
+
   it('concurrent revokes of distinct tokens both land', async () => {
     const a = await mintDaemonAuthToken({ label: 'a' });
     const b = await mintDaemonAuthToken({ label: 'b' });
