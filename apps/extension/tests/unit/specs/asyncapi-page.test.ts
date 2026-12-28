@@ -287,6 +287,7 @@ describe('a row of an AsyncAPI page', () => {
       place: '{region}.mqtt.openheaders.io:8883/v2',
       protocol: 'mqtts',
       folds: true,
+      inPlace: true,
       relations: [],
     });
   });
@@ -299,6 +300,7 @@ describe('a row of an AsyncAPI page', () => {
       place: 'localhost:1883',
       protocol: 'mqtt',
       folds: true,
+      inPlace: true,
       ref: { text: 'local', outlineKey: 'component:servers:local' },
       relations: [],
     });
@@ -311,6 +313,7 @@ describe('a row of an AsyncAPI page', () => {
       renames: true,
       place: 'notes/{noteId}/events',
       folds: true,
+      inPlace: true,
       relations: [],
     });
   });
@@ -323,6 +326,7 @@ describe('a row of an AsyncAPI page', () => {
       action: 'receive',
       place: 'notes/{noteId}/events',
       folds: true,
+      inPlace: true,
       relations: [],
     });
   });
@@ -336,6 +340,7 @@ describe('a row of an AsyncAPI page', () => {
       reply: true,
       place: 'notes/commands',
       folds: true,
+      inPlace: true,
       relations: [],
     });
     expect(rowOf('asyncOperation:onNoteEvent').reply).toBeUndefined();

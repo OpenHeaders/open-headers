@@ -637,7 +637,9 @@ describe('SpecVisualPage', () => {
     expect(open.getByTestId('spec-visual-row-code')).toBeTruthy();
     expect(open.getByTestId('spec-visual-row-delete')).toBeTruthy();
     expect(open.getByTestId('spec-visual-fields')).toBeTruthy();
-    expect(open.getByTestId('spec-visual-row-rename')).toBeTruthy();
+    // It goes by the id it says: the first of its fields, a press for another, so its line has no Rename.
+    expect(open.queryByTestId('spec-visual-row-rename')).toBeNull();
+    expect(fieldsOf('asyncOperation:sendCreateNote')[0]).toBe('Operation IDsendCreateNote');
     expect(open.getAllByTestId('spec-visual-value').map((value) => value.textContent)).toContain('Create a note');
   });
 
@@ -890,8 +892,9 @@ describe('how the page lays a part out', () => {
     fireEvent.click(within(variables).getByTestId('spec-card-fold'));
     expect(held?.hasAttribute('hidden')).toBe(false);
     expect(said().map(([, , folded]) => folded)).toEqual(['true', 'false', 'true', 'true']);
-    // The part's own facts stand open over them: they are under no heading.
-    expect(fieldsOf('server:production')[0]).toContain('Host');
+    // The part's own facts stand open over them, led by its name: they are under no heading.
+    expect(fieldsOf('server:production')[0]).toBe('Nameproduction');
+    expect(fieldsOf('server:production')[1]).toContain('Host');
   });
 
   it('leaves the parts of any other open row as they were: open, and with no number', () => {
@@ -1160,24 +1163,42 @@ describe('what an open row does with its part', () => {
   }
 
   it('ends with “Show in code”, Rename and Delete, in that order, and a folded row with none', () => {
-    renderOpen('servers', 'server:production');
-    expect(tools('server:production').code?.textContent).toBe('Show in code');
-    expect(tools('server:production').rename?.textContent).toBe('Rename');
-    expect(tools('server:production').remove?.textContent).toBe('Delete');
-    const line = tools('server:production').code?.parentElement;
+    const SCHEME = 'component:securitySchemes:userPassword';
+    renderOpen('components', 'components:securitySchemes', SCHEME);
+    expect(tools(SCHEME).code?.textContent).toBe('Show in code');
+    expect(tools(SCHEME).rename?.textContent).toBe('Rename');
+    expect(tools(SCHEME).remove?.textContent).toBe('Delete');
+    const line = tools(SCHEME).code?.parentElement;
     expect(Array.from(line?.querySelectorAll('button') ?? []).map((tool) => tool.textContent)).toEqual([
       'Show in code',
       'Rename',
       'Delete',
     ]);
-    expect(tools('server:development')).toEqual({ code: null, rename: null, remove: null });
+    expect(tools('component:securitySchemes:clientCertificate')).toEqual({ code: null, rename: null, remove: null });
     expect(screen.getAllByTestId('spec-visual-row-code')).toHaveLength(1);
     // They stand on the row's own line, at its end: after its press and what the line says.
-    const rowLine = within(rowOf('server:production')).getByTestId('spec-visual-row-press').parentElement;
+    const rowLine = within(rowOf(SCHEME)).getByTestId('spec-visual-row-press').parentElement;
     expect(rowLine?.lastElementChild).toBe(line);
     expect(
       Array.from(rowLine?.querySelectorAll('button') ?? []).map((press) => press.getAttribute('data-testid')),
     ).toEqual(['spec-visual-row-press', 'spec-visual-row-code', 'spec-visual-row-rename', 'spec-visual-row-delete']);
+  });
+
+  it('has no Rename on the line of a row whose body leads with the part’s name: a server, a channel, an operation', () => {
+    renderOpen('servers', 'server:production');
+    for (const [chain, outlineKey] of [
+      [['servers'], 'server:production'],
+      [['channels'], 'channel:noteCommands'],
+      [['operations'], 'asyncOperation:onNoteEvent'],
+      [['components', 'components:servers'], 'component:servers:local'],
+    ] as const) {
+      sayCaret(...chain, outlineKey);
+      const line = tools(outlineKey).code?.parentElement;
+      expect(Array.from(line?.querySelectorAll('button') ?? []).map((tool) => tool.textContent)).toEqual([
+        'Show in code',
+        'Delete',
+      ]);
+    }
   });
 
   it('asks the tab to show the part in the text', () => {
@@ -1271,6 +1292,11 @@ describe('a Rename on an open row', () => {
     within(rowOf(outlineKey)).queryByTestId('spec-visual-row-name')?.textContent ?? null;
   const enter = () => fireEvent.keyDown(field(), { key: 'Enter', code: 'Enter', keyCode: 13 });
 
+  // A row whose body does not lead with its part's name: a reusable part that is no server, channel or operation.
+  const SCHEME = 'component:securitySchemes:userPassword';
+  const OTHER = 'component:securitySchemes:clientCertificate';
+  const CHAIN = ['components', 'components:securitySchemes'];
+
   function renderOpen(...chain: string[]) {
     sayOutline();
     const asked = asks();
@@ -1280,116 +1306,116 @@ describe('a Rename on an open row', () => {
   }
 
   it('makes the row’s name a field that holds the focus, whole, the row still open and not marked', () => {
-    const asked = renderOpen('channels', 'channel:noteCommands');
+    const asked = renderOpen(...CHAIN, SCHEME);
     expect(fields()).toHaveLength(0);
-    fireEvent.click(rename('channel:noteCommands') as HTMLElement);
+    fireEvent.click(rename(SCHEME) as HTMLElement);
     expect(fields()).toHaveLength(1);
-    expect(within(rowOf('channel:noteCommands')).getByTestId('spec-visual-row-name-input')).toBe(field());
-    expect(field().value).toBe('noteCommands');
+    expect(within(rowOf(SCHEME)).getByTestId('spec-visual-row-name-input')).toBe(field());
+    expect(field().value).toBe('userPassword');
     expect(document.activeElement).toBe(field());
-    expect([field().selectionStart, field().selectionEnd]).toEqual([0, 'noteCommands'.length]);
-    expect(nameOf('channel:noteCommands')).toBeNull();
-    expect(openRows()).toEqual(['channel:noteCommands']);
-    expect(rowOf('channel:noteCommands').getAttribute('data-fresh')).toBe('false');
+    expect([field().selectionStart, field().selectionEnd]).toEqual([0, 'userPassword'.length]);
+    expect(nameOf(SCHEME)).toBeNull();
+    expect(openRows()).toEqual([SCHEME]);
+    expect(rowOf(SCHEME).getAttribute('data-fresh')).toBe('false');
     // The press asks nothing of the tab.
     expect(asked.onRename).not.toHaveBeenCalled();
     expect(asked.onReveal).not.toHaveBeenCalled();
   });
 
   it('asks the tab at Enter for the name typed, once, and the page takes the focus the field held', () => {
-    const asked = renderOpen('channels', 'channel:noteCommands');
-    fireEvent.click(rename('channel:noteCommands') as HTMLElement);
-    fireEvent.change(field(), { target: { value: ' commands ' } });
+    const asked = renderOpen(...CHAIN, SCHEME);
+    fireEvent.click(rename(SCHEME) as HTMLElement);
+    fireEvent.change(field(), { target: { value: ' passwords ' } });
     enter();
-    expect(asked.onRename.mock.calls).toEqual([['channel:noteCommands', 'commands']]);
+    expect(asked.onRename.mock.calls).toEqual([[SCHEME, 'passwords']]);
     expect(fields()).toHaveLength(0);
     // The page changes no text: the row reads the name the text says until the tab says another.
-    expect(nameOf('channel:noteCommands')).toBe('noteCommands');
+    expect(nameOf(SCHEME)).toBe('userPassword');
     expect(document.activeElement).toBe(screen.getByTestId('spec-visual'));
   });
 
   it('asks for the name when the field is left, and for none at Escape or for the name the part has', () => {
-    const left = renderOpen('channels', 'channel:noteCommands');
-    fireEvent.click(rename('channel:noteCommands') as HTMLElement);
-    fireEvent.change(field(), { target: { value: 'commands' } });
+    const left = renderOpen(...CHAIN, SCHEME);
+    fireEvent.click(rename(SCHEME) as HTMLElement);
+    fireEvent.change(field(), { target: { value: 'passwords' } });
     fireEvent.blur(field());
-    expect(left.onRename.mock.calls).toEqual([['channel:noteCommands', 'commands']]);
+    expect(left.onRename.mock.calls).toEqual([[SCHEME, 'passwords']]);
     expect(fields()).toHaveLength(0);
     cleanup();
 
-    const escaped = renderOpen('channels', 'channel:noteCommands');
-    fireEvent.click(rename('channel:noteCommands') as HTMLElement);
-    fireEvent.change(field(), { target: { value: 'commands' } });
+    const escaped = renderOpen(...CHAIN, SCHEME);
+    fireEvent.click(rename(SCHEME) as HTMLElement);
+    fireEvent.change(field(), { target: { value: 'passwords' } });
     fireEvent.keyDown(field(), { key: 'Escape', code: 'Escape' });
     expect(escaped.onRename).not.toHaveBeenCalled();
     expect(fields()).toHaveLength(0);
-    expect(nameOf('channel:noteCommands')).toBe('noteCommands');
+    expect(nameOf(SCHEME)).toBe('userPassword');
     cleanup();
 
-    const kept = renderOpen('channels', 'channel:noteCommands');
-    fireEvent.click(rename('channel:noteCommands') as HTMLElement);
+    const kept = renderOpen(...CHAIN, SCHEME);
+    fireEvent.click(rename(SCHEME) as HTMLElement);
     enter();
     expect(kept.onRename).not.toHaveBeenCalled();
     expect(fields()).toHaveLength(0);
   });
 
   it('marks, and never gives, no name and a name its section holds; gives one another section holds', () => {
-    const asked = renderOpen('channels', 'channel:noteCommands');
+    const asked = renderOpen(...CHAIN, SCHEME);
     const refused = () => field().closest('.ant-input-status-error') !== null;
-    fireEvent.click(rename('channel:noteCommands') as HTMLElement);
+    fireEvent.click(rename(SCHEME) as HTMLElement);
     expect(refused()).toBe(false);
     fireEvent.change(field(), { target: { value: '  ' } });
     expect(refused()).toBe(true);
-    fireEvent.change(field(), { target: { value: 'noteEvents' } });
+    fireEvent.change(field(), { target: { value: 'clientCertificate' } });
     expect(refused()).toBe(true);
     enter();
     expect(asked.onRename).not.toHaveBeenCalled();
-    fireEvent.click(rename('channel:noteCommands') as HTMLElement);
+    fireEvent.click(rename(SCHEME) as HTMLElement);
     fireEvent.change(field(), { target: { value: 'production' } });
     expect(refused()).toBe(false);
     enter();
-    expect(asked.onRename.mock.calls).toEqual([['channel:noteCommands', 'production']]);
+    expect(asked.onRename.mock.calls).toEqual([[SCHEME, 'production']]);
   });
 
   it('is asked again at a second press, the field over the name the text says', () => {
-    renderOpen('channels', 'channel:noteCommands');
-    fireEvent.click(rename('channel:noteCommands') as HTMLElement);
-    fireEvent.change(field(), { target: { value: 'commands' } });
+    renderOpen(...CHAIN, SCHEME);
+    fireEvent.click(rename(SCHEME) as HTMLElement);
+    fireEvent.change(field(), { target: { value: 'passwords' } });
     fireEvent.keyDown(field(), { key: 'Escape', code: 'Escape' });
-    fireEvent.click(rename('channel:noteCommands') as HTMLElement);
-    expect(field().value).toBe('noteCommands');
+    fireEvent.click(rename(SCHEME) as HTMLElement);
+    expect(field().value).toBe('userPassword');
   });
 
   it('holds for the caret’s part as it stood at the press: no field once the caret is in another part, nor back in the first', () => {
-    renderOpen('channels', 'channel:noteCommands');
-    fireEvent.click(rename('channel:noteCommands') as HTMLElement);
+    renderOpen(...CHAIN, SCHEME);
+    fireEvent.click(rename(SCHEME) as HTMLElement);
     expect(fields()).toHaveLength(1);
-    sayCaret('channels', 'channel:noteEvents');
+    sayCaret(...CHAIN, OTHER);
     expect(fields()).toHaveLength(0);
-    expect(openRows()).toEqual(['channel:noteEvents', 'channel:noteCommands']);
-    sayCaret('channels', 'channel:noteCommands');
+    expect(openRows()).toEqual([SCHEME, OTHER]);
+    sayCaret(...CHAIN, SCHEME);
     expect(fields()).toHaveLength(0);
-    expect(nameOf('channel:noteCommands')).toBe('noteCommands');
+    expect(nameOf(SCHEME)).toBe('userPassword');
   });
 
   it('names a part an Add has just written once its own field is gone', () => {
     sayOutline();
-    const { onRename } = renderAdded('server:development', 'servers');
+    const { onRename } = renderAdded(OTHER, ...CHAIN);
     expect(fields()).toHaveLength(1);
     fireEvent.keyDown(field(), { key: 'Escape', code: 'Escape' });
     expect(fields()).toHaveLength(0);
-    fireEvent.click(rename('server:development') as HTMLElement);
+    fireEvent.click(rename(OTHER) as HTMLElement);
     expect(fields()).toHaveLength(1);
-    fireEvent.change(field(), { target: { value: 'staging' } });
+    fireEvent.change(field(), { target: { value: 'certificates' } });
     enter();
-    expect(onRename.mock.calls).toEqual([['server:development', 'staging']]);
+    expect(onRename.mock.calls).toEqual([[OTHER, 'certificates']]);
     expect(fields()).toHaveLength(0);
   });
 
   it('keeps the undo keys its field’s own while a name is typed, and hands them to the page once a key closed it', () => {
     const mod = isMac ? { metaKey: true } : { ctrlKey: true };
-    const asked = renderOpen('channels', 'channel:noteCommands');
-    fireEvent.click(rename('channel:noteCommands') as HTMLElement);
+    const asked = renderOpen(...CHAIN, SCHEME);
+    fireEvent.click(rename(SCHEME) as HTMLElement);
     fireEvent.keyDown(field(), { key: 'z', ...mod });
     expect(asked.onHistory).not.toHaveBeenCalled();
     fireEvent.keyDown(field(), { key: 'Escape', code: 'Escape' });
@@ -1400,14 +1426,244 @@ describe('a Rename on an open row', () => {
   it('is offered on no text that takes no edit from the page: one written in JSON, one that no longer parses', () => {
     sayOutline(NOTE_TOPICS, false, 'json');
     render(<Face {...asks()} />);
-    sayCaret('channels', 'channel:noteCommands');
-    expect(rename('channel:noteCommands')).toBeNull();
+    sayCaret(...CHAIN, SCHEME);
+    expect(rename(SCHEME)).toBeNull();
     cleanup();
     __resetSpecLiveOutlinesForTests();
     sayOutline(NOTE_TOPICS, true);
     render(<Face {...asks()} />);
-    sayCaret('channels', 'channel:noteCommands');
-    expect(rename('channel:noteCommands')).toBeNull();
+    sayCaret(...CHAIN, SCHEME);
+    expect(rename(SCHEME)).toBeNull();
+  });
+});
+
+describe('what an open row’s body stands in place', () => {
+  const SERVER = 'server:production';
+  const CHANNEL = 'channel:noteCommands';
+  const prompts = (outlineKey: string) => within(rowOf(outlineKey)).queryAllByTestId('spec-visual-prompt');
+  const prompt = (outlineKey: string, keyword: string): HTMLElement => {
+    const found = prompts(outlineKey).find((el) => el.getAttribute('data-field') === keyword);
+    if (found === undefined) throw new Error(`the row ${outlineKey} prompts for no ${keyword}`);
+    return found;
+  };
+  const typed = () => screen.getByTestId('spec-visual-prompt-input') as HTMLInputElement;
+  const typing = () => screen.queryAllByTestId('spec-visual-prompt-input');
+  const nameOf = (outlineKey: string) =>
+    within(rowOf(outlineKey))
+      .getAllByTestId('spec-card-field')
+      .find((drawn) => within(drawn).queryByTestId('spec-visual-value')?.textContent === rowName(outlineKey));
+  const rowName = (outlineKey: string) => within(rowOf(outlineKey)).getByTestId('spec-visual-row-name').textContent;
+  const field = () => screen.getByTestId('spec-visual-value-input') as HTMLInputElement;
+  const enter = (input: HTMLElement) => fireEvent.keyDown(input, { key: 'Enter', code: 'Enter', keyCode: 13 });
+
+  function renderOpen(text: string, ...chain: string[]) {
+    sayOutline(text);
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret(...chain);
+    return asked;
+  }
+
+  it('says each plain value its part does not say yet as quiet words after its label, in the order its format lists them', () => {
+    renderOpen(NOTE_TOPICS, 'channels', CHANNEL);
+    expect(fieldsOf(CHANNEL).slice(0, 4)).toEqual([
+      'NamenoteCommands',
+      'Addressnotes/commands',
+      'TitleAdd title',
+      'SummaryAdd summary',
+    ]);
+    expect(prompts(CHANNEL).map((el) => [el.tagName, el.getAttribute('data-field'), el.textContent])).toEqual([
+      // Its description is no fact: its words stand where the description would.
+      ['BUTTON', 'description', 'Add description'],
+      ['BUTTON', 'title', 'Add title'],
+      ['BUTTON', 'summary', 'Add summary'],
+    ]);
+    const body = within(rowOf(CHANNEL)).getByTestId('spec-visual-row-body');
+    expect(body.firstElementChild?.getAttribute('data-testid')).toBe('spec-card-describes');
+    // A value the part says is none of them: the server says its path, its version and its description.
+    sayCaret('servers', SERVER);
+    expect(prompts(SERVER).map((el) => el.getAttribute('data-field'))).toEqual(['title', 'summary']);
+    // A word that starts in capitals keeps them inside the sentence.
+    sayCaret('components', 'components:servers', 'component:servers:local');
+    expect(prompts('component:servers:local').map((el) => el.textContent)).toEqual([
+      'Add description',
+      'Add protocol version',
+      'Add path',
+      'Add title',
+      'Add summary',
+    ]);
+  });
+
+  it('makes at a press an empty field that holds the focus, and asks the tab at Enter for the field written saying the text typed', () => {
+    const asked = renderOpen(NOTE_TOPICS, 'channels', CHANNEL);
+    fireEvent.click(prompt(CHANNEL, 'title'));
+    expect(typing()).toHaveLength(1);
+    expect(typed().value).toBe('');
+    expect(document.activeElement).toBe(typed());
+    expect(prompts(CHANNEL).map((el) => el.getAttribute('data-field'))).toEqual(['description', 'summary']);
+    // The press asks nothing of the tab, and an empty field is not marked.
+    expect(asked.onField).not.toHaveBeenCalled();
+    expect(typed().closest('.ant-input-status-error')).toBeNull();
+    fireEvent.change(typed(), { target: { value: ' Note commands ' } });
+    enter(typed());
+    expect(asked.onField.mock.calls).toEqual([
+      [{ path: ['channels', 'noteCommands'], keyword: 'title', text: 'Note commands' }],
+    ]);
+    expect(typing()).toHaveLength(0);
+    // The page changes no text: the words stand until the tab says the value, and the page holds the focus.
+    expect(prompt(CHANNEL, 'title').textContent).toBe('Add title');
+    expect(document.activeElement).toBe(screen.getByTestId('spec-visual'));
+    expect(openRows()).toEqual([CHANNEL]);
+  });
+
+  it('asks for the field when the field is left with a text, and for none at Escape or with no text', () => {
+    const left = renderOpen(NOTE_TOPICS, 'channels', CHANNEL);
+    fireEvent.click(prompt(CHANNEL, 'summary'));
+    fireEvent.change(typed(), { target: { value: 'What a client asks' } });
+    fireEvent.blur(typed());
+    expect(left.onField.mock.calls).toEqual([
+      [{ path: ['channels', 'noteCommands'], keyword: 'summary', text: 'What a client asks' }],
+    ]);
+    // A field left takes no focus for the page: it stays where it went.
+    expect(document.activeElement).not.toBe(screen.getByTestId('spec-visual'));
+    cleanup();
+
+    const escaped = renderOpen(NOTE_TOPICS, 'channels', CHANNEL);
+    fireEvent.click(prompt(CHANNEL, 'summary'));
+    fireEvent.change(typed(), { target: { value: 'What a client asks' } });
+    fireEvent.keyDown(typed(), { key: 'Escape', code: 'Escape' });
+    expect(escaped.onField).not.toHaveBeenCalled();
+    expect(typing()).toHaveLength(0);
+    // A key that gave nothing hands the focus back to the words.
+    expect(document.activeElement).toBe(prompt(CHANNEL, 'summary'));
+    fireEvent.click(prompt(CHANNEL, 'summary'));
+    expect(typed().value).toBe('');
+    enter(typed());
+    expect(escaped.onField).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(prompt(CHANNEL, 'summary'));
+  });
+
+  it('asks for a description typed where the description would stand', () => {
+    const asked = renderOpen(NOTE_TOPICS, 'channels', CHANNEL);
+    fireEvent.click(prompt(CHANNEL, 'description'));
+    fireEvent.change(typed(), { target: { value: 'Commands a client sends.' } });
+    enter(typed());
+    expect(asked.onField.mock.calls).toEqual([
+      [{ path: ['channels', 'noteCommands'], keyword: 'description', text: 'Commands a client sends.' }],
+    ]);
+  });
+
+  it('reads the value in the words’ place once the tab says it, a press as any other, and lists it at the foot no more', () => {
+    renderOpen(NOTE_TOPICS, 'channels', CHANNEL);
+    const written = NOTE_TOPICS.replace(
+      '  noteCommands:\n    address: notes/commands\n',
+      '  noteCommands:\n    address: notes/commands\n    title: Note commands\n',
+    );
+    expect(written).not.toBe(NOTE_TOPICS);
+    act(() => sayOutline(written));
+    expect(fieldsOf(CHANNEL).slice(0, 4)).toEqual([
+      'NamenoteCommands',
+      'Addressnotes/commands',
+      'TitleNote commands',
+      'SummaryAdd summary',
+    ]);
+    expect(valuePress(CHANNEL, 'title').textContent).toBe('Note commands');
+    expect(prompts(CHANNEL).map((el) => el.getAttribute('data-field'))).toEqual(['description', 'summary']);
+    fireEvent.click(within(rowOf(CHANNEL)).getByTestId('spec-visual-fields-press'));
+    expect(
+      within(rowOf(CHANNEL))
+        .getAllByTestId('spec-visual-field-add')
+        .map((el) => el.textContent),
+    ).toEqual(['parameters', 'tags', 'externalDocs', 'bindings']);
+  });
+
+  it('stands none for a row that stands for another part: what it says is that part’s', () => {
+    renderOpen(NOTE_TOPICS, 'servers', 'server:development');
+    expect(prompts('server:development')).toEqual([]);
+    expect(within(rowOf('server:development')).queryByTestId('spec-card-describes')).toBeNull();
+  });
+
+  it('stands none in a row of any other kind, whose foot lists all its part lacks', () => {
+    renderOpen(NOTE_TOPICS, 'components', 'components:messages', 'message:NoteEvent');
+    expect(prompts('message:NoteEvent')).toEqual([]);
+    expect(within(rowOf('message:NoteEvent')).queryByTestId('spec-card-describes')).toBeNull();
+    expect(fieldsOf('message:NoteEvent')[0]).toBe('Content typeapplication/cloudevents+json');
+  });
+
+  it('leads with the name its part goes by, which is at its press a field over it and asks the tab for another', () => {
+    const asked = renderOpen(NOTE_TOPICS, 'channels', CHANNEL);
+    const name = within(nameOf(CHANNEL) as HTMLElement).getByTestId('spec-visual-value');
+    expect(fieldsOf(CHANNEL)[0]).toBe('NamenoteCommands');
+    fireEvent.click(name);
+    expect(field().value).toBe('noteCommands');
+    expect(document.activeElement).toBe(field());
+    // The line's own name stands: the field is the body's.
+    expect(rowName(CHANNEL)).toBe('noteCommands');
+    expect(asked.onRename).not.toHaveBeenCalled();
+    fireEvent.change(field(), { target: { value: ' commands ' } });
+    enter(field());
+    expect(asked.onRename.mock.calls).toEqual([[CHANNEL, 'commands']]);
+    expect(openRows()).toEqual([CHANNEL]);
+    // The row then stands under its new name: the press went with the row it stood in, and the page holds the focus.
+    act(() => sayOutline(NOTE_TOPICS.replaceAll('noteCommands', 'commands')));
+    sayCaret('channels', 'channel:commands');
+    expect(openRows()).toEqual(['channel:commands']);
+    expect(fieldsOf('channel:commands')[0]).toBe('Namecommands');
+    expect(document.activeElement).toBe(screen.getByTestId('spec-visual'));
+  });
+
+  it('marks, and never gives, no name and a name its section holds; gives one another section holds', () => {
+    const asked = renderOpen(NOTE_TOPICS, 'channels', CHANNEL);
+    const refused = () => field().closest('.ant-input-status-error') !== null;
+    const name = () => within(nameOf(CHANNEL) as HTMLElement).getByTestId('spec-visual-value');
+    fireEvent.click(name());
+    expect(refused()).toBe(false);
+    fireEvent.change(field(), { target: { value: '  ' } });
+    expect(refused()).toBe(true);
+    fireEvent.change(field(), { target: { value: 'noteEvents' } });
+    expect(refused()).toBe(true);
+    enter(field());
+    expect(asked.onRename).not.toHaveBeenCalled();
+    fireEvent.click(name());
+    fireEvent.change(field(), { target: { value: 'production' } });
+    expect(refused()).toBe(false);
+    enter(field());
+    expect(asked.onRename.mock.calls).toEqual([[CHANNEL, 'production']]);
+  });
+
+  it('reads the name under the keyword its part says it by, and under the word for an address where the part goes by one', () => {
+    const asked = renderOpen(NOTE_TOPICS_26, 'channels', 'channel:notes/commands');
+    // A channel written under its address: the address is its name, and the body draws no box of it.
+    expect(fieldsOf('channel:notes/commands')[0]).toBe('Addressnotes/commands');
+    expect(within(rowOf('channel:notes/commands')).queryByTestId('spec-card-address')).toBeNull();
+    fireEvent.click(valuePress('channel:notes/commands', 'address'));
+    fireEvent.change(field(), { target: { value: 'notes/orders' } });
+    enter(field());
+    expect(asked.onRename.mock.calls).toEqual([['channel:notes/commands', 'notes/orders']]);
+    // An operation its channel writes goes by the id it says; one that says none has no name to lead with,
+    // and its id is a value it does not say yet.
+    sayCaret('operations', 'asyncOperation:sendCreateNote');
+    expect(fieldsOf('asyncOperation:sendCreateNote')[0]).toBe('Operation IDsendCreateNote');
+    sayCaret('operations', 'asyncOperation:subscribe:notes/presence');
+    const nameless = 'asyncOperation:subscribe:notes/presence';
+    const [first] = within(rowOf(nameless)).getAllByTestId('spec-card-field');
+    expect(first.getAttribute('data-field')).toBe('direction');
+    expect(prompts(nameless).map((el) => el.textContent)).toContain('Add operation ID');
+  });
+
+  it('reads the name as text, and says no value a part lacks, on a text that takes no edit from the page', () => {
+    sayOutline(NOTE_TOPICS, false, 'json');
+    render(<Face {...asks()} />);
+    sayCaret('channels', CHANNEL);
+    expect(fieldsOf(CHANNEL).slice(0, 3)).toEqual([
+      'NamenoteCommands',
+      'Addressnotes/commands',
+      // The first of its fields under a heading: a message's.
+      'SummaryThe fields a new note carries',
+    ]);
+    expect(prompts(CHANNEL)).toEqual([]);
+    expect(within(rowOf(CHANNEL)).queryByTestId('spec-card-describes')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-value')).toBeNull();
   });
 });
 
@@ -1432,7 +1688,8 @@ describe('what a part can also say, at its open row’s foot', () => {
     const body = within(rowOf('channel:noteCommands')).getByTestId('spec-visual-row-body');
     expect(body.lastElementChild).toBe(fold('channel:noteCommands'));
     expect(fold('channel:noteCommands')?.getAttribute('data-open')).toBe('false');
-    expect(foldPress('channel:noteCommands').textContent).toBe('More fields7');
+    // What is one plain value stands in the body: the foot lists what is left.
+    expect(foldPress('channel:noteCommands').textContent).toBe('More fields4');
     expect(foldPress('channel:noteCommands').getAttribute('aria-expanded')).toBe('false');
     expect(presses('channel:noteCommands')).toHaveLength(0);
     // A folded row reads nothing of its part, so the page holds the open row's fold alone.
@@ -1446,9 +1703,6 @@ describe('what a part can also say, at its open row’s foot', () => {
     expect(foldPress('channel:noteCommands').getAttribute('aria-expanded')).toBe('true');
     expect(fold('channel:noteCommands')?.textContent).toContain('What this part can also say, and does not yet.');
     expect(presses('channel:noteCommands').map((el) => el.textContent)).toEqual([
-      'title',
-      'summary',
-      'description',
       'parameters',
       'tags',
       'externalDocs',
@@ -1546,22 +1800,29 @@ describe('a plain value of an open row', () => {
   it('is a press where the card draws it under its keyword, in the open row and in no other', () => {
     renderOpen('servers', SERVER);
     expect(values().map((value) => [value.tagName, value.textContent])).toEqual([
+      // The name the part goes by leads them, a press for another.
+      ['BUTTON', 'production'],
       ['BUTTON', '{region}.mqtt.openheaders.io:8883'],
       ['BUTTON', '/v2'],
       ['BUTTON', 'mqtts'],
       ['BUTTON', '5.0'],
     ]);
     // A folded row reads nothing of its part: the rows' values are the open row's.
-    expect(rowValues()).toHaveLength(4);
+    expect(rowValues()).toHaveLength(5);
     press(SERVER);
     sayCaret('operations', 'asyncOperation:onNoteEvent');
-    expect(rowValues().map((value) => value.textContent)).toEqual(['A note changed']);
+    expect(rowValues().map((value) => value.textContent)).toEqual(['onNoteEvent', 'A note changed']);
   });
 
   it('becomes at its press a field over the text it says, whole, that holds the focus', () => {
     const asked = renderTyping();
     // The one value pressed is the field; the row's other values read as before.
-    expect(values().map((value) => value.textContent)).toEqual(['{region}.mqtt.openheaders.io:8883', '/v2', 'mqtts']);
+    expect(values().map((value) => value.textContent)).toEqual([
+      'production',
+      '{region}.mqtt.openheaders.io:8883',
+      '/v2',
+      'mqtts',
+    ]);
     expect(field().value).toBe('5.0');
     expect(document.activeElement).toBe(field());
     expect([field().selectionStart, field().selectionEnd]).toEqual([0, '5.0'.length]);
@@ -1661,9 +1922,11 @@ describe('a plain value of an open row', () => {
     render(<Face {...asks()} />);
     sayCaret('servers', 'server:near');
     expect(within(rowOf('server:near')).getByTestId('spec-visual-row-body').textContent).toContain('Local broker');
-    expect(rowValues()).toEqual([]);
+    // The key it is written under is its own to say anew: its name alone is a press.
+    expect(rowValues().map((value) => value.textContent)).toEqual(['near']);
     sayCaret('components', 'components:servers', 'component:servers:local');
     expect(values('component:servers:local').map((value) => value.textContent)).toEqual([
+      'local',
       'localhost:1883',
       'mqtt',
       'Local broker',
@@ -1692,6 +1955,12 @@ describe('what a row’s line draws as its mark and its box', () => {
   const field = () => screen.getByTestId('spec-visual-value-input') as HTMLInputElement;
   const line = (outlineKey: string, part: 'place' | 'protocol' | 'chip') =>
     within(rowOf(outlineKey)).queryByTestId(`spec-visual-row-${part}`)?.textContent ?? null;
+  /** The fields an open row's card draws of what its part says: one it does not say yet is none of them. */
+  const said = (outlineKey: string) =>
+    within(rowOf(outlineKey))
+      .queryAllByTestId('spec-card-field')
+      .filter((drawn) => !drawn.hasAttribute('data-lacked'))
+      .map((drawn) => drawn.textContent);
 
   function renderOpen(text: string, ...chain: string[]) {
     sayOutline(text);
@@ -1703,7 +1972,13 @@ describe('what a row’s line draws as its mark and its box', () => {
 
   it('leads the open row’s fields, each value under its own keyword and as the text writes it', () => {
     renderOpen(NOTE_TOPICS, 'servers', SERVER);
-    expect(fieldsOf(SERVER).slice(0, 4)).toEqual([`Host${HOST}`, 'Path/v2', 'Protocolmqtts', 'Protocol version5.0']);
+    expect(fieldsOf(SERVER).slice(0, 5)).toEqual([
+      'Nameproduction',
+      `Host${HOST}`,
+      'Path/v2',
+      'Protocolmqtts',
+      'Protocol version5.0',
+    ]);
     // The line reads them as it did: the host with its pathname in the box, the protocol as its mark.
     expect(line(SERVER, 'place')).toBe(`${HOST}/v2`);
     expect(line(SERVER, 'protocol')).toBe('mqtts');
@@ -1749,7 +2024,7 @@ describe('what a row’s line draws as its mark and its box', () => {
     const written = NOTE_TOPICS.replace('pathname: /v2', 'pathname: /v3').replace('protocol: mqtts', 'protocol: wss');
     act(() => sayOutline(written));
     expect(openRows()).toEqual([SERVER]);
-    expect(fieldsOf(SERVER).slice(0, 3)).toEqual([`Host${HOST}`, 'Path/v3', 'Protocolwss']);
+    expect(fieldsOf(SERVER).slice(1, 4)).toEqual([`Host${HOST}`, 'Path/v3', 'Protocolwss']);
     expect(line(SERVER, 'place')).toBe(`${HOST}/v3`);
     expect(line(SERVER, 'protocol')).toBe('wss');
   });
@@ -1757,16 +2032,16 @@ describe('what a row’s line draws as its mark and its box', () => {
   it('lists one value for a server that says no pathname, and the pathname once the text says it', () => {
     renderOpen(NOTE_TOPICS, 'components', 'components:servers', 'component:servers:local');
     const LOCAL = 'component:servers:local';
-    expect(fieldsOf(LOCAL)).toEqual(['Hostlocalhost:1883', 'Protocolmqtt']);
+    expect(said(LOCAL)).toEqual(['Namelocal', 'Hostlocalhost:1883', 'Protocolmqtt']);
     act(() => sayOutline(NOTE_TOPICS.replace('      protocol: mqtt\n', '      protocol: mqtt\n      pathname: /v1\n')));
-    expect(fieldsOf(LOCAL)).toEqual(['Hostlocalhost:1883', 'Path/v1', 'Protocolmqtt']);
+    expect(said(LOCAL)).toEqual(['Namelocal', 'Hostlocalhost:1883', 'Path/v1', 'Protocolmqtt']);
     expect(valuePress(LOCAL, 'pathname').textContent).toBe('/v1');
     expect(line(LOCAL, 'place')).toBe('localhost:1883/v1');
   });
 
   it('lists a channel’s address, and for an operation, whose box is its channel’s, its direction alone', () => {
     const asked = renderOpen(NOTE_TOPICS, 'channels', 'channel:noteEvents');
-    expect(fieldsOf('channel:noteEvents')[0]).toBe('Addressnotes/{noteId}/events');
+    expect(fieldsOf('channel:noteEvents').slice(0, 2)).toEqual(['NamenoteEvents', 'Addressnotes/{noteId}/events']);
     fireEvent.click(valuePress('channel:noteEvents', 'address'));
     fireEvent.change(field(), { target: { value: 'notes/{noteId}/changes' } });
     fireEvent.keyDown(field(), { key: 'Enter', code: 'Enter', keyCode: 13 });
@@ -1776,12 +2051,18 @@ describe('what a row’s line draws as its mark and its box', () => {
     sayCaret('operations', 'asyncOperation:onNoteEvent');
     expect(line('asyncOperation:onNoteEvent', 'place')).toBe('notes/{noteId}/events');
     // Its direction stands whole, both members read; the address is no field of its own.
-    expect(fieldsOf('asyncOperation:onNoteEvent').slice(0, 3)).toEqual([
+    expect(fieldsOf('asyncOperation:onNoteEvent').slice(0, 4)).toEqual([
+      'NameonNoteEvent',
       'Actionsendreceive',
       'ChannelnoteEventsnotes/{noteId}/events',
       'SummaryA note changed',
     ]);
-    expect(within(rowOf('asyncOperation:onNoteEvent')).getAllByTestId('spec-visual-value')).toHaveLength(1);
+    // Its name and its summary are the two values typed.
+    expect(
+      within(rowOf('asyncOperation:onNoteEvent'))
+        .getAllByTestId('spec-visual-value')
+        .map((value) => value.textContent),
+    ).toEqual(['onNoteEvent', 'A note changed']);
   });
 
   it('lists the content type a message writes itself, and none where it takes the document’s', () => {
@@ -1806,15 +2087,17 @@ describe('what a row’s line draws as its mark and its box', () => {
 
   it('lists them as text in a row that stands for another part, and on a text that takes no edit from the page', () => {
     renderOpen(NOTE_TOPICS, 'servers', 'server:development');
-    expect(fieldsOf('server:development')).toEqual(['Hostlocalhost:1883', 'Protocolmqtt']);
-    expect(rowValues()).toEqual([]);
+    expect(fieldsOf('server:development')).toEqual(['Namedevelopment', 'Hostlocalhost:1883', 'Protocolmqtt']);
+    // What it says is another part's: the key it is written under is the one value pressed here.
+    expect(rowValues().map((value) => value.textContent)).toEqual(['development']);
     cleanup();
     __resetSpecLiveOutlinesForTests();
     sayOutline(NOTE_TOPICS, false, 'json');
     render(<Face {...asks()} />);
     sayCaret('servers', SERVER);
-    expect(fieldsOf(SERVER).slice(0, 3)).toEqual([`Host${HOST}`, 'Path/v2', 'Protocolmqtts']);
+    expect(fieldsOf(SERVER).slice(0, 4)).toEqual(['Nameproduction', `Host${HOST}`, 'Path/v2', 'Protocolmqtts']);
     expect(screen.queryByTestId('spec-visual-value')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-prompt')).toBeNull();
   });
 });
 
@@ -2051,9 +2334,9 @@ describe('a value of a kind', () => {
     const action = choice(OPERATION, 'action');
     expect(members(action)).toEqual(['send', 'receive']);
     expect(marked(action)).toBe('receive');
-    // It is no press that makes a field: the row's one value to press is its summary.
+    // It is no press that makes a field: the row's values to press are its name and its summary.
     expect(within(fieldOf(OPERATION, 'action')).queryByTestId('spec-visual-value')).toBeNull();
-    expect(rowValues().map((value) => value.textContent)).toEqual(['A note changed']);
+    expect(rowValues().map((value) => value.textContent)).toEqual(['onNoteEvent', 'A note changed']);
     // The line's lead reads the direction as it did, and is the row's press.
     expect(within(rowOf(OPERATION)).getByTestId('spec-visual-row-action').textContent).toBe('Receive');
     expect(asked.onValue).not.toHaveBeenCalled();
@@ -2232,7 +2515,7 @@ describe('a value of a kind', () => {
     sayOutline(NOTE_TOPICS, false, 'json');
     render(<Face {...asks()} />);
     sayCaret('operations', OPERATION);
-    expect(fieldsOf(OPERATION)[0]).toBe('Actionreceive');
+    expect(fieldsOf(OPERATION).slice(0, 2)).toEqual(['NameonNoteEvent', 'Actionreceive']);
     expect(screen.queryByTestId('spec-visual-value-choice')).toBeNull();
     sayCaret(...SCHEME_CHAIN);
     expect(fieldsOf(SCHEME)).toEqual(['TypeX509']);
@@ -2534,9 +2817,9 @@ describe('a value that names another part', () => {
       'noteEvents',
       'listbox',
     ]);
-    // The name is no press that makes a field: the row's one value typed is still its summary.
+    // The name is no press that makes a field: the row's values typed are still its own name and its summary.
     expect(within(field).queryByTestId('spec-visual-value')).toBeNull();
-    expect(rowValues().map((value) => value.textContent)).toEqual(['A note changed']);
+    expect(rowValues().map((value) => value.textContent)).toEqual(['onNoteEvent', 'A note changed']);
     expect(pick()).toBeNull();
     // The name leads to its channel as it did, and asks for no text.
     fireEvent.click(lead(field) as HTMLElement);
@@ -3359,7 +3642,8 @@ describe('a schema’s values on the page', () => {
   function fieldOf(outlineKey: string, name: string): HTMLElement {
     const field = within(rowOf(outlineKey))
       .queryAllByTestId('spec-card-field')
-      .find((el) => el.getAttribute('data-field') === name);
+      // A value the part itself does not say yet may go by the same keyword: it is no field a section lists.
+      .find((el) => el.getAttribute('data-field') === name && !el.hasAttribute('data-lacked'));
     if (field === undefined) throw new Error(`the row ${outlineKey} draws no ${name}`);
     return unfolded(field);
   }
@@ -3544,7 +3828,8 @@ describe('a field its schema can require, on the page', () => {
   function fieldOf(outlineKey: string, name: string): HTMLElement {
     const field = within(rowOf(outlineKey))
       .queryAllByTestId('spec-card-field')
-      .find((el) => el.getAttribute('data-field') === name);
+      // A value the part itself does not say yet may go by the same keyword: it is no field a section lists.
+      .find((el) => el.getAttribute('data-field') === name && !el.hasAttribute('data-lacked'));
     if (field === undefined) throw new Error(`the row ${outlineKey} draws no ${name}`);
     return unfolded(field);
   }
@@ -3682,7 +3967,8 @@ describe('the values a schema allows, on the page', () => {
   function fieldOf(outlineKey: string, name: string): HTMLElement {
     const field = within(rowOf(outlineKey))
       .queryAllByTestId('spec-card-field')
-      .find((el) => el.getAttribute('data-field') === name);
+      // A value the part itself does not say yet may go by the same keyword: it is no field a section lists.
+      .find((el) => el.getAttribute('data-field') === name && !el.hasAttribute('data-lacked'));
     if (field === undefined) throw new Error(`the row ${outlineKey} draws no ${name}`);
     return unfolded(field);
   }
@@ -3925,7 +4211,8 @@ describe('a field’s description on the page', () => {
   function fieldOf(outlineKey: string, name: string): HTMLElement {
     const field = within(rowOf(outlineKey))
       .queryAllByTestId('spec-card-field')
-      .find((el) => el.getAttribute('data-field') === name);
+      // A value the part itself does not say yet may go by the same keyword: it is no field a section lists.
+      .find((el) => el.getAttribute('data-field') === name && !el.hasAttribute('data-lacked'));
     if (field === undefined) throw new Error(`the row ${outlineKey} draws no ${name}`);
     return field;
   }
@@ -4108,7 +4395,8 @@ describe('what a field can also say, in its fold', () => {
   function fieldOf(outlineKey: string, name: string): HTMLElement {
     const field = within(rowOf(outlineKey))
       .queryAllByTestId('spec-card-field')
-      .find((el) => el.getAttribute('data-field') === name);
+      // A value the part itself does not say yet may go by the same keyword: it is no field a section lists.
+      .find((el) => el.getAttribute('data-field') === name && !el.hasAttribute('data-lacked'));
     if (field === undefined) throw new Error(`the row ${outlineKey} draws no ${name}`);
     return field;
   }

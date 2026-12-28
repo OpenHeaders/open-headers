@@ -151,6 +151,7 @@ import {
   type SpecPartValue,
   type SpecPartWays,
   type SpecReplacement,
+  snippetSaying,
   snippetUnder,
 } from './spec-insertion';
 import type { SpecOutlineNode } from './spec-outline';
@@ -158,7 +159,7 @@ import { type SpecTextSyntax, specFormatHasTextSyntax } from './spec-text-syntax
 import { yamlDataLines } from './yaml-data';
 import { yamlEntryAt, yamlEntryPath } from './yaml-entry';
 import { planYamlEntryLines, yamlEntrySaidAt, yamlEntryTakesAt } from './yaml-entry-lines';
-import { findPair, mapAt, nodeRange, parseYamlRoot, placeYamlSnippet } from './yaml-insert';
+import { findPair, mapAt, nodeRange, parseYamlRoot, placeYamlSnippet, yamlScalar } from './yaml-insert';
 import { type YamlList, yamlItemAt, yamlListAt } from './yaml-list';
 import { yamlMappingAt } from './yaml-mapping';
 import { planYamlPlainItem, type YamlPlainItemPlan } from './yaml-plain-list';
@@ -452,8 +453,10 @@ export function planSpecData(
 
 /**
  * A field a part of `content` does not say yet, written as the part's
- * last lines with its first value selected. The part is named by where
- * it is written, so the plan is of the text as it stands.
+ * last lines with its first value selected: the text a page had typed
+ * for it, where it had one, in the place of the field's first text. The
+ * part is named by where it is written, so the plan is of the text as
+ * it stands.
  */
 export function planSpecField(
   content: string,
@@ -468,7 +471,9 @@ export function planSpecField(
     format === 'asyncapi'
       ? asyncApiFieldPlan(root, field)
       : openApiFieldPlan(root, field, readDeclaredSpecVersion(content, 'openapi'));
-  return plan === null ? null : placeYamlSnippet(content, root, plan);
+  if (plan === null) return null;
+  const said = field.text === undefined ? plan.snippet : snippetSaying(plan.snippet, yamlScalar(field.text));
+  return placeYamlSnippet(content, root, { ...plan, snippet: said });
 }
 
 /**

@@ -263,6 +263,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.add': 'Adăugare',
   'workbench.editors.spec.visual.showInCode': 'Arată în cod',
   'workbench.editors.spec.visual.rename': 'Redenumire',
+  'workbench.editors.spec.visual.prompt': ({ fieldInSentence }) => `Adaugă ${fieldInSentence}`,
   'workbench.editors.spec.visual.delete': 'Ștergere',
   'workbench.editors.spec.visual.deleteTitle': 'Ștergeți {name}?',
   'workbench.editors.spec.visual.deleteUsedBy':
@@ -360,6 +361,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.fact.channel': 'Channel',
   'workbench.editors.spec.preview.fact.messages': 'Messages',
   'workbench.editors.spec.preview.fact.name': 'Nume',
+  'workbench.editors.spec.preview.fact.description': 'Descriere',
   'workbench.editors.spec.preview.fact.location': 'Locație',
   'workbench.editors.spec.preview.fact.type': 'Tip',
   'workbench.editors.spec.preview.fact.scheme': 'Schemă',

@@ -65,8 +65,8 @@
  *       mark and its box, each under its own keyword and a field at its
  *       press: a host that starts with a variable is written quoted and
  *       the box reads it; a protocol's field holds it as the text writes
- *       it while the mark reads it in capitals; a pathname More fields
- *       wrote joins the box; a channel's address is read by the lines of
+ *       it while the mark reads it in capitals; a pathname typed in
+ *       place joins the box; a channel's address is read by the lines of
  *       the operations on it, whose own rows list none; the line stays
  *       one press; Spec Preview says them in its box and its mark alone.
  *   T14 Visual makes the document's own values a field at their press,
@@ -112,8 +112,10 @@
  *       the page's undo and redo keys step it from the press; Escape
  *       writes nothing and a field left writes; a picture is drawn as a
  *       link; Spec Preview draws the markdown with no press.
- *   T22 Visual renames a part from its open row: Rename makes the row's
- *       name a field; Enter writes the name and every reference to the
+ *   T22 Visual renames a part from its open row: a server's, a
+ *       channel's and an operation's name leads the row's body, a field
+ *       at its press, and any other part's Rename makes the row's name
+ *       one; Enter writes the name and every reference to the
  *       part as one edit, the row open under its new name; the page's
  *       undo and redo keys step the name and its references together; a
  *       name that holds a slash is written in a reference as a pointer
@@ -312,6 +314,11 @@ const factsIn = (field: Locator) => field.getByTestId('spec-card-field-facts');
 
 /** What a field can also say, a press a keyword, in its fold. */
 const offeredIn = (field: Locator) => field.getByTestId('spec-visual-field-add');
+/** The words that stand where a part does not say a plain value yet, by the keyword the text would write it under. */
+const promptOf = (holder: Locator, keyword: string) =>
+  holder.locator(`[data-testid="spec-visual-prompt"][data-field="${keyword}"]`);
+/** The fields a row's card draws of what its part says: one it does not say yet is none of them. */
+const saidIn = (holder: Locator) => holder.locator('[data-testid="spec-card-field"]:not([data-lacked])');
 
 function specRow() {
   return page.locator('[data-item-id^="spec-"]').filter({ hasText: SPEC_NAME }).filter({ visible: true }).first();
@@ -1195,10 +1202,7 @@ test('T11 — Visual lists what an open part can also say behind one closed fold
   const fold = row.getByTestId('spec-visual-fields-press');
   const presses = row.getByTestId('spec-visual-field-add');
   const field = (keyword: string) => row.locator(`[data-testid="spec-visual-field-add"][data-field="${keyword}"]`);
-  /** The summary the open row's card says under its keyword. */
-  const summarySaid = row
-    .locator('[data-testid="spec-card-field"][data-field="summary"]')
-    .getByTestId('spec-visual-value');
+  const body = row.getByTestId('spec-visual-row-body');
 
   // No row is open, so the page holds no fold; the open row has one, closed, with its count.
   await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
@@ -1207,51 +1211,42 @@ test('T11 — Visual lists what an open part can also say behind one closed fold
   await rowPress.click();
   await expect(row).toHaveAttribute('data-open', 'true');
   await expect(visual.getByTestId('spec-visual-fields')).toHaveCount(1);
-  await expect(fold).toHaveText('More fields9');
+  // What is one plain value stands in the body: the foot counts what is left.
+  await expect(fold).toHaveText('More fields5');
   await expect(presses).toHaveCount(0);
 
   // Open, it says one sentence and a press a field the server does not say, by the text's own keywords.
   await fold.click();
   await expect(row).toContainText('What this part can also say, and does not yet.');
-  await expect(presses).toHaveText([
-    'protocolVersion',
-    'pathname',
-    'title',
-    'summary',
-    'variables',
-    'security',
-    'tags',
-    'externalDocs',
-    'bindings',
-  ]);
+  await expect(presses).toHaveText(['variables', 'security', 'tags', 'externalDocs', 'bindings']);
 
   // A press writes the field under the server's last line. The row stays the open one and reads it, the fold
   // stays open with one field fewer, and the page holds the focus the press had.
-  await field('summary').click();
-  await expect(summarySaid).toHaveText('Server summary');
+  await field('tags').click();
+  await expect(body).toContainText('newTag');
   await expect(row).toHaveAttribute('data-open', 'true');
-  await expect(fold).toHaveText('More fields8');
-  await expect(field('summary')).toHaveCount(0);
+  await expect(fold).toHaveText('More fields4');
+  await expect(field('tags')).toHaveCount(0);
   await expect(visual).toBeFocused();
   await expect(cleanStrip()).toHaveText('No problems found');
 
-  // A field with lines of its own is read by the card as the rest of the part is.
-  await field('tags').click();
-  await expect(fold).toHaveText('More fields7');
-  await expect(row.getByTestId('spec-visual-row-body')).toContainText('newTag');
+  // A field of plain values under a key of its own is read by the card as the rest of the part is.
+  await field('externalDocs').click();
+  await expect(fold).toHaveText('More fields3');
+  await expect(body).toContainText('https://openheaders.com/docs');
   await expect(cleanStrip()).toHaveText('No problems found');
 
   // The page's undo key takes the last field back, then the one before; redo writes the first again.
   await page.keyboard.press(undo);
-  await expect(fold).toHaveText('More fields8');
-  await expect(row.getByTestId('spec-visual-row-body')).not.toContainText('newTag');
+  await expect(fold).toHaveText('More fields4');
+  await expect(body).not.toContainText('https://openheaders.com/docs');
   await expect(row).toHaveAttribute('data-open', 'true');
   await page.keyboard.press(undo);
-  await expect(fold).toHaveText('More fields9');
-  await expect(summarySaid).toHaveCount(0);
+  await expect(fold).toHaveText('More fields5');
+  await expect(body).not.toContainText('newTag');
   await page.keyboard.press(redo);
-  await expect(fold).toHaveText('More fields8');
-  await expect(summarySaid).toHaveText('Server summary');
+  await expect(fold).toHaveText('More fields4');
+  await expect(body).toContainText('newTag');
   await expect(row).toHaveAttribute('data-open', 'true');
 
   // In a view shorter than the row, with the row's own line scrolled out above its fold, a press leaves the
@@ -1263,8 +1258,8 @@ test('T11 — Visual lists what an open part can also say behind one closed fold
     await fold.evaluate((el) => el.scrollIntoView({ block: 'start' }));
     await expect(rowPress).not.toBeInViewport();
     await expect(fold).toBeInViewport();
-    await field('title').click();
-    await expect(fold).toHaveText('More fields7');
+    await field('variables').click();
+    await expect(fold).toHaveText('More fields3');
     await expect(fold).toBeInViewport();
     await expect(rowPress).not.toBeInViewport();
   } finally {
@@ -1272,13 +1267,13 @@ test('T11 — Visual lists what an open part can also say behind one closed fold
   }
   await expect(cleanStrip()).toHaveText('No problems found');
 
-  // The text's own face holds both fields in the server's lines, and the tag undone is not there.
+  // The text's own face holds both fields in the server's lines, and the docs undone are not there.
   await row.getByTestId('spec-visual-row-code').click();
   await expect(visual).toHaveCount(0);
   const lines = page.locator('.monaco-editor').filter({ visible: true }).locator('.view-lines');
-  await expect(lines).toContainText('summary: Server summary');
-  await expect(lines).toContainText('title: Server title');
-  await expect(lines).not.toContainText('newTag');
+  await expect(lines).toContainText('- name: newTag');
+  await expect(lines).toContainText('newVariable:');
+  await expect(lines).not.toContainText('externalDocs');
 });
 
 // ── T12: a plain value edited on the Visual face ────────────────────
@@ -1294,7 +1289,9 @@ test('T12 — Visual makes a plain value of an open row a field at its press: En
   const visualRow = (outlineKey: string) =>
     visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
   const operation = visualRow('asyncOperation:sendSubscribe');
-  const value = operation.getByTestId('spec-visual-value');
+  const value = operation
+    .locator('[data-testid="spec-card-field"][data-field="summary"]')
+    .getByTestId('spec-visual-value');
   const input = visual.getByTestId('spec-visual-value-input');
 
   // No row is open, so the rows hold no value to press: the head's own are T14's.
@@ -1302,9 +1299,10 @@ test('T12 — Visual makes a plain value of an open row a field at its press: En
   await expect(visual.getByTestId('spec-visual-row').first()).toBeVisible();
   await expect(visual.getByTestId('spec-visual-row').getByTestId('spec-visual-value')).toHaveCount(0);
 
-  // The open row's card draws the summary under its keyword; it is the one value to press.
+  // The open row's card draws the summary under its keyword: with the operation's name, the values to press.
   await openRow(operation);
   await expect(value).toHaveText([WAS]);
+  await expect(operation.getByTestId('spec-visual-value')).toHaveText(['sendSubscribe', WAS]);
 
   // A press makes it a field over the text it says, whole: what is typed replaces it.
   await value.click();
@@ -1351,22 +1349,23 @@ test('T12 — Visual makes a plain value of an open row a field at its press: En
   await expect(value).not.toBeFocused();
   await expect(operation).toHaveAttribute('data-open', 'true');
 
-  // A field More fields has just written is a value like any other: a version typed as a number stays text.
+  // A value typed where the server did not say it yet is then a value like any other: a version typed as a
+  // number stays text.
   const server = visualRow('server:production');
   await openRow(server);
   const version = server
     .locator('[data-testid="spec-card-field"][data-field="protocolVersion"]')
     .getByTestId('spec-visual-value');
   await expect(version).toHaveCount(0);
-  await server.getByTestId('spec-visual-fields-press').click();
-  await server.locator('[data-testid="spec-visual-field-add"][data-field="protocolVersion"]').click();
+  await promptOf(server, 'protocolVersion').click();
+  await page.keyboard.type('1.0');
+  await page.keyboard.press('Enter');
   await expect(version).toHaveText(['1.0']);
   await version.click();
   await page.keyboard.type('2.0');
   await page.keyboard.press('Enter');
   await expect(version).toHaveText(['2.0']);
   await expect(server).toHaveAttribute('data-open', 'true');
-  await expect(server.getByTestId('spec-visual-fields')).toHaveAttribute('data-open', 'true');
   await expect(cleanStrip()).toHaveText('No problems found');
 
   // Spec Preview reads the same part and draws the value as text: the window changes nothing.
@@ -1393,7 +1392,7 @@ test('T12 — Visual makes a plain value of an open row a field at its press: En
   await expect(lines).not.toContainText('Follow notes: by tag');
 });
 
-test('T13 — Visual lists in an open row the values its line draws as its mark and its box, each under its own keyword and a field at its press: a host that starts with a variable is written quoted and the box reads it; a protocol’s field holds it as the text writes it while the mark reads it in capitals; a pathname More fields wrote joins the box; a channel’s address is read by the lines of the operations on it, whose own rows list none; the line stays one press; the page’s undo and redo keys take a value back and write it again; Spec Preview says them in its box and its mark alone', async () => {
+test('T13 — Visual lists in an open row the values its line draws as its mark and its box, each under its own keyword and a field at its press: a host that starts with a variable is written quoted and the box reads it; a protocol’s field holds it as the text writes it while the mark reads it in capitals; a pathname typed in place joins the box; a channel’s address is read by the lines of the operations on it, whose own rows list none; the line stays one press; the page’s undo and redo keys take a value back and write it again; Spec Preview says them in its box and its mark alone', async () => {
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   await createSpec(/AsyncAPI 3\.0/, 'Note Lines');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
@@ -1420,8 +1419,8 @@ test('T13 — Visual lists in an open row the values its line draws as its mark 
 
   // Open, the row lists them first among its fields, each under its keyword and as the text writes it.
   await openRow(server);
-  await expect(server.getByTestId('spec-card-field')).toHaveText(['Hostws.openheaders.com', 'Protocolwss']);
-  await expect(server.getByTestId('spec-visual-value')).toHaveText(['ws.openheaders.com', 'wss']);
+  await expect(saidIn(server)).toHaveText(['Nameproduction', 'Hostws.openheaders.com', 'Protocolwss']);
+  await expect(server.getByTestId('spec-visual-value')).toHaveText(['production', 'ws.openheaders.com', 'wss']);
   await expect(placeOf(SERVER)).toHaveText('ws.openheaders.com');
   await expect(mark).toHaveText('wss');
 
@@ -1456,10 +1455,11 @@ test('T13 — Visual lists in an open row the values its line draws as its mark 
   await expect(mark).toHaveText('ws');
   await expect(server).toHaveAttribute('data-open', 'true');
 
-  // A pathname More fields writes stands between them, a value like the others, and joins the box.
-  await server.getByTestId('spec-visual-fields-press').click();
-  await server.locator('[data-testid="spec-visual-field-add"][data-field="pathname"]').click();
-  await expect(server.getByTestId('spec-card-field')).toHaveText([`Host${HOST}`, 'Path/v1', 'Protocolws']);
+  // A pathname typed where the server said none stands between them, a value like the others, and joins the box.
+  await promptOf(server, 'pathname').click();
+  await page.keyboard.type('/v1');
+  await page.keyboard.press('Enter');
+  await expect(saidIn(server)).toHaveText(['Nameproduction', `Host${HOST}`, 'Path/v1', 'Protocolws']);
   await expect(placeOf(SERVER)).toHaveText(`${HOST}/v1`);
   await valuePress(SERVER, 'pathname').click();
   await expect(input).toHaveValue('/v1');
@@ -1494,7 +1494,10 @@ test('T13 — Visual lists in an open row the values its line draws as its mark 
   const operation = visualRow('asyncOperation:sendSubscribe');
   await openRow(operation);
   await expect(fieldOf('asyncOperation:sendSubscribe', 'address')).toHaveCount(0);
-  await expect(operation.getByTestId('spec-visual-value')).toHaveText(['Follow the notes carrying a tag']);
+  await expect(operation.getByTestId('spec-visual-value')).toHaveText([
+    'sendSubscribe',
+    'Follow the notes carrying a tag',
+  ]);
 
   // Spec Preview reads the server and says the three in its box and its mark alone: the window changes nothing.
   await leadCaretTo(server);
@@ -1689,9 +1692,7 @@ test('T15 — Visual gives a row’s name its room on the line: beside a host an
   await page.keyboard.type(HOST);
   await page.keyboard.press('Enter');
   await expect(valuePress('host')).toHaveText(HOST);
-  await server.getByTestId('spec-visual-fields-press').click();
-  await server.locator('[data-testid="spec-visual-field-add"][data-field="pathname"]').click();
-  await valuePress('pathname').click();
+  await promptOf(server, 'pathname').click();
   await page.keyboard.type(PATHNAME);
   await page.keyboard.press('Enter');
   await expect(place).toHaveText(`${HOST}${PATHNAME}`);
@@ -1791,7 +1792,10 @@ test('T16 — Visual draws a value by what it can be written as: an operation’
   ]);
   await expect(marked(OPERATION, 'action', 'send')).toBeChecked();
   await expect(lead).toHaveText('Send');
-  await expect(operation.getByTestId('spec-visual-value')).toHaveText(['Follow the notes carrying a tag']);
+  await expect(operation.getByTestId('spec-visual-value')).toHaveText([
+    'sendSubscribe',
+    'Follow the notes carrying a tag',
+  ]);
 
   // A press on the other member writes it: the mark and the line's lead follow, and the row stays open.
   await memberOf(OPERATION, 'action', 'receive').click();
@@ -1812,7 +1816,8 @@ test('T16 — Visual draws a value by what it can be written as: an operation’
   // The server lists its number as a value to press and its true or false whole, each as the text writes it.
   const server = visualRow(SERVER);
   await openRow(server);
-  await expect(server.getByTestId('spec-card-field')).toHaveText([
+  await expect(saidIn(server)).toHaveText([
+    'Nameproduction',
     'Hostws.openheaders.com',
     'Protocolwss',
     'x-retries3',
@@ -1993,13 +1998,16 @@ test('T17 — Visual lets a part name another: the channel an operation is on re
   const place = operation.getByTestId('spec-visual-row-place');
 
   // An operation's open row says its channel by its name, the address beside it; the name is the link it
-  // was, and the press beside it is named by the channel. The row's one value typed is still its summary.
+  // was, and the press beside it is named by the channel. The row's values typed are still its name and its summary.
   await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
   await openRow(operation);
   await expect(channelOf(OPERATION)).toHaveText('ChannelnoteEvents/notes/events');
   await expect(leadOf(OPERATION)).toHaveAttribute('data-outline-key', 'channel:noteEvents');
   await expect(namesOf(OPERATION)).toHaveAttribute('aria-label', 'noteEvents');
-  await expect(operation.getByTestId('spec-visual-value')).toHaveText(['Follow the notes carrying a tag']);
+  await expect(operation.getByTestId('spec-visual-value')).toHaveText([
+    'sendSubscribe',
+    'Follow the notes carrying a tag',
+  ]);
   await expect(pick).toHaveCount(0);
 
   // The press opens the list over the name, on the channel the text names: every channel of the document,
@@ -2805,7 +2813,7 @@ test('T21 — Visual lets a description be typed as markdown: the document’s o
 const ONE_LINE_TEXT =
   "{asyncapi: 3.0.0, info: {title: Flow, version: 1.0.0}, channels: {notes: {address: /notes, messages: {created: {$ref: '#/components/messages/Created'}}}}, components: {messages: {First: {summary: first}, Created: {summary: made}}}}";
 
-test('T22 — Visual renames a part from its open row: Rename makes the row’s name a field and asks nothing; Enter writes the name and every reference to the part as one edit, so the operations on a channel still read its address, the row stays open under its new name and the page holds the focus; one undo takes the name and its references back and redo writes them again; a part whose references stand above it opens under its new name; a name that holds a slash is written in a reference as a pointer writes it; a name its section holds and Escape write nothing; a field left for another control writes', async () => {
+test('T22 — Visual renames a part from its open row: a channel’s name leads its row’s body and is a field at its press, a reusable message’s Rename makes the row’s name one, and neither asks anything; Enter writes the name and every reference to the part as one edit, so the operations on a channel still read its address, the row stays open under its new name and the page holds the focus; one undo takes the name and its references back and redo writes them again; a part whose references stand above it opens under its new name; a name that holds a slash is written in a reference as a pointer writes it; a name its section holds and Escape write nothing; a field left for another control writes', async () => {
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   await createSpec(/AsyncAPI 3\.0/, 'Note Names');
   const lines = page.locator('.monaco-editor').filter({ visible: true }).locator('.view-lines');
@@ -2820,6 +2828,13 @@ test('T22 — Visual renames a part from its open row: Rename makes the row’s 
     await unfoldFields(visualRow(outlineKey));
   };
   const rename = (outlineKey: string) => visualRow(outlineKey).getByTestId('spec-visual-row-rename');
+  /**
+   * The name a server's, a channel's and an operation's open row leads its body with: the press for another.
+   * It is the body's first field: a message the part writes in place may say a name of its own further down.
+   */
+  const named = (outlineKey: string) =>
+    visualRow(outlineKey).getByTestId('spec-card-field').first().getByTestId('spec-visual-value');
+  const typedName = visual.getByTestId('spec-visual-value-input');
   const place = (outlineKey: string) => visualRow(outlineKey).getByTestId('spec-visual-row-place');
   /** The operations an open channel's card lists as on it. */
   const on = (outlineKey: string) =>
@@ -2833,7 +2848,8 @@ test('T22 — Visual renames a part from its open row: Rename makes the row’s 
   };
   const showPage = () => page.getByTestId('spec-face-visual').filter({ visible: true }).click();
 
-  // A folded row has no Rename; the open row's stands between "Show in code" and Delete.
+  // A folded row has no Rename. An open channel's body leads with its name, the press for another: its line
+  // ends with "Show in code" and Delete alone.
   await showPage();
   await expect(visual.getByTestId('spec-visual-row').first()).toBeVisible();
   await expect(visual.getByTestId('spec-visual-row-rename')).toHaveCount(0);
@@ -2842,16 +2858,17 @@ test('T22 — Visual renames a part from its open row: Rename makes the row’s 
     visualRow('channel:noteEvents').locator(
       '[data-testid="spec-visual-row-code"], [data-testid="spec-visual-row-rename"], [data-testid="spec-visual-row-delete"]',
     ),
-  ).toHaveText(['Show in code', 'Rename', 'Delete']);
+  ).toHaveText(['Show in code', 'Delete']);
+  await expect(visualRow('channel:noteEvents').getByTestId('spec-card-field').first()).toHaveText('NamenoteEvents');
   // Two operations are on the channel: each reads its address through its reference to it.
   await expect(on('channel:noteEvents')).toHaveText([/sendSubscribe$/, /onNoteEvent$/]);
   await expect(place('asyncOperation:sendSubscribe')).toHaveText('/notes/events');
   await expect(place('asyncOperation:onNoteEvent')).toHaveText('/notes/events');
 
-  // Rename makes the row's name a field over the name, whole, and asks nothing first.
-  await rename('channel:noteEvents').click();
-  await expect(nameField).toBeFocused();
-  await expect(nameField).toHaveValue('noteEvents');
+  // Its press makes the name a field over the name, whole, and asks nothing first.
+  await named('channel:noteEvents').click();
+  await expect(typedName).toBeFocused();
+  await expect(typedName).toHaveValue('noteEvents');
   await expect(asking).toHaveCount(0);
   await expect(visualRow('channel:noteEvents')).toHaveAttribute('data-open', 'true');
 
@@ -2861,8 +2878,9 @@ test('T22 — Visual renames a part from its open row: Rename makes the row’s 
   await page.keyboard.press('Enter');
   await expect(visualRow('channel:events')).toHaveAttribute('data-open', 'true');
   await expect(visualRow('channel:noteEvents')).toHaveCount(0);
-  await expect(nameField).toHaveCount(0);
+  await expect(typedName).toHaveCount(0);
   await expect(visualRow('channel:events').getByTestId('spec-visual-row-name')).toHaveText('events');
+  await expect(named('channel:events')).toHaveText('events');
   await expect(on('channel:events')).toHaveText([/sendSubscribe$/, /onNoteEvent$/]);
   await expect(place('asyncOperation:sendSubscribe')).toHaveText('/notes/events');
   await expect(place('asyncOperation:onNoteEvent')).toHaveText('/notes/events');
@@ -2885,11 +2903,18 @@ test('T22 — Visual renames a part from its open row: Rename makes the row’s 
   await expect(lines).toContainText("$ref: '#/channels/events'");
   await showPage();
 
-  // A reusable message a channel names above it: the reference above grows, and the row that opens is the
-  // message's, under its new name. A schema of the same name is another part.
+  // A reusable message a channel names above it: its row's body leads with no name, so Rename stands on its
+  // line, between "Show in code" and Delete, and makes the line's name a field. The reference above grows, and
+  // the row that opens is the message's, under its new name. A schema of the same name is another part.
   await open('message:NoteEvent');
   const stood = await openRows.count();
+  await expect(
+    visualRow('message:NoteEvent').locator(
+      '[data-testid="spec-visual-row-code"], [data-testid="spec-visual-row-rename"], [data-testid="spec-visual-row-delete"]',
+    ),
+  ).toHaveText(['Show in code', 'Rename', 'Delete']);
   await rename('message:NoteEvent').click();
+  await expect(nameField).toBeFocused();
   await expect(nameField).toHaveValue('NoteEvent');
   await page.keyboard.insertText('NoteEventChanged');
   await page.keyboard.press('Enter');
@@ -2905,7 +2930,7 @@ test('T22 — Visual renames a part from its open row: Rename makes the row’s 
   // A name that holds a slash: the key says it as typed, and the reference as a pointer writes one.
   await open('channel:presence');
   await expect(place('asyncOperation:sendPing')).toHaveText('/notes/presence');
-  await rename('channel:presence').click();
+  await named('channel:presence').click();
   await page.keyboard.insertText('notes/presence');
   await page.keyboard.press('Enter');
   await expect(visualRow('channel:notes/presence')).toHaveAttribute('data-open', 'true');
@@ -2918,28 +2943,28 @@ test('T22 — Visual renames a part from its open row: Rename makes the row’s 
 
   // A name its section holds is marked and never written; Escape writes nothing either.
   await open('channel:notes/presence');
-  await rename('channel:notes/presence').click();
+  await named('channel:notes/presence').click();
   await page.keyboard.insertText('events');
-  await expect(nameField).toHaveClass(/ant-input-status-error/);
+  await expect(typedName).toHaveClass(/ant-input-status-error/);
   await page.keyboard.press('Enter');
-  await expect(nameField).toHaveCount(0);
+  await expect(typedName).toHaveCount(0);
   await expect(visualRow('channel:notes/presence')).toHaveAttribute('data-open', 'true');
   await expect(visualRow('channel:events')).toHaveCount(1);
-  await rename('channel:notes/presence').click();
+  await named('channel:notes/presence').click();
   await page.keyboard.insertText('never');
-  await expect(nameField).not.toHaveClass(/ant-input-status-error/);
+  await expect(typedName).not.toHaveClass(/ant-input-status-error/);
   await page.keyboard.press('Escape');
-  await expect(nameField).toHaveCount(0);
+  await expect(typedName).toHaveCount(0);
   await expect(visualRow('channel:notes/presence').getByTestId('spec-visual-row-name')).toHaveText('notes/presence');
   await expect(visualRow('channel:never')).toHaveCount(0);
   await expect(on('channel:notes/presence')).toHaveText([/sendPing$/]);
 
   // A field left for another place of the page writes the name typed.
   await open('server:development');
-  await rename('server:development').click();
+  await named('server:development').click();
   await page.keyboard.insertText('local');
   await visual.locator('[data-part-key="channels"]:not([data-testid])').click({ position: { x: 4, y: 8 } });
-  await expect(nameField).toHaveCount(0);
+  await expect(typedName).toHaveCount(0);
   await expect(visualRow('server:local')).toHaveCount(1);
   await expect(visualRow('server:development')).toHaveCount(0);
   await expect(cleanStrip()).toHaveText('No problems found');
@@ -3142,7 +3167,10 @@ test('T23 — Visual makes a schema’s plain values a press where its row reads
   // A channel that lists the message by reference reads it: the fields are the message's to change.
   await open('channel:noteEvents');
   await expect(fieldOf('channel:noteEvents', 'tags')).toContainText('integer[]');
-  await expect(visualRow('channel:noteEvents').getByTestId('spec-visual-value')).toHaveText(['/notes/events']);
+  await expect(visualRow('channel:noteEvents').getByTestId('spec-visual-value')).toHaveText([
+    'noteEvents',
+    '/notes/events',
+  ]);
 
   // A channel's own message is the channel's: its payload's fact is a press in the channel's row.
   await open(PRESENCE);
@@ -5519,7 +5547,9 @@ test('T33 — Visual reads an AsyncAPI 2.x text as a page: the sections a 3.x te
   await expect(body.getByTestId('spec-card-heading').filter({ hasText: 'createNote' })).toHaveCount(1);
   await expect(body.getByTestId('spec-visual-list')).toHaveCount(0);
   await expect(sends.getByTestId('spec-visual-row-code')).toHaveCount(1);
-  await expect(sends.getByTestId('spec-visual-row-rename')).toHaveCount(1);
+  // It goes by the id it says: the first of its fields, a press for another, and no Rename on its line.
+  await expect(sends.getByTestId('spec-visual-row-rename')).toHaveCount(0);
+  await expect(saidIn(body).first()).toHaveText('Operation IDsendCreateNote');
 
   // The name leads to the channel's own row.
   await body.locator('[data-field="channel"]').getByTestId('spec-card-go').click();
@@ -5683,8 +5713,8 @@ test('T36 — Visual writes into an AsyncAPI 2.x text its own way: a way to sign
   await expect(server.getByTestId('spec-visual-scheme')).toHaveText(['userPassword']);
 
   // The server named anew: the channel that lists it by its name lists it by the new one.
-  await server.getByTestId('spec-visual-row-rename').click();
-  await expect(visual.getByTestId('spec-visual-row-name-input')).toBeFocused();
+  await server.getByTestId('spec-card-field').first().getByTestId('spec-visual-value').click();
+  await expect(visual.getByTestId('spec-visual-value-input')).toBeFocused();
   await page.keyboard.insertText('live');
   await page.keyboard.press('Enter');
   await expect(rowOf('server:live')).toHaveCount(1);
@@ -5916,4 +5946,131 @@ test('T39 — Visual says a message an AsyncAPI operation writes itself whole un
   expect(text).toContain(
     '      newParameter:\n        description: Parameter description\n        schema:\n          type: string\n          enum:\n            - value\n',
   );
+});
+
+// ── T40: what a part does not say yet, typed in place ───────────────
+
+test('T40 — Visual stands in an open server’s, channel’s and operation’s row, where the part does not say a plain value yet, the words that say what a press adds: the press makes an empty field, Enter writes the field saying the text typed and the row reads it as a value, the page holding the focus; Escape writes nothing; the page’s undo and redo keys take the field back and write it again; a text YAML would read as something else is written as a string; a field left for another control writes; a description is typed where one would stand; the foot lists what is left, and Spec Preview draws none of it', async () => {
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  await createSpec(/AsyncAPI 3\.0/, 'Note Prompts');
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const visualRow = (outlineKey: string) =>
+    visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
+  const server = visualRow('server:production');
+  const prompts = server.getByTestId('spec-visual-prompt');
+  const typed = visual.getByTestId('spec-visual-prompt-input');
+  const valueIn = (row: Locator, keyword: string) =>
+    row.locator(`[data-testid="spec-card-field"][data-field="${keyword}"]`).getByTestId('spec-visual-value');
+
+  // No row is open, so the page holds no such words; the open server has them for what it does not say, each
+  // after its label and in the order the format lists them. It says a description: there are none for that.
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await expect(visual.getByTestId('spec-visual-row').first()).toBeVisible();
+  await expect(visual.getByTestId('spec-visual-prompt')).toHaveCount(0);
+  await openRow(server);
+  await expect(prompts).toHaveText(['Add protocol version', 'Add path', 'Add title', 'Add summary']);
+  await expect(server.getByTestId('spec-card-field')).toHaveText([
+    'Nameproduction',
+    'Hostws.openheaders.com',
+    'Protocolwss',
+    'Protocol versionAdd protocol version',
+    'PathAdd path',
+    'TitleAdd title',
+    'SummaryAdd summary',
+  ]);
+  // The foot lists what is no one value on a line.
+  await expect(server.getByTestId('spec-visual-fields-press')).toHaveText('More fields5');
+
+  // A press makes an empty field that holds the focus; Escape writes nothing and the words stand again.
+  await promptOf(server, 'title').click();
+  await expect(typed).toBeFocused();
+  await expect(typed).toHaveValue('');
+  await page.keyboard.type('Never written');
+  await page.keyboard.press('Escape');
+  await expect(typed).toHaveCount(0);
+  await expect(promptOf(server, 'title')).toBeFocused();
+  await expect(prompts).toHaveCount(4);
+
+  // Enter writes the field saying the text typed: the row reads it as a value in the words' place, stays open,
+  // and the page holds the focus the field had.
+  await promptOf(server, 'title').click();
+  await page.keyboard.type('Public broker');
+  await page.keyboard.press('Enter');
+  await expect(typed).toHaveCount(0);
+  await expect(valueIn(server, 'title')).toHaveText('Public broker');
+  await expect(promptOf(server, 'title')).toHaveCount(0);
+  await expect(prompts).toHaveCount(3);
+  await expect(server).toHaveAttribute('data-open', 'true');
+  await expect(visual).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The page's undo key takes the field back: the words stand again. Redo writes it again.
+  await page.keyboard.press(`${mod}+Z`);
+  await expect(promptOf(server, 'title')).toHaveText('Add title');
+  await expect(valueIn(server, 'title')).toHaveCount(0);
+  await page.keyboard.press(`${mod}+Shift+Z`);
+  await expect(valueIn(server, 'title')).toHaveText('Public broker');
+  await expect(server).toHaveAttribute('data-open', 'true');
+
+  // A text YAML would read as something else is written as a string, and read back as typed.
+  await promptOf(server, 'summary').click();
+  await page.keyboard.type('yes: no');
+  await page.keyboard.press('Enter');
+  await expect(valueIn(server, 'summary')).toHaveText('yes: no');
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // A field left for another control writes what was typed, and the focus stays where it went.
+  await promptOf(server, 'protocolVersion').click();
+  await page.keyboard.type('13');
+  await visual.getByTestId('spec-visual-head').getByText('Live changes to notes, over WebSocket').click();
+  await expect(typed).toHaveCount(0);
+  await expect(valueIn(server, 'protocolVersion')).toHaveText('13');
+  await expect(valueIn(server, 'protocolVersion')).not.toBeFocused();
+  await expect(prompts).toHaveText(['Add path']);
+
+  // A channel that says no description has the words where one would stand, at its body's top; what is typed
+  // there is written as its description.
+  const presence = visualRow('channel:presence');
+  await openRow(presence);
+  const describes = presence.getByTestId('spec-card-describes');
+  await expect(describes).toHaveText('Add description');
+  await expect(presence.getByTestId('spec-visual-row-body').locator('> *').first()).toHaveAttribute(
+    'data-testid',
+    'spec-card-describes',
+  );
+  await describes.getByTestId('spec-visual-prompt').click();
+  await page.keyboard.type('Who is online.');
+  await page.keyboard.press('Enter');
+  await expect(describes).toHaveCount(0);
+  await expect(presence.getByTestId('spec-card-description')).toContainText('Who is online.');
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // An operation has them too, and its direction, which is one of two, stays a set that stands whole.
+  const operation = visualRow('asyncOperation:sendPing');
+  await openRow(operation);
+  await expect(operation.getByTestId('spec-visual-prompt')).toHaveText(['Add title']);
+  await expect(operation.locator('[data-field="action"]').getByTestId('spec-visual-value-choice-option')).toHaveText([
+    'send',
+    'receive',
+  ]);
+
+  // Spec Preview reads the same server and draws no such words: the window changes nothing.
+  await leadCaretTo(server);
+  const preview = page.getByTestId('spec-preview').filter({ visible: true });
+  await page.getByTestId('spec-preview-open').filter({ visible: true }).click();
+  await expect(preview.getByTestId('spec-card').getByTestId('spec-card-title')).toHaveText('production');
+  await expect(preview.getByTestId('spec-visual-prompt')).toHaveCount(0);
+  await expect(preview.locator('[data-lacked]')).toHaveCount(0);
+
+  // The text's own face holds each field in the part's own lines, quoted where YAML needs it.
+  await server.getByTestId('spec-visual-row-code').click();
+  await expect(visual).toHaveCount(0);
+  await page.getByTestId('spec-copy').filter({ visible: true }).click();
+  const text = await copiedText();
+  expect(text).toContain(
+    "    description: Public event stream\n    title: Public broker\n    summary: 'yes: no'\n    protocolVersion: '13'\n",
+  );
+  expect(text).toContain('  presence:\n    address: /notes/presence\n');
+  expect(text).toContain('    description: Who is online.\n');
+  expect(text).not.toContain('Never written');
 });

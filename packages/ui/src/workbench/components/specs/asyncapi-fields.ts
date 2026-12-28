@@ -60,6 +60,10 @@
  * A field is listed only where the text takes one: under a mapping in
  * block style (`yaml-mapping`). What is written in flow style, and a
  * text in JSON, would have to be written anew.
+ *
+ * A field that is one plain value on its keyword's line, of no set,
+ * says so (`asyncApiFieldSaysValue`): a page may have its value typed
+ * before the field is written.
  */
 
 import {
@@ -111,6 +115,8 @@ interface Field {
   oneOf?: readonly string[] | ((declared: SpecVersion | null) => readonly string[]);
   /** The version that brought the keyword, where a text's form is older than it: its two numbers. */
   since?: readonly [number, number];
+  /** The field is one plain value on its keyword's line, of no set: any text typed is one it takes. */
+  value?: true;
 }
 
 type Said = string | ((place: Place) => string);
@@ -125,7 +131,7 @@ function plain(keyword: string, value: Said, oneOf?: Field['oneOf']): Field {
       const token = say(value, place);
       return { lines: [`${keyword}: ${token}`], token };
     },
-    ...(oneOf !== undefined ? { oneOf } : {}),
+    ...(oneOf !== undefined ? { oneOf } : { value: true }),
   };
 }
 
@@ -475,6 +481,20 @@ export function asyncApiLackedFields(reading: AsyncApiReading, at: readonly stri
     .filter((field) => !says(field.keyword))
     .map((field) => ({ path: at, keyword: field.keyword }));
   return [...lacked, ...schemaLacked(reading, at)];
+}
+
+/**
+ * Whether a field a part written at a place can say is one plain value
+ * on its keyword's line, of no set — a title, a protocol's version:
+ * false for a field written over lines of its own, one of a set, and a
+ * schema's keyword.
+ */
+export function asyncApiFieldSaysValue(reading: AsyncApiReading, { path, keyword }: SpecPartField): boolean {
+  const written = valueAt(reading.root, path);
+  if (!isRecord(written)) return false;
+  const says = (known: string) => Object.hasOwn(written, known);
+  const said: Written = { type: text(own(written, 'type')), says, written: asyncApiWrittenRead(reading) };
+  return fieldsAt(path, said, formRead(reading)).find((field) => field.keyword === keyword)?.value === true;
 }
 
 /**

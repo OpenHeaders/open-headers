@@ -9,9 +9,13 @@
  * through its reader, and an OpenAPI part of its own format's
  * (`openapi-fields`); so is what is written at a place a card says a
  * field of its is written at. A text no reader reads lists none.
+ *
+ * A field that is one plain value on its keyword's line says so
+ * (`specFieldSaysValue`), for a page that has the value typed before
+ * the field is written; which fields are is their format's to say.
  */
 
-import { asyncApiLackedFields } from './asyncapi-fields';
+import { asyncApiFieldSaysValue, asyncApiLackedFields } from './asyncapi-fields';
 import { openApiLackedFields } from './openapi-fields';
 import type { SpecCardSource } from './spec-card';
 import type { SpecPartField } from './spec-insertion';
@@ -25,6 +29,12 @@ export function specFieldsAt(source: SpecCardSource, at: readonly string[]): Spe
   return document.format === 'openapi'
     ? openApiLackedFields(document.reading, at)
     : asyncApiLackedFields(document.reading, at);
+}
+
+/** Whether a field a part lacks is one plain value, of no set: an AsyncAPI part's, where its format says so. */
+export function specFieldSaysValue(source: SpecCardSource, field: SpecPartField): boolean {
+  const { document } = source;
+  return document !== null && document.format === 'asyncapi' && asyncApiFieldSaysValue(document.reading, field);
 }
 
 /** The fields the part with this outline key lacks, in the order its format lists them. */

@@ -142,6 +142,11 @@ export function factWord(keyword: string, t: Translate): string | null {
   return key !== undefined ? t(key) : null;
 }
 
+/** The word for a part's description, which is no fact of its card: said where a host stands one not written yet. */
+export function descriptionWord(t: Translate): string {
+  return t('workbench.editors.spec.preview.fact.description');
+}
+
 /** Where a call carries a field, in words; a place the format does not name reads as the document wrote it. */
 export function placeText(place: string, t: Translate): string {
   const key = PLACE_KEYS.get(place);

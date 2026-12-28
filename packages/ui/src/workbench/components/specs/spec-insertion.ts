@@ -48,6 +48,11 @@ export interface SpecReplacement {
 export interface SpecPartField {
   path: readonly string[];
   keyword: string;
+  /**
+   * What the field says, where a page had it typed before it was
+   * written: it is written in the place of the field's first text.
+   */
+  text?: string;
 }
 
 /**
@@ -177,6 +182,14 @@ export interface SpecPartShared {
 /** A snippet written under a key of its own: the key's line, then the snippet's lines a step in. */
 export function snippetUnder(key: string, { lines, token }: SpecSnippet): SpecSnippet {
   return { lines: [`${key}:`, ...lines.map((line) => `  ${line}`)], token };
+}
+
+/** A snippet whose editable token says another text: `written` is that text as the snippet's syntax writes it. */
+export function snippetSaying({ lines, token, ...rest }: SpecSnippet, written: string): SpecSnippet {
+  const at = lines.findIndex((line) => line.includes(token));
+  if (at < 0) return { lines, token, ...rest };
+  const said = lines.map((line, index) => (index === at ? line.replace(token, () => written) : line));
+  return { lines: said, token: written, ...rest };
 }
 
 /** A name no entry has yet: the base, then the base with a number, so a second Add never repeats a name. */

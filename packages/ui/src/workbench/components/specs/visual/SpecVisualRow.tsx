@@ -16,7 +16,12 @@
  * draw the address a call goes to where the line holds it in its box;
  * a row whose line holds none — an operation under its path — has the
  * address at its body's top. Where the row says so (`folds`), the
- * card's parts start folded, each with how many it holds. A row that
+ * card's parts start folded, each with how many it holds. Where it says
+ * its part's fields stand in place (`inPlace`), the body leads with the
+ * name the part goes by — a press for another, so the line has no
+ * Rename — and has, where a plain value the part does not say yet would
+ * stand, what its host draws for it (`drawLack`); the foot then lists
+ * what is left. A row that
  * stands under others of its section — a tag under its parents — leads
  * its name with the way down to it, quiet (`SpecVisualWay`), and stands
  * where every other row does.
@@ -81,8 +86,10 @@ import {
   type DrawData,
   type DrawEntries,
   type DrawShared,
+  type DrawLack,
   type DrawList,
   type DrawFlag,
+  type DrawRename,
   type DrawMark,
   type DrawMore,
   type DrawName,
@@ -97,7 +104,7 @@ import {
 } from '../../panels/spec-preview/SpecCardView';
 import type { SpecCardSource } from '../spec-card';
 import { buildSpecRowCard, type SpecPageRow } from '../spec-page';
-import { type SpecPartField, specPartFields } from '../spec-part-fields';
+import { type SpecPartField, specFieldSaysValue, specPartFields } from '../spec-part-fields';
 import { specPartUsers } from '../spec-part-users';
 import SpecVisualFields from './SpecVisualFields';
 import { DirectionMark, ProtocolMark, ReplyMark } from './SpecVisualMarks';
@@ -189,6 +196,10 @@ interface SpecVisualRowProps {
   drawFlag: DrawFlag | undefined;
   /** What stands for what a field of the part can also say; undefined where the text takes no edit from the page. */
   drawMore: DrawMore | undefined;
+  /** What stands for a plain value the part does not say yet; undefined where the text takes no edit from the page. */
+  drawLack: DrawLack | undefined;
+  /** How the name the part goes by is drawn among its fields; undefined where the text takes no edit from the page. */
+  drawRename: DrawRename | undefined;
   /** What says anew whose the part's ways to sign in are; undefined where the text takes no edit from the page. */
   drawWays: DrawWays | undefined;
   /** How a heading that is an entry's name is drawn; undefined where the text takes no edit from the page. */
@@ -223,6 +234,8 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
   drawMark,
   drawFlag,
   drawMore,
+  drawLack,
+  drawRename,
   drawWays,
   drawName,
   drawEntries,
@@ -231,15 +244,18 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
 }) => {
   const { token } = theme.useToken();
   const t = useT();
-  const card = useMemo(() => (open ? buildSpecRowCard(source, row.outlineKey) : null), [open, source, row.outlineKey]);
+  const card = useMemo(() => (open ? buildSpecRowCard(source, row.outlineKey, row) : null), [open, source, row]);
+  const inPlace = row.inPlace === true;
   const users = useMemo(
     () => (open && onRemove !== null ? specPartUsers(source, row.outlineKey) : NO_USERS),
     [open, onRemove, source, row.outlineKey],
   );
-  const fields = useMemo(
-    () => (open && onField !== null ? specPartFields(source, row.outlineKey) : NO_FIELDS),
-    [open, onField, source, row.outlineKey],
-  );
+  // What the body stands in place is no more a line of the foot.
+  const fields = useMemo(() => {
+    if (!open || onField === null) return NO_FIELDS;
+    const lacked = specPartFields(source, row.outlineKey);
+    return inPlace ? lacked.filter((field) => !specFieldSaysValue(source, field)) : lacked;
+  }, [open, onField, source, row.outlineKey, inPlace]);
   const protocol = row.protocol !== undefined ? <ProtocolMark protocol={row.protocol} /> : null;
   // In a list by tags where the part is written leads its line, and the tag over it is not said again.
   const placed = tagged && row.under !== row.name ? row.under : undefined;
@@ -408,7 +424,8 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
             name={row.name}
             users={users}
             onShowCode={() => onShowCode(row.outlineKey)}
-            onRename={onRename === null ? null : () => onRename(row.outlineKey)}
+            // A name that leads the body is the press for another.
+            onRename={onRename === null || inPlace ? null : () => onRename(row.outlineKey)}
             onRemove={onRemove === null ? null : () => onRemove(row.outlineKey)}
           />
         )}
@@ -418,8 +435,9 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
           <SpecCardSections
             card={card}
             onReveal={onReveal}
-            // A line that holds the box of where its part is reached has said the address.
-            addressSaid={row.place !== undefined}
+            // A line that holds the box of where its part is reached has said the address, and so has a body
+            // that leads with the address its part goes by.
+            addressSaid={row.place !== undefined || inPlace}
             folded={row.folds === true}
             drawValue={drawValue}
             drawList={drawList}
@@ -427,6 +445,8 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
             drawMark={drawMark}
             drawFlag={drawFlag}
             drawMore={drawMore}
+            drawLack={drawLack}
+            drawRename={drawRename}
             drawWays={drawWays}
             drawName={drawName}
             drawEntries={drawEntries}

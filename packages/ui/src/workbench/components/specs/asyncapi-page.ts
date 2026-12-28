@@ -14,6 +14,8 @@
  * when its row is opened, not here. A server's, a channel's and an
  * operation's parts start folded there (`folds`), each saying how many
  * it holds: those say more than a row's body has the room to start open.
+ * Their bodies lead with the part's name and stand what it can say in
+ * place (`inPlace`).
  *
  * A channel written under its address goes by it alone: its row is
  * named by where it is written and has no box. An operation such a
@@ -112,13 +114,16 @@ function renames(reading: AsyncApiReading, part: AsyncApiPart): boolean {
 
 function rowOf(reading: AsyncApiReading, part: AsyncApiPart): SpecPageRow {
   const read = reading.read(part);
+  const renamed = renames(reading, part);
   return {
     outlineKey: part.outlineKey,
     name: part.name,
-    ...(renames(reading, part) ? { renames: true } : {}),
+    ...(renamed ? { renames: true } : {}),
+    // An operation its channel writes goes by the id it says, which is a value of its own.
+    ...(renamed && part.written !== undefined ? { named: ASYNCAPI_OPERATION_ID } : {}),
     relations: [],
     ...(read.ref !== undefined ? { ref: namePart(reading, read.ref) } : {}),
-    ...(ROW_FACTS[part.kind] !== undefined ? { folds: true } : {}),
+    ...(ROW_FACTS[part.kind] !== undefined ? { folds: true, inPlace: true } : {}),
     ...(ROW_FACTS[part.kind] ?? plainFacts)(reading, part, read),
   };
 }

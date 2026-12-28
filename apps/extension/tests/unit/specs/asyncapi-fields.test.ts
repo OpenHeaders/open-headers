@@ -24,6 +24,12 @@
  * schema's last lines. None is listed through a reference, beside a
  * schema format, for a schema in another language, nor where the text
  * takes no line more — in flow style, in JSON.
+ *
+ * A field that is one plain value on its keyword's line, of no set,
+ * says so: a title, a version, a host. One written over lines of its
+ * own, one of a set and a schema's keyword do not. Such a field is
+ * written saying the text a page had typed for it, quoted where the
+ * text needs it, in the place of its first text.
  */
 
 import { ASYNCAPI_NAMED_COMPONENT_KINDS, type AsyncApiNamedComponentKind } from '@openheaders/core/asyncapi';
@@ -35,7 +41,11 @@ import type { AsyncApiReading } from '@openheaders/ui/workbench/components/specs
 import { buildSpecCardOf, readSpecCardSource } from '@openheaders/ui/workbench/components/specs/spec-card';
 import { planSpecInsertion } from '@openheaders/ui/workbench/components/specs/spec-outline-insert';
 import { planSpecField } from '@openheaders/ui/workbench/components/specs/spec-part-edits';
-import { specFieldsAt, specPartFields } from '@openheaders/ui/workbench/components/specs/spec-part-fields';
+import {
+  specFieldSaysValue,
+  specFieldsAt,
+  specPartFields,
+} from '@openheaders/ui/workbench/components/specs/spec-part-fields';
 import {
   ASYNCAPI_30_MQTT_SCAFFOLD,
   ASYNCAPI_30_WEBSOCKET_SCAFFOLD,
@@ -843,5 +853,55 @@ describe('a field that gets no plan', () => {
     expect(ping).toBeDefined();
     // A channel's own message is a part the page has no row for: its channel's row lists what it can say.
     expect(asyncApiLackedFields(reading, ping?.path ?? []).map((field) => field.keyword)).toEqual(MESSAGE_LACKS);
+  });
+});
+
+describe('a field that is one plain value', () => {
+  const says = (text: string, path: string[], keyword: string) => specFieldSaysValue(sourceOf(text), { path, keyword });
+
+  it('is one a part says on its keyword’s line, of no set: a title, a version, a host, a description', () => {
+    const server = ['servers', 'production'];
+    for (const keyword of ['host', 'protocol', 'protocolVersion', 'pathname', 'description', 'title', 'summary']) {
+      expect([keyword, says(NOTE_TOPICS, server, keyword)]).toEqual([keyword, true]);
+    }
+    expect(says(NOTE_TOPICS, ['channels', 'noteCommands'], 'address')).toBe(true);
+    expect(says(NOTE_TOPICS, ['operations', 'onNoteEvent'], 'title')).toBe(true);
+  });
+
+  it('is none written over lines of its own, none of a set, no keyword of a schema, and none its part cannot say', () => {
+    const server = ['servers', 'production'];
+    for (const keyword of ['variables', 'security', 'tags', 'externalDocs', 'bindings']) {
+      expect([keyword, says(NOTE_TOPICS, server, keyword)]).toEqual([keyword, false]);
+    }
+    // A direction is one of two, and the channel an operation is on is a reference.
+    expect(says(NOTE_TOPICS, ['operations', 'onNoteEvent'], 'action')).toBe(false);
+    expect(says(NOTE_TOPICS, ['operations', 'onNoteEvent'], 'channel')).toBe(false);
+    expect(says(NOTE_SCHEMAS, ['components', 'schemas', 'Note'], 'description')).toBe(false);
+    expect(says(NOTE_TOPICS, server, 'address')).toBe(false);
+    expect(says(NOTE_TOPICS, ['servers', 'nowhere'], 'title')).toBe(false);
+  });
+
+  it('is written saying the text typed for it, in the place of its first text, quoted where the text needs it', () => {
+    const channel = ['channels', 'noteCommands'];
+    const write = (keyword: string, text: string) => {
+      const plan = planSpecField(NOTE_TOPICS, 'asyncapi', 'yaml', { path: channel, keyword, text });
+      if (plan === null) throw new Error(`no plan for ${keyword}`);
+      const written = `${NOTE_TOPICS.slice(0, plan.offset)}${plan.text}${NOTE_TOPICS.slice(plan.offset)}`;
+      return { plan, written, selected: written.slice(plan.selectionStart, plan.selectionEnd) };
+    };
+    const titled = write('title', 'Note commands');
+    expect(titled.plan.text).toContain('    title: Note commands\n');
+    expect(titled.selected).toBe('Note commands');
+    expect(
+      specPartFields(sourceOf(titled.written), 'channel:noteCommands').map((field) => field.keyword),
+    ).not.toContain('title');
+    // A text that would read as another kind of value, or as syntax, is written as a string.
+    expect(write('title', '42').plan.text).toContain("    title: '42'\n");
+    expect(write('summary', 'yes: no').plan.text).toContain("    summary: 'yes: no'\n");
+    expect(write('description', 'It’s $ref: a').selected).toBe("'It’s $ref: a'");
+    // With no text typed it is first written as it always was.
+    expect(planSpecField(NOTE_TOPICS, 'asyncapi', 'yaml', { path: channel, keyword: 'title' })?.text).toContain(
+      '    title: Channel title\n',
+    );
   });
 });

@@ -400,6 +400,7 @@ describe('the page of a 2.x text', () => {
       renames: true,
       relations: [],
       folds: true,
+      inPlace: true,
       under: 'notes/commands',
     });
   });
@@ -410,13 +411,16 @@ describe('the page of a 2.x text', () => {
       name: 'sendCreateNote',
       relations: [],
       folds: true,
-      // The id it says is a name a page writes anew.
+      inPlace: true,
+      // The id it says is a name a page writes anew, and a value of its own: its body reads it under that keyword.
       renames: true,
+      named: 'operationId',
       action: 'send',
       said: 'publish',
       place: 'notes/commands',
     });
     expect(rowOf('asyncOperation:subscribe:notes/presence').renames).toBeUndefined();
+    expect(rowOf('asyncOperation:subscribe:notes/presence').named).toBeUndefined();
     expect(rowOf('asyncOperation:onNoteEvent')).toMatchObject({ action: 'receive', said: 'subscribe' });
     // A 3.x text's operation says the page's own word.
     const newer = buildSpecPage(sourceOf(NOTE_TOPICS));
@@ -430,6 +434,7 @@ describe('the page of a 2.x text', () => {
       renames: true,
       relations: [],
       folds: true,
+      inPlace: true,
       place: '{region}.mqtt.openheaders.io:8883',
       protocol: 'mqtts',
     });

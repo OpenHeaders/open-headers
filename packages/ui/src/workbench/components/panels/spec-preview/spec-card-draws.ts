@@ -7,6 +7,7 @@
 
 import type React from 'react';
 import type { SpecCardWaysOf } from '../../specs/spec-card';
+import type { SpecPartField } from '../../specs/spec-insertion';
 
 /** Puts the caret of the spec's tab on the part with this outline key. */
 export type Reveal = (outlineKey: string) => void;
@@ -61,6 +62,22 @@ export type DrawFlag = (at: readonly string[], said: boolean, word: string, plai
  * the text takes there.
  */
 export type DrawMore = (at: readonly string[], where: 'fold' | 'line') => React.ReactNode;
+
+/**
+ * How a host draws a plain value a part can say and does not yet, in
+ * the place the value would stand: what the text would write for it,
+ * and the word for it as the card words its label. Nothing where the
+ * host writes none: the card then draws none of the field.
+ */
+export type DrawLack = (field: SpecPartField, word: string) => React.ReactNode;
+
+/**
+ * How a host draws the name a part goes by, where the text takes
+ * another with every reference to the part: the part by its outline
+ * key, and the name. Nothing where the host names none there, and the
+ * name reads as text.
+ */
+export type DrawRename = (outlineKey: string, name: string) => React.ReactNode;
 
 /** What a host draws of a part's ways to sign in, where the text takes them anew. */
 export interface DrawWays {
@@ -166,6 +183,8 @@ export interface SpecCardDraws {
   drawMark?: DrawMark;
   drawFlag?: DrawFlag;
   drawMore?: DrawMore;
+  drawLack?: DrawLack;
+  drawRename?: DrawRename;
   drawWays?: DrawWays;
   drawName?: DrawName;
   drawEntries?: DrawEntries;

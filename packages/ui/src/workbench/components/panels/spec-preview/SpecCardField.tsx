@@ -17,7 +17,9 @@
  *
  * What a part itself says under one of the document's keywords
  * (`FactRow`) is a label, then its value, with its marks and what a
- * host stands for what it lacks at the value's end.
+ * host stands for what it lacks at the value's end. One the part does
+ * not say yet has in its value's place what its host draws for it, and
+ * the name its part goes by the host's press for another.
  */
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -171,6 +173,8 @@ export const FactRow: React.FC<SpecCardFieldProps> = ({
   drawMark,
   drawFlag,
   drawMore,
+  drawLack,
+  drawRename,
   drawName,
 }) => {
   const { token } = theme.useToken();
@@ -180,8 +184,17 @@ export const FactRow: React.FC<SpecCardFieldProps> = ({
   const flag = deprecatedTick({ field, drawFlag }, t('workbench.editors.spec.preview.deprecated'));
   const description = fieldDescription({ field, drawText });
   const word = factWord(field.name, t);
+  const lacked = field.lacks !== undefined ? (drawLack?.(field.lacks, word ?? field.name) ?? null) : null;
+  const [named] = field.type;
+  const renamed =
+    field.renames !== undefined && named !== undefined ? (drawRename?.(field.renames, named.text) ?? null) : null;
   return (
-    <div className="oh-spec-card-fact" data-testid="spec-card-field" data-field={field.name}>
+    <div
+      className="oh-spec-card-fact"
+      data-testid="spec-card-field"
+      data-field={field.name}
+      data-lacked={field.lacks !== undefined ? true : undefined}
+    >
       <span
         className={word !== null ? 'oh-spec-card-fact-label' : 'oh-spec-card-fact-label oh-spec-card-fact-keyword'}
         style={field.deprecated ? STRUCK : undefined}
@@ -192,7 +205,9 @@ export const FactRow: React.FC<SpecCardFieldProps> = ({
         {word ?? field.name}
       </span>
       <span className="oh-spec-card-fact-value" data-testid="spec-card-fact-value">
-        {ticks ??
+        {lacked ??
+          renamed ??
+          ticks ??
           (field.type.length > 0 && (
             <TypeText
               parts={field.type}

@@ -161,10 +161,10 @@ import {
   TypeText,
 } from './SpecCardRuns';
 import SpecCardStrip from './SpecCardStrip';
-import type { DrawEntries, DrawList, DrawText, DrawWays, Reveal, SpecCardDraws } from './spec-card-draws';
+import type { DrawEntries, DrawLack, DrawList, DrawText, DrawWays, Reveal, SpecCardDraws } from './spec-card-draws';
 import { SpecCardReadingScope, useSpecCardReading } from './spec-card-reading';
 import { SPEC_SMALL, SPEC_TEXT } from './spec-card-sizes';
-import { headingText, keyLabelText, noteText, readingText, typedText } from './spec-card-words';
+import { descriptionWord, headingText, keyLabelText, noteText, readingText, typedText } from './spec-card-words';
 import './spec-card.css';
 
 export { ActionMark, CHIP_STYLE, CODE_STYLE, MethodMark, PartLink, STRUCK, StandsFor } from './SpecCardRuns';
@@ -172,10 +172,12 @@ export type {
   DrawData,
   DrawEntries,
   DrawFlag,
+  DrawLack,
   DrawList,
   DrawMark,
   DrawMore,
   DrawName,
+  DrawRename,
   DrawShared,
   DrawText,
   DrawValue,
@@ -260,10 +262,19 @@ interface DrawnField {
   ticks: React.ReactNode;
 }
 
-/** The fields a section draws: one that is a list's place alone — no name — only where the host ticks it. */
-function drawnFields(section: SpecCardSection, drawList: DrawList | undefined): DrawnField[] {
+/**
+ * The fields a section draws: one that is a list's place alone — no
+ * name — only where the host ticks it, and one its part does not say
+ * yet only where the host draws what writes it.
+ */
+function drawnFields(
+  section: SpecCardSection,
+  drawList: DrawList | undefined,
+  drawLack: DrawLack | undefined,
+): DrawnField[] {
   if (section.kind !== 'fields') return [];
   return section.fields.flatMap((field) => {
+    if (field.lacks !== undefined && drawLack === undefined) return [];
     const ticks = field.listAt !== undefined ? (drawList?.(field.listAt) ?? null) : null;
     return ticks === null && field.listAt !== undefined && field.type.length === 0 ? [] : [{ field, ticks }];
   });
@@ -637,7 +648,8 @@ const Section: React.FC<SectionProps> = ({
   show,
   ...draws
 }) => {
-  const { drawValue, drawList, drawText, drawMore, drawWays, drawName, drawEntries, drawData, drawShared } = draws;
+  const { drawValue, drawList, drawText, drawMore, drawLack, drawWays, drawName, drawEntries, drawData, drawShared } =
+    draws;
   const { token } = theme.useToken();
   const t = useT();
   // Null until its fold is pressed: it then stands as what it says asks.
@@ -713,7 +725,7 @@ const Section: React.FC<SectionProps> = ({
           </span>
         )))
       : null;
-  const fields = drawnFields(section, drawList);
+  const fields = drawnFields(section, drawList, drawLack);
   // What the part itself says is a label and its value; a field listed by its name has a column a thing it says.
   const says = section.kind === 'fields' && section.keywords === true;
   const Row = says ? FactRow : FieldRow;
@@ -1005,14 +1017,29 @@ const Section: React.FC<SectionProps> = ({
   );
 };
 
-/** A card's description as markdown, as the host draws one the text takes anew; `flush` at the top of what holds it. */
-export const SpecCardText: React.FC<{ card: SpecCard; drawText?: DrawText; flush?: boolean }> = ({
+/**
+ * A card's description as markdown, as the host draws one the text
+ * takes anew; `flush` at the top of what holds it. One the part does
+ * not say yet has in its place what the host draws for it, where the
+ * card says it and the host draws any.
+ */
+export const SpecCardText: React.FC<{ card: SpecCard; drawText?: DrawText; drawLack?: DrawLack; flush?: boolean }> = ({
   card,
   drawText,
+  drawLack,
   flush = false,
 }) => {
-  const { description, descriptionAt } = card;
-  if (description === undefined) return null;
+  const t = useT();
+  const { description, descriptionAt, describes } = card;
+  if (description === undefined) {
+    const lacked = describes !== undefined ? (drawLack?.(describes, descriptionWord(t)) ?? null) : null;
+    if (lacked === null) return null;
+    return (
+      <div className="oh-spec-card-description" style={{ marginTop: flush ? 0 : 6 }} data-testid="spec-card-describes">
+        {lacked}
+      </div>
+    );
+  }
   const drawn = markdownOf(description);
   return (
     <div className="oh-spec-card-description" style={{ marginTop: flush ? 0 : 6 }} data-testid="spec-card-description">
@@ -1117,7 +1144,7 @@ export const SpecCardSections: React.FC<
     return (
       <SpecCardReadingScope>
         {address !== undefined && <SpecCardAddress address={address} />}
-        <SpecCardText card={card} drawText={draws.drawText} />
+        <SpecCardText card={card} drawText={draws.drawText} drawLack={draws.drawLack} />
         <SpecCardParts card={card} onReveal={onReveal} closed={folded} counted={folded} {...draws} />
       </SpecCardReadingScope>
     );
@@ -1129,7 +1156,12 @@ export const SpecCardSections: React.FC<
       <div className="oh-spec-card-two" data-testid="spec-card-two">
         <div className="oh-spec-card-side" data-testid="spec-card-sent">
           {address !== undefined && <SpecCardAddress address={address} flush />}
-          <SpecCardText card={card} drawText={draws.drawText} flush={address === undefined} />
+          <SpecCardText
+            card={card}
+            drawText={draws.drawText}
+            drawLack={draws.drawLack}
+            flush={address === undefined}
+          />
           <SectionList
             sections={sent}
             onReveal={onReveal}

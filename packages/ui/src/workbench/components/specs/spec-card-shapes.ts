@@ -30,6 +30,13 @@
  * holds no sentence of its own: a fixed heading or note is a label the
  * view words, everything else is what the document wrote.
  *
+ * A field a part can say and does not yet is a field of the card too,
+ * where its host stands every field in place (`lacks`): it says no
+ * value, and what would write it. So is the description such a part
+ * does not say yet (`describes`), and the name the part goes by
+ * (`renames`), which leads its fields. Each is its host's to draw: a
+ * view that changes no text draws none of a field that says no value.
+ *
  * An entry a part writes in place that is no part of the document — a
  * response, a request body — has no card to lead to: the card says it
  * under a heading of its own, with sections of its own (`parts`). So
@@ -118,6 +125,7 @@
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
+import type { SpecPartField } from './spec-insertion';
 import type { SpecTextSyntax } from './spec-text-syntax';
 
 /** What lines read as code are written in: a syntax of the text's, or none — a text as a call carries it. */
@@ -186,6 +194,16 @@ export interface SpecCardField {
   marks?: true;
   /** The name is the card's own word for what the part says under no keyword of its own: its label says none. */
   unkeyed?: true;
+  /**
+   * The field is one the part can say and does not yet: it says no
+   * value, and this is what a page asks the text to write for it.
+   */
+  lacks?: SpecPartField;
+  /**
+   * The field is the name its part goes by, which a page writes anew
+   * with every reference to the part: the part's outline key.
+   */
+  renames?: string;
   /** The reusable part the field stands for, where the document wrote a reference: a parameter, a header. */
   ref?: SpecCardTypePart;
   /**
@@ -636,6 +654,12 @@ export interface SpecCard {
    * down to it.
    */
   descriptionAt?: readonly string[];
+  /**
+   * The description the part can say and does not yet, where its host
+   * stands every field in place: what a page asks the text to write
+   * for it.
+   */
+  describes?: SpecPartField;
   sections: SpecCardSection[];
   /** The card names a reference to another file. */
   external: boolean;

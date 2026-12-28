@@ -46,6 +46,19 @@ export interface SpecPageRow {
    * the part says more than a row's body has the room to start open.
    */
   folds?: true;
+  /**
+   * Open, the row's body leads with the name its part goes by, where
+   * that is one a page writes anew, and stands every plain value the
+   * part can say in place, the ones it does not say yet as prompts: the
+   * row's line has no Rename, and what its foot lists is what is left.
+   */
+  inPlace?: true;
+  /**
+   * The keyword the part says its name under, where the name is a value
+   * of its own and no key: the id of an operation its channel writes.
+   * Its body's first field reads under that keyword's word.
+   */
+  named?: string;
   /** The document says the part is no longer to be used. */
   deprecated?: true;
   /** Where the part is reached, as the document wrote it: an address, a host. */

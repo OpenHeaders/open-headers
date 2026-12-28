@@ -65,7 +65,14 @@
  * say and it does not as a line of its own fold
  * (`SpecVisualFieldMore`): the page asks by where the field is written
  * what it lacks (`spec-part-fields`) and draws no line where it lacks
- * nothing. The page itself changes no text.
+ * nothing. A row that stands its part's fields in place has, where a
+ * plain value the part does not say yet would stand, the words that
+ * say what a press adds (`SpecVisualPrompt`): the text typed there is
+ * asked of the tab as that field written saying it. Such a row's body
+ * leads with the name its part goes by, a press as a plain value is,
+ * which asks the tab for another name as a Rename does; the row then
+ * stands under its new name, and the page takes the focus the press
+ * held. The page itself changes no text.
  *
  * A plain value is a press where it is read, unless what it is read on
  * is itself a press: an open row's line is one, so its values stand in
@@ -254,10 +261,12 @@ import {
   type DrawData,
   type DrawEntries,
   type DrawFlag,
+  type DrawLack,
   type DrawList,
   type DrawMark,
   type DrawMore,
   type DrawName,
+  type DrawRename,
   type DrawShared,
   type DrawText,
   type DrawValue,
@@ -285,7 +294,7 @@ import type { SpecInsertTarget } from '../spec-outline-insert';
 import type { SpecPage, SpecPageGroup, SpecPageRow, SpecPageSection } from '../spec-page';
 import { type SpecPartField, specFieldsAt } from '../spec-part-fields';
 import { specValueNewItem, specValueOffers } from '../spec-value-items';
-import { specValueKind } from '../spec-value-kinds';
+import { type SpecValueKind, specValueKind } from '../spec-value-kinds';
 import { specValueList } from '../spec-value-lists';
 import { specValueMembers } from '../spec-value-members';
 import { type SpecValueName, specNameRefuses, specValueName, specValueNewName } from '../spec-value-names';
@@ -306,6 +315,7 @@ import SpecVisualMembers from './SpecVisualMembers';
 import SpecVisualMore from './SpecVisualMore';
 import SpecVisualOut from './SpecVisualOut';
 import SpecVisualPick from './SpecVisualPick';
+import SpecVisualPrompt from './SpecVisualPrompt';
 import SpecVisualRow from './SpecVisualRow';
 import SpecVisualSchemeAdd from './SpecVisualSchemeAdd';
 import SpecVisualServers from './SpecVisualServers';
@@ -323,6 +333,9 @@ import type { SpecVisual } from './use-spec-visual';
 const MONO = "'SF Mono', 'Fira Code', monospace";
 const NO_ROWS: ReadonlySet<string> = new Set();
 const NO_PRESSES: ReadonlyMap<string, string> = new Map();
+/** A part's name is typed as any text is; one that is the address its part is written under reads as one. */
+const NAME_KIND: SpecValueKind = { kind: 'text' };
+const ADDRESS_KIND: SpecValueKind = { kind: 'text', address: true };
 
 /** Whether a key lands in a field a text is typed in: the undo keys are that field's own. */
 function typesText(target: EventTarget): boolean {
@@ -809,6 +822,55 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
         : undefined,
     [takesParts, source, handleField],
   );
+  const drawLack = useMemo<DrawLack | undefined>(
+    () =>
+      takesParts
+        ? (field, word) => (
+            <SpecVisualPrompt
+              keyword={field.keyword}
+              word={word}
+              // A field left for another control keeps the focus where it went; one a key closed leaves it to the page.
+              onGive={(typed, left) => (left ? onField : handleField)({ ...field, text: typed })}
+            />
+          )
+        : undefined,
+    [takesParts, onField, handleField],
+  );
+  /** By a part's key: the names the parts listed beside it go by — a name typed for it is none of them — and whether its own is an address. */
+  const namesBeside = useMemo(() => {
+    const beside = new Map<string, { taken: ReadonlySet<string>; address: boolean }>();
+    const say = (rows: readonly SpecPageRow[]) => {
+      for (const row of rows) {
+        const taken = new Set(rows.filter((other) => other !== row).map((other) => other.name));
+        beside.set(row.outlineKey, { taken, address: row.under === row.name });
+      }
+    };
+    for (const section of page?.sections ?? []) {
+      say(section.rows);
+      for (const group of section.groups) say(group.rows);
+    }
+    return beside;
+  }, [page]);
+  // A name written anew from a row's body is another key for the row: the press that held the focus goes with
+  // the row it stood in, and the page has not been read anew since.
+  const renamedRef = useRef(false);
+  const drawRename = useMemo<DrawRename | undefined>(
+    () =>
+      takesParts
+        ? (outlineKey, name) => (
+            <SpecVisualValue
+              text={name}
+              kind={namesBeside.get(outlineKey)?.address === true ? ADDRESS_KIND : NAME_KIND}
+              refuses={(typed) => namesBeside.get(outlineKey)?.taken.has(typed) === true}
+              onValue={(typed) => {
+                renamedRef.current = true;
+                onRename(outlineKey, typed);
+              }}
+            />
+          )
+        : undefined,
+    [takesParts, namesBeside, onRename],
+  );
   // A step of the text's history was asked from the page, and the page has not been read anew since.
   const steppedRef = useRef(false);
   const handleKeyDown = useCallback(
@@ -826,12 +888,14 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
     },
     [onHistory, keepFocus],
   );
-  // A step may unwrite what the control that held the focus stood for — a value's press: the page read anew
-  // then holds no such control, and takes the focus, so the next key lands here too.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a page read anew is what a step leaves
+  // A step may unwrite what the control that held the focus stood for — a value's press — and a name written
+  // anew takes the press it was typed at: the page read anew then holds no such control, and takes the focus,
+  // so the next key lands here too.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a page read anew is what a step and a new name leave
   useEffect(() => {
-    if (!steppedRef.current) return;
+    if (!steppedRef.current && !renamedRef.current) return;
     steppedRef.current = false;
+    renamedRef.current = false;
     if (document.activeElement === document.body) keepFocus();
   }, [page, keepFocus]);
 
@@ -986,6 +1050,8 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
     drawMark,
     drawFlag,
     drawMore,
+    drawLack,
+    drawRename,
     drawWays,
     drawName,
     drawEntries,

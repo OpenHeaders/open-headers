@@ -37,6 +37,12 @@
   border-color: var(--ant-color-primary);
 }
 
+/* A value its part does not say yet: the words that say what a press
+ * adds, quieter than any value the text holds. */
+.oh-spec-visual-prompt {
+  color: var(--ant-color-text-quaternary);
+}
+
 /* The press beside the name of a part a value names: it opens the list
  * of the parts the value can name. The name is a link of its own. */
 .oh-spec-visual-names {
