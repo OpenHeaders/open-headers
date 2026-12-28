@@ -4,6 +4,7 @@ import {
   recordBackendIdentityChange,
   recordBackendOrgConflict,
   resolvePendingBackendIdentityChange,
+  setBackendMocksAddress,
   setBackendReach,
   setBackendRunsMocks,
 } from '@openheaders/core/backends';
@@ -224,6 +225,14 @@ export function createSyncHandshakeForWire(
     onRunsMocks: (runs) => {
       void setBackendRunsMocks(wire.backendId, runs).catch((err: unknown) =>
         logger.warn(SCOPE, 'backendMockPlaces write failed', err),
+      );
+    },
+    // A server's own word, kept beside the yes: the address its mocks
+    // answer at, or that none is stated; a backend that says nothing
+    // holds no entry.
+    onMocksAddress: (said) => {
+      void setBackendMocksAddress(wire.backendId, said).catch((err: unknown) =>
+        logger.warn(SCOPE, 'backendMockAddresses write failed', err),
       );
     },
     onTellsActs: (tells) => heedWelcomeTellsActs(wire.backendId, tells),

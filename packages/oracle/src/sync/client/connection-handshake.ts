@@ -32,6 +32,7 @@ import {
   SYNC_WELCOME_TYPE,
   type SyncHelloMessage,
   SyncWelcomeMessageSchema,
+  type SyncWelcomeMocks,
 } from '@openheaders/core/protocol';
 import type { Org } from '@openheaders/core/types';
 import { type BrowserKind, logger, type PlatformKind } from '@openheaders/core/utils';
@@ -111,6 +112,11 @@ export interface ConnectionHandshakeDeps {
    * `false` when the WELCOME does not say so.
    */
   readonly onRunsMocks?: (runs: boolean) => void;
+  /**
+   * Fired on an accepted WELCOME with what the backend says of its one
+   * address for mocks — `null` when the WELCOME does not say.
+   */
+  readonly onMocksAddress?: (said: SyncWelcomeMocks | null) => void;
   /**
    * Fired on an accepted WELCOME with whether the backend tells acts —
    * `false` when the WELCOME does not say so.
@@ -270,10 +276,12 @@ export function createConnectionHandshake(deps: ConnectionHandshakeDeps): Connec
     // set before any catch-up frame arrives. A throw here is logged but
     // never fails the handshake — the org filter degrades to "drop
     // until the next reconnect re-sends WELCOME," not a desync.
-    const { org, activeWorkspaceId, reach, maxFrameBytes, runsMocks, tellsActs, servesPublicCopies } = parsed.output;
+    const { org, activeWorkspaceId, reach, maxFrameBytes, runsMocks, mocks, tellsActs, servesPublicCopies } =
+      parsed.output;
     deps.onReach?.(reach ?? null);
     deps.onMaxFrameBytes?.(maxFrameBytes ?? null);
     deps.onRunsMocks?.(runsMocks === true);
+    deps.onMocksAddress?.(mocks ?? null);
     deps.onTellsActs?.(tellsActs === true);
     deps.onServesPublicCopies?.(servesPublicCopies ?? null);
     if (org && deps.onJoinedOrg) {

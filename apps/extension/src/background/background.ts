@@ -29,6 +29,7 @@ import './sync-status-aggregate';
 import {
   getBackends,
   refreshBackendsFromHostStorage,
+  resetBackendMockAddresses,
   resetBackendMockPlaces,
   resetBackendReach,
   watchBackendsInHostStorage,
@@ -463,6 +464,9 @@ async function initializeExtension(): Promise<void> {
   });
   // The backends that run mocks are live connection state too.
   void resetBackendMockPlaces().catch(() => {
+    /* best-effort */
+  });
+  void resetBackendMockAddresses().catch(() => {
     /* best-effort */
   });
 

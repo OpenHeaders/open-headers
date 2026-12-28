@@ -21,8 +21,11 @@ import {
   DELEGATE_MOCK_LIST_CHANNEL,
   DELEGATE_MOCK_START_CHANNEL,
   DELEGATE_MOCK_STOP_CHANNEL,
+  HANDSHAKE_ROLES,
+  type SyncWelcomeMocks,
 } from '@openheaders/core/protocol';
 import type { Mock } from '@openheaders/core/types';
+import { createConnectionHandshake } from '@openheaders/oracle/sync/client/connection-handshake';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { START_TIMEOUT_MS, startLine, TEST_TIMEOUT_MS, workspaceOf } from '../built-server/egress-legs';
 import { BUILT_SERVER, type BuiltServer, startBuiltServer } from '../built-server/start';
@@ -76,6 +79,33 @@ function listens(port: number): Promise<boolean> {
   });
 }
 
+interface JoinerRead {
+  runsMocks: boolean | null;
+  said: SyncWelcomeMocks | null | undefined;
+}
+
+/** What a joiner's own handshake reads of mocks off a welcome as it came. */
+async function joinerReads(welcome: Wire['welcome']): Promise<JoinerRead> {
+  const read: JoinerRead = { runsMocks: null, said: undefined };
+  const handshake = createConnectionHandshake({
+    send: () => true,
+    role: HANDSHAKE_ROLES.EXTENSION,
+    getActiveWorkspaceId: () => 'workspace',
+    getNodeId: () => 'node',
+    getAgent: () => 'a joiner',
+    onConnected: () => {},
+    onRunsMocks: (runs) => {
+      read.runsMocks = runs;
+    },
+    onMocksAddress: (said) => {
+      read.said = said;
+    },
+  });
+  await handshake.start();
+  await handshake.handle(welcome);
+  return read;
+}
+
 function start(wire: Wire, workspaceId: string): Promise<Started> {
   return wire.call<Started>({ type: DELEGATE_MOCK_START_CHANNEL, workspaceId, mock: MOCK, values: {} });
 }
@@ -109,6 +139,10 @@ describe.skipIf(!existsSync(BUILT_SERVER))("a built server's door for mocks, on 
   it('says its address for mocks to whoever connects, and not that it runs mocks at a port', () => {
     expect(wire.welcome.mocks).toEqual({ address: origin });
     expect('runsMocks' in wire.welcome).toBe(false);
+  });
+
+  it('is read by a joiner as that address, and as no place that runs a mock at a port', async () => {
+    expect(await joinerReads(wire.welcome)).toEqual({ runsMocks: false, said: { address: origin } });
   });
 
   it(
@@ -195,6 +229,10 @@ describe.skipIf(!existsSync(BUILT_SERVER))('a built server others reach, with no
   it('says to whoever connects that it runs mocks and has no address for them', () => {
     expect(wire.welcome.mocks).toEqual({ address: null });
     expect('runsMocks' in wire.welcome).toBe(false);
+  });
+
+  it('is read by a joiner as a server with no address for its mocks', async () => {
+    expect(await joinerReads(wire.welcome)).toEqual({ runsMocks: false, said: { address: null } });
   });
 
   it('opens no door', async () => {

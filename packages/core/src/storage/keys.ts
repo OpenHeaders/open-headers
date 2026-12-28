@@ -567,6 +567,14 @@ export const OH = {
    */
   backendMockPlaces: storageKey<Record<string, true>>('oh.backendMockPlaces'),
   /**
+   * What each connected backend said of its one address for mocks, keyed
+   * by backend record id: the address, or `null` where it runs mocks and
+   * states none. Live connection state, as {@link OH.backendMockPlaces}
+   * is; the writers live in `@openheaders/core/backends`
+   * (`mock-addresses.ts`).
+   */
+  backendMockAddresses: storageKey<Record<string, string | null>>('oh.backendMockAddresses'),
+  /**
    * A server's secret for the paths of its mocks (base64) — what the
    * eight letters a mock's address ends in are worked out under, with
    * the workspace and the mock. Made once and kept, so an address is

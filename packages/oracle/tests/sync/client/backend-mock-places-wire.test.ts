@@ -1,7 +1,8 @@
 /**
- * A joiner keeps a backend's word that it runs mocks (the mocks plan —
- * the place's declaration): written from the WELCOME that rode the
- * backend's own wire, by that wire's record id, and dropped when the
+ * A joiner keeps a backend's word about mocks (the mocks plan — the
+ * place's declaration): that it runs them, and what a server says of
+ * its one address for them. Each is written from the WELCOME that rode
+ * the backend's own wire, by that wire's record id, and dropped when the
  * wire closes.
  *
  * The initiator is stubbed to capture what each wire hands it; the slot
@@ -14,13 +15,14 @@ import type { BackendConnection } from '@openheaders/core/types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type OnRunsMocks = (runs: boolean) => void;
+type OnMocksAddress = (said: { address: string | null } | null) => void;
 type WireListener = (wire: BackendWireHandle) => void;
 
-const captured: Array<{ onRunsMocks?: OnRunsMocks }> = [];
+const captured: Array<{ onRunsMocks?: OnRunsMocks; onMocksAddress?: OnMocksAddress }> = [];
 const closeListeners: WireListener[] = [];
 
 vi.mock('../../../src/sync/client/sync-handshake-initiator', () => ({
-  createSyncHandshakeInitiator: (config: { onRunsMocks?: OnRunsMocks }) => {
+  createSyncHandshakeInitiator: (config: { onRunsMocks?: OnRunsMocks; onMocksAddress?: OnMocksAddress }) => {
     captured.push(config);
     return { refreshFanOut: vi.fn(), reset: vi.fn(), start: vi.fn(), handles: () => false, handle: vi.fn() };
   },
@@ -33,7 +35,7 @@ vi.mock(import('../../../src/sync/client/backend-connection-manager'), async (im
   },
 }));
 
-import { setBackendRunsMocks } from '@openheaders/core/backends';
+import { setBackendMocksAddress, setBackendRunsMocks } from '@openheaders/core/backends';
 import type { BackendWireHandle } from '../../../src/sync/client/backend-connection-manager';
 import { installBackendSyncPlane } from '../../../src/sync/client/backend-sync-plane';
 import { createSyncHandshakeForWire } from '../../../src/sync/client/backend-wire-handshake';
@@ -42,6 +44,7 @@ const WIRE_DEPS = { role: HANDSHAKE_ROLES.EXTENSION, getAgent: () => '@openheade
 
 const BACKEND_A = 'backend-aaaa';
 const BACKEND_B = 'backend-bbbb';
+const ADDRESS = 'https://mocks.openheaders.io';
 
 function makeRecord(id: string): BackendConnection {
   return {
@@ -97,8 +100,18 @@ function runsMocksOf(index: number): OnRunsMocks {
   return said;
 }
 
+function mocksAddressOf(index: number): OnMocksAddress {
+  const said = captured[index]?.onMocksAddress;
+  if (!said) throw new Error('the wire handed the initiator no onMocksAddress');
+  return said;
+}
+
 async function expectPlaces(places: Record<string, true>): Promise<void> {
   await vi.waitFor(async () => expect((await hostStorage.get(OH.backendMockPlaces)) ?? {}).toEqual(places));
+}
+
+async function expectAddresses(addresses: Record<string, string | null>): Promise<void> {
+  await vi.waitFor(async () => expect((await hostStorage.get(OH.backendMockAddresses)) ?? {}).toEqual(addresses));
 }
 
 beforeEach(() => {
@@ -129,15 +142,43 @@ describe("a wire's WELCOME and the backends that run mocks", () => {
   });
 });
 
-describe("a wire's close and the backends that run mocks", () => {
-  it("drops the closed wire's entry and leaves the others", async () => {
+describe("a wire's WELCOME and a server's address for its mocks", () => {
+  it('an address and "none stated" are kept apart, each by its own record id', async () => {
+    createSyncHandshakeForWire(makeWire(BACKEND_A), WIRE_DEPS);
+    createSyncHandshakeForWire(makeWire(BACKEND_B), WIRE_DEPS);
+
+    mocksAddressOf(0)({ address: ADDRESS });
+    mocksAddressOf(1)({ address: null });
+
+    await expectAddresses({ [BACKEND_A]: ADDRESS, [BACKEND_B]: null });
+    await expectPlaces({});
+  });
+
+  it('a backend that says nothing holds no entry, and loses the one it had', async () => {
+    createSyncHandshakeForWire(makeWire(BACKEND_A), WIRE_DEPS);
+    createSyncHandshakeForWire(makeWire(BACKEND_B), WIRE_DEPS);
+    mocksAddressOf(0)({ address: ADDRESS });
+    mocksAddressOf(1)({ address: ADDRESS });
+    await expectAddresses({ [BACKEND_A]: ADDRESS, [BACKEND_B]: ADDRESS });
+
+    mocksAddressOf(0)(null);
+
+    await expectAddresses({ [BACKEND_B]: ADDRESS });
+  });
+});
+
+describe("a wire's close and what its backend said of mocks", () => {
+  it("drops the closed wire's entries and leaves the others", async () => {
     closeListeners.length = 0;
     installBackendSyncPlane(WIRE_DEPS);
     await setBackendRunsMocks(BACKEND_A, true);
     await setBackendRunsMocks(BACKEND_B, true);
+    await setBackendMocksAddress(BACKEND_A, { address: ADDRESS });
+    await setBackendMocksAddress(BACKEND_B, { address: null });
 
     for (const listener of closeListeners) listener(makeWire(BACKEND_A));
 
     await expectPlaces({ [BACKEND_B]: true });
+    await expectAddresses({ [BACKEND_B]: null });
   });
 });

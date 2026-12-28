@@ -1,4 +1,4 @@
-import { setBackendReach, setBackendRunsMocks } from '@openheaders/core/backends';
+import { setBackendMocksAddress, setBackendReach, setBackendRunsMocks } from '@openheaders/core/backends';
 import { handleIncomingActsFrame } from './acts-receiver';
 import {
   type InboundFrameHandler,
@@ -111,6 +111,9 @@ export function installBackendSyncPlane(deps: BackendSyncPlaneDeps): SyncWiring 
     });
     // A closed wire hands no mock to its backend: its entry goes with it.
     void setBackendRunsMocks(wire.backendId, false).catch(() => {
+      /* best-effort — next WELCOME re-converges it */
+    });
+    void setBackendMocksAddress(wire.backendId, null).catch(() => {
       /* best-effort — next WELCOME re-converges it */
     });
   });

@@ -200,6 +200,51 @@ describe('createConnectionHandshake', () => {
     expect(onRunsMocks).not.toHaveBeenCalled();
   });
 
+  it.each(['https://mocks.openheaders.io', null])(
+    'fires onMocksAddress with what the WELCOME says of the address (%s)',
+    async (address) => {
+      const onMocksAddress = vi.fn();
+      const { deps } = makeDeps({ onMocksAddress });
+      const handshake = createConnectionHandshake(deps);
+      await handshake.start();
+      await handshake.handle({ ...welcomeAccept, mocks: { address } });
+      expect(onMocksAddress).toHaveBeenCalledExactlyOnceWith({ address });
+    },
+  );
+
+  it('fires onMocksAddress with null when the WELCOME does not say', async () => {
+    const onMocksAddress = vi.fn();
+    const { deps } = makeDeps({ onMocksAddress });
+    const handshake = createConnectionHandshake(deps);
+    await handshake.start();
+    await handshake.handle(welcomeAccept);
+    expect(onMocksAddress).toHaveBeenCalledExactlyOnceWith(null);
+  });
+
+  it('a word about mocks of a shape this build does not read is nothing said, and the WELCOME is kept', async () => {
+    const onMocksAddress = vi.fn();
+    const { deps } = makeDeps({ onMocksAddress });
+    const handshake = createConnectionHandshake(deps);
+    await handshake.start();
+    await handshake.handle({ ...welcomeAccept, mocks: { addresses: ['https://mocks.openheaders.io'] } });
+    expect(onMocksAddress).toHaveBeenCalledExactlyOnceWith(null);
+    expect(handshake.state()).toBe('connected');
+  });
+
+  it('a rejected WELCOME says nothing about the address of mocks', async () => {
+    const onMocksAddress = vi.fn();
+    const { deps } = makeDeps({ onMocksAddress });
+    const handshake = createConnectionHandshake(deps);
+    await handshake.start();
+    await handshake.handle({
+      type: SYNC_WELCOME_TYPE,
+      accepted: false,
+      reason: HANDSHAKE_REJECT_REASONS.AUTH_REQUIRED,
+      protocolVersion: PROTOCOL_VERSION,
+    });
+    expect(onMocksAddress).not.toHaveBeenCalled();
+  });
+
   it('fires onTellsActs with true when the WELCOME says the backend tells acts', async () => {
     const onTellsActs = vi.fn();
     const { deps } = makeDeps({ onTellsActs });

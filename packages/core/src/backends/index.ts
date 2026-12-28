@@ -14,6 +14,12 @@ export {
   resolvePendingBackendIdentityChange,
 } from './identity-changes';
 export {
+  type BackendMockAddresses,
+  backendTakesMocks,
+  resetBackendMockAddresses,
+  setBackendMocksAddress,
+} from './mock-addresses';
+export {
   type BackendMockPlaces,
   backendRunsMocks,
   resetBackendMockPlaces,

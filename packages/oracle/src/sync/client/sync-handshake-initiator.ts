@@ -30,7 +30,13 @@
  *     `websocket.ts`.
  *   - Mode-switch / workspace-collision UX.
  */
-import type { BackendReach, HandshakeRejectReason, HandshakeRole, WorkspaceSnapshot } from '@openheaders/core/protocol';
+import type {
+  BackendReach,
+  HandshakeRejectReason,
+  HandshakeRole,
+  SyncWelcomeMocks,
+  WorkspaceSnapshot,
+} from '@openheaders/core/protocol';
 import type { StateVector } from '@openheaders/core/sync';
 import { EXTENSION_WORKSPACE_GLOBAL_SCOPE } from '@openheaders/core/sync';
 import type { Org } from '@openheaders/core/types';
@@ -117,6 +123,8 @@ export interface SyncHandshakeInitiatorDeps {
   readonly onMaxFrameBytes?: (bytes: number | null) => void;
   /** Whether the backend said it runs mocks — see the connection handshake. */
   readonly onRunsMocks?: (runs: boolean) => void;
+  /** What the backend said of its one address for mocks — see the connection handshake. */
+  readonly onMocksAddress?: (said: SyncWelcomeMocks | null) => void;
   /** Whether the backend said it tells acts — see the connection handshake. */
   readonly onTellsActs?: (tells: boolean) => void;
   /** Whether the backend said it serves a published copy by link — see the connection handshake. */
@@ -253,6 +261,7 @@ export function createSyncHandshakeInitiator(deps: SyncHandshakeInitiatorDeps): 
     onReach: deps.onReach,
     onMaxFrameBytes: deps.onMaxFrameBytes,
     onRunsMocks: deps.onRunsMocks,
+    onMocksAddress: deps.onMocksAddress,
     onTellsActs: deps.onTellsActs,
     onServesPublicCopies: deps.onServesPublicCopies,
     onRejected: deps.onRejected,

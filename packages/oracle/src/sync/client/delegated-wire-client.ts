@@ -16,7 +16,7 @@
  * Unknown ids are left for whoever else listens.
  */
 
-import { backendRunsMocks } from '@openheaders/core/backends';
+import { backendTakesMocks } from '@openheaders/core/backends';
 import type { RequestStreamEventWire } from '@openheaders/core/bridge';
 import { DELEGATED_SOCKET_EVENT_FRAME, type DelegatedSocketEvent } from '@openheaders/core/protocol';
 import type { DelegatedSocketWire } from '../../live/delegated-socket/wire';
@@ -130,14 +130,14 @@ export function delegatedWireFor(backendId: string): DelegatedWire {
 /**
  * The mock wire toward one place, by its backend id — what the door
  * over it reads before a frame leaves (the wire up, the place's word
- * that it runs mocks, its frame limit) and the frame's own request. A
+ * that it takes a mock, its frame limit) and the frame's own request. A
  * mock's frame claims nothing: the place tells its peers what changed
  * with frames of its own.
  */
 export function delegatedMockWireFor(backendId: string): DelegatedMockWire {
   return {
     connected: () => isBackendConnected(backendId),
-    runsMocks: () => backendRunsMocks(backendId),
+    runsMocks: () => backendTakesMocks(backendId),
     maxFrameBytes: () => backendMaxFrameBytes(backendId),
     call: (type, serialized) => wsRequest<unknown>({ type }, { backendId, timeoutMs: RIDER_TIMEOUT_MS, serialized }),
   };

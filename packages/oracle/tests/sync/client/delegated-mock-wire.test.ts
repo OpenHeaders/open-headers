@@ -1,11 +1,11 @@
 /**
  * The mock wire toward one place over the backend client plane: each
  * fact the door over it reads is that backend's own — its wire, its
- * stored word that it runs mocks, its frame limit — and a frame leaves
+ * stored word that it takes a mock, its frame limit — and a frame leaves
  * as its caller serialised it, on that backend and no other.
  */
 
-import { setBackendRunsMocks } from '@openheaders/core/backends';
+import { setBackendMocksAddress, setBackendRunsMocks } from '@openheaders/core/backends';
 import { DELEGATE_MOCK_STOP_CHANNEL } from '@openheaders/core/protocol';
 import { setHostStorage } from '@openheaders/core/storage';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -74,6 +74,14 @@ describe('delegatedMockWireFor', () => {
 
     expect([a.connected(), await a.runsMocks(), a.maxFrameBytes()]).toEqual([false, false, 4096]);
     expect([b.connected(), await b.runsMocks(), b.maxFrameBytes()]).toEqual([true, true, 1024]);
+  });
+
+  it('a backend that stated an address for its mocks takes one; one that stated none does not', async () => {
+    await setBackendMocksAddress(BACKEND_A, { address: 'https://mocks.openheaders.io' });
+    await setBackendMocksAddress(BACKEND_B, { address: null });
+
+    expect(await delegatedMockWireFor(BACKEND_A).runsMocks()).toBe(true);
+    expect(await delegatedMockWireFor(BACKEND_B).runsMocks()).toBe(false);
   });
 
   it('a frame leaves as serialised, on the named backend, and the place’s answer comes back', async () => {
