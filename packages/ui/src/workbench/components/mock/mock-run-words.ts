@@ -14,6 +14,7 @@
  */
 
 import type { MockReadRefusalWire, MockValuesByWire } from '@openheaders/core/bridge';
+import { REMOTE_PEER_EXECUTE_DISABLED_MESSAGE } from '@openheaders/core/protocol';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import { formatBytes } from '../request-editor/response/response-format';
 import type { MockRunAct, MockRunFailure } from './use-mock-run';
@@ -52,6 +53,10 @@ export function mockRunFailureSentence(failure: MockRunFailure, t: Translate, at
     case 'place-unreachable':
       return t(atServer ? 'workbench.editors.mock.run.serverUnreachable' : 'workbench.editors.mock.run.unreachable');
     case 'place-refused':
+      // The server's switch for what joined devices run on it is off: said in the app's words, with where it is turned on.
+      if (atServer && failure.error === REMOTE_PEER_EXECUTE_DISABLED_MESSAGE) {
+        return t('workbench.editors.mock.run.serverSwitchedOff');
+      }
       return t(atServer ? 'workbench.editors.mock.run.serverRefused' : 'workbench.editors.mock.run.refused', {
         error: failure.error,
       });

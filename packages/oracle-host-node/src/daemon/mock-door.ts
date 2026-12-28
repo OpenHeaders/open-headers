@@ -37,6 +37,12 @@ export interface ServedMocksConfig {
    * one. `null` = none is stated.
    */
   address: string | null;
+  /**
+   * Whether the server's config states that address. False where the
+   * host worked it out — a server that answers this computer alone —
+   * and where there is none.
+   */
+  stated: boolean;
   /** Where the door listens — a port of its own, never the app's. */
   host: string;
   port: number;

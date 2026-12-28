@@ -11,7 +11,7 @@
  * call. Nothing it runs outlives it: `dispose` stops every mock.
  */
 
-import type { MockCallsChangedWire } from '@openheaders/core/bridge';
+import type { MockCallsChangedWire, RunningMockWire } from '@openheaders/core/bridge';
 import type {
   MockDoorStart,
   MockHandedValues,
@@ -51,6 +51,10 @@ export interface MockDoor extends MockRouteDoor {
   refresh(workspaceId: string, mockUid: string, values: MockHandedValues, by?: string): boolean;
   /** The user whose values a running mock answers with; `null` when none was named or it does not run. */
   handedBy(workspaceId: string, mockUid: string): string | null;
+  /** Every mock that runs here, whichever workspace it belongs to — what the host's administrator reads. */
+  listAll(): RunningMockWire[];
+  /** How many calls a mock took since it started; 0 for one that never did. */
+  callCount(workspaceId: string, mockUid: string): number;
   /** Stop every mock and close every port. */
   dispose(): Promise<void>;
 }
@@ -105,6 +109,8 @@ export function createMockDoor(options: MockDoorOptions): MockDoor {
       return changed(stopped);
     },
     list: (workspaceId) => listener.list().filter((running) => running.workspaceId === workspaceId),
+    listAll: () => listener.list(),
+    callCount: (workspaceId, mockUid) => runner.callCount(workspaceId, mockUid),
     calls: (workspaceId, mockUid, afterSeq) => ({
       startedAt: runner.logStartedAt(workspaceId, mockUid),
       calls: runner.calls(workspaceId, mockUid, afterSeq),

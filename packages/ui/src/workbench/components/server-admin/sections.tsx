@@ -14,6 +14,7 @@ import {
   CloudServerOutlined,
   LaptopOutlined,
   LoginOutlined,
+  PlayCircleOutlined,
   StopOutlined,
   TeamOutlined,
 } from '@ant-design/icons';
@@ -50,6 +51,12 @@ export const SERVER_ADMIN_SECTIONS: readonly ServerAdminSectionDef[] = [
     labelKey: 'workbench.serverAdmin.panel.git',
     hintKey: 'workbench.serverAdmin.panel.gitHint',
     icon: <BranchesOutlined />,
+  },
+  {
+    id: 'mocks',
+    labelKey: 'workbench.serverAdmin.panel.mocks',
+    hintKey: 'workbench.serverAdmin.panel.mocksHint',
+    icon: <PlayCircleOutlined />,
   },
   {
     id: 'audit',
@@ -111,17 +118,22 @@ export function serverAdminDomain(section: ServerAdminSection): ServerAdminDomai
   return isPairedDevicesSection(section) ? 'devices' : section;
 }
 
+/** The domains of a standalone server alone. */
+const SERVER_ONLY_DOMAINS: ReadonlySet<ServerAdminDomain> = new Set(['mocks', 'server']);
+
 /** The domains a desktop app's own administration lists. */
 export const DESKTOP_APP_SERVER_ADMIN_SECTIONS: readonly ServerAdminSectionDef[] = SERVER_ADMIN_SECTIONS.filter(
-  (def) => def.id !== 'server',
+  (def) => !SERVER_ONLY_DOMAINS.has(def.id),
 );
 
 /**
- * The rows the nav offers on this host. The Server domain belongs to a
- * standalone server alone: a desktop app — its own window, or a browser
- * tab on the Workbench it serves — shows its build under Settings ›
- * About and keeps the requests switch under Backup and Sync › Your
- * devices, so the row would open a tab with nothing of its own.
+ * The rows the nav offers on this host. The Server and Mocks domains
+ * belong to a standalone server alone: a desktop app — its own window,
+ * or a browser tab on the Workbench it serves — shows its build under
+ * Settings › About and keeps the requests switch under Backup and Sync ›
+ * Your devices, and its mocks answer at ports of this computer, listed
+ * where it lists every mock: either row would open a tab with nothing
+ * of its own.
  */
 export function visibleServerAdminSections(): readonly ServerAdminSectionDef[] {
   const desktopAppAnswers =

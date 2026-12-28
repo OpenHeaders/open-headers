@@ -49,10 +49,12 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.panel.devicesHint': 'Токены, сопряжение и активные сеансы входа',
   'workbench.serverAdmin.panel.git': 'Git',
   'workbench.serverAdmin.panel.gitHint': 'Привязка рабочих пространств к репозиториям',
+  'workbench.serverAdmin.panel.mocks': 'Моки',
+  'workbench.serverAdmin.panel.mocksHint': 'Просмотр и остановка моков, работающих на этом сервере',
   'workbench.serverAdmin.panel.audit': 'Аудит',
   'workbench.serverAdmin.panel.auditHint': 'Запросы к журналу аудита',
   'workbench.serverAdmin.panel.server': 'Сервер',
-  'workbench.serverAdmin.panel.serverHint': 'Запросы с устройств, сборка, версия и примечания к выпуску',
+  'workbench.serverAdmin.panel.serverHint': 'Запросы и моки с устройств, сборка, версия и примечания к выпуску',
   'workbench.serverAdmin.nav.workspaceGroup': 'Рабочее пространство',
   'workbench.serverAdmin.nav.organizationGroup': 'Организация',
   'workbench.serverAdmin.members.description': 'Кто состоит в этом рабочем пространстве и какая у каждого роль.',
@@ -87,15 +89,47 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.build.versionUnknown': 'Неизвестно',
   'workbench.serverAdmin.notes.sectionTitle': 'Примечания к выпуску',
   'workbench.serverAdmin.notes.empty': 'В этой сборке нет примечаний к выпуску.',
-  'workbench.serverAdmin.requests.sectionTitle': 'Запросы с устройств',
-  'workbench.serverAdmin.requests.allowLabel': 'Разрешить подключённым устройствам выполнять запросы на этом сервере',
+  'workbench.serverAdmin.requests.sectionTitle': 'Запросы и моки с устройств',
+  'workbench.serverAdmin.requests.allowLabel':
+    'Разрешить подключённым устройствам выполнять запросы и запускать моки на этом сервере',
   'workbench.serverAdmin.requests.allowDescription':
-    'Запрос, отправленный с присоединённого устройства, сначала заполняется на нём, затем этот сервер открывает соединение со своим сетевым доступом и адресом. Включено по умолчанию; каждая отправка по-прежнему требует права записи в рабочее пространство. В выключенном состоянии каждая такая отправка отклоняется, пока параметр не включат снова.',
+    'Запрос, отправленный с присоединённого устройства, сначала заполняется на нём, затем этот сервер открывает соединение со своим сетевым доступом и адресом; мок передаётся вместе со значениями, которые он называет, и на его вызовы отвечает этот сервер. Включено по умолчанию; и то и другое по-прежнему требует права записи в рабочее пространство. В выключенном состоянии отклоняется и то и другое, пока параметр не включат снова.',
   'workbench.serverAdmin.requests.pictureAllowed': 'На присоединённом устройстве запрос выбирает, где ему выполняться',
   'workbench.serverAdmin.requests.pictureRefused': 'На присоединённом устройстве отправка на этот сервер сообщает',
-  'workbench.serverAdmin.requests.enabledDone': 'Запросы с устройств включены.',
-  'workbench.serverAdmin.requests.disabledDone': 'Запросы с устройств выключены.',
+  'workbench.serverAdmin.requests.enabledDone': 'Запросы и моки с устройств включены.',
+  'workbench.serverAdmin.requests.disabledDone': 'Запросы и моки с устройств выключены.',
   'workbench.serverAdmin.requests.updateFailed': 'Не удалось изменить параметр: {message}',
+  // The server's address for mocks, read-only: the server's config states it.
+  // `{setting}` and `{variable}` are its names there, written as they are.
+  'workbench.serverAdmin.mocksAddress.sectionTitle': 'Адрес для моков',
+  'workbench.serverAdmin.mocksAddress.none': 'Не указан',
+  'workbench.serverAdmin.mocksAddress.statedSays':
+    'Указан в конфигурации сервера как {setting}. Изменение там требует перезапуска.',
+  'workbench.serverAdmin.mocksAddress.noneSays':
+    'Этот сервер не принимает моки. Укажите адрес в его конфигурации как {setting} или как {variable}, затем перезапустите сервер.',
+  'workbench.serverAdmin.mocksAddress.workedOutSays':
+    'Адрес не указан: сервер, который отвечает только этому компьютеру, отвечает на вызовы моков на этом порту.',
+  'workbench.serverAdmin.mocksAddress.picture': 'На присоединённом устройстве мок выбирает, где ему работать',
+  'workbench.serverAdmin.mocks.description':
+    'Моки, работающие на этом сервере, из какого бы рабочего пространства они ни были.',
+  'workbench.serverAdmin.mocks.searchPlaceholder': 'Поиск моков по имени, рабочему пространству или адресу',
+  'workbench.serverAdmin.mocks.columnMock': 'Мок',
+  'workbench.serverAdmin.mocks.columnAddress': 'Адрес',
+  'workbench.serverAdmin.mocks.columnValues': 'Чьи значения',
+  'workbench.serverAdmin.mocks.columnStarted': 'Запущен',
+  'workbench.serverAdmin.mocks.columnCalls': 'Вызовы',
+  'workbench.serverAdmin.mocks.addressWithheld': 'Виден участникам {workspace}',
+  'workbench.serverAdmin.mocks.empty': 'Ни один мок не запущен',
+  'workbench.serverAdmin.mocks.emptyHint': 'Здесь появляется мок, который участник запускает на этом сервере.',
+  'workbench.serverAdmin.mocks.noAddress': 'У этого сервера нет адреса для моков',
+  'workbench.serverAdmin.mocks.noAddressHint':
+    'Он не принимает моки, пока адрес не указан в его конфигурации. Как это сделать, сказано в разделе «Администрирование › Сервер».',
+  'workbench.serverAdmin.mocks.noMatch': 'Нет подходящих моков.',
+  'workbench.serverAdmin.mocks.stopConfirmTitle': 'Остановить этот мок?',
+  'workbench.serverAdmin.mocks.stopConfirmBody':
+    'Его адрес перестанет отвечать, пока участник {workspace} не запустит его снова.',
+  'workbench.serverAdmin.mocks.stopped': '{name}: остановлен.',
+  'workbench.serverAdmin.mocks.stopFailed': 'Не удалось остановить мок: {message}',
 
   // ── Users section ──────────────────────────────────────────────────
   'workbench.serverAdmin.users.sectionTitle': 'Пользователи',

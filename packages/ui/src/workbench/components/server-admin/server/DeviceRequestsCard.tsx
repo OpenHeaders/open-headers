@@ -1,6 +1,7 @@
 /**
- * The switch for requests from joined devices: its name led by the API
- * Requests mark, what it does said under it, and a still of what a
+ * The switch for what joined devices run on this server — their
+ * requests, and their mocks' Start, Update and Stop: its name led by the
+ * API Requests mark, what it does said under it, and a still of what a
  * joined device shows for the switch as it stands (`RequestPlacePicture`).
  * A press is written to the server at once, and the page says how the
  * write went.

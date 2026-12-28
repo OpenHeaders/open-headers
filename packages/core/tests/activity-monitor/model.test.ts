@@ -121,8 +121,15 @@ describe('sumReadable', () => {
 });
 
 describe('the service vocabulary', () => {
-  it('lists the five services in the order the panel shows them', () => {
-    expect(ACTIVITY_MONITOR_SERVICE_KINDS).toEqual(['sync-server', 'workflows', 'git', 'mcp-server', 'proxy-capture']);
+  it('lists the six services in the order the panel shows them', () => {
+    expect(ACTIVITY_MONITOR_SERVICE_KINDS).toEqual([
+      'sync-server',
+      'workflows',
+      'git',
+      'mcp-server',
+      'proxy-capture',
+      'mocks',
+    ]);
   });
 
   it('a service row carries facts and no cost — no CPU or memory field on any kind', () => {
@@ -138,6 +145,7 @@ describe('the service vocabulary', () => {
       { kind: 'git', state: 'on', bound: 1, watching: 1 },
       { kind: 'mcp-server', state: 'off' },
       { kind: 'proxy-capture', state: 'unreadable', port: null },
+      { kind: 'mocks', state: 'on', running: 2, ports: [8141, 8142] },
     ];
     expect(rows.map((row) => row.kind)).toEqual([...ACTIVITY_MONITOR_SERVICE_KINDS]);
     for (const row of rows) {

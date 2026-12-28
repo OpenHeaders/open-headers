@@ -169,6 +169,7 @@ import {
 import { installActivityPruneScheduler } from './activity-prune-scheduler';
 import { createActsTeller } from './acts-teller';
 import { createAdminChannelHandlers } from './admin-channels';
+import { adminMocksOf } from './admin-mocks';
 import { createAdmissionControl } from './admission-control';
 import { type DaemonAuditForwardingConfig, installAuditForwarder } from './audit-forwarder';
 import { installAuditPruneScheduler } from './audit-prune-scheduler';
@@ -1165,6 +1166,9 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
   const adminChannels = createAdminChannelHandlers({
     pairing: pairingService,
     peerExecute,
+    // A server's mocks as its administrator reads them; a host whose
+    // mocks answer at ports of this computer hands none.
+    mocks: adminMocksOf(config.mocks, mockDoor),
     getBoundPort: () => boundPort,
     getWsServer: () => wsServer,
     // This build's own release notes (`oh.daemon.changelog.get`) —
@@ -1930,6 +1934,7 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
       getWorkspaceTree: () => workspaceTreeRuntime,
       isMcpEnabled: () => mcpInstall.isEnabled(),
       getProxyCapturePort: () => proxyCaptureService.boundPort(),
+      getRunningMocks: () => mockDoor?.listAll() ?? null,
     });
 
   return { dispatchRpc, authorizationUserAgent, listRunningServices: runningServices, dispose };

@@ -13,6 +13,7 @@
  * never drift between the local and remote admin surfaces.
  */
 
+import type { ServerMocksWire } from '@openheaders/core/bridge';
 import {
   absorbPersonalSeat,
   countDaemonSeatsInUse,
@@ -46,6 +47,7 @@ import * as v from 'valibot';
 import type { OracleWsServer } from '../host-runtime/ws-server';
 import type { AuditQueryCursor, AuditQueryFilter } from '../sync/sqlite-audit-log';
 import { projectArchivedSession, type TrafficSessionArchive, type TrafficTap } from '../traffic';
+import type { AdminMocks } from './admin-mocks';
 import { parseAuditSearch } from './audit-search-request';
 import type { CliProvisionService } from './cli-provision';
 import { offerWorkspaceRowsToUserPeers } from './grant-workspace-offer';
@@ -70,6 +72,9 @@ export const ADMIN_STATUS_CHANNEL = 'oh.daemon.admin.status';
 export const AUDIT_QUERY_DEFAULT_LIMIT = 100;
 export const AUDIT_QUERY_MAX_LIMIT = 500;
 
+/** What a host with no address for mocks, and no door of a server's, says of them. */
+const NO_SERVER_MOCKS: ServerMocksWire = { address: null, stated: false, mocks: [] };
+
 export interface AdminChannelDeps {
   pairing: DaemonPairingService;
   /** The port the WS server is actually bound on right now. */
@@ -90,6 +95,13 @@ export interface AdminChannelDeps {
    * effective value and written to the settings record.
    */
   peerExecute: Pick<PeerExecuteOptIn, 'read' | 'setRemote'>;
+  /**
+   * The `oh.daemon.mocks.*` backing — a server's mocks as its
+   * administrator reads them (`admin-mocks.ts`). Handed by a server
+   * alone: a host whose mocks answer at ports of this computer, and a
+   * rig composed without it, answer no address and no row.
+   */
+  mocks?: AdminMocks;
   /** Live server slot — null until the supervisor's first bind resolves. */
   getWsServer(): OracleWsServer | null;
   /**
@@ -168,7 +180,19 @@ export interface AdminChannelDeps {
   workspaceTreeDispatch(type: string, message: Record<string, unknown>): Promise<unknown>;
 }
 
-export type AdminChannelHandler = (message: Record<string, unknown>) => Promise<unknown> | unknown;
+/** The peer a frame came from, as the peer plane admitted it. */
+export interface AdminCaller {
+  userId: string;
+}
+
+/**
+ * `caller` is the peer the frame came from. This host's own surfaces
+ * name none: they are the operator.
+ */
+export type AdminChannelHandler = (
+  message: Record<string, unknown>,
+  caller?: AdminCaller,
+) => Promise<unknown> | unknown;
 
 function parseAuditCursor(value: unknown): AuditQueryCursor | undefined {
   if (typeof value !== 'object' || value === null) return undefined;
@@ -256,6 +280,22 @@ export function createAdminChannelHandlers(deps: AdminChannelDeps): ReadonlyMap<
     await deps.peerExecute.setRemote(message.remote);
     hostLogger.info(`[PeerExecute] requests from other devices ${message.remote ? 'allowed' : 'refused'} by an admin`);
     return { ok: true };
+  });
+
+  // A server's mocks as its administrator reads them. The reader is the
+  // peer the frame came from: a mock's address is said only to one who
+  // may read its workspace.
+  handlers.set(
+    'oh.daemon.mocks.list',
+    async (_message, caller) => (await deps.mocks?.read(caller?.userId ?? null)) ?? NO_SERVER_MOCKS,
+  );
+
+  handlers.set('oh.daemon.mocks.stop', async (message) => {
+    const { workspaceId, mockUid } = message;
+    if (typeof workspaceId !== 'string' || workspaceId === '' || typeof mockUid !== 'string' || mockUid === '') {
+      return { ok: false, error: 'a mock is named by its workspace and its id' };
+    }
+    return { ok: true, stopped: (await deps.mocks?.stop(workspaceId, mockUid)) ?? false };
   });
 
   handlers.set('oh.daemon.pairing.start', (message) => {

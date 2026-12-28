@@ -7,6 +7,7 @@
  */
 
 import type { ExecutionPlaceResolution, ExecutionPlaceRosterRow } from '@openheaders/core/execution-place';
+import { REMOTE_PEER_EXECUTE_DISABLED_MESSAGE } from '@openheaders/core/protocol';
 import { DEFAULT_LOCALE, getTranslator } from '@openheaders/i18n';
 import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import {
@@ -122,6 +123,21 @@ describe('a refusal in words, where the mock’s place is the workspace’s serv
     expect(mockRunFailureSentence({ success: false, reason: 'no-place' }, t, true)).toBe('The server takes no mock.');
     expect(mockReadRefusalSentence({ reason: 'place-unreachable' }, t, true)).toBe(
       'The server did not answer; a mock started there may still be running.',
+    );
+  });
+
+  it('says the server’s switch for what joined devices run is off in the app’s words, with where it is turned on', () => {
+    const switchedOff: MockRunFailure = {
+      success: false,
+      reason: 'place-refused',
+      error: REMOTE_PEER_EXECUTE_DISABLED_MESSAGE,
+    };
+    expect(mockRunFailureSentence(switchedOff, t, true)).toBe(
+      'Running mocks for connected devices is turned off on the server. An administrator can turn it on under Administration › Server.',
+    );
+    // The desktop app's switches are its own Settings rows: its refusal reads as it wrote it.
+    expect(mockRunFailureSentence(switchedOff, t, false)).toBe(
+      `The desktop app refused: ${REMOTE_PEER_EXECUTE_DISABLED_MESSAGE}`,
     );
   });
 

@@ -91,6 +91,8 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.serverTooLarge': '此 Mock 大小为 {size}；服务器最多接受 {max}。',
   'workbench.editors.mock.run.serverUnreachable': '服务器没有应答；在那里启动的 Mock 可能仍在运行。',
   'workbench.editors.mock.run.serverRefused': '服务器已拒绝：{error}',
+  'workbench.editors.mock.run.serverSwitchedOff':
+    '为已连接设备运行 Mock 已在服务器上关闭。管理员可在 管理 › 服务器 中开启。',
   'workbench.editors.mock.run.serverBindRefused': '服务器无法在端口 {port} 上为 Mock 监听。',
   'workbench.editors.mock.run.startFailed': '无法启动 Mock。',
   'workbench.editors.mock.run.stopFailed': '无法停止 Mock。',

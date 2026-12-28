@@ -12,6 +12,7 @@ import type { ExecutionPlaceRole } from '@openheaders/core/execution-place';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Radio, Typography } from 'antd';
 import type React from 'react';
+import { useId } from 'react';
 import { executionPlaceRosterLabel } from './execution-place-copy';
 import { PlaceMark } from './PlaceMark';
 
@@ -36,12 +37,15 @@ export interface PlaceRosterProps {
 
 export const PlaceRoster: React.FC<PlaceRosterProps> = ({ title, rows, selected, serverName, onPick }) => {
   const t = useT();
+  // Its rows are one group of its own: two rosters on a page — a picker and a still, two stills — never share a pick.
+  const group = useId();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <Text type="secondary" style={{ fontSize: 11 }}>
         {title}
       </Text>
       <Radio.Group
+        name={group}
         value={selected}
         onChange={(event) => {
           const picked = rows.find((row) => row.role === event.target.value && row.available);

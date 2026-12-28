@@ -62,7 +62,7 @@ export function createPeerAdminRpc(options: PeerAdminRpcOptions): WsPeerRpcHooks
         // (and uniformly) if routing and ownership ever drift.
         throw new Error(ADMIN_DENIED_MESSAGE);
       }
-      return await handler(message);
+      return await handler(message, { userId: peer.userId });
     },
   };
 }

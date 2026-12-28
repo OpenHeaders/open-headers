@@ -34,10 +34,12 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.panel.devicesHint': 'Tokens, emparejamiento y sesiones iniciadas',
   'workbench.serverAdmin.panel.git': 'Git',
   'workbench.serverAdmin.panel.gitHint': 'Vincular espacios de trabajo a repositorios',
+  'workbench.serverAdmin.panel.mocks': 'Mocks',
+  'workbench.serverAdmin.panel.mocksHint': 'Ver y detener los mocks que se ejecutan en este servidor',
   'workbench.serverAdmin.panel.audit': 'Auditoría',
   'workbench.serverAdmin.panel.auditHint': 'Consultar el registro de auditoría',
   'workbench.serverAdmin.panel.server': 'Servidor',
-  'workbench.serverAdmin.panel.serverHint': 'Solicitudes de dispositivos, build, versión y notas de la versión',
+  'workbench.serverAdmin.panel.serverHint': 'Solicitudes y mocks de dispositivos, build, versión y notas de la versión',
   'workbench.serverAdmin.nav.workspaceGroup': 'Espacio de trabajo',
   'workbench.serverAdmin.nav.organizationGroup': 'Organización',
   'workbench.serverAdmin.members.description': 'Quién está en este espacio de trabajo y qué rol tiene cada uno.',
@@ -72,16 +74,47 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.build.versionUnknown': 'Desconocida',
   'workbench.serverAdmin.notes.sectionTitle': 'Notas de la versión',
   'workbench.serverAdmin.notes.empty': 'Este build no incluye notas de la versión.',
-  'workbench.serverAdmin.requests.sectionTitle': 'Solicitudes de dispositivos',
+  'workbench.serverAdmin.requests.sectionTitle': 'Solicitudes y mocks de dispositivos',
   'workbench.serverAdmin.requests.allowLabel':
-    'Permitir que los dispositivos conectados ejecuten solicitudes en este servidor',
+    'Permitir que los dispositivos conectados ejecuten solicitudes y mocks en este servidor',
   'workbench.serverAdmin.requests.allowDescription':
-    'Una solicitud enviada desde un dispositivo unido se prepara primero allí y luego este servidor abre la conexión con su propio acceso de red y su propia dirección. Activado de forma predeterminada; cada envío sigue necesitando acceso de escritura al espacio de trabajo. Desactivado, cada envío de este tipo se rechaza hasta volver a activarlo.',
+    'Una solicitud enviada desde un dispositivo unido se prepara primero allí y luego este servidor abre la conexión con su propio acceso de red y su propia dirección; un mock se entrega con los valores que nombra y este servidor responde sus llamadas. Activado de forma predeterminada; ambos siguen necesitando acceso de escritura al espacio de trabajo. Desactivado, ambos se rechazan hasta volver a activarlo.',
   'workbench.serverAdmin.requests.pictureAllowed': 'En un dispositivo unido, una solicitud elige dónde se ejecuta',
   'workbench.serverAdmin.requests.pictureRefused': 'En un dispositivo unido, un envío a este servidor dice',
-  'workbench.serverAdmin.requests.enabledDone': 'Solicitudes de dispositivos activadas.',
-  'workbench.serverAdmin.requests.disabledDone': 'Solicitudes de dispositivos desactivadas.',
+  'workbench.serverAdmin.requests.enabledDone': 'Solicitudes y mocks de dispositivos activados.',
+  'workbench.serverAdmin.requests.disabledDone': 'Solicitudes y mocks de dispositivos desactivados.',
   'workbench.serverAdmin.requests.updateFailed': 'No se pudo cambiar el ajuste: {message}',
+  // The server's address for mocks, read-only: the server's config states it.
+  // `{setting}` and `{variable}` are its names there, written as they are.
+  'workbench.serverAdmin.mocksAddress.sectionTitle': 'Dirección para mocks',
+  'workbench.serverAdmin.mocksAddress.none': 'Ninguna indicada',
+  'workbench.serverAdmin.mocksAddress.statedSays':
+    'Indicada en la configuración del servidor, como {setting}. Un cambio allí requiere reiniciarlo.',
+  'workbench.serverAdmin.mocksAddress.noneSays':
+    'Este servidor no acepta ningún mock. Indica una en su configuración como {setting}, o como {variable}, y reinícialo.',
+  'workbench.serverAdmin.mocksAddress.workedOutSays':
+    'No hay ninguna indicada: un servidor que solo responde a este equipo responde sus mocks en este puerto.',
+  'workbench.serverAdmin.mocksAddress.picture': 'En un dispositivo unido, un mock elige dónde se ejecuta',
+  'workbench.serverAdmin.mocks.description':
+    'Los mocks que se ejecutan en este servidor, sea cual sea su espacio de trabajo.',
+  'workbench.serverAdmin.mocks.searchPlaceholder': 'Buscar mocks por nombre, espacio de trabajo o dirección',
+  'workbench.serverAdmin.mocks.columnMock': 'Mock',
+  'workbench.serverAdmin.mocks.columnAddress': 'Dirección',
+  'workbench.serverAdmin.mocks.columnValues': 'Valores de',
+  'workbench.serverAdmin.mocks.columnStarted': 'Iniciado',
+  'workbench.serverAdmin.mocks.columnCalls': 'Llamadas',
+  'workbench.serverAdmin.mocks.addressWithheld': 'Visible para los miembros de {workspace}',
+  'workbench.serverAdmin.mocks.empty': 'No se ejecuta ningún mock',
+  'workbench.serverAdmin.mocks.emptyHint': 'Aquí aparece cada mock que un miembro inicia en este servidor.',
+  'workbench.serverAdmin.mocks.noAddress': 'Este servidor no tiene dirección para mocks',
+  'workbench.serverAdmin.mocks.noAddressHint':
+    'No acepta ningún mock hasta que se indique una en su configuración. Administración › Servidor explica cómo.',
+  'workbench.serverAdmin.mocks.noMatch': 'Ningún mock coincide.',
+  'workbench.serverAdmin.mocks.stopConfirmTitle': '¿Detener este mock?',
+  'workbench.serverAdmin.mocks.stopConfirmBody':
+    'Su dirección deja de responder hasta que un miembro de {workspace} lo inicie de nuevo.',
+  'workbench.serverAdmin.mocks.stopped': '{name} detenido.',
+  'workbench.serverAdmin.mocks.stopFailed': 'No se pudo detener el mock: {message}',
 
   // ── Users section ──────────────────────────────────────────────────
   'workbench.serverAdmin.users.sectionTitle': 'Usuarios',

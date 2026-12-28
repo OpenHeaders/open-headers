@@ -94,6 +94,8 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.serverTooLarge': 'Размер этого мока — {size}; сервер принимает не более {max}.',
   'workbench.editors.mock.run.serverUnreachable': 'Сервер не ответил; запущенный там мок, возможно, всё ещё работает.',
   'workbench.editors.mock.run.serverRefused': 'Сервер отказал: {error}',
+  'workbench.editors.mock.run.serverSwitchedOff':
+    'Запуск моков для подключённых устройств выключен на сервере. Администратор может включить его в разделе «Администрирование › Сервер».',
   'workbench.editors.mock.run.serverBindRefused': 'Серверу не удалось начать прослушивание порта {port} для моков.',
   'workbench.editors.mock.run.startFailed': 'Не удалось запустить мок.',
   'workbench.editors.mock.run.stopFailed': 'Не удалось остановить мок.',

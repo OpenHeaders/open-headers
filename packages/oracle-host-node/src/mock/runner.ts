@@ -125,6 +125,8 @@ export interface MockRunner {
   list(): RunningMock[];
   /** The calls a mock's log keeps after call number `afterSeq` — all of them from 0. */
   calls(workspaceId: string, mockUid: string, afterSeq?: number): MockCallRow[];
+  /** How many calls a mock took since it started — those its log no longer keeps among them. */
+  callCount(workspaceId: string, mockUid: string): number;
   /** The rows of a mock's log that are no call — it started, was updated, stopped — the oldest first. */
   logEvents(workspaceId: string, mockUid: string): MockLogEvent[];
   /** When the log a mock's calls are read from was opened; `null` for a mock that has never started. */
@@ -499,6 +501,9 @@ export function createMockRunner(options: MockRunnerOptions): MockRunner {
     },
     calls(workspaceId, mockUid, afterSeq) {
       return logs.rows(keyOf(workspaceId, mockUid), afterSeq);
+    },
+    callCount(workspaceId, mockUid) {
+      return logs.count(keyOf(workspaceId, mockUid));
     },
     logEvents(workspaceId, mockUid) {
       return logs.events(keyOf(workspaceId, mockUid));

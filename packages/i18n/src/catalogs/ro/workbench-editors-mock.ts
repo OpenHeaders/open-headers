@@ -99,6 +99,8 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.serverUnreachable':
     'Serverul nu a răspuns; un mock pornit acolo poate rula în continuare.',
   'workbench.editors.mock.run.serverRefused': 'Serverul a refuzat: {error}',
+  'workbench.editors.mock.run.serverSwitchedOff':
+    'Rularea mockurilor pentru dispozitivele conectate este dezactivată pe server. Un administrator o poate activa în Administrare › Server.',
   'workbench.editors.mock.run.serverBindRefused': 'Serverul nu a putut asculta pentru mockuri pe portul {port}.',
   'workbench.editors.mock.run.startFailed': 'Mockul nu a putut fi pornit.',
   'workbench.editors.mock.run.stopFailed': 'Mockul nu a putut fi oprit.',

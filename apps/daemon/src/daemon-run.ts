@@ -320,7 +320,14 @@ export async function runDaemon(argv: readonly string[]): Promise<void> {
       // Mocks answer at one address of their own, a path a mock, behind
       // a door on a port of its own. With no address a caller could use
       // the server takes no mock, and says so to whoever connects.
-      mocks: { served: { address: mocksAddress, host: config.bindAddress, port: config.mocksPort } },
+      mocks: {
+        served: {
+          address: mocksAddress,
+          stated: config.mocksAddress !== null,
+          host: config.bindAddress,
+          port: config.mocksPort,
+        },
+      },
       workflowSessionAuthoring: WORKFLOW_SESSION_AUTHORING,
       staticWeb,
       broadcastLocal: () => {

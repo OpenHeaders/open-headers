@@ -95,6 +95,8 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.serverUnreachable':
     '서버가 응답하지 않았습니다. 그곳에서 시작한 Mock은 아직 실행 중일 수 있습니다.',
   'workbench.editors.mock.run.serverRefused': '서버가 거부했습니다: {error}',
+  'workbench.editors.mock.run.serverSwitchedOff':
+    '연결된 기기의 Mock 실행이 서버에서 꺼져 있습니다. 관리자는 관리 › 서버에서 켤 수 있습니다.',
   'workbench.editors.mock.run.serverBindRefused': '서버가 Mock용 {port}번 포트에서 수신 대기하지 못했습니다.',
   'workbench.editors.mock.run.startFailed': 'Mock을 시작하지 못했습니다.',
   'workbench.editors.mock.run.stopFailed': 'Mock을 중지하지 못했습니다.',

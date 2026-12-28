@@ -23,6 +23,7 @@ export const SERVICE_NAME_KEYS: Record<ActivityMonitorServiceKind, MessageKey> =
   git: 'workbench.activityMonitor.service.git',
   'mcp-server': 'workbench.activityMonitor.service.mcpServer',
   'proxy-capture': 'workbench.activityMonitor.service.proxyCapture',
+  mocks: 'workbench.activityMonitor.service.mocks',
 };
 
 /**
@@ -114,6 +115,15 @@ export function serviceFacts(row: ActivityMonitorServiceRow, now: number, t: Tra
       return row.port === null
         ? on
         : [on, t('workbench.activityMonitor.facts.port', { port: row.port })].join(FACT_SEPARATOR);
+    }
+    case 'mocks': {
+      if (row.state === 'off') return t('workbench.activityMonitor.facts.mocksNone');
+      const running = t('workbench.activityMonitor.facts.mocksRunning', { count: row.running });
+      const ports =
+        row.ports.length === 1
+          ? t('workbench.activityMonitor.facts.port', { port: row.ports[0] })
+          : t('workbench.activityMonitor.facts.ports', { ports: formatNames(row.ports.map(String), locale) });
+      return [running, ports].join(FACT_SEPARATOR);
     }
   }
 }

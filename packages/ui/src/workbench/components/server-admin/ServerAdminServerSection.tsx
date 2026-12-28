@@ -1,6 +1,7 @@
 /**
  * The Server page — the server itself: the build it runs, the switch for
- * requests from joined devices, and the release notes of its build.
+ * what joined devices run on it, the address its mocks answer under,
+ * and the release notes of its build.
  *
  * It stands under the editors' own header row as the other Administration
  * pages do, so its head stands where theirs does; the row holds nothing
@@ -19,8 +20,10 @@ import { AdministrationPageHead } from './page-head';
 import { ListPage } from './section-chrome';
 import BuildCard from './server/BuildCard';
 import DeviceRequestsCard from './server/DeviceRequestsCard';
+import MocksAddressCard from './server/MocksAddressCard';
 import ReleaseNotes from './server/ReleaseNotes';
 import { useDeviceRequests } from './server/use-device-requests';
+import { useMocksAddress } from './server/use-mocks-address';
 import { useServerBuild } from './server/use-server-build';
 
 const ServerAdminServerSection: React.FC = () => {
@@ -28,6 +31,7 @@ const ServerAdminServerSection: React.FC = () => {
   const { token } = theme.useToken();
   const build = useServerBuild();
   const requests = useDeviceRequests();
+  const mocks = useMocksAddress();
 
   return (
     <div
@@ -51,6 +55,7 @@ const ServerAdminServerSection: React.FC = () => {
               <div className="oh-admin-server-side">
                 <BuildCard version={build.version} />
                 {requests.allowed !== null && <DeviceRequestsCard requests={requests} />}
+                {mocks !== null && <MocksAddressCard mocks={mocks} />}
               </div>
               <ReleaseNotes notes={build.notes} />
             </div>

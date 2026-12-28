@@ -131,6 +131,8 @@ export type {
   MockStartAnswer,
   MockValuesByWire,
   RunningMockWire,
+  ServerMocksWire,
+  ServerRunningMockWire,
 } from './mock';
 export type {
   PackageSwitchBlocker,

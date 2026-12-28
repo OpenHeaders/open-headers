@@ -20,6 +20,7 @@
  */
 
 import { createServer } from 'node:net';
+import type { RunningMockWire } from '@openheaders/core/bridge';
 import {
   clearIdentitySnapshot,
   createDaemonPairingService,
@@ -94,6 +95,7 @@ import type Database from 'better-sqlite3';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { createAdminChannelHandlers } from '../../src/daemon/admin-channels';
+import { type AdminMocks, createAdminMocks, readerOfWorkspaces } from '../../src/daemon/admin-mocks';
 import { createAwarenessPeerFanOut } from '../../src/daemon/awareness-fan-out';
 import { composePeerRpc } from '../../src/daemon/compose-peer-rpc';
 import { offerWorkspaceRowsToUserPeers } from '../../src/daemon/grant-workspace-offer';
@@ -665,11 +667,12 @@ async function connectOperator(port: number, nodeId: string): Promise<WebSocket>
   return client;
 }
 
-async function startServerWithAdminPlane(port: number): Promise<OracleWsServer> {
+async function startServerWithAdminPlane(port: number, mocks?: AdminMocks): Promise<OracleWsServer> {
   // Composed like the boot spine: the gated admin plane plus the
   // self-service leave verb (QD).
   const adminRpc = createPeerAdminRpc({
     channels: createAdminChannelHandlers({
+      mocks,
       pairing: createDaemonPairingService(),
       peerExecute: {
         read: async () => ({ remote: false, hostKind: 'daemon' as const }),
@@ -819,6 +822,99 @@ describe('peer admin plane — gated oh.daemon.* over real sockets', () => {
     // Nor is it the operator plane — the vault reveal and the global
     // `activeId` write stay behind `daemon.operator` (§4.4 / O6).
     expect(hasCapability(snapshot, 'daemon.operator')).toEqual({ allow: false, reason: 'not-daemon-operator' });
+  });
+
+  it('an administrator reads every running mock and stops any; a mock’s address is said only where they may read its workspace', async () => {
+    // John administers the server and may read `WS_ID` alone.
+    const john = await addUserWithGrant('John Doe', 'viewer');
+    await setDaemonUserDaemonAdmin(john.user.id, true);
+    const address = 'https://mocks.openheaders.io';
+    const running: RunningMockWire[] = [
+      {
+        workspaceId: WS_ID,
+        mockUid: 'mock-1',
+        name: 'Notes',
+        port: 443,
+        addresses: ['mocks.openheaders.io'],
+        address: `${address}/notes-7f3k9q2m`,
+        startedAt: 1,
+      },
+      {
+        workspaceId: 'ws-other',
+        mockUid: 'mock-2',
+        name: 'Billing',
+        port: 443,
+        addresses: ['mocks.openheaders.io'],
+        address: `${address}/billing-k2m8x4pd`,
+        startedAt: 2,
+      },
+    ];
+    const stopped: string[] = [];
+    const port = await freePort();
+    server = await startServerWithAdminPlane(
+      port,
+      createAdminMocks({
+        address,
+        stated: true,
+        door: {
+          listAll: () => running,
+          handedBy: (_workspaceId, mockUid) => (mockUid === 'mock-1' ? john.user.id : 'someone-else'),
+          callCount: () => 3,
+          stop: async (workspaceId, mockUid) => {
+            stopped.push(`${workspaceId} ${mockUid}`);
+            return true;
+          },
+        },
+        readerOf: readerOfWorkspaces,
+      }),
+    );
+    const client = await connectAs(port, john, 'web-john');
+
+    const listed = await callOverWire(client, { type: 'oh.daemon.mocks.list' });
+    expect(listed.payload).toEqual({
+      address,
+      stated: true,
+      mocks: [
+        {
+          workspaceId: WS_ID,
+          mockUid: 'mock-1',
+          name: 'Notes',
+          address: `${address}/notes-7f3k9q2m`,
+          valuesBy: { userId: john.user.id, you: true },
+          startedAt: 1,
+          calls: 3,
+        },
+        {
+          workspaceId: 'ws-other',
+          mockUid: 'mock-2',
+          name: 'Billing',
+          valuesBy: { userId: 'someone-else', you: false },
+          startedAt: 2,
+          calls: 3,
+        },
+      ],
+    });
+
+    // Stop is the plane's own act: the workspace is not his to read, and the mock is his to stop.
+    const stop = await callOverWire(client, {
+      type: 'oh.daemon.mocks.stop',
+      workspaceId: 'ws-other',
+      mockUid: 'mock-2',
+    });
+    expect(stop.payload).toEqual({ ok: true, stopped: true });
+    expect(stopped).toEqual(['ws-other mock-2']);
+
+    // One who administers nothing is refused both, as every admin channel refuses.
+    const jane = await addUserWithGrant('Jane Doe', 'viewer');
+    const janeClient = await connectAs(port, jane, 'web-jane');
+    expect((await callOverWire(janeClient, { type: 'oh.daemon.mocks.list' })).__error).toBe(ADMIN_DENIED_MESSAGE);
+    const refused = await callOverWire(janeClient, {
+      type: 'oh.daemon.mocks.stop',
+      workspaceId: WS_ID,
+      mockUid: 'mock-1',
+    });
+    expect(refused.__error).toBe(ADMIN_DENIED_MESSAGE);
+    expect(stopped).toEqual(['ws-other mock-2']);
   });
 
   it('the setDaemonAdmin channel refuses to demote the last admin, with its typed reason', async () => {

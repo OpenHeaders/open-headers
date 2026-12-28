@@ -8,8 +8,8 @@
  * so a revoked admin sees in-band errors here, never a bypass.
  *
  * Every server domain's page lays itself out under the editors' header:
- * Users, the three Paired devices pages, Git and Audit as a list that
- * fills the page, Server as the server's own parts.
+ * Users, the three Paired devices pages, Git, Mocks and Audit as a list
+ * that fills the page, Server as the server's own parts.
  *
  * A host with no server-admin plane has nothing to probe: a server
  * domain's page leads to the desktop app.
@@ -31,6 +31,7 @@ import { isPairedDevicesSection, type ServerAdminSection } from './sections';
 import ServerAdminAuditSection from './ServerAdminAuditSection';
 import ServerAdminDevicesSection from './ServerAdminDevicesSection';
 import ServerAdminGitSection from './ServerAdminGitSection';
+import ServerAdminMocksSection from './ServerAdminMocksSection';
 import ServerAdminServerSection from './ServerAdminServerSection';
 import ServerAdminUsersSection from './ServerAdminUsersSection';
 import AdministrationModels from './tab-save/AdministrationModels';
@@ -68,6 +69,7 @@ const ServerDomainPage: React.FC<{ section: ServerAdminSection }> = ({ section }
   if (section === 'users') return <ServerAdminUsersSection />;
   if (isPairedDevicesSection(section)) return <ServerAdminDevicesSection list={section} />;
   if (section === 'git') return <ServerAdminGitSection />;
+  if (section === 'mocks') return <ServerAdminMocksSection />;
   if (section === 'audit') return <ServerAdminAuditSection />;
   return <ServerAdminServerSection />;
 };

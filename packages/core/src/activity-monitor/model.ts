@@ -106,6 +106,7 @@ export const ACTIVITY_MONITOR_SERVICE_KINDS = [
   'git',
   'mcp-server',
   'proxy-capture',
+  'mocks',
 ] as const;
 
 export type ActivityMonitorServiceKind = (typeof ACTIVITY_MONITOR_SERVICE_KINDS)[number];
@@ -155,6 +156,14 @@ export type ActivityMonitorServiceRow =
       state: ActivityMonitorServiceState;
       /** The port the capture proxy listens on; null while it is off. */
       port: number | null;
+    }
+  | {
+      kind: 'mocks';
+      state: ActivityMonitorServiceState;
+      /** The mocks that run here. */
+      running: number;
+      /** The ports they answer at, each once, the lowest first. */
+      ports: number[];
     };
 
 /** One process at one beat of the history. */

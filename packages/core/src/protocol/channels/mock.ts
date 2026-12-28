@@ -87,6 +87,45 @@ export interface RunningMockWire {
 }
 
 /**
+ * A mock that runs on a server, as the server's administrator reads it
+ * — a row of the list of everything that runs there, whichever
+ * workspace it belongs to.
+ */
+export interface ServerRunningMockWire {
+  workspaceId: string;
+  mockUid: string;
+  name: string;
+  /**
+   * The address a caller writes, whole. Said to a reader who may read
+   * the mock's workspace and to no one else: whoever holds it may call
+   * the mock.
+   */
+  address?: string;
+  /**
+   * The user whose values the mock answers with, and whether that is
+   * the reader. Absent where no person was named.
+   */
+  valuesBy?: { userId: string; you: boolean };
+  /** ms since epoch. */
+  startedAt: number;
+  /** The calls it took since it started, as of this answer. */
+  calls: number;
+}
+
+/** What a server says of its mocks to its administrator. */
+export interface ServerMocksWire {
+  /** The address its mocks answer under; `null` where it has none and takes no mock. */
+  address: string | null;
+  /**
+   * Whether that address is the one its config states. False where
+   * none is stated — a server that answers this computer alone answers
+   * its mocks at this computer's address, worked out.
+   */
+  stated: boolean;
+  mocks: ServerRunningMockWire[];
+}
+
+/**
  * Why the engine handed nothing over: its copy of the workspace holds
  * no such mock, this host runs no mocks, or the mock asks its callers a
  * key whose secret has no value here — no caller could pass.

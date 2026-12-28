@@ -40,6 +40,7 @@ describe('listRunningServices', () => {
   let open: number;
   let mcpEnabled: boolean;
   let proxyPort: number | null;
+  let mocks: Array<{ port: number }> | null;
   let deps: RunningServicesDeps;
 
   beforeEach(() => {
@@ -50,6 +51,7 @@ describe('listRunningServices', () => {
     open = 0;
     mcpEnabled = false;
     proxyPort = null;
+    mocks = [];
     deps = {
       getBindState: () => bindState,
       getWsServer: () => ({ listConnectedPeers: () => peers }),
@@ -57,10 +59,23 @@ describe('listRunningServices', () => {
       getWorkspaceTree: () => ({ list: () => bindings, openCount: () => open }),
       isMcpEnabled: () => mcpEnabled,
       getProxyCapturePort: () => proxyPort,
+      getRunningMocks: () => mocks,
     };
   });
 
-  it('lists the five services in the order the panel shows them', () => {
+  it('lists the six services in the order the panel shows them', () => {
+    expect(listRunningServices(deps).map((row) => row.kind)).toEqual([
+      'sync-server',
+      'workflows',
+      'git',
+      'mcp-server',
+      'proxy-capture',
+      'mocks',
+    ]);
+  });
+
+  it('a host with no door for mocks lists no row for them', () => {
+    mocks = null;
     expect(listRunningServices(deps).map((row) => row.kind)).toEqual([
       'sync-server',
       'workflows',
@@ -68,6 +83,14 @@ describe('listRunningServices', () => {
       'mcp-server',
       'proxy-capture',
     ]);
+  });
+
+  it('mocks are on while any runs, with how many and the ports they answer at, each once and the lowest first', () => {
+    expect(listRunningServices(deps)[5]).toEqual({ kind: 'mocks', state: 'off', running: 0, ports: [] });
+    mocks = [{ port: 8142 }, { port: 8141 }, { port: 8142 }];
+    expect(listRunningServices(deps)[5]).toEqual({ kind: 'mocks', state: 'on', running: 3, ports: [8141, 8142] });
+    mocks = [];
+    expect(listRunningServices(deps)[5]).toEqual({ kind: 'mocks', state: 'off', running: 0, ports: [] });
   });
 
   it('a peer that connects shows in the next ask, and one that leaves is gone from the one after', () => {

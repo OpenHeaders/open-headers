@@ -26,6 +26,8 @@ export interface RunningServicesDeps {
   isMcpEnabled(): boolean;
   /** The capture proxy's listening port — null while it is stopped. */
   getProxyCapturePort(): number | null;
+  /** The mocks that run behind this host's door, each with its port — null for a host with no door. */
+  getRunningMocks(): ReadonlyArray<{ port: number }> | null;
 }
 
 export function listRunningServices(deps: RunningServicesDeps): ActivityMonitorServiceRow[] {
@@ -36,6 +38,7 @@ export function listRunningServices(deps: RunningServicesDeps): ActivityMonitorS
   const tree = deps.getWorkspaceTree();
   const boundWorkspaces = tree?.list().length ?? 0;
   const proxyPort = deps.getProxyCapturePort();
+  const mocks = deps.getRunningMocks();
 
   return [
     {
@@ -59,5 +62,15 @@ export function listRunningServices(deps: RunningServicesDeps): ActivityMonitorS
     },
     { kind: 'mcp-server', state: deps.isMcpEnabled() ? 'on' : 'off' },
     { kind: 'proxy-capture', state: proxyPort === null ? 'off' : 'on', port: proxyPort },
+    ...(mocks === null ? [] : [mocksRow(mocks)]),
   ];
+}
+
+function mocksRow(mocks: ReadonlyArray<{ port: number }>): ActivityMonitorServiceRow {
+  return {
+    kind: 'mocks',
+    state: mocks.length > 0 ? 'on' : 'off',
+    running: mocks.length,
+    ports: [...new Set(mocks.map((mock) => mock.port))].sort((a, b) => a - b),
+  };
 }

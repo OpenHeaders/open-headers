@@ -84,6 +84,8 @@ export type {
   RequestStreamHeadWire,
   RunningMockWire,
   SecretsStorageState,
+  ServerMocksWire,
+  ServerRunningMockWire,
   SiteDataTypeWire,
   SiteJarCookieWire,
   StorageInvalidationKind,

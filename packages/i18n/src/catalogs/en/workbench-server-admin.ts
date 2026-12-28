@@ -33,10 +33,12 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.panel.devicesHint': 'Tokens, pairing, and signed-in sessions',
   'workbench.serverAdmin.panel.git': 'Git',
   'workbench.serverAdmin.panel.gitHint': 'Bind workspaces to repositories',
+  'workbench.serverAdmin.panel.mocks': 'Mocks',
+  'workbench.serverAdmin.panel.mocksHint': 'See and stop the mocks that run on this server',
   'workbench.serverAdmin.panel.audit': 'Audit',
   'workbench.serverAdmin.panel.auditHint': 'Query the audit trail',
   'workbench.serverAdmin.panel.server': 'Server',
-  'workbench.serverAdmin.panel.serverHint': 'Requests from devices, build, version, and release notes',
+  'workbench.serverAdmin.panel.serverHint': 'Requests and mocks from devices, build, version, and release notes',
   'workbench.serverAdmin.nav.workspaceGroup': 'Workspace',
   'workbench.serverAdmin.nav.organizationGroup': 'Organization',
   'workbench.serverAdmin.members.description': 'Who is in this workspace, and the role each holds.',
@@ -73,15 +75,45 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.notes.empty': 'This build ships no release notes.',
   // The Server domain's switch — the egress opt-in's remote tier, on by
   // default on a standalone server; the desktop app keeps its own rows.
-  'workbench.serverAdmin.requests.sectionTitle': 'Requests from devices',
-  'workbench.serverAdmin.requests.allowLabel': 'Let connected devices run requests on this server',
+  'workbench.serverAdmin.requests.sectionTitle': 'Requests and mocks from devices',
+  'workbench.serverAdmin.requests.allowLabel': 'Let connected devices run requests and mocks on this server',
   'workbench.serverAdmin.requests.allowDescription':
-    'A request sent from a joined device is filled in there first, then this server opens the connection with its own network access and address. On by default; each send still needs write access to the workspace. Off refuses every such send until it is on again.',
+    'A request sent from a joined device is filled in there first, then this server opens the connection with its own network access and address; a mock is handed over with the values it names and this server answers its calls. On by default; each still needs write access to the workspace. Off refuses both until it is on again.',
   'workbench.serverAdmin.requests.pictureAllowed': 'On a joined device, a request picks where it runs',
   'workbench.serverAdmin.requests.pictureRefused': 'On a joined device, a send to this server says',
-  'workbench.serverAdmin.requests.enabledDone': 'Requests from devices turned on.',
-  'workbench.serverAdmin.requests.disabledDone': 'Requests from devices turned off.',
+  'workbench.serverAdmin.requests.enabledDone': 'Requests and mocks from devices turned on.',
+  'workbench.serverAdmin.requests.disabledDone': 'Requests and mocks from devices turned off.',
   'workbench.serverAdmin.requests.updateFailed': 'Failed to change the setting: {message}',
+  // The server's address for mocks, read-only: the server's config states it.
+  // `{setting}` and `{variable}` are its names there, written as they are.
+  'workbench.serverAdmin.mocksAddress.sectionTitle': 'Address for mocks',
+  'workbench.serverAdmin.mocksAddress.none': 'None stated',
+  'workbench.serverAdmin.mocksAddress.statedSays':
+    "Stated in the server's config, as {setting}. A change there needs a restart.",
+  'workbench.serverAdmin.mocksAddress.noneSays':
+    'This server takes no mock. State one in its config as {setting}, or as {variable}, then restart it.',
+  'workbench.serverAdmin.mocksAddress.workedOutSays':
+    'None is stated: a server that answers this computer alone answers its mocks at this port.',
+  'workbench.serverAdmin.mocksAddress.picture': 'On a joined device, a mock picks where it runs',
+  'workbench.serverAdmin.mocks.description': 'The mocks that run on this server, whichever workspace they belong to.',
+  'workbench.serverAdmin.mocks.searchPlaceholder': 'Search mocks by name, workspace or address',
+  'workbench.serverAdmin.mocks.columnMock': 'Mock',
+  'workbench.serverAdmin.mocks.columnAddress': 'Address',
+  'workbench.serverAdmin.mocks.columnValues': 'Answers with',
+  'workbench.serverAdmin.mocks.columnStarted': 'Started',
+  'workbench.serverAdmin.mocks.columnCalls': 'Calls',
+  'workbench.serverAdmin.mocks.addressWithheld': 'Shown to members of {workspace}',
+  'workbench.serverAdmin.mocks.empty': 'No mock is running',
+  'workbench.serverAdmin.mocks.emptyHint': 'A mock a member starts on this server is listed here.',
+  'workbench.serverAdmin.mocks.noAddress': 'This server has no address for mocks',
+  'workbench.serverAdmin.mocks.noAddressHint':
+    'It takes no mock until one is stated in its config. Administration › Server says how.',
+  'workbench.serverAdmin.mocks.noMatch': 'No mock matches.',
+  'workbench.serverAdmin.mocks.stopConfirmTitle': 'Stop this mock?',
+  'workbench.serverAdmin.mocks.stopConfirmBody':
+    'Its address stops answering until a member of {workspace} starts it again.',
+  'workbench.serverAdmin.mocks.stopped': '{name} stopped.',
+  'workbench.serverAdmin.mocks.stopFailed': 'The mock could not be stopped: {message}',
 
   // ── Users section ──────────────────────────────────────────────────
   'workbench.serverAdmin.users.sectionTitle': 'Users',

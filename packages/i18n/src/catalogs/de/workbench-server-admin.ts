@@ -34,10 +34,12 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.panel.devicesHint': 'Tokens, Kopplung und angemeldete Sitzungen',
   'workbench.serverAdmin.panel.git': 'Git',
   'workbench.serverAdmin.panel.gitHint': 'Workspaces an Repositories binden',
+  'workbench.serverAdmin.panel.mocks': 'Mocks',
+  'workbench.serverAdmin.panel.mocksHint': 'Mocks sehen und stoppen, die auf diesem Server laufen',
   'workbench.serverAdmin.panel.audit': 'Audit',
   'workbench.serverAdmin.panel.auditHint': 'Das Audit-Protokoll abfragen',
   'workbench.serverAdmin.panel.server': 'Server',
-  'workbench.serverAdmin.panel.serverHint': 'Anfragen von Geräten, Build, Version und Release Notes',
+  'workbench.serverAdmin.panel.serverHint': 'Anfragen und Mocks von Geräten, Build, Version und Release Notes',
   'workbench.serverAdmin.nav.workspaceGroup': 'Arbeitsbereich',
   'workbench.serverAdmin.nav.organizationGroup': 'Organisation',
   'workbench.serverAdmin.members.description': 'Wer in diesem Arbeitsbereich ist und welche Rolle jede Person hat.',
@@ -72,17 +74,49 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.build.versionUnknown': 'Unbekannt',
   'workbench.serverAdmin.notes.sectionTitle': 'Versionshinweise',
   'workbench.serverAdmin.notes.empty': 'Dieser Build enthält keine Versionshinweise.',
-  'workbench.serverAdmin.requests.sectionTitle': 'Anfragen von Geräten',
+  'workbench.serverAdmin.requests.sectionTitle': 'Anfragen und Mocks von Geräten',
   'workbench.serverAdmin.requests.allowLabel':
-    'Verbundenen Geräten das Ausführen von Anfragen auf diesem Server erlauben',
+    'Verbundenen Geräten das Ausführen von Anfragen und Mocks auf diesem Server erlauben',
   'workbench.serverAdmin.requests.allowDescription':
-    'Eine von einem beigetretenen Gerät gesendete Anfrage wird zuerst dort ausgefüllt, dann öffnet dieser Server die Verbindung mit seinem eigenen Netzwerkzugang und seiner Adresse. Standardmäßig eingeschaltet; jedes Senden braucht weiterhin Schreibzugriff auf den Arbeitsbereich. Ausgeschaltet wird jedes solche Senden abgewiesen, bis es wieder eingeschaltet ist.',
+    'Eine von einem beigetretenen Gerät gesendete Anfrage wird zuerst dort ausgefüllt, dann öffnet dieser Server die Verbindung mit seinem eigenen Netzwerkzugang und seiner Adresse; ein Mock wird mit den Werten übergeben, die er nennt, und dieser Server beantwortet seine Aufrufe. Standardmäßig eingeschaltet; beides braucht weiterhin Schreibzugriff auf den Arbeitsbereich. Ausgeschaltet wird beides abgewiesen, bis es wieder eingeschaltet ist.',
   'workbench.serverAdmin.requests.pictureAllowed':
     'Auf einem beigetretenen Gerät wählt eine Anfrage, wo sie ausgeführt wird',
   'workbench.serverAdmin.requests.pictureRefused': 'Auf einem beigetretenen Gerät meldet ein Senden an diesen Server',
-  'workbench.serverAdmin.requests.enabledDone': 'Anfragen von Geräten eingeschaltet.',
-  'workbench.serverAdmin.requests.disabledDone': 'Anfragen von Geräten ausgeschaltet.',
+  'workbench.serverAdmin.requests.enabledDone': 'Anfragen und Mocks von Geräten eingeschaltet.',
+  'workbench.serverAdmin.requests.disabledDone': 'Anfragen und Mocks von Geräten ausgeschaltet.',
   'workbench.serverAdmin.requests.updateFailed': 'Einstellung konnte nicht geändert werden: {message}',
+  // The server's address for mocks, read-only: the server's config states it.
+  // `{setting}` and `{variable}` are its names there, written as they are.
+  'workbench.serverAdmin.mocksAddress.sectionTitle': 'Adresse für Mocks',
+  'workbench.serverAdmin.mocksAddress.none': 'Keine angegeben',
+  'workbench.serverAdmin.mocksAddress.statedSays':
+    'In der Konfiguration des Servers als {setting} angegeben. Eine Änderung dort braucht einen Neustart.',
+  'workbench.serverAdmin.mocksAddress.noneSays':
+    'Dieser Server nimmt keinen Mock an. Gib eine in seiner Konfiguration als {setting} oder als {variable} an und starte ihn dann neu.',
+  'workbench.serverAdmin.mocksAddress.workedOutSays':
+    'Keine angegeben: Ein Server, der nur diesem Computer antwortet, beantwortet seine Mocks an diesem Port.',
+  'workbench.serverAdmin.mocksAddress.picture': 'Auf einem beigetretenen Gerät wählt ein Mock, wo er ausgeführt wird',
+  'workbench.serverAdmin.mocks.description':
+    'Die Mocks, die auf diesem Server laufen, gleich zu welchem Arbeitsbereich sie gehören.',
+  'workbench.serverAdmin.mocks.searchPlaceholder': 'Mocks nach Name, Arbeitsbereich oder Adresse suchen',
+  'workbench.serverAdmin.mocks.columnMock': 'Mock',
+  'workbench.serverAdmin.mocks.columnAddress': 'Adresse',
+  'workbench.serverAdmin.mocks.columnValues': 'Werte von',
+  'workbench.serverAdmin.mocks.columnStarted': 'Gestartet',
+  'workbench.serverAdmin.mocks.columnCalls': 'Aufrufe',
+  'workbench.serverAdmin.mocks.addressWithheld': 'Für Mitglieder von {workspace} sichtbar',
+  'workbench.serverAdmin.mocks.empty': 'Kein Mock läuft',
+  'workbench.serverAdmin.mocks.emptyHint':
+    'Ein Mock, den ein Mitglied auf diesem Server startet, wird hier aufgeführt.',
+  'workbench.serverAdmin.mocks.noAddress': 'Dieser Server hat keine Adresse für Mocks',
+  'workbench.serverAdmin.mocks.noAddressHint':
+    'Er nimmt keinen Mock an, bis eine in seiner Konfiguration angegeben ist. Verwaltung › Server sagt, wie.',
+  'workbench.serverAdmin.mocks.noMatch': 'Kein Mock passt.',
+  'workbench.serverAdmin.mocks.stopConfirmTitle': 'Diesen Mock stoppen?',
+  'workbench.serverAdmin.mocks.stopConfirmBody':
+    'Seine Adresse antwortet nicht mehr, bis ein Mitglied von {workspace} ihn wieder startet.',
+  'workbench.serverAdmin.mocks.stopped': '{name} gestoppt.',
+  'workbench.serverAdmin.mocks.stopFailed': 'Der Mock konnte nicht gestoppt werden: {message}',
 
   // ── Users section ──────────────────────────────────────────────────
   'workbench.serverAdmin.users.sectionTitle': 'Benutzer',

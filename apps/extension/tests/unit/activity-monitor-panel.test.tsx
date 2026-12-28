@@ -840,6 +840,26 @@ describe('ActivityMonitorPanel', () => {
     expect(revealed).toEqual(['sync-server', 'workflows', 'git', 'mcp-server', 'proxy-capture']);
   });
 
+  it('words the mocks that run — how many, and the ports they answer at — and its arrow leads to API Requests', async () => {
+    const revealed: string[] = [];
+    await renderServices([{ kind: 'mocks', state: 'on', running: 2, ports: [8141, 8142] }], {}, (kind) =>
+      revealed.push(kind),
+    );
+    expect(serviceLines()).toEqual([['Mocks', '2 running · ports 8141, 8142']]);
+    fireEvent.click(screen.getByRole('button', { name: 'Open API Requests' }));
+    expect(revealed).toEqual(['mocks']);
+    expect(screen.queryByRole('button', { name: /stop/i })).toBeNull();
+  });
+
+  it('words one port as a port, and no mock running as none', async () => {
+    await renderServices([{ kind: 'mocks', state: 'on', running: 1, ports: [8141] }]);
+    expect(serviceLines()).toEqual([['Mocks', '1 running · port 8141']]);
+    cleanup();
+    await renderServices([{ kind: 'mocks', state: 'off', running: 0, ports: [] }]);
+    expect(serviceLines()).toEqual([['Mocks', 'none running']]);
+    expect(screen.getByTestId('activity-monitor-service').className).toBe('oh-am-service oh-am-service--idle');
+  });
+
   it('draws no RUNNING group for an answer that carries no service', async () => {
     await renderServices([]);
     expect(screen.queryByText('Running')).toBeNull();
@@ -1501,6 +1521,7 @@ describe('where a service’s reveal leads', () => {
       git: { toolWindow: 'git' },
       'mcp-server': { settingsCategory: 'mcpAccess' },
       'proxy-capture': { toolWindow: 'traffic-monitor' },
+      mocks: { toolWindow: 'api-requests' },
     });
   });
 });

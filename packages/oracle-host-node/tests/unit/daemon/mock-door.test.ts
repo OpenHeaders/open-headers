@@ -30,7 +30,7 @@ setHostLogger({ debug: () => {}, info: () => {}, warn: () => {}, error: () => {}
 const ADDRESS = 'https://mocks.openheaders.io';
 
 function served(address: string | null): MocksConfig {
-  return { served: { address, host: '127.0.0.1', port: 0 } };
+  return { served: { address, stated: address !== null, host: '127.0.0.1', port: 0 } };
 }
 
 let doors: MockDoor[] = [];

@@ -37,6 +37,7 @@ import type {
   TelemetryDebugCommand,
   TelemetryDebugState,
 } from '../telemetry-stream';
+import type { ServerMocksWire } from './mock';
 
 export interface DaemonRpc {
   /**
@@ -87,6 +88,24 @@ export interface DaemonRpc {
   'oh.daemon.peerExecute.set': {
     req: { remote: boolean };
     res: { ok: true } | { ok: false; error: string };
+  };
+
+  /**
+   * A server's mocks as its administrator reads them: the address they
+   * answer under and every mock that runs, whichever workspace it
+   * belongs to. The administrator plane is no way into a workspace: a
+   * mock's own address is said only to a reader who may read its
+   * workspace. A host whose mocks answer at ports of this computer (the
+   * desktop app) answers no address and no row.
+   */
+  'oh.daemon.mocks.list': {
+    req: Record<string, never>;
+    res: ServerMocksWire;
+  };
+  /** Stop a running mock, whoever's values it answers with. `stopped` is false where it was not running. */
+  'oh.daemon.mocks.stop': {
+    req: { workspaceId: string; mockUid: string };
+    res: { ok: true; stopped: boolean } | { ok: false; error: string };
   };
 
   // ── Daemon device-flow pairing (U3.3) ──────────────────────────

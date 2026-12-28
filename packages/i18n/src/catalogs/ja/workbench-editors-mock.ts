@@ -97,6 +97,8 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.serverUnreachable':
     'サーバーから応答がありません。そこで開始したモックはまだ実行中の可能性があります。',
   'workbench.editors.mock.run.serverRefused': 'サーバーが拒否しました: {error}',
+  'workbench.editors.mock.run.serverSwitchedOff':
+    '接続中のデバイスのモック実行は、サーバーでオフになっています。管理者は 管理 › サーバー でオンにできます。',
   'workbench.editors.mock.run.serverBindRefused': 'サーバーはモック用のポート {port} で待ち受けできませんでした。',
   'workbench.editors.mock.run.startFailed': 'モックを開始できませんでした。',
   'workbench.editors.mock.run.stopFailed': 'モックを停止できませんでした。',

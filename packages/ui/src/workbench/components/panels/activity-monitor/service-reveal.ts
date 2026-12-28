@@ -21,4 +21,6 @@ export const SERVICE_REVEAL_TARGETS: Record<ActivityMonitorServiceKind, ServiceR
   // The switch lives on the group's Access page; the arrow names the group a person knows.
   'mcp-server': { settingsCategory: 'mcpAccess', labelKey: 'workbench.settings.category.mcp.label' },
   'proxy-capture': { toolWindow: 'traffic-monitor', labelKey: 'workbench.toolWindows.trafficMonitor' },
+  // A mock is started and stopped where it is listed: the window's Mocks section.
+  mocks: { toolWindow: 'api-requests', labelKey: 'workbench.toolWindows.apiRequests' },
 };

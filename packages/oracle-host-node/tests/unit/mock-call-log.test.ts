@@ -48,6 +48,16 @@ describe('the ring', () => {
     expect(logs.record('a', fact(), exchange()).seq).toBe(1);
   });
 
+  it('counts every call since it was opened, those it let go among them', () => {
+    const logs = createMockCallLogs(2, 1000);
+    expect(logs.count('a')).toBe(0);
+    for (const path of ['/1', '/2', '/3']) logs.record('a', fact(path), exchange());
+    expect(logs.rows('a')).toHaveLength(2);
+    expect(logs.count('a')).toBe(3);
+    logs.open('a', 1_700_000_000_500, 4310);
+    expect(logs.count('a')).toBe(0);
+  });
+
   it('gives the rows after a number, and all of them from none', () => {
     const logs = createMockCallLogs(3, 1000);
     for (const path of ['/1', '/2', '/3', '/4']) logs.record('a', fact(path), exchange());

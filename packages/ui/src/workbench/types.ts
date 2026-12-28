@@ -47,7 +47,7 @@ export interface WorkflowSeedStep {
  * Organization group. The presentation registry (icons, copy keys) lives
  * in `components/server-admin/sections.tsx`.
  */
-export type ServerAdminDomain = 'users' | 'devices' | 'git' | 'audit' | 'server';
+export type ServerAdminDomain = 'users' | 'devices' | 'git' | 'mocks' | 'audit' | 'server';
 
 /** The lists of a server's token ledger, each a page under the nav's Paired devices row. */
 export type PairedDevicesSection = 'devices' | 'sessions' | 'ended';

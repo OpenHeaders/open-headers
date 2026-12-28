@@ -85,6 +85,8 @@ export interface MockCallLogs {
   record(key: string, fact: Omit<MockCallRow, 'seq' | 'headerNames'>, exchange: MockCallExchange): MockCallRow;
   /** A mock was handed the saved mock again, or stopped: a row after the latest call. Nothing for a mock with no log. */
   note(key: string, kind: 'updated' | 'stopped', at: number): void;
+  /** How many calls the log numbered since it was opened — those it no longer keeps among them. */
+  count(key: string): number;
   /** The rows the log keeps after call number `afterSeq` — all of them from 0. */
   rows(key: string, afterSeq?: number): MockCallRow[];
   /** The rows that are no call, the oldest first. */
@@ -181,6 +183,9 @@ export function createMockCallLogs(maxRows: number, bodyBudget: number): MockCal
       if (log === undefined) return;
       log.events.push({ kind, at, afterSeq: log.nextSeq - 1 });
       if (log.events.length > maxRows) log.events.shift();
+    },
+    count(key) {
+      return (logs.get(key)?.nextSeq ?? 1) - 1;
     },
     rows(key, afterSeq = 0) {
       const rows: MockCallRow[] = [];

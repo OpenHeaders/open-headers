@@ -52,10 +52,12 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.panel.devicesHint': 'Tokenuri, asociere și sesiuni conectate',
   'workbench.serverAdmin.panel.git': 'Git',
   'workbench.serverAdmin.panel.gitHint': 'Legarea spațiilor de lucru de depozite',
+  'workbench.serverAdmin.panel.mocks': 'Mockuri',
+  'workbench.serverAdmin.panel.mocksHint': 'Vizualizarea și oprirea mockurilor care rulează pe acest server',
   'workbench.serverAdmin.panel.audit': 'Audit',
   'workbench.serverAdmin.panel.auditHint': 'Interogarea pistei de audit',
   'workbench.serverAdmin.panel.server': 'Server',
-  'workbench.serverAdmin.panel.serverHint': 'Cereri de la dispozitive, build, versiune și note de lansare',
+  'workbench.serverAdmin.panel.serverHint': 'Cereri și mockuri de la dispozitive, build, versiune și note de lansare',
   'workbench.serverAdmin.nav.workspaceGroup': 'Spațiu de lucru',
   'workbench.serverAdmin.nav.organizationGroup': 'Organizație',
   'workbench.serverAdmin.members.description': 'Cine este în acest spațiu de lucru și ce rol are fiecare.',
@@ -90,15 +92,47 @@ export const workbenchServerAdmin = {
   'workbench.serverAdmin.build.versionUnknown': 'Necunoscută',
   'workbench.serverAdmin.notes.sectionTitle': 'Note de lansare',
   'workbench.serverAdmin.notes.empty': 'Acest build nu include note de lansare.',
-  'workbench.serverAdmin.requests.sectionTitle': 'Cereri de la dispozitive',
-  'workbench.serverAdmin.requests.allowLabel': 'Permiteți dispozitivelor conectate să ruleze cereri pe acest server',
+  'workbench.serverAdmin.requests.sectionTitle': 'Cereri și mockuri de la dispozitive',
+  'workbench.serverAdmin.requests.allowLabel':
+    'Permiteți dispozitivelor conectate să ruleze cereri și mockuri pe acest server',
   'workbench.serverAdmin.requests.allowDescription':
-    'O cerere trimisă de pe un dispozitiv alăturat este completată mai întâi acolo, apoi acest server deschide conexiunea cu propriul acces la rețea și propria adresă. Activat implicit; fiecare trimitere are nevoie în continuare de acces de scriere la spațiul de lucru. Dezactivat, fiecare astfel de trimitere este refuzată până la reactivare.',
+    'O cerere trimisă de pe un dispozitiv alăturat este completată mai întâi acolo, apoi acest server deschide conexiunea cu propriul acces la rețea și propria adresă; un mock este predat împreună cu valorile pe care le numește, iar acest server îi răspunde la apeluri. Activat implicit; ambele au nevoie în continuare de acces de scriere la spațiul de lucru. Dezactivat, ambele sunt refuzate până la reactivare.',
   'workbench.serverAdmin.requests.pictureAllowed': 'Pe un dispozitiv alăturat, o cerere alege unde rulează',
   'workbench.serverAdmin.requests.pictureRefused': 'Pe un dispozitiv alăturat, o trimitere către acest server spune',
-  'workbench.serverAdmin.requests.enabledDone': 'Cererile de la dispozitive au fost activate.',
-  'workbench.serverAdmin.requests.disabledDone': 'Cererile de la dispozitive au fost dezactivate.',
+  'workbench.serverAdmin.requests.enabledDone': 'Cererile și mockurile de la dispozitive au fost activate.',
+  'workbench.serverAdmin.requests.disabledDone': 'Cererile și mockurile de la dispozitive au fost dezactivate.',
   'workbench.serverAdmin.requests.updateFailed': 'Schimbarea setării a eșuat: {message}',
+  // The server's address for mocks, read-only: the server's config states it.
+  // `{setting}` and `{variable}` are its names there, written as they are.
+  'workbench.serverAdmin.mocksAddress.sectionTitle': 'Adresă pentru mockuri',
+  'workbench.serverAdmin.mocksAddress.none': 'Niciuna indicată',
+  'workbench.serverAdmin.mocksAddress.statedSays':
+    'Indicată în configurația serverului, ca {setting}. O modificare acolo necesită o repornire.',
+  'workbench.serverAdmin.mocksAddress.noneSays':
+    'Acest server nu primește niciun mock. Indicați una în configurația lui ca {setting} sau ca {variable}, apoi reporniți-l.',
+  'workbench.serverAdmin.mocksAddress.workedOutSays':
+    'Nu este indicată niciuna: un server care răspunde doar acestui computer își servește mockurile pe acest port.',
+  'workbench.serverAdmin.mocksAddress.picture': 'Pe un dispozitiv alăturat, un mock alege unde rulează',
+  'workbench.serverAdmin.mocks.description':
+    'Mockurile care rulează pe acest server, indiferent de spațiul de lucru din care fac parte.',
+  'workbench.serverAdmin.mocks.searchPlaceholder': 'Căutare mockuri după nume, spațiu de lucru sau adresă',
+  'workbench.serverAdmin.mocks.columnMock': 'Mock',
+  'workbench.serverAdmin.mocks.columnAddress': 'Adresă',
+  'workbench.serverAdmin.mocks.columnValues': 'Valori de la',
+  'workbench.serverAdmin.mocks.columnStarted': 'Pornit',
+  'workbench.serverAdmin.mocks.columnCalls': 'Apeluri',
+  'workbench.serverAdmin.mocks.addressWithheld': 'Vizibilă pentru membrii {workspace}',
+  'workbench.serverAdmin.mocks.empty': 'Nu rulează niciun mock',
+  'workbench.serverAdmin.mocks.emptyHint': 'Un mock pornit de un membru pe acest server apare aici.',
+  'workbench.serverAdmin.mocks.noAddress': 'Acest server nu are nicio adresă pentru mockuri',
+  'workbench.serverAdmin.mocks.noAddressHint':
+    'Nu primește niciun mock până când nu este indicată una în configurația lui. Administrare › Server arată cum.',
+  'workbench.serverAdmin.mocks.noMatch': 'Niciun mock nu corespunde.',
+  'workbench.serverAdmin.mocks.stopConfirmTitle': 'Opriți acest mock?',
+  'workbench.serverAdmin.mocks.stopConfirmBody':
+    'Adresa lui nu mai răspunde până când un membru al {workspace} îl pornește din nou.',
+  'workbench.serverAdmin.mocks.stopped': '{name} a fost oprit.',
+  'workbench.serverAdmin.mocks.stopFailed': 'Mockul nu a putut fi oprit: {message}',
 
   // ── Users section ──────────────────────────────────────────────────
   'workbench.serverAdmin.users.sectionTitle': 'Utilizatori',

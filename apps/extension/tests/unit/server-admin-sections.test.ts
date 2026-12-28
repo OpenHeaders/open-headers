@@ -30,7 +30,8 @@ const DESKTOP_ORG: Org = {
   isPrivate: false,
 };
 
-const EVERY_DOMAIN = ['users', 'devices', 'git', 'audit', 'server'];
+const EVERY_DOMAIN = ['users', 'devices', 'git', 'mocks', 'audit', 'server'];
+// A desktop app answers its mocks at ports of this computer and lists them where it lists every mock: no Mocks row.
 const WITHOUT_SERVER = ['users', 'devices', 'git', 'audit'];
 
 function rowIds(): string[] {
@@ -63,6 +64,17 @@ describe('visibleServerAdminSections', () => {
   it('a served tab that has not learned what serves it keeps the Server row', () => {
     setCurrentHost('web');
     expect(rowIds()).toEqual(EVERY_DOMAIN);
+  });
+
+  it('the Mocks row is a standalone server’s alone, as the Server row is', async () => {
+    setCurrentHost('web');
+    await installSyntheticIdentityForTests([], [SERVER_ORG]);
+    expect(rowIds()).toContain('mocks');
+    clearIdentitySnapshot();
+    await installSyntheticIdentityForTests([], [DESKTOP_ORG]);
+    expect(rowIds()).not.toContain('mocks');
+    setCurrentHost('desktop');
+    expect(rowIds()).not.toContain('mocks');
   });
 
   it('the registry still names every domain, so a Server tab opened earlier keeps its label', () => {

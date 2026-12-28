@@ -98,6 +98,8 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.serverUnreachable':
     'Der Server hat nicht geantwortet; ein dort gestarteter Mock läuft möglicherweise noch.',
   'workbench.editors.mock.run.serverRefused': 'Der Server hat abgelehnt: {error}',
+  'workbench.editors.mock.run.serverSwitchedOff':
+    'Das Ausführen von Mocks für verbundene Geräte ist auf dem Server ausgeschaltet. Ein Administrator kann es unter Verwaltung › Server einschalten.',
   'workbench.editors.mock.run.serverBindRefused': 'Der Server konnte für Mocks nicht auf Port {port} lauschen.',
   'workbench.editors.mock.run.startFailed': 'Der Mock konnte nicht gestartet werden.',
   'workbench.editors.mock.run.stopFailed': 'Der Mock konnte nicht gestoppt werden.',

@@ -6,6 +6,7 @@
  * null notes: the notes' box stays and says so inside it.
  */
 
+import type { ServerMocksWire } from '@openheaders/core/bridge';
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import ServerAdminTab from '@openheaders/ui/workbench/components/server-admin/ServerAdminTab';
@@ -38,12 +39,16 @@ let hostKind: 'daemon' | 'desktop' = 'daemon';
 /** What the server answers a write with: its record written, or why it was not. */
 let refusal: string | null = null;
 const setCalls: boolean[] = [];
+/** What the server says of its address for mocks. */
+let mocksSaid: ServerMocksWire = { address: 'https://mocks.openheaders.io', stated: true, mocks: [] };
 
 function answerChangelog(resp: { version: string | null; notes: string | null }): void {
   mockCall.mockImplementation((channel: string, payload?: { remote?: boolean }) => {
     switch (channel) {
       case 'oh.daemon.admin.status':
         return Promise.resolve({ admin: true });
+      case 'oh.daemon.mocks.list':
+        return Promise.resolve(mocksSaid);
       case 'oh.daemon.changelog.get':
         return Promise.resolve(resp);
       case 'oh.daemon.peerExecute.get':
@@ -70,6 +75,7 @@ beforeEach(() => {
   hostKind = 'daemon';
   refusal = null;
   setCalls.length = 0;
+  mocksSaid = { address: 'https://mocks.openheaders.io', stated: true, mocks: [] };
   __resetServerAdminStatusForTests();
   mockCall.mockReset();
   registerCapability('serverAdmin', () => true);
@@ -136,7 +142,7 @@ describe('Administration Server page', () => {
   });
 });
 
-describe('Administration Server page — requests from devices', () => {
+describe('Administration Server page — requests and mocks from devices', () => {
   it('stands under the build and before the notes, reads the server’s value and writes a press through the set channel', async () => {
     answerChangelog({ version: '2026.9.3', notes: null });
     render(
@@ -145,7 +151,11 @@ describe('Administration Server page — requests from devices', () => {
       </AntApp>,
     );
     const requests = await screen.findByTestId('server-admin-requests');
-    expect(requests.textContent).toContain('Let connected devices run requests on this server');
+    expect(within(requests).getByText('Requests and mocks from devices')).toBeTruthy();
+    expect(requests.textContent).toContain('Let connected devices run requests and mocks on this server');
+    expect(requests.textContent).toContain(
+      'a mock is handed over with the values it names and this server answers its calls',
+    );
     expect(standsBefore(screen.getByTestId('server-admin-build'), requests)).toBe(true);
     expect(standsBefore(requests, screen.getByTestId('server-admin-release-notes'))).toBe(true);
     const toggle = screen.getByTestId('server-admin-requests-switch');
@@ -153,7 +163,7 @@ describe('Administration Server page — requests from devices', () => {
     fireEvent.click(toggle);
     await waitFor(() => expect(setCalls).toEqual([false]));
     await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
-    expect(await screen.findByText('Requests from devices turned off.')).toBeTruthy();
+    expect(await screen.findByText('Requests and mocks from devices turned off.')).toBeTruthy();
   });
 
   it('shows the switch off when the server says so', async () => {
@@ -184,9 +194,9 @@ describe('Administration Server page — requests from devices', () => {
     answerChangelog({ version: '2026.9.3', notes: null });
     render(<ServerAdminTab section="server" />);
     const requests = await screen.findByTestId('server-admin-requests');
-    const name = within(requests).getByText('Let connected devices run requests on this server');
+    const name = within(requests).getByText('Let connected devices run requests and mocks on this server');
     expect(name.querySelector('svg')).not.toBeNull();
-    expect(name.textContent).toBe('Let connected devices run requests on this server');
+    expect(name.textContent).toBe('Let connected devices run requests and mocks on this server');
   });
 
   it('shows, while the switch is on, a still of the place button and its list with the server picked', async () => {
@@ -231,5 +241,98 @@ describe('Administration Server page — requests from devices', () => {
     render(<ServerAdminTab section="server" />);
     await screen.findByTestId('server-admin-build');
     expect(screen.queryByTestId('server-admin-requests')).toBeNull();
+  });
+});
+
+describe('Administration Server page — the address for mocks', () => {
+  /** The still's rows, as the place list draws them. */
+  function stillOf(card: HTMLElement): { roles: (string | null)[]; available: (string | null)[]; picked: boolean[] } {
+    const picture = within(card).getByTestId('server-admin-mocks-address-picture');
+    const rows = within(picture).getAllByTestId('execution-place-option');
+    return {
+      roles: rows.map((row) => row.getAttribute('data-role')),
+      available: rows.map((row) => row.getAttribute('data-available')),
+      picked: [...picture.querySelectorAll<HTMLInputElement>('input[type=radio]')].map((radio) => radio.checked),
+    };
+  }
+
+  it('stands under the switch and before the notes, read-only: the stated address, where it is stated, and no field', async () => {
+    answerChangelog({ version: '2026.9.3', notes: null });
+    render(<ServerAdminTab section="server" />);
+    const card = await screen.findByTestId('server-admin-mocks-address');
+    expect(card.getAttribute('data-state')).toBe('stated');
+    expect(within(card).getByText('Address for mocks')).toBeTruthy();
+    expect(within(card).getByTestId('server-admin-mocks-address-value').textContent).toBe(
+      'https://mocks.openheaders.io',
+    );
+    expect(
+      within(card).getByText("Stated in the server's config, as mocksAddress. A change there needs a restart."),
+    ).toBeTruthy();
+    expect(card.querySelector('input:not([type=radio])')).toBeNull();
+    expect(standsBefore(await screen.findByTestId('server-admin-requests'), card)).toBe(true);
+    expect(standsBefore(card, screen.getByTestId('server-admin-release-notes'))).toBe(true);
+  });
+
+  it('shows a still of a joined device’s "Run mock on" with this server picked: the desktop app and the server, no browser', async () => {
+    answerChangelog({ version: '2026.9.3', notes: null });
+    render(<ServerAdminTab section="server" />);
+    const card = await screen.findByTestId('server-admin-mocks-address');
+    const picture = within(card).getByTestId('server-admin-mocks-address-picture');
+    expect(picture.hasAttribute('inert')).toBe(true);
+    expect(picture.getAttribute('data-has-address')).toBe('true');
+    expect(within(picture).getByText('On a joined device, a mock picks where it runs')).toBeTruthy();
+    expect(within(picture).getByText('Run mock on')).toBeTruthy();
+    expect(stillOf(card)).toEqual({
+      roles: ['desktop-app', 'workspace-server'],
+      available: ['true', 'true'],
+      picked: [false, true],
+    });
+  });
+
+  it('a server with none says so, names what to state, and its still greys the server with the reason', async () => {
+    mocksSaid = { address: null, stated: false, mocks: [] };
+    answerChangelog({ version: '2026.9.3', notes: null });
+    render(<ServerAdminTab section="server" />);
+    const card = await screen.findByTestId('server-admin-mocks-address');
+    expect(card.getAttribute('data-state')).toBe('none');
+    expect(within(card).getByText('None stated')).toBeTruthy();
+    expect(within(card).queryByTestId('server-admin-mocks-address-value')).toBeNull();
+    expect(
+      within(card).getByText(
+        'This server takes no mock. State one in its config as mocksAddress, or as OH_DAEMON_MOCKS_ADDRESS, then restart it.',
+      ),
+    ).toBeTruthy();
+    expect(stillOf(card)).toEqual({
+      roles: ['desktop-app', 'workspace-server'],
+      available: ['true', 'false'],
+      picked: [false, false],
+    });
+    expect(within(card).getByTestId('execution-place-option-reason').textContent).toBe('No address for mocks');
+  });
+
+  it('a server that answers this computer alone shows the address it worked out, and says none is stated', async () => {
+    mocksSaid = { address: 'http://127.0.0.1:8139', stated: false, mocks: [] };
+    answerChangelog({ version: '2026.9.3', notes: null });
+    render(<ServerAdminTab section="server" />);
+    const card = await screen.findByTestId('server-admin-mocks-address');
+    expect(card.getAttribute('data-state')).toBe('worked-out');
+    expect(within(card).getByTestId('server-admin-mocks-address-value').textContent).toBe('http://127.0.0.1:8139');
+    expect(
+      within(card).getByText(
+        'None is stated: a server that answers this computer alone answers its mocks at this port.',
+      ),
+    ).toBeTruthy();
+    expect(stillOf(card).picked).toEqual([false, true]);
+  });
+
+  it('shows no card where the server did not answer', async () => {
+    answerChangelog({ version: '2026.9.3', notes: null });
+    const answered = mockCall.getMockImplementation();
+    mockCall.mockImplementation((channel: string, payload?: { remote?: boolean }) =>
+      channel === 'oh.daemon.mocks.list' ? Promise.reject(new Error('no wire')) : answered?.(channel, payload),
+    );
+    render(<ServerAdminTab section="server" />);
+    await screen.findByTestId('server-admin-requests');
+    expect(screen.queryByTestId('server-admin-mocks-address')).toBeNull();
   });
 });
