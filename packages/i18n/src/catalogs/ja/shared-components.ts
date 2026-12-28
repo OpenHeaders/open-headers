@@ -594,6 +594,8 @@ export const sharedComponents = {
   'shared.executionPlace.mock.roster.reason.serverNoAddress': 'モック用のアドレスがありません',
   'shared.executionPlace.mock.reason.delegatedServer':
     '{place} で実行します。このブラウザーがモックとそれが参照する値をシークレットも含めて渡し、そこで呼び出しに応答します。',
+  'shared.executionPlace.mock.reason.delegatedServerFromDesktopApp':
+    '{place} で実行します。デスクトップアプリがモックとそれが参照する値をシークレットも含めて渡し、そこで呼び出しに応答します。',
   'shared.executionPlace.mock.hint.setTo': 'このモックは {place} で実行するよう設定されています。',
   'shared.executionPlace.mock.reason.preferenceUnavailable':
     'このモックは{place}で実行するように設定されていますが、ここからはまだ実行できません。',

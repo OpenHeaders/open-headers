@@ -50,8 +50,10 @@ registerCapability('delegatedGrpcDispatch', () => placeMarkers.delegatedGrpcDisp
 
 // A mock runs here: the main process composes the door that listens on
 // this machine, and a Start hands it the mock from the engine's own
-// copy. No place is honoured for a mock from this app.
-registerCapability('mockRunner', () => true);
+// copy. A Start that names the workspace's server hands the mock there
+// instead, over the main process's backend client plane.
+registerCapability('mockRunner', () => placeMarkers.mockRunner === true);
+registerCapability('delegatedMockDispatch', () => placeMarkers.delegatedMockDispatch === true);
 
 // Pre/post request scripts run on this host — in Safe mode's rooms by
 // default (an engine on a worker inside a hidden sandboxed window), or

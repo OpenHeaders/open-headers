@@ -64,8 +64,10 @@ import {
   listImportReports,
   recordImportReport,
 } from '@openheaders/oracle/entity/import-reports-store';
+import { createDelegatingMockDoor } from '@openheaders/oracle/live/mock-route/delegating-door';
 import { readStoredPlaceSettings } from '@openheaders/oracle/live/workflow-run-place';
 import { forwardAwarenessToBackend } from '@openheaders/oracle/sync/client/awareness-forwarder';
+import { delegatedMockWireFor } from '@openheaders/oracle/sync/client/delegated-wire-client';
 import { forwardMutationToBackend } from '@openheaders/oracle/sync/client/mutation-forwarder';
 import {
   getBackendSyncStatusSnapshot,
@@ -610,8 +612,13 @@ export async function installRpcHost(): Promise<void> {
     // a bound folder bring in is held until they do.
     keepsArrivalTrust: true,
     // Mocks run here, a port each on this computer: the rule for who may
-    // call one is this app's to hand.
-    mocks: { policy: desktopMockPolicy },
+    // call one is this app's to hand. A Start that names the workspace's
+    // server leaves by the client plane's wire to that server, which is
+    // up by the time a window can ask.
+    mocks: {
+      policy: desktopMockPolicy,
+      wayOut: (backendId) => createDelegatingMockDoor(delegatedMockWireFor(backendId)),
+    },
     // Composed only when the host binary is shipped — the identity
     // chain has no anchor without it. Signature enforcement follows the
     // build posture: packaged macOS and Windows builds are signed on

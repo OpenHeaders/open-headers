@@ -21,7 +21,7 @@ vi.mock('@openheaders/core/storage', () => ({
 }));
 
 import { setHostLogger } from '@openheaders/core/logger';
-import { composeMockDoor, type MocksConfig, servedMocksWord } from '../../../src/daemon/mock-door';
+import { composeMockDoor, type MocksConfig, mockWayOutOf, servedMocksWord } from '../../../src/daemon/mock-door';
 import type { MockDoor } from '../../../src/mock';
 import { hand, localPolicy } from '../_mock-fixtures';
 
@@ -98,5 +98,22 @@ describe('a server', () => {
     const first = await startedAddress(await compose(served(ADDRESS)));
     h.slots.clear();
     expect(await startedAddress(await compose(served(ADDRESS)))).not.toBe(first);
+  });
+});
+
+describe('the way out for a call that names another place', () => {
+  const wayOut = () => {
+    throw new Error('never asked');
+  };
+
+  it('is the one a host that hands its rule handed, and none where it handed none', () => {
+    expect(mockWayOutOf({ policy: localPolicy, wayOut })).toBe(wayOut);
+    expect(mockWayOutOf({ policy: localPolicy })).toBeNull();
+  });
+
+  it('is none for a server, whatever its address, and for a host that names no mocks', () => {
+    expect(mockWayOutOf(served(ADDRESS))).toBeNull();
+    expect(mockWayOutOf(served(null))).toBeNull();
+    expect(mockWayOutOf(undefined)).toBeNull();
   });
 });

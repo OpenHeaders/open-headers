@@ -612,6 +612,8 @@ export const sharedComponents = {
   'shared.executionPlace.mock.roster.reason.serverNoAddress': 'Aucune adresse pour les mocks',
   'shared.executionPlace.mock.reason.delegatedServer':
     'S’exécute sur {place}. Ce navigateur transmet le mock et les valeurs qu’il nomme, secrets compris, et les appels y reçoivent leur réponse.',
+  'shared.executionPlace.mock.reason.delegatedServerFromDesktopApp':
+    'S’exécute sur {place}. L’application de bureau transmet le mock et les valeurs qu’il nomme, secrets compris, et les appels y reçoivent leur réponse.',
   'shared.executionPlace.mock.hint.setTo': 'Ce mock est réglé pour s’exécuter sur {place}.',
   'shared.executionPlace.mock.reason.preferenceUnavailable':
     'Ce mock est configuré pour s’exécuter sur {place}, ce qui n’est pas encore possible d’ici.',

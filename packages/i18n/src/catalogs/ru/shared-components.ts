@@ -652,6 +652,8 @@ export const sharedComponents = {
   'shared.executionPlace.mock.roster.reason.serverNoAddress': 'Нет адреса для моков',
   'shared.executionPlace.mock.reason.delegatedServer':
     'Выполняется на {place}. Этот браузер передаёт мок и значения, которые тот называет, включая секреты, и на вызовы отвечают там.',
+  'shared.executionPlace.mock.reason.delegatedServerFromDesktopApp':
+    'Выполняется на {place}. Настольное приложение передаёт мок и значения, которые тот называет, включая секреты, и на вызовы отвечают там.',
   'shared.executionPlace.mock.hint.setTo': 'Этот мок настроен на выполнение: {place}.',
   'shared.executionPlace.mock.reason.preferenceUnavailable':
     'Для этого мока задано место выполнения: {place}. Отсюда оно пока недоступно.',

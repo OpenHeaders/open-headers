@@ -320,9 +320,15 @@ export function executionPlaceCopy(
       return {
         chip: t('shared.executionPlace.tip.remoteServer', { place }),
         // A mock is handed over, not sent: the server keeps it and answers its calls.
+        // The sentence names who hands it — the desktop app, or the browser this page is in.
         reason:
           subject?.kind === 'mock'
-            ? t('shared.executionPlace.mock.reason.delegatedServer', { place })
+            ? t(
+                getCurrentHost() === 'desktop'
+                  ? 'shared.executionPlace.mock.reason.delegatedServerFromDesktopApp'
+                  : 'shared.executionPlace.mock.reason.delegatedServer',
+                { place },
+              )
             : delegatedServerReason(place, reason.secretManagers, workflow, t),
         knobs,
       };

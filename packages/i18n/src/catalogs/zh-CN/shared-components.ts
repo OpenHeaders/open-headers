@@ -591,6 +591,8 @@ export const sharedComponents = {
   'shared.executionPlace.mock.roster.reason.serverNoAddress': '没有 Mock 地址',
   'shared.executionPlace.mock.reason.delegatedServer':
     '在 {place} 上运行。此浏览器把 Mock 及其引用的值（包括密钥）交给它，由其应答调用。',
+  'shared.executionPlace.mock.reason.delegatedServerFromDesktopApp':
+    '在 {place} 上运行。桌面应用把 Mock 及其引用的值（包括密钥）交给它，由其应答调用。',
   'shared.executionPlace.mock.hint.setTo': '此 Mock 已设置为在 {place} 上运行。',
   'shared.executionPlace.mock.reason.preferenceUnavailable': '此 Mock 被设置为在 {place} 上运行，从这里尚无法做到。',
   'shared.executionPlace.mock.roster.reason.kindNotHere': 'Mock 无法在浏览器中运行',

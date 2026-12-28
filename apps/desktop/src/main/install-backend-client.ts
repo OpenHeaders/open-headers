@@ -32,12 +32,18 @@
  *     `forwardAwarenessToBackends` seam (wired in `install-rpc-host.ts`).
  */
 
-import { refreshBackendsFromHostStorage, watchBackendsInHostStorage } from '@openheaders/core/backends';
+import {
+  refreshBackendsFromHostStorage,
+  resetBackendMockAddresses,
+  resetBackendMockPlaces,
+  watchBackendsInHostStorage,
+} from '@openheaders/core/backends';
 import { HANDSHAKE_ROLES } from '@openheaders/core/protocol';
 import type { HostStorage } from '@openheaders/core/storage';
 import { OH } from '@openheaders/core/storage';
 import type { ProductTelemetryTrackScope, TelemetryEvent } from '@openheaders/core/telemetry';
 import type { PlatformKind } from '@openheaders/core/utils';
+import { claimMockPlaceFrame, type MockPlaceFrameSink } from '@openheaders/oracle/live/mock-route/place-frames';
 import { forwardCurrentAwarenessOnConnect } from '@openheaders/oracle/sync/client/awareness-forwarder';
 import { handleIncomingAwarenessFrame } from '@openheaders/oracle/sync/client/awareness-receiver';
 import {
@@ -140,6 +146,11 @@ export async function installBackendClient(config: InstallBackendClientConfig): 
     onConnectFailed: () => config.trackProductTelemetry?.({ name: 'error_beacon', code: 'ws-connect-failed' }),
   });
 
+  const mockPlaceFrames: MockPlaceFrameSink = {
+    changed: () => config.broadcastLocal('runningMocksChanged', {}),
+    calls: (tick) => config.broadcastLocal('mockCallsChanged', tick),
+  };
+
   const syncWiring = installBackendSyncPlane({
     role: HANDSHAKE_ROLES.DESKTOP,
     getAgent: () => `@openheaders/desktop@${config.appVersion}`,
@@ -152,7 +163,12 @@ export async function installBackendClient(config: InstallBackendClientConfig): 
     // connects — the renderers toast it once (the git-sync plan §3.5).
     onScopeGitHeadChanged: (change) =>
       config.broadcastLocal('workspaceGitHeadChanged', { workspaceId: change.workspaceId, gitHead: change.gitHead }),
-    extraInboundHandlers: [(frame) => handleIncomingAwarenessFrame(frame)],
+    extraInboundHandlers: [
+      (frame) => handleIncomingAwarenessFrame(frame),
+      // What a server tells the peers that hand it mocks, passed on to
+      // the windows on the names they hear this app's own door by.
+      (frame) => claimMockPlaceFrame(frame, mockPlaceFrames),
+    ],
   });
 
   // The per-backend feed the Sync page's rows read: the handshake-phase
@@ -186,6 +202,12 @@ export async function installBackendClient(config: InstallBackendClientConfig): 
     syncWiring.tryAdoptPendingWorkspaces();
     syncWiring.refreshFanOut();
   });
+
+  // What each back end said of mocks is its open wire's, and none is
+  // open yet: a word kept from before this start is dropped, so a server
+  // that went away while the app was closed is offered no mock.
+  await resetBackendMockPlaces();
+  await resetBackendMockAddresses();
 
   // Hydrate the registry mirror LAST — the reconcile pass this triggers
   // dials the enabled records, and every per-wire service above must be

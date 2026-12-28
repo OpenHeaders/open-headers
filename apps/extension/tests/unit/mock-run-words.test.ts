@@ -8,6 +8,7 @@
 
 import type { ExecutionPlaceResolution, ExecutionPlaceRosterRow } from '@openheaders/core/execution-place';
 import { DEFAULT_LOCALE, getTranslator } from '@openheaders/i18n';
+import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import {
   isPortHeld,
   mockReadRefusalSentence,
@@ -227,6 +228,24 @@ describe('the place button’s words for a mock', () => {
       'Runs on Acme. This browser hands it the mock and the values it names, secrets included, and Acme answers the calls.',
     );
     expect(executionPlaceCopy(delegated, t).reason).toContain('The request is filled in here first');
+  });
+
+  it('handed to the server from the desktop app, names the desktop app as the one that hands it', () => {
+    const delegated = resolution({
+      place: 'workspace-server',
+      placeName: 'Acme',
+      state: 'ready',
+      reason: { kind: 'delegated', role: 'workspace-server', knobs: [], secretManagers: 0 },
+    });
+    setCurrentHost('desktop');
+    try {
+      expect(executionPlaceCopy(delegated, t, mock()).reason).toBe(
+        'Runs on Acme. The desktop app hands it the mock and the values it names, secrets included, and Acme answers the calls.',
+      );
+    } finally {
+      setCurrentHost('extension');
+    }
+    expect(executionPlaceCopy(delegated, t, mock()).reason).toContain('This browser hands it the mock');
   });
 
   it('a mock set to a server that cannot take it says so of a mock, not of a request', () => {

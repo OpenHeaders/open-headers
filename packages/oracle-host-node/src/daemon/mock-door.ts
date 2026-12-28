@@ -15,6 +15,7 @@ import { randomBytes } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import { hostLogger } from '@openheaders/core/logger';
 import { hostStorage, OH } from '@openheaders/core/storage';
+import type { MockWayOut } from '@openheaders/oracle/live/mock-route/host';
 import {
   createMockDoor,
   createMockPathLetters,
@@ -45,8 +46,20 @@ export type MocksConfig =
   | {
       /** Which Host names this place, and which origins may call a mock that does not name them. */
       policy: MockPlacePolicy;
+      /**
+       * The door of another place, by the backend id a call names —
+       * handed by a host that joins backends and hands them its mocks.
+       * Absent, a call that names a place is answered as one this host
+       * cannot reach.
+       */
+      wayOut?: MockWayOut;
     }
   | { served: ServedMocksConfig };
+
+/** The way out a host handed for a call that names another place; `null` where it handed none. */
+export function mockWayOutOf(mocks: MocksConfig | undefined): MockWayOut | null {
+  return mocks !== undefined && 'policy' in mocks ? (mocks.wayOut ?? null) : null;
+}
 
 export interface MockDoorComposition extends Pick<MockDoorOptions, 'onChanged' | 'onCalls'> {
   /** Who a call to a server's door came from — the proxy's word where one is trusted. */

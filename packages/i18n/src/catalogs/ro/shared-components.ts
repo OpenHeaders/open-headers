@@ -654,6 +654,8 @@ export const sharedComponents = {
   'shared.executionPlace.mock.roster.reason.serverNoAddress': 'Nicio adresă pentru mockuri',
   'shared.executionPlace.mock.reason.delegatedServer':
     'Rulează pe {place}. Acest browser predă mockul și valorile pe care le numește, inclusiv secretele, iar apelurile primesc răspuns acolo.',
+  'shared.executionPlace.mock.reason.delegatedServerFromDesktopApp':
+    'Rulează pe {place}. Aplicația desktop predă mockul și valorile pe care le numește, inclusiv secretele, iar apelurile primesc răspuns acolo.',
   'shared.executionPlace.mock.hint.setTo': 'Acest mock este setat să ruleze pe {place}.',
   'shared.executionPlace.mock.reason.preferenceUnavailable':
     'Locul de rulare setat pentru acest mock este {place}, indisponibil de aici deocamdată.',

@@ -200,7 +200,7 @@ import { installMcpServer } from './mcp-install';
 import { createMdnsAdvertiser } from './mdns/mdns-advertiser';
 import { createMetricsProvider } from './metrics';
 import { createMetricsHttpHandler } from './metrics-http';
-import { composeMockDoor, type MocksConfig, servedMocksWord } from './mock-door';
+import { composeMockDoor, type MocksConfig, mockWayOutOf, servedMocksWord } from './mock-door';
 import { forwardMutationToWsPeers, setMutationForwarderWsServer } from './mutation-forwarder';
 import { createNmBootstrapHttpHandler } from './nm/nm-bootstrap-http';
 import { createConsentRouter } from './oauth/consent-route';
@@ -1567,8 +1567,10 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
     }
     // Mocks — started from this engine's own copy and run behind this
     // host's door; with no door the route answers that nothing runs here.
+    // A call that names another place leaves by the way out the host
+    // handed, where it handed one.
     if (isMockRpc(type)) {
-      return await handleMockRpc(type, message, mockDoor);
+      return await handleMockRpc(type, message, mockDoor, mockWayOutOf(config.mocks));
     }
     // Riders for an open WebSocket or MQTT session — the host-neutral
     // active-session registries resolve and write, start the clean

@@ -20,4 +20,8 @@ export const DESKTOP_PLACE_MARKERS: ExecutionPlaceMarkers = {
   delegatedRequestDispatch: true,
   delegatedSessionDispatch: true,
   delegatedGrpcDispatch: true,
+  // A mock runs behind this process's own door, and a Start that names
+  // the workspace's server hands it there over the same plane.
+  mockRunner: true,
+  delegatedMockDispatch: true,
 };
