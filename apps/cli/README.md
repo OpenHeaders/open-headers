@@ -64,6 +64,25 @@ Every command takes `--json` (the tool result's JSON payload, verbatim) and
 the host has switched off is left out, and so is a tool the token's person can
 never call.
 
+### Mocks
+
+```sh
+oh mock list                       # the workspace's mocks, and which run on the host
+oh mock start orders --env staging # start it there, or start it again
+oh mock calls orders --status 4xx  # the calls it took since it started
+oh mock call orders 7              # one call opened: secrets as markers, no bodies
+oh mock stop orders
+```
+
+A mock runs on the host `oh` talks to — the desktop app, or a server — never on
+this machine. `mock start` and `mock stop` need the host's Execute tools,
+`mock calls` and `mock call` its Traffic observation. A Start from here answers
+the host's own computer only; `--port <n>` starts it on another port this once.
+`oh mock call <mock> <number> --unmasked` reads a call as it came, bodies
+included, where a person has turned that on for agents on the host and the
+token's person may edit the workspace. A mock that does not start exits 1 with
+the reason; `--json` still prints the payload.
+
 ## CI
 
 Skip the config file entirely: set `OH_DAEMON_URL` and `OH_TOKEN` in the

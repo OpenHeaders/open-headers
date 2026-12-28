@@ -383,3 +383,128 @@ export function formatWorkspaceDiff(payload: unknown): string[] {
   lines.push(`${total} difference(s) · ${workspaceId} vs ${otherWorkspaceId}`);
   return lines;
 }
+
+interface MockRef {
+  uid: string;
+  /** Absent where the daemon host neither holds the mock nor runs it. */
+  name?: string;
+}
+
+/** Where a mock answers on the daemon host. */
+interface MockAnswersAt {
+  /** Its whole address, where the host gives it one (a server). */
+  address?: string;
+  addresses: string[];
+  port: number;
+}
+
+function mockName(mock: MockRef): string {
+  return mock.name !== undefined ? `${mock.name} (${mock.uid})` : mock.uid;
+}
+
+/** The address a caller writes: a server's whole one, or the first address and the port of a computer. */
+function mockAddress(at: MockAnswersAt): string {
+  return at.address ?? `http://${at.addresses[0] ?? '127.0.0.1'}:${at.port}`;
+}
+
+interface MocksPayload {
+  workspaceId: string;
+  runsMocksHere: boolean;
+  whyNot?: string;
+  mocks: {
+    uid: string;
+    name: string;
+    /** False for a mock that runs on the host and is no longer saved. */
+    saved: boolean;
+    port?: number;
+    routeCount?: number;
+    running: (MockAnswersAt & { callsSinceStart: number }) | null;
+  }[];
+}
+
+/** Honest about its reach: what runs on the host the command talks to, never at another place. */
+export function formatMocks(payload: unknown): string[] {
+  const { workspaceId, runsMocksHere, whyNot, mocks } = payload as MocksPayload;
+  const lines = mocks.map((mock) => {
+    const unsaved = mock.saved ? '' : '  (no longer saved)';
+    if (mock.running !== null) {
+      const { callsSinceStart } = mock.running;
+      return `on   ${mock.uid}  ${mock.name}  ${mockAddress(mock.running)}  ${callsSinceStart} call(s) since it started${unsaved}`;
+    }
+    return `off  ${mock.uid}  ${mock.name}  port ${mock.port}  ${mock.routeCount} route(s)`;
+  });
+  const running = mocks.filter((mock) => mock.running !== null).length;
+  lines.push(
+    `${running} running on the daemon host · ${mocks.length - running} not running · workspace ${workspaceId}`,
+  );
+  if (!runsMocksHere && whyNot !== undefined) lines.push(whyNot);
+  return lines;
+}
+
+interface MockStartPayload extends MockAnswersAt {
+  workspaceId: string;
+  mock: MockRef;
+  /** True when it ran already: it was started again, its log emptied. */
+  restarted: boolean;
+}
+
+/** The line of a mock that started — one that did not never reaches here (checkFailure → exit 1). */
+export function formatMockStart(payload: unknown): string[] {
+  const started = payload as MockStartPayload;
+  const what = started.restarted ? 'started again' : 'started';
+  return [`mock ${mockName(started.mock)} → ${what} at ${mockAddress(started)} · workspace ${started.workspaceId}`];
+}
+
+interface MockStopPayload {
+  workspaceId: string;
+  mock: MockRef;
+  stopped: boolean;
+}
+
+export function formatMockStop(payload: unknown): string[] {
+  const { workspaceId, mock, stopped } = payload as MockStopPayload;
+  const what = stopped ? '→ stopped' : 'does not run on the daemon host';
+  return [`mock ${mockName(mock)} ${what} · workspace ${workspaceId}`];
+}
+
+interface MockCallsPayload {
+  workspaceId: string;
+  mock: MockRef;
+  running: boolean;
+  /** Every call since the mock last started. */
+  callsSinceStart: number;
+  /** The calls the log still holds. */
+  kept: number;
+  /** Of those, the ones the filters leave. */
+  matched: number;
+  rows: {
+    seq: number;
+    at: number;
+    method: string;
+    path: string;
+    status: number;
+    routeUid: string | null;
+    route?: string;
+    answer?: string;
+  }[];
+}
+
+/** A row a call — never a header value or a body; `mock call` opens one. Each count says what it counts. */
+export function formatMockCalls(payload: unknown): string[] {
+  const { workspaceId, mock, running, callsSinceStart, kept, matched, rows } = payload as MockCallsPayload;
+  const lines = rows.map((row) => {
+    const landed = row.routeUid === null ? 'no route matched' : (row.route ?? `route ${row.routeUid}`);
+    const answer = row.answer !== undefined ? ` → ${row.answer}` : '';
+    return `#${row.seq}  ${new Date(row.at).toISOString()}  ${row.method.padEnd(7)} ${row.path}  ${row.status}  ${landed}${answer}`;
+  });
+  lines.push(
+    `${rows.length} shown · ${matched} pass the filters · ${kept} kept of ${callsSinceStart} call(s) since it started · ` +
+      `mock ${mockName(mock)} ${running ? 'runs' : 'does not run'} on the daemon host · workspace ${workspaceId}`,
+  );
+  return lines;
+}
+
+/** One call opened — the whole answer is the honest human view, as for `rules get`. */
+export function formatMockCall(payload: unknown): string[] {
+  return [JSON.stringify(payload, null, 2)];
+}

@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { EXEC_COMMANDS } from '../../src/exec-commands';
+import { MOCK_COMMANDS } from '../../src/mock-commands';
 import { READ_COMMANDS } from '../../src/read-commands';
 import { RUN_COMMANDS } from '../../src/run-commands';
 import { WRITE_COMMANDS } from '../../src/write-commands';
@@ -46,9 +47,14 @@ const CATALOG = [
   'workflows_run',
   'runs_execute',
   'variables_reveal_secret',
+  'mocks_list',
+  'mocks_start',
+  'mocks_stop',
+  'mocks_calls',
+  'mocks_call_get',
 ];
 
-const ALL_SPECS = [...READ_COMMANDS, ...WRITE_COMMANDS, ...EXEC_COMMANDS, ...RUN_COMMANDS];
+const ALL_SPECS = [...READ_COMMANDS, ...WRITE_COMMANDS, ...EXEC_COMMANDS, ...MOCK_COMMANDS, ...RUN_COMMANDS];
 
 describe('catalog contract', () => {
   it('every command maps onto a catalog tool — the CLI invents no verbs', () => {
@@ -60,6 +66,19 @@ describe('catalog contract', () => {
   it('no command name collides across the three dispatch tables', () => {
     const names = ALL_SPECS.map((spec) => `${spec.group} ${spec.verb}`);
     expect(new Set(names).size).toBe(names.length);
+  });
+
+  it('each of a mock’s five tools has its command', () => {
+    const commandOf = new Map(ALL_SPECS.map((spec) => [spec.tool, `${spec.group} ${spec.verb}`]));
+    const tools = ['mocks_list', 'mocks_start', 'mocks_stop', 'mocks_calls', 'mocks_call_get'];
+
+    expect(tools.map((tool) => commandOf.get(tool))).toEqual([
+      'mock list',
+      'mock start',
+      'mock stop',
+      'mock calls',
+      'mock call',
+    ]);
   });
 
   it('the deliberate non-goals stay out: no authoring, no secrets reveal', () => {

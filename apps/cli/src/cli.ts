@@ -27,6 +27,7 @@ import { completionScript } from './completions';
 import { DAEMON_URL_ENV, DEFAULT_DAEMON_URL, TOKEN_ENV } from './connection';
 import { EXEC_COMMANDS, findExecCommand } from './exec-commands';
 import { EXIT_OPERATION_FAILED, EXIT_USAGE, exitCodeFor, OperationFailedError } from './exit-codes';
+import { findMockCommand, MOCK_COMMANDS } from './mock-commands';
 import { bootCliProductTelemetry, type CliProductTelemetry } from './product-telemetry';
 import { findReadCommand, READ_COMMANDS } from './read-commands';
 import { RULES_ROOM_WORD } from './rules-room-word';
@@ -53,6 +54,7 @@ function usage(): string {
   };
   const writeLines = WRITE_COMMANDS.map(specLine);
   const execLines = EXEC_COMMANDS.map(specLine);
+  const mockLines = MOCK_COMMANDS.map(specLine);
   const runLines = RUN_COMMANDS.map(specLine);
   return `oh v${CLI_VERSION} — Open Headers command line
 
@@ -73,6 +75,7 @@ ${readLines.join('\n')}
 ${writeLines.join('\n')}
 ${execLines.join('\n')}
   request authorize <name-or-uid> Acquire the request's OAuth 2.0 token here (device code: approve on any device)
+${mockLines.join('\n')}
 ${runLines.join('\n')}
 
 Options:
@@ -81,11 +84,18 @@ Options:
   --label <name>            login only: how the server's page names this device (up to 64 characters)
   --workspace <id>          Target workspace (default: the daemon's active workspace)
   --json                    Emit the tool result's JSON payload verbatim
-  --limit <n>               activity only: max entries (default 50)
+  --limit <n>               activity / mock calls: max entries (default 50)
   --none                    env switch only: select "No environment"
   --collection <uid>        vars set only: target that collection's variable scope
   --secret                  vars set only: store the value as a masked secret
-  --env <name-or-uid>       request send / workflow run / run: resolve variables under it; workflow stop: its runs alone
+  --env <name-or-uid>       request send / workflow run / run / mock start: resolve variables under it; workflow stop: its runs alone
+  --port <n>                mock start only: answer on this port this once (0 lets the system pick)
+  --method <method>         mock calls only: the calls of this HTTP method
+  --status <class>          mock calls only: the calls answered 2xx, 3xx, 4xx or 5xx
+  --path <text>             mock calls only: the calls whose path contains it
+  --after <number>          mock calls only: the calls numbered after this one
+  --offset <n>              mock calls only: rows to skip
+  --unmasked                mock call only: the call as it came, bodies included (where the daemon host grants it)
   --reporter <format>       run / spec lint: human (default), json, or junit
   --output <file>           run / spec lint: write the report to a file (summary stays on stderr)
   --ruleset <file>          spec lint only: the rules file to check an OpenAPI or AsyncAPI file against (default: .spectral.yaml beside the nearest workspace.yaml above the file)
@@ -222,7 +232,9 @@ async function runCommand(argv: string[], first: string | undefined, telemetry: 
     lines = await commandRequestAuthorize(argv.slice(2));
   } else {
     const readSpec = findReadCommand(first, argv[1]);
-    const toolSpec = readSpec ? undefined : (findWriteCommand(first, argv[1]) ?? findExecCommand(first, argv[1]));
+    const toolSpec = readSpec
+      ? undefined
+      : (findWriteCommand(first, argv[1]) ?? findExecCommand(first, argv[1]) ?? findMockCommand(first, argv[1]));
     if (readSpec) {
       lines = await runReadCommand(readSpec, argv);
     } else if (toolSpec) {

@@ -46,6 +46,13 @@ describe('completionScript', () => {
         expect(script).toMatch(/activity\) .*--limit/);
         expect(script).toMatch(/"spec lint"\) .*--ruleset --json --reporter --output/);
       });
+
+      it('completes a mock’s verbs and their flags from its own table', () => {
+        expect(script).toMatch(/mock\) .*list start stop calls call/);
+        expect(script).toMatch(/"mock start"\) .*--env --port/);
+        expect(script).toMatch(/"mock calls"\) .*--method --status --path --after --limit --offset/);
+        expect(script).toMatch(/"mock call"\) .*--unmasked/);
+      });
     });
   }
 

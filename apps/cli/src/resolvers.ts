@@ -73,6 +73,17 @@ export function resolveRequestTarget(
   });
 }
 
+/** A mock by name: the saved ones, and one that still runs on the daemon host after it was deleted. */
+export function resolveMockTarget(args: Record<string, unknown>, conn: Connection): Promise<Record<string, unknown>> {
+  return resolveUidTarget(args, conn, {
+    listTool: 'mocks_list',
+    payloadKey: 'mocks',
+    argName: 'uid',
+    kind: 'mock',
+    listHint: 'oh mock list',
+  });
+}
+
 export function resolveWorkflowTarget(
   args: Record<string, unknown>,
   conn: Connection,
