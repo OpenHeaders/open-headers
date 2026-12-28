@@ -318,7 +318,8 @@ describe('a caller key', () => {
   it('refuses a call without the key, and one with another, in words — and takes the call that carries it', async () => {
     const runner = runnerOf();
     runner.start(keyed());
-    for (const headers of [{}, { 'X-Api-Key': 'open-sesam' }, { 'x-api-key': '' }]) {
+    const refused: Record<string, string>[] = [{}, { 'X-Api-Key': 'open-sesam' }, { 'x-api-key': '' }];
+    for (const headers of refused) {
       const reply = await call(runner, 'GET /notes', headers);
       expect(reply.status).toBe(401);
       expect(JSON.parse(reply.body)).toEqual({ error: 'Caller key required', header: 'x-api-key' });
