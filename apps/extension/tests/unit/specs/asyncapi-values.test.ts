@@ -97,17 +97,18 @@ function drawnAs(key: string, keyword: string, text: string, at: readonly string
  * its type's, under the field's name, then what it says beside it, each
  * under the field's name and the fact's own keyword.
  */
-function fieldRuns(card: SpecCard, key: string): Drawn[] {
-  return card.sections.flatMap((section) =>
-    section.kind !== 'fields'
-      ? []
-      : section.fields.flatMap((field) => [
-          ...field.type.map((run) => drawnAs(key, field.name, run.text, run.at)),
-          ...field.facts.map((fact) =>
-            drawnAs(key, `${field.name} ${fact.keyword ?? fact.at?.[fact.at.length - 1] ?? ''}`, fact.text, fact.at),
-          ),
-        ]),
-  );
+function fieldRuns(card: Pick<SpecCard, 'sections'>, key: string): Drawn[] {
+  return card.sections.flatMap((section) => {
+    // An entry a part writes in place says its fields by sections of its own: a channel's message.
+    if (section.kind === 'parts') return fieldRuns(section, key);
+    if (section.kind !== 'fields') return [];
+    return section.fields.flatMap((field) => [
+      ...field.type.map((run) => drawnAs(key, field.name, run.text, run.at)),
+      ...field.facts.map((fact) =>
+        drawnAs(key, `${field.name} ${fact.keyword ?? fact.at?.[fact.at.length - 1] ?? ''}`, fact.text, fact.at),
+      ),
+    ]);
+  });
 }
 
 /** What the page's head draws as a value: the document's title and its version on its own line, then its fields. */
@@ -216,7 +217,14 @@ describe('where a card says a plain value is written', () => {
       ['server:production', 'protocolVersion', '5.0', 'servers/production/protocolVersion'],
       ['channel:noteEvents', 'address', 'notes/{noteId}/events', 'channels/noteEvents/address'],
       ['channel:noteCommands', 'address', 'notes/commands', 'channels/noteCommands/address'],
-      // Its own message's payload, written in place: a field's type, and a fact that is one value.
+      // Its own message, written in place: the one line it says, then its payload — a field's type, and a fact
+      // that is one value.
+      [
+        'channel:noteCommands',
+        'summary',
+        'The fields a new note carries',
+        'channels/noteCommands/messages/createNote/summary',
+      ],
       ['channel:noteCommands', 'title', 'string', `${CREATE_NOTE}/title/type`],
       ['channel:noteCommands', 'title maxLength', '120', `${CREATE_NOTE}/title/maxLength`],
       ['channel:noteCommands', 'body', 'string', `${CREATE_NOTE}/body/type`],

@@ -39,13 +39,23 @@
  * text of its version keeps the list: it says what a reusable tag says,
  * and its name is a word of its own, since it is written under none.
  *
+ * A server's variable and a channel's parameter, each an entry its
+ * holder writes under a name (`asyncapi-entries`), say what a reusable
+ * part of their kind says. So does a message a channel writes in place
+ * — one it lists under a name, or the one an operation it writes is of
+ * — which goes by its key where it has one; one an operation writes has
+ * none, and the name it says of itself is first written as a new
+ * message's.
+ *
  * A schema says what its type takes (`schema-keywords`), and
  * is asked wherever one in the format's own dialect is written
  * (`asyncapi-schemas`): a reusable schema, the one a parameter says
  * under a key of its own, and any schema written inside one or inside a
  * message — a property, an array's items. One written under a schema
  * format of another language says its own keywords, and what stands
- * beside a schema format is no schema's.
+ * beside a schema format is no schema's. A parameter that says a schema
+ * is listed with what that schema can say too, after its own: its line
+ * reads the two as one, with the one description the parameter says.
  *
  * A field is listed only where the text takes one: under a mapping in
  * block style (`yaml-mapping`). What is written in flow style, and a
@@ -60,6 +70,7 @@ import {
   type AsyncApiOperationAction,
   type AsyncApiRule,
   asyncApiChannelOperation,
+  asyncApiInMessage,
   asyncApiOwnTagsAt,
   asyncApiRule,
   asyncApiSecuritySchemeTypes,
@@ -67,6 +78,7 @@ import {
 import { numberedSpecVersion, type SpecVersion, specVersionAtLeast } from '@openheaders/core/spec-version';
 import type { YAMLMap } from 'yaml';
 import { isMap, isScalar } from 'yaml';
+import { asyncApiEntryKindAt } from './asyncapi-entries';
 import { ASYNCAPI_COMPONENT_KINDS, type AsyncApiComponentKind } from './asyncapi-part-keys';
 import type { AsyncApiReading } from './asyncapi-reading';
 import { type AsyncApiWritten, asyncApiSchemaAt, asyncApiWrittenRead } from './asyncapi-schemas';
@@ -368,14 +380,29 @@ function formOf(declaration: string | null): Form {
 /**
  * The kind of the part written at a place: an entry of a top section,
  * or of a section of `components` — and an operation a channel writes
- * itself, under the word for its direction.
+ * itself, under the word for its direction. A message a channel writes
+ * in place, wherever a text of the rule writes one, is a message; an
+ * entry a server or a channel writes under a name is of the kind a
+ * reusable part that says the same is (`asyncapi-entries`).
  */
 function kindAt(path: readonly string[], rule: AsyncApiRule): AsyncApiComponentKind | null {
   if (path.length === 3 && path[0] === 'channels' && asyncApiChannelOperation(rule, path[2]) !== null) {
     return 'operations';
   }
   const section = path[0] === 'components' && path.length === 3 ? path[1] : path.length === 2 ? path[0] : undefined;
-  return ASYNCAPI_COMPONENT_KINDS.find((kind) => kind === section) ?? null;
+  const kept = ASYNCAPI_COMPONENT_KINDS.find((kind) => kind === section);
+  if (kept !== undefined) return kept;
+  return asyncApiInMessage(rule, path)?.length === 0 ? 'messages' : asyncApiEntryKindAt(path);
+}
+
+/**
+ * The name a part of a kind goes by where it is written: the key it is
+ * written under — but for a message an operation writes, which is
+ * written under none and is first named as a new one.
+ */
+function nameAt(path: readonly string[], kind: AsyncApiComponentKind, rule: AsyncApiRule): string {
+  const reusable = path[0] === 'components' && path.length === 3;
+  return kind === 'messages' && rule.inChannels && !reusable ? 'newMessage' : (path[path.length - 1] ?? '');
 }
 
 /** Whether a place is a tag's the document lists as its own: an item of the list a text of the rule keeps them in. */
@@ -422,19 +449,32 @@ function formRead(reading: AsyncApiReading): Form {
 }
 
 /**
+ * What the schema a parameter says under a key of its own can say and
+ * does not, each written under that schema: all but a description,
+ * which a parameter says of itself.
+ */
+function schemaLacked(reading: AsyncApiReading, at: readonly string[]): SpecPartField[] {
+  const key = reading.rule.parameterSchema;
+  if (key === null || kindAt(at, reading.rule) !== 'parameters') return [];
+  return asyncApiLackedFields(reading, [...at, key]).filter((field) => field.keyword !== 'description');
+}
+
+/**
  * What the part or the schema written at a place can say and does not,
- * as the reader reads it. One written as a reference says what another
- * says and takes no field of its own; nor does one the text takes no
- * field under.
+ * as the reader reads it — and, after a parameter's own, what its
+ * schema can. One written as a reference says what another says and
+ * takes no field of its own; nor does one the text takes no field
+ * under.
  */
 export function asyncApiLackedFields(reading: AsyncApiReading, at: readonly string[]): SpecPartField[] {
   const written = valueAt(reading.root, at);
   if (!isRecord(written) || refOf(written) !== undefined || !reading.takesFieldsAt(at)) return [];
   const says = (keyword: string) => Object.hasOwn(written, keyword);
   const said: Written = { type: text(own(written, 'type')), says, written: asyncApiWrittenRead(reading) };
-  return fieldsAt(at, said, formRead(reading))
+  const lacked = fieldsAt(at, said, formRead(reading))
     .filter((field) => !says(field.keyword))
     .map((field) => ({ path: at, keyword: field.keyword }));
+  return [...lacked, ...schemaLacked(reading, at)];
 }
 
 /**
@@ -505,13 +545,15 @@ export function asyncApiFieldSnippet(root: YAMLMap, { path, keyword }: SpecPartF
   if (asyncApiSchemaAt(form.rule, writtenIn(root), path)) return schemaSnippet(root, path, keyword);
   if (isOwnTag(path, form.rule)) return ownTagSnippet(root, form.rule, path, keyword);
   const kind = kindAt(path, form.rule);
-  const name = path[path.length - 1];
-  const section = kind === null ? null : mapAt(root, path.slice(0, -1));
-  const pair = section === null ? null : findPair(section, name);
-  if (kind === null || pair === null) return null;
-  const part = isMap(pair.value) ? pair.value : null;
+  if (kind === null) return null;
+  const section = mapAt(root, path.slice(0, -1));
+  const pair = section === null ? null : findPair(section, path[path.length - 1]);
+  // A part that is an item of a list — one of the messages an operation is of — is written under no key.
+  const item = pair === null ? yamlMappingAt(root, path) : null;
+  if (pair === null && item === null) return null;
+  const part = item ?? (pair !== null && isMap(pair.value) ? pair.value : null);
   if (part !== null && (findPair(part, '$ref') !== null || findPair(part, keyword) !== null)) return null;
   const type = part === null ? undefined : (scalarString(part, 'type') ?? undefined);
   const field = fieldsOf(kind, type, form).find((known) => known.keyword === keyword);
-  return field === undefined ? null : field.text({ root, rule: form.rule, name });
+  return field === undefined ? null : field.text({ root, rule: form.rule, name: nameAt(path, kind, form.rule) });
 }

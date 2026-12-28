@@ -79,6 +79,18 @@ function fieldsOf(section: SpecCardSection) {
   return section.fields;
 }
 
+/**
+ * The payload of a message a card says under its name: the section
+ * itself where the message stands for a reusable one, its payload's own
+ * where the message is written in place and says all a message says.
+ */
+function payloadIn(section: SpecCardSection): SpecCardSection {
+  if (section.kind !== 'parts') return section;
+  const payload = section.sections.find((s) => s.heading?.kind === 'label' && s.heading.label === 'payload');
+  if (payload === undefined) throw new Error('the message says no payload');
+  return payload;
+}
+
 function linksOf(section: SpecCardSection) {
   if (section.kind !== 'links') throw new Error('not a section of links');
   return section.links;
@@ -486,7 +498,8 @@ describe('a channel’s card', () => {
       kind: 'fields',
       heading: { kind: 'text', text: 'noteEvent' },
       headingKey: 'channel:noteEvents:message:noteEvent',
-      chips: [],
+      // The content type the reusable message says is the mark beside its name.
+      chips: ['application/cloudevents+json'],
       ref: { text: 'NoteEvent', outlineKey: 'message:NoteEvent' },
       of: [{ text: 'Note', outlineKey: 'schema:Note' }],
       // Read through a reference, the fields are the reusable schema's to change: none says a place.
@@ -495,14 +508,33 @@ describe('a channel’s card', () => {
         plain('state', { facts: [{ keyword: 'const', text: 'open' }] }),
       ],
     });
-    const payload = ['channels', 'noteCommands', 'messages', 'createNote', 'payload', 'properties'];
-    const requiredAt = ['channels', 'noteCommands', 'messages', 'createNote', 'payload', 'required'];
-    expect(named(commands, 'createNote')).toEqual({
-      kind: 'fields',
+    const createNote = ['channels', 'noteCommands', 'messages', 'createNote'];
+    const payload = [...createNote, 'payload', 'properties'];
+    const requiredAt = [...createNote, 'payload', 'required'];
+    // One the channel writes in place says all a message says, and where it takes what it does not say yet.
+    const written = named(commands, 'createNote');
+    expect(written).toMatchObject({
+      kind: 'parts',
       heading: { kind: 'text', text: 'createNote' },
       headingKey: 'channel:noteCommands:message:createNote',
       chips: [],
-      summary: 'The fields a new note carries',
+      moreAt: createNote,
+    });
+    const said = written.kind === 'parts' ? written.sections : [];
+    // Its facts, the place of its traits' list, its payload, then an example made of that.
+    expect(said.map(({ heading }) => (heading?.kind === 'label' ? heading.label : (heading?.kind ?? null)))).toEqual([
+      null,
+      'group',
+      'payload',
+      'example',
+    ]);
+    expect(fieldsOf(said[0])).toEqual([
+      plain('summary', { type: [{ text: 'The fields a new note carries', at: [...createNote, 'summary'] }] }),
+    ]);
+    expect(said[2]).toEqual({
+      kind: 'fields',
+      heading: { kind: 'label', label: 'payload' },
+      chips: [],
       of: [],
       fields: [
         // The channel writes the message itself: a field, its type and a fact that is one value say where,
@@ -529,7 +561,7 @@ describe('a channel’s card', () => {
   });
 
   it('names a payload of another file as written and says the card names one', () => {
-    expect(named(commands, 'ping')).toMatchObject({
+    expect(payloadIn(named(commands, 'ping'))).toMatchObject({
       of: [{ text: 'shared.yaml#/Ping', external: true }],
       fields: [],
     });
@@ -1196,7 +1228,7 @@ describe('a schema’s card, and a schema a part writes in place', () => {
   it('says it for a channel’s own message in the channel’s card, and none in the card of an operation that lists it', () => {
     const payload = ['channels', 'notes', 'messages', 'created', 'payload'];
     const title = [...payload, 'properties', 'title'];
-    expect(fieldsOf(named(of('channel:notes'), 'created'))).toEqual([
+    expect(fieldsOf(payloadIn(named(of('channel:notes'), 'created')))).toEqual([
       plain('title', {
         type: [typed('string', ...title, 'type')],
         facts: [{ keyword: 'maxLength', text: '120', at: [...title, 'maxLength'] }],
@@ -1205,7 +1237,7 @@ describe('a schema’s card, and a schema a part writes in place', () => {
       }),
     ]);
     // The message is its channel's to change.
-    expect(fieldsOf(named(of('asyncOperation:sendNote'), 'created'))).toEqual([
+    expect(fieldsOf(payloadIn(named(of('asyncOperation:sendNote'), 'created')))).toEqual([
       plain('title', { type: [{ text: 'string' }], facts: [{ keyword: 'maxLength', text: '120' }] }),
     ]);
   });
@@ -1215,7 +1247,7 @@ describe('a schema’s card, and a schema a part writes in place', () => {
     expect(fieldsOf(named(of('channel:notes'), 'wrapped'))).toEqual([plain('id', { type: [{ text: 'integer' }] })]);
     // An operation that lists none reads every message of its channel.
     const every = of('asyncOperation:receiveNote');
-    expect(fieldsOf(named(every, 'created'))).toEqual([
+    expect(fieldsOf(payloadIn(named(every, 'created')))).toEqual([
       plain('title', { type: [{ text: 'string' }], facts: [{ keyword: 'maxLength', text: '120' }] }),
     ]);
     expect(fieldsOf(named(every, 'wrapped'))).toEqual([plain('id', { type: [{ text: 'integer' }] })]);
@@ -1274,9 +1306,11 @@ describe('a schema’s card, and a schema a part writes in place', () => {
     // What stands beside a reference is not what the reference is read as: the named schema's field, no place.
     expect(fieldsOf(named(odd('schema:Beside'), 'properties'))).toEqual([plain('list', { type: [{ text: 'array' }] })]);
     // A channel that stands for a reusable one reads that one's own message; the reusable channel writes it.
-    expect(fieldsOf(named(odd('channel:near'), 'ping'))).toEqual([plain('op', { type: [{ text: 'string' }] })]);
+    expect(fieldsOf(payloadIn(named(odd('channel:near'), 'ping')))).toEqual([
+      plain('op', { type: [{ text: 'string' }] }),
+    ]);
     const shared = ['components', 'channels', 'shared', 'messages', 'ping', 'payload'];
-    expect(fieldsOf(named(odd('component:channels:shared'), 'ping'))).toEqual([
+    expect(fieldsOf(payloadIn(named(odd('component:channels:shared'), 'ping')))).toEqual([
       plain('op', {
         type: [typed('string', ...shared, 'properties', 'op', 'type')],
         at: [...shared, 'properties', 'op'],
@@ -1343,7 +1377,7 @@ describe('where a schema lists the fields it requires', () => {
 
   it('is none in the card of a part that only names the schema’s part', () => {
     // The message is its channel's to change, and a reusable message's payload that message's.
-    expect(listedAt(named(of('asyncOperation:sendNote'), 'created'))).toEqual({ title: undefined });
+    expect(listedAt(payloadIn(named(of('asyncOperation:sendNote'), 'created')))).toEqual({ title: undefined });
     expect(listedAt(named(of('channel:notes'), 'wrapped'))).toEqual({ id: undefined });
   });
 
@@ -1553,14 +1587,16 @@ describe('where a field of a schema writes its description', () => {
     );
     const title = ['channels', 'notes', 'messages', 'created', 'payload', 'properties', 'title', 'description'];
     const id = ['components', 'messages', 'Wrapped', 'payload', 'schema', 'properties', 'id', 'description'];
-    expect(describedAt(named(cardOf(text, 'channel:notes'), 'created'))).toEqual({ title: ['The title', title] });
+    expect(describedAt(payloadIn(named(cardOf(text, 'channel:notes'), 'created')))).toEqual({
+      title: ['The title', title],
+    });
     // Under the keyword a schema format wraps the schema by.
     expect(describedAt(labelled(cardOf(text, 'message:Wrapped'), 'payload'))).toEqual({ id: ['The id', id] });
     // The message is its channel's to change, and a reusable message's payload that message's.
-    expect(describedAt(named(cardOf(text, 'asyncOperation:sendNote'), 'created'))).toEqual({
+    expect(describedAt(payloadIn(named(cardOf(text, 'asyncOperation:sendNote'), 'created')))).toEqual({
       title: ['The title', undefined],
     });
-    expect(describedAt(named(cardOf(text, 'asyncOperation:receiveNote'), 'created'))).toEqual({
+    expect(describedAt(payloadIn(named(cardOf(text, 'asyncOperation:receiveNote'), 'created')))).toEqual({
       title: ['The title', undefined],
     });
     expect(describedAt(named(cardOf(text, 'channel:notes'), 'wrapped'))).toEqual({ id: ['The id', undefined] });
@@ -1605,7 +1641,7 @@ describe('where a field of a schema writes its description', () => {
     );
   });
 
-  it('is none for an entry written inside another part: a server’s variable, a reply’s address', () => {
+  it('is an entry’s own for a server’s variable written in place, and none for a reply’s address', () => {
     const text = NOTE_TOPICS.replace(
       "        $ref: '#/components/serverVariables/region'\n",
       '        description: Where the broker runs\n        default: eu\n',
@@ -1614,7 +1650,10 @@ describe('where a field of a schema writes its description', () => {
       '        location: $message.header#/replyTo\n        description: Where the answer goes\n',
     );
     const [region] = fieldsOf(labelled(cardOf(text, 'server:production'), 'variables'));
-    expect([region.description, region.descriptionAt]).toEqual(['Where the broker runs', undefined]);
+    expect([region.description, region.descriptionAt]).toEqual([
+      'Where the broker runs',
+      ['servers', 'production', 'variables', 'region', 'description'],
+    ]);
     const address = fieldsOf(labelled(cardOf(text, 'asyncOperation:sendCreateNote'), 'reply')).find(
       (field) => field.name === 'address',
     );
@@ -1654,7 +1693,7 @@ describe('where a field of a schema is written', () => {
   });
 
   it('is none in the card of a part that only names the schema’s part', () => {
-    expect(writtenAt(named(of('asyncOperation:sendNote'), 'created'))).toEqual({ title: undefined });
+    expect(writtenAt(payloadIn(named(of('asyncOperation:sendNote'), 'created')))).toEqual({ title: undefined });
     expect(writtenAt(named(of('channel:notes'), 'wrapped'))).toEqual({ id: undefined });
     const through = NOTE_SCHEMAS.replace(
       '    Names:\n      type: array\n',
@@ -1676,7 +1715,7 @@ describe('where a field of a schema is written', () => {
     expect(writtenAt(labelled(cardOf(foreign, 'message:Wrapped'), 'payload'))).toEqual({ id: undefined });
   });
 
-  it('is none for an entry that is no schema: a server’s variable, a channel’s parameter', () => {
+  it('is none for an entry a reference names: a server’s variable, a channel’s parameter', () => {
     expect(writtenAt(labelled(card('server:production'), 'variables'))).toEqual({ region: undefined });
     expect(writtenAt(grouped(card('channel:noteEvents'), 'components:parameters'))).toEqual({ noteId: undefined });
   });

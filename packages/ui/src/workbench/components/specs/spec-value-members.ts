@@ -5,7 +5,9 @@
  * syntax and to its format. The shape is `spec-value-shapes`.
  *
  * The format says whether the place is such a list — the values a
- * schema allows (`asyncapi-schemas`, `openapi-schemas`); the text says what its items say,
+ * schema allows, and those a server's variable or a channel's parameter
+ * of an AsyncAPI text allows itself (`asyncapi-entries`,
+ * `openapi-schemas`); the text says what its items say,
  * where a page can change the list by itself and every item is of one
  * kind (`yaml-plain-list`): a new member is then one of that kind. A
  * list of more than one kind, and one that holds nothing or a
@@ -34,7 +36,7 @@
  * no text asks nothing here.
  */
 
-import { asyncApiSchemaAllowsAt } from './asyncapi-schemas';
+import { asyncApiAllowsAt } from './asyncapi-entries';
 import { asyncApiScopesDeclared, asyncApiScopesWrittenAt } from './asyncapi-security';
 import { openApiContentTypesAt, openApiContentTypesKnown } from './openapi-open-sets';
 import { openApiSchemaAllowsAt } from './openapi-schemas';
@@ -97,8 +99,7 @@ export function specValueMembers(source: SpecCardSource, at: readonly string[]):
     const known = declared?.filter((scope) => !words.includes(scope)) ?? [];
     return { kind: 'string', members: words, ...(known.length > 0 ? { known } : {}) };
   }
-  const allows =
-    document.format === 'asyncapi' ? asyncApiSchemaAllowsAt(document.reading, at) : openApiSchemaAllowsAt(at);
+  const allows = document.format === 'asyncapi' ? asyncApiAllowsAt(document.reading, at) : openApiSchemaAllowsAt(at);
   if (!allows) return null;
   const items = document.reading.plainItemsAt(at);
   return items === null ? null : { kind: items.kind, members: items.said };

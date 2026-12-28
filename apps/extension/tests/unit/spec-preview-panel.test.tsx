@@ -365,7 +365,8 @@ describe('SpecPreviewPanel', () => {
     expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual([
       'Operation Traits',
       'Messages',
-      'noteEvent→ NoteEventNote',
+      // The content type the message says is the mark beside its name.
+      'noteEventapplication/cloudevents+json→ NoteEventNote',
     ]);
     expect(textOf('spec-card-note')).toBe('No message is listed, so every message of the channel applies.');
 
@@ -418,8 +419,12 @@ describe('SpecPreviewPanel', () => {
     expect(textOf('spec-card-note')).toBe('Made from the schema.');
     expect(textOf('spec-card-lines')).toBe('{\n  "title": "Release checklist",\n  "body": ""\n}');
 
+    // A channel says its own messages whole: the example made for one stands under it, after the channel's own note.
     act(() => publishSpecLiveCaret('spc00001', ['channels', 'channel:noteCommands']));
-    expect(textOf('spec-card-note')).toBe('On every server of the document.');
+    expect(screen.getAllByTestId('spec-card-note').map((node) => node.textContent)).toEqual([
+      'On every server of the document.',
+      'Made from the schema.',
+    ]);
   });
 
   it('draws a plain value the text can take anew as text: the window changes nothing', () => {
@@ -533,7 +538,13 @@ describe('SpecPreviewPanel', () => {
     sayAsyncOutline();
     publishSpecLiveCaret('spc00001', ['operations', 'asyncOperation:sendCreateNote']);
     renderPanel(SPEC_TAB);
-    expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual(['createNote', 'Reply']);
+    // The message its channel writes in place is said whole under its name.
+    expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual([
+      'createNote',
+      'Payload',
+      'Example',
+      'Reply',
+    ]);
     expect(screen.queryByTestId('spec-visual-list')).toBeNull();
     expect(writers()).toEqual([]);
   });
@@ -867,8 +878,13 @@ describe('SpecPreviewPanel', () => {
     sayAsyncOutline(bare);
     publishSpecLiveCaret('spc00001', ['operations', 'asyncOperation:sendCreateNote']);
     renderPanel(SPEC_TAB);
-    expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual(['createNote', 'Reply']);
-    const reply = screen.getAllByTestId('spec-card-heading')[1].closest('section');
+    expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual([
+      'createNote',
+      'Payload',
+      'Example',
+      'Reply',
+    ]);
+    const reply = screen.getAllByTestId('spec-card-heading')[3].closest('section');
     expect(reply?.querySelector('[data-testid="spec-card-field"]')).toBeNull();
 
     // A schema that stands for another, which has no field: the section says the schema it is of.

@@ -169,9 +169,15 @@ describe('the parts of a 2.x text', () => {
     ]);
     // Each place leads to its own part, and the channel's card heads each message by its own row.
     expect(held.partAt(['channels', 'notes/chat', 'publish', 'message'])).toBe(partOf(held, keys[0]));
-    const listed = buildSpecCardOf(sourceOf(SAME_NAMED_26), chat)?.sections.flatMap((section) =>
-      section.headingKey?.startsWith(`${chat}:message:`) ? [[section.headingKey, section.summary]] : [],
-    );
+    // A message says its one line beside its name where it stands for a reusable one, among its facts where it
+    // is written in place.
+    const listed = buildSpecCardOf(sourceOf(SAME_NAMED_26), chat)?.sections.flatMap((section) => {
+      if (section.headingKey?.startsWith(`${chat}:message:`) !== true) return [];
+      const facts =
+        section.kind === 'parts' ? section.sections.flatMap((s) => (s.kind === 'fields' ? s.fields : [])) : [];
+      const line = section.summary ?? facts.find((field) => field.name === 'summary')?.type[0]?.text;
+      return [[section.headingKey, line]];
+    });
     expect(listed).toEqual([
       [keys[0], 'A note any channel may carry'],
       [keys[1], 'A note any channel may carry'],

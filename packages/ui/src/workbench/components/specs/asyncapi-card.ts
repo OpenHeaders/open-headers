@@ -42,9 +42,13 @@
  * direction, the content type a message writes itself, the type a plain
  * part says — it says as fields too (`lineFields`), for a page that
  * writes one anew. A part's description, and the document's own, says
- * where the text writes it, for a page that writes it anew; one of an
- * entry written inside another part — a server's variable, a channel's
- * parameter — is that entry's field and says no place.
+ * where the text writes it, for a page that writes it anew. A server's
+ * variable and a channel's parameter, each an entry its holder writes
+ * under a name (`asyncapi-entries`), say where their own values and
+ * their description are written too, and where they are written
+ * themselves, where the text takes a field under them; any other entry
+ * written inside a part — a reply's address — is that entry's field
+ * and says no place.
  *
  * A schema the card's part writes itself — a reusable schema, the
  * payload and the headers a message writes in place, those of a
@@ -59,6 +63,11 @@
  * reusable schema says of itself, its type and what it says beside it,
  * the card draws as its mark and its quiet line, and says as fields
  * too. A message an operation lists is its channel's to change.
+ *
+ * A message a channel or an operation writes in place is no row of a
+ * page: its holder's card says it whole under its name, as a reusable
+ * message's own card does, the content type it says a mark beside that
+ * name and a value among its facts.
  */
 
 import {
@@ -71,11 +80,11 @@ import {
   asyncApiChannelOperationKeys,
   synthesizeExamplePayload,
 } from '@openheaders/core/asyncapi';
+import { asyncApiAllowsAt, asyncApiEntryKindAt } from './asyncapi-entries';
 import { actionOf, addressOf, operationLink, operationsOn } from './asyncapi-links';
 import { type AsyncApiComponentKind, asyncApiComponentGroupKey } from './asyncapi-part-keys';
 import type { AsyncApiFollowed, AsyncApiPart, AsyncApiReading } from './asyncapi-reading';
 import {
-  asyncApiSchemaAllowsAt,
   asyncApiSchemaHeld,
   asyncApiSchemaPlace,
   asyncApiSchemaReadAt,
@@ -90,6 +99,7 @@ import {
   fieldsSection,
   linesSection,
   linksSection,
+  partsSection,
   plainField,
   type SpecCardBody,
   type SpecCardField,
@@ -100,7 +110,7 @@ import {
   waysSection,
 } from './spec-card-shapes';
 import { isLocalRef, isRecord, type Json, list, own, pointerSegments, refOf, text, valueAt } from './spec-doc-values';
-import { heldBy, writesItself } from './spec-reading';
+import { heldBy, placeUnder, writesItself } from './spec-reading';
 import {
   described,
   describedAt,
@@ -181,9 +191,10 @@ function asyncApiReader(reading: AsyncApiReading): Reader {
       facts: SCHEMA_FACTS,
       writesAt: (at) => reading.plainKindAt(at) !== null,
       requiresAt: (at) => asyncApiSchemaRequiresAt(reading, at) && reading.takesWordsAt(at),
-      allowsAt: (at) => asyncApiSchemaAllowsAt(reading, at) && reading.plainItemsAt(at) !== null,
+      allowsAt: (at) => asyncApiAllowsAt(reading, at) && reading.plainItemsAt(at) !== null,
       describesAt: (at) => reading.takesTextAt(at),
       takesAt: (at) => asyncApiSchemaReadAt(reading, at) && reading.takesFieldsAt(at),
+      entriesAt: (at) => asyncApiEntryKindAt(at) !== null,
     },
   };
 }
@@ -265,23 +276,88 @@ function schemaSection(
   });
 }
 
+/** A message's example: the first the document wrote with a payload, or one made from the payload's schema. */
+function exampleSection(reader: Reader, message: unknown, payload: AsyncApiFollowed): SpecCardSection[] {
+  const heading: SpecCardHeading = { kind: 'label', label: 'example' };
+  const written = list(own(message, 'examples'))
+    .map((example) => own(example, 'payload'))
+    .find((example) => example !== undefined);
+  if (written !== undefined) return [linesSection(heading, JSON.stringify(written, null, 2))];
+  const { rule, root } = reader.reading;
+  const made = synthesizeExamplePayload(asyncApiSchemaHeld(rule, payload.value).schema, schemaBodies(root));
+  return made === null
+    ? []
+    : [{ ...linesSection(heading, JSON.stringify(made.value, null, 2)), note: 'madeFromSchema' }];
+}
+
 /**
- * A message as a channel or an operation lists it: its name, the
- * reusable one it stands for, and its payload's fields. `listed` says
- * the card's part writes the list's messages itself, as a channel does
- * its own; an operation names its channel's.
+ * What a message says under its name, before what refers to it: its
+ * own plain facts — `first` leading them — its tags, its traits, its
+ * headers and its payload as fields, an example, then what the card has
+ * no reading of. A schema it writes itself says where its values are
+ * written; under a message that is another part's to change none does.
+ */
+function messageSections(reader: Reader, read: AsyncApiFollowed, first: SpecCardField[] = []): SpecCardSection[] {
+  const { reading } = reader;
+  const { value } = read;
+  const { fields, lines } = unread(reading, read, MESSAGE_READ);
+  const headers = reading.follow(own(value, 'headers'), [...read.path, 'headers']);
+  const payload = reading.follow(own(value, 'payload'), [...read.path, 'payload']);
+  const said = (schema: AsyncApiFollowed) => schema.ref !== undefined || schema.value !== undefined;
+  const written = writesItself(read);
+  return [
+    ...fieldsIfAny([...first, ...fields, ...tagsField(reader, read)]),
+    ...traitsSection(reader, read, 'messageTraits'),
+    ...(said(headers) ? [schemaSection(reader, { kind: 'label', label: 'headerParameters' }, headers, written)] : []),
+    ...(said(payload) ? [schemaSection(reader, { kind: 'label', label: 'payload' }, payload, written)] : []),
+    ...exampleSection(reader, value, payload),
+    ...lines,
+  ];
+}
+
+function schemaBodies(root: Json): { name: string; body: unknown }[] {
+  const schemas = own(root.components, 'schemas');
+  return isRecord(schemas) ? Object.entries(schemas).map(([name, body]) => ({ name, body })) : [];
+}
+
+/**
+ * A message as a channel or an operation lists it, under its name, the
+ * content type it says a mark beside it. One written in place says all
+ * a message says (`messageSections`), the content type it writes first
+ * among its facts, and where it is written, for a page that writes
+ * under it what it does not say yet. One written as a reference says
+ * the reusable message it stands for, its one line and its payload's
+ * fields: the rest is that part's to say. `listed` says the card's part
+ * writes the list's messages itself, as a channel does its own; an
+ * operation names its channel's, which are the channel's to change.
  */
 function messageSection(reader: Reader, name: string, path: readonly string[], listed: boolean): SpecCardSection {
   const { reading } = reader;
-  const message = reading.follow(valueAt(reading.root, path), path);
-  const payload = reading.follow(own(message.value, 'payload'), [...message.path, 'payload']);
+  const followed = reading.follow(valueAt(reading.root, path), path);
+  const message: AsyncApiFollowed = listed ? followed : { ...followed, ofAnother: true };
   const part = reading.partAt(path);
-  const summary = text(own(message.value, 'summary'));
-  return {
-    ...schemaSection(reader, { kind: 'text', text: name }, payload, listed && message.ref === undefined),
+  const contentType = text(own(message.value, 'contentType'));
+  const heading: SpecCardHeading = { kind: 'text', text: name };
+  const marked = {
+    chips: contentType !== undefined ? [contentType] : [],
     ...(part !== undefined ? { headingKey: part.outlineKey } : {}),
-    ...standsFor(reading, message),
-    ...(summary !== undefined ? { summary } : {}),
+  };
+  if (message.ref !== undefined) {
+    const payload = reading.follow(own(message.value, 'payload'), [...message.path, 'payload']);
+    const summary = text(own(message.value, 'summary'));
+    return {
+      ...schemaSection(reader, heading, payload, false),
+      ...marked,
+      ...standsFor(reading, message),
+      ...(summary !== undefined ? { summary } : {}),
+    };
+  }
+  const at = placeUnder(message);
+  const typed = lineFields(reading, message, ['contentType']).lineFields ?? [];
+  return {
+    ...partsSection(heading, messageSections(reader, message, typed), describedAt(reading, message)),
+    ...marked,
+    ...(at !== undefined && reading.takesFieldsAt(at) ? { moreAt: at } : {}),
   };
 }
 
@@ -595,49 +671,16 @@ const operationCard: PartCard = (reader, base, part, read) => {
   };
 };
 
-function schemaBodies(root: Json): { name: string; body: unknown }[] {
-  const schemas = own(root.components, 'schemas');
-  return isRecord(schemas) ? Object.entries(schemas).map(([name, body]) => ({ name, body })) : [];
-}
-
-/** A message's example: the first the document wrote with a payload, or one made from the payload's schema. */
-function exampleSection(reader: Reader, message: unknown, payload: AsyncApiFollowed): SpecCardSection[] {
-  const heading: SpecCardHeading = { kind: 'label', label: 'example' };
-  const written = list(own(message, 'examples'))
-    .map((example) => own(example, 'payload'))
-    .find((example) => example !== undefined);
-  if (written !== undefined) return [linesSection(heading, JSON.stringify(written, null, 2))];
-  const { rule, root } = reader.reading;
-  const made = synthesizeExamplePayload(asyncApiSchemaHeld(rule, payload.value).schema, schemaBodies(root));
-  return made === null
-    ? []
-    : [{ ...linesSection(heading, JSON.stringify(made.value, null, 2)), note: 'madeFromSchema' }];
-}
-
 const messageCard: PartCard = (reader, base, part, read) => {
   const { reading } = reader;
-  const { value } = read;
-  const contentType = text(own(value, 'contentType')) ?? text(reading.root.defaultContentType);
-  const { fields, lines } = unread(reader.reading, read, MESSAGE_READ);
-  const headers = reading.follow(own(value, 'headers'), [...read.path, 'headers']);
-  const payload = reading.follow(own(value, 'payload'), [...read.path, 'payload']);
-  const said = (schema: AsyncApiFollowed) => schema.ref !== undefined || schema.value !== undefined;
-  const written = read.ref === undefined;
+  const contentType = text(own(read.value, 'contentType')) ?? text(reading.root.defaultContentType);
   return {
     ...base,
     ...(contentType !== undefined ? { chip: contentType } : {}),
     // The document's default is the head's to say: the message lists the content type it writes itself.
     ...lineFields(reader.reading, read, ['contentType']),
     ...describedAt(reading, read),
-    sections: [
-      ...fieldsIfAny([...fields, ...tagsField(reader, read)]),
-      ...traitsSection(reader, read, 'messageTraits'),
-      ...(said(headers) ? [schemaSection(reader, { kind: 'label', label: 'headerParameters' }, headers, written)] : []),
-      ...(said(payload) ? [schemaSection(reader, { kind: 'label', label: 'payload' }, payload, written)] : []),
-      ...exampleSection(reader, value, payload),
-      ...lines,
-      ...usedByIfNamed(reader, part),
-    ],
+    sections: [...messageSections(reader, read), ...usedByIfNamed(reader, part)],
   };
 };
 

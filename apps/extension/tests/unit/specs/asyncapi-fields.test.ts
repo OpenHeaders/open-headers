@@ -397,6 +397,20 @@ const OF_TRUTH = ['const', 'default', 'enum', 'examples'];
 const around = (typed: string[]) => ['description', ...typed, 'deprecated'];
 
 /** The keywords what is written at a place lacks, as the page asks for them. */
+/** What a message that says its payload alone can also say, in the order its object lists them. */
+const MESSAGE_LACKS = [
+  'headers',
+  'correlationId',
+  'contentType',
+  'name',
+  'title',
+  'summary',
+  'description',
+  'tags',
+  'externalDocs',
+  'bindings',
+];
+
 const lackedAt = (text: string, ...at: string[]): string[] =>
   specFieldsAt(sourceOf(text), at).map((field) => field.keyword);
 
@@ -432,9 +446,12 @@ function fieldPlaces(text: string): { key: string; at: readonly string[] }[] {
   const source = sourceOf(text);
   return partKeys(text).flatMap((key) =>
     (buildSpecCardOf(source, key)?.sections ?? []).flatMap((section) =>
-      section.kind === 'fields'
-        ? section.fields.flatMap((field) => (field.at !== undefined ? [{ key, at: field.at }] : []))
-        : [],
+      // A message a part writes in place says its payload's fields in a section of its own.
+      (section.kind === 'parts' ? section.sections : [section]).flatMap((said) =>
+        said.kind === 'fields'
+          ? said.fields.flatMap((field) => (field.at !== undefined ? [{ key, at: field.at }] : []))
+          : [],
+      ),
     ),
   );
 }
@@ -579,8 +596,9 @@ describe('what a field of a schema can say and does not yet', () => {
     expect(lackedAt(NOTE_SCHEMAS, 'components', 'schemas', 'Note', 'required')).toEqual([]);
     expect(lackedAt(NOTE_SCHEMAS, 'info')).toEqual([]);
     expect(lackedAt(NOTE_SCHEMAS, ...NOTE, 'nowhere')).toEqual([]);
-    // A message is no schema: its payload is.
-    expect(lackedAt(NOTE_SCHEMAS, 'channels', 'notes', 'messages', 'created')).toEqual([]);
+    // A message a channel writes in place is no schema: it is listed with what a message says, its payload
+    // with what a schema does.
+    expect(lackedAt(NOTE_SCHEMAS, 'channels', 'notes', 'messages', 'created')).toEqual(MESSAGE_LACKS);
     expect(lackedAt(NOTE_SCHEMAS, ...CREATED)).toEqual(around([]));
   });
 
@@ -798,7 +816,7 @@ describe('a field that gets no plan', () => {
     expect(plan(NOTE_TOPICS, ['servers', 'nowhere'], 'title')).toBeNull();
     expect(plan(NOTE_TOPICS, ['info', 'contact'], 'title')).toBeNull();
     expect(plan(NOTE_TOPICS, ['components', 'schemas'], 'description')).toBeNull();
-    expect(plan(NOTE_TOPICS, ['channels', 'noteCommands', 'messages', 'ping'], 'title')).toBeNull();
+    expect(plan(NOTE_TOPICS, ['channels', 'noteCommands', 'messages'], 'title')).toBeNull();
     expect(plan(BARE, ['servers', 'production'], 'title')).toBeNull();
     const bound = withPart(BARE, 'serverBindings');
     expect(plan(bound, ['components', 'serverBindings', 'newServerBinding'], 'description')).toBeNull();
@@ -823,7 +841,7 @@ describe('a field that gets no plan', () => {
     const reading = readingOf(NOTE_TOPICS);
     const ping = reading.partOf('channel:noteCommands:message:ping');
     expect(ping).toBeDefined();
-    // A channel's own message is a part the page has no row for, and lists none.
-    if (ping !== undefined) expect(asyncApiLackedFields(reading, ping.path)).toEqual([]);
+    // A channel's own message is a part the page has no row for: its channel's row lists what it can say.
+    expect(asyncApiLackedFields(reading, ping?.path ?? []).map((field) => field.keyword)).toEqual(MESSAGE_LACKS);
   });
 });

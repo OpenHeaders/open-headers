@@ -2145,7 +2145,9 @@ test('T18 — Visual lets a part list the parts it names: an operation that list
     partOf(outlineKey, written).getByTestId('spec-visual-list-tick');
   /** What a list holds that is none of its parts. */
   const straysOf = (outlineKey: string) => visualRow(outlineKey).getByTestId('spec-visual-list-stray');
-  const noteOf = (outlineKey: string) => visualRow(outlineKey).getByTestId('spec-card-note');
+  /** The note a row's list says; a message the row says whole says of its own example where that came from. */
+  const noteOf = (outlineKey: string) =>
+    visualRow(outlineKey).getByTestId('spec-card-note').filter({ hasNotText: 'Made from the schema.' });
   const operation = visualRow(OPERATION);
   const channel = visualRow(CHANNEL);
   const headings = operation.getByTestId('spec-card-heading');
@@ -2236,7 +2238,8 @@ test('T18 — Visual lets a part list the parts it names: an operation that list
   await expect(straysOf(OPERATION)).toHaveCount(0);
   await expect(visual).toBeFocused();
   await expect(noteOf(OPERATION)).toHaveText(EVERY_MESSAGE);
-  await expect(headings).toHaveText(['Messages', /^ping/]);
+  // The channel writes that message in place: the operation's row says it whole under its name.
+  await expect(headings).toHaveText(['Messages', /^ping/, 'Payload', 'Example']);
   await expect(operation).toHaveAttribute('data-open', 'true');
   await page.keyboard.press(undo);
   await expect(straysOf(OPERATION)).toHaveText([SUBSCRIBE]);
@@ -5834,4 +5837,83 @@ test('T38 — Visual lists the tags an AsyncAPI text says as its own in a sectio
   await expect(said.getByTestId('spec-card-mark')).toHaveText(['newTag']);
   await expect(said.getByTestId('spec-card-go')).toHaveCount(0);
   await expect(cleanStrip()).toHaveText('No problems found');
+});
+
+// ── T39: a message written in place, and a parameter a channel names ─
+
+test('T39 — Visual says a message an AsyncAPI operation writes itself whole under its name: what it can also say stands on a line of its own, a content type written from there is a value over the known ones and the mark on the message’s folded line, in its channel’s row too; a parameter the channel names takes what it and its schema can say from its own fold, and the values it then allows are chips', async () => {
+  await createOlderSpec('Note Topics Messages');
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const rowOf = (key: string) => visual.locator(`[data-testid="spec-visual-row"][data-part-key="${key}"]`);
+  const field = (row: Locator, name: string) => row.locator(`[data-testid="spec-card-field"][data-field="${name}"]`);
+  const offer = (holder: Locator, keyword: string) =>
+    holder.locator(`[data-testid="spec-visual-field-add"][data-field="${keyword}"]`);
+  const messageHead = (row: Locator) => row.getByTestId('spec-card-heading').filter({ hasText: 'createNote' });
+
+  // As the row opens its parts stand folded: the message's line says its name, and no content type yet.
+  const operation = rowOf('asyncOperation:sendCreateNote');
+  await openRow(operation);
+  await expect(messageHead(operation)).toHaveText('createNote');
+  await unfoldParts(operation);
+  await expect(field(operation, 'name')).toContainText('createNote');
+  await expect(lineCells(field(operation, 'title'))).toHaveText(['title', 'string']);
+
+  // What the message can also say stands on a line of its own; a press writes it as the message's last lines.
+  await operation.getByTestId('spec-visual-field-more-press').click();
+  await offer(operation, 'contentType').click();
+  const typed = field(operation, 'contentType').getByTestId('spec-visual-value');
+  await expect(typed).toHaveText('application/json');
+  await expect(offer(operation, 'contentType')).toHaveCount(0);
+  await expect(messageHead(operation)).toHaveText('createNoteapplication/json');
+
+  // The value opens as a field: a text typed for it is written, and is the mark on the message's line.
+  await typed.click();
+  const input = visual.getByTestId('spec-visual-value-input');
+  await input.fill('application/cloudevents+json');
+  await input.press('Enter');
+  await expect(typed).toHaveText('application/cloudevents+json');
+  await expect(messageHead(operation)).toHaveText('createNoteapplication/cloudevents+json');
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The channel's row says the same message, its mark on the folded line.
+  const channel = rowOf('channel:notes/commands');
+  await openRow(channel);
+  await expect(messageHead(channel)).toHaveText('createNoteapplication/cloudevents+json');
+
+  // A parameter the channel names, written from the row's foot: its fold lists what it lacks, and once it says a
+  // schema, what that schema can say too.
+  await channel.getByTestId('spec-visual-fields-press').click();
+  await offer(channel, 'parameters').click();
+  await unfoldParts(channel);
+  const parameter = field(channel, 'newParameter');
+  await unfoldFields(channel);
+  await expect(offeredIn(parameter)).toHaveText(['schema', 'location']);
+  await offer(parameter, 'schema').click();
+  await expect(lineCells(parameter)).toHaveText(['newParameter', 'string']);
+  await expect(offeredIn(parameter)).toHaveText([
+    'location',
+    'format',
+    'const',
+    'default',
+    'enum',
+    'minLength',
+    'maxLength',
+    'pattern',
+    'examples',
+    'deprecated',
+  ]);
+  await offer(parameter, 'enum').click();
+  await expect(parameter.getByTestId('spec-visual-member')).toHaveText(['value']);
+  await expect(offer(parameter, 'enum')).toHaveCount(0);
+
+  // The text says each where a 2.x text writes it: the content type as the message's last line, the values under
+  // the parameter's schema.
+  await page.getByTestId('spec-face-code').filter({ visible: true }).click();
+  await page.getByTestId('spec-copy').filter({ visible: true }).click();
+  const text = await copiedText();
+  expect(text).toContain('              type: string\n        contentType: application/cloudevents+json\n');
+  expect(text).toContain(
+    '      newParameter:\n        description: Parameter description\n        schema:\n          type: string\n          enum:\n            - value\n',
+  );
 });

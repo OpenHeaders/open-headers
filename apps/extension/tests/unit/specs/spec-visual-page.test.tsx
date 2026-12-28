@@ -2764,7 +2764,10 @@ describe('a list of names of an open row', () => {
       ['#/servers/production', 'production', false],
       ['#/servers/development', 'development', false],
     ]);
-    expect(within(rowOf(COMMANDS)).getByTestId('spec-card-note').textContent).toBe('On every server of the document.');
+    // The channel's own note leads: a message it writes in place says, further down, where its example came from.
+    expect(within(rowOf(COMMANDS)).getAllByTestId('spec-card-note')[0].textContent).toBe(
+      'On every server of the document.',
+    );
     sayCaret('operations', RECEIVE);
     unfoldParts();
     expect(parts(RECEIVE, 'Messages')).toEqual([['#/channels/noteEvents/messages/noteEvent', 'noteEvent', false]]);
@@ -2775,13 +2778,19 @@ describe('a list of names of an open row', () => {
 
   it('stands for an operation’s messages under a heading of its own, before the messages it lists', () => {
     renderOpen(NOTE_TOPICS, 'operations', SEND);
-    expect(headings(SEND)).toEqual(['Operation Traits', 'Messages', 'createNote', 'Reply']);
+    // The message it lists is its channel's, written in place: it is said whole under its name.
+    expect(headings(SEND)).toEqual(['Operation Traits', 'Messages', 'createNote', 'Payload', 'Example', 'Reply']);
     expect(parts(SEND, 'Messages')).toEqual([
       [CREATE, 'createNote', true],
       [PING, 'ping', false],
     ]);
     expect(listsOf(SEND).map(headingOver)).toEqual(['Operation Traits', 'Messages', 'Reply']);
-    expect(within(rowOf(SEND)).queryByTestId('spec-card-note')).toBeNull();
+    // No sentence says every message applies: the one note is the example's.
+    expect(
+      within(rowOf(SEND))
+        .queryAllByTestId('spec-card-note')
+        .map((note) => note.textContent),
+    ).toEqual(['Made from the schema.']);
   });
 
   it('asks the tab for the part ticked, by where the list is written and a pointer to the part, and keeps none itself', () => {
@@ -2936,7 +2945,7 @@ describe('a list of names of an open row', () => {
     expect(linkRows(EVENTS)).toContain('production');
     sayCaret('operations', SEND);
     expect(listOf(SEND)).toBeNull();
-    expect(headings(SEND)).toEqual(['createNote', 'Reply']);
+    expect(headings(SEND)).toEqual(['createNote', 'Payload', 'Example', 'Reply']);
     expect(rowOf(SEND).querySelector('input')).toBeNull();
   });
 });
@@ -3008,9 +3017,14 @@ describe('a reply’s messages and a part’s traits of an open row', () => {
 
   it('draws them unmarked, with no sentence, for a part that lists none', () => {
     renderOpen(NOTE_TOPICS, 'operations', SEND);
-    expect(headings(SEND)).toEqual(['Operation Traits', 'Messages', 'createNote', 'Reply']);
+    expect(headings(SEND)).toEqual(['Operation Traits', 'Messages', 'createNote', 'Payload', 'Example', 'Reply']);
     expect(drawn(SEND, 'Operation Traits')).toEqual([[DELIVERED, 'delivered', false]]);
-    expect(within(rowOf(SEND)).queryByTestId('spec-card-note')).toBeNull();
+    // The one note is the example's of the message the operation lists.
+    expect(
+      within(rowOf(SEND))
+        .queryAllByTestId('spec-card-note')
+        .map((note) => note.textContent),
+    ).toEqual(['Made from the schema.']);
   });
 
   it('draws a reply’s messages in the reply’s `messages` field, in place of the names joined there', () => {
@@ -4052,19 +4066,28 @@ describe('a field’s description on the page', () => {
     expect(presses()).toEqual([]);
   });
 
-  it('reads as markdown for an entry written inside another part too, with no press: a server’s variable', () => {
+  it('has the press for a variable a server writes under a name too, and none for a reply’s address', () => {
     const text = NOTE_TOPICS.replace(
       "        $ref: '#/components/serverVariables/region'\n",
       '        description: Where the **broker** runs\n        default: eu\n',
+    ).replace(
+      '        location: $message.header#/replyTo\n',
+      '        location: $message.header#/replyTo\n        description: Where the **answer** goes\n',
     );
     expect(text).not.toBe(NOTE_TOPICS);
     renderOpen(text, 'servers', 'server:production');
     expect(drawn('server:production', 'region')?.querySelector('strong')?.textContent).toBe('broker');
-    // The row's one press is the server's own description's.
+    // The row's presses are the server's own description's and its variable's.
     const row = within(rowOf('server:production'));
     expect(row.queryAllByTestId('spec-visual-text-press')).toEqual([
       within(row.getByTestId('spec-card-description')).getByTestId('spec-visual-text-press'),
+      pressOf('server:production', 'region'),
     ]);
+    // A reply's address is no entry under a name: its description reads as markdown alone.
+    press('server:production');
+    sayCaret('operations', 'asyncOperation:sendCreateNote');
+    expect(drawn('asyncOperation:sendCreateNote', 'address')?.querySelector('strong')?.textContent).toBe('answer');
+    expect(within(rowOf('asyncOperation:sendCreateNote')).queryAllByTestId('spec-visual-text-press')).toEqual([]);
   });
 });
 
@@ -4276,6 +4299,92 @@ describe('what a field can also say, in its fold', () => {
     expect(fireEvent.keyDown(foldPress(NOTE, 'id'), { key: 'z', ...mod })).toBe(false);
     expect(fireEvent.keyDown(keywordPress(NOTE, 'id', 'enum'), { key: 'z', shiftKey: true, ...mod })).toBe(false);
     expect(asked.onHistory.mock.calls).toEqual([['undo'], ['redo']]);
+  });
+
+  it('is a line of the fold of a parameter a channel writes: what the parameter lacks, then what its schema does', () => {
+    const EVENTS = 'channel:notes/{noteId}/events';
+    const NOTE_ID = ['channels', 'notes/{noteId}/events', 'parameters', 'noteId'];
+    const asked = renderOpen(NOTE_TOPICS_26, 'channels', EVENTS);
+    unfoldParts();
+    fireEvent.click(foldPress(EVENTS, 'noteId'));
+    expect(heldBy(fieldOf(EVENTS, 'noteId')).map(([kind]) => kind)).toEqual([
+      'spec-card-field-facts',
+      'spec-visual-field-more',
+    ]);
+    expect(pressesOf(EVENTS, 'noteId').map((el) => el.textContent)).toEqual([
+      'location',
+      'format',
+      'const',
+      'default',
+      'enum',
+      'minLength',
+      'maxLength',
+      'pattern',
+      'deprecated',
+    ]);
+    // A keyword of the schema is asked for under the schema, one of the parameter under the parameter.
+    fireEvent.click(keywordPress(EVENTS, 'noteId', 'enum'));
+    fireEvent.click(keywordPress(EVENTS, 'noteId', 'location'));
+    expect(asked.onField.mock.calls).toEqual([
+      [{ path: [...NOTE_ID, 'schema'], keyword: 'enum' }],
+      [{ path: NOTE_ID, keyword: 'location' }],
+    ]);
+    // Its description is the parameter's own, and a press.
+    expect(within(fieldOf(EVENTS, 'noteId')).getAllByTestId('spec-visual-text-press')).toHaveLength(1);
+  });
+
+  it('stands on the line of a message a channel writes in place, whose folded line says its content type', () => {
+    const COMMANDS = 'channel:noteCommands';
+    const typed = NOTE_TOPICS.replace(
+      '        summary: The fields a new note carries\n',
+      '        summary: The fields a new note carries\n        contentType: application/cloudevents+json\n',
+    );
+    expect(typed).not.toBe(NOTE_TOPICS);
+    const asked = renderOpen(typed, 'channels', COMMANDS);
+    const row = within(rowOf(COMMANDS));
+    // As the row opens its parts stand folded: the mark is beside the message's name.
+    expect(row.getAllByTestId('spec-card-heading').map(headingWords)).toContain(
+      'createNoteapplication/cloudevents+json',
+    );
+    unfoldParts();
+    // Open, the content type is a value of the message's own, a press as any plain value is.
+    expect(valuePress(COMMANDS, 'contentType').textContent).toBe('application/cloudevents+json');
+    // Each message has its own line for what it can also say: all a message says and it does not.
+    const lines = row.getAllByTestId('spec-visual-field-more-press');
+    expect(lines.map((line) => line.textContent)).toEqual(['More fields8', 'More fields10']);
+    fireEvent.click(lines[1]);
+    const offered = row.getAllByTestId('spec-visual-field-add');
+    expect(offered.map((press) => press.textContent)).toEqual([
+      'headers',
+      'correlationId',
+      'contentType',
+      'name',
+      'title',
+      'summary',
+      'description',
+      'tags',
+      'externalDocs',
+      'bindings',
+    ]);
+    fireEvent.click(offered[2]);
+    expect(asked.onField.mock.calls).toEqual([
+      [{ path: ['channels', 'noteCommands', 'messages', 'ping'], keyword: 'contentType' }],
+    ]);
+  });
+
+  it('is a line of the fold of a variable a server writes, whose values are each a press', () => {
+    const SERVER = 'server:production';
+    const REGION = ['servers', 'production', 'variables', 'region'];
+    const asked = renderOpen(NOTE_TOPICS_26, 'servers', SERVER);
+    unfoldParts();
+    fireEvent.click(foldPress(SERVER, 'region'));
+    expect(pressesOf(SERVER, 'region').map((el) => el.textContent)).toEqual(['description', 'examples']);
+    const region = within(fieldOf(SERVER, 'region'));
+    // What it allows is a chip a value; its default is a press that makes it a field.
+    expect(region.getAllByTestId('spec-visual-member').map((chip) => chip.textContent)).toEqual(['eu', 'us']);
+    expect(region.getAllByTestId('spec-visual-value').map((value) => value.textContent)).toEqual(['eu']);
+    fireEvent.click(region.getByRole('button', { name: 'Remove us' }));
+    expect(asked.onMember.mock.calls).toEqual([[{ path: [...REGION, 'enum'], text: 'us', held: false }]]);
   });
 });
 

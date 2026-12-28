@@ -442,10 +442,17 @@ describe('the schemas a 2.x text writes in a message an operation is of, and in 
   function fieldsOf(text: string, outlineKey: string, heading: string | null): SpecCardField[] {
     const sections = buildSpecCardOf(sourceOf(text), outlineKey)?.sections ?? [];
     return sections.flatMap((section) => {
-      if (section.kind !== 'fields') return [];
       const said = section.heading;
       const word = said === null ? null : said.kind === 'label' ? said.label : said.kind === 'names' ? null : said.text;
-      return word === heading ? section.fields : [];
+      if (word !== heading) return [];
+      // A message written in place says all a message says: its payload's fields are a section of its own.
+      const held = section.kind === 'parts' ? section.sections : [section];
+      const payload = section.kind === 'parts';
+      return held.flatMap((inner) => {
+        if (inner.kind !== 'fields') return [];
+        const labelled = inner.heading?.kind === 'label' && inner.heading.label === 'payload';
+        return !payload || labelled ? inner.fields : [];
+      });
     });
   }
 
@@ -539,8 +546,8 @@ describe('the schemas a 2.x text writes in a message an operation is of, and in 
       kind: 'string',
       members: ['first', 'second'],
     });
-    // The parameter's own line takes no keyword of a schema: its description is the parameter's.
-    expect(noteId.at).toBeUndefined();
+    // The parameter's line says where the parameter is written, for what it and its schema can say more.
+    expect(noteId.at).toEqual(NOTE_ID);
   });
 
   it('say a reusable parameter’s schema as one field under its key, its type a pick', () => {

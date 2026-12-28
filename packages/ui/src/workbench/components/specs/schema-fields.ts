@@ -82,6 +82,12 @@ export interface SchemaDialect {
    * may not be written yet.
    */
   deprecatesAt?: (at: readonly string[]) => boolean;
+  /**
+   * Whether a place is a named entry that is no schema and says what
+   * one says beside its type — a server's variable, a channel's
+   * parameter — whose own values a page can write anew by itself.
+   */
+  entriesAt?: (at: readonly string[]) => boolean;
 }
 
 /** Where a schema is written, when what reads it writes it itself. */
