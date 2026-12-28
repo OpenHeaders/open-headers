@@ -71,13 +71,16 @@ export const workbenchSettingsDefs = {
     'Answer MCP clients on this app’s back-end port. While off, the endpoint does not exist. On, agents with an access token can read your workspaces.',
   'workbench.settings.def.mcp.allowObserve.label': 'Traffic observation',
   'workbench.settings.def.mcp.allowObserve.description':
-    'Agents can read live traffic from sources you capture in the Traffic panel. Uncaptured sources stay invisible; auth headers, cookies, and token-shaped values are replaced with stable markers.',
+    'Agents can read live traffic from sources you capture in the Traffic panel, and the calls a mock took. Uncaptured sources stay invisible; auth headers, cookies, and token-shaped values are replaced with stable markers.',
+  'workbench.settings.def.mcp.mockCallsUnmasked.label': 'Agents read mock calls unmasked',
+  'workbench.settings.def.mcp.mockCallsUnmasked.description':
+    'With Traffic observation on, agents open a call a mock took as it came — header values and bodies included. While off, secrets read as stable markers and bodies are left out. Every unmasked read is marked in the Activity Feed.',
   'workbench.settings.def.mcp.allowWrite.label': 'Write tools',
   'workbench.settings.def.mcp.allowWrite.description':
     'Agents can create, edit, and delete rules, requests, environments, variables, and workflows. Every change lands in the Activity Feed and can be reverted.',
   'workbench.settings.def.mcp.allowExecute.label': 'Execute tools',
   'workbench.settings.def.mcp.allowExecute.description':
-    'Agents can send saved requests and run workflows — real network traffic leaves this machine on their behalf.',
+    'Agents can send saved requests, run workflows, and start and stop mocks — real network traffic leaves this machine on their behalf, and a mock they start answers calls on it.',
   'workbench.settings.def.mcp.allowSecrets.label': 'Secret reveal',
   'workbench.settings.def.mcp.allowSecrets.description':
     'Agents can read vault secret values in plain text. While off, every secret stays masked.',

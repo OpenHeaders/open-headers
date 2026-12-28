@@ -141,8 +141,8 @@ describe('who lacks one act of a list is refused at the gate, and nothing is sen
     calls: [...(CALLS[tool] ?? []), ...(CALLS_THAT_SEND_NOTHING[tool] ?? [])],
   }));
 
-  /** A send's one act has a stand-in on the caller's own device: here it has no act to lack. */
-  const NO_ACT_TO_LACK_HERE = ['requests_send'];
+  /** A send's one act, and a mock's run and its opened call, have a stand-in on the caller's own device: here they have no act to lack. */
+  const NO_ACT_TO_LACK_HERE = ['requests_send', 'mocks_start', 'mocks_stop', 'mocks_call_get'];
 
   it.each(CALLS_OF)('$tool, without each act of its list in turn', async ({ tool, calls }) => {
     let refused = 0;

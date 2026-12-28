@@ -201,6 +201,9 @@ test('lists the read + write catalog with the write tier enabled', async () => {
     'workflows_pause',
     'workflows_resume',
     'workflows_stop',
+    // The one read-tier member of the mock family: its Start and Stop
+    // ride the execute switch, its calls the observe switch.
+    'mocks_list',
     'requests_import',
     'workspaces_create',
     'workspaces_switch',

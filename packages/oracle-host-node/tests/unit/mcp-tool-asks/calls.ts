@@ -12,7 +12,7 @@
 
 import { snapshotCollectionPostStates, snapshotRequestCollectionPostStates } from '@openheaders/oracle/sync/service';
 import { EXCHANGE_ID, SOURCE_UID } from './a-tap-with-one-exchange';
-import type { ToolAsksRig } from './rig';
+import { A_CALL_A_MOCK_TOOK, type ToolAsksRig } from './rig';
 
 export type ToolCall = (rig: ToolAsksRig) => Promise<Record<string, unknown>>;
 
@@ -174,8 +174,19 @@ export const SENDS: Readonly<Record<string, readonly ToolCall[]>> = {
   ],
 };
 
+/**
+ * A mock at the host's door — started, stopped, and a call of its opened
+ * as it came: each is the host's own work, answered, and writes nothing.
+ */
+export const MOCK_RUNS: Readonly<Record<string, readonly ToolCall[]>> = {
+  mocks_start: [async (rig) => ({ uid: await rig.aMock() })],
+  mocks_stop: [async (rig) => ({ uid: await rig.aMock() })],
+  mocks_call_get: [async (rig) => ({ uid: await rig.aMock(), seq: A_CALL_A_MOCK_TOOK, unmasked: true })],
+};
+
 /** A Stop cuts the runs going on the host and writes nothing; none goes here, and it answers that it stopped none. */
 export const CALLS_THAT_SEND_NOTHING: Readonly<Record<string, readonly ToolCall[]>> = {
   workflows_stop: [async (rig) => ({ uid: await aWorkflow(rig) })],
   ...SENDS,
+  ...MOCK_RUNS,
 };

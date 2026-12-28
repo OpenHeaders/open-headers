@@ -78,13 +78,16 @@ export const workbenchSettingsDefs = {
     'このアプリのバックエンドのポートで MCP クライアントに応答します。オフの間、エンドポイントは存在しません。オンにすると、アクセス token を持つエージェントがワークスペースを読み取れます。',
   'workbench.settings.def.mcp.allowObserve.label': 'トラフィックの観測',
   'workbench.settings.def.mcp.allowObserve.description':
-    'エージェントは、トラフィックパネルでキャプチャしたソースのライブトラフィックを読み取れます。キャプチャしていないソースは見えません。認証ヘッダー、Cookie、token 形の値は安定したマーカーに置き換えられます。',
+    'エージェントは、トラフィックパネルでキャプチャしたソースのライブトラフィックと、モックが受け取った呼び出しを読み取れます。キャプチャしていないソースは見えません。認証ヘッダー、Cookie、token 形の値は安定したマーカーに置き換えられます。',
+  'workbench.settings.def.mcp.mockCallsUnmasked.label': 'エージェントがモックの呼び出しをマスクなしで読む',
+  'workbench.settings.def.mcp.mockCallsUnmasked.description':
+    '「トラフィックの観測」がオンのとき、エージェントはモックが受け取った呼び出しを、ヘッダーの値とボディを含めて届いたままの形で開けます。オフの間は、シークレットは安定したマーカーとして表示され、ボディは含まれません。マスクなしの読み取りはすべてアクティビティフィードに記録されます。',
   'workbench.settings.def.mcp.allowWrite.label': '書き込みツール',
   'workbench.settings.def.mcp.allowWrite.description':
     'エージェントはルール、リクエスト、環境、変数、ワークフローを作成、編集、削除できます。すべての変更はアクティビティフィードに記録され、元に戻せます。',
   'workbench.settings.def.mcp.allowExecute.label': '実行ツール',
   'workbench.settings.def.mcp.allowExecute.description':
-    'エージェントは保存済みのリクエストを送信し、ワークフローを実行できます。エージェントの代わりに実際のネットワークトラフィックがこのマシンから出ていきます。',
+    'エージェントは保存済みのリクエストを送信し、ワークフローを実行し、モックを開始・停止できます。エージェントの代わりに実際のネットワークトラフィックがこのマシンから出ていき、エージェントが開始したモックはこのマシンで呼び出しに応答します。',
   'workbench.settings.def.mcp.allowSecrets.label': 'シークレットの開示',
   'workbench.settings.def.mcp.allowSecrets.description':
     'エージェントは vault のシークレットの値を平文で読み取れます。オフの間、すべてのシークレットはマスクされたままです。',

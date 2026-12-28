@@ -108,17 +108,17 @@ export const workbenchSettingsDefs = {
     'trabajo.',
   'workbench.settings.def.mcp.allowObserve.label': 'Observación del tráfico',
   'workbench.settings.def.mcp.allowObserve.description':
-    'Los agentes pueden leer el tráfico en vivo de las fuentes que capturas en el panel de Tráfico. Las fuentes ' +
-    'sin capturar permanecen invisibles; las cabeceras de autenticación, las cookies y los valores con forma de ' +
-    'token se reemplazan por marcadores estables.',
+    'Los agentes pueden leer el tráfico en vivo de las fuentes que capturas en el panel de Tráfico, y las llamadas que recibió un mock. Las fuentes sin capturar permanecen invisibles; las cabeceras de autenticación, las cookies y los valores con forma de token se reemplazan por marcadores estables.',
+  'workbench.settings.def.mcp.mockCallsUnmasked.label': 'Los agentes leen las llamadas de mocks sin enmascarar',
+  'workbench.settings.def.mcp.mockCallsUnmasked.description':
+    'Con la Observación del tráfico activada, los agentes abren una llamada que recibió un mock tal como llegó — con los valores de las cabeceras y los cuerpos. Mientras está desactivado, los secretos se leen como marcadores estables y los cuerpos se omiten. Cada lectura sin enmascarar queda marcada en el Flujo de actividad.',
   'workbench.settings.def.mcp.allowWrite.label': 'Herramientas de escritura',
   'workbench.settings.def.mcp.allowWrite.description':
     'Los agentes pueden crear, editar y eliminar reglas, solicitudes, entornos, variables y workflows. Cada ' +
     'cambio aterriza en el Flujo de actividad y puede revertirse.',
   'workbench.settings.def.mcp.allowExecute.label': 'Herramientas de ejecución',
   'workbench.settings.def.mcp.allowExecute.description':
-    'Los agentes pueden enviar solicitudes guardadas y ejecutar workflows — tráfico de red real sale de esta ' +
-    'máquina en su nombre.',
+    'Los agentes pueden enviar solicitudes guardadas, ejecutar workflows e iniciar y detener mocks — tráfico de red real sale de esta máquina en su nombre, y un mock que inician responde llamadas en ella.',
   'workbench.settings.def.mcp.allowSecrets.label': 'Revelar los secretos',
   'workbench.settings.def.mcp.allowSecrets.description':
     'Los agentes pueden leer los valores de los secretos del vault en claro. Mientras está desactivado, ' +

@@ -173,12 +173,12 @@ function requireSourceUid(deps: McpTrafficToolDeps, args: Record<string, unknown
   return uid;
 }
 
-function optionalString(args: Record<string, unknown>, name: string): string | undefined {
+export function optionalString(args: Record<string, unknown>, name: string): string | undefined {
   const raw = args[name];
   return typeof raw === 'string' && raw.length > 0 ? raw : undefined;
 }
 
-function optionalNumber(args: Record<string, unknown>, name: string): number | undefined {
+export function optionalNumber(args: Record<string, unknown>, name: string): number | undefined {
   const raw = args[name];
   return typeof raw === 'number' && Number.isFinite(raw) ? raw : undefined;
 }

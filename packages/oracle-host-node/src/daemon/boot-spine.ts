@@ -1233,6 +1233,9 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
     workflowSessionAuthoring: config.workflowSessionAuthoring,
     keepsArrivalTrust: config.keepsArrivalTrust,
     resolvePeer: admission.resolvePeer,
+    // The mock tools start and stop at this host's door; a server with
+    // no address for mocks has none, and the tools say so.
+    mocks: { door: mockDoor, noAddressStated: servedMocks !== undefined && mockDoor === null },
     // Agent-traffic tap (S3) — the observe-tier traffic_* tools' read
     // seam; redaction and absence semantics live below it.
     trafficTap,

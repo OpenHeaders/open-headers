@@ -198,8 +198,11 @@ ohd config get mcp.enabled
 ohd config list
 ```
 
-Settable keys: `mcp.enabled`, `mcp.allowObserve`, `mcp.allowWrite`,
-`mcp.allowExecute`, `mcp.allowSecrets`, `updates.autoUpdate`. Bind and
+Settable keys: `mcp.enabled`, `mcp.allowObserve`, `mcp.mockCallsUnmasked`,
+`mcp.allowWrite`, `mcp.allowExecute`, `mcp.allowSecrets`,
+`updates.autoUpdate`. With `mcp.allowObserve` on an agent reads the calls a
+mock took with secrets as markers and no bodies; `mcp.mockCallsUnmasked` lets
+an agent of someone who may edit the workspace open a call as it came. Bind and
 network options are not settings — they persist through the `ohd install`
 flags above. `config set` refuses while the daemon runs —
 `storage.json` is single-writer, like `show-token`; a running daemon takes

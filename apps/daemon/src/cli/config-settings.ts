@@ -27,6 +27,7 @@ import { resolveDaemonCipher } from '../vault-cipher';
 export const DAEMON_SETTING_KEYS = [
   'mcp.enabled',
   'mcp.allowObserve',
+  'mcp.mockCallsUnmasked',
   'mcp.allowWrite',
   'mcp.allowExecute',
   'mcp.allowSecrets',
@@ -40,6 +41,7 @@ export type DaemonSettingKey = (typeof DAEMON_SETTING_KEYS)[number];
 export const DAEMON_SETTING_DEFAULTS: Record<DaemonSettingKey, boolean> = {
   'mcp.enabled': false,
   'mcp.allowObserve': false,
+  'mcp.mockCallsUnmasked': false,
   'mcp.allowWrite': false,
   'mcp.allowExecute': false,
   'mcp.allowSecrets': false,

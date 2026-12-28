@@ -77,13 +77,16 @@ export const workbenchSettingsDefs = {
     '在此应用的后端端口上应答 MCP 客户端。关闭时端点不存在。开启后，持有访问 token 的智能体可以读取你的工作区。',
   'workbench.settings.def.mcp.allowObserve.label': '观察流量',
   'workbench.settings.def.mcp.allowObserve.description':
-    '智能体可以读取你在流量面板中捕获的来源的实时流量。未捕获的来源保持不可见；身份验证标头、Cookie 和 token 形态的值会被替换为稳定的标记。',
+    '智能体可以读取你在流量面板中捕获的来源的实时流量，以及 Mock 收到的调用。未捕获的来源保持不可见；身份验证标头、Cookie 和 token 形态的值会被替换为稳定的标记。',
+  'workbench.settings.def.mcp.mockCallsUnmasked.label': '智能体以未脱敏方式读取 Mock 调用',
+  'workbench.settings.def.mcp.mockCallsUnmasked.description':
+    '开启“观察流量”后，智能体可以按原样打开 Mock 收到的调用——包括标头的值和正文。关闭时，机密显示为稳定的标记，且不包含正文。每次未脱敏读取都会在活动流中标记。',
   'workbench.settings.def.mcp.allowWrite.label': '写入工具',
   'workbench.settings.def.mcp.allowWrite.description':
     '智能体可以创建、编辑和删除规则、请求、环境、变量和工作流。每次更改都会进入活动流，并且可以回退。',
   'workbench.settings.def.mcp.allowExecute.label': '执行工具',
   'workbench.settings.def.mcp.allowExecute.description':
-    '智能体可以发送已保存的请求并运行工作流——真实的网络流量会代表它们离开这台机器。',
+    '智能体可以发送已保存的请求、运行工作流，以及启动和停止 Mock——真实的网络流量会代表它们离开这台机器，它们启动的 Mock 会在这台机器上响应调用。',
   'workbench.settings.def.mcp.allowSecrets.label': '显示机密',
   'workbench.settings.def.mcp.allowSecrets.description': '智能体可以以明文读取 vault 机密值。关闭时所有机密保持遮罩。',
 

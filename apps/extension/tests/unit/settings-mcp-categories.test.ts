@@ -37,18 +37,33 @@ describe('mcp settings group', () => {
     expect(children).toEqual(['mcpAccess', 'mcpClients']);
   });
 
-  it('access owns the five switches under server and permissions, desktop-only, no teaser of its own', () => {
+  it('access owns the six switches under server and permissions, desktop-only, no teaser of its own', () => {
     const access = getCategory('mcpAccess');
     expect(access?.parent).toBe('mcp');
     expect(access?.labelKey).toBeTruthy();
     expect(access?.when).toBeDefined();
     expect(access?.teaserWhenUnavailable).toBeUndefined();
     expect(getDef('mcp.enabled')?.subcategory).toBe('server');
-    for (const key of ['mcp.allowObserve', 'mcp.allowWrite', 'mcp.allowExecute', 'mcp.allowSecrets'] as const) {
+    for (const key of [
+      'mcp.allowObserve',
+      'mcp.mockCallsUnmasked',
+      'mcp.allowWrite',
+      'mcp.allowExecute',
+      'mcp.allowSecrets',
+    ] as const) {
       expect(getDef(key)?.category).toBe('mcpAccess');
       expect(getDef(key)?.subcategory).toBe('permissions');
     }
     expectDefsTagDeclaredSubcategories('mcpAccess');
+  });
+
+  it('unmasked mock calls stand right under the observation switch they are read with, off until turned on', () => {
+    const permissions = byCategory('mcpAccess')
+      .filter((def) => def.subcategory === 'permissions')
+      .map((def) => def.key);
+
+    expect(permissions.slice(0, 2)).toEqual(['mcp.allowObserve', 'mcp.mockCallsUnmasked']);
+    expect(getDef('mcp.mockCallsUnmasked')?.default).toBe(false);
   });
 
   it('clients owns the cli access and client config rows as custom editors, desktop-only', () => {

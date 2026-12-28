@@ -82,13 +82,16 @@ export const workbenchSettingsDefs = {
     '이 앱의 백엔드 포트에서 MCP 클라이언트에 응답합니다. 꺼져 있으면 엔드포인트가 존재하지 않습니다. 켜면 접근 token 값을 가진 에이전트가 워크스페이스를 읽을 수 있습니다.',
   'workbench.settings.def.mcp.allowObserve.label': '트래픽 관찰',
   'workbench.settings.def.mcp.allowObserve.description':
-    '에이전트가 트래픽 패널에서 캡처하는 소스의 라이브 트래픽을 읽을 수 있습니다. 캡처하지 않는 소스는 보이지 않으며, 인증 헤더, 쿠키, token 형태의 값은 고정된 표식으로 대체됩니다.',
+    '에이전트가 트래픽 패널에서 캡처하는 소스의 라이브 트래픽과 Mock이 받은 호출을 읽을 수 있습니다. 캡처하지 않는 소스는 보이지 않으며, 인증 헤더, 쿠키, token 형태의 값은 고정된 표식으로 대체됩니다.',
+  'workbench.settings.def.mcp.mockCallsUnmasked.label': '에이전트가 Mock 호출을 가리지 않고 읽기',
+  'workbench.settings.def.mcp.mockCallsUnmasked.description':
+    '트래픽 관찰이 켜져 있으면 에이전트가 Mock이 받은 호출을 헤더 값과 본문까지 받은 그대로 열 수 있습니다. 꺼져 있는 동안 시크릿은 고정된 표식으로 표시되고 본문은 포함되지 않습니다. 가리지 않은 읽기는 모두 활동 피드에 표시됩니다.',
   'workbench.settings.def.mcp.allowWrite.label': '쓰기 도구',
   'workbench.settings.def.mcp.allowWrite.description':
     '에이전트가 규칙, 요청, 환경, 변수, 워크플로를 만들고 편집하고 삭제할 수 있습니다. 모든 변경은 활동 피드에 기록되며 되돌릴 수 있습니다.',
   'workbench.settings.def.mcp.allowExecute.label': '실행 도구',
   'workbench.settings.def.mcp.allowExecute.description':
-    '에이전트가 저장된 요청을 보내고 워크플로를 실행할 수 있습니다. 실제 네트워크 트래픽이 에이전트를 대신해 이 컴퓨터를 떠납니다.',
+    '에이전트가 저장된 요청을 보내고 워크플로를 실행하며 Mock을 시작하고 중지할 수 있습니다. 실제 네트워크 트래픽이 에이전트를 대신해 이 컴퓨터를 떠나고, 에이전트가 시작한 Mock은 이 컴퓨터에서 호출에 응답합니다.',
   'workbench.settings.def.mcp.allowSecrets.label': '시크릿 공개',
   'workbench.settings.def.mcp.allowSecrets.description':
     '에이전트가 vault 시크릿 값을 평문으로 읽을 수 있습니다. 꺼져 있으면 모든 시크릿이 가려진 채로 유지됩니다.',

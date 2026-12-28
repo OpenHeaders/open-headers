@@ -14,6 +14,8 @@
  *   - `mcp.allowWrite`   — enables `write`-tier tools (Phase 2).
  *   - `mcp.allowExecute` — enables `execute`-tier tools (Phase 3).
  *   - `mcp.allowSecrets` — enables `secrets`-tier tools (Phase 5).
+ *   - `mcp.mockCallsUnmasked` — a call a mock took may be read as it
+ *     came, by a caller the gate has asked the act of opening one.
  *
  * The handler reads the mirrored settings per request, so a toggle
  * flip applies immediately — no rebind, no app restart.
@@ -28,6 +30,7 @@ import {
   createImportToolDefinitions,
   createMcpHttpHandler,
   createMcpToolRegistry,
+  createMockToolDefinitions,
   createReadToolDefinitions,
   createRunToolDefinitions,
   createRuntimeToolDefinitions,
@@ -37,6 +40,7 @@ import {
   createWorkflowControlToolDefinitions,
   createWriteToolDefinitions,
   type McpHttpHandler,
+  type McpMockToolDeps,
   type McpObserveCallEvent,
   type McpPolicy,
   type McpToolTier,
@@ -52,14 +56,21 @@ export interface McpServerInstall {
   dispose(): void;
 }
 
-function policyFromSettings(values: Record<string, unknown> | undefined): { enabled: boolean; policy: McpPolicy } {
+interface McpSettings {
+  enabled: boolean;
+  policy: McpPolicy;
+  /** A call a mock took may be read as it came — the calls tool's own grant, apart from every family. */
+  mockCallsUnmasked: boolean;
+}
+
+function policyFromSettings(values: Record<string, unknown> | undefined): McpSettings {
   const enabled = values?.['mcp.enabled'] === true;
   const tiers = new Set<McpToolTier>(['read']);
   if (values?.['mcp.allowObserve'] === true) tiers.add('observe');
   if (values?.['mcp.allowWrite'] === true) tiers.add('write');
   if (values?.['mcp.allowExecute'] === true) tiers.add('execute');
   if (values?.['mcp.allowSecrets'] === true) tiers.add('secrets');
-  return { enabled, policy: { enabledTiers: tiers } };
+  return { enabled, policy: { enabledTiers: tiers }, mockCallsUnmasked: values?.['mcp.mockCallsUnmasked'] === true };
 }
 
 export interface InstallMcpServerOptions {
@@ -77,6 +88,13 @@ export interface InstallMcpServerOptions {
    *  session tools register only when present. Redaction and the raw
    *  grant live below it; tools are pure projection consumers. */
   trafficSessions?: TrafficSessionQuery;
+  /**
+   * This host's door for mocks — `null` where it runs none — and whether
+   * that is a server with no address stated for them. The mock tools
+   * start and stop at it, and read the calls its mocks took. Absent, a
+   * host that runs none.
+   */
+  mocks?: Pick<McpMockToolDeps, 'door' | 'noAddressStated'>;
   /** This build authors a workflow's session steps — see `WriteToolOptions`. */
   workflowSessionAuthoring?: boolean;
   /** This device keeps trust at arrival — see `WriteToolOptions`. */
@@ -110,6 +128,12 @@ export async function installMcpServer(options: InstallMcpServerOptions): Promis
         keepsArrivalTrust: options.keepsArrivalTrust,
       }),
       ...createWorkflowControlToolDefinitions(),
+      // The unmasked grant is read live, like the policy: a flip applies to the next call.
+      ...createMockToolDefinitions({
+        door: options.mocks?.door ?? null,
+        noAddressStated: options.mocks?.noAddressStated,
+        unmaskedCalls: () => current.mockCallsUnmasked,
+      }),
       ...createImportToolDefinitions({ keepsArrivalTrust: options.keepsArrivalTrust }),
       ...createRuntimeToolDefinitions(),
       ...createSecretToolDefinitions(),

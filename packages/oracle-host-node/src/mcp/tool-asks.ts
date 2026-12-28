@@ -122,6 +122,34 @@ export const SENDS_FROM_THIS_HOST: readonly McpToolAsk[] = [
 ];
 
 /**
+ * A mock started or stopped at this host's door, by the act a server
+ * judges a page's Start by. On the caller's own device it asks the read
+ * alone: the desktop app runs a mock for whoever sits at it, as it sends
+ * a request for them. It writes nothing as its caller: no batch asks for
+ * it at the door, and it is audited as the write it stood under.
+ */
+export const RUNS_A_MOCK: readonly McpToolAsk[] = [
+  {
+    capability: 'workspace.write',
+    act: 'mock:run',
+    onTheirOwnDevice: { capability: 'workspace.read', act: 'workspace:read' },
+  },
+];
+
+/**
+ * A call a mock took, opened as it came — it shows what a caller sent —
+ * by the act a server judges a page's open by, read alone on the
+ * caller's own device as a mock's run is.
+ */
+export const OPENS_A_CALL_UNMASKED: readonly McpToolAsk[] = [
+  {
+    capability: 'workspace.write',
+    act: 'mock:calls',
+    onTheirOwnDevice: { capability: 'workspace.read', act: 'workspace:read' },
+  },
+];
+
+/**
  * A new workspace, by the server's act a server judges a page's create
  * by, under the capability it audits one by. It names no workspace: none
  * is there before the create.

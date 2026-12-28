@@ -91,17 +91,17 @@ export const workbenchSettingsDefs = {
     "d'accès n'existe pas. Activé, les agents munis d'un jeton d'accès peuvent lire vos espaces de travail.",
   'workbench.settings.def.mcp.allowObserve.label': 'Observation du trafic',
   'workbench.settings.def.mcp.allowObserve.description':
-    'Les agents peuvent lire le trafic en direct des sources que vous capturez dans le panneau Trafic. Les ' +
-    "sources non capturées restent invisibles ; les en-têtes d'authentification, les cookies et les valeurs en " +
-    'forme de token sont remplacés par des marqueurs stables.',
+    "Les agents peuvent lire le trafic en direct des sources que vous capturez dans le panneau Trafic, ainsi que les appels reçus par un mock. Les sources non capturées restent invisibles ; les en-têtes d'authentification, les cookies et les valeurs en forme de token sont remplacés par des marqueurs stables.",
+  'workbench.settings.def.mcp.mockCallsUnmasked.label': 'Les agents lisent les appels des mocks sans masquage',
+  'workbench.settings.def.mcp.mockCallsUnmasked.description':
+    "Avec l'Observation du trafic activée, les agents ouvrent un appel reçu par un mock tel qu'il est arrivé — valeurs des en-têtes et corps compris. Tant que c'est désactivé, les secrets apparaissent comme des marqueurs stables et les corps sont omis. Chaque lecture sans masquage est signalée dans le Flux d'activité.",
   'workbench.settings.def.mcp.allowWrite.label': "Outils d'écriture",
   'workbench.settings.def.mcp.allowWrite.description':
     'Les agents peuvent créer, modifier et supprimer règles, requêtes, environnements, variables et ' +
     "workflows. Chaque changement atterrit dans le Flux d'activité et peut être annulé.",
   'workbench.settings.def.mcp.allowExecute.label': "Outils d'exécution",
   'workbench.settings.def.mcp.allowExecute.description':
-    'Les agents peuvent envoyer des requêtes enregistrées et exécuter des workflows — du vrai trafic réseau ' +
-    'quitte cette machine pour leur compte.',
+    "Les agents peuvent envoyer des requêtes enregistrées, exécuter des workflows, démarrer et arrêter des mocks — du vrai trafic réseau quitte cette machine pour leur compte, et un mock qu'ils démarrent y répond aux appels.",
   'workbench.settings.def.mcp.allowSecrets.label': 'Révélation des secrets',
   'workbench.settings.def.mcp.allowSecrets.description':
     "Les agents peuvent lire les valeurs des secrets du vault en clair. Tant que c'est désactivé, chaque " +

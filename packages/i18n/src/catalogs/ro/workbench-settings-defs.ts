@@ -108,13 +108,16 @@ export const workbenchSettingsDefs = {
     'Răspunde clienților MCP pe portul backend-ului acestei aplicații. Cât timp este dezactivat, punctul final nu există. Activat, agenții cu un token de acces vă pot citi spațiile de lucru.',
   'workbench.settings.def.mcp.allowObserve.label': 'Observarea traficului',
   'workbench.settings.def.mcp.allowObserve.description':
-    'Agenții pot citi traficul live din sursele pe care le capturați în panoul „Trafic”. Sursele necapturate rămân invizibile; antetele de autentificare, cookie-urile și valorile în formă de token sunt înlocuite cu marcaje stabile.',
+    'Agenții pot citi traficul live din sursele pe care le capturați în panoul „Trafic” și apelurile primite de un mock. Sursele necapturate rămân invizibile; antetele de autentificare, cookie-urile și valorile în formă de token sunt înlocuite cu marcaje stabile.',
+  'workbench.settings.def.mcp.mockCallsUnmasked.label': 'Agenții citesc apelurile mockurilor nemascate',
+  'workbench.settings.def.mcp.mockCallsUnmasked.description':
+    'Cu „Observarea traficului” activată, agenții deschid un apel primit de un mock așa cum a sosit — inclusiv valorile antetelor și corpurile. Cât timp este dezactivată, secretele apar ca marcaje stabile, iar corpurile sunt omise. Fiecare citire nemascată este marcată în Fluxul de activitate.',
   'workbench.settings.def.mcp.allowWrite.label': 'Instrumente de scriere',
   'workbench.settings.def.mcp.allowWrite.description':
     'Agenții pot crea, edita și șterge reguli, cereri, medii, variabile și fluxuri de lucru. Fiecare modificare ajunge în Fluxul de activitate și poate fi anulată.',
   'workbench.settings.def.mcp.allowExecute.label': 'Instrumente de execuție',
   'workbench.settings.def.mcp.allowExecute.description':
-    'Agenții pot trimite cereri salvate și pot rula fluxuri de lucru — trafic de rețea real părăsește acest computer în numele lor.',
+    'Agenții pot trimite cereri salvate, pot rula fluxuri de lucru și pot porni și opri mockuri — trafic de rețea real părăsește acest computer în numele lor, iar un mock pornit de ei răspunde la apeluri pe acesta.',
   'workbench.settings.def.mcp.allowSecrets.label': 'Dezvăluirea secretelor',
   'workbench.settings.def.mcp.allowSecrets.description':
     'Agenții pot citi valorile secretelor din vault în text clar. Cât timp este dezactivat, fiecare secret rămâne mascat.',

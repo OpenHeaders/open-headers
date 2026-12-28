@@ -92,16 +92,17 @@ export const workbenchSettingsDefs = {
     'können Agents mit einem Zugriffstoken deine Arbeitsbereiche lesen.',
   'workbench.settings.def.mcp.allowObserve.label': 'Traffic-Beobachtung',
   'workbench.settings.def.mcp.allowObserve.description':
-    'Agents können den Live-Traffic der Quellen lesen, die du im Traffic-Panel erfasst. Nicht erfasste Quellen ' +
-    'bleiben unsichtbar; Auth-Header, Cookies und tokenförmige Werte werden durch stabile Marker ersetzt.',
+    'Agents können den Live-Traffic der Quellen lesen, die du im Traffic-Panel erfasst, und die Aufrufe, die ein Mock erhalten hat. Nicht erfasste Quellen bleiben unsichtbar; Auth-Header, Cookies und tokenförmige Werte werden durch stabile Marker ersetzt.',
+  'workbench.settings.def.mcp.mockCallsUnmasked.label': 'Agents lesen Mock-Aufrufe unmaskiert',
+  'workbench.settings.def.mcp.mockCallsUnmasked.description':
+    'Ist die Traffic-Beobachtung an, öffnen Agents einen Aufruf, den ein Mock erhalten hat, so wie er ankam — einschließlich Header-Werten und Bodys. Solange aus, erscheinen Geheimnisse als stabile Marker und die Bodys fehlen. Jeder unmaskierte Lesezugriff wird im Aktivitäts-Feed markiert.',
   'workbench.settings.def.mcp.allowWrite.label': 'Schreib-Tools',
   'workbench.settings.def.mcp.allowWrite.description':
     'Agents können Regeln, Anfragen, Umgebungen, Variablen und Workflows anlegen, bearbeiten und löschen. ' +
     'Jede Änderung landet im Aktivitäts-Feed und lässt sich zurücknehmen.',
   'workbench.settings.def.mcp.allowExecute.label': 'Ausführungs-Tools',
   'workbench.settings.def.mcp.allowExecute.description':
-    'Agents können gespeicherte Anfragen senden und Workflows ausführen — echter Netzwerkverkehr verlässt in ' +
-    'ihrem Auftrag diese Maschine.',
+    'Agents können gespeicherte Anfragen senden, Workflows ausführen und Mocks starten und stoppen — echter Netzwerkverkehr verlässt in ihrem Auftrag diese Maschine, und ein von ihnen gestarteter Mock beantwortet Aufrufe auf ihr.',
   'workbench.settings.def.mcp.allowSecrets.label': 'Secret-Offenlegung',
   'workbench.settings.def.mcp.allowSecrets.description':
     'Agents können vault-Secret-Werte im Klartext lesen. Solange aus, bleibt jedes Secret maskiert.',

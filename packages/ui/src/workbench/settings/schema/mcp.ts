@@ -22,6 +22,7 @@ declare module '@openheaders/ui/workbench/settings/types' {
   interface SettingsMap {
     'mcp.enabled': boolean;
     'mcp.allowObserve': boolean;
+    'mcp.mockCallsUnmasked': boolean;
     'mcp.allowWrite': boolean;
     'mcp.allowExecute': boolean;
     'mcp.allowSecrets': boolean;
@@ -56,6 +57,22 @@ registerSetting({
   category: 'mcpAccess',
   subcategory: 'permissions',
   tags: ['mcp', 'observe', 'traffic', 'network', 'agent', 'redaction'],
+  scope: 'user',
+  when: desktopOnly,
+});
+
+// Read with the observation switch on: a call a mock took, as it came,
+// to an agent of someone who may open one whole.
+registerSetting({
+  key: 'mcp.mockCallsUnmasked',
+  type: 'boolean',
+  default: false,
+  schema: v.boolean(),
+  labelKey: 'workbench.settings.def.mcp.mockCallsUnmasked.label',
+  descriptionKey: 'workbench.settings.def.mcp.mockCallsUnmasked.description',
+  category: 'mcpAccess',
+  subcategory: 'permissions',
+  tags: ['mcp', 'mock', 'calls', 'log', 'agent', 'redaction', 'raw', 'unmasked', 'bodies', 'grant'],
   scope: 'user',
   when: desktopOnly,
 });

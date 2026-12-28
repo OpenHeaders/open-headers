@@ -27,6 +27,7 @@ export {
   type McpWorkflowRunOutcome,
 } from './tools/execute-tools';
 export { createImportToolDefinitions } from './tools/import-tools';
+export { createMockToolDefinitions, type McpMockToolDeps } from './tools/mock-tools';
 export { createReadToolDefinitions } from './tools/read-tools';
 export {
   createRunToolDefinitions,
