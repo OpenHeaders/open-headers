@@ -1060,6 +1060,24 @@ describe('peer admin plane — gated oh.daemon.* over real sockets', () => {
     expect(denied.payload).toBeUndefined();
   });
 
+  it('tokens.list hands on what each client said of itself at its HELLO, and nothing for a token no client presented', async () => {
+    const john = await addUserWithGrant('John Doe', 'viewer');
+    const port = await freePort();
+    server = await startServerWithAdminPlane(port);
+    const operator = await connectOperator(port, 'web-operator');
+    await connectAs(port, john, 'ext-john');
+    const never = await mintDaemonAuthToken({ label: 'never presented' });
+
+    const listed = await callOverWire(operator, { type: 'oh.daemon.tokens.list' });
+    const rows = listed.payload?.tokens as Array<Record<string, unknown>>;
+    const rowOf = (label: string) => rows.find((r) => r.label === label);
+    const said = (kind: string) => ({ kind, version: 'test', saidAt: expect.any(Number) });
+    expect(rowOf('operator device')?.client).toEqual(said('web'));
+    expect(rowOf('John Doe device')?.client).toEqual(said('extension'));
+    expect(rowOf('never presented')?.id).toBe(never.record.id);
+    expect(rowOf('never presented')).not.toHaveProperty('client');
+  });
+
   it('audit.query projects the log to an operator — filters, distinguishable admission rows, keyset pages; a directory user gets the uniform deny', async () => {
     const viewer = await addUserWithGrant('Bob', 'viewer');
     const port = await freePort();
