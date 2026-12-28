@@ -68,6 +68,12 @@ describe('parseDelegatedMockFrame', () => {
     expect(parseDelegatedMockFrame(frame)).toEqual({ ok: true, frame });
   });
 
+  it('takes a Start that asks for the devices on the network, and refuses an ask that is no yes or no', () => {
+    const frame = { type: DELEGATE_MOCK_START_CHANNEL, ...handed, otherDevices: true };
+    expect(parseDelegatedMockFrame(frame)).toEqual({ ok: true, frame });
+    expect(errorOf({ ...frame, otherDevices: 'network' })).toMatch(/at otherDevices: /);
+  });
+
   it('hands the mock back with its references unresolved', () => {
     const mock = makeMock({ routes: [makeRoute({ path: '/notes/{{noteId}}' })] });
     const parsed = parseDelegatedMockFrame({ type: DELEGATE_MOCK_START_CHANNEL, ...handed, mock });
@@ -276,6 +282,24 @@ describe('parseDelegatedMockAnswer', () => {
       ['mock0001', true],
       ['mock0002', undefined],
       ['mock0003', undefined],
+    ]);
+  });
+
+  it('keeps a running row’s word of whether it was started for other devices, and passes by one it does not read', () => {
+    const network = { ...running, addresses: ['127.0.0.1', '::1', '192.168.1.20'] };
+    const listed = parseDelegatedMockAnswer(DELEGATE_MOCK_LIST_CHANNEL, {
+      mocks: [
+        { ...network, otherDevices: true },
+        { ...running, mockUid: 'mock0002', otherDevices: false },
+        { ...running, mockUid: 'mock0003' },
+        { ...network, mockUid: 'mock0004', otherDevices: 'network' },
+      ],
+    });
+    expect(listed?.mocks.map((each) => [each.mockUid, each.otherDevices, each.addresses.length])).toEqual([
+      ['mock0001', true, 3],
+      ['mock0002', false, 2],
+      ['mock0003', undefined, 2],
+      ['mock0004', undefined, 3],
     ]);
   });
 

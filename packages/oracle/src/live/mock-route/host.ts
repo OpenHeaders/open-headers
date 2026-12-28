@@ -44,8 +44,12 @@ export type MockDoorStart =
   | { ok: false; refusal: MockBindRefusalWire };
 
 export interface MockRouteDoor {
-  /** Start a mock on its port, or on `port` this once. */
-  start(handed: MockHandOver, port?: number): Promise<MockDoorStart>;
+  /**
+   * Start a mock on its port, or on `port` this once. `otherDevices`
+   * asks the place to answer the devices on its network too; a place
+   * whose door is not the surface's to open passes it by.
+   */
+  start(handed: MockHandOver, port?: number, otherDevices?: boolean): Promise<MockDoorStart>;
   /** False when the mock does not run — as for every call below that answers a boolean. */
   update(handed: MockHandOver): boolean;
   refresh(workspaceId: string, mockUid: string, values: MockHandedValues): boolean;

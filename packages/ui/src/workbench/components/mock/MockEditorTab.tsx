@@ -29,6 +29,11 @@
  * address, until the mock asks a key; on a desktop app that reads no
  * key, every caller, though the saved mock asks one.
  *
+ * Whether the devices on the network are answered is this device's
+ * word, turned on the Settings tab and asked at Start; while the mock
+ * runs on the desktop app one line says what they reach
+ * (`MockOtherDevicesLine`).
+ *
  * Where the mock runs at the workspace's server, the server judges the
  * person, and the tab follows its answers (`mock-run-offers`): one who
  * may not run a mock there has no Start, Stop, Update, Refresh or Clear,
@@ -74,6 +79,7 @@ import { TabCount, toneDot } from '../request-editor/request-tab-items';
 import EditorHeader from '../shell/EditorHeader';
 import { mockDot } from '../sidebar/icons';
 import MockLogTab from './MockLogTab';
+import MockOtherDevicesLine from './MockOtherDevicesLine';
 import MockRoutesTab from './MockRoutesTab';
 import { MockAddress, MockRunButton } from './MockRunControls';
 import MockScreen from './MockScreen';
@@ -96,6 +102,7 @@ import {
 import { type OpenedMockCall, useMockCalls, useWatchMockCalls } from './use-mock-calls';
 import { useMockCompare } from './use-mock-compare';
 import { useMockConflictResolution } from './use-mock-conflict-resolution';
+import { useMockOtherDevices } from './use-mock-other-devices';
 import { useMockRun } from './use-mock-run';
 import { useMockState, useWatchMockState } from './use-mock-state';
 import { useRunningMock, useRunningMocks, useRunningMocksReads, useWatchRunningMocks } from './use-running-mocks';
@@ -176,7 +183,10 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
   useWatchRunningMocks(workspaceId);
   const running = useRunningMock(workspaceId, placeBackendId, mockUid);
   const listRefused = useRunningMocks(workspaceId, placeBackendId).refused;
-  const run = useMockRun(workspaceId, mockUid, executionPlace.target);
+  // Whether this device starts the mock for the devices on its network too: asked of the desktop app,
+  // which opens a port for the mock; a server's door is its administrator's.
+  const otherDevices = useMockOtherDevices(workspaceId, mockUid);
+  const run = useMockRun(workspaceId, mockUid, executionPlace.target, !atServer && otherDevices.on);
   const isRunning = running !== null;
   // The calls the mock took, read while its tab is open: the Log tab's count and its rows.
   useWatchMockCalls(workspaceId, mockUid, !placeBlocked, placeBackendId);
@@ -465,6 +475,9 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
             {t('workbench.editors.mock.run.keyUnchecked')}
           </div>
         )}
+        {!atServer && running !== null && (
+          <MockOtherDevicesLine running={running} asked={otherDevices.on} onStartAgain={() => void run.start()} />
+        )}
         {/* No field of the tab carries a chip of its own, so one conflict shows the banner too. */}
         <EntityConflictBanner
           count={conflictCount}
@@ -510,7 +523,12 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
                   onSelect={selectRoute}
                 />
               ) : (
-                <MockSettingsTab value={draft} saved={mock} onChange={setSettings} />
+                <MockSettingsTab
+                  value={draft}
+                  saved={mock}
+                  onChange={setSettings}
+                  otherDevices={startsAtSavedPort ? otherDevices : undefined}
+                />
               )}
             </>
           }

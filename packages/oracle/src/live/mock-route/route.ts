@@ -114,7 +114,11 @@ export async function handleStartMock(
   );
   if (handed === null) return NO_MOCK;
   if (lacksCallerKey(handed.mock, handed.values)) return NO_CALLER_KEY;
-  const started = await door.start(handed, typeof message.port === 'number' ? message.port : undefined);
+  const started = await door.start(
+    handed,
+    typeof message.port === 'number' ? message.port : undefined,
+    message.otherDevices === true,
+  );
   if (!started.ok) return { success: false, reason: 'bind-refused', refusal: started.refusal };
   const { port, addresses, address } = started;
   return { success: true, port, addresses, ...(address !== undefined ? { address } : {}) };

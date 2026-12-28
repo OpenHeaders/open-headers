@@ -108,8 +108,12 @@ interface RunningMockTarget {
 }
 
 export type DelegatedMockFrame =
-  /** `port` starts it on another port this once; `0` lets the system pick. */
-  | ({ type: typeof DELEGATE_MOCK_START_CHANNEL; port?: number } & HandedMock)
+  /**
+   * `port` starts it on another port this once; `0` lets the system
+   * pick. `otherDevices` asks the place to answer the devices on its
+   * network too.
+   */
+  | ({ type: typeof DELEGATE_MOCK_START_CHANNEL; port?: number; otherDevices?: boolean } & HandedMock)
   | ({ type: typeof DELEGATE_MOCK_UPDATE_CHANNEL } & HandedMock)
   | ({ type: typeof DELEGATE_MOCK_REFRESH_CHANNEL; values: DelegatedMockValues } & RunningMockTarget)
   | ({ type: typeof DELEGATE_MOCK_COMPARE_CHANNEL } & HandedMock)
@@ -132,6 +136,7 @@ const DelegatedMockFrameSchema = v.variant('type', [
     type: v.literal(DELEGATE_MOCK_START_CHANNEL),
     ...handed,
     port: v.optional(v.pipe(CountSchema, v.maxValue(MAX_PORT))),
+    otherDevices: v.optional(v.boolean()),
   }),
   v.object({ type: v.literal(DELEGATE_MOCK_UPDATE_CHANNEL), ...handed }),
   v.object({ type: v.literal(DELEGATE_MOCK_REFRESH_CHANNEL), ...running, values: ValuesSchema }),
@@ -282,6 +287,7 @@ const ANSWER_SCHEMAS: { [C in DelegatedMockChannel]: v.GenericSchema<unknown, De
         address: WholeAddressSchema,
         // A word of a shape this build does not read is passed by: the row stands without it.
         requiresKey: v.fallback(v.optional(v.boolean()), undefined),
+        otherDevices: v.fallback(v.optional(v.boolean()), undefined),
         startedAt: v.number(),
       }),
     ),

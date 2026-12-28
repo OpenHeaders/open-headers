@@ -1,11 +1,13 @@
 /**
  * The desktop app's door, on real sockets: a port a mock on both
  * loopbacks, the call read and the reply written, a refused bind told
- * as a fact that names our own mock, and Stop closing the port. Every
- * port here is one the system picked.
+ * as a fact that names our own mock, and Stop closing the port — and,
+ * where a Start asks for other devices, each network address bound by
+ * itself beside the loopbacks. Every port here is one the system picked.
  */
 
 import { connect, createServer, type Server } from 'node:net';
+import { networkInterfaces } from 'node:os';
 import { setHostLogger } from '@openheaders/core/logger';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -13,16 +15,23 @@ import {
   createMockListener,
   createMockRunner,
   desktopMockPolicy,
-  isMissingLoopback,
+  isMissingAddress,
   MOCK_CALL_BODY_CAP_BYTES,
   type MockListener,
   type MockRunner,
+  networkAddressesOf,
 } from '../../src/mock';
 import { hand, makeAnswer, makeListRoute, makeMock, makeRoute, send, WORKSPACE } from './_mock-fixtures';
 
 setHostLogger({ debug: () => {}, info: () => {}, warn: () => {}, error: () => {} });
 
 const MOCK = 'mock0001';
+
+/** An IPv4 address of this machine a device on its network calls; absent on a machine with no network. */
+const NETWORK: string | undefined = networkAddressesOf(networkInterfaces()).find((address) => !address.includes(':'));
+
+/** An address no machine has: the range kept for examples. */
+const NOWHERE = '192.0.2.1';
 
 interface Rig {
   runner: MockRunner;
@@ -32,9 +41,9 @@ interface Rig {
 let rigs: Rig[] = [];
 let held: Server[] = [];
 
-function rig(maxConnections?: number): Rig {
+function rig(maxConnections?: number, networkAddresses?: () => string[]): Rig {
   const runner = createMockRunner({ policy: desktopMockPolicy });
-  const made = { runner, listener: createMockListener({ runner, maxConnections }) };
+  const made = { runner, listener: createMockListener({ runner, maxConnections, networkAddresses }) };
   rigs.push(made);
   return made;
 }
@@ -50,7 +59,7 @@ function hold(address: string, port = 0): Promise<number | null> {
   return new Promise((resolve, reject) => {
     const server = createServer();
     server.once('error', (err) => {
-      if ('code' in err && typeof err.code === 'string' && isMissingLoopback(err.code)) resolve(null);
+      if ('code' in err && typeof err.code === 'string' && isMissingAddress(err.code)) resolve(null);
       else reject(err);
     });
     server.listen({ host: address, port }, () => {
@@ -217,12 +226,12 @@ describe('a port in use', () => {
     expect(bindRefusalReason(null)).toBe('bind-failed');
   });
 
-  it('reads a machine with no IPv6 loopback from the two codes that say so', () => {
-    expect(isMissingLoopback('EADDRNOTAVAIL')).toBe(true);
-    expect(isMissingLoopback('EAFNOSUPPORT')).toBe(true);
-    expect(isMissingLoopback('EADDRINUSE')).toBe(false);
-    expect(isMissingLoopback('EACCES')).toBe(false);
-    expect(isMissingLoopback(null)).toBe(false);
+  it('reads an address this machine does not have from the two codes that say so', () => {
+    expect(isMissingAddress('EADDRNOTAVAIL')).toBe(true);
+    expect(isMissingAddress('EAFNOSUPPORT')).toBe(true);
+    expect(isMissingAddress('EADDRINUSE')).toBe(false);
+    expect(isMissingAddress('EACCES')).toBe(false);
+    expect(isMissingAddress(null)).toBe(false);
   });
 });
 
@@ -327,6 +336,103 @@ describe('Stop', () => {
     await vi.waitFor(() => expect(runner.calls(WORKSPACE, MOCK)).toHaveLength(1));
     expect(await listener.stop(WORKSPACE, MOCK)).toBe(true);
     await expect(pending).rejects.toMatchObject({ code: 'ECONNRESET' });
+  });
+});
+
+describe('for other devices', () => {
+  const HAS_NETWORK = NETWORK !== undefined;
+  const network = NETWORK ?? NOWHERE;
+
+  async function startedForOthers(listener: MockListener, port = 0): Promise<number> {
+    const result = await listener.start(hand(), port, true);
+    if (!result.ok) throw new Error(`refused: ${result.refusal.reason}`);
+    return result.port;
+  }
+
+  it('says on its row that it answers this computer alone where its Start asked no more', async () => {
+    const { listener } = rig(undefined, () => [network]);
+    await started(listener);
+    const [row] = listener.list();
+    expect(row.otherDevices).toBe(false);
+    expect(row.addresses.every((address) => address === '127.0.0.1' || address === '::1')).toBe(true);
+  });
+
+  it('passes by an address this machine does not have, and lists none for it', async () => {
+    const { listener } = rig(undefined, () => [NOWHERE]);
+    const port = await startedForOthers(listener);
+    const [row] = listener.list();
+    expect(row.otherDevices).toBe(true);
+    expect(row.addresses[0]).toBe('127.0.0.1');
+    expect(row.addresses).not.toContain(NOWHERE);
+    expect((await send(port, 'GET /notes')).status).toBe(200);
+  });
+
+  it.runIf(HAS_NETWORK)('answers at each network address too, listed after the loopbacks', async () => {
+    const { listener } = rig(undefined, () => [network, NOWHERE]);
+    const port = await startedForOthers(listener);
+    const [row] = listener.list();
+    expect(row.otherDevices).toBe(true);
+    expect(row.addresses[0]).toBe('127.0.0.1');
+    expect(row.addresses.at(-1)).toBe(network);
+    const reply = await send(port, 'GET /notes', { address: network, host: `${network}:${port}` });
+    expect(reply.status).toBe(200);
+    expect(await listener.stop(WORKSPACE, MOCK)).toBe(true);
+    expect(await hold(network, port)).toBe(port);
+  });
+
+  it.runIf(HAS_NETWORK)('is refused whole where another program holds the port at a network address', async () => {
+    const { listener } = rig(undefined, () => [network]);
+    const port = await hold(network);
+    if (port === null) throw new Error('no network address');
+    expect(await listener.start(hand(), port, true)).toEqual({
+      ok: false,
+      refusal: { reason: 'port-in-use', port, heldBy: null, code: 'EADDRINUSE' },
+    });
+    expect(listener.list()).toEqual([]);
+    expect(await hold('127.0.0.1', port)).toBe(port);
+  });
+
+  it.runIf(HAS_NETWORK)('takes the network at a Start again and gives it up at the next, behind one port', async () => {
+    const { listener } = rig(undefined, () => [network]);
+    const port = await started(listener);
+    await expect(send(port, 'GET /notes', { address: network })).rejects.toMatchObject({ code: 'ECONNREFUSED' });
+
+    expect(await startedForOthers(listener, port)).toBe(port);
+    expect(listener.list()[0]).toMatchObject({ port, otherDevices: true });
+    expect((await send(port, 'GET /notes', { address: network })).status).toBe(200);
+
+    expect(await started(listener, hand(), port)).toBe(port);
+    expect(listener.list()[0]).toMatchObject({ port, otherDevices: false });
+    expect(listener.list()[0].addresses).not.toContain(network);
+    await expect(send(port, 'GET /notes', { address: network })).rejects.toMatchObject({ code: 'ECONNREFUSED' });
+    expect((await send(port, 'GET /notes')).status).toBe(200);
+  });
+
+  it.runIf(HAS_NETWORK)('leaves a running mock as it was when the port is held at a network address', async () => {
+    const { listener } = rig(undefined, () => [network]);
+    const port = await started(listener);
+    await send(port, 'POST /notes', { body: '{"title":"kept"}' });
+    expect(await hold(network, port)).toBe(port);
+    expect(await listener.start(hand(), port, true)).toEqual({
+      ok: false,
+      refusal: { reason: 'port-in-use', port, heldBy: null, code: 'EADDRINUSE' },
+    });
+    expect(JSON.parse((await send(port, 'GET /notes')).body)).toHaveLength(2);
+    expect(listener.list()[0]).toMatchObject({ port, otherDevices: false });
+  });
+
+  it.runIf(HAS_NETWORK)('drops an address the machine lost from its row, and closes it at the next Start', async () => {
+    let machine = [network];
+    const { listener } = rig(undefined, () => machine);
+    const port = await startedForOthers(listener);
+    expect(listener.list()[0].addresses).toContain(network);
+
+    machine = [];
+    expect(listener.list()[0]).toMatchObject({ otherDevices: true });
+    expect(listener.list()[0].addresses).not.toContain(network);
+
+    expect(await startedForOthers(listener, port)).toBe(port);
+    await expect(send(port, 'GET /notes', { address: network })).rejects.toMatchObject({ code: 'ECONNREFUSED' });
   });
 });
 

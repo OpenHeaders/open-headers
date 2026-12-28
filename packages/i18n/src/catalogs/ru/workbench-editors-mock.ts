@@ -71,6 +71,9 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.settings.callerKeySecretPlaceholder': 'Выберите секрет',
   'workbench.editors.mock.settings.callerKeySecretHint': 'Мок хранит имя секрета; его значение передаётся при запуске.',
   'workbench.editors.mock.settings.callerKeyNoSecrets': 'В Vault пока нет секретов.',
+  'workbench.editors.mock.settings.otherDevices': 'Отвечать другим устройствам',
+  'workbench.editors.mock.settings.otherDevicesHint':
+    'Устройства в сети вызывают этот компьютер по его адресу; его брандмауэр может запросить разрешение для них.',
   'workbench.editors.mock.deletedElsewhere': 'Этот мок был удалён.',
   'workbench.editors.mock.saveFailed': 'Не удалось сохранить мок.',
   'workbench.editors.mock.run.start': 'Запустить',
@@ -104,6 +107,13 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.anyoneWithAddress': 'Любой, у кого есть этот адрес, может вызвать этот мок.',
   'workbench.editors.mock.run.keyUnchecked': 'Настольное приложение отвечает без ключа, пока не будет обновлено.',
   'workbench.editors.mock.run.noCallerKey': 'У секрета ключа здесь нет значения.',
+  'workbench.editors.mock.run.otherDevices': 'Другие устройства:',
+  'workbench.editors.mock.run.otherDevicesPending': '«Отвечать другим устройствам» применится при следующем запуске.',
+  'workbench.editors.mock.run.otherDevicesNoAddress':
+    'У этого компьютера нет сетевого адреса: другие устройства не могут вызвать этот мок.',
+  'workbench.editors.mock.run.otherDevicesUnread':
+    'Настольное приложение отвечает только этому компьютеру, пока не будет обновлено.',
+  'workbench.editors.mock.run.startAgain': 'Запустить снова',
   'workbench.editors.mock.landing.chip': 'Мок · {name}',
   'workbench.editors.mock.landing.chipNotRunning': 'Мок · {name} · не запущен',
   'workbench.editors.mock.landing.open': 'Открыть мок',

@@ -64,7 +64,17 @@ function failureOf(answer: MockStartAnswer | MockRiderAnswer | null, act: MockRu
   }
 }
 
-export function useMockRun(workspaceId: string | null, mockUid: string, target: ExecutionPlaceTarget | null): MockRun {
+/**
+ * `otherDevices` is this device's word for the mock where its place is
+ * one a Start can ask it of: a Start then asks the place to answer the
+ * devices on its network too.
+ */
+export function useMockRun(
+  workspaceId: string | null,
+  mockUid: string,
+  target: ExecutionPlaceTarget | null,
+  otherDevices = false,
+): MockRun {
   const [busy, setBusy] = useState<MockRun['busy']>(null);
   const [failure, setFailure] = useState<MockRunFailure | null>(null);
   const backendId = target?.backendId ?? null;
@@ -80,13 +90,14 @@ export function useMockRun(workspaceId: string | null, mockUid: string, target: 
           mockUid,
           ...(backendId !== null ? { executionPlace: { backendId } } : {}),
           ...(port !== undefined ? { port } : {}),
+          ...(otherDevices ? { otherDevices } : {}),
         })
         .catch(() => null);
       setFailure(failureOf(answer, 'start'));
       setBusy(null);
       refreshRunningMocks(workspaceId);
     },
-    [workspaceId, mockUid, backendId],
+    [workspaceId, mockUid, backendId, otherDevices],
   );
 
   const stop = useCallback(async () => {

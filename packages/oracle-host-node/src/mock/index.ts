@@ -24,7 +24,7 @@ export type { MockListState } from './list-store';
 export {
   bindRefusalReason,
   createMockListener,
-  isMissingLoopback,
+  isMissingAddress,
   type ListeningMock,
   type MockBindRefusal,
   type MockBindRefusalReason,
@@ -32,6 +32,7 @@ export {
   type MockListenerOptions,
   type MockStartResult,
 } from './listener';
+export { type NetworkInterfaces, networkAddressesOf } from './network-addresses';
 export { createMockPathLetters, type MockPathLetters } from './path-letters';
 export {
   createMockRunner,

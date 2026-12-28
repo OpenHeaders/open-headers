@@ -74,7 +74,12 @@ import type {
   WorkspaceVariables,
   WsResponseExample,
 } from '../types';
-import type { ExecutionPlacesRecord, PauseMarkersRecord, WorkflowNodePlacesRecord } from '../utils';
+import type {
+  ExecutionPlacesRecord,
+  MockOtherDevicesRecord,
+  PauseMarkersRecord,
+  WorkflowNodePlacesRecord,
+} from '../utils';
 
 // ── Core key type ────────────────────────────────────────────────────
 
@@ -740,6 +745,8 @@ export interface WorkspaceKeys {
   pauseMarkers: StorageKey<PauseMarkersRecord>;
   /** Request uid → the execution place saved on THIS device (the Execution Place plan); absent = Automatic. */
   executionPlaces: StorageKey<ExecutionPlacesRecord>;
+  /** Mock uid → `true` where THIS device starts it for the devices on its network too (the mocks plan); absent = this computer alone. */
+  mockOtherDevices: StorageKey<MockOtherDevicesRecord>;
   /** Workflow uid → its steps' places on the graph on THIS device (the workflow runs plan); absent = computed. */
   workflowNodePlaces: StorageKey<WorkflowNodePlacesRecord>;
   tabSession: StorageKey<PersistedTabSession>;
@@ -954,6 +961,7 @@ export function wsKeys(workspaceId: string): WorkspaceKeys {
     treeOrder: storageKey<TreeOrderRecord>(`${p}.treeOrder`),
     pauseMarkers: storageKey<PauseMarkersRecord>(`${p}.pauseMarkers`),
     executionPlaces: storageKey<ExecutionPlacesRecord>(`${p}.executionPlaces`),
+    mockOtherDevices: storageKey<MockOtherDevicesRecord>(`${p}.mockOtherDevices`),
     workflowNodePlaces: storageKey<WorkflowNodePlacesRecord>(`${p}.workflowNodePlaces`),
     tabSession: storageKey<PersistedTabSession>(`${p}.tabSession`),
     panelLayout: storageKey<PersistedPanelLayout>(`${p}.panelLayout`),

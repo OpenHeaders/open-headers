@@ -32,6 +32,7 @@ import {
   type ExecutionPlaceRequest,
   resolveExecutionPlaceFromFacts,
 } from '@openheaders/core/execution-place';
+import { requireHostStorage, wsKeys } from '@openheaders/core/storage';
 import type { Mock } from '@openheaders/core/types';
 import { __resetMockCallsStoreForTests } from '@openheaders/ui/workbench/data/mock-calls-store';
 import { __resetMockStateStoreForTests } from '@openheaders/ui/workbench/data/mock-state-store';
@@ -632,5 +633,36 @@ describe('the desktop app and the workspace’s server both take a mock — a mo
 
     fireEvent.click(stop);
     await waitFor(() => expect(payloadsOf('stopMock')).toEqual([NAMING_THE_SERVER]));
+  });
+});
+
+describe('other devices — asked of the desktop app alone, whose door a Start opens', () => {
+  beforeEach(async () => {
+    // This device's word for the mock: the devices on its network too.
+    await requireHostStorage().set(wsKeys('ws-1').mockOtherDevices, { mock0001: true });
+  });
+
+  it('toward the workspace’s server the Settings tab holds no such switch, a Start asks nothing of it and no line speaks of it', async () => {
+    renderTab(A_HOLDER);
+    fireEvent.click(screen.getByTestId('mock-tab-settings'));
+    expect(screen.getByTestId('mock-settings-port-row')).toBeTruthy();
+    expect(screen.queryByTestId('mock-settings-other-devices-row')).toBeNull();
+
+    fireEvent.click(await screen.findByTestId('mock-start'));
+    await screen.findByTestId('mock-stop');
+    expect(payloadsOf('startMock')).toEqual([NAMING_THE_SERVER]);
+    await settled();
+    expect(screen.queryByTestId('mock-other-devices-line')).toBeNull();
+  });
+
+  it('toward the desktop app the switch stands as this device left it, and a Start asks it', async () => {
+    h.facts = AT_THE_DESKTOP_APP;
+    renderTab(A_HOLDER);
+    fireEvent.click(screen.getByTestId('mock-tab-settings'));
+    const toggle = await screen.findByTestId('mock-settings-other-devices');
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'));
+
+    fireEvent.click(await screen.findByTestId('mock-start'));
+    await waitFor(() => expect(payloadsOf('startMock')).toEqual([{ ...NAMING_THE_DESKTOP_APP, otherDevices: true }]));
   });
 });

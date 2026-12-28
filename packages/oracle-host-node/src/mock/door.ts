@@ -39,7 +39,7 @@ export interface MockDoor extends MockRouteDoor {
    * from one: kept while the mock runs, as a fact — a mock belongs to
    * its workspace, never to whoever started it.
    */
-  start(handed: MockHandOver, port?: number, startedBy?: string): Promise<MockDoorStart>;
+  start(handed: MockHandOver, port?: number, otherDevices?: boolean, startedBy?: string): Promise<MockDoorStart>;
   /** The user a running mock was started as; `null` when none was named or it does not run. */
   startedBy(workspaceId: string, mockUid: string): string | null;
   /** Stop every mock and close every port. */
@@ -69,8 +69,8 @@ export function createMockDoor(options: MockDoorOptions): MockDoor {
   }
 
   return {
-    async start(handed, port, startedBy) {
-      const started = await listener.start(handed, port);
+    async start(handed, port, otherDevices, startedBy) {
+      const started = await listener.start(handed, port, otherDevices);
       if (started.ok) {
         const key = keyOf(handed.workspaceId, handed.mock.uid);
         if (startedBy !== undefined) starters.set(key, startedBy);

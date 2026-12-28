@@ -129,6 +129,16 @@ describe('the mock route over the node host’s door', () => {
     expect(isMockRpc(undefined)).toBe(false);
   });
 
+  it('Start asks the door for the devices on the network where the call asks it, and for this computer alone where it does not', async () => {
+    await seedMock();
+    await start({ otherDevices: true });
+    expect(await rpc('listRunningMocks')).toMatchObject({ mocks: [{ mockUid: MOCK, otherDevices: true }] });
+    await start();
+    expect(await rpc('listRunningMocks')).toMatchObject({ mocks: [{ mockUid: MOCK, otherDevices: false }] });
+    await start({ otherDevices: 'network' });
+    expect(await rpc('listRunningMocks')).toMatchObject({ mocks: [{ mockUid: MOCK, otherDevices: false }] });
+  });
+
   it('Start hands the mock of the engine’s own copy with its values, and answers the port and the addresses', async () => {
     await seedMock();
     await tool('variables_set', { name: 'host', value: 'openheaders.io' });
@@ -158,6 +168,7 @@ describe('the mock route over the node host’s door', () => {
           name: 'Notes',
           port: answer.port,
           addresses: answer.addresses,
+          otherDevices: false,
           startedAt: expect.any(Number),
         },
       ],

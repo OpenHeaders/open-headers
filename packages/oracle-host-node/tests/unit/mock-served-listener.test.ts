@@ -124,6 +124,14 @@ describe('a mock started on a server', () => {
     expect(listener.list()[0]).not.toHaveProperty('requiresKey');
   });
 
+  it('passes by a Start’s ask for the devices on the network: its door is its administrator’s, and its row says nothing of it', async () => {
+    const { listener } = await rig();
+    const address = `${ADDRESS}/notes-${LETTERS}`;
+    expect(await listener.start(hand(), undefined, true)).toEqual({ ok: true, port: 443, addresses: [HOST], address });
+    expect(listener.list()[0]).not.toHaveProperty('otherDevices');
+    expect(listener.list()[0].addresses).toEqual([HOST]);
+  });
+
   it('takes its path off before the runner: the routes stay written from the root, the query kept', async () => {
     const { listener, runner, port } = await rig();
     await listener.start(hand());

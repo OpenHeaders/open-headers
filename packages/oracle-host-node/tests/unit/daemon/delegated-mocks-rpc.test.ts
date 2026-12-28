@@ -392,6 +392,20 @@ describe('createDelegatedMocksRpc — over the door', () => {
     expect(await call(DELEGATE_MOCK_STOP_CHANNEL, target, OTHER_PEER)).toEqual({ success: true });
   });
 
+  it('hands the door a Start’s ask for the devices on the network, and the row says how the mock was started', async () => {
+    await start();
+    expect(await call(DELEGATE_MOCK_LIST_CHANNEL, { workspaceId: WORKSPACE })).toMatchObject({
+      mocks: [{ mockUid: MOCK, otherDevices: false }],
+    });
+    await call(DELEGATE_MOCK_START_CHANNEL, { ...handed(), port: 0, otherDevices: true });
+    expect(await call(DELEGATE_MOCK_LIST_CHANNEL, { workspaceId: WORKSPACE })).toMatchObject({
+      mocks: [{ mockUid: MOCK, otherDevices: true }],
+    });
+    await expect(call(DELEGATE_MOCK_START_CHANNEL, { ...handed(), port: 0, otherDevices: 'network' })).rejects.toThrow(
+      /^Malformed delegated mock frame at otherDevices: /,
+    );
+  });
+
   it('keeps who started a mock as a fact: the last to start it, and no one once it stops', async () => {
     await start();
     expect(door.startedBy(WORKSPACE, MOCK)).toBe('user-1');

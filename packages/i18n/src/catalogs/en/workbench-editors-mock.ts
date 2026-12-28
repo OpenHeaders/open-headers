@@ -72,6 +72,9 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.settings.callerKeySecretHint':
     'The mock keeps the name of the secret; its value is handed over at Start.',
   'workbench.editors.mock.settings.callerKeyNoSecrets': 'The Vault holds no secret yet.',
+  'workbench.editors.mock.settings.otherDevices': 'Answer other devices',
+  'workbench.editors.mock.settings.otherDevicesHint':
+    'Devices on your network call this computer by its address; its firewall may ask to allow them.',
   'workbench.editors.mock.deletedElsewhere': 'This mock was deleted.',
   'workbench.editors.mock.saveFailed': 'The mock could not be saved.',
   'workbench.editors.mock.run.start': 'Start',
@@ -106,6 +109,12 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.anyoneWithAddress': 'Anyone with this address can call this mock.',
   'workbench.editors.mock.run.keyUnchecked': 'The desktop app answers without the key until it is updated.',
   'workbench.editors.mock.run.noCallerKey': "The key's secret has no value here.",
+  'workbench.editors.mock.run.otherDevices': 'Other devices:',
+  'workbench.editors.mock.run.otherDevicesPending': '"Answer other devices" applies at the next Start.',
+  'workbench.editors.mock.run.otherDevicesNoAddress':
+    'This computer has no network address: other devices cannot call this mock.',
+  'workbench.editors.mock.run.otherDevicesUnread': 'The desktop app answers this computer only until it is updated.',
+  'workbench.editors.mock.run.startAgain': 'Start again',
   'workbench.editors.mock.landing.chip': 'Mock · {name}',
   'workbench.editors.mock.landing.chipNotRunning': 'Mock · {name} · not running',
   'workbench.editors.mock.landing.open': 'Open the mock',

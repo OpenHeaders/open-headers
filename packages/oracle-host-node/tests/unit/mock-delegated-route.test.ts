@@ -160,6 +160,7 @@ describe('the mock route toward a named place', () => {
           name: 'Notes',
           port: answer.port,
           addresses: answer.addresses,
+          otherDevices: false,
           startedAt: expect.any(Number),
         },
       ],

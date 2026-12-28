@@ -8,6 +8,10 @@
  * so. A key is asked by the switch; the row under it picks the vault
  * secret that holds it — the mock keeps the secret's name alone. A key
  * asked with no secret picked is a draft that does not save.
+ *
+ * Whether the devices on the network are answered is this device's own
+ * word, no part of the draft: its row carries no unsaved mark, and
+ * shows only where the mock's place is one a Start can ask it of.
  */
 
 import { callerKeyForSecret, callerKeySecret, MOCK_CALLER_KEY_HEADER } from '@openheaders/core/mock';
@@ -19,6 +23,7 @@ import { InputNumber, Select, Switch, Typography } from 'antd';
 import type React from 'react';
 import { useState } from 'react';
 import { type MockSettings, namedOrigins, sameOrigins } from './mock-draft';
+import type { MockOtherDevices } from './use-mock-other-devices';
 
 const { Text } = Typography;
 
@@ -29,6 +34,8 @@ interface MockSettingsTabProps {
   value: MockSettings;
   saved: MockSettings;
   onChange: (settings: MockSettings) => void;
+  /** This device's word for the mock; absent where the mock's place is not one a Start can ask it of. */
+  otherDevices?: MockOtherDevices;
 }
 
 interface SettingRowProps {
@@ -59,7 +66,7 @@ const SettingRow: React.FC<SettingRowProps> = ({ label, unsaved, hint, refused, 
   </div>
 );
 
-const MockSettingsTab: React.FC<MockSettingsTabProps> = ({ value, saved, onChange }) => {
+const MockSettingsTab: React.FC<MockSettingsTabProps> = ({ value, saved, onChange, otherDevices }) => {
   const t = useT();
   const { vault } = useVault();
   const [refusedOrigin, setRefusedOrigin] = useState<string | null>(null);
@@ -67,6 +74,7 @@ const MockSettingsTab: React.FC<MockSettingsTabProps> = ({ value, saved, onChang
   const originsLabel = t('workbench.editors.mock.settings.origins');
   const keyLabel = t('workbench.editors.mock.settings.callerKey');
   const secretLabel = t('workbench.editors.mock.settings.callerKeySecret');
+  const otherDevicesLabel = t('workbench.editors.mock.settings.otherDevices');
 
   const { port, allowedOrigins, callerKey } = value;
   const settings = (next: { port?: number; allowedOrigins?: string[] }, key: string | undefined): MockSettings => ({
@@ -177,6 +185,24 @@ const MockSettingsTab: React.FC<MockSettingsTabProps> = ({ value, saved, onChang
               />
             </SettingRow>
           </DependentRows>
+        )}
+        {otherDevices !== undefined && (
+          <SettingRow
+            label={otherDevicesLabel}
+            unsaved={false}
+            hint={t('workbench.editors.mock.settings.otherDevicesHint')}
+            testId="mock-settings-other-devices-row"
+          >
+            <Switch
+              size="small"
+              aria-label={otherDevicesLabel}
+              data-testid="mock-settings-other-devices"
+              checked={otherDevices.on}
+              onChange={otherDevices.turn}
+              checkedChildren={t('shared.settingsRows.enabled')}
+              unCheckedChildren={t('shared.settingsRows.disabled')}
+            />
+          </SettingRow>
         )}
       </div>
     </div>

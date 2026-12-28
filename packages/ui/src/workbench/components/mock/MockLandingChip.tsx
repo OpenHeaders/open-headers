@@ -20,6 +20,7 @@ import { mockDot } from '../sidebar/icons';
 import { MockRunButton } from './MockRunControls';
 import { mockReadRefusalSentence, mockRunFailureSentence } from './mock-run-words';
 import type { RequestMockLanding } from './use-mock-landing';
+import { useMockOtherDevices } from './use-mock-other-devices';
 import { useMockRun } from './use-mock-run';
 import { useMockPlace } from './use-running-mocks';
 
@@ -30,7 +31,9 @@ const MockLandingStart: React.FC<{ workspaceId: string | null; mockUid: string }
   const { token } = theme.useToken();
   const t = useT();
   const place = useMockPlace(workspaceId, mockUid);
-  const run = useMockRun(workspaceId, mockUid, place.target);
+  // Start is shown for the desktop app alone, which takes this device's word for the mock.
+  const otherDevices = useMockOtherDevices(workspaceId, mockUid);
+  const run = useMockRun(workspaceId, mockUid, place.target, otherDevices.on);
   if (place.state !== 'ready' || place.place === 'workspace-server') return null;
   return (
     <>

@@ -75,6 +75,9 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.settings.callerKeySecretHint':
     'El mock guarda el nombre del secreto; su valor se entrega al iniciar.',
   'workbench.editors.mock.settings.callerKeyNoSecrets': 'El vault aún no contiene ningún secreto.',
+  'workbench.editors.mock.settings.otherDevices': 'Responder a otros dispositivos',
+  'workbench.editors.mock.settings.otherDevicesHint':
+    'Los dispositivos de la red llaman a este equipo por su dirección; su firewall puede pedir permiso para ellos.',
   'workbench.editors.mock.deletedElsewhere': 'Este mock se ha eliminado.',
   'workbench.editors.mock.saveFailed': 'No se pudo guardar el mock.',
   'workbench.editors.mock.run.start': 'Iniciar',
@@ -112,6 +115,13 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.keyUnchecked':
     'La aplicación de escritorio responde sin la clave hasta que se actualice.',
   'workbench.editors.mock.run.noCallerKey': 'El secreto de la clave no tiene valor aquí.',
+  'workbench.editors.mock.run.otherDevices': 'Otros dispositivos:',
+  'workbench.editors.mock.run.otherDevicesPending': '«Responder a otros dispositivos» se aplica en el próximo inicio.',
+  'workbench.editors.mock.run.otherDevicesNoAddress':
+    'Este equipo no tiene dirección de red: otros dispositivos no pueden llamar a este mock.',
+  'workbench.editors.mock.run.otherDevicesUnread':
+    'La aplicación de escritorio solo responde a este equipo hasta que se actualice.',
+  'workbench.editors.mock.run.startAgain': 'Iniciar de nuevo',
   'workbench.editors.mock.landing.chip': 'Mock · {name}',
   'workbench.editors.mock.landing.chipNotRunning': 'Mock · {name} · no está en ejecución',
   'workbench.editors.mock.landing.open': 'Abrir el mock',

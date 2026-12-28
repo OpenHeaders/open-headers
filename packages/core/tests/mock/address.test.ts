@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mockAddressTail, runningMockAddress, savedMockAddress } from '../../src/mock';
+import { mockAddressTail, otherDeviceAddresses, runningMockAddress, savedMockAddress } from '../../src/mock';
 
 describe('runningMockAddress', () => {
   it('is the first address that answers, an IPv6 literal in its brackets', () => {
@@ -24,6 +24,29 @@ describe('a mock its place answers at a path of the place’s one address', () =
       address: 'https://mocks.openheaders.io/notes-7f3k9q2m',
     };
     expect(runningMockAddress(served)).toBe('https://mocks.openheaders.io/notes-7f3k9q2m');
+  });
+});
+
+describe('otherDeviceAddresses', () => {
+  const network = { addresses: ['127.0.0.1', '::1', '192.168.1.20', '2001:db8::20'], port: 8141 };
+
+  it('are the addresses a place lists beyond this computer’s own, as a device on the network writes them', () => {
+    expect(otherDeviceAddresses(network)).toEqual(['http://192.168.1.20:8141', 'http://[2001:db8::20]:8141']);
+  });
+
+  it('leave the first address that answers this computer’s own', () => {
+    expect(runningMockAddress(network)).toBe('http://127.0.0.1:8141');
+  });
+
+  it('are none for a mock that answers this computer alone, or at a path of its place’s address', () => {
+    expect(otherDeviceAddresses({ addresses: ['127.0.0.1', '::1'], port: 8141 })).toEqual([]);
+    expect(
+      otherDeviceAddresses({
+        addresses: ['mocks.openheaders.io'],
+        port: 443,
+        address: 'https://mocks.openheaders.io/notes-7f3k9q2m',
+      }),
+    ).toEqual([]);
   });
 });
 

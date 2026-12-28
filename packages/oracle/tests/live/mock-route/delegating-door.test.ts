@@ -139,6 +139,20 @@ describe('the door over a wire — the frame each call leaves as', () => {
     expect(left()).toEqual({ type: DELEGATE_MOCK_START_CHANNEL, ...handed, port: 0 });
   });
 
+  it('Start asks the place for the devices on its network only where this device asks it', async () => {
+    call.mockResolvedValue({ success: true, port: 8141, addresses: ['127.0.0.1', '::1', '192.168.1.20'] });
+
+    expect(await door.start(handed, undefined, true)).toEqual({
+      ok: true,
+      port: 8141,
+      addresses: ['127.0.0.1', '::1', '192.168.1.20'],
+    });
+    expect(left()).toEqual({ type: DELEGATE_MOCK_START_CHANNEL, ...handed, otherDevices: true });
+
+    await door.start(handed, 0, false);
+    expect(left()).toEqual({ type: DELEGATE_MOCK_START_CHANNEL, ...handed, port: 0 });
+  });
+
   it('Start answers the mock’s whole address where the place gives it one', async () => {
     const answer = {
       port: 443,

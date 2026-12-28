@@ -32,7 +32,9 @@
  * values that differ, asked again when the saved mock changed, never
  * while this tab's own save is on its way, and never of a mock that does
  * not run — and that none of it follows what the workspace's server
- * would answer the person, where this app runs the mock itself.
+ * would answer the person, where this app runs the mock itself — and
+ * other devices: the Settings tab's switch, kept on this device and
+ * asked at Start, and the one line that holds it against what runs.
  */
 
 import {
@@ -46,6 +48,7 @@ import {
   setHostBridge,
 } from '@openheaders/core/bridge';
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
+import { type HostStorage, requireHostStorage, wsKeys } from '@openheaders/core/storage';
 import type { Mock, MockRoute, VaultSecret } from '@openheaders/core/types';
 import type { VaultContextValue } from '@openheaders/ui/context';
 import type { MergeConflictModalProps } from '@openheaders/ui/shared/merge-editor';
@@ -1316,5 +1319,117 @@ describe('the header where this app runs mocks', () => {
         { workspaceId: 'ws-1', mockUid: 'mock0001', seq: 1, view: 'raw' },
       ]),
     );
+  });
+
+  describe('for other devices', () => {
+    const SLOT = wsKeys('ws-1').mockOtherDevices;
+    const FOR_OTHERS: RunningMockWire = {
+      ...RUNNING,
+      addresses: ['127.0.0.1', '::1', '192.168.1.20', '10.8.0.3'],
+      otherDevices: true,
+    };
+    // The device's own storage, as the seating installs it anew for each case.
+    let storage: HostStorage;
+
+    beforeEach(() => {
+      storage = requireHostStorage();
+    });
+
+    const line = (): Promise<HTMLElement> => screen.findByTestId('mock-other-devices-line');
+
+    it('the Settings tab holds the switch, kept on this device at once and no edit of the mock; the next Start asks it', async () => {
+      const { calls } = renderTab();
+      fireEvent.click(screen.getByTestId('mock-tab-settings'));
+      const row = screen.getByTestId('mock-settings-other-devices-row');
+      expect(row.textContent).toContain('Answer other devices');
+      expect(screen.getByTestId('mock-settings-other-devices-row-hint').textContent).toBe(
+        'Devices on your network call this computer by its address; its firewall may ask to allow them.',
+      );
+      const toggle = screen.getByTestId('mock-settings-other-devices');
+      expect(toggle.getAttribute('aria-checked')).toBe('false');
+
+      fireEvent.click(toggle);
+      await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'));
+      expect(await storage.get(SLOT)).toEqual({ mock0001: true });
+      expect(calls.onDirtyChange).not.toHaveBeenCalledWith(true);
+      expect(saveButton().disabled).toBe(true);
+
+      fireEvent.click(screen.getByTestId('mock-start'));
+      await screen.findByTestId('mock-stop');
+      expect(payloadsOf('startMock')).toEqual([{ workspaceId: 'ws-1', mockUid: 'mock0001', otherDevices: true }]);
+
+      fireEvent.click(toggle);
+      await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
+      expect(await storage.get(SLOT)).toEqual({});
+    });
+
+    it('a mock that runs for them says each address they call it at, and the pill keeps this computer’s', async () => {
+      await storage.set(SLOT, { mock0001: true });
+      listed = [FOR_OTHERS];
+      renderTab();
+      const said = await line();
+      expect(said.getAttribute('data-standing')).toBe('answers');
+      expect(said.textContent).toContain('Other devices:');
+      expect([...said.querySelectorAll('.oh-mock-run-address')].map((each) => each.textContent)).toEqual([
+        'http://192.168.1.20:8141',
+        'http://10.8.0.3:8141',
+      ]);
+      expect(said.querySelectorAll('.ant-typography-copy')).toHaveLength(2);
+      expect(screen.queryByTestId('mock-start-again')).toBeNull();
+      expect(screen.getByTestId('mock-editor-address').textContent).toContain('http://127.0.0.1:8141');
+    });
+
+    it('the switch turned while the mock runs applies at the next Start, and "Start again" asks it', async () => {
+      await storage.set(SLOT, { mock0001: true });
+      listed = [{ ...RUNNING, otherDevices: false }];
+      renderTab();
+      const said = await line();
+      expect(said.getAttribute('data-standing')).toBe('pending');
+      expect(said.textContent).toContain('"Answer other devices" applies at the next Start.');
+
+      fireEvent.click(screen.getByTestId('mock-start-again'));
+      await waitFor(() =>
+        expect(payloadsOf('startMock')).toEqual([{ workspaceId: 'ws-1', mockUid: 'mock0001', otherDevices: true }]),
+      );
+    });
+
+    it('a mock that still answers them after the switch was turned off says the same, and Start again asks no more', async () => {
+      listed = [FOR_OTHERS];
+      renderTab();
+      expect((await line()).getAttribute('data-standing')).toBe('pending');
+      fireEvent.click(screen.getByTestId('mock-start-again'));
+      await waitFor(() => expect(payloadsOf('startMock')).toEqual([{ workspaceId: 'ws-1', mockUid: 'mock0001' }]));
+    });
+
+    it('a computer with no network address is said so, with Start again', async () => {
+      await storage.set(SLOT, { mock0001: true });
+      listed = [{ ...RUNNING, otherDevices: true }];
+      renderTab();
+      const said = await line();
+      expect(said.getAttribute('data-standing')).toBe('no-address');
+      expect(said.textContent).toContain('This computer has no network address: other devices cannot call this mock.');
+      expect(screen.getByTestId('mock-start-again')).toBeTruthy();
+    });
+
+    it('a desktop app that says nothing of them is said to answer this computer only, with nothing to press', async () => {
+      await storage.set(SLOT, { mock0001: true });
+      listed = [RUNNING];
+      renderTab();
+      const said = await line();
+      expect(said.getAttribute('data-standing')).toBe('unread');
+      expect(said.textContent).toBe('The desktop app answers this computer only until it is updated.');
+      expect(screen.queryByTestId('mock-start-again')).toBeNull();
+    });
+
+    it('a mock that answers this computer alone, as asked, says nothing of them', async () => {
+      listed = [{ ...RUNNING, otherDevices: false }];
+      renderTab();
+      await screen.findByTestId('mock-stop');
+      expect(screen.queryByTestId('mock-other-devices-line')).toBeNull();
+
+      fireEvent.click(screen.getByTestId('mock-stop'));
+      await screen.findByTestId('mock-start');
+      expect(screen.queryByTestId('mock-other-devices-line')).toBeNull();
+    });
   });
 });

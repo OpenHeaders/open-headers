@@ -72,6 +72,9 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.settings.callerKeySecretHint':
     'Le mock conserve le nom du secret ; sa valeur est transmise au démarrage.',
   'workbench.editors.mock.settings.callerKeyNoSecrets': 'Le vault ne contient encore aucun secret.',
+  'workbench.editors.mock.settings.otherDevices': 'Répondre aux autres appareils',
+  'workbench.editors.mock.settings.otherDevicesHint':
+    'Les appareils du réseau appellent cet ordinateur par son adresse ; son pare-feu peut demander de les autoriser.',
   'workbench.editors.mock.deletedElsewhere': 'Ce mock a été supprimé.',
   'workbench.editors.mock.saveFailed': "Le mock n'a pas pu être enregistré.",
   'workbench.editors.mock.run.start': 'Démarrer',
@@ -108,6 +111,14 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.keyUnchecked':
     "L'application de bureau répond sans la clé tant qu'elle n'est pas mise à jour.",
   'workbench.editors.mock.run.noCallerKey': "Le secret de la clé n'a pas de valeur ici.",
+  'workbench.editors.mock.run.otherDevices': 'Autres appareils :',
+  'workbench.editors.mock.run.otherDevicesPending':
+    "« Répondre aux autres appareils » s'applique au prochain démarrage.",
+  'workbench.editors.mock.run.otherDevicesNoAddress':
+    "Cet ordinateur n'a pas d'adresse réseau : les autres appareils ne peuvent pas appeler ce mock.",
+  'workbench.editors.mock.run.otherDevicesUnread':
+    "L'application de bureau ne répond qu'à cet ordinateur tant qu'elle n'est pas mise à jour.",
+  'workbench.editors.mock.run.startAgain': 'Démarrer à nouveau',
   'workbench.editors.mock.landing.chip': 'Mock · {name}',
   'workbench.editors.mock.landing.chipNotRunning': "Mock · {name} · à l'arrêt",
   'workbench.editors.mock.landing.open': 'Ouvrir le mock',

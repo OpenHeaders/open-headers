@@ -10,16 +10,36 @@
 /** The host the desktop app lists first for a mock it runs. */
 const DESKTOP_APP_HOST = '127.0.0.1';
 
-/** The address that answers, as a caller writes it — an IPv6 literal in its brackets. */
-export function runningMockAddress(running: {
+/** The hosts a mock answers on for this computer alone. */
+const THIS_COMPUTER: ReadonlySet<string> = new Set([DESKTOP_APP_HOST, '::1']);
+
+interface AnsweringMock {
   addresses: readonly string[];
   port: number;
   address?: string;
-}): string | null {
+}
+
+/** A host and a port as a caller writes them — an IPv6 literal in its brackets. */
+function addressAt(host: string, port: number): string {
+  return `http://${host.includes(':') ? `[${host}]` : host}:${port}`;
+}
+
+/** The address that answers, as a caller writes it. */
+export function runningMockAddress(running: AnsweringMock): string | null {
   if (running.address !== undefined) return running.address;
   const [host] = running.addresses;
   if (host === undefined) return null;
-  return `http://${host.includes(':') ? `[${host}]` : host}:${running.port}`;
+  return addressAt(host, running.port);
+}
+
+/**
+ * The addresses a device on the network calls a running mock at: one a
+ * host its place lists beyond this computer's own. None where the place
+ * gives the mock one whole address.
+ */
+export function otherDeviceAddresses(running: AnsweringMock): string[] {
+  if (running.address !== undefined) return [];
+  return running.addresses.filter((host) => !THIS_COMPUTER.has(host)).map((host) => addressAt(host, running.port));
 }
 
 /** The address a mock saved with `port` answers on once the desktop app starts it there. */

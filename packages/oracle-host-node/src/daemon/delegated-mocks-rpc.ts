@@ -98,7 +98,7 @@ export function createDelegatedMocksRpc(options: DelegatedMocksRpcOptions): WsPe
     switch (frame.type) {
       case DELEGATE_MOCK_START_CHANNEL: {
         const { workspaceId, mock, values } = frame;
-        const started = await door.start({ workspaceId, mock, values }, frame.port, peer.userId);
+        const started = await door.start({ workspaceId, mock, values }, frame.port, frame.otherDevices, peer.userId);
         if (!started.ok) return { success: false, reason: 'bind-refused', refusal: started.refusal };
         const { port, addresses, address } = started;
         return { success: true, port, addresses, ...(address !== undefined ? { address } : {}) };

@@ -75,6 +75,9 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.settings.callerKeySecretHint':
     'Mockul păstrează numele secretului; valoarea lui este predată la pornire.',
   'workbench.editors.mock.settings.callerKeyNoSecrets': 'Vault nu conține încă niciun secret.',
+  'workbench.editors.mock.settings.otherDevices': 'Răspunde altor dispozitive',
+  'workbench.editors.mock.settings.otherDevicesHint':
+    'Dispozitivele din rețea apelează acest computer la adresa lui; firewallul lui poate cere permisiunea pentru ele.',
   'workbench.editors.mock.deletedElsewhere': 'Acest mock a fost șters.',
   'workbench.editors.mock.saveFailed': 'Mockul nu a putut fi salvat.',
   'workbench.editors.mock.run.start': 'Pornire',
@@ -110,6 +113,13 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.anyoneWithAddress': 'Oricine are această adresă poate apela acest mock.',
   'workbench.editors.mock.run.keyUnchecked': 'Aplicația desktop răspunde fără cheie până când este actualizată.',
   'workbench.editors.mock.run.noCallerKey': 'Secretul cheii nu are nicio valoare aici.',
+  'workbench.editors.mock.run.otherDevices': 'Alte dispozitive:',
+  'workbench.editors.mock.run.otherDevicesPending': '„Răspunde altor dispozitive” se aplică de la următoarea pornire.',
+  'workbench.editors.mock.run.otherDevicesNoAddress':
+    'Acest computer nu are nicio adresă de rețea: alte dispozitive nu pot apela acest mock.',
+  'workbench.editors.mock.run.otherDevicesUnread':
+    'Aplicația desktop răspunde doar acestui computer până când este actualizată.',
+  'workbench.editors.mock.run.startAgain': 'Pornește din nou',
   'workbench.editors.mock.landing.chip': 'Mock · {name}',
   'workbench.editors.mock.landing.chipNotRunning': 'Mock · {name} · nu rulează',
   'workbench.editors.mock.landing.open': 'Deschide mockul',

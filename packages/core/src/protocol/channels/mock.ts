@@ -58,6 +58,13 @@ export interface RunningMockWire {
    * no key, whatever the mock asks.
    */
   requiresKey?: boolean;
+  /**
+   * Whether the mock was started for the devices on its place's network
+   * too — said by a place that answers a mock at a port of this
+   * computer. Absent from a place that reads no such ask, and from one
+   * whose door is its administrator's.
+   */
+  otherDevices?: boolean;
   /** ms since epoch. */
   startedAt: number;
 }
@@ -195,10 +202,11 @@ export interface MockRpc {
   /**
    * Start a mock, or start it again: its store is seeded and its log
    * emptied. `port` starts it on another port this once; absent, the
-   * port the mock holds.
+   * port the mock holds. `otherDevices` asks the place to answer the
+   * devices on its network too; absent, this computer alone.
    */
   startMock: {
-    req: MockHandOverTarget & { port?: number };
+    req: MockHandOverTarget & { port?: number; otherDevices?: boolean };
     res: MockStartAnswer;
   };
   /** Hand a running mock the saved mock and its values, whole. Its store and its log are kept. */

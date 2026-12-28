@@ -71,6 +71,9 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.settings.callerKeySecretPlaceholder': '시크릿 선택',
   'workbench.editors.mock.settings.callerKeySecretHint': 'Mock은 시크릿의 이름만 보관하며, 값은 시작할 때 전달됩니다.',
   'workbench.editors.mock.settings.callerKeyNoSecrets': 'Vault에 아직 시크릿이 없습니다.',
+  'workbench.editors.mock.settings.otherDevices': '다른 기기에 응답',
+  'workbench.editors.mock.settings.otherDevicesHint':
+    '네트워크의 기기는 이 컴퓨터의 주소로 호출합니다. 방화벽이 허용 여부를 물을 수 있습니다.',
   'workbench.editors.mock.deletedElsewhere': '이 Mock은 삭제되었습니다.',
   'workbench.editors.mock.saveFailed': 'Mock을 저장하지 못했습니다.',
   'workbench.editors.mock.run.start': '시작',
@@ -105,6 +108,12 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.anyoneWithAddress': '이 주소를 가진 사람은 누구나 이 Mock을 호출할 수 있습니다.',
   'workbench.editors.mock.run.keyUnchecked': '데스크톱 앱은 업데이트될 때까지 키 없이 응답합니다.',
   'workbench.editors.mock.run.noCallerKey': '키의 시크릿에 이곳에서 쓸 값이 없습니다.',
+  'workbench.editors.mock.run.otherDevices': '다른 기기:',
+  'workbench.editors.mock.run.otherDevicesPending': '"다른 기기에 응답"은 다음 시작부터 적용됩니다.',
+  'workbench.editors.mock.run.otherDevicesNoAddress':
+    '이 컴퓨터에 네트워크 주소가 없어 다른 기기가 이 Mock을 호출할 수 없습니다.',
+  'workbench.editors.mock.run.otherDevicesUnread': '데스크톱 앱은 업데이트될 때까지 이 컴퓨터에만 응답합니다.',
+  'workbench.editors.mock.run.startAgain': '다시 시작',
   'workbench.editors.mock.landing.chip': 'Mock · {name}',
   'workbench.editors.mock.landing.chipNotRunning': 'Mock · {name} · 실행 중 아님',
   'workbench.editors.mock.landing.open': 'Mock 열기',

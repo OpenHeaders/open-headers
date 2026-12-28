@@ -30,6 +30,17 @@ describe('mockLandingOf', () => {
     });
   });
 
+  it('finds a mock that runs for other devices by a network address its place lists, and shows this computer’s', () => {
+    const input = listed([row('m-notes', 8141, ['127.0.0.1', '::1', '192.168.1.20'])]);
+    expect(mockLandingOf('http://192.168.1.20:8141/notes', input)).toEqual({
+      mock: NOTES,
+      address: 'http://127.0.0.1:8141',
+      standing: 'running',
+    });
+    expect(mockLandingOf('http://192.168.1.21:8141/notes', input)).toBeNull();
+    expect(mockLandingOf('http://192.168.1.20:8141/notes', listed())).toBeNull();
+  });
+
   it('follows a mock started on another port: its saved port lands on nothing while it runs elsewhere', () => {
     const input = listed([row('m-notes', 52001)]);
     expect(mockLandingOf('http://127.0.0.1:52001/notes', input)?.standing).toBe('running');

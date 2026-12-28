@@ -89,6 +89,7 @@ export { buildEmptyLiveVariable, buildEmptyLiveWorkflow } from './live-defaults'
 export type { LogLevel } from './logger';
 export { isValidLogLevel, logger } from './logger';
 export { buildMessageFilter } from './message-filter';
+export { type MockOtherDevicesRecord, readMockOtherDevices, withMockOtherDevices } from './mock-other-devices';
 export type { BuildEmptyMqttRequestInput } from './mqtt-request-defaults';
 export { buildEmptyMqttRequest } from './mqtt-request-defaults';
 export type { Mutex } from './mutex';

@@ -72,6 +72,9 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.settings.callerKeySecretHint':
     'モックが保持するのはシークレットの名前だけです。値は開始時に渡されます。',
   'workbench.editors.mock.settings.callerKeyNoSecrets': 'Vault にはまだシークレットがありません。',
+  'workbench.editors.mock.settings.otherDevices': '他のデバイスに応答する',
+  'workbench.editors.mock.settings.otherDevicesHint':
+    'ネットワーク上のデバイスは、このコンピューターのアドレスで呼び出します。ファイアウォールが許可を求めることがあります。',
   'workbench.editors.mock.deletedElsewhere': 'このモックは削除されました。',
   'workbench.editors.mock.saveFailed': 'モックを保存できませんでした。',
   'workbench.editors.mock.run.start': '開始',
@@ -107,6 +110,13 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.anyoneWithAddress': 'このアドレスを知っていれば、誰でもこのモックを呼び出せます。',
   'workbench.editors.mock.run.keyUnchecked': 'デスクトップアプリは、更新されるまでキーなしで応答します。',
   'workbench.editors.mock.run.noCallerKey': 'キーのシークレットには、ここでは値がありません。',
+  'workbench.editors.mock.run.otherDevices': '他のデバイス:',
+  'workbench.editors.mock.run.otherDevicesPending': '「他のデバイスに応答する」は次回の開始から適用されます。',
+  'workbench.editors.mock.run.otherDevicesNoAddress':
+    'このコンピューターにはネットワークアドレスがないため、他のデバイスはこのモックを呼び出せません。',
+  'workbench.editors.mock.run.otherDevicesUnread':
+    'デスクトップアプリは、更新されるまでこのコンピューターにのみ応答します。',
+  'workbench.editors.mock.run.startAgain': 'もう一度開始',
   'workbench.editors.mock.landing.chip': 'モック · {name}',
   'workbench.editors.mock.landing.chipNotRunning': 'モック · {name} · 実行されていません',
   'workbench.editors.mock.landing.open': 'モックを開く',
