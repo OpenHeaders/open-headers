@@ -35,6 +35,7 @@ import {
   SYNC_MUTATION_BATCH_TYPE,
   SYNC_MUTATION_TYPE,
   SYNC_STATE_VECTOR_TYPE,
+  type SyncWelcomeMocks,
 } from '@openheaders/core/protocol';
 import { createPeerConnection, type PeerClaims } from '@openheaders/oracle/host-runtime/peer-connection';
 import {
@@ -90,6 +91,8 @@ export interface ConnectionDeps {
   maxFrameBytes: number;
   /** Whether this host runs mocks a peer hands it — stated to each peer on its WELCOME. */
   runsMocks: boolean;
+  /** This host's one address for its mocks, or that none is stated — stated as given; absent says nothing. */
+  mocks?: SyncWelcomeMocks;
   /** Whether this host tells each peer what its person may do — stated to each peer on its WELCOME. */
   tellsActs: boolean;
   /** Whether this host serves a published copy to anyone with its link — stated as given; absent says nothing. */
@@ -117,6 +120,7 @@ export function handleConnection(socket: WebSocket, request: IncomingMessage, de
     reach,
     maxFrameBytes,
     runsMocks,
+    mocks,
     tellsActs,
     servesPublicCopies,
     classifyLoopback,
@@ -239,6 +243,7 @@ export function handleConnection(socket: WebSocket, request: IncomingMessage, de
             reach,
             maxFrameBytes,
             runsMocks,
+            mocks,
             tellsActs,
             servesPublicCopies,
           });

@@ -8,6 +8,13 @@ import { EPHEMERAL_PORT_START } from '../utils/port';
 
 export const FIRST_MOCK_PORT = 8141;
 
+/**
+ * Where a server's one door for its mocks listens unless its
+ * administrator names another port: every mock a server runs answers
+ * there, a path a mock. Unassigned in the public port registry.
+ */
+export const SERVER_MOCKS_PORT = 8139;
+
 /** The next port for a new mock, or `null` when every port below the ephemeral range is held. */
 export function nextMockPort(takenPorts: readonly number[]): number | null {
   const taken = new Set(takenPorts);

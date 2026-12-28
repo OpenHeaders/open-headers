@@ -41,7 +41,7 @@ import {
 import { installDaemonAutoUpdate } from './auto-update';
 import { formatBuildStamp, getBuildInfo, resolveAppVersion } from './build-info';
 import { DAEMON_CHANGELOG } from './changelog';
-import { AUDIT_RETENTION_DEFAULT_DAYS, resolveDaemonConfig } from './config';
+import { AUDIT_RETENTION_DEFAULT_DAYS, mocksAddressOf, resolveDaemonConfig } from './config';
 import { installH3HelperLocator } from './h3-helper-path';
 import { createDaemonLogger } from './logger';
 import { installProcessDiagnostics } from './process-diagnostics';
@@ -209,9 +209,11 @@ export async function runDaemon(argv: readonly string[]): Promise<void> {
           : '';
     const allowedPrivate = config.egress.allowPrivate.entries;
     const privateNote = `, private addresses allowed: ${allowedPrivate.length > 0 ? allowedPrivate.join(' ') : 'none'}`;
+    const mocksAddress = mocksAddressOf(config);
+    const mocksNote = `, mocks at ${mocksAddress ?? 'no address (mocksAddress is not set) — this server takes no mock'}`;
     log.info(
       SCOPE,
-      `starting v${appVersion}${formatBuildStamp(getBuildInfo())} — data dir ${config.dataDir}, bind ${config.bindAddress}:${config.bindPort}${proxyNote}${hostsNote}${webNote}${oidcNote}${vaultNote}${auditNote}${forwardNote}${publicNote}${licenseNote}${systemCaNote}${egressNote}${privateNote}`,
+      `starting v${appVersion}${formatBuildStamp(getBuildInfo())} — data dir ${config.dataDir}, bind ${config.bindAddress}:${config.bindPort}${proxyNote}${hostsNote}${webNote}${oidcNote}${vaultNote}${auditNote}${forwardNote}${publicNote}${licenseNote}${systemCaNote}${egressNote}${mocksNote}${privateNote}`,
     );
     if (config.bindAddress === '0.0.0.0' && !config.trustedProxy) {
       log.warn(
@@ -315,6 +317,10 @@ export async function runDaemon(argv: readonly string[]): Promise<void> {
       licenseRefresh: config.licenseRefresh,
       personalSeats: config.personalSeats,
       publicWorkspaces: config.publicWorkspaces,
+      // Mocks answer at one address of their own, a path a mock, behind
+      // a door on a port of its own. With no address a caller could use
+      // the server takes no mock, and says so to whoever connects.
+      mocks: { served: { address: mocksAddress, host: config.bindAddress, port: config.mocksPort } },
       workflowSessionAuthoring: WORKFLOW_SESSION_AUTHORING,
       staticWeb,
       broadcastLocal: () => {

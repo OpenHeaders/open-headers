@@ -139,7 +139,6 @@ import type { OracleWsServer, OracleWsServerOptions } from '../host-runtime/ws-s
 import { peekCookieJar } from '../live/cookie-jar';
 import { createNodeRequestTransport } from '../live/node-request-transport';
 import { registerHostUserAgent } from '../live/user-agent';
-import { createMockDoor, type MockPlacePolicy } from '../mock';
 import { queryAuditEntries, SqliteAuditLog } from '../sync/sqlite-audit-log';
 import { SqlitePublishedSnapshotStore } from '../sync/sqlite-published-snapshots';
 import { createSqliteSyncPersistence } from '../sync/sqlite-sync-persistence';
@@ -201,6 +200,7 @@ import { installMcpServer } from './mcp-install';
 import { createMdnsAdvertiser } from './mdns/mdns-advertiser';
 import { createMetricsProvider } from './metrics';
 import { createMetricsHttpHandler } from './metrics-http';
+import { composeMockDoor, type MocksConfig, servedMocksWord } from './mock-door';
 import { forwardMutationToWsPeers, setMutationForwarderWsServer } from './mutation-forwarder';
 import { createNmBootstrapHttpHandler } from './nm/nm-bootstrap-http';
 import { createConsentRouter } from './oauth/consent-route';
@@ -442,15 +442,13 @@ export interface DaemonSpineConfig {
     requireHostSignature?: boolean;
   };
   /**
-   * Mocks run on this host (the mocks plan — one runner, two ways in) —
-   * composed only where the host hands its rule for who may call one.
-   * The desktop app hands its own; a host that omits the block runs no
-   * mocks, and a Start there answers so.
+   * Mocks run on this host (the mocks plan — one runner, two ways in).
+   * The desktop app hands its rule for who may call one and answers a
+   * port a mock on this computer. A server hands `served`: every mock at
+   * one address of its own, a path a mock. A host that omits the block
+   * runs no mocks, and a Start there answers so.
    */
-  mocks?: {
-    /** Which Host names this place, and which origins may call a mock that does not name them. */
-    policy: MockPlacePolicy;
-  };
+  mocks?: MocksConfig;
   /**
    * Opens a URL in the user's browser — the authorization-code OAuth
    * flow's user-agent hop (the desktop passes `shell.openExternal`).
@@ -933,26 +931,6 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
   });
   setWorkflowRunEventSink((event) => broadcastLocal('liveWorkflowRunEvent', event));
 
-  // 4a''. Mocks — this host's door, where it hands its rule for who may
-  //       call. What runs and the calls it takes reach the host's local
-  //       surfaces, and the peers that hand it mocks, as two small
-  //       frames; the rows are read through the dispatch below and the
-  //       delegated plane. Every mock stops in dispose.
-  const mockPeers = createMockPeerTeller();
-  const mockDoor = config.mocks
-    ? createMockDoor({
-        policy: config.mocks.policy,
-        onChanged: () => {
-          broadcastLocal('runningMocksChanged', {});
-          mockPeers.changed();
-        },
-        onCalls: (tick) => {
-          broadcastLocal('mockCallsChanged', tick);
-          mockPeers.calls(tick);
-        },
-      })
-    : null;
-
   // The session TTL policy, resolved once and threaded into every
   // session-kind mint below (the client sign-in plan §6.5).
   const sessionTtlMs = sessionTtlMsFromDays(config.sessionTtlDays ?? DEFAULT_SESSION_TTL_DAYS);
@@ -968,6 +946,28 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
     webEnabled: staticWebEnabled,
     oidcEnabled: config.oidc !== undefined,
     passwordEnabled: config.oidc === undefined,
+  });
+
+  // 4a''. Mocks — this host's door: a port a mock where the host hands
+  //       its rule for who may call, one address with a path a mock
+  //       where a server states one. A server with no address stated
+  //       has no door and takes no mock. What runs and the calls it
+  //       takes reach the host's local surfaces, and the peers that
+  //       hand it mocks, as two small frames; the rows are read through
+  //       the dispatch below and the delegated plane. Every mock stops
+  //       in dispose.
+  const mockPeers = createMockPeerTeller();
+  const servedMocks = servedMocksWord(config.mocks);
+  const mockDoor = await composeMockDoor(config.mocks, {
+    peerOf: admission.resolvePeer,
+    onChanged: () => {
+      broadcastLocal('runningMocksChanged', {});
+      mockPeers.changed();
+    },
+    onCalls: (tick) => {
+      broadcastLocal('mockCallsChanged', tick);
+      mockPeers.calls(tick);
+    },
   });
 
   // 4b. Daemon device-flow pairing surface (U3.3) — the admin
@@ -1806,8 +1806,12 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
       // A bound workspace's SYNCED names the branch this host has
       // checked out (§3.5); the runtime's pointer answers without git.
       scopeGitHead: (workspaceId) => workspaceTreeRuntime?.headStamp(workspaceId) ?? null,
-      // A host with a door says so on its WELCOME; one without says nothing.
-      runsMocks: mockDoor !== null,
+      // A host with a door at a port a mock says so on its WELCOME; a
+      // server says its own word, its address for mocks or that it has
+      // none, and never the first — a joiner that reads the first alone
+      // builds a mock's address from a port.
+      runsMocks: mockDoor !== null && servedMocks === undefined,
+      mocks: servedMocks,
       // Every host this spine boots tells acts; the teller is wired below.
       tellsActs: true,
       // The switch the public route and the publish call are gated on, said on or off.

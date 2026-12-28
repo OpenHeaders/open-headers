@@ -3,3 +3,10 @@
 {$OH_DOMAIN:localhost} {
 	reverse_proxy daemon:8137
 }
+
+# Mocks answer at a host name of their own, a path a mock, forwarded to
+# the server's door for mocks. With no OH_MOCKS_DOMAIN the block stands
+# on a name of this computer alone, and the server takes no mock.
+{$OH_MOCKS_DOMAIN:mocks.localhost} {
+	reverse_proxy daemon:8139
+}

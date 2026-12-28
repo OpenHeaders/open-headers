@@ -68,6 +68,7 @@ import {
   SyncStateVectorMessageSchema,
   type SyncSyncedMessage,
   type SyncWelcomeMessage,
+  type SyncWelcomeMocks,
   type SyncWelcomeUser,
 } from '@openheaders/core/protocol';
 import { EXTENSION_WORKSPACE_GLOBAL_SCOPE } from '@openheaders/core/sync';
@@ -169,6 +170,12 @@ export interface EvaluateHelloOptions {
    * omitted or false → the WELCOME says nothing.
    */
   readonly runsMocks?: boolean;
+  /**
+   * This host answers its mocks at one address of its own, or has none
+   * stated for them. Stamped onto the WELCOME as it is given; omitted →
+   * the WELCOME says nothing.
+   */
+  readonly mocks?: SyncWelcomeMocks;
   /**
    * This host tells each peer what its person may do. Stamped onto the
    * WELCOME only when true, so a joiner keeps what it is told; omitted
@@ -311,6 +318,7 @@ export async function evaluateHello(
     ...(user ? { user } : {}),
     ...(options.maxFrameBytes !== undefined ? { maxFrameBytes: options.maxFrameBytes } : {}),
     ...(options.runsMocks === true ? { runsMocks: true } : {}),
+    ...(options.mocks !== undefined ? { mocks: options.mocks } : {}),
     ...(options.tellsActs === true ? { tellsActs: true } : {}),
     ...(options.servesPublicCopies !== undefined ? { servesPublicCopies: options.servesPublicCopies } : {}),
   };

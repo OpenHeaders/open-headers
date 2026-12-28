@@ -97,7 +97,8 @@ export async function handleStartMock(
   if (handed === null) return NO_MOCK;
   const started = await door.start(handed, typeof message.port === 'number' ? message.port : undefined);
   if (!started.ok) return { success: false, reason: 'bind-refused', refusal: started.refusal };
-  return { success: true, port: started.port, addresses: started.addresses };
+  const { port, addresses, address } = started;
+  return { success: true, port, addresses, ...(address !== undefined ? { address } : {}) };
 }
 
 export async function handleUpdateMock(

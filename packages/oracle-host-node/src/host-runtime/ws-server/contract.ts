@@ -1,6 +1,7 @@
 // ── Public contract — options + server API + peer snapshots ────────
 
 import type { IncomingMessage } from 'node:http';
+import type { SyncWelcomeMocks } from '@openheaders/core/protocol';
 import type { BrowserKind } from '@openheaders/core/utils';
 import type { LocalHandshakeIdentity } from '@openheaders/oracle/rpc';
 import type { PairingHttpHandler } from '../pairing-http';
@@ -123,6 +124,12 @@ export interface OracleWsServerOptions {
    * = the WELCOME says nothing and no peer offers this host as a place.
    */
   runsMocks?: boolean;
+  /**
+   * This host answers its mocks at one address of its own, or has none
+   * stated for them — stated to each peer on its WELCOME. Set only by a
+   * server; absent = the WELCOME says nothing.
+   */
+  mocks?: SyncWelcomeMocks;
   /**
    * This host tells each peer what its person may do — stated to each
    * peer on its WELCOME. Set only by a host composed with the module

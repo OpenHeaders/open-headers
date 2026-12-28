@@ -320,6 +320,17 @@ export interface SyncWelcomeAccept {
    */
   runsMocks?: boolean;
   /**
+   * This backend answers every mock it runs at one address of its own,
+   * a path a mock (a server). `address` is that address as a caller
+   * writes it; `null` says the backend runs mocks and none is stated
+   * for them, so it takes no mock. Stated only by such a host, which
+   * never states {@link runsMocks}: a joiner that reads that word alone
+   * would build a mock's address from a port. Absent from every other
+   * host and from a responder that predates the field. Additive — the
+   * protocol integer stays.
+   */
+  mocks?: SyncWelcomeMocks;
+  /**
    * This backend tells the joiner what its person may do, in a message
    * of its own right after this one and again whenever it changes (the
    * acts wire type). Stated only by a host that does; a joiner keeps
@@ -352,6 +363,14 @@ const SyncWelcomeUserSchema = v.object({
   email: v.nullable(v.string()),
 }) satisfies v.GenericSchema<SyncWelcomeUser>;
 
+/** What a WELCOME says of a backend's one address for its mocks. */
+export interface SyncWelcomeMocks {
+  address: string | null;
+}
+
+/** A word of a shape this build does not read is passed by: it never refuses the WELCOME that carries it. */
+const SyncWelcomeMocksSchema = v.fallback(v.optional(v.object({ address: v.nullable(v.string()) })), undefined);
+
 export interface SyncWelcomeReject {
   type: typeof SYNC_WELCOME_TYPE;
   accepted: false;
@@ -376,6 +395,7 @@ const SyncWelcomeAcceptSchema = v.object({
   user: v.optional(SyncWelcomeUserSchema),
   maxFrameBytes: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
   runsMocks: v.optional(v.boolean()),
+  mocks: SyncWelcomeMocksSchema,
   tellsActs: v.optional(v.boolean()),
   servesPublicCopies: v.optional(v.boolean()),
 }) satisfies v.GenericSchema<SyncWelcomeAccept>;

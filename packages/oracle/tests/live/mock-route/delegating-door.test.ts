@@ -139,6 +139,16 @@ describe('the door over a wire — the frame each call leaves as', () => {
     expect(left()).toEqual({ type: DELEGATE_MOCK_START_CHANNEL, ...handed, port: 0 });
   });
 
+  it('Start answers the mock’s whole address where the place gives it one', async () => {
+    const answer = {
+      port: 443,
+      addresses: ['mocks.openheaders.io'],
+      address: 'https://mocks.openheaders.io/notes-7f3k9q2m',
+    };
+    call.mockResolvedValue({ success: true, ...answer });
+    expect(await door.start(handed)).toEqual({ ok: true, ...answer });
+  });
+
   it('Start answers the place’s refusal to bind as it stands', async () => {
     const refusal = { reason: 'port-in-use', port: 8141, heldBy: null, code: 'EADDRINUSE' };
     call.mockResolvedValue({ success: false, reason: 'bind-refused', refusal });

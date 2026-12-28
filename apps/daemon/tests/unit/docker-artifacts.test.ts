@@ -12,6 +12,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SERVER_MOCKS_PORT } from '@openheaders/core/mock';
 import { WS_PORT } from '@openheaders/core/protocol';
 import { describe, expect, it } from 'vitest';
 
@@ -19,6 +20,7 @@ const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const read = (...parts: string[]) => fs.readFileSync(path.join(packageRoot, ...parts), 'utf8');
 
 const dockerfile = read('docker', 'Dockerfile');
+const standaloneDockerfile = read('Dockerfile');
 const compose = read('docker', 'docker-compose.yml');
 const caddyfile = read('docker', 'Caddyfile');
 const configSource = read('src', 'config.ts');
@@ -40,6 +42,21 @@ describe('docker artifacts', () => {
     expect(dockerfile).toContain(`EXPOSE ${WS_PORT}`);
     expect(dockerfile).toContain(`?? ${WS_PORT}}/healthz`);
     expect(caddyfile).toContain(`reverse_proxy daemon:${WS_PORT}`);
+  });
+
+  it('open the door for mocks on its own port in both images and forward the mocks host name to it', () => {
+    expect(dockerfile).toContain(`EXPOSE ${WS_PORT} ${SERVER_MOCKS_PORT}`);
+    expect(standaloneDockerfile).toContain(`EXPOSE ${WS_PORT} ${SERVER_MOCKS_PORT}`);
+    const mocksBlock = caddyfile.slice(caddyfile.indexOf('{$OH_MOCKS_DOMAIN:mocks.localhost}'));
+    expect(mocksBlock).toContain(`reverse_proxy daemon:${SERVER_MOCKS_PORT}`);
+    expect(mocksBlock).not.toContain(`daemon:${WS_PORT}`);
+  });
+
+  it('state the mocks address from one variable: the proxy fronts its name, the server is told its address', () => {
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the compose file's own interpolation, quoted as it stands.
+    expect(compose).toContain('OH_DAEMON_MOCKS_ADDRESS: ${OH_MOCKS_DOMAIN:+https://${OH_MOCKS_DOMAIN}}');
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the compose file's own interpolation, quoted as it stands.
+    expect(compose).toContain('OH_MOCKS_DOMAIN: ${OH_MOCKS_DOMAIN:-mocks.localhost}');
   });
 
   it('build and run on the Node the repo names', () => {

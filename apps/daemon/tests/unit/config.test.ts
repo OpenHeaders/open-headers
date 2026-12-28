@@ -9,7 +9,13 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { defaultDataDir, resolveConfigPath, resolveDaemonConfig, updateDaemonConfigFile } from '../../src/config';
+import {
+  defaultDataDir,
+  mocksAddressOf,
+  resolveConfigPath,
+  resolveDaemonConfig,
+  updateDaemonConfigFile,
+} from '../../src/config';
 
 const HOME = '/home/oh';
 
@@ -337,6 +343,115 @@ describe('resolveDaemonConfig — public workspaces', () => {
   it('refuses a non-boolean value', () => {
     expect(() => resolve(['--config', writeConfigFile({ publicWorkspaces: 'yes' })])).toThrow(/must be a boolean/);
     expect(() => resolve([], { OH_PUBLIC_WORKSPACES: 'maybe' })).toThrow(/expected 1\/0\/true\/false/);
+  });
+});
+
+describe('resolveDaemonConfig — the address for mocks', () => {
+  const PROXIED = { OH_DAEMON_BIND_ADDRESS: '0.0.0.0', OH_DAEMON_TRUSTED_PROXY: '1' };
+
+  it('states none by default, and the door listens on 8139', () => {
+    expect(resolve()).toMatchObject({ mocksAddress: null, mocksPort: 8139 });
+  });
+
+  it('reads the address from daemon.json and from the environment, the environment first', () => {
+    const file = writeConfigFile({ mocksAddress: 'https://mocks.openheaders.io', mocksPort: 9139 });
+    expect(resolve(['--config', file])).toMatchObject({
+      mocksAddress: 'https://mocks.openheaders.io',
+      mocksPort: 9139,
+    });
+    const env = { OH_DAEMON_MOCKS_ADDRESS: 'http://192.168.1.20:8139', OH_DAEMON_MOCKS_PORT: '8239' };
+    expect(resolve(['--config', file], env)).toMatchObject({
+      mocksAddress: 'http://192.168.1.20:8139',
+      mocksPort: 8239,
+    });
+  });
+
+  it('keeps the address as a caller writes it: lower-cased, no trailing slash, no port of its scheme', () => {
+    expect(resolve([], { OH_DAEMON_MOCKS_ADDRESS: ' HTTPS://Mocks.OpenHeaders.io:443/ ' }).mocksAddress).toBe(
+      'https://mocks.openheaders.io',
+    );
+  });
+
+  it('reads an empty variable as none stated — the shipped compose file leaves it empty', () => {
+    expect(resolve([], { OH_DAEMON_MOCKS_ADDRESS: '' }).mocksAddress).toBeNull();
+    const file = writeConfigFile({ mocksAddress: 'https://mocks.openheaders.io' });
+    expect(resolve(['--config', file], { OH_DAEMON_MOCKS_ADDRESS: '' }).mocksAddress).toBe(
+      'https://mocks.openheaders.io',
+    );
+  });
+
+  it.each([
+    ['a bare host name', 'mocks.openheaders.io'],
+    ['another scheme', 'ws://mocks.openheaders.io'],
+    ['a path', 'https://openheaders.io/mocks'],
+    ['a query', 'https://mocks.openheaders.io/?key=1'],
+    ['a name and a password', 'https://john:doe@mocks.openheaders.io'],
+  ])('refuses %s as the address', (_name, address) => {
+    expect(() => resolve([], { OH_DAEMON_MOCKS_ADDRESS: address })).toThrow(/mocks address/);
+    expect(() => resolve(['--config', writeConfigFile({ mocksAddress: address })])).toThrow(/mocks address/);
+  });
+
+  it('refuses a value of the wrong kind in daemon.json, and a port it cannot bind', () => {
+    expect(() => resolve(['--config', writeConfigFile({ mocksAddress: 8139 })])).toThrow(
+      /mocksAddress must be a string/,
+    );
+    expect(() => resolve(['--config', writeConfigFile({ mocksPort: '8139' })])).toThrow(/mocksPort must be a number/);
+    expect(() => resolve([], { OH_DAEMON_MOCKS_PORT: '80' })).toThrow(/mocks port: port 80 is not bindable/);
+  });
+
+  it("refuses the app's own port as the door's, and the app's own host name as the mocks address", () => {
+    expect(() => resolve([], { OH_DAEMON_MOCKS_PORT: '8137' })).toThrow(/a port of its own/);
+    const own = { ...PROXIED, OH_DAEMON_ALLOWED_HOSTS: 'oh.openheaders.io' };
+    expect(() => resolve([], { ...own, OH_DAEMON_MOCKS_ADDRESS: 'https://oh.openheaders.io' })).toThrow(
+      /is the app's own/,
+    );
+    for (const address of ['https://mocks.openheaders.io', 'https://oh.openheaders.io:8443']) {
+      expect(resolve([], { ...own, OH_DAEMON_MOCKS_ADDRESS: address }).mocksAddress).toBe(address);
+    }
+  });
+
+  it('boots a server long bound to 8139 as it did, with no door, until mocks are spoken of', () => {
+    const bound = { OH_DAEMON_BIND_PORT: '8139' };
+    const config = resolve([], bound);
+    expect(config).toMatchObject({ bindPort: 8139, mocksAddress: null });
+    expect(mocksAddressOf(config)).toBeNull();
+    expect(() => resolve([], { ...bound, OH_DAEMON_MOCKS_ADDRESS: 'https://mocks.openheaders.io' })).toThrow(
+      /set mocksPort/,
+    );
+    expect(resolve([], { ...bound, OH_DAEMON_MOCKS_PORT: '8239' }).mocksPort).toBe(8239);
+  });
+
+  it('holds a standalone daemon.json to the same: an install writes no file that would not boot', () => {
+    const file = writeConfigFile({ mocksAddress: 'https://mocks.openheaders.io', bindPort: 8139 });
+    expect(() => updateDaemonConfigFile(file, { logLevel: 'debug' })).toThrow(/set mocksPort/);
+    const sound = writeConfigFile({ mocksAddress: 'https://mocks.openheaders.io' });
+    updateDaemonConfigFile(sound, { logLevel: 'debug' });
+    expect(JSON.parse(fs.readFileSync(sound, 'utf8'))).toMatchObject({
+      mocksAddress: 'https://mocks.openheaders.io',
+      logLevel: 'debug',
+    });
+  });
+});
+
+describe('mocksAddressOf', () => {
+  const PROXIED = { OH_DAEMON_BIND_ADDRESS: '0.0.0.0', OH_DAEMON_TRUSTED_PROXY: '1' };
+
+  it('is the stated address wherever the server is bound', () => {
+    const stated = { OH_DAEMON_MOCKS_ADDRESS: 'https://mocks.openheaders.io' };
+    expect(mocksAddressOf(resolve([], stated))).toBe('https://mocks.openheaders.io');
+    expect(mocksAddressOf(resolve([], { ...PROXIED, ...stated }))).toBe('https://mocks.openheaders.io');
+  });
+
+  it("is this computer at the door's port on a server bound to this computer with no proxy before it", () => {
+    expect(mocksAddressOf(resolve())).toBe('http://127.0.0.1:8139');
+    expect(mocksAddressOf(resolve([], { OH_DAEMON_MOCKS_PORT: '8239' }))).toBe('http://127.0.0.1:8239');
+  });
+
+  it('is none where others reach the server and no address is stated', () => {
+    expect(mocksAddressOf(resolve([], PROXIED))).toBeNull();
+    expect(mocksAddressOf(resolve([], { OH_DAEMON_TRUSTED_PROXY: '1' }))).toBeNull();
+    const lan = { OH_DAEMON_BIND_ADDRESS: '0.0.0.0', OH_DAEMON_ALLOW_INSECURE_LAN: '1' };
+    expect(mocksAddressOf(resolve([], lan))).toBeNull();
   });
 });
 

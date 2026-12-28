@@ -98,6 +98,7 @@ export type {
   SyncSyncedMessage,
   SyncWelcomeAccept,
   SyncWelcomeMessage,
+  SyncWelcomeMocks,
   SyncWelcomeReject,
   SyncWelcomeUser,
 } from './handshake';

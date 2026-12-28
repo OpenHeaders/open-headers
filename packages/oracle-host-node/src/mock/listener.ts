@@ -22,8 +22,8 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
 import { hostLogger as logger } from '@openheaders/core/logger';
-import type { MockCallPair } from '@openheaders/core/mock';
-import { MOCK_CALL_BODY_CAP_BYTES, MOCK_MAX_CONNECTIONS } from './caps';
+import { MOCK_MAX_CONNECTIONS } from './caps';
+import { boundCallTimes, closeServer, codeOf, listenOn, pairsOf, readCallBody, writeReply } from './http-call';
 import type { HandedMock, MockRunner } from './runner';
 
 const SCOPE = 'MockListener';
@@ -49,17 +49,25 @@ export interface MockBindRefusal {
   code: string | null;
 }
 
-/** A started mock's port and the loopback addresses that answer, or why it could not bind. */
-export type MockStartResult = { ok: true; port: number; addresses: string[] } | { ok: false; refusal: MockBindRefusal };
+/**
+ * A started mock's port and the addresses that answer, or why it could
+ * not bind. `address` is the mock's whole address where its door gives
+ * it one — a server's; a port's root has none.
+ */
+export type MockStartResult =
+  | { ok: true; port: number; addresses: string[]; address?: string }
+  | { ok: false; refusal: MockBindRefusal };
 
-/** A mock that answers on this computer — the running list's row. */
+/** A mock that answers at a door — the running list's row. */
 export interface ListeningMock {
   workspaceId: string;
   mockUid: string;
   name: string;
   port: number;
-  /** The loopback addresses that answer. */
+  /** The addresses that answer. */
   addresses: string[];
+  /** The mock's whole address, where its door gives it one. */
+  address?: string;
   /** ms since epoch. */
   startedAt: number;
 }
@@ -113,46 +121,8 @@ export function isMissingLoopback(code: string | null): boolean {
   return code === 'EADDRNOTAVAIL' || code === 'EAFNOSUPPORT';
 }
 
-function codeOf(err: unknown): string | null {
-  return typeof err === 'object' && err !== null && 'code' in err && typeof err.code === 'string' ? err.code : null;
-}
-
 function keyOf(workspaceId: string, mockUid: string): string {
   return `${workspaceId} ${mockUid}`;
-}
-
-function listenOn(server: Server, host: string, port: number): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const onListening = (): void => {
-      server.off('error', onError);
-      const address = server.address();
-      resolve(typeof address === 'object' && address !== null ? address.port : port);
-    };
-    const onError = (err: Error): void => {
-      server.off('listening', onListening);
-      reject(err);
-    };
-    server.once('listening', onListening);
-    server.once('error', onError);
-    server.listen({ host, port });
-  });
-}
-
-function closeServer(server: Server): Promise<void> {
-  return new Promise((resolve) => {
-    server.close(() => resolve());
-  });
-}
-
-function pairsOf(rawHeaders: readonly string[]): MockCallPair[] {
-  const pairs: MockCallPair[] = [];
-  for (let i = 0; i + 1 < rawHeaders.length; i += 2) pairs.push({ key: rawHeaders[i], value: rawHeaders[i + 1] });
-  return pairs;
-}
-
-function isFraming(header: string): boolean {
-  const name = header.toLowerCase();
-  return name === 'content-length' || name === 'transfer-encoding';
 }
 
 export function createMockListener(options: MockListenerOptions): MockListener {
@@ -169,30 +139,17 @@ export function createMockListener(options: MockListenerOptions): MockListener {
   }
 
   async function serve(door: Door, req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    for await (const chunk of req) {
-      const bytes: Buffer = chunk;
-      size += bytes.length;
-      // Past the cap the rest is read and dropped, so the caller gets its answer.
-      if (size > MOCK_CALL_BODY_CAP_BYTES) chunks.length = 0;
-      else chunks.push(bytes);
-    }
     const reply = await runner.handle(door.workspaceId, door.mockUid, {
       method: req.method ?? 'GET',
       target: req.url ?? '/',
       headers: pairsOf(req.rawHeaders),
-      body: size > MOCK_CALL_BODY_CAP_BYTES ? null : Buffer.concat(chunks),
+      body: await readCallBody(req),
     });
     if (reply === null) {
       req.socket.destroy();
       return;
     }
-    res.statusCode = reply.status;
-    for (const { key, value } of reply.headers) {
-      if (!isFraming(key)) res.appendHeader(key, value);
-    }
-    res.end(reply.body);
+    writeReply(res, reply);
   }
 
   function newServer(door: Door): Server {
@@ -203,9 +160,7 @@ export function createMockListener(options: MockListenerOptions): MockListener {
         req.socket.destroy();
       });
     });
-    // The sync server's posture: a caller that drips its request cannot hold a socket.
-    server.headersTimeout = 15_000;
-    server.requestTimeout = 60_000;
+    boundCallTimes(server);
     server.on('connection', (socket) => {
       if (door.sockets.size >= maxConnections) {
         socket.destroy();

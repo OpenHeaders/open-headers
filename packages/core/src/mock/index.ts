@@ -25,7 +25,7 @@ export {
   type RunningMocksFact,
 } from './landing';
 export { MOCK_LOG_ROWS } from './log';
-export { FIRST_MOCK_PORT, nextMockPort } from './port';
+export { FIRST_MOCK_PORT, nextMockPort, SERVER_MOCKS_PORT } from './port';
 export { mockReferences, mockTemplateTexts } from './references';
 export { type MockValues, resolveForCall } from './resolve';
 export { callPathSegments, parseRoutePath, type RouteSegment } from './route-path';

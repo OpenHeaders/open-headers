@@ -22,6 +22,9 @@
 #           which the boot refusal accepts only with OH_DAEMON_TRUSTED_PROXY=1
 #           (a TLS-terminating proxy fronts every request) or
 #           OH_DAEMON_ALLOW_INSECURE_LAN=1 (deliberate cleartext)
+#   mocks   the door for mocks listens on 8139 (OH_DAEMON_MOCKS_PORT); mocks
+#           are taken only where OH_DAEMON_MOCKS_ADDRESS states the address
+#           callers reach that door at (docker-compose.yml fronts it by name)
 #   cli     `ohd` is on PATH — see docker-compose.yml for the token bootstrap
 
 FROM node:24.24.0-bookworm AS build
@@ -43,7 +46,7 @@ RUN ln -s /app/dist/cli.js /usr/local/bin/ohd && mkdir /data && chown node:node 
 ENV NODE_ENV=production OH_DAEMON_DATA_DIR=/data
 USER node
 VOLUME /data
-EXPOSE 8137
+EXPOSE 8137 8139
 HEALTHCHECK --interval=30s --timeout=3s --start-period=15s \
   CMD ["node", "-e", "fetch(`http://127.0.0.1:${process.env.OH_DAEMON_BIND_PORT ?? 8137}/healthz`).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 CMD ["node", "dist/main.js"]

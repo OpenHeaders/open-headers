@@ -64,7 +64,13 @@ import type {
   WsPeerRpcContext,
   WsPeerRpcHooks,
 } from '../../../src/host-runtime/ws-server';
-import { createMockDoor, type MockDoor } from '../../../src/mock';
+import {
+  createMockDoor,
+  createMockPathLetters,
+  createServedMockListener,
+  createServerMockPolicy,
+  type MockDoor,
+} from '../../../src/mock';
 import { localPolicy, makeAnswer, makeListRoute, makeMock, makeRoute, send, WORKSPACE } from '../_mock-fixtures';
 
 const PEER: WsPeerRpcContext = { userId: 'user-1' };
@@ -384,6 +390,47 @@ describe('createDelegatedMocksRpc — over the door', () => {
     });
     expect(await task(port)).toEqual({ host: 'openheaders.io', id: '7' });
     expect(await call(DELEGATE_MOCK_STOP_CHANNEL, target, OTHER_PEER)).toEqual({ success: true });
+  });
+
+  it('keeps who started a mock as a fact: the last to start it, and no one once it stops', async () => {
+    await start();
+    expect(door.startedBy(WORKSPACE, MOCK)).toBe('user-1');
+    await call(DELEGATE_MOCK_UPDATE_CHANNEL, handed(), OTHER_PEER);
+    expect(door.startedBy(WORKSPACE, MOCK)).toBe('user-1');
+    await call(DELEGATE_MOCK_START_CHANNEL, { ...handed(), port: 0 }, OTHER_PEER);
+    expect(door.startedBy(WORKSPACE, MOCK)).toBe('user-2');
+    await call(DELEGATE_MOCK_STOP_CHANNEL, target);
+    expect(door.startedBy(WORKSPACE, MOCK)).toBeNull();
+  });
+
+  it('answers a mock’s whole address where the door gives it one, on Start and in the list', async () => {
+    await door.dispose();
+    const address = 'https://mocks.openheaders.io';
+    door = createMockDoor({
+      policy: createServerMockPolicy(address),
+      listen: (runner) =>
+        createServedMockListener({
+          runner,
+          address,
+          host: '127.0.0.1',
+          port: 0,
+          lettersOf: createMockPathLetters(Buffer.alloc(32, 7)),
+          peerOf: () => '203.0.113.7',
+        }),
+      onChanged: () => {},
+      onCalls: () => {},
+    });
+    rpc = createDelegatedMocksRpc({ door });
+    const whole = expect.stringMatching(/^https:\/\/mocks\.openheaders\.io\/notes-[a-z0-9]{8}$/);
+    expect(await call(DELEGATE_MOCK_START_CHANNEL, handed())).toEqual({
+      success: true,
+      port: 443,
+      addresses: ['mocks.openheaders.io'],
+      address: whole,
+    });
+    expect(await call(DELEGATE_MOCK_LIST_CHANNEL, { workspaceId: WORKSPACE })).toMatchObject({
+      mocks: [{ mockUid: MOCK, address: whole }],
+    });
   });
 });
 

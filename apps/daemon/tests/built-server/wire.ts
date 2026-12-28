@@ -18,6 +18,8 @@ import {
 const ANSWER_TIMEOUT_MS = 8000;
 
 export interface Wire {
+  /** What the server said as it welcomed this wire, as it came. */
+  readonly welcome: Readonly<Record<string, unknown>>;
   /** One frame; the payload of its `:response`, read as the shape the caller names. */
   call<Answer>(frame: { type: string } & Record<string, unknown>): Promise<Answer>;
   /** The events of one delegated socket so far, in order, once one of `kind` came — or its `end`, whichever first. */
@@ -93,10 +95,11 @@ export async function openWire(port: number, token: string): Promise<Wire> {
       authToken: token,
     }),
   );
-  const said: { accepted?: boolean } = JSON.parse(await inTime(welcome, 'the welcome'));
+  const said: Record<string, unknown> = JSON.parse(await inTime(welcome, 'the welcome'));
   if (said.accepted !== true) throw new Error(`the wire was not welcomed: ${JSON.stringify(said)}`);
 
   return {
+    welcome: said,
     call: async <Answer>(frame: { type: string } & Record<string, unknown>): Promise<Answer> => {
       const answered = new Promise<string>((resolve) => {
         answers.set(`${frame.type}:response`, resolve);

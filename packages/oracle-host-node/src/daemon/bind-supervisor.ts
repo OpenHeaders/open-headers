@@ -101,6 +101,12 @@ interface SupervisorOptions {
    */
   runsMocks?: OracleWsServerOptions['runsMocks'];
   /**
+   * This host's one address for its mocks, or that none is stated —
+   * stated on every WELCOME. Passes straight through to
+   * `startOracleWsServer` on every bind the supervisor opens.
+   */
+  mocks?: OracleWsServerOptions['mocks'];
+  /**
    * This host tells each peer what its person may do — stated on every
    * WELCOME. Passes straight through to `startOracleWsServer` on every
    * bind the supervisor opens.
@@ -203,6 +209,7 @@ export async function startDaemonBindSupervisor(options: SupervisorOptions): Pro
         peerPush: options.peerPush,
         scopeGitHead: options.scopeGitHead,
         runsMocks: options.runsMocks,
+        mocks: options.mocks,
         tellsActs: options.tellsActs,
         servesPublicCopies: options.servesPublicCopies,
       });

@@ -38,8 +38,9 @@ export interface MockHandOver {
   values: MockHandedValues;
 }
 
+/** `address` is the mock's whole address, where its place gives it one. */
 export type MockDoorStart =
-  | { ok: true; port: number; addresses: string[] }
+  | { ok: true; port: number; addresses: string[]; address?: string }
   | { ok: false; refusal: MockBindRefusalWire };
 
 export interface MockRouteDoor {

@@ -1,0 +1,100 @@
+/**
+ * The door for mocks a host is composed with (the mocks plan — one
+ * runner, two ways in). The desktop app hands its rule for who may call
+ * and answers a port a mock on this computer. A server hands `served`:
+ * every mock at one address of its own, a path a mock — and with no
+ * address stated it has no door, takes no mock, and its WELCOME says
+ * so. A host that hands neither runs no mocks.
+ *
+ * The eight letters a served mock's path ends in are worked out under a
+ * secret of the server's, made once and kept in host storage: an
+ * address is the same after a restart and rides the server's backup.
+ */
+
+import { randomBytes } from 'node:crypto';
+import type { IncomingMessage } from 'node:http';
+import { hostLogger } from '@openheaders/core/logger';
+import { hostStorage, OH } from '@openheaders/core/storage';
+import {
+  createMockDoor,
+  createMockPathLetters,
+  createServedMockListener,
+  createServerMockPolicy,
+  type MockDoor,
+  type MockDoorOptions,
+  type MockPlacePolicy,
+} from '../mock';
+import { BINDING_COOKIE_INSECURE, BINDING_COOKIE_SECURE } from './oidc/oidc-http';
+
+const SCOPE = 'MockDoor';
+
+const PATH_SECRET_BYTES = 32;
+
+export interface ServedMocksConfig {
+  /**
+   * The address callers write — scheme and host, a port where it has
+   * one. `null` = none is stated.
+   */
+  address: string | null;
+  /** Where the door listens — a port of its own, never the app's. */
+  host: string;
+  port: number;
+}
+
+export type MocksConfig =
+  | {
+      /** Which Host names this place, and which origins may call a mock that does not name them. */
+      policy: MockPlacePolicy;
+    }
+  | { served: ServedMocksConfig };
+
+export interface MockDoorComposition extends Pick<MockDoorOptions, 'onChanged' | 'onCalls'> {
+  /** Who a call to a server's door came from — the proxy's word where one is trusted. */
+  peerOf: (req: IncomingMessage) => string;
+}
+
+/** What a server says of its mocks on its WELCOME; `undefined` for every other host. */
+export function servedMocksWord(mocks: MocksConfig | undefined): { address: string | null } | undefined {
+  return mocks !== undefined && 'served' in mocks ? { address: mocks.served.address } : undefined;
+}
+
+async function pathSecret(): Promise<Buffer> {
+  const kept = await hostStorage.get(OH.mockPathSecret);
+  if (typeof kept === 'string' && kept !== '') return Buffer.from(kept, 'base64');
+  const made = randomBytes(PATH_SECRET_BYTES);
+  await hostStorage.set(OH.mockPathSecret, made.toString('base64'));
+  return made;
+}
+
+export async function composeMockDoor(
+  mocks: MocksConfig | undefined,
+  composition: MockDoorComposition,
+): Promise<MockDoor | null> {
+  if (mocks === undefined) return null;
+  const { onChanged, onCalls } = composition;
+  if ('policy' in mocks) return createMockDoor({ policy: mocks.policy, onChanged, onCalls });
+  const { address, host, port } = mocks.served;
+  if (address === null) return null;
+  const lettersOf = createMockPathLetters(await pathSecret());
+  return createMockDoor({
+    policy: createServerMockPolicy(address),
+    listen: (runner) => {
+      const listener = createServedMockListener({
+        runner,
+        address,
+        host,
+        port,
+        lettersOf,
+        peerOf: composition.peerOf,
+        // The sign-in's one cookie knows no port: on a plain-http address it reaches this door too.
+        withheldCookies: [BINDING_COOKIE_SECURE, BINDING_COOKIE_INSECURE],
+      });
+      void listener.open().then((bound) => {
+        if (bound !== null) hostLogger.info(SCOPE, `mocks answer at ${address} — the door listens on ${host}:${bound}`);
+      });
+      return listener;
+    },
+    onChanged,
+    onCalls,
+  });
+}

@@ -64,6 +64,8 @@ function makeConfig(overrides: Partial<DaemonConfig> = {}): DaemonConfig {
     personalSeats: true,
     systemProxy: null,
     egress: { allowPrivate: EMPTY_PRIVATE_ALLOW_LIST, allowOwnMachine: false },
+    mocksAddress: null,
+    mocksPort: 8139,
     configPath: path.join(dataDir, 'daemon.json'),
     ...overrides,
   };

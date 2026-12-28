@@ -567,6 +567,15 @@ export const OH = {
    */
   backendMockPlaces: storageKey<Record<string, true>>('oh.backendMockPlaces'),
   /**
+   * A server's secret for the paths of its mocks (base64) — what the
+   * eight letters a mock's address ends in are worked out under, with
+   * the workspace and the mock. Made once and kept, so an address is
+   * the same after a restart and rides the server's backup. Not a
+   * sensitive slot: it must stay readable on a host with no cipher, and
+   * it opens nothing by itself — an address is what a caller is given.
+   */
+  mockPathSecret: storageKey<string>('oh.mockPathSecret'),
+  /**
    * Durable Org-conflict rows ({@link BackendOrgConflict}) — WELCOMEs
    * refused because the claimed Org is bound to another backend. One row
    * per `(backendId, orgId)`; written on refusal, cleared on that

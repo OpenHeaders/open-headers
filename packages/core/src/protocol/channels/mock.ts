@@ -46,6 +46,12 @@ export interface RunningMockWire {
   port: number;
   /** The addresses that answer. */
   addresses: string[];
+  /**
+   * The address a caller writes, whole — scheme, host and the mock's
+   * path — where the place gives a mock one (a server's one address for
+   * its mocks). Absent from a place that answers a mock at a port's root.
+   */
+  address?: string;
   /** ms since epoch. */
   startedAt: number;
 }
@@ -69,7 +75,7 @@ export type MockPlaceFailureWire =
 export type MockReadRefusalWire = MockPlaceFailureWire | { reason: 'no-place' };
 
 export type MockStartAnswer =
-  | { success: true; port: number; addresses: string[] }
+  | { success: true; port: number; addresses: string[]; address?: string }
   | { success: false; reason: MockRouteRefusal }
   | { success: false; reason: 'bind-refused'; refusal: MockBindRefusalWire }
   | ({ success: false } & MockPlaceFailureWire);

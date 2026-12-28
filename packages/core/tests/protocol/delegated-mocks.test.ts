@@ -127,6 +127,9 @@ describe('parseDelegatedMockFrame', () => {
   });
 });
 
+const SERVED_HOST = 'mocks.openheaders.io';
+const SERVED_ADDRESS = 'https://mocks.openheaders.io/notes-7f3k9q2m';
+
 describe('parseDelegatedMockAnswer', () => {
   const row = { seq: 3, at: 1_764_500_000_000, method: 'GET', path: '/notes/7', status: 200 };
   const running = {
@@ -153,6 +156,11 @@ describe('parseDelegatedMockAnswer', () => {
 
   it.each([
     [DELEGATE_MOCK_START_CHANNEL, { success: true, port: 8141, addresses: ['127.0.0.1'] }],
+    [DELEGATE_MOCK_START_CHANNEL, { success: true, port: 443, addresses: [SERVED_HOST], address: SERVED_ADDRESS }],
+    [
+      DELEGATE_MOCK_LIST_CHANNEL,
+      { mocks: [{ ...running, port: 443, addresses: [SERVED_HOST], address: SERVED_ADDRESS }] },
+    ],
     [DELEGATE_MOCK_START_CHANNEL, { success: false, reason: 'bind-refused', refusal }],
     [DELEGATE_MOCK_START_CHANNEL, { success: false, reason: 'bind-refused', refusal: { ...refusal, heldBy: null } }],
     [DELEGATE_MOCK_UPDATE_CHANNEL, { success: true }],
@@ -240,6 +248,22 @@ describe('parseDelegatedMockAnswer', () => {
     expect(held?.calls.map((each) => each.headerNames)).toEqual([undefined, undefined, ['host']]);
   });
 
+  it('passes by a whole address of a shape it does not read, and keeps the answer that carries it', () => {
+    const started = { success: true, port: 443, addresses: [SERVED_HOST] };
+    const odd = { host: SERVED_HOST, path: '/notes-7f3k9q2m' };
+    expect(parseDelegatedMockAnswer(DELEGATE_MOCK_START_CHANNEL, { ...started, address: odd })).toEqual(started);
+    const listed = parseDelegatedMockAnswer(DELEGATE_MOCK_LIST_CHANNEL, {
+      mocks: [
+        { ...running, address: odd },
+        { ...running, mockUid: 'mock0002', address: SERVED_ADDRESS },
+      ],
+    });
+    expect(listed?.mocks.map((each) => [each.mockUid, each.address])).toEqual([
+      ['mock0001', undefined],
+      ['mock0002', SERVED_ADDRESS],
+    ]);
+  });
+
   it.each([
     ['nothing', DELEGATE_MOCK_LIST_CHANNEL, undefined],
     ['text', DELEGATE_MOCK_STOP_CHANNEL, 'done'],
@@ -297,5 +321,31 @@ describe('WELCOME — runs mocks', () => {
 
   it('refuses a declaration that is not a yes or a no', () => {
     expect(v.safeParse(SyncWelcomeMessageSchema, { ...welcome, runsMocks: 'yes' }).success).toBe(false);
+  });
+});
+
+describe('WELCOME — a server’s address for its mocks', () => {
+  const welcome = {
+    type: 'oh.sync.welcome',
+    accepted: true,
+    protocolVersion: 1,
+    role: 'daemon',
+    nodeId: 'node-daemon',
+    workspaceId: WORKSPACE,
+    agent: '@openheaders/daemon@2026.12.2',
+  };
+
+  it('carries the address a server states, and that a server states none', () => {
+    for (const mocks of [{ address: 'https://mocks.openheaders.io' }, { address: null }]) {
+      expect(v.parse(SyncWelcomeMessageSchema, { ...welcome, mocks })).toEqual({ ...welcome, mocks });
+    }
+  });
+
+  it('passes by a word of a shape it does not read, and keeps the welcome that carries it', () => {
+    for (const mocks of ['yes', true, { address: 8139 }, { addresses: ['https://mocks.openheaders.io'] }]) {
+      const parsed = v.safeParse(SyncWelcomeMessageSchema, { ...welcome, mocks });
+      expect(parsed.success, JSON.stringify(mocks)).toBe(true);
+      expect(parsed.output).toEqual(welcome);
+    }
   });
 });

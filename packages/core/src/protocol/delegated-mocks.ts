@@ -174,7 +174,7 @@ type DelegatedMockRiderAnswer = { success: true } | NotRunningAnswer;
 /** What the place answers each frame with: its door's facts. */
 export interface DelegatedMockAnswers {
   [DELEGATE_MOCK_START_CHANNEL]:
-    | { success: true; port: number; addresses: string[] }
+    | { success: true; port: number; addresses: string[]; address?: string }
     | { success: false; reason: 'bind-refused'; refusal: MockBindRefusalWire };
   [DELEGATE_MOCK_UPDATE_CHANNEL]: DelegatedMockRiderAnswer;
   [DELEGATE_MOCK_REFRESH_CHANNEL]: DelegatedMockRiderAnswer;
@@ -218,6 +218,9 @@ const CallRowSchema = v.object({
   headerNames: v.fallback(v.optional(v.array(v.string())), undefined),
 });
 
+/** A mock's whole address, where its place gives one. One of a shape this build does not read is passed by. */
+const WholeAddressSchema = v.fallback(v.optional(v.string()), undefined);
+
 const eventPlace = { at: v.number(), afterSeq: CountSchema };
 
 const LogEventSchema = v.variant('kind', [
@@ -243,7 +246,12 @@ const LogEventsSchema = v.pipe(
 
 const ANSWER_SCHEMAS: { [C in DelegatedMockChannel]: v.GenericSchema<unknown, DelegatedMockAnswers[C]> } = {
   [DELEGATE_MOCK_START_CHANNEL]: v.variant('success', [
-    v.object({ success: v.literal(true), port: v.number(), addresses: v.array(v.string()) }),
+    v.object({
+      success: v.literal(true),
+      port: v.number(),
+      addresses: v.array(v.string()),
+      address: WholeAddressSchema,
+    }),
     v.object({
       success: v.literal(false),
       reason: v.literal('bind-refused'),
@@ -271,6 +279,7 @@ const ANSWER_SCHEMAS: { [C in DelegatedMockChannel]: v.GenericSchema<unknown, De
         name: v.string(),
         port: v.number(),
         addresses: v.array(v.string()),
+        address: WholeAddressSchema,
         startedAt: v.number(),
       }),
     ),

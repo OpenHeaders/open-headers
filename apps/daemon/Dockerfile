@@ -26,7 +26,11 @@ COPY dist-sea/ohd /usr/local/bin/ohd
 
 USER openheaders
 VOLUME /data
-EXPOSE 8137
+# 8139 is the door for mocks: publish it beside the app's port and state
+# the address callers reach it at, e.g.
+#   -p 127.0.0.1:8139:8139 -e OH_DAEMON_MOCKS_ADDRESS=http://127.0.0.1:8139
+# With no address stated this server takes no mock.
+EXPOSE 8137 8139
 
 ENTRYPOINT ["/usr/local/bin/ohd"]
 # In-container 0.0.0.0 is what makes -p mapping work; the operator's

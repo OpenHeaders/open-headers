@@ -197,6 +197,26 @@ describe('OracleWsServer — a host that runs mocks', () => {
   });
 });
 
+describe('OracleWsServer — a server with one address for its mocks', () => {
+  it.each([{ address: 'https://mocks.openheaders.io' }, { address: null }])(
+    'says %j on the WELCOME as it is given, and not that it runs mocks at a port',
+    async (mocks) => {
+      const port = await freePort();
+      server = await startOracleWsServer({ host: '127.0.0.1', port, handshakeIdentity: IDENTITY, mocks });
+      const { welcome } = await connectWelcomed(port);
+      expect(welcome.mocks).toEqual(mocks);
+      expect('runsMocks' in welcome).toBe(false);
+    },
+  );
+
+  it('a host that is given none says nothing', async () => {
+    const port = await freePort();
+    server = await startOracleWsServer({ host: '127.0.0.1', port, handshakeIdentity: IDENTITY, runsMocks: true });
+    const { welcome } = await connectWelcomed(port);
+    expect('mocks' in welcome).toBe(false);
+  });
+});
+
 describe('OracleWsServer — a host that knows its public-links switch', () => {
   it.each([true, false])('says %s on the WELCOME as it is given', async (servesPublicCopies) => {
     const port = await freePort();

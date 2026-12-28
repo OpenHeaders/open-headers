@@ -32,6 +32,7 @@ export {
   type MockListenerOptions,
   type MockStartResult,
 } from './listener';
+export { createMockPathLetters, type MockPathLetters } from './path-letters';
 export {
   createMockRunner,
   type HandedMock,
@@ -43,4 +44,6 @@ export {
   type MockRunnerOptions,
   type RunningMock,
 } from './runner';
+export { createServedMockListener, type ServedMockListener, type ServedMockListenerOptions } from './served-listener';
+export { createServerMockPolicy } from './server-policy';
 export type { MockPlacePolicy } from './who-may-call';

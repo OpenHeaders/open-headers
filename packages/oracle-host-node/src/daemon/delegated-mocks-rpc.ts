@@ -94,14 +94,14 @@ export function createDelegatedMocksRpc(options: DelegatedMocksRpcOptions): WsPe
     await assertPeerAct(peer, gateFor(message), workspaceId);
   }
 
-  async function answer(frame: DelegatedMockFrame): Promise<unknown> {
+  async function answer(frame: DelegatedMockFrame, peer: WsPeerRpcContext): Promise<unknown> {
     switch (frame.type) {
       case DELEGATE_MOCK_START_CHANNEL: {
         const { workspaceId, mock, values } = frame;
-        const started = await door.start({ workspaceId, mock, values }, frame.port);
-        return started.ok
-          ? { success: true, port: started.port, addresses: started.addresses }
-          : { success: false, reason: 'bind-refused', refusal: started.refusal };
+        const started = await door.start({ workspaceId, mock, values }, frame.port, peer.userId);
+        if (!started.ok) return { success: false, reason: 'bind-refused', refusal: started.refusal };
+        const { port, addresses, address } = started;
+        return { success: true, port, addresses, ...(address !== undefined ? { address } : {}) };
       }
       case DELEGATE_MOCK_UPDATE_CHANNEL:
         return riderAnswer(door.update({ workspaceId: frame.workspaceId, mock: frame.mock, values: frame.values }));
@@ -132,7 +132,7 @@ export function createDelegatedMocksRpc(options: DelegatedMocksRpcOptions): WsPe
       await gate(message, peer);
       const parsed = parseDelegatedMockFrame(message);
       if (!parsed.ok) throw new Error(parsed.error);
-      return answer(parsed.frame);
+      return answer(parsed.frame, peer);
     },
   };
 }

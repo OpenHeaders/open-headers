@@ -36,6 +36,11 @@ services:
       OH_DAEMON_BIND_ADDRESS: 0.0.0.0
       OH_DAEMON_TRUSTED_PROXY: '1'
       OH_DAEMON_ALLOWED_HOSTS: ${OH_DOMAIN:-localhost}
+      # Mocks answer at a host name of their own, a path a mock: set
+      # OH_MOCKS_DOMAIN to a name that points here (mocks.example.com)
+      # and Caddy fronts it like the app's. Unset, this server takes no
+      # mock and tells whoever connects that it has no address for them.
+      OH_DAEMON_MOCKS_ADDRESS: ${OH_MOCKS_DOMAIN:+https://${OH_MOCKS_DOMAIN}}
       # Vault cipher (sensitive slots / {{vault.*}} in daemon-run
       # workflows): point at a mounted secret file —
       #   OH_DAEMON_VAULT_PASSPHRASE_FILE: /run/secrets/oh-vault-passphrase
@@ -53,6 +58,7 @@ services:
       - '443:443'
     environment:
       OH_DOMAIN: ${OH_DOMAIN:-localhost}
+      OH_MOCKS_DOMAIN: ${OH_MOCKS_DOMAIN:-mocks.localhost}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data

@@ -91,9 +91,9 @@ export function createDelegatingMockDoor(wire: DelegatedMockWire): AwaitedMockRo
   return {
     async start(handed, port) {
       const answer = await ask(DELEGATE_MOCK_START_CHANNEL, { ...handed, ...(port !== undefined ? { port } : {}) });
-      return answer.success
-        ? { ok: true, port: answer.port, addresses: answer.addresses }
-        : { ok: false, refusal: answer.refusal };
+      if (!answer.success) return { ok: false, refusal: answer.refusal };
+      const { port: answering, addresses, address } = answer;
+      return { ok: true, port: answering, addresses, ...(address !== undefined ? { address } : {}) };
     },
     update: async (handed) => (await ask(DELEGATE_MOCK_UPDATE_CHANNEL, handed)).success,
     refresh: async (workspaceId, mockUid, values) =>

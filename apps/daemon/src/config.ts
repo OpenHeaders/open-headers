@@ -23,6 +23,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { parseArgs } from 'node:util';
+import { SERVER_MOCKS_PORT } from '@openheaders/core/mock';
 import { WS_PORT } from '@openheaders/core/protocol';
 import {
   MAX_SYSTEM_PROXY_BYPASS_LENGTH,
@@ -215,6 +216,26 @@ export interface DaemonConfig {
    * once, so a change needs a restart.
    */
   egress: EgressRuleSettings;
+  /**
+   * The address this server's mocks answer at, as a caller writes it —
+   * a host name of its own behind the proxy (`https://mocks.example.com`)
+   * or, where there is no DNS, a port of its own
+   * (`http://192.168.1.20:8139`). Every mock is a path under it. Never
+   * the app's own host and port, and never guessed: `null` on a server
+   * others reach means it takes no mock and says so. A server bound to
+   * this computer with no proxy before it needs none — its mocks answer
+   * at `http://127.0.0.1:<mocksPort>`. `mocksAddress` in `daemon.json`
+   * or `OH_DAEMON_MOCKS_ADDRESS`; read once, so a change needs a
+   * restart.
+   */
+  mocksAddress: string | null;
+  /**
+   * The port the door for mocks listens on, at the bind address — what
+   * the proxy's block for the mocks host name forwards to, or the port
+   * published beside the app's. Default 8139. `mocksPort` in
+   * `daemon.json` or `OH_DAEMON_MOCKS_PORT`.
+   */
+  mocksPort: number;
   /** The `daemon.json` path that was consulted (whether or not it existed). */
   configPath: string;
 }
@@ -257,6 +278,8 @@ interface ConfigFile {
   proxy?: ProxyConfigFile;
   useSystemCa?: boolean;
   egress?: EgressConfigFile;
+  mocksAddress?: string;
+  mocksPort?: number;
 }
 
 export interface ResolveConfigInput {
@@ -350,6 +373,74 @@ function parseAllowedHost(raw: string, source: string): string {
     throw new Error(`${source}: allowed host must be a bare hostname (e.g. oh.example.com), got '${raw}'`);
   }
   return trimmed;
+}
+
+/**
+ * The mocks address = a scheme and a host, a port where it has one, and
+ * nothing after: every mock is a path under it. Kept as a caller writes
+ * it, with no trailing slash.
+ */
+function parseMocksAddress(raw: string, source: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(raw.trim());
+  } catch {
+    throw new Error(`${source}: mocks address must be an address such as https://mocks.example.com, got '${raw}'`);
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error(`${source}: mocks address must be http(s), got '${parsed.protocol}'`);
+  }
+  if (parsed.pathname !== '/' || parsed.search !== '' || parsed.hash !== '' || parsed.username !== '') {
+    throw new Error(
+      `${source}: mocks address must be a scheme and a host alone, with a port where it has one ` +
+        `(e.g. https://mocks.example.com or http://192.168.1.20:8139), got '${raw}'`,
+    );
+  }
+  return parsed.origin;
+}
+
+/**
+ * Mocks answer at an address of their own, never the app's: the door
+ * listens on a port that is not the app's, and behind a proxy the mocks
+ * host name is not one the app answers to. Enforced at resolution and
+ * for a standalone `daemon.json`, like the bind posture.
+ */
+function assertMocksApart(
+  mocksAddress: string | null,
+  statedMocksPort: number | undefined,
+  bindPort: number,
+  trustedProxy: boolean,
+  allowedHosts: readonly string[],
+): void {
+  // A server long bound to the door's default port, with nothing said
+  // of mocks, boots as it did: it has no door (`mocksAddressOf`).
+  if ((statedMocksPort ?? SERVER_MOCKS_PORT) === bindPort && (statedMocksPort !== undefined || mocksAddress !== null)) {
+    throw new Error(
+      `mocks port ${bindPort} is the app's own port — the door for mocks listens on a port of its own; set mocksPort`,
+    );
+  }
+  if (mocksAddress === null) return;
+  const stated = new URL(mocksAddress);
+  if (trustedProxy && stated.port === '' && allowedHosts.includes(stated.hostname)) {
+    throw new Error(
+      `mocks address ${mocksAddress} is the app's own — give mocks a host name of their own ` +
+        `(e.g. mocks.${stated.hostname}) with its block in the proxy, or a port of their own`,
+    );
+  }
+}
+
+/**
+ * The address this server's mocks answer at: the stated one; with none
+ * stated, this computer at the door's port on a server bound to this
+ * computer with no proxy before it — unless the app itself holds that
+ * port; else none. An address is told only where a caller can use it.
+ */
+export function mocksAddressOf(
+  config: Pick<DaemonConfig, 'mocksAddress' | 'mocksPort' | 'bindAddress' | 'bindPort' | 'trustedProxy'>,
+): string | null {
+  if (config.mocksAddress !== null) return config.mocksAddress;
+  const onThisComputerAlone = config.bindAddress === '127.0.0.1' && !config.trustedProxy;
+  return onThisComputerAlone && config.mocksPort !== config.bindPort ? `http://127.0.0.1:${config.mocksPort}` : null;
 }
 
 function parseHttpUrl(raw: unknown, source: string, field: string): string {
@@ -755,6 +846,14 @@ function parseConfigRecord(record: Record<string, unknown>, configPath: string):
   if (record.egress !== undefined) {
     out.egress = parseEgressConfigFile(record.egress, configPath);
   }
+  if (record.mocksAddress !== undefined) {
+    if (typeof record.mocksAddress !== 'string') throw new Error(`${configPath}: mocksAddress must be a string`);
+    out.mocksAddress = record.mocksAddress;
+  }
+  if (record.mocksPort !== undefined) {
+    if (typeof record.mocksPort !== 'number') throw new Error(`${configPath}: mocksPort must be a number`);
+    out.mocksPort = record.mocksPort;
+  }
   return out;
 }
 
@@ -786,10 +885,17 @@ export interface ConfigFileUpdate {
  */
 function validateConfigFileValues(file: ConfigFile, source: string): void {
   const bindAddress = file.bindAddress === undefined ? '127.0.0.1' : parseBindAddress(file.bindAddress, source);
-  if (file.bindPort !== undefined) parseBindPort(file.bindPort, source);
+  const bindPort = file.bindPort === undefined ? WS_PORT : parseBindPort(file.bindPort, source);
   if (file.logLevel !== undefined) parseLogLevel(file.logLevel, source);
-  for (const host of file.allowedHosts ?? []) parseAllowedHost(host, source);
+  const allowedHosts = (file.allowedHosts ?? []).map((host) => parseAllowedHost(host, source));
   assertSecureBindPosture(bindAddress, file.trustedProxy ?? false, file.allowInsecureLan ?? false);
+  assertMocksApart(
+    file.mocksAddress === undefined ? null : parseMocksAddress(file.mocksAddress, source),
+    file.mocksPort === undefined ? undefined : parseBindPort(file.mocksPort, source),
+    bindPort,
+    file.trustedProxy ?? false,
+    allowedHosts,
+  );
   if (file.proxy !== undefined) {
     resolveSystemProxy(file.proxy.mode, file.proxy.url, file.proxy.credentialRef, file.proxy.bypassList);
   }
@@ -950,6 +1056,15 @@ export function resolveDaemonConfig(input: ResolveConfigInput): DaemonConfig {
 
   assertSecureBindPosture(bindAddress, trustedProxy, allowInsecureLan);
 
+  // An empty variable is the shipped compose file's "none stated".
+  const rawMocksAddress = input.env.OH_DAEMON_MOCKS_ADDRESS?.trim() || file.mocksAddress;
+  const mocksAddress = rawMocksAddress === undefined ? null : parseMocksAddress(rawMocksAddress, 'mocks address');
+  const envMocksPort = input.env.OH_DAEMON_MOCKS_PORT;
+  const rawMocksPort = envMocksPort !== undefined ? Number(envMocksPort) : file.mocksPort;
+  const statedMocksPort = rawMocksPort === undefined ? undefined : parseBindPort(rawMocksPort, 'mocks port');
+  assertMocksApart(mocksAddress, statedMocksPort, bindPort, trustedProxy, allowedHosts);
+  const mocksPort = statedMocksPort ?? SERVER_MOCKS_PORT;
+
   const rawWebRoot = values['web-root'] ?? input.env.OH_DAEMON_WEB_ROOT ?? file.webRoot;
   const webRoot = rawWebRoot === undefined ? null : path.resolve(rawWebRoot);
 
@@ -1062,6 +1177,8 @@ export function resolveDaemonConfig(input: ResolveConfigInput): DaemonConfig {
     systemProxy,
     useSystemCa,
     egress: { allowPrivate: egressAllowPrivate, allowOwnMachine: egressAllowOwnMachine },
+    mocksAddress,
+    mocksPort,
     configPath,
   };
 }

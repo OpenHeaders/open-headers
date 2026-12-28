@@ -167,9 +167,25 @@ same file.
 | `--config` | `OH_DAEMON_CONFIG` | — | `<data dir>/daemon.json` |
 | — | `OH_DAEMON_OIDC_CLIENT_SECRET` | `oidc` (object, see below) | SSO off |
 | — | `OH_DAEMON_AUDIT_RETENTION_DAYS` | `auditRetentionDays` | `90` |
+| — | `OH_DAEMON_MOCKS_ADDRESS` | `mocksAddress` | none |
+| — | `OH_DAEMON_MOCKS_PORT` | `mocksPort` | `8139` |
 
 Everything the daemon persists (`storage.json`, `oracle.db`, blobs) lives under
 the data dir.
+
+### Mocks
+
+A server answers every mock it runs at **one address of its own**, a path a
+mock (`https://mocks.example.com/orders-7f3k9q2m`) — never on the app's own
+host and port. `mocksAddress` states that address as a caller writes it: a
+host name of its own behind the proxy, or a port of its own where there is no
+DNS (`http://192.168.1.20:8139`). The door for mocks listens on `mocksPort`
+at the bind address; point the proxy's block for the mocks host name at it,
+or publish it beside the app's port.
+
+With no `mocksAddress` a server others reach takes no mock, and says so to
+whoever connects. A server bound to `127.0.0.1` with no proxy before it needs
+none: its mocks answer at `http://127.0.0.1:8139`.
 
 ## Settings
 
