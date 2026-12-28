@@ -104,6 +104,14 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.update': 'Обновить',
   'workbench.editors.mock.run.valuesChanged': 'Значения изменились: работающий мок отвечает прежними.',
   'workbench.editors.mock.run.refresh': 'Обновить значения',
+  'workbench.editors.mock.run.olderOf':
+    'Работает более старая версия: сохранённый мок изменился. «Обновить» заменит значения пользователя {name} вашими.',
+  'workbench.editors.mock.run.olderOfSomeone':
+    'Работает более старая версия: сохранённый мок изменился. «Обновить» заменит значения другого пользователя вашими.',
+  'workbench.editors.mock.run.valuesOf':
+    'Отвечает значениями пользователя {name}. «Обновить значения» заменит их вашими.',
+  'workbench.editors.mock.run.valuesOfSomeone':
+    'Отвечает значениями другого пользователя. «Обновить значения» заменит их вашими.',
   'workbench.editors.mock.run.anyoneWithAddress': 'Любой, у кого есть этот адрес, может вызвать этот мок.',
   'workbench.editors.mock.run.keyUnchecked': 'Настольное приложение отвечает без ключа, пока не будет обновлено.',
   'workbench.editors.mock.run.noCallerKey': 'У секрета ключа здесь нет значения.',

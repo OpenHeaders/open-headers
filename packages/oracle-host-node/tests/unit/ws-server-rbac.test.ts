@@ -102,7 +102,7 @@ import { forwardMutationToWsPeers, setMutationForwarderWsServer } from '../../sr
 import { ADMIN_DENIED_MESSAGE, createPeerAdminRpc } from '../../src/daemon/peer-admin-rpc';
 import { createFilteredPeerBroadcast, makeWorkspaceReadFilter } from '../../src/daemon/peer-read-filter';
 import { createPeerWorkspaceLeaveRpc } from '../../src/daemon/peer-workspace-leave';
-import { createPeerWorkspaceMembersRpc } from '../../src/daemon/peer-workspace-members';
+import { createPeerWorkspaceMembersRpc, workspaceMemberName } from '../../src/daemon/peer-workspace-members';
 import { type OracleWsServer, startOracleWsServer } from '../../src/host-runtime/ws-server';
 import { openSqliteDatabase } from '../../src/sync/sqlite-database';
 import { createHostStorageFake } from './_host-storage-fake';
@@ -1593,6 +1593,23 @@ describe('workspace members plane — owners manage grants without daemon.admin'
     const strangerView = await callOverWire(carolClient, { type: 'listWorkspaceMembers', workspaceId: teamId });
     expect(strangerView.payload?.ok).toBe(false);
     expect(strangerView.payload?.reason).toBe('not-granted');
+  });
+
+  it('names a member as the list tells it, and no one who holds no grant, is deactivated or is not known', async () => {
+    const teamId = await bootTeamWorkspace();
+    const alice = await addUserWithGrant('Alice', null);
+    await grantWorkspaceRole({ principalId: alice.principal.id, workspaceId: teamId, role: 'editor' });
+    const bob = await addUserWithGrant('Bob', null);
+    await grantWorkspaceRole({ principalId: bob.principal.id, workspaceId: teamId, role: 'viewer' });
+    const carol = await addUserWithGrant('Carol', null);
+
+    expect(await workspaceMemberName(teamId, alice.user.id)).toBe('Alice');
+    expect(await workspaceMemberName(teamId, bob.user.id)).toBe('Bob');
+    expect(await workspaceMemberName(teamId, carol.user.id)).toBeNull();
+    expect(await workspaceMemberName(teamId, 'user-not-known')).toBeNull();
+
+    await deactivateDaemonUser(bob.user.id);
+    expect(await workspaceMemberName(teamId, bob.user.id)).toBeNull();
   });
 
   it('an owner grants a member live, re-roles below owner, and can touch neither owner rows nor unknown targets', async () => {

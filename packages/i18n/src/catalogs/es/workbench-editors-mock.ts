@@ -111,6 +111,13 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.valuesChanged':
     'Los valores han cambiado: el mock en ejecución responde con los anteriores.',
   'workbench.editors.mock.run.refresh': 'Refrescar',
+  'workbench.editors.mock.run.olderOf':
+    'Se ejecuta una versión anterior: el mock guardado ha cambiado. «Actualizar» sustituye los valores de {name} por los tuyos.',
+  'workbench.editors.mock.run.olderOfSomeone':
+    'Se ejecuta una versión anterior: el mock guardado ha cambiado. «Actualizar» sustituye los valores de otra persona por los tuyos.',
+  'workbench.editors.mock.run.valuesOf': 'Responde con los valores de {name}. «Refrescar» los sustituye por los tuyos.',
+  'workbench.editors.mock.run.valuesOfSomeone':
+    'Responde con los valores de otra persona. «Refrescar» los sustituye por los tuyos.',
   'workbench.editors.mock.run.anyoneWithAddress': 'Cualquiera que tenga esta dirección puede llamar a este mock.',
   'workbench.editors.mock.run.keyUnchecked':
     'La aplicación de escritorio responde sin la clave hasta que se actualice.',

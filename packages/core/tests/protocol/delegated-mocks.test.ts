@@ -303,6 +303,27 @@ describe('parseDelegatedMockAnswer', () => {
     ]);
   });
 
+  it('keeps a running row’s word of whose values it answers with, and passes by one it does not read', () => {
+    const listed = parseDelegatedMockAnswer(DELEGATE_MOCK_LIST_CHANNEL, {
+      mocks: [
+        { ...running, valuesBy: { you: true } },
+        { ...running, mockUid: 'mock0002', valuesBy: { you: false, name: 'John Doe' } },
+        { ...running, mockUid: 'mock0003', valuesBy: { you: false } },
+        { ...running, mockUid: 'mock0004' },
+        { ...running, mockUid: 'mock0005', valuesBy: 'user-2' },
+        { ...running, mockUid: 'mock0006', valuesBy: { name: 'John Doe' } },
+      ],
+    });
+    expect(listed?.mocks.map((each) => [each.mockUid, each.valuesBy])).toEqual([
+      ['mock0001', { you: true }],
+      ['mock0002', { you: false, name: 'John Doe' }],
+      ['mock0003', { you: false }],
+      ['mock0004', undefined],
+      ['mock0005', undefined],
+      ['mock0006', undefined],
+    ]);
+  });
+
   it.each([
     ['nothing', DELEGATE_MOCK_LIST_CHANNEL, undefined],
     ['text', DELEGATE_MOCK_STOP_CHANNEL, 'done'],

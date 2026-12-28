@@ -218,7 +218,7 @@ import { createPeerExecuteOptIn } from './peer-execute-opt-in';
 import { createPeerRequestsRpc } from './peer-requests-rpc';
 import { attachPeerUsageServer } from './peer-usage-observer';
 import { createPeerWorkspaceLeaveRpc } from './peer-workspace-leave';
-import { createPeerWorkspaceMembersRpc } from './peer-workspace-members';
+import { createPeerWorkspaceMembersRpc, workspaceMemberName } from './peer-workspace-members';
 import { createPeerWorkspacePublicRpc } from './peer-workspace-public';
 import { installProxyCaptureLifeline } from './proxy/capture-lifeline';
 import { createProxyCaptureService } from './proxy/proxy-capture-service';
@@ -1796,7 +1796,16 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
         createPeerRequestsRpc({ cliStatus: () => cliProvision.status(), peerExecute }),
         createDelegatedRequestsRpc({ peerExecute }),
         createDelegatedSocketsRpc({ peerExecute }),
-        ...(mockDoor !== null ? [createDelegatedMocksRpc({ door: mockDoor, peerExecute })] : []),
+        ...(mockDoor !== null
+          ? [
+              createDelegatedMocksRpc({
+                door: mockDoor,
+                peerExecute,
+                // A server judges each person, so its rows say whose values a mock answers with; the desktop app has one.
+                ...(servedMocks !== undefined ? { memberName: workspaceMemberName } : {}),
+              }),
+            ]
+          : []),
         createSecretManagerPeerRpc({ peerExecute }),
         createPeerWorkspaceLeaveRpc({ getWsServer: () => wsServer }),
         createPeerWorkspaceMembersRpc({ getWsServer: () => wsServer }),

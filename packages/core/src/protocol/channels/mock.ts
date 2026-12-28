@@ -38,6 +38,17 @@ export interface MockBindRefusalWire {
   code: string | null;
 }
 
+/**
+ * Whose values a running mock answers with: the last person to start
+ * it, hand it the saved mock or refresh its values — as its place tells
+ * the one who reads. `you` is that reader; `name` is the person's, where
+ * it is someone else the place can name.
+ */
+export interface MockValuesByWire {
+  you: boolean;
+  name?: string;
+}
+
 /** A mock that runs at a place — a row of its door's own list. */
 export interface RunningMockWire {
   workspaceId: string;
@@ -65,6 +76,12 @@ export interface RunningMockWire {
    * whose door is its administrator's.
    */
   otherDevices?: boolean;
+  /**
+   * Whose values the mock answers with — said by a place that judges
+   * the person, to each reader in their own terms. Absent from a place
+   * with one person, and where no person was named.
+   */
+  valuesBy?: MockValuesByWire;
   /** ms since epoch. */
   startedAt: number;
 }

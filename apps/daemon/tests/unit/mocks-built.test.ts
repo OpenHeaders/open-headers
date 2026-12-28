@@ -161,6 +161,18 @@ describe.skipIf(!existsSync(BUILT_SERVER))("a built server's door for mocks, on 
     TEST_TIMEOUT_MS,
   );
 
+  it(
+    'says to the one whose Start it was that the mock answers with their values',
+    async () => {
+      const listed = await wire.call<{ mocks: Array<{ mockUid: string; valuesBy?: { you: boolean } }> }>({
+        type: DELEGATE_MOCK_LIST_CHANNEL,
+        workspaceId,
+      });
+      expect(listed.mocks.map((each) => [each.mockUid, each.valuesBy])).toEqual([[MOCK.uid, { you: true }]]);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
   it('answers the mock at its path, its routes written from the root, as no site’s page', async () => {
     const reply = await fetch(`${address}/notes`);
     expect([reply.status, await reply.text()]).toEqual([200, NOTES]);

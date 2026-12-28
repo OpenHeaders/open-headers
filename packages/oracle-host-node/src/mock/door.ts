@@ -12,7 +12,12 @@
  */
 
 import type { MockCallsChangedWire } from '@openheaders/core/bridge';
-import type { MockDoorStart, MockHandOver, MockRouteDoor } from '@openheaders/oracle/live/mock-route/host';
+import type {
+  MockDoorStart,
+  MockHandedValues,
+  MockHandOver,
+  MockRouteDoor,
+} from '@openheaders/oracle/live/mock-route/host';
 import { createMockCallTicks, MOCK_CALL_TICK_MS } from './call-ticks';
 import { createMockListener, type MockListener } from './listener';
 import { createMockRunner, type MockRunner } from './runner';
@@ -33,15 +38,19 @@ export interface MockDoorOptions {
   tickMs?: number;
 }
 
+/**
+ * `by` is the user a hand-over came from, where it came from one. A
+ * Start, an Update and a Refresh each hand the mock that person's
+ * values, so each makes them the one whose values it answers with —
+ * kept while the mock runs, as a fact: a mock belongs to its workspace,
+ * never to whoever handed it over.
+ */
 export interface MockDoor extends MockRouteDoor {
-  /**
-   * `startedBy` is the user the mock is started as, where the Start came
-   * from one: kept while the mock runs, as a fact — a mock belongs to
-   * its workspace, never to whoever started it.
-   */
-  start(handed: MockHandOver, port?: number, otherDevices?: boolean, startedBy?: string): Promise<MockDoorStart>;
-  /** The user a running mock was started as; `null` when none was named or it does not run. */
-  startedBy(workspaceId: string, mockUid: string): string | null;
+  start(handed: MockHandOver, port?: number, otherDevices?: boolean, by?: string): Promise<MockDoorStart>;
+  update(handed: MockHandOver, by?: string): boolean;
+  refresh(workspaceId: string, mockUid: string, values: MockHandedValues, by?: string): boolean;
+  /** The user whose values a running mock answers with; `null` when none was named or it does not run. */
+  handedBy(workspaceId: string, mockUid: string): string | null;
   /** Stop every mock and close every port. */
   dispose(): Promise<void>;
 }
@@ -61,7 +70,17 @@ export function createMockDoor(options: MockDoorOptions): MockDoor {
     },
   });
   const listener = options.listen?.(runner) ?? createMockListener({ runner });
-  const starters = new Map<string, string>();
+  const hands = new Map<string, string>();
+
+  /** A hand-over the mock took: its values are `by`'s now, or no named person's. */
+  function took(done: boolean, workspaceId: string, mockUid: string, by: string | undefined): boolean {
+    if (done) {
+      if (by !== undefined) hands.set(keyOf(workspaceId, mockUid), by);
+      else hands.delete(keyOf(workspaceId, mockUid));
+      onChanged();
+    }
+    return done;
+  }
 
   function changed(done: boolean): boolean {
     if (done) onChanged();
@@ -69,24 +88,20 @@ export function createMockDoor(options: MockDoorOptions): MockDoor {
   }
 
   return {
-    async start(handed, port, otherDevices, startedBy) {
+    async start(handed, port, otherDevices, by) {
       const started = await listener.start(handed, port, otherDevices);
-      if (started.ok) {
-        const key = keyOf(handed.workspaceId, handed.mock.uid);
-        if (startedBy !== undefined) starters.set(key, startedBy);
-        else starters.delete(key);
-      }
-      changed(started.ok);
+      took(started.ok, handed.workspaceId, handed.mock.uid, by);
       return started;
     },
-    startedBy: (workspaceId, mockUid) => starters.get(keyOf(workspaceId, mockUid)) ?? null,
-    update: (handed) => changed(listener.update(handed)),
-    refresh: (workspaceId, mockUid, values) => changed(runner.refresh(workspaceId, mockUid, values)),
+    handedBy: (workspaceId, mockUid) => hands.get(keyOf(workspaceId, mockUid)) ?? null,
+    update: (handed, by) => took(listener.update(handed), handed.workspaceId, handed.mock.uid, by),
+    refresh: (workspaceId, mockUid, values, by) =>
+      took(runner.refresh(workspaceId, mockUid, values), workspaceId, mockUid, by),
     compare: (handed) => runner.compare(handed),
     clear: (workspaceId, mockUid) => changed(runner.clear(workspaceId, mockUid)),
     async stop(workspaceId, mockUid) {
       const stopped = await listener.stop(workspaceId, mockUid);
-      if (stopped) starters.delete(keyOf(workspaceId, mockUid));
+      if (stopped) hands.delete(keyOf(workspaceId, mockUid));
       return changed(stopped);
     },
     list: (workspaceId) => listener.list().filter((running) => running.workspaceId === workspaceId),
@@ -99,7 +114,7 @@ export function createMockDoor(options: MockDoorOptions): MockDoor {
     state: (workspaceId, mockUid) => runner.state(workspaceId, mockUid),
     async dispose() {
       ticks.dispose();
-      starters.clear();
+      hands.clear();
       await listener.stopAll();
     },
   };

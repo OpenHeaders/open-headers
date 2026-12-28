@@ -106,6 +106,12 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.update': 'Update',
   'workbench.editors.mock.run.valuesChanged': 'Values changed: the running mock answers with the earlier ones.',
   'workbench.editors.mock.run.refresh': 'Refresh',
+  'workbench.editors.mock.run.olderOf':
+    "Running an older version: the saved mock has changed. Update replaces {name}'s values with yours.",
+  'workbench.editors.mock.run.olderOfSomeone':
+    "Running an older version: the saved mock has changed. Update replaces someone else's values with yours.",
+  'workbench.editors.mock.run.valuesOf': "Answers with {name}'s values. Refresh replaces them with yours.",
+  'workbench.editors.mock.run.valuesOfSomeone': "Answers with someone else's values. Refresh replaces them with yours.",
   'workbench.editors.mock.run.anyoneWithAddress': 'Anyone with this address can call this mock.',
   'workbench.editors.mock.run.keyUnchecked': 'The desktop app answers without the key until it is updated.',
   'workbench.editors.mock.run.noCallerKey': "The key's secret has no value here.",

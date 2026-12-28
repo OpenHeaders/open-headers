@@ -129,6 +129,7 @@ export type {
   MockRouteRefusal,
   MockSameness,
   MockStartAnswer,
+  MockValuesByWire,
   RunningMockWire,
 } from './mock';
 export type {

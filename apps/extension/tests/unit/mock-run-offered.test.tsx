@@ -666,3 +666,84 @@ describe('other devices — asked of the desktop app alone, whose door a Start o
     await waitFor(() => expect(payloadsOf('startMock')).toEqual([{ ...NAMING_THE_DESKTOP_APP, otherDevices: true }]));
   });
 });
+
+describe('a mock that runs at the workspace’s server — whose values it answers with', () => {
+  const YOURS: RunningMockWire = { ...RUNNING, valuesBy: { you: true } };
+  const OF_JOHN_DOE: RunningMockWire = { ...RUNNING, valuesBy: { you: false, name: 'John Doe' } };
+  const OF_SOMEONE: RunningMockWire = { ...RUNNING, valuesBy: { you: false } };
+
+  it('the person whose values it answers with saves as ever: the save is handed over, and the words name no one', async () => {
+    listed = [YOURS];
+    compareAnswer = OLDER;
+    renderTab(A_HOLDER);
+    const banner = await screen.findByTestId('mock-older-version');
+    expect(banner.textContent).toContain('Running an older version: the saved mock has changed.');
+    expect(banner.textContent).not.toContain('replaces');
+    await saveAnotherPort();
+    await waitFor(() => expect(payloadsOf('updateMock')).toEqual([NAMING_THE_SERVER]));
+  });
+
+  it('anyone else’s save hands the running mock nothing; the banner says whose values Update replaces, and Update hands it over', async () => {
+    listed = [OF_JOHN_DOE];
+    compareAnswer = OLDER;
+    renderTab(A_HOLDER);
+    const banner = await screen.findByTestId('mock-older-version');
+    expect(banner.textContent).toContain(
+      "Running an older version: the saved mock has changed. Update replaces John Doe's values with yours.",
+    );
+
+    await saveAnotherPort();
+    await settled();
+    expect(payloadsOf('updateMock')).toEqual([]);
+
+    fireEvent.click(screen.getByTestId('mock-update'));
+    await waitFor(() => expect(payloadsOf('updateMock')).toEqual([NAMING_THE_SERVER]));
+  });
+
+  it('says unsaved edits run once saved only to the person whose save hands them over', async () => {
+    listed = [OF_JOHN_DOE];
+    renderTab(A_HOLDER);
+    await screen.findByTestId('mock-stop');
+    fireEvent.click(screen.getByTestId('mock-tab-settings'));
+    fireEvent.change(screen.getByTestId('mock-settings-port'), { target: { value: '9000' } });
+    await waitFor(() => expect(saveButton().disabled).toBe(false));
+    expect(screen.queryByTestId('mock-run-line')).toBeNull();
+  });
+
+  it('where only the values differ, the line says whose they are and that Refresh replaces them', async () => {
+    listed = [OF_JOHN_DOE];
+    compareAnswer = OTHER_VALUES;
+    renderTab(A_HOLDER);
+    const line = await screen.findByTestId('mock-values-line');
+    expect(line.textContent).toBe("Answers with John Doe's values. Refresh replaces them with yours.Refresh");
+
+    fireEvent.click(screen.getByTestId('mock-refresh-values'));
+    await waitFor(() => expect(payloadsOf('refreshMockValues')).toEqual([NAMING_THE_SERVER]));
+  });
+
+  it('a person the server does not name is someone else, in the banner and in the line', async () => {
+    listed = [OF_SOMEONE];
+    compareAnswer = OLDER;
+    const { rerender } = renderTab(A_HOLDER);
+    expect((await screen.findByTestId('mock-older-version')).textContent).toContain(
+      "Running an older version: the saved mock has changed. Update replaces someone else's values with yours.",
+    );
+
+    compareAnswer = OTHER_VALUES;
+    mocksState = [makeMock({ name: 'Notes of the team' })];
+    rerender(A_HOLDER);
+    expect((await screen.findByTestId('mock-values-line')).textContent).toContain(
+      "Answers with someone else's values. Refresh replaces them with yours.",
+    );
+  });
+
+  it('a read-only member is shown no name: nothing is asked of the running mock for them', async () => {
+    listed = [OF_JOHN_DOE];
+    compareAnswer = OLDER;
+    renderTab(A_READER);
+    await screen.findByTestId('mock-editor-address');
+    await settled();
+    expect(screen.getByTestId('mock-editor').textContent).not.toContain('John Doe');
+    expect(screen.queryByTestId('mock-older-version')).toBeNull();
+  });
+});

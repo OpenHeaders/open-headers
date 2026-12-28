@@ -108,6 +108,13 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.update': 'Aktualisieren',
   'workbench.editors.mock.run.valuesChanged': 'Werte geändert: Der laufende Mock antwortet mit den früheren.',
   'workbench.editors.mock.run.refresh': 'Auffrischen',
+  'workbench.editors.mock.run.olderOf':
+    'Es läuft eine ältere Version: Der gespeicherte Mock hat sich geändert. „Aktualisieren“ ersetzt die Werte von {name} durch deine.',
+  'workbench.editors.mock.run.olderOfSomeone':
+    'Es läuft eine ältere Version: Der gespeicherte Mock hat sich geändert. „Aktualisieren“ ersetzt die Werte einer anderen Person durch deine.',
+  'workbench.editors.mock.run.valuesOf': 'Antwortet mit den Werten von {name}. „Auffrischen“ ersetzt sie durch deine.',
+  'workbench.editors.mock.run.valuesOfSomeone':
+    'Antwortet mit den Werten einer anderen Person. „Auffrischen“ ersetzt sie durch deine.',
   'workbench.editors.mock.run.anyoneWithAddress': 'Jeder mit dieser Adresse kann diesen Mock aufrufen.',
   'workbench.editors.mock.run.keyUnchecked': 'Die Desktop-App antwortet ohne den Schlüssel, bis sie aktualisiert ist.',
   'workbench.editors.mock.run.noCallerKey': 'Das Secret des Schlüssels hat hier keinen Wert.',

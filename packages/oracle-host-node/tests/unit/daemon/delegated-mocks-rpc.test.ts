@@ -115,8 +115,8 @@ function call(type: string, message: Record<string, unknown>, peer = LOOPBACK_PE
 }
 
 /** Start on a port the system picks; the port it answered. */
-async function start(overrides: Record<string, unknown> = {}): Promise<number> {
-  const answer = (await call(DELEGATE_MOCK_START_CHANNEL, { ...handed(overrides), port: 0 })) as {
+async function start(overrides: Record<string, unknown> = {}, peer = LOOPBACK_PEER): Promise<number> {
+  const answer = (await call(DELEGATE_MOCK_START_CHANNEL, { ...handed(overrides), port: 0 }, peer)) as {
     success: boolean;
     port?: number;
   };
@@ -406,15 +406,82 @@ describe('createDelegatedMocksRpc — over the door', () => {
     );
   });
 
-  it('keeps who started a mock as a fact: the last to start it, and no one once it stops', async () => {
+  it('keeps whose values a mock answers with as a fact: the last to start it, update it or refresh them, and no one once it stops', async () => {
+    expect(door.handedBy(WORKSPACE, MOCK)).toBeNull();
     await start();
-    expect(door.startedBy(WORKSPACE, MOCK)).toBe('user-1');
+    expect(door.handedBy(WORKSPACE, MOCK)).toBe('user-1');
     await call(DELEGATE_MOCK_UPDATE_CHANNEL, handed(), OTHER_PEER);
-    expect(door.startedBy(WORKSPACE, MOCK)).toBe('user-1');
+    expect(door.handedBy(WORKSPACE, MOCK)).toBe('user-2');
+    await call(DELEGATE_MOCK_REFRESH_CHANNEL, { ...target, values: VALUES });
+    expect(door.handedBy(WORKSPACE, MOCK)).toBe('user-1');
     await call(DELEGATE_MOCK_START_CHANNEL, { ...handed(), port: 0 }, OTHER_PEER);
-    expect(door.startedBy(WORKSPACE, MOCK)).toBe('user-2');
+    expect(door.handedBy(WORKSPACE, MOCK)).toBe('user-2');
+    // What hands the mock nothing leaves it whose it was.
+    await call(DELEGATE_MOCK_COMPARE_CHANNEL, handed());
+    await call(DELEGATE_MOCK_CLEAR_CHANNEL, target);
+    expect(door.handedBy(WORKSPACE, MOCK)).toBe('user-2');
     await call(DELEGATE_MOCK_STOP_CHANNEL, target);
-    expect(door.startedBy(WORKSPACE, MOCK)).toBeNull();
+    expect(door.handedBy(WORKSPACE, MOCK)).toBeNull();
+  });
+
+  it('says nothing of whose values a mock answers with where the host names no person', async () => {
+    await start();
+    const listed = (await call(DELEGATE_MOCK_LIST_CHANNEL, { workspaceId: WORKSPACE })) as { mocks: object[] };
+    expect(listed.mocks[0]).not.toHaveProperty('valuesBy');
+  });
+
+  describe('on a host that names its people', () => {
+    const NAMES: Record<string, string> = { 'user-1': 'John Doe', 'user-2': 'Jane Doe' };
+    const memberName = vi.fn(async (_workspaceId: string, userId: string) => NAMES[userId] ?? null);
+    const valuesByFor = async (peer: WsPeerRpcContext): Promise<unknown> => {
+      const listed = (await call(DELEGATE_MOCK_LIST_CHANNEL, { workspaceId: WORKSPACE }, peer)) as {
+        mocks: { valuesBy?: unknown }[];
+      };
+      return listed.mocks[0].valuesBy;
+    };
+
+    beforeEach(() => {
+      rpc = createDelegatedMocksRpc({ door, memberName });
+    });
+
+    it('a running row says whose values the mock answers with: “you” to that person, the name to anyone else', async () => {
+      await start();
+      expect(await valuesByFor(LOOPBACK_PEER)).toEqual({ you: true });
+      expect(await valuesByFor(OTHER_PEER)).toEqual({ you: false, name: 'John Doe' });
+      expect(memberName).toHaveBeenCalledWith(WORKSPACE, 'user-1');
+    });
+
+    it('follows an Update and a Refresh: the mock is then the other person’s', async () => {
+      await start();
+      await call(DELEGATE_MOCK_UPDATE_CHANNEL, handed(), OTHER_PEER);
+      expect(await valuesByFor(OTHER_PEER)).toEqual({ you: true });
+      expect(await valuesByFor(LOOPBACK_PEER)).toEqual({ you: false, name: 'Jane Doe' });
+
+      await call(DELEGATE_MOCK_REFRESH_CHANNEL, { ...target, values: VALUES });
+      expect(await valuesByFor(LOOPBACK_PEER)).toEqual({ you: true });
+    });
+
+    it('names no one who is no member now: someone else, with no name', async () => {
+      await start({}, { userId: 'user-gone', isLoopback: true });
+      expect(await valuesByFor(LOOPBACK_PEER)).toEqual({ you: false });
+    });
+
+    it('reads one person’s name once for a list of several mocks', async () => {
+      await start();
+      await call(DELEGATE_MOCK_START_CHANNEL, {
+        ...handed({ mock: notesMock({ uid: 'mock0002', name: 'Tasks', key: 'tasks' }) }),
+        port: 0,
+      });
+      memberName.mockClear();
+      const listed = (await call(DELEGATE_MOCK_LIST_CHANNEL, { workspaceId: WORKSPACE }, OTHER_PEER)) as {
+        mocks: { valuesBy?: unknown }[];
+      };
+      expect(listed.mocks.map((each) => each.valuesBy)).toEqual([
+        { you: false, name: 'John Doe' },
+        { you: false, name: 'John Doe' },
+      ]);
+      expect(memberName).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('answers a mock’s whole address where the door gives it one, on Start and in the list', async () => {

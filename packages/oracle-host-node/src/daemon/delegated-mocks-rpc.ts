@@ -25,10 +25,13 @@
  *
  * A mock belongs to its workspace, not to the peer that started it: it
  * outlives that peer's connection, and any peer the gate admits may
- * update, read or stop it.
+ * update, read or stop it. Whose values it answers with — the last
+ * peer's user to start it, update it or refresh its values — is a fact
+ * the door keeps, and a host that names its people says it on a running
+ * row, to each reader in their own terms.
  */
 
-import type { MockCallsChangedWire, MockRiderAnswer } from '@openheaders/core/bridge';
+import type { MockCallsChangedWire, MockRiderAnswer, RunningMockWire } from '@openheaders/core/bridge';
 import {
   DELEGATE_MOCK_CALL_DETAIL_CHANNEL,
   DELEGATE_MOCK_CALLS_CHANNEL,
@@ -61,6 +64,13 @@ export interface DelegatedMocksRpcOptions {
   /** The egress opt-in gate — the spine composes one per host posture;
    *  absent (test rigs) the desktop's remote-off default. */
   peerExecute?: PeerExecuteOptIn;
+  /**
+   * A member of a workspace by name, `null` for a user who is none now
+   * — handed by a host that judges each person (a server). With it a
+   * running row says whose values the mock answers with; a host with
+   * one person hands none and says nothing.
+   */
+  memberName?: (workspaceId: string, userId: string) => Promise<string | null>;
 }
 
 const WRITE_CHANNELS: ReadonlySet<string> = new Set(DELEGATED_MOCK_WRITE_CHANNELS);
@@ -82,7 +92,7 @@ function gateFor(message: Record<string, unknown>): PeerActGate {
 }
 
 export function createDelegatedMocksRpc(options: DelegatedMocksRpcOptions): WsPeerRpcHooks {
-  const { door } = options;
+  const { door, memberName } = options;
   const peerExecute = options.peerExecute ?? defaultPeerExecuteOptIn();
 
   /** The gate, in order; every refusal throws. */
@@ -94,6 +104,31 @@ export function createDelegatedMocksRpc(options: DelegatedMocksRpcOptions): WsPe
     await assertPeerAct(peer, gateFor(message), workspaceId);
   }
 
+  /**
+   * The workspace's running mocks as this peer reads them. Where the
+   * host names its people, each row says whose values the mock answers
+   * with: the reader, or the person by name — one name read a person.
+   */
+  async function listFor(workspaceId: string, peer: WsPeerRpcContext): Promise<RunningMockWire[]> {
+    const rows = door.list(workspaceId);
+    if (memberName === undefined) return rows;
+    const names = new Map<string, string | null>();
+    const said: RunningMockWire[] = [];
+    for (const row of rows) {
+      const by = door.handedBy(workspaceId, row.mockUid);
+      if (by === null) {
+        said.push(row);
+      } else if (by === peer.userId) {
+        said.push({ ...row, valuesBy: { you: true } });
+      } else {
+        if (!names.has(by)) names.set(by, await memberName(workspaceId, by));
+        const name = names.get(by) ?? null;
+        said.push({ ...row, valuesBy: { you: false, ...(name !== null ? { name } : {}) } });
+      }
+    }
+    return said;
+  }
+
   async function answer(frame: DelegatedMockFrame, peer: WsPeerRpcContext): Promise<unknown> {
     switch (frame.type) {
       case DELEGATE_MOCK_START_CHANNEL: {
@@ -103,10 +138,12 @@ export function createDelegatedMocksRpc(options: DelegatedMocksRpcOptions): WsPe
         const { port, addresses, address } = started;
         return { success: true, port, addresses, ...(address !== undefined ? { address } : {}) };
       }
-      case DELEGATE_MOCK_UPDATE_CHANNEL:
-        return riderAnswer(door.update({ workspaceId: frame.workspaceId, mock: frame.mock, values: frame.values }));
+      case DELEGATE_MOCK_UPDATE_CHANNEL: {
+        const { workspaceId, mock, values } = frame;
+        return riderAnswer(door.update({ workspaceId, mock, values }, peer.userId));
+      }
       case DELEGATE_MOCK_REFRESH_CHANNEL:
-        return riderAnswer(door.refresh(frame.workspaceId, frame.mockUid, frame.values));
+        return riderAnswer(door.refresh(frame.workspaceId, frame.mockUid, frame.values, peer.userId));
       case DELEGATE_MOCK_COMPARE_CHANNEL: {
         const compared = door.compare({ workspaceId: frame.workspaceId, mock: frame.mock, values: frame.values });
         return compared === null ? NOT_RUNNING : { success: true, ...compared };
@@ -116,7 +153,7 @@ export function createDelegatedMocksRpc(options: DelegatedMocksRpcOptions): WsPe
       case DELEGATE_MOCK_STOP_CHANNEL:
         return riderAnswer(await door.stop(frame.workspaceId, frame.mockUid));
       case DELEGATE_MOCK_LIST_CHANNEL:
-        return { mocks: door.list(frame.workspaceId) };
+        return { mocks: await listFor(frame.workspaceId, peer) };
       case DELEGATE_MOCK_CALLS_CHANNEL:
         return door.calls(frame.workspaceId, frame.mockUid, frame.afterSeq ?? 0);
       case DELEGATE_MOCK_CALL_DETAIL_CHANNEL:

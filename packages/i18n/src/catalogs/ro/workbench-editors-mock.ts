@@ -110,6 +110,14 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.valuesChanged':
     'Valorile s-au schimbat: mockul care rulează răspunde cu cele anterioare.',
   'workbench.editors.mock.run.refresh': 'Reîmprospătează',
+  'workbench.editors.mock.run.olderOf':
+    'Rulează o versiune mai veche: mockul salvat s-a schimbat. „Actualizează” înlocuiește valorile utilizatorului {name} cu ale dvs.',
+  'workbench.editors.mock.run.olderOfSomeone':
+    'Rulează o versiune mai veche: mockul salvat s-a schimbat. „Actualizează” înlocuiește valorile altcuiva cu ale dvs.',
+  'workbench.editors.mock.run.valuesOf':
+    'Răspunde cu valorile utilizatorului {name}. „Reîmprospătează” le înlocuiește cu ale dvs.',
+  'workbench.editors.mock.run.valuesOfSomeone':
+    'Răspunde cu valorile altcuiva. „Reîmprospătează” le înlocuiește cu ale dvs.',
   'workbench.editors.mock.run.anyoneWithAddress': 'Oricine are această adresă poate apela acest mock.',
   'workbench.editors.mock.run.keyUnchecked': 'Aplicația desktop răspunde fără cheie până când este actualizată.',
   'workbench.editors.mock.run.noCallerKey': 'Secretul cheii nu are nicio valoare aici.',

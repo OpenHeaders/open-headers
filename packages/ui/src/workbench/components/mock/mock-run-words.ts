@@ -7,9 +7,13 @@
  * app, or — `atServer` — the workspace's server. A server answers every
  * mock behind one port of its own, so a bind it was refused is said of
  * the server, whatever the cause.
+ *
+ * Where a place says whose values a mock answers with, the banner and
+ * the values line say it to anyone else: Update and Refresh replace
+ * that person's values with the reader's own.
  */
 
-import type { MockReadRefusalWire } from '@openheaders/core/bridge';
+import type { MockReadRefusalWire, MockValuesByWire } from '@openheaders/core/bridge';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import { formatBytes } from '../request-editor/response/response-format';
 import type { MockRunAct, MockRunFailure } from './use-mock-run';
@@ -69,6 +73,31 @@ function actFailedSentence(act: MockRunAct, t: Translate): string {
     case 'clear':
       return t('workbench.editors.mock.run.clearFailed');
   }
+}
+
+/** Whether a running mock answers with the values of someone other than the person who reads its row. */
+export function answersWithOthersValues(valuesBy: MockValuesByWire | undefined): valuesBy is MockValuesByWire {
+  return valuesBy !== undefined && !valuesBy.you;
+}
+
+/**
+ * The banner over a running mock that differs from the saved one. For a
+ * person whose values it does not answer with, it says whose values
+ * Update replaces with theirs — by name where the place gave one.
+ */
+export function mockOlderSentence(valuesBy: MockValuesByWire | undefined, t: Translate): string {
+  if (!answersWithOthersValues(valuesBy)) return t('workbench.editors.mock.run.older');
+  return valuesBy.name === undefined
+    ? t('workbench.editors.mock.run.olderOfSomeone')
+    : t('workbench.editors.mock.run.olderOf', { name: valuesBy.name });
+}
+
+/** The line over a running mock whose values differ: the earlier ones, or someone else's that Refresh replaces. */
+export function mockValuesSentence(valuesBy: MockValuesByWire | undefined, t: Translate): string {
+  if (!answersWithOthersValues(valuesBy)) return t('workbench.editors.mock.run.valuesChanged');
+  return valuesBy.name === undefined
+    ? t('workbench.editors.mock.run.valuesOfSomeone')
+    : t('workbench.editors.mock.run.valuesOf', { name: valuesBy.name });
 }
 
 /** Why the list of what runs could not be read, in the same words a call's refusal has. */

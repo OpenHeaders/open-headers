@@ -107,6 +107,14 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.update': '更新',
   'workbench.editors.mock.run.valuesChanged': '値が変更されました。実行中のモックは以前の値で応答しています。',
   'workbench.editors.mock.run.refresh': '値を更新',
+  'workbench.editors.mock.run.olderOf':
+    '古いバージョンを実行中です。保存されたモックが変更されています。「更新」すると、{name} さんの値があなたの値に置き換わります。',
+  'workbench.editors.mock.run.olderOfSomeone':
+    '古いバージョンを実行中です。保存されたモックが変更されています。「更新」すると、他のユーザーの値があなたの値に置き換わります。',
+  'workbench.editors.mock.run.valuesOf':
+    '{name} さんの値で応答しています。「値を更新」すると、あなたの値に置き換わります。',
+  'workbench.editors.mock.run.valuesOfSomeone':
+    '他のユーザーの値で応答しています。「値を更新」すると、あなたの値に置き換わります。',
   'workbench.editors.mock.run.anyoneWithAddress': 'このアドレスを知っていれば、誰でもこのモックを呼び出せます。',
   'workbench.editors.mock.run.keyUnchecked': 'デスクトップアプリは、更新されるまでキーなしで応答します。',
   'workbench.editors.mock.run.noCallerKey': 'キーのシークレットには、ここでは値がありません。',

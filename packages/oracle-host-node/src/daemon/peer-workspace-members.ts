@@ -138,6 +138,18 @@ async function projectMembers(
   return { members, grantedPrincipalIds };
 }
 
+/**
+ * One member of a workspace by name, as its members list tells it;
+ * `null` for a user who is no member now — no grant, no record, or
+ * deactivated. Whoever reads the workspace may read the list, so the
+ * name tells them nothing the list does not.
+ */
+export async function workspaceMemberName(workspaceId: string, userId: string): Promise<string | null> {
+  const rows = await listWorkspaceRolesForWorkspace(workspaceId);
+  const { members } = await projectMembers(rows, userId);
+  return members.find((member) => member.userId === userId)?.displayName ?? null;
+}
+
 export function createPeerWorkspaceMembersRpc(deps: PeerWorkspaceMembersDeps): WsPeerRpcHooks {
   return {
     owns(type: string): boolean {

@@ -105,6 +105,12 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.update': '업데이트',
   'workbench.editors.mock.run.valuesChanged': '값이 변경되었습니다. 실행 중인 Mock은 이전 값으로 응답합니다.',
   'workbench.editors.mock.run.refresh': '새로 고침',
+  'workbench.editors.mock.run.olderOf':
+    '이전 버전이 실행 중입니다. 저장된 Mock이 변경되었습니다. "업데이트"하면 {name} 님의 값이 내 값으로 바뀝니다.',
+  'workbench.editors.mock.run.olderOfSomeone':
+    '이전 버전이 실행 중입니다. 저장된 Mock이 변경되었습니다. "업데이트"하면 다른 사용자의 값이 내 값으로 바뀝니다.',
+  'workbench.editors.mock.run.valuesOf': '{name} 님의 값으로 응답합니다. "새로 고침"하면 내 값으로 바뀝니다.',
+  'workbench.editors.mock.run.valuesOfSomeone': '다른 사용자의 값으로 응답합니다. "새로 고침"하면 내 값으로 바뀝니다.',
   'workbench.editors.mock.run.anyoneWithAddress': '이 주소를 가진 사람은 누구나 이 Mock을 호출할 수 있습니다.',
   'workbench.editors.mock.run.keyUnchecked': '데스크톱 앱은 업데이트될 때까지 키 없이 응답합니다.',
   'workbench.editors.mock.run.noCallerKey': '키의 시크릿에 이곳에서 쓸 값이 없습니다.',

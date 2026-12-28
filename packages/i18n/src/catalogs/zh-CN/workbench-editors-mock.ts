@@ -101,6 +101,11 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.run.update': '更新',
   'workbench.editors.mock.run.valuesChanged': '值已变更：正在运行的 Mock 仍以之前的值应答。',
   'workbench.editors.mock.run.refresh': '刷新',
+  'workbench.editors.mock.run.olderOf': '正在运行较旧的版本：已保存的 Mock 有变更。“更新”会用你的值替换 {name} 的值。',
+  'workbench.editors.mock.run.olderOfSomeone':
+    '正在运行较旧的版本：已保存的 Mock 有变更。“更新”会用你的值替换其他人的值。',
+  'workbench.editors.mock.run.valuesOf': '正在以 {name} 的值应答。“刷新”会将其替换为你的值。',
+  'workbench.editors.mock.run.valuesOfSomeone': '正在以其他人的值应答。“刷新”会将其替换为你的值。',
   'workbench.editors.mock.run.anyoneWithAddress': '任何持有此地址的人都可以调用此 Mock。',
   'workbench.editors.mock.run.keyUnchecked': '桌面应用在更新之前会在没有密钥的情况下应答。',
   'workbench.editors.mock.run.noCallerKey': '密钥的机密在这里没有值。',

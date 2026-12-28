@@ -24,6 +24,11 @@
  * are a plain line with Refresh. Update carries the values too, so the
  * line shows only where the mock itself is the one saved.
  *
+ * A place that judges the person says whose values the mock answers
+ * with: the last to start it, update it or refresh them. For anyone
+ * else a save hands the running mock nothing, and the banner and the
+ * line say whose values Update or Refresh replaces with their own.
+ *
  * Who a running mock answers is a plain line too, where it is more than
  * the person may think: at the workspace's server, anyone who holds the
  * address, until the mock asks a key; on a desktop app that reads no
@@ -86,7 +91,14 @@ import MockScreen from './MockScreen';
 import MockSettingsTab from './MockSettingsTab';
 import MockStateTab from './MockStateTab';
 import { type MockLogFilter, NO_LOG_FILTER } from './mock-log-filter';
-import { isPortHeld, mockReadRefusalSentence, mockRunFailureSentence } from './mock-run-words';
+import {
+  answersWithOthersValues,
+  isPortHeld,
+  mockOlderSentence,
+  mockReadRefusalSentence,
+  mockRunFailureSentence,
+  mockValuesSentence,
+} from './mock-run-words';
 import {
   conflictsAfter,
   type DraftConflicts,
@@ -188,6 +200,10 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
   const otherDevices = useMockOtherDevices(workspaceId, mockUid);
   const run = useMockRun(workspaceId, mockUid, executionPlace.target, !atServer && otherDevices.on);
   const isRunning = running !== null;
+  // Where the place says the mock answers with someone else's values, this person's save hands it
+  // nothing: Update is theirs to press, told whose values it replaces.
+  const valuesBy = running?.valuesBy;
+  const othersValues = answersWithOthersValues(valuesBy);
   // The calls the mock took, read while its tab is open: the Log tab's count and its rows.
   useWatchMockCalls(workspaceId, mockUid, !placeBlocked, placeBackendId);
   const calls = useMockCalls(workspaceId, mockUid);
@@ -271,8 +287,9 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
       );
       return;
     }
-    // A save while the mock runs hands the running mock what was saved — an Update, sent where one is offered.
-    const handsOver = isRunning && runOffers.run;
+    // A save while the mock runs hands the running mock what was saved — an Update, sent where one is
+    // offered, by the person whose values it answers with.
+    const handsOver = isRunning && runOffers.run && !othersValues;
     setHandingOver(handsOver);
     try {
       const result = await applyMockSave(mock.uid, baseRef.current ?? draftFromMock(mock), draft, {
@@ -291,7 +308,7 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
     } finally {
       setHandingOver(false);
     }
-  }, [mock, draft, workspaceId, message, t, isRunning, runOffers.run, run.update]);
+  }, [mock, draft, workspaceId, message, t, isRunning, runOffers.run, othersValues, run.update]);
   const handleSaveSync = useCallback(() => void handleSave(), [handleSave]);
 
   const shell = useEditorShell({
@@ -337,10 +354,11 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
     draft.port !== mock.port ||
     !sameOrigins(draft.allowedOrigins, mock.allowedOrigins) ||
     draft.callerKey !== mock.callerKey;
+  // Unsaved edits run once saved only for the person whose save hands them over.
   const quietLine =
     listRefused !== null
       ? mockReadRefusalSentence(listRefused, t, atServer)
-      : isRunning && isDirty
+      : isRunning && isDirty && !othersValues
         ? t('workbench.editors.mock.run.unsaved')
         : null;
   // The address the header shows: the one that answers while the mock runs; before Start the saved
@@ -441,7 +459,7 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
             showIcon
             banner
             data-testid="mock-older-version"
-            title={t('workbench.editors.mock.run.older')}
+            title={mockOlderSentence(valuesBy, t)}
             action={
               <Button size="small" type="primary" data-testid="mock-update" onClick={() => void run.update()}>
                 {t('workbench.editors.mock.run.update')}
@@ -456,7 +474,7 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
         )}
         {valuesChanged && (
           <div className="oh-mock-run-line" data-testid="mock-values-line">
-            {t('workbench.editors.mock.run.valuesChanged')}
+            {mockValuesSentence(valuesBy, t)}
             <Button type="link" size="small" data-testid="mock-refresh-values" onClick={() => void run.refresh()}>
               {t('workbench.editors.mock.run.refresh')}
             </Button>

@@ -67,6 +67,7 @@ export type {
   MockRouteRefusal,
   MockSameness,
   MockStartAnswer,
+  MockValuesByWire,
   MqttPublishWire,
   MqttStreamEventWire,
   MqttStreamItemWire,
