@@ -3,7 +3,7 @@
  * the outline that lists a part and the reader that names one say the
  * same key. A top section's group goes by the section's own name
  * (`servers`, `channels`, `operations`, `components`), and so does the
- * group of the document's own tags (`tags`).
+ * group of the document's own tags (`tags`). No two parts share a key.
  */
 
 import { ASYNCAPI_NAMED_COMPONENT_KINDS, type AsyncApiNamedComponentKind } from '@openheaders/core/asyncapi';
@@ -21,9 +21,21 @@ export function asyncApiChannelKey(name: string): string {
   return `channel:${name}`;
 }
 
-/** A message as its channel lists it. */
-export function asyncApiChannelMessageKey(channel: string, message: string): string {
-  return `${asyncApiChannelKey(channel)}:message:${message}`;
+/**
+ * The messages of a channel, each by the name it goes by there, in the
+ * order the channel holds them. Two may go by one name where a channel's
+ * operations write its messages: one that comes after another of its
+ * name says which of them it is, the second, the third.
+ */
+export function asyncApiChannelMessageKeys(channel: string, messages: readonly string[]): string[] {
+  const taken = new Set<string>();
+  return messages.map((message) => {
+    const named = `${asyncApiChannelKey(channel)}:message:${message}`;
+    let key = named;
+    for (let nth = 2; taken.has(key); nth++) key = `${named}:${nth}`;
+    taken.add(key);
+    return key;
+  });
 }
 
 export function asyncApiOperationKey(name: string): string {

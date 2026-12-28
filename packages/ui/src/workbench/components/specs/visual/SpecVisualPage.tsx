@@ -35,7 +35,9 @@
  * stands, or folds it, and moves no caret — the page stays where the
  * eye is, and neither the sidebar nor the Spec Preview window follows.
  * Any number of rows stand open: one folds at its own press alone,
- * whatever part the caret reaches.
+ * whatever part the caret reaches. What else is pressed or typed here
+ * moves the caret, which the page and the Spec Preview window follow;
+ * the row the sidebar marks stays where a row of the sidebar put it.
  *
  * The sections' tabs stand under the head and stay at the page's top
  * once the head has scrolled away (`SpecVisualStrip`). A section or a

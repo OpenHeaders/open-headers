@@ -931,6 +931,8 @@ test('T8 — Visual reads an AsyncAPI text as a page in place of the text and of
   const channel = visualRow('channel:noteEvents');
   await expect(channel).toHaveAttribute('data-open', 'true');
   await expect(openRows).toHaveCount(3);
+  // The name led the page and the caret, and no mark: the sidebar still marks the row its own press marked.
+  await expect(row('asyncOperation:sendSubscribe')).toHaveClass(marked);
   await expect(channel.getByTestId('spec-visual-row-relation')).toHaveCount(0);
   await expect(channel.locator('[data-testid="spec-card-go"][data-outline-key^="asyncOperation:"]')).toHaveText([
     /sendSubscribe$/,
@@ -1286,7 +1288,8 @@ test('T12 — Visual makes a plain value of an open row a field at its press: En
   const undo = `${mod}+Z`;
   const redo = `${mod}+Shift+Z`;
   const WAS = 'Follow the notes carrying a tag';
-  await createSpec(/AsyncAPI 3\.0/, 'Note Values');
+  const { row } = await createSpec(/AsyncAPI 3\.0/, 'Note Values');
+  const marked = /(^|\s)selected(\s|$)/;
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const visualRow = (outlineKey: string) =>
     visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
@@ -1316,6 +1319,8 @@ test('T12 — Visual makes a plain value of an open row a field at its press: En
   await expect(operation).toHaveAttribute('data-open', 'true');
   await expect(value).toBeFocused();
   await expect(cleanStrip()).toHaveText('No problems found');
+  // The value written took the caret to the operation, and no mark: the sidebar marks no row of Operations.
+  await expect(row('operations')).not.toHaveClass(marked);
 
   // The page's undo key, from the value, brings the text back; redo writes it again. The row stays open.
   await page.keyboard.press(undo);
@@ -1373,9 +1378,12 @@ test('T12 — Visual makes a plain value of an open row a field at its press: En
 
   // The text's own face holds each value on its own line, quoted where YAML would read it as something else.
   const lines = page.locator('.monaco-editor').filter({ visible: true }).locator('.view-lines');
+  await expect(row('servers')).not.toHaveClass(marked);
   await server.getByTestId('spec-visual-row-code').click();
   await expect(visual).toHaveCount(0);
   await expect(lines).toContainText("protocolVersion: '2.0'");
+  // On the text the sidebar marks the caret's part again: the server's row is folded, so its group stands for it.
+  await expect(row('servers')).toHaveClass(marked);
   await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
   await openRow(operation);
   await operation.getByTestId('spec-visual-row-code').click();

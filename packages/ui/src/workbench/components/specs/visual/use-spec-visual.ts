@@ -6,8 +6,9 @@
  * the text it was read from (`spec-live-outline`) and the chain of keys
  * down to its caret's part (`spec-live-caret`) — so the page is of the
  * text as it stands, saved or not, and the caret is the one focus the
- * page, the sidebar and the Spec Preview window share. A tab that shows
- * its text reads neither store and derives nothing.
+ * page and the Spec Preview window share. The row the sidebar marks is
+ * another thing the tab says, which nothing asked from the page moves.
+ * A tab that shows its text reads neither store and derives nothing.
  */
 
 import { useMemo, useSyncExternalStore } from 'react';

@@ -50,7 +50,7 @@ import {
   ASYNCAPI_COMPONENT_KINDS,
   type AsyncApiComponentKind,
   asyncApiChannelKey,
-  asyncApiChannelMessageKey,
+  asyncApiChannelMessageKeys,
   asyncApiComponentKey,
   asyncApiOperationKey,
   asyncApiServerKey,
@@ -156,14 +156,14 @@ class Reading extends SpecDocumentReading<AsyncApiPart> implements AsyncApiReadi
           written,
         });
       }
-      for (const message of this.messagesOf(this.follow(valueAt(root, path), path))) {
-        this.add(null, {
-          kind: 'messages',
-          name: message.name,
-          path: message.path,
-          outlineKey: asyncApiChannelMessageKey(name, message.name),
-        });
-      }
+      const messages = this.messagesOf(this.follow(valueAt(root, path), path));
+      const keys = asyncApiChannelMessageKeys(
+        name,
+        messages.map((message) => message.name),
+      );
+      messages.forEach((message, index) => {
+        this.add(null, { kind: 'messages', name: message.name, path: message.path, outlineKey: keys[index] });
+      });
     }
     for (const name of entryNames(root.operations)) {
       this.add(this.operations, {

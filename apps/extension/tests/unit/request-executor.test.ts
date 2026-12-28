@@ -788,6 +788,20 @@ describe('RequestExecutor', () => {
     expect(snapshot.requestBodyOmitted).toBeUndefined();
   });
 
+  it('hands fetch a QUERY request as written, its body on the wire with no omission stamp', async () => {
+    const snapshot = await executeRequestDraft(
+      makeRequest({
+        method: 'QUERY',
+        body: { type: 'json', content: '{"select":"notes"}' },
+      }),
+    );
+    const [, init] = fetchMock.mock.calls[0];
+    expect(init.method).toBe('QUERY');
+    expect(init.body).toBe('{"select":"notes"}');
+    expect(snapshot.requestBodyOmitted).toBeUndefined();
+    expect(snapshot.error).toBeNull();
+  });
+
   it('captures a non-UTF-8 response body as base64 with wire-exact bodyBytes', async () => {
     const wire = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x0a, 0xe2, 0xe3, 0xcf, 0xd3]);
     const textFetch = globalThis.fetch;

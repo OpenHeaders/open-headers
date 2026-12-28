@@ -14,6 +14,10 @@
  * reusable one, and a step back or forward through the text's own undo
  * history.
  *
+ * A row of the sidebar says that it asked (`fromRows`): the row marked
+ * there follows where its own rows lead, under the tab's page too, where
+ * nothing else moves it (`spec-live-caret`).
+ *
  * A command names an outline key or a part's own names, never an
  * offset: the tab resolves them against its OWN text, so a row drawn
  * from the saved text still lands right in a tab that holds unsaved
@@ -40,9 +44,9 @@ import type { SpecInsertTarget } from './spec-outline-insert';
 
 export type SpecEditorCommand =
   /** Put the caret on the part with this outline key and mark its section. */
-  | { kind: 'reveal'; outlineKey: string }
+  | { kind: 'reveal'; outlineKey: string; fromRows?: true }
   /** Add a scaffolded part to the text. */
-  | { kind: 'insert'; target: SpecInsertTarget }
+  | { kind: 'insert'; target: SpecInsertTarget; fromRows?: true }
   /** Write another name for the part with this outline key, and for every reference of the text that goes through it. */
   | { kind: 'rename'; outlineKey: string; name: string }
   /** Take the part with this outline key out of the text. */

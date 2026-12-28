@@ -9,6 +9,7 @@
  */
 
 import { buildAsyncApiOutline } from '@openheaders/ui/workbench/components/specs/asyncapi-outline';
+import { asyncApiChannelMessageKeys } from '@openheaders/ui/workbench/components/specs/asyncapi-part-keys';
 import {
   type AsyncApiPart,
   type AsyncApiReading,
@@ -30,6 +31,32 @@ import { specValueKind } from '@openheaders/ui/workbench/components/specs/spec-v
 import { describe, expect, it } from 'vitest';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
 import { NOTE_TOPICS_26 } from '../../__fixtures__/asyncapi-note-topics-26';
+
+/** A channel whose two operations are of the same reusable message, one of them of a message of that name written in place too. */
+const SAME_NAMED_26 = `asyncapi: 2.6.0
+info:
+  title: Note chat
+  version: 1.0.0
+channels:
+  notes/chat:
+    publish:
+      operationId: sendNote
+      message:
+        $ref: '#/components/messages/Note'
+    subscribe:
+      operationId: onNote
+      message:
+        oneOf:
+          - $ref: '#/components/messages/Note'
+          - name: Note
+            summary: A note written in place
+components:
+  messages:
+    Note:
+      summary: A note any channel may carry
+      payload:
+        type: object
+`;
 
 function sourceOf(text: string): SpecCardSource {
   const groups = buildSpecOutlineGroups(text, 'asyncapi');
@@ -124,6 +151,42 @@ describe('the parts of a 2.x text', () => {
     // An operation of a section of its own writes no message itself.
     const newer = reading(NOTE_TOPICS);
     expect(newer.messagesIn(partOf(newer, 'asyncOperation:onNoteEvent'))).toEqual([]);
+  });
+
+  it('are told apart where the messages of one channel go by one name: a row, a part and a card each', () => {
+    const chat = 'channel:notes/chat';
+    const keys = [`${chat}:message:Note`, `${chat}:message:Note:2`, `${chat}:message:Note:3`];
+    const channels = buildAsyncApiOutline(SAME_NAMED_26)?.find((group) => group.key === 'channels');
+    expect(channels?.children[0].children.map((node) => [node.key, node.label])).toEqual(
+      keys.map((key) => [key, 'Note']),
+    );
+
+    const held = reading(SAME_NAMED_26);
+    expect(keys.map((key) => partOf(held, key).path)).toEqual([
+      ['channels', 'notes/chat', 'publish', 'message'],
+      ['channels', 'notes/chat', 'subscribe', 'message', 'oneOf', '0'],
+      ['channels', 'notes/chat', 'subscribe', 'message', 'oneOf', '1'],
+    ]);
+    // Each place leads to its own part, and the channel's card heads each message by its own row.
+    expect(held.partAt(['channels', 'notes/chat', 'publish', 'message'])).toBe(partOf(held, keys[0]));
+    const listed = buildSpecCardOf(sourceOf(SAME_NAMED_26), chat)?.sections.flatMap((section) =>
+      section.headingKey?.startsWith(`${chat}:message:`) ? [[section.headingKey, section.summary]] : [],
+    );
+    expect(listed).toEqual([
+      [keys[0], 'A note any channel may carry'],
+      [keys[1], 'A note any channel may carry'],
+      [keys[2], 'A note written in place'],
+    ]);
+  });
+
+  it('give a later message the next count no message of the channel goes by', () => {
+    expect(asyncApiChannelMessageKeys('chat', ['Note', 'Note:2', 'Note', 'Ping', 'Note'])).toEqual([
+      'channel:chat:message:Note',
+      'channel:chat:message:Note:2',
+      'channel:chat:message:Note:3',
+      'channel:chat:message:Ping',
+      'channel:chat:message:Note:4',
+    ]);
   });
 
   it('are used by what names them by name: a server by a channel, a security scheme by a server and an operation', () => {

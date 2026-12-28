@@ -257,7 +257,7 @@ function partFace(row: SpecsRow, facts: SpecPartFacts, ctx: SpecsFaceContext): T
               icon: <PlusOutlined />,
               label: specInsertLabel(insert, t),
               onClick: () => {
-                postSpecEditorCommand(facts.specUid, { kind: 'insert', target: insert });
+                postSpecEditorCommand(facts.specUid, { kind: 'insert', target: insert, fromRows: true });
                 openSpec();
               },
             },
@@ -266,7 +266,9 @@ function partFace(row: SpecsRow, facts: SpecPartFacts, ctx: SpecsFaceContext): T
       : {}),
     onOpen: () => {
       if (row.expandable) act.toggleExpand(row.id);
-      if (node.offset !== null) postSpecEditorCommand(facts.specUid, { kind: 'reveal', outlineKey: node.key });
+      if (node.offset !== null) {
+        postSpecEditorCommand(facts.specUid, { kind: 'reveal', outlineKey: node.key, fromRows: true });
+      }
       openSpec();
     },
   };
@@ -291,7 +293,11 @@ function fileFace(row: SpecsRow, facts: SpecFileFacts, ctx: SpecsFaceContext): T
       : undefined,
     canAddChild: false,
     onOpen: () => {
-      postSpecEditorCommand(facts.specUid, { kind: 'reveal', outlineKey: specFileOutlineKey(file.uid) });
+      postSpecEditorCommand(facts.specUid, {
+        kind: 'reveal',
+        outlineKey: specFileOutlineKey(file.uid),
+        fromRows: true,
+      });
       act.onSelectSpec?.(facts.specUid, facts.specName);
     },
     ...offeredRowWrites(

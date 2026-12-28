@@ -36,7 +36,7 @@ import {
 import {
   type AsyncApiComponentKind,
   asyncApiChannelKey,
-  asyncApiChannelMessageKey,
+  asyncApiChannelMessageKeys,
   asyncApiComponentGroupKey,
   asyncApiComponentKey,
   asyncApiOperationKey,
@@ -82,16 +82,20 @@ export function asyncApiOutlineGroups(census: AsyncApiCensus): SpecOutlineNode[]
       children: [],
     }),
   );
-  const channels = census.channels.map(
-    (channel): SpecOutlineNode => ({
+  const channels = census.channels.map((channel): SpecOutlineNode => {
+    const keys = asyncApiChannelMessageKeys(
+      channel.name,
+      channel.messages.map((message) => message.name),
+    );
+    return {
       key: asyncApiChannelKey(channel.name),
       label: channel.address ?? channel.name,
       kind: 'channel',
       offset: channel.offset,
       ...endOf(channel.end),
       children: channel.messages.map(
-        (message): SpecOutlineNode => ({
-          key: asyncApiChannelMessageKey(channel.name, message.name),
+        (message, index): SpecOutlineNode => ({
+          key: keys[index],
           label: message.name,
           kind: 'message',
           offset: message.offset,
@@ -99,8 +103,8 @@ export function asyncApiOutlineGroups(census: AsyncApiCensus): SpecOutlineNode[]
           children: [],
         }),
       ),
-    }),
-  );
+    };
+  });
   const operations = census.operations.map(
     (operation): SpecOutlineNode => ({
       key: asyncApiOperationKey(operation.name),

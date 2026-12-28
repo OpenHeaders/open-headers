@@ -31,12 +31,12 @@ import type { TreeNode as CoreTreeNode } from '@openheaders/core/types';
 import { rangeIds, type SelectionAnchor, toggleId } from '@openheaders/ui/shared/selection';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { getSpecLiveCarets, subscribeSpecLiveCarets } from '../specs/spec-live-caret';
+import { getSpecLiveMarks, subscribeSpecLiveMarks } from '../specs/spec-live-caret';
 import type { SidebarExportEntity } from '../workspace-export/build-export-scope';
 import type { RowReveal } from './frame/use-row-reveal';
 import { placeOfRow, rowOfId } from './rows/row-index';
 import type { TreeRow } from './rows/tree-row';
-import { specCaretRowId } from './spec-outline-rows';
+import { specMarkedRowId } from './spec-outline-rows';
 import { isSelectableRow, selectableRowIds } from './tree-selection';
 import { faceOfRow, type TreeFaces } from './trees/tree-faces';
 import type { SidebarView, TreeNode } from './types';
@@ -140,18 +140,18 @@ export function useSidebarInteraction({
     anchorRef.current = null;
   }, []);
 
-  // An open spec's tab is selected by the row of the part its caret is
-  // in, where one shows; the spec's own row otherwise.
-  const carets = useSyncExternalStore(subscribeSpecLiveCarets, getSpecLiveCarets);
-  const caretRowId = useMemo(
-    () => specCaretRowId(activeTabId, carets, allFlatItems),
-    [activeTabId, carets, allFlatItems],
+  // An open spec's tab is selected by the row of the part it says the
+  // sidebar marks, where one shows; the spec's own row otherwise.
+  const marks = useSyncExternalStore(subscribeSpecLiveMarks, getSpecLiveMarks);
+  const markedRowId = useMemo(
+    () => specMarkedRowId(activeTabId, marks, allFlatItems),
+    [activeTabId, marks, allFlatItems],
   );
 
   const isSelected = useCallback(
     (id: string) => {
       if (!alwaysSelectOpened || !activeTabId) return false;
-      if (caretRowId !== null) return id === caretRowId;
+      if (markedRowId !== null) return id === markedRowId;
       if (activeTabId === id) return true;
       if (id.startsWith('rule-') && activeTabId === `edit-${id.replace('rule-', '')}`) return true;
       if (id.startsWith('tpl-') && activeTabId === `tpl-edit-${id.replace('tpl-', '')}`) return true;
@@ -163,16 +163,16 @@ export function useSidebarInteraction({
         (id === 'script-packages-row' && activeTabId === 'script-packages')
       );
     },
-    [activeTabId, alwaysSelectOpened, caretRowId],
+    [activeTabId, alwaysSelectOpened, markedRowId],
   );
 
-  // The caret reaching another part brings that part's row into view;
+  // The mark reaching another part brings that part's row into view;
   // typing inside one part moves nothing.
   const { ask: revealRow, drop: dropReveal } = reveal;
   useEffect(() => {
-    if (!alwaysSelectOpened || caretRowId === null) return;
-    revealRow(caretRowId);
-  }, [alwaysSelectOpened, caretRowId, revealRow]);
+    if (!alwaysSelectOpened || markedRowId === null) return;
+    revealRow(markedRowId);
+  }, [alwaysSelectOpened, markedRowId, revealRow]);
 
   const isFocused = useCallback((id: string) => focusedId === id, [focusedId]);
 

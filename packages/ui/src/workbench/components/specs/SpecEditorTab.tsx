@@ -29,7 +29,9 @@
  * The outline lives in the sidebar, under the spec's row. The tab says
  * what its text's outline is after each parse-on-idle tick
  * (`spec-live-outline`), so those rows follow unsaved edits, says which
- * part its caret is in (`spec-live-caret`), and takes
+ * part its caret is in and which the sidebar marks (`spec-live-caret`:
+ * the caret's while the text shows; under the page the one a row of the
+ * sidebar last led to, whatever the page asks for), and takes
  * the rows' commands (`spec-editor-commands`): a reveal puts the caret
  * on a part and marks its section; an insert splices a scaffold snippet
  * into the BUFFER via `executeEdits` — undoable, dirty derives, the
@@ -115,7 +117,7 @@ import SpecUpgradeNotice from './SpecUpgradeNotice';
 import { setSpecFace, specFormatHasVisual, useSpecFace } from './spec-face';
 import { specFormatLabel } from './spec-format-labels';
 import { setSpecGrouping, useSpecGrouping } from './spec-grouping';
-import { publishSpecLiveCaret, retractSpecLiveCaret } from './spec-live-caret';
+import { publishSpecLiveCaret, publishSpecLiveMark, retractSpecLiveCaret } from './spec-live-caret';
 import { publishSpecLiveOutline, retractSpecLiveOutline } from './spec-live-outline';
 import { findSpecOutlineSpan } from './spec-outline';
 import { planSpecInsertion, type SpecInsertTarget, specAcceptsInserts } from './spec-outline-insert';
@@ -402,6 +404,11 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   // Where the caret stood around each such change, for a step of undo
   // or redo asked from the page to put back.
   const { keep: keepCaret, restore: restoreCaret } = useHistoryCarets();
+  // The part the sidebar marks for this tab, as last said, and whether
+  // the caret said next is the mark's too: a row of the sidebar led to
+  // it, or the marked part goes by another name from now on.
+  const markRef = useRef<readonly string[] | null>(null);
+  const leadsMarkRef = useRef(false);
   const writeInsertion = useCallback(
     (plan: SpecInsertion, source: string, part: boolean) => {
       const editor = editorRef.current;
@@ -467,13 +474,15 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     [readNext, keepCaret],
   );
   const handleInsert = useCallback(
-    (target: SpecInsertTarget) => {
+    (target: SpecInsertTarget): boolean => {
       const model = editorRef.current?.getModel();
       const format = specFormatRef.current;
-      if (!model || format === undefined) return;
-      if (!specAcceptsInserts(format, specTextSyntax(model.getValue(), syntaxRef.current))) return;
+      if (!model || format === undefined) return false;
+      if (!specAcceptsInserts(format, specTextSyntax(model.getValue(), syntaxRef.current))) return false;
       const plan = planSpecInsertion(model.getValue(), target);
-      if (plan) writeInsertion(plan, 'spec-outline-add', true);
+      if (!plan) return false;
+      writeInsertion(plan, 'spec-outline-add', true);
+      return true;
     },
     [writeInsertion],
   );
@@ -599,7 +608,9 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   // from, so a text changed since that read takes no name until its own
   // outline is in. The caret is left on the name: a reference above the
   // part may have moved it, so the plan says its place in the text
-  // written.
+  // written. A row the sidebar marks goes by its part's name: where the
+  // part named anew is the marked one, or holds it, the mark follows
+  // the caret to it once the text written has been read.
   const outlineRef = useRef(outline);
   outlineRef.current = outline;
   const outlineTextRef = useRef(outlineText);
@@ -613,7 +624,9 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
       const span = findSpecOutlineSpan(outlineRef.current, outlineKey);
       if (span === null || text !== outlineTextRef.current) return;
       const plan = planSpecRename(text, format, specTextSyntax(text, syntaxRef.current), span.offset, name);
-      if (plan) writeStretches(plan.stretches, 'spec-part-rename', plan.caret.from, plan.caret.to);
+      if (!plan) return;
+      writeStretches(plan.stretches, 'spec-part-rename', plan.caret.from, plan.caret.to);
+      if (markRef.current?.includes(outlineKey)) leadsMarkRef.current = true;
     },
     [writeStretches],
   );
@@ -912,7 +925,8 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
       const command = takeSpecEditorCommand(specUid);
       if (command === null) return;
       if (command.kind === 'insert') {
-        handleInsert(command.target);
+        // The caret is said once the text written has been read: the mark then goes with it to the new part.
+        if (handleInsert(command.target) && command.fromRows === true) leadsMarkRef.current = true;
         return;
       }
       if (command.kind === 'rename') {
@@ -975,6 +989,11 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
       if (span === null) return;
       handleNavigate(span.offset, span.end);
       if (faceRef.current === 'visual') setRevealed({ outlineKey: command.outlineKey });
+      // A row of the sidebar is marked at its own press, the caret already in its part or not.
+      if (command.fromRows === true) {
+        leadsMarkRef.current = true;
+        sayCaretRef.current();
+      }
     };
     run();
     return subscribeSpecEditorCommands(specUid, run);
@@ -1020,7 +1039,9 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   // outline's places trail what was typed since, as a reveal's do; the
   // caret a whole change left is not said until the outline is of the
   // text on screen — its read came, or the text is back to the one last
-  // read, which no read follows.
+  // read, which no read follows. The part the sidebar marks is said
+  // with it while the text shows; under the page, only where a row of
+  // the sidebar led the caret there.
   useEffect(() => {
     const editor = editorRef.current;
     if (!editorMounted || !editor) return;
@@ -1034,6 +1055,11 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
       }
       const chain = specOutlinePartAt(outline, model.getOffsetAt(position))?.chain ?? [];
       publishSpecLiveCaret(specUid, chain);
+      if (faceRef.current !== 'visual' || leadsMarkRef.current) {
+        leadsMarkRef.current = false;
+        markRef.current = chain;
+        publishSpecLiveMark(specUid, chain);
+      }
       setAdded((held) => (held !== null && !chain.includes(held.outlineKey) ? null : held));
     };
     sayCaretRef.current = tell;
@@ -1128,7 +1154,8 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     setRevealed(null);
   }, [face]);
   // Back on the text from the page, the editor is laid out again and
-  // its caret, which kept moving under the page, is brought into view.
+  // its caret, which kept moving under the page, is brought into view:
+  // the sidebar marks its part again.
   const shownFaceRef = useRef(face);
   useEffect(() => {
     const was = shownFaceRef.current;
@@ -1139,6 +1166,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     const position = editor.getPosition();
     if (position) editor.revealPositionInCenterIfOutsideViewport(position);
     editor.focus();
+    sayCaretRef.current();
   }, [face]);
 
   const handleSave = useCallback(async () => {

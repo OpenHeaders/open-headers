@@ -2,7 +2,7 @@
  * A spec's outline as the sidebar names it — what its rows are called
  * and how they are found again: a row's id from its spec and its part, a
  * group's wording, what a part's `+` reads, an operation's direction
- * mark, the row an open tab's caret is on, and which parts a filter
+ * mark, the row marked for an open tab, and which parts a filter
  * keeps. The spec's page and its preview word the same things the same
  * way from here. The rows themselves are `trees/specs`.
  */
@@ -34,19 +34,20 @@ export function specOutlineNodeId(specUid: string, outlineKey: string): string {
 }
 
 /**
- * The row an open spec tab's caret is on: the innermost row of the
- * caret's part that shows. A caret opens no row — where the part's own
- * row sits under a closed one, the closed one stands for it. Null for a
- * tab that is no spec's, and while no row of the part shows: the spec's
+ * The row marked for an open spec tab: the innermost row of the part
+ * the tab says the sidebar marks (`spec-live-caret`) that shows. A mark
+ * opens no row — where the part's own row sits under a closed one, the
+ * closed one stands for it. Null for a tab that is no spec's, for one
+ * that has said no mark, and while no row of the part shows: the spec's
  * own row then keeps the tab's selection.
  */
-export function specCaretRowId(
+export function specMarkedRowId(
   activeTabId: string | null | undefined,
-  carets: ReadonlyMap<string, readonly string[]>,
+  marks: ReadonlyMap<string, readonly string[]>,
   rows: readonly { id: string }[],
 ): string | null {
   if (!activeTabId) return null;
-  for (const [specUid, chain] of carets) {
+  for (const [specUid, chain] of marks) {
     if (specNodeId(specUid) !== activeTabId) continue;
     const ids = chain.map((key) => specOutlineNodeId(specUid, key));
     let innermost = -1;

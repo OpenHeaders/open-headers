@@ -1,55 +1,96 @@
 /**
- * The part an open spec tab's caret is in — the sidebar selects that
- * part's row, and the preview shows its card.
+ * The part an open spec tab's caret is in — the tab's page opens that
+ * part's row and the preview shows its card — and the part the sidebar
+ * marks for the tab, the row selected there.
  *
- * The tab says the chain of outline keys down to the part
- * (`spec-outline-part`) whenever the caret reaches another part, and
- * retracts it when it closes. A caret above every part says an empty
- * chain: the tab is open and its caret is in the document's head.
- * Nothing is stored: the map lives for the page.
+ * The tab says each as the chain of outline keys down to the part
+ * (`spec-outline-part`), and retracts both when it closes. A caret above
+ * every part says an empty chain: the tab is open and its caret is in
+ * the document's head. The mark is the caret's part while the tab shows
+ * its text. Under the tab's page it is the part a row of the sidebar
+ * last led to: nothing asked from the page moves it. A tab that has
+ * said no mark yet is marked by its spec's own row.
+ * Nothing is stored: the maps live for the page.
  */
 
-let carets: ReadonlyMap<string, readonly string[]> = new Map();
-const listeners = new Set<() => void>();
-
-function replace(next: Map<string, readonly string[]>): void {
-  carets = next;
-  for (const listener of listeners) listener();
-}
+type Chains = ReadonlyMap<string, readonly string[]>;
 
 function sameChain(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((key, index) => key === b[index]);
 }
 
-export function publishSpecLiveCaret(specUid: string, chain: readonly string[]): void {
-  const held = carets.get(specUid);
-  if (held !== undefined && sameChain(held, chain)) return;
-  const next = new Map(carets);
-  next.set(specUid, chain);
-  replace(next);
+/** One chain a spec, as its open tab says it — a new map on every change. */
+function liveChains() {
+  let chains: Chains = new Map();
+  const listeners = new Set<() => void>();
+  const replace = (next: Chains): void => {
+    chains = next;
+    for (const listener of listeners) listener();
+  };
+  return {
+    publish(specUid: string, chain: readonly string[]): void {
+      const held = chains.get(specUid);
+      if (held !== undefined && sameChain(held, chain)) return;
+      replace(new Map(chains).set(specUid, chain));
+    },
+    retract(specUid: string): void {
+      if (!chains.has(specUid)) return;
+      const next = new Map(chains);
+      next.delete(specUid);
+      replace(next);
+    },
+    subscribe(listener: () => void): () => void {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    get: (): Chains => chains,
+    reset(): void {
+      chains = new Map();
+      listeners.clear();
+    },
+  };
 }
 
+const carets = liveChains();
+const marks = liveChains();
+
+export function publishSpecLiveCaret(specUid: string, chain: readonly string[]): void {
+  carets.publish(specUid, chain);
+}
+
+export function publishSpecLiveMark(specUid: string, chain: readonly string[]): void {
+  marks.publish(specUid, chain);
+}
+
+/** The tab closed: it says neither its caret nor its mark any longer. */
 export function retractSpecLiveCaret(specUid: string): void {
-  if (!carets.has(specUid)) return;
-  const next = new Map(carets);
-  next.delete(specUid);
-  replace(next);
+  carets.retract(specUid);
+  marks.retract(specUid);
 }
 
 /** Observe publishes and retractions. Returns unsubscribe. */
 export function subscribeSpecLiveCarets(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+  return carets.subscribe(listener);
 }
 
 /** Where each open tab's caret is, by spec uid — a new map on every change. */
 export function getSpecLiveCarets(): ReadonlyMap<string, readonly string[]> {
-  return carets;
+  return carets.get();
+}
+
+/** Observe publishes and retractions. Returns unsubscribe. */
+export function subscribeSpecLiveMarks(listener: () => void): () => void {
+  return marks.subscribe(listener);
+}
+
+/** The part the sidebar marks for each open tab that has said one, by spec uid — a new map on every change. */
+export function getSpecLiveMarks(): ReadonlyMap<string, readonly string[]> {
+  return marks.get();
 }
 
 export function __resetSpecLiveCaretsForTests(): void {
-  carets = new Map();
-  listeners.clear();
+  carets.reset();
+  marks.reset();
 }

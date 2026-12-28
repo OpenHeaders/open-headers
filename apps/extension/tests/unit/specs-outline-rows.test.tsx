@@ -8,7 +8,8 @@
  * in, whatever its file is named; the filter by a spec's name
  * or a part's; the outline read from an open tab's text before the
  * saved one, parsed only when asked and once per text; the row of the
- * part an open tab's caret is in, selected in the spec's own row's place.
+ * part an open tab says the sidebar marks, selected in the spec's own
+ * row's place, which the tab's caret alone does not move.
  */
 
 import { schemaFromSdl, schemaToIntrospection } from '@openheaders/core/graphql';
@@ -17,8 +18,8 @@ import type { Spec, SpecFile } from '@openheaders/core/types';
 import { replaceOwnedKeys } from '@openheaders/ui/workbench/components/sidebar/expanded-key-ownership';
 import { createRowReveal } from '@openheaders/ui/workbench/components/sidebar/frame/use-row-reveal';
 import {
-  specCaretRowId,
   specExpandableRowIds,
+  specMarkedRowId,
   specNodeId,
   specOutlineNodeId,
 } from '@openheaders/ui/workbench/components/sidebar/spec-outline-rows';
@@ -36,6 +37,7 @@ import {
 import {
   __resetSpecLiveCaretsForTests,
   publishSpecLiveCaret,
+  publishSpecLiveMark,
   retractSpecLiveCaret,
 } from '@openheaders/ui/workbench/components/specs/spec-live-caret';
 import {
@@ -395,11 +397,15 @@ components:
     byId(nodes, rowId('operation:/notes:post')).onOpen?.();
     expect(calls.toggleExpand).not.toHaveBeenCalled();
     expect(calls.onSelectSpec).toHaveBeenLastCalledWith('spc00001', 'Notes API');
-    expect(takeSpecEditorCommand('spc00001')).toEqual({ kind: 'reveal', outlineKey: 'operation:/notes:post' });
+    expect(takeSpecEditorCommand('spc00001')).toEqual({
+      kind: 'reveal',
+      outlineKey: 'operation:/notes:post',
+      fromRows: true,
+    });
 
     byId(nodes, rowId('paths')).onOpen?.();
     expect(calls.toggleExpand).toHaveBeenCalledWith(rowId('paths'));
-    expect(takeSpecEditorCommand('spc00001')).toEqual({ kind: 'reveal', outlineKey: 'paths' });
+    expect(takeSpecEditorCommand('spc00001')).toEqual({ kind: 'reveal', outlineKey: 'paths', fromRows: true });
   });
 
   it('a group whose section the text does not hold opens the tab and reveals nothing', () => {
@@ -433,6 +439,7 @@ components:
     expect(takeSpecEditorCommand('spc00001')).toEqual({
       kind: 'insert',
       target: { kind: 'operation', pathKey: '/notes' },
+      fromRows: true,
     });
     expect(calls.onSelectSpec).toHaveBeenCalledWith('spc00001', 'Notes API');
   });
@@ -478,6 +485,7 @@ components:
     expect(takeSpecEditorCommand('spc00001')).toEqual({
       kind: 'insert',
       target: { kind: 'graphqlField', typeName: 'Mutation' },
+      fromRows: true,
     });
     expect(calls.onSelectSpec).toHaveBeenCalledWith('spc00001', 'Notes API');
 
@@ -513,6 +521,7 @@ components:
     expect(takeSpecEditorCommand('spc00001')).toEqual({
       kind: 'insert',
       target: { kind: 'protoRpc', serviceName: 'sample.notes.v1.NotesService' },
+      fromRows: true,
     });
     expect(calls.onSelectSpec).toHaveBeenCalledWith('spc00001', 'Notes API');
   });
@@ -537,11 +546,19 @@ components:
     ]);
     const addTag = byId(nodes, rowId('tags')).addMenuItems?.[0];
     if (addTag && 'onClick' in addTag) addTag.onClick?.({} as never);
-    expect(takeSpecEditorCommand('spc00001')).toEqual({ kind: 'insert', target: { kind: 'asyncTag' } });
+    expect(takeSpecEditorCommand('spc00001')).toEqual({
+      kind: 'insert',
+      target: { kind: 'asyncTag' },
+      fromRows: true,
+    });
 
     const add = byId(nodes, rowId('channels')).addMenuItems?.[0];
     if (add && 'onClick' in add) add.onClick?.({} as never);
-    expect(takeSpecEditorCommand('spc00001')).toEqual({ kind: 'insert', target: { kind: 'asyncChannel' } });
+    expect(takeSpecEditorCommand('spc00001')).toEqual({
+      kind: 'insert',
+      target: { kind: 'asyncChannel' },
+      fromRows: true,
+    });
     expect(calls.onSelectSpec).toHaveBeenCalledWith('spc00001', 'Notes API');
 
     const offers = (content: string) =>
@@ -577,6 +594,7 @@ components:
     expect(takeSpecEditorCommand('spc00001')).toEqual({
       kind: 'insert',
       target: { kind: 'asyncComponent', section: 'serverVariables' },
+      fromRows: true,
     });
     expect(under(nodes, 'components').every((node) => node.icon !== null)).toBe(true);
     expect(under(nodes, 'components:securitySchemes').map((node) => node.label)).toEqual([
@@ -587,6 +605,7 @@ components:
     expect(takeSpecEditorCommand('spc00001')).toEqual({
       kind: 'reveal',
       outlineKey: 'component:securitySchemes:userPassword',
+      fromRows: true,
     });
 
     const starter = nodesOf([asyncapi(ASYNCAPI_30_WEBSOCKET_SCAFFOLD)], { expanded }).nodes;
@@ -636,7 +655,11 @@ components:
     expect(calls.deleteSpecFile).toHaveBeenCalledWith('spc00001', 'fil00002');
 
     root.onOpen?.();
-    expect(takeSpecEditorCommand('spc00001')).toEqual({ kind: 'reveal', outlineKey: 'file:fil00001' });
+    expect(takeSpecEditorCommand('spc00001')).toEqual({
+      kind: 'reveal',
+      outlineKey: 'file:fil00001',
+      fromRows: true,
+    });
   });
 
   it('the filter keeps a spec by its name with every row, or by a part’s name with that part alone', () => {
@@ -931,24 +954,24 @@ describe('Expand All and Collapse All', () => {
   });
 });
 
-describe('the row of the part the caret is in', () => {
-  const carets = new Map([['spc00001', ['paths', 'path:/notes', 'operation:/notes:get']]]);
+describe('the row of the part a spec tab says the sidebar marks', () => {
+  const marks = new Map([['spc00001', ['paths', 'path:/notes', 'operation:/notes:get']]]);
   const rowsWith = (expanded: string[]) => nodesOf([makeSpec()], { expanded }).nodes;
 
   it('is the innermost row of the part that shows; a closed row stands for what it holds', () => {
     const open = rowsWith([SPEC_ID, rowId('paths'), rowId('path:/notes')]);
-    expect(specCaretRowId(SPEC_ID, carets, open)).toBe(rowId('operation:/notes:get'));
-    expect(specCaretRowId(SPEC_ID, carets, rowsWith([SPEC_ID, rowId('paths')]))).toBe(rowId('path:/notes'));
-    expect(specCaretRowId(SPEC_ID, carets, rowsWith([SPEC_ID]))).toBe(rowId('paths'));
+    expect(specMarkedRowId(SPEC_ID, marks, open)).toBe(rowId('operation:/notes:get'));
+    expect(specMarkedRowId(SPEC_ID, marks, rowsWith([SPEC_ID, rowId('paths')]))).toBe(rowId('path:/notes'));
+    expect(specMarkedRowId(SPEC_ID, marks, rowsWith([SPEC_ID]))).toBe(rowId('paths'));
   });
 
   it('is none while the spec’s own row is closed, above every part, and for a tab that is not the spec’s', () => {
     const open = rowsWith([SPEC_ID, rowId('paths')]);
-    expect(specCaretRowId(SPEC_ID, carets, rowsWith([]))).toBeNull();
-    expect(specCaretRowId(SPEC_ID, new Map([['spc00001', []]]), open)).toBeNull();
-    expect(specCaretRowId(SPEC_ID, new Map(), open)).toBeNull();
-    expect(specCaretRowId('request-req00001', carets, open)).toBeNull();
-    expect(specCaretRowId(null, carets, open)).toBeNull();
+    expect(specMarkedRowId(SPEC_ID, marks, rowsWith([]))).toBeNull();
+    expect(specMarkedRowId(SPEC_ID, new Map([['spc00001', []]]), open)).toBeNull();
+    expect(specMarkedRowId(SPEC_ID, new Map(), open)).toBeNull();
+    expect(specMarkedRowId('request-req00001', marks, open)).toBeNull();
+    expect(specMarkedRowId(null, marks, open)).toBeNull();
   });
 
   it('the sidebar selects it in the place of the spec’s own row, asks for it to be brought into view, and hands the selection back', () => {
@@ -982,21 +1005,59 @@ describe('the row of the part the caret is in', () => {
     const result = interaction(true);
     expect(result.current.isSelected(SPEC_ID)).toBe(true);
 
-    act(() => publishSpecLiveCaret('spc00001', ['paths', 'path:/notes', 'operation:/notes:get']));
+    act(() => publishSpecLiveMark('spc00001', ['paths', 'path:/notes', 'operation:/notes:get']));
     expect(result.current.isSelected(rowId('path:/notes'))).toBe(true);
     expect(reveal.read()).toEqual({ id: rowId('path:/notes') });
     expect(result.current.isSelected(SPEC_ID)).toBe(false);
     expect(result.current.isSelected(rowId('paths'))).toBe(false);
 
-    act(() => publishSpecLiveCaret('spc00001', []));
+    act(() => publishSpecLiveMark('spc00001', []));
     expect(result.current.isSelected(SPEC_ID)).toBe(true);
 
-    act(() => publishSpecLiveCaret('spc00001', ['paths']));
+    act(() => publishSpecLiveMark('spc00001', ['paths']));
     expect(result.current.isSelected(rowId('paths'))).toBe(true);
     act(() => retractSpecLiveCaret('spc00001'));
     expect(result.current.isSelected(SPEC_ID)).toBe(true);
 
-    act(() => publishSpecLiveCaret('spc00001', ['paths']));
+    act(() => publishSpecLiveMark('spc00001', ['paths']));
     expect(interaction(false).current.isSelected(rowId('paths'))).toBe(false);
+  });
+
+  it('a caret the tab says alone moves no selection: the row marked stays, and the spec’s own row before any mark', () => {
+    const listed = nodesOf([makeSpec()], { expanded: [SPEC_ID, rowId('paths')] });
+    const reveal = createRowReveal();
+    const { result } = renderHook(() =>
+      useSidebarInteraction({
+        allFlatItems: listed.rows,
+        faces: listed.faces,
+        activeTabId: SPEC_ID,
+        view: 'api-requests',
+        filterText: '',
+        alwaysSelectOpened: true,
+        openWithSingleClick: true,
+        openCollectionsWithSingleClick: true,
+        openFoldersWithSingleClick: true,
+        isExpandedKey: () => false,
+        localCollectionTrees: [],
+        templateCollectionTrees: [],
+        requestCollectionTrees: [],
+        containerRef: { current: null },
+        reveal,
+        toggleExpand: vi.fn(),
+        setRenamingId: vi.fn(),
+        setExpandedKeys: vi.fn(),
+        setSectionsExpanded: vi.fn(),
+      }),
+    );
+
+    act(() => publishSpecLiveCaret('spc00001', ['paths', 'path:/notes']));
+    expect(result.current.isSelected(SPEC_ID)).toBe(true);
+    expect(reveal.read()).toBeNull();
+
+    act(() => publishSpecLiveMark('spc00001', ['paths']));
+    act(() => publishSpecLiveCaret('spc00001', ['paths', 'path:/notes', 'operation:/notes:get']));
+    expect(result.current.isSelected(rowId('paths'))).toBe(true);
+    expect(result.current.isSelected(rowId('path:/notes'))).toBe(false);
+    expect(reveal.read()).toEqual({ id: rowId('paths') });
   });
 });
