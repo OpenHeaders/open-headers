@@ -13,8 +13,15 @@ import {
   EXTENSION_WORKSPACE_ID,
   EXTENSION_WORKSPACES_SET_PATH,
   FOLDER_ITEMS_PATH,
+  GRAPHQL_REQUEST_ENTITY_TYPE,
+  GRAPHQL_REQUEST_EXAMPLES_PATH,
   GRPC_REQUEST_ENTITY_TYPE,
+  GRPC_REQUEST_EXAMPLES_PATH,
+  GRPC_RESPONSE_EXAMPLE_ENTITY_TYPE,
   type MaterializedEntity,
+  MQTT_REQUEST_ENTITY_TYPE,
+  MQTT_REQUEST_EXAMPLES_PATH,
+  MQTT_RESPONSE_EXAMPLE_ENTITY_TYPE,
   type MutationBody,
   type MutationEnvelope,
   REQUEST_COLLECTION_ENTITY_TYPE,
@@ -25,10 +32,16 @@ import {
   REQUEST_FOLDER_ITEMS_PATH,
   RESPONSE_EXAMPLE_ENTITY_TYPE,
   RULE_ENTITY_TYPE,
+  TEMPLATE_COLLECTION_ENTITY_TYPE,
+  TEMPLATE_ENTITY_TYPE,
+  TEMPLATE_FOLDER_ITEMS_PATH,
+  WEBSOCKET_REQUEST_ENTITY_TYPE,
+  WEBSOCKET_REQUEST_EXAMPLES_PATH,
   WORKSPACE_ROOTS_ENTITY_TYPE,
   WORKSPACE_ROOTS_ID,
   WORKSPACE_ROOTS_REQUEST_COLLECTIONS_PATH,
   WORKSPACE_VARIABLES_ENTITY_TYPE,
+  WS_RESPONSE_EXAMPLE_ENTITY_TYPE,
 } from '@openheaders/core/sync';
 import { describe, expect, it } from 'vitest';
 import { refusedParts } from '../../../src/sync/refusal/not-accepted/parts';
@@ -111,6 +124,22 @@ describe("the parts of a workspace's scope", () => {
       },
     ]);
     expect(parts.map((part) => 'name' in part)).toEqual([false, false]);
+  });
+
+  it('keeps two items of two kinds apart where they share an id', () => {
+    const environment = renamed('m-1', 'shared01', 'Live');
+    const variables = write('m-2', WS, {
+      kind: 'setField',
+      type: WORKSPACE_VARIABLES_ENTITY_TYPE,
+      id: 'shared01',
+      path: 'note',
+      value: 'kept',
+    });
+
+    expect(refusedParts(WS, { writes: [environment, variables], items: [], reads: readsOf() })).toEqual([
+      { workspaceId: WS, itemType: ENVIRONMENT_ENTITY_TYPE, itemId: 'shared01', writes: [environment] },
+      { workspaceId: WS, itemType: WORKSPACE_VARIABLES_ENTITY_TYPE, itemId: 'shared01', writes: [variables] },
+    ]);
   });
 });
 
@@ -296,6 +325,92 @@ describe("a child's place in its parent's order", () => {
 
     expect(parts).toEqual([
       { workspaceId: WS, itemType: ENVIRONMENT_ENTITY_TYPE, itemId: 'env00001', name: 'Staging', writes: [variable] },
+    ]);
+  });
+
+  it('keeps a WebSocket, an MQTT and a GraphQL request each as its own part, by the kind its marker says', () => {
+    const webSocket = slotAdded('m-1', REQUEST_COLLECTION_ENTITY_TYPE, COLLECTION, REQUEST_FOLDER_ITEMS_PATH, {
+      uid: 'req00002',
+      type: WEBSOCKET_REQUEST_ENTITY_TYPE,
+    });
+    const mqtt = slotAdded('m-2', REQUEST_COLLECTION_ENTITY_TYPE, COLLECTION, REQUEST_FOLDER_ITEMS_PATH, {
+      uid: 'req00003',
+      type: MQTT_REQUEST_ENTITY_TYPE,
+    });
+    const graphql = slotAdded('m-3', REQUEST_COLLECTION_ENTITY_TYPE, COLLECTION, REQUEST_FOLDER_ITEMS_PATH, {
+      uid: 'req00004',
+      type: GRAPHQL_REQUEST_ENTITY_TYPE,
+    });
+
+    expect(refusedParts(WS, { writes: [webSocket, mqtt, graphql], items: [], reads: readsOf() })).toEqual([
+      { workspaceId: WS, itemType: WEBSOCKET_REQUEST_ENTITY_TYPE, itemId: 'req00002', writes: [webSocket] },
+      { workspaceId: WS, itemType: MQTT_REQUEST_ENTITY_TYPE, itemId: 'req00003', writes: [mqtt] },
+      { workspaceId: WS, itemType: GRAPHQL_REQUEST_ENTITY_TYPE, itemId: 'req00004', writes: [graphql] },
+    ]);
+  });
+
+  it('takes no kind from a marker that names one its set does not hold', () => {
+    const placed = slotAdded('m-1', REQUEST_COLLECTION_ENTITY_TYPE, COLLECTION, REQUEST_FOLDER_ITEMS_PATH, {
+      uid: LOGIN,
+      type: RULE_ENTITY_TYPE,
+    });
+
+    expect(refusedParts(WS, { writes: [placed], items: [], reads: readsOf() })).toEqual([
+      { workspaceId: WS, itemType: REQUEST_COLLECTION_ENTITY_TYPE, itemId: COLLECTION, writes: [placed] },
+    ]);
+  });
+
+  it('keeps a folder moved inside a folder as its own part', () => {
+    const moved = slotMoved('m-1', REQUEST_FOLDER_ENTITY_TYPE, 'fol00001', REQUEST_FOLDER_CHILDREN_PATH, 'fol00002');
+
+    expect(refusedParts(WS, { writes: [moved], items: [], reads: readsOf() })).toEqual([
+      { workspaceId: WS, itemType: REQUEST_FOLDER_ENTITY_TYPE, itemId: 'fol00002', writes: [moved] },
+    ]);
+  });
+
+  it('keeps a template moved in its collection as its own part', () => {
+    const moved = slotMoved('m-1', TEMPLATE_COLLECTION_ENTITY_TYPE, 'tcol0001', TEMPLATE_FOLDER_ITEMS_PATH, 'tpl00001');
+
+    expect(refusedParts(WS, { writes: [moved], items: [], reads: readsOf() })).toEqual([
+      { workspaceId: WS, itemType: TEMPLATE_ENTITY_TYPE, itemId: 'tpl00001', writes: [moved] },
+    ]);
+  });
+
+  it('keeps an example placed in a gRPC, a WebSocket, an MQTT and a GraphQL request each as its own part', () => {
+    const grpc = slotAdded('m-1', GRPC_REQUEST_ENTITY_TYPE, 'req00002', GRPC_REQUEST_EXAMPLES_PATH, {
+      uid: 'ex000002',
+    });
+    const webSocket = slotAdded('m-2', WEBSOCKET_REQUEST_ENTITY_TYPE, 'req00003', WEBSOCKET_REQUEST_EXAMPLES_PATH, {
+      uid: 'ex000003',
+    });
+    const mqtt = slotAdded('m-3', MQTT_REQUEST_ENTITY_TYPE, 'req00004', MQTT_REQUEST_EXAMPLES_PATH, {
+      uid: 'ex000004',
+    });
+    const graphql = slotAdded('m-4', GRAPHQL_REQUEST_ENTITY_TYPE, 'req00005', GRAPHQL_REQUEST_EXAMPLES_PATH, {
+      uid: 'ex000005',
+    });
+
+    const parts = refusedParts(WS, { writes: [grpc, webSocket, mqtt, graphql], items: [], reads: readsOf() });
+
+    expect(parts).toEqual([
+      { workspaceId: WS, itemType: GRPC_RESPONSE_EXAMPLE_ENTITY_TYPE, itemId: 'ex000002', writes: [grpc] },
+      { workspaceId: WS, itemType: WS_RESPONSE_EXAMPLE_ENTITY_TYPE, itemId: 'ex000003', writes: [webSocket] },
+      { workspaceId: WS, itemType: MQTT_RESPONSE_EXAMPLE_ENTITY_TYPE, itemId: 'ex000004', writes: [mqtt] },
+      { workspaceId: WS, itemType: RESPONSE_EXAMPLE_ENTITY_TYPE, itemId: 'ex000005', writes: [graphql] },
+    ]);
+  });
+
+  it("leaves a field's write at a set's path with the item it names", () => {
+    const rewritten = write('m-1', WS, {
+      kind: 'setField',
+      type: REQUEST_COLLECTION_ENTITY_TYPE,
+      id: COLLECTION,
+      path: REQUEST_FOLDER_CHILDREN_PATH,
+      value: [],
+    });
+
+    expect(refusedParts(WS, { writes: [rewritten], items: [], reads: readsOf() })).toEqual([
+      { workspaceId: WS, itemType: REQUEST_COLLECTION_ENTITY_TYPE, itemId: COLLECTION, writes: [rewritten] },
     ]);
   });
 });

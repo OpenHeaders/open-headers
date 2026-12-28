@@ -5,6 +5,8 @@ import {
   notAcceptedEntryWritesItem,
   REQUEST_COLLECTION_ENTITY_TYPE,
   REQUEST_ENTITY_TYPE,
+  REQUEST_FOLDER_CHILDREN_PATH,
+  REQUEST_FOLDER_ENTITY_TYPE,
   REQUEST_FOLDER_ITEMS_PATH,
 } from '../../../../src/sync';
 
@@ -47,5 +49,36 @@ describe('notAcceptedEntryWritesItem', () => {
 
   it("is false where every write is of its parent's order", () => {
     expect(notAcceptedEntryWritesItem({ ...login, writes: [moved()] })).toBe(false);
+  });
+
+  it('is false where a write names its id under another kind', () => {
+    const ofAnotherKind = write({
+      kind: 'setField',
+      type: REQUEST_COLLECTION_ENTITY_TYPE,
+      id: LOGIN,
+      path: 'name',
+      value: 'Sign in',
+    });
+
+    expect(notAcceptedEntryWritesItem({ ...login, writes: [ofAnotherKind] })).toBe(false);
+  });
+
+  it('is false where a folder is only moved inside a folder', () => {
+    const movedInItsFolder = write({
+      kind: 'moveBefore',
+      type: REQUEST_FOLDER_ENTITY_TYPE,
+      id: 'fol00001',
+      path: REQUEST_FOLDER_CHILDREN_PATH,
+      itemId: 'fol00002',
+      orderKey: 'g',
+    });
+
+    expect(
+      notAcceptedEntryWritesItem({
+        itemType: REQUEST_FOLDER_ENTITY_TYPE,
+        itemId: 'fol00002',
+        writes: [movedInItsFolder],
+      }),
+    ).toBe(false);
   });
 });
