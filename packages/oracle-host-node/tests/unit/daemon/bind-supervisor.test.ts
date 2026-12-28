@@ -253,3 +253,17 @@ describe('daemon-bind-supervisor — bind lifecycle', () => {
     await supervisor.dispose();
   });
 });
+
+describe('daemon-bind-supervisor — a host that knows its public-links switch', () => {
+  it.each([true, false])('opens its server with the switch it was given, %s', async (serves) => {
+    const supervisor = await startDaemonBindSupervisor({
+      handshakeIdentity: IDENTITY,
+      servesPublicCopies: serves,
+      onServerChange: () => {},
+    });
+
+    expect(startMock).toHaveBeenCalledWith(expect.objectContaining({ servesPublicCopies: serves }));
+
+    await supervisor.dispose();
+  });
+});
