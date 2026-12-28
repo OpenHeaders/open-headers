@@ -8,6 +8,8 @@
  * text as it stands, saved or not, and the caret is the one focus the
  * page and the Spec Preview window share. The row the sidebar marks is
  * another thing the tab says, which nothing asked from the page moves.
+ * A text that takes no edit from its page is read as what it holds
+ * alone: a kind it holds none of would say only what an Add writes.
  * A tab that shows its text reads neither store and derives nothing.
  */
 
@@ -17,7 +19,7 @@ import { getSpecLiveCarets, subscribeSpecLiveCarets } from '../spec-live-caret';
 import { getSpecLiveOutlines, subscribeSpecLiveOutlines } from '../spec-live-outline';
 import { specLiveSource } from '../spec-live-source';
 import { specAcceptsInserts } from '../spec-outline-insert';
-import { buildSpecPage, type SpecPage } from '../spec-page';
+import { buildSpecPage, type SpecPage, specPageHeld } from '../spec-page';
 
 export interface SpecVisual {
   /** What the page and an open row's card are read from. */
@@ -47,7 +49,6 @@ export function useSpecVisual(specUid: string, shown: boolean): SpecVisual | nul
     shown ? getSpecLiveCarets().get(specUid) : undefined,
   );
   const source = useMemo(() => (outline === undefined ? null : specLiveSource(outline)), [outline]);
-  const page = useMemo(() => (source === null ? null : buildSpecPage(source)), [source]);
   const behind = outline?.behind === true;
   const takesParts =
     outline !== undefined &&
@@ -55,6 +56,10 @@ export function useSpecVisual(specUid: string, shown: boolean): SpecVisual | nul
     source.document !== null &&
     !behind &&
     specAcceptsInserts(outline.format, outline.syntax);
+  const page = useMemo(() => {
+    const read = source === null ? null : buildSpecPage(source);
+    return read === null || takesParts ? read : specPageHeld(read);
+  }, [source, takesParts]);
   return useMemo(
     () => (source === null ? null : { source, page, chain: chain ?? NO_CHAIN, behind, takesParts }),
     [source, page, chain, behind, takesParts],

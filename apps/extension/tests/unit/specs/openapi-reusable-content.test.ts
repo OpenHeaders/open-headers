@@ -130,7 +130,7 @@ describe('the reusable content types of a 3.2 text, as a kind of part', () => {
     const page = buildSpecPage(sourceOf(ORDER_MEDIA_32));
     const components = page?.sections.find((section) => section.outlineKey === 'components');
     const group = components?.groups.find((listed) => listed.outlineKey === GROUP);
-    expect(components?.groups.map((listed) => listed.outlineKey)).toEqual([
+    expect(components?.groups.filter((listed) => listed.none !== true).map((listed) => listed.outlineKey)).toEqual([
       'components:schemas',
       'components:responses',
       GROUP,
@@ -145,7 +145,7 @@ describe('the reusable content types of a 3.2 text, as a kind of part', () => {
     ]);
     // One written as a reference to another names the part it stands for.
     expect(group?.rows[4].ref).toEqual({ text: 'OneOrder', outlineKey: part('OneOrder') });
-    expect(page?.lacks.map((lack) => lack.outlineKey)).not.toContain(GROUP);
+    expect(group?.none).toBeUndefined();
   });
 
   it('stand where the format’s way leads, with the schemas and the examples each says', () => {
@@ -370,7 +370,7 @@ describe('the same text declared as 3.1', () => {
     expect(reading.partAt(written('OrderList'))).toBeUndefined();
     const page = buildSpecPage(sourceOf(ORDER_MEDIA_31));
     const components = page?.sections.find((section) => section.outlineKey === 'components');
-    expect(components?.groups.map((listed) => listed.outlineKey)).toEqual([
+    expect(components?.groups.filter((listed) => listed.none !== true).map((listed) => listed.outlineKey)).toEqual([
       'components:schemas',
       'components:responses',
     ]);

@@ -9,6 +9,11 @@
  * read from is the cards' own source (`spec-card`), so one text is
  * parsed once for both.
  *
+ * A page lists the sections and the kinds of reusable part its text
+ * holds none of and takes a first for, each with the Add that writes
+ * it. A text that takes no part from its page is shown without them
+ * (`specPageHeld`): they would say only what an Add there writes.
+ *
  * An open row's body is its part's card (`buildSpecRowCard`), read when
  * the row opens. A row that stands its part's fields in place
  * (`inPlace`) has the card lead with the name the part goes by and list,
@@ -25,14 +30,13 @@ import { asyncApiPage } from './asyncapi-page';
 import { openApiPage } from './openapi-page';
 import { buildSpecCardOf, namesAnotherFile, type SpecCard, type SpecCardSource } from './spec-card';
 import { factsSection, plainField, type SpecCardField, type SpecCardSection } from './spec-card-shapes';
-import type { SpecPage, SpecPageRow } from './spec-page-shapes';
+import type { SpecPage, SpecPageRow, SpecPageSection } from './spec-page-shapes';
 import { specFieldSaysValue, specFieldsAt, specPartFields } from './spec-part-fields';
 import { fieldsIfAny } from './spec-reading-card';
 
 export type {
   SpecPage,
   SpecPageGroup,
-  SpecPageLack,
   SpecPageRow,
   SpecPageSection,
   SpecPageTagged,
@@ -44,6 +48,23 @@ export function buildSpecPage(source: SpecCardSource): SpecPage | null {
   const { head, ...body } =
     document.format === 'asyncapi' ? asyncApiPage(document.reading, label) : openApiPage(document.reading, label);
   return { head: { where: [], ...head, external: namesAnotherFile(head) }, ...body };
+}
+
+/** A section with the groups the text holds a part of alone; none for a section the text holds no part of. */
+function heldSection(section: SpecPageSection): SpecPageSection[] {
+  if (section.none === true) return [];
+  const groups = section.groups.filter((group) => group.none !== true);
+  if (groups.length === section.groups.length) return [section];
+  return groups.length === 0 ? [] : [{ ...section, groups }];
+}
+
+/** A page with what its text holds alone: no section and no kind of reusable part the text holds none of. */
+export function specPageHeld({ servers, ...page }: SpecPage): SpecPage {
+  return {
+    ...page,
+    ...(servers !== undefined && servers.none !== true ? { servers } : {}),
+    sections: page.sections.flatMap(heldSection),
+  };
 }
 
 /**

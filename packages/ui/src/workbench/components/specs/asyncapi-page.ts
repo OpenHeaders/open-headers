@@ -1,8 +1,8 @@
 /**
  * AsyncAPI's page — an AsyncAPI document as rows, read through its
  * reader (`asyncapi-reading`): its servers, channels and operations,
- * then its reusable parts, a group for each kind the text holds, then
- * the tags it lists as its own.
+ * then its reusable parts, a group for each kind, then the tags it
+ * lists as its own.
  *
  * A row reads only what it shows folded. A server, a channel and an
  * operation are their name and where they are reached, no more: a
@@ -23,11 +23,14 @@
  * mark then reads in place of the page's own word for its direction.
  *
  * A section and a group say what an Add at their head writes
- * (`asyncapi-insert`); a section or a kind of reusable part the text
- * holds none of is listed as a lack, with the Add that writes its first.
- * The kinds are the ones the text's version keeps a section for. In a
- * text whose channels write their operations themselves, Operations
- * says an Add while a channel has room for one, and none after.
+ * (`asyncapi-insert`). A section or a kind of reusable part the text
+ * holds none of stands all the same where the text takes a first,
+ * saying it holds none, with the Add that writes that first; among the
+ * reusable parts the kinds the text holds come first. The kinds are the
+ * ones the text's version keeps a section for. In a text whose channels
+ * write their operations themselves, Operations says an Add while a
+ * channel has room for one, and none after: it then stands only while
+ * it holds an operation.
  *
  * A tag of the document's own goes by the name it says, which is a
  * value of its own and no key: its row takes no other name.
@@ -48,7 +51,7 @@ import type { AsyncApiFollowed, AsyncApiPart, AsyncApiReading } from './asyncapi
 import { asyncApiTagUsers } from './asyncapi-tags';
 import { own, text, valueAt } from './spec-doc-values';
 import type { SpecInsertTarget } from './spec-outline-insert';
-import type { SpecPageBody, SpecPageGroup, SpecPageLack, SpecPageRow, SpecPageSection } from './spec-page-shapes';
+import type { SpecPageBody, SpecPageGroup, SpecPageRow, SpecPageSection } from './spec-page-shapes';
 import { namePart } from './spec-reading-card';
 
 const TOP_SECTIONS: readonly AsyncApiTopSection[] = ['servers', 'channels', 'operations'];
@@ -142,7 +145,7 @@ function tagRows(reading: AsyncApiReading): SpecPageRow[] {
   });
 }
 
-/** A kind of part as the page lists it: a section or a group where the text holds one, a lack where it holds none. */
+/** A kind of part as the page lists it: a section or a group, of the parts the text holds of it. */
 interface Listed {
   outlineKey: string;
   text: string;
@@ -166,8 +169,18 @@ function listed(
   };
 }
 
-function lackOf({ outlineKey, text, writes }: Listed): SpecPageLack[] {
-  return writes === undefined ? [] : [{ outlineKey, text, insert: writes }];
+const held = (kind: Listed) => kind.rows.length > 0;
+
+/** Whether the page lists a kind: the text holds a part of it, or takes a first. */
+const stands = (kind: Listed) => held(kind) || kind.writes !== undefined;
+
+/** A kind's head: what its Add writes, and that the text holds none of it. */
+function headed({ writes, ...kind }: Listed): SpecPageGroup {
+  return {
+    ...kind,
+    ...(writes !== undefined ? { insert: writes } : {}),
+    ...(kind.rows.length === 0 ? { none: true } : {}),
+  };
 }
 
 /** What an Add at the head of a top section writes; none for an operation where no channel has room for one. */
@@ -200,9 +213,8 @@ export function asyncApiPage(reading: AsyncApiReading, label: string): SpecPageB
     ),
   );
   const tags: Listed = { outlineKey: 'tags', text: 'tags', writes: ASYNCAPI_TAG_INSERT, rows: tagRows(reading) };
-  const held = (kind: Listed) => kind.rows.length > 0;
-  const headed = ({ writes, ...kind }: Listed) => (writes !== undefined ? { ...kind, insert: writes } : kind);
-  const groups: SpecPageGroup[] = kinds.filter(held).map(headed);
+  // The kinds the text holds, then those it holds none of and takes a first for.
+  const groups = [...kinds.filter(held), ...kinds.filter((kind) => !held(kind) && stands(kind))].map(headed);
   const components: SpecPageSection[] =
     groups.length === 0
       ? []
@@ -222,7 +234,6 @@ export function asyncApiPage(reading: AsyncApiReading, label: string): SpecPageB
   });
   return {
     head: asyncApiHeadFacts(reading, label),
-    sections: [...top.filter(held).map(rowsSection), ...components, ...[tags].filter(held).map(rowsSection)],
-    lacks: [...top, ...kinds, tags].filter((kind) => !held(kind)).flatMap(lackOf),
+    sections: [...top.filter(stands).map(rowsSection), ...components, ...[tags].filter(stands).map(rowsSection)],
   };
 }

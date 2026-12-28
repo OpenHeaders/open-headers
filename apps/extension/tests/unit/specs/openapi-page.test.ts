@@ -4,7 +4,8 @@
  * counts, a path and a webhook each a group of its operations, a group
  * for each kind of reusable part, a row's folded facts by the kind of
  * its part and whether it takes a name, what an Add writes at a head,
- * the kinds the text lacks, and the card an open row's body draws.
+ * the sections and the kinds the text holds none of, and the card an
+ * open row's body draws.
  */
 
 import type { SpecFormat } from '@openheaders/core/types';
@@ -14,6 +15,7 @@ import {
   buildSpecRowCard,
   type SpecPage,
   type SpecPageRow,
+  specPageHeld,
 } from '@openheaders/ui/workbench/components/specs/spec-page';
 import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
 import { describe, expect, it } from 'vitest';
@@ -87,13 +89,21 @@ describe('the sections of an OpenAPI page', () => {
     ]);
   });
 
-  it('holds the servers for the head, no section of the page, with the Add that writes one more', () => {
+  it('holds the servers for the head, no section of the page, with the Add that writes one more — the first, on a text that lists none', () => {
     const { servers, sections } = pageOf();
     expect(servers?.outlineKey).toBe('servers');
     expect(servers?.count).toBe(2);
     expect(servers?.insert).toEqual({ kind: 'server' });
     expect(sections.map((section) => section.outlineKey)).not.toContain('servers');
-    expect(pageOf(BARE).servers).toBeUndefined();
+    expect(pageOf(BARE).servers).toEqual({
+      outlineKey: 'servers',
+      text: 'servers',
+      insert: { kind: 'server' },
+      none: true,
+      count: 0,
+      rows: [],
+      groups: [],
+    });
   });
 
   it('lists a server, a tag and a requirement as rows of their own', () => {
@@ -143,9 +153,29 @@ describe('the sections of an OpenAPI page', () => {
     ]);
   });
 
-  it('leaves out a section the text holds no part of, and keeps a path that lists no operation', () => {
+  it('lists a section and a kind the text holds no part of all the same where it takes a first, and keeps a path that lists no operation', () => {
     const { sections } = pageOf(BARE);
-    expect(sections.map(({ outlineKey, count }) => [outlineKey, count])).toEqual([['paths', 1]]);
+    expect(sections.map(({ outlineKey, count, none }) => [outlineKey, count, none ?? false])).toEqual([
+      ['paths', 1, false],
+      ['components', 0, false],
+      ['tags', 0, true],
+      ['security', 0, true],
+    ]);
+    expect(sections[1].groups).toEqual([
+      { outlineKey: 'components:schemas', text: 'schemas', insert: { kind: 'schema' }, rows: [], none: true },
+      {
+        outlineKey: 'components:securitySchemes',
+        text: 'securitySchemes',
+        insert: { kind: 'securityScheme' },
+        rows: [],
+        none: true,
+      },
+    ]);
+    expect(sections.slice(2).map((section) => section.insert)).toEqual([
+      { kind: 'tag' },
+      { kind: 'securityRequirement' },
+    ]);
+    // A path that lists no operation is a part the text holds: its group says no such thing.
     expect(sections[0].groups).toEqual([
       {
         outlineKey: 'path:/only',
@@ -282,20 +312,41 @@ describe('what an Add writes at a head of an OpenAPI page', () => {
   });
 });
 
-describe('what an OpenAPI text lacks', () => {
+describe('what an OpenAPI text holds none of', () => {
   it('is nothing where it holds a part of every kind that takes one', () => {
-    expect(pageOf().lacks).toEqual([]);
+    const { servers, sections } = pageOf();
+    expect(servers?.none).toBeUndefined();
+    expect(
+      sections.some((section) => section.none === true || section.groups.some((group) => group.none === true)),
+    ).toBe(false);
+    expect(specPageHeld(pageOf())).toEqual(pageOf());
   });
 
-  it('is every section and kind that takes a part and holds none, in the order they would stand, each with its Add', () => {
-    expect(pageOf(BARE).lacks).toEqual([
-      { outlineKey: 'servers', text: 'servers', insert: { kind: 'server' } },
-      { outlineKey: 'components:schemas', text: 'schemas', insert: { kind: 'schema' } },
-      { outlineKey: 'components:securitySchemes', text: 'securitySchemes', insert: { kind: 'securityScheme' } },
-      { outlineKey: 'tags', text: 'tags', insert: { kind: 'tag' } },
-      { outlineKey: 'security', text: 'security', insert: { kind: 'securityRequirement' } },
+  it('is every section that takes a part, in the order the sections stand, on a text that holds none', () => {
+    const read = pageOf('openapi: 3.1.0\n');
+    expect(read.servers?.none).toBe(true);
+    expect(read.sections.map(({ outlineKey, none }) => [outlineKey, none ?? false])).toEqual([
+      ['paths', true],
+      ['components', false],
+      ['tags', true],
+      ['security', true],
     ]);
-    expect(pageOf('openapi: 3.1.0\n').lacks.map((lack) => lack.outlineKey)).toContain('paths');
+    expect(read.sections[0]).toEqual({
+      outlineKey: 'paths',
+      text: 'paths',
+      insert: { kind: 'path' },
+      none: true,
+      count: 0,
+      rows: [],
+      groups: [],
+    });
+  });
+
+  it('is left out of the page read as what the text holds alone', () => {
+    const held = specPageHeld(pageOf(BARE));
+    expect(held.servers).toBeUndefined();
+    expect(held.sections.map((section) => section.outlineKey)).toEqual(['paths']);
+    expect(held.sections[0].groups.map((group) => group.outlineKey)).toEqual(['path:/only']);
   });
 });
 
@@ -521,9 +572,9 @@ describe('the card of an open row of an OpenAPI page', () => {
 });
 
 describe('an OpenAPI text that says almost nothing', () => {
-  it('still has a page: a head with no name and no section', () => {
+  it('still has a page: a head with no name, and no section that holds a part', () => {
     const read = pageOf('openapi: 3.1.0\n');
-    expect(read.sections).toEqual([]);
+    expect(read.sections.every((section) => section.count === 0)).toBe(true);
     expect(read.head.title).toBe('');
   });
 });

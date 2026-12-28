@@ -1,6 +1,7 @@
 /**
  * An AsyncAPI 3 text read as a page — the head with no list of its own,
- * the sections the text holds with their counts, a row's folded facts
+ * the sections with their counts, a section and a kind of reusable part
+ * the text holds none of standing all the same, a row's folded facts
  * by the kind of its part, the document's own tags as a section of rows
  * that say how many parts say each, no page for a text of a format with none
  * (a 2.x text's page is `asyncapi-older-form`'s), and the
@@ -20,6 +21,7 @@ import {
   buildSpecRowCard,
   type SpecPage,
   type SpecPageRow,
+  specPageHeld,
 } from '@openheaders/ui/workbench/components/specs/spec-page';
 import { specPartUsers } from '@openheaders/ui/workbench/components/specs/spec-part-users';
 import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
@@ -94,12 +96,18 @@ describe('the sections of an AsyncAPI page', () => {
     ]);
   });
 
-  it('lists a top section’s parts as rows and Components as a group for each kind the text holds', () => {
+  it('lists a top section’s parts as rows and Components as a group for each kind the text holds, then for each it holds none of', () => {
     const [servers, , , components] = page().sections;
     expect(servers.rows.map((row) => row.outlineKey)).toEqual(['server:production', 'server:development']);
     expect(servers.groups).toEqual([]);
     expect(components.rows).toEqual([]);
-    expect(components.groups.map((group) => [group.outlineKey, group.rows.map((row) => row.name)])).toEqual([
+    const held = components.groups.filter((group) => group.none !== true);
+    // The kinds the text holds none of stand after the ones it holds, each with no row.
+    expect(components.groups.slice(0, held.length)).toEqual(held);
+    expect(components.groups.slice(held.length).map((group) => [group.none, group.rows])).toEqual(
+      Array.from({ length: 11 }, () => [true, []]),
+    );
+    expect(held.map((group) => [group.outlineKey, group.rows.map((row) => row.name)])).toEqual([
       ['components:schemas', ['Note']],
       ['components:messages', ['NoteEvent']],
       ['components:securitySchemes', ['userPassword', 'clientCertificate']],
@@ -111,11 +119,29 @@ describe('the sections of an AsyncAPI page', () => {
     ]);
   });
 
-  it('leaves out a section the text holds no part of', () => {
+  it('lists a section the text holds no part of all the same, saying it holds none, with the Add that writes its first', () => {
     const read = pageOf(
       'asyncapi: 3.0.0\ninfo:\n  title: Bare\n  version: 1.0.0\nchannels:\n  only:\n    address: only\n',
     );
-    expect(read?.sections.map((section) => section.outlineKey)).toEqual(['channels']);
+    expect(read?.sections.map(({ outlineKey, count, none }) => [outlineKey, count, none ?? false])).toEqual([
+      ['servers', 0, true],
+      ['channels', 1, false],
+      ['operations', 0, true],
+      // Components holds no part: every kind is a group of it that says so.
+      ['components', 0, false],
+      ['tags', 0, true],
+    ]);
+    expect(read?.sections[0]).toEqual({
+      outlineKey: 'servers',
+      text: 'servers',
+      insert: { kind: 'asyncServer' },
+      none: true,
+      count: 0,
+      rows: [],
+      groups: [],
+    });
+    expect(read?.sections[3].groups).toHaveLength(19);
+    expect(read?.sections[3].groups.every((group) => group.none === true && group.rows.length === 0)).toBe(true);
   });
 });
 
@@ -232,13 +258,7 @@ describe('what an Add writes at a head of an AsyncAPI page', () => {
       ['components:parameters', { kind: 'asyncComponent', section: 'parameters' }],
       ['components:operationTraits', { kind: 'asyncComponent', section: 'operationTraits' }],
       ['components:tags', { kind: 'asyncComponent', section: 'tags' }],
-    ]);
-  });
-});
-
-describe('what an AsyncAPI text lacks', () => {
-  it('is every kind of reusable part it holds none of, in the kinds’ own order, each with the Add that writes its first', () => {
-    expect(page().lacks.map(({ outlineKey, insert }) => [outlineKey, insert])).toEqual([
+      // The kinds the text holds none of, in the kinds' own order: the Add writes the first of each.
       ['components:channels', { kind: 'asyncComponent', section: 'channels' }],
       ['components:operations', { kind: 'asyncComponent', section: 'operations' }],
       ['components:replies', { kind: 'asyncComponent', section: 'replies' }],
@@ -252,29 +272,51 @@ describe('what an AsyncAPI text lacks', () => {
       ['components:messageBindings', { kind: 'asyncComponent', section: 'messageBindings' }],
     ]);
   });
+});
 
-  it('leads with a top section it holds none of, and holds every kind exactly once between its sections and its lacks', () => {
-    const read = pageOf(
+describe('what an AsyncAPI text holds none of', () => {
+  const kindsOf = (read: SpecPage | null) =>
+    (read?.sections ?? []).flatMap((section) =>
+      section.groups.length > 0 ? section.groups.map((group) => group.outlineKey) : [section.outlineKey],
+    );
+
+  it('is listed with what it holds: every kind exactly once among its sections and its groups, whatever it holds', () => {
+    const bare = pageOf(
       'asyncapi: 3.0.0\ninfo:\n  title: Bare\n  version: 1.0.0\nchannels:\n  only:\n    address: only\n',
     );
-    expect(read?.lacks.slice(0, 4)).toEqual([
-      { outlineKey: 'servers', text: 'servers', insert: { kind: 'asyncServer' } },
-      { outlineKey: 'operations', text: 'operations', insert: { kind: 'asyncOperation' } },
-      { outlineKey: 'components:schemas', text: 'schemas', insert: { kind: 'asyncSchema' } },
-      { outlineKey: 'components:messages', text: 'messages', insert: { kind: 'asyncMessage' } },
+    for (const read of [page(), bare]) {
+      expect(kindsOf(read)).toHaveLength(23);
+      expect(new Set(kindsOf(read)).size).toBe(23);
+    }
+    // The document's own tags are the last section of a page.
+    expect(bare?.sections.at(-1)).toEqual({
+      outlineKey: 'tags',
+      text: 'tags',
+      insert: { kind: 'asyncTag' },
+      none: true,
+      count: 0,
+      rows: [],
+      groups: [],
+    });
+  });
+
+  it('is left out of the page read as what the text holds alone', () => {
+    const held = specPageHeld(page());
+    expect(held.sections.map(({ outlineKey, count }) => [outlineKey, count])).toEqual([
+      ['servers', 2],
+      ['channels', 3],
+      ['operations', 2],
+      ['components', 9],
+      ['tags', 2],
     ]);
-    // The document's own tags are the last kind a text can lack.
-    expect(read?.lacks.at(-1)).toEqual({ outlineKey: 'tags', text: 'tags', insert: { kind: 'asyncTag' } });
-    expect(read?.lacks).toHaveLength(22);
-    const { sections, lacks } = page();
-    const listed = [
-      ...sections.flatMap((section) =>
-        section.groups.length > 0 ? section.groups.map((group) => group.outlineKey) : [section.outlineKey],
-      ),
-      ...lacks.map((lack) => lack.outlineKey),
-    ];
-    expect(listed).toHaveLength(23);
-    expect(new Set(listed).size).toBe(23);
+    expect(held.sections[3].groups).toHaveLength(8);
+    expect(held.sections[3].groups.some((group) => group.none === true)).toBe(false);
+    const bare = pageOf(
+      'asyncapi: 3.0.0\ninfo:\n  title: Bare\n  version: 1.0.0\nchannels:\n  only:\n    address: only\n',
+    );
+    if (bare === null) throw new Error('the text has no page');
+    // A section of groups that holds no part goes with its groups.
+    expect(specPageHeld(bare).sections.map((section) => section.outlineKey)).toEqual(['channels']);
   });
 });
 

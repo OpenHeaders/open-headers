@@ -43,6 +43,19 @@
   color: var(--ant-color-text-quaternary);
 }
 
+/* What a section or a group says where the text holds no part of its
+ * kind: a sentence quieter than any row. */
+.oh-spec-visual-empty {
+  color: var(--ant-color-text-tertiary);
+  font-style: italic;
+}
+
+/* Under a group's heading it stands close: the room the heading keeps
+ * below is for rows. */
+.oh-spec-visual-empty-close {
+  margin-top: -4px;
+}
+
 /* The press beside the name of a part a value names: it opens the list
  * of the parts the value can name. The name is a link of its own. */
 .oh-spec-visual-names {

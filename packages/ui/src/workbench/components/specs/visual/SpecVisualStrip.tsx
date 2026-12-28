@@ -1,8 +1,8 @@
 /**
  * SpecVisualStrip — the sections of a spec's page as tabs over them: a
- * name and how many parts the section holds. A press asks for the
- * section, as its sidebar row does, and the page brings it to its top;
- * the section the page's view starts in is marked.
+ * name and how many parts the section holds, none where the text holds
+ * none of its kind. A press asks the page for the section, which brings
+ * it to its top; the section the page's view starts in is marked.
  */
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -16,10 +16,11 @@ interface SpecVisualStripProps {
   sections: readonly SpecPageSection[];
   /** The outline key of the section the page's view starts in. */
   inView: string | null;
-  onReveal: (outlineKey: string) => void;
+  /** Asks for a section by its own name. */
+  onSection: (section: SpecPageSection) => void;
 }
 
-const SpecVisualStrip: React.FC<SpecVisualStripProps> = ({ sections, inView, onReveal }) => {
+const SpecVisualStrip: React.FC<SpecVisualStripProps> = ({ sections, inView, onSection }) => {
   const { token } = theme.useToken();
   const t = useT();
   return (
@@ -32,7 +33,7 @@ const SpecVisualStrip: React.FC<SpecVisualStripProps> = ({ sections, inView, onR
             size="small"
             type="text"
             aria-current={marked ? 'true' : undefined}
-            onClick={() => onReveal(section.outlineKey)}
+            onClick={() => onSection(section)}
             style={marked ? { color: token.colorPrimary, background: token.colorPrimaryBg } : undefined}
             data-testid="spec-visual-strip-section"
             data-section={section.outlineKey}

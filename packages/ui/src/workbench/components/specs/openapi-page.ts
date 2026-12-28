@@ -1,13 +1,13 @@
 /**
  * OpenAPI's page — an OpenAPI document as rows, read through its reader
  * (`openapi-reading`): its paths and its webhooks — a group for each,
- * its operations the rows — its reusable parts, a group for each kind
- * the text holds, its tags, then the schemes every call must carry. Its
+ * its operations the rows — its reusable parts, a group for each kind,
+ * its tags, then the schemes every call must carry. Its
  * servers are the head's, not a section: a page shows them beside what
  * the document says of itself, and a server that goes by a name
  * (`openapi-servers`) says its URL apart, as where it is reached; the servers of a text that says where it is
  * served in parts take no Add, since such a text lists none. The sections stand in the order the sidebar lists
- * them, and one the text holds no part of is left out. The section of
+ * them. The section of
  * paths says its operations a second way, by the tags they name, where
  * one names a tag.
  *
@@ -23,9 +23,12 @@
  *
  * A section, a path and a group say what an Add at their head writes
  * (`openapi-insert`): a path written as a reference takes no operation,
- * which would stand beside its reference. A section or a kind that
- * takes a part and holds none is listed as a lack, with the Add that
- * writes its first.
+ * which would stand beside its reference. A section or a kind of
+ * reusable part that takes a part and holds none stands all the same,
+ * saying it holds none, with the Add that writes its first — the
+ * servers too, in the head; among the reusable parts the kinds the text
+ * holds come first. One that takes none is left out while it holds
+ * none.
  *
  * A reusable part goes by the key it is written under and is named by
  * references, so its row takes another name; a security scheme a
@@ -54,7 +57,7 @@ import { openApiTagsOf, openApiTagsStanding } from './openapi-tags';
 import type { SpecCardLink } from './spec-card-shapes';
 import { own, text } from './spec-doc-values';
 import type { SpecInsertTarget } from './spec-outline-insert';
-import type { SpecPageBody, SpecPageGroup, SpecPageLack, SpecPageRow, SpecPageSection } from './spec-page-shapes';
+import type { SpecPageBody, SpecPageGroup, SpecPageRow, SpecPageSection } from './spec-page-shapes';
 import { namePart } from './spec-reading-card';
 
 type RowFacts = (reading: OpenApiReading, part: OpenApiPart, read: OpenApiFollowed) => Partial<SpecPageRow>;
@@ -149,7 +152,7 @@ function rowOf(reading: OpenApiReading, part: OpenApiPart): SpecPageRow {
   };
 }
 
-/** A kind of part as the page lists it: a section or a group where the text holds one, a lack where it holds none and takes one. */
+/** A kind of part as the page lists it: a section or a group, of the parts the text holds of it. */
 interface Listed {
   outlineKey: string;
   text: string;
@@ -159,10 +162,15 @@ interface Listed {
 
 const held = (kind: Listed) => kind.parts.length > 0;
 
-function lacksOf(kinds: readonly Listed[]): SpecPageLack[] {
-  return kinds.flatMap(({ outlineKey, text: said, insert, parts }): SpecPageLack[] =>
-    parts.length === 0 && insert !== undefined ? [{ outlineKey, text: said, insert }] : [],
-  );
+/** Whether the page lists a kind: the text holds a part of it, or takes a first. */
+const stands = (kind: Listed) => held(kind) || kind.insert !== undefined;
+
+/** That the text holds no part of a kind the page lists. */
+const noneOf = (kind: Listed): Pick<SpecPageSection, 'none'> => (held(kind) ? {} : { none: true });
+
+/** A kind's section where the page lists it: as `built` reads it, saying so where the text holds none of the kind. */
+function sectionOf(kind: Listed, built: (kind: Listed) => SpecPageSection): SpecPageSection[] {
+  return stands(kind) ? [{ ...built(kind), ...noneOf(kind) }] : [];
 }
 
 function topSection(reading: OpenApiReading, section: OpenApiTopSection): Listed {
@@ -277,11 +285,14 @@ function componentKind(reading: OpenApiReading, kind: OpenApiComponentKind): Lis
   };
 }
 
-/** The reusable parts: a group for each kind the text holds one of. */
+/** The reusable parts: a group for each kind the text holds one of, then for each it holds none of and takes a first for. */
 function componentsSection(reading: OpenApiReading, kinds: readonly Listed[]): SpecPageSection[] {
-  const groups = kinds
-    .filter(held)
-    .map(({ parts, ...head }): SpecPageGroup => ({ ...head, rows: parts.map((part) => rowOf(reading, part)) }));
+  const groups = [...kinds.filter(held), ...kinds.filter((kind) => !held(kind) && stands(kind))].map(
+    (kind): SpecPageGroup => {
+      const { parts, ...head } = kind;
+      return { ...head, rows: parts.map((part) => rowOf(reading, part)), ...noneOf(kind) };
+    },
+  );
   if (groups.length === 0) return [];
   return [
     {
@@ -304,17 +315,17 @@ export function openApiPage(reading: OpenApiReading, label: string): SpecPageBod
   // A path written as a reference takes no operation: one written under it would stand beside its reference.
   const pathTakes = (path: OpenApiPart) =>
     reading.read(path).ref === undefined ? openApiPathInsert(path.name) : undefined;
+  const [headServers] = sectionOf(servers, (kind) => rowsSection(reading, kind));
   return {
     head: openApiHeadFacts(reading, label),
     // The head holds the servers: where a call goes is said beside what the document says of itself.
-    ...(held(servers) ? { servers: rowsSection(reading, servers) } : {}),
+    ...(headServers !== undefined ? { servers: headServers } : {}),
     sections: [
-      ...(held(paths) ? [taggedBy(reading, holdersSection(reading, paths, pathTakes, true))] : []),
-      ...(held(webhooks) ? [holdersSection(reading, webhooks, () => undefined)] : []),
+      ...sectionOf(paths, (kind) => taggedBy(reading, holdersSection(reading, kind, pathTakes, true))),
+      ...sectionOf(webhooks, (kind) => holdersSection(reading, kind, () => undefined)),
       ...componentsSection(reading, kinds),
-      ...(held(tags) ? [tagsSection(reading, tags)] : []),
-      ...(held(security) ? [rowsSection(reading, security)] : []),
+      ...sectionOf(tags, (kind) => tagsSection(reading, kind)),
+      ...sectionOf(security, (kind) => rowsSection(reading, kind)),
     ],
-    lacks: lacksOf([servers, paths, ...kinds, tags, security]),
   };
 }

@@ -8,7 +8,9 @@
  * folded, and at its foot what it can say and does not yet. At the
  * tabs' end stands what is done with the one shown: "Show in code" and
  * Delete (`SpecVisualRowTools`). The Add that writes one more ends the
- * card's heading.
+ * card's heading. A text that lists no server and takes a first has the
+ * card all the same: it says so (`SpecVisualEmpty`), and its heading
+ * ends with that Add.
  *
  * The server shown is the caret's, where the caret stands in one — a
  * sidebar row leads here as it leads the text — and the one last shown
@@ -26,6 +28,7 @@ import type { SpecCardSource } from '../spec-card';
 import { buildSpecRowCard, type SpecPageSection } from '../spec-page';
 import { type SpecPartField, specPartFields } from '../spec-part-fields';
 import { specPartUsers } from '../spec-part-users';
+import SpecVisualEmpty from './SpecVisualEmpty';
 import SpecVisualFields from './SpecVisualFields';
 import SpecVisualHeadCard from './SpecVisualHeadCard';
 import SpecVisualRowTools from './SpecVisualRowTools';
@@ -84,14 +87,17 @@ const SpecVisualServers: React.FC<SpecVisualServersProps> = ({
     () => (shownKey !== undefined && onField !== null ? specPartFields(source, shownKey) : NO_FIELDS),
     [onField, source, shownKey],
   );
+  const heading = specOutlineGroupLabel(servers.outlineKey, t) ?? servers.text;
+  if (servers.none === true) {
+    return (
+      <SpecVisualHeadCard heading={heading} end={add} testId="spec-visual-servers">
+        <SpecVisualEmpty outlineKey={servers.outlineKey} />
+      </SpecVisualHeadCard>
+    );
+  }
   if (shown === undefined || shownKey === undefined) return null;
   return (
-    <SpecVisualHeadCard
-      heading={specOutlineGroupLabel(servers.outlineKey, t) ?? servers.text}
-      outlineKey={servers.outlineKey}
-      end={add}
-      testId="spec-visual-servers"
-    >
+    <SpecVisualHeadCard heading={heading} outlineKey={servers.outlineKey} end={add} testId="spec-visual-servers">
       <div style={LINE_STYLE}>
         <span className="oh-spec-card-strip" data-testid="spec-visual-server-strip">
           {rows.map((row, at) => {

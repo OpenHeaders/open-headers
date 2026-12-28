@@ -3,6 +3,9 @@
  * The document's head, then each section the text holds with its parts
  * as rows; Components lists a group for each kind of reusable part, and
  * a section of paths a group for each path, its operations the rows. A
+ * section, and a kind of reusable part, the text holds no part of and
+ * takes a first for stands all the same: its head with its Add, and
+ * under it the sentence that says it holds none (`SpecVisualEmpty`). A
  * text no page reads says one quiet sentence: which document its
  * format's page reads, or that it cannot read this one.
  * The head reads in two: the document's name and its description, and
@@ -44,12 +47,13 @@
  * group asked for by its own name — its tab, its sidebar row — is
  * brought to the page's top at every ask, the caret already in it or
  * not. The tab marked is the section the view starts in
- * (`use-spec-section-in-view`), whatever part the caret is in.
+ * (`use-spec-section-in-view`), whatever part the caret is in. A
+ * section the text holds no part of has no place in the text: its tab
+ * brings it to the top and moves no caret.
  *
  * Where the text takes a new part, a section's and a group's head hold
- * the Add that writes one under it, and what the text lacks stands
- * behind one closed fold at the page's end (`SpecVisualMore`). An Add is
- * the sidebar's own: it asks the spec's tab, whose caret then stands in
+ * the Add that writes one under it — its first, where it holds none. An
+ * Add is the sidebar's own: it asks the spec's tab, whose caret then stands in
  * the new part, so the page opens that row; the row is marked once and
  * its name is a field. An open row's Rename makes its name that field
  * too, and the name given is asked of the tab, which writes it with
@@ -319,6 +323,7 @@ import { specValueShared } from '../spec-value-shared';
 import SpecVisualAdd, { type SpecVisualGive } from './SpecVisualAdd';
 import SpecVisualChip from './SpecVisualChip';
 import SpecVisualData from './SpecVisualData';
+import SpecVisualEmpty from './SpecVisualEmpty';
 import SpecVisualFieldMore from './SpecVisualFieldMore';
 import SpecVisualFields from './SpecVisualFields';
 import SpecVisualFirst from './SpecVisualFirst';
@@ -328,7 +333,6 @@ import SpecVisualHeadCard from './SpecVisualHeadCard';
 import SpecVisualKnown from './SpecVisualKnown';
 import SpecVisualMark from './SpecVisualMark';
 import SpecVisualMembers from './SpecVisualMembers';
-import SpecVisualMore from './SpecVisualMore';
 import SpecVisualNames from './SpecVisualNames';
 import SpecVisualOut from './SpecVisualOut';
 import SpecVisualPick from './SpecVisualPick';
@@ -1010,6 +1014,22 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   }, [page]);
   const answeredRef = useRef<SpecVisualRevealed | null>(null);
   const { hold } = inView;
+  // A section's tab asks for it by its own name. One the text holds no part of is no place the caret can
+  // go: the page brings its heading to the top itself.
+  const handleSection = useCallback(
+    (section: SpecPageSection) => {
+      if (section.count > 0) {
+        onReveal(section.outlineKey);
+        return;
+      }
+      const container = containerRef.current;
+      const heading = container === null ? undefined : drawnParts(container).get(section.outlineKey);
+      if (container === null || heading === undefined) return;
+      bringToTop(container, tabsRef.current, heading);
+      hold(section.outlineKey);
+    },
+    [onReveal, hold],
+  );
   useEffect(() => {
     const container = containerRef.current;
     if (revealed === null || revealed === answeredRef.current || page === null || container === null) return;
@@ -1239,7 +1259,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
               ref={tabsRef}
               style={{ position: 'sticky', top: 0, zIndex: 1, padding: '6px 0', background: token.colorBgContainer }}
             >
-              <SpecVisualStrip sections={page.sections} inView={inView.section} onReveal={onReveal} />
+              <SpecVisualStrip sections={page.sections} inView={inView.section} onSection={handleSection} />
             </div>
           )}
           {page.sections.map((section) => {
@@ -1258,6 +1278,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
                   {section.tagged !== undefined && <SpecVisualGroupBy grouping={grouping} onGrouping={onGrouping} />}
                   {headAdd(section.insert, section.tagged !== undefined)}
                 </div>
+                {section.none === true && <SpecVisualEmpty outlineKey={section.outlineKey} />}
                 {rowsOf(section.rows)}
                 {lists !== null &&
                   own !== null &&
@@ -1298,13 +1319,13 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
                     >
                       {headAdd(group.insert)}
                     </SpecVisualGroupHead>
+                    {group.none === true && <SpecVisualEmpty outlineKey={group.outlineKey} close />}
                     {rowsOf(group.rows)}
                   </div>
                 ))}
               </section>
             );
           })}
-          {takesParts && page.lacks.length > 0 && <SpecVisualMore lacks={page.lacks} onInsert={onInsert} />}
         </div>
       )}
     </div>

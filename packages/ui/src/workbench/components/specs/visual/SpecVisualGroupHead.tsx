@@ -1,6 +1,7 @@
 /**
  * SpecVisualGroupHead — the heading of a group of a spec's page: its
- * name, how many rows it lists, and the Add that writes one under it.
+ * name, how many rows it lists, and the Add that writes one under it —
+ * the first, where the text holds none of its kind.
  * A group that stands under others of its list — a tag under its
  * parents — leads its name with the way down to it (`SpecVisualWay`).
  *

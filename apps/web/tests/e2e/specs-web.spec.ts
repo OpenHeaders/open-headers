@@ -39,15 +39,15 @@
  *       Spec Preview following, the face kept by spec, and Code back on
  *       the same part. A GraphQL spec (T5) has no face switch.
  *   T9  Visual adds a part where its kind stands: at a section's head,
- *       at a group's head, and from the fold of the kinds the text
- *       lacks; the new part opens in view with its name a field, which
+ *       at a group's head, and at the head of a kind the text holds
+ *       none of; the new part opens in view with its name a field, which
  *       writes the name alone; the sidebar's `+` names its part the
  *       same way; one undo in the text takes the last part back.
  *   T10 Visual deletes a part from its open row: at once where nothing
  *       refers to it, after a confirm that names who does; the page's
  *       undo and redo keys bring it back and take it again; a section's
- *       last part takes the section off the page into the fold; "Show
- *       in code" leads to the part in the text.
+ *       last part leaves the section standing, saying it holds none;
+ *       "Show in code" leads to the part in the text.
  *   T11 Visual lists what an open part can also say behind one closed
  *       fold at its row's foot; a field's press writes it as the part's
  *       last lines and the row reads it, the fold open for the next; the
@@ -1012,7 +1012,7 @@ test('T8 — Visual reads an AsyncAPI text as a page in place of the text and of
 
 // ── T9: parts added on the Visual face ──────────────────────────────
 
-test('T9 — Visual adds a part where its kind stands: at a section’s head, at a group’s head, and from the fold of the kinds the text lacks; the new part opens in view with its name a field; the sidebar’s + names its part the same way; one undo in the text takes the last part back', async () => {
+test('T9 — Visual adds a part where its kind stands: at a section’s head, at a group’s head, and at the head of a kind the text holds none of; the new part opens in view with its name a field; the sidebar’s + names its part the same way; one undo in the text takes the last part back', async () => {
   const undo = process.platform === 'darwin' ? 'Meta+Z' : 'Control+Z';
   const { row, add } = await createSpec(/AsyncAPI 3\.0/, 'Note Adds');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
@@ -1022,8 +1022,9 @@ test('T9 — Visual adds a part where its kind stands: at a section’s head, at
   const headAdd = (outlineKey: string) =>
     visual.locator(`[data-part-key="${outlineKey}"]:not([data-testid]) [data-testid="spec-visual-add"]`);
   const nameField = visual.getByTestId('spec-visual-row-name-input');
-  const fold = visual.getByTestId('spec-visual-more-press');
-  const lack = (outlineKey: string) => visual.locator(`[data-testid="spec-visual-lack"][data-lack="${outlineKey}"]`);
+  const empties = visual.getByTestId('spec-visual-empty');
+  const groupOf = (outlineKey: string) =>
+    visual.locator(`[data-testid="spec-visual-group"][data-group="${outlineKey}"]`);
   /** The row an Add has just written: open, marked, in view, its name a field that holds the focus. */
   const expectNew = async (outlineKey: string, name: string) => {
     await expect(visualRow(outlineKey)).toHaveAttribute('data-open', 'true');
@@ -1035,6 +1036,7 @@ test('T9 — Visual adds a part where its kind stands: at a section’s head, at
   };
 
   // Each head that takes a part says its Add as the sidebar's `+` does; Components, a group of groups, has none.
+  // The kinds of reusable part the text holds none of stand after the two it holds, each with its Add.
   await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
   await expect(visual.getByTestId('spec-visual-add')).toHaveText([
     'Add server',
@@ -1042,6 +1044,23 @@ test('T9 — Visual adds a part where its kind stands: at a section’s head, at
     'Add operation',
     'Add schema',
     'Add message',
+    'Add security scheme',
+    'Add server',
+    'Add server variable',
+    'Add channel',
+    'Add operation',
+    'Add reply',
+    'Add reply address',
+    'Add parameter',
+    'Add correlation ID',
+    'Add operation trait',
+    'Add message trait',
+    'Add tag',
+    'Add external docs',
+    'Add server binding',
+    'Add channel binding',
+    'Add operation binding',
+    'Add message binding',
     'Add tag',
   ]);
 
@@ -1062,17 +1081,21 @@ test('T9 — Visual adds a part where its kind stands: at a section’s head, at
   await expect(visualRow('channel:alerts').getByTestId('spec-visual-row-name')).toHaveText('alerts');
   await expect(visualRow('channel:alerts').getByTestId('spec-visual-row-place')).toHaveText('/new-channel');
 
-  // What the text lacks stands behind one closed fold at the page's end. A kind's Add writes its section
-  // and its first part: the kind leaves the fold for a group of its own.
-  await expect(fold).toHaveText('More kinds17not in this text');
-  await expect(visual.getByTestId('spec-visual-lack')).toHaveCount(0);
-  await fold.click();
-  await expect(visual.getByTestId('spec-visual-lack')).toHaveCount(17);
-  await expect(lack('components:replies')).toHaveText('RepliesWhere an answer comes back, and with which messages.Add');
-  await lack('components:replies').getByTestId('spec-visual-lack-add').click();
+  // A kind of reusable part the text holds none of is a group of Components all the same: its name, no part,
+  // its Add, and the sentence that says so. No fold stands at the page's end. Its Add writes its section and
+  // its first part: the kind then stands among the ones the text holds, its sentence gone.
+  await expect(visual.getByTestId('spec-visual-more')).toHaveCount(0);
+  await expect(empties).toHaveCount(17);
+  await expect(groupOf('components:replies')).toHaveText('Replies0Add replyNo replies defined.');
+  await headAdd('components:replies').click();
   await expectNew('component:replies:newReply', 'newReply');
-  await expect(lack('components:replies')).toHaveCount(0);
-  await expect(fold).toHaveText('More kinds16not in this text');
+  await expect(groupOf('components:replies').getByTestId('spec-visual-empty')).toHaveCount(0);
+  await expect(empties).toHaveCount(16);
+  await expect(visual.getByTestId('spec-visual-group').nth(2)).toHaveAttribute('data-group', 'components:replies');
+  await expect(visual.getByTestId('spec-visual-group').nth(3)).toHaveAttribute(
+    'data-group',
+    'components:securitySchemes',
+  );
   // Escape keeps the name the Add wrote.
   await page.keyboard.press('Escape');
   await expect(nameField).toHaveCount(0);
@@ -1107,7 +1130,7 @@ test('T9 — Visual adds a part where its kind stands: at a section’s head, at
 
 // ── T10: a part deleted on the Visual face ──────────────────────────
 
-test('T10 — Visual deletes a part from its open row: at once where nothing refers to it, after a confirm that names who does; the page’s undo and redo keys bring it back and take it again; a section’s last part takes the section off the page into the fold; “Show in code” leads to the part in the text', async () => {
+test('T10 — Visual deletes a part from its open row: at once where nothing refers to it, after a confirm that names who does; the page’s undo and redo keys bring it back and take it again; a section’s last part leaves the section standing, saying it holds none; “Show in code” leads to the part in the text', async () => {
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   const undo = `${mod}+Z`;
   const redo = `${mod}+Shift+Z`;
@@ -1126,7 +1149,7 @@ test('T10 — Visual deletes a part from its open row: at once where nothing ref
   const remove = (outlineKey: string) => visualRow(outlineKey).getByTestId('spec-visual-row-delete');
   const stripSection = (outlineKey: string) =>
     visual.locator(`[data-testid="spec-visual-strip-section"][data-section="${outlineKey}"]`);
-  const fold = visual.getByTestId('spec-visual-more-press');
+  const serversSection = visual.locator('[data-testid="spec-visual-section"][data-section="servers"]');
   const asking = page.locator('.ant-popconfirm').filter({ visible: true });
 
   // A folded row has neither control; the open row ends with both.
@@ -1156,23 +1179,28 @@ test('T10 — Visual deletes a part from its open row: at once where nothing ref
   await expect(stripSection('servers')).toHaveText('Servers1');
   await expect(openRows).toHaveCount(beside);
 
-  // The section's last part takes the section's own line with it: Servers leaves the page and the strip for
-  // the fold of the kinds the text lacks, and the text left has no problem.
-  await expect(fold).toHaveText('More kinds17not in this text');
+  // The section's last part takes the section's own line out of the text, and the text left has no problem.
+  // The section stands on the page all the same, where it stood: its tab says no part, and under its head,
+  // which keeps its Add, the sentence that says it holds none.
+  await expect(serversSection.getByTestId('spec-visual-empty')).toHaveCount(0);
   await open('server:production');
   const besideLast = (await openRows.count()) - 1;
   await remove('server:production').click();
-  await expect(visual.locator('[data-testid="spec-visual-section"][data-section="servers"]')).toHaveCount(0);
-  await expect(stripSection('servers')).toHaveCount(0);
-  await expect(fold).toHaveText('More kinds18not in this text');
+  await expect(visualRow('server:production')).toHaveCount(0);
+  await expect(stripSection('servers')).toHaveText('Servers0');
+  await expect(serversSection).toHaveText('Servers0Add serverNo servers defined.');
+  await expect(visual.getByTestId('spec-visual-section').first()).toHaveAttribute('data-section', 'servers');
   await expect(openRows).toHaveCount(besideLast);
   await expect(cleanStrip()).toHaveText('No problems found');
-  // Two undos bring both servers back, the section with them.
+  // Its tab brings it to the top as any section's does, though the text holds no line of it.
+  await stripSection('servers').click();
+  await expect(stripSection('servers')).toHaveAttribute('aria-current', 'true');
+  // Two undos bring both servers back, the sentence gone with the first.
   await page.keyboard.press(undo);
   await expect(stripSection('servers')).toHaveText('Servers1');
+  await expect(serversSection.getByTestId('spec-visual-empty')).toHaveCount(0);
   await page.keyboard.press(undo);
   await expect(stripSection('servers')).toHaveText('Servers2');
-  await expect(fold).toHaveText('More kinds17not in this text');
 
   // An operation names the channel: Delete asks first and says who refers to it. Cancel keeps the part.
   await open('channel:presence');
@@ -1871,11 +1899,10 @@ test('T16 — Visual draws a value by what it can be written as: an operation’
   await expect(retries).toBeFocused();
   await expect(cleanStrip()).toHaveText('No problems found');
 
-  // A security scheme, from the fold of the kinds the text lacks: its type reads as text until it is pressed.
-  await visual.getByTestId('spec-visual-more-press').click();
+  // A security scheme, from the head of its kind, which the text holds none of: its type reads as text until
+  // it is pressed.
   await visual
-    .locator('[data-testid="spec-visual-lack"][data-lack="components:securitySchemes"]')
-    .getByTestId('spec-visual-lack-add')
+    .locator('[data-part-key="components:securitySchemes"]:not([data-testid]) [data-testid="spec-visual-add"]')
     .click();
   const scheme = visualRow(SCHEME);
   await expect(scheme).toHaveAttribute('data-open', 'true');
@@ -2103,12 +2130,10 @@ test('T17 — Visual lets a part name another: the channel an operation is on re
   await expect(place).toHaveText('/new-channel');
   await expect(cleanStrip()).toHaveText('No problems found');
 
-  // A reusable reply, from the fold of the kinds the text lacks, says no channel: More fields writes one,
-  // naming the document's last channel, and it is picked as an operation's is.
-  await visual.getByTestId('spec-visual-more-press').click();
+  // A reusable reply, from the head of its kind, which the text holds none of, says no channel: More fields
+  // writes one, naming the document's last channel, and it is picked as an operation's is.
   await visual
-    .locator('[data-testid="spec-visual-lack"][data-lack="components:replies"]')
-    .getByTestId('spec-visual-lack-add')
+    .locator('[data-part-key="components:replies"]:not([data-testid]) [data-testid="spec-visual-add"]')
     .click();
   const reply = visualRow(REPLY);
   await expect(reply).toHaveAttribute('data-open', 'true');
@@ -2395,8 +2420,9 @@ test('T19 — Visual lets a reply list its messages and a part its traits: an op
   const operation = visualRow(OPERATION);
   const other = visualRow(OTHER);
   const reply = visualRow(REPLY);
-  const lackAdd = (group: string) =>
-    visual.locator(`[data-testid="spec-visual-lack"][data-lack="${group}"]`).getByTestId('spec-visual-lack-add');
+  /** The Add at the head of a kind of reusable part, which writes its first where the text holds none. */
+  const kindAdd = (group: string) =>
+    visual.locator(`[data-part-key="${group}"]:not([data-testid]) [data-testid="spec-visual-add"]`);
   /** The traits an open row draws, under their heading: the chips of the ones it lists, and the press that lists one more. */
   const traitsOf = (outlineKey: string) =>
     visualRow(outlineKey)
@@ -2423,11 +2449,10 @@ test('T19 — Visual lets a reply list its messages and a part its traits: an op
   await expect(traitsOf(OPERATION)).toHaveCount(0);
   await expect(operation.getByTestId('spec-visual-names')).toHaveCount(1);
 
-  // A trait of an operation, from the fold of the kinds the text lacks: every operation's open row then
-  // draws a box for its traits, with no chip and the words of what its press adds, and no sentence under the
-  // heading.
-  await visual.getByTestId('spec-visual-more-press').click();
-  await lackAdd('components:operationTraits').click();
+  // A trait of an operation, from the head of its kind, which the text holds none of: every operation's open
+  // row then draws a box for its traits, with no chip and the words of what its press adds, and no sentence
+  // under the heading.
+  await kindAdd('components:operationTraits').click();
   await expect(visualRow('component:operationTraits:newOperationTrait')).toHaveAttribute('data-open', 'true');
   await page.keyboard.press('Escape');
   await expect(visual.getByTestId('spec-visual-row-name-input')).toHaveCount(0);
@@ -2471,9 +2496,9 @@ test('T19 — Visual lets a reply list its messages and a part its traits: an op
   await expect(operation).toHaveAttribute('data-open', 'true');
   await expect(cleanStrip()).toHaveText('No problems found');
 
-  // A reusable reply, from the same fold, says no channel: no message stands to name, and it draws no
+  // A reusable reply, from the head of its kind, says no channel: no message stands to name, and it draws no
   // `messages` at all.
-  await lackAdd('components:replies').click();
+  await kindAdd('components:replies').click();
   await expect(reply).toHaveAttribute('data-open', 'true');
   await page.keyboard.press('Escape');
   await expect(visual.getByTestId('spec-visual-row-name-input')).toHaveCount(0);
@@ -5203,7 +5228,7 @@ test('T29 — Visual reads an OpenAPI text as a page and writes it: the sidebar�
   await expect(group('path:/tags').getByTestId('spec-visual-row-method')).toHaveText(['GET', 'POST']);
 
   // A tag an operation's row names leads to the tag. Operations list it by its name, so its Delete asks
-  // first and names them; taken out, it takes its section with it, into the fold of what the text lacks.
+  // first and names them; taken out, it leaves its section standing, which says it holds none.
   await visualRow('operation:/notes:post').getByTestId('spec-visual-row-relation').getByRole('link').click();
   const tag = visualRow('tag:notes');
   await expect(tag).toHaveAttribute('data-open', 'true');
@@ -5213,11 +5238,13 @@ test('T29 — Visual reads an OpenAPI text as a page and writes it: the sidebar�
   await expect(confirm).toContainText('GET /notes');
   await confirm.getByRole('button', { name: 'Delete' }).click();
   await expect(tag).toHaveCount(0);
-  await expect(stripSection('tags')).toHaveCount(0);
-  await expect(visual.getByTestId('spec-visual-more-press')).toContainText('1');
+  await expect(stripSection('tags')).toHaveText('Tags0');
+  await expect(visual.locator('[data-testid="spec-visual-section"][data-section="tags"]')).toHaveText(
+    'Tags0Add tagNo tags defined.',
+  );
   await page.keyboard.press(undo);
   await expect(tag).toHaveCount(1);
-  await expect(visual.getByTestId('spec-visual-more')).toHaveCount(0);
+  await expect(visual.getByTestId('spec-visual-empty')).toHaveCount(0);
 
   // The servers are the head's: a card of their own over what the document says of itself, a tab a
   // server, the one shown read there. No section and no tab of the page lists them.
@@ -5241,11 +5268,14 @@ test('T29 — Visual reads an OpenAPI text as a page and writes it: the sidebar�
   await facts.getByTestId('spec-card-fold').click();
   await expect(facts.getByTestId('spec-card-field').first()).toBeVisible();
 
-  // A server is an item of a list: nothing names it, so it goes at the press, the card with the last.
+  // A server is an item of a list: nothing names it, so it goes at the press. The card stays for the last one
+  // taken out: it says the text lists none, and its heading keeps the Add that writes the first.
   await servers.getByTestId('spec-visual-row-delete').click();
-  await expect(servers).toHaveCount(0);
+  await expect(shownServer).toHaveCount(0);
+  await expect(servers).toHaveText('ServersAdd serverNo servers defined.');
   await page.keyboard.press(undo);
-  await expect(servers).toHaveCount(1);
+  await expect(shownServer).toHaveCount(1);
+  await expect(servers.getByTestId('spec-visual-empty')).toHaveCount(0);
 
   // "Show in code" leads to the part in the text, which holds what the page wrote. The sidebar's row
   // shows the server in the card wherever the undo left the caret.
@@ -5682,6 +5712,19 @@ test('T35 — Visual gives an AsyncAPI 2.x text its parts its own way: each head
     'Add operation',
     'Add schema',
     'Add message',
+    // The kinds a 2.x text keeps a section for and holds none of, and no kind a later form brought.
+    'Add security scheme',
+    'Add server',
+    'Add server variable',
+    'Add channel',
+    'Add parameter',
+    'Add correlation ID',
+    'Add operation trait',
+    'Add message trait',
+    'Add server binding',
+    'Add channel binding',
+    'Add operation binding',
+    'Add message binding',
     'Add tag',
   ]);
   await expect(stripSection('operations')).toHaveText('Operations3');

@@ -8,8 +8,8 @@
  * the one the view starts in marked, a section asked for by its name
  * brought under them — one quiet sentence for a text no page reads, and
  * nothing read while the face does not show. Then what
- * the page asks of the text: the Add at a head, the fold of the kinds
- * the text lacks, the name of the part an Add has just written, what an
+ * the page asks of the text: the Add at a head, the sections and the
+ * kinds the text holds none of, the name of the part an Add has just written, what an
  * open row does with its part, its Rename making its name a field, a
  * plain value of its card made a field,
  * the values a row's line draws as its mark and its box listed in its
@@ -366,7 +366,7 @@ afterEach(() => {
 });
 
 describe('SpecVisualPage', () => {
-  it('draws the head, then each section the text holds with its parts as rows', () => {
+  it('draws the head, then each section with its parts as rows, the kinds of reusable part the text holds before those it holds none of', () => {
     sayOutline();
     renderFace();
     expect(screen.getByTestId('spec-visual-title').textContent).toBe('Note Topics');
@@ -383,6 +383,18 @@ describe('SpecVisualPage', () => {
       'components:parameters',
       'components:operationTraits',
       'components:tags',
+      // The kinds the text holds none of, each a group with no row.
+      'components:channels',
+      'components:operations',
+      'components:replies',
+      'components:replyAddresses',
+      'components:correlationIds',
+      'components:messageTraits',
+      'components:externalDocs',
+      'components:serverBindings',
+      'components:channelBindings',
+      'components:operationBindings',
+      'components:messageBindings',
     ]);
     expect(screen.getAllByTestId('spec-visual-row')).toHaveLength(18);
   });
@@ -629,9 +641,21 @@ describe('SpecVisualPage', () => {
       'Add schema',
       'Add message',
       'Add security scheme',
+      // The kinds a 2.x text keeps a section for and holds none of.
+      'Add server',
+      'Add server variable',
+      'Add channel',
+      'Add parameter',
+      'Add correlation ID',
+      'Add operation trait',
+      'Add message trait',
+      'Add server binding',
+      'Add channel binding',
+      'Add operation binding',
+      'Add message binding',
       'Add tag',
     ]);
-    expect(screen.getByTestId('spec-visual-more')).toBeTruthy();
+    expect(screen.getAllByTestId('spec-visual-empty')).toHaveLength(11);
     // An open part is taken out, takes a field more and a new name, and what it says is a press, as a newer text's.
     fireEvent.click(within(rowOf('asyncOperation:sendCreateNote')).getByTestId('spec-visual-row-press'));
     const open = within(rowOf('asyncOperation:sendCreateNote'));
@@ -953,7 +977,19 @@ describe('an Add on the page', () => {
       'Add parameter',
       'Add operation trait',
       'Add tag',
-      // The document's own tags, after the reusable ones.
+      // The kinds of reusable part the text holds none of, after the ones it holds.
+      'Add channel',
+      'Add operation',
+      'Add reply',
+      'Add reply address',
+      'Add correlation ID',
+      'Add message trait',
+      'Add external docs',
+      'Add server binding',
+      'Add channel binding',
+      'Add operation binding',
+      'Add message binding',
+      // The document's own tags, after the reusable parts.
       'Add tag',
     ]);
     const components = screen
@@ -980,35 +1016,31 @@ describe('an Add on the page', () => {
     sayOutline(NOTE_TOPICS, false, 'json');
     render(<Face {...asks()} />);
     expect(screen.queryByTestId('spec-visual-add')).toBeNull();
-    expect(screen.queryByTestId('spec-visual-more')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-empty')).toBeNull();
     cleanup();
     __resetSpecLiveOutlinesForTests();
     sayOutline(NOTE_TOPICS, true);
     render(<Face {...asks()} />);
     expect(screen.queryByTestId('spec-visual-add')).toBeNull();
-    expect(screen.queryByTestId('spec-visual-more')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-empty')).toBeNull();
   });
 });
 
-describe('what the text lacks, on the page', () => {
-  const lacks = () => screen.queryAllByTestId('spec-visual-lack');
+describe('what the text holds none of, on the page', () => {
+  const BARE = 'asyncapi: 3.0.0\ninfo:\n  title: Bare\n  version: 1.0.0\n';
+  const empties = () => screen.queryAllByTestId('spec-visual-empty');
+  const groupOf = (outlineKey: string) =>
+    document.querySelector(`[data-testid="spec-visual-group"][data-group="${outlineKey}"]`) as HTMLElement;
+  const sectionOf = (outlineKey: string) =>
+    document.querySelector(`[data-testid="spec-visual-section"][data-section="${outlineKey}"]`) as HTMLElement;
+  const tabOf = (outlineKey: string) =>
+    document.querySelector(`[data-testid="spec-visual-strip-section"][data-section="${outlineKey}"]`) as HTMLElement;
 
-  it('stands behind one closed fold at the page’s end, which says how many kinds it holds', () => {
-    sayOutline();
-    render(<Face {...asks()} />);
-    const fold = screen.getByTestId('spec-visual-more');
-    expect(fold.getAttribute('data-open')).toBe('false');
-    expect(screen.getByTestId('spec-visual-more-press').textContent).toBe('More kinds11not in this text');
-    expect(lacks()).toEqual([]);
-    expect(screen.getByTestId('spec-visual').lastElementChild?.lastElementChild).toBe(fold);
-  });
-
-  it('lists, open, a line a kind: its group’s name, what it is for, and its Add', () => {
+  it('stands as a group of Components after the kinds the text holds: its name, no part, its Add, and the sentence that says it holds none', () => {
     sayOutline();
     const asked = asks();
     render(<Face {...asked} />);
-    fireEvent.click(screen.getByTestId('spec-visual-more-press'));
-    expect(lacks().map((lack) => lack.getAttribute('data-lack'))).toEqual([
+    expect(empties().map((empty) => empty.getAttribute('data-kind'))).toEqual([
       'components:channels',
       'components:operations',
       'components:replies',
@@ -1021,43 +1053,88 @@ describe('what the text lacks, on the page', () => {
       'components:operationBindings',
       'components:messageBindings',
     ]);
-    expect(lacks()[2].textContent).toBe('RepliesWhere an answer comes back, and with which messages.Add');
-    fireEvent.click(within(lacks()[2]).getByTestId('spec-visual-lack-add'));
+    expect(groupOf('components:replies').textContent).toBe('Replies0Add replyNo replies defined.');
+    // The kinds the text holds stand first, with their rows; the page ends with its last section, and no fold.
+    const groups = screen.getAllByTestId('spec-visual-group').map((group) => group.getAttribute('data-group'));
+    expect(groups.slice(0, 8)).toEqual([
+      'components:schemas',
+      'components:messages',
+      'components:securitySchemes',
+      'components:servers',
+      'components:serverVariables',
+      'components:parameters',
+      'components:operationTraits',
+      'components:tags',
+    ]);
+    expect(groups).toHaveLength(19);
+    expect(screen.getByTestId('spec-visual').lastElementChild?.lastElementChild).toBe(sectionOf('tags'));
+    fireEvent.click(within(groupOf('components:replies')).getByTestId('spec-visual-add'));
     expect(asked.onInsert.mock.calls).toEqual([[{ kind: 'asyncComponent', section: 'replies' }]]);
-    // The fold folds again at its own press.
-    fireEvent.click(screen.getByTestId('spec-visual-more-press'));
-    expect(lacks()).toEqual([]);
   });
 
-  it('says a sentence for every kind a text can lack', () => {
-    sayOutline('asyncapi: 3.0.0\ninfo:\n  title: Bare\n  version: 1.0.0\n');
+  it('stands as a section where the text holds no part of one, in the order the sections stand, its tab saying no part', () => {
+    sayOutline(BARE);
     render(<Face {...asks()} />);
-    fireEvent.click(screen.getByTestId('spec-visual-more-press'));
-    expect(lacks()).toHaveLength(23);
-    const said = lacks().map((lack) => lack.querySelector('span')?.textContent ?? '');
-    expect(said.every((sentence) => sentence.endsWith('.'))).toBe(true);
-    expect(new Set(said).size).toBe(23);
-    // A text's own tags group its parts: the sentence is this format's, not the one another format's tags have.
-    expect(lacks().at(-1)?.textContent).toBe('TagsA name that groups parts of the document.Add');
-    expect(screen.queryByTestId('spec-visual-section')).toBeNull();
+    expect(screen.getAllByTestId('spec-visual-section').map((section) => section.getAttribute('data-section'))).toEqual(
+      ['servers', 'channels', 'operations', 'components', 'tags'],
+    );
+    expect(screen.getAllByTestId('spec-visual-strip-section').map((tab) => tab.textContent)).toEqual([
+      'Servers0',
+      'Channels0',
+      'Operations0',
+      'Components0',
+      'Tags0',
+    ]);
+    expect(sectionOf('servers').textContent).toBe('Servers0Add serverNo servers defined.');
+    // Components holds no part: its head has no Add, and every kind under it says it holds none.
+    expect(sectionOf('components').querySelector('[data-part-key="components"]')?.textContent).toBe('Components0');
+    expect(within(sectionOf('components')).getAllByTestId('spec-visual-empty')).toHaveLength(19);
+    expect(screen.queryByTestId('spec-visual-row')).toBeNull();
   });
 
-  it('has no fold on a text that holds every kind', () => {
-    // Every Add the fold offers, pressed in turn on the text the one before it left.
-    const lackOf = (content: string) => {
+  it('says a sentence for every kind a text can hold none of, a kind of reusable part as the section of its name', () => {
+    sayOutline(BARE);
+    render(<Face {...asks()} />);
+    expect(empties()).toHaveLength(23);
+    const said = empties().map((empty) => empty.textContent ?? '');
+    expect(said.every((sentence) => /^No .+ defined\.$/.test(sentence))).toBe(true);
+    // Servers, channels, operations and tags are a section and a kind of reusable part.
+    expect(new Set(said).size).toBe(19);
+    expect(sectionOf('tags').textContent).toBe('Tags0Add tagNo tags defined.');
+    expect(groupOf('components:tags').textContent).toBe('Tags0Add tagNo tags defined.');
+  });
+
+  it('is brought to the top by its tab on the page alone: no caret moves for a section the text holds no part of', () => {
+    sayOutline(`${BARE}channels:\n  only:\n    address: only\n`);
+    const asked = asks();
+    render(<Face {...asked} />);
+    fireEvent.click(tabOf('servers'));
+    expect(tabOf('servers').getAttribute('aria-current')).toBe('true');
+    fireEvent.click(tabOf('components'));
+    expect(tabOf('components').getAttribute('aria-current')).toBe('true');
+    expect(asked.onReveal).not.toHaveBeenCalled();
+    // A section that holds a part is asked of the tab, whose caret goes to it.
+    fireEvent.click(tabOf('channels'));
+    expect(asked.onReveal.mock.calls).toEqual([['channels']]);
+  });
+
+  it('says none on a text that holds every kind', () => {
+    // Every Add the page offers for a kind the text holds none of, pressed in turn on the text the one before it left.
+    const noneOf = (content: string) => {
       const groups = buildSpecOutlineGroups(content, 'asyncapi');
       if (groups === null) throw new Error('the text does not parse');
-      return buildSpecPage(specCard.readSpecCardSource(content, 'asyncapi', groups))?.lacks[0];
+      const sections = buildSpecPage(specCard.readSpecCardSource(content, 'asyncapi', groups))?.sections ?? [];
+      return sections.flatMap((section) => [section, ...section.groups]).find((kind) => kind.none === true);
     };
     let text = 'asyncapi: 3.0.0\ninfo:\n  title: Whole\n  version: 1.0.0\n';
-    for (let lack = lackOf(text); lack !== undefined; lack = lackOf(text)) {
-      const plan = planSpecInsertion(text, lack.insert);
-      if (plan === null) throw new Error(`no plan for ${lack.outlineKey}`);
+    for (let none = noneOf(text); none !== undefined; none = noneOf(text)) {
+      const plan = none.insert === undefined ? null : planSpecInsertion(text, none.insert);
+      if (plan === null) throw new Error(`no plan for ${none.outlineKey}`);
       text = text.slice(0, plan.offset) + plan.text + text.slice(plan.offset);
     }
     sayOutline(text);
     render(<Face {...asks()} />);
-    expect(screen.queryByTestId('spec-visual-more')).toBeNull();
+    expect(empties()).toEqual([]);
     expect(screen.getAllByTestId('spec-visual-row')).toHaveLength(23);
   });
 });
@@ -5438,13 +5515,19 @@ describe('an OpenAPI text on the page', () => {
       expect(asked.onRemove.mock.calls).toEqual([['server:0']]);
     });
 
-    it('is drawn for no text that holds no server: the head then holds the one card', () => {
-      sayOutline(
-        'openapi: 3.1.0\ninfo:\n  title: Plain\n  version: 1.0.0\n  summary: One line\npaths: {}\n',
-        false,
-        'yaml',
-        'openapi-3.1',
-      );
+    it('stands on a text that lists no server too, saying so, with the Add that writes the first; on a text that takes no part the head holds the one card', () => {
+      const plain = 'openapi: 3.1.0\ninfo:\n  title: Plain\n  version: 1.0.0\n  summary: One line\npaths: {}\n';
+      sayOutline(plain, false, 'yaml', 'openapi-3.1');
+      renderFace();
+      expect(screen.getByTestId('spec-visual-servers').textContent).toBe('ServersAdd serverNo servers defined.');
+      expect(screen.queryByTestId('spec-visual-server-strip')).toBeNull();
+      expect([...screen.getByTestId('spec-visual-head-cards').children]).toEqual([
+        screen.getByTestId('spec-visual-servers'),
+        screen.getByTestId('spec-visual-head-facts'),
+      ]);
+      cleanup();
+      __resetSpecLiveOutlinesForTests();
+      sayOutline(plain, false, 'json', 'openapi-3.1');
       renderFace();
       expect(screen.queryByTestId('spec-visual-servers')).toBeNull();
       expect([...screen.getByTestId('spec-visual-head-cards').children]).toEqual([
@@ -5961,25 +6044,42 @@ describe('an OpenAPI text on the page', () => {
       [{ kind: 'operation', pathKey: '/notes/{noteId}' }],
       [{ kind: 'schema' }],
     ]);
-    // A text that holds a part of every kind that takes one lacks none.
-    expect(screen.queryByTestId('spec-visual-more')).toBeNull();
+    // A text that holds a part of every kind that takes one says of none that it holds none.
+    expect(screen.queryByTestId('spec-visual-empty')).toBeNull();
   });
 
-  it('lists what the text lacks behind its fold, each kind with what it is for and its Add', () => {
+  it('lists every section and kind a text holds none of where it would stand, the servers in the head, each with its sentence and its Add', () => {
     sayOutline('openapi: 3.1.0\ninfo:\n  title: Bare\n  version: 1.0.0\n', false, 'yaml', 'openapi-3.1');
     const asked = asks();
     render(<Face {...asked} />);
-    fireEvent.click(screen.getByTestId('spec-visual-more-press'));
-    const lacks = screen.getAllByTestId('spec-visual-lack');
-    expect(lacks.map((lack) => lack.textContent)).toEqual([
-      'ServersWhere the application is reached: a host and its protocol.Add',
-      'Paths / EndpointsAn address that calls go to, with the operations it takes.Add',
-      'SchemasA data shape that payloads and headers refer to.Add',
-      'Security SchemesHow a client proves who it is to a server.Add',
-      'TagsA name that groups operations.Add',
-      'SecurityThe schemes every call must carry.Add',
+    expect(
+      screen.getAllByTestId('spec-visual-empty').map((empty) => [empty.getAttribute('data-kind'), empty.textContent]),
+    ).toEqual([
+      ['servers', 'No servers defined.'],
+      ['paths', 'No paths defined.'],
+      ['components:schemas', 'No schemas defined.'],
+      ['components:securitySchemes', 'No security schemes defined.'],
+      ['tags', 'No tags defined.'],
+      ['security', 'No security requirements defined.'],
     ]);
-    fireEvent.click(within(lacks[1]).getByTestId('spec-visual-lack-add'));
+    // The servers are the head's: their card stands there, with the Add that writes the first.
+    expect(screen.getByTestId('spec-visual-servers').textContent).toBe('ServersAdd serverNo servers defined.');
+    expect(screen.getAllByTestId('spec-visual-strip-section').map((tab) => tab.textContent)).toEqual([
+      'Paths / Endpoints0',
+      'Components0',
+      'Tags0',
+      'Security0',
+    ]);
+    const adds = screen.getAllByTestId('spec-visual-add');
+    expect(adds.map((add) => add.textContent)).toEqual([
+      'Add server',
+      'Add path',
+      'Add schema',
+      'Add security scheme',
+      'Add tag',
+      'Add security requirement',
+    ]);
+    fireEvent.click(adds[1]);
     expect(asked.onInsert.mock.calls).toEqual([[{ kind: 'path' }]]);
   });
 

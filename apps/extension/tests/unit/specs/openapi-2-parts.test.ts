@@ -287,16 +287,19 @@ describe('the page of a 2.0 text', () => {
     expect(head.map((field) => field.name)).toEqual(['consumes', 'produces']);
   });
 
-  it('keeps its schemes a fact of the head where it says no address, and lacks no servers', () => {
+  it('keeps its schemes a fact of the head where it says no address, and has no servers that would take a first', () => {
     const page = pageOf(NO_ADDRESS);
     const head = page.head.sections.flatMap((section) => (section.kind === 'fields' ? section.fields : []));
     expect(page.servers).toBeUndefined();
     expect(head.map((field) => field.name)).toEqual(['schemes', 'consumes', 'produces']);
-    expect(page.lacks.map((lack) => lack.outlineKey)).not.toContain('servers');
   });
 
-  it('lacks the two kinds a text is first given, with the Add that writes each', () => {
-    expect(pageOf(BARE_20).lacks.map((lack) => [lack.outlineKey, lack.insert])).toEqual([
+  it('lists the two kinds a text is first given, its tags and its security though it holds none, with the Add that writes each', () => {
+    const none = pageOf(BARE_20).sections.flatMap((section) => [
+      ...(section.none === true ? [section] : []),
+      ...section.groups.filter((group) => group.none === true),
+    ]);
+    expect(none.map((kind) => [kind.outlineKey, kind.insert])).toEqual([
       ['components:schemas', { kind: 'schema' }],
       ['components:securitySchemes', { kind: 'securityScheme' }],
       ['tags', { kind: 'tag' }],

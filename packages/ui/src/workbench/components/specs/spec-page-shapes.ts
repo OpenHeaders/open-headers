@@ -7,9 +7,10 @@
  * hold parts of their own — a path its operations. A row says what its
  * part is before it is opened: its name, where it is reached, and the
  * parts it names. An open row's body is the part's card. A head says
- * what an Add there writes, and the page lists the kinds of part the
- * text holds none of. Like a card, the page holds no sentence of its
- * own.
+ * what an Add there writes. A section and a group of reusable parts
+ * stand though the text holds no part of their kind, where it takes a
+ * first: each says so (`none`), and its Add writes that first. Like a
+ * card, the page holds no sentence of its own.
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
@@ -103,6 +104,12 @@ export interface SpecPageGroup {
   insert?: SpecInsertTarget;
   /** The group's name is an address — a path — which its head reads as one. */
   address?: true;
+  /**
+   * The text holds no part of the group's kind and takes a first, which
+   * the Add at its head writes: the group says so where its rows would
+   * stand. A group that is a part itself holds no row and says nothing.
+   */
+  none?: true;
   /** What the group's head reads where that is not its name: a tag's summary. */
   heading?: string;
   /**
@@ -140,17 +147,14 @@ export interface SpecPageSection {
   groups: SpecPageGroup[];
   /** What an Add at the section's head writes; none for a section of groups. */
   insert?: SpecInsertTarget;
+  /**
+   * The text holds no part of the section's kind and takes a first,
+   * which the Add at its head writes: the section says so where its
+   * rows would stand.
+   */
+  none?: true;
   /** The rows of its groups by the tags they name, where one of them names a tag: a page lists them either way. */
   tagged?: SpecPageTagged;
-}
-
-/** A kind of part the text holds none of: a section, or a group of one. */
-export interface SpecPageLack {
-  /** The outline key its group would go by — worded as the sidebar words it. */
-  outlineKey: string;
-  text: string;
-  /** What adds the first part of the kind. */
-  insert: SpecInsertTarget;
 }
 
 export interface SpecPage {
@@ -159,13 +163,17 @@ export interface SpecPage {
   /**
    * The servers, where the page's head holds them beside what the
    * document says of itself: one shown at a time, each read and written
-   * there as an open row's part is. They are then no section.
+   * there as an open row's part is. They are then no section. A text
+   * that lists none and takes a first has them all the same (`none`).
    */
   servers?: SpecPageSection;
-  /** The sections that hold a part, none for one the text lacks. */
+  /**
+   * The sections, in the order they stand: each that holds a part, and
+   * each the text holds none of and takes a first for (`none`). The
+   * reusable parts are one section, a group a kind: the kinds the text
+   * holds, then those it holds none of and takes a first for.
+   */
   sections: SpecPageSection[];
-  /** What the text lacks, in the order its sections would stand. */
-  lacks: SpecPageLack[];
 }
 
 /** A page before the door finishes its head as a card. */

@@ -414,7 +414,7 @@ describe('the cards of a 2.x text', () => {
 });
 
 describe('the page of a 2.x text', () => {
-  it('lists the same sections as a 3.x text’s, and the kinds of reusable part the text holds', () => {
+  it('lists the same sections as a 3.x text’s, and the kinds of reusable part the text holds before those it holds none of', () => {
     expect(page().sections.map((section) => [section.outlineKey, section.count])).toEqual([
       ['servers', 2],
       ['channels', 3],
@@ -425,10 +425,21 @@ describe('the page of a 2.x text', () => {
     expect(page().sections[4].rows).toEqual([
       { outlineKey: 'tag:notes', name: 'notes', relations: [], summary: 'Notes and their changes', uses: 1 },
     ]);
-    expect(page().sections[3].groups.map((group) => group.outlineKey)).toEqual([
-      'components:schemas',
-      'components:messages',
-      'components:securitySchemes',
+    expect(page().sections[3].groups.map((group) => [group.outlineKey, group.none ?? false])).toEqual([
+      ['components:schemas', false],
+      ['components:messages', false],
+      ['components:securitySchemes', false],
+      ['components:servers', true],
+      ['components:serverVariables', true],
+      ['components:channels', true],
+      ['components:parameters', true],
+      ['components:correlationIds', true],
+      ['components:operationTraits', true],
+      ['components:messageTraits', true],
+      ['components:serverBindings', true],
+      ['components:channelBindings', true],
+      ['components:operationBindings', true],
+      ['components:messageBindings', true],
     ]);
   });
 
@@ -490,13 +501,14 @@ describe('the page of a 2.x text', () => {
       ['components', undefined],
       ['tags', 'asyncTag'],
     ]);
-    expect(page().sections[3].groups.map((group) => group.insert)).toEqual([
+    const kinds = page().sections[3].groups;
+    expect(kinds.filter((group) => group.none !== true).map((group) => group.insert)).toEqual([
       { kind: 'asyncSchema' },
       { kind: 'asyncMessage' },
       { kind: 'asyncComponent', section: 'securitySchemes' },
     ]);
     // The kinds a 2.x text keeps a section for and holds none of, and no kind a later form brought.
-    expect(page().lacks.map((lack) => lack.text)).toEqual([
+    expect(kinds.filter((group) => group.none === true).map((group) => group.text)).toEqual([
       'servers',
       'serverVariables',
       'channels',
