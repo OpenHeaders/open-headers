@@ -2,10 +2,11 @@
  * SpecsSection — the `api-requests` view's SPECS group, listing the
  * workspace's API specification documents. Header `+` opens a menu
  * with one row per starter text, read as the sidebar row it makes — the
- * format's mark, its name, and at the row's end the kind it feeds (an
- * AsyncAPI version twice: WebSocket and MQTT) — and creates a new spec
- * from that starter. Rows of one spec type stand together, its newest
- * version first, set off from the other types by a divider. The body is
+ * format's mark, its name, and at the row's end the kind it feeds — and
+ * creates a new spec from that starter. Rows that feed one kind of
+ * request stand together, the newest version first, set off from the
+ * other kinds by a divider (AsyncAPI's versions twice: under WebSocket,
+ * then under MQTT). The body is
  * the section's one windowed list (`frame/SectionRows`): the workspace's
  * rules file first, then the spec nodes. While that row shows, the list
  * is not empty and the section draws no empty state: the header's `+` is
@@ -35,10 +36,10 @@ const familyOf = (starter: SpecStarter) => specFamilyOf(starter.format);
 /** The version a starter's spec is written in: its text's own declaration. */
 const versionOf = (starter: SpecStarter) => readDeclaredSpecVersion(starter.content, familyOf(starter));
 
-/** The starters, neighbours of one spec type together: a type is a family, whatever its version. */
+/** The starters, neighbours that feed one kind of request together, whatever their version. */
 const CREATE_GROUPS = SPEC_STARTERS.reduce<SpecStarter[][]>((groups, starter) => {
   const last = groups.at(-1);
-  if (last !== undefined && familyOf(last[0]) === familyOf(starter)) last.push(starter);
+  if (last !== undefined && last[0].kind === starter.kind) last.push(starter);
   else groups.push([starter]);
   return groups;
 }, []);
@@ -58,7 +59,7 @@ function createMenuItems(create: (starter: SpecStarter) => void, t: Translate): 
       };
     });
     const setOff = at > 0 && (group.length > 1 || CREATE_GROUPS[at - 1].length > 1);
-    return setOff ? [{ type: 'divider', key: `before-${familyOf(group[0])}` }, ...rows] : rows;
+    return setOff ? [{ type: 'divider', key: `before-${group[0].kind}` }, ...rows] : rows;
   });
 }
 

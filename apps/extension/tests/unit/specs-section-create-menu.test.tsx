@@ -3,16 +3,16 @@
  * The sidebar SPECS header's `+` menu: one row per starter text, read
  * as the sidebar row it makes — the format's mark (its word and
  * version), its name, and at the row's end the kind it feeds
- * (HTTP / gRPC / WS / MQTT / GQL). AsyncAPI feeds two kinds, so each of
- * its versions has two rows; rows of one spec type stand together, the
- * newest version first, set off from the other types by a divider. Each
- * row creates its own starter's spec.
+ * (HTTP / gRPC / WS / MQTT / GQL). Rows that feed one kind stand
+ * together, the newest version first, set off from the other kinds by a
+ * divider; AsyncAPI feeds two kinds, so its versions stand twice, under
+ * WS and then under MQTT. Each row creates its own starter's spec.
  */
 
 import SpecsSection from '@openheaders/ui/workbench/components/sidebar/SpecsSection';
 import {
   ASYNCAPI_31_WEBSOCKET_SCAFFOLD,
-  PROTO_EDITION_2023_SCAFFOLD,
+  PROTO2_SCAFFOLD,
 } from '@openheaders/ui/workbench/components/specs/spec-scaffold';
 import { ASYNCAPI_26_MQTT_SCAFFOLD } from '@openheaders/ui/workbench/components/specs/spec-scaffold-asyncapi-26';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 describe('specs section create menu', () => {
-  it('offers one row per starter — mark, name, kind — a spec type’s versions together and set off, and creates from that starter', async () => {
+  it('offers one row per starter — mark, name, kind — the versions that feed one kind together and set off, and creates from that starter', async () => {
     const createNewSpec = vi.fn(async () => undefined);
     render(
       <SpecsSection
@@ -62,31 +62,31 @@ describe('specs section create menu', () => {
       [['OAS', '3.0'], 'OpenAPI 3.0', 'HTTP'],
       [['OAS', '2.0'], 'OpenAPI 2.0', 'HTTP'],
       '—',
-      [['PROTO', '2023'], 'Protobuf Edition 2023', 'gRPC'],
       [['PROTO', '3'], 'Protobuf 3', 'gRPC'],
       [['PROTO', '2'], 'Protobuf 2', 'gRPC'],
       '—',
       [['ASYNC', '3.1'], 'AsyncAPI 3.1', 'WS'],
-      [['ASYNC', '3.1'], 'AsyncAPI 3.1', 'MQTT'],
       [['ASYNC', '3.0'], 'AsyncAPI 3.0', 'WS'],
-      [['ASYNC', '3.0'], 'AsyncAPI 3.0', 'MQTT'],
       [['ASYNC', '2.6'], 'AsyncAPI 2.6', 'WS'],
+      '—',
+      [['ASYNC', '3.1'], 'AsyncAPI 3.1', 'MQTT'],
+      [['ASYNC', '3.0'], 'AsyncAPI 3.0', 'MQTT'],
       [['ASYNC', '2.6'], 'AsyncAPI 2.6', 'MQTT'],
       '—',
       [['GQL'], 'GraphQL', 'GQL'],
     ]);
-    expect(items[7].querySelector('.ant-dropdown-menu-item-extra span')?.getAttribute('title')).toBe('WebSocket');
-    fireEvent.click(items[12]);
+    expect(items[6].querySelector('.ant-dropdown-menu-item-extra span')?.getAttribute('title')).toBe('WebSocket');
+    fireEvent.click(items[11]);
     expect(createNewSpec).toHaveBeenLastCalledWith(
       expect.objectContaining({ kind: 'mqtt', format: 'asyncapi', content: ASYNCAPI_26_MQTT_SCAFFOLD }),
     );
-    fireEvent.click(items[7]);
+    fireEvent.click(items[6]);
     expect(createNewSpec).toHaveBeenLastCalledWith(
       expect.objectContaining({ kind: 'websocket', format: 'asyncapi', content: ASYNCAPI_31_WEBSOCKET_SCAFFOLD }),
     );
-    fireEvent.click(items[4]);
+    fireEvent.click(items[5]);
     expect(createNewSpec).toHaveBeenLastCalledWith(
-      expect.objectContaining({ kind: 'grpc', format: 'protobuf', content: PROTO_EDITION_2023_SCAFFOLD }),
+      expect.objectContaining({ kind: 'grpc', format: 'protobuf', content: PROTO2_SCAFFOLD }),
     );
   });
 });

@@ -19,9 +19,9 @@
  * written its version's own way, have files of their own
  * (`spec-scaffold-openapi-20`, `spec-scaffold-asyncapi-26`). The
  * Protobuf template is a notes service covering all four rpc call
- * shapes plus enum/map/oneof anatomy; its text is one for proto2,
- * proto3 and Edition 2023 bar the line that declares the version and
- * the label a field takes there. AsyncAPI feeds two kinds and a document is
+ * shapes plus enum/map/oneof anatomy; its text is one for proto2 and
+ * proto3 bar the line that declares the version and the label a plain
+ * field takes there. AsyncAPI feeds two kinds and a document is
  * written for one transport, so a version has two note-events templates:
  * the WebSocket one names ws servers and addresses that are URL
  * paths, the MQTT one a broker and addresses that are topics; both
@@ -238,12 +238,8 @@ export const OPENAPI_32_SCAFFOLD = openApi3Notes('3.2.0');
 export const OPENAPI_31_SCAFFOLD = openApi3Notes('3.1.0');
 export const OPENAPI_30_SCAFFOLD = openApi3Notes('3.0.0');
 
-/**
- * The notes service in a version of the language: `label` is what a
- * plain field leads with there, `told` what a field that tells unset
- * from its default does.
- */
-const protoNotes = (declaration: string, label: string, told: string): string => `${declaration}
+/** The notes service in a version of the language: `label` is what a plain field leads with there. */
+const protoNotes = (declaration: string, label: string): string => `${declaration}
 
 package sample.notes.v1;
 
@@ -287,7 +283,7 @@ message GetNoteRequest {
 }
 
 message ListNotesRequest {
-  ${told}Visibility visibility = 1;
+  optional Visibility visibility = 1;
   ${label}uint32 page_size = 2;
 }
 
@@ -305,9 +301,8 @@ message NoteEdit {
 }
 `;
 
-export const PROTO_EDITION_2023_SCAFFOLD = protoNotes('edition = "2023";', '', '');
-export const PROTO3_SCAFFOLD = protoNotes('syntax = "proto3";', '', 'optional ');
-export const PROTO2_SCAFFOLD = protoNotes('syntax = "proto2";', 'optional ', 'optional ');
+export const PROTO3_SCAFFOLD = protoNotes('syntax = "proto3";', '');
+export const PROTO2_SCAFFOLD = protoNotes('syntax = "proto2";', 'optional ');
 
 const ASYNCAPI_3_WEBSOCKET_NOTES = `info:
   title: Note Events API
@@ -700,24 +695,24 @@ export const KIND_STARTERS: Record<SpecCreateKind, SpecStarter> = {
 };
 
 /**
- * Every starter, as the create menu lists them: a spec type's together,
- * its newest version first, a version's transports side by side. A
- * record's format has no value for OpenAPI 2.0 or 3.2: each is kept
- * under the one an imported text of its version is.
+ * Every starter, as the create menu lists them: those that feed one
+ * kind of request together, the newest version first — so AsyncAPI's
+ * versions stand twice, under WebSocket and then under MQTT. A record's
+ * format has no value for OpenAPI 2.0 or 3.2: each is kept under the
+ * one an imported text of its version is.
  */
 export const SPEC_STARTERS: readonly SpecStarter[] = [
   openApiStarter('openapi-3.1', OPENAPI_32_SCAFFOLD),
   KIND_STARTERS.http,
   openApiStarter('openapi-3.0', OPENAPI_30_SCAFFOLD),
   openApiStarter('openapi-3.0', OPENAPI_20_SCAFFOLD),
-  protoStarter(PROTO_EDITION_2023_SCAFFOLD),
   KIND_STARTERS.grpc,
   protoStarter(PROTO2_SCAFFOLD),
   asyncApiStarter('websocket', ASYNCAPI_31_WEBSOCKET_SCAFFOLD),
-  asyncApiStarter('mqtt', ASYNCAPI_31_MQTT_SCAFFOLD),
   KIND_STARTERS.websocket,
-  KIND_STARTERS.mqtt,
   asyncApiStarter('websocket', ASYNCAPI_26_WEBSOCKET_SCAFFOLD),
+  asyncApiStarter('mqtt', ASYNCAPI_31_MQTT_SCAFFOLD),
+  KIND_STARTERS.mqtt,
   asyncApiStarter('mqtt', ASYNCAPI_26_MQTT_SCAFFOLD),
   KIND_STARTERS.graphql,
 ];

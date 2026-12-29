@@ -5708,9 +5708,9 @@ test('T33 — Visual reads an AsyncAPI 2.x text as a page: the sections a 3.x te
   await expect(scheme.getByTestId('spec-visual-row-body').getByTestId('spec-card-go')).toHaveText(['production']);
 });
 
-// ── T34: the create menu lists a spec type's versions ───────────────
+// ── T34: the create menu lists a kind's versions together ───────────
 
-test('T34 — the create menu lists each spec type’s versions, the newest first, and a row makes a spec of its own version: its toolbar and its sidebar row say it, its row ends with the kind it feeds, and it opens with no problem', async () => {
+test('T34 — the create menu lists the versions that feed each kind of request together, the newest first, and a row makes a spec of its own version: its toolbar and its sidebar row say it, its row ends with the kind it feeds, and it opens with no problem', async () => {
   await page.getByTestId('sidebar-create-spec').filter({ visible: true }).first().click();
   const menu = page.locator('.ant-dropdown').filter({ visible: true });
   await expect(menu.getByRole('menuitem')).toHaveText([
@@ -5718,14 +5718,13 @@ test('T34 — the create menu lists each spec type’s versions, the newest firs
     'OAS3.1OpenAPI 3.1HTTP',
     'OAS3.0OpenAPI 3.0HTTP',
     'OAS2.0OpenAPI 2.0HTTP',
-    'PROTO2023Protobuf Edition 2023gRPC',
     'PROTO3Protobuf 3gRPC',
     'PROTO2Protobuf 2gRPC',
     'ASYNC3.1AsyncAPI 3.1WS',
-    'ASYNC3.1AsyncAPI 3.1MQTT',
     'ASYNC3.0AsyncAPI 3.0WS',
-    'ASYNC3.0AsyncAPI 3.0MQTT',
     'ASYNC2.6AsyncAPI 2.6WS',
+    'ASYNC3.1AsyncAPI 3.1MQTT',
+    'ASYNC3.0AsyncAPI 3.0MQTT',
     'ASYNC2.6AsyncAPI 2.6MQTT',
     'GQLGraphQLGQL',
   ]);
@@ -5740,7 +5739,6 @@ test('T34 — the create menu lists each spec type’s versions, the newest firs
     [/OpenAPI 3\.2/, 'Notes Newest', 'OpenAPI 3.2', 'OAS3.2', 'HTTP'],
     [/OpenAPI 3\.0/, 'Notes Earlier', 'OpenAPI 3.0', 'OAS3.0', 'HTTP'],
     [/OpenAPI 2\.0/, 'Notes Oldest', 'OpenAPI 2.0', 'OAS2.0', 'HTTP'],
-    [/Protobuf Edition 2023/, 'Notes Calls Newest', 'Protobuf Edition 2023', 'PROTO2023', 'gRPC'],
     [/Protobuf 2/, 'Notes Calls Older', 'Protobuf 2', 'PROTO2', 'gRPC'],
     [/AsyncAPI 3\.1\s*WS/, 'Note Events Newest', 'AsyncAPI 3.1', 'ASYNC3.1', 'WS'],
     [/AsyncAPI 3\.1\s*MQTT/, 'Note Topics Newest', 'AsyncAPI 3.1', 'ASYNC3.1', 'MQTT'],

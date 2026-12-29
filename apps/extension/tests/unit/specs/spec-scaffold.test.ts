@@ -20,8 +20,8 @@
  * version is; the 3.x ones are one text bar the line that declares the
  * version, and so are a transport's AsyncAPI 3.x ones; the 2.0 one and
  * the AsyncAPI 2.6 ones, written their version's own way, generate what
- * their newer twins do; the Protobuf ones are one text bar the line
- * that declares the version and the labels its fields take, and each
+ * their newer twins do; the Protobuf 2 one is the proto3 one bar the
+ * line that declares the version and the label a plain field takes, and
  * plans the requests the proto3 one does.
  */
 
@@ -44,7 +44,6 @@ import {
   OPENAPI_30_SCAFFOLD,
   OPENAPI_31_SCAFFOLD,
   OPENAPI_32_SCAFFOLD,
-  PROTO_EDITION_2023_SCAFFOLD,
   PROTO_SPEC_ROOT_FILE_NAME,
   PROTO2_SCAFFOLD,
   PROTO3_SCAFFOLD,
@@ -320,29 +319,20 @@ describe('the starters of the create menu', () => {
     expect(rest).toEqual(OPENAPI_31_SCAFFOLD.split('\n').slice(1));
   });
 
-  it.each([
-    ['Edition 2023', PROTO_EDITION_2023_SCAFFOLD, 'edition = "2023";', ''],
-    ['2', PROTO2_SCAFFOLD, 'syntax = "proto2";', 'optional '],
-  ])(
-    'the Protobuf %s starter is the proto3 one bar its declaration and the label a field takes there',
-    (_version, text, declaration, label) => {
-      expect(starterOf(text)).toEqual({ ...KIND_STARTERS.grpc, content: text });
-      const [declared, ...rest] = text.split('\n');
-      expect(declared).toBe(declaration);
-      // A message's own singular field: two spaces in, a type, a name, a number.
-      const field = /^ {2}(optional )?(?!repeated )(?=\S+ \w+ = \d+;$)/;
-      expect(rest).toEqual(
-        PROTO3_SCAFFOLD.split('\n')
-          .slice(1)
-          .map((line) => line.replace(field, `  ${label}`)),
-      );
-    },
-  );
+  it('the Protobuf 2 starter is the proto3 one bar its declaration and the label a plain field takes there', () => {
+    expect(starterOf(PROTO2_SCAFFOLD)).toEqual({ ...KIND_STARTERS.grpc, content: PROTO2_SCAFFOLD });
+    const [declared, ...rest] = PROTO2_SCAFFOLD.split('\n');
+    expect(declared).toBe('syntax = "proto2";');
+    // A message's own singular field: two spaces in, a type, a name, a number.
+    const field = /^ {2}(optional )?(?!repeated )(?=\S+ \w+ = \d+;$)/;
+    expect(rest).toEqual(
+      PROTO3_SCAFFOLD.split('\n')
+        .slice(1)
+        .map((line) => line.replace(field, '  optional ')),
+    );
+  });
 
-  it.each([
-    ['Edition 2023', PROTO_EDITION_2023_SCAFFOLD],
-    ['2', PROTO2_SCAFFOLD],
-  ])('the Protobuf %s starter plans the proto3 one’s requests, each with its example message', (_version, text) => {
+  it('the Protobuf 2 starter plans the proto3 one’s requests, each with its example message', () => {
     const planOfProto = (content: string) =>
       buildProtoCollectionPlan({
         ...createStarterSpecSeed('My Proto Spec', starterOf(content)),
@@ -350,7 +340,7 @@ describe('the starters of the create menu', () => {
         uid: 'spec0008',
         path: 'specs/my-proto-spec-spec0008',
       });
-    const plan = planOfProto(text);
+    const plan = planOfProto(PROTO2_SCAFFOLD);
     expect(plan.parseFailures).toEqual([]);
     expect(plan.issues).toEqual([]);
     const requests = (one: ReturnType<typeof planOfProto>) =>
