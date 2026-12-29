@@ -8,13 +8,14 @@
  *       reference left unresolved. The rows that send the token say
  *       "no value yet" — HTTP, GraphQL and gRPC alike — and the token
  *       wears that mark in its field; the two rows that read a step's
- *       capture stay "unresolved".
+ *       capture say it too, and none says "unresolved".
  *   D2  Sign in lands on the mock the sample came with: the chip says it
  *       is not running, a send nothing answers says so with Start, and
  *       once started the same send is answered with the token.
- *   D3  Run on the workflow fills the token from the mock: no row says
- *       "no value yet" any more, the token reads resolved, and List notes
- *       reads the two notes the mock's list starts with.
+ *   D3  Run on the workflow fills the token from the mock: only the two
+ *       rows that read a step's capture still say "no value yet", the
+ *       token reads resolved, and List notes reads the two notes the
+ *       mock's list starts with.
  *
  * The press is twenty-three writes, each made the moment the one before
  * it is answered and each reading what the window knows of the ones
@@ -146,8 +147,11 @@ test('D1 — the press lands every piece, the twelve requests in the drawn order
   }
   await expect(page.locator('[data-item-id^="graphql-request-"]')).toContainText(['no value yet', 'no value yet']);
   await expect(page.locator('[data-item-id^="grpc-request-"]')).toContainText('no value yet');
-  // A step's capture holds a value only inside a run of its workflow: those rows read as before.
-  await expect(requestRow('Read the created note')).toContainText('unresolved');
+  // A step's capture holds a value only inside a run of its workflow: its rows wait for one, and are no miss.
+  for (const name of ['Create a note to read back', 'Read the created note']) {
+    await expect(requestRow(name)).toContainText('no value yet');
+    await expect(requestRow(name)).not.toContainText('unresolved');
+  }
 
   // In the request: the token wears the mark, no section tab is dotted red, the footer says it.
   await requestRow('List notes').click();
@@ -195,8 +199,12 @@ test('D3 — Run fills the token from the mock, and List notes reads the notes t
   );
 
   await workbench.showRequestsView();
-  // The run left the token a value: the mark is gone from every row and from the reference.
-  await expect(page.locator(REQUEST_ROWS).filter({ hasText: 'no value yet' })).toHaveCount(0);
+  // The run left the token a value: the mark is gone from its rows and from the reference. The two rows that
+  // read a step's capture keep it — a request sent by itself is in no run.
+  await expect(page.locator(REQUEST_ROWS).filter({ hasText: 'no value yet' })).toHaveText([
+    /Create a note to read back/,
+    /Read the created note/,
+  ]);
   await requestRow('List notes').click();
   await workbench.openEditorTab(/Authorization/);
   await expect(page.locator('[data-ref="live.accessToken"]').filter({ visible: true }).first()).toHaveClass(

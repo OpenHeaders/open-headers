@@ -48,6 +48,9 @@
  *       row each start a request at the mock's address — the bare
  *       address, or the route's method and path — and the route's
  *       request is answered by the mock once it runs.
+ *   D12 a call opened in the Log carries the same mark: it starts a
+ *       request with the call's method, path and body at the mock's
+ *       address, and the mock answers it as it answered the call.
  *
  * Nothing is seeded: the mock is made by the sidebar's own `+`, the
  * request is the sample collection's first. Requires
@@ -479,4 +482,34 @@ test('D11 — Open in new request: the header’s mark, a route row’s mark and
   await expect(input).toHaveText(`${ADDRESS}/notes`);
   await workbench.send();
   expect(await workbench.responseStatusText()).toContain('200');
+});
+
+test('D12 — a call opened in the Log is sent again from a new request: its method, path and body at the mock’s address', async () => {
+  const workbench = new WorkbenchPage(page);
+
+  // A call from outside the app: a POST to the list, with a query the list does not read.
+  const made = await fetch(`${ADDRESS}/notes?tag=release`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ title: 'Release checklist' }),
+  });
+  expect(made.status).toBe(201);
+
+  // The newest row is that call; opened, its line carries the mark.
+  await tab().click();
+  const log = editor().getByTestId('mock-log');
+  const newest = log.locator('[data-testid^="mock-log-row-"]').first();
+  await expect(newest).toContainText('/notes');
+  await expect(newest).toContainText('201');
+  await newest.click();
+  const pane = log.getByTestId('mock-call-pane');
+  await expect(pane.getByTestId('mock-call')).toContainText('release');
+  await pane.getByTestId('mock-call-open-request').click();
+
+  // An unsaved request named by the call, at the mock's address; sent as opened, the list takes it as it took the call.
+  await expect(page.locator('.rules-tab').filter({ hasText: 'POST /notes' })).toBeVisible();
+  await expect(workbench.urlInput()).toContainText(`${ADDRESS}/notes`);
+  await workbench.send();
+  expect(await workbench.responseStatusText()).toContain('201');
+  expect(await workbench.responseEcho<{ title: string }>()).toMatchObject({ title: 'Release checklist' });
 });
