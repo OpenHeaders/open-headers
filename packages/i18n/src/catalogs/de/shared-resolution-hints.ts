@@ -39,6 +39,8 @@ export const sharedResolutionHints = {
     'Schritt-Referenzen ({{step.<stepId>.<captureName>}}) sind nur innerhalb eines Live-Workflow-Schritts gültig.',
   'shared.resolutionHint.callOutOfContext':
     'Aufruf-Referenzen ({{call.<value>}}) sind nur innerhalb der Antwort eines Mocks gültig.',
+  'shared.resolutionHint.liveNoValue':
+    'Diese Live-Variable hat noch keinen Wert. Führe den Workflow aus, der sie füllt.',
   'shared.resolutionHint.unresolved':
     'Weder in vault noch Umgebung, Sammlung oder Arbeitsbereich gefunden. Definiere sie in einem dieser ' +
     'Geltungsbereiche.',

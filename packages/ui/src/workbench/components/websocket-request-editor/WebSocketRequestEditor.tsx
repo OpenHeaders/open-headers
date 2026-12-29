@@ -221,7 +221,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
     () => collectWebSocketTemplateGroups({ ...draftUpdates, flavor: entity.flavor }),
     [draftUpdates, entity.flavor],
   );
-  const { unresolvedGroups, hasUnresolvedRefs } = useUnresolvedTemplateGroups(
+  const { unresolvedGroups, hasUnresolvedRefs, hasNoValueRefs } = useUnresolvedTemplateGroups(
     templateGroups,
     ancestry?.collection.uid,
   );
@@ -369,6 +369,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
     entityId: entity.uid,
     isDirty,
     isUnresolved: hasUnresolvedRefs,
+    hasNoValue: hasNoValueRefs,
     onSave: handleSaveSync,
     onDirtyChange,
     registerSaveRef,

@@ -1,13 +1,17 @@
 /**
  * The face of a request's row, by kind. Every kind leads with its tag in
  * its family's tint — greyed while the request is a draft — and ends with
- * the word of its state and the dirty dot. An HTTP request and a GraphQL
- * one copy as a snippet; a gRPC, WebSocket or MQTT one is a session with
- * no one-command equivalent. Opening a row with saved responses opens
- * them too.
+ * the word of its state and the dirty dot. An HTTP, a GraphQL and a gRPC
+ * row say how their references read: "unresolved" for a miss, greyed as
+ * a draft is; "no value yet" for a live variable no run has filled, the
+ * tag in its colour — nothing is to be mended in the request. An HTTP
+ * request and a GraphQL one copy as a snippet; a gRPC, WebSocket or MQTT
+ * one is a session with no one-command equivalent. Opening a row with
+ * saved responses opens them too.
  */
 
 import { compileGraphqlRequest, isConvertibleToGraphql } from '@openheaders/core/graphql';
+import { collectGraphqlRequestTemplateStrings, collectGrpcRequestTemplateStrings } from '@openheaders/core/live';
 import {
   GRAPHQL_REQUEST_ENTITY_TYPE,
   GRPC_REQUEST_ENTITY_TYPE,
@@ -15,9 +19,11 @@ import {
   REQUEST_ENTITY_TYPE,
   WEBSOCKET_REQUEST_ENTITY_TYPE,
 } from '@openheaders/core/sync';
-import { isRequestComplete, isRequestResolvable } from '@openheaders/core/utils';
+import { isRequestComplete, requestReferencesReading, scannedReferencesReading } from '@openheaders/core/utils';
+import type { ReferencesReading } from '@openheaders/core/variables';
+import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import { exportNodeFields } from '../../export-fields';
-import { composeBadge, graphqlTag, grpcTag, methodTag, mqttTag, websocketTag } from '../../icons';
+import { type BadgeWord, composeBadge, graphqlTag, grpcTag, methodTag, mqttTag, websocketTag } from '../../icons';
 import { offeredRowWrites } from '../../offered-row';
 import type { TreeNode } from '../../types';
 import { placeOf } from '../row-place';
@@ -26,45 +32,53 @@ import type { RequestsFaceContext } from './requests-context';
 
 const QUIET = 'var(--ant-color-text-tertiary, #999)';
 
-function draftBadge(ctx: RequestsFaceContext, complete: boolean, dirty: boolean): TreeNode['badge'] {
-  return composeBadge(
-    complete ? null : { label: ctx.t('workbench.sidebar.badge.draft'), color: QUIET },
-    dirty ? ctx.dirtyTone : null,
-    undefined,
-    ctx.t,
-  );
+/** The word a row ends with: a draft's, else what its references read. */
+export function stateWord(t: Translate, complete: boolean, reading: ReferencesReading = 'resolved'): BadgeWord | null {
+  if (!complete) return { label: t('workbench.sidebar.badge.draft'), color: QUIET };
+  if (reading === 'unresolved') {
+    return { label: t('workbench.sidebar.badge.unresolved'), color: 'var(--ant-color-error, #ff4d4f)' };
+  }
+  if (reading === 'no-value') {
+    return { label: t('workbench.sidebar.badge.noValue'), className: 'oh-ref-no-value-word' };
+  }
+  return null;
 }
 
-/** Whether every reference of a complete request resolves, read against the collection it lives in. */
-function resolves(ctx: RequestsFaceContext, request: NonNullable<HttpRequestFacts['request']>): boolean {
+function stateBadge(
+  ctx: RequestsFaceContext,
+  complete: boolean,
+  dirty: boolean,
+  reading?: ReferencesReading,
+): TreeNode['badge'] {
+  return composeBadge(stateWord(ctx.t, complete, reading), dirty ? ctx.dirtyTone : null, undefined, ctx.t);
+}
+
+/** The lookups of a row's request, against the collection it lives in. */
+function lookupsOf(ctx: RequestsFaceContext, request: { path: string }) {
   const requestPath = typeof request.path === 'string' ? request.path : '';
   const owner = requestPath
     ? ctx.requestCollections.find((collection) => requestPath.startsWith(`${collection.path}/`))
     : undefined;
   const context = owner ? { collectionId: owner.uid } : undefined;
-  return isRequestResolvable(
-    request,
-    (name) => ctx.resolver.resolve(name, context),
-    (name, namespace) => ctx.resolver.resolveScopedWithDiagnostics(name, namespace, context),
-  );
+  return {
+    flat: (name: string) => ctx.resolver.resolve(name, context),
+    scoped: (name: string, namespace: Parameters<typeof ctx.resolver.resolveScopedWithDiagnostics>[1]) =>
+      ctx.resolver.resolveScopedWithDiagnostics(name, namespace, context),
+  };
 }
 
 export function httpRequestFace(row: RequestsRow, facts: HttpRequestFacts, ctx: RequestsFaceContext): TreeNode {
-  const { act, t } = ctx;
+  const { act } = ctx;
   const { uid, request } = facts;
   const name = row.label;
   const complete = request ? isRequestComplete(request) : true;
-  const resolvable = request && complete ? resolves(ctx, request) : true;
-  const textBadge: { label: string; color: string } | null = !complete
-    ? { label: t('workbench.sidebar.badge.draft'), color: QUIET }
-    : !resolvable
-      ? { label: t('workbench.sidebar.badge.unresolved'), color: 'var(--ant-color-error, #ff4d4f)' }
-      : null;
+  const lookups = request && complete ? lookupsOf(ctx, request) : null;
+  const reading = request && lookups ? requestReferencesReading(request, lookups.flat, lookups.scoped) : 'resolved';
 
   return {
     ...placeOf(row),
-    icon: methodTag(facts.method, !complete || !resolvable),
-    badge: composeBadge(textBadge, facts.dirty ? ctx.dirtyTone : null, undefined, t),
+    icon: methodTag(facts.method, !complete || reading === 'unresolved'),
+    badge: stateBadge(ctx, complete, facts.dirty, reading),
     canAddChild: false,
     onOpen: () => {
       if (facts.hasExamples) act.toggleExpand(row.id);
@@ -105,11 +119,16 @@ export function graphqlRequestFace(row: RequestsRow, facts: GraphqlRequestFacts,
   const name = row.label;
   // Complete once it has an endpoint URL — a draft until then, as its sibling kinds.
   const complete = !request || request.url.trim().length > 0;
+  const lookups = request && complete ? lookupsOf(ctx, request) : null;
+  const reading =
+    request && lookups
+      ? scannedReferencesReading(() => collectGraphqlRequestTemplateStrings(request), lookups.flat, lookups.scoped)
+      : 'resolved';
 
   return {
     ...placeOf(row),
-    icon: graphqlTag(!complete),
-    badge: draftBadge(ctx, complete, facts.dirty),
+    icon: graphqlTag(!complete || reading === 'unresolved'),
+    badge: stateBadge(ctx, complete, facts.dirty, reading),
     canAddChild: false,
     onOpen: () => {
       if (facts.hasExamples) act.toggleExpand(row.id);
@@ -144,9 +163,9 @@ export function sessionRequestFace(row: RequestsRow, facts: SessionRequestFacts,
     act.confirmDelete(name, () => {
       void run();
     });
-  const shared = (complete: boolean) => ({
+  const shared = (complete: boolean, reading?: ReferencesReading) => ({
     ...placeOf(row),
-    badge: draftBadge(ctx, complete, facts.dirty),
+    badge: stateBadge(ctx, complete, facts.dirty, reading),
     canAddChild: false,
   });
   const opens = (select: () => void) => () => {
@@ -156,10 +175,16 @@ export function sessionRequestFace(row: RequestsRow, facts: SessionRequestFacts,
 
   if (facts.type === 'grpc-request') {
     // Complete once it has a target and a picked rpc.
-    const complete = !facts.request || (facts.request.url.trim().length > 0 && facts.request.method !== undefined);
+    const { request } = facts;
+    const complete = !request || (request.url.trim().length > 0 && request.method !== undefined);
+    const lookups = request && complete ? lookupsOf(ctx, request) : null;
+    const reading =
+      request && lookups
+        ? scannedReferencesReading(() => collectGrpcRequestTemplateStrings(request), lookups.flat, lookups.scoped)
+        : 'resolved';
     return {
-      ...shared(complete),
-      icon: grpcTag(!complete),
+      ...shared(complete, reading),
+      icon: grpcTag(!complete || reading === 'unresolved'),
       onOpen: opens(() => act.onSelectGrpcRequest?.(uid, name)),
       ...offeredRowWrites(ctx.offers.request, {
         onRename: async (next: string) => {

@@ -109,6 +109,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.paused': '一時停止中',
   'workbench.sidebar.badge.draft': '下書き',
   'workbench.sidebar.badge.unresolved': '未解決',
+  'workbench.sidebar.badge.noValue': 'まだ値なし',
   'workbench.sidebar.badge.off': 'オフ',
   'workbench.sidebar.badge.incomplete': '未完了',
   'workbench.sidebar.badge.needsUpdate': '要更新',

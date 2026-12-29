@@ -4,9 +4,11 @@
  * same Variable | Value table the "All scopes" view uses, with a leading
  * scope-glyph column so each row shows which scope it resolved from, plus
  * a resolved/unresolved summary and the structured resolution-error list.
+ * A live variable that holds no value yet is counted on a line of its
+ * own, in the tone its reference wears.
  */
 
-import type { ResolutionError } from '@openheaders/core/variables';
+import { hasNoValueYet, type ResolutionError } from '@openheaders/core/variables';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Typography, theme } from 'antd';
 import { ResolutionErrorList } from './ResolutionErrorList';
@@ -47,6 +49,8 @@ export function InContextView({ vars, errors, scopeKind, hasContext }: InContext
     );
   }
   const resolvedCount = vars.filter((v) => v.resolved).length;
+  const noValueCount = errors.filter(hasNoValueYet).length;
+  const missCount = vars.length - resolvedCount - noValueCount;
   return (
     <>
       <VariableTable variables={vars} showScopeGlyph emptyMode="unresolved" />
@@ -56,9 +60,22 @@ export function InContextView({ vars, errors, scopeKind, hasContext }: InContext
             ✓ {t('workbench.variables.panel.allResolved', { count: vars.length })}
           </Text>
         ) : (
-          <Text style={{ color: token.colorError, fontSize: 11 }}>
-            ⚠ {t('workbench.variables.panel.unresolvedCount', { count: vars.length - resolvedCount })}
-          </Text>
+          <>
+            {missCount > 0 && (
+              <Text style={{ color: token.colorError, fontSize: 11, display: 'block' }}>
+                ⚠ {t('workbench.variables.panel.unresolvedCount', { count: missCount })}
+              </Text>
+            )}
+            {noValueCount > 0 && (
+              <Text
+                data-testid="oh-variables-no-value-count"
+                className="oh-ref-no-value-word"
+                style={{ fontSize: 11, display: 'block' }}
+              >
+                ⚠ {t('workbench.variables.panel.noValueCount', { count: noValueCount })}
+              </Text>
+            )}
+          </>
         )}
       </div>
 

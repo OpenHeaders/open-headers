@@ -352,7 +352,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
   // status and the lifecycle flag the footer pill and the Variable
   // Scope panel read.
   const templateGroups = useMemo(() => collectGraphqlTemplateGroups(draftUpdates), [draftUpdates]);
-  const { unresolvedGroups, hasUnresolvedRefs } = useUnresolvedTemplateGroups(
+  const { unresolvedGroups, hasUnresolvedRefs, hasNoValueRefs } = useUnresolvedTemplateGroups(
     templateGroups,
     ancestry?.collection.uid,
   );
@@ -393,6 +393,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
     entityId: entity.uid,
     isDirty,
     isUnresolved: hasUnresolvedRefs,
+    hasNoValue: hasNoValueRefs,
     onSave: handleSaveSync,
     onDirtyChange,
     registerSaveRef,

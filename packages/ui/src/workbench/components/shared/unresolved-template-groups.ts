@@ -8,12 +8,16 @@
  * never resolves, nor miss one it does. The editor maps the entity
  * field groups onto its own tabs.
  *
+ * A reference to a live variable that holds no value yet is no miss:
+ * it marks no group, and the editor says it by its lifecycle flag alone
+ * (`hasNoValueRefs`), where no reference of it misses.
+ *
  * One resolver pass per group, memoized on the groups' identity; the
  * caller derives the groups from the same save projection its dirty
  * fingerprint reads, so a keystroke re-walks once.
  */
 
-import { resolveTemplate } from '@openheaders/core/variables';
+import { hasNoValueYet, resolveTemplate } from '@openheaders/core/variables';
 import { useVariableResolver } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
 import { useMemo } from 'react';
 
@@ -22,6 +26,8 @@ export interface UnresolvedTemplateGroups<G extends string> {
   unresolvedGroups: ReadonlySet<G>;
   /** The OR aggregate — the editor shell's lifecycle flag. */
   hasUnresolvedRefs: boolean;
+  /** No reference misses, and one names a live variable that holds no value yet. */
+  hasNoValueRefs: boolean;
 }
 
 export function useUnresolvedTemplateGroups<G extends string>(
@@ -35,15 +41,19 @@ export function useUnresolvedTemplateGroups<G extends string>(
     const scoped = (name: string, ns: Parameters<typeof resolver.resolveScopedWithDiagnostics>[1]) =>
       resolver.resolveScopedWithDiagnostics(name, ns, context);
     const unresolvedGroups = new Set<G>();
+    let withoutValue = false;
     for (const group in groups) {
       for (const s of groups[group]) {
         if (!s) continue;
-        if (resolveTemplate(s, flat, scoped).errors.length > 0) {
+        const { errors } = resolveTemplate(s, flat, scoped);
+        if (errors.some((error) => !hasNoValueYet(error))) {
           unresolvedGroups.add(group);
           break;
         }
+        if (errors.length > 0) withoutValue = true;
       }
     }
-    return { unresolvedGroups, hasUnresolvedRefs: unresolvedGroups.size > 0 };
+    const hasUnresolvedRefs = unresolvedGroups.size > 0;
+    return { unresolvedGroups, hasUnresolvedRefs, hasNoValueRefs: !hasUnresolvedRefs && withoutValue };
   }, [groups, collectionId, resolver]);
 }

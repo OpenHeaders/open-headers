@@ -362,7 +362,10 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
   // flag the footer pill and the Variable Scope panel read. The user
   // sees exactly which section's refs are broken (inline red-dashed
   // mirror + tab dots) before the send answers with the miss.
-  const { sectionUnresolved, hasUnresolvedRefs } = useSectionUnresolved(draftUpdates, draftCollectionId);
+  const { sectionUnresolved, hasUnresolvedRefs, hasNoValueRefs } = useSectionUnresolved(
+    draftUpdates,
+    draftCollectionId,
+  );
 
   // Form-fingerprint: structural projection of the draft. Empty string
   // pre-init so useReprime has a stable input; `enabled` gates seeding
@@ -620,6 +623,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
     nothingTyped,
     isComplete: liveRequest ? isRequestComplete(liveRequest) : undefined,
     isUnresolved: hasUnresolvedRefs,
+    hasNoValue: hasNoValueRefs,
     onSave: handleSaveSync,
     onDirtyChange,
     registerSaveRef,

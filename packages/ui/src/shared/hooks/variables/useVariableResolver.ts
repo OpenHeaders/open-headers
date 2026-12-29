@@ -51,6 +51,8 @@ export interface RendererResolverInputs {
   };
   files: FileRef[];
   liveRegistry: LiveRegistry;
+  /** The live variables that exist and hold no value: a display resolver is told them, a sending one is not. */
+  liveNamesWithoutValue: ReadonlySet<string>;
 }
 
 /** Gather the renderer scope snapshot from the store subscriptions —
@@ -61,7 +63,7 @@ export function useVariableResolverInputs(): RendererResolverInputs {
   const { localCollections, templateCollections } = useRules();
   const { collections: requestCollections } = useRequests();
   const { files } = useFiles();
-  const { registry: liveRegistry } = useLiveReferences();
+  const { registry: liveRegistry, namesWithoutValue: liveNamesWithoutValue } = useLiveReferences();
 
   return useMemo(
     () => ({
@@ -77,6 +79,7 @@ export function useVariableResolverInputs(): RendererResolverInputs {
       },
       files,
       liveRegistry,
+      liveNamesWithoutValue,
     }),
     [
       vault,
@@ -89,17 +92,20 @@ export function useVariableResolverInputs(): RendererResolverInputs {
       templateCollections,
       files,
       liveRegistry,
+      liveNamesWithoutValue,
     ],
   );
 }
 
 /** Build a fed resolver from one scope snapshot — pure, so callers
  *  pick the vault posture their use demands. Display surfaces pass
- *  `deferredVaultMode: 'defer'`; executing consumers keep the default
- *  `'reject'` and install a computed {@link TotpRegistry} instead. */
+ *  `deferredVaultMode: 'defer'` and `marksNoValue`, so a live variable
+ *  that holds no value yet reads apart from a miss; executing consumers
+ *  keep the default `'reject'`, install a computed {@link TotpRegistry}
+ *  instead, and name a miss as the other senders do. */
 export function buildRendererResolver(
   inputs: RendererResolverInputs,
-  options?: { deferredVaultMode?: DeferredVaultMode; totpRegistry?: TotpRegistry },
+  options?: { deferredVaultMode?: DeferredVaultMode; totpRegistry?: TotpRegistry; marksNoValue?: boolean },
 ): VariableResolver {
   const r = new VariableResolver();
   r.setVault(inputs.vault);
@@ -117,6 +123,7 @@ export function buildRendererResolver(
   r.setLiveRegistry(inputs.liveRegistry);
   if (options?.totpRegistry !== undefined) r.setTotpRegistry(options.totpRegistry);
   if (options?.deferredVaultMode !== undefined) r.setDeferredVaultMode(options.deferredVaultMode);
+  if (options?.marksNoValue === true) r.setLiveNamesWithoutValue(inputs.liveNamesWithoutValue);
   return r;
 }
 
@@ -130,5 +137,5 @@ export function useVariableResolver(): VariableResolver {
   // here. The DNR-compile path keeps the default `'reject'` mode and
   // remains architecturally protected from baking 30s codes into
   // static rules.
-  return useMemo(() => buildRendererResolver(inputs, { deferredVaultMode: 'defer' }), [inputs]);
+  return useMemo(() => buildRendererResolver(inputs, { deferredVaultMode: 'defer', marksNoValue: true }), [inputs]);
 }

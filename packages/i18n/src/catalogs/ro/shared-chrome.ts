@@ -193,6 +193,9 @@ export const sharedChrome = {
   'shared.chrome.lifecycle.scratchBody': 'Ciornă nesalvată. Nimic nu se păstrează până nu apăsați „Salvare”.',
   'shared.chrome.lifecycle.unresolved': 'Nerezolvat',
   'shared.chrome.lifecycle.unresolvedBody': 'Conține referințe {{ref}} care nu se rezolvă în sfera activă.',
+  'shared.chrome.lifecycle.noValue': 'Încă fără valoare',
+  'shared.chrome.lifecycle.noValueBody':
+    'O variabilă Live citită aici nu are încă nicio valoare. Rulați fluxul de lucru care o completează.',
   'shared.chrome.lifecycle.draft': 'Ciornă',
   'shared.chrome.lifecycle.draftBody':
     'Salvat, dar încă nu în starea Live — lipsesc câmpuri obligatorii sau nu a fost publicat încă.',

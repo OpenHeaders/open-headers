@@ -31,6 +31,8 @@ export const sharedResolutionHints = {
   'shared.resolutionHint.stepOutOfContext':
     'ステップ参照（{{step.<stepId>.<captureName>}}）はライブワークフローのステップ内でのみ有効です。',
   'shared.resolutionHint.callOutOfContext': '呼び出し参照（{{call.<value>}}）はモックの応答内でのみ有効です。',
+  'shared.resolutionHint.liveNoValue':
+    'このライブ変数にはまだ値がありません。値を入れるワークフローを実行してください。',
   'shared.resolutionHint.unresolved':
     'vault、環境、コレクション、ワークスペースのいずれにも見つかりません。いずれかのスコープで定義してください。',
   'shared.resolutionHint.secretAuthorizationRequired':

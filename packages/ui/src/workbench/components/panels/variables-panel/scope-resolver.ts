@@ -21,6 +21,8 @@ export interface ScopeResolverInput {
   workspaceVariables: WorkspaceVariables;
   families: CollectionFamilies;
   liveRegistry: LiveRegistry;
+  /** The live variables that exist and hold no value: a reference to one is no plain miss. */
+  liveNamesWithoutValue: ReadonlySet<string>;
   /** The vault's secret-manager rows that cannot resolve on this
    *  device, by their typed reason — the standing the page learned. */
   secretManagerFailures: SecretManagerFailures;
@@ -41,6 +43,7 @@ export function buildScopeResolver(input: ScopeResolverInput): VariableResolver 
     workspaceVariables,
     families,
     liveRegistry,
+    liveNamesWithoutValue,
     secretManagerFailures,
   } = input;
   const r = new VariableResolver();
@@ -53,5 +56,6 @@ export function buildScopeResolver(input: ScopeResolverInput): VariableResolver 
   r.setWorkspaceVariables(workspaceVariables);
   feedCollectionVariablesToResolver(r, families);
   r.setLiveRegistry(liveRegistry);
+  r.setLiveNamesWithoutValue(liveNamesWithoutValue);
   return r;
 }

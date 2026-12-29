@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { initialCircuitSnapshot } from '../../src/live/circuit-breaker';
 import {
   type LiveReferenceInput,
+  liveNamesWithoutValue,
   liveReferenceState,
   liveReferenceStates,
   liveRegistryOf,
@@ -354,5 +355,42 @@ describe('liveRegistryOf', () => {
   it('holds an override typed by hand in place of the run’s value', () => {
     const states = liveReferenceStates(input({ variables: [lv({ manualOverride: { value: 'typed' } })] }));
     expect(liveRegistryOf(states).get('accessToken')).toEqual({ value: 'typed', workflowUid: 'wfxxxxxx' });
+  });
+});
+
+describe('liveNamesWithoutValue', () => {
+  it('names every live variable that exists and holds no value, whatever keeps it from one', () => {
+    const states = liveReferenceStates(
+      input({
+        variables: [
+          lv(),
+          lv({ uid: 'lvoff000', name: 'off', enabled: false }),
+          lv({ uid: 'lvnorun0', name: 'notRun', workflowUid: 'wfnorun0' }),
+          lv({ uid: 'lvfailed', name: 'failed', workflowUid: 'wffailed' }),
+          lv({ uid: 'lvempty0', name: 'empty', captureName: 'other' }),
+          lv({ uid: 'lvgone00', name: 'gone', workflowUid: 'wfgone00' }),
+        ],
+        workflows: [wf(), wf({ uid: 'wfnorun0' }), wf({ uid: 'wffailed' })],
+        runsByWorkflow: {
+          wfxxxxxx: [run()],
+          wffailed: [run({ workflowUid: 'wffailed', stepCaptures: {}, consecutiveFailures: 1 })],
+        },
+      }),
+    );
+
+    expect([...states].map(([name, state]) => [name, state.kind])).toEqual([
+      ['accessToken', 'value'],
+      ['off', 'idle'],
+      ['notRun', 'not-run'],
+      ['failed', 'failed'],
+      ['empty', 'no-value'],
+      ['gone', 'idle'],
+    ]);
+    expect([...liveNamesWithoutValue(states)]).toEqual(['off', 'notRun', 'failed', 'empty', 'gone']);
+  });
+
+  it('names none where every variable holds a value, and none of a name no variable has', () => {
+    expect(liveNamesWithoutValue(liveReferenceStates(input())).size).toBe(0);
+    expect(liveNamesWithoutValue(liveReferenceStates(input({ variables: [] }))).has('ghost')).toBe(false);
   });
 });

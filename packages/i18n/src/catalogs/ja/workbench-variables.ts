@@ -330,6 +330,7 @@ export const workbenchVariables = {
   'workbench.variables.panel.allResolved': ({ count }, locale) =>
     plural(locale, Number(count), { other: '{count} 件の変数すべてが解決済み' }),
   'workbench.variables.panel.unresolvedCount': '{count} 件未解決',
+  'workbench.variables.panel.noValueCount': '{count} 件はまだ値なし',
   'workbench.variables.panel.valueUnresolved': '未解決',
   'workbench.variables.panel.valueEmpty': '（空）',
   'workbench.variables.panel.showValue': '値を表示',
@@ -343,6 +344,7 @@ export const workbenchVariables = {
   'workbench.variables.panel.errors.reason.unknownNamespace': '不明な名前空間',
   'workbench.variables.panel.errors.reason.stepOutOfContext': 'ステップ参照がスコープ外',
   'workbench.variables.panel.errors.reason.callOutOfContext': '呼び出し参照がスコープ外',
+  'workbench.variables.panel.errors.reason.liveNoValue': 'まだ値なし',
   'workbench.variables.panel.errors.reason.empty': '空',
   'workbench.variables.panel.errors.reason.invalidResolvedValue': '無効な値',
   'workbench.variables.panel.errors.reason.secretAuthorizationRequired': '認可が必要',

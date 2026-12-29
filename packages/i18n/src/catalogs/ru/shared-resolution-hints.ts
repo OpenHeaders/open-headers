@@ -42,6 +42,8 @@ export const sharedResolutionHints = {
   'shared.resolutionHint.stepOutOfContext':
     'Ссылки на шаги ({{step.<stepId>.<captureName>}}) допустимы только внутри шага рабочего процесса Live.',
   'shared.resolutionHint.callOutOfContext': 'Ссылки на вызов ({{call.<value>}}) допустимы только внутри ответа мока.',
+  'shared.resolutionHint.liveNoValue':
+    'У этой переменной Live пока нет значения. Запустите рабочий процесс, который её заполняет.',
   'shared.resolutionHint.unresolved':
     'Не найдена ни в vault, ни в окружении, ни в коллекции, ни в рабочем пространстве. Определите её в одной из ' +
     'этих областей.',

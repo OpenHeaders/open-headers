@@ -98,6 +98,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.paused': 'paused',
   'workbench.sidebar.badge.draft': 'draft',
   'workbench.sidebar.badge.unresolved': 'unresolved',
+  'workbench.sidebar.badge.noValue': 'no value yet',
   'workbench.sidebar.badge.off': 'off',
   'workbench.sidebar.badge.incomplete': 'incomplete',
   'workbench.sidebar.badge.needsUpdate': 'needs update',

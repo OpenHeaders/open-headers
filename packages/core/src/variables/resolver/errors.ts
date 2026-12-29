@@ -28,6 +28,10 @@ export type ResolutionErrorReason =
   | 'step-out-of-context' // `{{step.X.Y}}` outside an active Live Workflow step
   | 'call-out-of-context' // `{{call.X}}` anywhere but a mock's answer
   | 'unresolved' // `{{X}}` — nowhere in the 4-scope chain
+  // `{{live.X}}` names a live variable the workspace holds, and no run
+  // has left it a value. Told only by a resolver handed those names
+  // (a surface's); a send's resolver never is, and says `unset-in-scope`.
+  | 'live-no-value'
   // `{{vault.X}}` names a secret-manager entry whose provider resolution
   // failed with a typed reason (see SecretManagerFailures). Four
   // distinct reasons because the fixes differ: authorize/unlock the
@@ -164,6 +168,8 @@ export function buildHint(
       return 'Step references ({{step.<stepId>.<captureName>}}) are only valid inside a Live Workflow step.';
     case 'call-out-of-context':
       return "Call references ({{call.<value>}}) are only valid inside a mock's answer.";
+    case 'live-no-value':
+      return 'This Live Variable has no value yet. Run the workflow that fills it.';
     case 'secret-authorization-required':
       return 'The secret manager holding this entry needs authorization. Unlock or approve access in the manager, then retry.';
     case 'secret-not-found':
@@ -216,4 +222,22 @@ export function refusesSend(error: ResolutionError): boolean {
     default:
       return false;
   }
+}
+
+/**
+ * Whether an unresolved reference names a thing the workspace holds
+ * that has no value yet — a live variable no run has filled. The text
+ * is right and nothing is to be mended where it is written, so a
+ * surface marks it apart from a miss.
+ */
+export function hasNoValueYet(error: ResolutionError): boolean {
+  return error.reason === 'live-no-value';
+}
+
+/** How a text's references read together: one miss makes it a miss, else one with no value yet leaves it without one. */
+export type ReferencesReading = 'resolved' | 'no-value' | 'unresolved';
+
+export function readingOf(errors: readonly ResolutionError[]): ReferencesReading {
+  if (errors.length === 0) return 'resolved';
+  return errors.every(hasNoValueYet) ? 'no-value' : 'unresolved';
 }

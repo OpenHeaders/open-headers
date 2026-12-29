@@ -82,7 +82,7 @@ const PathParamHoverPopover: React.FC<PathParamHoverPopoverProps> = ({
   const state: RowState = (() => {
     if (draft.trim() === '') return 'blank';
     for (const m of draft.matchAll(new RegExp(TEMPLATE_REGEX.source, TEMPLATE_REGEX.flags))) {
-      if (classify(m[1]) === 'unresolved') return 'unresolved';
+      if (classify(m[1]) !== 'resolved') return 'unresolved';
     }
     return 'resolved';
   })();

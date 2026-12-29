@@ -7,7 +7,10 @@ import {
   isRequestResolvable,
   missingPathParamKeys,
   requestIncompleteReason,
+  requestReferencesReading,
+  scannedReferencesReading,
 } from '../../src/utils/request-validation';
+import type { ScopedLookupFn } from '../../src/variables';
 
 function makeRequest(overrides: Partial<Request> = {}): Request {
   return {
@@ -480,5 +483,47 @@ describe('collectRequestResolutionErrors', () => {
     const req = makeRequest();
     delete (req as Partial<Request>).body;
     expect(collectRequestResolutionErrors(req, () => null)).toEqual([]);
+  });
+});
+
+describe('requestReferencesReading', () => {
+  /** A surface’s scoped lookup: told the live variables that exist and hold no value. */
+  const told =
+    (names: string[]): ScopedLookupFn =>
+    (name, namespace) =>
+      namespace === 'live' && names.includes(name)
+        ? { resolved: null, failureReason: 'live-no-value' }
+        : { resolved: null };
+  const bearer = (token: string, url = 'https://api.openheaders.io/notes') =>
+    makeRequest({ url, auth: { type: 'bearer', token } });
+
+  it('reads resolved where no reference is left unfilled', () => {
+    expect(requestReferencesReading(makeRequest(), () => null, told([]))).toBe('resolved');
+  });
+
+  it('reads no value where the only unfilled reference is a live variable that holds none', () => {
+    const req = bearer('{{live.accessToken}}');
+    expect(requestReferencesReading(req, () => null, told(['accessToken']))).toBe('no-value');
+  });
+
+  it('reads unresolved for a name no live variable has, and where a miss stands beside the variable', () => {
+    expect(requestReferencesReading(bearer('{{live.ghost}}'), () => null, told(['accessToken']))).toBe('unresolved');
+    const both = bearer('{{live.accessToken}}', 'https://{{HOST}}/notes');
+    expect(requestReferencesReading(both, () => null, told(['accessToken']))).toBe('unresolved');
+  });
+
+  it('reads unresolved for a malformed request and for a scan that throws, and never throws', () => {
+    const req = makeRequest({ body: { type: 'form' } as unknown as Request['body'] });
+    expect(requestReferencesReading(req, () => null, told([]))).toBe('unresolved');
+    const broken = () => {
+      throw new Error('not a request');
+    };
+    expect(scannedReferencesReading(broken, () => null)).toBe('unresolved');
+  });
+
+  it('reads any kind’s scan by the same rule', () => {
+    const scan = () => ['', 'grpc.openheaders.io:443', 'Bearer {{live.accessToken}}'];
+    expect(scannedReferencesReading(scan, () => null, told(['accessToken']))).toBe('no-value');
+    expect(scannedReferencesReading(scan, () => null, told([]))).toBe('unresolved');
   });
 });

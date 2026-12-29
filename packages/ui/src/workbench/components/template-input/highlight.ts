@@ -1,12 +1,12 @@
 /**
  * `{{ref}}` highlighting for TemplateInput — turns the plain value into
  * HTML where each reference is wrapped in a classified span. The caller
- * supplies a `classify` fn (resolved / unresolved); a ref the caret
+ * supplies a `classify` fn (resolved / unresolved / no-value); a ref the caret
  * currently sits inside renders with the neutral `editing` class so it
  * doesn't flicker red/blue mid-edit.
  *
  * The HTTP URL bar also paints its `:name` path parameters through the
- * same three states (`classifyPathParam`): the token is found by the
+ * same states (`classifyPathParam`): the token is found by the
  * core grammar's span scan, wears the ref classes, and carries
  * `data-path-param` instead of `data-ref` — so a hover opens the
  * path-parameter popover over its row, never the variable popover (a
@@ -14,8 +14,24 @@
  */
 
 import { parsePathParamSpans } from '@openheaders/core/utils';
+import type { ReferencesReading } from '@openheaders/core/variables';
 
-export type RefState = 'resolved' | 'unresolved';
+/**
+ * How a reference reads. `no-value` names a live variable the workspace
+ * holds that no run has filled yet (core's `hasNoValueYet`): the text
+ * is right, so it is no `unresolved`.
+ */
+export type RefState = ReferencesReading;
+
+/** The reading of a value that holds several references: one miss makes it a miss, else one with no value leaves it without one. */
+export function worstRefState(states: Iterable<RefState>): RefState {
+  let worst: RefState = 'resolved';
+  for (const state of states) {
+    if (state === 'unresolved') return 'unresolved';
+    if (state === 'no-value') worst = 'no-value';
+  }
+  return worst;
+}
 
 export const TEMPLATE_REGEX = /\{\{([^}]*)\}\}/g;
 

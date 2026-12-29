@@ -9,9 +9,11 @@
  *       workflow has run, saying it has not run.
  *   S2  Variable Scope on List notes: the reference's row and the Live
  *       list say it has not run, and the issue under the row names the
- *       workflow that fills it and its step.
+ *       workflow that fills it and its step — counted as a variable with
+ *       no value yet, not as a miss.
  *   S3  A run from the popover while nothing answers the sample: Variable
- *       Scope names the step that failed.
+ *       Scope names the step that failed, and the row keeps saying "no
+ *       value yet": a failed run left none.
  *   S4  The workflow's name in the Variable Scope issue opens the workflow.
  *
  * Requires the extension `dist/chrome` build; the playground boots as
@@ -115,6 +117,13 @@ test('S2 — Variable Scope says the reference has not run and names the workflo
   await expect(issue()).toContainText(WORKFLOW_NAME);
   await expect(issue()).toContainText('step signIn');
   await expect(issue()).toContainText(NOT_RUN);
+  await expect(page.getByTestId('oh-resolution-issue').filter({ visible: true })).toHaveAttribute(
+    'data-reason',
+    'live-no-value',
+  );
+  await expect(page.getByTestId('oh-variables-no-value-count').filter({ visible: true })).toHaveText(
+    '⚠ 1 with no value yet',
+  );
   await expect(page.getByText('0/1 resolved')).toBeVisible();
   await expect(page.getByText('no live variables defined')).toHaveCount(0);
 });
@@ -134,6 +143,9 @@ test('S3 — a run that fails from the popover: Variable Scope names the step th
   await expect(notes()).toHaveText([FAILED, FAILED]);
   await expect(issue()).toHaveAttribute('data-state', 'failed');
   await expect(issue()).toContainText(FAILED);
+  await expect(
+    page.locator('[data-item-id^="request-"]').filter({ has: page.getByText('List notes', { exact: true }) }),
+  ).toContainText('no value yet');
 });
 
 test('S4 — the workflow’s name in the Variable Scope issue opens the workflow', async () => {

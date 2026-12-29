@@ -95,6 +95,7 @@ describe('the Scope panel over the standing', () => {
       workspaceVariables: { schemaVersion: 5, variables: [] },
       families: { ruleCollections: [], requestCollections: [], templateCollections: [] },
       liveRegistry: new Map(),
+      liveNamesWithoutValue: new Set(),
       secretManagerFailures: failures,
     });
   }

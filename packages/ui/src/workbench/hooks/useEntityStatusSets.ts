@@ -1,6 +1,6 @@
 import { callStepsOf } from '@openheaders/core/live';
 import type { Collection, LiveWorkflow, Request, Rule } from '@openheaders/core/types';
-import { isRequestResolvable, isRuleResolvable, missingPathParamKeys } from '@openheaders/core/utils';
+import { isRuleResolvable, missingPathParamKeys, requestReferencesReading } from '@openheaders/core/utils';
 import { useVariableResolver } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
 import { sameSet, useSameWhileEqual } from '@openheaders/ui/shared/steady-inputs';
 import { useMemo } from 'react';
@@ -36,7 +36,9 @@ export interface EntityStatusSets {
  *     resolve in the active scope chain — and a request naming a `:name`
  *     path parameter with no value, the editor's Params-tab reading
  *     (`useSectionUnresolved`), so the sidebar badge and the tab dot
- *     never disagree. Matches the DNR compile gate's discipline: an
+ *     never disagree. A request whose only unfilled reference is a
+ *     live variable that holds no value yet is not in the set: nothing
+ *     is to be mended in it. Matches the DNR compile gate's discipline: an
  *     entity with unresolved refs can't run, so the UI treats it like
  *     draft/paused.
  *   • dirty* — tab-derived (tabs are the source of truth for dirty). The
@@ -79,15 +81,14 @@ export function useEntityStatusSets({
       const requestPath = typeof request.path === 'string' ? request.path : '';
       const owner = requestPath ? requestCollections.find((c) => requestPath.startsWith(`${c.path}/`)) : undefined;
       const context = owner ? { collectionId: owner.uid } : undefined;
-      if (
-        !isRequestResolvable(
-          request,
-          (name) => variableResolver.resolve(name, context),
-          (name, ns) => variableResolver.resolveScopedWithDiagnostics(name, ns, context),
-        ) ||
-        missingPathParamKeys(request.url, request.pathParams).length > 0
-      )
+      const reading = requestReferencesReading(
+        request,
+        (name) => variableResolver.resolve(name, context),
+        (name, ns) => variableResolver.resolveScopedWithDiagnostics(name, ns, context),
+      );
+      if (reading === 'unresolved' || missingPathParamKeys(request.url, request.pathParams).length > 0) {
         out.add(request.uid);
+      }
     }
     return out;
   }, [requests, requestCollections, variableResolver]);

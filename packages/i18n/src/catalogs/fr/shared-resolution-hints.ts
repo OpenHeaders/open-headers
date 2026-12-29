@@ -38,6 +38,8 @@ export const sharedResolutionHints = {
     'Live Workflow.',
   'shared.resolutionHint.callOutOfContext':
     "Les références d'appel ({{call.<value>}}) ne sont valides qu'à l'intérieur de la réponse d'un mock.",
+  'shared.resolutionHint.liveNoValue':
+    "Cette variable Live n'a pas encore de valeur. Exécutez le workflow qui la remplit.",
   'shared.resolutionHint.unresolved':
     "Introuvable dans le vault, l'environnement, la collection ou l'espace de travail. Définissez-la dans " +
     'une de ces portées.',

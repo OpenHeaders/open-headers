@@ -64,6 +64,10 @@ export interface UseEditorShellInput {
    *  Mirrors `unresolvableXUids.has(uid)` — same source as the sidebar's
    *  `unresolved` badge and the tab's yellow icon. */
   isUnresolved?: boolean;
+  /** Whether no `{{ref}}` of the entity misses and one names a live
+   *  variable that holds no value yet: nothing to mend here, a workflow
+   *  to run. */
+  hasNoValue?: boolean;
   /** Whether the entity holds something this build does not know and
    *  is read-only here until the app is updated. Outranks every state
    *  but scratch — nothing the user does here makes it Live. */
@@ -99,6 +103,7 @@ export function useEditorShell(input: UseEditorShellInput): UseEditorShellOutput
     isPublished,
     isComplete,
     isUnresolved,
+    hasNoValue,
     needsUpdate,
     onSave,
     onDirtyChange,
@@ -137,10 +142,11 @@ export function useEditorShell(input: UseEditorShellInput): UseEditorShellOutput
   //   needs a newer version                    → 'needs-update'
   //   !complete                                → 'draft'
   //   complete + unresolved                    → 'unresolved'
+  //   complete + a live variable with no value → 'no-value'
   //   complete + resolved + !published         → 'draft'
   //   complete + resolved + published (or no gate) → null (Live)
   //
-  // Precedence: scratch → needs-update → !complete-as-draft → unresolved → draft → null.
+  // Precedence: scratch → needs-update → !complete-as-draft → unresolved → no-value → draft → null.
   // Same predicates the tab prefix icon + sidebar consume; the chip
   // never disagrees with the row icon.
   let status: EditorLifecycleStatus;
@@ -152,6 +158,8 @@ export function useEditorShell(input: UseEditorShellInput): UseEditorShellOutput
     status = 'draft';
   } else if (isUnresolved === true) {
     status = 'unresolved';
+  } else if (hasNoValue === true) {
+    status = 'no-value';
   } else if (isPublished === false) {
     status = 'draft';
   } else {

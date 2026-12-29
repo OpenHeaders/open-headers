@@ -1,6 +1,6 @@
 /**
  * useMonacoRefDecorations — paints every reference in view with the
- * line input's dress (resolved, unresolved, editing) as inline
+ * line input's dress (resolved, unresolved, no-value, editing) as inline
  * decorations, read through the host's grammar. Only the visible
  * ranges are walked, re-derived on edit, scroll, layout and caret
  * moves, so a megabyte body never carries a decoration per line; the

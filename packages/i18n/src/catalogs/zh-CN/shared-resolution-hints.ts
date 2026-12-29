@@ -31,6 +31,7 @@ export const sharedResolutionHints = {
   'shared.resolutionHint.unset.generic': '在此作用域中未设置。',
   'shared.resolutionHint.stepOutOfContext': '步骤引用（{{step.<stepId>.<captureName>}}）只在 Live 工作流步骤内有效。',
   'shared.resolutionHint.callOutOfContext': '调用引用（{{call.<value>}}）只在 Mock 的响应内有效。',
+  'shared.resolutionHint.liveNoValue': '此 Live 变量尚无值。请运行为其填充值的工作流。',
   'shared.resolutionHint.unresolved': '在 vault、环境、集合或工作区中都找不到。请在其中一个作用域中定义它。',
   'shared.resolutionHint.secretAuthorizationRequired':
     '存放此条目的机密管理器需要授权。请在管理器中解锁或批准访问后重试。',

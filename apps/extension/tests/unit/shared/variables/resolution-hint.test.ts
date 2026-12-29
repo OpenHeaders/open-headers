@@ -34,6 +34,7 @@ describe('resolutionHint', () => {
       err('FLAT_NAME', 'unset-in-scope'),
       err('step.s1.capture', 'step-out-of-context'),
       err('call.path.id', 'call-out-of-context'),
+      err('live.token', 'live-no-value'),
       err('FLAT_NAME', 'unresolved'),
     ];
     for (const e of errors) {

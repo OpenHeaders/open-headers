@@ -209,7 +209,7 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
   // status and the lifecycle flag the footer pill and the Variable
   // Scope panel read.
   const templateGroups = useMemo(() => collectMqttTemplateGroups(draftUpdates), [draftUpdates]);
-  const { unresolvedGroups, hasUnresolvedRefs } = useUnresolvedTemplateGroups(
+  const { unresolvedGroups, hasUnresolvedRefs, hasNoValueRefs } = useUnresolvedTemplateGroups(
     templateGroups,
     ancestry?.collection.uid,
   );
@@ -402,6 +402,7 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
     entityId: entity.uid,
     isDirty,
     isUnresolved: hasUnresolvedRefs,
+    hasNoValue: hasNoValueRefs,
     onSave: handleSaveSync,
     onDirtyChange,
     registerSaveRef,

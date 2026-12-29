@@ -110,6 +110,20 @@ export function liveRegistryOf(states: ReadonlyMap<string, LiveReferenceState>):
   return registry;
 }
 
+/**
+ * The live variables that exist and hold no value — not run, a failed
+ * run that left none, a capture that held nothing, a variable or a
+ * workflow that cannot fill it. A surface's resolver is told them, so a
+ * reference to one reads apart from a name no live variable has.
+ */
+export function liveNamesWithoutValue(states: ReadonlyMap<string, LiveReferenceState>): ReadonlySet<string> {
+  const names = new Set<string>();
+  for (const [name, state] of states) {
+    if (state.kind !== 'value') names.add(name);
+  }
+  return names;
+}
+
 /** A workflow and what keeps its runs from filling a variable, if anything does. */
 interface WorkflowStanding {
   workflow: LiveWorkflow;

@@ -216,6 +216,24 @@
   border: 1px dashed var(--ant-color-error-border, rgba(255, 77, 79, 0.5));
 }
 
+/* A reference to a live variable that holds no value yet: the name is
+ * right and no run has filled it. The warning tone, and the dashed edge
+ * of a reference that goes out as written — which it does. The ink is
+ * the ladder's deep step, deepened again in light, where the step alone
+ * is too pale over its own tint; it is read where the reference stands,
+ * so it follows the theme's own warning colour. `oh-ref-no-value-word`
+ * is that ink alone, for a place that says the reference's word (a
+ * row's end, the Variable Scope list). */
+.oh-template-ref-no-value,
+.oh-ref-no-value-word {
+  color: color-mix(in srgb, var(--ant-color-warning-text-active, #d48806) 80%, #000);
+}
+
+.oh-template-ref-no-value {
+  background: var(--ant-color-warning-bg, rgba(250, 173, 20, 0.1));
+  border: 1px dashed var(--ant-color-warning-border, rgba(250, 173, 20, 0.45));
+}
+
 /* Dark variants. antd's dark ladder puts `colorPrimary` / `colorError`
  * one step too deep to read as ink (#1668dc over a #15325b fill on the
  * default accent), so the token reads the ladder's next step up —
@@ -234,6 +252,16 @@
   color: var(--ant-color-error-text-hover, #e86e6b);
   background: color-mix(in srgb, var(--ant-color-error-text-hover, #e86e6b) 12%, transparent);
   border-color: color-mix(in srgb, var(--ant-color-error-text-hover, #e86e6b) 45%, transparent);
+}
+
+[data-theme='dark'] .oh-template-ref-no-value,
+[data-theme='dark'] .oh-ref-no-value-word {
+  color: var(--ant-color-warning-text-hover, #e8b339);
+}
+
+[data-theme='dark'] .oh-template-ref-no-value {
+  background: color-mix(in srgb, var(--ant-color-warning-text-hover, #e8b339) 12%, transparent);
+  border-color: color-mix(in srgb, var(--ant-color-warning-text-hover, #e8b339) 45%, transparent);
 }
 
 /* Neutral state applied while the caret sits inside a ref's braces.
@@ -329,7 +357,7 @@
 
 /* ── Monaco body editors ──────────────────────────────────────────
  *
- * The same three states as inline decorations over a Monaco buffer
+ * The same states as inline decorations over a Monaco buffer
  * (`monaco/use-monaco-ref-decorations.ts`). No padding and no border:
  * Monaco measures glyphs, and a span wider than its text drags the
  * caret off its column — the outline rides `outline`, which takes no
@@ -375,6 +403,13 @@
   outline-offset: 0;
 }
 
+.monaco-editor .oh-monaco-ref-no-value {
+  color: color-mix(in srgb, var(--ant-color-warning-text-active, #d48806) 80%, #000) !important;
+  background: var(--ant-color-warning-bg, rgba(250, 173, 20, 0.1));
+  outline: 1px dashed var(--ant-color-warning-border, rgba(250, 173, 20, 0.45));
+  outline-offset: 0;
+}
+
 /* The same dark leg over the Monaco decorations. */
 [data-theme='dark'] .monaco-editor .oh-monaco-ref-resolved {
   color: var(--ant-color-primary-text-hover, #3c89e8) !important;
@@ -386,4 +421,10 @@
   color: var(--ant-color-error-text-hover, #e86e6b) !important;
   background: color-mix(in srgb, var(--ant-color-error-text-hover, #e86e6b) 12%, transparent);
   outline-color: color-mix(in srgb, var(--ant-color-error-text-hover, #e86e6b) 45%, transparent);
+}
+
+[data-theme='dark'] .monaco-editor .oh-monaco-ref-no-value {
+  color: var(--ant-color-warning-text-hover, #e8b339) !important;
+  background: color-mix(in srgb, var(--ant-color-warning-text-hover, #e8b339) 12%, transparent);
+  outline-color: color-mix(in srgb, var(--ant-color-warning-text-hover, #e8b339) 45%, transparent);
 }

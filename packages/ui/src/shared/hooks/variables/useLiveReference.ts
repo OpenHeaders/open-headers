@@ -6,7 +6,12 @@
  * can disagree — the resolver's registry is made from the same states.
  */
 
-import { type LiveReferenceState, liveReferenceStates, liveRegistryOf } from '@openheaders/core/live';
+import {
+  type LiveReferenceState,
+  liveNamesWithoutValue,
+  liveReferenceStates,
+  liveRegistryOf,
+} from '@openheaders/core/live';
 import type { LiveRegistry } from '@openheaders/core/variables';
 import { useMemo } from 'react';
 import { useEnvVarVault } from '../readers/useEnvVarVault';
@@ -21,6 +26,8 @@ export interface LiveReferences {
   states: ReadonlyMap<string, LiveReferenceState>;
   /** The references that hold a value — what a resolver is fed. */
   registry: LiveRegistry;
+  /** The live variables that exist and hold no value — what a surface's resolver marks apart from a miss. */
+  namesWithoutValue: ReadonlySet<string>;
   activeEnvironmentId: string | null;
   /** `null` with no environment selected. */
   activeEnvironmentName: string | null;
@@ -28,7 +35,7 @@ export interface LiveReferences {
   isReady: boolean;
 }
 
-export interface LiveReference extends Omit<LiveReferences, 'states' | 'registry'> {
+export interface LiveReference extends Omit<LiveReferences, 'states' | 'registry' | 'namesWithoutValue'> {
   state: LiveReferenceState;
 }
 
@@ -52,13 +59,14 @@ export function useLiveReferences(): LiveReferences {
     [variables, workflows, byWorkflowUid, activeEnvironmentId],
   );
   const registry = useMemo(() => liveRegistryOf(states), [states]);
+  const namesWithoutValue = useMemo(() => liveNamesWithoutValue(states), [states]);
   const activeEnvironmentName =
     environments.find((environment) => environment.uid === activeEnvironmentId)?.name ?? null;
   const isReady = variablesReady && workflowsReady && runsReady;
 
   return useMemo(
-    () => ({ states, registry, activeEnvironmentId, activeEnvironmentName, isReady }),
-    [states, registry, activeEnvironmentId, activeEnvironmentName, isReady],
+    () => ({ states, registry, namesWithoutValue, activeEnvironmentId, activeEnvironmentName, isReady }),
+    [states, registry, namesWithoutValue, activeEnvironmentId, activeEnvironmentName, isReady],
   );
 }
 

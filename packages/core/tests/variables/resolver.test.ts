@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Environment, Variable, Vault, WorkspaceVariables } from '../../src/types';
-import { type ResolvedLiveValue, resolveTemplate, VariableResolver } from '../../src/variables';
+import {
+  hasNoValueYet,
+  type ResolvedLiveValue,
+  readingOf,
+  refusesSend,
+  resolveTemplate,
+  VariableResolver,
+} from '../../src/variables';
 
 // ── Factories ──────────────────────────────────────────────────────
 
@@ -878,5 +885,50 @@ describe('VariableResolver — disabled rows', () => {
     const { enabled: _enabled, ...enabledRow } = row;
     resolver.setWorkspaceVariables(makeWorkspaceVars([enabledRow]));
     expect(resolver.resolve('FLIP')?.value).toBe('on');
+  });
+});
+
+describe('VariableResolver — a live variable that holds no value yet', () => {
+  const registry = new Map<string, ResolvedLiveValue>([['csrf', { value: 'c-1', workflowUid: 'wf-11111111' }]]);
+
+  it('reads as a plain miss where the resolver is told no names, as a send’s resolver is', () => {
+    const resolver = new VariableResolver();
+    const { errors } = resolver.resolveTemplate('{{live.accessToken}}');
+    expect(errors.map((error) => error.reason)).toEqual(['unset-in-scope']);
+    expect(readingOf(errors)).toBe('unresolved');
+  });
+
+  it('reads apart from a name no live variable has where the resolver is told the variable exists', () => {
+    const resolver = new VariableResolver();
+    resolver.setLiveRegistry(registry);
+    resolver.setLiveNamesWithoutValue(new Set(['accessToken']));
+    const { result, errors } = resolver.resolveTemplate('Bearer {{live.accessToken}} {{live.ghost}} {{live.csrf}}');
+
+    expect(result).toBe('Bearer {{live.accessToken}} {{live.ghost}} c-1');
+    expect(errors.map((error) => [error.reference, error.reason])).toEqual([
+      ['live.accessToken', 'live-no-value'],
+      ['live.ghost', 'unset-in-scope'],
+    ]);
+    expect(errors.map(hasNoValueYet)).toEqual([true, false]);
+    expect(errors.map((error) => error.hint)[0]).toBe(
+      'This Live Variable has no value yet. Run the workflow that fills it.',
+    );
+    // The mark is a fact, never a refusal: the send goes with the reference as written.
+    expect(errors.map(refusesSend)).toEqual([false, false]);
+  });
+
+  it('resolves a value the registry holds, whatever the names say', () => {
+    const resolver = new VariableResolver();
+    resolver.setLiveRegistry(registry);
+    resolver.setLiveNamesWithoutValue(new Set(['csrf']));
+    expect(resolver.resolveTemplate('{{live.csrf}}')).toMatchObject({ result: 'c-1', errors: [] });
+  });
+
+  it('reads a text by its worst reference: a miss before a variable with no value', () => {
+    const resolver = new VariableResolver();
+    resolver.setLiveNamesWithoutValue(new Set(['accessToken']));
+    expect(readingOf(resolver.resolveTemplate('plain text').errors)).toBe('resolved');
+    expect(readingOf(resolver.resolveTemplate('{{live.accessToken}}').errors)).toBe('no-value');
+    expect(readingOf(resolver.resolveTemplate('{{live.accessToken}} {{vault.KEY}}').errors)).toBe('unresolved');
   });
 });

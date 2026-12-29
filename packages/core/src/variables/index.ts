@@ -19,6 +19,7 @@ export { collectTemplateStringsDeep, collectTemplateVariableNames } from './refe
 export type {
   DeferredVaultMode,
   LiveRegistry,
+  ReferencesReading,
   ResolutionEnvSnapshot,
   ResolutionError,
   ResolutionErrorParams,
@@ -44,6 +45,8 @@ export {
   EMPTY_SECRET_MANAGER_FAILURES,
   EMPTY_SECRET_MANAGER_REGISTRY,
   EMPTY_TOTP_REGISTRY,
+  hasNoValueYet,
+  readingOf,
   refusesSend,
   resolveTemplate,
   resolveVariable,

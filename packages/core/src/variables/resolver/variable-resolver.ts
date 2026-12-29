@@ -39,6 +39,8 @@ const NAMESPACE_TO_SCOPE: Partial<Record<VariableNamespace, VariableScope>> = {
   dynamic: 'dynamic',
 };
 
+const NO_LIVE_NAMES: ReadonlySet<string> = new Set();
+
 // ── VariableResolver ───────────────────────────────────────────────
 
 /**
@@ -54,6 +56,7 @@ export class VariableResolver {
   private workspaceVariables: WorkspaceVariables;
   private fileRegistry: FileRegistry;
   private liveRegistry: LiveRegistry;
+  private liveNamesWithoutValue: ReadonlySet<string>;
   private totpRegistry: TotpRegistry;
   private secretManagerRegistry: SecretManagerRegistry;
   private secretManagerFailures: SecretManagerFailures;
@@ -69,6 +72,7 @@ export class VariableResolver {
     this.workspaceVariables = { schemaVersion: 5, variables: [] };
     this.fileRegistry = EMPTY_FILE_REGISTRY;
     this.liveRegistry = EMPTY_LIVE_REGISTRY;
+    this.liveNamesWithoutValue = NO_LIVE_NAMES;
     this.totpRegistry = EMPTY_TOTP_REGISTRY;
     this.secretManagerRegistry = EMPTY_SECRET_MANAGER_REGISTRY;
     this.secretManagerFailures = EMPTY_SECRET_MANAGER_FAILURES;
@@ -158,6 +162,16 @@ export class VariableResolver {
    */
   setLiveRegistry(registry: LiveRegistry): void {
     this.liveRegistry = registry;
+  }
+
+  /**
+   * Tell the resolver the live variables that exist and hold no value:
+   * a reference to one then fails as `live-no-value`, apart from a name
+   * no live variable has. A surface tells it; a send's resolver is told
+   * none, and its misses stay `unset-in-scope`.
+   */
+  setLiveNamesWithoutValue(names: ReadonlySet<string>): void {
+    this.liveNamesWithoutValue = names;
   }
 
   /**
@@ -471,7 +485,11 @@ export class VariableResolver {
       }
       case 'live': {
         const entry = this.liveRegistry.get(name);
-        if (!entry) return { resolved: null };
+        if (!entry) {
+          return this.liveNamesWithoutValue.has(name)
+            ? { resolved: null, failureReason: 'live-no-value' }
+            : { resolved: null };
+        }
         return {
           resolved: {
             name,

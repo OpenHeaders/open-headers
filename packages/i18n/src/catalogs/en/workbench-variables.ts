@@ -330,6 +330,7 @@ export const workbenchVariables = {
   'workbench.variables.panel.allResolved': ({ count }, locale) =>
     plural(locale, Number(count), { one: 'All {count} variable resolved', other: 'All {count} variables resolved' }),
   'workbench.variables.panel.unresolvedCount': '{count} unresolved',
+  'workbench.variables.panel.noValueCount': '{count} with no value yet',
   'workbench.variables.panel.valueUnresolved': 'unresolved',
   'workbench.variables.panel.valueEmpty': '(empty)',
   'workbench.variables.panel.showValue': 'Show value',
@@ -343,6 +344,7 @@ export const workbenchVariables = {
   'workbench.variables.panel.errors.reason.unknownNamespace': 'unknown namespace',
   'workbench.variables.panel.errors.reason.stepOutOfContext': 'step ref out of scope',
   'workbench.variables.panel.errors.reason.callOutOfContext': 'call ref out of scope',
+  'workbench.variables.panel.errors.reason.liveNoValue': 'no value yet',
   'workbench.variables.panel.errors.reason.empty': 'empty',
   'workbench.variables.panel.errors.reason.invalidResolvedValue': 'invalid value',
   'workbench.variables.panel.errors.reason.secretAuthorizationRequired': 'authorization required',

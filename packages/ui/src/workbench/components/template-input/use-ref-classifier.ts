@@ -1,10 +1,13 @@
 /**
- * useRefClassifier — one `{{ref}}` → resolved / unresolved reading for
- * every host that paints references: the line input's highlighted
+ * useRefClassifier — one `{{ref}}` → resolved / unresolved / no-value
+ * reading for every host that paints references: the line input's highlighted
  * spans and the Monaco buffers' inline decorations. Delegates to the
  * live renderer resolver, so the dress follows the variables as they
  * change; memoised by (resolver, collectionId, mockAnswer) so a
  * repaint never builds a new closure.
+ *
+ * A live variable that exists and holds no value yet reads `no-value`,
+ * apart from a miss: the resolver is told which those are.
  *
  * A value of the call a mock answers is no variable: the resolver
  * holds no call, and says so everywhere. In a mock's answer such a
@@ -13,7 +16,7 @@
  */
 
 import { parseCallMember } from '@openheaders/core/mock';
-import { CALL_NAMESPACE, parseReference } from '@openheaders/core/variables';
+import { CALL_NAMESPACE, parseReference, readingOf } from '@openheaders/core/variables';
 import { useVariableResolver } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
 import { useCallback } from 'react';
 import type { RefState } from './highlight';
@@ -34,8 +37,7 @@ export function useRefClassifier(collectionId: string | undefined, mockAnswer = 
       const ofCall = mockAnswer ? classifyCallReference(inner) : null;
       if (ofCall !== null) return ofCall;
       const context = collectionId ? { collectionId } : undefined;
-      const { errors } = resolver.resolveTemplate(`{{${inner}}}`, context);
-      return errors.length === 0 ? 'resolved' : 'unresolved';
+      return readingOf(resolver.resolveTemplate(`{{${inner}}}`, context).errors);
     },
     [resolver, collectionId, mockAnswer],
   );

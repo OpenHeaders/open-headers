@@ -125,6 +125,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.paused': 'на паузе',
   'workbench.sidebar.badge.draft': 'черновик',
   'workbench.sidebar.badge.unresolved': 'не разрешено',
+  'workbench.sidebar.badge.noValue': 'пока без значения',
   'workbench.sidebar.badge.off': 'выключено',
   'workbench.sidebar.badge.incomplete': 'не завершено',
   'workbench.sidebar.badge.needsUpdate': 'нужно обновление',

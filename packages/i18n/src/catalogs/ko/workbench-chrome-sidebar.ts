@@ -108,6 +108,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.paused': '일시 중지됨',
   'workbench.sidebar.badge.draft': '초안',
   'workbench.sidebar.badge.unresolved': '미해결',
+  'workbench.sidebar.badge.noValue': '아직 값 없음',
   'workbench.sidebar.badge.off': '꺼짐',
   'workbench.sidebar.badge.incomplete': '미완성',
   'workbench.sidebar.badge.needsUpdate': '업데이트 필요',

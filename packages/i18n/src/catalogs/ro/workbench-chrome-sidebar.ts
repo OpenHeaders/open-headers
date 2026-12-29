@@ -121,6 +121,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.paused': 'în pauză',
   'workbench.sidebar.badge.draft': 'ciornă',
   'workbench.sidebar.badge.unresolved': 'nerezolvat',
+  'workbench.sidebar.badge.noValue': 'încă fără valoare',
   'workbench.sidebar.badge.off': 'dezactivat',
   'workbench.sidebar.badge.incomplete': 'incomplet',
   'workbench.sidebar.badge.needsUpdate': 'necesită actualizare',

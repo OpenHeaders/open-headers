@@ -11,6 +11,8 @@
  * real scope (resolves to the content hash via the file registry the
  * resolver is fed); a missing file flags as `unset-in-scope` like any
  * other scope, and `{{dynamic.X}}` flags only for unknown generators.
+ * A live variable that holds no value yet flags no tab; `hasNoValueRefs`
+ * tells the lifecycle flag of it where nothing else misses.
  * `hasUnresolvedRefs` is the OR aggregate the editor shell's lifecycle
  * flag reads — the same reading the sidebar's resolvability set gives,
  * since both walk the same scan.
@@ -37,9 +39,12 @@ export interface SectionUnresolved {
 export function useSectionUnresolved(
   draftUpdates: RequestTemplateSource,
   draftCollectionId: string | undefined,
-): { sectionUnresolved: SectionUnresolved; hasUnresolvedRefs: boolean } {
+): { sectionUnresolved: SectionUnresolved; hasUnresolvedRefs: boolean; hasNoValueRefs: boolean } {
   const groups = useMemo(() => collectRequestTemplateGroups(draftUpdates), [draftUpdates]);
-  const { unresolvedGroups, hasUnresolvedRefs } = useUnresolvedTemplateGroups(groups, draftCollectionId);
+  const { unresolvedGroups, hasUnresolvedRefs, hasNoValueRefs } = useUnresolvedTemplateGroups(
+    groups,
+    draftCollectionId,
+  );
   const pathParamMissing = useMemo(
     () => missingPathParamKeys(draftUpdates.url, draftUpdates.pathParams).length > 0,
     [draftUpdates.url, draftUpdates.pathParams],
@@ -55,5 +60,9 @@ export function useSectionUnresolved(
     }),
     [unresolvedGroups, pathParamMissing],
   );
-  return { sectionUnresolved, hasUnresolvedRefs: hasUnresolvedRefs || pathParamMissing };
+  return {
+    sectionUnresolved,
+    hasUnresolvedRefs: hasUnresolvedRefs || pathParamMissing,
+    hasNoValueRefs: hasNoValueRefs && !pathParamMissing,
+  };
 }

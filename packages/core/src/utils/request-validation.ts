@@ -53,7 +53,14 @@
 import { collectRequestTemplateStrings } from '../live/request-scan';
 import type { PathParam, Request } from '../types/request';
 import type { ResolvedVariable } from '../types/variable';
-import { type ResolutionEnvSnapshot, type ResolutionError, resolveTemplate, type ScopedLookupFn } from '../variables';
+import {
+  hasNoValueYet,
+  type ReferencesReading,
+  type ResolutionEnvSnapshot,
+  type ResolutionError,
+  resolveTemplate,
+  type ScopedLookupFn,
+} from '../variables';
 import { logger } from './logger';
 import { parsePathParamNames } from './url';
 
@@ -276,6 +283,44 @@ export function collectRequestResolutionErrors(
     logger.debug('RequestValidation', `malformed request yields no resolution errors: ${(err as Error).message}`);
   }
   return [...byReference.values()];
+}
+
+/**
+ * How the references a scan hands back read together, for a row that
+ * says it: a miss reads `unresolved`; with no miss, a live variable
+ * that holds no value yet reads `no-value`. The scan is a request
+ * kind's own field list, so a row never marks a field its send does
+ * not resolve. Same trust boundary as {@link isRequestResolvable}: a
+ * malformed row reads `unresolved` and never throws into a render.
+ */
+export function scannedReferencesReading(
+  scan: () => readonly string[],
+  lookup: (name: string) => ResolvedVariable | null,
+  scopedLookup?: ScopedLookupFn,
+): ReferencesReading {
+  try {
+    let reading: ReferencesReading = 'resolved';
+    for (const s of scan()) {
+      if (!s) continue;
+      for (const error of resolveTemplate(s, lookup, scopedLookup).errors) {
+        if (!hasNoValueYet(error)) return 'unresolved';
+        reading = 'no-value';
+      }
+    }
+    return reading;
+  } catch (err) {
+    logger.debug('RequestValidation', `malformed request reads unresolved: ${(err as Error).message}`);
+    return 'unresolved';
+  }
+}
+
+/** {@link scannedReferencesReading} over an HTTP request's fields. */
+export function requestReferencesReading(
+  request: Request | Omit<Request, 'uid' | 'path' | 'schemaVersion' | 'version'>,
+  lookup: (name: string) => ResolvedVariable | null,
+  scopedLookup?: ScopedLookupFn,
+): ReferencesReading {
+  return scannedReferencesReading(() => collectRequestTemplateStrings(request), lookup, scopedLookup);
 }
 
 export function requestIncompleteReason(

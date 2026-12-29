@@ -202,7 +202,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
   // feeds the tab dots, the target row's error status and the lifecycle
   // flag the footer pill and the Variable Scope panel read.
   const templateGroups = useMemo(() => collectGrpcTemplateGroups(draftUpdates), [draftUpdates]);
-  const { unresolvedGroups, hasUnresolvedRefs } = useUnresolvedTemplateGroups(
+  const { unresolvedGroups, hasUnresolvedRefs, hasNoValueRefs } = useUnresolvedTemplateGroups(
     templateGroups,
     ancestry?.collection.uid,
   );
@@ -368,6 +368,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
     entityId: entity.uid,
     isDirty,
     isUnresolved: hasUnresolvedRefs,
+    hasNoValue: hasNoValueRefs,
     onSave: handleSaveSync,
     onDirtyChange,
     registerSaveRef,

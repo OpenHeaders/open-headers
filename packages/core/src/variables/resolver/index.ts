@@ -15,10 +15,13 @@
 export {
   buildPostResolveError,
   collectUnresolvedReferences,
+  hasNoValueYet,
+  type ReferencesReading,
   type ResolutionEnvSnapshot,
   type ResolutionError,
   type ResolutionErrorParams,
   type ResolutionErrorReason,
+  readingOf,
   refusesSend,
   type ScopedResolution,
   type UnresolvedReferences,

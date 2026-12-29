@@ -369,6 +369,9 @@ export function dirtyDot(t: Translate, tone: string): React.ReactNode {
   });
 }
 
+/** The word at a row's end: in a colour of its own, or in a class's where the colour follows the theme. */
+export type BadgeWord = { label: string } & ({ color: string } | { className: string });
+
 /** Build a sidebar row badge that combines an optional text label
  *  (paused / draft / unresolved / off) with an optional dirty dot —
  *  `dirty` is the tone the dot paints (the variant's, read by the
@@ -376,7 +379,7 @@ export function dirtyDot(t: Translate, tone: string): React.ReactNode {
  *  `extras` appends additional small text labels (a spec's kinds)
  *  before the dirty dot. */
 export function composeBadge(
-  text: { label: string; color: string } | null,
+  text: BadgeWord | null,
   dirty: string | null,
   extras: ReadonlyArray<{ label: string; color: string; title?: string }> | undefined,
   t: Translate,
@@ -385,7 +388,11 @@ export function composeBadge(
   if (!text && dirty === null && !hasExtras) return undefined;
   const children: React.ReactNode[] = [];
   if (text) {
-    children.push(createElement('span', { key: 'text', style: { fontSize: 9, color: text.color } }, text.label));
+    children.push(
+      'className' in text
+        ? createElement('span', { key: 'text', className: text.className, style: { fontSize: 9 } }, text.label)
+        : createElement('span', { key: 'text', style: { fontSize: 9, color: text.color } }, text.label),
+    );
   }
   if (hasExtras) {
     for (const e of extras) {

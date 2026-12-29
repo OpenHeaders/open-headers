@@ -171,6 +171,8 @@ export const sharedChrome = {
   'shared.chrome.lifecycle.scratchBody': '未保存的草稿。在你点击“保存”之前，不会持久化任何内容。',
   'shared.chrome.lifecycle.unresolved': '未解析',
   'shared.chrome.lifecycle.unresolvedBody': '包含在活动作用域中无法解析的 {{ref}}。',
+  'shared.chrome.lifecycle.noValue': '尚无值',
+  'shared.chrome.lifecycle.noValueBody': '其读取的 Live 变量尚无值。请运行为其填充值的工作流。',
   'shared.chrome.lifecycle.draft': '草稿',
   'shared.chrome.lifecycle.draftBody': '已保存但尚未 Live——缺少必填字段，或尚未发布。',
   'shared.chrome.lifecycle.live': 'Live',

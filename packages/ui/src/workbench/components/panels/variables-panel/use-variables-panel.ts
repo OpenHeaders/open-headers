@@ -102,7 +102,12 @@ export function useVariablesPanel(
     () => ({ ruleCollections: localCollections, requestCollections, templateCollections }),
     [localCollections, requestCollections, templateCollections],
   );
-  const { states: liveStates, registry: liveRegistry, activeEnvironmentName } = useLiveReferences();
+  const {
+    states: liveStates,
+    registry: liveRegistry,
+    namesWithoutValue: liveNamesWithoutValue,
+    activeEnvironmentName,
+  } = useLiveReferences();
   const liveNote = useCallback(
     (state: LiveReferenceState) => {
       const face = liveReferenceFace(state, activeEnvironmentName, t);
@@ -161,6 +166,7 @@ export function useVariablesPanel(
         workspaceVariables,
         families,
         liveRegistry,
+        liveNamesWithoutValue,
         secretManagerFailures,
       }),
     [
@@ -171,6 +177,7 @@ export function useVariablesPanel(
       workspaceVariables,
       families,
       liveRegistry,
+      liveNamesWithoutValue,
       secretManagerFailures,
     ],
   );

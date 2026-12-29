@@ -33,6 +33,7 @@ export const sharedResolutionHints = {
   'shared.resolutionHint.stepOutOfContext':
     '단계 참조({{step.<stepId>.<captureName>}})는 라이브 워크플로 단계 안에서만 유효합니다.',
   'shared.resolutionHint.callOutOfContext': '호출 참조({{call.<value>}})는 Mock의 응답 안에서만 유효합니다.',
+  'shared.resolutionHint.liveNoValue': '이 라이브 변수에는 아직 값이 없습니다. 값을 채우는 워크플로를 실행하세요.',
   'shared.resolutionHint.unresolved':
     'vault, 환경, 컬렉션, 워크스페이스 중 어디에서도 찾을 수 없습니다. 이 범위 중 하나에 정의하세요.',
   'shared.resolutionHint.secretAuthorizationRequired':

@@ -315,6 +315,7 @@ export const workbenchVariables = {
   'workbench.variables.panel.allResolved': ({ count }, locale) =>
     plural(locale, Number(count), { other: '全部 {count} 个变量已解析' }),
   'workbench.variables.panel.unresolvedCount': '{count} 个未解析',
+  'workbench.variables.panel.noValueCount': '{count} 个尚无值',
   'workbench.variables.panel.valueUnresolved': '未解析',
   'workbench.variables.panel.valueEmpty': '（空）',
   'workbench.variables.panel.showValue': '显示值',
@@ -328,6 +329,7 @@ export const workbenchVariables = {
   'workbench.variables.panel.errors.reason.unknownNamespace': '未知命名空间',
   'workbench.variables.panel.errors.reason.stepOutOfContext': '步骤引用超出作用域',
   'workbench.variables.panel.errors.reason.callOutOfContext': '调用引用超出作用域',
+  'workbench.variables.panel.errors.reason.liveNoValue': '尚无值',
   'workbench.variables.panel.errors.reason.empty': '空',
   'workbench.variables.panel.errors.reason.invalidResolvedValue': '无效值',
   'workbench.variables.panel.errors.reason.secretAuthorizationRequired': '需要授权',

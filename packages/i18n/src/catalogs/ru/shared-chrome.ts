@@ -195,6 +195,9 @@ export const sharedChrome = {
     'Несохранённый черновик. Ничего не сохраняется, пока вы не нажмёте «Сохранить».',
   'shared.chrome.lifecycle.unresolved': 'Не разрешено',
   'shared.chrome.lifecycle.unresolvedBody': 'Содержит ссылки {{ref}}, которые не разрешаются в активной области.',
+  'shared.chrome.lifecycle.noValue': 'Пока без значения',
+  'shared.chrome.lifecycle.noValueBody':
+    'Читаемая здесь переменная Live пока без значения. Запустите рабочий процесс, который её заполняет.',
   'shared.chrome.lifecycle.draft': 'Черновик',
   'shared.chrome.lifecycle.draftBody':
     'Сохранено, но ещё не в состоянии Live — не заполнены обязательные поля или ещё не опубликовано.',

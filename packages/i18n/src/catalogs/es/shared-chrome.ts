@@ -175,6 +175,9 @@ export const sharedChrome = {
   'shared.chrome.lifecycle.scratchBody': 'Borrador sin guardar. Nada se conserva hasta que guardes.',
   'shared.chrome.lifecycle.unresolved': 'Sin resolver',
   'shared.chrome.lifecycle.unresolvedBody': 'Contiene {{ref}} que no se resuelven en el ámbito activo.',
+  'shared.chrome.lifecycle.noValue': 'Aún sin valor',
+  'shared.chrome.lifecycle.noValueBody':
+    'Una variable Live que lee aún no tiene valor. Ejecuta el workflow que la rellena.',
   'shared.chrome.lifecycle.draft': 'Borrador',
   'shared.chrome.lifecycle.draftBody':
     'Guardada pero aún no Live — faltan campos obligatorios, o aún no está publicada.',

@@ -177,6 +177,8 @@ export const sharedChrome = {
   'shared.chrome.lifecycle.scratchBody': '저장하지 않은 초안입니다. 저장하기 전까지는 아무것도 보존되지 않습니다.',
   'shared.chrome.lifecycle.unresolved': '미확인',
   'shared.chrome.lifecycle.unresolvedBody': '활성 범위에서 확인되지 않는 {{ref}} 참조가 있습니다.',
+  'shared.chrome.lifecycle.noValue': '아직 값 없음',
+  'shared.chrome.lifecycle.noValueBody': '읽는 라이브 변수에 아직 값이 없습니다. 값을 채우는 워크플로를 실행하세요.',
   'shared.chrome.lifecycle.draft': '초안',
   'shared.chrome.lifecycle.draftBody':
     '저장되었지만 아직 라이브가 아닙니다. 필수 필드가 빠졌거나 아직 게시되지 않았습니다.',

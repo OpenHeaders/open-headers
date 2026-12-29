@@ -3,12 +3,14 @@
  * entry renders `{{reference}}` + a tag for the failure reason + the
  * keyed fix hint (`resolutionHint` over the resolver's structured
  * fields) — this is a rendering layer only. A `{{live.…}}` reference
- * says what fills it and where that stands, as its popover does.
+ * says what fills it and where that stands, as its popover does; one
+ * that only holds no value yet wears the warning tone, not the error's,
+ * and a list of nothing else is headed in it.
  */
 
 import { ExclamationCircleOutlined } from '@ant-design/icons';
 import { liveNameOfReference } from '@openheaders/core/live';
-import type { ResolutionError } from '@openheaders/core/variables';
+import { hasNoValueYet, type ResolutionError } from '@openheaders/core/variables';
 import type { MessageKey } from '@openheaders/i18n';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { resolutionHint } from '@openheaders/ui/shared/variables';
@@ -23,6 +25,7 @@ const REASON_TAG_COLOR: Record<ResolutionError['reason'], string> = {
   'unknown-namespace': 'magenta',
   'step-out-of-context': 'volcano',
   'call-out-of-context': 'volcano',
+  'live-no-value': 'warning',
   empty: 'default',
   'invalid-resolved-value': 'warning',
   'secret-authorization-required': 'warning',
@@ -37,6 +40,7 @@ const REASON_TAG_LABEL: Record<ResolutionError['reason'], MessageKey> = {
   'unknown-namespace': 'workbench.variables.panel.errors.reason.unknownNamespace',
   'step-out-of-context': 'workbench.variables.panel.errors.reason.stepOutOfContext',
   'call-out-of-context': 'workbench.variables.panel.errors.reason.callOutOfContext',
+  'live-no-value': 'workbench.variables.panel.errors.reason.liveNoValue',
   empty: 'workbench.variables.panel.errors.reason.empty',
   'invalid-resolved-value': 'workbench.variables.panel.errors.reason.invalidResolvedValue',
   'secret-authorization-required': 'workbench.variables.panel.errors.reason.secretAuthorizationRequired',
@@ -48,9 +52,15 @@ const REASON_TAG_LABEL: Record<ResolutionError['reason'], MessageKey> = {
 export function ResolutionErrorList({ errors }: { errors: ResolutionError[] }) {
   const { token } = theme.useToken();
   const t = useT();
+  // A list of nothing but variables with no value yet is headed in their ink (`template-input.css`).
+  const noValueOnly = errors.every(hasNoValueYet);
   return (
     <div style={{ marginTop: 14, paddingTop: 10, borderTop: `1px solid ${token.colorBorderSecondary}` }}>
-      <Text strong style={{ fontSize: 11, display: 'block', marginBottom: 6, color: token.colorError }}>
+      <Text
+        strong
+        className={noValueOnly ? 'oh-ref-no-value-word' : undefined}
+        style={{ fontSize: 11, display: 'block', marginBottom: 6, ...(noValueOnly ? {} : { color: token.colorError }) }}
+      >
         <ExclamationCircleOutlined style={{ marginRight: 4 }} />
         {t('workbench.variables.panel.errors.title', { count: errors.length })}
       </Text>
@@ -67,12 +77,15 @@ function ResolutionErrorRow({ error }: { error: ResolutionError }) {
   const { token } = theme.useToken();
   const t = useT();
   const liveName = liveNameOfReference(error.reference);
+  const noValue = hasNoValueYet(error);
   return (
     <div
+      data-testid="oh-resolution-issue"
+      data-reason={error.reason}
       style={{
         padding: '6px 8px',
-        background: token.colorErrorBg,
-        border: `1px solid ${token.colorErrorBorder}`,
+        background: noValue ? token.colorWarningBg : token.colorErrorBg,
+        border: `1px solid ${noValue ? token.colorWarningBorder : token.colorErrorBorder}`,
         borderRadius: 4,
       }}
     >

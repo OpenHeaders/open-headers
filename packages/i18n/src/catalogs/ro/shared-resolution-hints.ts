@@ -37,6 +37,8 @@ export const sharedResolutionHints = {
     'Referințele la pași ({{step.<stepId>.<captureName>}}) sunt valide doar în interiorul unui pas de flux de lucru Live.',
   'shared.resolutionHint.callOutOfContext':
     'Referințele la apel ({{call.<value>}}) sunt valide doar în interiorul răspunsului unui mock.',
+  'shared.resolutionHint.liveNoValue':
+    'Această variabilă Live nu are încă nicio valoare. Rulați fluxul de lucru care o completează.',
   'shared.resolutionHint.unresolved':
     'Nu a fost găsită nici în vault, nici în mediu, colecție sau spațiul de lucru. Definiți-o în una dintre aceste sfere.',
   'shared.resolutionHint.secretAuthorizationRequired':

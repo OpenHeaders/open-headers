@@ -5,11 +5,15 @@
  *   D1  every piece lands: the notice names the spec, the mock, the
  *       workflow, the live variable and the sample `API_KEY`, the twelve
  *       requests stand in the drawn order, Sign in opens with no
- *       reference left unresolved.
+ *       reference left unresolved. The rows that send the token say
+ *       "no value yet" — HTTP, GraphQL and gRPC alike — and the token
+ *       wears that mark in its field; the two rows that read a step's
+ *       capture stay "unresolved".
  *   D2  Sign in lands on the mock the sample came with: the chip says it
  *       is not running, a send nothing answers says so with Start, and
  *       once started the same send is answered with the token.
- *   D3  Run on the workflow fills the token from the mock, and List notes
+ *   D3  Run on the workflow fills the token from the mock: no row says
+ *       "no value yet" any more, the token reads resolved, and List notes
  *       reads the two notes the mock's list starts with.
  *
  * The press is twenty-three writes, each made the moment the one before
@@ -134,6 +138,25 @@ test('D1 — the press lands every piece, the twelve requests in the drawn order
   ]);
   // The key Sign in sends came with the press: its row says nothing is unresolved.
   await expect(requestRow('Sign in')).not.toContainText('unresolved');
+
+  // The token exists and no run has filled it: its rows say so, whatever their kind.
+  for (const name of ['List notes', 'Read a note', 'Create a note']) {
+    await expect(requestRow(name)).toContainText('no value yet');
+    await expect(requestRow(name)).not.toContainText('unresolved');
+  }
+  await expect(page.locator('[data-item-id^="graphql-request-"]')).toContainText(['no value yet', 'no value yet']);
+  await expect(page.locator('[data-item-id^="grpc-request-"]')).toContainText('no value yet');
+  // A step's capture holds a value only inside a run of its workflow: those rows read as before.
+  await expect(requestRow('Read the created note')).toContainText('unresolved');
+
+  // In the request: the token wears the mark, no section tab is dotted red, the footer says it.
+  await requestRow('List notes').click();
+  await workbench.openEditorTab(/Authorization/);
+  await expect(page.locator('[data-ref="live.accessToken"]').filter({ visible: true }).first()).toHaveClass(
+    /oh-template-ref-no-value/,
+  );
+  await expect(page.getByTestId('oh-section-unresolved').filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByText('No value yet', { exact: true }).filter({ visible: true })).toBeVisible();
 });
 
 test('D2 — Sign in lands on the mock the sample came with: Start from the pane, and the token is answered', async () => {
@@ -172,7 +195,13 @@ test('D3 — Run fills the token from the mock, and List notes reads the notes t
   );
 
   await workbench.showRequestsView();
+  // The run left the token a value: the mark is gone from every row and from the reference.
+  await expect(page.locator(REQUEST_ROWS).filter({ hasText: 'no value yet' })).toHaveCount(0);
   await requestRow('List notes').click();
+  await workbench.openEditorTab(/Authorization/);
+  await expect(page.locator('[data-ref="live.accessToken"]').filter({ visible: true }).first()).toHaveClass(
+    /oh-template-ref-resolved/,
+  );
   await workbench.send();
   expect(await workbench.responseStatusText()).toContain('200');
   expect(await workbench.responseEcho<Array<{ id: string }>>()).toEqual([

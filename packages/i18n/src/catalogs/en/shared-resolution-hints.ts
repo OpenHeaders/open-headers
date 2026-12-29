@@ -40,6 +40,7 @@ export const sharedResolutionHints = {
   'shared.resolutionHint.stepOutOfContext':
     'Step references ({{step.<stepId>.<captureName>}}) are only valid inside a Live Workflow step.',
   'shared.resolutionHint.callOutOfContext': "Call references ({{call.<value>}}) are only valid inside a mock's answer.",
+  'shared.resolutionHint.liveNoValue': 'This Live Variable has no value yet. Run the workflow that fills it.',
   'shared.resolutionHint.unresolved':
     'Not found in vault, environment, collection, or workspace. Define it in one of those scopes.',
   'shared.resolutionHint.secretAuthorizationRequired':

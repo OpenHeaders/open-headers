@@ -330,6 +330,7 @@ export const workbenchVariables = {
   'workbench.variables.panel.allResolved': ({ count }, locale) =>
     plural(locale, Number(count), { other: '변수 {count}개 모두 해석됨' }),
   'workbench.variables.panel.unresolvedCount': '{count}개 미해결',
+  'workbench.variables.panel.noValueCount': '{count}개 아직 값 없음',
   'workbench.variables.panel.valueUnresolved': '미해결',
   'workbench.variables.panel.valueEmpty': '(비어 있음)',
   'workbench.variables.panel.showValue': '값 표시',
@@ -343,6 +344,7 @@ export const workbenchVariables = {
   'workbench.variables.panel.errors.reason.unknownNamespace': '알 수 없는 이름 공간',
   'workbench.variables.panel.errors.reason.stepOutOfContext': '단계 참조 범위 밖',
   'workbench.variables.panel.errors.reason.callOutOfContext': '호출 참조 범위 밖',
+  'workbench.variables.panel.errors.reason.liveNoValue': '아직 값 없음',
   'workbench.variables.panel.errors.reason.empty': '비어 있음',
   'workbench.variables.panel.errors.reason.invalidResolvedValue': '잘못된 값',
   'workbench.variables.panel.errors.reason.secretAuthorizationRequired': '인가 필요',

@@ -172,6 +172,9 @@ export const sharedChrome = {
     "Brouillon non enregistré. Rien n'est conservé tant que vous n'enregistrez pas.",
   'shared.chrome.lifecycle.unresolved': 'Non résolu',
   'shared.chrome.lifecycle.unresolvedBody': 'Contient des {{ref}} qui ne se résolvent pas dans la portée active.',
+  'shared.chrome.lifecycle.noValue': 'Pas encore de valeur',
+  'shared.chrome.lifecycle.noValueBody':
+    "Une variable Live lue n'a pas encore de valeur. Exécutez le workflow qui la remplit.",
   'shared.chrome.lifecycle.draft': 'Brouillon',
   'shared.chrome.lifecycle.draftBody':
     'Enregistrée mais pas encore Live — champs requis manquants, ou pas encore publiée.',
