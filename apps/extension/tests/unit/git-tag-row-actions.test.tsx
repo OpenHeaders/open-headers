@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 /**
- * What a tag row's two verbs send, in the rail and the branch popup
+ * What a tag row's three verbs send, in the rail and the branch popup
  * alike. Checkout goes to the host as the commit the tag names and is
  * said by the tag's name — through the uncommitted-work prompt too.
  * Delete drops the local tag, and its toast offers the tag back at the
- * object it named.
+ * object it named. Push sends that one tag and says the remote that
+ * took it, or that it already held it; a refusal is said in words.
  */
 
 import type { WorkspaceTreeRefWire } from '@openheaders/core/bridge';
@@ -161,5 +162,54 @@ describe('a tag row’s Delete', () => {
       expect(screen.getByText("Could not delete tag: error: tag 'v2026.12.1' not found.")).toBeTruthy(),
     );
     expect(screen.queryByTestId('git-tool-restore-tag')).toBeNull();
+  });
+});
+
+describe('a tag row’s Push', () => {
+  const PUSH = ['oh.workspaceTree.pushTag', { workspaceId: WORKSPACE, name: 'v2026.12.1' }];
+
+  it('sends the tag by name — no branch’s push — and says the remote that took it', async () => {
+    mockCall.mockResolvedValue({ ok: true, name: 'v2026.12.1', remote: 'origin', pushed: true });
+    const actions = mount();
+    act(() => actions.pushTag('v2026.12.1'));
+    await waitFor(() => expect(screen.getByText('Pushed tag v2026.12.1 to origin')).toBeTruthy());
+    expect(mockCall.mock.calls).toEqual([PUSH]);
+  });
+
+  it('a tag the remote already held is said so, not as a push', async () => {
+    mockCall.mockResolvedValue({ ok: true, name: 'v2026.12.1', remote: 'origin', pushed: false });
+    const actions = mount();
+    act(() => actions.pushTag('v2026.12.1'));
+    await waitFor(() => expect(screen.getByText('origin already has tag v2026.12.1')).toBeTruthy());
+    expect(screen.queryByText('Pushed tag v2026.12.1 to origin')).toBeNull();
+  });
+
+  it.each([
+    [
+      'a tag the remote holds at another commit',
+      { reason: 'exists', detail: '! [rejected] v2026.12.1 -> v2026.12.1 (already exists)' },
+      'Could not push tag: The remote has a different tag named v2026.12.1.',
+    ],
+    [
+      'no remote',
+      { reason: 'no-remote', detail: 'no remote configured' },
+      'Could not push tag: No remotes configured.',
+    ],
+    [
+      'several remotes and none tracked',
+      { reason: 'several-remotes', detail: 'several remotes and no upstream' },
+      'Could not push tag: Several remotes are defined and the current branch tracks none.',
+    ],
+    [
+      'any other refusal, in git’s own words',
+      { reason: 'push-failed', detail: 'fatal: unable to access the remote' },
+      'Could not push tag: fatal: unable to access the remote',
+    ],
+  ])('%s is said in words and sends nothing more', async (_name, refusal, said) => {
+    mockCall.mockResolvedValue({ ok: false, ...refusal });
+    const actions = mount();
+    act(() => actions.pushTag('v2026.12.1'));
+    await waitFor(() => expect(screen.getByText(said)).toBeTruthy());
+    expect(mockCall.mock.calls).toEqual([PUSH]);
   });
 });

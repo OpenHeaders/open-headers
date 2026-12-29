@@ -12,7 +12,10 @@ import {
   currentBranch,
   fetchAllRemotes,
   fetchWorkspaceRemote,
+  isSafeRefName,
   isWorkspaceRepo,
+  listTags,
+  pushTagToRemote,
   pushWorkspaceBranch,
   resolveCommitIdentity,
   resolveUpstream,
@@ -28,6 +31,7 @@ import type {
   CommitLocalWork,
   FetchWorkspaceTreeRpcResult,
   PullWorkspaceTreeRpcResult,
+  PushTagRpcResult,
   PushWorkspaceTreeRpcResult,
   ResolveForcePushRpcResult,
 } from './types';
@@ -203,6 +207,26 @@ export async function runPush(ctx: RuntimeCtx, binding: OpenBinding): Promise<Pu
   await ctx.recordWatermark(binding, result.remoteSha);
   if (result.pushed) logger.info(SCOPE, `pushed ${rootDir}: ${result.remoteSha}`);
   return result;
+}
+
+/**
+ * One tag-push pass — a tag row's Push, always on the binding's chain:
+ * that one tag of the repo, by its own ref, to the remote a push that
+ * names none takes. No branch goes with it, no tree moves and no ref of
+ * the repo changes, so no status frame follows.
+ */
+export async function runPushTag(ctx: RuntimeCtx, binding: OpenBinding, name: string): Promise<PushTagRpcResult> {
+  const { rootDir } = binding.record;
+  const availability = await ctx.ensureGitAvailability(rootDir);
+  if (!availability.available) return { ok: false, reason: 'git-unavailable' };
+  if (!(await isWorkspaceRepo(ctx.gitRun, rootDir))) return { ok: false, reason: 'not-a-repo' };
+  if (!isSafeRefName(name) || !(await listTags(ctx.gitRun, rootDir)).includes(name)) {
+    return { ok: false, reason: 'unknown-tag' };
+  }
+  const result = await pushTagToRemote(ctx.gitRun, rootDir, name);
+  if (!result.ok) return { ok: false, reason: result.reason, detail: result.detail };
+  if (result.pushed) logger.info(SCOPE, `pushed tag ${name} of ${rootDir} to ${result.remote}`);
+  return { ok: true, name, remote: result.remote, pushed: result.pushed };
 }
 
 /** The auto-push-on-commit opt-in — rides a successful commit pass; failures log, never block. */

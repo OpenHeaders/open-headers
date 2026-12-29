@@ -13,7 +13,8 @@
  *   tracking when absent), New Branch from…, Compare, Show Diff,
  *   Merge into Current, Delete;
  * - a tag: Checkout (a detached HEAD at the tag's commit), New Branch
- *   from…, Compare, Show Diff, Merge, Delete (the local tag).
+ *   from…, Compare, Show Diff, Merge, Push (that one tag, no dialog),
+ *   Delete (the local tag).
  *
  * Verbs with machinery are live; the rest (Show Diff with Working
  * Tree, Rename…, a non-current Push…, a remote's Delete, a tag's
@@ -61,6 +62,8 @@ export interface RefRowMenuHandlers {
   onDelete: (branch: string) => void;
   /** A tag row's delete — the local tag. */
   onDeleteTag: (tag: string) => void;
+  /** A tag row's push — that one tag to the remote. */
+  onPushTag: (tag: string) => void;
 }
 
 type MenuItems = NonNullable<MenuProps['items']>;
@@ -244,7 +247,7 @@ export function buildRefRowMenu(
     return { items, selectable: false };
   }
 
-  const items: MenuItems = [
+  const head: MenuItems = [
     checkout,
     newBranch,
     { type: 'divider' },
@@ -253,7 +256,13 @@ export function buildRefRowMenu(
     { type: 'divider' },
     merge,
     { type: 'divider' },
-    del,
   ];
-  return { items, selectable: false };
+  if (row.kind === 'remote') return { items: [...head, del], selectable: false };
+
+  const pushTag: MenuItem = {
+    key: 'push-tag',
+    label: menuLabel(<PushIcon />, t('workbench.gitLog.refMenu.pushTag'), undefined, 'git-tool-ref-menu-push-tag'),
+    onClick: () => h.onPushTag(row.name),
+  };
+  return { items: [...head, pushTag, { type: 'divider' }, del], selectable: false };
 }

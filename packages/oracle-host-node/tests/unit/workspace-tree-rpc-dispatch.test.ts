@@ -33,6 +33,7 @@ function runtime(): WorkspaceTreeRuntime {
     createBranch: vi.fn(),
     createTag: vi.fn(),
     deleteTag: vi.fn(),
+    pushTag: vi.fn(),
     abortOperation: vi.fn(),
     deleteBranch: vi.fn(),
     updateBranch: vi.fn(),
@@ -415,5 +416,29 @@ describe('oh.workspaceTree.deleteTag — a tag row’s Delete', () => {
     const host = runtime();
     expect(await dispatchWorkspaceTreeRpc(host, DELETE_TAG, fields)).toEqual({ ok: false, reason: 'not-bound' });
     expect(host.deleteTag).not.toHaveBeenCalled();
+  });
+});
+
+describe('oh.workspaceTree.pushTag — a tag row’s Push', () => {
+  const PUSH_TAG = 'oh.workspaceTree.pushTag';
+
+  it('hands the runtime the workspace and the tag’s name, trimmed, and no other verb', async () => {
+    const host = runtime();
+    await dispatchWorkspaceTreeRpc(host, PUSH_TAG, { workspaceId: WORKSPACE, name: ' v2026.12.1 ' });
+    expect(host.pushTag).toHaveBeenCalledTimes(1);
+    expect(host.pushTag).toHaveBeenCalledWith(WORKSPACE, 'v2026.12.1');
+    expect(host.push).not.toHaveBeenCalled();
+    expect(host.pushNewBranch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['no name', { workspaceId: WORKSPACE }],
+    ['a name that is no text', { workspaceId: WORKSPACE, name: 7 }],
+    ['a blank name', { workspaceId: WORKSPACE, name: '  ' }],
+    ['no workspace', { name: 'v2026.12.1' }],
+  ])('%s is refused before the runtime is asked', async (_name, fields) => {
+    const host = runtime();
+    expect(await dispatchWorkspaceTreeRpc(host, PUSH_TAG, fields)).toEqual({ ok: false, reason: 'not-bound' });
+    expect(host.pushTag).not.toHaveBeenCalled();
   });
 });

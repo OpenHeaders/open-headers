@@ -140,6 +140,7 @@ const GitRefRail: React.FC<GitRefRailProps> = ({
     onPushCurrent: actions.push,
     onDelete: actions.deleteBranch,
     onDeleteTag: actions.deleteTag,
+    onPushTag: actions.pushTag,
   };
   const rowMenu = (node: RefTreeSelection): ReturnType<typeof buildRefRowMenu> =>
     buildRefRowMenu(node, { current: currentRef, historyRewritten }, t, rowMenuHandlers);

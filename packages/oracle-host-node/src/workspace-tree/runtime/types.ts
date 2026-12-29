@@ -224,6 +224,23 @@ export type DeleteTagRpcResult =
       detail?: string;
     };
 
+/** A tag row's Push — the remote the tag went to; `pushed` false where it already held the tag. */
+export type PushTagRpcResult =
+  | { ok: true; name: string; remote: string; pushed: boolean }
+  | {
+      ok: false;
+      reason:
+        | 'not-bound'
+        | 'git-unavailable'
+        | 'not-a-repo'
+        | 'unknown-tag'
+        | 'no-remote'
+        | 'several-remotes'
+        | 'exists'
+        | 'push-failed';
+      detail?: string;
+    };
+
 export type DeleteBranchRpcResult =
   | { ok: true; branch: string; sha: string }
   | {
@@ -790,6 +807,12 @@ export interface WorkspaceTreeRuntime {
   createTag(workspaceId: string, name: string, sha: string): Promise<CreateTagRpcResult>;
   /** Delete a LOCAL tag (`git tag -d`); the answered sha is the object the tag named, for the Restore affordance. */
   deleteTag(workspaceId: string, name: string): Promise<DeleteTagRpcResult>;
+  /**
+   * Send ONE tag to a remote by its own ref — the current branch's
+   * upstream's remote, else the only one. No branch goes with it and
+   * nothing is forced: a tag the remote holds at another object refuses.
+   */
+  pushTag(workspaceId: string, name: string): Promise<PushTagRpcResult>;
   /**
    * End the git operation the working tree is mid-way through (the
    * status frame's `operation`) with git's own abort, then reconcile as

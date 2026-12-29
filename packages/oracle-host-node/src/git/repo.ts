@@ -792,6 +792,22 @@ export async function pushWorkspaceBranch(run: GitRunner, rootDir: string): Prom
   return { ok: true, pushed: true, remoteSha: head };
 }
 
+export type PushRemoteResult = { ok: true; remote: string } | { ok: false; reason: 'no-remote' | 'several-remotes' };
+
+/**
+ * The remote a push that names no branch of the remote's goes to: the
+ * current branch's upstream's, else the only remote the repo has.
+ */
+export async function resolvePushRemote(run: GitRunner, rootDir: string): Promise<PushRemoteResult> {
+  const upstream = await resolveUpstream(run, rootDir);
+  if (upstream !== null) return { ok: true, remote: upstream.upstream.split('/')[0] };
+  const remotes = await run([...repoArgs(rootDir), 'remote'], { cwd: rootDir });
+  const names = remotes.stdout.split('\n').filter((line) => line.trim().length > 0);
+  if (remotes.code !== 0 || names.length === 0) return { ok: false, reason: 'no-remote' };
+  if (names.length > 1) return { ok: false, reason: 'several-remotes' };
+  return { ok: true, remote: names[0].trim() };
+}
+
 /**
  * Publish local HEAD as a NEW branch on the upstream's remote — the
  * §8.2 read-only-remote affordance (a write-protected base branch can
@@ -806,15 +822,9 @@ export async function pushHeadToNewBranch(
   if (valid.code !== 0) return { ok: false, reason: 'push-failed', detail: `invalid branch name: ${branch}` };
   const head = await localHeadSha(run, rootDir);
   if (head === null) return { ok: false, reason: 'push-failed', detail: 'no local HEAD to push' };
-  const upstream = await resolveUpstream(run, rootDir);
-  let remote: string | null = upstream !== null ? upstream.upstream.split('/')[0] : null;
-  if (remote === null) {
-    const remotes = await run([...repoArgs(rootDir), 'remote'], { cwd: rootDir });
-    const names = remotes.stdout.split('\n').filter((line) => line.trim().length > 0);
-    remote = remotes.code === 0 && names.length === 1 ? names[0].trim() : null;
-  }
-  if (remote === null) return { ok: false, reason: 'no-upstream', detail: 'no remote configured' };
-  const result = await run([...repoArgs(rootDir), 'push', '--quiet', remote, `HEAD:refs/heads/${branch}`], {
+  const target = await resolvePushRemote(run, rootDir);
+  if (!target.ok) return { ok: false, reason: 'no-upstream', detail: 'no remote configured' };
+  const result = await run([...repoArgs(rootDir), 'push', '--quiet', target.remote, `HEAD:refs/heads/${branch}`], {
     cwd: rootDir,
     timeoutMs: 120_000,
   });

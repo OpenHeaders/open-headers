@@ -460,8 +460,8 @@ export interface WorkspaceRpc {
   };
   /**
    * Mint a lightweight tag at a FULL commit sha (the log's New Tag…).
-   * Never a history edit; tags never ride a push. A taken name
-   * answers `exists`.
+   * Never a history edit; a tag rides no branch's push — it leaves by
+   * `pushTag` alone. A taken name answers `exists`.
    */
   'oh.workspaceTree.createTag': {
     req: { workspaceId: string; name: string; sha: string };
@@ -475,6 +475,18 @@ export interface WorkspaceRpc {
   'oh.workspaceTree.deleteTag': {
     req: { workspaceId: string; name: string };
     res: WorkspaceTreeDeleteTagWire;
+  };
+  /**
+   * Send ONE tag to a remote by its own ref (a tag row's Push) — the
+   * commits it needs with it, no branch. The remote is the current
+   * branch's upstream's, else the only one the repo has; none answers
+   * `no-remote`, several with none tracked `several-remotes`. `pushed`
+   * is false where the remote already held the tag. Never forced: a
+   * tag the remote holds at another object answers `exists`.
+   */
+  'oh.workspaceTree.pushTag': {
+    req: { workspaceId: string; name: string };
+    res: WorkspaceTreePushTagWire;
   };
   /**
    * Safe local-branch delete (`git branch -d` — git itself refuses
@@ -1082,6 +1094,22 @@ export type WorkspaceTreeDeleteTagWire =
   | {
       ok: false;
       reason: 'not-bound' | 'git-unavailable' | 'not-a-repo' | 'unknown-tag' | 'delete-failed';
+      detail?: string;
+    };
+
+export type WorkspaceTreePushTagWire =
+  | { ok: true; name: string; remote: string; pushed: boolean }
+  | {
+      ok: false;
+      reason:
+        | 'not-bound'
+        | 'git-unavailable'
+        | 'not-a-repo'
+        | 'unknown-tag'
+        | 'no-remote'
+        | 'several-remotes'
+        | 'exists'
+        | 'push-failed';
       detail?: string;
     };
 

@@ -215,6 +215,7 @@ export type {
   WorkspaceTreeLogWire,
   WorkspaceTreeMergeBranchWire,
   WorkspaceTreePullWire,
+  WorkspaceTreePushTagWire,
   WorkspaceTreePushWire,
   WorkspaceTreeRefsWire,
   WorkspaceTreeRefWire,

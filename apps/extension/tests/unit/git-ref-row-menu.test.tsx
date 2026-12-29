@@ -50,6 +50,7 @@ function handlers(): RefRowMenuHandlers {
     onPushCurrent: vi.fn(),
     onDelete: vi.fn(),
     onDeleteTag: vi.fn(),
+    onPushTag: vi.fn(),
   };
 }
 
@@ -126,19 +127,40 @@ describe('buildRefRowMenu anatomy (the reference popup, plan-adapted)', () => {
     expect(h.onCheckout).not.toHaveBeenCalled();
   });
 
-  it('a tag checks out and deletes through its own paths, forks and compares; merge is disabled', () => {
+  it('a tag checks out, pushes and deletes through its own paths, forks and compares; merge is disabled', () => {
     const h = handlers();
     const menu = buildRefRowMenu({ name: 'v1', kind: 'tag' }, ctx, t, h);
-    expect(keysOf(menu)).toEqual(['checkout', 'new-branch', 'compare', 'diff-working-tree', 'merge', 'delete']);
+    expect(keysOf(menu)).toEqual([
+      'checkout',
+      'new-branch',
+      'compare',
+      'diff-working-tree',
+      'merge',
+      'push-tag',
+      'delete',
+    ]);
     expect(disabledKeys(menu).sort()).toEqual(['diff-working-tree', 'merge']);
     clickKey(menu, 'checkout');
     expect(h.onCheckoutTag).toHaveBeenCalledWith('v1');
+    clickKey(menu, 'push-tag');
+    expect(h.onPushTag).toHaveBeenCalledWith('v1');
     clickKey(menu, 'delete');
     expect(h.onDeleteTag).toHaveBeenCalledWith('v1');
-    // A tag is never taken for a branch of its name.
+    // A tag is never taken for a branch of its name, and its push is not the branch's Push window.
     expect(h.onCheckout).not.toHaveBeenCalled();
     expect(h.onCheckoutRemote).not.toHaveBeenCalled();
     expect(h.onDelete).not.toHaveBeenCalled();
+    expect(h.onPushCurrent).not.toHaveBeenCalled();
+  });
+
+  it('a tag’s Push is on a tag’s row alone', () => {
+    for (const row of [
+      { name: 'feature', kind: 'local' as const },
+      { name: 'main', kind: 'local' as const },
+      { name: 'origin/feature', kind: 'remote' as const },
+    ]) {
+      expect(keysOf(buildRefRowMenu(row, ctx, t, handlers()))).not.toContain('push-tag');
+    }
   });
 
   it('merge holds while a remote history rewrite is pending and on a detached HEAD', () => {

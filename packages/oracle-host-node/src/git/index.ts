@@ -155,6 +155,7 @@ export {
   listWorkingChanges,
   localHeadSha,
   mergeBaseOf,
+  type PushRemoteResult,
   type PushWorkspaceBranchResult,
   parsePorcelainCount,
   parseWorkingChanges,
@@ -168,6 +169,7 @@ export {
   resolveAuthorFilterValue,
   resolveCommitByHashStart,
   resolveCommitIdentity,
+  resolvePushRemote,
   resolveRefSha,
   resolveUpstream,
   type SyntheticCommitIdentity,
@@ -192,7 +194,14 @@ export {
   type CommitSignatureState,
   readCommitSignatures,
 } from './signature-ops';
-export { createLightweightTag, deleteLocalTag, type TagCreateResult, type TagDeleteResult } from './tag-ops';
+export {
+  createLightweightTag,
+  deleteLocalTag,
+  pushTagToRemote,
+  type TagCreateResult,
+  type TagDeleteResult,
+  type TagPushResult,
+} from './tag-ops';
 export {
   type StagedTreeFile,
   TreeBoundary,

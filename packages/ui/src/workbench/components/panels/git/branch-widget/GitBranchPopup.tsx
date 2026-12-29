@@ -160,6 +160,7 @@ const GitBranchPopup: React.FC<GitBranchPopupProps> = ({
     onPushCurrent: closeThen(actions.push),
     onDelete: closeThen(actions.deleteBranch),
     onDeleteTag: closeThen(actions.deleteTag),
+    onPushTag: closeThen(actions.pushTag),
   };
   const rowMenu = (row: RefTreeSelection): MenuProps =>
     buildRefRowMenu(row, { current, historyRewritten: status.forcePush !== null }, t, menuHandlers);

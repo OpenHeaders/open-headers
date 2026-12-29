@@ -52,6 +52,7 @@ const ACT_BY_GIT_CALL: Readonly<Record<GitCall, GitAct | null>> = {
   'oh.workspaceTree.pull': 'git:sync',
   'oh.workspaceTree.push': 'git:sync',
   'oh.workspaceTree.pushNewBranch': 'git:sync',
+  'oh.workspaceTree.pushTag': 'git:sync',
   'oh.workspaceTree.resolveForcePush': 'git:sync',
   'oh.workspaceTree.switchBranch': 'git:sync',
   'oh.workspaceTree.createBranch': 'git:sync',

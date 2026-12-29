@@ -122,7 +122,7 @@ import {
   runSweep,
   scheduleMaterialize,
 } from './sweep';
-import { enqueueFetch, maybeAutoPush, runFetchAll, runPull, runPush, runResolveForcePush } from './sync';
+import { enqueueFetch, maybeAutoPush, runFetchAll, runPull, runPush, runPushTag, runResolveForcePush } from './sync';
 import type {
   AbortOperationRpcResult,
   AdoptWorkspaceTreeRpcResult,
@@ -140,6 +140,7 @@ import type {
   GitConsoleRow,
   MergeBranchRpcResult,
   PullWorkspaceTreeRpcResult,
+  PushTagRpcResult,
   PushWorkspaceTreeRpcResult,
   ResolveForcePushRpcResult,
   SwitchBranchRpcResult,
@@ -194,6 +195,7 @@ export type {
   FetchWorkspaceTreeRpcResult,
   MergeBranchRpcResult,
   PullWorkspaceTreeRpcResult,
+  PushTagRpcResult,
   PushWorkspaceTreeRpcResult,
   ResolveForcePushRpcResult,
   SwitchBranchRpcResult,
@@ -669,6 +671,16 @@ export function createWorkspaceTreeRuntime(options: WorkspaceTreeRuntimeOptions)
           await ctx.publishGitStatus(binding);
           return result;
         },
+      );
+    },
+
+    async pushTag(workspaceId: string, name: string): Promise<PushTagRpcResult> {
+      const binding = open.get(workspaceId);
+      if (!binding) return { ok: false, reason: 'not-bound' };
+      return onChain<PushTagRpcResult>(
+        binding,
+        { ok: false, reason: 'push-failed', detail: 'tag pass did not run' },
+        () => runPushTag(ctx, binding, name),
       );
     },
 

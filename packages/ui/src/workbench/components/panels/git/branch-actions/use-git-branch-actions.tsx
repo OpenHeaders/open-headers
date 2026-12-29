@@ -9,7 +9,8 @@
  * ref — never raw `git merge`), Update (fast-forward a NON-current
  * branch from its upstream), Update Project (pull the current branch),
  * Push (the Push window over the current branch), Fetch, Delete of a
- * branch or a tag with the Restore toast, New Tag at a commit (the dialog),
+ * branch or a tag with the Restore toast, a tag's own Push (that one
+ * tag, no dialog), New Tag at a commit (the dialog),
  * Checkout Tag or Revision (the dialog — a ref by its row, a commit by
  * the start of its hash), Manage
  * Remotes (the Git Remotes dialog), and a remote's own Edit and Remove
@@ -29,6 +30,7 @@ import {
   type WorkspaceTreeDeleteBranchWire,
   type WorkspaceTreeDeleteTagWire,
   type WorkspaceTreeGitOperationWire,
+  type WorkspaceTreePushTagWire,
   type WorkspaceTreeRefWire,
 } from '@openheaders/core/bridge';
 import { App as AntApp, theme } from 'antd';
@@ -98,6 +100,8 @@ export interface GitBranchActions {
   deleteBranch: (branch: string) => void;
   /** Delete a local tag; the toast offers it back. */
   deleteTag: (tag: string) => void;
+  /** Send one tag to the remote — the tag alone, no branch with it; the toast names the remote. */
+  pushTag: (tag: string) => void;
   /** End the git operation in progress (one started outside the app) with git's own abort, behind a confirm. */
   abortOperation: (operation: WorkspaceTreeGitOperationWire) => void;
   fetch: () => void;
@@ -424,6 +428,35 @@ export function useGitBranchActions(options: GitBranchActionsOptions): GitBranch
     });
   };
 
+  // A tag rides no branch's push: it goes by itself, and the host says which remote took it — or already
+  // held it. A tag the remote holds at another commit is refused, never forced.
+  const pushTag = async (name: string): Promise<void> => {
+    let result: WorkspaceTreePushTagWire;
+    try {
+      result = await atHost(t('workbench.gitLog.working.pushTag', { name }), () =>
+        hostBridge.call('oh.workspaceTree.pushTag', { workspaceId, name }),
+      );
+    } catch (err) {
+      notification.error({ title: t('workbench.gitLog.pushTag.failed', { detail: failure(err) }) });
+      return;
+    }
+    if (result.ok) {
+      const said = { name: result.name, remote: result.remote };
+      if (result.pushed) notification.success({ title: t('workbench.gitLog.pushTag.pushed', said), duration: 5 });
+      else notification.info({ title: t('workbench.gitLog.pushTag.upToDate', said), duration: 5 });
+      return;
+    }
+    const detail =
+      result.reason === 'exists'
+        ? t('workbench.gitLog.pushTag.exists', { name })
+        : result.reason === 'no-remote'
+          ? t('workbench.gitLog.fetch.noRemote')
+          : result.reason === 'several-remotes'
+            ? t('workbench.gitLog.pushTag.severalRemotes')
+            : (result.detail ?? result.reason);
+    notification.error({ title: t('workbench.gitLog.pushTag.failed', { detail }) });
+  };
+
   const fetch = async (): Promise<void> => {
     if (fetchBusy) return;
     setFetchBusy(true);
@@ -616,6 +649,7 @@ export function useGitBranchActions(options: GitBranchActionsOptions): GitBranch
     updateBranch: (branch) => void updateBranch(branch),
     deleteBranch: (branch) => void deleteBranch(branch),
     deleteTag: (tag) => void deleteTag(tag),
+    pushTag: (tag) => void pushTag(tag),
     abortOperation,
     fetch: () => void fetch(),
     pull: () => void pull(),

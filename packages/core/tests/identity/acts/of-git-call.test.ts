@@ -12,8 +12,8 @@ const CALLS_BY_ACT: ReadonlyArray<readonly [act: string, calls: string]> = [
   ['git:commit', 'commit userCommit addToVcs ignorePath unignorePath rollbackPaths deletePaths createTag deleteTag'],
   [
     'git:sync',
-    'fetch pull push pushNewBranch resolveForcePush switchBranch createBranch deleteBranch updateBranch mergeBranch ' +
-      'applyCommit abortOperation',
+    'fetch pull push pushNewBranch pushTag resolveForcePush switchBranch createBranch deleteBranch updateBranch ' +
+      'mergeBranch applyCommit abortOperation',
   ],
   [
     'git:configure',
@@ -40,8 +40,8 @@ describe('the act a git call asks', () => {
     for (const name of named(CARRY_NO_ACT)) expect(actOf(name), name).toBeNull();
   });
 
-  it('is told here for every row: 19 reads, 9 commits, 12 syncs, 11 configures, 3 that carry none', () => {
-    expect(CALLS_BY_ACT.map(([, calls]) => named(calls).length)).toEqual([19, 9, 12, 11]);
+  it('is told here for every row: 19 reads, 9 commits, 13 syncs, 11 configures, 3 that carry none', () => {
+    expect(CALLS_BY_ACT.map(([, calls]) => named(calls).length)).toEqual([19, 9, 13, 11]);
     const told = [...CALLS_BY_ACT.flatMap(([, calls]) => named(calls)), ...named(CARRY_NO_ACT)];
     expect(new Set(told).size).toBe(told.length);
     expect([...gitCallsWithARow()].sort()).toEqual(told.sort());

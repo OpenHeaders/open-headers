@@ -4,7 +4,8 @@
  * the rail's own menu on a right-click — Edit Remote, Remove Remote —
  * and is the menu's target while it is open; each verb closes the popup
  * first and names the remote. A grouping of branch names has no menu.
- * A tag's row sends its Checkout and its Delete by the tag's own verbs.
+ * A tag's row sends its Checkout, its Push and its Delete by the tag's
+ * own verbs.
  */
 
 import type { WorkspaceTreeGitStatusWire, WorkspaceTreeRefWire } from '@openheaders/core/bridge';
@@ -69,6 +70,7 @@ function actions(): GitBranchActions {
     updateBranch: vi.fn(),
     deleteBranch: vi.fn(),
     deleteTag: vi.fn(),
+    pushTag: vi.fn(),
     abortOperation: vi.fn(),
     fetch: vi.fn(),
     pull: vi.fn(),
@@ -176,6 +178,17 @@ describe('GitBranchPopup — a tag’s row', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(verbs.deleteTag).toHaveBeenCalledWith('v2026.12.1');
     expect(verbs.deleteBranch).not.toHaveBeenCalled();
+  });
+
+  it('Push closes the popup and names the tag — never the branch’s Push window', async () => {
+    const { verbs, onClose } = mount();
+    openTagMenu();
+    const push = await screen.findByTestId('git-tool-ref-menu-push-tag');
+    expect(push.textContent).toBe('Push');
+    fireEvent.click(push);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(verbs.pushTag).toHaveBeenCalledWith('v2026.12.1');
+    expect(verbs.push).not.toHaveBeenCalled();
   });
 });
 

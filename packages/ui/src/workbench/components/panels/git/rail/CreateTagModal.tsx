@@ -2,8 +2,8 @@
  * CreateTagModal — the log's New Tag… dialog: "Create Tag at <short
  * sha>", a name input (empty, focused), Create / Cancel. Create calls
  * the runtime verb for a lightweight tag at the commit; typed refusals
- * render inline (`exists` names the taken tag). Tags never ride a
- * push, so the dialog carries no push option.
+ * render inline (`exists` names the taken tag). A tag leaves by its
+ * own row's Push, so the dialog carries no push option.
  */
 
 import { hostBridge } from '@openheaders/core/bridge';
