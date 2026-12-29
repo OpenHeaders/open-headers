@@ -139,6 +139,7 @@ function makeRequestsValue(overrides: Partial<RequestsContextValue> = {}): Reque
     setCollectionSpecLink: vi.fn(async () => true),
     execute: vi.fn(async () => null),
     executeGrpc: vi.fn(async () => null),
+    reflectGrpc: vi.fn(async () => null),
     executeWebSocket: vi.fn(async () => null),
     executeMqtt: vi.fn(async () => null),
     executeGraphql: vi.fn(async () => null),

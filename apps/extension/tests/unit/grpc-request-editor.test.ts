@@ -27,6 +27,7 @@ import {
   deriveGrpcMethods,
   findMethodOption,
   GRPC_IMPORT_PROTO_VALUE,
+  GRPC_REFLECT_VALUE,
   GRPC_SPEC_LINK_VALUE_PREFIX,
   GRPC_STREAMING_ARROWS,
   parseGrpcSelectValue,
@@ -168,6 +169,7 @@ describe('parseGrpcSelectValue', () => {
 
   it('routes the import action', () => {
     expect(parseGrpcSelectValue(GRPC_IMPORT_PROTO_VALUE)).toEqual({ kind: 'import-proto' });
+    expect(parseGrpcSelectValue(GRPC_REFLECT_VALUE)).toEqual({ kind: 'reflect' });
   });
 
   it('returns null on malformed values', () => {

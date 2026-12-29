@@ -181,6 +181,8 @@ const grpc = (maySaveResponse: boolean) =>
         workspaceId: WORKSPACE,
         protobufSpecs: host.none,
         selectedOption: null,
+        definitionSource: 'none',
+        reflectedFiles: undefined,
         sendInvalidMessage: false,
         maySaveResponse,
         maySendAtServer: true,

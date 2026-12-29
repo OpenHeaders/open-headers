@@ -24,7 +24,12 @@ import type {
   ExecutionPlaceRequest,
   ResolvedExecutionPlace,
 } from '@openheaders/core/execution-place';
-import type { ExecutedGrpcSnapshot, ExecutedMqttSnapshot, ExecutedWsSnapshot } from '@openheaders/core/types';
+import type {
+  ExecutedGrpcSnapshot,
+  ExecutedMqttSnapshot,
+  ExecutedWsSnapshot,
+  GrpcReflectedFile,
+} from '@openheaders/core/types';
 import { buildEmptyGrpcRequest, buildEmptyMqttRequest, buildEmptyWebSocketRequest } from '@openheaders/core/utils';
 import { draftFromGrpcRequest } from '@openheaders/ui/workbench/components/grpc-request-editor/draft';
 import { useGrpcInvokePlane } from '@openheaders/ui/workbench/components/grpc-request-editor/useGrpcInvokePlane';
@@ -178,6 +183,8 @@ const useGrpcPlane = ({ maySendAtServer }: Answer) =>
     workspaceId: WORKSPACE,
     protobufSpecs: h.none,
     selectedOption: null,
+    definitionSource: 'none',
+    reflectedFiles: undefined,
     sendInvalidMessage: false,
     maySaveResponse: true,
     maySendAtServer,
@@ -278,6 +285,63 @@ function asksBeforeItSends<Plane extends SendsAtAPlace>(
 }
 
 asksBeforeItSends('a gRPC call', { kind: 'grpc' }, useGrpcPlane, (plane) => plane.handleInvoke(), h.executeGrpc);
+
+describe('the plane of a gRPC call and the definition its request stands on', () => {
+  const KEPT: GrpcReflectedFile[] = [{ name: 'greeter.proto', descriptorBase64: 'CgA=' }];
+
+  /** The plane over a browser surface, its request defined as the test says. */
+  function plane(definitionSource: 'none' | 'reflection' | 'spec', reflectedFiles: GrpcReflectedFile[] | undefined) {
+    h.place = placeOver(aBrowserWithAServer(true), { kind: 'grpc' });
+    return renderHook(
+      () =>
+        useGrpcInvokePlane({
+          entity: SAY_HELLO,
+          draft: SAY_HELLO_DRAFT,
+          inherited: NOTHING_INHERITED,
+          workspaceId: WORKSPACE,
+          protobufSpecs: h.none,
+          selectedOption: null,
+          definitionSource,
+          reflectedFiles,
+          sendInvalidMessage: false,
+          maySaveResponse: true,
+          maySendAtServer: true,
+        }),
+      { wrapper: UnderAnApp },
+    );
+  }
+
+  it('hands a call the server’s kept definition where the request links no spec', async () => {
+    const { result } = plane('reflection', KEPT);
+
+    await act(() => result.current.handleInvoke());
+
+    expect(h.executeGrpc).toHaveBeenCalledTimes(1);
+    expect(h.executeGrpc.mock.calls[0][0]).toMatchObject({ draft: { uid: SAY_HELLO.uid }, reflectedFiles: KEPT });
+  });
+
+  it('hands a call none where a spec stands or nothing is kept', async () => {
+    const { result } = plane('spec', undefined);
+
+    await act(() => result.current.handleInvoke());
+
+    expect(h.executeGrpc.mock.calls[0][0]).not.toHaveProperty('reflectedFiles');
+  });
+
+  it('says what Invoke waits for by where the methods would come from', () => {
+    expect(plane('none', undefined).result.current.invokeDisabledReason).toBe(
+      'Use server reflection or link a Protobuf spec to pick a method',
+    );
+    cleanup();
+    expect(plane('reflection', KEPT).result.current.invokeDisabledReason).toBe(
+      'Pick a method the server’s definition declares to invoke',
+    );
+    cleanup();
+    expect(plane('spec', undefined).result.current.invokeDisabledReason).toBe(
+      'Pick a method that resolves against the linked spec to invoke',
+    );
+  });
+});
 asksBeforeItSends(
   'a WebSocket session',
   { kind: 'websocket' },

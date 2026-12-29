@@ -154,6 +154,55 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.spec.importFailed': '.proto-Datei konnte nicht importiert werden',
   'workbench.editors.grpc.method.usingSpec': 'Verwendet {name}',
   'workbench.editors.grpc.method.refreshSpec': 'Aus den aktuellen Dateien der Spezifikation neu aufbauen',
+  // ── Service definition tab — the definition's source, server reflection ──
+  'workbench.editors.grpc.tab.definition': 'Service-Definition',
+  'workbench.editors.grpc.method.fromReflection': 'Von {address} per Server-Reflection',
+  'workbench.editors.grpc.method.refreshReflection': 'Den Server erneut fragen',
+  'workbench.editors.grpc.method.unresolvedGroupReflected': 'Nicht in der Definition des Servers',
+  'workbench.editors.grpc.invoke.needsDefinition':
+    'Nutze Server-Reflection oder verknüpfe eine Protobuf-Spezifikation, um eine Methode zu wählen',
+  'workbench.editors.grpc.invoke.needsMethodReflected':
+    'Wähle zum Aufrufen eine Methode, die die Definition des Servers deklariert',
+  'workbench.editors.grpc.example.needsMethodReflected':
+    'Wähle zuerst eine Methode, die die Definition des Servers deklariert',
+  'workbench.editors.grpc.definition.sourceLabel': 'Definitionsquelle',
+  'workbench.editors.grpc.definition.source.reflection': 'Server-Reflection',
+  'workbench.editors.grpc.definition.source.spec': 'Verknüpfte Protobuf-Spezifikation',
+  'workbench.editors.grpc.definition.notReflected':
+    'Noch keine Reflection — die Services werden vom Server über die Authentifizierung, Metadaten und Einstellungen dieser Anfrage geladen.',
+  'workbench.editors.grpc.definition.reflectedAt': 'Reflection vom {when}',
+  'workbench.editors.grpc.definition.reflectedAtFrom': 'Reflection vom {when} von {address}',
+  'workbench.editors.grpc.definition.reflect': 'Server-Reflection verwenden',
+  'workbench.editors.grpc.definition.refresh': 'Aktualisieren',
+  'workbench.editors.grpc.definition.needsUrl': 'Zuerst die Serveradresse eingeben.',
+  'workbench.editors.grpc.definition.or': 'ODER',
+  'workbench.editors.grpc.definition.failed': 'Reflection fehlgeschlagen: {message}',
+  'workbench.editors.grpc.definition.failure.unavailable': 'Der Server bietet keine Reflection an.',
+  'workbench.editors.grpc.definition.failure.refused':
+    'Der Server hat die Reflection abgelehnt: {message} (Status {code}).',
+  'workbench.editors.grpc.definition.failure.refusedNoMessage':
+    'Der Server hat die Reflection abgelehnt (Status {code}).',
+  'workbench.editors.grpc.definition.failure.refusedNoStatus': 'Der Server hat die Reflection ohne Status beendet.',
+  'workbench.editors.grpc.definition.failure.unreadable': 'Die Antwort des Servers lässt sich nicht lesen: {message}',
+  'workbench.editors.grpc.definition.failure.unreadableFile':
+    'Die Datei {file} des Servers lässt sich nicht lesen: {message}',
+  'workbench.editors.grpc.definition.failure.incomplete':
+    'Der Server hat beendet, bevor er jede Anfrage beantwortet hatte.',
+  'workbench.editors.grpc.definition.failure.tooLarge': 'Die Definition des Servers ist größer als {size}.',
+  'workbench.editors.grpc.definition.failure.stopped': 'Die Reflection wurde gestoppt.',
+  'workbench.editors.grpc.definition.failure.noAnswer': 'Der Host hat nicht geantwortet.',
+  'workbench.editors.grpc.definition.services': ({ count }, locale) =>
+    plural(locale, Number(count), { one: '{count} Service', other: '{count} Services' }),
+  'workbench.editors.grpc.definition.methods': ({ count }, locale) =>
+    plural(locale, Number(count), { one: '{count} Methode', other: '{count} Methoden' }),
+  'workbench.editors.grpc.definition.refusedName': '{name}: {message} (Status {code})',
+  'workbench.editors.grpc.definition.noSpecLinked': 'Keine Protobuf-Spezifikation verknüpft.',
+  'workbench.editors.grpc.definition.linkInSpecTab': 'Im Tab „Spec“ verknüpfen',
+  'workbench.editors.grpc.definition.changeInSpecTab': 'Im Tab „Spec“ ändern',
+  'workbench.editors.grpc.definition.specMissing':
+    'Die verknüpfte Spezifikation existiert in diesem Arbeitsbereich nicht mehr.',
+  'workbench.editors.grpc.definition.hint':
+    'Die Definition speist die Methodenliste, die Beispielnachricht und wie ein Aufruf geschrieben und gelesen wird — per Reflection vom Server über die Authentifizierung und Einstellungen dieser Anfrage, aus einer verknüpften Protobuf-Spezifikation oder aus einer importierten .proto-Datei.',
   'workbench.editors.grpc.settings.exampleCaption': 'Beispielaufruf',
   'workbench.editors.grpc.settings.group.connection': 'Verbindung',
   'workbench.editors.grpc.settings.group.tls': 'TLS & Vertrauen',

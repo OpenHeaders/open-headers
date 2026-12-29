@@ -4,13 +4,16 @@
  *
  *   - `useGrpcSpecBinding` — protobuf specs, the ids-only specLink
  *     resolved live, method derivation + the manual refresh nonce.
+ *   - `useGrpcDefinition` — which source the request's definition
+ *     stands on (the linked spec, else what its server answered under
+ *     reflection, kept on this device), its derivation, and the ask.
  *   - `useGrpcInvokePlane` — Invoke/Stop on the `executeGrpcRequest`
  *     channel (node hosts + companion-forwarding surfaces), the live
  *     stream session, client/bidi upstream controls, Save Response.
  *   - `GrpcTargetRow` — TLS lock + authority + the method selector
- *     (also the spec entry point in every state).
+ *     (also the definition's entry point in every state).
  *   - `GrpcMessageTab` / `GrpcAuthTab` / `GrpcServiceDefinitionTab` /
- *     `GrpcSettingsTab` — the compose tabs (Docs and Metadata ride the
+ *     `GrpcSpecTab` / `GrpcSettingsTab` — the compose tabs (Docs and Metadata ride the
  *     shared DocsTab/KeyValueTable directly; Scripts mounts the shared
  *     ScriptsTab under the gRPC kind — the call's three hooks).
  *
@@ -56,6 +59,7 @@ import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { subscribeGrpcPrefill } from './grpc-prefill-bus';
 import { useSetting, useSettingValue } from '../../settings/hooks';
+import { executionPlaceCopy } from '../../execution-place/execution-place-copy';
 import ExecutionPlaceControl from '../../execution-place/ExecutionPlaceControl';
 import { useOwnExecutionPlace } from '../../execution-place/local-place';
 import { PlaceRequiredHint } from '../../execution-place/PlaceRequiredHint';
@@ -88,6 +92,7 @@ import { SendPulseBar } from '../request-editor/response/SendPulse';
 import GrpcResponsePane from './GrpcResponsePane';
 import GrpcServiceDefinitionTab from './GrpcServiceDefinitionTab';
 import GrpcSettingsTab from './GrpcSettingsTab';
+import GrpcSpecTab from './GrpcSpecTab';
 import GrpcStreamPane from './GrpcStreamPane';
 import { grpcInvokePulse } from './grpc-invoke-pulse';
 import SessionLock from '../shared/SessionLock';
@@ -95,6 +100,8 @@ import { useUnresolvedTemplateGroups } from '../shared/unresolved-template-group
 import { type AutoSuggestionContextValue, SuggestionContextProvider } from '../template-input';
 import SpecTabLabel from '../shared/SpecTabLabel';
 import GrpcTargetRow from './GrpcTargetRow';
+import { reflectionFailureText } from './grpc-reflection-copy';
+import { useGrpcDefinition } from './useGrpcDefinition';
 import { useGrpcInvokePlane } from './useGrpcInvokePlane';
 import { useGrpcSpecBinding } from './useGrpcSpecBinding';
 import {
@@ -154,7 +161,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
   const { token } = theme.useToken();
   const { message: toast } = App.useApp();
   const t = useT();
-  const { collections, collectionTrees, folders, updateGrpcRequest } = useRequests();
+  const { collections, collectionTrees, folders, updateGrpcRequest, reflectGrpc } = useRequests();
 
   const [draft, setDraft] = useState<GrpcDraft>(() => draftFromGrpcRequest(entity));
 
@@ -239,17 +246,23 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
     [entity.uid],
   );
 
-  // ── Spec binding + method derivation ────────────────────────────
+  // ── Spec binding + the definition + method derivation ───────────
+  // The definition stands on the linked spec, else on what the
+  // request's server answered under reflection; every consumer below
+  // (the method list, the example, the result panes, the call) reads
+  // the ONE standing derivation.
   const spec = useGrpcSpecBinding(draft.specLink, workspaceId);
-  const selectedOption = findMethodOption(spec.derivation, draft.method);
+  const definition = useGrpcDefinition({ entity, draft, workspaceId, spec, reflectGrpc });
+  const selectedOption = findMethodOption(definition.derivation, draft.method);
   const exampleText = useMemo(
-    () => synthesizeExampleText(spec.derivation, draft.method),
-    [spec.derivation, draft.method],
+    () => synthesizeExampleText(definition.derivation, draft.method),
+    [definition.derivation, draft.method],
   );
 
-  // The .proto import picker BOTH spec entry points share (the method
-  // selector and the Service definition tab) — theirs only where the
-  // person may make a spec, asked again when the file is picked.
+  // The .proto import picker EVERY spec entry point shares (the method
+  // selector, the Service definition tab and the Spec tab) — theirs
+  // only where the person may make a spec, asked again when the file
+  // is picked.
   const protoFileInputRef = useRef<HTMLInputElement>(null);
   const handleImportProto = useCallback(() => protoFileInputRef.current?.click(), []);
   const importProto = mayImportSpec ? handleImportProto : undefined;
@@ -297,6 +310,8 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
     workspaceId,
     protobufSpecs: spec.protobufSpecs,
     selectedOption,
+    definitionSource: definition.derivation === null ? 'none' : definition.choice,
+    reflectedFiles: definition.reflectedFiles,
     sendInvalidMessage,
     onOpenGrpcResponseExample,
     maySaveResponse,
@@ -306,6 +321,23 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
   // A call the workspace's server would refuse the person is not
   // offered: no Invoke, and no other road into it.
   const maySend = sendOfferedAt(invoke.executionPlace, maySendAtServer);
+
+  // ── The ask of the server ────────────────────────────────────────
+  // An exchange by the call's own road, so offered where Invoke is and
+  // riding the place the call resolved. The tab says a failure in its
+  // own line; the method list has no room for one, so its ask toasts.
+  const mayReflect = maySend && workspaceId !== null;
+  const reflectPlace = invoke.executionPlace.target;
+  const reflectBlockedReason =
+    invoke.executionPlace.state !== 'ready' ? executionPlaceCopy(invoke.executionPlace, t).reason : null;
+  const reflectDefinition = definition.reflect;
+  const handleReflect = useCallback(() => void reflectDefinition(reflectPlace), [reflectDefinition, reflectPlace]);
+  const handleReflectFromList = useCallback(() => {
+    void reflectDefinition(reflectPlace).then((failure) => {
+      if (failure === null) return;
+      toast.error(t('workbench.editors.grpc.definition.failed', { message: reflectionFailureText(failure, t) }));
+    });
+  }, [reflectDefinition, reflectPlace, toast, t]);
 
   // ⌘/Ctrl+Enter invokes from anywhere in the editor — same gate as
   // the Invoke button, and the same MORPH: while a call is in flight
@@ -388,8 +420,11 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
         draft={draft}
         setDraft={setDraft}
         spec={spec}
+        definition={definition}
         workspaceId={workspaceId}
         onImportProto={importProto}
+        {...(mayReflect ? { onReflect: handleReflectFromList } : {})}
+        reflectReady={draft.url.trim() !== '' && reflectBlockedReason === null}
       />
     </SessionLock>
   );
@@ -577,6 +612,15 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
                           ),
                         },
                         {
+                          key: 'definition',
+                          label: (
+                            <span>
+                              {t('workbench.editors.grpc.tab.definition')}
+                              {definition.failure !== null && <TabDot tone="error" />}
+                            </span>
+                          ),
+                        },
+                        {
                           key: 'settings',
                           label: (
                             <span>
@@ -611,6 +655,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
                           message={draft.message}
                           onMessageChange={(message) => setDraft((d) => ({ ...d, message }))}
                           exampleText={exampleText}
+                          reflected={definition.choice === 'reflection'}
                           onUseExample={handleUseExample}
                           clientStreamShape={invoke.clientStreamShape}
                           clientStreamActive={invoke.clientStreamActive}
@@ -652,8 +697,20 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
                           onChange={(auth) => setDraft((d) => ({ ...d, auth }))}
                         />
                       )}
-                      {activeTab === 'spec' && (
+                      {activeTab === 'definition' && (
                         <GrpcServiceDefinitionTab
+                          state={definition}
+                          spec={spec}
+                          url={draft.url}
+                          {...(mayReflect ? { onReflect: handleReflect } : {})}
+                          blockedReason={reflectBlockedReason}
+                          onUnlinkSpec={() => setDraft((d) => ({ ...d, specLink: undefined }))}
+                          onImportProto={importProto}
+                          onOpenSpecTab={() => setActiveTab('spec')}
+                        />
+                      )}
+                      {activeTab === 'spec' && (
+                        <GrpcSpecTab
                           spec={spec}
                           workspaceId={workspaceId}
                           onLinkSpec={(specUid) => setDraft((d) => ({ ...d, specLink: { specUid } }))}
@@ -684,7 +741,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
                         live={invoke.live}
                         snapshot={invoke.response}
                         session={invoke.streamSession}
-                        registry={spec.derivation?.registry ?? null}
+                        registry={definition.derivation?.registry ?? null}
                         method={draft.method}
                         onClear={invoke.handleClearResponse}
                         onSaveResponse={invoke.canSaveResponse ? () => void invoke.handleSaveResponse() : undefined}
@@ -693,7 +750,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
                     ) : invoke.response !== null ? (
                       <GrpcResponsePane
                         snapshot={invoke.response}
-                        registry={spec.derivation?.registry ?? null}
+                        registry={definition.derivation?.registry ?? null}
                         method={draft.method}
                         onClear={invoke.handleClearResponse}
                         onSaveResponse={invoke.canSaveResponse ? () => void invoke.handleSaveResponse() : undefined}

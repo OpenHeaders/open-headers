@@ -13,6 +13,12 @@ export {
   type ProtoDecodeOptions,
   type ProtoJsonValue,
 } from './codec';
+export {
+  type ProtoDefinition,
+  type ProtoDefinitionFailure,
+  type ProtoDefinitionSource,
+  readProtoDefinition,
+} from './definition';
 export { readFileDescriptor } from './descriptor';
 export { synthesizeExampleMessage } from './example';
 export {

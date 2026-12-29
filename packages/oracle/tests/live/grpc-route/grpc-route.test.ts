@@ -207,6 +207,28 @@ describe('the gRPC route — the pin rules and the loads', () => {
     });
   });
 
+  it('hands the executor the kept files a frame carries, beside the spec it loaded — and none where the frame holds no list of files', async () => {
+    const host = fakeHost();
+    const reflectedFiles = [{ name: 'library.proto', descriptorBase64: 'CgA=' }];
+    await executeGrpcRequestRoute({ draft: grpcRequest({ specLink: undefined }), reflectedFiles }, host);
+    expect(h.runs[0].options.spec).toBeNull();
+    expect(h.runs[0].options.reflectedFiles).toEqual(reflectedFiles);
+    // Which of the two stands is the executor's rule: the route hands both.
+    await executeGrpcRequestRoute({ draft: grpcRequest(), reflectedFiles }, host);
+    expect(h.runs[1].options.spec).toBe(SPEC);
+    expect(h.runs[1].options.reflectedFiles).toEqual(reflectedFiles);
+    for (const carried of [
+      undefined,
+      'library.proto',
+      [{ name: 'library.proto' }],
+      [{ name: 1, descriptorBase64: 'CgA=' }],
+    ]) {
+      h.runs = [];
+      await executeGrpcRequestRoute({ draft: grpcRequest({ specLink: undefined }), reflectedFiles: carried }, host);
+      expect(h.runs[0].options).not.toHaveProperty('reflectedFiles');
+    }
+  });
+
   it('answers an error snapshot with no active workspace and no stated one, and success: false on a throw past the gates', async () => {
     const host = fakeHost();
     h.activeWorkspaceId = null;

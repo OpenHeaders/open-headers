@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 /**
  * A gRPC request's "Import a .proto file…" — the entry that ends the
- * method picker's list and the Service definition tab's. Pins, each
- * list:
+ * method picker's list and the Spec tab's. Pins, each list:
  *   - handed the import, the list holds the entry and a pick of it
  *     opens the file picker;
  *   - handed none — the person may not make a spec — the list has no
@@ -21,8 +20,9 @@ import { AwarenessIdentityProvider } from '@openheaders/ui/shared/awareness';
 import { DocsNavProvider } from '@openheaders/ui/shared/docs/use-docs-nav';
 import { draftFromGrpcRequest } from '@openheaders/ui/workbench/components/grpc-request-editor/draft';
 import GrpcRequestEditor from '@openheaders/ui/workbench/components/grpc-request-editor/GrpcRequestEditor';
-import GrpcServiceDefinitionTab from '@openheaders/ui/workbench/components/grpc-request-editor/GrpcServiceDefinitionTab';
+import GrpcSpecTab from '@openheaders/ui/workbench/components/grpc-request-editor/GrpcSpecTab';
 import GrpcTargetRow from '@openheaders/ui/workbench/components/grpc-request-editor/GrpcTargetRow';
+import type { GrpcDefinitionState } from '@openheaders/ui/workbench/components/grpc-request-editor/useGrpcDefinition';
 import type { GrpcSpecBinding } from '@openheaders/ui/workbench/components/grpc-request-editor/useGrpcSpecBinding';
 import { createImportedProtoSpecSeed } from '@openheaders/ui/workbench/components/specs/spec-scaffold';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -69,6 +69,17 @@ const NO_SPEC: GrpcSpecBinding = {
   refreshDerivation: () => undefined,
 };
 
+/** No spec is linked and this device keeps nothing of the request's server. */
+const NO_DEFINITION: GrpcDefinitionState = {
+  choice: 'reflection',
+  derivation: null,
+  kept: null,
+  reflectedFiles: undefined,
+  reflecting: false,
+  failure: null,
+  reflect: async () => null,
+};
+
 const SAY_HELLO = buildEmptyGrpcRequest({
   uid: 'grpc0001',
   path: 'requests/greeter-col00001/say-hello-grpc0001',
@@ -94,8 +105,10 @@ describe("a gRPC request's Import a .proto file…", () => {
         draft={DRAFT}
         setDraft={() => undefined}
         spec={NO_SPEC}
+        definition={NO_DEFINITION}
         workspaceId="ws-shown"
         onImportProto={onImportProto}
+        reflectReady={false}
       />
     );
 
@@ -118,14 +131,9 @@ describe("a gRPC request's Import a .proto file…", () => {
     });
   });
 
-  describe('in the Service definition tab', () => {
+  describe('in the Spec tab', () => {
     const tab = (onImportProto?: () => void) => (
-      <GrpcServiceDefinitionTab
-        spec={NO_SPEC}
-        workspaceId="ws-shown"
-        onLinkSpec={() => undefined}
-        onImportProto={onImportProto}
-      />
+      <GrpcSpecTab spec={NO_SPEC} workspaceId="ws-shown" onLinkSpec={() => undefined} onImportProto={onImportProto} />
     );
 
     it('ends the list where the import is handed in, and a pick opens the file picker', () => {

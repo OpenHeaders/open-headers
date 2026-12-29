@@ -16,8 +16,9 @@
  * dirty via `useReprime` (uid-free fingerprints), Save through the
  * gRPC response-example write client (the captured block patches as
  * one LWW value), shell wiring via `useEditorShell`. The decode
- * registry derives live from the PARENT request's linked spec — the
- * capture carries no spec binding, and decode is a display-side view.
+ * registry derives live from the PARENT request's definition
+ * (`useGrpcExampleRegistry`) — the capture carries no binding, and
+ * decode is a display-side view.
  */
 
 import { ExportOutlined, LoadingOutlined, LockOutlined, UnlockOutlined } from '@ant-design/icons';
@@ -31,15 +32,14 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { EntityScopeProvider } from '@openheaders/ui/shared/awareness';
 import { useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
 import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
-import { useSpecs } from '@openheaders/ui/shared/hooks/readers/useSpecs';
 import { useGrpcResponseExample } from '@openheaders/ui/shared/hooks/readers/useGrpcResponseExamples';
 import { applyGrpcResponseExampleUpdate } from '@openheaders/ui/shared/sync/grpc-response-example-write-client';
 import EditorHeader from '../shell/EditorHeader';
 import CodeEditor from '../shared/CodeEditor';
 import KeyValueTable from '../request-editor/KeyValueTable';
-import { deriveGrpcMethods } from '../grpc-request-editor/method-selector';
 import { publishGrpcPrefill } from '../grpc-request-editor/grpc-prefill-bus';
 import GrpcExampleResultPane from './GrpcExampleResultPane';
+import { useGrpcExampleRegistry } from './useGrpcExampleRegistry';
 import {
   capturedGrpcRequestFromDraft,
   type GrpcExampleDraft,
@@ -72,20 +72,14 @@ const GrpcResponseExampleView: React.FC<GrpcResponseExampleViewProps> = ({
   const t = useT();
   const { example, hydrated } = useGrpcResponseExample(workspaceId, exampleUid);
   const { grpcRequests } = useRequests();
-  const specs = useSpecs(workspaceId);
 
   const parentRequest = useMemo(
     () => (example ? (grpcRequests.find((r) => r.uid === example.grpcRequestUid) ?? null) : null),
     [grpcRequests, example],
   );
 
-  // Display-side decode registry — the parent's linked spec, live.
-  const registry = useMemo(() => {
-    const specUid = parentRequest?.specLink?.specUid;
-    if (!specUid) return null;
-    const spec = specs.find((s) => s.uid === specUid && s.format === 'protobuf');
-    return spec ? deriveGrpcMethods(spec).registry : null;
-  }, [parentRequest, specs]);
+  // Display-side decode registry — the parent's definition, live.
+  const registry = useGrpcExampleRegistry(parentRequest, workspaceId);
 
   const [draft, setDraft] = useState<GrpcExampleDraft | null>(null);
   const [activeTab, setActiveTab] = useState('message');

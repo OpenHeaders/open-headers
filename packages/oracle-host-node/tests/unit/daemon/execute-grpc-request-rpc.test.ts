@@ -381,11 +381,11 @@ describe('handleExecuteGrpcRequestRpc — pre-wire gates', () => {
     expect(calls()).toBe(0);
   });
 
-  it('names a missing spec link and a dangling one distinctly', async () => {
+  it('names a request with no definition and a dangling spec link distinctly', async () => {
     seedStorage([], []);
     const { transport } = captureTransport();
     const unlinked = await handleExecuteGrpcRequestRpc({ draft: makeGrpcRequest({ specLink: undefined }) }, transport);
-    expect(unlinked.snapshot?.error).toContain('No Protobuf spec linked');
+    expect(unlinked.snapshot?.error).toContain('No service definition yet');
     const dangling = await handleExecuteGrpcRequestRpc({ draft: makeGrpcRequest() }, transport);
     expect(dangling.snapshot?.error).toContain('no longer exists');
   });

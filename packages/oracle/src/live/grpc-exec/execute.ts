@@ -1,9 +1,10 @@
 /**
  * gRPC invoke executor — host-neutral orchestration of one call:
  * resolve `{{ref}}` templates through the SAME 4-scope pipeline HTTP
- * sends ride, build the protobuf registry from the linked spec's LIVE
- * files (ids-only specLink — nothing cached), encode the composed
- * message, hand the wire exchange to the injected {@link GrpcTransport},
+ * sends ride, read the request's definition into its registry — the
+ * linked spec's LIVE files (ids-only specLink — nothing cached), else
+ * the files its server answered under reflection, handed along by the
+ * caller (`definition.ts`) — encode the composed message, hand the wire exchange to the injected {@link GrpcTransport},
  * and map what came back onto an {@link ExecutedGrpcSnapshot}. Unary
  * calls run the buffered exchange here; the three streaming shapes
  * pass the same pre-wire gates and delegate the wire to
@@ -12,7 +13,7 @@
  * unary keeps working, the additive law).
  *
  * Failure discipline: everything that can go wrong before the wire —
- * no spec linked, method unresolved against the spec, malformed
+ * no definition, method unresolved against it, malformed
  * message JSON, an encode mismatch, unresolved variables — returns a
  * STRUCTURED error snapshot naming the gap, never a throw. On the
  * wire, a non-zero grpc-status is a normal response (the surface
@@ -39,17 +40,9 @@
  */
 
 import type { GrpcStreamEventWire } from '@openheaders/core/bridge';
-import {
-  buildRegistry,
-  encodeMessage,
-  extractGrpcStatus,
-  ProtoCodecError,
-  type ProtoSourceFile,
-  parseProto,
-  readGrpcFrames,
-} from '@openheaders/core/proto';
+import { encodeMessage, extractGrpcStatus, ProtoCodecError, readGrpcFrames } from '@openheaders/core/proto';
 import type { GrpcScriptKind } from '@openheaders/core/scripts';
-import type { ExecutedGrpcSnapshot, GrpcRequest, Spec } from '@openheaders/core/types';
+import type { ExecutedGrpcSnapshot, GrpcRequest } from '@openheaders/core/types';
 import { encodeBase64Bytes, generateUid } from '@openheaders/core/utils';
 import { collectTemplateStringsDeep } from '@openheaders/core/variables';
 import { collectSlotChain, composeSlotChain, type SlotChainCarrier } from '../request-exec/script-chain';
@@ -59,6 +52,7 @@ import { registerActiveSend } from '../request-exec/send-stream';
 import { heldWhileOpen } from '../request-exec/session-hold';
 import { hasSessionScriptChains } from '../request-exec/session-script-plane';
 import { type GrpcCallSetupOptions, isCallerMetadataKey, prepareGrpcCallSetup } from './call-setup';
+import { type GrpcCallDefinitionSources, readGrpcCallDefinition } from './definition';
 import { executeGrpcStream } from './execute-stream';
 import { createGrpcScriptPlane, type GrpcScriptChains, grpcFrameSnapshot } from './script-plane';
 import { GRPC_CANONICAL_CANCELLED, type GrpcTransport, GrpcTransportError } from './transport';
@@ -67,12 +61,9 @@ import { GRPC_CANONICAL_CANCELLED, type GrpcTransport, GrpcTransportError } from
  *  the request's `maxResponseBytes` raises or lowers it. */
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 
-export interface ExecuteGrpcInvokeOptions extends GrpcCallSetupOptions {
+export interface ExecuteGrpcInvokeOptions extends GrpcCallSetupOptions, GrpcCallDefinitionSources {
   /** Host wire capability. */
   transport: GrpcTransport;
-  /** The linked Protobuf spec's LIVE entity, loaded by the host
-   *  handler; `null` when the request has no link or the spec is gone. */
-  spec: Spec | null;
   /** Caller-minted id — registers the Stop hook on the shared
    *  active-send registry (`abortRequestSend`); for streaming shapes
    *  it also keys the upstream-rider registry. */
@@ -111,32 +102,20 @@ export async function executeGrpcInvoke(
 ): Promise<ExecutedGrpcSnapshot> {
   // ── Pre-wire gates, cheapest first ──
   if (request.method === undefined) {
-    return errorGrpcSnapshot('No method selected. Pick a service method from the linked Protobuf spec.');
+    return errorGrpcSnapshot('No method selected. Pick one from the method list.');
   }
   const method = request.method;
-  if (options.spec === null) {
-    return errorGrpcSnapshot(
-      request.specLink === undefined
-        ? 'No Protobuf spec linked. Link one on the Service definition tab to resolve the method.'
-        : 'The linked Protobuf spec no longer exists. Re-link one on the Service definition tab.',
-    );
-  }
 
-  // ── Registry from the spec's live files ──
-  const files: ProtoSourceFile[] = [];
-  for (const file of options.spec.files) {
-    try {
-      files.push({ path: file.fileName, census: parseProto(file.content) });
-    } catch (err) {
-      return errorGrpcSnapshot(`The spec file ${file.fileName} does not parse: ${(err as Error).message}`);
-    }
-  }
-  const registry = buildRegistry(files);
+  // ── Registry from the request's definition — the linked spec's live
+  // files, else the files its server answered (`definition.ts`) ──
+  const definition = readGrpcCallDefinition(request, options);
+  if (!definition.ok) return errorGrpcSnapshot(definition.error);
+  const { registry } = definition;
   const service = registry.services.find((s) => s.fullName === method.service);
   const rpc = service?.rpcs.find((r) => r.name === method.rpc);
   if (service === undefined || rpc === undefined) {
     return errorGrpcSnapshot(
-      `The spec "${options.spec.name}" does not declare ${method.service}/${method.rpc}. Re-pick the method.`,
+      `${definition.subject} does not declare ${method.service}/${method.rpc}. Re-pick the method.`,
     );
   }
   if (rpc.streaming !== 'unary' && options.transport.openStream === undefined) {
@@ -146,7 +125,7 @@ export async function executeGrpcInvoke(
   }
   if (rpc.inputType === null || !registry.messages.has(rpc.inputType)) {
     return errorGrpcSnapshot(
-      `The request type of ${method.service}/${method.rpc} does not resolve in the linked spec.`,
+      `${definition.subject} does not resolve the request type of ${method.service}/${method.rpc}.`,
     );
   }
 

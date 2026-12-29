@@ -129,6 +129,52 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.spec.importFailed': '.proto ファイルのインポートに失敗しました',
   'workbench.editors.grpc.method.usingSpec': '{name} を使用中',
   'workbench.editors.grpc.method.refreshSpec': '仕様の現在のファイルから再構築',
+  // ── Service definition tab — the definition's source, server reflection ──
+  'workbench.editors.grpc.tab.definition': 'サービス定義',
+  'workbench.editors.grpc.method.fromReflection': '{address} からサーバーリフレクションで取得',
+  'workbench.editors.grpc.method.refreshReflection': 'サーバーにもう一度問い合わせる',
+  'workbench.editors.grpc.method.unresolvedGroupReflected': 'サーバーの定義にありません',
+  'workbench.editors.grpc.invoke.needsDefinition':
+    'メソッドを選ぶには、サーバーリフレクションを使うか Protobuf 仕様をリンクしてください',
+  'workbench.editors.grpc.invoke.needsMethodReflected':
+    '呼び出すには、サーバーの定義が宣言するメソッドを選んでください',
+  'workbench.editors.grpc.example.needsMethodReflected': 'まず、サーバーの定義が宣言するメソッドを選んでください',
+  'workbench.editors.grpc.definition.sourceLabel': '定義のソース',
+  'workbench.editors.grpc.definition.source.reflection': 'サーバーリフレクション',
+  'workbench.editors.grpc.definition.source.spec': 'リンクされた Protobuf 仕様',
+  'workbench.editors.grpc.definition.notReflected':
+    'まだリフレクションしていません — サービスは、このリクエストの認証・メタデータ・設定を通してサーバーから読み込まれます。',
+  'workbench.editors.grpc.definition.reflectedAt': '{when} にリフレクション',
+  'workbench.editors.grpc.definition.reflectedAtFrom': '{when} に {address} からリフレクション',
+  'workbench.editors.grpc.definition.reflect': 'サーバーリフレクションを使用',
+  'workbench.editors.grpc.definition.refresh': '更新',
+  'workbench.editors.grpc.definition.needsUrl': 'まずサーバーのアドレスを入力してください。',
+  'workbench.editors.grpc.definition.or': 'または',
+  'workbench.editors.grpc.definition.failed': 'リフレクションに失敗しました：{message}',
+  'workbench.editors.grpc.definition.failure.unavailable': 'サーバーはリフレクションを提供していません。',
+  'workbench.editors.grpc.definition.failure.refused':
+    'サーバーがリフレクションを拒否しました：{message}（ステータス {code}）。',
+  'workbench.editors.grpc.definition.failure.refusedNoMessage':
+    'サーバーがリフレクションを拒否しました（ステータス {code}）。',
+  'workbench.editors.grpc.definition.failure.refusedNoStatus':
+    'サーバーがステータスなしでリフレクションを終了しました。',
+  'workbench.editors.grpc.definition.failure.unreadable': 'サーバーの応答を読み取れません：{message}',
+  'workbench.editors.grpc.definition.failure.unreadableFile': 'サーバーのファイル {file} を読み取れません：{message}',
+  'workbench.editors.grpc.definition.failure.incomplete': 'サーバーがすべての要求に答える前に終了しました。',
+  'workbench.editors.grpc.definition.failure.tooLarge': 'サーバーの定義が {size} を超えています。',
+  'workbench.editors.grpc.definition.failure.stopped': 'リフレクションは停止されました。',
+  'workbench.editors.grpc.definition.failure.noAnswer': 'ホストが応答しませんでした。',
+  'workbench.editors.grpc.definition.services': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} 個のサービス' }),
+  'workbench.editors.grpc.definition.methods': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} 個のメソッド' }),
+  'workbench.editors.grpc.definition.refusedName': '{name}：{message}（ステータス {code}）',
+  'workbench.editors.grpc.definition.noSpecLinked': 'Protobuf 仕様がリンクされていません。',
+  'workbench.editors.grpc.definition.linkInSpecTab': '仕様タブでリンク',
+  'workbench.editors.grpc.definition.changeInSpecTab': '仕様タブで変更',
+  'workbench.editors.grpc.definition.specMissing': 'リンクされた仕様はこのワークスペースにもう存在しません。',
+  'workbench.editors.grpc.definition.hint':
+    '定義は、メソッド一覧、サンプルメッセージ、呼び出しの書き込みと読み取りに使われます — このリクエストの認証と設定を通したサーバーのリフレクション、リンクされた Protobuf 仕様、またはインポートした .proto ファイルから得られます。',
   'workbench.editors.grpc.settings.exampleCaption': '呼び出しの例',
   'workbench.editors.grpc.settings.group.connection': '接続',
   'workbench.editors.grpc.settings.group.tls': 'TLS と信頼',

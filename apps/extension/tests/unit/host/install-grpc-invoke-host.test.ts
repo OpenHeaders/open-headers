@@ -222,6 +222,15 @@ describe('the page gRPC host — a call, beside it', () => {
     });
     expect(h.invokes[0].options.emitStreamEvent).toBeTypeOf('function');
     expect(h.pageScriptScopes).toEqual([SCOPE.scripts]);
+    // A frame that carries no kept definition hands the call none.
+    expect(h.invokes[0].options).not.toHaveProperty('reflectedFiles');
+  });
+
+  it('hands the call the server’s kept definition the frame carries, beside the scope’s spec', async () => {
+    const reflectedFiles = [{ name: 'library.proto', descriptorBase64: 'CgA=' }];
+    await bridge.call('executeGrpcRequest', { draft: DRAFT, executionPlace: PLACE, reflectedFiles });
+    // Which of the two stands is the executor's rule, not this host's.
+    expect(h.invokes[0].options).toMatchObject({ spec: SCOPE.spec, reflectedFiles });
   });
 
   it('answers a call with no place the same sentence, as an error snapshot', async () => {

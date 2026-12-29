@@ -49,15 +49,17 @@ import type {
 import { withDefaultAuthConfig } from '@openheaders/core/auth-inheritance';
 import { HTTP_INHERITABLE_SETTING_KEYS } from '@openheaders/core/schemas';
 import { generateUid, toFolderName } from '@openheaders/core/utils';
-import { hostBridge, type BridgeRpcResponse } from '@openheaders/core/bridge';
+import { hostBridge, type BridgeRpcRequest, type BridgeRpcResponse } from '@openheaders/core/bridge';
 import type React from 'react';
 import { createContext, useCallback, useContext, useMemo } from 'react';
 import type {
   AuthConfig,
+  ExecutedGrpcReflection,
   ExecutedGrpcSnapshot,
   ExecutedMqttSnapshot,
   ExecutedRequestSnapshot,
   ExecutedWsSnapshot,
+  GrpcReflectedFile,
 } from '@openheaders/core/types';
 import type { PersistedLocalFolder } from '@openheaders/core/storage';
 import { trackProductTelemetryEvent } from '../shared/product-telemetry';
@@ -315,7 +317,20 @@ export interface RequestsContextValue {
     draft?: GrpcRequest;
     environmentId?: string;
     sendId?: string;
+    /** The files the request's server answered under reflection, as
+     *  this device kept them — handed along where the request links no
+     *  Protobuf spec. */
+    reflectedFiles?: GrpcReflectedFile[];
   }) => Promise<ExecutedGrpcSnapshot | null>;
+
+  /** gRPC server reflection — the GrpcRequest entity's ask of its
+   *  server for its own definition, answered wherever a call is and
+   *  prepared from the same setup. Resolves with the settled ask (the
+   *  definition, or why there is none); null when the host gave no
+   *  answer at all. No send is counted: an ask is no call. */
+  reflectGrpc: (
+    input: Pick<BridgeRpcRequest<'reflectGrpcServer'>, 'draft' | 'sendId' | 'executionPlace'>,
+  ) => Promise<ExecutedGrpcReflection | null>;
 
   /** WebSocket Connect — the WebSocketRequest entity's executor
    *  channel; executed on node-runtime hosts, and IN the page realm on
@@ -424,6 +439,7 @@ const defaultContextValue: RequestsContextValue = {
   setCollectionSpecLink: () => Promise.resolve(false),
   execute: () => Promise.resolve(null),
   executeGrpc: () => Promise.resolve(null),
+  reflectGrpc: () => Promise.resolve(null),
   executeWebSocket: () => Promise.resolve(null),
   executeMqtt: () => Promise.resolve(null),
   executeGraphql: () => Promise.resolve(null),
@@ -1104,7 +1120,12 @@ export const RequestsProvider: React.FC<RequestsProviderProps> = ({
     [],
   );
 
-  const executeWebSocket = useCallback<RequestsContextValue['executeWebSocket']>(
+  const reflectGrpc = useCallback<RequestsContextValue['reflectGrpc']>(async (input) => {
+    const resp = await hostBridge.call('reflectGrpcServer', input).catch(() => null);
+    return resp?.success ? (resp.reflection ?? null) : null;
+  }, []);
+
+  const executeWebSocket =useCallback<RequestsContextValue['executeWebSocket']>(
     async (input) => {
       trackProductTelemetryEvent({ name: 'request_sent', protocol: 'ws' });
       const resp = await hostBridge.call('executeWebSocketRequest', input).catch(() => null);
@@ -1182,6 +1203,7 @@ export const RequestsProvider: React.FC<RequestsProviderProps> = ({
       setCollectionSpecLink,
       execute,
       executeGrpc,
+      reflectGrpc,
       executeWebSocket,
       executeMqtt,
       executeGraphql,
@@ -1228,6 +1250,7 @@ export const RequestsProvider: React.FC<RequestsProviderProps> = ({
       setCollectionSpecLink,
       execute,
       executeGrpc,
+      reflectGrpc,
       executeWebSocket,
       executeMqtt,
       executeGraphql,

@@ -12,9 +12,11 @@
  * The entity and its linked Protobuf spec load from the read
  * workspace's storage slots (the same validated reads the sync caches
  * hydrate from, so the invoke sees exactly what the workspace holds)
- * or the entity rides as the editor's live draft; the spec is the
- * CONTEXT's — the executor builds the registry and encodes the
- * message here, whatever place opens the session. The pin rules are
+ * or the entity rides as the editor's live draft; the definition is
+ * the CONTEXT's — the linked spec, or with no link the files the
+ * request's server answered under reflection, which the frame carries
+ * (`reflectedFiles`) — and the executor builds the registry and
+ * encodes the message here, whatever place opens the session. The pin rules are
  * every execute route's (`execute-route-scope.ts`); which room a
  * hook runs in is the seam's answer, the door having said who asked.
  * Where the session opens is the host's lease:
@@ -25,6 +27,7 @@
 import { SpecSchema } from '@openheaders/core/schemas';
 import type { ExecutedGrpcSnapshot, Spec } from '@openheaders/core/types';
 import { hostStorage, wsKeys } from '../../storage';
+import { grpcReflectedFilesOf } from '../grpc-exec/definition';
 import { errorGrpcSnapshot, executeGrpcInvoke } from '../grpc-exec/execute';
 import { buildRefreshOAuthHook } from '../request-exec/oauth-refresh';
 import type { GrpcRouteHost } from './host';
@@ -55,6 +58,10 @@ export async function executeGrpcRequestRoute(
       const specs = await hostStorage.getValidatedArray(wsKeys(readWorkspaceId).specs, SpecSchema);
       spec = specs.find((s) => s.uid === specUid) ?? null;
     }
+    // The files the request's server answered under reflection, kept
+    // by the window and handed along — what a request with no link is
+    // defined by. Which source stands is the executor's rule.
+    const reflectedFiles = grpcReflectedFilesOf(message.reflectedFiles);
 
     const lease = host.transportFor(scope.placeBackendId, readWorkspaceId);
     const scriptHost =
@@ -65,6 +72,7 @@ export async function executeGrpcRequestRoute(
       environmentId: scope.environmentId,
       transport: lease.transport,
       spec,
+      ...(reflectedFiles !== undefined ? { reflectedFiles } : {}),
       ...(scope.sendId !== undefined ? { sendId: scope.sendId } : {}),
       emitStreamEvent: host.emitStreamEvent,
       ...(refreshTransport !== undefined

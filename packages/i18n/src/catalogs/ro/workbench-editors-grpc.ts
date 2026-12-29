@@ -134,6 +134,51 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.spec.importFailed': 'Importul fișierului .proto a eșuat',
   'workbench.editors.grpc.method.usingSpec': 'Se folosește {name}',
   'workbench.editors.grpc.method.refreshSpec': 'Reconstruire din fișierele curente ale specificației',
+  // ── Service definition tab — the definition's source, server reflection ──
+  'workbench.editors.grpc.tab.definition': 'Definiția serviciului',
+  'workbench.editors.grpc.method.fromReflection': 'De la {address} prin reflexia serverului',
+  'workbench.editors.grpc.method.refreshReflection': 'Întrebați din nou serverul',
+  'workbench.editors.grpc.method.unresolvedGroupReflected': 'Nu este în definiția serverului',
+  'workbench.editors.grpc.invoke.needsDefinition':
+    'Folosiți reflexia serverului sau legați o specificație Protobuf pentru a alege o metodă',
+  'workbench.editors.grpc.invoke.needsMethodReflected':
+    'Alegeți o metodă pe care definiția serverului o declară pentru a invoca',
+  'workbench.editors.grpc.example.needsMethodReflected':
+    'Alegeți mai întâi o metodă pe care definiția serverului o declară',
+  'workbench.editors.grpc.definition.sourceLabel': 'Sursa definiției',
+  'workbench.editors.grpc.definition.source.reflection': 'Reflexia serverului',
+  'workbench.editors.grpc.definition.source.spec': 'Specificație Protobuf legată',
+  'workbench.editors.grpc.definition.notReflected':
+    'Încă fără reflexie — serviciile se încarcă de la server prin autentificarea, metadatele și setările acestei cereri.',
+  'workbench.editors.grpc.definition.reflectedAt': 'Reflexie efectuată {when}',
+  'workbench.editors.grpc.definition.reflectedAtFrom': 'Reflexie efectuată {when} de la {address}',
+  'workbench.editors.grpc.definition.reflect': 'Folosiți reflexia serverului',
+  'workbench.editors.grpc.definition.refresh': 'Reîmprospătare',
+  'workbench.editors.grpc.definition.needsUrl': 'Introduceți mai întâi adresa serverului.',
+  'workbench.editors.grpc.definition.or': 'SAU',
+  'workbench.editors.grpc.definition.failed': 'Reflexia a eșuat: {message}',
+  'workbench.editors.grpc.definition.failure.unavailable': 'Serverul nu oferă reflexie.',
+  'workbench.editors.grpc.definition.failure.refused': 'Serverul a refuzat reflexia: {message} (stare {code}).',
+  'workbench.editors.grpc.definition.failure.refusedNoMessage': 'Serverul a refuzat reflexia (stare {code}).',
+  'workbench.editors.grpc.definition.failure.refusedNoStatus': 'Serverul a încheiat reflexia fără stare.',
+  'workbench.editors.grpc.definition.failure.unreadable': 'Răspunsul serverului nu poate fi citit: {message}',
+  'workbench.editors.grpc.definition.failure.unreadableFile':
+    'Fișierul {file} al serverului nu poate fi citit: {message}',
+  'workbench.editors.grpc.definition.failure.incomplete': 'Serverul a încheiat înainte să răspundă la toate cererile.',
+  'workbench.editors.grpc.definition.failure.tooLarge': 'Definiția serverului depășește {size}.',
+  'workbench.editors.grpc.definition.failure.stopped': 'Reflexia a fost oprită.',
+  'workbench.editors.grpc.definition.failure.noAnswer': 'Gazda nu a răspuns.',
+  'workbench.editors.grpc.definition.services': ({ count }, locale) =>
+    plural(locale, Number(count), { one: '{count} serviciu', few: '{count} servicii', other: '{count} de servicii' }),
+  'workbench.editors.grpc.definition.methods': ({ count }, locale) =>
+    plural(locale, Number(count), { one: '{count} metodă', few: '{count} metode', other: '{count} de metode' }),
+  'workbench.editors.grpc.definition.refusedName': '{name}: {message} (stare {code})',
+  'workbench.editors.grpc.definition.noSpecLinked': 'Nicio specificație Protobuf nu este legată.',
+  'workbench.editors.grpc.definition.linkInSpecTab': 'Legați una în fila „Specificație”',
+  'workbench.editors.grpc.definition.changeInSpecTab': 'Schimbați-o în fila „Specificație”',
+  'workbench.editors.grpc.definition.specMissing': 'Specificația legată nu mai există în acest spațiu de lucru.',
+  'workbench.editors.grpc.definition.hint':
+    'Definiția alimentează lista de metode, mesajul exemplu și felul în care un apel este scris și citit — prin reflexia serverului cu autentificarea și setările acestei cereri, dintr-o specificație Protobuf legată sau dintr-un fișier .proto importat.',
   'workbench.editors.grpc.settings.exampleCaption': 'Exemplu de apel',
   'workbench.editors.grpc.settings.group.connection': 'Conexiune',
   'workbench.editors.grpc.settings.group.tls': 'TLS și încredere',

@@ -15,6 +15,13 @@
  * still writing and the same ask made again by the older version; and
  * the handler contract (uid over draft, the request's own variables
  * and credential on the wire, the settled ask on `success: true`).
+ *
+ * And what the answer is FOR: the files it carries, handed back with a
+ * call (`executeGrpcRequest`'s `reflectedFiles`), write that call and
+ * read its reply with no Protobuf spec anywhere — the same server
+ * answers the method its own definition declared; a linked spec stands
+ * over carried files, and a request with neither names both ways to a
+ * definition.
  */
 
 import { createServer as createHttp2Server, type Http2Server, type ServerHttp2Stream } from 'node:http2';
@@ -28,7 +35,7 @@ import {
   parseProto,
   writeGrpcFrame,
 } from '@openheaders/core/proto';
-import type { GrpcRequest, Vault } from '@openheaders/core/types';
+import type { GrpcRequest, Spec, Vault } from '@openheaders/core/types';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
@@ -84,13 +91,15 @@ vi.mock('@openheaders/oracle/storage', () => ({
   },
 }));
 
-import { handleReflectGrpcServerRpc } from '../../../src/daemon/execute-grpc-request-rpc';
+import { handleExecuteGrpcRequestRpc, handleReflectGrpcServerRpc } from '../../../src/daemon/execute-grpc-request-rpc';
 
 /** Every case speaks through one door — this host's own window — over this host's own HTTP/2 stack. */
 const reflect = (message: Record<string, unknown>) => handleReflectGrpcServerRpc(message, { asker: 'own-window' });
+const invoke = (message: Record<string, unknown>) => handleExecuteGrpcRequestRpc(message, { asker: 'own-window' });
 
-/** The protocol's messages by field number, and a file descriptor's
- *  first three fields — what a server writes its answers from. */
+/** The protocol's messages by field number, and a file descriptor as
+ *  far as a service, its methods and their messages — what a server
+ *  writes its answers from. */
 const SERVER_MESSAGES = buildRegistry([
   {
     path: 'server.proto',
@@ -122,17 +131,86 @@ message File {
   string name = 1;
   string package = 2;
   repeated string dependency = 3;
+  repeated Message message_type = 4;
+  repeated ServiceDecl service = 6;
+  string syntax = 12;
+}
+message Message {
+  string name = 1;
+  repeated Field field = 2;
+}
+message Field {
+  string name = 1;
+  int32 number = 3;
+  int32 label = 4;
+  int32 type = 5;
+}
+message ServiceDecl {
+  string name = 1;
+  repeated Method method = 2;
+}
+message Method {
+  string name = 1;
+  string input_type = 2;
+  string output_type = 3;
 }
 `),
   },
 ]);
 
 const SERVICE = 'library.v1.Library';
-const FILES: Record<string, string[]> = { 'library.proto': ['common.proto'], 'common.proto': [] };
+const GET_BOOK = `/${SERVICE}/GetBook`;
+
+/** The library as its own server holds it — the text the server's
+ *  method is written and read by, and the same file as the compiled
+ *  descriptor its reflection answers with. */
+const LIBRARY = buildRegistry([
+  {
+    path: 'library.proto',
+    census: parseProto(`syntax = "proto3";
+package library.v1;
+
+service Library {
+  rpc GetBook(GetBookRequest) returns (Book);
+}
+message GetBookRequest { string name = 1; }
+message Book {
+  string name = 1;
+  string title = 2;
+}
+`),
+  },
+]);
+
+const STRING_FIELD = { label: 1, type: 9 };
+const FILES: Record<string, ProtoJsonValue> = {
+  'library.proto': {
+    name: 'library.proto',
+    package: 'library.v1',
+    dependency: ['common.proto'],
+    syntax: 'proto3',
+    messageType: [
+      { name: 'GetBookRequest', field: [{ name: 'name', number: 1, ...STRING_FIELD }] },
+      {
+        name: 'Book',
+        field: [
+          { name: 'name', number: 1, ...STRING_FIELD },
+          { name: 'title', number: 2, ...STRING_FIELD },
+        ],
+      },
+    ],
+    service: [
+      {
+        name: 'Library',
+        method: [{ name: 'GetBook', inputType: '.library.v1.GetBookRequest', outputType: '.library.v1.Book' }],
+      },
+    ],
+  },
+  'common.proto': { name: 'common.proto', dependency: [] },
+};
 
 function descriptorBase64(name: string): string {
-  const bytes = encodeMessage(SERVER_MESSAGES, 'server.File', { name, dependency: FILES[name] });
-  return Buffer.from(bytes).toString('base64');
+  return Buffer.from(encodeMessage(SERVER_MESSAGES, 'server.File', FILES[name] ?? {})).toString('base64');
 }
 
 function answerTo(asked: Record<string, string>): ProtoJsonValue {
@@ -153,6 +231,8 @@ interface ServerLog {
   /** What each exchange was asked, in order. */
   asked: string[][];
   halfClosed: number;
+  /** The message of every `GetBook` call, as the server read it. */
+  calls: ProtoJsonValue[];
 }
 
 const servers: Http2Server[] = [];
@@ -168,11 +248,29 @@ async function startServer(
   holds: readonly string[],
   wantsBearer?: string,
 ): Promise<{ authority: string; log: ServerLog }> {
-  const log: ServerLog = { exchanges: [], asked: [], halfClosed: 0 };
+  const log: ServerLog = { exchanges: [], asked: [], halfClosed: 0, calls: [] };
   const server = createHttp2Server();
   server.on('stream', (stream: ServerHttp2Stream, headers) => {
     stream.on('error', () => {});
     const path = String(headers[':path'] ?? '');
+    if (path === GET_BOOK) {
+      // The server's own method: one message read, one book answered.
+      stream.respond({ ':status': 200, 'content-type': 'application/grpc+proto' }, { waitForTrailers: true });
+      stream.on('wantTrailers', () => stream.sendTrailers({ 'grpc-status': '0' }));
+      const call = createGrpcFrameReader();
+      stream.on('data', (chunk: Buffer) => {
+        for (const frame of call.push(new Uint8Array(chunk))) {
+          const asked = decodeMessage(LIBRARY, 'library.v1.GetBookRequest', frame.data);
+          log.calls.push(asked);
+          const book = { name: (asked as Record<string, string>).name ?? '', title: 'Wire Ceremony' };
+          stream.write(Buffer.from(writeGrpcFrame(encodeMessage(LIBRARY, 'library.v1.Book', book))));
+        }
+      });
+      stream.on('end', () => {
+        if (!stream.destroyed) stream.end();
+      });
+      return;
+    }
     const authorization = typeof headers.authorization === 'string' ? headers.authorization : undefined;
     const tenant = typeof headers['x-tenant'] === 'string' ? headers['x-tenant'] : undefined;
     log.exchanges.push({ path, authorization, tenant });
@@ -294,6 +392,112 @@ describe('handleReflectGrpcServerRpc — over the real wire', () => {
     expect(result.success).toBe(true);
     expect(result.reflection?.definition).toBeNull();
     expect(result.reflection?.failure).toMatchObject({ kind: 'failed', localStatus: 14 });
+  });
+});
+
+describe('a call written from what the server answered — over the real wire', () => {
+  const getBook = (authority: string, overrides: Partial<GrpcRequest> = {}): GrpcRequest =>
+    grpcRequest(authority, {
+      method: { service: SERVICE, rpc: 'GetBook' },
+      message: '{"name": "books/1"}',
+      ...overrides,
+    });
+
+  it('is written and read by the answered files alone, with no spec anywhere', async () => {
+    const { authority, log } = await startServer(GRPC_REFLECTION_PATHS);
+    const asked = await reflect({ draft: grpcRequest(authority) });
+    const reflectedFiles = asked.reflection?.definition?.files;
+    expect(reflectedFiles?.map((file) => file.name)).toEqual(['library.proto', 'common.proto']);
+
+    const result = await invoke({ draft: getBook(authority), reflectedFiles });
+
+    expect(result.success).toBe(true);
+    expect(result.snapshot?.error).toBeNull();
+    expect(result.snapshot?.grpcStatus).toBe(0);
+    // The server read the message the answered definition wrote …
+    expect(log.calls).toEqual([{ name: 'books/1' }]);
+    // … and its reply reads by the server's own text.
+    const reply = result.snapshot?.messages[0];
+    if (reply === undefined) throw new Error('no reply frame');
+    expect(decodeMessage(LIBRARY, 'library.v1.Book', Buffer.from(reply.dataBase64, 'base64'))).toEqual({
+      name: 'books/1',
+      title: 'Wire Ceremony',
+    });
+  });
+
+  it('names both ways to a definition where the request links no spec and carries none', async () => {
+    const { authority, log } = await startServer(GRPC_REFLECTION_PATHS);
+
+    const bare = await invoke({ draft: getBook(authority) });
+    const noList = await invoke({ draft: getBook(authority), reflectedFiles: 'library.proto' });
+    const empty = await invoke({ draft: getBook(authority), reflectedFiles: [] });
+
+    for (const result of [bare, noList, empty]) {
+      expect(result.success).toBe(true);
+      expect(result.snapshot?.error).toContain('No service definition yet');
+      expect(result.snapshot?.error).toContain('Service definition tab');
+      expect(result.snapshot?.error).toContain('Spec tab');
+    }
+    expect(log.calls).toEqual([]);
+  });
+
+  it('a linked spec stands over the carried files, and a dangling link is not rescued by them', async () => {
+    const { authority, log } = await startServer(GRPC_REFLECTION_PATHS);
+    const reflectedFiles = (await reflect({ draft: grpcRequest(authority) })).reflection?.definition?.files;
+    const spec: Spec = {
+      schemaVersion: 5,
+      uid: 'spec00001',
+      path: 'specs/shelf-spec00001',
+      name: 'Shelf API',
+      format: 'protobuf',
+      rootFileUid: 'file00001',
+      files: [
+        {
+          uid: 'file00001',
+          fileName: 'index.proto',
+          content:
+            'syntax = "proto3";\npackage library.v1;\nservice Library { rpc ListBooks(Shelf) returns (Shelf); }\nmessage Shelf {}\n',
+        },
+      ],
+    };
+    h.storageSlots.set('oh.ws.ws-active.specs', [spec]);
+
+    const linked = await invoke({ draft: getBook(authority, { specLink: { specUid: 'spec00001' } }), reflectedFiles });
+    expect(linked.snapshot?.error).toContain('The spec "Shelf API" does not declare library.v1.Library/GetBook');
+
+    const dangling = await invoke({
+      draft: getBook(authority, { specLink: { specUid: 'spec-gone' } }),
+      reflectedFiles,
+    });
+    expect(dangling.snapshot?.error).toContain('no longer exists');
+    expect(dangling.snapshot?.error).toContain('Spec tab');
+    expect(log.calls).toEqual([]);
+  });
+
+  it('refuses on a carried file that does not read, by the name it came under', async () => {
+    const { authority, log } = await startServer(GRPC_REFLECTION_PATHS);
+
+    const result = await invoke({
+      draft: getBook(authority),
+      reflectedFiles: [{ name: 'library.proto', descriptorBase64: '***' }],
+    });
+
+    expect(result.snapshot?.error).toContain("The server's file library.proto does not read");
+    expect(log.calls).toEqual([]);
+  });
+
+  it('says a method the answered definition does not declare of the server, not of a spec', async () => {
+    const { authority } = await startServer(GRPC_REFLECTION_PATHS);
+    const reflectedFiles = (await reflect({ draft: grpcRequest(authority) })).reflection?.definition?.files;
+
+    const result = await invoke({
+      draft: getBook(authority, { method: { service: SERVICE, rpc: 'Vanished' } }),
+      reflectedFiles,
+    });
+
+    expect(result.snapshot?.error).toBe(
+      "The server's definition does not declare library.v1.Library/Vanished. Re-pick the method.",
+    );
   });
 });
 

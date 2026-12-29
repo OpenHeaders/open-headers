@@ -1,20 +1,21 @@
 /**
- * gRPC method-selector derivation — pure functions from a linked
- * Protobuf spec's live file set to the selector's grouped options.
+ * gRPC method-selector derivation — pure functions from a request's
+ * definition (a linked Protobuf spec's live file set, or the files its
+ * server answered under reflection) to the selector's grouped options.
  *
- * The registry is rebuilt from the spec's CURRENT files on every
+ * The registry is rebuilt from the source's CURRENT files on every
  * derivation (ids-only specLink; nothing cached from generation time).
- * Files that fail to parse are reported, not thrown — the selector
+ * Files that fail to read are reported, not thrown — the selector
  * renders what resolved and surfaces the rest as issues.
  */
 
 import {
-  buildRegistry,
+  type ProtoDefinitionFailure,
+  type ProtoDefinitionSource,
   type ProtoRegistry,
   type ProtoRegistryIssue,
-  type ProtoSourceFile,
   type ProtoStreamingShape,
-  parseProto,
+  readProtoDefinition,
   synthesizeExampleMessage,
 } from '@openheaders/core/proto';
 import type { GrpcMethodRef, Spec } from '@openheaders/core/types';
@@ -47,10 +48,7 @@ export interface GrpcMethodGroup {
   options: GrpcMethodOption[];
 }
 
-export interface GrpcParseFailure {
-  path: string;
-  message: string;
-}
+export type GrpcParseFailure = ProtoDefinitionFailure;
 
 export interface GrpcMethodDerivation {
   registry: ProtoRegistry;
@@ -60,21 +58,14 @@ export interface GrpcMethodDerivation {
 }
 
 /**
- * Derive the method selector's grouped options from a Protobuf spec.
- * Never throws: unparseable files land on `parseFailures`, unresolved
+ * Derive the method selector's grouped options from a definition's
+ * source — a Protobuf spec's texts, or the files a server answered
+ * under reflection; the core's one reader reads either. Never throws:
+ * files that do not read land on `parseFailures`, unresolved
  * references on `issues` — the selector shows what it can.
  */
-export function deriveGrpcMethods(spec: Spec): GrpcMethodDerivation {
-  const files: ProtoSourceFile[] = [];
-  const parseFailures: GrpcParseFailure[] = [];
-  for (const file of spec.files) {
-    try {
-      files.push({ path: file.fileName, census: parseProto(file.content) });
-    } catch (err) {
-      parseFailures.push({ path: file.fileName, message: (err as Error).message });
-    }
-  }
-  const registry = buildRegistry(files);
+export function deriveGrpcMethodsFrom(source: ProtoDefinitionSource): GrpcMethodDerivation {
+  const { registry, failures: parseFailures } = readProtoDefinition(source);
   const groups: GrpcMethodGroup[] = registry.services.map((service) => ({
     service: service.fullName,
     options: service.rpcs.map((rpc) => ({
@@ -85,6 +76,11 @@ export function deriveGrpcMethods(spec: Spec): GrpcMethodDerivation {
     })),
   }));
   return { registry, groups, issues: registry.issues, parseFailures };
+}
+
+/** The derivation of a Protobuf spec's current files. */
+export function deriveGrpcMethods(spec: Spec): GrpcMethodDerivation {
+  return deriveGrpcMethodsFrom({ kind: 'texts', files: spec.files });
 }
 
 /** Find the derived option for a persisted method ref; null when the
@@ -106,21 +102,25 @@ export function findMethodOption(
 /**
  * The header selector doubles as the spec entry point in every state:
  * alongside method keys (`service/rpc`) it offers workspace protobuf
- * specs (`spec:<uid>`) and the import-a-.proto action. One
- * value vocabulary, routed here — service full names are proto
- * identifiers (dots, no colons), so the prefixes can't collide.
+ * specs (`spec:<uid>`), the import-a-.proto action and the ask of the
+ * server for its own definition. One value vocabulary, routed here —
+ * service full names are proto identifiers (dots, no colons), so the
+ * prefixes can't collide.
  */
 export const GRPC_SPEC_LINK_VALUE_PREFIX = 'spec:';
 export const GRPC_IMPORT_PROTO_VALUE = 'action:import-proto';
+export const GRPC_REFLECT_VALUE = 'action:reflect';
 
 export type GrpcSelectAction =
   | { kind: 'method'; method: GrpcMethodRef }
   | { kind: 'link-spec'; specUid: string }
-  | { kind: 'import-proto' };
+  | { kind: 'import-proto' }
+  | { kind: 'reflect' };
 
 /** Route a selector value to its action; null on a malformed value. */
 export function parseGrpcSelectValue(value: string): GrpcSelectAction | null {
   if (value === GRPC_IMPORT_PROTO_VALUE) return { kind: 'import-proto' };
+  if (value === GRPC_REFLECT_VALUE) return { kind: 'reflect' };
   if (value.startsWith(GRPC_SPEC_LINK_VALUE_PREFIX)) {
     const specUid = value.substring(GRPC_SPEC_LINK_VALUE_PREFIX.length);
     return specUid === '' ? null : { kind: 'link-spec', specUid };

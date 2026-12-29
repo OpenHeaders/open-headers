@@ -7,7 +7,9 @@
  * desktop app, else the workspace's server; the settings layers and
  * the per-send pick fold into `preference`), the call resolved and
  * encoded here against the renderer scopes this hook publishes
- * (`grpc-page-invoke.ts`) — every call shape; in flight it morphs to Stop
+ * (`grpc-page-invoke.ts`) — every call shape, and where the request
+ * links no spec the call carries the definition its server answered
+ * (`reflectedFiles`, the kept ones); in flight it morphs to Stop
  * (`abortRequestSend` on the shared active-send registry). Streaming
  * invokes ride `useLiveGrpcStream` while open and settle into the
  * session the stream pane joins positionally. Client/bidi upstream
@@ -20,7 +22,12 @@
 import { hostBridge } from '@openheaders/core/bridge';
 import { getCapability } from '@openheaders/core/capabilities';
 import type { ExecutionPlacePreference } from '@openheaders/core/execution-place';
-import type { ExecutedGrpcSnapshot, GrpcRequest as GrpcRequestEntity, Spec } from '@openheaders/core/types';
+import type {
+  ExecutedGrpcSnapshot,
+  GrpcReflectedFile,
+  GrpcRequest as GrpcRequestEntity,
+  Spec,
+} from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { getGrpcResponseExampleSyncMirrorForWorkspace } from '@openheaders/ui/context/mirrors/grpc-response-example-sync-mirror';
 import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
@@ -41,7 +48,7 @@ import {
   capturedGrpcResponseFromSnapshot,
 } from '../grpc-response-example/grpc-example-draft';
 import type { InheritedSettingsView } from '../shared/inherited-settings/inherited-settings';
-import { buildGrpcRequestUpdates, type GrpcDraft } from './draft';
+import { type GrpcDraft, grpcDraftEntity } from './draft';
 import { makeGrpcPageInvokeFactory, publishGrpcPageInvokeFactory } from './grpc-page-invoke';
 import type { GrpcMethodOption } from './method-selector';
 import { type GrpcStreamSession, type LiveGrpcStream, useLiveGrpcStream } from './useLiveGrpcStream';
@@ -59,6 +66,12 @@ interface UseGrpcInvokePlaneInput {
   /** The method the compose targets — stamps the result pane's shape
    *  at invoke time. */
   selectedOption: GrpcMethodOption | null;
+  /** Where the request's methods come from, for the gate's sentence:
+   *  nothing yet, its server's own answer, or a linked spec. */
+  definitionSource: 'none' | 'reflection' | 'spec';
+  /** The server's kept definition — rides every call of a request
+   *  that links no spec; absent where a spec stands or nothing is kept. */
+  reflectedFiles: GrpcReflectedFile[] | undefined;
   /** Opt-in reference-client posture: a message that isn't valid JSON
    *  invokes anyway as an EMPTY message and the server answers. */
   sendInvalidMessage: boolean;
@@ -112,6 +125,8 @@ export function useGrpcInvokePlane({
   workspaceId,
   protobufSpecs,
   selectedOption,
+  definitionSource,
+  reflectedFiles,
   sendInvalidMessage,
   onOpenGrpcResponseExample,
   maySaveResponse,
@@ -171,21 +186,14 @@ export function useGrpcInvokePlane({
     if (!entity || invoking || !sendOfferedAt(executionPlace, maySendAtServer)) return;
     // The CURRENT compose state invokes — saved or not (the HTTP
     // editor's draft-send law); identity fields ride along verbatim.
-    const updates = buildGrpcRequestUpdates(draft);
-    if (sendInvalidMessage && updates.message.trim() !== '') {
+    const draftEntity = grpcDraftEntity(entity, draft);
+    if (sendInvalidMessage && draftEntity.message.trim() !== '') {
       try {
-        JSON.parse(updates.message);
+        JSON.parse(draftEntity.message);
       } catch {
-        updates.message = '';
+        draftEntity.message = '';
       }
     }
-    const draftEntity: GrpcRequestEntity = {
-      schemaVersion: 5,
-      uid: entity.uid,
-      path: entity.path,
-      name: entity.name,
-      ...updates,
-    };
     const streaming = selectedOption !== null && selectedOption.streaming !== 'unary';
     const sendId = crypto.randomUUID();
     activeSendIdRef.current = sendId;
@@ -201,6 +209,7 @@ export function useGrpcInvokePlane({
       draft: draftEntity,
       sendId,
       ...(executionPlace.target !== null ? { executionPlace: executionPlace.target } : {}),
+      ...(reflectedFiles !== undefined ? { reflectedFiles } : {}),
     });
     if (streaming) {
       const session = liveStream.takeSession();
@@ -220,6 +229,7 @@ export function useGrpcInvokePlane({
     draft,
     sendInvalidMessage,
     selectedOption,
+    reflectedFiles,
     executeGrpc,
     executionPlace,
     maySendAtServer,
@@ -283,7 +293,13 @@ export function useGrpcInvokePlane({
     executionPlace.state !== 'ready'
       ? executionPlaceCopy(executionPlace, t).reason
       : !selectedOption
-        ? t('workbench.editors.grpc.invoke.needsMethod')
+        ? t(
+            definitionSource === 'none'
+              ? 'workbench.editors.grpc.invoke.needsDefinition'
+              : definitionSource === 'reflection'
+                ? 'workbench.editors.grpc.invoke.needsMethodReflected'
+                : 'workbench.editors.grpc.invoke.needsMethod',
+          )
         : draft.url.trim() === ''
           ? t('workbench.editors.grpc.invoke.needsUrl')
           : null;

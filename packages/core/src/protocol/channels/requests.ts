@@ -18,6 +18,7 @@ import type {
   ExecutedWsLifecycle,
   ExecutedWsSnapshot,
   GraphqlRequest,
+  GrpcReflectedFile,
   GrpcRequest,
   LiveHeldBack,
   MqttMessageProperties,
@@ -635,6 +636,14 @@ export interface RequestRpc {
        * app" snapshot; in-process hosts ignore it.
        */
       executionPlace?: ExecutionPlaceTarget;
+      /**
+       * The files the request's server answered under reflection
+       * (`reflectGrpcServer`), as the calling window kept them on its
+       * device — what a request that links no Protobuf spec is written
+       * and read by. A linked spec stands over them; a request's saved
+       * shape holds neither.
+       */
+      reflectedFiles?: GrpcReflectedFile[];
     };
     res: { success: boolean; snapshot?: ExecutedGrpcSnapshot; error?: string };
   };

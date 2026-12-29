@@ -1,92 +1,243 @@
 /**
- * GrpcServiceDefinitionTab — the spec binding surface: link a
- * workspace protobuf spec (or import a .proto as one — the same picker
- * the method selector carries), the derivation summary, and every
- * parse failure / reference issue named honestly.
+ * GrpcServiceDefinitionTab — the Service definition tab: where the
+ * request's definition comes from, the GraphQL Schema tab's sibling in
+ * the arrangement both share (`DefinitionSourceLayout`). The source
+ * select holds the two resolvable sources — server reflection (the
+ * request asks its own server, the answer kept on this device) and a
+ * linked Protobuf spec — plus the import affordance that mints a spec
+ * from a .proto file and links it.
+ *
+ * Reflection shows when the server answered (and from which address,
+ * once the request writes another), the ask that becomes Refresh, and
+ * why the last ask gave nothing, as the window says it
+ * (`grpc-reflection-copy.ts`). The linked-spec source names the spec —
+ * the LINK itself is the Spec tab's, so this tab points there instead
+ * of carrying a second picker; picking reflection while a spec is
+ * linked clears the link (a save-worthy change). The standing
+ * definition reports its counts, the names the server refused and what
+ * does not resolve.
  */
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { Select, Typography } from 'antd';
+import { Button, Select, Tag, Typography } from 'antd';
 import type React from 'react';
-import { GRPC_IMPORT_PROTO_VALUE } from './method-selector';
+import { useState } from 'react';
+import DefinitionSourceLayout from '../shared/DefinitionSourceLayout';
+import SpecEmptyCta from '../shared/SpecEmptyCta';
+import { specFormatLabel } from '../specs/spec-format-labels';
+import { specSavedLabel } from '../specs/spec-said-version';
+import { reflectionFailureText } from './grpc-reflection-copy';
+import type { GrpcDefinitionSourceChoice, GrpcDefinitionState } from './useGrpcDefinition';
 import type { GrpcSpecBinding } from './useGrpcSpecBinding';
 
 const { Text } = Typography;
 
 interface GrpcServiceDefinitionTabProps {
+  state: GrpcDefinitionState;
   spec: GrpcSpecBinding;
-  workspaceId: string | null;
-  onLinkSpec: (specUid: string) => void;
-  /** Open the hidden .proto file picker (owned by the editor — the
-   *  method selector shares it). Handed in only where the person may
-   *  make a spec: the list has no import entry without it. */
+  /** The server address as the request writes it now. */
+  url: string;
+  /** Asks the server. Handed in only where that send is offered: the
+   *  tab has no ask without it. */
+  onReflect?: () => void;
+  /** Why an offered ask cannot go now — no place can open it; null = it can. */
+  blockedReason: string | null;
+  /** Clears the request's link (the reflection pick). */
+  onUnlinkSpec: () => void;
+  /** Opens the editor's .proto file picker. Handed in only where the
+   *  person may make a spec: the tab has no import without it. */
   onImportProto?: () => void;
+  /** Switches the editor to the Spec tab — where the link is set. */
+  onOpenSpecTab: () => void;
 }
 
+const linkStyle: React.CSSProperties = { padding: 0, fontSize: 12, height: 'auto' };
+const rowStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' };
+const tagStyle: React.CSSProperties = { margin: 0, fontSize: 11 };
+
 const GrpcServiceDefinitionTab: React.FC<GrpcServiceDefinitionTabProps> = ({
+  state,
   spec,
-  workspaceId,
-  onLinkSpec,
+  url,
+  onReflect,
+  blockedReason,
+  onUnlinkSpec,
   onImportProto,
+  onOpenSpecTab,
 }) => {
   const t = useT();
-  const { protobufSpecs, linkedSpec, derivation } = spec;
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 560 }}>
-      <div>
-        <Text type="secondary" style={{ display: 'block', fontSize: 11, marginBottom: 4 }}>
-          {t('workbench.editors.grpc.spec.selectLabel')}
-        </Text>
-        <Select
-          style={{ width: '100%' }}
-          placeholder={t('workbench.editors.grpc.spec.selectPlaceholder')}
-          // null, not undefined — an undefined value flips the antd
-          // Select to uncontrolled, so a clicked import action would
-          // linger as the label.
-          value={linkedSpec?.uid ?? null}
-          options={[
-            ...protobufSpecs.map((s) => ({ value: s.uid, label: s.name })),
-            ...(workspaceId && onImportProto
-              ? [
-                  {
-                    value: GRPC_IMPORT_PROTO_VALUE,
-                    label: t('workbench.editors.grpc.method.importProto'),
-                  },
-                ]
-              : []),
-          ]}
-          onChange={(specUid: string) => {
-            if (specUid === GRPC_IMPORT_PROTO_VALUE) {
-              onImportProto?.();
-              return;
-            }
-            onLinkSpec(specUid);
-          }}
-          data-testid="grpc-spec-select"
-        />
-      </div>
-      {derivation && (
-        <Text type="secondary" style={{ fontSize: 11 }}>
-          {t('workbench.editors.grpc.spec.summary', {
-            services: derivation.groups.length,
-            methods: derivation.groups.reduce((n, g) => n + g.options.length, 0),
-          })}
+  const linked = state.choice === 'spec';
+  // The select's own pick while no spec is linked — a link makes the
+  // choice the request's.
+  const [pending, setPending] = useState<GrpcDefinitionSourceChoice | null>(null);
+  const choice: GrpcDefinitionSourceChoice = linked ? 'spec' : (pending ?? 'reflection');
+  const hasUrl = url.trim() !== '';
+  const { kept, derivation } = state;
+
+  const reflectionLines = (
+    <>
+      <Text type="secondary" style={{ fontSize: 12 }} data-testid="grpc-definition-stamp">
+        {kept === null
+          ? t('workbench.editors.grpc.definition.notReflected')
+          : kept.url === url
+            ? t('workbench.editors.grpc.definition.reflectedAt', { when: new Date(kept.fetchedAt).toLocaleString() })
+            : t('workbench.editors.grpc.definition.reflectedAtFrom', {
+                when: new Date(kept.fetchedAt).toLocaleString(),
+                address: kept.url,
+              })}
+      </Text>
+      {state.failure !== null && (
+        <Text type="danger" style={{ fontSize: 12 }} data-testid="grpc-definition-error">
+          {t('workbench.editors.grpc.definition.failed', { message: reflectionFailureText(state.failure, t) })}
         </Text>
       )}
-      {derivation?.parseFailures.map((failure) => (
-        <Text key={failure.path} type="warning" style={{ fontSize: 11 }}>
-          {t('workbench.editors.grpc.spec.parseFailure', {
-            path: failure.path,
-            message: failure.message,
-          })}
+    </>
+  );
+
+  const specLines =
+    !linked && spec.protobufSpecs.length === 0 ? (
+      <SpecEmptyCta format={specFormatLabel('protobuf', null)} testid="grpc-definition-spec-empty" />
+    ) : !linked ? (
+      <div style={rowStyle}>
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          {t('workbench.editors.grpc.definition.noSpecLinked')}
         </Text>
-      ))}
-      {derivation?.issues.map((issue) => (
-        <Text key={`${issue.kind}:${issue.scope}:${issue.reference}`} type="warning" style={{ fontSize: 11 }}>
-          {t('workbench.editors.grpc.spec.issue', { kind: issue.kind, reference: issue.reference })}
-        </Text>
-      ))}
-    </div>
+        <Button type="link" size="small" style={linkStyle} onClick={onOpenSpecTab} data-testid="grpc-definition-spec-link">
+          {t('workbench.editors.grpc.definition.linkInSpecTab')}
+        </Button>
+      </div>
+    ) : (
+      <>
+        <div style={rowStyle}>
+          {spec.linkedSpec !== null && (
+            <>
+              <Text style={{ fontSize: 12 }} data-testid="grpc-definition-spec-name">
+                {spec.linkedSpec.name}
+              </Text>
+              <Tag style={tagStyle}>{specSavedLabel(spec.linkedSpec)}</Tag>
+            </>
+          )}
+          <Button
+            type="link"
+            size="small"
+            style={linkStyle}
+            onClick={onOpenSpecTab}
+            data-testid="grpc-definition-spec-link"
+          >
+            {t('workbench.editors.grpc.definition.changeInSpecTab')}
+          </Button>
+        </div>
+        {spec.linkedSpec === null && (
+          <Text type="warning" style={{ fontSize: 11 }} data-testid="grpc-definition-spec-missing">
+            {t('workbench.editors.grpc.definition.specMissing')}
+          </Text>
+        )}
+      </>
+    );
+
+  const askNote =
+    choice !== 'reflection' || onReflect === undefined ? null : !hasUrl ? (
+      <Text type="secondary" style={{ fontSize: 11 }}>
+        {t('workbench.editors.grpc.definition.needsUrl')}
+      </Text>
+    ) : blockedReason !== null ? (
+      <Text type="secondary" style={{ fontSize: 11 }} data-testid="grpc-definition-blocked">
+        {blockedReason}
+      </Text>
+    ) : null;
+
+  // The counts are the STANDING source's — a pick that binds nothing
+  // yet has none of its own to show.
+  const standing = choice === state.choice ? derivation : null;
+  const refused = choice === 'reflection' ? (kept?.definition.refused ?? []) : [];
+
+  return (
+    <DefinitionSourceLayout
+      testid="grpc-definition-tab"
+      label={t('workbench.editors.grpc.definition.sourceLabel')}
+      select={
+        <Select
+          style={{ width: '100%' }}
+          value={choice}
+          options={[
+            { value: 'reflection', label: t('workbench.editors.grpc.definition.source.reflection') },
+            { value: 'spec', label: t('workbench.editors.grpc.definition.source.spec') },
+          ]}
+          onChange={(next: GrpcDefinitionSourceChoice) => {
+            setPending(next);
+            if (next === 'reflection' && linked) onUnlinkSpec();
+          }}
+          data-testid="grpc-definition-source"
+        />
+      }
+      lines={choice === 'reflection' ? reflectionLines : specLines}
+      ask={
+        choice === 'reflection' && onReflect !== undefined ? (
+          <Button
+            size="small"
+            type="primary"
+            loading={state.reflecting}
+            disabled={!hasUrl || blockedReason !== null}
+            onClick={onReflect}
+            data-testid="grpc-definition-reflect"
+          >
+            {kept !== null
+              ? t('workbench.editors.grpc.definition.refresh')
+              : t('workbench.editors.grpc.definition.reflect')}
+          </Button>
+        ) : null
+      }
+      askNote={askNote}
+      orWord={t('workbench.editors.grpc.definition.or')}
+      alt={
+        onImportProto !== undefined ? (
+          <Button size="small" onClick={onImportProto} data-testid="grpc-definition-import">
+            {t('workbench.editors.grpc.method.importProto')}
+          </Button>
+        ) : null
+      }
+      summary={
+        standing !== null ? (
+          <span style={rowStyle} data-testid="grpc-definition-summary">
+            <Tag style={tagStyle}>
+              {t('workbench.editors.grpc.definition.services', { count: standing.groups.length })}
+            </Tag>
+            <Tag style={tagStyle}>
+              {t('workbench.editors.grpc.definition.methods', {
+                count: standing.groups.reduce((n, group) => n + group.options.length, 0),
+              })}
+            </Tag>
+          </span>
+        ) : null
+      }
+      detail={
+        standing !== null &&
+        (refused.length > 0 || standing.parseFailures.length > 0 || standing.issues.length > 0) ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }} data-testid="grpc-definition-problems">
+            {refused.map((name) => (
+              <Text key={`refused:${name.name}`} type="warning" style={{ fontSize: 11 }}>
+                {t('workbench.editors.grpc.definition.refusedName', {
+                  name: name.name,
+                  message: name.message,
+                  code: name.code,
+                })}
+              </Text>
+            ))}
+            {standing.parseFailures.map((failure) => (
+              <Text key={`file:${failure.path}`} type="warning" style={{ fontSize: 11 }}>
+                {t('workbench.editors.grpc.spec.parseFailure', { path: failure.path, message: failure.message })}
+              </Text>
+            ))}
+            {standing.issues.map((issue) => (
+              <Text key={`${issue.kind}:${issue.scope}:${issue.reference}`} type="warning" style={{ fontSize: 11 }}>
+                {t('workbench.editors.grpc.spec.issue', { kind: issue.kind, reference: issue.reference })}
+              </Text>
+            ))}
+          </div>
+        ) : null
+      }
+      hint={t('workbench.editors.grpc.definition.hint')}
+    />
   );
 };
 

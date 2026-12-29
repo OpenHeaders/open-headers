@@ -202,6 +202,19 @@ export function buildGrpcRequestUpdates(draft: GrpcDraft): GrpcRequestUpdates {
   };
 }
 
+/** The request as the form holds it now — what an exchange with the
+ *  server takes (a call, an ask): the CURRENT compose state, saved or
+ *  not, under the entity's identity. */
+export function grpcDraftEntity(entity: GrpcRequest, draft: GrpcDraft): GrpcRequest {
+  return {
+    schemaVersion: 5,
+    uid: entity.uid,
+    path: entity.path,
+    name: entity.name,
+    ...buildGrpcRequestUpdates(draft),
+  };
+}
+
 /** Project a live `GrpcRequest` into the same shape
  *  `buildGrpcRequestUpdates` emits — fingerprint comparison stays
  *  apples-to-apples. */

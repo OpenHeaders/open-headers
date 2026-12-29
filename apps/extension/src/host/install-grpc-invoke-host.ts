@@ -6,7 +6,8 @@
  * WIRE opens on the place the reader resolved — the desktop app on
  * this device or the workspace's server — while the call's EXECUTOR
  * runs IN this page realm: the host-neutral `executeGrpcInvoke` spine
- * (the registry built from the linked spec the page holds, the
+ * (the registry built from the linked spec the page holds, or with no
+ * link from the server's kept files the frame carries, the
  * message encoded here, the pre-wire gates, the script hooks on this
  * page's sandbox, the capture and the snapshot) over the delegating
  * gRPC transport, with template resolution and the ancestor chains
@@ -51,7 +52,7 @@ import {
   setHostBridge,
 } from '@openheaders/core/bridge';
 import { registerCapability } from '@openheaders/core/capabilities';
-import type { GrpcRequest } from '@openheaders/core/types';
+import type { GrpcReflectedFile, GrpcRequest } from '@openheaders/core/types';
 import {
   createDelegatingGrpcTransport,
   type DelegatingGrpcTransport,
@@ -144,6 +145,7 @@ async function runPageGrpcInvoke(
   draft: GrpcRequest,
   sendId: string | undefined,
   place: { backendId: string } | undefined,
+  reflectedFiles: GrpcReflectedFile[] | undefined,
 ): Promise<BridgeRpcResponse<'executeGrpcRequest'>> {
   try {
     const exchange = await pageGrpcExchange(draft, place);
@@ -160,6 +162,7 @@ async function runPageGrpcInvoke(
       environmentId: undefined,
       transport,
       spec: scope.spec,
+      ...(reflectedFiles !== undefined ? { reflectedFiles } : {}),
       ...(sendId !== undefined ? { sendId } : {}),
       emitStreamEvent: deliverGrpcStreamEventLocally,
       ...injectedSessionHalves(scope),
@@ -201,7 +204,7 @@ function handleExecuteGrpcRequest(
   payload: BridgeRpcRequest<'executeGrpcRequest'>,
 ): Promise<BridgeRpcResponse<'executeGrpcRequest'>> {
   if (payload.draft === undefined) return Promise.resolve({ success: false, error: DRAFTS_ONLY });
-  return runPageGrpcInvoke(payload.draft, payload.sendId, payload.executionPlace);
+  return runPageGrpcInvoke(payload.draft, payload.sendId, payload.executionPlace, payload.reflectedFiles);
 }
 
 function handleReflectGrpcServer(

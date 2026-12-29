@@ -29,6 +29,9 @@ interface GrpcMessageTabProps {
   /** Synthesized example for the selected method; null gates the CTA
    *  with the honest needs-a-method tooltip. */
   exampleText: string | null;
+  /** The request's methods come from its server's own answer — the
+   *  example's gate names that source, not a linked spec. */
+  reflected: boolean;
   onUseExample: () => void;
   /** The method is client/bidi — the upstream controls SHOW … */
   clientStreamShape: boolean;
@@ -42,6 +45,7 @@ const GrpcMessageTab: React.FC<GrpcMessageTabProps> = ({
   message,
   onMessageChange,
   exampleText,
+  reflected,
   onUseExample,
   clientStreamShape,
   clientStreamActive,
@@ -92,7 +96,17 @@ const GrpcMessageTab: React.FC<GrpcMessageTabProps> = ({
         compose text is what Send writes upstream, so the controls live
         on it. */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <Tooltip title={exampleText === null ? t('workbench.editors.grpc.example.needsMethod') : undefined}>
+        <Tooltip
+          title={
+            exampleText !== null
+              ? undefined
+              : t(
+                  reflected
+                    ? 'workbench.editors.grpc.example.needsMethodReflected'
+                    : 'workbench.editors.grpc.example.needsMethod',
+                )
+          }
+        >
           <Button
             size="small"
             icon={<ExampleChip />}
