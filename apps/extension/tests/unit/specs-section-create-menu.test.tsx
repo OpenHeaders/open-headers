@@ -10,6 +10,7 @@
  */
 
 import SpecsSection from '@openheaders/ui/workbench/components/sidebar/SpecsSection';
+import { ASYNCAPI_31_WEBSOCKET_SCAFFOLD } from '@openheaders/ui/workbench/components/specs/spec-scaffold';
 import { ASYNCAPI_26_MQTT_SCAFFOLD } from '@openheaders/ui/workbench/components/specs/spec-scaffold-asyncapi-26';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -60,6 +61,8 @@ describe('specs section create menu', () => {
       '—',
       [['PROTO', '3'], 'Protobuf 3', 'gRPC'],
       '—',
+      [['ASYNC', '3.1'], 'AsyncAPI 3.1', 'WS'],
+      [['ASYNC', '3.1'], 'AsyncAPI 3.1', 'MQTT'],
       [['ASYNC', '3.0'], 'AsyncAPI 3.0', 'WS'],
       [['ASYNC', '3.0'], 'AsyncAPI 3.0', 'MQTT'],
       [['ASYNC', '2.6'], 'AsyncAPI 2.6', 'WS'],
@@ -68,9 +71,13 @@ describe('specs section create menu', () => {
       [['GQL'], 'GraphQL', 'GQL'],
     ]);
     expect(items[5].querySelector('.ant-dropdown-menu-item-extra span')?.getAttribute('title')).toBe('WebSocket');
-    fireEvent.click(items[8]);
-    expect(createNewSpec).toHaveBeenCalledWith(
+    fireEvent.click(items[10]);
+    expect(createNewSpec).toHaveBeenLastCalledWith(
       expect.objectContaining({ kind: 'mqtt', format: 'asyncapi', content: ASYNCAPI_26_MQTT_SCAFFOLD }),
+    );
+    fireEvent.click(items[5]);
+    expect(createNewSpec).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: 'websocket', format: 'asyncapi', content: ASYNCAPI_31_WEBSOCKET_SCAFFOLD }),
     );
   });
 });

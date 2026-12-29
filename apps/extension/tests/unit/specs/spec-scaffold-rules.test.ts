@@ -1,15 +1,18 @@
 /**
  * The starter texts against the built-in rules — a new OpenAPI spec
- * of any version the create menu offers opens with no finding; a new
- * AsyncAPI spec opens with one note alone, that its version (the one
- * its menu row names) is not the latest. Run through the real engine,
- * as a host's room runs it.
+ * of any version the create menu offers opens with no finding, and a
+ * new AsyncAPI spec of the latest version too; one of an earlier
+ * version opens with one note alone, that its version (the one its menu
+ * row names) is not the latest. Run through the real engine, as a
+ * host's room runs it.
  */
 
 import { lintSpecText } from '@openheaders/spec-rules/engine/lint';
 import {
   ASYNCAPI_30_MQTT_SCAFFOLD,
   ASYNCAPI_30_WEBSOCKET_SCAFFOLD,
+  ASYNCAPI_31_MQTT_SCAFFOLD,
+  ASYNCAPI_31_WEBSOCKET_SCAFFOLD,
   OPENAPI_30_SCAFFOLD,
   OPENAPI_31_SCAFFOLD,
   OPENAPI_32_SCAFFOLD,
@@ -29,6 +32,13 @@ describe('the starter texts and the built-in rules', () => {
     ['2.0', OPENAPI_20_SCAFFOLD],
   ])('the OpenAPI %s starter keeps every rule', async (_version, scaffold) => {
     expect((await lintSpecText(scaffold, 'openapi', null)).findings).toEqual([]);
+  });
+
+  it.each([
+    ['3.1 WebSocket', ASYNCAPI_31_WEBSOCKET_SCAFFOLD],
+    ['3.1 MQTT', ASYNCAPI_31_MQTT_SCAFFOLD],
+  ])('the AsyncAPI %s starter, of the latest version, keeps every rule', async (_kind, scaffold) => {
+    expect((await lintSpecText(scaffold, 'asyncapi', null)).findings).toEqual([]);
   });
 
   it.each([

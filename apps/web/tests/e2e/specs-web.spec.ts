@@ -5689,6 +5689,8 @@ test('T34 — the create menu lists each spec type’s versions, the newest firs
     'OAS3.0OpenAPI 3.0HTTP',
     'OAS2.0OpenAPI 2.0HTTP',
     'PROTO3Protobuf 3gRPC',
+    'ASYNC3.1AsyncAPI 3.1WS',
+    'ASYNC3.1AsyncAPI 3.1MQTT',
     'ASYNC3.0AsyncAPI 3.0WS',
     'ASYNC3.0AsyncAPI 3.0MQTT',
     'ASYNC2.6AsyncAPI 2.6WS',
@@ -5706,6 +5708,8 @@ test('T34 — the create menu lists each spec type’s versions, the newest firs
     [/OpenAPI 3\.2/, 'Notes Newest', 'OpenAPI 3.2', 'OAS3.2', 'HTTP'],
     [/OpenAPI 3\.0/, 'Notes Earlier', 'OpenAPI 3.0', 'OAS3.0', 'HTTP'],
     [/OpenAPI 2\.0/, 'Notes Oldest', 'OpenAPI 2.0', 'OAS2.0', 'HTTP'],
+    [/AsyncAPI 3\.1\s*WS/, 'Note Events Newest', 'AsyncAPI 3.1', 'ASYNC3.1', 'WS'],
+    [/AsyncAPI 3\.1\s*MQTT/, 'Note Topics Newest', 'AsyncAPI 3.1', 'ASYNC3.1', 'MQTT'],
     [/AsyncAPI 2\.6\s*WS/, 'Note Events Older', 'AsyncAPI 2.6', 'ASYNC2.6', 'WS'],
     [/AsyncAPI 2\.6\s*MQTT/, 'Note Topics Older', 'AsyncAPI 2.6', 'ASYNC2.6', 'MQTT'],
   ];

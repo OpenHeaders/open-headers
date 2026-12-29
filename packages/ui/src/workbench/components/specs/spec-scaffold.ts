@@ -9,12 +9,13 @@
  * The OpenAPI and AsyncAPI templates keep the built-in rules a host
  * checks a spec against (a contact, an id and a description on every
  * operation, and for AsyncAPI a license and tags); the AsyncAPI ones
- * declare the version their menu row names, which those rules note as
- * not the latest.
+ * declare the version their menu row names, which those rules note
+ * where it is not the latest.
  * The OpenAPI template is a notes API whose request body and
  * responses carry concrete examples, so generated requests arrive
  * with a body and saved response examples; its 3.x text is one for
- * 3.0, 3.1 and 3.2, and its 2.0 text and the AsyncAPI 2.6 texts, each
+ * 3.0, 3.1 and 3.2, a transport's AsyncAPI 3.x text one for 3.0 and
+ * 3.1, and the OpenAPI 2.0 text and the AsyncAPI 2.6 texts, each
  * written its version's own way, have files of their own
  * (`spec-scaffold-openapi-20`, `spec-scaffold-asyncapi-26`). The
  * Protobuf template is a
@@ -298,8 +299,7 @@ message NoteEdit {
 }
 `;
 
-export const ASYNCAPI_30_WEBSOCKET_SCAFFOLD = `asyncapi: 3.0.0
-info:
+const ASYNCAPI_3_WEBSOCKET_NOTES = `info:
   title: Note Events API
   version: 1.0.0
   description: Live changes to notes, over WebSocket
@@ -422,8 +422,7 @@ components:
             - [release]
 `;
 
-export const ASYNCAPI_30_MQTT_SCAFFOLD = `asyncapi: 3.0.0
-info:
+const ASYNCAPI_3_MQTT_NOTES = `info:
   title: Note Topics API
   version: 1.0.0
   description: Live changes to notes, over MQTT
@@ -554,6 +553,14 @@ components:
           examples:
             - [release]
 `;
+
+/** The note events as a 3.x text of one version: they say nothing a 3.0 text cannot, so a transport's two differ in their first line. */
+const asyncApi3Notes = (version: string, notes: string) => `asyncapi: ${version}\n${notes}`;
+
+export const ASYNCAPI_31_WEBSOCKET_SCAFFOLD = asyncApi3Notes('3.1.0', ASYNCAPI_3_WEBSOCKET_NOTES);
+export const ASYNCAPI_31_MQTT_SCAFFOLD = asyncApi3Notes('3.1.0', ASYNCAPI_3_MQTT_NOTES);
+export const ASYNCAPI_30_WEBSOCKET_SCAFFOLD = asyncApi3Notes('3.0.0', ASYNCAPI_3_WEBSOCKET_NOTES);
+export const ASYNCAPI_30_MQTT_SCAFFOLD = asyncApi3Notes('3.0.0', ASYNCAPI_3_MQTT_NOTES);
 
 export const GRAPHQL_SDL_SCAFFOLD = `"""
 Sample notes API — every construct the GraphQL client's explorer,
@@ -687,6 +694,8 @@ export const SPEC_STARTERS: readonly SpecStarter[] = [
   openApiStarter('openapi-3.0', OPENAPI_30_SCAFFOLD),
   openApiStarter('openapi-3.0', OPENAPI_20_SCAFFOLD),
   KIND_STARTERS.grpc,
+  asyncApiStarter('websocket', ASYNCAPI_31_WEBSOCKET_SCAFFOLD),
+  asyncApiStarter('mqtt', ASYNCAPI_31_MQTT_SCAFFOLD),
   KIND_STARTERS.websocket,
   KIND_STARTERS.mqtt,
   asyncApiStarter('websocket', ASYNCAPI_26_WEBSOCKET_SCAFFOLD),

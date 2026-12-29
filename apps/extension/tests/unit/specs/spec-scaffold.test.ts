@@ -18,8 +18,9 @@
  * The create menu's other versions (`SPEC_STARTERS`): each OpenAPI
  * starter's record is kept under the format an imported text of its
  * version is; the 3.x ones are one text bar the line that declares the
- * version; the 2.0 one and the AsyncAPI 2.6 ones, written their
- * version's own way, generate what their newer twins do.
+ * version, and so are a transport's AsyncAPI 3.x ones; the 2.0 one and
+ * the AsyncAPI 2.6 ones, written their version's own way, generate what
+ * their newer twins do.
  */
 
 import { parseAsyncApi } from '@openheaders/core/asyncapi';
@@ -31,6 +32,8 @@ import { buildProtoCollectionPlan } from '@openheaders/ui/workbench/components/s
 import {
   ASYNCAPI_30_MQTT_SCAFFOLD,
   ASYNCAPI_30_WEBSOCKET_SCAFFOLD,
+  ASYNCAPI_31_MQTT_SCAFFOLD,
+  ASYNCAPI_31_WEBSOCKET_SCAFFOLD,
   createBlankSpecSeed,
   createImportedGraphqlSpecSeed,
   createStarterSpecSeed,
@@ -331,6 +334,20 @@ describe('the starters of the create menu', () => {
     expect(result.collectionAuth).toEqual({ type: 'api-key', key: 'X-API-Key', value: '', in: 'header' });
     expect(result.requests[2].request.pathParams?.map((p) => [p.key, p.value])).toEqual([['noteId', '']]);
   });
+
+  it.each([
+    ['WebSocket', ASYNCAPI_31_WEBSOCKET_SCAFFOLD, ASYNCAPI_30_WEBSOCKET_SCAFFOLD, 'websocket'],
+    ['MQTT', ASYNCAPI_31_MQTT_SCAFFOLD, ASYNCAPI_30_MQTT_SCAFFOLD, 'mqtt'],
+  ] as const)(
+    'the AsyncAPI 3.1 %s starter is the 3.0 one bar the line that declares its version, and reads as it does',
+    (_kind, text, earlier, kind) => {
+      expect(starterOf(text)).toMatchObject({ kind, format: 'asyncapi', fileName: SPEC_ROOT_FILE_NAME });
+      const [declared, ...rest] = text.split('\n');
+      expect(declared).toBe('asyncapi: 3.1.0');
+      expect(rest).toEqual(earlier.split('\n').slice(1));
+      expect(parseAsyncApi(text)).toEqual({ ...parseAsyncApi(earlier), version: '3.1.0' });
+    },
+  );
 
   it.each([
     ['WebSocket', ASYNCAPI_26_WEBSOCKET_SCAFFOLD, ASYNCAPI_30_WEBSOCKET_SCAFFOLD, 'websocket'],
