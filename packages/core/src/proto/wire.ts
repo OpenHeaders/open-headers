@@ -147,6 +147,44 @@ export class ProtoReader {
   }
 }
 
+/** One field as the wire has it: a varint, or a length-delimited value's bytes. */
+export type ProtoWireField =
+  | { readonly number: number; readonly kind: 'varint'; readonly value: bigint }
+  | { readonly number: number; readonly kind: 'bytes'; readonly value: Uint8Array };
+
+/**
+ * A message's varint and length-delimited fields in wire order — for a
+ * reader that knows its schema by field number. Fixed-width values and
+ * groups are stepped over.
+ */
+export function* readWireFields(bytes: Uint8Array): Generator<ProtoWireField> {
+  const reader = new ProtoReader(bytes);
+  while (!reader.atEnd) {
+    const tag = reader.varint();
+    const number = Number(tag >> 3n);
+    const wireType = Number(tag & 7n);
+    switch (wireType) {
+      case 0:
+        yield { number, kind: 'varint', value: reader.varint() };
+        break;
+      case 1:
+        reader.fixed64();
+        break;
+      case 2:
+        yield { number, kind: 'bytes', value: reader.lengthDelimited() };
+        break;
+      case 3:
+        reader.group(number);
+        break;
+      case 5:
+        reader.fixed32();
+        break;
+      default:
+        throw new ProtoCodecError(`Unsupported wire type ${wireType}.`);
+    }
+  }
+}
+
 /** Growable output buffer for wire encoding. */
 export class ProtoWriter {
   private buffer = new Uint8Array(256);

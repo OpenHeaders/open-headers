@@ -13,6 +13,7 @@ export {
   type ProtoDecodeOptions,
   type ProtoJsonValue,
 } from './codec';
+export { readFileDescriptor } from './descriptor';
 export { synthesizeExampleMessage } from './example';
 export {
   createGrpcFrameReader,
@@ -29,6 +30,13 @@ export {
   writeGrpcFrame,
 } from './grpc-wire';
 export { parseProto } from './parse';
+export {
+  decodeGrpcReflectionResponse,
+  encodeGrpcReflectionRequest,
+  GRPC_REFLECTION_PATHS,
+  type GrpcReflectionRequest,
+  type GrpcReflectionResponse,
+} from './reflection';
 export {
   buildRegistry,
   isProtoMapKeyType,

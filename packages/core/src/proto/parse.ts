@@ -16,6 +16,7 @@
  * formatted into the message (the validation strip shows it verbatim).
  */
 
+import { noProtoFeatures, type ProtoFeatureSettings, settleProtoField } from './features';
 import {
   type ProtoCensus,
   type ProtoEnum,
@@ -132,18 +133,7 @@ function tokenize(source: string): Token[] {
 
 // ── Features ───────────────────────────────────────────────────────
 
-/** What an option says of the two features the census follows; null
- *  where it says nothing. */
-interface FeatureSettings {
-  implicitPresence: boolean | null;
-  delimited: boolean | null;
-}
-
-function noFeatures(): FeatureSettings {
-  return { implicitPresence: null, delimited: null };
-}
-
-function noteFeature(into: FeatureSettings, name: string, value: string): void {
+function noteFeature(into: ProtoFeatureSettings, name: string, value: string): void {
   if (name === 'field_presence') into.implicitPresence = value === 'IMPLICIT';
   else if (name === 'message_encoding') into.delimited = value === 'DELIMITED';
 }
@@ -158,8 +148,8 @@ class Parser {
   private pos = 0;
   /** A file's own `option features…` — they may stand after the
    *  messages they reach, so fields are settled once the file is read. */
-  private readonly fileFeatures = noFeatures();
-  private readonly fields: Array<{ field: ProtoField; features: FeatureSettings }> = [];
+  private readonly fileFeatures = noProtoFeatures();
+  private readonly fields: Array<{ field: ProtoField; features: ProtoFeatureSettings }> = [];
 
   constructor(
     private readonly source: string,
@@ -286,7 +276,7 @@ class Parser {
    * skip consumes the option. A language's own features
    * (`features.(pb.cpp).…`) and any other option say nothing.
    */
-  private noteFeatures(at: number, into: FeatureSettings): void {
+  private noteFeatures(at: number, into: ProtoFeatureSettings): void {
     const tokens = this.tokens;
     const head = tokens[at];
     if (head === undefined || head.kind !== 'ident' || head.text !== 'features') return;
@@ -316,8 +306,8 @@ class Parser {
 
   /** Field options `[ … ]` — consumed with nesting (aggregates
    *  allowed); what they say of the features is returned. */
-  private fieldOptions(): FeatureSettings {
-    const features = noFeatures();
+  private fieldOptions(): ProtoFeatureSettings {
+    const features = noProtoFeatures();
     if (!this.eatSymbol('[')) return features;
     this.noteFeatures(this.pos, features);
     let depth = 1;
@@ -331,25 +321,10 @@ class Parser {
     return features;
   }
 
-  /**
-   * Settle every field's `presence` and `delimited` by its file's
-   * version: proto3 has presence under `optional` alone, proto2 (and a
-   * file that declares nothing) on every field, an edition unless the
-   * field's `field_presence` — its own, else the file's — is implicit.
-   * A group is delimited by its syntax, an edition's field by its
-   * `message_encoding`.
-   */
+  /** Settle every field once the file is read — its features may stand after its messages. */
   private settleFields(syntax: string | null): void {
-    const proto2 = syntax === null || syntax === 'proto2';
-    const edition = !proto2 && syntax !== 'proto3';
     for (const { field, features } of this.fields) {
-      const labelled = field.label === 'optional' || field.label === 'required';
-      if (!edition) {
-        field.presence = proto2 || labelled;
-        continue;
-      }
-      field.presence = labelled || !(features.implicitPresence ?? this.fileFeatures.implicitPresence ?? false);
-      field.delimited = field.delimited || (features.delimited ?? this.fileFeatures.delimited ?? false);
+      settleProtoField(field, syntax, features, this.fileFeatures);
     }
   }
 
@@ -436,7 +411,11 @@ class Parser {
   }
 
   /** A field as declared; its `presence` waits for `settleFields`. */
-  private addField(message: ProtoMessage, declared: Omit<ProtoField, 'presence'>, features: FeatureSettings): void {
+  private addField(
+    message: ProtoMessage,
+    declared: Omit<ProtoField, 'presence'>,
+    features: ProtoFeatureSettings,
+  ): void {
     const field: ProtoField = { ...declared, presence: false };
     message.fields.push(field);
     this.fields.push({ field, features });

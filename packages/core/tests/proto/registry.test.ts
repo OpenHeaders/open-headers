@@ -188,6 +188,31 @@ message Thing { string b = 1; }
     expect(registry.messages.get('openheaders.dup.Thing')?.fields[0].name).toBe('a');
   });
 
+  it('takes a file of the set that declares a well-known type as that type, with no issue', () => {
+    const registry = buildRegistry([
+      fileOf(
+        'google/protobuf/timestamp.proto',
+        `syntax = "proto3";
+package google.protobuf;
+message Timestamp { int64 seconds = 1; int32 nanos = 2; string zone = 3; }
+`,
+      ),
+      fileOf(
+        'openheaders/stamped.proto',
+        `syntax = "proto3";
+package openheaders.stamped;
+import "google/protobuf/timestamp.proto";
+message Event { google.protobuf.Timestamp at = 1; }
+`,
+      ),
+    ]);
+    expect(registry.issues).toEqual([]);
+    expect(registry.messages.get('google.protobuf.Timestamp')?.fields.map((field) => field.name)).toEqual([
+      'seconds',
+      'nanos',
+    ]);
+  });
+
   it('reports an invalid map key and marks the field unresolved', () => {
     const registry = buildRegistry([
       fileOf(

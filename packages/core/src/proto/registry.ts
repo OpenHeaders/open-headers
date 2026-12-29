@@ -226,19 +226,30 @@ export function buildRegistry(files: readonly ProtoSourceFile[]): ProtoRegistry 
   const rawMessages = new Map<string, ProtoMessage>();
   const rawEnums = new Map<string, ProtoEnum>();
 
+  /** The well-known names — a file of the set that declares one (a
+   *  server's reflection answer carries `google/protobuf/*.proto`
+   *  itself) declares the type built in here, which stands. */
+  const builtinNames = new Set<string>();
+
   const indexEnum = (entry: ProtoEnum, builtin: boolean): void => {
     if (rawMessages.has(entry.fullName) || rawEnums.has(entry.fullName)) {
-      if (!builtin) issues.push({ kind: 'duplicate-name', reference: entry.fullName, scope: '' });
+      if (!builtinNames.has(entry.fullName)) {
+        issues.push({ kind: 'duplicate-name', reference: entry.fullName, scope: '' });
+      }
       return;
     }
+    if (builtin) builtinNames.add(entry.fullName);
     rawEnums.set(entry.fullName, entry);
   };
 
   const indexMessage = (message: ProtoMessage, builtin: boolean): void => {
     if (rawMessages.has(message.fullName) || rawEnums.has(message.fullName)) {
-      if (!builtin) issues.push({ kind: 'duplicate-name', reference: message.fullName, scope: '' });
+      if (!builtinNames.has(message.fullName)) {
+        issues.push({ kind: 'duplicate-name', reference: message.fullName, scope: '' });
+      }
       return;
     }
+    if (builtin) builtinNames.add(message.fullName);
     rawMessages.set(message.fullName, message);
     for (const nested of message.messages) indexMessage(nested, builtin);
     for (const nested of message.enums) indexEnum(nested, builtin);
