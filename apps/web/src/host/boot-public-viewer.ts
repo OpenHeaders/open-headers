@@ -27,6 +27,7 @@ import {
   type WorkspaceSnapshot,
 } from '@openheaders/core/protocol';
 import { EXTENSION_WORKSPACE_GLOBAL_SCOPE, setWorkspaceOrgResolver } from '@openheaders/core/sync';
+import { setLockObserver } from '@openheaders/oracle/coordination';
 import { setBlobBackend } from '@openheaders/oracle/files';
 import { bootSyncEngine } from '@openheaders/oracle/host-runtime';
 import { setOracleHostHooks } from '@openheaders/oracle/sync';
@@ -45,6 +46,7 @@ import {
 } from '@openheaders/oracle/workspace/extension-workspace-store';
 import { hydrateActiveWorkspaceStores } from '@openheaders/oracle/workspace/workspace-coordinator';
 import * as v from 'valibot';
+import { recordTabLog } from './tab-diagnostic-log';
 import { broadcastLocal } from './web-broadcast';
 
 const SCOPE = 'boot-public-viewer';
@@ -99,7 +101,9 @@ export async function bootPublicViewer(workspaceId: string): Promise<PublicViewe
 
     // 3. The ordinary host-neutral boot over the memory backends.
     await ensureSyntheticIdentity({ hostKind: 'browser', orgName: 'Public view' });
+    setLockObserver(recordTabLog);
     setOracleHostHooks({
+      recordLog: recordTabLog,
       getActiveWorkspaceId,
       peekActiveWorkspaceId,
       broadcastSyncEvent: (event) => broadcastLocal('syncBroadcast', event),

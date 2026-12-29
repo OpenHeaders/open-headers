@@ -1,15 +1,15 @@
 /**
  * LogRing — fixed-capacity FIFO ring buffer for observability entries.
  *
- * Pure data structure, no I/O, no subscriptions — the SW-side owner
- * (`background/modules/observability-log.ts`) wraps it with
- * persistence + broadcast.
+ * Pure data structure, no I/O, no subscriptions — each browser host's
+ * owner wraps it: the extension's worker with persistence and its
+ * broadcast, a served tab with its in-tab broadcast alone.
  *
  * Capacity default N=500 matches ARCHITECTURE.md §26; oldest entries
  * fall off the front when the buffer overflows.
  */
 
-import type { LogEntry } from './types';
+import type { LogEntry } from '@openheaders/core/types';
 
 export const DEFAULT_CAPACITY = 500;
 

@@ -25,11 +25,11 @@
  * PERMISSIONS.md for the trust commitment.
  */
 
-import { broadcast } from '@utils/bridge';
-import { logger } from '@utils/logger';
-import { LogRing } from '@/shared/observability/ring';
 import type { LogEntry } from '@openheaders/core/types';
 import { hostStorage, OH } from '@openheaders/oracle/storage';
+import { LogRing } from '@openheaders/oracle-host-browser/observability/log-ring';
+import { broadcast } from '@utils/bridge';
+import { logger } from '@utils/logger';
 
 const PERSIST_DEBOUNCE_MS = 250;
 

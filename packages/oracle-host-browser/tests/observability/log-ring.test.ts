@@ -1,6 +1,6 @@
+import type { LogEntry } from '@openheaders/core/types';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CAPACITY, LogRing } from '@/shared/observability/ring';
-import type { LogEntry } from '@/shared/observability/types';
+import { DEFAULT_CAPACITY, LogRing } from '../../src/observability/log-ring';
 
 function makeEntry(i: number, overrides: Partial<LogEntry> = {}): LogEntry {
   return {

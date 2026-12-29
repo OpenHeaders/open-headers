@@ -15,6 +15,7 @@ import { answerArrivalTrustRpc, dispatchSyncRpc, isArrivalTrustRpc } from '@open
 import { peekActiveWorkspaceId } from '@openheaders/oracle/workspace/extension-workspace-store';
 import { getStatusSnapshot } from '@openheaders/ui/shared/status';
 import { getServedBackendSnapshot } from './served-backend-slot';
+import { dispatchDiagnosticLogRpc, isDiagnosticLogChannel } from './tab-diagnostic-log';
 import { dispatchTabMocksRpc, isTabMocksChannel } from './tab-mocks-rpc';
 import { dispatchTabRequestsRpc, isTabRequestsChannel } from './tab-requests-rpc';
 import { dispatchTabSessionsRpc, isTabSessionsChannel } from './tab-sessions-rpc';
@@ -39,6 +40,11 @@ export async function dispatchWebRpc(raw: unknown): Promise<unknown> {
   }
   if (type === 'getBackendSyncStatusSnapshot') {
     return { snapshot: getServedBackendSnapshot() };
+  }
+  // The diagnostic log — this tab's own, kept in its memory: read and
+  // cleared here.
+  if (isDiagnosticLogChannel(type)) {
+    return dispatchDiagnosticLogRpc(type);
   }
   // Daemon-admin channels are not the tab oracle's — they administer
   // the SERVING daemon, so they forward up the wire to its gated peer

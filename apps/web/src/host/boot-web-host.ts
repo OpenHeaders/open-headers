@@ -33,6 +33,7 @@ import {
   invalidateAllWorkspaceOrgCache,
   setWorkspaceOrgResolver,
 } from '@openheaders/core/sync';
+import { setLockObserver } from '@openheaders/oracle/coordination';
 import { setBlobBackend } from '@openheaders/oracle/files';
 import { bootSyncEngine } from '@openheaders/oracle/host-runtime';
 import {
@@ -60,6 +61,7 @@ import { IdbAuditLog } from '@openheaders/oracle-host-browser/sync/idb-audit-log
 import { createIdbSyncPersistenceProvider } from '@openheaders/oracle-host-browser/sync/idb-sync-persistence';
 import { getStatusSnapshot, report, subscribe as subscribeStatus } from '@openheaders/ui/shared/status';
 import { hydrateDaemonToken } from './daemon-token';
+import { recordTabLog } from './tab-diagnostic-log';
 import { installTabWorkflowBroadcasts } from './tab-workflows-rpc';
 import { WEB_DAEMON_BACKEND_ID } from './web-backend-id';
 import { broadcastLocal } from './web-broadcast';
@@ -143,8 +145,11 @@ export async function bootWebHost(): Promise<void> {
   //    cache to invalidate; every optional hook the oracle calls
   //    degrades gracefully when absent. Broadcasts fan out to the
   //    in-tab surfaces AND up the single wire — the outbound gate
-  //    inside the forwarder decides what may cross.
+  //    inside the forwarder decides what may cross. What the engine and
+  //    the lock subsystem record lands in the tab's own diagnostic log.
+  setLockObserver(recordTabLog);
   setOracleHostHooks({
+    recordLog: recordTabLog,
     getActiveWorkspaceId,
     peekActiveWorkspaceId,
     broadcastSyncEvent: (event) => {
