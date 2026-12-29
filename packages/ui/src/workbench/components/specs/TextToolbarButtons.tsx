@@ -10,7 +10,7 @@ import { CheckOutlined, CopyOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, Tooltip, theme } from 'antd';
 import type React from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { LanguageId } from '../../languages/registry';
 import CodeEditorActions, { type CodeEditorActionsTarget } from '../shared/CodeEditorActions';
 import EditorViewMenu from '../shared/EditorViewMenu';
@@ -48,11 +48,14 @@ const TextToolbarButtons: React.FC<TextToolbarButtonsProps> = ({
   const { token } = theme.useToken();
   const t = useT();
   const [copied, setCopied] = useState(false);
+  // The check stands a beat; a row that goes first takes its timer with it.
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 1500);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
   const copyText = () => {
-    void navigator.clipboard.writeText(getText()).then(() => {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    });
+    void navigator.clipboard.writeText(getText()).then(() => setCopied(true));
   };
   const copyLabel = t('shared.action.copy');
 

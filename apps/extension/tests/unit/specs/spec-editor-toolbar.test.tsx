@@ -195,4 +195,24 @@ describe('SpecEditorToolbar', () => {
     expect(writeText).toHaveBeenCalledWith('openapi: 3.1.1\n');
     await waitFor(() => expect(copy.querySelector('.anticon-check')).not.toBeNull());
   });
+
+  it('a row that goes while its check stands takes the check’s timer with it', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const set = vi.spyOn(window, 'setTimeout');
+    const cleared = vi.spyOn(window, 'clearTimeout');
+    try {
+      renderToolbar();
+      const copy = screen.getByTestId('spec-copy');
+      fireEvent.click(copy);
+      await waitFor(() => expect(copy.querySelector('.anticon-check')).not.toBeNull());
+      const beat = set.mock.results[set.mock.calls.findIndex(([, delay]) => delay === 1500)];
+      expect(beat?.type).toBe('return');
+      cleanup();
+      expect(cleared).toHaveBeenCalledWith(beat?.value);
+    } finally {
+      set.mockRestore();
+      cleared.mockRestore();
+    }
+  });
 });

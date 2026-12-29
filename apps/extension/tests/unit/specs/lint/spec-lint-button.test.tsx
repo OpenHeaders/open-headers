@@ -431,6 +431,23 @@ describe('the Lint panel — Command', () => {
     expect(copy().querySelector('.anticon-copy')).toBeNull();
   });
 
+  it('a panel that goes while the check stands takes the check’s timer with it', async () => {
+    const set = vi.spyOn(window, 'setTimeout');
+    const cleared = vi.spyOn(window, 'clearTimeout');
+    try {
+      command();
+      fireEvent.click(copy());
+      await waitFor(() => expect(copy().querySelector('.anticon-check')).not.toBeNull());
+      const beat = set.mock.results[set.mock.calls.findIndex(([, delay]) => delay === 1500)];
+      expect(beat?.type).toBe('return');
+      cleanup();
+      expect(cleared).toHaveBeenCalledWith(beat?.value);
+    } finally {
+      set.mockRestore();
+      cleared.mockRestore();
+    }
+  });
+
   it('prints the command’s word for a file where the path is held back, with one sentence, and copies no path', () => {
     command({ rootFileName: '$(touch PWNED).yaml' });
     expect(text('spec-lint-command-line')).toBe('oh spec lint <file>');

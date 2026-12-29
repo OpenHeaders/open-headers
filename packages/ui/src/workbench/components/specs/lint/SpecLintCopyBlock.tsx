@@ -12,7 +12,7 @@ import { CheckOutlined, CopyOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, Tooltip, theme } from 'antd';
 import type React from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { SPEC_LINT_FILE_PLACEHOLDER } from './spec-lint-command';
 
 export interface SpecLintCopyBlockProps {
@@ -32,11 +32,14 @@ const SpecLintCopyBlock: React.FC<SpecLintCopyBlockProps> = ({ text, fileName, n
   const { token } = theme.useToken();
   const t = useT();
   const [copied, setCopied] = useState(false);
+  // The check stands a beat; a block that goes first takes its timer with it.
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 1500);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
   const copyText = () => {
-    void navigator.clipboard.writeText(text).then(() => {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    });
+    void navigator.clipboard.writeText(text).then(() => setCopied(true));
   };
   const copyLabel = t('shared.action.copy');
   const edge = `1px solid ${token.colorBorderSecondary}`;
