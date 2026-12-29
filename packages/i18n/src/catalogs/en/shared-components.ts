@@ -415,7 +415,7 @@ export const sharedComponents = {
   'shared.sampleCollection.folder.graphql': 'Notes over GraphQL',
   'shared.sampleCollection.signIn.name': 'Sign in',
   'shared.sampleCollection.signIn.description':
-    'Trades the API key in the vault for a token. The workflow "{workflow}" sends this request and fills the live variable accessToken, which the other requests send. Set baseUrl on the collection to your own server first.',
+    'Trades the API key in the vault for a token. The workflow "{workflow}" sends this request and fills the live variable accessToken, which the other requests send. The mock that came with this collection answers its HTTP requests and its first GraphQL query once it is started. The other requests need a server of your own, set as baseUrl on the collection.',
   'shared.sampleCollection.listNotes.name': 'List notes',
   'shared.sampleCollection.readNote.name': 'Read a note',
   'shared.sampleCollection.createNote.name': 'Create a note',
@@ -433,12 +433,20 @@ export const sharedComponents = {
     'Reads what the steps before it captured, so it is sent as a step of a workflow, not by itself.',
   'shared.sampleCollection.example.name': 'Create a note, then read it back',
   'shared.sampleCollection.workflow.name': 'Keep the token fresh',
+  'shared.sampleCollection.mock.answer.token': 'Token',
+  'shared.sampleCollection.mock.answer.noApiKey': 'No API key',
+  'shared.sampleCollection.mock.answer.viewerNotes': 'The user and their notes',
+  'shared.sampleCollection.mock.answer.otherOperation': 'Any other operation',
   'shared.sampleCollection.add': 'Add the sample collection',
   'shared.sampleCollection.menu': 'Sample Collection',
   'shared.sampleCollection.added':
-    'Added "{name}" with its Protobuf spec — set baseUrl to your own server before you send.',
+    'Added "{name}" with its Protobuf spec and its mock — start the mock before you send.',
+  'shared.sampleCollection.addedWithKey':
+    'Added "{name}" with its Protobuf spec, its mock and a sample API_KEY in the vault — start the mock before you send.',
   'shared.sampleCollection.addedWithWorkflow':
-    'Added "{name}" with its Protobuf spec, the workflow "{workflow}" and the live variable accessToken — set baseUrl to your own server before you send.',
+    'Added "{name}" with its Protobuf spec, its mock, the workflow "{workflow}" and the live variable accessToken — start the mock before you send.',
+  'shared.sampleCollection.addedWithWorkflowAndKey':
+    'Added "{name}" with its Protobuf spec, its mock, the workflow "{workflow}", the live variable accessToken and a sample API_KEY in the vault — start the mock before you send.',
   'shared.sampleCollection.partial': 'Added "{name}" with gaps — {created} created, {failed} failed.',
   'shared.sampleCollection.failed': 'Could not add the sample collection.',
 

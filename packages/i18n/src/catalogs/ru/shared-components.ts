@@ -427,7 +427,7 @@ export const sharedComponents = {
   'shared.sampleCollection.folder.graphql': 'Заметки по GraphQL',
   'shared.sampleCollection.signIn.name': 'Вход',
   'shared.sampleCollection.signIn.description':
-    'Обменивает API-ключ из vault на токен. Рабочий процесс «{workflow}» отправляет этот запрос и заполняет переменную Live accessToken, которую отправляют остальные запросы. Сначала укажите в baseUrl коллекции свой сервер.',
+    'Обменивает API-ключ из vault на токен. Рабочий процесс «{workflow}» отправляет этот запрос и заполняет переменную Live accessToken, которую отправляют остальные запросы. Мок, добавленный вместе с этой коллекцией, отвечает на её HTTP-запросы и на её первый запрос GraphQL, когда он запущен. Остальным запросам нужен свой сервер, указанный в baseUrl коллекции.',
   'shared.sampleCollection.listNotes.name': 'Список заметок',
   'shared.sampleCollection.readNote.name': 'Прочитать заметку',
   'shared.sampleCollection.createNote.name': 'Создать заметку',
@@ -445,12 +445,20 @@ export const sharedComponents = {
     'Читает то, что захватили предыдущие шаги, поэтому отправляется как шаг рабочего процесса, а не отдельно.',
   'shared.sampleCollection.example.name': 'Создать заметку, затем прочитать её',
   'shared.sampleCollection.workflow.name': 'Поддерживать токен актуальным',
+  'shared.sampleCollection.mock.answer.token': 'Токен',
+  'shared.sampleCollection.mock.answer.noApiKey': 'Нет API-ключа',
+  'shared.sampleCollection.mock.answer.viewerNotes': 'Пользователь и его заметки',
+  'shared.sampleCollection.mock.answer.otherOperation': 'Любая другая операция',
   'shared.sampleCollection.add': 'Добавить пример коллекции',
   'shared.sampleCollection.menu': 'Пример коллекции',
   'shared.sampleCollection.added':
-    'Добавлено «{name}» со спецификацией Protobuf — укажите в baseUrl свой сервер перед отправкой.',
+    'Добавлено «{name}» со спецификацией Protobuf и моком — запустите мок перед отправкой.',
+  'shared.sampleCollection.addedWithKey':
+    'Добавлено «{name}» со спецификацией Protobuf, моком и примером API_KEY в vault — запустите мок перед отправкой.',
   'shared.sampleCollection.addedWithWorkflow':
-    'Добавлено «{name}» со спецификацией Protobuf, рабочим процессом «{workflow}» и переменной Live accessToken — укажите в baseUrl свой сервер перед отправкой.',
+    'Добавлено «{name}» со спецификацией Protobuf, моком, рабочим процессом «{workflow}» и переменной Live accessToken — запустите мок перед отправкой.',
+  'shared.sampleCollection.addedWithWorkflowAndKey':
+    'Добавлено «{name}» со спецификацией Protobuf, моком, рабочим процессом «{workflow}», переменной Live accessToken и примером API_KEY в vault — запустите мок перед отправкой.',
   'shared.sampleCollection.partial': '«{name}» добавлено с пропусками — создано: {created}, с ошибкой: {failed}.',
   'shared.sampleCollection.failed': 'Не удалось добавить пример коллекции.',
 

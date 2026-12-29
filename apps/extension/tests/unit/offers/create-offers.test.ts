@@ -7,7 +7,7 @@
  *   - a read-only member may make none — and is still offered an HTTP
  *     request's new tab, which writes nothing;
  *   - act by act, exactly the kinds a person loses without it: the
- *     sample collection goes with any one of the six it asks, an
+ *     sample collection goes with any one of the eight it asks, an
  *     import's door with any one of the fifteen a workspace file asks;
  *   - the door asks a workspace file's press alone, which holds: the
  *     page's own landing asks no act a workspace file's does not;
@@ -37,8 +37,8 @@ const LOST_WITHOUT: Partial<Record<WorkspaceAct, readonly string[]>> = {
   'request:update': ['importDoor', 'request', 'requestCollection', 'requestFolder', 'sampleCollection'],
   'spec:create': ['importDoor', 'sampleCollection', 'spec'],
   'spec:update': ['importDoor', 'sampleCollection', 'spec'],
-  'mock:create': ['importDoor', 'mock'],
-  'mock:update': ['importDoor', 'mock'],
+  'mock:create': ['importDoor', 'mock', 'sampleCollection'],
+  'mock:update': ['importDoor', 'mock', 'sampleCollection'],
   'environment:create': ['environment', 'importDoor'],
   'environment:update': ['importDoor'],
   'certificate:update': ['importDoor'],

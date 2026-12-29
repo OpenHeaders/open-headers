@@ -80,6 +80,8 @@ export const PRESS_ACTS = {
     'request:update',
     'spec:create',
     'spec:update',
+    'mock:create',
+    'mock:update',
     'workflow:create',
     'workflow:update',
   ],

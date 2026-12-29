@@ -9,20 +9,32 @@
  * adder alone and stays where it is.
  *
  * A second press makes another copy, numbered as a second "New
- * Collection" is. A live variable's name is one of a kind in a
- * workspace, so the workflow and the variable are added only while no
- * live variable of that name exists; a later copy reads the first one's.
+ * Collection" is, with a mock of its own. A live variable's name is one
+ * of a kind in a workspace, so the workflow and the variable are added
+ * only while no live variable of that name exists; a later copy reads
+ * the first one's. The secret the sign-in sends is added only while the
+ * vault holds none of its name: one a person keeps is left as it is.
  */
 
+import type { MessageKey } from '@openheaders/i18n';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useLiveVariables } from '@openheaders/ui/shared/hooks/readers/useLiveVariables';
 import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
+import { useVault } from '@openheaders/ui/shared/hooks/readers/useVault';
 import { uniqueName } from '@openheaders/ui/shared/naming';
 import { App as AntApp } from 'antd';
 import { useCallback } from 'react';
 import { type AddedSampleCollection, addSampleCollection } from '../add-sample-collection';
 import { buildSampleCollectionPlan } from '../sample-collection';
 import type { UseTabOpenersApi } from './tab-openers/shared';
+
+/** The notice of a press that landed whole, by what came with the collection. */
+function addedNotice(withWorkflow: boolean, withApiKey: boolean): MessageKey {
+  if (withWorkflow) {
+    return withApiKey ? 'shared.sampleCollection.addedWithWorkflowAndKey' : 'shared.sampleCollection.addedWithWorkflow';
+  }
+  return withApiKey ? 'shared.sampleCollection.addedWithKey' : 'shared.sampleCollection.added';
+}
 
 interface UseSampleCollectionAdderOptions {
   workspaceId: string | null;
@@ -41,6 +53,7 @@ export function useSampleCollectionAdder({
   const { message } = AntApp.useApp();
   const { collections } = useRequests();
   const { variables: liveVariables } = useLiveVariables();
+  const { vault, isReady: vaultRead } = useVault();
 
   return useCallback(async () => {
     if (!offered) return null;
@@ -53,20 +66,30 @@ export function useSampleCollectionAdder({
     const plan = buildSampleCollectionPlan(t);
     const name = uniqueName(plan.name, new Set(collections.map((collection) => collection.name)));
     const withWorkflow = !liveVariables.some((variable) => variable.name === plan.liveVariable.name);
-    const added = await addSampleCollection({ plan, name, withWorkflow, mayAdd: offered, workspaceId, surfaceId });
+    // A vault not read yet is not known to hold the secret or to lack it: nothing is added over it.
+    const withApiKey = vaultRead && !vault.secrets.some((secret) => secret.name === plan.apiKey.name);
+    const added = await addSampleCollection({
+      plan,
+      name,
+      withWorkflow,
+      withApiKey,
+      mayAdd: offered,
+      workspaceId,
+      surfaceId,
+    });
     if (added === null) {
       message.error(t('shared.sampleCollection.failed'));
       return null;
     }
     if (added.failed > 0) {
       message.warning(t('shared.sampleCollection.partial', { name, created: added.created, failed: added.failed }));
-    } else if (added.workflow !== null) {
-      message.success(t('shared.sampleCollection.addedWithWorkflow', { name, workflow: added.workflow.name }));
     } else {
-      message.success(t('shared.sampleCollection.added', { name }));
+      message.success(
+        t(addedNotice(added.workflow !== null, added.apiKeyAdded), { name, workflow: added.workflow?.name ?? '' }),
+      );
     }
     return added;
-  }, [offered, workspaceId, surfaceId, collections, liveVariables, message, t]);
+  }, [offered, workspaceId, surfaceId, collections, liveVariables, vault, vaultRead, message, t]);
 }
 
 interface UseAddSampleCollectionOptions extends UseSampleCollectionAdderOptions {

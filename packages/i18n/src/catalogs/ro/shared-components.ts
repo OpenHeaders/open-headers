@@ -427,7 +427,7 @@ export const sharedComponents = {
   'shared.sampleCollection.folder.graphql': 'Notițe prin GraphQL',
   'shared.sampleCollection.signIn.name': 'Autentificare',
   'shared.sampleCollection.signIn.description':
-    'Schimbă cheia API din vault pe un token. Fluxul de lucru „{workflow}” trimite această cerere și completează variabila Live accessToken, pe care o trimit celelalte cereri. Setați mai întâi baseUrl din colecție la propriul server.',
+    'Schimbă cheia API din vault pe un token. Fluxul de lucru „{workflow}” trimite această cerere și completează variabila Live accessToken, pe care o trimit celelalte cereri. Mockul venit cu această colecție răspunde la cererile ei HTTP și la prima ei interogare GraphQL după ce este pornit. Celelalte cereri au nevoie de propriul server, setat ca baseUrl în colecție.',
   'shared.sampleCollection.listNotes.name': 'Listare notițe',
   'shared.sampleCollection.readNote.name': 'Citire notiță',
   'shared.sampleCollection.createNote.name': 'Creare notiță',
@@ -445,12 +445,20 @@ export const sharedComponents = {
     'Citește ce au capturat pașii dinaintea sa, deci se trimite ca pas al unui flux de lucru, nu singură.',
   'shared.sampleCollection.example.name': 'Creați o notă, apoi recitiți-o',
   'shared.sampleCollection.workflow.name': 'Ține tokenul la zi',
+  'shared.sampleCollection.mock.answer.token': 'Token',
+  'shared.sampleCollection.mock.answer.noApiKey': 'Fără cheie API',
+  'shared.sampleCollection.mock.answer.viewerNotes': 'Utilizatorul și notițele lui',
+  'shared.sampleCollection.mock.answer.otherOperation': 'Orice altă operație',
   'shared.sampleCollection.add': 'Adăugați colecția exemplu',
   'shared.sampleCollection.menu': 'Colecție exemplu',
   'shared.sampleCollection.added':
-    '„{name}” a fost adăugată cu specificația ei Protobuf — setați baseUrl la propriul server înainte de a trimite.',
+    '„{name}” a fost adăugată cu specificația ei Protobuf și mockul ei — porniți mockul înainte de a trimite.',
+  'shared.sampleCollection.addedWithKey':
+    '„{name}” a fost adăugată cu specificația ei Protobuf, mockul ei și un API_KEY de exemplu în vault — porniți mockul înainte de a trimite.',
   'shared.sampleCollection.addedWithWorkflow':
-    '„{name}” a fost adăugată cu specificația ei Protobuf, fluxul de lucru „{workflow}” și variabila Live accessToken — setați baseUrl la propriul server înainte de a trimite.',
+    '„{name}” a fost adăugată cu specificația ei Protobuf, mockul ei, fluxul de lucru „{workflow}” și variabila Live accessToken — porniți mockul înainte de a trimite.',
+  'shared.sampleCollection.addedWithWorkflowAndKey':
+    '„{name}” a fost adăugată cu specificația ei Protobuf, mockul ei, fluxul de lucru „{workflow}”, variabila Live accessToken și un API_KEY de exemplu în vault — porniți mockul înainte de a trimite.',
   'shared.sampleCollection.partial': '„{name}” a fost adăugată cu lacune — create: {created}, eșuate: {failed}.',
   'shared.sampleCollection.failed': 'Colecția exemplu nu a putut fi adăugată.',
 

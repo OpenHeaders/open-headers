@@ -6,11 +6,12 @@
  *   L1  List notes reads `{{live.accessToken}}`: the card on the token
  *       names the workflow that fills it and its step, says it has not
  *       run, offers Run, and holds no field to type into.
- *   L2  Run from the card with no API key in the vault: the card names
- *       the step that failed and offers the run again.
- *   L3  The key set, Run again from the card: the server is called for
- *       one token, the card holds the value masked and says when it
- *       was made.
+ *   L2  Run from the card while nothing answers the sample — it arrives
+ *       dialling its mock, which nothing runs for a browser alone: the
+ *       card names the step that failed and offers the run again.
+ *   L3  The sample pointed at the playground, Run again from the card:
+ *       the server is called for one token, the card holds the value
+ *       masked and says when it was made.
  *   L4  Override… on the card takes a value typed by hand: the card says
  *       it is overridden and offers no run, the reference still reads
  *       as resolved. Clear override gives the workflow's value back,
@@ -30,12 +31,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
 import { launchExtensionContext } from './fixtures/launch-extension';
+import { pointSampleAtItsServer } from './pages/sample-server';
 import { TreeRows } from './pages/tree-rows';
 import { WorkbenchPage } from './pages/workbench-page';
 
 const extensionPath = path.resolve(__dirname, '../../dist/chrome');
 const SAMPLE_CALLS_URL = 'http://127.0.0.1:3000/notes-sample/calls';
-const SAMPLE_API_KEY = 'oh-notes-sample-api-key';
 const WORKFLOW_NAME = 'Keep the token fresh';
 
 let context: BrowserContext;
@@ -108,31 +109,15 @@ test('L1 — the card names the workflow that fills the reference and offers its
   await expect(card().locator('[contenteditable="true"]')).toHaveCount(0);
 });
 
-test('L2 — Run from the card with no API key: the card names the step that failed', async () => {
+test('L2 — Run from the card while nothing answers the sample: the card names the step that failed', async () => {
   await card().getByTestId('oh-live-reference-run').click();
   await expect(card()).toHaveAttribute('data-state', 'failed', { timeout: 10_000 });
   await expect(card().getByTestId('oh-live-reference-line')).toHaveText('signIn failed, and the run ended there.');
   await expect(card().getByTestId('oh-live-reference-run')).toHaveText('Run again');
 });
 
-test('L3 — the key set, Run again from the card: the card holds the value, masked', async () => {
-  const variablesTab = page.locator('[data-tool-window="variables"][role="tab"]').first();
-  if ((await variablesTab.getAttribute('aria-selected')) !== 'true') await variablesTab.click();
-  await page.locator('[data-item-id="vault-row"]').first().click();
-  const nameInput = page.getByPlaceholder('Add secret…').filter({ visible: true }).first();
-  // The placeholder row's sortable wrapper carries aria-disabled, which
-  // the driver reads as a disabled input — focus and type instead.
-  await nameInput.evaluate((el) => (el as HTMLInputElement).focus());
-  await page.keyboard.type('API_KEY');
-  await page.getByPlaceholder('Value').filter({ visible: true }).first().fill(SAMPLE_API_KEY);
-  await page.getByRole('button', { name: /Save$/ }).filter({ visible: true }).first().click();
-  await page
-    .getByRole('button', { name: /Saved$/ })
-    .filter({ visible: true })
-    .first()
-    .waitFor({ state: 'visible' });
-  // The Variables tool window squeezes the Token field to a sliver.
-  await workbench.collapseRightSidebar();
+test('L3 — the sample pointed at its server, Run again from the card: the card holds the value, masked', async () => {
+  await pointSampleAtItsServer(page, workbench);
 
   const before = await tokenCalls();
   await openListNotesAuth();

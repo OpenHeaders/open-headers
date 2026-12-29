@@ -8,25 +8,33 @@
  * the workflow's step sends the sign-in request and the live variable
  * reads a capture of that step; the two requests written for a workflow
  * are in a folder of their own and read the run's own steps.
+ *
+ * The mock that comes with it takes every HTTP request and the first
+ * GraphQL query as the plan writes them; its sign-in and its query each
+ * tell the call they answer from every other.
  */
 
 import { parseDocument, readGraphqlSchemaSource, validateDocument } from '@openheaders/core/graphql';
+import { isKnownRoute, type MockCall, matchRoute, selectAnswer } from '@openheaders/core/mock';
 import {
   GraphqlRequestSchema,
   GrpcRequestSchema,
   LiveVariableSchema,
   LiveWorkflowSchema,
+  MockRouteSchema,
   MqttRequestSchema,
   RequestSchema,
   VariableSchema,
   WebSocketRequestSchema,
 } from '@openheaders/core/schemas';
-import type { Spec } from '@openheaders/core/types';
+import { graphqlWireBody } from '@openheaders/core/snippet';
+import type { MockAnswer, Spec } from '@openheaders/core/types';
 import { getTranslator } from '@openheaders/i18n';
 import { deriveGrpcMethods } from '@openheaders/ui/workbench/components/grpc-request-editor/method-selector';
 import { createBlankSpecSeed, GRAPHQL_SDL_SCAFFOLD } from '@openheaders/ui/workbench/components/specs/spec-scaffold';
 import {
   buildSampleCollectionPlan,
+  SAMPLE_API_KEY_SECRET,
   SAMPLE_BASE_URL_VARIABLE,
   SAMPLE_EXAMPLE_REQUEST_KEYS,
   SAMPLE_EXAMPLE_STEPS,
@@ -34,8 +42,10 @@ import {
   SAMPLE_NOTE_ID_CAPTURE,
   SAMPLE_WORKFLOW_FOLDER_KEY,
   type SampleRequest,
+  sampleMockBaseUrl,
   sampleRequests,
 } from '@openheaders/ui/workbench/sample-collection';
+import { SAMPLE_ACCESS_TOKEN } from '@openheaders/ui/workbench/sample-mock';
 import * as v from 'valibot';
 import { describe, expect, it } from 'vitest';
 
@@ -46,7 +56,7 @@ const IDENTITY = { schemaVersion: 5, uid: 'smpl0001', path: 'requests/notes-samp
 const ALLOWED_REFERENCES = new Set([
   `collection.${SAMPLE_BASE_URL_VARIABLE}`,
   `live.${SAMPLE_LIVE_VARIABLE}`,
-  'vault.API_KEY',
+  `vault.${SAMPLE_API_KEY_SECRET}`,
   'dynamic.uuid',
   // The two requests written for a workflow read the run's own steps.
   `step.${SAMPLE_EXAMPLE_STEPS.signIn}.${SAMPLE_LIVE_VARIABLE}`,
@@ -150,8 +160,9 @@ describe('the sample collection plan', () => {
       const afterScheme = request.seed.url.replace(/^(https?|wss?):\/\//, '');
       expect(afterScheme.startsWith(host)).toBe(true);
     }
-    // The one address in the plan is the variable's own value, on this machine.
+    // The one address in the plan is the variable's own value, on this machine: the landing writes the mock's over it.
     expect(plan.variables[0].value).toBe('localhost:3000');
+    expect(sampleMockBaseUrl(8141)).toBe('localhost:8141');
     expect(JSON.stringify(plan.nodes)).not.toMatch(/[a-z0-9-]+\.(com|io|org|net)\b/i);
   });
 
@@ -240,5 +251,94 @@ describe('the sample collection plan', () => {
     expect(plan.liveVariable.name).toBe(SAMPLE_LIVE_VARIABLE);
     expect(plan.liveVariable.stepId).toBe(plan.workflow.step.id);
     expect(plan.workflow.step.captures.map((capture) => capture.name)).toContain(plan.liveVariable.captureName);
+  });
+});
+
+/** The path a request dials, as a mock's door reads it: its path values filled in, a step's by a made id. */
+function dialledPath(request: Extract<SampleRequest, { kind: 'http' | 'graphql' }>): string {
+  const path = request.seed.url.replace(`http://{{collection.${SAMPLE_BASE_URL_VARIABLE}}}`, '');
+  if (request.kind !== 'http') return path;
+  return (request.seed.pathParams ?? []).reduce(
+    (filled, row) => filled.replace(`:${row.key}`, row.value.includes('{{') ? '1' : row.value),
+    path,
+  );
+}
+
+function callOf(method: string, path: string, body: string): MockCall {
+  return { method, path, pathValues: new Map(), query: [], headers: [], body };
+}
+
+describe('the mock that comes with the sample', () => {
+  const routes = plan.mockRoutes;
+  const answersAt = (path: string): MockAnswer[] => {
+    for (const route of routes) {
+      if (isKnownRoute(route) && route.kind === 'answers' && route.path === path) return route.answers;
+    }
+    return [];
+  };
+
+  it('holds routes its schema accepts', () => {
+    expect(routes).toHaveLength(3);
+    for (const route of routes) expect(v.safeParse(MockRouteSchema, route).issues ?? []).toEqual([]);
+  });
+
+  it('takes every HTTP request and both GraphQL documents as the plan writes them', () => {
+    const taken = requests.flatMap((request) => {
+      if (request.kind !== 'http' && request.kind !== 'graphql') return [];
+      const method = request.kind === 'http' ? request.seed.method : 'POST';
+      return [[request.key, matchRoute(routes, method, dialledPath(request)).kind] as const];
+    });
+    expect(taken).toEqual([
+      ['sign-in', 'answers'],
+      ['list-notes', 'list'],
+      ['read-note', 'list-row'],
+      ['create-note', 'list'],
+      ['viewer-notes', 'answers'],
+      ['note-created', 'answers'],
+      ['workflow-create-note', 'list'],
+      ['workflow-read-note', 'list-row'],
+    ]);
+  });
+
+  it('starts its list from the notes the requests name', () => {
+    const seedRows = routes.flatMap((route) => (isKnownRoute(route) && route.kind === 'list' ? [route.seedRows] : []));
+    expect(seedRows).toHaveLength(1);
+    expect(JSON.parse(seedRows[0])).toEqual([
+      expect.objectContaining({ id: 'note_1' }),
+      expect.objectContaining({ id: 'note_2' }),
+    ]);
+    const readNote = requests.find((r) => r.key === 'read-note');
+    expect(readNote?.kind === 'http' && readNote.seed.pathParams?.[0]?.value).toBe('note_1');
+  });
+
+  it('gives the sign-in a token where its body carries a key, and refuses one that carries none', () => {
+    const answers = answersAt('/auth/token');
+    const signed = selectAnswer(answers, callOf('POST', '/auth/token', JSON.stringify({ apiKey: plan.apiKey.value })));
+    expect(signed?.status).toBe(200);
+    expect(JSON.parse(signed?.body ?? '{}')).toEqual({ accessToken: SAMPLE_ACCESS_TOKEN, expiresIn: 3600 });
+    expect(selectAnswer(answers, callOf('POST', '/auth/token', '{}'))?.status).toBe(401);
+    // The secret the sign-in sends is the one the press adds to the vault.
+    const signIn = requests.find((r) => r.key === plan.workflow.requestKey);
+    expect(signIn?.kind === 'http' && signIn.seed.body.type === 'json' && signIn.seed.body.content).toContain(
+      `{{vault.${plan.apiKey.name}}}`,
+    );
+  });
+
+  it('answers the query with the user and their notes, and says so of any other operation', () => {
+    const answers = answersAt('/graphql');
+    const bodyOf = (key: string): string => {
+      const request = requests.find((r) => r.key === key);
+      return request?.kind === 'graphql' ? graphqlWireBody(request.seed.query, request.seed.variables) : '';
+    };
+    const viewer = selectAnswer(answers, callOf('POST', '/graphql', bodyOf('viewer-notes')));
+    expect(JSON.parse(viewer?.body ?? '{}')).toEqual({
+      data: {
+        viewer: expect.objectContaining({
+          notes: [expect.objectContaining({ id: 'note_1' }), expect.objectContaining({ id: 'note_2' })],
+        }),
+      },
+    });
+    const other = selectAnswer(answers, callOf('POST', '/graphql', bodyOf('note-created')));
+    expect(JSON.parse(other?.body ?? '{}')).toEqual({ errors: [{ message: expect.stringContaining('ViewerNotes') }] });
   });
 });

@@ -305,11 +305,11 @@ test('D7 — a request whose address lands on the mock: the chip, a send nothing
   const chip = page.getByTestId('mock-landing-chip').filter({ visible: true });
   const card = page.getByTestId('mock-landing-card').filter({ visible: true });
 
-  // The sample's first request opens; the address it comes with lands on no mock.
+  // The sample's first request opens; the address it comes with lands on the mock the sample came with.
   await page.getByTestId('sidebar-add-sample-collection').click();
   const input = workbench.urlInput();
   await expect(input).toContainText('/auth/token');
-  await expect(chip).toHaveCount(0);
+  await expect(chip).toHaveAttribute('aria-label', 'Mock · Notes sample · not running');
 
   await input.click();
   await input.evaluate((el) => document.getSelection()?.selectAllChildren(el));

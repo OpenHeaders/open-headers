@@ -403,7 +403,7 @@ export const sharedComponents = {
   'shared.sampleCollection.folder.graphql': 'Notas por GraphQL',
   'shared.sampleCollection.signIn.name': 'Iniciar sesión',
   'shared.sampleCollection.signIn.description':
-    'Cambia la clave API del vault por un token. El workflow «{workflow}» envía esta solicitud y rellena la variable live accessToken, que envían las demás solicitudes. Primero pon baseUrl en la colección con tu propio servidor.',
+    'Cambia la clave API del vault por un token. El workflow «{workflow}» envía esta solicitud y rellena la variable live accessToken, que envían las demás solicitudes. El mock que llegó con esta colección responde a sus solicitudes HTTP y a su primera consulta GraphQL una vez iniciado. Las demás solicitudes necesitan un servidor propio, puesto como baseUrl en la colección.',
   'shared.sampleCollection.listNotes.name': 'Listar notas',
   'shared.sampleCollection.readNote.name': 'Leer una nota',
   'shared.sampleCollection.createNote.name': 'Crear una nota',
@@ -421,12 +421,20 @@ export const sharedComponents = {
     'Lee lo que capturaron los pasos anteriores, así que se envía como paso de un workflow, no por separado.',
   'shared.sampleCollection.example.name': 'Crear una nota y luego releerla',
   'shared.sampleCollection.workflow.name': 'Mantener el token al día',
+  'shared.sampleCollection.mock.answer.token': 'Token',
+  'shared.sampleCollection.mock.answer.noApiKey': 'Sin clave API',
+  'shared.sampleCollection.mock.answer.viewerNotes': 'El usuario y sus notas',
+  'shared.sampleCollection.mock.answer.otherOperation': 'Cualquier otra operación',
   'shared.sampleCollection.add': 'Añadir la colección de ejemplo',
   'shared.sampleCollection.menu': 'Colección de ejemplo',
   'shared.sampleCollection.added':
-    'Se añadió «{name}» con su especificación Protobuf — pon baseUrl con tu propio servidor antes de enviar.',
+    'Se añadió «{name}» con su especificación Protobuf y su mock — inicia el mock antes de enviar.',
+  'shared.sampleCollection.addedWithKey':
+    'Se añadió «{name}» con su especificación Protobuf, su mock y una API_KEY de ejemplo en el vault — inicia el mock antes de enviar.',
   'shared.sampleCollection.addedWithWorkflow':
-    'Se añadió «{name}» con su especificación Protobuf, el workflow «{workflow}» y la variable live accessToken — pon baseUrl con tu propio servidor antes de enviar.',
+    'Se añadió «{name}» con su especificación Protobuf, su mock, el workflow «{workflow}» y la variable live accessToken — inicia el mock antes de enviar.',
+  'shared.sampleCollection.addedWithWorkflowAndKey':
+    'Se añadió «{name}» con su especificación Protobuf, su mock, el workflow «{workflow}», la variable live accessToken y una API_KEY de ejemplo en el vault — inicia el mock antes de enviar.',
   'shared.sampleCollection.partial': 'Se añadió «{name}» de forma incompleta — {created} creadas, {failed} fallidas.',
   'shared.sampleCollection.failed': 'No se pudo añadir la colección de ejemplo.',
 

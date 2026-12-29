@@ -1,16 +1,17 @@
 /**
  * A `{{live.…}}` reference on the surfaces beside its popover, on the
  * sample collection a first press makes — real Chromium with the built
- * extension, the playground's notes sample as the server. Each surface
- * says the popover's sentence, from the one read the popover uses.
+ * extension. The sample dials its mock, which nothing runs for a browser
+ * alone, so its workflow's run fails here. Each surface says the
+ * popover's sentence, from the one read the popover uses.
  *
  *   S1  Typing `{{live.` in a field offers accessToken before its
  *       workflow has run, saying it has not run.
  *   S2  Variable Scope on List notes: the reference's row and the Live
  *       list say it has not run, and the issue under the row names the
  *       workflow that fills it and its step.
- *   S3  A run from the popover with no API key: Variable Scope names the
- *       step that failed.
+ *   S3  A run from the popover while nothing answers the sample: Variable
+ *       Scope names the step that failed.
  *   S4  The workflow's name in the Variable Scope issue opens the workflow.
  *
  * Requires the extension `dist/chrome` build; the playground boots as

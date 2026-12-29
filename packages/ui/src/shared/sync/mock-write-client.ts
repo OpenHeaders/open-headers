@@ -221,7 +221,7 @@ export async function applyMockAddExchange(
 }
 
 export type MockRoutesResult =
-  | { ok: true; mock: Pick<Mock, 'uid' | 'name'> }
+  | { ok: true; mock: Pick<Mock, 'uid' | 'name' | 'port'> }
   | { ok: false; reason: 'not-found' | 'no-free-port' }
   | { ok: false; reason: 'other'; message?: string };
 

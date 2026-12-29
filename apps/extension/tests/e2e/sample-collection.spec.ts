@@ -1,18 +1,21 @@
 /**
  * The sample request collection — one press on an empty workspace, then
  * the first five minutes a user has with it, against the playground's
- * notes sample (`server/notes-sample.ts`), the server the collection
- * dials as written: real Chromium with the built extension, no daemon.
+ * notes sample (`server/notes-sample.ts`): real Chromium with the built
+ * extension, no daemon. The sample arrives dialling its mock, which
+ * nothing runs here, so the spec points it at the playground as a person
+ * points it at a server of their own.
  *
  *   S1  The press on the empty section's link: the twelve requests land in
- *       the drawn order, the notice names the pieces, Sign in opens.
+ *       the drawn order, the notice names the pieces — the mock and the
+ *       sample `API_KEY` among them — and Sign in opens.
  *   S1b Each of the five kinds of request opens its editor at the side
  *       tree's size: its tab labels, its grid's cells and its body's
  *       code in the tree's text, a grid row a 24px line.
- *   S2  The vault's `API_KEY` set in the Vault row, and nothing sent yet:
- *       the server's count of calls is the same after the browser is
- *       closed and opened again — a worker wake, when a saved workflow
- *       with a live variable would be sent.
+ *   S2  `baseUrl` set to the playground in the collection's Variables,
+ *       and nothing sent yet: the server's count of calls is the same
+ *       after the browser is closed and opened again — a worker wake,
+ *       when a saved workflow with a live variable would be sent.
  *   S3  Run on the workflow: the step is green, the server issued one
  *       token — so the vault reference was resolved before the send — and
  *       the live variable is live.
@@ -33,13 +36,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
 import { launchExtensionContext } from './fixtures/launch-extension';
+import { pointSampleAtItsServer } from './pages/sample-server';
 import { TreeRows } from './pages/tree-rows';
 import { WorkbenchPage } from './pages/workbench-page';
 
 const extensionPath = path.resolve(__dirname, '../../dist/chrome');
-// The playground's notes sample: its count of calls, and the one key it takes.
+// The playground's notes sample: its count of calls.
 const SAMPLE_CALLS_URL = 'http://127.0.0.1:3000/notes-sample/calls';
-const SAMPLE_API_KEY = 'oh-notes-sample-api-key';
 
 const WORKFLOW_NAME = 'Keep the token fresh';
 const REQUEST_ROWS = ['request-', 'graphql-request-', 'grpc-request-', 'websocket-request-', 'mqtt-request-']
@@ -136,7 +139,7 @@ test.afterAll(async () => {
 test('S1 — the press on the empty section lands the twelve requests in order and opens Sign in', async () => {
   await page.getByTestId('sidebar-add-sample-collection').click();
   await expect(page.locator('.ant-message-notice-title').last()).toContainText(
-    `Added "Notes sample" with its Protobuf spec, the workflow "${WORKFLOW_NAME}" and the live variable accessToken`,
+    `Added "Notes sample" with its Protobuf spec, its mock, the workflow "${WORKFLOW_NAME}", the live variable accessToken and a sample API_KEY in the vault — start the mock before you send.`,
   );
   await expect(workbench.urlInput()).toContainText('/auth/token');
 
@@ -183,24 +186,10 @@ test('S1b — each kind of request opens its editor at the side tree size', asyn
   await expect.poll(() => drawnTextSize(codeLine)).toBe(treeText);
 });
 
-test('S2 — the API key is set in the Vault row, and nothing is sent across a worker wake', async () => {
+test('S2 — the sample is pointed at its server, and nothing is sent across a worker wake', async () => {
   const before = await sampleCalls();
 
-  const variablesTab = page.locator('[data-tool-window="variables"][role="tab"]').first();
-  if ((await variablesTab.getAttribute('aria-selected')) !== 'true') await variablesTab.click();
-  await page.locator('[data-item-id="vault-row"]').first().click();
-  const nameInput = page.getByPlaceholder('Add secret…').filter({ visible: true }).first();
-  // The placeholder row's sortable wrapper carries aria-disabled, which
-  // the driver reads as a disabled input — focus and type instead.
-  await nameInput.evaluate((el) => (el as HTMLInputElement).focus());
-  await page.keyboard.type('API_KEY');
-  await page.getByPlaceholder('Value').filter({ visible: true }).first().fill(SAMPLE_API_KEY);
-  await page.getByRole('button', { name: /Save$/ }).filter({ visible: true }).first().click();
-  await page
-    .getByRole('button', { name: /Saved$/ })
-    .filter({ visible: true })
-    .first()
-    .waitFor({ state: 'visible' });
+  await pointSampleAtItsServer(page, workbench);
 
   // The press's writes reach the profile asynchronously; closing before
   // they land would relaunch on a workspace without the workflow.
@@ -212,6 +201,14 @@ test('S2 — the API key is set in the Vault row, and nothing is sent across a w
       return saved?.some((workflow) => workflow.name === WORKFLOW_NAME) ?? false;
     })
     .toBe(true);
+  await expect
+    .poll(async () => {
+      const saved = await storageGet<Array<{ variables?: Array<{ name: string; value: string }> }>>(
+        `oh.ws.${workspaceId}.requestCollections`,
+      );
+      return saved?.[0]?.variables?.find((variable) => variable.name === 'baseUrl')?.value;
+    })
+    .toBe('localhost:3000');
   await context.close();
 
   await launch();

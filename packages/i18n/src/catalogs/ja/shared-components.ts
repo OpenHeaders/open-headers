@@ -400,7 +400,7 @@ export const sharedComponents = {
   'shared.sampleCollection.folder.graphql': 'GraphQL でノート',
   'shared.sampleCollection.signIn.name': 'サインイン',
   'shared.sampleCollection.signIn.description':
-    'vault の API キーをトークンと交換します。ワークフロー「{workflow}」がこのリクエストを送信してライブ変数 accessToken に値を入れ、ほかのリクエストがそれを送信します。まずコレクションの baseUrl を自分のサーバーに設定してください。',
+    'vault の API キーをトークンと交換します。ワークフロー「{workflow}」がこのリクエストを送信してライブ変数 accessToken に値を入れ、ほかのリクエストがそれを送信します。このコレクションと一緒に追加されたモックは、開始すると HTTP リクエストと最初の GraphQL クエリに応答します。ほかのリクエストには自分のサーバーが必要です。コレクションの baseUrl に設定してください。',
   'shared.sampleCollection.listNotes.name': 'ノートを一覧する',
   'shared.sampleCollection.readNote.name': 'ノートを読む',
   'shared.sampleCollection.createNote.name': 'ノートを作成する',
@@ -418,12 +418,20 @@ export const sharedComponents = {
     '前のステップがキャプチャした値を読むため、単独ではなくワークフローのステップとして送信されます。',
   'shared.sampleCollection.example.name': 'ノートを作成して読み戻す',
   'shared.sampleCollection.workflow.name': 'トークンを最新に保つ',
+  'shared.sampleCollection.mock.answer.token': 'トークン',
+  'shared.sampleCollection.mock.answer.noApiKey': 'API キーなし',
+  'shared.sampleCollection.mock.answer.viewerNotes': 'ユーザーとそのノート',
+  'shared.sampleCollection.mock.answer.otherOperation': 'その他のオペレーション',
   'shared.sampleCollection.add': 'サンプルコレクションを追加',
   'shared.sampleCollection.menu': 'サンプルコレクション',
   'shared.sampleCollection.added':
-    '「{name}」とその Protobuf 仕様を追加しました。送信する前に baseUrl を自分のサーバーに設定してください。',
+    '「{name}」とその Protobuf 仕様、モックを追加しました。送信する前にモックを開始してください。',
+  'shared.sampleCollection.addedWithKey':
+    '「{name}」とその Protobuf 仕様、モック、vault のサンプル API_KEY を追加しました。送信する前にモックを開始してください。',
   'shared.sampleCollection.addedWithWorkflow':
-    '「{name}」とその Protobuf 仕様、ワークフロー「{workflow}」、ライブ変数 accessToken を追加しました。送信する前に baseUrl を自分のサーバーに設定してください。',
+    '「{name}」とその Protobuf 仕様、モック、ワークフロー「{workflow}」、ライブ変数 accessToken を追加しました。送信する前にモックを開始してください。',
+  'shared.sampleCollection.addedWithWorkflowAndKey':
+    '「{name}」とその Protobuf 仕様、モック、ワークフロー「{workflow}」、ライブ変数 accessToken、vault のサンプル API_KEY を追加しました。送信する前にモックを開始してください。',
   'shared.sampleCollection.partial': '「{name}」を一部だけ追加しました：{created} 件作成、{failed} 件失敗。',
   'shared.sampleCollection.failed': 'サンプルコレクションを追加できませんでした。',
 

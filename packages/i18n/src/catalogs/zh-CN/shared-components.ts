@@ -389,7 +389,7 @@ export const sharedComponents = {
   'shared.sampleCollection.folder.graphql': '通过 GraphQL 的笔记',
   'shared.sampleCollection.signIn.name': '登录',
   'shared.sampleCollection.signIn.description':
-    '用 vault 中的 API 密钥换取 token。工作流“{workflow}”发送此请求并填入 Live 变量 accessToken，其他请求会发送它。请先把集合中的 baseUrl 设为你自己的服务器。',
+    '用 vault 中的 API 密钥换取 token。工作流“{workflow}”发送此请求并填入 Live 变量 accessToken，其他请求会发送它。随此集合添加的 Mock 启动后会应答其中的 HTTP 请求和第一个 GraphQL 查询。其他请求需要你自己的服务器，请将其设为集合中的 baseUrl。',
   'shared.sampleCollection.listNotes.name': '列出笔记',
   'shared.sampleCollection.readNote.name': '读取一条笔记',
   'shared.sampleCollection.createNote.name': '创建一条笔记',
@@ -407,11 +407,19 @@ export const sharedComponents = {
     '读取前面步骤捕获的值，因此作为工作流的一个步骤发送，而不是单独发送。',
   'shared.sampleCollection.example.name': '创建笔记，然后读回',
   'shared.sampleCollection.workflow.name': '保持 token 最新',
+  'shared.sampleCollection.mock.answer.token': 'Token',
+  'shared.sampleCollection.mock.answer.noApiKey': '无 API 密钥',
+  'shared.sampleCollection.mock.answer.viewerNotes': '用户及其笔记',
+  'shared.sampleCollection.mock.answer.otherOperation': '其他任何操作',
   'shared.sampleCollection.add': '添加示例集合',
   'shared.sampleCollection.menu': '示例集合',
-  'shared.sampleCollection.added': '已添加“{name}”及其 Protobuf 规范——发送前请把 baseUrl 设为你自己的服务器。',
+  'shared.sampleCollection.added': '已添加“{name}”及其 Protobuf 规范和 Mock——发送前请启动 Mock。',
+  'shared.sampleCollection.addedWithKey':
+    '已添加“{name}”及其 Protobuf 规范、Mock 和 vault 中的示例 API_KEY——发送前请启动 Mock。',
   'shared.sampleCollection.addedWithWorkflow':
-    '已添加“{name}”及其 Protobuf 规范、工作流“{workflow}”和 Live 变量 accessToken——发送前请把 baseUrl 设为你自己的服务器。',
+    '已添加“{name}”及其 Protobuf 规范、Mock、工作流“{workflow}”和 Live 变量 accessToken——发送前请启动 Mock。',
+  'shared.sampleCollection.addedWithWorkflowAndKey':
+    '已添加“{name}”及其 Protobuf 规范、Mock、工作流“{workflow}”、Live 变量 accessToken 和 vault 中的示例 API_KEY——发送前请启动 Mock。',
   'shared.sampleCollection.partial': '已添加“{name}”，但有缺口——{created} 个已创建，{failed} 个失败。',
   'shared.sampleCollection.failed': '无法添加示例集合。',
 

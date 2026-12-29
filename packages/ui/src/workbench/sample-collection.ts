@@ -20,6 +20,14 @@
  * WebSocket URL and a gRPC target at once. A value that is a secret is a
  * reference, under the names the rule templates use.
  *
+ * A mock comes with it (`sample-mock.ts`), and the landing writes the
+ * mock's address on this computer as `baseUrl`: started, it answers the
+ * HTTP requests and the first GraphQL query. The other kinds dial the
+ * same address and are answered by a server of the user's own, once
+ * `baseUrl` names it. The secret the sign-in sends is added with a
+ * sample value where the vault holds none of its name, so the request
+ * leaves on the first press.
+ *
  * Names a user reads come through `t`; bodies, messages and identifiers
  * are data and stay as written.
  */
@@ -29,6 +37,7 @@ import type {
   GraphqlRequestSeed,
   GrpcMethodRef,
   GrpcRequestSeed,
+  MockRoute,
   MqttRequestSeed,
   RefreshPolicy,
   RequestSeed,
@@ -38,12 +47,20 @@ import type {
 import { generateUid } from '@openheaders/core/utils';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import type { SpecCreateKind } from './components/specs/spec-scaffold';
+import { buildSampleMockRoutes } from './sample-mock';
 
 /** The one value a user changes: the host and port every request dials. */
 export const SAMPLE_BASE_URL_VARIABLE = 'baseUrl';
 /** The live variable the workflow fills — the name the rule template
  *  "Bearer token kept fresh by a workflow" reads. */
 export const SAMPLE_LIVE_VARIABLE = 'accessToken';
+/** The vault secret the sign-in sends, under the name the rule templates use. */
+export const SAMPLE_API_KEY_SECRET = 'API_KEY';
+
+/** The host and port the sample's mock answers on, as `baseUrl` holds them. */
+export function sampleMockBaseUrl(port: number): string {
+  return `localhost:${port}`;
+}
 
 export type SampleRequest =
   | { kind: 'http'; key: string; seed: RequestSeed }
@@ -64,7 +81,12 @@ export type SampleNode = SampleFolder | SampleRequest;
 
 export interface SampleCollectionPlan {
   name: string;
+  /** `baseUrl` holds the address of a server of the user's own; the landing writes the mock's over it. */
   variables: Variable[];
+  /** The routes of the mock that comes with the collection, named like it. */
+  mockRoutes: MockRoute[];
+  /** The secret the sign-in sends, added where the vault holds none of its name. */
+  apiKey: { name: string; value: string };
   /** The starter the gRPC request reads its method from. */
   specKind: SpecCreateKind;
   /** The collection's children, in the order they land. */
@@ -154,6 +176,8 @@ export function buildSampleCollectionPlan(t: Translate): SampleCollectionPlan {
   return {
     name: t('shared.sampleCollection.name'),
     variables: [{ uid: generateUid(), name: SAMPLE_BASE_URL_VARIABLE, value: 'localhost:3000', type: 'default' }],
+    mockRoutes: buildSampleMockRoutes(t),
+    apiKey: { name: SAMPLE_API_KEY_SECRET, value: 'notes-sample-api-key' },
     specKind: 'grpc',
     nodes: [
       {
@@ -169,7 +193,7 @@ export function buildSampleCollectionPlan(t: Translate): SampleCollectionPlan {
           headers: [],
           params: [],
           auth: { type: 'none' },
-          body: { type: 'json', content: json({ apiKey: '{{vault.API_KEY}}' }) },
+          body: { type: 'json', content: json({ apiKey: `{{vault.${SAMPLE_API_KEY_SECRET}}}` }) },
         },
       },
       {

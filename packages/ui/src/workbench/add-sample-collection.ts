@@ -2,9 +2,13 @@
  * Landing for the sample request collection — writes a plan from
  * `sample-collection.ts` through the ordinary create paths, in the order
  * the pieces need each other: the spec the gRPC request links, the
- * collection and its variable, each folder before its requests, then the
+ * collection, its mock and then its variable — `baseUrl` holds the
+ * address the mock was given — each folder before its requests, then the
  * workflow that sends the sign-in request and the live variable that
- * reads the workflow's capture.
+ * reads the workflow's capture, and last the secret the sign-in sends,
+ * where the vault holds none of its name.
+ *
+ * Where the mock does not land, `baseUrl` stays as the plan writes it.
  *
  * The workflow and the variable land as the workflow editor's Save
  * leaves them: the workflow saved, the variable live from the first
@@ -26,6 +30,7 @@ import {
   applyLiveWorkflowCreate,
   applyLiveWorkflowPublish,
 } from '@openheaders/ui/shared/sync/live-workflow-write-client';
+import { applyMockAddRoutes } from '@openheaders/ui/shared/sync/mock-write-client';
 import { applyMqttRequestCreate } from '@openheaders/ui/shared/sync/mqtt-request-write-client';
 import {
   applyRequestCollectionCreate,
@@ -34,9 +39,16 @@ import {
 import { applyRequestFolderCreate } from '@openheaders/ui/shared/sync/request-folder-write-client';
 import { applyRequestCreate } from '@openheaders/ui/shared/sync/request-write-client';
 import { applySpecCreate } from '@openheaders/ui/shared/sync/spec-write-client';
+import { applyVaultSecretSet } from '@openheaders/ui/shared/sync/vault-write-client';
 import { applyWebSocketRequestCreate } from '@openheaders/ui/shared/sync/websocket-request-write-client';
 import { createBlankSpecSeed } from './components/specs/spec-scaffold';
-import { type SampleCollectionPlan, type SampleRequest, sampleRequests } from './sample-collection';
+import {
+  SAMPLE_BASE_URL_VARIABLE,
+  type SampleCollectionPlan,
+  type SampleRequest,
+  sampleMockBaseUrl,
+  sampleRequests,
+} from './sample-collection';
 
 export interface AddSampleCollectionInput {
   plan: SampleCollectionPlan;
@@ -45,6 +57,8 @@ export interface AddSampleCollectionInput {
   /** Off when the workspace already holds a live variable of the plan's
    *  name — the copy's requests then read that one. */
   withWorkflow: boolean;
+  /** Off when the vault already holds a secret of the plan's name — it is left as it is. */
+  withApiKey: boolean;
   /** The caller's answer that the person may add it. Only a yes is taken: a caller asks before it writes. */
   mayAdd: true;
   workspaceId: string;
@@ -59,6 +73,10 @@ export interface AddedSampleCollection {
   /** The request the workflow sends — the one to open first. */
   signIn: { uid: string; name: string } | null;
   workflow: LiveWorkflow | null;
+  /** The mock that answers the collection, as it landed. */
+  mock: { uid: string; name: string } | null;
+  /** The secret the sign-in sends was added to the vault. */
+  apiKeyAdded: boolean;
   created: number;
   failed: number;
 }
@@ -116,7 +134,17 @@ export async function addSampleCollection(input: AddSampleCollectionInput): Prom
   if (!collectionResult.ok) return null;
   const collection = collectionResult.collection;
   created++;
-  count((await applyRequestCollectionVariablesReplacement(collection.uid, plan.variables, [], opts)).ok);
+
+  const mockResult = await applyMockAddRoutes({ newMockName: name }, plan.mockRoutes, opts);
+  const mock = mockResult.ok ? mockResult.mock : null;
+  count(mockResult.ok);
+  const variables =
+    mock === null
+      ? plan.variables
+      : plan.variables.map((variable) =>
+          variable.name === SAMPLE_BASE_URL_VARIABLE ? { ...variable, value: sampleMockBaseUrl(mock.port) } : variable,
+        );
+  count((await applyRequestCollectionVariablesReplacement(collection.uid, variables, [], opts)).ok);
 
   const requestUids = new Map<string, string>();
   const land = async (request: SampleRequest, parentPath: string) => {
@@ -177,5 +205,21 @@ export async function addSampleCollection(input: AddSampleCollectionInput): Prom
     }
   }
 
-  return { name, requestUids, signIn, workflow, created, failed };
+  let apiKeyAdded = false;
+  if (input.withApiKey) {
+    const secret = { uid: generateUid(), kind: 'string' as const, ...plan.apiKey };
+    apiKeyAdded = (await applyVaultSecretSet({ secret }, opts)).ok;
+    count(apiKeyAdded);
+  }
+
+  return {
+    name,
+    requestUids,
+    signIn,
+    workflow,
+    mock: mock === null ? null : { uid: mock.uid, name: mock.name },
+    apiKeyAdded,
+    created,
+    failed,
+  };
 }

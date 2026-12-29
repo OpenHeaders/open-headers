@@ -398,7 +398,7 @@ export const sharedComponents = {
   'shared.sampleCollection.folder.graphql': 'GraphQL 노트',
   'shared.sampleCollection.signIn.name': '로그인',
   'shared.sampleCollection.signIn.description':
-    'vault 시크릿의 API 키를 토큰으로 바꿉니다. 워크플로 "{workflow}"가 이 요청을 보내 라이브 변수 accessToken 값을 채우고, 다른 요청들이 그 값을 보냅니다. 먼저 컬렉션의 baseUrl 값을 내 서버로 설정하세요.',
+    'vault 시크릿의 API 키를 토큰으로 바꿉니다. 워크플로 "{workflow}"가 이 요청을 보내 라이브 변수 accessToken 값을 채우고, 다른 요청들이 그 값을 보냅니다. 이 컬렉션과 함께 추가된 Mock은 시작하면 HTTP 요청과 첫 번째 GraphQL 쿼리에 응답합니다. 다른 요청에는 내 서버가 필요하며, 컬렉션의 baseUrl 값으로 설정하세요.',
   'shared.sampleCollection.listNotes.name': '노트 목록 보기',
   'shared.sampleCollection.readNote.name': '노트 읽기',
   'shared.sampleCollection.createNote.name': '노트 만들기',
@@ -416,12 +416,20 @@ export const sharedComponents = {
     '앞 단계가 캡처한 값을 읽으므로 단독이 아니라 워크플로의 단계로 전송됩니다.',
   'shared.sampleCollection.example.name': '노트를 만든 다음 다시 읽기',
   'shared.sampleCollection.workflow.name': '토큰을 최신으로 유지',
+  'shared.sampleCollection.mock.answer.token': '토큰',
+  'shared.sampleCollection.mock.answer.noApiKey': 'API 키 없음',
+  'shared.sampleCollection.mock.answer.viewerNotes': '사용자와 노트',
+  'shared.sampleCollection.mock.answer.otherOperation': '그 밖의 모든 작업',
   'shared.sampleCollection.add': '샘플 컬렉션 추가',
   'shared.sampleCollection.menu': '샘플 컬렉션',
   'shared.sampleCollection.added':
-    '"{name}" 컬렉션과 Protobuf 사양을 추가했습니다. 보내기 전에 baseUrl 값을 내 서버로 설정하세요.',
+    '"{name}" 컬렉션과 Protobuf 사양, Mock을 추가했습니다. 보내기 전에 Mock을 시작하세요.',
+  'shared.sampleCollection.addedWithKey':
+    '"{name}" 컬렉션과 Protobuf 사양, Mock, vault 시크릿의 샘플 API_KEY 항목을 추가했습니다. 보내기 전에 Mock을 시작하세요.',
   'shared.sampleCollection.addedWithWorkflow':
-    '"{name}" 컬렉션과 Protobuf 사양, 워크플로 "{workflow}", 라이브 변수 accessToken 항목을 추가했습니다. 보내기 전에 baseUrl 값을 내 서버로 설정하세요.',
+    '"{name}" 컬렉션과 Protobuf 사양, Mock, 워크플로 "{workflow}", 라이브 변수 accessToken 항목을 추가했습니다. 보내기 전에 Mock을 시작하세요.',
+  'shared.sampleCollection.addedWithWorkflowAndKey':
+    '"{name}" 컬렉션과 Protobuf 사양, Mock, 워크플로 "{workflow}", 라이브 변수 accessToken, vault 시크릿의 샘플 API_KEY 항목을 추가했습니다. 보내기 전에 Mock을 시작하세요.',
   'shared.sampleCollection.partial': '"{name}" 컬렉션이 일부만 추가되었습니다. {created}개 생성, {failed}개 실패.',
   'shared.sampleCollection.failed': '샘플 컬렉션을 추가하지 못했습니다.',
 
