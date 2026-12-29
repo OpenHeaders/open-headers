@@ -46,6 +46,14 @@ describe('exchangePairingCode', () => {
     expect(JSON.parse(String(init.body))).toEqual({});
   });
 
+  it('sends no label where the one given is empty', async () => {
+    const request = answering({ ok: true, secret: 'oh_x', tokenId: 't' });
+
+    await exchangePairingCode({ url: 'ws://127.0.0.1:8137', code: '424242', deviceLabel: '' }, request);
+
+    expect(JSON.parse(String(sent(request).init.body))).toEqual({});
+  });
+
   it('takes a code typed with spaces around it', async () => {
     const request = answering({ ok: true, secret: 'oh_x', tokenId: 't' });
 
@@ -60,6 +68,14 @@ describe('exchangePairingCode', () => {
       answering({ ok: false, reason }, 410),
     );
     expect(result).toEqual({ ok: false, reason });
+  });
+
+  it('takes no token from an answer that is a refusal', async () => {
+    const result = await exchangePairingCode(
+      { url: 'ws://127.0.0.1:8137', code: '424242' },
+      answering({ ok: false, reason: 'consumed', secret: 'oh_abc', tokenId: 'tid-1' }, 410),
+    );
+    expect(result).toEqual({ ok: false, reason: 'consumed' });
   });
 
   it('reads a request that never lands as an address nothing answers at', async () => {
@@ -86,6 +102,13 @@ describe('exchangePairingCode', () => {
     expect(request).not.toHaveBeenCalled();
   });
 
+  it('refuses a code that goes on past its digits before any request', async () => {
+    const request = answering({});
+    const result = await exchangePairingCode({ url: 'ws://127.0.0.1:8137', code: '123abc' }, request);
+    expect(result).toMatchObject({ ok: false, reason: 'error' });
+    expect(request).not.toHaveBeenCalled();
+  });
+
   it('reads an answer that is no JSON as an error', async () => {
     const request = vi.fn<typeof fetch>(async () => new Response('not json', { status: 200 }));
     expect(await exchangePairingCode({ url: 'ws://127.0.0.1:8137', code: '424242' }, request)).toMatchObject({
@@ -104,6 +127,14 @@ describe('exchangePairingCode', () => {
 
   it('reads an accepted answer with no token in it as an error', async () => {
     const result = await exchangePairingCode({ url: 'ws://127.0.0.1:8137', code: '424242' }, answering({ ok: true }));
+    expect(result).toMatchObject({ ok: false, reason: 'error' });
+  });
+
+  it.each([
+    ['a token id and no secret', { ok: true, tokenId: 'tid-1' }],
+    ['a secret and no token id', { ok: true, secret: 'oh_abc' }],
+  ])('reads an accepted answer with %s as an error', async (_what, payload) => {
+    const result = await exchangePairingCode({ url: 'ws://127.0.0.1:8137', code: '424242' }, answering(payload));
     expect(result).toMatchObject({ ok: false, reason: 'error' });
   });
 });

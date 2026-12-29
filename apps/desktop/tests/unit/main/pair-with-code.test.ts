@@ -46,6 +46,7 @@ describe('desktop pairWithCode rpc', () => {
 
   it.each([
     ['no address', { code: '424242' }],
+    ['an address that is no text', { url: 8137, code: '424242' }],
     ['no code', { url: 'ws://127.0.0.1:8137' }],
     ['a code that is no text', { url: 'ws://127.0.0.1:8137', code: 424242 }],
   ])('refuses a message with %s and asks the server nothing', async (_what, message) => {
