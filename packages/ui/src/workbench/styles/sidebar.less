@@ -309,6 +309,49 @@
   white-space: nowrap;
 }
 
+// A tree row's name and what it says after it. The name keeps its room:
+// it stands at its own width, and a badge that carries a word — draft,
+// unresolved, no value yet, off — takes what is left, the word cut with
+// an ellipsis before the name loses a letter. The word never goes: it
+// keeps its first letters where the name alone is longer than the row,
+// and the dirty dot is never cut. A badge with no word keeps its width,
+// as its texts are what the row is told apart by.
+.rules-sidebar-item-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  > .rules-sidebar-item-label {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  > .rules-sidebar-item-badge {
+    flex: none;
+
+    &:has(> .rules-sidebar-item-word) {
+      flex: 1 1 0%;
+      // Room for the word's first letters and its ellipsis.
+      min-width: 20px;
+      justify-content: flex-end;
+
+      // With them, the dot and the gap before it.
+      &:has(> .rules-sidebar-item-dot) {
+        min-width: 32px;
+      }
+    }
+  }
+}
+
+.rules-sidebar-item-word {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 // ── Speed-search row visuals ───────────────────────────────────────
 //
 // Warning family on purpose: blue marks exactly one locus of focus

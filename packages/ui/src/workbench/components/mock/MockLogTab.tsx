@@ -46,6 +46,7 @@ import {
 } from './mock-log-filter';
 import { describeCallAnswer, describeLogEvent, formatCallTime, mockLogRows } from './mock-log-words';
 import { mockReadRefusalSentence } from './mock-run-words';
+import type { MockCallToSend } from './route-request';
 import { statusTone } from './status-tone';
 import { type OpenedMockCall, useMockCallDetail } from './use-mock-calls';
 
@@ -69,6 +70,8 @@ interface MockLogTabProps {
   onOpenRoute: (routeUid: string) => void;
   /** Start a request at the mock's address — the link on the row that says the mock started. Absent = no link. */
   onOpenRequest?: () => void;
+  /** Send an opened call again from a new request — the mark on its line. Absent = no mark. */
+  onOpenCall?: (call: MockCallToSend) => void;
 }
 
 const CLOCK_MS = 5_000;
@@ -97,6 +100,7 @@ const MockLogTab: React.FC<MockLogTabProps> = ({
   onFilterChange,
   onOpenRoute,
   onOpenRequest,
+  onOpenCall,
 }) => {
   const { locale, t } = useLocale();
   const { startedAt, calls, events, refused } = reading;
@@ -232,6 +236,7 @@ const MockLogTab: React.FC<MockLogTabProps> = ({
               read={read}
               atServer={atServer}
               onOpenRoute={onOpenRoute}
+              onOpenRequest={onOpenCall}
               onClose={() => onOpen(null)}
             />
           </div>

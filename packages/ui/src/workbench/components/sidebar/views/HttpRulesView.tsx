@@ -6,6 +6,7 @@
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
+import { useVariableResolver } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
 import type React from 'react';
 import { memo, useMemo } from 'react';
 import { buildCreateMenuItems } from '../build-sidebar-menus';
@@ -100,6 +101,7 @@ const HttpRulesView: React.FC<SidebarViewProps> = ({
   );
 
   const handleToggleRule = useRuleToggle(activeWorkspaceId, offers.rows.rules.rule.switchOnOff);
+  const resolver = useVariableResolver();
 
   const rulesTree = useRulesTree(
     {
@@ -107,9 +109,11 @@ const HttpRulesView: React.FC<SidebarViewProps> = ({
       sectionOpen: sectionsExpanded.rules === true,
       rules,
       localCollectionTrees,
+      localCollections,
       pauseMarkers,
       pausedUids,
       unresolvableRuleUids,
+      resolver,
       dirtyRuleUids,
       isExpandedKey: frame.isExpandedKey,
       filterText: frame.filterText,

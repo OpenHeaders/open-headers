@@ -62,7 +62,8 @@ describe("the sidebar's word for trust at arrival", () => {
     const badge = host.querySelector('[data-item-id="req-col-col00001"] .rules-sidebar-item-badge');
     const word = badge?.firstElementChild;
     expect(word?.getAttribute('style')).toContain('--ant-color-warning');
-    expect(word?.getAttribute('title')).toBeNull();
+    // A hover repeats the word, for a row too narrow to hold it whole, and says nothing more.
+    expect(word?.getAttribute('title')).toBe('not trusted');
     expect(badge?.childElementCount).toBe(1);
   });
 

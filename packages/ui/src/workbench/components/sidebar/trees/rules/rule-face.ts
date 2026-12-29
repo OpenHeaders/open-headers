@@ -2,16 +2,20 @@
  * The face of a row of the Rules tree. A rule's: its type's glyph in the
  * tone of its state, the one word that says the state (paused, draft,
  * unresolved, off) with the dirty dot, the hover switch, and the row's
- * own writes where they are offered. A container's and an empty block's
- * are `rule-container-face.ts`.
+ * own writes where they are offered. A rule held back only by a live
+ * variable no run has filled says "no value yet" in place of
+ * "unresolved": it does not run, and nothing is to be mended in it. A
+ * container's and an empty block's are `rule-container-face.ts`.
  */
 
 import { CheckCircleOutlined, StopOutlined } from '@ant-design/icons';
 import { RULE_ENTITY_TYPE } from '@openheaders/core/sync';
-import { isRuleComplete } from '@openheaders/core/utils';
+import type { Rule } from '@openheaders/core/types';
+import { isRuleComplete, ruleReferencesReading } from '@openheaders/core/utils';
+import type { ReferencesReading } from '@openheaders/core/variables';
 import { buildRuleIcon } from '../../../shared/rule-icon';
 import { exportNodeFields } from '../../export-fields';
-import { composeBadge, iconEl } from '../../icons';
+import { type BadgeWord, composeBadge, iconEl } from '../../icons';
 import { offeredRowWrites } from '../../offered-row';
 import type { TreeNode } from '../../types';
 import { placeOf } from '../row-place';
@@ -20,6 +24,19 @@ import type { RulesRow } from './rule-rows';
 import type { RulesFaceContext } from './rules-context';
 
 const QUIET = 'var(--ant-color-text-tertiary, #999)';
+
+/** How a rule's references read, against the collection it lives in. */
+function referencesOf(ctx: RulesFaceContext, rule: Rule): ReferencesReading {
+  // A stored row is read raw: one with no path is read against no collection.
+  const rulePath = typeof rule.path === 'string' ? rule.path : '';
+  const owner = rulePath ? ctx.collections.find((collection) => rulePath.startsWith(`${collection.path}/`)) : undefined;
+  const context = owner ? { collectionId: owner.uid } : undefined;
+  return ruleReferencesReading(
+    rule,
+    (name) => ctx.resolver.resolve(name, context),
+    (name, namespace) => ctx.resolver.resolveScopedWithDiagnostics(name, namespace, context),
+  );
+}
 
 export function rulesFace(row: RulesRow, ctx: RulesFaceContext): TreeNode | null {
   const facts = row.of;
@@ -33,13 +50,17 @@ export function rulesFace(row: RulesRow, ctx: RulesFaceContext): TreeNode | null
   const isUnresolved = complete && facts.unresolvable;
   const isActive = facts.enabled && complete && !facts.paused && !isUnresolved;
 
-  let textBadge: { label: string; color: string } | null = null;
+  let textBadge: BadgeWord | null = null;
   if (facts.paused) {
     textBadge = { label: t('workbench.sidebar.badge.paused'), color: 'var(--ant-color-warning, #faad14)' };
   } else if (!complete) {
     textBadge = { label: t('workbench.sidebar.badge.draft'), color: QUIET };
   } else if (isUnresolved) {
-    textBadge = { label: t('workbench.sidebar.badge.unresolved'), color: 'var(--ant-color-error, #ff4d4f)' };
+    // The rule does not run either way; the word says whether anything is to be mended in it.
+    textBadge =
+      rule !== undefined && referencesOf(ctx, rule) === 'no-value'
+        ? { label: t('workbench.sidebar.badge.noValue'), className: 'oh-ref-no-value-word' }
+        : { label: t('workbench.sidebar.badge.unresolved'), color: 'var(--ant-color-error, #ff4d4f)' };
   } else if (!facts.enabled) {
     textBadge = { label: t('workbench.sidebar.badge.off'), color: QUIET };
   }

@@ -25,6 +25,7 @@ export {
   refusesSend,
   type ScopedResolution,
   type UnresolvedReferences,
+  waitsForRun,
 } from './errors';
 export {
   type DeferredVaultMode,

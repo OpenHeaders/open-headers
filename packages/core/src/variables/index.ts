@@ -52,6 +52,7 @@ export {
   resolveVariable,
   tookSensitiveValue,
   VariableResolver,
+  waitsForRun,
 } from './resolver';
 export type { RuleResolution } from './rule-resolver';
 export { resolveRule, resolveRuleConditions, resolveRules, resolveRuleWithDiagnostics } from './rule-resolver';

@@ -1,13 +1,15 @@
 /**
  * What a row of the Rules tree is drawn with beside its own facts: the
- * controls the person is offered, the words, the dirty dot's tone, and
- * what a press does. It is the same object until one of those changes,
+ * controls the person is offered, the words, the dirty dot's tone, what
+ * its references are read with, and what a press does. It is the same
+ * object until one of those changes,
  * so a face made from it stands while the row does.
  */
 
 import type { TreeNode as CoreTreeNode, Rule } from '@openheaders/core/types';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import type { PauseTarget } from '@openheaders/ui/context/PauseMarkersContext';
+import type { useVariableResolver } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
 import type { RowOffers } from '../../../../offers/row-offers';
 import type { SidebarExportEntity } from '../../../workspace-export/build-export-scope';
 import type { ChildrenOf } from '../use-live-children';
@@ -53,4 +55,7 @@ export interface RulesFaceContext {
   readonly act: RulesTreeActions;
   /** A container's children as the tree stands at the press. */
   readonly childrenOf: ChildrenOf;
+  /** The workspace's rule collections: a rule's references are read against the one it lives in. */
+  readonly collections: readonly { uid: string; path: string }[];
+  readonly resolver: ReturnType<typeof useVariableResolver>;
 }

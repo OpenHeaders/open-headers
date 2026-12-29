@@ -526,4 +526,18 @@ describe('requestReferencesReading', () => {
     expect(scannedReferencesReading(scan, () => null, told(['accessToken']))).toBe('no-value');
     expect(scannedReferencesReading(scan, () => null, told([]))).toBe('unresolved');
   });
+
+  /** A surface’s scoped lookup outside a run: a step’s capture is said to be out of its context. */
+  const outsideRun: ScopedLookupFn = (_name, namespace) =>
+    namespace === 'step' ? { resolved: null, failureReason: 'step-out-of-context' } : { resolved: null };
+
+  it('reads no value for a step’s capture read outside a run: a run of its workflow fills it', () => {
+    const req = bearer('{{step.signIn.accessToken}}');
+    expect(requestReferencesReading(req, () => null, outsideRun)).toBe('no-value');
+  });
+
+  it('reads unresolved where a miss stands beside a step’s capture', () => {
+    const req = bearer('{{step.signIn.accessToken}}', 'https://{{HOST}}/notes');
+    expect(requestReferencesReading(req, () => null, outsideRun)).toBe('unresolved');
+  });
 });

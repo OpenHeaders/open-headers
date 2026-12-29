@@ -111,7 +111,7 @@ import {
   rebaseDraft,
   sameOrigins,
 } from './mock-draft';
-import { type MockRouteRequest, requestOfMockRoute } from './route-request';
+import { type MockCallToSend, type MockRouteRequest, requestOfMockCall, requestOfMockRoute } from './route-request';
 import { type OpenedMockCall, useMockCalls, useWatchMockCalls } from './use-mock-calls';
 import { useMockCompare } from './use-mock-compare';
 import { useMockConflictResolution } from './use-mock-conflict-resolution';
@@ -384,6 +384,14 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
           const request = requestOfMockRoute(mock, address, null);
           if (request !== null) onOpenRequest(request);
         };
+  // A call of the Log sent again at the address, under the same two conditions.
+  const openCall =
+    address === null || onOpenRequest === undefined
+      ? undefined
+      : (call: MockCallToSend) => {
+          const request = requestOfMockCall(mock, address, call);
+          if (request !== null) onOpenRequest(request);
+        };
   const runsOlder = compared?.mock === 'different';
   const valuesChanged = compared?.mock === 'same' && compared.values === 'different';
   // Who the running mock answers. At a server the address is all a caller needs, unless the mock holds
@@ -599,6 +607,7 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
                   callView={runOffers.rawCalls ? 'raw' : 'masked'}
                   running={isRunning}
                   onOpenRequest={openRequest}
+                  onOpenCall={openCall}
                   reading={calls}
                   opened={openedCall}
                   onOpen={setOpenedCall}

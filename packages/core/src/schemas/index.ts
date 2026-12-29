@@ -183,6 +183,7 @@ export {
   HttpMethodSchema,
   HttpVersionSchema,
   InheritAuthSchema,
+  isValidHttpMethod,
   isValidProxyUrl,
   isValidUnixSocketPath,
   MAX_CLIENT_CERTIFICATE_REF_LENGTH,

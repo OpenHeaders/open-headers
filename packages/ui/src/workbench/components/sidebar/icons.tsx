@@ -364,6 +364,7 @@ export function specMarkSlot(icon: React.ReactNode): React.ReactNode {
 export function dirtyDot(t: Translate, tone: string): React.ReactNode {
   return createElement('span', {
     key: 'dirty-dot',
+    className: 'rules-sidebar-item-dot',
     style: { width: 6, height: 6, borderRadius: '50%', background: tone, flexShrink: 0 },
     'aria-label': t('workbench.sidebar.badge.dirtyAria'),
   });
@@ -388,10 +389,20 @@ export function composeBadge(
   if (!text && dirty === null && !hasExtras) return undefined;
   const children: React.ReactNode[] = [];
   if (text) {
+    // The word gives way to the row's name (sidebar.less): cut short, it is said whole on hover.
+    const word = { key: 'text', title: text.label };
     children.push(
       'className' in text
-        ? createElement('span', { key: 'text', className: text.className, style: { fontSize: 9 } }, text.label)
-        : createElement('span', { key: 'text', style: { fontSize: 9, color: text.color } }, text.label),
+        ? createElement(
+            'span',
+            { ...word, className: `rules-sidebar-item-word ${text.className}`, style: { fontSize: 9 } },
+            text.label,
+          )
+        : createElement(
+            'span',
+            { ...word, className: 'rules-sidebar-item-word', style: { fontSize: 9, color: text.color } },
+            text.label,
+          ),
     );
   }
   if (hasExtras) {

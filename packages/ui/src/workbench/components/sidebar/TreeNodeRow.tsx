@@ -259,18 +259,19 @@ export function TreeNodeRow({
         )
       ) : (
         <>
-          <span
-            className="rules-sidebar-item-label"
-            style={{
-              ...(node.labelColor ? { color: node.labelColor } : {}),
-              ...(node.labelStruck ? { textDecoration: 'line-through', opacity: 0.7 } : {}),
-            }}
-          >
-            {highlightQuery ? highlightLabel(node.label, highlightQuery) : node.label}
+          {/* The name and what the row says after it share the row's room: the name first (sidebar.less). */}
+          <span className="rules-sidebar-item-text">
+            <span
+              className="rules-sidebar-item-label"
+              style={{
+                ...(node.labelColor ? { color: node.labelColor } : {}),
+                ...(node.labelStruck ? { textDecoration: 'line-through', opacity: 0.7 } : {}),
+              }}
+            >
+              {highlightQuery ? highlightLabel(node.label, highlightQuery) : node.label}
+            </span>
+            {node.badge}
           </span>
-
-          {/* Badge */}
-          {node.badge}
 
           {/* Hover actions for container nodes (collection / folder):
               `+` opens addMenuItems (create-only), `⋯` opens actionMenuItems

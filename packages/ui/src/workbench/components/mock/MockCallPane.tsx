@@ -1,7 +1,8 @@
 /**
  * MockCallPane — one call opened in the Log tab (the mocks plan, ruling
- * 31): its line — method, path, status, what answered it, and the way
- * to that route — then its two halves, the call and the reply. A half
+ * 31): its line — method, path, status, what answered it, the way to
+ * that route and the mark that sends the call again from a new request
+ * — then its two halves, the call and the reply. A half
  * is its headers as plain rows (the call's query before them) and its
  * body in the timelines' own message viewer.
  *
@@ -17,11 +18,11 @@
  * nothing of them.
  */
 
-import { CloseOutlined, LeftOutlined } from '@ant-design/icons';
+import { CloseOutlined, ExportOutlined, LeftOutlined } from '@ant-design/icons';
 import type { MockCallBodiesWire, MockCallRowWire } from '@openheaders/core/bridge';
 import type { MockCallPair } from '@openheaders/core/mock';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { Button, theme } from 'antd';
+import { Button, Tooltip, theme } from 'antd';
 import type React from 'react';
 import { Fragment, useState } from 'react';
 import { buildHexDump, toBase64 } from '../request-editor/response/response-encoding';
@@ -32,6 +33,7 @@ import TimelineMessageViewer, {
 import { methodTag } from '../sidebar/icons';
 import { type MockCallAnswerWords, type MockCallBody, mockCallBody } from './mock-log-words';
 import { mockReadRefusalSentence } from './mock-run-words';
+import type { MockCallToSend } from './route-request';
 import { statusTone } from './status-tone';
 import type { MockCallRead } from './use-mock-calls';
 
@@ -43,6 +45,8 @@ interface MockCallPaneProps {
   /** The place the call was read from is the workspace's server. */
   atServer: boolean;
   onOpenRoute: (routeUid: string) => void;
+  /** Send the call again from a new request — the mark on its line. Absent = no mark. */
+  onOpenRequest?: (call: MockCallToSend) => void;
   onClose: () => void;
 }
 
@@ -145,7 +149,15 @@ function bodiesOf(
   };
 }
 
-const MockCallPane: React.FC<MockCallPaneProps> = ({ row, words, read, atServer, onOpenRoute, onClose }) => {
+const MockCallPane: React.FC<MockCallPaneProps> = ({
+  row,
+  words,
+  read,
+  atServer,
+  onOpenRoute,
+  onOpenRequest,
+  onClose,
+}) => {
   const t = useT();
   const { token } = theme.useToken();
   const viewers = useTimelineViewerModes();
@@ -179,6 +191,26 @@ const MockCallPane: React.FC<MockCallPaneProps> = ({ row, words, read, atServer,
           <Button type="link" size="small" data-testid="mock-call-open-route" onClick={() => onOpenRoute(routeUid)}>
             {t('workbench.editors.mock.log.openRoute')}
           </Button>
+        )}
+        {onOpenRequest !== undefined && (
+          <Tooltip title={t('workbench.editors.mock.openRequest')}>
+            <button
+              type="button"
+              className="oh-mock-address-open"
+              data-testid="mock-call-open-request"
+              aria-label={t('workbench.editors.mock.openRequest')}
+              onClick={() =>
+                onOpenRequest({
+                  method: row.method,
+                  path: row.path,
+                  query: detail?.query ?? [],
+                  body: bodies === null || bodies.call.binary ? null : bodies.call,
+                })
+              }
+            >
+              <ExportOutlined />
+            </button>
+          </Tooltip>
         )}
         <Button
           type="text"

@@ -234,6 +234,17 @@ export function hasNoValueYet(error: ResolutionError): boolean {
   return error.reason === 'live-no-value';
 }
 
+/**
+ * Whether a request's unresolved reference waits for a value a run
+ * gives it, and is no miss: a live variable no run has filled, or a
+ * step's capture read outside a run — a request written for a workflow
+ * holds one, and each run of the workflow fills it. Where a workflow
+ * never runs — a rule — a step's capture stays a miss.
+ */
+export function waitsForRun(error: ResolutionError): boolean {
+  return hasNoValueYet(error) || error.reason === 'step-out-of-context';
+}
+
 /** How a text's references read together: one miss makes it a miss, else one with no value yet leaves it without one. */
 export type ReferencesReading = 'resolved' | 'no-value' | 'unresolved';
 

@@ -31,6 +31,7 @@ import {
 } from '@openheaders/core/bridge';
 import type { Mock, MockRoute } from '@openheaders/core/types';
 import { type MockLogFilter, NO_LOG_FILTER } from '@openheaders/ui/workbench/components/mock/mock-log-filter';
+import type { MockCallToSend } from '@openheaders/ui/workbench/components/mock/route-request';
 import type { OpenedMockCall } from '@openheaders/ui/workbench/components/mock/use-mock-calls';
 import type { MockCallsReading } from '@openheaders/ui/workbench/data/mock-calls-store';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -147,6 +148,7 @@ interface HarnessProps {
   callView?: MockCallViewWire;
   atServer?: boolean;
   onOpenRequest?: () => void;
+  onOpenCall?: (call: MockCallToSend) => void;
 }
 
 /** The tab with the opened call and the filter held as its editor holds them. */
@@ -157,6 +159,7 @@ function Harness({
   callView = 'raw',
   atServer = false,
   onOpenRequest,
+  onOpenCall,
 }: HarnessProps) {
   const [opened, setOpened] = useState<OpenedMockCall | null>(null);
   const [filter, setFilter] = useState<MockLogFilter>(NO_LOG_FILTER);
@@ -177,6 +180,7 @@ function Harness({
           onFilterChange={setFilter}
           onOpenRoute={onOpenRoute}
           onOpenRequest={onOpenRequest}
+          onOpenCall={onOpenCall}
         />
       </App>
     </ConfigProvider>
@@ -412,6 +416,53 @@ describe('the Log tab — a call opened', () => {
 
     fireEvent.click(screen.getByTestId('mock-call-close'));
     expect(screen.queryByTestId('mock-call-pane')).toBeNull();
+  });
+
+  it('the mark on an opened call’s line hands the call over where the tab can open a request, and stands nowhere else', async () => {
+    const onOpenCall = vi.fn<(call: MockCallToSend) => void>();
+    const opened = makeRow(1, { method: 'POST', path: '/notes' });
+    detailAnswer = { detail: makeDetail(opened) };
+    const view = render(<Harness reading={makeReading([opened])} />);
+    fireEvent.click(screen.getByTestId('mock-log-row-1'));
+    await screen.findByTestId('mock-call');
+    expect(screen.queryByTestId('mock-call-open-request')).toBeNull();
+
+    view.rerender(<Harness reading={makeReading([opened])} onOpenCall={onOpenCall} />);
+    const mark = screen.getByTestId('mock-call-open-request');
+    expect(mark.getAttribute('aria-label')).toBe('Open in new request');
+    fireEvent.click(mark);
+    expect(onOpenCall).toHaveBeenCalledTimes(1);
+    expect(onOpenCall.mock.calls[0][0]).toMatchObject({
+      method: 'POST',
+      path: '/notes',
+      query: [{ key: 'page', value: '2' }],
+      body: { text: '{"title":"Buy milk"}', format: 'json' },
+    });
+  });
+
+  it('a call opened masked is handed over with no body, and one whose body is bytes too', async () => {
+    const onOpenCall = vi.fn<(call: MockCallToSend) => void>();
+    const opened = makeRow(1);
+    detailAnswer = { detail: makeDetail(opened, { bodies: null }) };
+    const view = render(<Harness reading={makeReading([opened])} callView="masked" onOpenCall={onOpenCall} />);
+    fireEvent.click(screen.getByTestId('mock-log-row-1'));
+    await screen.findByTestId('mock-call');
+    fireEvent.click(screen.getByTestId('mock-call-open-request'));
+    expect(onOpenCall.mock.calls[0][0]).toEqual({
+      method: 'GET',
+      path: '/notes/7',
+      query: [{ key: 'page', value: '2' }],
+      body: null,
+    });
+
+    detailAnswer = { detail: makeDetail(opened, { bodies: { call: 'AAEC', callEncoding: 'base64', reply: '' } }) };
+    view.rerender(<Harness reading={makeReading([opened])} callView="raw" onOpenCall={onOpenCall} />);
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith('getMockCallDetail', expect.objectContaining({ view: 'raw' })),
+    );
+    await screen.findByTestId('mock-call-body');
+    fireEvent.click(screen.getByTestId('mock-call-open-request'));
+    expect(onOpenCall.mock.calls[1][0].body).toBeNull();
   });
 
   it('a half with no headers or no body says so', async () => {

@@ -177,7 +177,13 @@ export {
   isDebugTierRule,
   isFetchRealizableNow,
 } from './rule-tier';
-export { isRuleComplete, isRuleDraft, isRuleEffective, isRuleResolvable } from './rule-validation';
+export {
+  isRuleComplete,
+  isRuleDraft,
+  isRuleEffective,
+  isRuleResolvable,
+  ruleReferencesReading,
+} from './rule-validation';
 export type { RecognizedSocketUrl } from './socket-url';
 export { recognizeSocketUrl } from './socket-url';
 export {

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Rule, RuleCondition } from '../../src/types/rule';
 import type { ResolvedVariable } from '../../src/types/variable';
-import { isRuleComplete, isRuleResolvable } from '../../src/utils/rule-validation';
+import { isRuleComplete, isRuleResolvable, ruleReferencesReading } from '../../src/utils/rule-validation';
+import type { ScopedLookupFn } from '../../src/variables';
 
 const hostCondition: RuleCondition = { uid: 'cnd00001', type: 'request-domains', values: ['openheaders.io'] };
 const base = {
@@ -470,5 +471,57 @@ describe('isRuleResolvable — malformed entities', () => {
       action: {} as unknown as Extract<Rule, { type: 'query-param' }>['action'],
     };
     expect(isRuleResolvable(rule, () => null)).toBe(false);
+  });
+});
+
+// ── ruleReferencesReading — why a rule does not run ────────────────
+
+describe('ruleReferencesReading', () => {
+  /** A surface’s scoped lookup: told the live variables that hold no value; a step’s capture is out of its context. */
+  const told =
+    (names: string[]): ScopedLookupFn =>
+    (name, namespace) => {
+      if (namespace === 'live' && names.includes(name)) return { resolved: null, failureReason: 'live-no-value' };
+      if (namespace === 'step') return { resolved: null, failureReason: 'step-out-of-context' };
+      return { resolved: null };
+    };
+  const bearer = (value: string, host = 'openheaders.io'): Rule => ({
+    ...base,
+    conditions: [{ uid: 'cnd00021', type: 'request-domains', values: [host] }],
+    type: 'header',
+    action: {
+      requestHeaders: [{ uid: 'hmd00021', operation: 'override', headerName: 'Authorization', value }],
+      responseHeaders: [],
+    },
+  });
+
+  it('reads resolved where no reference is left unfilled', () => {
+    expect(ruleReferencesReading(bearer('Bearer static'), () => null, told([]))).toBe('resolved');
+  });
+
+  it('reads no value where the only unfilled reference is a live variable that holds none', () => {
+    expect(ruleReferencesReading(bearer('Bearer {{live.accessToken}}'), () => null, told(['accessToken']))).toBe(
+      'no-value',
+    );
+  });
+
+  it('reads unresolved for a name no live variable has, and where a miss stands beside the variable', () => {
+    expect(ruleReferencesReading(bearer('Bearer {{live.ghost}}'), () => null, told(['accessToken']))).toBe(
+      'unresolved',
+    );
+    const both = bearer('Bearer {{live.accessToken}}', '{{HOST}}');
+    expect(ruleReferencesReading(both, () => null, told(['accessToken']))).toBe('unresolved');
+  });
+
+  it('reads a step’s capture as a miss: no workflow runs a rule', () => {
+    expect(ruleReferencesReading(bearer('Bearer {{step.signIn.accessToken}}'), () => null, told([]))).toBe(
+      'unresolved',
+    );
+  });
+
+  it('reads unresolved for a malformed rule, and never throws', () => {
+    const rule = bearer('Bearer static');
+    delete (rule as Partial<Rule>).conditions;
+    expect(ruleReferencesReading(rule, () => null, told([]))).toBe('unresolved');
   });
 });

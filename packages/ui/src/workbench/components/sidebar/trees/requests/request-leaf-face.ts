@@ -1,17 +1,24 @@
 /**
  * The face of a request's row, by kind. Every kind leads with its tag in
  * its family's tint — greyed while the request is a draft — and ends with
- * the word of its state and the dirty dot. An HTTP, a GraphQL and a gRPC
- * row say how their references read: "unresolved" for a miss, greyed as
- * a draft is; "no value yet" for a live variable no run has filled, the
- * tag in its colour — nothing is to be mended in the request. An HTTP
+ * the word of its state and the dirty dot. A row of every kind says how
+ * its references read: "unresolved" for a miss, greyed as a draft is;
+ * "no value yet" for one that waits for a run — a live variable no run
+ * has filled, a step's capture — the tag in its colour: nothing is to
+ * be mended in the request. An HTTP
  * request and a GraphQL one copy as a snippet; a gRPC, WebSocket or MQTT
  * one is a session with no one-command equivalent. Opening a row with
  * saved responses opens them too.
  */
 
 import { compileGraphqlRequest, isConvertibleToGraphql } from '@openheaders/core/graphql';
-import { collectGraphqlRequestTemplateStrings, collectGrpcRequestTemplateStrings } from '@openheaders/core/live';
+import {
+  collectGraphqlRequestTemplateStrings,
+  collectGrpcRequestTemplateStrings,
+  collectMqttRequestTemplateStrings,
+  collectRequestTemplateStrings,
+  collectWebSocketRequestTemplateStrings,
+} from '@openheaders/core/live';
 import {
   GRAPHQL_REQUEST_ENTITY_TYPE,
   GRPC_REQUEST_ENTITY_TYPE,
@@ -19,7 +26,7 @@ import {
   REQUEST_ENTITY_TYPE,
   WEBSOCKET_REQUEST_ENTITY_TYPE,
 } from '@openheaders/core/sync';
-import { isRequestComplete, requestReferencesReading, scannedReferencesReading } from '@openheaders/core/utils';
+import { isRequestComplete, scannedReferencesReading } from '@openheaders/core/utils';
 import type { ReferencesReading } from '@openheaders/core/variables';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import { exportNodeFields } from '../../export-fields';
@@ -67,13 +74,24 @@ function lookupsOf(ctx: RequestsFaceContext, request: { path: string }) {
   };
 }
 
+/** How a complete request's references read, over its kind's own scan; a draft's are not read. */
+function referencesOf<R extends { path: string }>(
+  ctx: RequestsFaceContext,
+  request: R | undefined,
+  complete: boolean,
+  scan: (request: R) => readonly string[],
+): ReferencesReading {
+  if (!request || !complete) return 'resolved';
+  const lookups = lookupsOf(ctx, request);
+  return scannedReferencesReading(() => scan(request), lookups.flat, lookups.scoped);
+}
+
 export function httpRequestFace(row: RequestsRow, facts: HttpRequestFacts, ctx: RequestsFaceContext): TreeNode {
   const { act } = ctx;
   const { uid, request } = facts;
   const name = row.label;
   const complete = request ? isRequestComplete(request) : true;
-  const lookups = request && complete ? lookupsOf(ctx, request) : null;
-  const reading = request && lookups ? requestReferencesReading(request, lookups.flat, lookups.scoped) : 'resolved';
+  const reading = referencesOf(ctx, request, complete, collectRequestTemplateStrings);
 
   return {
     ...placeOf(row),
@@ -119,11 +137,7 @@ export function graphqlRequestFace(row: RequestsRow, facts: GraphqlRequestFacts,
   const name = row.label;
   // Complete once it has an endpoint URL — a draft until then, as its sibling kinds.
   const complete = !request || request.url.trim().length > 0;
-  const lookups = request && complete ? lookupsOf(ctx, request) : null;
-  const reading =
-    request && lookups
-      ? scannedReferencesReading(() => collectGraphqlRequestTemplateStrings(request), lookups.flat, lookups.scoped)
-      : 'resolved';
+  const reading = referencesOf(ctx, request, complete, collectGraphqlRequestTemplateStrings);
 
   return {
     ...placeOf(row),
@@ -177,11 +191,7 @@ export function sessionRequestFace(row: RequestsRow, facts: SessionRequestFacts,
     // Complete once it has a target and a picked rpc.
     const { request } = facts;
     const complete = !request || (request.url.trim().length > 0 && request.method !== undefined);
-    const lookups = request && complete ? lookupsOf(ctx, request) : null;
-    const reading =
-      request && lookups
-        ? scannedReferencesReading(() => collectGrpcRequestTemplateStrings(request), lookups.flat, lookups.scoped)
-        : 'resolved';
+    const reading = referencesOf(ctx, request, complete, collectGrpcRequestTemplateStrings);
     return {
       ...shared(complete, reading),
       icon: grpcTag(!complete || reading === 'unresolved'),
@@ -196,10 +206,12 @@ export function sessionRequestFace(row: RequestsRow, facts: SessionRequestFacts,
     };
   }
   if (facts.type === 'websocket-request') {
-    const complete = !facts.request || facts.request.url.trim().length > 0;
+    const { request } = facts;
+    const complete = !request || request.url.trim().length > 0;
+    const reading = referencesOf(ctx, request, complete, collectWebSocketRequestTemplateStrings);
     return {
-      ...shared(complete),
-      icon: websocketTag(facts.flavor, !complete),
+      ...shared(complete, reading),
+      icon: websocketTag(facts.flavor, !complete || reading === 'unresolved'),
       onOpen: opens(() => act.onSelectWebSocketRequest?.(uid, name, facts.flavor)),
       ...offeredRowWrites(ctx.offers.request, {
         onRename: async (next: string) => {
@@ -210,10 +222,12 @@ export function sessionRequestFace(row: RequestsRow, facts: SessionRequestFacts,
       awareness: { entityType: WEBSOCKET_REQUEST_ENTITY_TYPE, entityId: uid },
     };
   }
-  const complete = !facts.request || facts.request.url.trim().length > 0;
+  const { request } = facts;
+  const complete = !request || request.url.trim().length > 0;
+  const reading = referencesOf(ctx, request, complete, collectMqttRequestTemplateStrings);
   return {
-    ...shared(complete),
-    icon: mqttTag(!complete),
+    ...shared(complete, reading),
+    icon: mqttTag(!complete || reading === 'unresolved'),
     onOpen: opens(() => act.onSelectMqttRequest?.(uid, name)),
     ...offeredRowWrites(ctx.offers.request, {
       onRename: async (next: string) => {

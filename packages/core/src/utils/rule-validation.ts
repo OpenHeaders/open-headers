@@ -12,7 +12,9 @@ import type { HeaderRule, InjectRule, QueryParamRule, RedirectRule, Rule, RuleBa
 import type { ResolutionContext, ResolvedVariable } from '../types/variable';
 import {
   collectRuleTemplateStrings,
+  type ReferencesReading,
   type ResolutionEnvSnapshot,
+  readingOf,
   resolveTemplate,
   type ScopedLookupFn,
 } from '../variables';
@@ -205,6 +207,28 @@ export function isRuleResolvable(
   } catch (err) {
     logger.debug('RuleValidation', `malformed rule treated as unresolvable: ${(err as Error).message}`);
     return false;
+  }
+}
+
+/**
+ * How a rule's references read together, for a row that says why the
+ * rule does not run: a miss reads `unresolved`; with no miss, a live
+ * variable that holds no value yet reads `no-value` — nothing is to be
+ * mended in the rule. Same walk and trust boundary as
+ * {@link isRuleResolvable}: a malformed rule reads `unresolved`.
+ */
+export function ruleReferencesReading(
+  rule: Rule,
+  lookup: (name: string) => ResolvedVariable | null,
+  scopedLookup?: ScopedLookupFn,
+): ReferencesReading {
+  try {
+    return readingOf(
+      collectRuleTemplateStrings(rule).flatMap((s) => (s ? resolveTemplate(s, lookup, scopedLookup).errors : [])),
+    );
+  } catch (err) {
+    logger.debug('RuleValidation', `malformed rule reads unresolved: ${(err as Error).message}`);
+    return 'unresolved';
   }
 }
 

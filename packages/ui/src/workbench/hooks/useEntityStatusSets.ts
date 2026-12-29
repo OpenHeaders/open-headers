@@ -36,9 +36,10 @@ export interface EntityStatusSets {
  *     resolve in the active scope chain — and a request naming a `:name`
  *     path parameter with no value, the editor's Params-tab reading
  *     (`useSectionUnresolved`), so the sidebar badge and the tab dot
- *     never disagree. A request whose only unfilled reference is a
- *     live variable that holds no value yet is not in the set: nothing
- *     is to be mended in it. Matches the DNR compile gate's discipline: an
+ *     never disagree. A request whose only unfilled references wait for
+ *     a run — a live variable that holds no value yet, a step's capture
+ *     — is not in the set: nothing is to be mended in it, and a workflow
+ *     that steps over it is not unresolved. Matches the DNR compile gate's discipline: an
  *     entity with unresolved refs can't run, so the UI treats it like
  *     draft/paused.
  *   • dirty* — tab-derived (tabs are the source of truth for dirty). The

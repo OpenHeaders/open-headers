@@ -54,12 +54,12 @@ import { collectRequestTemplateStrings } from '../live/request-scan';
 import type { PathParam, Request } from '../types/request';
 import type { ResolvedVariable } from '../types/variable';
 import {
-  hasNoValueYet,
   type ReferencesReading,
   type ResolutionEnvSnapshot,
   type ResolutionError,
   resolveTemplate,
   type ScopedLookupFn,
+  waitsForRun,
 } from '../variables';
 import { logger } from './logger';
 import { parsePathParamNames } from './url';
@@ -286,12 +286,14 @@ export function collectRequestResolutionErrors(
 }
 
 /**
- * How the references a scan hands back read together, for a row that
- * says it: a miss reads `unresolved`; with no miss, a live variable
- * that holds no value yet reads `no-value`. The scan is a request
- * kind's own field list, so a row never marks a field its send does
- * not resolve. Same trust boundary as {@link isRequestResolvable}: a
- * malformed row reads `unresolved` and never throws into a render.
+ * How the references a scan hands back read together, for a request's
+ * row that says it: a miss reads `unresolved`; with no miss, a
+ * reference that waits for a run reads `no-value` — a live variable
+ * that holds no value yet, a step's capture read outside a run. The
+ * scan is a request kind's own field list, so a row never marks a field
+ * its send does not resolve. Same trust boundary as
+ * {@link isRequestResolvable}: a malformed row reads `unresolved` and
+ * never throws into a render.
  */
 export function scannedReferencesReading(
   scan: () => readonly string[],
@@ -303,7 +305,7 @@ export function scannedReferencesReading(
     for (const s of scan()) {
       if (!s) continue;
       for (const error of resolveTemplate(s, lookup, scopedLookup).errors) {
-        if (!hasNoValueYet(error)) return 'unresolved';
+        if (!waitsForRun(error)) return 'unresolved';
         reading = 'no-value';
       }
     }

@@ -238,6 +238,21 @@ describe('a row’s word and the shell’s sets', () => {
     expect([...result.current.unresolvableRequestUids]).toEqual(['reqghost']);
     expect([...result.current.unresolvableWorkflowUids]).toEqual(['wfghost0']);
   });
+
+  it('keep a request that reads a step’s capture out of the unresolved set, and the workflow that steps over it', () => {
+    const { result } = renderHook(() =>
+      useEntityStatusSets({
+        rules: [],
+        localCollections: [],
+        requests: [request('reqstep0', '{{step.signIn.accessToken}}'), request('reqghost', GHOST)],
+        requestCollections: [],
+        workflows: [workflow('wfstep00', 'reqstep0'), workflow('wfghost0', 'reqghost')],
+        allTabs: [],
+      }),
+    );
+    expect([...result.current.unresolvableRequestUids]).toEqual(['reqghost']);
+    expect([...result.current.unresolvableWorkflowUids]).toEqual(['wfghost0']);
+  });
 });
 
 describe('Variable Scope', () => {

@@ -20,6 +20,11 @@ export const HttpMethodSchema = v.pipe(
   v.check((m) => !['CONNECT', 'TRACE', 'TRACK'].includes(m), 'This method cannot be sent from a browser'),
 );
 
+/** Whether a text is a method a request may hold. */
+export function isValidHttpMethod(value: string): boolean {
+  return v.is(HttpMethodSchema, value);
+}
+
 export const BodyTypeSchema = v.picklist(['none', 'json', 'xml', 'graphql', 'form', 'multipart', 'text']);
 
 /**
