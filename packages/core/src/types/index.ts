@@ -95,6 +95,13 @@ export type {
   ExecutedGrpcSnapshot,
 } from './grpc-execution';
 export type {
+  ExecutedGrpcReflection,
+  GrpcReflectedDefinition,
+  GrpcReflectedFile,
+  GrpcReflectionFailure,
+  GrpcReflectionRefusedName,
+} from './grpc-reflection';
+export type {
   GrpcAuth,
   GrpcMetadataPair,
   GrpcMethodRef,

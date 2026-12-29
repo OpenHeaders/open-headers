@@ -184,7 +184,7 @@ import { createDelegatedSocketsRpc } from './delegated-sockets-rpc';
 import { handleDeviceTrustRpc, isDeviceTrustRpc } from './device-trust-rpc';
 import { handleExecuteGraphqlRequestRpc } from './execute-graphql-request-rpc';
 import { handleExecuteGraphqlSubscriptionRpc } from './execute-graphql-subscription-rpc';
-import { handleExecuteGrpcRequestRpc } from './execute-grpc-request-rpc';
+import { handleExecuteGrpcRequestRpc, handleReflectGrpcServerRpc } from './execute-grpc-request-rpc';
 import { handleExecuteMqttRequestRpc } from './execute-mqtt-request-rpc';
 import { handleExecuteRequestRpc } from './execute-request-rpc';
 import { handleExecuteWebSocketRequestRpc } from './execute-websocket-request-rpc';
@@ -1534,6 +1534,11 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
     // same in-process answer posture as executeRequest above.
     if (type === 'executeGrpcRequest') {
       return await handleExecuteGrpcRequestRpc(message, OWN_WINDOW_DOOR);
+    }
+    // Workbench gRPC server reflection — the GrpcRequest entity's ask
+    // of its server for its own definition, answered where its call is.
+    if (type === 'reflectGrpcServer') {
+      return await handleReflectGrpcServerRpc(message, OWN_WINDOW_DOOR);
     }
     // Stop an in-flight interactive send by its caller-minted id — the
     // host-neutral active-send registry the executor registered into.

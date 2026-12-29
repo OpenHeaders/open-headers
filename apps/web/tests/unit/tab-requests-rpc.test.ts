@@ -1,15 +1,16 @@
 /**
  * The web tab's own HTTP send and gRPC call (Phase W) — the tab's seam
  * into the shared routes: the tab owns exactly the send, the call, its
- * two riders, the Stop and the jar trio; every send rides the
+ * ask of the server, its two riders, the Stop and the jar trio; every
+ * send rides the
  * delegating transport toward the serving daemon with the tab's jar
  * and the read workspace as the gate's subject, whatever place the
  * frame names; every call leases the delegating gRPC transport toward
  * the same daemon; the live frames fan out on the in-tab broadcast;
  * the script chain and the hooks resolve through the one host-neutral
  * capability gate (the tab's Safe sandbox, registered at boot); a
- * Send, a Query and an Invoke reach the shared routes with the tab's
- * seams; the Stop answers from the in-tab registry alone; the riders
+ * Send, a Query, an Invoke and an ask of a gRPC server reach the shared
+ * routes with the tab's seams; the Stop answers from the in-tab registry alone; the riders
  * answer from the active-stream registry; the jar trio answers from
  * the tab's own jars.
  */
@@ -76,6 +77,12 @@ vi.mock('@openheaders/oracle/live/grpc-route/route', () => ({
     return { success: true };
   },
 }));
+vi.mock('@openheaders/oracle/live/grpc-route/reflect-route', () => ({
+  reflectGrpcServerRoute: async (message: unknown, host: unknown) => {
+    h.routed.push({ route: 'grpc-reflect', message, host });
+    return { success: true };
+  },
+}));
 vi.mock('@openheaders/oracle/live/grpc-exec/stream-plane', () => ({
   sendActiveGrpcStreamMessage: (sendId: string, messageText: string) => {
     h.streamSends.push({ sendId, messageText });
@@ -131,11 +138,12 @@ describe('tab-requests-rpc', () => {
     });
   });
 
-  it('owns exactly the send, the call and its two riders, the Stop and the jar trio', () => {
+  it('owns exactly the send, the call, its ask of the server and its two riders, the Stop and the jar trio', () => {
     for (const type of [
       'executeRequest',
       'executeGraphqlRequest',
       'executeGrpcRequest',
+      'reflectGrpcServer',
       'sendGrpcStreamMessage',
       'endGrpcClientStream',
       'abortRequestSend',
@@ -217,6 +225,12 @@ describe('tab-requests-rpc', () => {
     expect(h.routed[1].host).toBe(webRequestRouteHost);
     expect(h.routed[2].host).toBe(webGrpcRouteHost);
     expect((h.routed[0].message as { draft: Request }).draft).toBe(REQUEST);
+  });
+
+  it("routes an ask of a gRPC server to its route with the call's own seam", async () => {
+    const message = { type: 'reflectGrpcServer', sendId: 's-4' };
+    expect(await dispatchTabRequestsRpc('reflectGrpcServer', message)).toEqual({ success: true });
+    expect(h.routed).toEqual([{ route: 'grpc-reflect', message, host: webGrpcRouteHost }]);
   });
 
   it('answers the gRPC riders from the active-stream registry and refuses a rider missing its id', async () => {

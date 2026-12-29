@@ -8,6 +8,7 @@ import type { WireSnippetRequest } from '../../snippet';
 import type {
   Collection,
   CollectionTree,
+  ExecutedGrpcReflection,
   ExecutedGrpcScriptMark,
   ExecutedGrpcSnapshot,
   ExecutedMqttScriptMark,
@@ -636,6 +637,33 @@ export interface RequestRpc {
       executionPlace?: ExecutionPlaceTarget;
     };
     res: { success: boolean; snapshot?: ExecutedGrpcSnapshot; error?: string };
+  };
+  /**
+   * Ask a gRPC request's server which services it holds and how each
+   * is defined — server reflection, the GrpcRequest entity's other
+   * exchange beside `executeGrpcRequest`, answered wherever that one
+   * is (the node hosts in-process, the extension workbench in its page
+   * realm, the web tab as its own context) and prepared from the same
+   * setup: the request's address, settings, metadata rows, credential,
+   * TLS and proxy, toward the same place. An ask runs no script and
+   * needs no method, spec or message. Every request field carries
+   * `executeGrpcRequest`'s semantics verbatim; `sendId` registers the
+   * ask with the SAME active-send registry, so `abortRequestSend`
+   * stops it. `success: true` carries the settled ask — the server's
+   * definition, or why there is none; `success: false` is reserved for
+   * missing input and unexpected throws.
+   */
+  reflectGrpcServer: {
+    req: {
+      grpcRequestUid?: string;
+      draft?: GrpcRequest;
+      environmentId?: string | null;
+      workspaceId?: string;
+      sendId?: string;
+      /** See `executeGrpcRequest`'s. */
+      executionPlace?: ExecutionPlaceTarget;
+    };
+    res: { success: boolean; reflection?: ExecutedGrpcReflection; error?: string };
   };
   /**
    * Write one upstream message into an in-flight gRPC client/bidi

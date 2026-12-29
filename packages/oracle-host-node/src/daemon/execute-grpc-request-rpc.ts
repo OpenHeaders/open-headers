@@ -15,11 +15,20 @@
  * peer-forwarded call passes its own sink instead, so frames reach
  * the CALLING surface across the backend wire (see
  * `peer-requests-rpc.ts`).
+ *
+ * `reflectGrpcServer` — the entity's ask of its server for its own
+ * definition — rides the same seam into its own route: the same lease
+ * (this host's stack, or the place the frame names) and the same
+ * renewal; an ask runs no script and emits no frame.
  */
 
 import { type GrpcStreamEventWire, hostBridge } from '@openheaders/core/bridge';
 import type { GrpcTransport } from '@openheaders/oracle/live/grpc-exec/transport';
 import { delegatedGrpcTransportLease, type GrpcRouteHost } from '@openheaders/oracle/live/grpc-route/host';
+import {
+  type ReflectGrpcServerRouteResult,
+  reflectGrpcServerRoute,
+} from '@openheaders/oracle/live/grpc-route/reflect-route';
 import { type ExecuteGrpcRequestRouteResult, executeGrpcRequestRoute } from '@openheaders/oracle/live/grpc-route/route';
 import { ownTransportLease } from '@openheaders/oracle/live/session-route/host';
 import { delegatedGrpcWireFor } from '@openheaders/oracle/sync/client/delegated-wire-client';
@@ -73,4 +82,12 @@ export function handleExecuteGrpcRequestRpc(
   door: NodeGrpcDoor,
 ): Promise<ExecuteGrpcRequestRpcResult> {
   return executeGrpcRequestRoute(message, createNodeGrpcRouteHost(door));
+}
+
+/** Handle one `reflectGrpcServer` bridge message through the shared route, as the door it came through. */
+export function handleReflectGrpcServerRpc(
+  message: Record<string, unknown>,
+  door: NodeGrpcDoor,
+): Promise<ReflectGrpcServerRouteResult> {
+  return reflectGrpcServerRoute(message, createNodeGrpcRouteHost(door));
 }

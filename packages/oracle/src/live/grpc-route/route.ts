@@ -22,13 +22,13 @@
  * the answering host stamped on the snapshot.
  */
 
-import { GrpcRequestSchema, SpecSchema } from '@openheaders/core/schemas';
-import type { ExecutedGrpcSnapshot, GrpcRequest, Spec } from '@openheaders/core/types';
+import { SpecSchema } from '@openheaders/core/schemas';
+import type { ExecutedGrpcSnapshot, Spec } from '@openheaders/core/types';
 import { hostStorage, wsKeys } from '../../storage';
-import { executeRouteScope, NO_ACTIVE_WORKSPACE_MESSAGE, pinExecuteScope } from '../execute-route-scope';
 import { errorGrpcSnapshot, executeGrpcInvoke } from '../grpc-exec/execute';
 import { buildRefreshOAuthHook } from '../request-exec/oauth-refresh';
 import type { GrpcRouteHost } from './host';
+import { loadGrpcRouteRequest, NO_GRPC_REQUEST_MESSAGE } from './route-request';
 
 export interface ExecuteGrpcRequestRouteResult {
   success: boolean;
@@ -42,26 +42,12 @@ export async function executeGrpcRequestRoute(
   message: Record<string, unknown>,
   host: GrpcRouteHost,
 ): Promise<ExecuteGrpcRequestRouteResult> {
-  const grpcRequestUid = typeof message.grpcRequestUid === 'string' ? message.grpcRequestUid : undefined;
-  const draft = message.draft as GrpcRequest | undefined;
   try {
-    const scope = executeRouteScope(message);
-    const pinned = pinExecuteScope(scope);
-    if (pinned === null) return { success: true, snapshot: errorGrpcSnapshot(NO_ACTIVE_WORKSPACE_MESSAGE) };
-    const { workspaceId, readWorkspaceId } = pinned;
-
-    let request: GrpcRequest | undefined;
-    if (grpcRequestUid) {
-      const all = await hostStorage.getValidatedArray(wsKeys(readWorkspaceId).grpcRequests, GrpcRequestSchema);
-      const loaded = all.find((r) => r.uid === grpcRequestUid);
-      if (!loaded) {
-        return { success: true, snapshot: errorGrpcSnapshot(`gRPC request ${grpcRequestUid} not found`) };
-      }
-      request = loaded;
-    } else {
-      request = draft;
-    }
-    if (!request) return { success: false, error: 'No gRPC request or draft provided' };
+    const loaded = await loadGrpcRouteRequest(message);
+    if (loaded.kind === 'missing') return { success: false, error: NO_GRPC_REQUEST_MESSAGE };
+    if (loaded.kind === 'refused') return { success: true, snapshot: errorGrpcSnapshot(loaded.message) };
+    const { request, scope } = loaded;
+    const { workspaceId, readWorkspaceId } = loaded.run;
 
     let spec: Spec | null = null;
     const specUid = request.specLink?.specUid;

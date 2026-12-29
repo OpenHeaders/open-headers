@@ -16,9 +16,16 @@
  * call and answers the raw reply, and no place at all answers the
  * honest snapshot (the reader disables Invoke first).
  *
+ * `reflectGrpcServer` — the request's ask of its server for its own
+ * definition — answers here the same way: the host-neutral
+ * `reflectGrpcServer` spine over the same scope and the same
+ * delegating transport toward the same place, with no hook and no
+ * frame (an ask runs no script).
+ *
  * Wiring shape: a {@link HostBridge} DECORATOR over the session hosts'
- * bridge (the MQTT host's idiom). `executeGrpcRequest` (draft path)
- * answers locally; the upstream riders `sendGrpcStreamMessage` /
+ * bridge (the MQTT host's idiom). `executeGrpcRequest` and
+ * `reflectGrpcServer` (draft path) answer locally; the upstream riders
+ * `sendGrpcStreamMessage` /
  * `endGrpcClientStream` answer from the host-neutral active-stream
  * registry; `grpcStreamEvent` subscribers are fed synchronously from
  * the in-page emitter — no broadcast hop, so the editor and
@@ -45,15 +52,22 @@ import {
 } from '@openheaders/core/bridge';
 import { registerCapability } from '@openheaders/core/capabilities';
 import type { GrpcRequest } from '@openheaders/core/types';
-import { createDelegatingGrpcTransport } from '@openheaders/oracle/live/grpc-exec/delegating-grpc-transport';
+import {
+  createDelegatingGrpcTransport,
+  type DelegatingGrpcTransport,
+} from '@openheaders/oracle/live/grpc-exec/delegating-grpc-transport';
 import { errorGrpcSnapshot, executeGrpcInvoke } from '@openheaders/oracle/live/grpc-exec/execute';
+import { reflectGrpcServer, unaskedGrpcReflection } from '@openheaders/oracle/live/grpc-exec/reflect';
 import {
   endActiveGrpcClientStream,
   sendActiveGrpcStreamMessage,
 } from '@openheaders/oracle/live/grpc-exec/stream-plane';
 import { readLeafHeld } from '@openheaders/oracle/live/request-exec/leaf-hold';
 import { stopActiveSend } from '@openheaders/oracle/live/request-exec/send-stream';
-import { getGrpcPageInvokeFactory } from '@openheaders/ui/workbench/components/grpc-request-editor/grpc-page-invoke';
+import {
+  type GrpcPageInvokeScope,
+  getGrpcPageInvokeFactory,
+} from '@openheaders/ui/workbench/components/grpc-request-editor/grpc-page-invoke';
 import { pageDelegatedGrpcWireFor } from '@/host/delegated-grpc-wire';
 import { getPageScriptHost, setPageScriptScope } from '@/host/page-script-host';
 import { injectedSessionHalves } from '@/host/page-session-halves';
@@ -83,51 +97,61 @@ function deliverGrpcStreamEventLocally(event: GrpcStreamEventWire): void {
  *  here (and this realm has no storage-slot entity read). */
 const DRAFTS_ONLY = 'The page-realm invoke host executes drafts only';
 
-async function runPageGrpcInvoke(
+/** What one exchange of a draft runs under in this realm — the
+ *  editor's scope and the transport toward the place that opens the
+ *  socket — or the honest sentence why there is none. */
+type PageGrpcExchange =
+  | { ok: true; scope: GrpcPageInvokeScope & { workspaceId: string }; transport: DelegatingGrpcTransport }
+  | { ok: false; message: string };
+
+async function pageGrpcExchange(
   draft: GrpcRequest,
-  sendId: string | undefined,
   place: { backendId: string } | undefined,
-): Promise<BridgeRpcResponse<'executeGrpcRequest'>> {
+): Promise<PageGrpcExchange> {
   const factory = getGrpcPageInvokeFactory();
   if (factory === null) {
     // Unreachable through the UI — Invoke lives in the editor whose
     // mount publishes the factory — but a missing scope must fail
     // structurally, never resolve templates as empty.
-    return {
-      success: true,
-      snapshot: errorGrpcSnapshot('The editor scope is not ready — reopen the request and try again.'),
-    };
+    return { ok: false, message: 'The editor scope is not ready — reopen the request and try again.' };
   }
   if (place === undefined) {
     // The reader gates Invoke on a live leg; a frame that names none
     // reads as the honest state, never as a send from here.
     return {
-      success: true,
-      snapshot: errorGrpcSnapshot(
-        'No connected place can open this call. Connect the desktop app or the workspace server.',
-      ),
+      ok: false,
+      message: 'No connected place can open this call. Connect the desktop app or the workspace server.',
     };
   }
+  // The device's word on the leaf is this host's to read; the scope
+  // is built under it (`page-session-hold.ts`).
+  const scope = await factory(draft, readLeafHeld);
+  const { workspaceId } = scope;
+  if (workspaceId === null) {
+    return { ok: false, message: 'No workspace is active — the call has nothing to run under.' };
+  }
+  // The executor stays here — resolution, the registry, the encode,
+  // scripts, capture, snapshot — over the delegating transport; the
+  // named place opens the HTTP/2 session on this realm's behalf.
+  const transport = createDelegatingGrpcTransport({
+    wire: pageDelegatedGrpcWireFor(place.backendId),
+    workspaceId,
+  });
+  return { ok: true, scope: { ...scope, workspaceId }, transport };
+}
+
+async function runPageGrpcInvoke(
+  draft: GrpcRequest,
+  sendId: string | undefined,
+  place: { backendId: string } | undefined,
+): Promise<BridgeRpcResponse<'executeGrpcRequest'>> {
   try {
-    // The device's word on the leaf is this host's to read; the scope
-    // is built under it (`page-session-hold.ts`).
-    const scope = await factory(draft, readLeafHeld);
-    if (scope.workspaceId === null) {
-      return {
-        success: true,
-        snapshot: errorGrpcSnapshot('No workspace is active — the call has nothing to run under.'),
-      };
-    }
+    const exchange = await pageGrpcExchange(draft, place);
+    if (!exchange.ok) return { success: true, snapshot: errorGrpcSnapshot(exchange.message) };
+    const { scope, transport } = exchange;
     // The call's hooks answer their `oh.*` calls against this Invoke's
     // renderer scope.
     setPageScriptScope(scope.scripts);
-    // The executor stays here — resolution, the registry, the encode,
-    // scripts, capture, snapshot — over the delegating transport; the
-    // named place opens the HTTP/2 session on this realm's behalf.
-    const transport = createDelegatingGrpcTransport({
-      wire: pageDelegatedGrpcWireFor(place.backendId),
-      workspaceId: scope.workspaceId,
-    });
     const snapshot = await executeGrpcInvoke(draft, {
       // The scope pin is moot here (resolution and the chains are
       // injected); the id names the token store an inherited OAuth 2.0
@@ -150,11 +174,41 @@ async function runPageGrpcInvoke(
   }
 }
 
+async function runPageGrpcReflection(
+  draft: GrpcRequest,
+  sendId: string | undefined,
+  place: { backendId: string } | undefined,
+): Promise<BridgeRpcResponse<'reflectGrpcServer'>> {
+  try {
+    const exchange = await pageGrpcExchange(draft, place);
+    if (!exchange.ok) return { success: true, reflection: unaskedGrpcReflection(exchange.message) };
+    const { scope, transport } = exchange;
+    const reflection = await reflectGrpcServer(draft, {
+      workspaceId: scope.workspaceId,
+      environmentId: undefined,
+      transport,
+      ...(sendId !== undefined ? { sendId } : {}),
+      ...injectedSessionHalves(scope),
+    });
+    const executedOn = transport.executedOn();
+    return { success: true, reflection: executedOn !== null ? { ...reflection, executedOn } : reflection };
+  } catch (err) {
+    return { success: false, error: (err as Error).message };
+  }
+}
+
 function handleExecuteGrpcRequest(
   payload: BridgeRpcRequest<'executeGrpcRequest'>,
 ): Promise<BridgeRpcResponse<'executeGrpcRequest'>> {
   if (payload.draft === undefined) return Promise.resolve({ success: false, error: DRAFTS_ONLY });
   return runPageGrpcInvoke(payload.draft, payload.sendId, payload.executionPlace);
+}
+
+function handleReflectGrpcServer(
+  payload: BridgeRpcRequest<'reflectGrpcServer'>,
+): Promise<BridgeRpcResponse<'reflectGrpcServer'>> {
+  if (payload.draft === undefined) return Promise.resolve({ success: false, error: DRAFTS_ONLY });
+  return runPageGrpcReflection(payload.draft, payload.sendId, payload.executionPlace);
 }
 
 const grpcInvokeHostBridge: HostBridge = {
@@ -165,6 +219,10 @@ const grpcInvokeHostBridge: HostBridge = {
     if (type === 'executeGrpcRequest') {
       const payload = args[0] as BridgeRpcRequest<'executeGrpcRequest'>;
       return handleExecuteGrpcRequest(payload) as Promise<BridgeRpcResponse<K>>;
+    }
+    if (type === 'reflectGrpcServer') {
+      const payload = args[0] as BridgeRpcRequest<'reflectGrpcServer'>;
+      return handleReflectGrpcServer(payload) as Promise<BridgeRpcResponse<K>>;
     }
     if (type === 'sendGrpcStreamMessage') {
       // The riders answer from the host-neutral active-stream registry

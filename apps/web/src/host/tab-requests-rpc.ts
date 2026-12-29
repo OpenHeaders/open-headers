@@ -7,7 +7,9 @@
  * send host runs (`@openheaders/oracle/live/request-route`), and
  * `executeGrpcRequest` resolves and ENCODES in the tab — the registry
  * from the spec the tab holds — over the host-neutral gRPC route
- * (`@openheaders/oracle/live/grpc-route`); only the socket moves. This
+ * (`@openheaders/oracle/live/grpc-route`), `reflectGrpcServer` (the
+ * request's ask of its server for its own definition) over that
+ * route's sibling and the same seam; only the socket moves. This
  * module is the tab's seam into both routes: every send rides the
  * delegating transport toward the serving daemon (the workspace's
  * server place by construction; a frame naming a place names this
@@ -32,6 +34,7 @@ import {
   sendActiveGrpcStreamMessage,
 } from '@openheaders/oracle/live/grpc-exec/stream-plane';
 import { delegatedGrpcTransportLease, type GrpcRouteHost } from '@openheaders/oracle/live/grpc-route/host';
+import { reflectGrpcServerRoute } from '@openheaders/oracle/live/grpc-route/reflect-route';
 import { executeGrpcRequestRoute } from '@openheaders/oracle/live/grpc-route/route';
 import { cookieJarFor, peekCookieJar } from '@openheaders/oracle/live/request-exec/cookie-jar';
 import { createDelegatingRequestTransport } from '@openheaders/oracle/live/request-exec/delegating-transport';
@@ -48,6 +51,7 @@ const TAB_CHANNELS = [
   'executeRequest',
   'executeGraphqlRequest',
   'executeGrpcRequest',
+  'reflectGrpcServer',
   'sendGrpcStreamMessage',
   'endGrpcClientStream',
   'abortRequestSend',
@@ -103,6 +107,8 @@ export async function dispatchTabRequestsRpc(
       return executeGraphqlRequestRoute(message, webRequestRouteHost);
     case 'executeGrpcRequest':
       return executeGrpcRequestRoute(message, webGrpcRouteHost);
+    case 'reflectGrpcServer':
+      return reflectGrpcServerRoute(message, webGrpcRouteHost);
     case 'sendGrpcStreamMessage':
       // The riders answer from the host-neutral active-stream registry
       // — the call's own handle, keyed by the invoke's sendId.
