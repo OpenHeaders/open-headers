@@ -300,7 +300,7 @@ export const sharedComponents = {
   'shared.ruleTemplates.folder.authentication': '認証',
   'shared.ruleTemplates.folder.classics': '定番',
   'shared.ruleTemplates.folder.development': '開発',
-  'shared.ruleTemplates.folder.mocks': 'モック',
+  'shared.ruleTemplates.folder.mocks': '架空のレスポンス',
   'shared.ruleTemplates.folder.errors': 'エラー',
   'shared.ruleTemplates.folder.realResponses': '実際のレスポンス',
 

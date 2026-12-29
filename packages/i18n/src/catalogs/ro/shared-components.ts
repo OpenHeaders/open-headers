@@ -325,7 +325,7 @@ export const sharedComponents = {
   'shared.ruleTemplates.folder.authentication': 'Autentificare',
   'shared.ruleTemplates.folder.classics': 'Clasice',
   'shared.ruleTemplates.folder.development': 'Dezvoltare',
-  'shared.ruleTemplates.folder.mocks': 'Simulări',
+  'shared.ruleTemplates.folder.mocks': 'Răspunsuri inventate',
   'shared.ruleTemplates.folder.errors': 'Erori',
   'shared.ruleTemplates.folder.realResponses': 'Răspunsuri reale',
 

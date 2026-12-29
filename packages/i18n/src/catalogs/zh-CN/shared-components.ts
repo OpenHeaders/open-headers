@@ -306,7 +306,7 @@ export const sharedComponents = {
   'shared.ruleTemplates.folder.authentication': '身份验证',
   'shared.ruleTemplates.folder.classics': '经典',
   'shared.ruleTemplates.folder.development': '开发',
-  'shared.ruleTemplates.folder.mocks': '模拟',
+  'shared.ruleTemplates.folder.mocks': '虚构响应',
   'shared.ruleTemplates.folder.errors': '错误',
   'shared.ruleTemplates.folder.realResponses': '真实响应',
 

@@ -324,7 +324,7 @@ export const sharedComponents = {
   'shared.ruleTemplates.folder.authentication': 'Аутентификация',
   'shared.ruleTemplates.folder.classics': 'Классика',
   'shared.ruleTemplates.folder.development': 'Разработка',
-  'shared.ruleTemplates.folder.mocks': 'Имитации',
+  'shared.ruleTemplates.folder.mocks': 'Выдуманные ответы',
   'shared.ruleTemplates.folder.errors': 'Ошибки',
   'shared.ruleTemplates.folder.realResponses': 'Настоящие ответы',
 

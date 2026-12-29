@@ -300,7 +300,7 @@ export const sharedComponents = {
   'shared.ruleTemplates.folder.authentication': '인증',
   'shared.ruleTemplates.folder.classics': '클래식',
   'shared.ruleTemplates.folder.development': '개발',
-  'shared.ruleTemplates.folder.mocks': '모의 응답',
+  'shared.ruleTemplates.folder.mocks': '가상 응답',
   'shared.ruleTemplates.folder.errors': '오류',
   'shared.ruleTemplates.folder.realResponses': '실제 응답',
 
