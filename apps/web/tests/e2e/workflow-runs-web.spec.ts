@@ -52,6 +52,7 @@ import * as os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, chromium, expect, type Locator, type Page, test } from '@playwright/test';
+import { ensurePlayground } from './fixtures/playground';
 import { trustWorkspacesJoined } from './fixtures/served-tab';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -59,7 +60,6 @@ const REPO_ROOT = path.resolve(HERE, '../../../..');
 const WEB_ROOT = path.resolve(HERE, '../..');
 const DAEMON_MAIN = path.join(REPO_ROOT, 'apps/daemon/dist/main.js');
 const WEB_DIST = path.join(REPO_ROOT, 'apps/web/dist');
-const PLAYGROUND_DIR = path.join(REPO_ROOT, 'playground');
 const SEED_SCRIPT = path.join(HERE, 'fixtures/workflow-runs-web-seed.ts');
 
 const electronBinary = createRequire(path.join(REPO_ROOT, 'packages/oracle-host-node/package.json'))(
@@ -89,7 +89,7 @@ const USER_PASSWORD = 'workflow-runs-web-2026';
 
 let daemon: ChildProcess | undefined;
 let daemonExited: Promise<number | null>;
-let playground: ChildProcess | undefined;
+let stopPlayground: (() => void) | undefined;
 let dataDir: string;
 let token: string;
 let workspaceId: string;
@@ -139,20 +139,6 @@ async function stopDaemon(): Promise<void> {
     await daemonExited;
   }
   daemon = undefined;
-}
-
-/** Start the playground unless its origin already answers; the one started here is the one stopped. */
-async function ensurePlayground(): Promise<void> {
-  if ((await statusOf(DEVICES_ORIGIN)) !== 0) return;
-  // Its own process group: the dev server is a child of the package runner.
-  playground = spawn('pnpm', ['--dir', PLAYGROUND_DIR, 'dev'], { detached: true, stdio: 'ignore' });
-  await expect.poll(() => statusOf(DEVICES_ORIGIN), { timeout: 30_000 }).not.toBe(0);
-}
-
-function stopPlayground(): void {
-  if (playground?.pid === undefined) return;
-  process.kill(-playground.pid, 'SIGTERM');
-  playground = undefined;
 }
 
 async function rpc(method: string, params: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -306,7 +292,7 @@ test.setTimeout(20_000);
 
 test.beforeAll(async () => {
   test.setTimeout(120_000);
-  await ensurePlayground();
+  stopPlayground = await ensurePlayground();
 
   // Offline admin bootstrap — the daemon-join recipe.
   dataDir = await mkdtemp(path.join(os.tmpdir(), 'oh-workflow-runs-web-e2e-'));
@@ -407,7 +393,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await browser?.close();
   await stopDaemon();
-  stopPlayground();
+  stopPlayground?.();
   if (test.info().status !== test.info().expectedStatus) {
     console.log(`daemon log:\n${daemonLog.join('')}`);
   }
