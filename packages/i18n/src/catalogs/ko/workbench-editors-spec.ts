@@ -102,6 +102,10 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.rulesFile.start.ownRule.label': '자체 규칙 작성',
   'workbench.editors.spec.rulesFile.start.ownRule.description': '예시 규칙 하나를 켠 상태',
   'workbench.editors.spec.rulesFile.start.preview': '시작 텍스트',
+  'workbench.editors.spec.rulesFile.add.label': '규칙 추가',
+  'workbench.editors.spec.rulesFile.add.off': '기본 제공 규칙 끄기',
+  'workbench.editors.spec.rulesFile.add.grade': '기본 제공 규칙의 수준 지정',
+  'workbench.editors.spec.rulesFile.add.ownRule': '자체 규칙',
   'workbench.editors.spec.rulesFile.says': '이 워크스페이스의 모든 OpenAPI 및 AsyncAPI 사양은 이 규칙으로 확인됩니다.',
   'workbench.editors.spec.rulesFile.info.title': '사양 규칙으로 할 수 있는 일',
   'workbench.editors.spec.rulesFile.info.summary':

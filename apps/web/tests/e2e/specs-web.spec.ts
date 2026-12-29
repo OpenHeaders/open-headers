@@ -15,10 +15,12 @@
  *       file; CI prints a provider's file around that line, picked by
  *       the keyboard; the panel's press opens the rules file.
  *   T3  the Rules file row is the first of Specs; its tab starts a rules
- *       file and saves it, with no strip where no rules run; the row's
- *       menu is Delete alone, behind the sidebar's confirm, and the row
- *       stays. Preview in a spec's header brings the Spec Preview window
- *       forward.
+ *       file and saves it, with no strip where no rules run; Add rule
+ *       writes an example under `rules` with its name selected, one undo
+ *       takes it back, and it stands greyed over a text in JSON; the
+ *       row's menu is Delete alone, behind the sidebar's confirm, and
+ *       the row stays. Preview in a spec's header brings the Spec
+ *       Preview window forward.
  *   T4  an AsyncAPI spec's groups offer their part on `+`; Add channel
  *       writes the entry into the text and its row joins the outline,
  *       one undo takes it back, and what is typed next replaces the
@@ -562,7 +564,7 @@ test('T2 — Lint opens by the keyboard and holds focus; In this editor says the
 
 // ── T3: the workspace's rules file ──────────────────────────────────
 
-test('T3 — the Spec rules row is the first of Specs; its tab starts and saves a rules file with no strip where no rules run; Delete on the row takes the file and the row stays', async () => {
+test('T3 — the Spec rules row is the first of Specs; its tab starts and saves a rules file with no strip where no rules run; Add rule writes an example with its name selected and one undo takes it back; Delete on the row takes the file and the row stays', async () => {
   const rulesRow = page.locator('[data-item-id="rules-file"]').filter({ visible: true });
   const rulesRowMenu = rulesRow.locator('.rules-sidebar-item-menu');
   const rulesTab = page.getByTestId('rules-file-tab').filter({ visible: true });
@@ -586,8 +588,36 @@ test('T3 — the Spec rules row is the first of Specs; its tab starts and saves 
   await expect.poll(() => editorText(page), { timeout: 5_000 }).toContain('spectral:oas');
   await expect(rulesTab.locator('[data-testid^="spec-problems"]')).toHaveCount(0);
 
-  // A house rule saved: the workspace has a rules file and the row its menu.
+  // Add rule leads the row's buttons and opens on the three examples; a pick writes its example under `rules`.
+  const undo = process.platform === 'darwin' ? 'Meta+Z' : 'Control+Z';
+  const addRule = rulesTab.getByTestId('rules-file-add');
+  // The editor's lines, each read alone: a start's text holds an example's words behind a `#` too, and an
+  // engine may read the lines' element with no break between them.
+  const editorLines = async () =>
+    (await rulesTab.locator('.monaco-editor .view-line').allInnerTexts()).map((line) =>
+      line.replace(/\u00a0/g, ' ').trim(),
+    );
+  await expect(rulesTab.getByTestId('spec-toolbar-buttons').locator('button').first()).toHaveText('Add rule');
+  await addRule.click();
+  await expect(addItems()).toHaveText(['Turn a built-in rule off', 'Grade a built-in rule', 'A rule of your own']);
+  await addItems().nth(1).click();
+  await expect.poll(editorLines, { timeout: 5_000 }).toContain('operation-description: error');
+
+  // One undo in the editor, which holds focus, takes the example back.
+  await page.keyboard.press(undo);
+  await expect.poll(editorLines, { timeout: 5_000 }).not.toContain('operation-description: error');
+
+  // Added again, the rule's name is what the next text replaces.
+  await addRule.click();
+  await addItems().nth(1).click();
+  await expect.poll(editorLines, { timeout: 5_000 }).toContain('operation-description: error');
+  await page.keyboard.insertText('operation-tags');
+  await expect.poll(editorLines, { timeout: 5_000 }).toContain('operation-tags: error');
+
+  // A house rule saved: the workspace has a rules file and the row its menu. Written in JSON, it takes no added
+  // text: the press stands greyed.
   await replaceEditorText(page, HOUSE_RULES_TEXT);
+  await expect(addRule).toBeDisabled();
   await page.getByRole('button', { name: /Save$/ }).filter({ visible: true }).first().click();
   await page
     .getByRole('button', { name: /Saved$/ })

@@ -121,6 +121,7 @@ import { findOutlineChain } from './outline-card';
 import { setSpecFace, specFormatHasVisual, useSpecFace } from './spec-face';
 import { specFormatLabel } from './spec-format-labels';
 import { setSpecGrouping, useSpecGrouping } from './spec-grouping';
+import { writeSpecInsertion } from './spec-insertion-write';
 import {
   publishSpecLiveCaret,
   publishSpecLiveMark,
@@ -431,21 +432,10 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
       const monacoApi = monacoRef.current;
       const model = editor?.getModel();
       if (!editor || !monacoApi || !model) return;
-      const position = model.getPositionAt(plan.offset);
       awaitedReadRef.current = { add: part ? (plan.part ?? plan.selectionStart) : null };
       readNext();
       keepCaret(editor);
-      editor.pushUndoStop();
-      editor.executeEdits(source, [
-        {
-          range: new monacoApi.Range(position.lineNumber, position.column, position.lineNumber, position.column),
-          text: plan.text,
-        },
-      ]);
-      editor.pushUndoStop();
-      const start = model.getPositionAt(plan.selectionStart);
-      const end = model.getPositionAt(plan.selectionEnd);
-      editor.setSelection(new monacoApi.Selection(start.lineNumber, start.column, end.lineNumber, end.column));
+      const start = writeSpecInsertion(editor, model, monacoApi, plan, source);
       keepCaret(editor);
       editor.revealPositionInCenterIfOutsideViewport(start);
       editor.focus();

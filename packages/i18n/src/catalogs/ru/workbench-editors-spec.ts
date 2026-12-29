@@ -131,6 +131,10 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.rulesFile.start.ownRule.label': 'Написать собственное правило',
   'workbench.editors.spec.rulesFile.start.ownRule.description': 'С одним включённым правилом-примером',
   'workbench.editors.spec.rulesFile.start.preview': 'Начальный текст',
+  'workbench.editors.spec.rulesFile.add.label': 'Добавить правило',
+  'workbench.editors.spec.rulesFile.add.off': 'Отключить встроенное правило',
+  'workbench.editors.spec.rulesFile.add.grade': 'Изменить уровень встроенного правила',
+  'workbench.editors.spec.rulesFile.add.ownRule': 'Собственное правило',
   'workbench.editors.spec.rulesFile.says':
     'Каждая спецификация OpenAPI и AsyncAPI в этом рабочем пространстве проверяется по этим правилам.',
   'workbench.editors.spec.rulesFile.info.title': 'Что делают правила спецификаций',

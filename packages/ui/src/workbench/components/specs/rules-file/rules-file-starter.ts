@@ -27,10 +27,13 @@ const AS_IT_STANDS: Record<RulesFileStart, string> = {
   'own-rule': '# As it stands it adds one rule of your own to the built-in sets.',
 };
 
-const OFF = ['info-contact: off'];
-const GRADE = ['operation-description: error'];
-const OWN_RULE = [
-  'api-owner:',
+/** A built-in rule turned off, as its line under `rules`. */
+export const offExample = (rule: string): string[] => [`${rule}: off`];
+/** A built-in rule graded an error, as its line under `rules`. */
+export const gradeExample = (rule: string): string[] => [`${rule}: error`];
+/** A rule of the workspace's own, as its lines under `rules`. */
+export const ownRuleExample = (name: string): string[] => [
+  `${name}:`,
   '  description: The API names its owner.',
   '  given: $.info',
   '  severity: warn',
@@ -38,6 +41,13 @@ const OWN_RULE = [
   '    field: x-owner',
   '    function: truthy',
 ];
+
+/** The rule each example names in a start's text. */
+export const RULES_FILE_EXAMPLE_RULES = { off: 'info-contact', grade: 'operation-description', own: 'api-owner' };
+
+const OFF = offExample(RULES_FILE_EXAMPLE_RULES.off);
+const GRADE = gradeExample(RULES_FILE_EXAMPLE_RULES.grade);
+const OWN_RULE = ownRuleExample(RULES_FILE_EXAMPLE_RULES.own);
 
 const said = (text: string): RulesFileStarterLine => ({ text, on: false });
 

@@ -104,6 +104,10 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.rulesFile.start.ownRule.label': '独自のルールを書く',
   'workbench.editors.spec.rulesFile.start.ownRule.description': 'ルールの例を 1 つ有効にした状態',
   'workbench.editors.spec.rulesFile.start.preview': '最初のテキスト',
+  'workbench.editors.spec.rulesFile.add.label': 'ルールを追加',
+  'workbench.editors.spec.rulesFile.add.off': '組み込みのルールをオフにする',
+  'workbench.editors.spec.rulesFile.add.grade': '組み込みのルールのレベルを変える',
+  'workbench.editors.spec.rulesFile.add.ownRule': '独自のルール',
   'workbench.editors.spec.rulesFile.says':
     'このワークスペースの OpenAPI と AsyncAPI の仕様はすべて、これらのルールで確認されます。',
   'workbench.editors.spec.rulesFile.info.title': '仕様ルールでできること',

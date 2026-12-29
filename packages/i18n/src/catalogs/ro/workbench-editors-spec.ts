@@ -120,6 +120,10 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.rulesFile.start.ownRule.label': 'Scrierea unei reguli proprii',
   'workbench.editors.spec.rulesFile.start.ownRule.description': 'Cu o regulă de exemplu activată',
   'workbench.editors.spec.rulesFile.start.preview': 'Textul de pornire',
+  'workbench.editors.spec.rulesFile.add.label': 'Adăugare regulă',
+  'workbench.editors.spec.rulesFile.add.off': 'Dezactivarea unei reguli incluse',
+  'workbench.editors.spec.rulesFile.add.grade': 'Schimbarea nivelului unei reguli incluse',
+  'workbench.editors.spec.rulesFile.add.ownRule': 'O regulă proprie',
   'workbench.editors.spec.rulesFile.says':
     'Fiecare specificație OpenAPI și AsyncAPI din acest spațiu de lucru este verificată după aceste reguli.',
   'workbench.editors.spec.rulesFile.info.title': 'Ce fac regulile de specificații',

@@ -96,6 +96,10 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.rulesFile.start.ownRule.label': 'Write a rule of your own',
   'workbench.editors.spec.rulesFile.start.ownRule.description': 'With one example rule switched on',
   'workbench.editors.spec.rulesFile.start.preview': 'What it starts as',
+  'workbench.editors.spec.rulesFile.add.label': 'Add rule',
+  'workbench.editors.spec.rulesFile.add.off': 'Turn a built-in rule off',
+  'workbench.editors.spec.rulesFile.add.grade': 'Grade a built-in rule',
+  'workbench.editors.spec.rulesFile.add.ownRule': 'A rule of your own',
   'workbench.editors.spec.rulesFile.says':
     'Every OpenAPI and AsyncAPI spec in this workspace is checked against these rules.',
   'workbench.editors.spec.rulesFile.info.title': 'What spec rules do',

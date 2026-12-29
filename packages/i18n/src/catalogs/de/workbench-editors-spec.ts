@@ -113,6 +113,10 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.rulesFile.start.ownRule.label': 'Eine eigene Regel schreiben',
   'workbench.editors.spec.rulesFile.start.ownRule.description': 'Mit einer eingeschalteten Beispielregel',
   'workbench.editors.spec.rulesFile.start.preview': 'So beginnt der Text',
+  'workbench.editors.spec.rulesFile.add.label': 'Regel hinzufügen',
+  'workbench.editors.spec.rulesFile.add.off': 'Eine integrierte Regel abschalten',
+  'workbench.editors.spec.rulesFile.add.grade': 'Eine integrierte Regel einstufen',
+  'workbench.editors.spec.rulesFile.add.ownRule': 'Eine eigene Regel',
   'workbench.editors.spec.rulesFile.says':
     'Jede OpenAPI- und AsyncAPI-Spezifikation in diesem Arbeitsbereich wird gegen diese Regeln geprüft.',
   'workbench.editors.spec.rulesFile.info.title': 'Was Spezifikationsregeln tun',
