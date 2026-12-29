@@ -19,6 +19,7 @@
 
 import path from 'node:path';
 import { type BrowserContext, expect, type Locator, type Page, test, type Worker } from '@playwright/test';
+import { pinUntilAttached } from './fixtures/debugger-pin';
 import { launchExtensionContext } from './fixtures/launch-extension';
 import { seedPanelDebugFlags } from './fixtures/panel-seed';
 import { CONTEXTS_PAGE_URL } from './pages/contexts-page';
@@ -117,8 +118,7 @@ test.beforeAll(async () => {
   expect(status.swState).toBe('activated');
 
   tabId = await workbench.tabIdForUrl(CONTEXTS_PAGE_URL);
-  const pin = await workbench.rpc<{ success: boolean }>('setCdpTabPin', { tabId, pinned: true });
-  expect(pin.success).toBe(true);
+  await pinUntilAttached(workbench, tabId);
 
   panelPage = await context.newPage();
   panelPage.on('pageerror', (err) => console.error('[panel pageerror]', err.stack ?? err.message));
@@ -153,8 +153,9 @@ test('selector lists every context shape: top first at depth 0, cross-origin fra
   const rows = selectorRows();
 
   // Top frame + two iframes + worker + SW at minimum (the rig may add
-  // extension isolated worlds on top).
-  expect(await rows.count()).toBeGreaterThanOrEqual(5);
+  // extension isolated worlds on top). The menu has only just opened: its
+  // rows are counted once it has settled, not at the instant it mounts.
+  await expect.poll(() => rows.count(), { timeout: 5_000 }).toBeGreaterThanOrEqual(5);
 
   // `top` is pinned first at depth 0 and checked (it is the selection).
   const first = rows.first();

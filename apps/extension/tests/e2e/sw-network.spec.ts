@@ -70,6 +70,7 @@
 
 import path from 'node:path';
 import { type BrowserContext, expect, type Locator, type Page, test, type Worker } from '@playwright/test';
+import { pinUntilAttached } from './fixtures/debugger-pin';
 import { launchExtensionContext } from './fixtures/launch-extension';
 import { seedPanelDebugFlags } from './fixtures/panel-seed';
 import { SW_PAGE_URL } from './pages/sw-page';
@@ -153,8 +154,8 @@ test.beforeAll(async () => {
     .toBe(true);
 
   tabId = await workbench.tabIdForUrl(SW_PAGE_URL);
-  await pin(tabId, true);
-  await waitAttached(tabId);
+  // The extension was just restarted: a pin its background is not up to hold yet is answered and lost.
+  await pinUntilAttached(workbench, tabId);
 
   panelPage = await context.newPage();
   panelPage.on('pageerror', (err) => console.error('[panel pageerror]', err.stack ?? err.message));

@@ -19,6 +19,7 @@
 
 import path from 'node:path';
 import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
+import { pinUntilAttached } from './fixtures/debugger-pin';
 import { launchExtensionContext } from './fixtures/launch-extension';
 import { WorkbenchPage } from './pages/workbench-page';
 
@@ -33,13 +34,6 @@ let workbench: WorkbenchPage;
 let workbenchPage: Page;
 let sitePage: Page;
 let panelPage: Page;
-
-async function debuggedTabs(): Promise<number[]> {
-  const res = await workbench.rpc<{ snapshot?: { cdp?: { context?: { tabs?: Array<{ tabId: number }> } } } }>(
-    'getStatusSnapshot',
-  );
-  return (res?.snapshot?.cdp?.context?.tabs ?? []).map((tab) => tab.tabId);
-}
 
 /** The page asks the notes sample for one note; hands back the status its code saw. */
 function askForTheNote(): Promise<number> {
@@ -80,11 +74,7 @@ test.beforeAll(async () => {
   await sitePage.goto(PAGE_URL);
   const tabId = await workbench.tabIdForUrl(PAGE_URL);
 
-  // A pin sent while the background is still starting is dropped: pin until the tab is in the attach roster.
-  await expect(async () => {
-    await workbench.rpc('setCdpTabPin', { tabId, pinned: true });
-    expect(await debuggedTabs()).toContain(tabId);
-  }).toPass({ timeout: 20_000 });
+  await pinUntilAttached(workbench, tabId);
 
   panelPage = await context.newPage();
   // A crashed panel fails every locator with a bare not-found: surface the page error itself.

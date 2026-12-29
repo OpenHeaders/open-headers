@@ -31,6 +31,7 @@
 
 import path from 'node:path';
 import { type BrowserContext, expect, type Locator, type Page, test, type Worker } from '@playwright/test';
+import { pinUntilAttached } from './fixtures/debugger-pin';
 import { launchExtensionContext } from './fixtures/launch-extension';
 import { seedPanelDebugFlags } from './fixtures/panel-seed';
 import { WorkbenchPage } from './pages/workbench-page';
@@ -134,8 +135,8 @@ test.beforeAll(async () => {
   });
 
   const tabId = await workbench.tabIdForUrl(PLAYGROUND_URL);
-  const pin = await workbench.rpc<{ success: boolean }>('setCdpTabPin', { tabId, pinned: true });
-  expect(pin.success).toBe(true);
+  // A request made before the debugger is on the tab has no body kept.
+  await pinUntilAttached(workbench, tabId);
 
   panelPage = await context.newPage();
   // A crashed panel fails every locator with a bare not-found — surface

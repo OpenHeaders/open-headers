@@ -12,6 +12,7 @@
 
 import path from 'node:path';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import { pinUntilAttached } from './fixtures/debugger-pin';
 import { launchExtensionContext } from './fixtures/launch-extension';
 import { seedPanelDebugFlags } from './fixtures/panel-seed';
 import { STORAGE_PAGE_URL } from './pages/storage-matrix-page';
@@ -147,7 +148,8 @@ test('CDP tier: stamping, breakdown, CDP cache ops, invalidation pushes, detach 
   expect(detachedQuota.quota?.breakdown).toBeUndefined();
 
   // ── Pin → the production reconciler attaches → stamping appears ────
-  await rpc('setCdpTabPin', { tabId, pinned: true });
+  // The extension was just restarted: a pin its background is not up to hold yet is answered and lost.
+  await pinUntilAttached({ rpc }, tabId as number);
   const attachedScope = await pollMainScope(
     tabId as number,
     (scope) => typeof scope.storageKey === 'string',
