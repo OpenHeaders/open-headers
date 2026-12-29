@@ -772,6 +772,7 @@ export const workbenchChrome = {
   'workbench.gitDiff.fold.expand': 'Extinde',
   'workbench.gitDiff.readOnly': 'Doar citire',
   'workbench.gitDiff.side.workingTree': 'Arbore de lucru',
+  'workbench.gitDiff.loadFailed': 'Diff-ul nu a putut fi încărcat: {detail}',
   'workbench.gitLog.refs.search': 'Ramură sau etichetă',
   'workbench.gitLog.refs.head': 'HEAD (ramura curentă)',
   'workbench.gitLog.refs.headDetached': 'HEAD · {sha} (detașat)',

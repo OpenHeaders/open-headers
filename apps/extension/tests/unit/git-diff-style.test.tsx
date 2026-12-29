@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 /**
- * The git diff window and the Diff Viewer style setting — the window
- * shows a pair in the connected viewer until the setting says aligned,
- * hands each viewer what it reads, follows the setting while it is
- * open, and keeps its plain notice for a binary file under either
- * style.
+ * The git diff window, the Diff Viewer style setting and the window's
+ * way to a tab — the window shows a pair in the connected viewer until
+ * the setting says aligned, hands each viewer what it reads, follows
+ * the setting while it is open, and keeps its plain notice for a binary
+ * file under either style; where the surface says what the pair is of
+ * and a shell holds tabs, the gear's tick moves the diff to its tab and
+ * the window closes.
  */
 
 import '@openheaders/ui/workbench/settings/schema/workspace-sharing';
@@ -13,19 +15,36 @@ import type { DictStorage, SettingScope } from '@openheaders/ui/workbench/settin
 import {
   __resetStoreForTests,
   configureSettingsStorage,
+  get as getSetting,
   initSettingsStore,
   set as setSetting,
 } from '@openheaders/ui/workbench/settings/store';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import type { GitDiffSource } from '@openheaders/ui/workbench/types';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The code editors stay out of jsdom: each viewer is a stand-in that says what it was handed.
 vi.mock('@openheaders/ui/workbench/components/monaco/bootstrap', () => ({}));
 vi.mock('@openheaders/ui/workbench/components/panels/git/diff/GitDiffViewer', () => ({
-  default: (props: { path: string; oldText: string; newText: string; language: string; sides?: { old: string } }) => (
-    <div data-testid="connected-viewer">
-      {[props.path, props.oldText, props.newText, props.language, props.sides?.old].join('|')}
-    </div>
+  default: (props: {
+    path: string;
+    oldText: string;
+    newText: string;
+    language: string;
+    sides?: { old: string };
+    windowChoice?: { separate: boolean; onToggle: () => void };
+  }) => (
+    <>
+      <div data-testid="connected-viewer">
+        {[props.path, props.oldText, props.newText, props.language, props.sides?.old].join('|')}
+      </div>
+      <button
+        type="button"
+        data-testid="window-tick"
+        data-separate={String(props.windowChoice?.separate)}
+        onClick={props.windowChoice?.onToggle}
+      />
+    </>
   ),
 }));
 vi.mock('@openheaders/ui/workbench/components/panels/git/diff/GitAlignedDiffViewer', () => ({
@@ -35,6 +54,10 @@ vi.mock('@openheaders/ui/workbench/components/panels/git/diff/GitAlignedDiffView
 }));
 
 import DiffModal from '@openheaders/ui/workbench/components/panels/git/DiffModal';
+import {
+  type GitDiffTabs,
+  registerGitDiffTabs,
+} from '@openheaders/ui/workbench/components/panels/git/diff/git-diff-place';
 
 class NoopDictStorage implements DictStorage {
   async load(_scope: SettingScope): Promise<Record<string, unknown>> {
@@ -45,6 +68,8 @@ class NoopDictStorage implements DictStorage {
     return () => {};
   }
 }
+
+const SOURCE: GitDiffSource = { kind: 'working', workspaceId: 'ws-john-doe', path: 'requests/openheaders-io.yaml' };
 
 function makeDiff(overrides: Partial<WorkspaceTreeFileDiffPairWire> = {}): WorkspaceTreeFileDiffPairWire {
   return {
@@ -59,9 +84,26 @@ function makeDiff(overrides: Partial<WorkspaceTreeFileDiffPairWire> = {}): Works
   };
 }
 
-function open(diff: WorkspaceTreeFileDiffPairWire = makeDiff()): void {
-  render(<DiffModal diff={diff} sides={{ old: 'HEAD', new: 'Working tree' }} onClose={() => {}} />);
+function open(
+  diff: WorkspaceTreeFileDiffPairWire = makeDiff(),
+  place: { source?: GitDiffSource; onClose?: () => void } = {},
+): void {
+  render(
+    <DiffModal
+      diff={diff}
+      sides={{ old: 'HEAD', new: 'Working tree' }}
+      source={place.source}
+      onClose={place.onClose ?? (() => {})}
+    />,
+  );
 }
+
+const held = {
+  open: vi.fn<GitDiffTabs['open']>(),
+  close: vi.fn<GitDiffTabs['close']>(),
+  name: vi.fn<GitDiffTabs['name']>(),
+};
+let leave: (() => void) | null = null;
 
 beforeEach(async () => {
   __resetStoreForTests();
@@ -71,6 +113,9 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup();
+  leave?.();
+  leave = null;
+  vi.clearAllMocks();
   __resetStoreForTests();
 });
 
@@ -105,5 +150,28 @@ describe('the git diff window’s viewer', () => {
     open(makeDiff({ binary: true, oldContent: null, newContent: null }));
     expect(screen.getByTestId('git-tool-diff-binary')).toBeTruthy();
     expect(screen.queryByTestId('aligned-viewer')).toBeNull();
+  });
+});
+
+describe('the git diff window’s way to a tab', () => {
+  it('is not offered where no shell holds tabs, nor where the surface names no pair', () => {
+    open(makeDiff(), { source: SOURCE });
+    expect(screen.getByTestId('window-tick').dataset.separate).toBe('undefined');
+    cleanup();
+    leave = registerGitDiffTabs(() => held);
+    open();
+    expect(screen.getByTestId('window-tick').dataset.separate).toBe('undefined');
+  });
+
+  it('moves the diff to its tab on the tick: the setting off, the pair’s tab opened, the window closed', () => {
+    leave = registerGitDiffTabs(() => held);
+    setSetting('diffViewer.separateWindow', true);
+    const onClose = vi.fn();
+    open(makeDiff(), { source: SOURCE, onClose });
+    expect(screen.getByTestId('window-tick').dataset.separate).toBe('true');
+    fireEvent.click(screen.getByTestId('window-tick'));
+    expect(getSetting('diffViewer.separateWindow')).toBe(false);
+    expect(held.open.mock.calls).toEqual([[SOURCE]]);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

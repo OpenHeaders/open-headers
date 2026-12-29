@@ -33,6 +33,7 @@ import GitBindForm from '../../../git/GitBindForm';
 import { localWorkspaceTreeTransport } from '../../../git/transport';
 import { refreshWorkspaceGit, useWorkspaceGitSnapshot } from '../../../../stores/git-status-store';
 import DiffModal from '../DiffModal';
+import { openGitDiffInTab } from '../diff/git-diff-place';
 import { type FilesViewMode, setFilesViewMode, useFilesViewMode } from '../files-view-mode';
 import ForcePushBanner from '../ForcePushBanner';
 import { useAskedRead, WorkingLine } from '@openheaders/ui/shared/working-line';
@@ -382,6 +383,7 @@ const CommitToolBody: React.FC<CommitToolBodyProps> = ({ info, onHide, workspace
   const handleOpenDiff = useCallback(
     async (filePath: string): Promise<void> => {
       if (workspaceId === null) return;
+      if (openGitDiffInTab({ kind: 'working', workspaceId, path: filePath })) return;
       // A file's read is signed at its row, as in the Git window — never by the window's pulse.
       setDiffLoading(filePath);
       try {
@@ -783,6 +785,7 @@ const CommitToolBody: React.FC<CommitToolBodyProps> = ({ info, onHide, workspace
       <DiffModal
         diff={diff}
         sides={{ old: 'HEAD', new: t('workbench.gitDiff.side.workingTree') }}
+        source={workspaceId !== null && diff !== null ? { kind: 'working', workspaceId, path: diff.path } : undefined}
         onJumpToSource={(path) => jumpToSource(path)}
         onClose={() => setDiff(null)}
       />

@@ -754,6 +754,8 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.diffViewer.style.option.aligned.label': 'Ausgerichtet',
   'workbench.settings.def.diffViewer.style.option.aligned.description':
     'Beide Seiten aufgefüllt, sodass zusammengehörige Zeilen auf gleicher Höhe stehen',
+  'workbench.settings.def.diffViewer.separateWindow.description':
+    'Öffnet das Git-Diff einer Datei in einem eigenen Fenster statt in einem Editor-Tab.',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.label': 'Anordnung',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.description':
     'Rendert Ziel und Eingehendes nebeneinander oder gestapelt in einer Spalte. Wechselt automatisch auf ' +

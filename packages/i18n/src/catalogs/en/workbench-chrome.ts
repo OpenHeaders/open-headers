@@ -721,6 +721,7 @@ export const workbenchChrome = {
   'workbench.gitDiff.fold.expand': 'Expand',
   'workbench.gitDiff.readOnly': 'Read-only',
   'workbench.gitDiff.side.workingTree': 'Working tree',
+  'workbench.gitDiff.loadFailed': 'Could not load the diff: {detail}',
   'workbench.gitLog.refs.search': 'Branch or tag',
   'workbench.gitLog.refs.head': 'HEAD (Current Branch)',
   'workbench.gitLog.refs.headDetached': 'HEAD · {sha} (detached)',

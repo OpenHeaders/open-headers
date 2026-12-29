@@ -767,6 +767,7 @@ export const workbenchChrome = {
   'workbench.gitDiff.fold.expand': 'Развернуть',
   'workbench.gitDiff.readOnly': 'Только чтение',
   'workbench.gitDiff.side.workingTree': 'Рабочее дерево',
+  'workbench.gitDiff.loadFailed': 'Не удалось загрузить сравнение: {detail}',
   'workbench.gitLog.refs.search': 'Ветка или тег',
   'workbench.gitLog.refs.head': 'HEAD (текущая ветка)',
   'workbench.gitLog.refs.headDetached': 'HEAD · {sha} (отделён)',

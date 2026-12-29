@@ -24,6 +24,7 @@ import {
 import { isWorkflowComplete, isWorkflowDraft } from '@openheaders/core/live';
 import type { LiveWorkflow, Request, Rule, Template } from '@openheaders/core/types';
 import { isRequestComplete, isRuleComplete, isRuleDraft } from '@openheaders/core/utils';
+import { SideBySideIcon } from '@openheaders/ui/shared/icons';
 import { theme } from 'antd';
 import type React from 'react';
 import type { WorkbenchTab } from '../../types';
@@ -110,6 +111,9 @@ export function tabIcon(
   if (tab.mode === 'session-replay-request-inspect')
     // Archived-session inspect tabs — the sessions-archive vocabulary.
     return <HistoryOutlined style={{ fontSize: 12, color: TAB_ICON_GRAY }} />;
+  if (tab.mode === 'git-diff')
+    // A file's diff — the diff viewer's own two-pane mark.
+    return <SideBySideIcon style={{ fontSize: 12, color: TAB_ICON_GRAY }} />;
   if (tab.mode === 'workspace-manager') return <AppstoreOutlined style={{ fontSize: 12, color: TAB_ICON_GRAY }} />;
   if (tab.mode === 'server-admin') return <ToolOutlined style={{ fontSize: 12, color: TAB_ICON_GRAY }} />;
   if (tab.mode === 'env-edit') return scopeBadge('environment');

@@ -8,12 +8,14 @@
  * changes nothing.
  */
 
+import '../helpers/resize-observer';
 import GitDiffToolbar from '@openheaders/ui/workbench/components/panels/git/diff/GitDiffToolbar';
 import {
   DEFAULT_GIT_DIFF_OPTIONS,
   type GitDiffOptions,
   gitDiffSettingsMenuItems,
   pickGitDiffSetting,
+  SEPARATE_WINDOW_KEY,
 } from '@openheaders/ui/workbench/components/panels/git/diff/git-diff-settings-menu';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type React from 'react';
@@ -116,6 +118,15 @@ describe('GitDiffToolbar', () => {
     toolbar();
     expect(button('git-diff-settings').getAttribute('aria-haspopup')).toBe('menu');
   });
+
+  it('hands a press on the gear’s window row to the diff’s place and changes no option', async () => {
+    const onToggle = vi.fn();
+    const { onChange } = toolbar({ windowChoice: { separate: false, onToggle } });
+    fireEvent.click(button('git-diff-settings'));
+    fireEvent.click(await screen.findByText('Show Diff in Separate Window'));
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });
 
 describe('the gear’s choices', () => {
@@ -183,15 +194,38 @@ describe('the gear’s choices', () => {
   });
 
   it('changes nothing on a row the viewer does not make yet', () => {
-    for (const key of [
-      'align-changes',
-      'separate-window',
-      'ignore-formatting',
-      'highlight-split',
-      'highlight-none',
-      'help',
-    ]) {
+    for (const key of ['align-changes', 'ignore-formatting', 'highlight-split', 'highlight-none', 'help']) {
       expect(pickGitDiffSetting(key, DEFAULT_GIT_DIFF_OPTIONS)).toBeNull();
     }
+  });
+
+  describe('the row that moves a diff between its tab and its separate window', () => {
+    function windowRow(separateWindow?: boolean) {
+      return gitDiffSettingsMenuItems(t, DEFAULT_GIT_DIFF_OPTIONS, separateWindow).find(
+        (item) => item?.key === SEPARATE_WINDOW_KEY,
+      );
+    }
+    function ticked(separateWindow: boolean): boolean {
+      const row = windowRow(separateWindow);
+      const { container } = render(<span>{row !== null && row !== undefined && 'icon' in row ? row.icon : null}</span>);
+      const found = container.querySelector('.anticon-check') !== null;
+      cleanup();
+      return found;
+    }
+
+    it('is greyed where the diff has no other place to go', () => {
+      expect(windowRow()).toMatchObject({ disabled: true });
+    });
+
+    it('is live and ticked in the separate window, live and unticked in a tab', () => {
+      expect(windowRow(true)).not.toHaveProperty('disabled');
+      expect(windowRow(false)).not.toHaveProperty('disabled');
+      expect(ticked(true)).toBe(true);
+      expect(ticked(false)).toBe(false);
+    });
+
+    it('is no option of the viewer: the toolbar hands its press on', () => {
+      expect(pickGitDiffSetting(SEPARATE_WINDOW_KEY, DEFAULT_GIT_DIFF_OPTIONS)).toBeNull();
+    });
   });
 });

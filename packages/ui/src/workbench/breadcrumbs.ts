@@ -295,6 +295,9 @@ export function computeBreadcrumbs(
     return [t('workbench.toolWindows.trafficMonitor'), displayLabel];
   }
 
+  // A file's diff is minted from the git panes — the trail names them.
+  if (tab.mode === 'git-diff') return [t('workbench.toolWindows.versionControl'), displayLabel];
+
   if (tab.mode === 'edit' && tab.ruleUid) {
     const rule = rules.find((r) => r.uid === tab.ruleUid);
     if (rule) {

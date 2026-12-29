@@ -729,6 +729,7 @@ export const workbenchChrome = {
   'workbench.gitDiff.fold.expand': '펼치기',
   'workbench.gitDiff.readOnly': '읽기 전용',
   'workbench.gitDiff.side.workingTree': '작업 트리',
+  'workbench.gitDiff.loadFailed': '차이를 불러올 수 없습니다: {detail}',
   'workbench.gitLog.refs.search': '브랜치 또는 태그',
   'workbench.gitLog.refs.head': 'HEAD (현재 브랜치)',
   'workbench.gitLog.refs.headDetached': 'HEAD · {sha} (분리됨)',

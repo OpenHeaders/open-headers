@@ -570,6 +570,7 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.diffViewer.style.option.connected.description': '两侧按每处更改以色带相连',
   'workbench.settings.def.diffViewer.style.option.aligned.label': '对齐',
   'workbench.settings.def.diffViewer.style.option.aligned.description': '两侧补齐，使对应的行处于同一高度',
+  'workbench.settings.def.diffViewer.separateWindow.description': '在独立窗口而不是编辑器标签页中打开文件的 Git 差异。',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.label': '布局',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.description':
     '并排渲染目标与传入内容，或以内联堆叠渲染。差异窗格太窄时自动切换为统一视图。',

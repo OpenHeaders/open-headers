@@ -69,6 +69,7 @@ import { computeBreadcrumbs } from './breadcrumbs';
 import CommandPalette from './components/shell/CommandPalette';
 import EditorGroupRenderer, { type RenderLeafHeaderContext } from './components/shell/EditorGroupRenderer';
 import EmptyState, { type VariableCreateScope, ZeroWorkspaceAdminEmptyState } from './components/shell/EmptyState';
+import GitDiffPlaceHost from './components/shell/GitDiffPlaceHost';
 import { viewActivityEntity } from './components/panels/activity-view-router';
 import { getWorkbenchTerminalTabs } from './components/panels/terminal/terminal-instance';
 import { toggleTerminalTabSearch } from './components/panels/terminal/terminal-tab-search-toggle';
@@ -579,6 +580,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     openLiveNetworkRequestInspect,
     openLiveStorageDocInspect,
     openSessionReplayRequestInspect,
+    openGitDiff,
   } = openers;
 
   // Settings, as a window over the workbench or as a tab.
@@ -1705,6 +1707,12 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
             onSwitchWorkspace={handleSwitchWorkspace}
             onOpenRequest={openRequestEditTab}
             dropTargetRef={shellRef}
+          />
+
+          <GitDiffPlaceHost
+            openGitDiff={openGitDiff}
+            closeTab={(tabId) => void handleCloseTab(tabId)}
+            labelTab={(tabId, label) => updateTab(tabId, { label })}
           />
 
           <MigrationReportModal

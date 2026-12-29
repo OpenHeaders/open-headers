@@ -756,6 +756,7 @@ const GitLogView: React.FC<GitLogViewProps> = ({
       <DiffModal
         diff={fileDiff.diff}
         sides={fileDiff.sides}
+        source={fileDiff.source}
         onJumpToSource={(path) => jumpToSource(path)}
         onClose={fileDiff.close}
       />

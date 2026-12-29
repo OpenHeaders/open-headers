@@ -97,7 +97,8 @@ const PushCommitsModal: React.FC<PushCommitsModalProps> = ({ workspaceId, open, 
   const [busy, setBusy] = useState(false);
   const [pushTags, setPushTags] = useState(false);
   const [tagsScope, setTagsScope] = useState<WorkspaceTreePushTagsScopeWire>(PUSH_TAGS_SCOPES[0]);
-  const fileDiff = useFileDiff(workspaceId);
+  // This window stands over the editor tabs: a diff opened from it shows over it, never in a tab under it.
+  const fileDiff = useFileDiff(workspaceId, 'window');
   const jumpToSource = useJumpToSource(workspaceId);
   const fileTreeRef = useRef<FileTreeViewHandle>(null);
   const bodyRef = useRef<HTMLDivElement>(null);

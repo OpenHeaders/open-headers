@@ -27,6 +27,16 @@ export type LiveStorageDocRef =
   | { kind: 'cache'; storeKey: string; frameId: number; cache: string; url: string; method: string };
 
 /**
+ * Which pair of a file's text a `git-diff` tab shows — what its viewer
+ * reads the pair again by: the workspace, the file's path in its tree,
+ * and the two revisions (the working tree against HEAD, or a commit
+ * against its first parent or a named base).
+ */
+export type GitDiffSource =
+  | { kind: 'working'; workspaceId: string; path: string }
+  | { kind: 'commit'; workspaceId: string; path: string; sha: string; base?: string };
+
+/**
  * One pending workflow step handed to the Live Workflow editor by a
  * seeding surface (a Request's "Extract → workflow" action, or the
  * request tree's "Create Workflow…" container action). The editor
@@ -96,7 +106,8 @@ export type TabMode =
   | 'proxy-request-inspect'
   | 'live-network-request-inspect'
   | 'live-storage-doc-inspect'
-  | 'session-replay-request-inspect';
+  | 'session-replay-request-inspect'
+  | 'git-diff';
 
 /**
  * Sub-tabs of a container editor (a collection's or a folder's
@@ -270,6 +281,10 @@ export interface WorkbenchTab {
   sessionReplayId?: string;
   sessionReplayTabId?: number;
   sessionReplayRequestId?: string;
+  /** For git-diff tabs: the pair the tab shows. Not ephemeral — the tab
+   *  reads the pair again from the workspace's repository on every
+   *  mount. */
+  gitDiff?: GitDiffSource;
   /** For live-variable-edit tabs: the LV uid being edited. */
   liveVariableUid?: string;
   /** For live-workflow-edit tabs: the workflow uid being edited. */

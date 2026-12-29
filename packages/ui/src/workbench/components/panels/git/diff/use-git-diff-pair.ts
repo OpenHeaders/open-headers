@@ -1,0 +1,64 @@
+/**
+ * useGitDiffPair — reads the pair a diff's source names, for the
+ * surfaces that hold the source alone: a diff's tab, and the shell's
+ * window of a diff that left its tab. A commit's pair is read once; a
+ * working-tree pair is read again with every status frame of its
+ * workspace, and the pair on show stays until the new one lands.
+ */
+
+import { hostBridge, type WorkspaceTreeFileDiffPairWire } from '@openheaders/core/bridge';
+import { useEffect, useState } from 'react';
+import { useWorkspaceGitSnapshot } from '../../../../stores/git-status-store';
+import type { GitDiffSource } from '../../../../types';
+
+export interface GitDiffPair {
+  /** The pair as last read; null until a read lands. */
+  diff: WorkspaceTreeFileDiffPairWire | null;
+  /** Typed failure of the last read (`detail ?? reason`). */
+  error: string | null;
+}
+
+const UNREAD: GitDiffPair = { diff: null, error: null };
+
+async function readGitDiffPair(source: GitDiffSource): Promise<GitDiffPair> {
+  try {
+    const result =
+      source.kind === 'working'
+        ? await hostBridge.call('oh.workspaceTree.workingFileDiff', {
+            workspaceId: source.workspaceId,
+            path: source.path,
+          })
+        : await hostBridge.call('oh.workspaceTree.fileDiff', {
+            workspaceId: source.workspaceId,
+            sha: source.sha,
+            path: source.path,
+            ...(source.base !== undefined ? { base: source.base } : {}),
+          });
+    return result.ok ? { diff: result.diff, error: null } : { diff: null, error: result.detail ?? result.reason };
+  } catch (err) {
+    return { diff: null, error: (err as Error).message };
+  }
+}
+
+/** `source` is held by its owner (a tab, the window's store): a new object is a new read. */
+export function useGitDiffPair(source: GitDiffSource | null): GitDiffPair {
+  const [pair, setPair] = useState<GitDiffPair>(UNREAD);
+  const { status } = useWorkspaceGitSnapshot(source?.kind === 'working' ? source.workspaceId : null);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a status frame is read for its arrival alone — the working tree may have moved under the pair.
+  useEffect(() => {
+    if (source === null) {
+      setPair(UNREAD);
+      return;
+    }
+    let stale = false;
+    void readGitDiffPair(source).then((next) => {
+      if (!stale) setPair(next);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [source, status]);
+
+  return pair;
+}

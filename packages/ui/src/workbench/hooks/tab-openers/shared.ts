@@ -8,7 +8,13 @@ import type { TelemetryRuleCreatedOrigin } from '@openheaders/core/telemetry';
 import type { Collection, Request, Rule, RuleDraft } from '@openheaders/core/types';
 import type { MessageKey } from '@openheaders/i18n';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
-import type { AdministrationSection, LiveStorageDocRef, WorkbenchTab, WorkflowSeedStep } from '../../types';
+import type {
+  AdministrationSection,
+  GitDiffSource,
+  LiveStorageDocRef,
+  WorkbenchTab,
+  WorkflowSeedStep,
+} from '../../types';
 
 /** Tab plumbing every opener family closes over. */
 export interface TabOpenerContext {
@@ -226,6 +232,12 @@ export interface UseTabOpenersApi {
     requestId: string,
     label: string,
   ) => void;
+  /**
+   * Open one file's diff as a read-only editor tab. Tab id derives from
+   * the pair (the workspace, the path, the two revisions) — opening the
+   * same pair again switches to the existing tab.
+   */
+  openGitDiff: (source: GitDiffSource) => void;
   /** Open an existing Live Variable in a dedicated edit tab. */
   openLiveVariableEdit: (uid: string, name: string) => void;
   /**

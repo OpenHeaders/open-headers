@@ -19,6 +19,7 @@ import type { Collection, Rule, Template } from '@openheaders/core/types';
 import { useState } from 'react';
 import type { CreateOffers } from '../offers/create-offers';
 import type { ClosedTab, WorkbenchTab } from '../types';
+import { useGitOpeners } from './tab-openers/git-openers';
 import { useLiveOpeners } from './tab-openers/live-openers';
 import { useProxyOpeners } from './tab-openers/proxy-openers';
 import { useRequestOpeners } from './tab-openers/request-openers';
@@ -85,6 +86,7 @@ export function useTabOpeners({
     context,
   );
   const proxyOpeners = useProxyOpeners(context);
+  const gitOpeners = useGitOpeners(context);
   const workspaceOpeners = useWorkspaceOpeners(context);
 
   return {
@@ -95,6 +97,7 @@ export function useTabOpeners({
     ...templateOpeners,
     ...liveOpeners,
     ...proxyOpeners,
+    ...gitOpeners,
     ...workspaceOpeners,
   };
 }

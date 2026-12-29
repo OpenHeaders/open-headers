@@ -616,6 +616,8 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.diffViewer.style.option.connected.description': '2 つの側を変更ごとに帯でつなぐ',
   'workbench.settings.def.diffViewer.style.option.aligned.label': '整列',
   'workbench.settings.def.diffViewer.style.option.aligned.description': '対応する行が同じ高さに並ぶように両側を埋める',
+  'workbench.settings.def.diffViewer.separateWindow.description':
+    'ファイルの Git 差分を、エディタータブではなく専用のウィンドウで開きます。',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.label': 'レイアウト',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.description':
     '対象と取り込み側を並列で描画するか、インラインで積み重ねて描画するかです。差分ペインが狭すぎるときは自動的に統合に切り替わります。',

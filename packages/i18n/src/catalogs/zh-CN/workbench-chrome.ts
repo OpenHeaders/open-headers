@@ -717,6 +717,7 @@ export const workbenchChrome = {
   'workbench.gitDiff.fold.expand': '展开',
   'workbench.gitDiff.readOnly': '只读',
   'workbench.gitDiff.side.workingTree': '工作树',
+  'workbench.gitDiff.loadFailed': '无法加载差异：{detail}',
   'workbench.gitLog.rail.hide': '隐藏 Git 分支',
   'workbench.gitLog.rail.show': '显示 Git 分支',
   'workbench.gitLog.rail.branchesStrip': '分支',

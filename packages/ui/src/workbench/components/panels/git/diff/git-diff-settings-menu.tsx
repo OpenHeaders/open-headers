@@ -58,12 +58,23 @@ const APPEARANCE: ReadonlyMap<string, Appearance> = new Map([
   ['appearance-soft-wrap', 'softWrap'],
 ]);
 
-export function gitDiffSettingsMenuItems(t: Translate, options: GitDiffOptions): MenuItems {
+/** The key of the row that moves a diff between its tab and its separate window. */
+export const SEPARATE_WINDOW_KEY = 'separate-window';
+
+/**
+ * `separateWindow` — whether the diff is in its separate window; absent
+ * where it has no other place to go, and the row is greyed.
+ */
+export function gitDiffSettingsMenuItems(t: Translate, options: GitDiffOptions, separateWindow?: boolean): MenuItems {
   const notYet = { icon: menuIconGutter(), disabled: true };
   return [
     { key: 'align-changes', label: t('workbench.gitDiff.settings.alignChanges'), ...notYet },
     { key: 'sync-scroll', label: t('workbench.gitDiff.settings.syncScroll'), icon: menuCheckIcon(options.syncScroll) },
-    { key: 'separate-window', label: t('workbench.gitDiff.settings.separateWindow'), ...notYet },
+    {
+      key: SEPARATE_WINDOW_KEY,
+      label: t('workbench.gitDiff.settings.separateWindow'),
+      ...(separateWindow === undefined ? notYet : { icon: menuCheckIcon(separateWindow) }),
+    },
     { type: 'divider' },
     {
       type: 'group',

@@ -301,6 +301,7 @@ const GitComparePane: React.FC<GitComparePaneProps> = ({ workspaceId, tab, patch
       <DiffModal
         diff={fileDiff.diff}
         sides={fileDiff.sides}
+        source={fileDiff.source}
         onJumpToSource={(path) => jumpToSource(path)}
         onClose={fileDiff.close}
       />

@@ -641,6 +641,8 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.diffViewer.style.option.aligned.label': 'Выровненный',
   'workbench.settings.def.diffViewer.style.option.aligned.description':
     'Обе стороны дополнены так, чтобы соответствующие строки стояли на одном уровне',
+  'workbench.settings.def.diffViewer.separateWindow.description':
+    'Открывает сравнение Git для файла в отдельном окне, а не во вкладке редактора.',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.label': 'Компоновка',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.description':
     'Показывать целевую и входящую версии рядом или в едином встроенном виде. Автоматически переключается на единый вид, когда панель сравнения слишком узкая.',

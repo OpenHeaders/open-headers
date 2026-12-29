@@ -608,6 +608,8 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.diffViewer.style.option.connected.description': '변경마다 띠로 이어진 양쪽',
   'workbench.settings.def.diffViewer.style.option.aligned.label': '정렬',
   'workbench.settings.def.diffViewer.style.option.aligned.description': '대응하는 줄이 같은 높이에 오도록 양쪽을 채움',
+  'workbench.settings.def.diffViewer.separateWindow.description':
+    '파일의 Git 차이를 편집기 탭 대신 별도의 창에서 엽니다.',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.label': '레이아웃',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.description':
     '대상과 수신 내용을 나란히 또는 인라인으로 쌓아 렌더링합니다. 차이 창이 너무 좁으면 자동으로 통합으로 바뀝니다.',

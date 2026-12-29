@@ -920,6 +920,7 @@ export const workbenchChrome = {
   'workbench.gitDiff.fold.expand': 'Expandir',
   'workbench.gitDiff.readOnly': 'Solo lectura',
   'workbench.gitDiff.side.workingTree': 'Árbol de trabajo',
+  'workbench.gitDiff.loadFailed': 'No se pudo cargar el diff: {detail}',
   'workbench.gitLog.rail.hide': 'Ocultar ramas de Git',
   'workbench.gitLog.rail.show': 'Mostrar ramas de Git',
   'workbench.gitLog.rail.branchesStrip': 'Ramas',

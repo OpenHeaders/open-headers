@@ -659,6 +659,8 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.diffViewer.style.option.aligned.label': 'Aliniat',
   'workbench.settings.def.diffViewer.style.option.aligned.description':
     'Ambele părți completate astfel încât liniile corespunzătoare să stea la același nivel',
+  'workbench.settings.def.diffViewer.separateWindow.description':
+    'Deschide diff-ul Git al unui fișier în propria fereastră, nu într-o filă de editor.',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.label': 'Aspect',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.description':
     'Redă ținta față de conținutul primit alăturat sau suprapus inline. Trece automat la unificat când panoul de diff este prea îngust.',

@@ -123,6 +123,7 @@ export const ErrorReportSurfaceSchema = v.picklist([
   'live-network-request-inspect',
   'live-storage-doc-inspect',
   'session-replay-request-inspect',
+  'git-diff',
   // ToolWindowId (minus the shared `server-admin`)
   'http-rules',
   'commit',

@@ -609,6 +609,8 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.diffViewer.style.option.connected.description': 'Two sides joined by a band per change',
   'workbench.settings.def.diffViewer.style.option.aligned.label': 'Aligned',
   'workbench.settings.def.diffViewer.style.option.aligned.description': 'Both sides padded so matching lines sit level',
+  'workbench.settings.def.diffViewer.separateWindow.description':
+    "Open a file's git diff in its own window instead of an editor tab.",
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.label': 'Layout',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.description':
     'Render target vs incoming side by side or stacked inline. Auto-flips to unified when the diff pane is too narrow.',

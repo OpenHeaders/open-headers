@@ -913,6 +913,7 @@ export const workbenchChrome = {
   'workbench.gitDiff.fold.expand': 'Ausklappen',
   'workbench.gitDiff.readOnly': 'Schreibgeschützt',
   'workbench.gitDiff.side.workingTree': 'Arbeitsverzeichnis',
+  'workbench.gitDiff.loadFailed': 'Diff konnte nicht geladen werden: {detail}',
   'workbench.gitLog.rail.hide': 'Git-Branches ausblenden',
   'workbench.gitLog.rail.show': 'Git-Branches anzeigen',
   'workbench.gitLog.rail.branchesStrip': 'Branches',

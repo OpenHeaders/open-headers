@@ -9,7 +9,9 @@
  * `workspaceSharing.*` prefix from where the viewer first shipped.
  *
  * `diffViewer.style` is the page's first row: which of the two viewers
- * the git diff window shows a file's change in.
+ * a file's git diff shows in. `diffViewer.separateWindow` has no row:
+ * its one control is the tick in the diff viewer's own gear — on, a
+ * diff opens in its separate window; off, in an editor tab.
  */
 
 import * as v from 'valibot';
@@ -18,6 +20,7 @@ import { registerSetting } from '../registry';
 declare module '@openheaders/ui/workbench/settings/types' {
   interface SettingsMap {
     'diffViewer.style': 'connected' | 'aligned';
+    'diffViewer.separateWindow': boolean;
     'workspaceSharing.importPreviewShowMergeStrategy': boolean;
     'workspaceSharing.importPreviewDiffViewer': 'side-by-side' | 'unified';
     'workspaceSharing.importPreviewDiffWhitespace': 'none' | 'ignore';
@@ -64,6 +67,17 @@ registerSetting({
   descriptionKey: 'workbench.settings.def.diffViewer.style.description',
   category: 'diffViewer',
   tags: ['diff', 'git', 'viewer', 'style', 'bands', 'side-by-side'],
+  scope: 'user',
+});
+
+registerSetting({
+  key: 'diffViewer.separateWindow',
+  type: 'boolean',
+  default: false,
+  schema: v.boolean(),
+  labelKey: 'workbench.gitDiff.settings.separateWindow',
+  descriptionKey: 'workbench.settings.def.diffViewer.separateWindow.description',
+  tags: ['diff', 'git', 'viewer', 'window', 'tab'],
   scope: 'user',
 });
 

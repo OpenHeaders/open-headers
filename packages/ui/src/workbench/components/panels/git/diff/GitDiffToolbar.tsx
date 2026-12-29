@@ -16,11 +16,23 @@ import { GIT_TEXT_SIZE } from '../git-type-scale';
 import ToolbarIconButton from '../toolbar/ToolbarIconButton';
 import ToolbarSeparator from '../toolbar/ToolbarSeparator';
 import { useOptionMenu } from '../use-option-menu';
-import { type GitDiffOptions, gitDiffSettingsMenuItems, pickGitDiffSetting } from './git-diff-settings-menu';
+import {
+  type GitDiffOptions,
+  gitDiffSettingsMenuItems,
+  pickGitDiffSetting,
+  SEPARATE_WINDOW_KEY,
+} from './git-diff-settings-menu';
 
 /** The keys that step through the differences, as the tooltips name them. */
 export const NEXT_DIFFERENCE_KEY = 'F7';
 export const PREVIOUS_DIFFERENCE_KEY = 'Shift+F7';
+
+/** Where the diff is, and the press that moves it to its other place. */
+export interface GitDiffWindowChoice {
+  /** True in the separate window, false in an editor tab. */
+  separate: boolean;
+  onToggle: () => void;
+}
 
 export interface GitDiffToolbarProps {
   options: GitDiffOptions;
@@ -30,6 +42,8 @@ export interface GitDiffToolbarProps {
   onStep: (by: 1 | -1) => void;
   /** Absent where the file has no source to jump to: the pencil is greyed. */
   onJumpToSource?: () => void;
+  /** Absent where the diff has no other place to go: the gear's row is greyed. */
+  windowChoice?: GitDiffWindowChoice;
 }
 
 const GitDiffToolbar: React.FC<GitDiffToolbarProps> = ({
@@ -39,6 +53,7 @@ const GitDiffToolbar: React.FC<GitDiffToolbarProps> = ({
   fileCount,
   onStep,
   onJumpToSource,
+  windowChoice,
 }) => {
   const t = useT();
   const { token } = theme.useToken();
@@ -127,8 +142,12 @@ const GitDiffToolbar: React.FC<GitDiffToolbarProps> = ({
         onOpenChange={settings.onOpenChange}
         menu={{
           selectable: false,
-          items: gitDiffSettingsMenuItems(t, options),
+          items: gitDiffSettingsMenuItems(t, options, windowChoice?.separate),
           onClick: ({ key }) => {
+            if (key === SEPARATE_WINDOW_KEY) {
+              windowChoice?.onToggle();
+              return;
+            }
             const next = pickGitDiffSetting(key, options);
             if (next !== null) onChange(next);
           },

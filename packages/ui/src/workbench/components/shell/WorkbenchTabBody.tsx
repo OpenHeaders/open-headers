@@ -44,6 +44,8 @@ const ProxyRequestInspectTab = lazy(() => import('../panels/ProxyRequestInspectT
 const LiveNetworkRequestInspectTab = lazy(() => import('../panels/LiveNetworkRequestInspectTab'));
 const SessionReplayRequestInspectTab = lazy(() => import('../panels/SessionReplayRequestInspectTab'));
 const LiveStorageDocInspectTab = lazy(() => import('../panels/LiveStorageDocInspectTab'));
+// Lazy as the git panes are: the diff viewer's editors load with the first diff shown.
+const GitDiffTab = lazy(() => import('../panels/git/diff/GitDiffTab'));
 import SpecEditorTab from '../specs/SpecEditorTab';
 import RulesFileTab from '../specs/rules-file/RulesFileTab';
 import TemplateEditor from '../template/TemplateEditor';
@@ -418,6 +420,13 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
           onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
           registerSave={(saveFn) => registerSaveRef(tab.id, saveFn ? () => void saveFn() : () => {})}
         />
+      </Suspense>
+    );
+  }
+  if (tab.mode === 'git-diff' && tab.gitDiff) {
+    return (
+      <Suspense fallback={null}>
+        <GitDiffTab source={tab.gitDiff} label={tab.label} />
       </Suspense>
     );
   }

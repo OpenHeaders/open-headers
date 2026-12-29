@@ -924,6 +924,7 @@ export const workbenchChrome = {
   'workbench.gitDiff.fold.expand': 'Développer',
   'workbench.gitDiff.readOnly': 'Lecture seule',
   'workbench.gitDiff.side.workingTree': 'Arbre de travail',
+  'workbench.gitDiff.loadFailed': 'Impossible de charger le diff : {detail}',
   'workbench.gitLog.rail.hide': 'Masquer les branches Git',
   'workbench.gitLog.rail.show': 'Afficher les branches Git',
   'workbench.gitLog.rail.branchesStrip': 'Branches',

@@ -790,6 +790,8 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.diffViewer.style.option.aligned.label': 'Alineado',
   'workbench.settings.def.diffViewer.style.option.aligned.description':
     'Ambos lados rellenados para que las líneas correspondientes queden a la misma altura',
+  'workbench.settings.def.diffViewer.separateWindow.description':
+    'Abre el diff de Git de un archivo en su propia ventana en lugar de en una pestaña del editor.',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.label': 'Disposición',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.description':
     'Muestra destino y entrante lado a lado o apilados en línea. Cambia automáticamente a unificado cuando ' +

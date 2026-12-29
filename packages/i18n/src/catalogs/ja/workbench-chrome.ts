@@ -731,6 +731,7 @@ export const workbenchChrome = {
   'workbench.gitDiff.fold.expand': '展開',
   'workbench.gitDiff.readOnly': '読み取り専用',
   'workbench.gitDiff.side.workingTree': '作業ツリー',
+  'workbench.gitDiff.loadFailed': '差分を読み込めませんでした：{detail}',
   'workbench.gitLog.refs.search': 'ブランチまたはタグ',
   'workbench.gitLog.refs.head': 'HEAD（現在のブランチ）',
   'workbench.gitLog.refs.headDetached': 'HEAD · {sha}（分離）',
