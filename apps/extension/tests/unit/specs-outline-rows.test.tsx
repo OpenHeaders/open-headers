@@ -837,7 +837,8 @@ describe('what a spec feeds, at its row’s end', () => {
 
   it('a spec whose collection has moved on says so first, then what it feeds', () => {
     expect(endOf([makeSpec()], { drifted: ['spc00001'] })).toEqual([
-      ['changed', null],
+      // A row's word is said whole on hover, as every sidebar row's is.
+      ['changed', 'changed'],
       ['HTTP', 'HTTP'],
     ]);
   });
