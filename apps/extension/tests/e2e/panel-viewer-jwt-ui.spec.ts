@@ -69,6 +69,14 @@ function echoPost(): Promise<unknown> {
   );
 }
 
+/** The tabs the debugger is on now. */
+async function debuggedTabs(): Promise<number[]> {
+  const res = await workbench.rpc<{ snapshot?: { cdp?: { context?: { tabs?: Array<{ tabId: number }> } } } }>(
+    'getStatusSnapshot',
+  );
+  return (res?.snapshot?.cdp?.context?.tabs ?? []).map((tab) => tab.tabId);
+}
+
 /** The visible JWT modal (viewer or editor). */
 function jwtModal(): Locator {
   return panelPage.getByRole('dialog').filter({ hasText: 'Encoded preview' }).filter({ visible: true }).first();
@@ -113,8 +121,12 @@ test.beforeAll(async () => {
   });
 
   const tabId = await workbench.tabIdForUrl(PLAYGROUND_URL);
-  const pin = await workbench.rpc<{ success: boolean }>('setCdpTabPin', { tabId, pinned: true });
-  expect(pin.success).toBe(true);
+  // A pin sent while the background is still starting is dropped, and a request made before the debugger is on
+  // the tab has no body kept: pin until the tab is in the attach roster.
+  await expect(async () => {
+    await workbench.rpc('setCdpTabPin', { tabId, pinned: true });
+    expect(await debuggedTabs()).toContain(tabId);
+  }).toPass({ timeout: 20_000 });
 
   panelPage = await context.newPage();
   // A crashed panel fails every locator with a bare not-found — surface
