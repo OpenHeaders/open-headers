@@ -10,13 +10,17 @@
  * the capacity, the oldest rows are deleted. Reads return the current ring
  * (oldest first) via a single SELECT.
  *
- * Wired by the boot spine once the sync persistence handle is open.
- * Subsystem call sites (sync, rules, requests, …) follow in their own
- * slices; this module is the seam.
+ * Wired by the boot spine once the sync persistence handle is open: the
+ * engine's log hook and the lock subsystem's observer both record here.
+ * A record never fails the act it describes — an entry that cannot be
+ * written is dropped, as is one that comes after {@link ObservabilityLogHandle.stop}.
  */
 
+import { hostLogger } from '@openheaders/core/logger';
 import type { LogEntry, LogEntryContext } from '@openheaders/core/types';
 import type Database from 'better-sqlite3';
+
+const SCOPE = 'observability-log';
 
 const CAPACITY = 500;
 
@@ -63,6 +67,8 @@ export interface ObservabilityLogHandle {
   clear(): void;
   /** Current row count. */
   size(): number;
+  /** Stop recording, ahead of the database's close: a later entry is dropped. */
+  stop(): void;
 }
 
 export function installObservabilityLog(opts: InstallObservabilityLogOpts): ObservabilityLogHandle {
@@ -96,17 +102,24 @@ export function installObservabilityLog(opts: InstallObservabilityLogOpts): Obse
     return (stmts.count.get() as { n: number }).n;
   }
 
+  let stopped = false;
+
   function record(entry: Omit<LogEntry, 'timestamp'>): void {
-    const context: LogEntryContext = {
-      ...entry.context,
-      extensionVersion: entry.context.extensionVersion ?? appVersion,
-    };
-    stmts.insert.run(Date.now(), entry.subsystem, entry.op, entry.level, entry.message, JSON.stringify(context));
-    const count = currentCount();
-    if (count > CAPACITY) {
-      stmts.trim.run(count - CAPACITY);
+    if (stopped) return;
+    try {
+      const context: LogEntryContext = {
+        ...entry.context,
+        extensionVersion: entry.context.extensionVersion ?? appVersion,
+      };
+      stmts.insert.run(Date.now(), entry.subsystem, entry.op, entry.level, entry.message, JSON.stringify(context));
+      const count = currentCount();
+      if (count > CAPACITY) {
+        stmts.trim.run(count - CAPACITY);
+      }
+      broadcast('observabilityLogUpdated', { size: Math.min(count, CAPACITY) });
+    } catch (err) {
+      hostLogger.warn(SCOPE, `Entry ${entry.subsystem}/${entry.op} not written`, err);
     }
-    broadcast('observabilityLogUpdated', { size: Math.min(count, CAPACITY) });
   }
 
   function getAll(): LogEntry[] {
@@ -130,7 +143,11 @@ export function installObservabilityLog(opts: InstallObservabilityLogOpts): Obse
     return currentCount();
   }
 
-  return { record, getAll, clear, size };
+  function stop(): void {
+    stopped = true;
+  }
+
+  return { record, getAll, clear, size, stop };
 }
 
 function parseContext(json: string): LogEntryContext {

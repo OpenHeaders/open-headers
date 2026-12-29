@@ -83,7 +83,7 @@ import {
   encryptVaultBlock,
   serializeWorkspaceExport,
 } from '@openheaders/core/workspace-export';
-import { setLockRuntime } from '@openheaders/oracle/coordination';
+import { setLockObserver, setLockRuntime } from '@openheaders/oracle/coordination';
 import { loadDeviceTrust } from '@openheaders/oracle/entity/device-trust-store';
 import { createRequestDraft, takeRequestDraft } from '@openheaders/oracle/entity/request-draft-store';
 import { createRuleDraft, takeRuleDraft } from '@openheaders/oracle/entity/rule-draft-store';
@@ -587,12 +587,14 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
   setSyncPersistenceProvider(syncPersistence);
   // Structured observability log — rides the same SQLite handle so a bug
   // report filed days after the event still contains the triage context.
-  // Subsystem call sites land in their own slices; this is the seam.
+  // The lock subsystem records here from this line on; the engine does
+  // through the `recordLog` host hook below.
   const observabilityLog: ObservabilityLogHandle = installObservabilityLog({
     db: syncPersistence.db,
     appVersion: config.appVersion,
     broadcast: (type, payload) => broadcastLocal(type, payload),
   });
+  setLockObserver(observabilityLog.record);
   // Durable audit sink — every capability decision the resolver emits
   // (WS gates, MCP policy, outbound filter) lands as a queryable
   // `audit_log` row on the same handle. The append runs synchronously
@@ -674,6 +676,7 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
   //    resolver-state runner, no rule-state-observer cache invalidation.
   //    All optional hooks the oracle calls degrade gracefully when absent.
   setOracleHostHooks({
+    recordLog: observabilityLog.record,
     getActiveWorkspaceId,
     peekActiveWorkspaceId,
     // This host holds the directory of the people it admits, so it is
@@ -1926,6 +1929,8 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
     await bindSupervisor?.dispose();
     bindSupervisor = null;
     wsServer = null;
+    setLockObserver(null);
+    observabilityLog.stop();
     syncPersistence.close();
   };
 
