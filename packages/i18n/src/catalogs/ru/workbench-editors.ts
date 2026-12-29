@@ -101,6 +101,7 @@ export const workbenchEditors = {
   'workbench.editors.responseExample.toast.deletedOtherTab': 'Пример был удалён из другой вкладки',
   'workbench.editors.responseExample.toast.saveFailed': 'Не удалось сохранить пример',
   'workbench.editors.responseExample.toast.saveFailedDetail': 'Не удалось сохранить пример: {message}',
+  'workbench.editors.responseExample.addToMockTooltip': 'Добавляет ответ из этого примера в мок как ответ маршрута',
   'workbench.editors.responseExample.openAsRequest': 'Открыть как запрос',
   'workbench.editors.responseExample.openAsRequestTooltip':
     'Создаёт новый черновик запроса на основе запроса из этого примера',

@@ -89,6 +89,7 @@ export const workbenchEditors = {
   'workbench.editors.responseExample.toast.deletedOtherTab': 'Example was deleted from another tab',
   'workbench.editors.responseExample.toast.saveFailed': 'Failed to save example',
   'workbench.editors.responseExample.toast.saveFailedDetail': 'Failed to save example: {message}',
+  'workbench.editors.responseExample.addToMockTooltip': "Adds this example's response to a mock, as a route's answer",
   'workbench.editors.responseExample.openAsRequest': 'Open as Request',
   'workbench.editors.responseExample.openAsRequestTooltip':
     "Creates a new request draft seeded from this example's request",

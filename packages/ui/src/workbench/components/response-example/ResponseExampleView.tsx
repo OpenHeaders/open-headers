@@ -19,6 +19,7 @@
  */
 
 import { ExportOutlined, LoadingOutlined } from '@ant-design/icons';
+import type { MockExchange } from '@openheaders/core/mock';
 import { RESPONSE_EXAMPLE_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { Request, ResponseExample } from '@openheaders/core/types';
 import { Allotment } from 'allotment';
@@ -31,6 +32,7 @@ import { useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell'
 import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
 import { useResponseExample } from '@openheaders/ui/shared/hooks/readers/useResponseExamples';
 import { applyResponseExampleUpdate } from '@openheaders/ui/shared/sync/response-example-write-client';
+import AddToMockButton from '../mock/AddToMockButton';
 import EditorHeader from '../shell/EditorHeader';
 import type { Draft } from '../request-editor/draft';
 import { type TabKey, buildRequestTabItems } from '../request-editor/request-tab-items';
@@ -80,9 +82,25 @@ function buildTrySeed(draft: ExampleDraft, requestName: string): Omit<Request, '
   };
 }
 
+/** The example's exchange as a mock takes it: a body that is not text is not handed over. */
+function buildMockExchange(draft: ExampleDraft, example: ResponseExample): MockExchange {
+  const request = capturedRequestFromDraft(draft.request);
+  const response = capturedResponseFromDraft(draft.response, example.response);
+  return {
+    name: example.name,
+    method: request.method,
+    address: request.url,
+    status: response.status,
+    headers: response.headers,
+    body: response.bodyEncoding === 'base64' ? '' : response.body,
+  };
+}
+
 interface ResponseExampleViewProps {
   exampleUid: string;
   workspaceId: string | null;
+  /** Show a mock's tab at a route — where "Add to Mock" put the example. */
+  onOpenMock: (uid: string, name: string, autoRename?: boolean, routeUid?: string) => void;
   /** "Open as Request" — fork the example's current request shape into
    *  a fresh scratch draft. `content` is the seeded draft; `exampleName`
    *  rides the new tab as chrome-only provenance. */
@@ -94,6 +112,7 @@ interface ResponseExampleViewProps {
 const ResponseExampleView: React.FC<ResponseExampleViewProps> = ({
   exampleUid,
   workspaceId,
+  onOpenMock,
   onTry,
   onDirtyChange,
   registerSaveRef,
@@ -200,16 +219,31 @@ const ResponseExampleView: React.FC<ResponseExampleViewProps> = ({
             <RequestUrlBar draft={draft.request} setDraft={setRequestDraft} onSend={() => {}} />
           }
           actions={
-            <Tooltip title={t('workbench.editors.responseExample.openAsRequestTooltip')} placement="bottom">
-              <Button
-                size="small"
-                type="primary"
-                icon={<ExportOutlined />}
-                onClick={() => onTry(buildTrySeed(draft, parentRequest?.name ?? example.name), example.name)}
-              >
-                {t('workbench.editors.responseExample.openAsRequest')}
-              </Button>
-            </Tooltip>
+            <>
+              <AddToMockButton
+                workspaceId={workspaceId}
+                exchange={buildMockExchange(draft, example)}
+                newMockName={parentRequest?.name ?? example.name}
+                title={t('workbench.editors.responseExample.addToMockTooltip')}
+                notes={[
+                  ...(example.response.bodyEncoding === 'base64'
+                    ? [t('workbench.editors.mock.fromExchange.bodyLeftOut')]
+                    : []),
+                  ...(example.response.bodyTruncated ? [t('workbench.editors.mock.fromExchange.bodyCut')] : []),
+                ]}
+                onOpenMock={onOpenMock}
+              />
+              <Tooltip title={t('workbench.editors.responseExample.openAsRequestTooltip')} placement="bottom">
+                <Button
+                  size="small"
+                  type="primary"
+                  icon={<ExportOutlined />}
+                  onClick={() => onTry(buildTrySeed(draft, parentRequest?.name ?? example.name), example.name)}
+                >
+                  {t('workbench.editors.responseExample.openAsRequest')}
+                </Button>
+              </Tooltip>
+            </>
           }
           shell={shell.headerProps}
         />

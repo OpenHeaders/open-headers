@@ -106,6 +106,8 @@ export const workbenchEditors = {
   'workbench.editors.responseExample.toast.deletedOtherTab': 'Exemplul a fost șters dintr-o altă filă',
   'workbench.editors.responseExample.toast.saveFailed': 'Salvarea exemplului a eșuat',
   'workbench.editors.responseExample.toast.saveFailedDetail': 'Salvarea exemplului a eșuat: {message}',
+  'workbench.editors.responseExample.addToMockTooltip':
+    'Adaugă răspunsul acestui exemplu la un mock, ca răspuns al unei rute',
   'workbench.editors.responseExample.openAsRequest': 'Deschidere ca cerere',
   'workbench.editors.responseExample.openAsRequestTooltip':
     'Creează o ciornă de cerere nouă, pornind de la cererea acestui exemplu',

@@ -16,7 +16,13 @@
  * added after the last.
  */
 
-import { nextMockPort, suggestMockKey } from '@openheaders/core/mock';
+import {
+  type ExchangeRouteWrite,
+  type MockExchange,
+  nextMockPort,
+  routeFromExchange,
+  suggestMockKey,
+} from '@openheaders/core/mock';
 import { canonicalJson, keyBetween } from '@openheaders/core/sync';
 import {
   buildAddMockBatch,
@@ -167,6 +173,51 @@ export async function applyMockSave(
   const writes = planMockRouteWrites(base.routes, mirror.liveRouteOrderKeys(mockUid), next.routes);
   const ctx = resolveRendererContext(opts).next(opts.batchId ? { batchId: opts.batchId } : undefined);
   return applySyncPayload(buildSaveMockBatch(mockUid, fields, writes, ctx, unset));
+}
+
+/** The mock an exchange is made a route of: one the workspace holds, or a new one of this name. */
+export type MockExchangeTarget = { mockUid: string } | { newMockName: string };
+
+export type MockExchangeResult =
+  | { ok: true; mock: Pick<Mock, 'uid' | 'name'>; write: ExchangeRouteWrite }
+  /** The exchange makes no route: its status is none an answer holds, or its address names no path. */
+  | { ok: false; reason: 'status' | 'path' }
+  | { ok: false; reason: 'not-found' | 'no-free-port' }
+  | { ok: false; reason: 'other'; message?: string };
+
+/**
+ * Make an exchange — a call and the answer it got — a route of a mock.
+ * Where the mock holds a route that takes the same calls, the route is
+ * written whole with the new answer first; else the route is added
+ * after the last. A new mock is made with the route as its only one.
+ */
+export async function applyMockAddExchange(
+  target: MockExchangeTarget,
+  exchange: MockExchange,
+  opts: MockWriteOptions,
+): Promise<MockExchangeResult> {
+  const mirror = resolveMirror(opts, getMockSyncMirrorForWorkspace);
+  await mirror.hydrated;
+  if ('newMockName' in target) {
+    const made = routeFromExchange([], exchange, generateUid);
+    if (!made.ok) return made;
+    const taken = new Set(mirror.listMocks().map((mock) => mock.name));
+    const created = await createMock(
+      { name: uniqueName(target.newMockName, taken), allowedOrigins: [], routes: [made.write.route] },
+      mirror,
+      opts,
+    );
+    if (!created.ok) return created;
+    return { ok: true, mock: created.mock, write: made.write };
+  }
+  const entry = mirror.getMockMirror(target.mockUid);
+  if (!entry) return { ok: false, reason: 'not-found' };
+  const made = routeFromExchange(entry.mock.routes, exchange, generateUid);
+  if (!made.ok) return made;
+  const ack = await applyMockSetRoute(target.mockUid, made.write.route, opts);
+  if (ack.ok) return { ok: true, mock: entry.mock, write: made.write };
+  if (ack.reason === 'not-found') return { ok: false, reason: 'not-found' };
+  return { ok: false, reason: 'other', message: ack.message };
 }
 
 export async function applyMockDelete(mockUid: string, opts: MockWriteOptions): Promise<MockSimpleResult> {

@@ -99,6 +99,7 @@ export const workbenchEditors = {
   'workbench.editors.responseExample.toast.deletedOtherTab': '例が別のタブから削除されました',
   'workbench.editors.responseExample.toast.saveFailed': '例の保存に失敗しました',
   'workbench.editors.responseExample.toast.saveFailedDetail': '例の保存に失敗しました：{message}',
+  'workbench.editors.responseExample.addToMockTooltip': 'この例の応答を、ルートの応答としてモックに追加します',
   'workbench.editors.responseExample.openAsRequest': 'リクエストとして開く',
   'workbench.editors.responseExample.openAsRequestTooltip':
     'この例のリクエストを元にした新しいリクエストの下書きを作成します',

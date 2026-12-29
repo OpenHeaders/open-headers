@@ -12,8 +12,12 @@
  *   - delete emits a single `delete` envelope; unknown uid → not-found
  *   - a replaced route keeps the order key it holds, a new one lands
  *     after the last, a moved one between its new neighbours
+ *   - an exchange becomes a route after the last, the first answer of
+ *     the route that takes the same calls, or the one route of a new
+ *     mock; one that makes no route fires nothing
  */
 
+import type { MockExchange } from '@openheaders/core/mock';
 import type { MutationBatch, MutatorContext } from '@openheaders/core/sync';
 import {
   advanceHlc,
@@ -45,6 +49,7 @@ vi.mock('@utils/logger', () => ({
 import type { RendererContextHandle } from '@openheaders/ui/context';
 import type { MockSyncMirror } from '@openheaders/ui/context/mirrors/mock-sync-mirror';
 import {
+  applyMockAddExchange,
   applyMockCreate,
   applyMockDelete,
   applyMockDuplicate,
@@ -397,5 +402,86 @@ describe('applyMockRemoveRoute', () => {
       path: MOCK_ROUTES_PATH,
       itemId: 'route001',
     });
+  });
+});
+
+describe('applyMockAddExchange', () => {
+  const exchange: MockExchange = {
+    name: '404 — not found',
+    method: 'GET',
+    address: '{{baseUrl}}/orders/:id',
+    status: 404,
+    headers: [
+      { key: 'Content-Type', value: 'application/json' },
+      { key: 'Set-Cookie', value: 'session=abc' },
+    ],
+    body: '{"error":"No such order"}',
+  };
+
+  it('adds a route after the last of a mock that holds none for the method and the path', async () => {
+    const mock = makeMock();
+    const result = await applyMockAddExchange({ mockUid: mock.uid }, exchange, optsFor([mock]));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.mock).toMatchObject({ uid: mock.uid, name: 'Notes' });
+    expect(result.write).toMatchObject({ kind: 'new-route', headersLeftOut: 1, behindList: false });
+    expect(mockCall).toHaveBeenCalledTimes(1);
+    const [envelope] = lastBatch().mutations;
+    expect(envelope.body).toMatchObject({
+      kind: 'addToSet',
+      type: MOCK_ENTITY_TYPE,
+      id: mock.uid,
+      path: MOCK_ROUTES_PATH,
+      itemId: result.write.route.uid,
+      item: { kind: 'answers', method: 'GET', path: '/orders/:id' },
+    });
+    const body = envelope.body as { orderKey?: string; item: AnswersMockRoute };
+    expect(body.orderKey && body.orderKey > 'n').toBe(true);
+    expect(body.item.answers).toMatchObject([
+      { name: '404 — not found', when: [], status: 404, body: '{"error":"No such order"}' },
+    ]);
+  });
+
+  it('writes the route that takes the same calls whole, at its own place, the new answer first', async () => {
+    const held = makeRoute({ uid: 'route001', path: '/orders/:orderId' });
+    const mock = makeMock({ routes: [makeListRoute(), held] });
+    const result = await applyMockAddExchange({ mockUid: mock.uid }, exchange, optsFor([mock]));
+    expect(result.ok && result.write.kind).toBe('new-answer');
+    const body = lastBatch().mutations[0].body as { itemId: string; orderKey?: string; item: AnswersMockRoute };
+    expect([body.itemId, body.orderKey]).toEqual(['route001', 'n']);
+    expect(body.item.answers.map((answer) => ('name' in answer ? answer.name : ''))).toEqual([
+      '404 — not found',
+      'Otherwise',
+    ]);
+  });
+
+  it('makes a new mock with the route as its only one, under a name no mock holds', async () => {
+    const result = await applyMockAddExchange({ newMockName: 'Notes' }, exchange, optsFor([makeMock()]));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.mock.name).toBe('Notes (2)');
+    const kinds = lastBatch().mutations.map((m) => m.body.kind);
+    expect(kinds).toEqual(['create', 'setField', 'addToSet']);
+    expect(lastBatch().mutations[2].body).toMatchObject({ itemId: result.write.route.uid, path: MOCK_ROUTES_PATH });
+  });
+
+  it('fires nothing for an exchange that makes no route, or a mock the workspace does not hold', async () => {
+    const mock = makeMock();
+    expect(await applyMockAddExchange({ mockUid: mock.uid }, { ...exchange, status: 0 }, optsFor([mock]))).toEqual({
+      ok: false,
+      reason: 'status',
+    });
+    expect(
+      await applyMockAddExchange(
+        { newMockName: 'Orders' },
+        { ...exchange, address: '{{baseUrl}}/{{path}}' },
+        optsFor([]),
+      ),
+    ).toEqual({ ok: false, reason: 'path' });
+    expect(await applyMockAddExchange({ mockUid: 'missing1' }, exchange, optsFor([mock]))).toEqual({
+      ok: false,
+      reason: 'not-found',
+    });
+    expect(mockCall).not.toHaveBeenCalled();
   });
 });

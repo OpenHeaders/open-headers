@@ -96,6 +96,7 @@ export const workbenchEditors = {
   'workbench.editors.responseExample.toast.deletedOtherTab': '示例已从另一个标签页中被删除',
   'workbench.editors.responseExample.toast.saveFailed': '保存示例失败',
   'workbench.editors.responseExample.toast.saveFailedDetail': '保存示例失败：{message}',
+  'workbench.editors.responseExample.addToMockTooltip': '将此示例的响应添加到 Mock，作为路由的响应',
   'workbench.editors.responseExample.openAsRequest': '作为请求打开',
   'workbench.editors.responseExample.openAsRequestTooltip': '创建一个新的请求草稿，从此示例的请求预填充',
   'workbench.editors.responseExample.editStatus': '编辑状态码',

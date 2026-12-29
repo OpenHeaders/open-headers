@@ -103,6 +103,8 @@ export const workbenchEditors = {
   'workbench.editors.responseExample.toast.deletedOtherTab': 'Das Beispiel wurde in einem anderen Tab gelöscht',
   'workbench.editors.responseExample.toast.saveFailed': 'Beispiel konnte nicht gespeichert werden',
   'workbench.editors.responseExample.toast.saveFailedDetail': 'Beispiel konnte nicht gespeichert werden: {message}',
+  'workbench.editors.responseExample.addToMockTooltip':
+    'Fügt die Antwort dieses Beispiels einem Mock hinzu, als Antwort einer Route',
   'workbench.editors.responseExample.openAsRequest': 'Als Anfrage öffnen',
   'workbench.editors.responseExample.openAsRequestTooltip':
     'Erstellt einen neuen Anfrage-Entwurf auf Basis der Anfrage dieses Beispiels',

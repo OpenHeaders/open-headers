@@ -15,6 +15,10 @@
  *       tab reads them as its own.
  *   M4  Stop: Start is back, the door answers that no mock runs at the
  *       address, and the other member's tab reads nothing running.
+ *   M5  a saved response becomes a route: a request sent to an address no
+ *       mock runs at, its 404 saved, "Add to Mock" on the saved response
+ *       with the route's line and the workspace's mock — and the mock,
+ *       started again, answers that method and path with that response.
  *
  * Requires builds: `pnpm turbo build --filter=@openheaders/daemon` and
  * `pnpm turbo build --filter=@openheaders/web`. It dials no playground.
@@ -22,7 +26,7 @@
 
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { type ServedServer, startServedServer } from './fixtures/served-server';
-import { type InvitedPerson, invokeTab, showRequestsView, signInOnNewDevice } from './fixtures/served-tab';
+import { type InvitedPerson, invokeTab, openRequest, showRequestsView, signInOnNewDevice } from './fixtures/served-tab';
 
 // Port etiquette: off every other suite's ports (ledger through 24337).
 const SERVER_PORT = 24437;
@@ -153,4 +157,47 @@ test('M4 — Stop: Start is back, the door says no mock runs there, and the othe
   expect(gone.status).toBe(404);
   expect(await runningIn(page)).toEqual([]);
   await expect.poll(() => runningIn(other), { timeout: 10_000 }).toEqual([]);
+});
+
+test('M5 — a saved response becomes a route of the mock, and the mock answers with it', async () => {
+  test.setTimeout(60_000);
+  // Nothing runs at the door now: a call to it gets the door's own 404, a response to save.
+  const saved = (await server.callTool('requests_save', {
+    request: {
+      name: 'Get order',
+      method: 'GET',
+      url: `${DOOR}/orders/42`,
+      headers: [],
+      params: [],
+      auth: { type: 'none' },
+      body: { type: 'none' },
+    },
+  })) as { request: { uid: string } };
+  await openRequest(page, saved.request.uid);
+  await page.getByRole('button', { name: /Send$/ }).filter({ visible: true }).click();
+  await expect(page.getByTestId('oh-response-status').filter({ visible: true })).toContainText('404');
+  await page.getByRole('button', { name: 'More response actions' }).filter({ visible: true }).click();
+  await page.getByRole('menuitem', { name: 'Save Response' }).click();
+
+  // The saved response's tab: the pick stands on the workspace's one mock, under the route's line.
+  await page.getByTestId('add-to-mock').filter({ visible: true }).click();
+  const card = page.getByTestId('add-to-mock-card');
+  await expect(card.getByTestId('add-to-mock-route')).toHaveText('GET /orders/42 → 404');
+  await card.getByTestId('add-to-mock-confirm').click();
+  const said = page.getByTestId('add-to-mock-said');
+  await expect(said).toHaveAttribute('data-kind', 'new-route');
+  await expect(said).toContainText('GET /orders/42 added to');
+  await said.getByTestId('add-to-mock-open').click();
+
+  await expect(editor()).toBeVisible();
+  await expect(editor()).toContainText('/orders/42');
+  await editor().getByTestId('mock-start').click();
+  await expect(editor().getByTestId('mock-stop')).toBeVisible();
+  const [row] = await runningIn(page);
+  const answered = await fetch(`${row?.address}/orders/42`);
+  expect(answered.status).toBe(404);
+  expect(await answered.json()).toEqual({ error: 'No mock runs at this address' });
+
+  await editor().getByTestId('mock-stop').click();
+  await expect(editor().getByTestId('mock-start')).toBeVisible();
 });

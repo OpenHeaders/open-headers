@@ -138,6 +138,11 @@ export const MockWhenRowSchema = v.lazy((row) =>
 
 const MockStatusSchema = v.pipe(v.number(), v.integer(), v.minValue(200), v.maxValue(599));
 
+/** Whether a number is a status an answer may hold. */
+export function isValidMockStatus(value: number): boolean {
+  return v.is(MockStatusSchema, value);
+}
+
 /**
  * A fixed answer — an answer with no `kind`. `when` rows must all hold;
  * none means the answer always holds. `headers` and `body` are text

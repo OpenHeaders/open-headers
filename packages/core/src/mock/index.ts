@@ -22,6 +22,15 @@ export {
   mockOriginOf,
 } from './callers';
 export { addAnswer, moveAnswer, patchAnswer, patchRoute, removeAnswer } from './edit';
+export {
+  type ExchangeRouteResult,
+  type ExchangeRouteWrite,
+  exchangeRouteRefusal,
+  isCarriedHeader,
+  type MockExchange,
+  routeFromExchange,
+  routePathOfAddress,
+} from './exchange';
 export { duplicateKeyMockUids, mockForKey, suggestMockKey } from './key';
 export {
   type MockLanding,

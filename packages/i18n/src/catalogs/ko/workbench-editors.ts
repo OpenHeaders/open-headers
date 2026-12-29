@@ -101,6 +101,7 @@ export const workbenchEditors = {
   'workbench.editors.responseExample.toast.deletedOtherTab': '예시가 다른 탭에서 삭제되었습니다',
   'workbench.editors.responseExample.toast.saveFailed': '예시를 저장하지 못했습니다',
   'workbench.editors.responseExample.toast.saveFailedDetail': '예시를 저장하지 못했습니다: {message}',
+  'workbench.editors.responseExample.addToMockTooltip': '이 예시의 응답을 라우트의 응답으로 Mock에 추가합니다',
   'workbench.editors.responseExample.openAsRequest': '요청으로 열기',
   'workbench.editors.responseExample.openAsRequestTooltip': '이 예시의 요청을 바탕으로 새 요청 초안을 만듭니다',
   'workbench.editors.responseExample.editStatus': '상태 코드 편집',

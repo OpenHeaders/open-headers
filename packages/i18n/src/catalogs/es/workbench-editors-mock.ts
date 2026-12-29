@@ -175,4 +175,18 @@ export const workbenchEditorsMock = {
     plural(locale, Number(count), { one: '{count} fila', many: '{count} filas', other: '{count} filas' }),
   'workbench.editors.mock.state.clear': 'Restablecer',
   'workbench.editors.mock.state.clearHint': '«Restablecer» devuelve cada lista a sus filas iniciales.',
+  'workbench.editors.mock.fromExchange.button': 'Añadir a un mock',
+  'workbench.editors.mock.fromExchange.newMock': 'Nuevo mock',
+  'workbench.editors.mock.fromExchange.namePlaceholder': 'Nombre del mock',
+  'workbench.editors.mock.fromExchange.add': 'Añadir',
+  'workbench.editors.mock.fromExchange.refusedStatus': 'La respuesta de un mock necesita un estado de 200 a 599.',
+  'workbench.editors.mock.fromExchange.refusedPath':
+    'Esta dirección no tiene una ruta de acceso que una ruta pueda tomar.',
+  'workbench.editors.mock.fromExchange.addedRoute': '{route} añadida a {name}.',
+  'workbench.editors.mock.fromExchange.addedAnswer': 'Respuesta añadida a {route} en {name}, en primer lugar.',
+  'workbench.editors.mock.fromExchange.behindList': 'Una lista de {name} responde primero a {route}.',
+  'workbench.editors.mock.fromExchange.headersLeftOut': 'Cabeceras omitidas: {count}.',
+  'workbench.editors.mock.fromExchange.bodyLeftOut': 'El cuerpo no es texto y se ha omitido.',
+  'workbench.editors.mock.fromExchange.bodyCut': 'El cuerpo se cortó al guardarse.',
+  'workbench.editors.mock.fromExchange.failed': 'No se pudo añadir la ruta.',
 } as const satisfies Catalog;

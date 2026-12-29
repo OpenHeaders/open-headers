@@ -699,6 +699,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
       <ResponseExampleView
         exampleUid={tab.responseExampleUid}
         workspaceId={editingScopeWorkspaceId}
+        onOpenMock={openMockEdit}
         onTry={(content, exampleName) => openDuplicateRequestScratch(content, { fromExampleName: exampleName })}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}

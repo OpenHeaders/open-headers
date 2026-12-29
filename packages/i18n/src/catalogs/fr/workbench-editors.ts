@@ -95,6 +95,8 @@ export const workbenchEditors = {
   'workbench.editors.responseExample.toast.deletedOtherTab': "L'exemple a été supprimé depuis un autre onglet",
   'workbench.editors.responseExample.toast.saveFailed': "Échec de l'enregistrement de l'exemple",
   'workbench.editors.responseExample.toast.saveFailedDetail': "Échec de l'enregistrement de l'exemple : {message}",
+  'workbench.editors.responseExample.addToMockTooltip':
+    "Ajoute la réponse de cet exemple à un mock, comme réponse d'une route",
   'workbench.editors.responseExample.openAsRequest': 'Ouvrir comme requête',
   'workbench.editors.responseExample.openAsRequestTooltip':
     'Crée un nouveau brouillon de requête amorcé depuis la requête de cet exemple',
