@@ -261,7 +261,8 @@ test('R3 — a script inside a built-in nothing can stop is ended a second behin
   const pre = await stuck;
   expect(pre.succeeded).toBe(false);
   expect(pre.error?.message).toBe(outlastedItsTime(DEFAULT_SCRIPT_TIMEOUT_MS));
-  expect(pre.durationMs).toBeGreaterThanOrEqual(DEFAULT_SCRIPT_TIMEOUT_MS + KILL_BEHIND_MS);
+  // A timer may fire up to a millisecond before its delay by the precise clock.
+  expect(pre.durationMs).toBeGreaterThanOrEqual(DEFAULT_SCRIPT_TIMEOUT_MS + KILL_BEHIND_MS - 1);
   expect(pre.durationMs).toBeLessThan(WELL_BEFORE_THE_SEARCH_ENDS_BY_ITSELF_MS);
 
   expect((await runBeforeSend(`console.log('after the worker ended');`)).succeeded).toBe(true);

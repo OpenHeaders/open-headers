@@ -210,7 +210,8 @@ describe.skipIf(!existsSync(BUILT))("a server's scripts on the built file of its
     });
     expect(stuck.succeeded).toBe(false);
     expect(stuck.error?.message).toBe(outlastedItsTime(200));
-    expect(stuck.durationMs).toBeGreaterThanOrEqual(200 + KILL_BEHIND_MS);
+    // A timer may fire up to a millisecond before its delay by the precise clock.
+    expect(stuck.durationMs).toBeGreaterThanOrEqual(200 + KILL_BEHIND_MS - 1);
 
     const next = await scripts.runScript({ kind: 'pre-request', source: `console.log('ran');`, request: snapshot });
     expect(next.succeeded).toBe(true);

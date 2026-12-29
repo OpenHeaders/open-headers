@@ -123,7 +123,8 @@ describe('a script inside one long built-in, which no deadline of the room stops
         error: { name: 'Error', message: outlastedItsTime(TIME_MS) },
       });
       // Ended by the thread's end, not by the room: the room would have answered at its time.
-      expect(result.durationMs).toBeGreaterThanOrEqual(TIME_MS + KILL_BEHIND_MS);
+      // A timer may fire up to a millisecond before its delay by the precise clock.
+      expect(result.durationMs).toBeGreaterThanOrEqual(TIME_MS + KILL_BEHIND_MS - 1);
       expect(took).toBeLessThan(TIME_MS + KILL_BEHIND_MS + 3000);
       expect(noting.faults).toEqual([]);
     },

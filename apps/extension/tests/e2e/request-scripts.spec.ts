@@ -347,7 +347,8 @@ console.log(await crypto.subtle.verify('HMAC', key, signature, text('what do ya 
     const pre = (await stuck).snapshot.scripts!.preRequest!;
     expect(pre.succeeded).toBe(false);
     expect(pre.error!.message).toBe(outlastedItsTime(DEFAULT_SCRIPT_TIMEOUT_MS));
-    expect(pre.durationMs).toBeGreaterThanOrEqual(DEFAULT_SCRIPT_TIMEOUT_MS + KILL_BEHIND_MS);
+    // A timer may fire up to a millisecond before its delay by the precise clock.
+    expect(pre.durationMs).toBeGreaterThanOrEqual(DEFAULT_SCRIPT_TIMEOUT_MS + KILL_BEHIND_MS - 1);
     expect(pre.durationMs).toBeLessThan(WELL_BEFORE_THE_SEARCH_ENDS_BY_ITSELF_MS);
 
     const next = await execScripted(draft({ preRequestScript: `console.log('after the worker ended');` }));
