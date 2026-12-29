@@ -54,11 +54,12 @@ through `ohd install` flags instead.
 | --- | --- |
 | `mcp.enabled` | Serve the MCP surface at `/mcp` (everything below requires it). |
 | `mcp.allowObserve` | MCP read tools: list workspaces, rules, requests, variables, activity. |
+| `mcp.mockCallsUnmasked` | With `mcp.allowObserve`, an MCP tool opens a call a mock took as it came, header values and bodies included. Off by default: secrets read as stable markers and bodies are left out. |
 | `mcp.allowWrite` | MCP write tools: toggle rules, switch environments, set variables. |
 | `mcp.allowExecute` | MCP execute tools: send requests, run workflows (real network egress). |
 | `mcp.allowSecrets` | Let MCP tools read secret variable values instead of masked names. |
 | `updates.autoUpdate` | Unattended `ohd upgrade` when a newer release ships. |
-| `backend.allowRemotePeerExecute` | Devices that joined this server may run their requests on it — the same switch as **Administration › Server**. On by default; `false` withholds the server from every device's sends. |
+| `backend.allowRemotePeerExecute` | Devices that joined this server may run their requests and their mocks on it — the same switch as **Administration › Server**. On by default; `false` withholds the server from every device's sends and from every mock's Start. |
 
 ## Options
 

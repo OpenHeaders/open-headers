@@ -36,7 +36,7 @@
       },
       {
         "tab": "Guides",
-        "pages": ["guides/index", "guides/where-requests-run", "guides/trust-on-this-device"]
+        "pages": ["guides/index", "guides/where-requests-run", "guides/mocks", "guides/trust-on-this-device"]
       },
       {
         "tab": "Server",

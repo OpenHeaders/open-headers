@@ -32,9 +32,11 @@ const ohRead = read('apps/cli/src/read-commands.ts');
 const ohWrite = read('apps/cli/src/write-commands.ts');
 const ohExec = read('apps/cli/src/exec-commands.ts');
 const ohRun = read('apps/cli/src/run-commands.ts');
+const ohMock = read('apps/cli/src/mock-commands.ts');
 const ohConnection = read('apps/cli/src/connection.ts');
 const coreProtocol = read('packages/core/src/protocol/constants.ts');
 const coreLicensing = read('packages/core/src/licensing/entitlements.ts');
+const coreMockPort = read('packages/core/src/mock/port.ts');
 
 const fail = (message) => {
   throw new Error(`generate-reference: ${message}`);
@@ -186,6 +188,7 @@ const BANNER =
 
 const WS_PORT = extractNumberConst(coreProtocol, 'export const WS_PORT', 'protocol/constants.ts');
 const FREE_SEAT_LIMIT = extractNumberConst(coreLicensing, 'export const FREE_SEAT_LIMIT', 'entitlements.ts');
+const SERVER_MOCKS_PORT = extractNumberConst(coreMockPort, 'export const SERVER_MOCKS_PORT', 'mock/port.ts');
 const AUDIT_RETENTION_DEFAULT_DAYS = extractNumberConst(
   daemonConfig,
   'export const AUDIT_RETENTION_DEFAULT_DAYS',
@@ -277,6 +280,7 @@ function parseSpecTable(src, marker, file) {
 const readSpecs = parseSpecTable(ohRead, 'READ_COMMANDS: readonly ReadCommandSpec[] =', 'read-commands.ts');
 const writeSpecs = parseSpecTable(ohWrite, 'WRITE_COMMANDS: readonly CommandSpec[] =', 'write-commands.ts');
 const execSpecs = parseSpecTable(ohExec, 'EXEC_COMMANDS: readonly CommandSpec[] =', 'exec-commands.ts');
+const mockSpecs = parseSpecTable(ohMock, 'MOCK_COMMANDS: readonly CommandSpec[] =', 'mock-commands.ts');
 
 // run-commands builds its rows from RUN_KINDS + a summary ternary; mirror it.
 const runKindsMatch = /RUN_KINDS = \[([^\]]+)\]/.exec(ohRun);
@@ -354,6 +358,8 @@ const FIELD_ROWS = {
   useSystemCa: ['boolean', 'not set (the device\'s stored answer stands)', '`OH_DAEMON_USE_SYSTEM_CA`', '`--use-system-ca` / `--no-use-system-ca`', 'Seeds this machine\'s opt-in to the operating system\'s certificate store at boot (additive — the OS roots ride beside the bundled ones). `true` / `false` writes the device posture; absent leaves the stored answer alone.'],
   proxy: ['object', 'not set (env mode applies)', '`OH_DAEMON_PROXY_*` (see below)', '`--proxy-*` (see the ohd options)', 'How the daemon\'s **own outbound requests** reach the network (distinct from `trustedProxy`, the inbound posture). See the fields below.'],
   egress: ['object', 'not set (no private address, not its own machine)', '`OH_DAEMON_EGRESS_ALLOW_*` (see below)', '—', 'Where the daemon may send on a person\'s word. It never sends to a link-local or cloud metadata address; it sends to a private address only when a listed range holds it, and to its own machine only when that is switched on. See the fields below.'],
+  mocksAddress: ['string', 'not set', '`OH_DAEMON_MOCKS_ADDRESS`', '—', 'The address this server\'s mocks answer at, as a caller writes it: a scheme and a host, with a port where it has one — a host name of its own behind the proxy (`https://mocks.example.com`), or the server\'s address at the mocks port. Every mock is a path under it. Never the app\'s own address. With none set, a server bound to its own machine with no proxy answers its mocks at `http://127.0.0.1:<mocksPort>`, and a server others reach takes no mock and says so. Read at start: a change needs a restart.'],
+  mocksPort: ['number', `\`${SERVER_MOCKS_PORT}\``, '`OH_DAEMON_MOCKS_PORT`', '—', 'The port the door for mocks listens on, at the bind address — what the proxy\'s block for the mocks host name forwards to, or the port published beside the app\'s. Never the app\'s own port.'],
 };
 for (const field of CONFIG_FIELDS) {
   if (!(field in FIELD_ROWS)) fail(`daemon.json field '${field}' has no curated row — add it to FIELD_ROWS`);
@@ -433,6 +439,8 @@ const ENV_ROWS = {
   OH_DAEMON_PROXY_BYPASS: 'Egress proxy bypass list (manual mode).',
   OH_DAEMON_EGRESS_ALLOW_PRIVATE: 'Comma-separated private addresses and ranges the daemon may send to.',
   OH_DAEMON_EGRESS_ALLOW_OWN_MACHINE: '`1`/`0` — lets the daemon send to the machine it runs on (a test rig, or your own machine).',
+  OH_DAEMON_MOCKS_ADDRESS: 'The address this server\'s mocks answer at, as a caller writes it.',
+  OH_DAEMON_MOCKS_PORT: 'The port the door for mocks listens on.',
   OH_DAEMON_TOKEN: 'Paired token for `ohd status --verbose` (the token-gated `/metrics` route).',
   OH_DAEMON_USER_PASSWORD: '`ohd user set-password` non-interactive input (value directly).',
   OH_DAEMON_USER_PASSWORD_FILE: 'Same, from a secret file. Exactly one of the pair.',
@@ -448,11 +456,12 @@ for (const envVar of Object.keys(ENV_ROWS)) {
 const SETTING_ROWS = {
   'mcp.enabled': 'Serve the MCP surface at `/mcp` (everything below requires it).',
   'mcp.allowObserve': 'MCP read tools: list workspaces, rules, requests, variables, activity.',
+  'mcp.mockCallsUnmasked': 'With `mcp.allowObserve`, an MCP tool opens a call a mock took as it came, header values and bodies included. Off by default: secrets read as stable markers and bodies are left out.',
   'mcp.allowWrite': 'MCP write tools: toggle rules, switch environments, set variables.',
   'mcp.allowExecute': 'MCP execute tools: send requests, run workflows (real network egress).',
   'mcp.allowSecrets': 'Let MCP tools read secret variable values instead of masked names.',
   'updates.autoUpdate': 'Unattended `ohd upgrade` when a newer release ships.',
-  'backend.allowRemotePeerExecute': 'Devices that joined this server may run their requests on it — the same switch as **Administration › Server**. On by default; `false` withholds the server from every device\'s sends.',
+  'backend.allowRemotePeerExecute': 'Devices that joined this server may run their requests and their mocks on it — the same switch as **Administration › Server**. On by default; `false` withholds the server from every device\'s sends and from every mock\'s Start.',
 };
 censusNested(SETTING_KEYS, SETTING_ROWS, 'settings');
 
@@ -535,6 +544,14 @@ Sends and runs are real network egress, gated behind the daemon's
 \`mcp.allowExecute\` opt-in.
 
 ${table(['Command', 'What it does'], execSpecs.map((s) => [code(specName(s)), cell(s.summary)]))}
+
+## Mock commands
+
+A mock is named by its name or its uid. Starting and stopping one are
+gated behind the daemon's \`mcp.allowExecute\` opt-in, reading its calls
+behind \`mcp.allowObserve\`.
+
+${table(['Command', 'What it does'], mockSpecs.map((s) => [code(specName(s).trimEnd()), cell(s.summary)]))}
 
 ## CI runner
 
@@ -641,6 +658,6 @@ writeFileSync(path.join(OUT_DIR, 'oh.mdx'), ohPage);
 writeFileSync(path.join(OUT_DIR, 'daemon-json.mdx'), daemonJsonPage);
 console.log(
   `generated reference/ohd.mdx (${ohdCommands.length} commands), ` +
-    `reference/oh.mdx (${ohBuiltins.length + readSpecs.length + writeSpecs.length + execSpecs.length + runSpecs.length} commands), ` +
+    `reference/oh.mdx (${ohBuiltins.length + readSpecs.length + writeSpecs.length + execSpecs.length + mockSpecs.length + runSpecs.length} commands), ` +
     `reference/daemon-json.mdx (${CONFIG_FIELDS.length} fields, ${Object.keys(ENV_ROWS).length} env vars)`,
 );

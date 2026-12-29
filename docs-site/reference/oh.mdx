@@ -23,7 +23,7 @@ the daemon's active workspace. The server-side control binary is
 | `oh upgrade [--channel <line>]` | Download and install the newest release of this binary |
 | `oh autoupdate [on\|off]` | Show or set background self-update (binary installs only; default on) |
 | `oh changelog` | Show this release's notes (embedded at build; works offline) |
-| `oh spec lint <file>` | Check an OpenAPI, AsyncAPI, Protobuf or GraphQL file; the first two also against their workspace's rules file, else the built-in rules (on this machine; no daemon) |
+| `oh spec lint <file>` | Check an OpenAPI, AsyncAPI, Protobuf or GraphQL file; the first two also against their workspace's spec rules, else the built-in rules (on this machine; no daemon) |
 | `oh completion bash\|zsh` | Print a shell completion script (source it from your profile) |
 | `oh tui` | Open the terminal dashboard (early preview) |
 
@@ -65,6 +65,20 @@ Sends and runs are real network egress, gated behind the daemon's
 | `oh workflow run <name-or-uid>` | Run a live workflow once, now (publishes exposed `{{live.*}}` vars) |
 | `oh workspace diff [base] <other>` | Diff two workspaces (one id = against the active workspace) |
 
+## Mock commands
+
+A mock is named by its name or its uid. Starting and stopping one are
+gated behind the daemon's `mcp.allowExecute` opt-in, reading its calls
+behind `mcp.allowObserve`.
+
+| Command | What it does |
+| --- | --- |
+| `oh mock list` | List the mocks of a workspace and which run on the daemon host |
+| `oh mock start <name-or-uid>` | Start a mock on the daemon host, or start it again (this computer only) |
+| `oh mock stop <name-or-uid>` | Stop a mock that runs on the daemon host, whatever started it |
+| `oh mock calls <name-or-uid>` | List the calls a mock took since it started (never a header value or a body) |
+| `oh mock call <name-or-uid> <n>` | Open one call by its number (masked; `--unmasked` where the daemon host grants it) |
+
 ## CI runner
 
 | Command | What it does |
@@ -82,14 +96,21 @@ Sends and runs are real network egress, gated behind the daemon's
 | `--label <name>` | login only: how the server's page names this device (up to 64 characters) |
 | `--workspace <id>` | Target workspace (default: the daemon's active workspace) |
 | `--json` | Emit the tool result's JSON payload verbatim |
-| `--limit <n>` | activity only: max entries (default 50) |
+| `--limit <n>` | activity / mock calls: max entries (default 50) |
 | `--none` | env switch only: select "No environment" |
 | `--collection <uid>` | vars set only: target that collection's variable scope |
 | `--secret` | vars set only: store the value as a masked secret |
-| `--env <name-or-uid>` | request send / workflow run / run: resolve variables under it; workflow stop: its runs alone |
+| `--env <name-or-uid>` | request send / workflow run / run / mock start: resolve variables under it; workflow stop: its runs alone |
+| `--port <n>` | mock start only: answer on this port this once (0 lets the system pick) |
+| `--method <method>` | mock calls only: the calls of this HTTP method |
+| `--status <class>` | mock calls only: the calls answered 2xx, 3xx, 4xx or 5xx |
+| `--path <text>` | mock calls only: the calls whose path contains it |
+| `--after <number>` | mock calls only: the calls numbered after this one |
+| `--offset <n>` | mock calls only: rows to skip |
+| `--unmasked` | mock call only: the call as it came, bodies included (where the daemon host grants it) |
 | `--reporter <format>` | run / spec lint: human (default), json, or junit |
 | `--output <file>` | run / spec lint: write the report to a file (summary stays on stderr) |
-| `--ruleset <file>` | spec lint only: the rules file to check an OpenAPI or AsyncAPI file against (default: .spectral.yaml beside the nearest workspace.yaml above the file) |
+| `--ruleset <file>` | spec lint only: the spec rules to check an OpenAPI or AsyncAPI file against (default: .spectral.yaml beside the nearest workspace.yaml above the file) |
 | `--bail` | run only: stop at the first failure; the rest report skipped |
 | `--channel <stable\|beta>` | upgrade only: release line to install from (persists like oh channel) |
 | `--no-color` | tui only: disable color output (NO_COLOR is honored too) |

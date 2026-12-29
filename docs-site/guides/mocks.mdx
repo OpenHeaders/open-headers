@@ -1,0 +1,133 @@
+---
+title: "Mocks"
+description: "A mock is an address your own routes answer — written in the workspace, started on the desktop app or on the workspace's server, with a log of the calls it took and the state it keeps."
+---
+
+A mock answers in place of a server. You write its routes in the
+workspace, start it, and it answers at an address any program can call:
+a request in the app, a page in your browser, a command line, a test
+runner. It is ordinary workspace content — it syncs, goes to git and is
+shared like a request — and it runs in one of two places: the desktop
+app, or the workspace's server. A mock never runs in the browser.
+
+The sample collection of **API Requests** comes with one: start it on
+the desktop app and the collection's HTTP requests are answered.
+
+## Writing a mock
+
+**API Requests › MOCKS › New mock** makes one and opens its tab. On the
+left is what the mock answers, under **Routes** and **Settings**; on the
+right, always in view, what its run left: the **Log** and the **State**.
+
+A mock has two kinds of route:
+
+| Route | What it answers |
+| --- | --- |
+| **A route** | One method and one path. A path may hold values — `/notes/:id` — and a path written out wins over one with a value. |
+| **A list route** | A list kept while the mock runs: `GET` and `POST` at its path, and `GET`, `PUT`, `PATCH` and `DELETE` at its path followed by an id. It starts from its **Seed rows**. |
+
+A route holds **answers**, tried in order: the first whose **When**
+holds is given, and an answer with no row is the **Otherwise**. A row
+reads one value of the call — its method, path, a path value, a query
+value, a header, the body or a value inside it — and holds when it
+exists, equals a value or matches a pattern. An answer is a status, a
+delay, headers and a body.
+
+Every text of an answer takes `{{…}}` references, filled in once for
+each call at the place that runs the mock. `{{call.…}}` reads the call
+itself — `{{call.path.id}}`, `{{call.query.tag}}`,
+`{{call.headers.accept}}`, `{{call.body.title}}` — and is valid in an
+answer alone.
+
+### From what you already have
+
+**Add to Mock** makes a route from an answer that exists:
+
+- on a **saved response**'s tab — its request's method and path, with
+  that response as the answer;
+- in the DevTools panel, under a response's body, beside **Override
+  Response**;
+- on an **OpenAPI spec**'s tab — a window with a tick for each
+  operation, its documented responses as answers. A response with no
+  example gets a body made from its schema, and says so.
+
+Each asks which mock, or makes a new one. A route the mock already
+holds gets the new answer placed first.
+
+## Starting it
+
+**Start** stands where a request has **Send**. The button after
+**Save** says where the mock runs and lets you pick: **Run mock on**.
+
+| Place | The address |
+| --- | --- |
+| **Desktop app** | `http://127.0.0.1:<port>`. The port is saved with the mock (**Settings › Port**; the first mock gets 8141), so the address is the same at every start and shows before the first one. From the extension, the desktop app on the same computer runs it. |
+| **Server** | A path of the server's one address for mocks, given at Start. The administrator states that address — see [`mocksAddress`](/reference/daemon-json). A browser tab the server serves starts its mocks there. |
+
+The address sits in the header with a copy mark and **Open in new
+request**, which opens an unsaved request at it. The same mark stands
+on each route's row in the sidebar, and on a call opened in the Log,
+where it sends that call again.
+
+A request whose address lands on a mock says so: a chip after its
+address names the mock, and where the mock is not running the response
+says that, with **Start**.
+
+While a mock runs, a save hands it what was saved. Where the running
+mock and the saved one differ — a save from another device — the tab
+says **Running an older version** with **Update**; where only the
+values its references read have changed, **Refresh**.
+
+## Who may call
+
+A program is answered. A browser page is answered only when the mock
+names its site under **Settings › Pages allowed to call**; any other
+page gets a 403.
+
+**Require a key** holds every call to a key sent in the `x-api-key`
+header. The mock keeps the name of a Vault secret, never its value; a
+call without the key gets a 401.
+
+On the desktop app a mock answers this computer alone until **Answer
+other devices** is on for it: it then answers at the computer's network
+addresses too, and the tab lists them.
+
+On a server, anyone who holds the address can call the mock, and the
+tab says so until the mock requires a key.
+
+## The Log and the State
+
+The **Log** lists the latest 500 calls, newest first, and keeps them
+until the mock starts again: when each came, its method and path, what
+answered it and its status. A call no route took, a refused call and
+one no answer held for read apart. A bar over the list narrows it by a
+part of the path, the method, the status, the time or a header. A row
+opens the call: what came in and what went back, headers and bodies.
+
+The **State** shows each list route's rows as they stand. **Clear**
+puts every list back to its seed rows; a stop ends the state.
+
+## On a server
+
+A server takes mocks once its administrator has stated an address for
+them; **Administration › Server** shows it, and says how where none is
+stated. **Administration › Mocks** lists the mocks that run there,
+whichever workspace they belong to, each with **Stop**.
+
+Starting a mock on a server needs write access to its workspace, and
+rides the same switch as requests from devices: **Let connected devices
+run requests and mocks on this server**. A mock answers with the values
+of the person who started, updated or refreshed it, and the tab names
+them to everyone else.
+
+## Agents and the command line
+
+With the app's MCP server on, an agent lists a workspace's mocks, starts
+and stops one, and reads its calls — masked unless **Agents read mock
+calls unmasked** is on. The same five are `oh mock list`, `start`,
+`stop`, `calls` and `call`: see the [`oh` reference](/reference/oh).
+
+## Limits
+
+A call's body and a mock's state are each held to 8 MiB, an answer's
+delay to 60 seconds, and a mock to 256 connections at once.
