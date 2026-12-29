@@ -152,6 +152,7 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.method.unresolvedGroupReflected': 'Ausente de la definición del servidor',
   'workbench.editors.grpc.invoke.needsDefinition':
     'Usa la reflexión del servidor o vincula una spec Protobuf para elegir un método',
+  'workbench.editors.grpc.invoke.asksFirst': 'Invocar: primero pregunta al servidor por su definición',
   'workbench.editors.grpc.invoke.needsMethodReflected':
     'Elige un método que la definición del servidor declare para invocar',
   'workbench.editors.grpc.example.needsMethodReflected':

@@ -10,10 +10,13 @@
  * workspace). The kept answer outlives a link: unlinking brings it
  * back as it was.
  *
- * `reflect(place)` asks the server through `reflectGrpcServer` — the
- * live draft, prepared from the call's own setup (address, settings,
- * metadata, credential, TLS, proxy) and riding the PLACE the call
- * resolved, handed in at the press. An answer replaces the kept one
+ * `reflect(place, sendId)` asks the server through `reflectGrpcServer`
+ * — the live draft, prepared from the call's own setup (address,
+ * settings, metadata, credential, TLS, proxy) and riding the PLACE the
+ * call resolved, handed in at the press; a press that can be stopped
+ * hands its id along. It resolves with what the ask kept, so a press
+ * that asks and then calls writes the call from this very answer. An
+ * answer replaces the kept one
  * with its stamp and the address as written; a failure leaves the kept
  * one standing and is told by kind, for as long as the request writes
  * the address it was asked at.
@@ -36,6 +39,13 @@ import type { GrpcSpecBinding } from './useGrpcSpecBinding';
 
 export type GrpcDefinitionSourceChoice = 'reflection' | 'spec';
 
+/** One ask, settled: the entry it kept, or why it kept none. Both are
+ *  null where nothing was asked — no workspace to keep an answer under. */
+export interface GrpcReflectionOutcome {
+  readonly kept: GrpcDefinitionCacheEntry | null;
+  readonly failure: GrpcReflectionFailure | null;
+}
+
 export interface GrpcDefinitionState {
   /** The source the definition resolves from — `spec` while the request links one. */
   readonly choice: GrpcDefinitionSourceChoice;
@@ -52,8 +62,9 @@ export interface GrpcDefinitionState {
    *  before any ask, once the request writes another address, and
    *  while a linked spec stands. */
   readonly failure: GrpcReflectionFailure | null;
-  /** Ask the server (again) through the call's place; resolves with the failure, or null on an answer. */
-  readonly reflect: (executionPlace: ExecutionPlaceTarget | null) => Promise<GrpcReflectionFailure | null>;
+  /** Ask the server (again) through the call's place, under the
+   *  press's Stop id where it has one. */
+  readonly reflect: (executionPlace: ExecutionPlaceTarget | null, sendId?: string) => Promise<GrpcReflectionOutcome>;
 }
 
 interface UseGrpcDefinitionArgs {
@@ -66,6 +77,7 @@ interface UseGrpcDefinitionArgs {
    *  an ask only where it offers the call. */
   reflectGrpc: (input: {
     draft: GrpcRequest;
+    sendId?: string;
     executionPlace?: ExecutionPlaceTarget;
   }) => Promise<ExecutedGrpcReflection | null>;
 }
@@ -90,27 +102,26 @@ export function useGrpcDefinition({
   );
 
   const reflect = useCallback<GrpcDefinitionState['reflect']>(
-    async (executionPlace) => {
-      if (workspaceId === null) return null;
+    async (executionPlace, sendId) => {
+      if (workspaceId === null) return { kept: null, failure: null };
       setReflecting(true);
       const reflection = await reflectGrpc({
         draft: grpcDraftEntity(entity, draft),
+        ...(sendId !== undefined ? { sendId } : {}),
         ...(executionPlace !== null ? { executionPlace } : {}),
       });
       const failure: GrpcReflectionFailure | null =
         reflection === null
           ? { kind: 'failed', message: t('workbench.editors.grpc.definition.failure.noAnswer') }
           : reflection.failure;
+      let answered: GrpcDefinitionCacheEntry | null = null;
       if (reflection !== null && reflection.definition !== null) {
-        await writeGrpcDefinitionCache(workspaceId, entity.uid, {
-          fetchedAt: new Date().toISOString(),
-          url: draft.url,
-          definition: reflection.definition,
-        });
+        answered = { fetchedAt: new Date().toISOString(), url: draft.url, definition: reflection.definition };
+        await writeGrpcDefinitionCache(workspaceId, entity.uid, answered);
       }
       setFailed(failure === null ? null : { failure, url: draft.url });
       setReflecting(false);
-      return failure;
+      return { kept: answered, failure };
     },
     [entity, draft, workspaceId, reflectGrpc, t],
   );

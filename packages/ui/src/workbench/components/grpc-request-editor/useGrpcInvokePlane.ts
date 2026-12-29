@@ -9,7 +9,11 @@
  * encoded here against the renderer scopes this hook publishes
  * (`grpc-page-invoke.ts`) — every call shape, and where the request
  * links no spec the call carries the definition its server answered
- * (`reflectedFiles`, the kept ones); in flight it morphs to Stop
+ * (`reflectedFiles`, the kept ones). A press on a request that names a
+ * method this device holds no definition for asks the server FIRST
+ * (`askFirst`), under the same Stop id, and writes the call from that
+ * very answer; an ask that gives none ends the press with its sentence
+ * in the result pane and no call. In flight it morphs to Stop
  * (`abortRequestSend` on the shared active-send registry). Streaming
  * invokes ride `useLiveGrpcStream` while open and settle into the
  * session the stream pane joins positionally. Client/bidi upstream
@@ -50,7 +54,10 @@ import {
 import type { InheritedSettingsView } from '../shared/inherited-settings/inherited-settings';
 import { type GrpcDraft, grpcDraftEntity } from './draft';
 import { makeGrpcPageInvokeFactory, publishGrpcPageInvokeFactory } from './grpc-page-invoke';
-import type { GrpcMethodOption } from './method-selector';
+import { reflectionFailureText } from './grpc-reflection-copy';
+import { deriveGrpcMethodsFrom, findMethodOption, type GrpcMethodOption } from './method-selector';
+import { unsentGrpcSnapshot } from './unsent-grpc-snapshot';
+import type { GrpcDefinitionState } from './useGrpcDefinition';
 import { type GrpcStreamSession, type LiveGrpcStream, useLiveGrpcStream } from './useLiveGrpcStream';
 
 interface UseGrpcInvokePlaneInput {
@@ -72,6 +79,10 @@ interface UseGrpcInvokePlaneInput {
   /** The server's kept definition — rides every call of a request
    *  that links no spec; absent where a spec stands or nothing is kept. */
   reflectedFiles: GrpcReflectedFile[] | undefined;
+  /** The ask a press makes BEFORE its call — handed in exactly where
+   *  the request names a method, links no spec, and this device's kept
+   *  answer (if any) does not declare it; null = a press only calls. */
+  askFirst: GrpcDefinitionState['reflect'] | null;
   /** Opt-in reference-client posture: a message that isn't valid JSON
    *  invokes anyway as an EMPTY message and the server answers. */
   sendInvalidMessage: boolean;
@@ -127,6 +138,7 @@ export function useGrpcInvokePlane({
   selectedOption,
   definitionSource,
   reflectedFiles,
+  askFirst,
   sendInvalidMessage,
   onOpenGrpcResponseExample,
   maySaveResponse,
@@ -194,12 +206,35 @@ export function useGrpcInvokePlane({
         draftEntity.message = '';
       }
     }
-    const streaming = selectedOption !== null && selectedOption.streaming !== 'unary';
     const sendId = crypto.randomUUID();
     activeSendIdRef.current = sendId;
     setInvoking(true);
     setResponse(null);
     setStreamSession(null);
+    // The definition the call is written by: the one the press finds,
+    // or — where it finds none for the named method — the one the
+    // server answers now, asked under this press's own Stop id.
+    let option = selectedOption;
+    let files = reflectedFiles;
+    if (askFirst !== null) {
+      const asked = await askFirst(executionPlace.target, sendId);
+      if (asked.kept === null) {
+        activeSendIdRef.current = null;
+        setInvoking(false);
+        if (asked.failure !== null) {
+          setResponseShape('unary');
+          setResponse(
+            unsentGrpcSnapshot(
+              t('workbench.editors.grpc.definition.failed', { message: reflectionFailureText(asked.failure, t) }),
+            ),
+          );
+        }
+        return;
+      }
+      files = asked.kept.definition.files;
+      option = findMethodOption(deriveGrpcMethodsFrom({ kind: 'descriptors', files }), draft.method);
+    }
+    const streaming = option !== null && option.streaming !== 'unary';
     setResponseShape(streaming ? 'stream' : 'unary');
     if (streaming && draft.method) {
       liveStream.beginStream(sendId);
@@ -209,7 +244,7 @@ export function useGrpcInvokePlane({
       draft: draftEntity,
       sendId,
       ...(executionPlace.target !== null ? { executionPlace: executionPlace.target } : {}),
-      ...(reflectedFiles !== undefined ? { reflectedFiles } : {}),
+      ...(files !== undefined ? { reflectedFiles: files } : {}),
     });
     if (streaming) {
       const session = liveStream.takeSession();
@@ -230,6 +265,7 @@ export function useGrpcInvokePlane({
     sendInvalidMessage,
     selectedOption,
     reflectedFiles,
+    askFirst,
     executeGrpc,
     executionPlace,
     maySendAtServer,
@@ -292,17 +328,21 @@ export function useGrpcInvokePlane({
   const invokeDisabledReason =
     executionPlace.state !== 'ready'
       ? executionPlaceCopy(executionPlace, t).reason
-      : !selectedOption
-        ? t(
-            definitionSource === 'none'
-              ? 'workbench.editors.grpc.invoke.needsDefinition'
-              : definitionSource === 'reflection'
-                ? 'workbench.editors.grpc.invoke.needsMethodReflected'
-                : 'workbench.editors.grpc.invoke.needsMethod',
-          )
-        : draft.url.trim() === ''
+      : askFirst !== null
+        ? draft.url.trim() === ''
           ? t('workbench.editors.grpc.invoke.needsUrl')
-          : null;
+          : null
+        : !selectedOption
+          ? t(
+              definitionSource === 'none'
+                ? 'workbench.editors.grpc.invoke.needsDefinition'
+                : definitionSource === 'reflection'
+                  ? 'workbench.editors.grpc.invoke.needsMethodReflected'
+                  : 'workbench.editors.grpc.invoke.needsMethod',
+            )
+          : draft.url.trim() === ''
+            ? t('workbench.editors.grpc.invoke.needsUrl')
+            : null;
 
   const clientStreamShape =
     selectedOption !== null &&

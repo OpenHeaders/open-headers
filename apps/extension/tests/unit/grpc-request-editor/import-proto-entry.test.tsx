@@ -77,7 +77,7 @@ const NO_DEFINITION: GrpcDefinitionState = {
   reflectedFiles: undefined,
   reflecting: false,
   failure: null,
-  reflect: async () => null,
+  reflect: async () => ({ kept: null, failure: null }),
 };
 
 const SAY_HELLO = buildEmptyGrpcRequest({

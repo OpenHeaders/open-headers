@@ -32,7 +32,10 @@ import { draftFromGrpcRequest } from '@openheaders/ui/workbench/components/grpc-
 import GrpcRequestEditor from '@openheaders/ui/workbench/components/grpc-request-editor/GrpcRequestEditor';
 import GrpcServiceDefinitionTab from '@openheaders/ui/workbench/components/grpc-request-editor/GrpcServiceDefinitionTab';
 import GrpcTargetRow from '@openheaders/ui/workbench/components/grpc-request-editor/GrpcTargetRow';
-import type { GrpcDefinitionCacheEntry } from '@openheaders/ui/workbench/components/grpc-request-editor/grpc-definition-cache';
+import {
+  type GrpcDefinitionCacheEntry,
+  writeGrpcDefinitionCache,
+} from '@openheaders/ui/workbench/components/grpc-request-editor/grpc-definition-cache';
 import {
   deriveGrpcMethods,
   deriveGrpcMethodsFrom,
@@ -53,7 +56,7 @@ const h = vi.hoisted(
   (): {
     plane: unknown;
     /** What the editor last handed its plane of the request's definition. */
-    handed: { definitionSource: string; reflectedFiles: unknown } | null;
+    handed: { definitionSource: string; reflectedFiles: unknown; asksFirst: boolean } | null;
     reflectGrpc: ReturnType<typeof vi.fn>;
     specs: unknown[];
     /** The requests reader's answer — ONE object for the tab's life: a
@@ -72,8 +75,12 @@ const h = vi.hoisted(
 );
 
 vi.mock('@openheaders/ui/workbench/components/grpc-request-editor/useGrpcInvokePlane', () => ({
-  useGrpcInvokePlane: (input: { definitionSource: string; reflectedFiles: unknown }) => {
-    h.handed = { definitionSource: input.definitionSource, reflectedFiles: input.reflectedFiles };
+  useGrpcInvokePlane: (input: { definitionSource: string; reflectedFiles: unknown; askFirst: unknown }) => {
+    h.handed = {
+      definitionSource: input.definitionSource,
+      reflectedFiles: input.reflectedFiles,
+      asksFirst: input.askFirst !== null,
+    };
     return h.plane;
   },
 }));
@@ -133,7 +140,7 @@ function definition(overrides: Partial<GrpcDefinitionState> = {}): GrpcDefinitio
     reflectedFiles: undefined,
     reflecting: false,
     failure: null,
-    reflect: async () => null,
+    reflect: async () => ({ kept: null, failure: null }),
     ...overrides,
   };
 }
@@ -528,7 +535,8 @@ describe("a gRPC request's tab and its Service definition", () => {
     h.plane = planeAt(place);
     h.reflectGrpc.mockResolvedValue(answered);
     render(editor(A_REQUEST));
-    expect(h.handed).toEqual({ definitionSource: 'none', reflectedFiles: undefined });
+    // No method is named yet: a press has nothing to ask the server for.
+    expect(h.handed).toEqual({ definitionSource: 'none', reflectedFiles: undefined, asksFirst: false });
     openTheTab();
 
     await act(async () => {
@@ -543,6 +551,7 @@ describe("a gRPC request's tab and its Service definition", () => {
     expect(h.handed).toEqual({
       definitionSource: 'reflection',
       reflectedFiles: [GREETER_FILE] satisfies GrpcReflectedFile[],
+      asksFirst: false,
     });
     expect(entriesOf('grpc-method-select').map((entry) => entry.getAttribute('title'))).toEqual(
       expect.arrayContaining(['SayHello', 'WatchHellos']),
@@ -564,7 +573,30 @@ describe("a gRPC request's tab and its Service definition", () => {
     );
     const label = screen.getByRole('tab', { name: /Service definition/ });
     expect(label.querySelector('[data-testid="oh-section-unresolved"]')).not.toBeNull();
-    expect(h.handed).toEqual({ definitionSource: 'none', reflectedFiles: undefined });
+    expect(h.handed).toEqual({ definitionSource: 'none', reflectedFiles: undefined, asksFirst: false });
+  });
+
+  it('has a press ask the server first where the request names a method this device holds no definition for', () => {
+    h.plane = planeAt(placeOver(aBrowserWithAServer(true), { kind: 'grpc' }));
+    const method = { service: GREETER_SERVICE, rpc: 'SayHello' };
+    render(editor({ ...A_REQUEST, uid: 'grpc4005', method }));
+
+    expect(h.handed).toEqual({ definitionSource: 'none', reflectedFiles: undefined, asksFirst: true });
+  });
+
+  it('has a press ask again where the kept answer does not declare the named method, and only call where it does', async () => {
+    h.plane = planeAt(placeOver(aBrowserWithAServer(true), { kind: 'grpc' }));
+    await writeGrpcDefinitionCache('ws-shown', 'grpc4006', KEPT);
+    await writeGrpcDefinitionCache('ws-shown', 'grpc4007', KEPT);
+
+    render(editor({ ...A_REQUEST, uid: 'grpc4006', method: { service: GREETER_SERVICE, rpc: 'Vanished' } }));
+    await waitFor(() => expect(h.handed?.definitionSource).toBe('reflection'));
+    expect(h.handed?.asksFirst).toBe(true);
+    cleanup();
+
+    render(editor({ ...A_REQUEST, uid: 'grpc4007', method: { service: GREETER_SERVICE, rpc: 'SayHello' } }));
+    await waitFor(() => expect(h.handed?.definitionSource).toBe('reflection'));
+    expect(h.handed?.asksFirst).toBe(false);
   });
 
   it('has no ask, in the tab or in the list, for a person the server would refuse a send', () => {
@@ -582,6 +614,15 @@ describe("a gRPC request's tab and its Service definition", () => {
     h.specs = [SHELF];
     render(editor({ ...A_REQUEST, uid: 'grpc4004', specLink: { specUid: SHELF.uid } }));
 
-    expect(h.handed).toEqual({ definitionSource: 'spec', reflectedFiles: undefined });
+    expect(h.handed).toEqual({ definitionSource: 'spec', reflectedFiles: undefined, asksFirst: false });
+  });
+
+  it('has a press only call where a spec is linked, though the spec does not declare the named method', () => {
+    h.plane = planeAt(placeOver(aBrowserWithAServer(true), { kind: 'grpc' }));
+    h.specs = [SHELF];
+    const method = { service: GREETER_SERVICE, rpc: 'SayHello' };
+    render(editor({ ...A_REQUEST, uid: 'grpc4008', specLink: { specUid: SHELF.uid }, method }));
+
+    expect(h.handed).toEqual({ definitionSource: 'spec', reflectedFiles: undefined, asksFirst: false });
   });
 });

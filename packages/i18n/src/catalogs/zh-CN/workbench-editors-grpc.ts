@@ -125,6 +125,7 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.method.refreshReflection': '再次询问服务器',
   'workbench.editors.grpc.method.unresolvedGroupReflected': '不在服务器的定义中',
   'workbench.editors.grpc.invoke.needsDefinition': '使用服务器反射或关联一个 Protobuf 规范以挑选方法',
+  'workbench.editors.grpc.invoke.asksFirst': '调用——先向服务器询问其定义',
   'workbench.editors.grpc.invoke.needsMethodReflected': '挑选一个服务器定义中声明的方法以调用',
   'workbench.editors.grpc.example.needsMethodReflected': '先挑选一个服务器定义中声明的方法',
   'workbench.editors.grpc.definition.sourceLabel': '定义来源',

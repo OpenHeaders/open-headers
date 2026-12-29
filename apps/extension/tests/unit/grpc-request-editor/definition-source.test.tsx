@@ -31,7 +31,10 @@ import {
 } from '@openheaders/ui/workbench/components/grpc-request-editor/grpc-definition-cache';
 import { reflectionFailureText } from '@openheaders/ui/workbench/components/grpc-request-editor/grpc-reflection-copy';
 import { deriveGrpcMethodsFrom } from '@openheaders/ui/workbench/components/grpc-request-editor/method-selector';
-import { useGrpcDefinition } from '@openheaders/ui/workbench/components/grpc-request-editor/useGrpcDefinition';
+import {
+  type GrpcReflectionOutcome,
+  useGrpcDefinition,
+} from '@openheaders/ui/workbench/components/grpc-request-editor/useGrpcDefinition';
 import { useGrpcKeptDefinition } from '@openheaders/ui/workbench/components/grpc-request-editor/useGrpcKeptDefinition';
 import type { GrpcSpecBinding } from '@openheaders/ui/workbench/components/grpc-request-editor/useGrpcSpecBinding';
 import { useGrpcExampleRegistry } from '@openheaders/ui/workbench/components/grpc-response-example/useGrpcExampleRegistry';
@@ -117,12 +120,14 @@ describe("a gRPC request's definition", () => {
     h.reflectGrpc.mockResolvedValue(answered());
     const { result } = definitionOf('grpc1002');
 
-    let failure: GrpcReflectionFailure | null = { kind: 'stopped' };
+    let outcome: GrpcReflectionOutcome | null = null;
     await act(async () => {
-      failure = await result.current.reflect({ backendId: 'desk-1' });
+      outcome = await result.current.reflect({ backendId: 'desk-1' });
     });
 
-    expect(failure).toBeNull();
+    // The ask hands back the very entry it kept — what a press that asks and then calls writes its call by.
+    expect(outcome).toEqual({ kept: result.current.kept, failure: null });
+    expect(h.reflectGrpc.mock.calls[0][0]).not.toHaveProperty('sendId');
     expect(h.reflectGrpc).toHaveBeenCalledTimes(1);
     expect(h.reflectGrpc.mock.calls[0][0]).toMatchObject({
       draft: { uid: 'grpc1002', url: ADDRESS, schemaVersion: 5 },
@@ -148,6 +153,22 @@ describe("a gRPC request's definition", () => {
     expect(h.reflectGrpc.mock.calls[0][0]).not.toHaveProperty('executionPlace');
   });
 
+  it('asks under the id of the press that can stop it', async () => {
+    h.reflectGrpc.mockResolvedValue(failed({ kind: 'stopped' }));
+    const { result } = definitionOf('grpc1011');
+
+    let outcome: GrpcReflectionOutcome | null = null;
+    await act(async () => {
+      outcome = await result.current.reflect({ backendId: 'desk-1' }, 'press-1');
+    });
+
+    expect(h.reflectGrpc.mock.calls[0][0]).toMatchObject({
+      sendId: 'press-1',
+      executionPlace: { backendId: 'desk-1' },
+    });
+    expect(outcome).toEqual({ kept: null, failure: { kind: 'stopped' } });
+  });
+
   it('leaves the earlier answer standing when a refresh fails, and says why', async () => {
     h.reflectGrpc.mockResolvedValueOnce(answered());
     h.reflectGrpc.mockResolvedValueOnce(failed({ kind: 'unavailable' }));
@@ -156,12 +177,12 @@ describe("a gRPC request's definition", () => {
     await act(async () => {
       await result.current.reflect(null);
     });
-    let failure: GrpcReflectionFailure | null = null;
+    let outcome: GrpcReflectionOutcome | null = null;
     await act(async () => {
-      failure = await result.current.reflect(null);
+      outcome = await result.current.reflect(null);
     });
 
-    expect(failure).toEqual({ kind: 'unavailable' });
+    expect(outcome).toEqual({ kept: null, failure: { kind: 'unavailable' } });
     expect(result.current.failure).toEqual({ kind: 'unavailable' });
     expect(result.current.kept?.definition).toEqual(GREETER_DEFINITION);
     expect(result.current.reflectedFiles).toEqual([GREETER_FILE]);
@@ -240,10 +261,12 @@ describe("a gRPC request's definition", () => {
   it('asks nothing with no workspace to keep the answer under', async () => {
     const { result } = definitionOf('grpc1008', NO_SPEC, null);
 
+    let outcome: GrpcReflectionOutcome | null = null;
     await act(async () => {
-      await result.current.reflect(null);
+      outcome = await result.current.reflect(null);
     });
 
+    expect(outcome).toEqual({ kept: null, failure: null });
     expect(h.reflectGrpc).not.toHaveBeenCalled();
   });
 

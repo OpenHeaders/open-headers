@@ -294,6 +294,16 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
     setActiveTab('message');
   }, [exampleText]);
 
+  // A press on a request that names a method this device holds no
+  // definition for asks the server first and calls from its answer —
+  // a teammate's request, or one's own on another device, goes in one
+  // press. Only where reflection is the source: a linked spec is the
+  // workspace's own, and there is nothing to ask for it.
+  const askFirst =
+    definition.choice === 'reflection' && draft.method !== undefined && selectedOption === null
+      ? definition.reflect
+      : null;
+
   // ── Invoke plane ─────────────────────────────────────────────────
   // Opt-in posture: a message that isn't valid JSON invokes anyway as
   // an EMPTY message and the server answers. Default off — the
@@ -312,6 +322,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
     selectedOption,
     definitionSource: definition.derivation === null ? 'none' : definition.choice,
     reflectedFiles: definition.reflectedFiles,
+    askFirst,
     sendInvalidMessage,
     onOpenGrpcResponseExample,
     maySaveResponse,
@@ -333,7 +344,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
   const reflectDefinition = definition.reflect;
   const handleReflect = useCallback(() => void reflectDefinition(reflectPlace), [reflectDefinition, reflectPlace]);
   const handleReflectFromList = useCallback(() => {
-    void reflectDefinition(reflectPlace).then((failure) => {
+    void reflectDefinition(reflectPlace).then(({ failure }) => {
       if (failure === null) return;
       toast.error(t('workbench.editors.grpc.definition.failed', { message: reflectionFailureText(failure, t) }));
     });
@@ -486,7 +497,9 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
         placement="bottom"
         title={
           placeBlocked ? null : (invoke.invokeDisabledReason ?? (
-            <ShortcutHintTitle label={INVOKE_SHORTCUT}>{t('workbench.editors.grpc.invoke.label')}</ShortcutHintTitle>
+            <ShortcutHintTitle label={INVOKE_SHORTCUT}>
+              {t(askFirst !== null ? 'workbench.editors.grpc.invoke.asksFirst' : 'workbench.editors.grpc.invoke.label')}
+            </ShortcutHintTitle>
           ))
         }
       >

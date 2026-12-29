@@ -141,6 +141,7 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.method.unresolvedGroupReflected': 'Nu este în definiția serverului',
   'workbench.editors.grpc.invoke.needsDefinition':
     'Folosiți reflexia serverului sau legați o specificație Protobuf pentru a alege o metodă',
+  'workbench.editors.grpc.invoke.asksFirst': 'Invocare — cere mai întâi serverului definiția sa',
   'workbench.editors.grpc.invoke.needsMethodReflected':
     'Alegeți o metodă pe care definiția serverului o declară pentru a invoca',
   'workbench.editors.grpc.example.needsMethodReflected':

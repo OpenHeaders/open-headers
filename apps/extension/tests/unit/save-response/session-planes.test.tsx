@@ -183,6 +183,7 @@ const grpc = (maySaveResponse: boolean) =>
         selectedOption: null,
         definitionSource: 'none',
         reflectedFiles: undefined,
+        askFirst: null,
         sendInvalidMessage: false,
         maySaveResponse,
         maySendAtServer: true,

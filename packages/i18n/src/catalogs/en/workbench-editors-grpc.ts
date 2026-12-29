@@ -120,6 +120,7 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.method.refreshReflection': 'Ask the server again',
   'workbench.editors.grpc.method.unresolvedGroupReflected': 'Not in the server’s definition',
   'workbench.editors.grpc.invoke.needsDefinition': 'Use server reflection or link a Protobuf spec to pick a method',
+  'workbench.editors.grpc.invoke.asksFirst': 'Invoke — asks the server for its definition first',
   'workbench.editors.grpc.invoke.needsMethodReflected': 'Pick a method the server’s definition declares to invoke',
   'workbench.editors.grpc.example.needsMethodReflected': 'Pick a method the server’s definition declares first',
   'workbench.editors.grpc.definition.sourceLabel': 'Definition source',

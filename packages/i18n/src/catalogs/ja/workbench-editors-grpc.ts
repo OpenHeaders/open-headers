@@ -136,6 +136,7 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.method.unresolvedGroupReflected': 'サーバーの定義にありません',
   'workbench.editors.grpc.invoke.needsDefinition':
     'メソッドを選ぶには、サーバーリフレクションを使うか Protobuf 仕様をリンクしてください',
+  'workbench.editors.grpc.invoke.asksFirst': '呼び出し — まずサーバーに定義を問い合わせます',
   'workbench.editors.grpc.invoke.needsMethodReflected':
     '呼び出すには、サーバーの定義が宣言するメソッドを選んでください',
   'workbench.editors.grpc.example.needsMethodReflected': 'まず、サーバーの定義が宣言するメソッドを選んでください',

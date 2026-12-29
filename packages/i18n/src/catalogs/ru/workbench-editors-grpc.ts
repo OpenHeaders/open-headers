@@ -139,6 +139,7 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.method.unresolvedGroupReflected': 'Нет в определении сервера',
   'workbench.editors.grpc.invoke.needsDefinition':
     'Используйте рефлексию сервера или привяжите спецификацию Protobuf, чтобы выбрать метод',
+  'workbench.editors.grpc.invoke.asksFirst': 'Вызвать — сначала запросит у сервера его определение',
   'workbench.editors.grpc.invoke.needsMethodReflected':
     'Для вызова выберите метод, который объявлен в определении сервера',
   'workbench.editors.grpc.example.needsMethodReflected':

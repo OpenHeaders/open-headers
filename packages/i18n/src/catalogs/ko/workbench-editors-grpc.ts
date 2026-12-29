@@ -134,6 +134,7 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.method.unresolvedGroupReflected': '서버의 정의에 없음',
   'workbench.editors.grpc.invoke.needsDefinition':
     '메서드를 고르려면 서버 리플렉션을 사용하거나 Protobuf 사양을 연결하세요',
+  'workbench.editors.grpc.invoke.asksFirst': '호출 — 먼저 서버에 정의를 묻습니다',
   'workbench.editors.grpc.invoke.needsMethodReflected': '호출하려면 서버의 정의가 선언한 메서드를 고르세요',
   'workbench.editors.grpc.example.needsMethodReflected': '먼저 서버의 정의가 선언한 메서드를 고르세요',
   'workbench.editors.grpc.definition.sourceLabel': '정의 소스',

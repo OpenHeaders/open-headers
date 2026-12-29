@@ -45,6 +45,7 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { App } from 'antd';
 import type React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GREETER_DEFINITION, GREETER_FILE, GREETER_SERVICE } from '../../helpers/grpc-reflected-files';
 import { aBrowserWithAServer, aServedTab, placeOver } from '../../helpers/send-places';
 
 const h = vi.hoisted(
@@ -185,6 +186,7 @@ const useGrpcPlane = ({ maySendAtServer }: Answer) =>
     selectedOption: null,
     definitionSource: 'none',
     reflectedFiles: undefined,
+    askFirst: null,
     sendInvalidMessage: false,
     maySaveResponse: true,
     maySendAtServer,
@@ -289,20 +291,27 @@ asksBeforeItSends('a gRPC call', { kind: 'grpc' }, useGrpcPlane, (plane) => plan
 describe('the plane of a gRPC call and the definition its request stands on', () => {
   const KEPT: GrpcReflectedFile[] = [{ name: 'greeter.proto', descriptorBase64: 'CgA=' }];
 
+  type Ask = NonNullable<Parameters<typeof useGrpcInvokePlane>[0]['askFirst']>;
+
   /** The plane over a browser surface, its request defined as the test says. */
-  function plane(definitionSource: 'none' | 'reflection' | 'spec', reflectedFiles: GrpcReflectedFile[] | undefined) {
+  function plane(
+    definitionSource: 'none' | 'reflection' | 'spec',
+    reflectedFiles: GrpcReflectedFile[] | undefined,
+    press: { askFirst?: Ask; draft?: typeof SAY_HELLO_DRAFT } = {},
+  ) {
     h.place = placeOver(aBrowserWithAServer(true), { kind: 'grpc' });
     return renderHook(
       () =>
         useGrpcInvokePlane({
           entity: SAY_HELLO,
-          draft: SAY_HELLO_DRAFT,
+          draft: press.draft ?? SAY_HELLO_DRAFT,
           inherited: NOTHING_INHERITED,
           workspaceId: WORKSPACE,
           protobufSpecs: h.none,
           selectedOption: null,
           definitionSource,
           reflectedFiles,
+          askFirst: press.askFirst ?? null,
           sendInvalidMessage: false,
           maySaveResponse: true,
           maySendAtServer: true,
@@ -340,6 +349,86 @@ describe('the plane of a gRPC call and the definition its request stands on', ()
     expect(plane('spec', undefined).result.current.invokeDisabledReason).toBe(
       'Pick a method that resolves against the linked spec to invoke',
     );
+  });
+
+  describe('a press on a request that names a method this device holds no definition for', () => {
+    const ADDRESS = 'grpc.openheaders.io:443';
+    const naming = (rpc: string, url = ADDRESS) => ({
+      ...SAY_HELLO_DRAFT,
+      url,
+      method: { service: GREETER_SERVICE, rpc },
+    });
+    const ANSWER = { fetchedAt: '2026-12-29T17:52:10.000Z', url: ADDRESS, definition: GREETER_DEFINITION };
+    const answering = () => vi.fn<Ask>(async () => ({ kept: ANSWER, failure: null }));
+
+    it('asks the server first, under its own Stop id and through its own place, then calls from that very answer', async () => {
+      const askFirst = answering();
+      const { result } = plane('none', undefined, { askFirst, draft: naming('SayHello') });
+      expect(result.current.invokeDisabledReason).toBeNull();
+
+      await act(() => result.current.handleInvoke());
+
+      expect(askFirst).toHaveBeenCalledTimes(1);
+      expect(h.executeGrpc).toHaveBeenCalledTimes(1);
+      expect(askFirst.mock.invocationCallOrder[0]).toBeLessThan(h.executeGrpc.mock.invocationCallOrder[0]);
+      const [place, sendId] = askFirst.mock.calls[0];
+      const call = h.executeGrpc.mock.calls[0][0];
+      expect(place).toEqual(result.current.executionPlace.target);
+      expect(place).not.toBeNull();
+      expect(call.executionPlace).toEqual(place);
+      expect(sendId).toBeTypeOf('string');
+      expect(call.sendId).toBe(sendId);
+      expect(call.reflectedFiles).toEqual([GREETER_FILE]);
+      expect(result.current.response).toBe(A_GRPC_ANSWER);
+    });
+
+    it('makes no call where the server gives no definition, and says why in the result', async () => {
+      const askFirst = vi.fn<Ask>(async () => ({ kept: null, failure: { kind: 'unavailable' } }));
+      const { result } = plane('none', undefined, { askFirst, draft: naming('SayHello') });
+
+      await act(() => result.current.handleInvoke());
+
+      expect(h.executeGrpc).not.toHaveBeenCalled();
+      expect(result.current.invoking).toBe(false);
+      expect(result.current.response?.error).toBe('Reflection failed: The server does not offer reflection.');
+      expect(result.current.responseShape).toBe('unary');
+    });
+
+    it('ends in silence where nothing was asked — no workspace to keep an answer under', async () => {
+      const askFirst = vi.fn<Ask>(async () => ({ kept: null, failure: null }));
+      const { result } = plane('none', undefined, { askFirst, draft: naming('SayHello') });
+
+      await act(() => result.current.handleInvoke());
+
+      expect(h.executeGrpc).not.toHaveBeenCalled();
+      expect(result.current.invoking).toBe(false);
+      expect(result.current.response).toBeNull();
+    });
+
+    it('opens the result as a stream for a streaming method the answer declares', async () => {
+      const { result } = plane('none', undefined, { askFirst: answering(), draft: naming('WatchHellos') });
+
+      await act(() => result.current.handleInvoke());
+
+      expect(result.current.responseShape).toBe('stream');
+      expect(h.executeGrpc).toHaveBeenCalledTimes(1);
+    });
+
+    it('calls all the same where the answer still does not declare the method — the call’s own gate says so', async () => {
+      const { result } = plane('reflection', [GREETER_FILE], { askFirst: answering(), draft: naming('Vanished') });
+
+      await act(() => result.current.handleInvoke());
+
+      expect(h.executeGrpc).toHaveBeenCalledTimes(1);
+      expect(h.executeGrpc.mock.calls[0][0].reflectedFiles).toEqual([GREETER_FILE]);
+      expect(result.current.responseShape).toBe('unary');
+    });
+
+    it('waits for an address and nothing else', () => {
+      const { result } = plane('none', undefined, { askFirst: answering(), draft: naming('SayHello', '  ') });
+
+      expect(result.current.invokeDisabledReason).toBe('Enter a target host to invoke');
+    });
   });
 });
 asksBeforeItSends(
