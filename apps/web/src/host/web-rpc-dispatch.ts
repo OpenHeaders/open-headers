@@ -20,6 +20,7 @@ import { dispatchTabRequestsRpc, isTabRequestsChannel } from './tab-requests-rpc
 import { dispatchTabSessionsRpc, isTabSessionsChannel } from './tab-sessions-rpc';
 import { dispatchTabWorkflowsRpc, isTabWorkflowsChannel } from './tab-workflows-rpc';
 import { dispatchExportImportRpc, isExportImportChannel } from './web-export-import-rpc';
+import { dispatchImportReportsRpc, isImportReportsChannel } from './web-import-reports-rpc';
 import { fetchMigrationPullState, MIGRATION_GET_STATE_CHANNEL } from './wire-migration-mirror';
 import { callWireRpc } from './wire-rpc';
 
@@ -81,6 +82,12 @@ export async function dispatchWebRpc(raw: unknown): Promise<unknown> {
   // daemon spine share; imports emit local mutations that sync upstream.
   if (isExportImportChannel(type)) {
     return dispatchExportImportRpc(type, message);
+  }
+  // Import reports — kept in the tab's own storage, where the import was
+  // made: written, found again by a pasted source, exported and cleared
+  // here. Nothing of them goes up the wire.
+  if (isImportReportsChannel(type)) {
+    return dispatchImportReportsRpc(type, message);
   }
   // Trust at arrival — the person at this tab changes what it holds back
   // of a workspace, in the tab's own storage; nothing of it goes up the
