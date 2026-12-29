@@ -16,6 +16,7 @@ import {
   createLocalBranch,
   currentBranch,
   deleteLocalBranch,
+  deleteLocalTag,
   type GitRunner,
   isCommitSha,
   isSafeRefName,
@@ -23,6 +24,7 @@ import {
   linkStandingAt,
   listLocalBranches,
   listRepoRefs,
+  listTags,
   localHeadSha,
   resolveCommitIdentity,
   resolveRefSha,
@@ -41,6 +43,7 @@ import type {
   CreateBranchRpcResult,
   CreateTagRpcResult,
   DeleteBranchRpcResult,
+  DeleteTagRpcResult,
   MergeBranchRpcResult,
   SwitchBranchRpcResult,
   UpdateBranchRpcResult,
@@ -223,6 +226,25 @@ export async function runCreateTag(
   if (!created.ok) return { ok: false, reason: 'create-failed', detail: created.detail };
   logger.info(SCOPE, `created tag ${name} at ${rootDir} (${sha.slice(0, 8)})`);
   return { ok: true, name, sha: created.sha };
+}
+
+/**
+ * One delete-tag pass — a tag row's Delete: the local tag goes, the
+ * object it named rides the answer for the Restore toast. No tree
+ * moves, no sweep; the status frame after it drops the ref.
+ */
+export async function runDeleteTag(ctx: RuntimeCtx, binding: OpenBinding, name: string): Promise<DeleteTagRpcResult> {
+  const { rootDir } = binding.record;
+  const availability = await ctx.ensureGitAvailability(rootDir);
+  if (!availability.available) return { ok: false, reason: 'git-unavailable' };
+  if (!(await isWorkspaceRepo(ctx.gitRun, rootDir))) return { ok: false, reason: 'not-a-repo' };
+  if (!isSafeRefName(name) || !(await listTags(ctx.gitRun, rootDir)).includes(name)) {
+    return { ok: false, reason: 'unknown-tag' };
+  }
+  const result = await deleteLocalTag(ctx.gitRun, rootDir, name);
+  if (!result.ok) return { ok: false, reason: 'delete-failed', detail: result.detail };
+  logger.info(SCOPE, `deleted tag ${name} at ${rootDir} (was ${result.sha.slice(0, 8)})`);
+  return { ok: true, name, sha: result.sha };
 }
 
 /**

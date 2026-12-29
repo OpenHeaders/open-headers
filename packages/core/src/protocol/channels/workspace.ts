@@ -465,6 +465,15 @@ export interface WorkspaceRpc {
     res: WorkspaceTreeCreateTagWire;
   };
   /**
+   * Delete a local tag (`git tag -d`). The object the tag named rides
+   * the answer so the surface can offer Restore as a plain create at
+   * it — an annotated tag comes back with its message.
+   */
+  'oh.workspaceTree.deleteTag': {
+    req: { workspaceId: string; name: string };
+    res: WorkspaceTreeDeleteTagWire;
+  };
+  /**
    * Safe local-branch delete (`git branch -d` — git itself refuses
    * unmerged work; the current branch refuses typed). The pre-delete
    * sha rides the answer so the surface can offer Restore as a plain
@@ -1062,6 +1071,14 @@ export type WorkspaceTreeCreateTagWire =
   | {
       ok: false;
       reason: 'not-bound' | 'git-unavailable' | 'not-a-repo' | 'unknown-ref' | 'exists' | 'create-failed';
+      detail?: string;
+    };
+
+export type WorkspaceTreeDeleteTagWire =
+  | { ok: true; name: string; sha: string }
+  | {
+      ok: false;
+      reason: 'not-bound' | 'git-unavailable' | 'not-a-repo' | 'unknown-tag' | 'delete-failed';
       detail?: string;
     };
 

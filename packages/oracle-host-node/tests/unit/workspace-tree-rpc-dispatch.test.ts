@@ -32,6 +32,7 @@ function runtime(): WorkspaceTreeRuntime {
     switchBranch: vi.fn(),
     createBranch: vi.fn(),
     createTag: vi.fn(),
+    deleteTag: vi.fn(),
     abortOperation: vi.fn(),
     deleteBranch: vi.fn(),
     updateBranch: vi.fn(),
@@ -392,5 +393,27 @@ describe('oh.workspaceTree.logRows / locateLogRow — the ask as the runtime is 
         reason: 'not-bound',
       });
     }
+  });
+});
+
+describe('oh.workspaceTree.deleteTag — a tag row’s Delete', () => {
+  const DELETE_TAG = 'oh.workspaceTree.deleteTag';
+
+  it('hands the runtime the workspace and the tag’s name, trimmed', async () => {
+    const host = runtime();
+    await dispatchWorkspaceTreeRpc(host, DELETE_TAG, { workspaceId: WORKSPACE, name: ' v2026.12.1 ' });
+    expect(host.deleteTag).toHaveBeenCalledTimes(1);
+    expect(host.deleteTag).toHaveBeenCalledWith(WORKSPACE, 'v2026.12.1');
+  });
+
+  it.each([
+    ['no name', { workspaceId: WORKSPACE }],
+    ['a name that is no text', { workspaceId: WORKSPACE, name: 7 }],
+    ['a blank name', { workspaceId: WORKSPACE, name: '  ' }],
+    ['no workspace', { name: 'v2026.12.1' }],
+  ])('%s is refused before the runtime is asked', async (_name, fields) => {
+    const host = runtime();
+    expect(await dispatchWorkspaceTreeRpc(host, DELETE_TAG, fields)).toEqual({ ok: false, reason: 'not-bound' });
+    expect(host.deleteTag).not.toHaveBeenCalled();
   });
 });

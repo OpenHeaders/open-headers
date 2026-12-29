@@ -151,6 +151,7 @@ const GitBranchPopup: React.FC<GitBranchPopupProps> = ({
   const menuHandlers: RefRowMenuHandlers = {
     onCheckout: closeThen(actions.checkout),
     onCheckoutRemote: closeThen(actions.checkoutRemote),
+    onCheckoutTag: closeThen(actions.checkoutTag),
     onNewBranchFrom: closeThen(actions.newBranchFrom),
     onCompareWithCurrent: closeThen(onOpenCompare),
     onMergeIntoCurrent: closeThen(actions.mergeIntoCurrent),
@@ -158,6 +159,7 @@ const GitBranchPopup: React.FC<GitBranchPopupProps> = ({
     onPullCurrent: closeThen(actions.pull),
     onPushCurrent: closeThen(actions.push),
     onDelete: closeThen(actions.deleteBranch),
+    onDeleteTag: closeThen(actions.deleteTag),
   };
   const rowMenu = (row: RefTreeSelection): MenuProps =>
     buildRefRowMenu(row, { current, historyRewritten: status.forcePush !== null }, t, menuHandlers);

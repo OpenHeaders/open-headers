@@ -131,6 +131,7 @@ const GitRefRail: React.FC<GitRefRailProps> = ({
   const rowMenuHandlers: RefRowMenuHandlers = {
     onCheckout: actions.checkout,
     onCheckoutRemote: actions.checkoutRemote,
+    onCheckoutTag: actions.checkoutTag,
     onNewBranchFrom: actions.newBranchFrom,
     onCompareWithCurrent: onOpenCompare,
     onMergeIntoCurrent: actions.mergeIntoCurrent,
@@ -138,6 +139,7 @@ const GitRefRail: React.FC<GitRefRailProps> = ({
     onPullCurrent: actions.pull,
     onPushCurrent: actions.push,
     onDelete: actions.deleteBranch,
+    onDeleteTag: actions.deleteTag,
   };
   const rowMenu = (node: RefTreeSelection): ReturnType<typeof buildRefRowMenu> =>
     buildRefRowMenu(node, { current: currentRef, historyRewritten }, t, rowMenuHandlers);

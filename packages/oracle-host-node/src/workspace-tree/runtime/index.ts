@@ -56,6 +56,7 @@ import {
   runCreateBranch,
   runCreateTag,
   runDeleteBranch,
+  runDeleteTag,
   runMergeBranch,
   runSwitchBranch,
   runUpdateBranch,
@@ -134,6 +135,7 @@ import type {
   CreateBranchRpcResult,
   CreateTagRpcResult,
   DeleteBranchRpcResult,
+  DeleteTagRpcResult,
   FetchWorkspaceTreeRpcResult,
   GitConsoleRow,
   MergeBranchRpcResult,
@@ -188,6 +190,7 @@ export type {
   CreateBranchRpcResult,
   CreateTagRpcResult,
   DeleteBranchRpcResult,
+  DeleteTagRpcResult,
   FetchWorkspaceTreeRpcResult,
   MergeBranchRpcResult,
   PullWorkspaceTreeRpcResult,
@@ -649,6 +652,20 @@ export function createWorkspaceTreeRuntime(options: WorkspaceTreeRuntimeOptions)
         { ok: false, reason: 'create-failed', detail: 'tag pass did not run' },
         async () => {
           const result = await runCreateTag(ctx, binding, name, sha);
+          await ctx.publishGitStatus(binding);
+          return result;
+        },
+      );
+    },
+
+    async deleteTag(workspaceId: string, name: string): Promise<DeleteTagRpcResult> {
+      const binding = open.get(workspaceId);
+      if (!binding) return { ok: false, reason: 'not-bound' };
+      return onChain<DeleteTagRpcResult>(
+        binding,
+        { ok: false, reason: 'delete-failed', detail: 'tag pass did not run' },
+        async () => {
+          const result = await runDeleteTag(ctx, binding, name);
           await ctx.publishGitStatus(binding);
           return result;
         },

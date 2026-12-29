@@ -89,7 +89,7 @@ import {
   withCommitAttribution,
   workingChangesStamp,
 } from '../../src/git/repo';
-import { createLightweightTag } from '../../src/git/tag-ops';
+import { createLightweightTag, deleteLocalTag } from '../../src/git/tag-ops';
 import {
   checkoutPathsFromCommit,
   listHeadTreePaths,
@@ -2080,7 +2080,7 @@ describe('branch ops (IDE-log activity bar)', () => {
   });
 });
 
-describe('Tag ops (S47): the log’s New Tag…', () => {
+describe('Tag ops: the log’s New Tag… (S47), a tag row’s Delete', () => {
   it('createLightweightTag mints a tag at a full sha without moving HEAD; a taken name, an unsafe name and a short sha refuse', async () => {
     await initialCommit();
     const first = await localHeadSha(run, tmpDir);
@@ -2101,6 +2101,34 @@ describe('Tag ops (S47): the log’s New Tag…', () => {
     expect((await createLightweightTag(run, tmpDir, 'bad..name', first)).ok).toBe(false);
     expect((await createLightweightTag(run, tmpDir, 'v2', first.slice(0, 7))).ok).toBe(false);
     expect((await createLightweightTag(run, tmpDir, 'v3', '0'.repeat(40))).ok).toBe(false);
+  });
+
+  it('deleteLocalTag drops the tag and answers the object it named, so an annotated tag minted there again is the same tag; an unknown and an unsafe name refuse', async () => {
+    await initialCommit();
+    const first = await localHeadSha(run, tmpDir);
+    if (first === null) throw new Error('no head');
+    const git = (...args: string[]) => run([...repoArgs(tmpDir), ...args], { cwd: tmpDir, env: IDENTITY_ENV });
+    const objectOf = async (tag: string): Promise<string> =>
+      (await git('rev-parse', '--verify', `refs/tags/${tag}`)).stdout.trim();
+
+    expect((await createLightweightTag(run, tmpDir, 'light', first)).ok).toBe(true);
+    expect(await deleteLocalTag(run, tmpDir, 'light')).toEqual({ ok: true, sha: first });
+    expect(await listTags(run, tmpDir)).toEqual([]);
+
+    expect((await git('tag', '-a', 'noted', '-m', 'The first release', first)).code).toBe(0);
+    const tagObject = await objectOf('noted');
+    expect(tagObject).not.toBe(first);
+    expect(await deleteLocalTag(run, tmpDir, 'noted')).toEqual({ ok: true, sha: tagObject });
+    expect(await listTags(run, tmpDir)).toEqual([]);
+
+    // The Restore path: the create verb at the answered object — the message is back, the commit is the same.
+    expect(await createLightweightTag(run, tmpDir, 'noted', tagObject)).toEqual({ ok: true, sha: first });
+    expect(await objectOf('noted')).toBe(tagObject);
+    expect((await git('tag', '-l', '--format=%(contents:subject)', 'noted')).stdout.trim()).toBe('The first release');
+
+    expect((await deleteLocalTag(run, tmpDir, 'never-made')).ok).toBe(false);
+    expect((await deleteLocalTag(run, tmpDir, '--force')).ok).toBe(false);
+    expect(await listTags(run, tmpDir)).toEqual(['noted']);
   });
 });
 

@@ -3,13 +3,13 @@
  * every surface that offers them (the Git window's ref rail, the top
  * bar's branch widget): Checkout (the wrapped switch with the §6.2
  * dirty prompt; a remote-tracking row checks out its local branch or
- * creates the tracking branch; a commit of the log checks out as a
- * detached HEAD through the same prompt), New Branch from… (the dialog), Merge
+ * creates the tracking branch; a commit of the log and a tag check out
+ * as a detached HEAD through the same prompt), New Branch from… (the dialog), Merge
  * into Current (the Phase 4 machinery on a local or remote-tracking
  * ref — never raw `git merge`), Update (fast-forward a NON-current
  * branch from its upstream), Update Project (pull the current branch),
- * Push (the Push window over the current branch), Fetch, Delete
- * with the Restore toast, New Tag at a commit (the dialog), Manage
+ * Push (the Push window over the current branch), Fetch, Delete of a
+ * branch or a tag with the Restore toast, New Tag at a commit (the dialog), Manage
  * Remotes (the Git Remotes dialog), and a remote's own Edit and Remove
  * (the Define Remote form and the confirm — `use-remote-ops`).
  * A Pull or a Merge asks before it writes — about uncommitted work in a
@@ -25,6 +25,7 @@
 import {
   hostBridge,
   type WorkspaceTreeDeleteBranchWire,
+  type WorkspaceTreeDeleteTagWire,
   type WorkspaceTreeGitOperationWire,
   type WorkspaceTreeRefWire,
 } from '@openheaders/core/bridge';
@@ -81,6 +82,8 @@ export interface GitBranchActions {
   checkoutRemote: (ref: string) => void;
   /** Checkout Revision — a detached HEAD at a full commit sha, through the dirty prompt. */
   checkoutRevision: (sha: string) => void;
+  /** A tag's checkout — a detached HEAD at the commit the tag names, through the dirty prompt. */
+  checkoutTag: (tag: string) => void;
   /** The New Branch dialog anchored at a ref name or a full commit sha; null = the current branch. */
   newBranchFrom: (ref: string | null) => void;
   /** The New Tag dialog at a full commit sha. */
@@ -88,6 +91,8 @@ export interface GitBranchActions {
   mergeIntoCurrent: (ref: string) => void;
   updateBranch: (branch: string) => void;
   deleteBranch: (branch: string) => void;
+  /** Delete a local tag; the toast offers it back. */
+  deleteTag: (tag: string) => void;
   /** End the git operation in progress (one started outside the app) with git's own abort, behind a confirm. */
   abortOperation: (operation: WorkspaceTreeGitOperationWire) => void;
   fetch: () => void;
@@ -160,11 +165,12 @@ export function useGitBranchActions(options: GitBranchActionsOptions): GitBranch
   // Checkout (§6): the wrapped switch; a dirty tree answers `dirty`
   // with the count and the §6.2 prompt re-enters the verb with the
   // user's choice. The status frame moves the star. The target is a
-  // branch name or a full commit sha, which reads short in the words.
-  const switchTo = async (target: string, dirtyAction?: SwitchDirtyChoice): Promise<void> => {
+  // branch name or a full commit sha, which reads short in the words —
+  // or by the name it was reached through (a tag's).
+  const switchTo = async (target: string, dirtyAction?: SwitchDirtyChoice, named?: string): Promise<void> => {
     if (switching) return;
     setSwitching(true);
-    const branch = isFullCommitSha(target) ? shortSha(target) : target;
+    const branch = named ?? (isFullCommitSha(target) ? shortSha(target) : target);
     try {
       const result = await atHost(
         t('workbench.gitLog.working.checkout', { branch }),
@@ -320,6 +326,28 @@ export function useGitBranchActions(options: GitBranchActionsOptions): GitBranch
     });
   };
 
+  // A delete's toast offers the thing back: one press, and the toast goes.
+  const restoreButton = (key: string, testId: string, restore: () => Promise<unknown>): React.ReactNode => (
+    <button
+      type="button"
+      onClick={() => {
+        notification.destroy(key);
+        void restore();
+      }}
+      data-testid={testId}
+      style={{
+        border: 'none',
+        background: 'transparent',
+        color: token.colorPrimary,
+        cursor: 'pointer',
+        padding: 0,
+        fontSize: 13,
+      }}
+    >
+      {t('workbench.gitLog.deleteBranch.restore')}
+    </button>
+  );
+
   const deleteBranch = async (branch: string): Promise<void> => {
     let result: WorkspaceTreeDeleteBranchWire;
     try {
@@ -342,32 +370,49 @@ export function useGitBranchActions(options: GitBranchActionsOptions): GitBranch
       key,
       title: t('workbench.gitLog.deleteBranch.deleted', { branch }),
       duration: 8,
-      btn: (
-        <button
-          type="button"
-          onClick={() => {
-            notification.destroy(key);
-            void atHost(t('workbench.gitLog.working.restoreBranch', { branch }), () =>
-              hostBridge.call('oh.workspaceTree.createBranch', {
-                workspaceId,
-                branch,
-                from: result.sha,
-                checkout: false,
-              }),
-            );
-          }}
-          data-testid="git-tool-restore-branch"
-          style={{
-            border: 'none',
-            background: 'transparent',
-            color: token.colorPrimary,
-            cursor: 'pointer',
-            padding: 0,
-            fontSize: 13,
-          }}
-        >
-          {t('workbench.gitLog.deleteBranch.restore')}
-        </button>
+      btn: restoreButton(key, 'git-tool-restore-branch', () =>
+        atHost(t('workbench.gitLog.working.restoreBranch', { branch }), () =>
+          hostBridge.call('oh.workspaceTree.createBranch', {
+            workspaceId,
+            branch,
+            from: result.sha,
+            checkout: false,
+          }),
+        ),
+      ),
+    });
+  };
+
+  // A tag checks out as the commit it names — a detached HEAD, said by the tag's name.
+  const checkoutTag = async (tag: string): Promise<void> => {
+    const sha = refs.find((ref) => ref.kind === 'tag' && ref.name === tag)?.sha;
+    if (sha !== undefined) await switchTo(sha, undefined, tag);
+  };
+
+  // Restore mints the tag at the object it named, so an annotated tag comes back whole.
+  const deleteTag = async (name: string): Promise<void> => {
+    let result: WorkspaceTreeDeleteTagWire;
+    try {
+      result = await atHost(t('workbench.gitLog.working.deleteTag', { name }), () =>
+        hostBridge.call('oh.workspaceTree.deleteTag', { workspaceId, name }),
+      );
+    } catch (err) {
+      notification.error({ title: t('workbench.gitLog.deleteTag.failed', { detail: failure(err) }) });
+      return;
+    }
+    if (!result.ok) {
+      notification.error({ title: t('workbench.gitLog.deleteTag.failed', { detail: result.detail ?? result.reason }) });
+      return;
+    }
+    const key = `git-tag-deleted-${name}`;
+    notification.info({
+      key,
+      title: t('workbench.gitLog.deleteTag.deleted', { name }),
+      duration: 8,
+      btn: restoreButton(key, 'git-tool-restore-tag', () =>
+        atHost(t('workbench.gitLog.working.restoreTag', { name }), () =>
+          hostBridge.call('oh.workspaceTree.createTag', { workspaceId, name, sha: result.sha }),
+        ),
       ),
     });
   };
@@ -520,7 +565,7 @@ export function useGitBranchActions(options: GitBranchActionsOptions): GitBranch
         prompt={switchPrompt}
         busy={switching}
         onChoose={(choice) => {
-          if (switchPrompt !== null) void switchTo(switchPrompt.target, choice);
+          if (switchPrompt !== null) void switchTo(switchPrompt.target, choice, switchPrompt.branch);
         }}
         onClose={() => setSwitchPrompt(null)}
       />
@@ -544,11 +589,13 @@ export function useGitBranchActions(options: GitBranchActionsOptions): GitBranch
     checkout: (branch) => void switchTo(branch),
     checkoutRemote: (ref) => void checkoutRemote(ref),
     checkoutRevision: (sha) => void switchTo(sha),
+    checkoutTag: (tag) => void checkoutTag(tag),
     newBranchFrom: (ref) => setCreateFrom(ref ?? currentRef ?? 'HEAD'),
     newTagAt: (sha) => setTagAt(sha),
     mergeIntoCurrent: (ref) => void mergeIntoCurrent(ref),
     updateBranch: (branch) => void updateBranch(branch),
     deleteBranch: (branch) => void deleteBranch(branch),
+    deleteTag: (tag) => void deleteTag(tag),
     abortOperation,
     fetch: () => void fetch(),
     pull: () => void pull(),

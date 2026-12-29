@@ -191,7 +191,7 @@ export {
   type CommitSignatureState,
   readCommitSignatures,
 } from './signature-ops';
-export { createLightweightTag, type TagCreateResult } from './tag-ops';
+export { createLightweightTag, deleteLocalTag, type TagCreateResult, type TagDeleteResult } from './tag-ops';
 export {
   type StagedTreeFile,
   TreeBoundary,

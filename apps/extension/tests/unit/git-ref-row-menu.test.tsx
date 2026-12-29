@@ -41,6 +41,7 @@ function handlers(): RefRowMenuHandlers {
   return {
     onCheckout: vi.fn(),
     onCheckoutRemote: vi.fn(),
+    onCheckoutTag: vi.fn(),
     onNewBranchFrom: vi.fn(),
     onCompareWithCurrent: vi.fn(),
     onMergeIntoCurrent: vi.fn(),
@@ -48,6 +49,7 @@ function handlers(): RefRowMenuHandlers {
     onPullCurrent: vi.fn(),
     onPushCurrent: vi.fn(),
     onDelete: vi.fn(),
+    onDeleteTag: vi.fn(),
   };
 }
 
@@ -124,9 +126,19 @@ describe('buildRefRowMenu anatomy (the reference popup, plan-adapted)', () => {
     expect(h.onCheckout).not.toHaveBeenCalled();
   });
 
-  it('a tag only forks and compares', () => {
-    const menu = buildRefRowMenu({ name: 'v1', kind: 'tag' }, ctx, t, handlers());
-    expect(disabledKeys(menu).sort()).toEqual(['checkout', 'delete', 'diff-working-tree', 'merge']);
+  it('a tag checks out and deletes through its own paths, forks and compares; merge is disabled', () => {
+    const h = handlers();
+    const menu = buildRefRowMenu({ name: 'v1', kind: 'tag' }, ctx, t, h);
+    expect(keysOf(menu)).toEqual(['checkout', 'new-branch', 'compare', 'diff-working-tree', 'merge', 'delete']);
+    expect(disabledKeys(menu).sort()).toEqual(['diff-working-tree', 'merge']);
+    clickKey(menu, 'checkout');
+    expect(h.onCheckoutTag).toHaveBeenCalledWith('v1');
+    clickKey(menu, 'delete');
+    expect(h.onDeleteTag).toHaveBeenCalledWith('v1');
+    // A tag is never taken for a branch of its name.
+    expect(h.onCheckout).not.toHaveBeenCalled();
+    expect(h.onCheckoutRemote).not.toHaveBeenCalled();
+    expect(h.onDelete).not.toHaveBeenCalled();
   });
 
   it('merge holds while a remote history rewrite is pending and on a detached HEAD', () => {

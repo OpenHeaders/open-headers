@@ -307,6 +307,12 @@ export async function dispatchWorkspaceTreeRpc(
     if (!workspaceId || !name || !sha || runtime === null) return { ok: false, reason: 'not-bound' };
     return await runtime.createTag(workspaceId, name, sha);
   }
+  if (type === 'oh.workspaceTree.deleteTag') {
+    const workspaceId = typeof message.workspaceId === 'string' ? message.workspaceId : '';
+    const name = typeof message.name === 'string' ? message.name.trim() : '';
+    if (!workspaceId || !name || runtime === null) return { ok: false, reason: 'not-bound' };
+    return await runtime.deleteTag(workspaceId, name);
+  }
   if (type === 'oh.workspaceTree.abortOperation') {
     const workspaceId = typeof message.workspaceId === 'string' ? message.workspaceId : '';
     if (!workspaceId || runtime === null) return { ok: false, reason: 'not-bound' };

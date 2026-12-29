@@ -4,6 +4,7 @@
  * the rail's own menu on a right-click — Edit Remote, Remove Remote —
  * and is the menu's target while it is open; each verb closes the popup
  * first and names the remote. A grouping of branch names has no menu.
+ * A tag's row sends its Checkout and its Delete by the tag's own verbs.
  */
 
 import type { WorkspaceTreeGitStatusWire, WorkspaceTreeRefWire } from '@openheaders/core/bridge';
@@ -52,6 +53,7 @@ const REFS: WorkspaceTreeRefWire[] = [
   { name: 'feature/login', kind: 'local', sha: 'b'.repeat(40) },
   { name: 'origin/main', kind: 'remote', sha: 'a'.repeat(40) },
   { name: 'origin/feature/login', kind: 'remote', sha: 'b'.repeat(40) },
+  { name: 'v2026.12.1', kind: 'tag', sha: 'b'.repeat(40) },
 ];
 
 function actions(): GitBranchActions {
@@ -59,11 +61,13 @@ function actions(): GitBranchActions {
     checkout: vi.fn(),
     checkoutRemote: vi.fn(),
     checkoutRevision: vi.fn(),
+    checkoutTag: vi.fn(),
     newBranchFrom: vi.fn(),
     newTagAt: vi.fn(),
     mergeIntoCurrent: vi.fn(),
     updateBranch: vi.fn(),
     deleteBranch: vi.fn(),
+    deleteTag: vi.fn(),
     abortOperation: vi.fn(),
     fetch: vi.fn(),
     pull: vi.fn(),
@@ -140,6 +144,37 @@ describe('GitBranchPopup — a remote’s folder', () => {
       expect(grouping.getAttribute('data-remote')).toBeNull();
       expect(grouping.closest('.ant-dropdown-trigger')).toBeNull();
     }
+  });
+});
+
+describe('GitBranchPopup — a tag’s row', () => {
+  const openTagMenu = (): void => {
+    fireEvent.click(
+      document.querySelector(
+        '[data-testid="git-branch-popup-section"][data-kind="tag"] [data-testid="git-branch-popup-section-header"]',
+      ) as Element,
+    );
+    fireEvent.click(
+      document.querySelector('[data-testid="git-branch-popup-row"][data-kind="tag"][data-ref="v2026.12.1"]') as Element,
+    );
+  };
+
+  it('Checkout closes the popup and names the tag — never a branch', async () => {
+    const { verbs, onClose } = mount();
+    openTagMenu();
+    fireEvent.click(await screen.findByTestId('git-tool-ref-menu-checkout'));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(verbs.checkoutTag).toHaveBeenCalledWith('v2026.12.1');
+    expect(verbs.checkout).not.toHaveBeenCalled();
+  });
+
+  it('Delete closes the popup and names the tag — never a branch', async () => {
+    const { verbs, onClose } = mount();
+    openTagMenu();
+    fireEvent.click(await screen.findByTestId('git-tool-ref-menu-delete'));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(verbs.deleteTag).toHaveBeenCalledWith('v2026.12.1');
+    expect(verbs.deleteBranch).not.toHaveBeenCalled();
   });
 });
 

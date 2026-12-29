@@ -1,9 +1,8 @@
 /**
  * ref-row-menu — the ONE branch/tag row menu, shared by the Git
  * window's ref rail and the top bar's branch widget. The anatomy
- * follows the plan's §12 non-goals: no rebase, no
- * worktree, no tag checkout entries — the engine never rewrites
- * history, so they could never go live. Per row kind:
+ * follows the plan's §12 non-goals: no rebase and no worktree
+ * entries. Per row kind:
  *
  * - a local branch: Checkout, New Branch from…, Compare with Current,
  *   Show Diff with Working Tree, Merge into Current, Update (the
@@ -13,12 +12,12 @@
  * - a remote-tracking ref: Checkout (its local branch, created
  *   tracking when absent), New Branch from…, Compare, Show Diff,
  *   Merge into Current, Delete;
- * - a tag: Checkout, New Branch from…, Compare, Show Diff, Merge,
- *   Delete.
+ * - a tag: Checkout (a detached HEAD at the tag's commit), New Branch
+ *   from…, Compare, Show Diff, Merge, Delete (the local tag).
  *
  * Verbs with machinery are live; the rest (Show Diff with Working
- * Tree, Rename…, a non-current Push…, remote/tag Delete, tag
- * Checkout/Merge) render visible-disabled. Merge holds while a remote
+ * Tree, Rename…, a non-current Push…, a remote's Delete, a tag's
+ * Merge) render visible-disabled. Merge holds while a remote
  * history rewrite is pending and on a detached HEAD. Pure over
  * (row, context, t, handlers). The Remote group header carries its
  * own one-line menu: Manage Remotes… (the Git Remotes dialog).
@@ -49,6 +48,8 @@ export interface RefRowMenuHandlers {
   onCheckout: (branch: string) => void;
   /** A remote-tracking row's checkout — its local branch, created tracking when absent. */
   onCheckoutRemote: (ref: string) => void;
+  /** A tag row's checkout — a detached HEAD at the tag's commit. */
+  onCheckoutTag: (tag: string) => void;
   onNewBranchFrom: (ref: string) => void;
   onCompareWithCurrent: (ref: string) => void;
   onMergeIntoCurrent: (ref: string) => void;
@@ -58,6 +59,8 @@ export interface RefRowMenuHandlers {
   onPullCurrent: () => void;
   onPushCurrent: () => void;
   onDelete: (branch: string) => void;
+  /** A tag row's delete — the local tag. */
+  onDeleteTag: (tag: string) => void;
 }
 
 type MenuItems = NonNullable<MenuProps['items']>;
@@ -173,7 +176,7 @@ export function buildRefRowMenu(
       ? live(checkoutItem, true, () => h.onCheckout(row.name))
       : row.kind === 'remote'
         ? live(checkoutItem, true, () => h.onCheckoutRemote(row.name))
-        : live(checkoutItem, false, () => undefined);
+        : live(checkoutItem, true, () => h.onCheckoutTag(row.name));
 
   const compare: MenuItem = {
     key: 'compare',
@@ -205,8 +208,8 @@ export function buildRefRowMenu(
       key: 'delete',
       label: menuLabel(<DeleteOutlined />, t('workbench.gitLog.refMenu.delete'), undefined, 'git-tool-ref-menu-delete'),
     },
-    row.kind === 'local',
-    () => h.onDelete(row.name),
+    row.kind !== 'remote',
+    () => (row.kind === 'tag' ? h.onDeleteTag(row.name) : h.onDelete(row.name)),
   );
 
   if (row.kind === 'local') {

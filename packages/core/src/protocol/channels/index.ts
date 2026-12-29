@@ -186,6 +186,7 @@ export type {
   WorkspaceTreeCreateTagWire,
   WorkspaceTreeDeleteBranchWire,
   WorkspaceTreeDeletePathsWire,
+  WorkspaceTreeDeleteTagWire,
   WorkspaceTreeEntitiesAtCommitWire,
   WorkspaceTreeEntityAtPathWire,
   WorkspaceTreeEntityRefWire,
