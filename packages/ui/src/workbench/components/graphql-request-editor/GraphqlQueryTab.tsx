@@ -78,6 +78,8 @@ const { Text } = Typography;
 export interface GraphqlExplorerSources {
   /** The endpoint is set — introspection has somewhere to go. */
   canIntrospect: boolean;
+  /** No place can send the fetch now — its presses stand greyed; the Query button says why. */
+  blocked: boolean;
   introspecting: boolean;
   /** Handed in only where that send is offered: the explorer has no
    *  Introspect, Refresh or Try again without it. */
@@ -325,7 +327,11 @@ const GraphqlQueryTab: React.FC<GraphqlQueryTabProps> = ({
                 onHide={() => onExplorerCollapsedChange(true)}
                 refresh={
                   sources.refreshable && sources.onIntrospect !== undefined
-                    ? { refreshing: sources.introspecting, onRefresh: sources.onIntrospect }
+                    ? {
+                        refreshing: sources.introspecting,
+                        ready: sources.canIntrospect && !sources.blocked,
+                        onRefresh: sources.onIntrospect,
+                      }
                     : null
                 }
               />
@@ -364,6 +370,7 @@ const GraphqlQueryTab: React.FC<GraphqlQueryTabProps> = ({
                           <Button
                             size="small"
                             loading={sources.introspecting}
+                            disabled={sources.blocked}
                             onClick={sources.onIntrospect}
                             style={{ fontSize: 11, marginTop: 2 }}
                             data-testid="graphql-explorer-retry"
@@ -401,6 +408,7 @@ const GraphqlQueryTab: React.FC<GraphqlQueryTabProps> = ({
                         size="small"
                         icon={<CloudDownloadOutlined />}
                         loading={sources.introspecting}
+                        disabled={sources.blocked}
                         onClick={sources.onIntrospect}
                         style={EXPLORER_LINK_STYLE}
                         data-testid="graphql-explorer-introspect"

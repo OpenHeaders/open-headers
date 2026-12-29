@@ -112,7 +112,7 @@ export function useGrpcDefinition({
       });
       const failure: GrpcReflectionFailure | null =
         reflection === null
-          ? { kind: 'failed', message: t('workbench.editors.grpc.definition.failure.noAnswer') }
+          ? { kind: 'failed', message: t('workbench.editors.request.definition.noAnswer') }
           : reflection.failure;
       let answered: GrpcDefinitionCacheEntry | null = null;
       if (reflection !== null && reflection.definition !== null) {

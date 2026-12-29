@@ -82,7 +82,7 @@ const GraphqlSpecTab: React.FC<GraphqlSpecTabProps> = ({ specs, specLink, onSpec
       )}
       {binding.kind === 'missing' && (
         <Text type="warning" style={{ fontSize: 11 }} data-testid="graphql-spec-missing">
-          {t('workbench.editors.graphql.schema.specMissing')}
+          {t('workbench.editors.request.definition.specMissing')}
         </Text>
       )}
       {binding.kind === 'linked' && binding.drifted === true && (

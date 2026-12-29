@@ -103,7 +103,7 @@ const GrpcServiceDefinitionTab: React.FC<GrpcServiceDefinitionTabProps> = ({
           {t('workbench.editors.grpc.definition.noSpecLinked')}
         </Text>
         <Button type="link" size="small" style={linkStyle} onClick={onOpenSpecTab} data-testid="grpc-definition-spec-link">
-          {t('workbench.editors.grpc.definition.linkInSpecTab')}
+          {t('workbench.editors.request.definition.linkInSpecTab')}
         </Button>
       </div>
     ) : (
@@ -124,12 +124,12 @@ const GrpcServiceDefinitionTab: React.FC<GrpcServiceDefinitionTabProps> = ({
             onClick={onOpenSpecTab}
             data-testid="grpc-definition-spec-link"
           >
-            {t('workbench.editors.grpc.definition.changeInSpecTab')}
+            {t('workbench.editors.request.definition.changeInSpecTab')}
           </Button>
         </div>
         {spec.linkedSpec === null && (
           <Text type="warning" style={{ fontSize: 11 }} data-testid="grpc-definition-spec-missing">
-            {t('workbench.editors.grpc.definition.specMissing')}
+            {t('workbench.editors.request.definition.specMissing')}
           </Text>
         )}
       </>
@@ -182,13 +182,12 @@ const GrpcServiceDefinitionTab: React.FC<GrpcServiceDefinitionTabProps> = ({
             data-testid="grpc-definition-reflect"
           >
             {kept !== null
-              ? t('workbench.editors.grpc.definition.refresh')
+              ? t('workbench.editors.request.definition.refresh')
               : t('workbench.editors.grpc.definition.reflect')}
           </Button>
         ) : null
       }
       askNote={askNote}
-      orWord={t('workbench.editors.grpc.definition.or')}
       alt={
         onImportProto !== undefined ? (
           <Button size="small" onClick={onImportProto} data-testid="grpc-definition-import">

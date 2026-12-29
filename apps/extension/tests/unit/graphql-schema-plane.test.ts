@@ -5,8 +5,8 @@
  *     introspection result and reads into the model either way.
  *   - `use-graphql-schema.ts` — the introspection answer read off the
  *     HTTP snapshot the compile produced: a schema on a 200 envelope,
- *     the failure kinds otherwise (transport, HTTP status, a server's
- *     errors[], no `__schema`, a malformed result).
+ *     the failure kinds otherwise (no answer, transport, HTTP status,
+ *     a server's errors[], no `__schema`, a malformed result).
  *   - `GraphqlExplorer.tsx` — the one-way insertion text of a field.
  *   - `graphql-argument-input.ts` — the builder's value cell: which
  *     arguments quote for the user, the cell's text for a document
@@ -30,10 +30,7 @@ import {
   argumentQuotes,
 } from '@openheaders/ui/workbench/components/graphql-request-editor/graphql-argument-input';
 import { hoverMarkdown } from '@openheaders/ui/workbench/components/graphql-request-editor/graphql-editor-services';
-import {
-  failureMessage,
-  readIntrospectionSnapshot,
-} from '@openheaders/ui/workbench/components/graphql-request-editor/use-graphql-schema';
+import { readIntrospectionSnapshot } from '@openheaders/ui/workbench/components/graphql-request-editor/use-graphql-schema';
 import { GRAPHQL_SDL_SCAFFOLD } from '@openheaders/ui/workbench/components/specs/spec-scaffold';
 import { describe, expect, it } from 'vitest';
 
@@ -108,15 +105,14 @@ describe('readIntrospectionSnapshot', () => {
     expect(read.introspection).toEqual({ __schema: expect.objectContaining({ queryType: { name: 'Query' } }) });
   });
 
-  it('names each failure kind verbatim', () => {
+  it('names each failure by its kind, with the endpoint’s own words', () => {
     const transport = readIntrospectionSnapshot(snapshot({ status: 0, error: 'ECONNREFUSED 127.0.0.1:3000' }));
     expect(transport).toMatchObject({
       ok: false,
       failure: { kind: 'transport', message: 'ECONNREFUSED 127.0.0.1:3000' },
     });
     const http = readIntrospectionSnapshot(snapshot({ status: 403, statusText: 'Forbidden', body: 'nope' }));
-    expect(http).toMatchObject({ ok: false, failure: { kind: 'http', status: 403 } });
-    if (!http.ok) expect(failureMessage(http.failure)).toBe('HTTP 403 Forbidden');
+    expect(http).toMatchObject({ ok: false, failure: { kind: 'http', status: 403, statusText: 'Forbidden' } });
     const refused = readIntrospectionSnapshot(
       snapshot({ body: JSON.stringify({ errors: [{ message: 'Introspection is disabled.' }] }) }),
     );
@@ -134,7 +130,7 @@ describe('readIntrospectionSnapshot', () => {
     });
     const malformed = readIntrospectionSnapshot(snapshot({ body: '{"data":{"__schema":{"types":"x"}}}' }));
     expect(malformed).toMatchObject({ ok: false, failure: { kind: 'malformed' } });
-    expect(readIntrospectionSnapshot(null)).toMatchObject({ ok: false, failure: { kind: 'transport' } });
+    expect(readIntrospectionSnapshot(null)).toEqual({ ok: false, failure: { kind: 'no-answer' } });
   });
 });
 

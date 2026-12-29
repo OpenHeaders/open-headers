@@ -62,7 +62,6 @@ export const workbenchEditorsGraphql = {
     '모든 GraphQL 작업은 {query, variables, operationName} 봉투를 JSON 형식으로 게시합니다. 재정의하려면 Content-Type 행을 직접 추가하세요.',
   'workbench.editors.graphql.schema.sourceLabel': '스키마 소스',
   'workbench.editors.graphql.schema.sourcePlaceholder': '스키마 소스 선택',
-  'workbench.editors.graphql.schema.or': '또는',
   'workbench.editors.graphql.schema.hint':
     '스키마는 탐색기, 자동 완성, 유효성 검사에 쓰입니다. 이 요청의 인증과 설정을 통해 서버에서 인트로스펙션하거나, GraphQL 사양에서 연결하거나, SDL 또는 인트로스펙션 파일에서 가져옵니다.',
   'workbench.editors.graphql.scripts.beforeQuery': '쿼리 전',
@@ -89,15 +88,13 @@ export const workbenchEditorsGraphql = {
     '커서 위치의 문서에 필드를 추가합니다. 필수 인수는 변수로, 객체를 반환하면 빈 선택 집합으로 넣습니다. 단방향입니다. 문서는 내 것으로 남습니다.',
   'workbench.editors.graphql.schema.source.introspection': 'GraphQL 인트로스펙션',
   'workbench.editors.graphql.schema.source.spec': '연결된 GraphQL 사양',
-  'workbench.editors.graphql.schema.refresh': '새로 고침',
   'workbench.editors.graphql.schema.fetchedAt': '{when}에 인트로스펙션함',
+  'workbench.editors.graphql.schema.fetchedAtFrom': '{when}에 {address}에서 인트로스펙션함',
   'workbench.editors.graphql.schema.notIntrospected':
     '아직 인트로스펙션하지 않았습니다. 스키마는 이 요청의 인증, 헤더, 설정을 통해 엔드포인트에서 불러옵니다.',
   'workbench.editors.graphql.schema.introspectFailed': '인트로스펙션 실패: {message}',
+  'workbench.editors.graphql.schema.failure.noSchema': '응답에 __schema가 없습니다.',
   'workbench.editors.graphql.schema.noSpecLinked': '연결된 GraphQL 사양이 없습니다.',
-  'workbench.editors.graphql.schema.linkInSpecTab': '사양 탭에서 연결',
-  'workbench.editors.graphql.schema.changeInSpecTab': '사양 탭에서 변경',
-  'workbench.editors.graphql.schema.specMissing': '연결된 사양이 이 워크스페이스에 더 이상 없습니다.',
   'workbench.editors.graphql.schema.summaryTypes': ({ count }, locale) =>
     plural(locale, Number(count), { other: '유형 {count}개' }),
   'workbench.editors.graphql.schema.problems': ({ count }, locale) =>

@@ -104,6 +104,14 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.spec.apply': '应用',
   'workbench.editors.request.spec.applyAll': '全部应用',
 
+  // ── Where a request’s definition comes from — the gRPC Service definition and GraphQL Schema tabs ──
+  'workbench.editors.request.definition.or': '或',
+  'workbench.editors.request.definition.refresh': '刷新',
+  'workbench.editors.request.definition.linkInSpecTab': '在“规范”标签页中关联',
+  'workbench.editors.request.definition.changeInSpecTab': '在“规范”标签页中更改',
+  'workbench.editors.request.definition.specMissing': '关联的规范已不存在于此工作区。',
+  'workbench.editors.request.definition.noAnswer': '主机没有应答。',
+
   // ── URL bar + method picker (method names stay raw parity vocab) ───
   'workbench.editors.request.url.placeholder': '输入 URL 或粘贴文本',
   'workbench.editors.request.url.socketCta': '套接字风格 URL——发送将通过 Unix 套接字设置拨号 {path}。',

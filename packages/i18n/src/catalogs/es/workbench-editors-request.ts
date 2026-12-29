@@ -117,6 +117,14 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.spec.apply': 'Aplicar',
   'workbench.editors.request.spec.applyAll': 'Aplicar todo',
 
+  // ── Where a request’s definition comes from — the gRPC Service definition and GraphQL Schema tabs ──
+  'workbench.editors.request.definition.or': 'O',
+  'workbench.editors.request.definition.refresh': 'Actualizar',
+  'workbench.editors.request.definition.linkInSpecTab': 'Vincular una en la pestaña Spec',
+  'workbench.editors.request.definition.changeInSpecTab': 'Cambiar en la pestaña Spec',
+  'workbench.editors.request.definition.specMissing': 'La spec vinculada ya no existe en este espacio de trabajo.',
+  'workbench.editors.request.definition.noAnswer': 'El host no respondió.',
+
   // ── URL bar + method picker (method names stay raw parity vocab) ───
   'workbench.editors.request.url.placeholder': 'Introduce una URL o pega texto',
   'workbench.editors.request.url.socketCta':

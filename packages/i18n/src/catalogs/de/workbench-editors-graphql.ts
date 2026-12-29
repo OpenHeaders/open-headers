@@ -55,7 +55,6 @@ export const workbenchEditorsGraphql = {
     'Jede GraphQL-Operation sendet den Umschlag {query, variables, operationName} als JSON. Fügen Sie eine eigene Content-Type-Zeile hinzu, um ihn zu überschreiben.',
   'workbench.editors.graphql.schema.sourceLabel': 'Schemaquelle',
   'workbench.editors.graphql.schema.sourcePlaceholder': 'Eine Schemaquelle auswählen',
-  'workbench.editors.graphql.schema.or': 'ODER',
   'workbench.editors.graphql.schema.hint':
     'Das Schema speist Explorer, Vervollständigung und Validierung — per Introspektion vom Server über die Authentifizierung und Einstellungen dieser Anfrage, verknüpft aus einer GraphQL-Spezifikation oder importiert aus einer SDL- oder Introspektionsdatei.',
   'workbench.editors.graphql.scripts.beforeQuery': 'Vor der Abfrage',
@@ -83,15 +82,13 @@ export const workbenchEditorsGraphql = {
     'Fügt das Feld an der Cursorposition ins Dokument ein — Pflichtargumente als Variablen, ein leerer Auswahlsatz, wenn es ein Objekt liefert. Einbahnstraße: das Dokument bleibt deins.',
   'workbench.editors.graphql.schema.source.introspection': 'GraphQL-Introspektion',
   'workbench.editors.graphql.schema.source.spec': 'Verknüpfte GraphQL-Spec',
-  'workbench.editors.graphql.schema.refresh': 'Aktualisieren',
   'workbench.editors.graphql.schema.fetchedAt': 'Introspektion vom {when}',
+  'workbench.editors.graphql.schema.fetchedAtFrom': 'Introspektion vom {when} von {address}',
   'workbench.editors.graphql.schema.notIntrospected':
     'Noch keine Introspektion — das Schema wird vom Endpunkt mit der Authentifizierung, den Headern und den Einstellungen dieser Anfrage geladen.',
   'workbench.editors.graphql.schema.introspectFailed': 'Introspektion fehlgeschlagen: {message}',
+  'workbench.editors.graphql.schema.failure.noSchema': 'Die Antwort enthält kein __schema.',
   'workbench.editors.graphql.schema.noSpecLinked': 'Keine GraphQL-Spec verknüpft.',
-  'workbench.editors.graphql.schema.linkInSpecTab': 'Im Tab „Spec“ verknüpfen',
-  'workbench.editors.graphql.schema.changeInSpecTab': 'Im Tab „Spec“ ändern',
-  'workbench.editors.graphql.schema.specMissing': 'Die verknüpfte Spec existiert in diesem Arbeitsbereich nicht mehr.',
   'workbench.editors.graphql.schema.summaryTypes': ({ count }, locale) =>
     plural(locale, Number(count), { one: '{count} Typ', other: '{count} Typen' }),
   'workbench.editors.graphql.schema.problems': ({ count }, locale) =>

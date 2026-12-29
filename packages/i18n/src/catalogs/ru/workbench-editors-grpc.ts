@@ -152,9 +152,7 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.definition.reflectedAt': 'Рефлексия выполнена {when}',
   'workbench.editors.grpc.definition.reflectedAtFrom': 'Рефлексия выполнена {when} с {address}',
   'workbench.editors.grpc.definition.reflect': 'Использовать рефлексию сервера',
-  'workbench.editors.grpc.definition.refresh': 'Обновить',
   'workbench.editors.grpc.definition.needsUrl': 'Сначала введите адрес сервера.',
-  'workbench.editors.grpc.definition.or': 'ИЛИ',
   'workbench.editors.grpc.definition.failed': 'Рефлексия не удалась: {message}',
   'workbench.editors.grpc.definition.failure.unavailable': 'Сервер не предлагает рефлексию.',
   'workbench.editors.grpc.definition.failure.refused': 'Сервер отклонил рефлексию: {message} (статус {code}).',
@@ -165,7 +163,6 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.definition.failure.incomplete': 'Сервер завершил обмен, не ответив на все запросы.',
   'workbench.editors.grpc.definition.failure.tooLarge': 'Определение сервера больше {size}.',
   'workbench.editors.grpc.definition.failure.stopped': 'Рефлексия остановлена.',
-  'workbench.editors.grpc.definition.failure.noAnswer': 'Хост не ответил.',
   'workbench.editors.grpc.definition.services': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: '{count} сервис',
@@ -182,9 +179,6 @@ export const workbenchEditorsGrpc = {
     }),
   'workbench.editors.grpc.definition.refusedName': '{name}: {message} (статус {code})',
   'workbench.editors.grpc.definition.noSpecLinked': 'Спецификация Protobuf не привязана.',
-  'workbench.editors.grpc.definition.linkInSpecTab': 'Привяжите её на вкладке «Спецификация»',
-  'workbench.editors.grpc.definition.changeInSpecTab': 'Изменить на вкладке «Спецификация»',
-  'workbench.editors.grpc.definition.specMissing': 'Привязанной спецификации больше нет в этом рабочем пространстве.',
   'workbench.editors.grpc.definition.hint':
     'Определение питает список методов, пример сообщения и то, как вызов записывается и читается — через рефлексию сервера с аутентификацией и настройками этого запроса, из привязанной спецификации Protobuf или из импортированного файла .proto.',
   'workbench.editors.grpc.settings.exampleCaption': 'Пример вызова',

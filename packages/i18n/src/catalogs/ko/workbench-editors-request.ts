@@ -116,6 +116,14 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.spec.apply': '적용',
   'workbench.editors.request.spec.applyAll': '모두 적용',
 
+  // ── Where a request’s definition comes from — the gRPC Service definition and GraphQL Schema tabs ──
+  'workbench.editors.request.definition.or': '또는',
+  'workbench.editors.request.definition.refresh': '새로 고침',
+  'workbench.editors.request.definition.linkInSpecTab': '사양 탭에서 연결',
+  'workbench.editors.request.definition.changeInSpecTab': '사양 탭에서 변경',
+  'workbench.editors.request.definition.specMissing': '연결된 사양이 이 워크스페이스에 더 이상 없습니다.',
+  'workbench.editors.request.definition.noAnswer': '호스트가 응답하지 않았습니다.',
+
   // ── URL bar + method picker (method names stay raw parity vocab) ───
   'workbench.editors.request.url.placeholder': 'URL 주소를 입력하거나 텍스트를 붙여넣으세요',
   'workbench.editors.request.url.socketCta':

@@ -72,7 +72,6 @@ export const workbenchEditorsGraphql = {
     'Каждая операция GraphQL отправляет оболочку {query, variables, operationName} как JSON. Добавьте собственную строку Content-Type, чтобы переопределить.',
   'workbench.editors.graphql.schema.sourceLabel': 'Источник схемы',
   'workbench.editors.graphql.schema.sourcePlaceholder': 'Выберите источник схемы',
-  'workbench.editors.graphql.schema.or': 'ИЛИ',
   'workbench.editors.graphql.schema.hint':
     'Схема питает обозреватель, автодополнение и проверку — получена интроспекцией с сервера через авторизацию и настройки этого запроса, привязана из спецификации GraphQL или импортирована из файла SDL или интроспекции.',
   'workbench.editors.graphql.scripts.beforeQuery': 'Перед запросом',
@@ -99,15 +98,13 @@ export const workbenchEditorsGraphql = {
     'Добавляет поле в документ в позицию курсора — обязательные аргументы как переменные, пустой набор выборки, если возвращается объект. В одну сторону: документ остаётся вашим.',
   'workbench.editors.graphql.schema.source.introspection': 'Интроспекция GraphQL',
   'workbench.editors.graphql.schema.source.spec': 'Привязанная спецификация GraphQL',
-  'workbench.editors.graphql.schema.refresh': 'Обновить',
   'workbench.editors.graphql.schema.fetchedAt': 'Интроспекция выполнена {when}',
+  'workbench.editors.graphql.schema.fetchedAtFrom': 'Интроспекция выполнена {when} с {address}',
   'workbench.editors.graphql.schema.notIntrospected':
     'Интроспекция ещё не выполнялась — схема загружается с конечной точки через авторизацию, заголовки и настройки этого запроса.',
   'workbench.editors.graphql.schema.introspectFailed': 'Интроспекция не удалась: {message}',
+  'workbench.editors.graphql.schema.failure.noSchema': 'В ответе нет __schema.',
   'workbench.editors.graphql.schema.noSpecLinked': 'Спецификация GraphQL не привязана.',
-  'workbench.editors.graphql.schema.linkInSpecTab': 'Привяжите её на вкладке «Спецификация»',
-  'workbench.editors.graphql.schema.changeInSpecTab': 'Изменить на вкладке «Спецификация»',
-  'workbench.editors.graphql.schema.specMissing': 'Привязанной спецификации больше нет в этом рабочем пространстве.',
   'workbench.editors.graphql.schema.summaryTypes': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: '{count} тип',

@@ -108,8 +108,9 @@ interface GraphqlExplorerProps {
   builder: GraphqlBuilder;
   /** Collapses the pane to its strip. */
   onHide: () => void;
-  /** Re-runs the introspection — present while that is the active source; a spec source has nothing to refresh. */
-  refresh: { readonly refreshing: boolean; readonly onRefresh: () => void } | null;
+  /** Re-runs the introspection — present while that is the active source; a spec source has nothing to
+   *  refresh. `ready` = it can go now: an endpoint is written and a place can send it. */
+  refresh: { readonly refreshing: boolean; readonly ready: boolean; readonly onRefresh: () => void } | null;
 }
 
 /** A row's place in the picked operation — the path from the root, the row's own step last. */
@@ -978,14 +979,15 @@ const GraphqlExplorer: React.FC<GraphqlExplorerProps> = ({ schema, onInsert, bui
           />
         </Tooltip>
         {refresh !== null && (
-          <Tooltip title={t('workbench.editors.graphql.schema.refresh')}>
+          <Tooltip title={t('workbench.editors.request.definition.refresh')}>
             <Button
               size="small"
               type="text"
               icon={<ReloadOutlined />}
               loading={refresh.refreshing}
+              disabled={!refresh.ready}
               onClick={refresh.onRefresh}
-              aria-label={t('workbench.editors.graphql.schema.refresh')}
+              aria-label={t('workbench.editors.request.definition.refresh')}
               style={{ fontSize: 11 }}
               data-testid="graphql-explorer-refresh"
             />

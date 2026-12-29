@@ -157,9 +157,7 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.definition.reflectedAt': 'Réflexion du {when}',
   'workbench.editors.grpc.definition.reflectedAtFrom': 'Réflexion du {when} depuis {address}',
   'workbench.editors.grpc.definition.reflect': 'Utiliser la réflexion du serveur',
-  'workbench.editors.grpc.definition.refresh': 'Actualiser',
   'workbench.editors.grpc.definition.needsUrl': 'Saisissez d’abord l’adresse du serveur.',
-  'workbench.editors.grpc.definition.or': 'OU',
   'workbench.editors.grpc.definition.failed': 'La réflexion a échoué : {message}',
   'workbench.editors.grpc.definition.failure.unavailable': 'Le serveur ne propose pas la réflexion.',
   'workbench.editors.grpc.definition.failure.refused': 'Le serveur a refusé la réflexion : {message} (statut {code}).',
@@ -171,7 +169,6 @@ export const workbenchEditorsGrpc = {
     'Le serveur a terminé avant d’avoir répondu à toutes les demandes.',
   'workbench.editors.grpc.definition.failure.tooLarge': 'La définition du serveur dépasse {size}.',
   'workbench.editors.grpc.definition.failure.stopped': 'La réflexion a été arrêtée.',
-  'workbench.editors.grpc.definition.failure.noAnswer': 'L’hôte n’a pas répondu.',
   'workbench.editors.grpc.definition.services': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: '{count} service',
@@ -186,9 +183,6 @@ export const workbenchEditorsGrpc = {
     }),
   'workbench.editors.grpc.definition.refusedName': '{name} : {message} (statut {code})',
   'workbench.editors.grpc.definition.noSpecLinked': 'Aucune spec Protobuf n’est liée.',
-  'workbench.editors.grpc.definition.linkInSpecTab': 'Lier une spec dans l’onglet Spec',
-  'workbench.editors.grpc.definition.changeInSpecTab': 'Modifier dans l’onglet Spec',
-  'workbench.editors.grpc.definition.specMissing': 'La spec liée n’existe plus dans cet espace de travail.',
   'workbench.editors.grpc.definition.hint':
     'La définition alimente la liste des méthodes, le message d’exemple et la façon dont un appel est écrit et lu — par réflexion du serveur avec l’authentification et les paramètres de cette requête, depuis une spec Protobuf liée ou depuis un fichier .proto importé.',
   'workbench.editors.grpc.settings.exampleCaption': "Exemple d'appel",

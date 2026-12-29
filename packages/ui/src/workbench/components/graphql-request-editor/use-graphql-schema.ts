@@ -2,16 +2,19 @@
  * useGraphqlSchema — the request's resolved schema in one hook: the
  * source (the spec binding's linked `graphql` Spec — the request's own
  * ids-only `specLink` or its collection's, the synced form; otherwise
- * the LOCAL-plane introspection cache keyed by this request), the
- * schema model built from it, the source's own problems, and the
- * introspection plane: `introspect()` runs `INTROSPECTION_QUERY`
- * THROUGH THE COMPILE — the live draft with the introspection document
- * as its query rides the same `executeGraphqlRequest` route the Query
- * button uses — and the same PLACE (the query's resolved target, so a
- * delegated query introspects through the place that opens its
- * socket) — so the request's auth, headers, inherited settings, proxy,
- * CA and cookies all apply; never a bare fetch. The answer persists on
- * the local plane with its fetched-at stamp; Refresh re-runs it.
+ * what the endpoint answered under introspection, kept on THIS device
+ * and keyed by this request), the schema model built from it, the
+ * source's own problems, and the introspection plane: `introspect()`
+ * runs `INTROSPECTION_QUERY` THROUGH THE COMPILE — the live draft with
+ * the introspection document as its query rides the same
+ * `executeGraphqlRequest` route the Query button uses — and the same
+ * PLACE (the query's resolved target, so a delegated query introspects
+ * through the place that opens its socket) — so the request's auth,
+ * headers, inherited settings, proxy, CA and cookies all apply; never a
+ * bare fetch. An answer replaces the kept one with its stamp and the
+ * endpoint as written; a failure leaves the kept one standing and is
+ * told by kind, for as long as the request writes the endpoint it was
+ * asked at and introspection is the source.
  */
 
 import type { ExecutionPlaceTarget } from '@openheaders/core/bridge';
@@ -34,14 +37,11 @@ import type { GraphqlSpecBinding } from './useGraphqlSpecBinding';
 
 export type GraphqlSchemaSourceChoice = 'introspection' | 'spec';
 
-export type GraphqlIntrospectionStatus =
-  | { readonly kind: 'idle' }
-  | { readonly kind: 'loading' }
-  | { readonly kind: 'ready'; readonly fetchedAt: string }
-  | { readonly kind: 'error'; readonly message: string; readonly fetchedAt: string | null };
-
-/** Why an introspection did not yield a schema — the Schema tab prints it verbatim. */
+/** Why an introspection did not yield a schema — by kind, with the
+ *  endpoint's own words; the window writes the sentence
+ *  (`graphql-introspection-copy.ts`). */
 export type GraphqlIntrospectionFailure =
+  | { readonly kind: 'no-answer' }
   | { readonly kind: 'transport'; readonly message: string }
   | { readonly kind: 'http'; readonly status: number; readonly statusText: string }
   | { readonly kind: 'graphql-errors'; readonly messages: readonly string[] }
@@ -54,13 +54,23 @@ export interface GraphqlSchemaState {
   readonly schema: GraphqlSchema | null;
   /** The resolved source's build problems (an SDL type defined twice, a malformed introspection). */
   readonly problems: readonly string[];
-  readonly introspection: GraphqlIntrospectionStatus;
-  /** Run (or re-run) the introspection through the compile; resolves with the failure, or null on success. */
+  /** What this device keeps of the request's endpoint, whichever source stands. */
+  readonly kept: GraphqlIntrospectionCacheEntry | null;
+  /** An introspection is out. */
+  readonly introspecting: boolean;
+  /** Why the last introspection gave no schema — said of the endpoint
+   *  it was asked at, while introspection is the source: null after an
+   *  answer, before any fetch, once the request writes another
+   *  endpoint, and while a linked spec stands. */
+  readonly failure: GraphqlIntrospectionFailure | null;
+  /** Run (or re-run) the introspection through the compile; resolves
+   *  with the failure, or null on an answer and where nothing was asked
+   *  — no workspace to keep an answer under. */
   readonly introspect: () => Promise<GraphqlIntrospectionFailure | null>;
 }
 
 interface UseGraphqlSchemaArgs {
-  entity: GraphqlRequest | null;
+  entity: GraphqlRequest;
   draft: GraphqlDraft;
   workspaceId: string | null;
   /** The spec binding — its linked spec is the schema source. */
@@ -81,7 +91,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function readIntrospectionSnapshot(
   snapshot: ExecutedRequestSnapshot | null,
 ): { ok: true; introspection: unknown; result: SchemaResult } | { ok: false; failure: GraphqlIntrospectionFailure } {
-  if (snapshot === null) return { ok: false, failure: { kind: 'transport', message: 'No answer from the host.' } };
+  if (snapshot === null) return { ok: false, failure: { kind: 'no-answer' } };
   if (snapshot.error !== null) return { ok: false, failure: { kind: 'transport', message: snapshot.error } };
   if (snapshot.status < 200 || snapshot.status >= 300) {
     return { ok: false, failure: { kind: 'http', status: snapshot.status, statusText: snapshot.statusText } };
@@ -127,17 +137,17 @@ export function useGraphqlSchema({
   const choice: GraphqlSchemaSourceChoice = binding.kind === 'unlinked' ? 'introspection' : 'spec';
 
   // The local plane's entry for this request — read once per request,
-  // replaced by each introspection.
-  const [cache, setCache] = useState<GraphqlIntrospectionCacheEntry | null>(null);
-  const [status, setStatus] = useState<GraphqlIntrospectionStatus>({ kind: 'idle' });
-  const requestUid = entity?.uid ?? null;
+  // replaced by each introspection that answers.
+  const [kept, setKept] = useState<GraphqlIntrospectionCacheEntry | null>(null);
+  const [introspecting, setIntrospecting] = useState(false);
+  // The last introspection's failure with the endpoint it was asked at.
+  const [failed, setFailed] = useState<{ failure: GraphqlIntrospectionFailure; url: string } | null>(null);
+  const requestUid = entity.uid;
   useEffect(() => {
-    if (workspaceId === null || requestUid === null) return;
+    if (workspaceId === null) return;
     let alive = true;
     void readIntrospectionCache(workspaceId, requestUid).then((entry) => {
-      if (!alive) return;
-      setCache(entry);
-      setStatus(entry === null ? { kind: 'idle' } : { kind: 'ready', fetchedAt: entry.fetchedAt });
+      if (alive) setKept(entry);
     });
     return () => {
       alive = false;
@@ -145,33 +155,27 @@ export function useGraphqlSchema({
   }, [workspaceId, requestUid]);
 
   const introspect = useCallback(async (): Promise<GraphqlIntrospectionFailure | null> => {
-    if (entity === null || workspaceId === null) {
-      return { kind: 'transport', message: 'The request is not saved yet.' };
-    }
-    setStatus({ kind: 'loading' });
+    if (workspaceId === null) return null;
+    setIntrospecting(true);
     const { variables: _variables, operationName: _operationName, ...rest } = draftEntity(entity, draft);
     const snapshot = await executeGraphql({
       draft: { ...rest, query: INTROSPECTION_QUERY },
       ...(executionPlace !== null ? { executionPlace } : {}),
     });
     const read = readIntrospectionSnapshot(snapshot);
-    if (!read.ok) {
-      setStatus({
-        kind: 'error',
-        message: failureMessage(read.failure),
-        fetchedAt: cache?.fetchedAt ?? null,
-      });
-      return read.failure;
+    if (read.ok) {
+      const entry: GraphqlIntrospectionCacheEntry = {
+        fetchedAt: new Date().toISOString(),
+        url: draft.url,
+        introspection: read.introspection,
+      };
+      await writeIntrospectionCache(workspaceId, entity.uid, entry);
+      setKept(entry);
     }
-    const entry: GraphqlIntrospectionCacheEntry = {
-      fetchedAt: new Date().toISOString(),
-      introspection: read.introspection,
-    };
-    await writeIntrospectionCache(workspaceId, entity.uid, entry);
-    setCache(entry);
-    setStatus({ kind: 'ready', fetchedAt: entry.fetchedAt });
-    return null;
-  }, [entity, draft, workspaceId, executionPlace, executeGraphql, cache]);
+    setFailed(read.ok ? null : { failure: read.failure, url: draft.url });
+    setIntrospecting(false);
+    return read.ok ? null : read.failure;
+  }, [entity, draft, workspaceId, executionPlace, executeGraphql]);
 
   const resolved = useMemo<{ schema: GraphqlSchema | null; problems: readonly string[] }>(() => {
     if (choice === 'spec') {
@@ -180,32 +184,18 @@ export function useGraphqlSchema({
       const source = readGraphqlSchemaSource(content);
       return { schema: source.result.schema, problems: source.result.errors.map((error) => error.message) };
     }
-    if (cache === null) return { schema: null, problems: [] };
-    const result = schemaFromIntrospection(cache.introspection);
+    if (kept === null) return { schema: null, problems: [] };
+    const result = schemaFromIntrospection(kept.introspection);
     return { schema: result.schema, problems: result.errors.map((error) => error.message) };
-  }, [choice, linkedSpec, cache]);
+  }, [choice, linkedSpec, kept]);
 
   return {
     choice,
     schema: resolved.schema,
     problems: resolved.problems,
-    introspection: status,
+    kept,
+    introspecting,
+    failure: choice === 'introspection' && failed !== null && failed.url === draft.url ? failed.failure : null,
     introspect,
   };
-}
-
-/** One line for the status — the Schema tab's error text. */
-export function failureMessage(failure: GraphqlIntrospectionFailure): string {
-  switch (failure.kind) {
-    case 'transport':
-      return failure.message;
-    case 'http':
-      return `HTTP ${failure.status}${failure.statusText ? ` ${failure.statusText}` : ''}`;
-    case 'graphql-errors':
-      return failure.messages.join(' · ');
-    case 'no-schema':
-      return 'no __schema in the answer';
-    case 'malformed':
-      return failure.messages.join(' · ');
-  }
 }

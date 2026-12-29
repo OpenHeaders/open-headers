@@ -135,9 +135,7 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.definition.reflectedAt': '反射于 {when}',
   'workbench.editors.grpc.definition.reflectedAtFrom': '反射于 {when}，来自 {address}',
   'workbench.editors.grpc.definition.reflect': '使用服务器反射',
-  'workbench.editors.grpc.definition.refresh': '刷新',
   'workbench.editors.grpc.definition.needsUrl': '请先输入服务器地址。',
-  'workbench.editors.grpc.definition.or': '或',
   'workbench.editors.grpc.definition.failed': '反射失败：{message}',
   'workbench.editors.grpc.definition.failure.unavailable': '服务器不提供反射。',
   'workbench.editors.grpc.definition.failure.refused': '服务器拒绝了反射：{message}（状态 {code}）。',
@@ -148,16 +146,12 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.definition.failure.incomplete': '服务器在回答完所有请求之前就结束了。',
   'workbench.editors.grpc.definition.failure.tooLarge': '服务器的定义超过 {size}。',
   'workbench.editors.grpc.definition.failure.stopped': '反射已停止。',
-  'workbench.editors.grpc.definition.failure.noAnswer': '主机没有应答。',
   'workbench.editors.grpc.definition.services': ({ count }, locale) =>
     plural(locale, Number(count), { other: '{count} 个服务' }),
   'workbench.editors.grpc.definition.methods': ({ count }, locale) =>
     plural(locale, Number(count), { other: '{count} 个方法' }),
   'workbench.editors.grpc.definition.refusedName': '{name}：{message}（状态 {code}）',
   'workbench.editors.grpc.definition.noSpecLinked': '未关联 Protobuf 规范。',
-  'workbench.editors.grpc.definition.linkInSpecTab': '在“规范”标签页中关联',
-  'workbench.editors.grpc.definition.changeInSpecTab': '在“规范”标签页中更改',
-  'workbench.editors.grpc.definition.specMissing': '关联的规范已不存在于此工作区。',
   'workbench.editors.grpc.definition.hint':
     '定义用于方法列表、示例消息以及调用的写入与读取方式——可通过此请求的认证和设置从服务器反射获得、来自已关联的 Protobuf 规范，或来自导入的 .proto 文件。',
   'workbench.editors.grpc.settings.exampleCaption': '示例调用',

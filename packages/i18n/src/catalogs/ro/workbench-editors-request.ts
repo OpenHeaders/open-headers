@@ -169,6 +169,14 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.spec.apply': 'Aplicare',
   'workbench.editors.request.spec.applyAll': 'Aplicare toate',
 
+  // ── Where a request’s definition comes from — the gRPC Service definition and GraphQL Schema tabs ──
+  'workbench.editors.request.definition.or': 'SAU',
+  'workbench.editors.request.definition.refresh': 'Reîmprospătare',
+  'workbench.editors.request.definition.linkInSpecTab': 'Legați una în fila „Specificație”',
+  'workbench.editors.request.definition.changeInSpecTab': 'Schimbați-o în fila „Specificație”',
+  'workbench.editors.request.definition.specMissing': 'Specificația legată nu mai există în acest spațiu de lucru.',
+  'workbench.editors.request.definition.noAnswer': 'Gazda nu a răspuns.',
+
   // ── URL bar + method picker (method names stay raw parity vocab) ───
   'workbench.editors.request.url.placeholder': 'Introduceți adresa URL sau lipiți text',
   'workbench.editors.request.url.socketCta':

@@ -118,6 +118,14 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.spec.apply': '適用',
   'workbench.editors.request.spec.applyAll': 'すべて適用',
 
+  // ── Where a request’s definition comes from — the gRPC Service definition and GraphQL Schema tabs ──
+  'workbench.editors.request.definition.or': 'または',
+  'workbench.editors.request.definition.refresh': '更新',
+  'workbench.editors.request.definition.linkInSpecTab': '仕様タブでリンク',
+  'workbench.editors.request.definition.changeInSpecTab': '仕様タブで変更',
+  'workbench.editors.request.definition.specMissing': 'リンクされた仕様はこのワークスペースにもう存在しません。',
+  'workbench.editors.request.definition.noAnswer': 'ホストが応答しませんでした。',
+
   // ── URL bar + method picker (method names stay raw parity vocab) ───
   'workbench.editors.request.url.placeholder': 'URL を入力するかテキストを貼り付け',
   'workbench.editors.request.url.socketCta':

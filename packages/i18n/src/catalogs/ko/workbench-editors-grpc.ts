@@ -145,9 +145,7 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.definition.reflectedAt': '{when}에 리플렉션함',
   'workbench.editors.grpc.definition.reflectedAtFrom': '{when}에 {address}에서 리플렉션함',
   'workbench.editors.grpc.definition.reflect': '서버 리플렉션 사용',
-  'workbench.editors.grpc.definition.refresh': '새로 고침',
   'workbench.editors.grpc.definition.needsUrl': '먼저 서버 주소를 입력하세요.',
-  'workbench.editors.grpc.definition.or': '또는',
   'workbench.editors.grpc.definition.failed': '리플렉션 실패: {message}',
   'workbench.editors.grpc.definition.failure.unavailable': '서버가 리플렉션을 제공하지 않습니다.',
   'workbench.editors.grpc.definition.failure.refused': '서버가 리플렉션을 거부했습니다: {message} (상태 {code}).',
@@ -158,16 +156,12 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.definition.failure.incomplete': '서버가 모든 요청에 답하기 전에 끝냈습니다.',
   'workbench.editors.grpc.definition.failure.tooLarge': '서버의 정의가 {size}보다 큽니다.',
   'workbench.editors.grpc.definition.failure.stopped': '리플렉션이 중지되었습니다.',
-  'workbench.editors.grpc.definition.failure.noAnswer': '호스트가 응답하지 않았습니다.',
   'workbench.editors.grpc.definition.services': ({ count }, locale) =>
     plural(locale, Number(count), { other: '서비스 {count}개' }),
   'workbench.editors.grpc.definition.methods': ({ count }, locale) =>
     plural(locale, Number(count), { other: '메서드 {count}개' }),
   'workbench.editors.grpc.definition.refusedName': '{name}: {message} (상태 {code})',
   'workbench.editors.grpc.definition.noSpecLinked': '연결된 Protobuf 사양이 없습니다.',
-  'workbench.editors.grpc.definition.linkInSpecTab': '사양 탭에서 연결',
-  'workbench.editors.grpc.definition.changeInSpecTab': '사양 탭에서 변경',
-  'workbench.editors.grpc.definition.specMissing': '연결된 사양이 이 워크스페이스에 더 이상 없습니다.',
   'workbench.editors.grpc.definition.hint':
     '정의는 메서드 목록, 예시 메시지, 그리고 호출을 쓰고 읽는 방식에 쓰입니다 — 이 요청의 인증과 설정을 통한 서버 리플렉션, 연결된 Protobuf 사양, 또는 가져온 .proto 파일에서 옵니다.',
   'workbench.editors.grpc.settings.exampleCaption': '예시 호출',

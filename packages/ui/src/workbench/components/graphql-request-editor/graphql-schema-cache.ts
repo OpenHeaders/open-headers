@@ -10,17 +10,17 @@ import { createRequestAnswerStore } from '@openheaders/ui/shared/request-answer-
 export interface GraphqlIntrospectionCacheEntry {
   /** ISO-8601 — when the introspection answered. */
   readonly fetchedAt: string;
+  /** The endpoint as the request wrote it at the fetch — a `{{ref}}`
+   *  stays a reference. Absent on an answer kept before it was recorded. */
+  readonly url?: string;
   /** The raw `{ __schema }` result (or the whole `{ data }` envelope) — rebuilt into the model on read. */
   readonly introspection: unknown;
 }
 
 function isEntry(value: unknown): value is GraphqlIntrospectionCacheEntry {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    typeof (value as { fetchedAt?: unknown }).fetchedAt === 'string' &&
-    'introspection' in value
-  );
+  if (typeof value !== 'object' || value === null || !('introspection' in value)) return false;
+  const entry = value as { fetchedAt?: unknown; url?: unknown };
+  return typeof entry.fetchedAt === 'string' && (entry.url === undefined || typeof entry.url === 'string');
 }
 
 const store = createRequestAnswerStore<GraphqlIntrospectionCacheEntry>({

@@ -5,7 +5,10 @@
  *   - handed the fetch, the tab holds its press and a press runs it;
  *   - handed none — the send is not offered — the tab has no Introspect,
  *     no Refresh, no Try again and no line that asks for a URL to fetch
- *     with; what it shows of the schema, and its other sources, stay.
+ *     with; what it shows of the schema, and its other sources, stay;
+ *   - handed the fetch where no place can send it now, every press of it
+ *     stands greyed — the Schema tab says the place's reason beside its
+ *     own, the explorer's stay silent (the Query button says it).
  */
 
 import '../../helpers/monaco-page';
@@ -31,8 +34,13 @@ vi.mock('@openheaders/ui/workbench/components/shared/CodeEditor', () => ({
 
 // The explorer over a resolved schema stands as its header's one road.
 vi.mock('@openheaders/ui/workbench/components/graphql-request-editor/GraphqlExplorer', () => ({
-  default: ({ refresh }: { refresh: { onRefresh: () => void } | null }) => (
-    <button type="button" data-testid="explorer-refresh" disabled={refresh === null} onClick={refresh?.onRefresh} />
+  default: ({ refresh }: { refresh: { ready: boolean; onRefresh: () => void } | null }) => (
+    <button
+      type="button"
+      data-testid="explorer-refresh"
+      disabled={refresh === null || !refresh.ready}
+      onClick={refresh?.onRefresh}
+    />
   ),
   GraphqlExplorerStrip: () => null,
 }));
@@ -40,6 +48,7 @@ vi.mock('@openheaders/ui/workbench/components/graphql-request-editor/GraphqlExpl
 afterEach(cleanup);
 
 const NEEDS_URL = 'Enter the endpoint URL first.';
+const PLACE_REASON = 'The desktop app is not running.';
 
 const NO_SPEC_LINKED: GraphqlSpecBindingState = { binding: { kind: 'unlinked' }, graphqlSpecs: [] };
 
@@ -47,7 +56,9 @@ const NO_SCHEMA_YET: GraphqlSchemaState = {
   choice: 'introspection',
   schema: null,
   problems: [],
-  introspection: { kind: 'idle' },
+  kept: null,
+  introspecting: false,
+  failure: null,
   introspect: async () => null,
 };
 
@@ -62,12 +73,13 @@ function aSchema(): GraphqlSchema {
 }
 
 describe("a GraphQL request's schema fetch in the Schema tab", () => {
-  const tab = (onIntrospect: (() => void) | undefined, hasUrl = true) => (
+  const tab = (onIntrospect: (() => void) | undefined, hasUrl = true, blockedReason: string | null = null) => (
     <GraphqlSchemaTab
       state={NO_SCHEMA_YET}
       specs={NO_SPEC_LINKED}
-      hasUrl={hasUrl}
+      url={hasUrl ? 'https://api.openheaders.io/graphql' : ''}
       onIntrospect={onIntrospect}
+      blockedReason={blockedReason}
       onUnlinkSpec={() => undefined}
       onOpenSpecTab={() => undefined}
     />
@@ -84,7 +96,7 @@ describe("a GraphQL request's schema fetch in the Schema tab", () => {
   it('is absent where none is handed in, and what the tab says of the schema stays', () => {
     render(tab(undefined));
 
-    expect(screen.getByTestId('graphql-schema-introspection')).toBeTruthy();
+    expect(screen.getByTestId('graphql-schema-stamp')).toBeTruthy();
     expect(screen.queryByTestId('graphql-schema-introspect')).toBeNull();
   });
 
@@ -96,11 +108,27 @@ describe("a GraphQL request's schema fetch in the Schema tab", () => {
     render(tab(undefined, false));
     expect(screen.queryByText(NEEDS_URL)).toBeNull();
   });
+
+  it('is greyed where no place can send it, with the place’s own reason beside it', () => {
+    const onIntrospect = vi.fn();
+    render(tab(onIntrospect, true, PLACE_REASON));
+
+    expect(screen.getByTestId('graphql-schema-introspect')).toHaveProperty('disabled', true);
+    expect(screen.getByTestId('graphql-schema-blocked').textContent).toBe(PLACE_REASON);
+    fireEvent.click(screen.getByTestId('graphql-schema-introspect'));
+    expect(onIntrospect).not.toHaveBeenCalled();
+    cleanup();
+
+    // No fetch offered: no reason to give for one.
+    render(tab(undefined, true, PLACE_REASON));
+    expect(screen.queryByTestId('graphql-schema-blocked')).toBeNull();
+  });
 });
 
 describe("a GraphQL request's schema fetch in the Query tab's explorer", () => {
   const sources = (over: Partial<GraphqlExplorerSources>): GraphqlExplorerSources => ({
     canIntrospect: true,
+    blocked: false,
     introspecting: false,
     refreshable: true,
     error: null,
@@ -170,5 +198,25 @@ describe("a GraphQL request's schema fetch in the Query tab's explorer", () => {
 
     render(tab({ onIntrospect, refreshable: false }, aSchema()));
     expect(screen.getByTestId('explorer-refresh')).toHaveProperty('disabled', true);
+  });
+
+  it('is greyed, each press of it, where no place can send it', () => {
+    const onIntrospect = vi.fn();
+    render(tab({ onIntrospect, blocked: true }));
+    expect(screen.getByTestId('graphql-explorer-introspect')).toHaveProperty('disabled', true);
+    cleanup();
+
+    render(tab({ onIntrospect, blocked: true, error: 'HTTP 500' }));
+    expect(screen.getByTestId('graphql-explorer-retry')).toHaveProperty('disabled', true);
+    cleanup();
+
+    render(tab({ onIntrospect, blocked: true }, aSchema()));
+    expect(screen.getByTestId('explorer-refresh')).toHaveProperty('disabled', true);
+    cleanup();
+
+    // Its Refresh waits for an endpoint as well.
+    render(tab({ onIntrospect, canIntrospect: false }, aSchema()));
+    expect(screen.getByTestId('explorer-refresh')).toHaveProperty('disabled', true);
+    expect(onIntrospect).not.toHaveBeenCalled();
   });
 });

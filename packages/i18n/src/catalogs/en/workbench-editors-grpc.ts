@@ -131,9 +131,7 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.definition.reflectedAt': 'Reflected {when}',
   'workbench.editors.grpc.definition.reflectedAtFrom': 'Reflected {when} from {address}',
   'workbench.editors.grpc.definition.reflect': 'Use server reflection',
-  'workbench.editors.grpc.definition.refresh': 'Refresh',
   'workbench.editors.grpc.definition.needsUrl': 'Enter the server address first.',
-  'workbench.editors.grpc.definition.or': 'OR',
   'workbench.editors.grpc.definition.failed': 'Reflection failed: {message}',
   'workbench.editors.grpc.definition.failure.unavailable': 'The server does not offer reflection.',
   'workbench.editors.grpc.definition.failure.refused': 'The server refused reflection: {message} (status {code}).',
@@ -144,16 +142,12 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.definition.failure.incomplete': 'The server ended before it answered every request.',
   'workbench.editors.grpc.definition.failure.tooLarge': 'The server’s definition is larger than {size}.',
   'workbench.editors.grpc.definition.failure.stopped': 'Reflection was stopped.',
-  'workbench.editors.grpc.definition.failure.noAnswer': 'The host did not answer.',
   'workbench.editors.grpc.definition.services': ({ count }, locale) =>
     plural(locale, Number(count), { one: '{count} service', other: '{count} services' }),
   'workbench.editors.grpc.definition.methods': ({ count }, locale) =>
     plural(locale, Number(count), { one: '{count} method', other: '{count} methods' }),
   'workbench.editors.grpc.definition.refusedName': '{name}: {message} (status {code})',
   'workbench.editors.grpc.definition.noSpecLinked': 'No Protobuf spec is linked.',
-  'workbench.editors.grpc.definition.linkInSpecTab': 'Link one in the Spec tab',
-  'workbench.editors.grpc.definition.changeInSpecTab': 'Change in the Spec tab',
-  'workbench.editors.grpc.definition.specMissing': 'The linked spec no longer exists in this workspace.',
   'workbench.editors.grpc.definition.hint':
     'The definition feeds the method list, the example message and how a call is written and read — reflected from the server through this request’s auth and settings, linked from a Protobuf spec, or imported from a .proto file.',
   'workbench.editors.grpc.settings.exampleCaption': 'Example call',

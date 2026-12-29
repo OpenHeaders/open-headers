@@ -169,6 +169,15 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.spec.apply': 'Применить',
   'workbench.editors.request.spec.applyAll': 'Применить всё',
 
+  // ── Where a request’s definition comes from — the gRPC Service definition and GraphQL Schema tabs ──
+  'workbench.editors.request.definition.or': 'ИЛИ',
+  'workbench.editors.request.definition.refresh': 'Обновить',
+  'workbench.editors.request.definition.linkInSpecTab': 'Привяжите её на вкладке «Спецификация»',
+  'workbench.editors.request.definition.changeInSpecTab': 'Изменить на вкладке «Спецификация»',
+  'workbench.editors.request.definition.specMissing':
+    'Привязанной спецификации больше нет в этом рабочем пространстве.',
+  'workbench.editors.request.definition.noAnswer': 'Хост не ответил.',
+
   // ── URL bar + method picker (method names stay raw parity vocab) ───
   'workbench.editors.request.url.placeholder': 'Введите URL-адрес или вставьте текст',
   'workbench.editors.request.url.socketCta':

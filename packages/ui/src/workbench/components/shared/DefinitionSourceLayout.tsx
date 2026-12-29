@@ -9,6 +9,7 @@
  * tab's hint, back at the edge.
  */
 
+import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Typography, theme } from 'antd';
 import type React from 'react';
 
@@ -24,9 +25,8 @@ interface DefinitionSourceLayoutProps {
   ask?: React.ReactNode;
   /** What the ask waits for, said beside its cause. */
   askNote?: React.ReactNode;
-  /** The other way to a definition, after `orWord`. */
+  /** The other way to a definition, after the word between the two. */
   alt?: React.ReactNode;
-  orWord: string;
   /** The definition's counts. */
   summary?: React.ReactNode;
   /** What the definition leaves unresolved, under its counts. */
@@ -44,13 +44,13 @@ const DefinitionSourceLayout: React.FC<DefinitionSourceLayoutProps> = ({
   ask,
   askNote,
   alt,
-  orWord,
   summary,
   detail,
   hint,
   testid,
 }) => {
   const { token } = theme.useToken();
+  const t = useT();
   const hasAsk = ask !== undefined && ask !== null;
   const hasAlt = alt !== undefined && alt !== null;
   return (
@@ -78,7 +78,7 @@ const DefinitionSourceLayout: React.FC<DefinitionSourceLayoutProps> = ({
             {ask}
             {hasAlt && (
               <Text type="secondary" style={{ fontSize: 11 }}>
-                {orWord}
+                {t('workbench.editors.request.definition.or')}
               </Text>
             )}
             {alt}

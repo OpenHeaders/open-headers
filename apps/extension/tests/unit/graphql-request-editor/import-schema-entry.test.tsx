@@ -68,7 +68,9 @@ const NO_SCHEMA_YET: GraphqlSchemaState = {
   choice: 'introspection',
   schema: null,
   problems: [],
-  introspection: { kind: 'idle' },
+  kept: null,
+  introspecting: false,
+  failure: null,
   introspect: async () => null,
 };
 
@@ -88,7 +90,8 @@ describe("a GraphQL request's Import a GraphQL schema", () => {
       <GraphqlSchemaTab
         state={NO_SCHEMA_YET}
         specs={NO_SPEC_LINKED}
-        hasUrl
+        url="https://api.openheaders.io/graphql"
+        blockedReason={null}
         onIntrospect={() => undefined}
         onUnlinkSpec={() => undefined}
         onImportSchema={onImportSchema}
@@ -117,6 +120,7 @@ describe("a GraphQL request's Import a GraphQL schema", () => {
   describe("in the Query tab's empty explorer", () => {
     const sources = (onImportSchema?: () => void): GraphqlExplorerSources => ({
       canIntrospect: true,
+      blocked: false,
       introspecting: false,
       onIntrospect: () => undefined,
       refreshable: false,

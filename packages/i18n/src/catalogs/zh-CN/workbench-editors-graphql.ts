@@ -52,7 +52,6 @@ export const workbenchEditorsGraphql = {
     '每个 GraphQL 操作都以 JSON 发送 {query, variables, operationName} 信封。添加你自己的 Content-Type 行即可覆盖。',
   'workbench.editors.graphql.schema.sourceLabel': '模式来源',
   'workbench.editors.graphql.schema.sourcePlaceholder': '选择模式来源',
-  'workbench.editors.graphql.schema.or': '或',
   'workbench.editors.graphql.schema.hint':
     '模式为资源管理器、补全和校验提供数据——可通过本请求的认证与设置从服务器自省获取，从 GraphQL 规范链接，或从 SDL 或自省文件导入。',
   'workbench.editors.graphql.scripts.beforeQuery': '查询前',
@@ -79,14 +78,12 @@ export const workbenchEditorsGraphql = {
     '在光标处把该字段加入文档——必填参数作为变量，返回对象时附带一个空的选择集。单向操作：文档仍由你掌控。',
   'workbench.editors.graphql.schema.source.introspection': 'GraphQL 自省',
   'workbench.editors.graphql.schema.source.spec': '已关联的 GraphQL 规范',
-  'workbench.editors.graphql.schema.refresh': '刷新',
   'workbench.editors.graphql.schema.fetchedAt': '自省于 {when}',
+  'workbench.editors.graphql.schema.fetchedAtFrom': '自省于 {when}，来自 {address}',
   'workbench.editors.graphql.schema.notIntrospected': '尚未自省——模式将通过此请求的认证、头部和设置从端点加载。',
   'workbench.editors.graphql.schema.introspectFailed': '自省失败：{message}',
+  'workbench.editors.graphql.schema.failure.noSchema': '回答中没有 __schema。',
   'workbench.editors.graphql.schema.noSpecLinked': '未关联 GraphQL 规范。',
-  'workbench.editors.graphql.schema.linkInSpecTab': '在“规范”标签页中关联',
-  'workbench.editors.graphql.schema.changeInSpecTab': '在“规范”标签页中更改',
-  'workbench.editors.graphql.schema.specMissing': '关联的规范已不存在于此工作区。',
   'workbench.editors.graphql.schema.summaryTypes': ({ count }, locale) =>
     plural(locale, Number(count), { other: '{count} 个类型' }),
   'workbench.editors.graphql.schema.problems': ({ count }, locale) =>

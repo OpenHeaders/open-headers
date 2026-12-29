@@ -67,7 +67,6 @@ export const workbenchEditorsGraphql = {
     'Fiecare operație GraphQL trimite prin POST plicul {query, variables, operationName} ca JSON. Adăugați propriul rând Content-Type pentru a suprascrie.',
   'workbench.editors.graphql.schema.sourceLabel': 'Sursa schemei',
   'workbench.editors.graphql.schema.sourcePlaceholder': 'Selectați o sursă de schemă',
-  'workbench.editors.graphql.schema.or': 'SAU',
   'workbench.editors.graphql.schema.hint':
     'Schema alimentează exploratorul, completarea și validarea — obținută prin introspecție de la server, prin autentificarea și setările acestei cereri, legată dintr-o specificație GraphQL sau importată dintr-un fișier SDL ori de introspecție.',
   'workbench.editors.graphql.scripts.beforeQuery': 'Înainte de interogare',
@@ -94,15 +93,13 @@ export const workbenchEditorsGraphql = {
     'Adaugă câmpul în document la poziția cursorului — argumentele sale obligatorii ca variabile, un set de selecție gol când returnează un obiect. Într-un singur sens: documentul rămâne al dvs.',
   'workbench.editors.graphql.schema.source.introspection': 'Introspecție GraphQL',
   'workbench.editors.graphql.schema.source.spec': 'Specificație GraphQL legată',
-  'workbench.editors.graphql.schema.refresh': 'Reîmprospătare',
   'workbench.editors.graphql.schema.fetchedAt': 'Introspecție efectuată {when}',
+  'workbench.editors.graphql.schema.fetchedAtFrom': 'Introspecție efectuată {when} de la {address}',
   'workbench.editors.graphql.schema.notIntrospected':
     'Introspecție neefectuată încă — schema se încarcă de la punctul final prin autentificarea, antetele și setările acestei cereri.',
   'workbench.editors.graphql.schema.introspectFailed': 'Introspecția a eșuat: {message}',
+  'workbench.editors.graphql.schema.failure.noSchema': 'Răspunsul nu conține niciun __schema.',
   'workbench.editors.graphql.schema.noSpecLinked': 'Nicio specificație GraphQL nu este legată.',
-  'workbench.editors.graphql.schema.linkInSpecTab': 'Legați una în fila „Specificație”',
-  'workbench.editors.graphql.schema.changeInSpecTab': 'Schimbați-o în fila „Specificație”',
-  'workbench.editors.graphql.schema.specMissing': 'Specificația legată nu mai există în acest spațiu de lucru.',
   'workbench.editors.graphql.schema.summaryTypes': ({ count }, locale) =>
     plural(locale, Number(count), { one: '{count} tip', few: '{count} tipuri', other: '{count} de tipuri' }),
   'workbench.editors.graphql.schema.problems': ({ count }, locale) =>

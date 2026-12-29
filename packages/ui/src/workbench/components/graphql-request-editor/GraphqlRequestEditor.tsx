@@ -126,6 +126,7 @@ import GraphqlQueryTab from './GraphqlQueryTab';
 import GraphqlSchemaTab from './GraphqlSchemaTab';
 import GraphqlSpecTab from './GraphqlSpecTab';
 import GraphqlSubscriptionTags from './GraphqlSubscriptionTags';
+import { introspectionFailureText } from './graphql-introspection-copy';
 import {
   graphqlSubscriptionEndTone,
   graphqlSubscriptionPulse,
@@ -285,11 +286,19 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
     executeGraphql,
   });
   // The schema's fetch is a send by the query's road, offered where the
-  // query's is: both tabs are handed it only then.
-  const introspect = sendOfferedAt(queryPlace, maySendAtServer) ? () => void schemaState.introspect() : undefined;
+  // query's is and there is a workspace to keep its answer under: both
+  // tabs are handed it only then. A chosen place that cannot take the
+  // send takes no fetch either — the press stands greyed, never sent
+  // from here instead.
+  const introspect =
+    sendOfferedAt(queryPlace, maySendAtServer) && workspaceId !== null
+      ? () => void schemaState.introspect()
+      : undefined;
+  const introspectBlockedReason = queryPlace.state !== 'ready' ? executionPlaceCopy(queryPlace, t).reason : null;
   // The last introspection's failure — the explorer's card and the
   // Schema tab's dot read the same line.
-  const introspectionError = schemaState.introspection.kind === 'error' ? schemaState.introspection.message : null;
+  const introspectionError =
+    schemaState.failure === null ? null : introspectionFailureText(schemaState.failure, t);
   const schemaFileInputRef = useRef<HTMLInputElement>(null);
   const handleImportSchema = useCallback(() => schemaFileInputRef.current?.click(), []);
   // The import's two entry points take it only where the person may
@@ -866,7 +875,8 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
                           onExplorerCollapsedChange={setExplorerCollapsed}
                           sources={{
                             canIntrospect: draft.url.trim() !== '',
-                            introspecting: schemaState.introspection.kind === 'loading',
+                            blocked: introspectBlockedReason !== null,
+                            introspecting: schemaState.introspecting,
                             onIntrospect: introspect,
                             refreshable: schemaState.choice === 'introspection',
                             error: introspectionError,
@@ -897,8 +907,9 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
                         <GraphqlSchemaTab
                           state={schemaState}
                           specs={specs}
-                          hasUrl={draft.url.trim() !== ''}
+                          url={draft.url}
                           onIntrospect={introspect}
+                          blockedReason={introspectBlockedReason}
                           onUnlinkSpec={() => setDraft((d) => ({ ...d, specLink: undefined }))}
                           onImportSchema={importSchema}
                           onOpenSpecTab={() => setActiveTab('spec')}

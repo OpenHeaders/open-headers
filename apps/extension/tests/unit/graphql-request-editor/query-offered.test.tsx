@@ -11,7 +11,10 @@
  *   - a role taken while the tab is open takes Query and Introspect
  *     with it;
  *   - on a browser surface, which sends for whoever sits at it, the
- *     server's answer is not asked.
+ *     server's answer is not asked;
+ *   - the schema's fetch is a send by the query's road: where the chosen
+ *     place cannot take one, its presses stand greyed and none sends from
+ *     here instead; a fetch that gives no schema marks the Schema tab.
  *
  * The place is the real reader's answer over each surface's facts,
  * handed to the tab through the place hook; the subscription's plane is
@@ -24,7 +27,11 @@ import '../../helpers/resize-observer';
 // The Query tab's editor row reads the editor and keyboard settings off the registry.
 import '@openheaders/ui/workbench/settings/schema';
 
-import type { ExecutionPlaceFacts, ResolvedExecutionPlace } from '@openheaders/core/execution-place';
+import type {
+  ExecutionPlaceFacts,
+  ExecutionPlacePreference,
+  ResolvedExecutionPlace,
+} from '@openheaders/core/execution-place';
 import type { ExecutedWsSnapshot } from '@openheaders/core/types';
 import { buildEmptyGraphqlRequest } from '@openheaders/core/utils';
 import { AwarenessIdentityProvider } from '@openheaders/ui/shared/awareness';
@@ -151,8 +158,13 @@ const queryButton = (): HTMLElement | null => screen.queryByTestId('graphql-quer
 const introspect = (): HTMLElement | null => screen.queryByTestId('graphql-explorer-introspect');
 
 /** Mount the request's tab on a surface, with a settled subscription in its pane or none. */
-function mount(facts: ExecutionPlaceFacts, maySendAtServer: boolean, snapshot: ExecutedWsSnapshot | null = null) {
-  const place = placeOver(facts, { kind: 'graphql-query' });
+function mount(
+  facts: ExecutionPlaceFacts,
+  maySendAtServer: boolean,
+  snapshot: ExecutedWsSnapshot | null = null,
+  preference?: ExecutionPlacePreference,
+) {
+  const place = placeOver(facts, { kind: 'graphql-query', ...(preference !== undefined ? { preference } : {}) });
   h.place = place;
   h.subscription = {
     inFlight: false,
@@ -269,5 +281,38 @@ describe("a GraphQL request's Query on a browser surface", () => {
     await sends(() => fireEvent.click(queryButton() ?? document.body), 1);
     await sends(() => expect(chordLeftToTheField()).toBe(false), 2);
     expect(screen.getByTestId('response-resend')).toHaveProperty('disabled', false);
+  });
+});
+
+describe("a GraphQL request's schema fetch, a send by the query's road", () => {
+  it('stands greyed where the chosen place cannot take a send, the Schema tab saying why, and no press sends from here', () => {
+    // The desktop app is picked and is not connected.
+    mount(aBrowserWithAServer(true), true, null, 'desktop-app');
+    expect(h.place?.state).not.toBe('ready');
+
+    expect(introspect()).toHaveProperty('disabled', true);
+    fireEvent.click(introspect() ?? document.body);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Schema' }));
+    const fetch = screen.getByTestId('graphql-schema-introspect');
+    expect(fetch).toHaveProperty('disabled', true);
+    expect(screen.getByTestId('graphql-schema-blocked').textContent).not.toBe('');
+    fireEvent.click(fetch);
+    expect(h.executeGraphql).not.toHaveBeenCalled();
+  });
+
+  it('marks the Schema tab and says why in it when the endpoint gives no schema', async () => {
+    mount(aBrowserWithAServer(true), true);
+    const schemaTab = screen.getByRole('tab', { name: 'Schema' });
+    expect(schemaTab.querySelector('[data-testid="oh-section-unresolved"]')).toBeNull();
+
+    fireEvent.click(introspect() ?? document.body);
+    await waitFor(() => expect(schemaTab.querySelector('[data-testid="oh-section-unresolved"]')).not.toBeNull());
+    expect(screen.getByTestId('graphql-explorer-error').textContent).toContain('The host did not answer.');
+
+    fireEvent.click(schemaTab);
+    expect(screen.getByTestId('graphql-schema-error').textContent).toBe(
+      'Introspection failed: The host did not answer.',
+    );
   });
 });
