@@ -861,6 +861,13 @@ describe('the header where nothing here runs a mock', () => {
     expect(hint.textContent).toContain('A mock cannot run in the browser. Run it on the desktop app.');
     expect(hint.textContent).toContain('Not available here yet');
   });
+
+  it('the header’s menu offers no variable where no address shows', async () => {
+    renderTab();
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    await screen.findByText('Header at Bottom');
+    expect(screen.queryByTestId('mock-set-as-variable')).toBeNull();
+  });
 });
 
 describe('the header where this app runs mocks', () => {
@@ -1002,6 +1009,19 @@ describe('the header where this app runs mocks', () => {
     fireEvent.click(screen.getByTestId('mock-tab-settings'));
     fireEvent.change(screen.getByTestId('mock-settings-port'), { target: { value: '9000' } });
     expect(screen.getByTestId('mock-editor-address').textContent).toContain('http://127.0.0.1:8141');
+  });
+
+  it('the header’s menu keeps the address as a variable: the app’s own window, under the address, with it filled in', async () => {
+    renderTab();
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    fireEvent.click(await screen.findByTestId('mock-set-as-variable'));
+
+    const kept = await screen.findByRole('dialog');
+    expect(kept.textContent).toContain('Set as new variable');
+    expect(kept.textContent).toContain('http://127.0.0.1:8141');
+    // The name is the person's to write: nothing is saved before it.
+    expect((within(kept).getByPlaceholderText('Variable name') as HTMLInputElement).value).toBe('');
+    expect((within(kept).getByText('Save').closest('button') as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('a mock started on another port shows the port that answers', async () => {

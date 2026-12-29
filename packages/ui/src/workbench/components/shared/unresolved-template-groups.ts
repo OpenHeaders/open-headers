@@ -8,16 +8,19 @@
  * never resolves, nor miss one it does. The editor maps the entity
  * field groups onto its own tabs.
  *
- * A reference to a live variable that holds no value yet is no miss:
- * it marks no group, and the editor says it by its lifecycle flag alone
- * (`hasNoValueRefs`), where no reference of it misses.
+ * A reference that waits for a run is no miss — a live variable that
+ * holds no value yet, a step's capture read outside a run: it marks no
+ * group, and the editor says it by its lifecycle flag alone
+ * (`hasNoValueRefs`), where no reference of it misses. `noValueInRun`
+ * says the flag is a step's capture's alone, so the footer can say what
+ * fills it.
  *
  * One resolver pass per group, memoized on the groups' identity; the
  * caller derives the groups from the same save projection its dirty
  * fingerprint reads, so a keystroke re-walks once.
  */
 
-import { hasNoValueYet, resolveTemplate } from '@openheaders/core/variables';
+import { hasNoValueYet, resolveTemplate, waitsForRun } from '@openheaders/core/variables';
 import { useVariableResolver } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
 import { useMemo } from 'react';
 
@@ -26,8 +29,10 @@ export interface UnresolvedTemplateGroups<G extends string> {
   unresolvedGroups: ReadonlySet<G>;
   /** The OR aggregate — the editor shell's lifecycle flag. */
   hasUnresolvedRefs: boolean;
-  /** No reference misses, and one names a live variable that holds no value yet. */
+  /** No reference misses, and one waits for a run: a live variable with no value yet, a step's capture. */
   hasNoValueRefs: boolean;
+  /** `hasNoValueRefs`, and every reference that waits is a step's capture. */
+  noValueInRun: boolean;
 }
 
 export function useUnresolvedTemplateGroups<G extends string>(
@@ -41,19 +46,22 @@ export function useUnresolvedTemplateGroups<G extends string>(
     const scoped = (name: string, ns: Parameters<typeof resolver.resolveScopedWithDiagnostics>[1]) =>
       resolver.resolveScopedWithDiagnostics(name, ns, context);
     const unresolvedGroups = new Set<G>();
-    let withoutValue = false;
+    let waits = false;
+    let liveWaits = false;
     for (const group in groups) {
       for (const s of groups[group]) {
         if (!s) continue;
         const { errors } = resolveTemplate(s, flat, scoped);
-        if (errors.some((error) => !hasNoValueYet(error))) {
+        if (errors.some((error) => !waitsForRun(error))) {
           unresolvedGroups.add(group);
           break;
         }
-        if (errors.length > 0) withoutValue = true;
+        if (errors.length > 0) waits = true;
+        if (errors.some(hasNoValueYet)) liveWaits = true;
       }
     }
     const hasUnresolvedRefs = unresolvedGroups.size > 0;
-    return { unresolvedGroups, hasUnresolvedRefs, hasNoValueRefs: !hasUnresolvedRefs && withoutValue };
+    const hasNoValueRefs = !hasUnresolvedRefs && waits;
+    return { unresolvedGroups, hasUnresolvedRefs, hasNoValueRefs, noValueInRun: hasNoValueRefs && !liveWaits };
   }, [groups, collectionId, resolver]);
 }

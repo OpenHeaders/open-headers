@@ -30,7 +30,7 @@ export function useMonacoRefDecorations(
 ): void {
   const autoContext = useAutoSuggestionContext();
   const context = contextOverride ?? autoContext;
-  const classify = useRefClassifier(context.collectionId, context.mockAnswer);
+  const classify = useRefClassifier(context.collectionId, context.mockAnswer, context.request);
 
   useEffect(() => {
     if (!editor || !enabled) return;

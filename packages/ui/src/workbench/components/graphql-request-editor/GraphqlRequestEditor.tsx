@@ -233,7 +233,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
   // (the executor resolves it through the same tree index); without
   // the provider the fields paint a resolvable reference red.
   const suggestionContext = useMemo<AutoSuggestionContextValue>(
-    () => ({ collectionId: ancestry?.collection.uid }),
+    () => ({ collectionId: ancestry?.collection.uid, request: true }),
     [ancestry],
   );
   const inheritedAuth = useMemo(
@@ -352,7 +352,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
   // status and the lifecycle flag the footer pill and the Variable
   // Scope panel read.
   const templateGroups = useMemo(() => collectGraphqlTemplateGroups(draftUpdates), [draftUpdates]);
-  const { unresolvedGroups, hasUnresolvedRefs, hasNoValueRefs } = useUnresolvedTemplateGroups(
+  const { unresolvedGroups, hasUnresolvedRefs, hasNoValueRefs, noValueInRun } = useUnresolvedTemplateGroups(
     templateGroups,
     ancestry?.collection.uid,
   );
@@ -394,6 +394,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
     isDirty,
     isUnresolved: hasUnresolvedRefs,
     hasNoValue: hasNoValueRefs,
+    noValueInRun,
     onSave: handleSaveSync,
     onDirtyChange,
     registerSaveRef,

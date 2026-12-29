@@ -68,6 +68,9 @@ export interface UseEditorShellInput {
    *  variable that holds no value yet: nothing to mend here, a workflow
    *  to run. */
   hasNoValue?: boolean;
+  /** With `hasNoValue`: what waits is a step's capture alone, which a
+   *  run of its workflow fills and nothing else does. */
+  noValueInRun?: boolean;
   /** Whether the entity holds something this build does not know and
    *  is read-only here until the app is updated. Outranks every state
    *  but scratch — nothing the user does here makes it Live. */
@@ -104,6 +107,7 @@ export function useEditorShell(input: UseEditorShellInput): UseEditorShellOutput
     isComplete,
     isUnresolved,
     hasNoValue,
+    noValueInRun,
     needsUpdate,
     onSave,
     onDirtyChange,
@@ -143,6 +147,7 @@ export function useEditorShell(input: UseEditorShellInput): UseEditorShellOutput
   //   !complete                                → 'draft'
   //   complete + unresolved                    → 'unresolved'
   //   complete + a live variable with no value → 'no-value'
+  //   complete + a step's capture alone waits  → 'no-value-in-run'
   //   complete + resolved + !published         → 'draft'
   //   complete + resolved + published (or no gate) → null (Live)
   //
@@ -159,7 +164,7 @@ export function useEditorShell(input: UseEditorShellInput): UseEditorShellOutput
   } else if (isUnresolved === true) {
     status = 'unresolved';
   } else if (hasNoValue === true) {
-    status = 'no-value';
+    status = noValueInRun === true ? 'no-value-in-run' : 'no-value';
   } else if (isPublished === false) {
     status = 'draft';
   } else {

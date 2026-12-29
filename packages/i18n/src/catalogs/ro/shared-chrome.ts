@@ -196,6 +196,8 @@ export const sharedChrome = {
   'shared.chrome.lifecycle.noValue': 'Încă fără valoare',
   'shared.chrome.lifecycle.noValueBody':
     'O variabilă Live citită aici nu are încă nicio valoare. Rulați fluxul de lucru care o completează.',
+  'shared.chrome.lifecycle.noValueInRunBody':
+    'Captura unui pas citită aici are o valoare doar cât rulează fluxul ei de lucru.',
   'shared.chrome.lifecycle.draft': 'Ciornă',
   'shared.chrome.lifecycle.draftBody':
     'Salvat, dar încă nu în starea Live — lipsesc câmpuri obligatorii sau nu a fost publicat încă.',

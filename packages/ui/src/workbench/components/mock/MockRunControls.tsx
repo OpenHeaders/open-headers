@@ -69,13 +69,15 @@ interface MockAddressProps {
   running: boolean;
   /** Start a request at the address — the mark after the copy mark. Absent = no mark. */
   onOpenRequest?: () => void;
+  /** The pill's own node, for what opens under it. */
+  ref?: React.Ref<HTMLSpanElement>;
 }
 
 /**
  * The address a mock answers on, whole and as its port or path alone. Each form is one text with its own
  * copy mark: both copy the whole address. After them, the mark that opens the address in a new request.
  */
-export const MockAddress: React.FC<MockAddressProps> = ({ address, running, onOpenRequest }) => {
+export const MockAddress: React.FC<MockAddressProps> = ({ address, running, onOpenRequest, ref }) => {
   const t = useT();
   const { token } = theme.useToken();
   const style = {
@@ -84,7 +86,7 @@ export const MockAddress: React.FC<MockAddressProps> = ({ address, running, onOp
     ...(running ? {} : { color: token.colorTextTertiary }),
   };
   return (
-    <span className="oh-mock-address" data-testid="mock-editor-address">
+    <span ref={ref} className="oh-mock-address" data-testid="mock-editor-address">
       {mockDot(running)}
       <Typography.Text copyable className="oh-mock-address-whole" style={style}>
         {address}

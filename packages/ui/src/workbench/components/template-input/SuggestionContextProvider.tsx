@@ -28,6 +28,9 @@ export interface AutoSuggestionContextValue {
   /** Set by a mock's answer for the fields inside it — `{{call.…}}`
    *  is offered and read as valid there, and nowhere else. */
   mockAnswer?: boolean;
+  /** Set by a request's editor for its fields — a step's capture read
+   *  there waits for a run of its workflow, and is no miss. */
+  request?: boolean;
   /** Global per-scope gate. Individual inputs can override. */
   allowed?: SuggestionContext['allowed'];
   /** Mask every preview regardless of scope default. */
@@ -54,10 +57,11 @@ export const SuggestionContextProvider: React.FC<SuggestionContextProviderProps>
       collectionId: value.collectionId,
       workflowStep: value.workflowStep,
       mockAnswer: value.mockAnswer,
+      request: value.request,
       allowed: value.allowed,
       maskAll: value.maskAll,
     }),
-    [value.collectionId, value.workflowStep, value.mockAnswer, value.allowed, value.maskAll],
+    [value.collectionId, value.workflowStep, value.mockAnswer, value.request, value.allowed, value.maskAll],
   );
   return <SuggestionContextCtx.Provider value={memo}>{children}</SuggestionContextCtx.Provider>;
 };
@@ -80,6 +84,9 @@ export function useAutoSuggestionContext(overrides?: Partial<SuggestionContext>)
     if (overrides?.mockAnswer !== undefined) merged.mockAnswer = overrides.mockAnswer;
     else if (base.mockAnswer !== undefined) merged.mockAnswer = base.mockAnswer;
 
+    if (overrides?.request !== undefined) merged.request = overrides.request;
+    else if (base.request !== undefined) merged.request = base.request;
+
     if (overrides?.allowed !== undefined || base.allowed !== undefined) {
       merged.allowed = { ...base.allowed, ...overrides?.allowed };
     }
@@ -93,6 +100,7 @@ export function useAutoSuggestionContext(overrides?: Partial<SuggestionContext>)
     overrides?.collectionId,
     overrides?.workflowStep,
     overrides?.mockAnswer,
+    overrides?.request,
     overrides?.allowed,
     overrides?.maskAll,
   ]);

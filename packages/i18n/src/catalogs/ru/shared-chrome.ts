@@ -198,6 +198,8 @@ export const sharedChrome = {
   'shared.chrome.lifecycle.noValue': 'Пока без значения',
   'shared.chrome.lifecycle.noValueBody':
     'Читаемая здесь переменная Live пока без значения. Запустите рабочий процесс, который её заполняет.',
+  'shared.chrome.lifecycle.noValueInRunBody':
+    'Читаемый здесь захват шага имеет значение только во время запуска его рабочего процесса.',
   'shared.chrome.lifecycle.draft': 'Черновик',
   'shared.chrome.lifecycle.draftBody':
     'Сохранено, но ещё не в состоянии Live — не заполнены обязательные поля или ещё не опубликовано.',

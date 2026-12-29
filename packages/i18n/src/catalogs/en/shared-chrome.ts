@@ -177,6 +177,7 @@ export const sharedChrome = {
   'shared.chrome.lifecycle.unresolvedBody': 'Has {{ref}}s that don’t resolve in the active scope.',
   'shared.chrome.lifecycle.noValue': 'No value yet',
   'shared.chrome.lifecycle.noValueBody': 'A Live Variable it reads has no value yet. Run the workflow that fills it.',
+  'shared.chrome.lifecycle.noValueInRunBody': "A step's capture it reads has a value only while its workflow runs.",
   'shared.chrome.lifecycle.draft': 'Draft',
   'shared.chrome.lifecycle.draftBody': 'Saved but not Live yet — missing required fields, or not yet published.',
   'shared.chrome.lifecycle.live': 'Live',

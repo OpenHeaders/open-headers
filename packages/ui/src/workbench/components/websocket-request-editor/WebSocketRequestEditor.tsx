@@ -160,7 +160,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
   // (the executor resolves it through the same tree index); without
   // the provider the fields paint a resolvable reference red.
   const suggestionContext = useMemo<AutoSuggestionContextValue>(
-    () => ({ collectionId: ancestry?.collection.uid }),
+    () => ({ collectionId: ancestry?.collection.uid, request: true }),
     [ancestry],
   );
   const inheritedAuth = useMemo(
@@ -221,7 +221,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
     () => collectWebSocketTemplateGroups({ ...draftUpdates, flavor: entity.flavor }),
     [draftUpdates, entity.flavor],
   );
-  const { unresolvedGroups, hasUnresolvedRefs, hasNoValueRefs } = useUnresolvedTemplateGroups(
+  const { unresolvedGroups, hasUnresolvedRefs, hasNoValueRefs, noValueInRun } = useUnresolvedTemplateGroups(
     templateGroups,
     ancestry?.collection.uid,
   );
@@ -370,6 +370,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
     isDirty,
     isUnresolved: hasUnresolvedRefs,
     hasNoValue: hasNoValueRefs,
+    noValueInRun,
     onSave: handleSaveSync,
     onDirtyChange,
     registerSaveRef,

@@ -177,7 +177,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
   // (the executor resolves it through the same tree index); without
   // the provider the fields paint a resolvable reference red.
   const suggestionContext = useMemo<AutoSuggestionContextValue>(
-    () => ({ collectionId: ancestry?.collection.uid }),
+    () => ({ collectionId: ancestry?.collection.uid, request: true }),
     [ancestry],
   );
   const inheritedAuth = useMemo(
@@ -209,7 +209,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
   // feeds the tab dots, the target row's error status and the lifecycle
   // flag the footer pill and the Variable Scope panel read.
   const templateGroups = useMemo(() => collectGrpcTemplateGroups(draftUpdates), [draftUpdates]);
-  const { unresolvedGroups, hasUnresolvedRefs, hasNoValueRefs } = useUnresolvedTemplateGroups(
+  const { unresolvedGroups, hasUnresolvedRefs, hasNoValueRefs, noValueInRun } = useUnresolvedTemplateGroups(
     templateGroups,
     ancestry?.collection.uid,
   );
@@ -412,6 +412,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
     isDirty,
     isUnresolved: hasUnresolvedRefs,
     hasNoValue: hasNoValueRefs,
+    noValueInRun,
     onSave: handleSaveSync,
     onDirtyChange,
     registerSaveRef,

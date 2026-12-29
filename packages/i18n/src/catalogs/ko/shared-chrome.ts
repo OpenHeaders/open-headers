@@ -179,6 +179,7 @@ export const sharedChrome = {
   'shared.chrome.lifecycle.unresolvedBody': '활성 범위에서 확인되지 않는 {{ref}} 참조가 있습니다.',
   'shared.chrome.lifecycle.noValue': '아직 값 없음',
   'shared.chrome.lifecycle.noValueBody': '읽는 라이브 변수에 아직 값이 없습니다. 값을 채우는 워크플로를 실행하세요.',
+  'shared.chrome.lifecycle.noValueInRunBody': '읽는 단계의 캡처는 해당 워크플로가 실행되는 동안에만 값을 가집니다.',
   'shared.chrome.lifecycle.draft': '초안',
   'shared.chrome.lifecycle.draftBody':
     '저장되었지만 아직 라이브가 아닙니다. 필수 필드가 빠졌거나 아직 게시되지 않았습니다.',

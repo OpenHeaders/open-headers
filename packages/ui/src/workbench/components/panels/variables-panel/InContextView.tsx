@@ -4,11 +4,12 @@
  * same Variable | Value table the "All scopes" view uses, with a leading
  * scope-glyph column so each row shows which scope it resolved from, plus
  * a resolved/unresolved summary and the structured resolution-error list.
- * A live variable that holds no value yet is counted on a line of its
- * own, in the tone its reference wears.
+ * A reference that waits for a run — a live variable that holds no
+ * value yet, and in a request a step's capture — is counted on a line of
+ * its own, in the tone its reference wears.
  */
 
-import { hasNoValueYet, type ResolutionError } from '@openheaders/core/variables';
+import { hasNoValueYet, type ResolutionError, waitsForRun } from '@openheaders/core/variables';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Typography, theme } from 'antd';
 import { ResolutionErrorList } from './ResolutionErrorList';
@@ -49,11 +50,14 @@ export function InContextView({ vars, errors, scopeKind, hasContext }: InContext
     );
   }
   const resolvedCount = vars.filter((v) => v.resolved).length;
-  const noValueCount = errors.filter(hasNoValueYet).length;
+  // In a request a step's capture waits for a run too; in a rule or a template no workflow runs it.
+  const waits = scopeKind === 'request' ? waitsForRun : hasNoValueYet;
+  const waiting = new Set(errors.filter(waits).map((error) => error.reference));
+  const noValueCount = waiting.size;
   const missCount = vars.length - resolvedCount - noValueCount;
   return (
     <>
-      <VariableTable variables={vars} showScopeGlyph emptyMode="unresolved" />
+      <VariableTable variables={vars} showScopeGlyph emptyMode="unresolved" waiting={waiting} />
       <div style={{ marginTop: 10, fontSize: 11 }}>
         {resolvedCount === vars.length ? (
           <Text style={{ color: token.colorSuccess, fontSize: 11 }}>
@@ -79,7 +83,7 @@ export function InContextView({ vars, errors, scopeKind, hasContext }: InContext
         )}
       </div>
 
-      {errors.length > 0 ? <ResolutionErrorList errors={errors} /> : null}
+      {errors.length > 0 ? <ResolutionErrorList errors={errors} waits={waits} /> : null}
     </>
   );
 }

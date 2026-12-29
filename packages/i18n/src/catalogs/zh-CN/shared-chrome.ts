@@ -173,6 +173,7 @@ export const sharedChrome = {
   'shared.chrome.lifecycle.unresolvedBody': '包含在活动作用域中无法解析的 {{ref}}。',
   'shared.chrome.lifecycle.noValue': '尚无值',
   'shared.chrome.lifecycle.noValueBody': '其读取的 Live 变量尚无值。请运行为其填充值的工作流。',
+  'shared.chrome.lifecycle.noValueInRunBody': '其读取的步骤捕获仅在其工作流运行期间有值。',
   'shared.chrome.lifecycle.draft': '草稿',
   'shared.chrome.lifecycle.draftBody': '已保存但尚未 Live——缺少必填字段，或尚未发布。',
   'shared.chrome.lifecycle.live': 'Live',

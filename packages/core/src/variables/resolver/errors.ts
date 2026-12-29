@@ -248,7 +248,15 @@ export function waitsForRun(error: ResolutionError): boolean {
 /** How a text's references read together: one miss makes it a miss, else one with no value yet leaves it without one. */
 export type ReferencesReading = 'resolved' | 'no-value' | 'unresolved';
 
-export function readingOf(errors: readonly ResolutionError[]): ReferencesReading {
+/**
+ * `waits` says which unresolved references are no miss where the text
+ * stands: a live variable with no value yet everywhere, and in a request
+ * a step's capture too ({@link waitsForRun}).
+ */
+export function readingOf(
+  errors: readonly ResolutionError[],
+  waits: (error: ResolutionError) => boolean = hasNoValueYet,
+): ReferencesReading {
   if (errors.length === 0) return 'resolved';
-  return errors.every(hasNoValueYet) ? 'no-value' : 'unresolved';
+  return errors.every(waits) ? 'no-value' : 'unresolved';
 }

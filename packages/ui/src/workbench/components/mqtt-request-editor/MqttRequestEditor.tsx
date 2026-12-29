@@ -186,7 +186,7 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
   // (the executor resolves it through the same tree index); without
   // the provider the fields paint a resolvable reference red.
   const suggestionContext = useMemo<AutoSuggestionContextValue>(
-    () => ({ collectionId: ancestry?.collection.uid }),
+    () => ({ collectionId: ancestry?.collection.uid, request: true }),
     [ancestry],
   );
   const [activeTab, setActiveTab] = useState('message');
@@ -209,7 +209,7 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
   // status and the lifecycle flag the footer pill and the Variable
   // Scope panel read.
   const templateGroups = useMemo(() => collectMqttTemplateGroups(draftUpdates), [draftUpdates]);
-  const { unresolvedGroups, hasUnresolvedRefs, hasNoValueRefs } = useUnresolvedTemplateGroups(
+  const { unresolvedGroups, hasUnresolvedRefs, hasNoValueRefs, noValueInRun } = useUnresolvedTemplateGroups(
     templateGroups,
     ancestry?.collection.uid,
   );
@@ -403,6 +403,7 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
     isDirty,
     isUnresolved: hasUnresolvedRefs,
     hasNoValue: hasNoValueRefs,
+    noValueInRun,
     onSave: handleSaveSync,
     onDirtyChange,
     registerSaveRef,

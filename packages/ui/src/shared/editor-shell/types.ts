@@ -23,12 +23,22 @@ declare const SHELL_SCOPE_BRAND: unique symbol;
  *   - `'scratch'`    — entity not yet minted (create-mode draft tab).
  *   - `'unresolved'` — has `{{ref}}`s that don't resolve in the active
  *     scope; won't activate until the references are defined.
+ *   - `'no-value'`   — nothing misses, and a live variable it reads has
+ *     no value yet; `'no-value-in-run'` where what waits is a step's
+ *     capture alone, which only a run of its workflow fills.
  *   - `'draft'`      — saved but `published !== true`.
  *   - `null`         — published (Live), or no lifecycle gate.
  *
- * Precedence: scratch → unresolved → draft → null.
+ * Precedence: scratch → unresolved → no value → draft → null.
  */
-export type EditorLifecycleStatus = 'scratch' | 'needs-update' | 'unresolved' | 'no-value' | 'draft' | null;
+export type EditorLifecycleStatus =
+  | 'scratch'
+  | 'needs-update'
+  | 'unresolved'
+  | 'no-value'
+  | 'no-value-in-run'
+  | 'draft'
+  | null;
 
 export interface EditorShellHeaderWiring {
   readonly [SHELL_HEADER_BRAND]: never;

@@ -4,7 +4,8 @@
  * keyed fix hint (`resolutionHint` over the resolver's structured
  * fields) — this is a rendering layer only. A `{{live.…}}` reference
  * says what fills it and where that stands, as its popover does; one
- * that only holds no value yet wears the warning tone, not the error's,
+ * that only waits for a value — a live variable with none yet, and in a
+ * request a step's capture — wears the warning tone, not the error's,
  * and a list of nothing else is headed in it.
  */
 
@@ -49,11 +50,17 @@ const REASON_TAG_LABEL: Record<ResolutionError['reason'], MessageKey> = {
   'secret-broker-unreachable': 'workbench.variables.panel.errors.reason.secretBrokerUnreachable',
 };
 
-export function ResolutionErrorList({ errors }: { errors: ResolutionError[] }) {
+interface ResolutionErrorListProps {
+  errors: ResolutionError[];
+  /** Which unresolved references wait for a value and are no miss, where the entity stands. */
+  waits?: (error: ResolutionError) => boolean;
+}
+
+export function ResolutionErrorList({ errors, waits = hasNoValueYet }: ResolutionErrorListProps) {
   const { token } = theme.useToken();
   const t = useT();
-  // A list of nothing but variables with no value yet is headed in their ink (`template-input.css`).
-  const noValueOnly = errors.every(hasNoValueYet);
+  // A list of nothing but references that wait is headed in their ink (`template-input.css`).
+  const noValueOnly = errors.every((error) => waits(error));
   return (
     <div style={{ marginTop: 14, paddingTop: 10, borderTop: `1px solid ${token.colorBorderSecondary}` }}>
       <Text
@@ -66,18 +73,17 @@ export function ResolutionErrorList({ errors }: { errors: ResolutionError[] }) {
       </Text>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {errors.map((e) => (
-          <ResolutionErrorRow key={e.reference} error={e} />
+          <ResolutionErrorRow key={e.reference} error={e} noValue={waits(e)} />
         ))}
       </div>
     </div>
   );
 }
 
-function ResolutionErrorRow({ error }: { error: ResolutionError }) {
+function ResolutionErrorRow({ error, noValue }: { error: ResolutionError; noValue: boolean }) {
   const { token } = theme.useToken();
   const t = useT();
   const liveName = liveNameOfReference(error.reference);
-  const noValue = hasNoValueYet(error);
   return (
     <div
       data-testid="oh-resolution-issue"
@@ -95,7 +101,7 @@ function ResolutionErrorRow({ error }: { error: ResolutionError }) {
             {`{{${error.reference}}}`}
           </Text>
         </Tooltip>
-        <Tag color={REASON_TAG_COLOR[error.reason]} style={{ fontSize: 10, margin: 0 }}>
+        <Tag color={noValue ? 'warning' : REASON_TAG_COLOR[error.reason]} style={{ fontSize: 10, margin: 0 }}>
           {t(REASON_TAG_LABEL[error.reason])}
         </Tag>
       </div>

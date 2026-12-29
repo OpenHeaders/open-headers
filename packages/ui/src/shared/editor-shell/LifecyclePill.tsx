@@ -2,7 +2,8 @@
  * LifecyclePill — single visual vocabulary for the entity lifecycle
  * (Scratch / Draft / Unresolved / Live, and Needs update where an
  * entity holds something this build does not know, No value yet where
- * a live variable it reads has not been filled). Rendered in the workbench
+ * a live variable it reads has not been filled or a step's capture
+ * waits for a run). Rendered in the workbench
  * footer for whichever editor is the active tab. Same predicates feed
  * the sidebar `draft` text and the tab prefix icon, so all three
  * surfaces stay in lockstep (see `useEditorShell`).
@@ -59,6 +60,13 @@ const STATUS_STYLE: Record<StatusKey, StatusStyle> = {
     light: WARNING_LIGHT,
     dark: WARNING_DARK,
   },
+  // The same word: what differs is what fills the value, and the sentence says it.
+  'no-value-in-run': {
+    labelKey: 'shared.chrome.lifecycle.noValue',
+    bodyKey: 'shared.chrome.lifecycle.noValueInRunBody',
+    light: WARNING_LIGHT,
+    dark: WARNING_DARK,
+  },
   'needs-update': {
     labelKey: 'shared.chrome.lifecycle.needsUpdate',
     bodyKey: 'shared.chrome.lifecycle.needsUpdateBody',
@@ -87,7 +95,9 @@ const STATUS_ORDER: StatusKey[] = ['scratch', 'draft', 'unresolved', 'live'];
 
 /** The states the popover lists: the four every entity moves through, and Needs update or No value yet only where it is the one shown. */
 function listedStates(current: StatusKey): StatusKey[] {
-  return current === 'needs-update' || current === 'no-value' ? [current, ...STATUS_ORDER] : STATUS_ORDER;
+  return current === 'needs-update' || current === 'no-value' || current === 'no-value-in-run'
+    ? [current, ...STATUS_ORDER]
+    : STATUS_ORDER;
 }
 
 function StatusPill({ s, active }: { s: StatusStyle; active: boolean }) {

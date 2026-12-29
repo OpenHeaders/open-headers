@@ -33,9 +33,12 @@ interface VariableTableProps {
    *  live variable with no value keeps its glyph beside its note. */
   showScopeGlyph?: boolean;
   emptyMode?: EmptyMode;
+  /** The references with no value that wait for a run and are no miss:
+   *  their value reads "no value yet" in the reference's ink. */
+  waiting?: ReadonlySet<string>;
 }
 
-export function VariableTable({ variables, showScopeGlyph = false, emptyMode = 'empty' }: VariableTableProps) {
+export function VariableTable({ variables, showScopeGlyph = false, emptyMode = 'empty', waiting }: VariableTableProps) {
   const { token } = theme.useToken();
   return (
     <div style={{ border: `1px solid ${token.colorBorderSecondary}`, borderRadius: 6, overflow: 'hidden' }}>
@@ -45,6 +48,7 @@ export function VariableTable({ variables, showScopeGlyph = false, emptyMode = '
           variable={v}
           showScopeGlyph={showScopeGlyph}
           emptyMode={emptyMode}
+          waits={waiting?.has(v.name) ?? false}
           isLast={i === variables.length - 1}
         />
       ))}
@@ -56,10 +60,11 @@ interface VariableTableRowProps {
   variable: DisplayVariable;
   showScopeGlyph: boolean;
   emptyMode: EmptyMode;
+  waits: boolean;
   isLast: boolean;
 }
 
-function VariableTableRow({ variable, showScopeGlyph, emptyMode, isLast }: VariableTableRowProps) {
+function VariableTableRow({ variable, showScopeGlyph, emptyMode, waits, isLast }: VariableTableRowProps) {
   const { token } = theme.useToken();
   const t = useT();
   const [revealed, setRevealed] = useState(false);
@@ -123,6 +128,10 @@ function VariableTableRow({ variable, showScopeGlyph, emptyMode, isLast }: Varia
             title={variable.note.text}
           >
             {variable.note.text}
+          </Text>
+        ) : unresolved && waits ? (
+          <Text data-testid="oh-variable-row-waits" className="oh-ref-no-value-word" style={textStyle}>
+            {t('workbench.variables.panel.errors.reason.liveNoValue')}
           </Text>
         ) : unresolved ? (
           <Text style={{ ...textStyle, color: token.colorError }}>

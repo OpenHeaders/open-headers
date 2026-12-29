@@ -161,6 +161,15 @@ test('D1 — the press lands every piece, the twelve requests in the drawn order
   );
   await expect(page.getByTestId('oh-section-unresolved').filter({ visible: true })).toHaveCount(0);
   await expect(page.getByText('No value yet', { exact: true }).filter({ visible: true })).toBeVisible();
+
+  // A request that reads a step's capture reads the same in its own editor: the mark, no red dot, the footer's word.
+  await requestRow('Create a note to read back').click();
+  await workbench.openEditorTab(/Authorization/);
+  await expect(page.locator('[data-ref="step.signIn.accessToken"]').filter({ visible: true }).first()).toHaveClass(
+    /oh-template-ref-no-value/,
+  );
+  await expect(page.getByTestId('oh-section-unresolved').filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByText('No value yet', { exact: true }).filter({ visible: true })).toBeVisible();
 });
 
 test('D2 — Sign in lands on the mock the sample came with: Start from the pane, and the token is answered', async () => {

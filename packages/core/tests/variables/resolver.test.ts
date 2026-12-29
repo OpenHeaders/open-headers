@@ -7,6 +7,7 @@ import {
   refusesSend,
   resolveTemplate,
   VariableResolver,
+  waitsForRun,
 } from '../../src/variables';
 
 // ── Factories ──────────────────────────────────────────────────────
@@ -930,5 +931,20 @@ describe('VariableResolver — a live variable that holds no value yet', () => {
     expect(readingOf(resolver.resolveTemplate('plain text').errors)).toBe('resolved');
     expect(readingOf(resolver.resolveTemplate('{{live.accessToken}}').errors)).toBe('no-value');
     expect(readingOf(resolver.resolveTemplate('{{live.accessToken}} {{vault.KEY}}').errors)).toBe('unresolved');
+  });
+
+  it('reads a step’s capture outside a run as a miss, and as waiting where the text stands in a request', () => {
+    const resolver = new VariableResolver();
+    resolver.setLiveNamesWithoutValue(new Set(['accessToken']));
+    const capture = resolver.resolveTemplate('{{step.signIn.accessToken}}').errors;
+    expect(capture.map((error) => error.reason)).toEqual(['step-out-of-context']);
+    expect(capture.map(hasNoValueYet)).toEqual([false]);
+    expect(capture.map(waitsForRun)).toEqual([true]);
+    expect(readingOf(capture)).toBe('unresolved');
+    expect(readingOf(capture, waitsForRun)).toBe('no-value');
+
+    const beside = resolver.resolveTemplate('{{step.signIn.accessToken}} {{live.accessToken}} {{vault.KEY}}').errors;
+    expect(readingOf(beside, waitsForRun)).toBe('unresolved');
+    expect(beside.map(waitsForRun)).toEqual([true, true, false]);
   });
 });

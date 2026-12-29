@@ -179,6 +179,8 @@ export const sharedChrome = {
   'shared.chrome.lifecycle.noValue': 'まだ値なし',
   'shared.chrome.lifecycle.noValueBody':
     '読み取るライブ変数にまだ値がありません。値を入れるワークフローを実行してください。',
+  'shared.chrome.lifecycle.noValueInRunBody':
+    '読み取るステップのキャプチャは、そのワークフローの実行中にだけ値を持ちます。',
   'shared.chrome.lifecycle.draft': '下書き',
   'shared.chrome.lifecycle.draftBody':
     '保存済みですが、まだ Live ではありません。必須フィールドが不足しているか、まだ公開されていません。',

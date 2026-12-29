@@ -345,7 +345,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
   // stays silent.
   const workflowStepCtx = useRequestWorkflowStepContext(requestUid);
   const suggestionContext = useMemo<AutoSuggestionContextValue>(
-    () => ({ collectionId: draftCollectionId, workflowStep: workflowStepCtx }),
+    () => ({ collectionId: draftCollectionId, workflowStep: workflowStepCtx, request: true }),
     [draftCollectionId, workflowStepCtx],
   );
 
@@ -362,7 +362,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
   // flag the footer pill and the Variable Scope panel read. The user
   // sees exactly which section's refs are broken (inline red-dashed
   // mirror + tab dots) before the send answers with the miss.
-  const { sectionUnresolved, hasUnresolvedRefs, hasNoValueRefs } = useSectionUnresolved(
+  const { sectionUnresolved, hasUnresolvedRefs, hasNoValueRefs, noValueInRun } = useSectionUnresolved(
     draftUpdates,
     draftCollectionId,
   );
@@ -624,6 +624,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
     isComplete: liveRequest ? isRequestComplete(liveRequest) : undefined,
     isUnresolved: hasUnresolvedRefs,
     hasNoValue: hasNoValueRefs,
+    noValueInRun,
     onSave: handleSaveSync,
     onDirtyChange,
     registerSaveRef,

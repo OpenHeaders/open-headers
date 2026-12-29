@@ -51,6 +51,10 @@
  *   D12 a call opened in the Log carries the same mark: it starts a
  *       request with the call's method, path and body at the mock's
  *       address, and the mock answers it as it answered the call.
+ *   D13 the header's menu keeps the address as a variable: the app's
+ *       "Set as variable" window opens under the address with it filled
+ *       in, Save takes a name, and a request written with that variable
+ *       lands on the mock.
  *
  * Nothing is seeded: the mock is made by the sidebar's own `+`, the
  * request is the sample collection's first. Requires
@@ -512,4 +516,37 @@ test('D12 — a call opened in the Log is sent again from a new request: its met
   await workbench.send();
   expect(await workbench.responseStatusText()).toContain('201');
   expect(await workbench.responseEcho<{ title: string }>()).toMatchObject({ title: 'Release checklist' });
+});
+
+test('D13 — the header’s menu keeps the address as a variable: the window opens under it with the address, and Save takes a name', async () => {
+  await tab().click();
+  await editor().getByRole('button', { name: 'More actions', exact: true }).click();
+  await page.getByTestId('mock-set-as-variable').click();
+
+  // The app's own window, under the address pill, with the address as the value and no name yet.
+  const kept = page.locator('[data-variable-popover-root]');
+  await expect(kept).toContainText('Set as new variable');
+  await expect(kept).toContainText(ADDRESS);
+  const pill = await address().boundingBox();
+  const box = await kept.boundingBox();
+  expect(box?.y ?? 0).toBeGreaterThanOrEqual((pill?.y ?? 0) + (pill?.height ?? 0));
+  const save = kept.getByRole('button', { name: 'Save' });
+  await expect(save).toBeDisabled();
+
+  await kept.getByPlaceholder('Variable name').fill('mockAddress');
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(kept).toHaveCount(0);
+
+  // The variable holds the address: a request written with it lands on the mock.
+  const workbench = new WorkbenchPage(page);
+  await editor().getByTestId('mock-open-request').click();
+  await workbench.urlInput().click();
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.type('{{mockAddress}}/notes');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('mock-landing-chip').filter({ visible: true })).toHaveAttribute(
+    'data-standing',
+    'running',
+  );
 });

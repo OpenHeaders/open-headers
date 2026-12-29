@@ -175,6 +175,8 @@ export const sharedChrome = {
   'shared.chrome.lifecycle.noValue': 'Pas encore de valeur',
   'shared.chrome.lifecycle.noValueBody':
     "Une variable Live lue n'a pas encore de valeur. Exécutez le workflow qui la remplit.",
+  'shared.chrome.lifecycle.noValueInRunBody':
+    "La capture d'étape lue n'a de valeur que pendant l'exécution de son workflow.",
   'shared.chrome.lifecycle.draft': 'Brouillon',
   'shared.chrome.lifecycle.draftBody':
     'Enregistrée mais pas encore Live — champs requis manquants, ou pas encore publiée.',

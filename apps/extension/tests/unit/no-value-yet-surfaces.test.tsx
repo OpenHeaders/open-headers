@@ -29,16 +29,18 @@ import {
   collectRefDecorations,
   toMonacoRefDecorations,
 } from '@openheaders/ui/workbench/components/template-input/monaco/monaco-ref-decorations';
+import { SuggestionContextProvider } from '@openheaders/ui/workbench/components/template-input/SuggestionContextProvider';
 import TemplateInput from '@openheaders/ui/workbench/components/template-input/TemplateInput';
 import { useRefClassifier } from '@openheaders/ui/workbench/components/template-input/use-ref-classifier';
 import { EditingScopeWorkspaceProvider } from '@openheaders/ui/workbench/hooks/EditingScopeWorkspaceContext';
 import { useEntityStatusSets } from '@openheaders/ui/workbench/hooks/useEntityStatusSets';
 import '@openheaders/ui/workbench/settings/schema';
-import { cleanup, render, renderHook, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { App } from 'antd';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveWorkbenchIdentity } from '@/host/surface-identity-resolvers';
+import '../helpers/resize-observer';
 
 /** A surface's resolver: told that `accessToken` exists and holds no value. */
 function toldResolver(): VariableResolver {
@@ -62,6 +64,8 @@ afterEach(() => {
 
 const NO_VALUE = '{{live.accessToken}}';
 const GHOST = '{{live.ghost}}';
+/** A step's capture: outside a run no resolver holds its step. */
+const CAPTURE = '{{step.signIn.accessToken}}';
 const errorsOf = (text: string): ResolutionError[] => toldResolver().resolveTemplate(text).errors;
 
 describe('the reference', () => {
@@ -100,6 +104,52 @@ describe('the reference', () => {
 
     const flagged = render(<TemplateInput value={`Bearer ${GHOST}`} onChange={vi.fn()} flagUnresolved />);
     expect(flagged.container.querySelector('.oh-template-input-unresolved-dot')).not.toBeNull();
+  });
+});
+
+describe('a step’s capture, in a request', () => {
+  const inRequest = ({ children }: { children: ReactNode }) => (
+    <SuggestionContextProvider value={{ request: true }}>{children}</SuggestionContextProvider>
+  );
+
+  it('reads no-value in a request’s field and unresolved anywhere else: only a request is run as a step', () => {
+    expect(renderHook(() => useRefClassifier(undefined, false, true)).result.current('step.signIn.accessToken')).toBe(
+      'no-value',
+    );
+    expect(renderHook(() => useRefClassifier(undefined)).result.current('step.signIn.accessToken')).toBe('unresolved');
+    // A name no variable has is a miss in a request too.
+    expect(renderHook(() => useRefClassifier(undefined, false, true)).result.current('live.ghost')).toBe('unresolved');
+  });
+
+  it('wears the mark and no dot in a field of a request, and the miss’s red with its dot in a field of anything else', () => {
+    const field = <TemplateInput value={`Bearer ${CAPTURE}`} onChange={vi.fn()} flagUnresolved />;
+    const waiting = render(field, { wrapper: inRequest });
+    expect(waiting.container.querySelector('.oh-template-ref-no-value')).not.toBeNull();
+    expect(waiting.container.querySelector('.oh-template-input-unresolved-dot')).toBeNull();
+    waiting.unmount();
+
+    const missing = render(field);
+    expect(missing.container.querySelector('.oh-template-ref-unresolved')).not.toBeNull();
+    expect(missing.container.querySelector('.oh-template-input-unresolved-dot')).not.toBeNull();
+  });
+
+  it('marks no group, and tells the flag that what waits is a step’s capture alone', () => {
+    const alone = renderHook(() =>
+      useUnresolvedTemplateGroups({ url: ['https://api.openheaders.io'], auth: [CAPTURE] }, undefined),
+    );
+    expect([...alone.result.current.unresolvedGroups]).toEqual([]);
+    expect(alone.result.current).toMatchObject({ hasUnresolvedRefs: false, hasNoValueRefs: true, noValueInRun: true });
+
+    // Beside a live variable with no value the flag is the live variable's: its workflow is the one to run.
+    const beside = renderHook(() => useUnresolvedTemplateGroups({ auth: [CAPTURE], headers: [NO_VALUE] }, undefined));
+    expect(beside.result.current).toMatchObject({ hasNoValueRefs: true, noValueInRun: false });
+
+    const missed = renderHook(() => useUnresolvedTemplateGroups({ auth: [CAPTURE], url: [GHOST] }, undefined));
+    expect(missed.result.current).toMatchObject({
+      hasUnresolvedRefs: true,
+      hasNoValueRefs: false,
+      noValueInRun: false,
+    });
   });
 });
 
@@ -165,7 +215,12 @@ describe('the editor’s lifecycle', () => {
       </AwarenessIdentityProvider>
     </App>
   );
-  const statusOf = (flags: { isUnresolved?: boolean; hasNoValue?: boolean; isComplete?: boolean }) =>
+  const statusOf = (flags: {
+    isUnresolved?: boolean;
+    hasNoValue?: boolean;
+    noValueInRun?: boolean;
+    isComplete?: boolean;
+  }) =>
     renderHook(
       () => useEditorShell({ entityType: 'request', entityId: 'req00001', isDirty: false, onSave: vi.fn(), ...flags }),
       { wrapper },
@@ -181,6 +236,21 @@ describe('the editor’s lifecycle', () => {
   it('is said by the pill in its own words', () => {
     render(<LifecyclePill status="no-value" />);
     expect(screen.getByText('No value yet')).toBeTruthy();
+  });
+
+  it('is a state of its own where what waits is a step’s capture alone, after unresolved as the other is', () => {
+    expect(statusOf({ hasNoValue: true, noValueInRun: true })).toBe('no-value-in-run');
+    expect(statusOf({ hasNoValue: true, noValueInRun: true, isUnresolved: true })).toBe('unresolved');
+    // The flag alone says nothing: it qualifies a request that has no value yet.
+    expect(statusOf({ noValueInRun: true })).toBeNull();
+  });
+
+  it('wears the same word, and says in its own sentence what fills the value', async () => {
+    render(<LifecyclePill status="no-value-in-run" />);
+    const pill = screen.getByText('No value yet');
+    fireEvent.mouseEnter(pill);
+    expect(await screen.findByText("A step's capture it reads has a value only while its workflow runs.")).toBeTruthy();
+    expect(screen.queryByText(/A Live Variable it reads/)).toBeNull();
   });
 });
 
@@ -317,6 +387,37 @@ describe('Variable Scope', () => {
     );
     expect(screen.queryByText(/unresolved/)).toBeNull();
     expect(screen.getByTestId('oh-variables-no-value-count').textContent).toBe('⚠ 1 with no value yet');
+  });
+
+  /** A step's capture as the panel lists it: a reference nothing resolved, under the scope it lists those by. */
+  const capture: DisplayVariable = {
+    name: 'step.signIn.accessToken',
+    value: '',
+    scope: 'workspace',
+    isSensitive: false,
+    resolved: false,
+  };
+
+  it('counts a step’s capture with the ones that wait in a request, and lists it in the warning tone', () => {
+    render(<InContextView vars={[capture]} errors={errorsOf(CAPTURE)} scopeKind="request" hasContext />);
+    expect(screen.queryByText(/unresolved/)).toBeNull();
+    // Its own row of the table says so where it said "unresolved", in the reference's ink.
+    const value = screen.getByTestId('oh-variable-row-waits');
+    expect(value.textContent).toBe('no value yet');
+    expect(value.classList.contains(NO_VALUE_WORD)).toBe(true);
+    expect(screen.getByTestId('oh-variables-no-value-count').textContent).toBe('⚠ 1 with no value yet');
+    const issue = screen.getByTestId('oh-resolution-issue');
+    expect(issue.getAttribute('data-reason')).toBe('step-out-of-context');
+    expect(issue.querySelector('.ant-tag')?.className).toContain('ant-tag-warning');
+    expect(headingOf('Resolution issues (1)')).toEqual({ color: '', inNoValueInk: true });
+  });
+
+  it('counts it as a miss in a rule: no workflow runs a rule', () => {
+    render(<InContextView vars={[capture]} errors={errorsOf(CAPTURE)} scopeKind="rule" hasContext />);
+    expect(screen.getByText('⚠ 1 unresolved')).toBeTruthy();
+    expect(screen.queryByTestId('oh-variables-no-value-count')).toBeNull();
+    expect(screen.queryByTestId('oh-variable-row-waits')).toBeNull();
+    expect(headingOf('Resolution issues (1)')).toEqual({ color: ERROR_TONE, inNoValueInk: false });
   });
 });
 

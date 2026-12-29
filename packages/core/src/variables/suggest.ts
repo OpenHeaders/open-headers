@@ -69,6 +69,10 @@ export interface SuggestionContext {
    *  offered there, and a reference to a value of the call reads as
    *  valid. Omitted → `call` scope is hidden. */
   mockAnswer?: boolean;
+  /** Set where the field stands in a request: a workflow may run it as
+   *  a step, so a step's capture read there waits for a run and is no
+   *  miss. Omitted → a step's capture outside a run reads unresolved. */
+  request?: boolean;
   /** Per-scope override. `false` hides the scope entirely; `true`
    *  forces it on if allowed by implicit gating. Omitted → each scope
    *  is offered when its implicit gate passes. */

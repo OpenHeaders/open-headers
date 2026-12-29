@@ -16,7 +16,9 @@
  * shown only where that app is the mock's place. While the mock runs a
  * save hands it what was saved, and unsaved edits are said not to run.
  * What kept a Start, a Stop or that hand-over from taking is one
- * sentence under the header.
+ * sentence under the header. Where an address shows, the header's menu
+ * keeps it as a variable: the app's own "Set as variable" window, opened
+ * under the address with it filled in.
  *
  * A running mock is held against the saved one (`useMockCompare`): one
  * that differs — a save from another surface hands nothing over — is
@@ -74,6 +76,7 @@ import { applyMockSave } from '@openheaders/ui/shared/sync/mock-write-client';
 import { Alert, App, Button, Empty, Tabs, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { executionPlaceCopy, type MockPlaceSubject } from '../../execution-place/execution-place-copy';
 import ExecutionPlaceControl from '../../execution-place/ExecutionPlaceControl';
 import { useRequestExecutionPlaces } from '../../execution-place/local-place';
@@ -83,6 +86,8 @@ import { type MockRunOffers, mockRunOffersAt } from '../../offers/mock-run-offer
 import { TabCount, toneDot } from '../request-editor/request-tab-items';
 import EditorHeader from '../shell/EditorHeader';
 import { mockDot } from '../sidebar/icons';
+import DismissLayer from '../template-input/DismissLayer';
+import SetAsVariablePopover from '../template-input/SetAsVariablePopover';
 import MockLogTab from './MockLogTab';
 import MockOtherDevicesLine from './MockOtherDevicesLine';
 import MockRoutesTab from './MockRoutesTab';
@@ -218,6 +223,9 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
   useWatchMockCalls(workspaceId, mockUid, !placeBlocked, placeBackendId);
   const calls = useMockCalls(workspaceId, mockUid);
   const [openedCall, setOpenedCall] = useState<OpenedMockCall | null>(null);
+  // The address kept as a variable: the window opens under the address it reads.
+  const addressRef = useRef<HTMLSpanElement | null>(null);
+  const [variableAnchor, setVariableAnchor] = useState<HTMLElement | null>(null);
   // What narrows the Log: this tab's own, kept while it is open — through the State tab and a new Start.
   const [logFilter, setLogFilter] = useState<MockLogFilter>(NO_LOG_FILTER);
   // The lists the mock keeps, read while the State tab is the right side's shown one.
@@ -424,7 +432,9 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
           actions={
             address !== null || runOffers.run ? (
               <>
-                {address !== null && <MockAddress address={address} running={isRunning} onOpenRequest={openRequest} />}
+                {address !== null && (
+                  <MockAddress ref={addressRef} address={address} running={isRunning} onOpenRequest={openRequest} />
+                )}
                 {runOffers.run && (
                   <PlaceRequiredHint
                     active={placeBlocked}
@@ -456,8 +466,32 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
               onOpenChange={setPlaceOpen}
             />
           }
+          overflowItems={
+            // Where the header shows an address, the menu keeps it as a variable of the person's naming.
+            address === null
+              ? undefined
+              : [
+                  {
+                    key: 'set-as-variable',
+                    label: <span data-testid="mock-set-as-variable">{t('shared.templateInput.setAsVariable')}</span>,
+                    onClick: () => setVariableAnchor(addressRef.current),
+                  },
+                ]
+          }
           shell={shell.headerProps}
         />
+        {variableAnchor !== null &&
+          address !== null &&
+          createPortal(
+            <DismissLayer onClose={() => setVariableAnchor(null)}>
+              <SetAsVariablePopover
+                anchorEl={variableAnchor}
+                initialValue={address}
+                onClose={() => setVariableAnchor(null)}
+              />
+            </DismissLayer>,
+            document.body,
+          )}
         {run.failure !== null && (
           <Alert
             type="error"
