@@ -36,7 +36,7 @@ describe('specLintReportLines', () => {
   it('says whose rules checked the text on every counting line, and nothing of rules where none did', () => {
     expect(specLintReportLines('human', makeReport({ problems: [BAD_TITLE], rulesFile: READ_RULES_FILE }))).toEqual([
       'notes.yaml:3:3 error title-case A title is written <In Title Case>.',
-      'notes.yaml — 1 error · rules file .spectral.yaml',
+      'notes.yaml — 1 error · spec rules .spectral.yaml',
     ]);
     expect(specLintReportLines('human', makeReport({ problems: [BAD_TITLE], rules: { kind: 'not-asked' } }))).toEqual([
       'notes.yaml:3:3 error title-case A title is written <In Title Case>.',
@@ -53,10 +53,10 @@ describe('specLintReportLines', () => {
   it("lists a refused rules file's refusals first, the built-in rules' findings under them", () => {
     const refused = makeReport({ problems: [NO_CONTACT], rulesFile: refusedRulesFile(BANANA_KEY, CALLING_GIVEN) });
     expect(specLintReportLines('human', refused)).toEqual([
-      '.spectral.yaml:2 refused "banana" is not a key a rules file may hold here',
-      '.spectral.yaml:5 refused A filter in this given calls something, which a rules file may not',
+      '.spectral.yaml:2 refused "banana" is not a key spec rules may hold here',
+      '.spectral.yaml:5 refused A filter in this given calls something, which spec rules may not',
       'notes.yaml:2:6 warning info-contact Info object must have "contact" object.',
-      'notes.yaml — 1 warning · built-in rules, rules file refused',
+      'notes.yaml — 1 warning · built-in rules, spec rules refused',
     ]);
   });
 

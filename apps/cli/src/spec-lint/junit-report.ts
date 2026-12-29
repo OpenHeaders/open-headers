@@ -11,7 +11,7 @@
  * sentence the command fails with, counted in the suite's `errors` — an
  * attribute a report of rules that answered does not carry (`oh run`
  * writes an item its host could not run the same way). A rules file
- * that was refused is such a case too, named `rules file`, its refusals
+ * that was refused is such a case too, named `spec rules`, its refusals
  * one line each in the error's own text.
  *
  * A check made with a rules file names it in a suite property; one made
@@ -44,7 +44,7 @@ function errorCases(report: SpecLintReport, file: string): string[] {
     const { path, refusals } = report.rulesFile;
     const sentence = xmlEscape(rulesFileRefusedSentence(path, refusals.length));
     const lines = xmlEscape(rulesFileRefusalLines(report.rulesFile).join('\n'));
-    return [`${open('rules file')}<error message="${sentence}">${lines}</error></testcase>`];
+    return [`${open('spec rules')}<error message="${sentence}">${lines}</error></testcase>`];
   }
   return [];
 }

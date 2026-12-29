@@ -54,10 +54,10 @@ describe('specLintVerdict', () => {
   it('fails a check whose rules file was refused, with no error and before one', () => {
     const refused = refusedRulesFile(BANANA_KEY, CALLING_GIVEN);
     expect(specLintVerdict(makeReport({ rulesFile: refused }))).toBe(
-      'the rules file .spectral.yaml was refused (2 reasons)',
+      'the spec rules .spectral.yaml were refused (2 reasons)',
     );
     expect(specLintVerdict(makeReport({ problems: [NO_CONTACT, BAD_TITLE], rulesFile: refused }))).toBe(
-      'the rules file .spectral.yaml was refused (2 reasons)',
+      'the spec rules .spectral.yaml were refused (2 reasons)',
     );
   });
 

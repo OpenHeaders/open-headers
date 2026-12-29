@@ -15,19 +15,19 @@
 
 import type { RulesFileRefusalReason } from '@openheaders/spec-rules/rules-file-refusal';
 
-const MAY_NOT_HOLD_THIS = 'A rules file may not hold this';
+const MAY_NOT_HOLD_THIS = 'Spec rules may not hold this';
 
 /** A `given`'s finer reasons, by the reader's own words for them. */
 const GIVEN_SENTENCES = {
   'no-root': "A given starts at the document's root, $",
   'too-long': 'This given is longer than a given may be',
-  'unknown-step': 'This given takes a step a rules file may not write',
+  'unknown-step': 'This given takes a step spec rules may not write',
   'open-name': 'A quoted name in this given is not closed, or holds a backslash or a line break',
   unclosed: 'A filter in this given is not closed, or text follows where the path ends',
-  call: 'A filter in this given calls something, which a rules file may not',
+  call: 'A filter in this given calls something, which spec rules may not',
   'computed-member': 'A filter in this given reaches a member by something other than a name or an index',
-  'refused-name': 'This given uses a name a rules file may not',
-  'unknown-word': 'A filter in this given holds a word or a mark a rules file does not know',
+  'refused-name': 'This given uses a name spec rules may not',
+  'unknown-word': 'A filter in this given holds a word or a mark spec rules do not know',
   'too-deep': 'The filters in this given are nested too deep',
 } as const;
 
@@ -38,13 +38,13 @@ function isGivenReason(word: string): word is keyof typeof GIVEN_SENTENCES {
 export function rulesFileRefusalSentence(reason: RulesFileRefusalReason, about: string | null): string {
   switch (reason) {
     case 'too-large':
-      return 'The text is larger than a rules file may be';
+      return 'The text is larger than spec rules may be';
     case 'unreadable':
       return about ?? 'The text does not read as YAML or JSON';
     case 'not-a-rules-file':
-      return 'This is not a rules file: it holds neither rules nor extends';
+      return 'These are not spec rules: the text holds neither rules nor extends';
     case 'unknown-key':
-      return about === null ? MAY_NOT_HOLD_THIS : `"${about}" is not a key a rules file may hold here`;
+      return about === null ? MAY_NOT_HOLD_THIS : `"${about}" is not a key spec rules may hold here`;
     case 'unknown-set':
       return about === null ? 'This is not the name of a built-in set' : `"${about}" is not a built-in set`;
     case 'rule-name':
@@ -54,13 +54,13 @@ export function rulesFileRefusalSentence(reason: RulesFileRefusalReason, about: 
     case 'unknown-function':
       return about === null ? 'This rule names no function' : `"${about}" is not one of the rules' functions`;
     case 'evaluated-text':
-      return 'A rules file may not hold #{{ in a text';
+      return 'Spec rules may not hold #{{ in a text';
     case 'field-as-path':
       return 'A field is a name here, not a path that starts with $';
     case 'given':
       return about !== null && isGivenReason(about)
         ? GIVEN_SENTENCES[about]
-        : 'This given is not one a rules file may write';
+        : 'This given is not one spec rules may write';
     case 'engine':
       return about ?? 'The rules engine refused this file';
   }

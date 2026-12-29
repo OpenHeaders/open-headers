@@ -61,7 +61,7 @@ export interface SpecCheck {
   rulesFile: CheckedRulesFile | null;
 }
 
-export const RULES_ANSWERED_ANOTHER_ASK = "The rules' answer is not of the rules file they were asked with.";
+export const RULES_ANSWERED_ANOTHER_ASK = "The rules' answer is not of the spec rules they were asked with.";
 
 export function rulesBroughtNoAnswer(rules: RulesStanding): rules is RulesProcessEnd {
   return rules.kind === 'gave-up' || rules.kind === 'failed';

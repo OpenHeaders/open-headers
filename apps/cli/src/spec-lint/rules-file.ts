@@ -41,7 +41,7 @@ export interface RulesFileDeps {
 }
 
 function cannotRead(path: string, why: string): UsageError {
-  return new UsageError(`cannot read rules file ${path}: ${why}`);
+  return new UsageError(`cannot read the spec rules ${path}: ${why}`);
 }
 
 /**
@@ -69,7 +69,7 @@ export async function rulesFileOfCheck(
     case 'absent':
       return null;
     case 'link':
-      throw new UsageError(`the rules file ${path} is a link and is not read: name it with --ruleset`);
+      throw new UsageError(`the spec rules ${path} are a link and are not read: name them with --ruleset`);
     case 'unread':
       throw cannotRead(path, read.why);
   }

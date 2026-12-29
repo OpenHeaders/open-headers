@@ -144,9 +144,9 @@ describe('specLintJUnit, the rules file', () => {
       junit(`<testsuite name="notes.yaml" tests="2" failures="0" errors="1" ${WHEN}>`, [
         PROPERTY,
         NO_CONTACT_CASE,
-        `${CASE('rules file')}<error message="the rules file .spectral.yaml was refused (2 reasons)">` +
-          '.spectral.yaml:2 refused &quot;banana&quot; is not a key a rules file may hold here\n' +
-          '.spectral.yaml:5 refused A filter in this given calls something, which a rules file may not' +
+        `${CASE('spec rules')}<error message="the spec rules .spectral.yaml were refused (2 reasons)">` +
+          '.spectral.yaml:2 refused &quot;banana&quot; is not a key spec rules may hold here\n' +
+          '.spectral.yaml:5 refused A filter in this given calls something, which spec rules may not' +
           '</error></testcase>',
       ]),
     );
@@ -158,7 +158,7 @@ describe('specLintJUnit, the rules file', () => {
     );
     expect(xml).toContain('tests="1" failures="0" errors="1"');
     expect(xml).toContain(PROPERTY);
-    expect(xml).not.toContain('name="rules file"');
+    expect(xml).not.toContain('name="spec rules"');
   });
 
   it("escapes the rules file's name and a refusal's words", () => {

@@ -297,7 +297,7 @@ const ENDS: readonly End[] = [
     outcome: found([], { kind: 'refused', refusals: [BANANA_KEY] }),
     rulesFile: HOUSE_RULES,
     exitCode: 1,
-    verdict: 'the rules file .spectral.yaml was refused (1 reason)',
+    verdict: 'the spec rules .spectral.yaml were refused (1 reason)',
   },
 ];
 
@@ -504,7 +504,7 @@ describe('commandSpecLint, its rules file', () => {
     const deps = checking(NOTES, found([HOUSE_TITLE], { kind: 'read' }), HOUSE_RULES);
     expect(await commandSpecLint(['notes.yaml'], deps)).toEqual([
       'notes.yaml:3:10 warning house-title The title must end with Service',
-      'notes.yaml — 1 warning · rules file .spectral.yaml',
+      'notes.yaml — 1 warning · spec rules .spectral.yaml',
     ]);
     expect(deps.askRules).toHaveBeenCalledExactlyOnceWith(NOTES, 'openapi', 'extends: spectral:oas\n');
   });
@@ -515,12 +515,12 @@ describe('commandSpecLint, its rules file', () => {
     const failure = await failureOf(commandSpecLint(['notes.yaml'], deps));
     expect(failure).toBeInstanceOf(OperationFailedError);
     expect(failure).toMatchObject({
-      message: 'the rules file .spectral.yaml was refused (2 reasons)',
+      message: 'the spec rules .spectral.yaml were refused (2 reasons)',
       stdout: [
-        '.spectral.yaml:2 refused "banana" is not a key a rules file may hold here',
-        '.spectral.yaml:5 refused A filter in this given calls something, which a rules file may not',
+        '.spectral.yaml:2 refused "banana" is not a key spec rules may hold here',
+        '.spectral.yaml:5 refused A filter in this given calls something, which spec rules may not',
         'notes.yaml:2:6 warning info-contact Info object must have "contact" object.',
-        'notes.yaml — 1 warning · built-in rules, rules file refused',
+        'notes.yaml — 1 warning · built-in rules, spec rules refused',
       ],
     });
     expect(exitCodeFor(failure)).toBe(1);
@@ -529,8 +529,8 @@ describe('commandSpecLint, its rules file', () => {
   it('says a refused rules file before the errors the built-in rules found', async () => {
     const deps = checking(NOTES, found([BAD_STATUS], { kind: 'refused', refusals: [BANANA_KEY] }), HOUSE_RULES);
     const failure = await failureOf(commandSpecLint(['notes.yaml'], deps));
-    expect(failure).toMatchObject({ message: 'the rules file .spectral.yaml was refused (1 reason)' });
-    expect(failure).toHaveProperty('stdout.2', 'notes.yaml — 1 error · built-in rules, rules file refused');
+    expect(failure).toMatchObject({ message: 'the spec rules .spectral.yaml were refused (1 reason)' });
+    expect(failure).toHaveProperty('stdout.2', 'notes.yaml — 1 error · built-in rules, spec rules refused');
   });
 
   it('names the rules file in the json and the junit reports, a refused one with its refusals', async () => {
@@ -552,12 +552,12 @@ describe('commandSpecLint, its rules file', () => {
       rulesFile: {
         path: '.spectral.yaml',
         standing: 'refused',
-        refusals: [{ line: 2, reason: 'unknown-key', message: '"banana" is not a key a rules file may hold here' }],
+        refusals: [{ line: 2, reason: 'unknown-key', message: '"banana" is not a key spec rules may hold here' }],
       },
     });
     const failedXml = printedBy(await failureOf(commandSpecLint(['notes.yaml', '--reporter', 'junit'], refused)));
     expect(failedXml).toContain('tests="1" failures="0" errors="1"');
-    expect(failedXml).toContain('<error message="the rules file .spectral.yaml was refused (1 reason)">');
+    expect(failedXml).toContain('<error message="the spec rules .spectral.yaml were refused (1 reason)">');
   });
 
   it("writes a refused rules file's report first, and says the count with whose rules on the error stream", async () => {
@@ -567,14 +567,14 @@ describe('commandSpecLint, its rules file', () => {
       ...told,
     };
     const failure = await failureOf(commandSpecLint(['notes.yaml', '--output', 'lint.txt'], deps));
-    expect(failure).toMatchObject({ message: 'the rules file .spectral.yaml was refused (1 reason)' });
+    expect(failure).toMatchObject({ message: 'the spec rules .spectral.yaml were refused (1 reason)' });
     expect(told.written.get('lint.txt')).toBe(
-      '.spectral.yaml:2 refused "banana" is not a key a rules file may hold here\n' +
+      '.spectral.yaml:2 refused "banana" is not a key spec rules may hold here\n' +
         'notes.yaml:2:6 warning info-contact Info object must have "contact" object.\n' +
-        'notes.yaml — 1 warning · built-in rules, rules file refused\n',
+        'notes.yaml — 1 warning · built-in rules, spec rules refused\n',
     );
     expect(told.said).toEqual([
-      'notes.yaml — 1 warning · built-in rules, rules file refused',
+      'notes.yaml — 1 warning · built-in rules, spec rules refused',
       'human report written to lint.txt',
     ]);
   });
@@ -584,7 +584,7 @@ describe('commandSpecLint, its rules file', () => {
     const deps = {
       ...checking(NOTES, found([])),
       rulesFile: async (): Promise<CheckRulesFile | null> => {
-        throw new UsageError('cannot read rules file house.yaml: ENOENT: no such file or directory');
+        throw new UsageError('cannot read the spec rules house.yaml: ENOENT: no such file or directory');
       },
       ...told,
     };
@@ -592,7 +592,7 @@ describe('commandSpecLint, its rules file', () => {
     const failure = await failureOf(run);
     expect(failure).toBeInstanceOf(UsageError);
     expect(failure).toMatchObject({
-      message: 'cannot read rules file house.yaml: ENOENT: no such file or directory',
+      message: 'cannot read the spec rules house.yaml: ENOENT: no such file or directory',
     });
     expect(exitCodeFor(failure)).toBe(2);
     expect(deps.askRules).not.toHaveBeenCalled();
@@ -758,7 +758,7 @@ describe('commandSpecLint, a Protobuf or GraphQL file', () => {
     const deps = {
       ...checking(NOTES_PROTO, found([])),
       rulesFile: async (): Promise<CheckRulesFile | null> => {
-        throw new UsageError('cannot read rules file house.yaml: ENOENT: no such file or directory');
+        throw new UsageError('cannot read the spec rules house.yaml: ENOENT: no such file or directory');
       },
     };
     const failure = await failureOf(commandSpecLint(['notes.proto', '--ruleset', 'house.yaml'], deps));

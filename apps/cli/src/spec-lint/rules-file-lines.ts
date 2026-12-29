@@ -24,9 +24,9 @@ export function whoseRulesChecked(rules: RulesStanding, rulesFile: CheckedRulesF
   if (rulesFile === null) return BUILT_IN_RULES;
   switch (rulesFile.standing) {
     case 'read':
-      return `rules file ${rulesFile.path}`;
+      return `spec rules ${rulesFile.path}`;
     case 'refused':
-      return `${BUILT_IN_RULES}, rules file refused`;
+      return `${BUILT_IN_RULES}, spec rules refused`;
     case 'not-asked':
       return null;
   }
@@ -48,5 +48,5 @@ export function rulesFileRefusalLines(rulesFile: CheckedRulesFile | null): strin
 
 /** The verdict of a check whose rules file was refused. */
 export function rulesFileRefusedSentence(rulesFile: string, refusals: number): string {
-  return `the rules file ${rulesFile} was refused (${refusals} ${refusals === 1 ? 'reason' : 'reasons'})`;
+  return `the spec rules ${rulesFile} were refused (${refusals} ${refusals === 1 ? 'reason' : 'reasons'})`;
 }

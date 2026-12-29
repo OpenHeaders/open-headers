@@ -149,12 +149,12 @@ describe('specLintJson, the rules file', () => {
       path: '.spectral.yaml',
       standing: 'refused',
       refusals: [
-        { line: null, reason: 'too-large', message: 'The text is larger than a rules file may be' },
-        { line: 2, reason: 'unknown-key', message: '"banana" is not a key a rules file may hold here' },
+        { line: null, reason: 'too-large', message: 'The text is larger than spec rules may be' },
+        { line: 2, reason: 'unknown-key', message: '"banana" is not a key spec rules may hold here' },
         {
           line: 5,
           reason: 'given',
-          message: 'A filter in this given calls something, which a rules file may not',
+          message: 'A filter in this given calls something, which spec rules may not',
         },
       ],
     });

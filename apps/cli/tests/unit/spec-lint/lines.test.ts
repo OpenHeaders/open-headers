@@ -107,8 +107,8 @@ describe('specSummaryLine', () => {
     expect(specSummaryLine('notes.yaml', [of('error'), of('warning')], 'built-in rules')).toBe(
       'notes.yaml — 1 error · 1 warning · built-in rules',
     );
-    expect(specSummaryLine('notes.yaml', [], 'rules file .spectral.yaml')).toBe(
-      'notes.yaml — no problems · rules file .spectral.yaml',
+    expect(specSummaryLine('notes.yaml', [], 'spec rules .spectral.yaml')).toBe(
+      'notes.yaml — no problems · spec rules .spectral.yaml',
     );
   });
 });

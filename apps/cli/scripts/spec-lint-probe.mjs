@@ -90,16 +90,16 @@ function rulesFileFault({ fault, status, verdict, lines }) {
   if (!lines.some((line) => line.startsWith(`${SPEC_FILE}:${HOUSE_RULE_PLACE} error ${HOUSE_RULE} `))) {
     return (
       `oh spec lint --ruleset (exit ${status}) did not list the finding of ${HOUSE_RULE} at ${HOUSE_RULE_PLACE} — ` +
-      `the build did not check the spec against the rules file: ${verdict === '' ? 'nothing on its error stream' : verdict}`
+      `the build did not check the spec against the spec rules: ${verdict === '' ? 'nothing on its error stream' : verdict}`
     );
   }
   if (!lines.some((line) => line.startsWith(`${SPEC_FILE}:${SCHEMA_RULE_PLACE} error ${SCHEMA_RULE} `))) {
-    return `oh spec lint --ruleset did not list the finding of ${SCHEMA_RULE}, a rule of the set the rules file extends`;
+    return `oh spec lint --ruleset did not list the finding of ${SCHEMA_RULE}, a rule of the set the spec rules extend`;
   }
   if (status !== 1) return `oh spec lint --ruleset exited ${status} on a spec with errors, expected 1: ${verdict}`;
   const last = lines.at(-1) ?? '';
-  if (!last.startsWith(`${SPEC_FILE} — 2 errors · `) || !last.endsWith(` · rules file ${RULES_FILE}`)) {
-    return `oh spec lint --ruleset did not end its lines with the count and the rules file: ${last}`;
+  if (!last.startsWith(`${SPEC_FILE} — 2 errors · `) || !last.endsWith(` · spec rules ${RULES_FILE}`)) {
+    return `oh spec lint --ruleset did not end its lines with the count and the spec rules: ${last}`;
   }
   if (verdict !== `oh: 2 errors in ${SPEC_FILE}`) {
     return `oh spec lint --ruleset said another verdict on its error stream: ${verdict}`;

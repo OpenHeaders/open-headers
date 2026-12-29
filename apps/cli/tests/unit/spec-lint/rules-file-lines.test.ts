@@ -21,14 +21,14 @@ describe('whoseRulesChecked', () => {
   });
 
   it("says the rules file's where its rules checked the text, by the name a report gives it", () => {
-    expect(whoseRulesChecked({ kind: 'ran' }, READ_RULES_FILE)).toBe('rules file .spectral.yaml');
+    expect(whoseRulesChecked({ kind: 'ran' }, READ_RULES_FILE)).toBe('spec rules .spectral.yaml');
     expect(whoseRulesChecked({ kind: 'ran' }, { path: '../house/rules.yaml', standing: 'read' })).toBe(
-      'rules file ../house/rules.yaml',
+      'spec rules ../house/rules.yaml',
     );
   });
 
   it('says the built-in rules checked the text where the rules file was refused, never the rules file', () => {
-    expect(whoseRulesChecked({ kind: 'ran' }, refusedRulesFile(BANANA_KEY))).toBe('built-in rules, rules file refused');
+    expect(whoseRulesChecked({ kind: 'ran' }, refusedRulesFile(BANANA_KEY))).toBe('built-in rules, spec rules refused');
   });
 
   it('says nothing where no rules checked the text', () => {
@@ -44,16 +44,16 @@ describe('whoseRulesChecked', () => {
 describe("a rules file's refusal lines", () => {
   it('says a refusal as the rules file, its line counted from 1, and its sentence', () => {
     expect(rulesFileRefusalLine('.spectral.yaml', BANANA_KEY)).toBe(
-      '.spectral.yaml:2 refused "banana" is not a key a rules file may hold here',
+      '.spectral.yaml:2 refused "banana" is not a key spec rules may hold here',
     );
     expect(rulesFileRefusalLine('../house/rules.yaml', CALLING_GIVEN)).toBe(
-      '../house/rules.yaml:5 refused A filter in this given calls something, which a rules file may not',
+      '../house/rules.yaml:5 refused A filter in this given calls something, which spec rules may not',
     );
   });
 
   it('gives a refusal of the whole text the rules file alone', () => {
     expect(rulesFileRefusalLine('.spectral.yaml', { reason: 'too-large', about: null, line: null })).toBe(
-      '.spectral.yaml refused The text is larger than a rules file may be',
+      '.spectral.yaml refused The text is larger than spec rules may be',
     );
   });
 
@@ -65,8 +65,8 @@ describe("a rules file's refusal lines", () => {
 
   it('holds a line for every refusal of a refused file, in the order given, and none for any other', () => {
     expect(rulesFileRefusalLines(refusedRulesFile(CALLING_GIVEN, BANANA_KEY))).toEqual([
-      '.spectral.yaml:5 refused A filter in this given calls something, which a rules file may not',
-      '.spectral.yaml:2 refused "banana" is not a key a rules file may hold here',
+      '.spectral.yaml:5 refused A filter in this given calls something, which spec rules may not',
+      '.spectral.yaml:2 refused "banana" is not a key spec rules may hold here',
     ]);
     expect(rulesFileRefusalLines(READ_RULES_FILE)).toEqual([]);
     expect(rulesFileRefusalLines({ path: RULES_FILE, standing: 'not-asked' })).toEqual([]);
@@ -76,9 +76,9 @@ describe("a rules file's refusal lines", () => {
 
 describe('the verdict of a refused rules file', () => {
   it('names the file and counts its reasons', () => {
-    expect(rulesFileRefusedSentence('.spectral.yaml', 1)).toBe('the rules file .spectral.yaml was refused (1 reason)');
+    expect(rulesFileRefusedSentence('.spectral.yaml', 1)).toBe('the spec rules .spectral.yaml were refused (1 reason)');
     expect(rulesFileRefusedSentence('../house/rules.yaml', 3)).toBe(
-      'the rules file ../house/rules.yaml was refused (3 reasons)',
+      'the spec rules ../house/rules.yaml were refused (3 reasons)',
     );
   });
 });

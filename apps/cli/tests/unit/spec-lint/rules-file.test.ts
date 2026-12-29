@@ -91,7 +91,7 @@ describe('rulesFileOfCheck', () => {
       const deps = { ...inAWorkspace({ kind: 'text', text: HOUSE_RULES }), readNamed: async () => read };
       const failure = await failureOf(rulesFileOfCheck('api.yaml', 'house.yaml', deps));
       expect(failure).toBeInstanceOf(UsageError);
-      expect(failure).toMatchObject({ message: `cannot read rules file house.yaml: ${read.why}` });
+      expect(failure).toMatchObject({ message: `cannot read the spec rules house.yaml: ${read.why}` });
       expect(exitCodeFor(failure)).toBe(2);
     }
   });
@@ -100,14 +100,16 @@ describe('rulesFileOfCheck', () => {
     const deps = inAWorkspace({ kind: 'unread', why: 'EACCES: permission denied', code: 'EACCES' });
     const failure = await failureOf(rulesFileOfCheck('api.yaml', undefined, deps));
     expect(failure).toBeInstanceOf(UsageError);
-    expect(failure).toMatchObject({ message: 'cannot read rules file ../.spectral.yaml: EACCES: permission denied' });
+    expect(failure).toMatchObject({
+      message: 'cannot read the spec rules ../.spectral.yaml: EACCES: permission denied',
+    });
   });
 
   it('does not read a found file that is a link, and says the way to name it', async () => {
     const failure = await failureOf(rulesFileOfCheck('api.yaml', undefined, inAWorkspace({ kind: 'link' })));
     expect(failure).toBeInstanceOf(UsageError);
     expect(failure).toMatchObject({
-      message: 'the rules file ../.spectral.yaml is a link and is not read: name it with --ruleset',
+      message: 'the spec rules ../.spectral.yaml are a link and are not read: name them with --ruleset',
     });
     expect(exitCodeFor(failure)).toBe(2);
   });
