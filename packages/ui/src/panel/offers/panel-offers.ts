@@ -10,11 +10,11 @@
  * The toolbar's two read as not offered until the page knows what the
  * person holds, as they do in the workbench: both sit inside a list a
  * person opens, so neither is on the page in the panel's first frames.
- * A rule's switch and a new rule's roads are the panel's own and are
- * drawn as before until the page knows the person may not take them, as
- * the Saves beside them are: a request's tab left open comes back at a
- * reload with its openers a few frames before the page knows, so who
- * may write sees no frame change at any open.
+ * A rule's switch, a new rule's roads and "Add to Mock" are the panel's
+ * own and are drawn as before until the page knows the person may not
+ * take them, as the Saves beside them are: a request's tab left open
+ * comes back at a reload with its openers a few frames before the page
+ * knows, so who may write sees no frame change at any open.
  */
 
 import type { HeldActs } from '@openheaders/ui/shared/permissions/held-acts';
@@ -33,6 +33,11 @@ export interface PanelOffers {
    * in the workbench. Where not offered the road is not drawn.
    */
   readonly createRule: boolean;
+  /**
+   * "Add to Mock" on an observed response: a route written into a mock of the workspace, or into a new one. Where
+   * not offered the button is not drawn.
+   */
+  readonly addToMock: boolean;
 }
 
 /** Every write offered — what a control has where no answers are handed to it. */
@@ -41,6 +46,7 @@ export const EVERY_PANEL_OFFER: PanelOffers = {
   createEnvironment: true,
   switchRule: true,
   createRule: true,
+  addToMock: true,
 };
 
 export function panelOffersOf(held: HeldActs): PanelOffers {
@@ -49,5 +55,6 @@ export function panelOffersOf(held: HeldActs): PanelOffers {
     createEnvironment: pressOffered(held, 'environment.create'),
     switchRule: !held.known || pressOffered(held, 'rule.switch'),
     createRule: !held.known || pressOffered(held, 'rule.create'),
+    addToMock: !held.known || pressOffered(held, 'mock.create'),
   };
 }

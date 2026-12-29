@@ -1,6 +1,6 @@
 import type { ResponseRuleDraft, Rule } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { currentHarEntry, type InspectorRowWithFires, lifecycleTransferredBytes } from '../../data/inspector-row-projection';
 import type { PendingResponseOverride } from '../../data/pending-response-override';
 import {
@@ -35,6 +35,8 @@ interface PreviewViewProps {
   pendingOverride?: PendingResponseOverride | null;
   /** Where the line over that comparison can lead. */
   pendingLinks?: PendingOverrideLinks;
+  /** "Add to Mock", drawn after the override CTA; absent where the person may not make a mock. */
+  mockAction?: ReactNode;
 }
 
 /**
@@ -53,6 +55,7 @@ export default function PreviewView({
   firedResponseRule,
   pendingOverride,
   pendingLinks,
+  mockAction,
 }: PreviewViewProps) {
   const t = useT();
   const labels = useMemo(() => overrideLabels(t), [t]);
@@ -93,9 +96,17 @@ export default function PreviewView({
       }
     />
   ) : null;
+  // What the bar offers of this response: a rule made of it, then a route of a mock made of it.
+  const actions =
+    overrideButton || mockAction ? (
+      <>
+        {overrideButton}
+        {mockAction}
+      </>
+    ) : null;
 
   const servedPane = (
-    <PreviewPane state={servedState} mime={mime} size={size} action={overrideButton} noticeLinks={noticeLinks} />
+    <PreviewPane state={servedState} mime={mime} size={size} action={actions} noticeLinks={noticeLinks} />
   );
 
   // Two-sided: modified leads by default, and the swap-sides control rides

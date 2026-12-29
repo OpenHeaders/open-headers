@@ -28,6 +28,7 @@ export {
   exchangeRouteRefusal,
   isCarriedHeader,
   type MockExchange,
+  observedCallAddress,
   routeFromExchange,
   routePathOfAddress,
 } from './exchange';

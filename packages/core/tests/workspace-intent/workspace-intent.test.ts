@@ -55,6 +55,8 @@ describe('WorkspaceIntentSchema — accepts every kind', () => {
     ['open-request-collection-vars', { kind: 'open-request-collection-vars', uid: UID_A }],
     ['open-template-collection-vars', { kind: 'open-template-collection-vars', uid: UID_A }],
     ['open-request-editor', { kind: 'open-request-editor', uid: UID_A }],
+    ['open-mock', { kind: 'open-mock', uid: UID_A }],
+    ['open-mock (at a route)', { kind: 'open-mock', uid: UID_A, routeUid: UID_B }],
     ['open-settings (bare)', { kind: 'open-settings' }],
     ['open-settings (key)', { kind: 'open-settings', target: { settingKey: 'theme' } }],
     ['open-settings (category)', { kind: 'open-settings', target: { categoryId: 'data' } }],
@@ -88,6 +90,13 @@ describe('WorkspaceIntentSchema — rejects malformed payloads', () => {
 
   it('rejects edit-rule with uppercase uid chars', () => {
     expect(v.safeParse(WorkspaceIntentSchema, { kind: 'edit-rule', uid: 'ABCD1234' }).success).toBe(false);
+  });
+
+  it('rejects open-mock with a route that is no uid, and with none of the mock', () => {
+    expect(v.safeParse(WorkspaceIntentSchema, { kind: 'open-mock', uid: UID_A, routeUid: 'short' }).success).toBe(
+      false,
+    );
+    expect(v.safeParse(WorkspaceIntentSchema, { kind: 'open-mock' }).success).toBe(false);
   });
 
   it('rejects open-docs with empty section', () => {
@@ -138,6 +147,7 @@ describe('WORKSPACE_INTENT_KINDS', () => {
       'open-request-collection-vars': { kind: 'open-request-collection-vars', uid: UID_A },
       'open-template-collection-vars': { kind: 'open-template-collection-vars', uid: UID_A },
       'open-request-editor': { kind: 'open-request-editor', uid: UID_A },
+      'open-mock': { kind: 'open-mock', uid: UID_A },
       'open-settings': { kind: 'open-settings' },
       'open-workspace-manager': { kind: 'open-workspace-manager' },
       'open-workspace-vars': { kind: 'open-workspace-vars' },
@@ -188,6 +198,8 @@ describe('intentToHash / hashToIntent — round-trip', () => {
     { kind: 'open-request-collection-vars', uid: UID_B },
     { kind: 'open-template-collection-vars', uid: UID_B },
     { kind: 'open-request-editor', uid: UID_A },
+    { kind: 'open-mock', uid: UID_A },
+    { kind: 'open-mock', uid: UID_A, routeUid: UID_B },
     { kind: 'open-settings' },
     { kind: 'open-settings', target: { settingKey: 'theme' } },
     { kind: 'open-settings', target: { categoryId: 'data' } },

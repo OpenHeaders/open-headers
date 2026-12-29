@@ -62,7 +62,13 @@ vi.mock('@openheaders/ui/workbench/components/shell/EnvironmentSelector', () => 
   },
 }));
 
-const NOTHING: PanelOffers = { importDoor: false, createEnvironment: false, switchRule: false, createRule: false };
+const NOTHING: PanelOffers = {
+  importDoor: false,
+  createEnvironment: false,
+  switchRule: false,
+  createRule: false,
+  addToMock: false,
+};
 const IMPORT_ALONE: PanelOffers = { ...NOTHING, importDoor: true };
 const CREATE_ALONE: PanelOffers = { ...NOTHING, createEnvironment: true };
 

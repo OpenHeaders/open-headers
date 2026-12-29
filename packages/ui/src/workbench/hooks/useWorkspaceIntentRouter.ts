@@ -72,6 +72,8 @@ interface UseWorkspaceIntentRouterOptions {
   openRequestCollectionVariables: (uid: string, name: string) => void;
   openTemplateCollectionVariables: (uid: string, name: string) => void;
   openRequestEditTab: (uid: string, name: string, method?: string, autoRename?: boolean) => void;
+  /** `open-mock` — show a mock's tab, at a route where the intent names one. */
+  openMockEdit: (uid: string, name: string, autoRename?: boolean, routeUid?: string) => void;
   /** `open-live-variables` — open the Live Variables list page. */
   openLiveVariables: () => void;
   openLiveVariableEdit: (uid: string, name: string) => void;
@@ -234,6 +236,10 @@ export function useWorkspaceIntentRouter(options: UseWorkspaceIntentRouterOption
           // request-store broadcast corrects the label + method.
           o.openRequestEditTab(intent.uid, 'Request', 'GET');
           return;
+        case 'open-mock':
+          // The tab shows the mock's own name once the workspace holds it.
+          o.openMockEdit(intent.uid, 'Mock', false, intent.routeUid);
+          return;
         case 'edit-live-variable':
           // Placeholder label; once the LV store broadcast resolves the
           // actual `name`, `useTabSyncEffects` rewrites the label (same
@@ -368,6 +374,9 @@ export function useWorkspaceIntentRouter(options: UseWorkspaceIntentRouterOption
         return;
       case 'open-request-editor':
         o.openRequestEditTab(pending.uid, 'Request', 'GET');
+        return;
+      case 'open-mock':
+        o.openMockEdit(pending.uid, 'Mock', false, pending.routeUid);
         return;
       case 'edit-live-variable':
         o.openLiveVariableEdit(pending.uid, 'Source');

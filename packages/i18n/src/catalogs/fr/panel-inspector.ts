@@ -70,6 +70,16 @@ export const panelInspector = {
   'panel.inspector.sections.rawData': 'Raw Data',
 
   // Override-body CTA — shared by the Response tab and the Preview tab.
+  'panel.inspector.addToMock.title': 'Ajoute cet appel et la réponse du serveur à un mock, comme une route',
+  'panel.inspector.addToMock.refused.preflight': 'Un mock répond de lui-même à une requête preflight.',
+  'panel.inspector.addToMock.refused.websocket': "Un WebSocket n'est pas un appel auquel une route répond.",
+  'panel.inspector.addToMock.refused.eventStream':
+    'Les Server-Sent Events ne sont pas un appel auquel une route répond.',
+  'panel.inspector.addToMock.refused.ruleAnswered': "Une règle a produit cette réponse ; aucun serveur n'en a envoyé.",
+  'panel.inspector.addToMock.refused.noAnswer': "Cet appel n'a pas de réponse.",
+  'panel.inspector.addToMock.refused.notModified': 'Un 304 ne porte aucune réponse qui lui soit propre.',
+  'panel.inspector.addToMock.bodyNotKept': "Le corps n'a pas été conservé et a été laissé de côté.",
+  'panel.inspector.addToMock.bodySoFar': "Le corps arrivait encore et n'est pas entier.",
   'panel.inspector.overrideCta.editOverride': 'Modifier la substitution',
   'panel.inspector.overrideCta.editOverrideTitle':
     "Modifier la règle qui a produit cette réponse — les changements s'appliquent aux requêtes futures",

@@ -86,6 +86,15 @@ export const panelInspector = {
 
   // Override-body CTA — shared by the Response tab and the Preview tab
   // (same control, same rule target on both surfaces).
+  'panel.inspector.addToMock.title': 'Добавляет этот вызов и ответ сервера в мок как маршрут',
+  'panel.inspector.addToMock.refused.preflight': 'На preflight-запрос мок отвечает сам.',
+  'panel.inspector.addToMock.refused.websocket': 'WebSocket — не вызов, на который отвечает маршрут.',
+  'panel.inspector.addToMock.refused.eventStream': 'Server-Sent Events — не вызов, на который отвечает маршрут.',
+  'panel.inspector.addToMock.refused.ruleAnswered': 'Этот ответ создало правило; сервер ответа не отправлял.',
+  'panel.inspector.addToMock.refused.noAnswer': 'У этого вызова нет ответа.',
+  'panel.inspector.addToMock.refused.notModified': 'Ответ 304 не несёт собственного ответа.',
+  'panel.inspector.addToMock.bodyNotKept': 'Тело не было сохранено и было пропущено.',
+  'panel.inspector.addToMock.bodySoFar': 'Тело ещё поступало и получено не полностью.',
   'panel.inspector.overrideCta.editOverride': 'Изменить переопределение',
   'panel.inspector.overrideCta.editOverrideTitle':
     'Изменить правило, создавшее этот ответ — изменения применятся к будущим запросам',

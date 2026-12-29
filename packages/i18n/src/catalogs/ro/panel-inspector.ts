@@ -86,6 +86,15 @@ export const panelInspector = {
 
   // Override-body CTA — shared by the Response tab and the Preview tab
   // (same control, same rule target on both surfaces).
+  'panel.inspector.addToMock.title': 'Adaugă acest apel și răspunsul serverului la un mock, ca rută',
+  'panel.inspector.addToMock.refused.preflight': 'Un mock răspunde singur la o cerere preflight.',
+  'panel.inspector.addToMock.refused.websocket': 'Un WebSocket nu este un apel la care răspunde o rută.',
+  'panel.inspector.addToMock.refused.eventStream': 'Server-Sent Events nu sunt un apel la care răspunde o rută.',
+  'panel.inspector.addToMock.refused.ruleAnswered': 'O regulă a creat acest răspuns; niciun server nu a trimis unul.',
+  'panel.inspector.addToMock.refused.noAnswer': 'Acest apel nu are răspuns.',
+  'panel.inspector.addToMock.refused.notModified': 'Un 304 nu poartă un răspuns al său.',
+  'panel.inspector.addToMock.bodyNotKept': 'Corpul nu a fost păstrat și a fost omis.',
+  'panel.inspector.addToMock.bodySoFar': 'Corpul încă sosea și nu este întreg.',
   'panel.inspector.overrideCta.editOverride': 'Editare suprascriere',
   'panel.inspector.overrideCta.editOverrideTitle':
     'Editați regula care a produs acest răspuns — modificările se aplică cererilor viitoare',

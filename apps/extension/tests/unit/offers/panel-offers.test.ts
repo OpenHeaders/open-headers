@@ -9,11 +9,12 @@
  *   - a read-only member has none;
  *   - while the page does not know yet what the person holds, the
  *     toolbar's two are not offered, as in the workbench, and a rule's
- *     switch and a new rule's roads are left as they were;
+ *     switch, a new rule's roads and "Add to Mock" are left as they
+ *     were;
  *   - act by act, exactly what a person loses without it;
  *   - "Create new environment" follows an environment's create alone,
- *     a rule's switch a rule's pause alone, and a new rule the two acts
- *     of its press together, neither alone.
+ *     a rule's switch a rule's pause alone, and a new rule and "Add to
+ *     Mock" each the two acts of its press together, neither alone.
  */
 
 import { WORKSPACE_ACTS, type WorkspaceAct } from '@openheaders/core/identity';
@@ -25,6 +26,7 @@ import { everyPlace, lostWithout, offered } from '../../helpers/offered-answers'
 
 const IMPORT_ALONE: readonly string[] = ['importDoor'];
 const A_NEW_RULE_AND_IMPORT: readonly string[] = ['createRule', 'importDoor'];
+const A_ROUTE_OF_A_MOCK_AND_IMPORT: readonly string[] = ['addToMock', 'importDoor'];
 
 const LOST_WITHOUT: Partial<Record<WorkspaceAct, readonly string[]>> = {
   'rule:create': A_NEW_RULE_AND_IMPORT,
@@ -38,8 +40,8 @@ const LOST_WITHOUT: Partial<Record<WorkspaceAct, readonly string[]>> = {
   'environment:update': IMPORT_ALONE,
   'workflow:create': IMPORT_ALONE,
   'workflow:update': IMPORT_ALONE,
-  'mock:create': IMPORT_ALONE,
-  'mock:update': IMPORT_ALONE,
+  'mock:create': A_ROUTE_OF_A_MOCK_AND_IMPORT,
+  'mock:update': A_ROUTE_OF_A_MOCK_AND_IMPORT,
   'spec:create': IMPORT_ALONE,
   'spec:update': IMPORT_ALONE,
   'certificate:update': IMPORT_ALONE,
@@ -60,11 +62,11 @@ describe('what the DevTools panel may write or ask the workbench to write', () =
     expect(offered(panelOffersOf(A_PERSON_WHO_ONLY_READS))).toEqual([]);
   });
 
-  it("holds the toolbar's two back while the page does not know yet what the person holds, and leaves a rule's switch and a new rule's roads as they were", () => {
+  it("holds the toolbar's two back while the page does not know yet what the person holds, and leaves a rule's switch, a new rule's roads and \"Add to Mock\" as they were", () => {
     const notKnownYet = heldActsOfKey(heldActsKey({ snapshot: null, ownRealm: true, workspaceId: 'workspace-team' }));
 
     expect(notKnownYet.known).toBe(false);
-    expect(offered(panelOffersOf(notKnownYet))).toEqual(['createRule', 'switchRule']);
+    expect(offered(panelOffersOf(notKnownYet))).toEqual(['addToMock', 'createRule', 'switchRule']);
   });
 
   it.each(WORKSPACE_ACTS.map((act) => [act]))('without %s a person loses exactly its writes', (act) => {
@@ -88,6 +90,16 @@ describe('what the DevTools panel may write or ask the workbench to write', () =
   });
 
   it.each([['rule:create'], ['rule:update']] as const)('is no new rule with %s alone', (act) => {
+    expect(offered(panelOffersOf(aPersonWhoHolds(['workspace:read', act])))).toEqual([]);
+  });
+
+  it('is "Add to Mock" alone for who may only make and update a mock', () => {
+    expect(offered(panelOffersOf(aPersonWhoHolds(['workspace:read', 'mock:create', 'mock:update'])))).toEqual([
+      'addToMock',
+    ]);
+  });
+
+  it.each([['mock:create'], ['mock:update']] as const)('is no "Add to Mock" with %s alone', (act) => {
     expect(offered(panelOffersOf(aPersonWhoHolds(['workspace:read', act])))).toEqual([]);
   });
 });

@@ -59,6 +59,7 @@ function makeOptions(overrides: Partial<RouterOptions> = {}): RouterOptions {
     openRequestCollectionVariables: vi.fn(),
     openTemplateCollectionVariables: vi.fn(),
     openRequestEditTab: vi.fn(),
+    openMockEdit: vi.fn(),
     openLiveVariables: vi.fn(),
     openLiveVariableEdit: vi.fn(),
     openLiveWorkflowEdit: vi.fn(),
@@ -196,5 +197,35 @@ describe('create-live-workflow', () => {
     expect(options.openCreateLiveVariable).not.toHaveBeenCalled();
     expect(options.openLiveWorkflowEdit).not.toHaveBeenCalled();
     expect(options.openToolWindow).not.toHaveBeenCalled();
+  });
+});
+
+describe('open-mock', () => {
+  it('a cold address shows the mock’s tab, at the route it names', () => {
+    window.location.hash = '#/mock/mock0001/route009';
+    const options = makeOptions();
+    mount(options);
+    expect(options.openMockEdit).toHaveBeenCalledExactlyOnceWith('mock0001', 'Mock', false, 'route009');
+  });
+
+  it('a cold address with no route shows the mock’s tab as it stands', () => {
+    window.location.hash = '#/ws/ws-abc123/mock/mock0001';
+    const options = makeOptions();
+    mount(options);
+    expect(options.openMockEdit).toHaveBeenCalledExactlyOnceWith('mock0001', 'Mock', false, undefined);
+  });
+
+  it('a warm one waits for the workspace, then shows the tab once', () => {
+    const options = makeOptions({ isStatusLoaded: false });
+    const { rerender } = mount(options);
+    warm({ kind: 'open-mock', uid: 'mock0001', routeUid: 'route009' });
+    expect(options.openMockEdit).not.toHaveBeenCalled();
+
+    rerender({ ...options, isStatusLoaded: true });
+    expect(options.openMockEdit).toHaveBeenCalledExactlyOnceWith('mock0001', 'Mock', false, 'route009');
+
+    rerender({ ...options, isStatusLoaded: true });
+    expect(options.openMockEdit).toHaveBeenCalledTimes(1);
+    expect(options.openRequestEditTab).not.toHaveBeenCalled();
   });
 });

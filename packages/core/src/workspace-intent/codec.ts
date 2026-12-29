@@ -21,6 +21,8 @@
  *   #/request-collection-vars/<uid>  → open-request-collection-vars
  *   #/template-collection-vars/<uid>  → open-template-collection-vars
  *   #/request/<uid>          → open-request-editor
+ *   #/mock/<uid>             → open-mock
+ *   #/mock/<uid>/<routeUid>  → open-mock at a route
  *   #/settings               → open-settings (no target)
  *   #/settings/<key>         → open-settings with settingKey
  *   #/settings/category/<id> → open-settings with categoryId
@@ -147,6 +149,10 @@ export function hashToIntent(rawHash: string): WorkspaceIntent | null {
       if (!rest[0]) return null;
       return buildIntent({ kind: 'open-request-editor', uid: rest[0] });
 
+    case 'mock':
+      if (!rest[0]) return null;
+      return buildIntent({ kind: 'open-mock', uid: rest[0], ...(rest[1] ? { routeUid: rest[1] } : {}) });
+
     case 'settings': {
       if (rest.length === 0) return buildIntent({ kind: 'open-settings' });
       if (rest[0] === 'category' && rest[1]) {
@@ -268,6 +274,11 @@ export function intentToHash(intent: WorkspaceIntent): string {
 
     case 'open-request-editor':
       return `#/request/${encodeSegment(intent.uid)}`;
+
+    case 'open-mock':
+      return intent.routeUid
+        ? `#/mock/${encodeSegment(intent.uid)}/${encodeSegment(intent.routeUid)}`
+        : `#/mock/${encodeSegment(intent.uid)}`;
 
     case 'open-settings':
       if (!intent.target) return '#/settings';

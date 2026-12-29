@@ -1,6 +1,6 @@
 import type { ResponseRuleDraft, Rule } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useMemo, useState } from 'react';
 import { type InspectorRowWithFires, lifecycleTransferredBytes } from '../data/inspector-row-projection';
 import type { PendingResponseOverride } from '../data/pending-response-override';
 import {
@@ -47,6 +47,8 @@ interface ResponseBodyViewProps {
   pendingOverride?: PendingResponseOverride | null;
   /** Where the line over that comparison can lead. */
   pendingLinks?: PendingOverrideLinks;
+  /** "Add to Mock", drawn after the override CTA wherever that stands; absent where the person may not make a mock. */
+  mockAction?: ReactNode;
 }
 
 /** The side of a two-sided view that is not the body the page received. */
@@ -89,6 +91,7 @@ export function ResponseBodyView({
   firedResponseRule,
   pendingOverride,
   pendingLinks,
+  mockAction,
 }: ResponseBodyViewProps) {
   const t = useT();
   const labels = useMemo(() => overrideLabels(t), [t]);
@@ -133,6 +136,14 @@ export function ResponseBodyView({
       }
     />
   ) : undefined;
+  // What the bar offers of this response: a rule made of it, then a route of a mock made of it.
+  const actions =
+    overrideAction || mockAction ? (
+      <>
+        {overrideAction}
+        {mockAction}
+      </>
+    ) : undefined;
 
   const other: OtherSide | null = original
     ? {
@@ -161,7 +172,7 @@ export function ResponseBodyView({
         declaredMime={declaredMime}
         searchHighlight={searchHighlight}
         searchMatchIndex={searchMatchIndex}
-        toolbarAction={overrideAction}
+        toolbarAction={actions}
         fallbackByteCount={fallbackBytes}
         noticeLinks={noticeLinks}
       />
@@ -198,7 +209,7 @@ export function ResponseBodyView({
             declaredMime={other.mime}
             controls={modeButtons}
             onSwapSides={onSwapSides}
-            overrideAction={overrideAction}
+            overrideAction={actions}
           />
         </Suspense>
       </div>
@@ -211,7 +222,7 @@ export function ResponseBodyView({
       declaredMime={declaredMime}
       searchHighlight={searchHighlight}
       searchMatchIndex={searchMatchIndex}
-      toolbarAction={overrideAction}
+      toolbarAction={actions}
       toolbarTrailing={rightmost ? modeButtons : undefined}
       fallbackByteCount={fallbackBytes}
       noticeLinks={noticeLinks}

@@ -101,12 +101,12 @@ describe("the DevTools panel's one read of what the person may write", () => {
     expect(offered(answers)).toEqual(everyPlace(answers));
   });
 
-  it("hands down a rule's switch and a new rule's roads alone while the page does not know yet what the person holds", () => {
+  it('hands down a rule\'s switch, a new rule\'s roads and "Add to Mock" alone while the page does not know yet what the person holds', () => {
     const answers = openPanelAs(
       heldActsOfKey(heldActsKey({ snapshot: null, ownRealm: true, workspaceId: 'workspace-team' })),
     );
 
-    expect(offered(answers)).toEqual(['toolbar.createRule', 'toolbar.switchRule']);
+    expect(offered(answers)).toEqual(['toolbar.addToMock', 'toolbar.createRule', 'toolbar.switchRule']);
   });
 
   it("hands down the person's own answers: who keeps environments alone", () => {

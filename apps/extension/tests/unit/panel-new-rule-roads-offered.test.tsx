@@ -88,7 +88,13 @@ vi.mock('@openheaders/ui/panel/components/ResponseBodyView', () => ({
   },
 }));
 
-const NOTHING: PanelOffers = { importDoor: false, createEnvironment: false, switchRule: false, createRule: false };
+const NOTHING: PanelOffers = {
+  importDoor: false,
+  createEnvironment: false,
+  switchRule: false,
+  createRule: false,
+  addToMock: false,
+};
 const A_NEW_RULE_ALONE: PanelOffers = { ...NOTHING, createRule: true };
 
 /** Who looks at the panel: nobody's answers handed in, a read-only member's, or a rule maker's. */

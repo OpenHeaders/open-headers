@@ -82,6 +82,16 @@ export const panelInspector = {
 
   // Override-body CTA — shared by the Response tab and the Preview tab
   // (same control, same rule target on both surfaces).
+  'panel.inspector.addToMock.title': 'Fügt diesen Aufruf und die Antwort des Servers als Route zu einem Mock hinzu',
+  'panel.inspector.addToMock.refused.preflight': 'Ein Mock beantwortet eine Preflight-Anfrage selbst.',
+  'panel.inspector.addToMock.refused.websocket': 'Ein WebSocket ist kein Aufruf, den eine Route beantwortet.',
+  'panel.inspector.addToMock.refused.eventStream': 'Server-Sent Events sind kein Aufruf, den eine Route beantwortet.',
+  'panel.inspector.addToMock.refused.ruleAnswered':
+    'Eine Regel hat diese Antwort erzeugt; kein Server hat eine gesendet.',
+  'panel.inspector.addToMock.refused.noAnswer': 'Dieser Aufruf hat keine Antwort.',
+  'panel.inspector.addToMock.refused.notModified': 'Eine 304 trägt keine eigene Antwort.',
+  'panel.inspector.addToMock.bodyNotKept': 'Der Body wurde nicht aufbewahrt und wurde ausgelassen.',
+  'panel.inspector.addToMock.bodySoFar': 'Der Body kam noch an und ist nicht vollständig.',
   'panel.inspector.overrideCta.editOverride': 'Überschreibung bearbeiten',
   'panel.inspector.overrideCta.editOverrideTitle':
     'Die Regel bearbeiten, die diese Antwort erzeugt hat — Änderungen gelten für künftige Anfragen',

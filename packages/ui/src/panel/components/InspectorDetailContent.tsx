@@ -6,7 +6,9 @@
  * Each section's body lives in its own component under `./detail/`.
  * A section that draws its create CTA only when handed its handler —
  * Payload, Preview, Response — is handed none where the person may not
- * make a rule; the others ask at their own draw.
+ * make a rule; the others ask at their own draw. Preview and Response
+ * are handed "Add to Mock" the same way, where the person may make a
+ * mock.
  */
 
 import type { Page } from '@openheaders/core/page-stream';
@@ -54,6 +56,7 @@ import {
 import type { RepeatStats } from '../data/timing/timing-repeats';
 import type { RulesByUid } from '../data/rule-create/use-rules-lookup';
 import { usePanelOffers } from '../offers/PanelOffersContext';
+import AddToMockAction from './detail/AddToMockAction';
 import CookiesView from './detail/CookiesView';
 import type { BodyNoticeLinks } from './detail/body-notice';
 import EventStreamView, { isEventStream } from './detail/EventStreamView';
@@ -435,7 +438,7 @@ export function InspectorDetailContent({
     openUrlCreate(buildBlockDraftFromRequest(lc), 'block', anchorEl);
   // Payload-tab CTAs — the request-body / query-param create popovers,
   // seeded from the captured payload.
-  const { createRule: mayCreate } = usePanelOffers();
+  const { createRule: mayCreate, addToMock: mayAddToMock } = usePanelOffers();
   const createOverrideRequestBody = (anchorEl: HTMLElement): void => {
     rulePopover.open(
       {
@@ -514,6 +517,8 @@ export function InspectorDetailContent({
   // A row the plain capture closed with no body is not the debugger's to
   // answer for; its notice says so from what holds now.
   const closedWithoutBody = source === 'cdp' && !wireJoined && har?._ohBodyUnavailable === true;
+  // The call and the server's answer made a route of a mock: beside the response's own create CTA.
+  const addToMock = mayAddToMock ? <AddToMockAction lifecycle={lc} bodyOnDemand={bodyOnDemand} /> : undefined;
   useEffect(() => {
     if (!bodyOnDemand || closedWithoutBody) return;
     if (section !== 'response' && section !== 'preview') return;
@@ -726,6 +731,7 @@ export function InspectorDetailContent({
           firedResponseRule={firedResponseRule}
           pendingOverride={pendingOverride}
           pendingLinks={pendingLinks}
+          mockAction={addToMock}
         />
       )}
 
@@ -741,6 +747,7 @@ export function InspectorDetailContent({
           firedResponseRule={firedResponseRule}
           pendingOverride={pendingOverride}
           pendingLinks={pendingLinks}
+          mockAction={addToMock}
         />
       )}
     </div>

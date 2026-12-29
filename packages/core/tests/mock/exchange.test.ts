@@ -5,6 +5,7 @@ import {
   isCarriedHeader,
   type MockExchange,
   matchRoute,
+  observedCallAddress,
   routeFromExchange,
   routePathOfAddress,
   selectAnswer,
@@ -49,6 +50,44 @@ describe('routePathOfAddress', () => {
   it('names no path where a segment holds a reference or is blank', () => {
     expect(routePathOfAddress('{{baseUrl}}/orders/{{orderId}}')).toBeNull();
     expect(routePathOfAddress('https://api.openheaders.io/orders//lines')).toBeNull();
+  });
+});
+
+describe('observedCallAddress', () => {
+  it('hands the path alone, without the host, the query and the fragment', () => {
+    expect(observedCallAddress('https://api.openheaders.io/orders/42?expand=lines#top')).toBe('/orders/42');
+    expect(observedCallAddress('http://127.0.0.1:8141/notes/')).toBe('/notes');
+    expect(observedCallAddress('https://api.openheaders.io')).toBe('/');
+  });
+
+  it('writes each segment decoded, as a mock reads a call’s', () => {
+    expect(observedCallAddress('https://api.openheaders.io/caf%C3%A9/orders')).toBe('/café/orders');
+    expect(observedCallAddress('https://api.openheaders.io/v1/orders:batchGet')).toBe('/v1/orders:batchGet');
+  });
+
+  it('makes a route that takes the observed call again, ahead of a path value', () => {
+    const url = 'https://api.openheaders.io/caf%C3%A9/42?expand=lines';
+    const address = observedCallAddress(url);
+    const byId = makeRoute({ uid: 'route001', path: '/café/:id' });
+    const made = routeFromExchange([byId], makeExchange({ address: address ?? '' }), minter());
+    expect(made.ok && made.write.kind).toBe('new-route');
+    if (!made.ok) return;
+    const landed = matchRoute([byId, made.write.route], 'GET', new URL(url).pathname);
+    expect(landed.kind === 'answers' && landed.route.uid).toBe(made.write.route.uid);
+    const other = matchRoute([byId, made.write.route], 'GET', '/caf%C3%A9/43');
+    expect(other.kind === 'answers' && other.route.uid).toBe('route001');
+  });
+
+  it('hands nothing where a route written from the call would not take it again', () => {
+    // A blank, a `/`, a `?` or a `#` inside a decoded segment: a route's path cannot hold it.
+    expect(observedCallAddress('https://api.openheaders.io/my%20file')).toBeNull();
+    expect(observedCallAddress('https://api.openheaders.io/a%2Fb')).toBeNull();
+    expect(observedCallAddress('https://api.openheaders.io/a%3Fb')).toBeNull();
+    expect(observedCallAddress('https://api.openheaders.io/a%23b')).toBeNull();
+    // A doubled slash, and a segment a route reads as a path value.
+    expect(observedCallAddress('https://api.openheaders.io/orders//lines')).toBeNull();
+    expect(observedCallAddress('https://api.openheaders.io/orders/:id')).toBeNull();
+    expect(observedCallAddress('not an address')).toBeNull();
   });
 });
 

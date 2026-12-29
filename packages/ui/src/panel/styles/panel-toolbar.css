@@ -966,8 +966,10 @@
 }
 
 /* Plain dt-btn has no disabled treatment — keep the one these buttons
-   had as primaries (the row Override CTA disables on protected headers). */
-.dt-btn--oh:disabled {
+   had as primaries (the row Override CTA disables on protected headers;
+   "Add to Mock" on a row that is no call and its answer). */
+.dt-btn--oh:disabled,
+.dt-btn--api:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }

@@ -21,7 +21,7 @@ import { isValidMockStatus } from '../schemas/mock';
 import type { AnswersMockRoute, FixedMockAnswer, MockRoute } from '../types/mock';
 import { parseUrlQuery, splitUrlPath } from '../utils/url';
 import { addAnswer } from './edit';
-import { parseRoutePath, type RouteSegment } from './route-path';
+import { callPathSegments, parseRoutePath, type RouteSegment } from './route-path';
 import { LIST_COLLECTION_METHODS, LIST_ROW_METHODS } from './routes';
 import { isKnownRoute } from './unknown';
 
@@ -68,6 +68,29 @@ export function routePathOfAddress(address: string): string | null {
   const mark = path.indexOf('#');
   const written = (mark === -1 ? path : path.slice(0, mark)) || '/';
   return parseRoutePath(written) === null ? null : written;
+}
+
+/**
+ * The address a call observed on the wire hands an exchange: its path
+ * as a route writes it. A mock decodes a call's segments before it
+ * holds a route's against them, so each segment is written decoded.
+ * `null` where a route so written would not take the call again — a
+ * segment that decodes to a `/`, a `?`, a `#` or a blank, one a route
+ * reads as a path value, an address that is no URL.
+ */
+export function observedCallAddress(url: string): string | null {
+  let pathname: string;
+  try {
+    pathname = new URL(url).pathname;
+  } catch {
+    return null;
+  }
+  const segments = callPathSegments(pathname);
+  if (segments === null) return null;
+  const path = `/${segments.join('/')}`;
+  const written = parseRoutePath(path);
+  if (written === null || written.length !== segments.length) return null;
+  return written.every((segment, at) => segment.kind === 'literal' && segment.text === segments[at]) ? path : null;
 }
 
 function sameSegment(a: RouteSegment, b: RouteSegment): boolean {

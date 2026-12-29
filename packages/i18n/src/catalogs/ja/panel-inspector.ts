@@ -88,6 +88,16 @@ export const panelInspector = {
 
   // Override-body CTA — shared by the Response tab and the Preview tab
   // (same control, same rule target on both surfaces).
+  'panel.inspector.addToMock.title': 'この呼び出しとサーバーの応答を、ルートとしてモックに追加します',
+  'panel.inspector.addToMock.refused.preflight': 'プリフライトにはモック自身が応答します。',
+  'panel.inspector.addToMock.refused.websocket': 'WebSocket は、ルートが応答する呼び出しではありません。',
+  'panel.inspector.addToMock.refused.eventStream': 'Server-Sent Events は、ルートが応答する呼び出しではありません。',
+  'panel.inspector.addToMock.refused.ruleAnswered':
+    'この応答はルールが作成したもので、サーバーは応答を送っていません。',
+  'panel.inspector.addToMock.refused.noAnswer': 'この呼び出しには応答がありません。',
+  'panel.inspector.addToMock.refused.notModified': '304 にはそれ自体の応答がありません。',
+  'panel.inspector.addToMock.bodyNotKept': 'ボディは保持されていないため、除外しました。',
+  'panel.inspector.addToMock.bodySoFar': 'ボディはまだ受信中で、全体ではありません。',
   'panel.inspector.overrideCta.editOverride': '上書きを編集',
   'panel.inspector.overrideCta.editOverrideTitle':
     'このレスポンスを生成したルールを編集します。変更は今後のリクエストに適用されます',

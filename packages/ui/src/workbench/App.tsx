@@ -783,6 +783,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     openRequestCollectionVariables,
     openTemplateCollectionVariables,
     openRequestEditTab,
+    openMockEdit,
     openLiveVariableEdit,
     openLiveWorkflowEdit,
     openCreateLiveVariable,

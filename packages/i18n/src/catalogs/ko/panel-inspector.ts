@@ -87,6 +87,15 @@ export const panelInspector = {
 
   // Override-body CTA — shared by the Response tab and the Preview tab
   // (same control, same rule target on both surfaces).
+  'panel.inspector.addToMock.title': '이 호출과 서버의 응답을 라우트로 Mock에 추가합니다',
+  'panel.inspector.addToMock.refused.preflight': '프리플라이트에는 Mock이 직접 응답합니다.',
+  'panel.inspector.addToMock.refused.websocket': 'WebSocket 연결은 라우트가 응답하는 호출이 아닙니다.',
+  'panel.inspector.addToMock.refused.eventStream': 'Server-Sent Events는 라우트가 응답하는 호출이 아닙니다.',
+  'panel.inspector.addToMock.refused.ruleAnswered': '이 응답은 규칙이 만든 것이며, 서버는 응답을 보내지 않았습니다.',
+  'panel.inspector.addToMock.refused.noAnswer': '이 호출에는 응답이 없습니다.',
+  'panel.inspector.addToMock.refused.notModified': '304에는 자체 응답이 없습니다.',
+  'panel.inspector.addToMock.bodyNotKept': '본문이 보관되지 않아 제외했습니다.',
+  'panel.inspector.addToMock.bodySoFar': '본문이 아직 도착하는 중이어서 전체가 아닙니다.',
   'panel.inspector.overrideCta.editOverride': '재정의 편집',
   'panel.inspector.overrideCta.editOverrideTitle':
     '이 응답을 만든 규칙을 편집합니다. 변경 사항은 이후 요청에 적용됩니다',

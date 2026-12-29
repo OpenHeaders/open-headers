@@ -146,6 +146,17 @@ export const OpenRequestEditorIntentSchema = v.object({
   uid: UidSchema,
 });
 
+/**
+ * `open-mock` — show a mock's tab, at one of its routes where one is
+ * named. Dispatched by the devpanel after it made a response it
+ * observed a route of the mock: Start is on the mock's tab, not there.
+ */
+export const OpenMockIntentSchema = v.object({
+  kind: v.literal('open-mock'),
+  uid: UidSchema,
+  routeUid: v.optional(UidSchema),
+});
+
 export const OpenSettingsIntentSchema = v.object({
   kind: v.literal('open-settings'),
   target: v.optional(
@@ -273,6 +284,7 @@ export const WorkspaceIntentSchema = v.variant('kind', [
   OpenRequestCollectionVarsIntentSchema,
   OpenTemplateCollectionVarsIntentSchema,
   OpenRequestEditorIntentSchema,
+  OpenMockIntentSchema,
   OpenSettingsIntentSchema,
   OpenWorkspaceManagerIntentSchema,
   OpenWorkspaceVarsIntentSchema,
@@ -310,6 +322,7 @@ export const WORKSPACE_INTENT_KINDS = [
   'open-request-collection-vars',
   'open-template-collection-vars',
   'open-request-editor',
+  'open-mock',
   'open-settings',
   'open-workspace-manager',
   'open-workspace-vars',

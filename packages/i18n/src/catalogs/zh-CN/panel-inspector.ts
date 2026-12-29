@@ -84,6 +84,15 @@ export const panelInspector = {
 
   // Override-body CTA — shared by the Response tab and the Preview tab
   // (same control, same rule target on both surfaces).
+  'panel.inspector.addToMock.title': '将此调用和服务器的响应作为路由添加到 Mock',
+  'panel.inspector.addToMock.refused.preflight': 'Mock 会自行响应预检请求。',
+  'panel.inspector.addToMock.refused.websocket': 'WebSocket 不是路由会响应的调用。',
+  'panel.inspector.addToMock.refused.eventStream': 'Server-Sent Events 不是路由会响应的调用。',
+  'panel.inspector.addToMock.refused.ruleAnswered': '此响应由规则生成；服务器没有发送响应。',
+  'panel.inspector.addToMock.refused.noAnswer': '此调用没有响应。',
+  'panel.inspector.addToMock.refused.notModified': '304 不带有自己的响应。',
+  'panel.inspector.addToMock.bodyNotKept': '正文未被保留，已略去。',
+  'panel.inspector.addToMock.bodySoFar': '正文仍在到达，并不完整。',
   'panel.inspector.overrideCta.editOverride': '编辑覆盖',
   'panel.inspector.overrideCta.editOverrideTitle': '编辑生成此响应的规则——更改应用于未来的请求',
   'panel.inspector.overrideCta.editPendingOverrideTitle': '编辑从下一个请求起生效的规则',
