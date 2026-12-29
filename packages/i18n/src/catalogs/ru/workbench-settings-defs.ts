@@ -683,7 +683,7 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.settingsBackup.import.invalid': 'Этот файл не является экспортом настроек.',
   'workbench.settings.def.data.saveDiagnosticsBundle.label': 'Пакет',
   'workbench.settings.def.data.saveDiagnosticsBundle.description':
-    'Скачать один ZIP с файлами журналов, диагностическим журналом, снимком состояния, событиями телеметрии и отчётами о сбоях этой сессии, вашими настройками и сведениями о системе. Домашний каталог, ваши папки, учётные данные в URL и адреса электронной почты удаляются перед сохранением. Ничего не отправляется; проверьте архив и приложите его к отчёту об ошибке сами.',
+    'Один ZIP для отчёта об ошибке: журналы, состояние, телеметрия и отчёты о сбоях этой сессии, ваши настройки и сведения о системе. Пути, учётные данные в URL и адреса электронной почты удаляются. Ничего не отправляется.',
   'workbench.settings.def.data.saveDiagnosticsBundle.action.label': 'Скачать анонимизированный диагностический пакет…',
   'workbench.settings.def.data.diagnosticLog.label': 'Журнал',
   'workbench.settings.def.data.diagnosticLog.description':
@@ -702,7 +702,7 @@ export const workbenchSettingsDefs = {
     'Что каждый импорт в это рабочее пространство отбросил или изменил.',
   'workbench.settings.def.data.importReports.export.label': 'Экспортировать',
   'workbench.settings.def.data.importReports.export.description':
-    'Скачать структурированные отчёты об отброшенном и преобразованном для каждого импорта (сегодня curl; далее HAR / Postman / Insomnia) как JSON. Хранятся по рабочим пространствам — 50 последних импортов на пространство. Ничто не покидает устройство, если вы сами не приложите файл.',
+    'Скачать отчёты об импорте этого рабочего пространства как JSON: 50 последних.',
   'workbench.settings.def.data.importReports.clear.label': 'Очистить',
   'workbench.settings.def.data.importReports.clear.description':
     'Удалить все отчёты об импорте активного рабочего пространства. Не затрагивает сами запросы — только журнал того, что было отброшено или преобразовано при импорте.',
@@ -711,7 +711,7 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.importReports.clear.done': 'Отчёты об импорте очищены.',
   'workbench.settings.def.data.filesBrowser.label': 'Файлы',
   'workbench.settings.def.data.filesBrowser.description':
-    'Каждый загруженный блоб активного рабочего пространства. Скачивайте байты, копируйте короткий хеш или удаляйте. Метаданные файлов (имя файла, размер, MIME-тип, хеш) доступны для поиска по индексу настроек.',
+    'Файлы этого рабочего пространства: для тел запросов и ссылок `{{file.X}}`.',
   'workbench.settings.def.data.removeLocalData.label': 'Данные и доверие для захвата',
   'workbench.settings.def.data.removeLocalData.description':
     'Удаляет всё, что это приложение хранит на этом устройстве, и отменяет доверие для захвата. Windows оставляет и то и другое при удалении приложения.',

@@ -611,7 +611,7 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.settingsBackup.import.invalid': '该文件不是设置导出文件。',
   'workbench.settings.def.data.saveDiagnosticsBundle.label': '诊断包',
   'workbench.settings.def.data.saveDiagnosticsBundle.description':
-    '把日志文件、诊断日志、状态快照、本次会话的遥测事件和崩溃报告、你的设置以及系统信息下载为一个 ZIP。主目录、你的文件夹、URL 中的凭据和电子邮件地址会在保存前移除。不会发送任何内容；请自行检查压缩包并附到 bug 报告。',
+    '一个用于 bug 报告的 ZIP：日志、状态、本次会话的遥测和崩溃报告、你的设置以及系统信息。路径、URL 中的凭据和电子邮件地址会被移除。不会发送任何内容。',
   'workbench.settings.def.data.saveDiagnosticsBundle.action.label': '下载匿名化诊断包…',
   'workbench.settings.def.data.diagnosticLog.label': '日志',
   'workbench.settings.def.data.diagnosticLog.description': '应用对自身运行的记录：最近 500 个事件。',
@@ -626,16 +626,14 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.importReports.label': '报告',
   'workbench.settings.def.data.importReports.description': '每次导入此工作区时丢弃或更改的内容。',
   'workbench.settings.def.data.importReports.export.label': '导出',
-  'workbench.settings.def.data.importReports.export.description':
-    '把每次导入运行的结构化丢弃/转换报告（目前是 curl；HAR / Postman / Insomnia 随后）下载为 JSON。按工作区保存——每个工作区最近 50 次导入。除非你附上文件，否则绝不离开设备。',
+  'workbench.settings.def.data.importReports.export.description': '把此工作区的导入报告下载为 JSON：最近 50 份。',
   'workbench.settings.def.data.importReports.clear.label': '清除',
   'workbench.settings.def.data.importReports.clear.description':
     '丢弃活动工作区的所有导入报告。不影响请求本身——只影响记录导入期间丢弃/转换内容的审计日志。',
   'workbench.settings.def.data.importReports.clear.confirm': '清除此工作区的导入报告？此操作无法撤销。',
   'workbench.settings.def.data.importReports.clear.done': '导入报告已清除。',
   'workbench.settings.def.data.filesBrowser.label': '文件',
-  'workbench.settings.def.data.filesBrowser.description':
-    '活动工作区中每个已上传的 blob。可下载字节、复制短哈希或删除。文件元数据（文件名、大小、MIME 类型、哈希）可在设置索引中搜索。',
+  'workbench.settings.def.data.filesBrowser.description': '此工作区的文件，用于请求正文和 `{{file.X}}` 引用。',
   'workbench.settings.def.data.removeLocalData.label': '数据与捕获信任',
   'workbench.settings.def.data.removeLocalData.description':
     '删除此应用保存在此设备上的全部内容，并撤销其捕获信任。Windows 卸载应用时会留下这两者。',

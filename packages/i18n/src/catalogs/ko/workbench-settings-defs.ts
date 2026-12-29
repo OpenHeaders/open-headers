@@ -651,7 +651,7 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.settingsBackup.import.invalid': '이 파일은 설정 내보내기 파일이 아닙니다.',
   'workbench.settings.def.data.saveDiagnosticsBundle.label': '번들',
   'workbench.settings.def.data.saveDiagnosticsBundle.description':
-    '로그 파일, 진단 로그, 상태 스냅샷, 이 세션의 텔레메트리 이벤트와 크래시 보고서, 설정, 시스템 정보를 하나의 ZIP으로 다운로드합니다. 홈 디렉터리, 폴더, URL 안의 자격 증명, 이메일 주소는 저장 전에 제거됩니다. 아무것도 전송되지 않습니다. 아카이브를 확인한 뒤 버그 보고서에 직접 첨부하세요.',
+    '버그 보고서용 ZIP 하나: 로그, 상태, 이 세션의 텔레메트리와 크래시 보고서, 설정, 시스템 정보. 경로, URL 안의 자격 증명, 이메일 주소는 제거됩니다. 아무것도 전송되지 않습니다.',
   'workbench.settings.def.data.saveDiagnosticsBundle.action.label': '익명화된 진단 번들 다운로드…',
   'workbench.settings.def.data.diagnosticLog.label': '로그',
   'workbench.settings.def.data.diagnosticLog.description': '앱이 자신의 동작을 기록한 것: 최근 이벤트 500개.',
@@ -669,7 +669,7 @@ export const workbenchSettingsDefs = {
     '이 워크스페이스로의 각 가져오기에서 누락되거나 변경된 내용.',
   'workbench.settings.def.data.importReports.export.label': '내보내기',
   'workbench.settings.def.data.importReports.export.description':
-    '모든 가져오기 실행 (지금은 curl, 다음은 HAR / Postman / Insomnia)의 구조화된 누락/변환 보고서를 JSON 형식으로 다운로드합니다. 워크스페이스별로 저장되며 워크스페이스당 최근 50개입니다. 파일을 첨부하지 않는 한 기기를 떠나지 않습니다.',
+    '이 워크스페이스의 가져오기 보고서를 JSON 형식으로 다운로드합니다: 최근 50개.',
   'workbench.settings.def.data.importReports.clear.label': '지우기',
   'workbench.settings.def.data.importReports.clear.description':
     '활성 워크스페이스의 모든 가져오기 보고서를 버립니다. 요청 자체에는 영향이 없습니다. 가져오기 중 무엇이 누락/변환되었는지의 감사 로그만입니다.',
@@ -678,7 +678,7 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.importReports.clear.done': '가져오기 보고서를 지웠습니다.',
   'workbench.settings.def.data.filesBrowser.label': '파일',
   'workbench.settings.def.data.filesBrowser.description':
-    '활성 워크스페이스에 업로드된 모든 blob입니다. 바이트를 다운로드하거나, 짧은 해시를 복사하거나, 삭제합니다. 파일 메타데이터 (파일 이름, 크기, MIME 유형, 해시)는 설정 색인 전체에서 검색할 수 있습니다.',
+    '이 워크스페이스의 파일입니다. 요청 본문과 `{{file.X}}` 참조에 씁니다.',
   'workbench.settings.def.data.removeLocalData.label': '데이터 및 캡처 신뢰',
   'workbench.settings.def.data.removeLocalData.description':
     '이 앱이 이 기기에 보관하는 모든 것을 삭제하고 캡처 신뢰를 되돌립니다. Windows는 앱을 제거할 때 둘 다 남겨 둡니다.',

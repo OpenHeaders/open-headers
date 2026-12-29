@@ -652,7 +652,7 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.settingsBackup.import.invalid': 'That file is not a settings export.',
   'workbench.settings.def.data.saveDiagnosticsBundle.label': 'Bundle',
   'workbench.settings.def.data.saveDiagnosticsBundle.description':
-    "Download one ZIP with the log files, the diagnostic log, the status snapshot, this session's telemetry events and crash reports, your settings and system facts. Your home directory, your folders, credentials inside URLs and e-mail addresses are removed before it is saved. Nothing is sent; review the archive and attach it to a bug report yourself.",
+    "One ZIP for a bug report: the logs, the status, this session's telemetry and crash reports, your settings and system facts. Paths, credentials in URLs and e-mail addresses are removed. Nothing is sent.",
   'workbench.settings.def.data.saveDiagnosticsBundle.action.label': 'Download anonymized diagnostic bundle…',
   'workbench.settings.def.data.diagnosticLog.label': 'Log',
   'workbench.settings.def.data.diagnosticLog.description': "The app's record of what it did: the last 500 events.",
@@ -669,7 +669,7 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.importReports.description': 'What each import into this workspace dropped or changed.',
   'workbench.settings.def.data.importReports.export.label': 'Export',
   'workbench.settings.def.data.importReports.export.description':
-    'Download the structured drop/transform reports for every import run (curl today; HAR / Postman / Insomnia next) as JSON. Lives per-workspace — 50 most recent imports per workspace. Never leaves the device unless you attach the file.',
+    "Download this workspace's import reports as JSON: the 50 most recent.",
   'workbench.settings.def.data.importReports.clear.label': 'Clear',
   'workbench.settings.def.data.importReports.clear.description':
     'Drop every import report for the active workspace. Does not affect the requests themselves — only the audit log of what was dropped/transformed during import.',
@@ -678,7 +678,7 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.importReports.clear.done': 'Import reports cleared.',
   'workbench.settings.def.data.filesBrowser.label': 'Files',
   'workbench.settings.def.data.filesBrowser.description':
-    'Every uploaded blob in the active workspace. Download bytes, copy the short hash, or delete. File metadata (filename, size, MIME type, hash) is searchable across the settings index.',
+    "This workspace's files, for request bodies and `{{file.X}}` references.",
   // A Windows package removing its own data and capture trust: the row,
   // its two-step dialog, and what it says when the run is refused.
   'workbench.settings.def.data.removeLocalData.label': 'Data and Capture Trust',

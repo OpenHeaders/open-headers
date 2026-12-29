@@ -797,7 +797,7 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.settingsBackup.import.invalid': 'Diese Datei ist kein Einstellungsexport.',
   'workbench.settings.def.data.saveDiagnosticsBundle.label': 'Paket',
   'workbench.settings.def.data.saveDiagnosticsBundle.description':
-    'Lädt ein ZIP mit den Protokolldateien, dem Diagnoseprotokoll, dem Status-Snapshot, den Telemetrie-Ereignissen und Absturzberichten dieser Sitzung, deinen Einstellungen und Systemfakten herunter. Dein Home-Verzeichnis, deine Ordner, Zugangsdaten in URLs und E-Mail-Adressen werden vor dem Speichern entfernt. Nichts wird gesendet; prüfe das Archiv und hänge es selbst an einen Fehlerbericht an.',
+    'Ein ZIP für einen Fehlerbericht: die Protokolle, der Status, Telemetrie und Absturzberichte dieser Sitzung, deine Einstellungen und Systemfakten. Pfade, Zugangsdaten in URLs und E-Mail-Adressen werden entfernt. Nichts wird gesendet.',
   'workbench.settings.def.data.saveDiagnosticsBundle.action.label': 'Anonymisiertes Diagnosepaket herunterladen…',
   'workbench.settings.def.data.diagnosticLog.label': 'Protokoll',
   'workbench.settings.def.data.diagnosticLog.description':
@@ -818,9 +818,7 @@ export const workbenchSettingsDefs = {
     'Was jeder Import in diesen Arbeitsbereich verworfen oder geändert hat.',
   'workbench.settings.def.data.importReports.export.label': 'Exportieren',
   'workbench.settings.def.data.importReports.export.description':
-    'Lädt die strukturierten Verwerfungs-/Transformationsberichte jedes Importlaufs (heute curl; HAR / ' +
-    'Postman / Insomnia als Nächstes) als JSON herunter. Liegt pro Arbeitsbereich — die 50 jüngsten Importe ' +
-    'je Arbeitsbereich. Verlässt das Gerät nie, außer du hängst die Datei an.',
+    'Lädt die Importberichte dieses Arbeitsbereichs als JSON herunter: die 50 neuesten.',
   'workbench.settings.def.data.importReports.clear.label': 'Leeren',
   'workbench.settings.def.data.importReports.clear.description':
     'Verwirft jeden Importbericht des aktiven Arbeitsbereichs. Die Anfragen selbst bleiben unberührt — nur ' +
@@ -830,9 +828,7 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.importReports.clear.done': 'Importberichte geleert.',
   'workbench.settings.def.data.filesBrowser.label': 'Dateien',
   'workbench.settings.def.data.filesBrowser.description':
-    'Jedes hochgeladene Blob im aktiven Arbeitsbereich. Bytes herunterladen, den kurzen Hash kopieren oder ' +
-    'löschen. Datei-Metadaten (Dateiname, Größe, MIME-Typ, Hash) sind über den Einstellungsindex ' +
-    'durchsuchbar.',
+    'Die Dateien dieses Arbeitsbereichs, für Anfrage-Bodys und `{{file.X}}`-Referenzen.',
   'workbench.settings.def.data.removeLocalData.label': 'Daten und Erfassungsvertrauen',
   'workbench.settings.def.data.removeLocalData.description':
     'Löscht alles, was diese App auf diesem Gerät speichert, und nimmt ihr Erfassungsvertrauen zurück. Windows lässt beides zurück, wenn es die App deinstalliert.',

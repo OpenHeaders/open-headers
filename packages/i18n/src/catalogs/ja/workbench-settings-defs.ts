@@ -660,7 +660,7 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.settingsBackup.import.invalid': 'このファイルは設定のエクスポートではありません。',
   'workbench.settings.def.data.saveDiagnosticsBundle.label': 'バンドル',
   'workbench.settings.def.data.saveDiagnosticsBundle.description':
-    'ログファイル、診断ログ、ステータスのスナップショット、このセッションのテレメトリーイベントとクラッシュレポート、設定、システム情報を 1 つの ZIP としてダウンロードします。ホームディレクトリ、フォルダー、URL 内の認証情報、メールアドレスは保存前に削除されます。何も送信されません。アーカイブを確認して、自分でバグ報告に添付してください。',
+    'バグ報告用の ZIP です：ログ、ステータス、このセッションのテレメトリーとクラッシュレポート、設定、システム情報。パス、URL 内の認証情報、メールアドレスは削除されます。何も送信されません。',
   'workbench.settings.def.data.saveDiagnosticsBundle.action.label': '匿名化された診断バンドルをダウンロード…',
   'workbench.settings.def.data.diagnosticLog.label': 'ログ',
   'workbench.settings.def.data.diagnosticLog.description': 'アプリが自身の動作を記録したもの：直近 500 件のイベント。',
@@ -678,7 +678,7 @@ export const workbenchSettingsDefs = {
     'このワークスペースへの各インポートで破棄または変更された内容。',
   'workbench.settings.def.data.importReports.export.label': 'エクスポート',
   'workbench.settings.def.data.importReports.export.description':
-    'すべてのインポート実行（現在は curl、次に HAR / Postman / Insomnia）の構造化された破棄 / 変換レポートを JSON としてダウンロードします。ワークスペースごとに保持され、ワークスペースあたり最新 50 件のインポートです。ファイルを添付しない限りデバイスから出ることはありません。',
+    'このワークスペースのインポートレポートを JSON としてダウンロードします（最新 50 件）。',
   'workbench.settings.def.data.importReports.clear.label': 'クリア',
   'workbench.settings.def.data.importReports.clear.description':
     'アクティブなワークスペースのすべてのインポートレポートを破棄します。リクエスト自体には影響せず、インポート中に何が破棄 / 変換されたかの監査ログだけが対象です。',
@@ -687,7 +687,7 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.importReports.clear.done': 'インポートレポートをクリアしました。',
   'workbench.settings.def.data.filesBrowser.label': 'ファイル',
   'workbench.settings.def.data.filesBrowser.description':
-    'アクティブなワークスペースにアップロードされたすべての blob です。バイト列のダウンロード、短いハッシュのコピー、削除ができます。ファイルのメタデータ（ファイル名、サイズ、MIME タイプ、ハッシュ）は設定の索引全体で検索できます。',
+    'このワークスペースのファイルです。リクエストのボディや `{{file.X}}` 参照で使います。',
   'workbench.settings.def.data.removeLocalData.label': 'データとキャプチャの信頼',
   'workbench.settings.def.data.removeLocalData.description':
     'このアプリがこのデバイスに保存しているすべてを削除し、キャプチャの信頼を取り消します。Windows はアプリをアンインストールしても、どちらも残します。',

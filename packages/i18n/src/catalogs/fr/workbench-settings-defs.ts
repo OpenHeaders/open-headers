@@ -807,7 +807,7 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.settingsBackup.import.invalid': "Ce fichier n'est pas un export de réglages.",
   'workbench.settings.def.data.saveDiagnosticsBundle.label': 'Paquet',
   'workbench.settings.def.data.saveDiagnosticsBundle.description':
-    "Télécharge un ZIP avec les fichiers journaux, le journal de diagnostic, l'instantané d'état, les événements de télémétrie et rapports de plantage de cette session, vos paramètres et les informations système. Votre répertoire personnel, vos dossiers, les identifiants dans les URL et les adresses e-mail sont retirés avant l'enregistrement. Rien n'est envoyé ; vérifiez l'archive et joignez-la vous-même à un rapport de bogue.",
+    "Un ZIP pour un rapport de bogue : les journaux, l'état, la télémétrie et les rapports de plantage de cette session, vos paramètres et les informations système. Les chemins, les identifiants dans les URL et les adresses e-mail sont retirés. Rien n'est envoyé.",
   'workbench.settings.def.data.saveDiagnosticsBundle.action.label': 'Télécharger le paquet de diagnostic anonymisé…',
   'workbench.settings.def.data.diagnosticLog.label': 'Journal',
   'workbench.settings.def.data.diagnosticLog.description':
@@ -829,9 +829,7 @@ export const workbenchSettingsDefs = {
     'Ce que chaque import dans cet espace de travail a abandonné ou modifié.',
   'workbench.settings.def.data.importReports.export.label': 'Exporter',
   'workbench.settings.def.data.importReports.export.description':
-    "Télécharge les rapports structurés d'abandons/transformations de chaque import (curl aujourd'hui ; HAR " +
-    '/ Postman / Insomnia ensuite) en JSON. Vit par espace de travail — les 50 imports les plus récents par ' +
-    "espace de travail. Ne quitte jamais l'appareil sauf si vous joignez le fichier.",
+    "Télécharge les rapports d'import de cet espace de travail en JSON : les 50 plus récents.",
   'workbench.settings.def.data.importReports.clear.label': 'Effacer',
   'workbench.settings.def.data.importReports.clear.description':
     "Supprime chaque rapport d'import de l'espace de travail actif. N'affecte pas les requêtes elles-mêmes — " +
@@ -841,9 +839,7 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.importReports.clear.done': "Rapports d'importation effacés.",
   'workbench.settings.def.data.filesBrowser.label': 'Fichiers',
   'workbench.settings.def.data.filesBrowser.description':
-    "Chaque blob téléversé dans l'espace de travail actif. Téléchargez les octets, copiez le hachage court " +
-    'ou supprimez. Les métadonnées de fichier (nom, taille, type MIME, hachage) sont cherchables dans ' +
-    "l'index des réglages.",
+    'Les fichiers de cet espace de travail, pour les corps de requête et les références `{{file.X}}`.',
   'workbench.settings.def.data.removeLocalData.label': 'Données et confiance de capture',
   'workbench.settings.def.data.removeLocalData.description':
     "Supprime tout ce que cette application conserve sur cet appareil et retire sa confiance de capture. Windows laisse les deux en place lorsqu'il désinstalle l'application.",

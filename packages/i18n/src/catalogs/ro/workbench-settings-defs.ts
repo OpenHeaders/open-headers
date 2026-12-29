@@ -701,7 +701,7 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.settingsBackup.import.invalid': 'Acest fișier nu este un export de setări.',
   'workbench.settings.def.data.saveDiagnosticsBundle.label': 'Pachet',
   'workbench.settings.def.data.saveDiagnosticsBundle.description':
-    'Descarcă un ZIP cu fișierele jurnal, jurnalul de diagnostic, instantaneul de stare, evenimentele de telemetrie și rapoartele de blocare din această sesiune, setările dvs. și datele de sistem. Directorul personal, dosarele dvs., datele de autentificare din URL-uri și adresele de e-mail sunt eliminate înainte de salvare. Nimic nu este trimis; verificați arhiva și atașați-o dvs. la un raport de eroare.',
+    'Un ZIP pentru un raport de eroare: jurnalele, starea, telemetria și rapoartele de blocare din această sesiune, setările dvs. și datele de sistem. Căile, datele de autentificare din URL-uri și adresele de e-mail sunt eliminate. Nimic nu este trimis.',
   'workbench.settings.def.data.saveDiagnosticsBundle.action.label': 'Descarcă pachetul de diagnostic anonimizat…',
   'workbench.settings.def.data.diagnosticLog.label': 'Jurnal',
   'workbench.settings.def.data.diagnosticLog.description':
@@ -720,7 +720,7 @@ export const workbenchSettingsDefs = {
     'Ce a eliminat sau a schimbat fiecare import în acest spațiu de lucru.',
   'workbench.settings.def.data.importReports.export.label': 'Export',
   'workbench.settings.def.data.importReports.export.description':
-    'Descarcă rapoartele structurate de eliminare/transformare pentru fiecare rulare de import (curl astăzi; HAR / Postman / Insomnia urmează) ca JSON. Stocate per spațiu de lucru — cele mai recente 50 de importuri per spațiu de lucru. Nu părăsesc niciodată dispozitivul decât dacă atașați fișierul.',
+    'Descarcă rapoartele de import ale acestui spațiu de lucru ca JSON: cele mai recente 50.',
   'workbench.settings.def.data.importReports.clear.label': 'Golire',
   'workbench.settings.def.data.importReports.clear.description':
     'Elimină fiecare raport de import pentru spațiul de lucru activ. Nu afectează cererile în sine — doar jurnalul de audit a ceea ce s-a eliminat/transformat la import.',
@@ -729,7 +729,7 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.importReports.clear.done': 'Rapoartele de import au fost golite.',
   'workbench.settings.def.data.filesBrowser.label': 'Fișiere',
   'workbench.settings.def.data.filesBrowser.description':
-    'Fiecare blob încărcat în spațiul de lucru activ. Descărcați octeții, copiați hash-ul scurt sau ștergeți. Metadatele fișierelor (nume, dimensiune, tip MIME, hash) pot fi căutate în indexul setărilor.',
+    'Fișierele acestui spațiu de lucru, pentru corpuri de cerere și referințe `{{file.X}}`.',
   'workbench.settings.def.data.removeLocalData.label': 'Date și încredere pentru captură',
   'workbench.settings.def.data.removeLocalData.description':
     'Șterge tot ce păstrează această aplicație pe acest dispozitiv și retrage încrederea pentru captură. Windows le lasă pe amândouă când dezinstalează aplicația.',

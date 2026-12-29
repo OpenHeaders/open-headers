@@ -832,7 +832,7 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.settingsBackup.import.invalid': 'Ese archivo no es una exportación de ajustes.',
   'workbench.settings.def.data.saveDiagnosticsBundle.label': 'Paquete',
   'workbench.settings.def.data.saveDiagnosticsBundle.description':
-    'Descarga un ZIP con los archivos de registro, el registro de diagnóstico, la instantánea de estado, los eventos de telemetría e informes de fallos de esta sesión, tu configuración y datos del sistema. Tu directorio personal, tus carpetas, las credenciales dentro de URL y las direcciones de correo se eliminan antes de guardarlo. No se envía nada; revisa el archivo y adjúntalo tú mismo a un informe de error.',
+    'Un ZIP para un informe de error: los registros, el estado, la telemetría y los informes de fallos de esta sesión, tu configuración y datos del sistema. Se eliminan las rutas, las credenciales dentro de URL y las direcciones de correo. No se envía nada.',
   'workbench.settings.def.data.saveDiagnosticsBundle.action.label': 'Descargar paquete de diagnóstico anonimizado…',
   'workbench.settings.def.data.diagnosticLog.label': 'Registro',
   'workbench.settings.def.data.diagnosticLog.description':
@@ -854,9 +854,7 @@ export const workbenchSettingsDefs = {
     'Lo que cada importación a este espacio de trabajo descartó o cambió.',
   'workbench.settings.def.data.importReports.export.label': 'Exportar',
   'workbench.settings.def.data.importReports.export.description':
-    'Descarga los informes estructurados de descartes/transformaciones de cada importación (curl hoy; HAR / ' +
-    'Postman / Insomnia después) como JSON. Vive por espacio de trabajo — las 50 importaciones más recientes ' +
-    'por espacio de trabajo. Nunca sale del dispositivo salvo que adjuntes el archivo.',
+    'Descarga los informes de importación de este espacio de trabajo como JSON: los 50 más recientes.',
   'workbench.settings.def.data.importReports.clear.label': 'Borrar',
   'workbench.settings.def.data.importReports.clear.description':
     'Descarta todos los informes de importación del espacio de trabajo activo. No afecta a las solicitudes ' +
@@ -866,9 +864,7 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.importReports.clear.done': 'Informes de importación borrados.',
   'workbench.settings.def.data.filesBrowser.label': 'Archivos',
   'workbench.settings.def.data.filesBrowser.description':
-    'Todos los blobs subidos al espacio de trabajo activo. Descarga los bytes, copia el hash corto o ' +
-    'elimina. Los metadatos de archivo (nombre, tamaño, tipo MIME, hash) se pueden buscar en el índice de ' +
-    'la configuración.',
+    'Los archivos de este espacio de trabajo, para cuerpos de solicitud y referencias `{{file.X}}`.',
   'workbench.settings.def.data.removeLocalData.label': 'Datos y confianza de captura',
   'workbench.settings.def.data.removeLocalData.description':
     'Elimina todo lo que esta aplicación guarda en este dispositivo y retira su confianza de captura. Windows deja ambas cosas cuando desinstala la aplicación.',
