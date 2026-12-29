@@ -207,7 +207,7 @@ describe('Export, on the Data page', () => {
     });
   });
 
-  it('hands the settings to the download by their keys, a row of buttons not among them', () => {
+  it('hands the settings to the download by their keys, a row that holds no value not among them', () => {
     renderRow('data.settingsBackup');
 
     press(screen.getByText('Export'));
@@ -218,6 +218,7 @@ describe('Export, on the Data page', () => {
     expect(settings).toMatchObject({ 'data.logLevel': 'info' });
     expect(Object.keys(settings)).not.toContain('data.settingsBackup');
     expect(Object.keys(settings)).not.toContain('data.diagnosticLog');
+    expect(Object.keys(settings)).not.toContain('data.filesBrowser');
   });
 });
 
@@ -229,6 +230,14 @@ describe('Import, on the Data page', () => {
 
     expect(await screen.findByText('Settings imported: 1 of 1.')).toBeTruthy();
     expect(getSetting('data.logLevel')).toBe('debug');
+  });
+
+  it('does not count the files list an older export still names', async () => {
+    renderRow('data.settingsBackup');
+
+    await importFile(JSON.stringify({ 'data.logLevel': 'debug', 'data.filesBrowser': '' }));
+
+    expect(await screen.findByText('Settings imported: 1 of 1.')).toBeTruthy();
   });
 
   it("leaves out a value its setting's own schema refuses, and the count says so", async () => {
