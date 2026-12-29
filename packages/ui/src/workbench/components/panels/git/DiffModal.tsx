@@ -1,22 +1,18 @@
 /**
- * DiffModal — one file's change in one commit as an old/new Monaco
- * pair (the workbench RichDiffEditor), with plain notices for binary
- * and over-cap blobs. Lifted out of the orchestrator unchanged in
- * behavior; the diff data arrives fetched. The title names the file as
- * the workbench names it (`NamedFileTitle`).
+ * DiffModal — one file's change as an old/new pair in the git diff
+ * viewer (`GitDiffViewer`), with plain notices for binary and over-cap
+ * blobs. The diff data arrives fetched; the surface that opened it says
+ * what each side is and, where the file has a source, how to jump to
+ * it. The title names the file as the workbench names it
+ * (`NamedFileTitle`).
  */
 
 import type { WorkspaceTreeFileDiffPairWire } from '@openheaders/core/bridge';
 import { Modal } from 'antd';
 import type React from 'react';
-import { useState } from 'react';
 import '@openheaders/ui/workbench/components/monaco/bootstrap';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import {
-  DEFAULT_DIFF_VIEWER_OPTIONS,
-  type DiffViewerOptions,
-  RichDiffEditor,
-} from '@openheaders/ui/workbench/components/diff-viewer';
+import GitDiffViewer, { type GitDiffSides } from './diff/GitDiffViewer';
 import NamedFileTitle from './NamedFileTitle';
 
 /** Monaco language for a tree path — the workspace tree is YAML-first. */
@@ -29,12 +25,15 @@ function diffLanguage(filePath: string): string {
 
 export interface DiffModalProps {
   diff: WorkspaceTreeFileDiffPairWire | null;
+  /** What the old and the new side are — a title over each pane. */
+  sides?: GitDiffSides;
+  /** Opens the editor of what the file is and closes this window; absent, Jump to Source is greyed. */
+  onJumpToSource?: (path: string) => void;
   onClose: () => void;
 }
 
-const DiffModal: React.FC<DiffModalProps> = ({ diff, onClose }) => {
+const DiffModal: React.FC<DiffModalProps> = ({ diff, sides, onJumpToSource, onClose }) => {
   const t = useT();
-  const [options, setOptions] = useState<DiffViewerOptions>(DEFAULT_DIFF_VIEWER_OPTIONS);
   return (
     <Modal
       open={diff !== null}
@@ -59,12 +58,21 @@ const DiffModal: React.FC<DiffModalProps> = ({ diff, onClose }) => {
       )}
       {diff !== null && !diff.binary && !diff.tooLarge && (
         <div style={{ height: '62vh' }} data-testid="git-tool-diff-editor">
-          <RichDiffEditor
-            original={diff.oldContent ?? ''}
-            modified={diff.newContent ?? ''}
+          <GitDiffViewer
+            path={diff.path}
+            oldText={diff.oldContent ?? ''}
+            newText={diff.newContent ?? ''}
             language={diffLanguage(diff.path)}
-            options={options}
-            onOptionsChange={setOptions}
+            sides={sides}
+            onJumpToSource={
+              onJumpToSource === undefined
+                ? undefined
+                : () => {
+                    // The editor opens in a tab under this window: the window gives way to it.
+                    onJumpToSource(diff.path);
+                    onClose();
+                  }
+            }
           />
         </div>
       )}

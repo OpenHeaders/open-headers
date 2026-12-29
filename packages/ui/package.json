@@ -150,6 +150,10 @@
       "import": "./src/shared/merge-editor/*.ts",
       "default": "./dist/shared/merge-editor/*.js"
     },
+    "./shared/band-diff/*": {
+      "import": "./src/shared/band-diff/*.ts",
+      "default": "./dist/shared/band-diff/*.js"
+    },
     "./shared/sync/*": {
       "import": "./src/shared/sync/*.ts",
       "default": "./dist/shared/sync/*.js"

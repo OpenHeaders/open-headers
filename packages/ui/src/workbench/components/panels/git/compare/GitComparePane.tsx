@@ -23,6 +23,7 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import CommitDetails from '../CommitDetails';
 import CommitList from '../CommitList';
 import DiffModal from '../DiffModal';
+import { useJumpToSource } from '../use-jump-to-source';
 import CommitFilesView from '../CommitFilesView';
 import { setFilesViewMode, useFilesViewMode } from '../files-view-mode';
 import { getGitLogViewPrefs, subscribeGitLogViewPrefs } from '../git-log-view-prefs';
@@ -201,6 +202,7 @@ const GitComparePane: React.FC<GitComparePaneProps> = ({ workspaceId, tab, patch
   const [refs, setRefs] = useState<WorkspaceTreeRefWire[]>([]);
   const [error, setError] = useState<string | null>(null);
   const fileDiff = useFileDiff(workspaceId);
+  const jumpToSource = useJumpToSource(workspaceId);
 
   const beginRead = useNewestRead();
 
@@ -296,7 +298,12 @@ const GitComparePane: React.FC<GitComparePaneProps> = ({ workspaceId, tab, patch
         loadingPath={fileDiff.loadingPath}
         testid="git-tool-compare-ref-side"
       />
-      <DiffModal diff={fileDiff.diff} onClose={fileDiff.close} />
+      <DiffModal
+        diff={fileDiff.diff}
+        sides={fileDiff.sides}
+        onJumpToSource={(path) => jumpToSource(path)}
+        onClose={fileDiff.close}
+      />
     </div>
   );
 };

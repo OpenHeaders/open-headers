@@ -1,0 +1,191 @@
+/*
+ * The two-pane viewer with bands. Its colours are written on its own
+ * root, by theme: a changed word, the numbers beside a change and the
+ * band across the gutter take the full colour of the change's kind; the
+ * rest of a modified line takes the pale tint.
+ */
+
+.oh-band-diff {
+  --oh-band-modified: #c2d8f2;
+  --oh-band-modified-pale: #e4edf9;
+  --oh-band-added: #bee6be;
+  --oh-band-deleted: #d6d6d6;
+  --oh-band-fold: #f2f3f5;
+  --oh-band-fold-text: #6c707e;
+  --oh-band-number: #aeb3c2;
+  --oh-band-rule: #ebecf0;
+
+  position: relative;
+  display: flex;
+  height: 100%;
+  min-height: 0;
+}
+
+.oh-band-diff--dark {
+  --oh-band-modified: #385570;
+  --oh-band-modified-pale: #25323e;
+  --oh-band-added: #294436;
+  --oh-band-deleted: #484a4a;
+  --oh-band-fold: #222427;
+  --oh-band-fold-text: #868a91;
+  --oh-band-number: #4b5059;
+  --oh-band-rule: #2b2d30;
+}
+
+.oh-band-diff__pane {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.oh-band-diff__pane > div {
+  position: absolute;
+  inset: 0;
+}
+
+/* ── the gutter between the panes ─────────────────────────────────────── */
+
+.oh-band-diff__gutter {
+  position: relative;
+  overflow: hidden;
+  border-right: 1px solid var(--oh-band-rule);
+  border-left: 1px solid var(--oh-band-rule);
+}
+
+.oh-band-diff__shapes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.oh-band-diff__band--modified {
+  fill: var(--oh-band-modified);
+}
+
+.oh-band-diff__band--added {
+  fill: var(--oh-band-added);
+}
+
+.oh-band-diff__band--deleted {
+  fill: var(--oh-band-deleted);
+}
+
+.oh-band-diff__band--fold {
+  fill: var(--oh-band-fold);
+}
+
+.oh-band-diff__numbers {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  color: var(--oh-band-number);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  user-select: none;
+}
+
+.oh-band-diff__numbers span {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+.oh-band-diff__numbers span[hidden] {
+  display: none;
+}
+
+.oh-band-diff__numbers--old span {
+  text-align: right;
+}
+
+/* ── the panes' own paint ─────────────────────────────────────────────── */
+
+.oh-band-diff__line--pale {
+  background: var(--oh-band-modified-pale);
+}
+
+.oh-band-diff__line--modified,
+.oh-band-diff__mark--modified {
+  background: var(--oh-band-modified);
+}
+
+.oh-band-diff__line--added,
+.oh-band-diff__mark--added {
+  background: var(--oh-band-added);
+}
+
+.oh-band-diff__line--deleted,
+.oh-band-diff__mark--deleted {
+  background: var(--oh-band-deleted);
+}
+
+.oh-band-diff__point--added {
+  --oh-band-point: var(--oh-band-added);
+}
+
+.oh-band-diff__point--deleted {
+  --oh-band-point: var(--oh-band-deleted);
+}
+
+.oh-band-diff__point--above {
+  box-shadow: inset 0 2px 0 var(--oh-band-point);
+}
+
+.oh-band-diff__point--below {
+  box-shadow: inset 0 -2px 0 var(--oh-band-point);
+}
+
+.oh-band-diff__fold {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 0 12px;
+  border-top: 1px dashed var(--oh-band-rule);
+  border-bottom: 1px dashed var(--oh-band-rule);
+  background: var(--oh-band-fold);
+  color: var(--oh-band-fold-text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.oh-band-diff__fold:hover {
+  color: inherit;
+}
+
+/* ── the marks along the two outer edges ──────────────────────────────── */
+
+.oh-band-diff__edge {
+  position: relative;
+  flex: 0 0 7px;
+}
+
+.oh-band-diff__edge i {
+  position: absolute;
+  right: 1px;
+  left: 1px;
+  min-height: 2px;
+  border-radius: 1px;
+}
+
+.oh-band-diff__edge i[data-kind='modified'] {
+  background: var(--oh-band-modified);
+}
+
+.oh-band-diff__edge i[data-kind='added'] {
+  background: var(--oh-band-added);
+}
+
+.oh-band-diff__edge i[data-kind='deleted'] {
+  background: var(--oh-band-deleted);
+}

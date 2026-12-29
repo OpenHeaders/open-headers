@@ -780,7 +780,12 @@ const CommitToolBody: React.FC<CommitToolBodyProps> = ({ info, onHide, workspace
         error={error}
         onDismissError={() => setError(null)}
       />
-      <DiffModal diff={diff} onClose={() => setDiff(null)} />
+      <DiffModal
+        diff={diff}
+        sides={{ old: 'HEAD', new: t('workbench.gitDiff.side.workingTree') }}
+        onJumpToSource={(path) => jumpToSource(path)}
+        onClose={() => setDiff(null)}
+      />
       <RollbackChangesModal
         workspaceId={workspaceId}
         paths={rollback}

@@ -438,7 +438,12 @@ const PushCommitsModal: React.FC<PushCommitsModalProps> = ({ workspaceId, open, 
           </div>
         </div>
       </Modal>
-      <DiffModal diff={fileDiff.diff} onClose={fileDiff.close} />
+      <DiffModal
+        diff={fileDiff.diff}
+        sides={fileDiff.sides}
+        onJumpToSource={(path) => jumpToSource(path)}
+        onClose={fileDiff.close}
+      />
     </>
   );
 };

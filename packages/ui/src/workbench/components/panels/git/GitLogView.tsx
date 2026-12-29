@@ -753,7 +753,12 @@ const GitLogView: React.FC<GitLogViewProps> = ({
       </div>
       {actions.dialogs}
       {commitApply.dialogs}
-      <DiffModal diff={fileDiff.diff} onClose={fileDiff.close} />
+      <DiffModal
+        diff={fileDiff.diff}
+        sides={fileDiff.sides}
+        onJumpToSource={(path) => jumpToSource(path)}
+        onClose={fileDiff.close}
+      />
       <FileHistoryModal
         workspaceId={workspaceId}
         path={historyPath}

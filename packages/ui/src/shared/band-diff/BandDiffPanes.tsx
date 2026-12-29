@@ -1,0 +1,235 @@
+/**
+ * BandDiffPanes — an old and a new text side by side, each in its own
+ * read-only editor, joined across the gutter between them by one band
+ * per change. The panes are not padded into alignment: each scrolls on
+ * its own lines and one carries the other through the changes.
+ *
+ * It draws what it is given. The pair's changes arrive computed
+ * (`useBandDiffModel`), so the host's toolbar counts the same changes
+ * the panes show; the host also owns every choice (highlight, collapse,
+ * carry, appearance) and the words on a fold.
+ */
+
+import type React from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import BandGutter, { type BandGutterHandle } from './BandGutter';
+import type { GutterWidths } from './model/band-path';
+import type { ChangeKind } from './model/changes';
+import { computeFolds, type Fold, foldKey } from './model/folds';
+import { type Highlight, markChange } from './model/inner-marks';
+import type { Side } from './model/scroll-map';
+import { paneDecorations } from './monaco/pane-decorations';
+import { type BandAppearance, useBandEditors } from './monaco/use-band-editors';
+import { useBandFolds } from './monaco/use-band-folds';
+import { type BandGeometry, useBandGeometry } from './monaco/use-band-geometry';
+import { CARRY_ANCHOR, useBandScroll } from './monaco/use-band-scroll';
+import type { BandDiffModel } from './use-band-diff-model';
+import './band-diff.css';
+
+/** Lines of context kept beside a change, and the fewest lines worth a fold. */
+const FOLD = { context: 2, minimum: 4 };
+const DIVIDER_WIDTH = 40;
+const NO_FOLDS: readonly Fold[] = [];
+const NONE_OPENED: ReadonlySet<string> = new Set();
+
+export interface BandDiffPanesHandle {
+  /** Brings the next (1) or the previous (-1) change into view. */
+  step(by: 1 | -1): void;
+}
+
+export interface BandDiffPanesProps {
+  ref?: React.Ref<BandDiffPanesHandle>;
+  oldText: string;
+  newText: string;
+  language: string;
+  model: BandDiffModel;
+  highlight: Highlight;
+  collapsed: boolean;
+  syncScroll: boolean;
+  showLineNumbers: boolean;
+  appearance: BandAppearance;
+  /** The editors' theme and whether it is a dark one. */
+  theme: string;
+  dark: boolean;
+  foldLabel: (count: number) => string;
+  expandTitle: string;
+}
+
+/** The gutter's three widths for a pair: a number column wide enough for the longer side, twice, around the divider. */
+export function bandGutterWidths(oldCount: number, newCount: number, showLineNumbers: boolean): GutterWidths {
+  const digits = String(Math.max(oldCount, newCount, 1)).length;
+  const column = showLineNumbers ? Math.ceil(digits * 7.3) + 18 : 0;
+  return { old: column, divider: DIVIDER_WIDTH, new: column };
+}
+
+/** The width of each outer strip of edge marks; a host lays its own rows over the panes by it. */
+export const BAND_EDGE_WIDTH = 7;
+
+/**
+ * The marks along one outer edge: where each change lies along the side's text, as a scrollbar would show it —
+ * over the whole text when it is taller than the pane, at the lines themselves when it is not.
+ */
+const EdgeMarks: React.FC<{ side: Side; kinds: readonly ChangeKind[]; geometry: BandGeometry | null }> = ({
+  side,
+  kinds,
+  geometry,
+}) => {
+  if (geometry === null) return <div className="oh-band-diff__edge" aria-hidden />;
+  const old = side === 'old';
+  const total = Math.max(old ? geometry.oldEnd : geometry.newEnd, old ? geometry.oldView : geometry.newView, 1);
+  return (
+    <div className="oh-band-diff__edge" aria-hidden>
+      {geometry.changes.map((span, index) => {
+        const top = old ? span.oldTop : span.newTop;
+        const bottom = old ? span.oldBottom : span.newBottom;
+        return (
+          <i
+            // biome-ignore lint/suspicious/noArrayIndexKey: the marks are the changes in their own order, redrawn whole.
+            key={index}
+            data-kind={kinds[index]}
+            style={{ top: `${(top / total) * 100}%`, height: `${((bottom - top) / total) * 100}%` }}
+          />
+        );
+      })}
+    </div>
+  );
+};
+
+const BandDiffPanes: React.FC<BandDiffPanesProps> = ({
+  ref,
+  oldText,
+  newText,
+  language,
+  model,
+  highlight,
+  collapsed,
+  syncScroll,
+  showLineNumbers,
+  appearance,
+  theme,
+  dark,
+  foldLabel,
+  expandTitle,
+}) => {
+  const { oldLines, newLines, changes } = model;
+  const oldContainer = useRef<HTMLDivElement | null>(null);
+  const newContainer = useRef<HTMLDivElement | null>(null);
+  const gutter = useRef<BandGutterHandle | null>(null);
+  const frame = useRef(0);
+  const current = useRef(-1);
+
+  const marks = useMemo(
+    () =>
+      changes.map((change) =>
+        change.kind === 'modified'
+          ? markChange(
+              oldLines.slice(change.oldStart, change.oldEnd),
+              newLines.slice(change.newStart, change.newEnd),
+              highlight,
+            )
+          : null,
+      ),
+    [changes, oldLines, newLines, highlight],
+  );
+  const kinds = useMemo(() => changes.map((change) => change.kind), [changes]);
+  const widths = useMemo(
+    () => bandGutterWidths(oldLines.length, newLines.length, showLineNumbers),
+    [oldLines, newLines, showLineNumbers],
+  );
+
+  // The folds a press has opened stay open while the same changes are shown collapsed.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(NONE_OPENED);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: other changes, or a collapse turned off, start from every fold closed.
+  useEffect(() => {
+    setOpened(NONE_OPENED);
+    current.current = -1;
+  }, [changes, collapsed]);
+  const folds = useMemo(() => {
+    if (!collapsed) return NO_FOLDS;
+    return computeFolds(changes, oldLines.length, newLines.length, FOLD).filter((fold) => !opened.has(foldKey(fold)));
+  }, [collapsed, changes, oldLines, newLines, opened]);
+  const openFold = useCallback((fold: Fold) => {
+    setOpened((keys) => new Set(keys).add(foldKey(fold)));
+  }, []);
+
+  const [measured, setMeasured] = useState<BandGeometry | null>(null);
+  const requestDraw = useCallback(() => {
+    if (frame.current !== 0) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      gutter.current?.draw();
+    });
+  }, []);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  const onMeasured = useCallback(
+    (geometry: BandGeometry) => {
+      setMeasured(geometry);
+      requestDraw();
+    },
+    [requestDraw],
+  );
+
+  const editors = useBandEditors({ oldContainer, newContainer, oldText, newText, language, appearance, theme });
+
+  useEffect(() => {
+    if (editors === null) return;
+    const painted = [
+      editors.old.createDecorationsCollection(paneDecorations('old', changes, marks, oldLines.length)),
+      editors.new.createDecorationsCollection(paneDecorations('new', changes, marks, newLines.length)),
+    ];
+    return () => {
+      for (const collection of painted) collection.clear();
+    };
+  }, [editors, changes, marks, oldLines, newLines]);
+
+  useBandFolds({ editors, folds, label: foldLabel, expandTitle, onOpen: openFold });
+  const geometry = useBandGeometry({
+    editors,
+    changes,
+    folds,
+    oldCount: oldLines.length,
+    newCount: newLines.length,
+    onMeasured,
+  });
+  useBandScroll({ editors, geometry, sync: syncScroll, onScroll: requestDraw });
+
+  // The gutter draws what the last render gave it: the kinds, the widths, whether numbers show.
+  useEffect(requestDraw);
+
+  useImperativeHandle(ref, () => ({
+    step(by): void {
+      const spans = geometry.current.changes;
+      if (editors === null || spans.length === 0) return;
+      current.current = Math.max(0, Math.min(spans.length - 1, current.current + by));
+      const span = spans[current.current];
+      const anchor = editors.new.getLayoutInfo().height * CARRY_ANCHOR;
+      editors.new.setScrollTop(Math.max(0, span.newTop - anchor));
+      if (!syncScroll) editors.old.setScrollTop(Math.max(0, span.oldTop - anchor));
+    },
+  }));
+
+  return (
+    <div className={dark ? 'oh-band-diff oh-band-diff--dark' : 'oh-band-diff'} data-testid="band-diff-panes">
+      <EdgeMarks side="old" kinds={kinds} geometry={measured} />
+      <div className="oh-band-diff__pane" data-testid="band-diff-old">
+        <div ref={oldContainer} />
+      </div>
+      <BandGutter
+        ref={gutter}
+        editors={editors}
+        geometry={geometry}
+        kinds={kinds}
+        oldCount={oldLines.length}
+        newCount={newLines.length}
+        showNumbers={showLineNumbers}
+        widths={widths}
+      />
+      <div className="oh-band-diff__pane" data-testid="band-diff-new">
+        <div ref={newContainer} />
+      </div>
+      <EdgeMarks side="new" kinds={kinds} geometry={measured} />
+    </div>
+  );
+};
+
+export default BandDiffPanes;
