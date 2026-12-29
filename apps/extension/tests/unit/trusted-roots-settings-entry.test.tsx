@@ -193,10 +193,10 @@ describe('requests › tls — registry', () => {
     expect(system.customEditor).toBe(SystemTrustRow);
     // The Where requests run group leads (it governs every kind); the
     // TLS section follows it.
-    const subcategories = getCategory('requests')?.subcategories ?? [];
+    const subcategories = getCategory('requestDefaults')?.subcategories ?? [];
     expect(subcategories.slice(0, 2).map((s) => s.id)).toEqual(['execution', 'tls']);
     const declared = new Set(subcategories.map((s) => s.id));
-    for (const def of byCategory('requests')) expect(declared.has(def.subcategory ?? '')).toBe(true);
+    for (const def of byCategory('requestDefaults')) expect(declared.has(def.subcategory ?? '')).toBe(true);
   });
 });
 

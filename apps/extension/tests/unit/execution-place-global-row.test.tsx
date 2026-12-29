@@ -94,8 +94,8 @@ describe('the global Execution place row', () => {
   });
 
   it('the served tab’s pane drops the Where requests run group whose rows all hide', () => {
-    const category = getCategory('requests');
-    if (!category) throw new Error('requests not registered');
+    const category = getCategory('requestDefaults');
+    if (!category) throw new Error('requestDefaults not registered');
     const defs = [
       requireDef('requests.executionPlace'),
       requireDef('requests.allowServerExecution'),

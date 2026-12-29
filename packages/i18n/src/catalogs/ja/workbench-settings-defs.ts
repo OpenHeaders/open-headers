@@ -647,60 +647,47 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.logLevel.option.info.description': '運用上のイベント',
   'workbench.settings.def.data.logLevel.option.debug.label': 'Debug',
   'workbench.settings.def.data.logLevel.option.debug.description': '詳細な内部情報',
-  'workbench.settings.def.data.exportSettings.label': '設定をエクスポート',
-  'workbench.settings.def.data.exportSettings.description': 'すべての設定を JSON ファイルとしてダウンロードします。',
-  'workbench.settings.def.data.exportSettings.action.label': 'エクスポート',
-  'workbench.settings.def.data.importSettings.label': '設定をインポート',
-  'workbench.settings.def.data.importSettings.description':
+  'workbench.settings.def.data.settingsBackup.label': 'バックアップ',
+  'workbench.settings.def.data.settingsBackup.description':
+    '設定を 1 つのファイルにまとめ、保管したり別のデバイスへ移したりできます。',
+  'workbench.settings.def.data.settingsBackup.export.label': 'エクスポート',
+  'workbench.settings.def.data.settingsBackup.export.description':
+    'すべての設定を JSON ファイルとしてダウンロードします。',
+  'workbench.settings.def.data.settingsBackup.import.label': 'インポート…',
+  'workbench.settings.def.data.settingsBackup.import.description':
     '以前にエクスポートした JSON ファイルから設定を読み込みます。',
-  'workbench.settings.def.data.importSettings.action.label': 'インポート…',
-  'workbench.settings.def.data.saveDiagnosticsBundle.label': '診断バンドル',
+  'workbench.settings.def.data.settingsBackup.import.done': '設定をインポートしました：{found} 件中 {applied} 件。',
+  'workbench.settings.def.data.settingsBackup.import.invalid': 'このファイルは設定のエクスポートではありません。',
+  'workbench.settings.def.data.saveDiagnosticsBundle.label': 'バンドル',
   'workbench.settings.def.data.saveDiagnosticsBundle.description':
     'ログファイル、診断ログ、ステータスのスナップショット、このセッションのテレメトリーイベントとクラッシュレポート、設定、システム情報を 1 つの ZIP としてダウンロードします。ホームディレクトリ、フォルダー、URL 内の認証情報、メールアドレスは保存前に削除されます。何も送信されません。アーカイブを確認して、自分でバグ報告に添付してください。',
   'workbench.settings.def.data.saveDiagnosticsBundle.action.label': '匿名化された診断バンドルをダウンロード…',
-  'workbench.settings.def.data.exportObservabilityLog.label': '診断ログをエクスポート',
-  'workbench.settings.def.data.exportObservabilityLog.description':
+  'workbench.settings.def.data.diagnosticLog.label': 'ログ',
+  'workbench.settings.def.data.diagnosticLog.description': 'アプリが自身の動作を記録したもの：直近 500 件のイベント。',
+  'workbench.settings.def.data.diagnosticLog.export.label': 'エクスポート',
+  'workbench.settings.def.data.diagnosticLog.export.description':
     '直近 500 件の構造化イベント（ルールの再構築、リクエストエラー、ワークスペースの切り替え）を JSON としてダウンロードします。ローカルのみで、自分でファイルをバグ報告に添付しない限り何もデバイスから出ません。',
-  'workbench.settings.def.data.exportObservabilityLog.action.label': 'ログをエクスポート',
-  'workbench.settings.def.data.clearObservabilityLog.label': '診断ログをクリア',
-  'workbench.settings.def.data.clearObservabilityLog.description':
+  'workbench.settings.def.data.diagnosticLog.clear.label': 'クリア',
+  'workbench.settings.def.data.diagnosticLog.clear.description':
     'バッファされたすべてのイベントを破棄します。ルール、リクエスト、ワークスペースのデータには影響しません。',
-  'workbench.settings.def.data.clearObservabilityLog.action.label': 'クリア',
-  'workbench.settings.def.data.clearObservabilityLog.confirm':
+  'workbench.settings.def.data.diagnosticLog.clear.confirm':
     '診断ログをクリアしますか？バッファされたすべてのイベントが破棄されます。',
-  'workbench.settings.def.data.exportImportReports.label': 'インポートレポートをエクスポート',
-  'workbench.settings.def.data.exportImportReports.description':
+  'workbench.settings.def.data.diagnosticLog.clear.done': '診断ログをクリアしました。',
+  'workbench.settings.def.data.importReports.label': 'レポート',
+  'workbench.settings.def.data.importReports.description':
+    'このワークスペースへの各インポートで破棄または変更された内容。',
+  'workbench.settings.def.data.importReports.export.label': 'エクスポート',
+  'workbench.settings.def.data.importReports.export.description':
     'すべてのインポート実行（現在は curl、次に HAR / Postman / Insomnia）の構造化された破棄 / 変換レポートを JSON としてダウンロードします。ワークスペースごとに保持され、ワークスペースあたり最新 50 件のインポートです。ファイルを添付しない限りデバイスから出ることはありません。',
-  'workbench.settings.def.data.exportImportReports.action.label': 'レポートをエクスポート',
-  'workbench.settings.def.data.clearImportReports.label': 'インポートレポートをクリア',
-  'workbench.settings.def.data.clearImportReports.description':
+  'workbench.settings.def.data.importReports.clear.label': 'クリア',
+  'workbench.settings.def.data.importReports.clear.description':
     'アクティブなワークスペースのすべてのインポートレポートを破棄します。リクエスト自体には影響せず、インポート中に何が破棄 / 変換されたかの監査ログだけが対象です。',
-  'workbench.settings.def.data.clearImportReports.action.label': 'クリア',
-  'workbench.settings.def.data.clearImportReports.confirm':
+  'workbench.settings.def.data.importReports.clear.confirm':
     'このワークスペースのインポートレポートをクリアしますか？この操作は元に戻せません。',
-  'workbench.settings.def.data.uploadFile.label': 'ファイルをアップロード',
-  'workbench.settings.def.data.uploadFile.description':
-    'multipart ボディや `{{file.X}}` 参照で使うファイルをアクティブなワークスペースに追加します。ファイルは内容アドレス方式（sha256）のため、同じバイト列を再アップロードしても 1 つの blob のままです。保存先はローカルの IndexedDB で、何もデバイスから出ません。',
-  'workbench.settings.def.data.uploadFile.action.label': 'アップロード…',
-  'workbench.settings.def.data.exportFilesManifest.label': 'ファイルマニフェストをエクスポート',
-  'workbench.settings.def.data.exportFilesManifest.description':
-    'アクティブなワークスペースのファイル一覧（ファイル名、ハッシュ、サイズ、MIME タイプ）を JSON としてダウンロードします。バイト列は含まれません。これは監査とチームメイトによる再アップロードのためのマニフェストで、内容のバックアップではありません。',
-  'workbench.settings.def.data.exportFilesManifest.action.label': 'マニフェストをエクスポート',
+  'workbench.settings.def.data.importReports.clear.done': 'インポートレポートをクリアしました。',
   'workbench.settings.def.data.filesBrowser.label': 'ファイル',
   'workbench.settings.def.data.filesBrowser.description':
     'アクティブなワークスペースにアップロードされたすべての blob です。バイト列のダウンロード、短いハッシュのコピー、削除ができます。ファイルのメタデータ（ファイル名、サイズ、MIME タイプ、ハッシュ）は設定の索引全体で検索できます。',
-  'workbench.settings.def.data.clearAllFiles.label': 'すべてのファイルをクリア',
-  'workbench.settings.def.data.clearAllFiles.description':
-    'アクティブなワークスペースのすべてのファイル blob を削除します。multipart パートでこれらのファイルを参照するリクエストは実行時にエラーになります。ファイルを再アップロードするか、それらのリクエストを編集する必要があります。',
-  'workbench.settings.def.data.clearAllFiles.action.label': 'すべてクリア',
-  'workbench.settings.def.data.clearAllFiles.confirm':
-    'このワークスペースのすべてのファイルを削除しますか？それらを参照する multipart パートは送信時にエラーになります。',
-  'workbench.settings.def.data.resetAllSettings.label': 'すべての設定をリセット',
-  'workbench.settings.def.data.resetAllSettings.description':
-    'すべてのカテゴリのすべての設定をデフォルト値に戻します。',
-  'workbench.settings.def.data.resetAllSettings.action.label': 'デフォルトに戻す',
-  'workbench.settings.def.data.resetAllSettings.confirm':
-    'すべての設定をデフォルトにリセットしますか？この操作は元に戻せません。',
   'workbench.settings.def.data.removeLocalData.label': 'データとキャプチャの信頼',
   'workbench.settings.def.data.removeLocalData.description':
     'このアプリがこのデバイスに保存しているすべてを削除し、キャプチャの信頼を取り消します。Windows はアプリをアンインストールしても、どちらも残します。',

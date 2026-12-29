@@ -49,6 +49,8 @@ interface FieldRowProps {
   resettable?: boolean;
   /** When true the control spans the full width below the label (good for code editors). */
   block?: boolean;
+  /** A block row's own buttons, at the end of its label line (a list's Upload, Export, Clear all). */
+  blockActions?: React.ReactNode;
   /**
    * The control renders its own label (checkbox fields). FieldRow skips
    * the leading `Label:` and puts the control first.
@@ -84,6 +86,7 @@ const FieldRow: React.FC<FieldRowProps> = ({
   children,
   resettable = true,
   block = false,
+  blockActions,
   labelInControl = false,
   modified: modifiedOverride,
   onReset,
@@ -269,6 +272,9 @@ const FieldRow: React.FC<FieldRowProps> = ({
           {info}
           {badges}
           {resetButton}
+          {blockActions !== undefined && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginLeft: 'auto' }}>{blockActions}</div>
+          )}
         </div>
         {gatedControl}
       </div>

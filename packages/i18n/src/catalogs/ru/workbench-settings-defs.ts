@@ -671,60 +671,47 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.logLevel.option.info.description': 'Рабочие события',
   'workbench.settings.def.data.logLevel.option.debug.label': 'Отладка',
   'workbench.settings.def.data.logLevel.option.debug.description': 'Подробные внутренние события',
-  'workbench.settings.def.data.exportSettings.label': 'Экспорт настроек',
-  'workbench.settings.def.data.exportSettings.description': 'Скачать все настройки как JSON-файл.',
-  'workbench.settings.def.data.exportSettings.action.label': 'Экспортировать',
-  'workbench.settings.def.data.importSettings.label': 'Импорт настроек',
-  'workbench.settings.def.data.importSettings.description':
+  'workbench.settings.def.data.settingsBackup.label': 'Резервная копия',
+  'workbench.settings.def.data.settingsBackup.description':
+    'Настройки одним файлом: чтобы сохранить или перенести на другое устройство.',
+  'workbench.settings.def.data.settingsBackup.export.label': 'Экспортировать',
+  'workbench.settings.def.data.settingsBackup.export.description': 'Скачать все настройки как JSON-файл.',
+  'workbench.settings.def.data.settingsBackup.import.label': 'Импортировать…',
+  'workbench.settings.def.data.settingsBackup.import.description':
     'Загрузить настройки из ранее экспортированного JSON-файла.',
-  'workbench.settings.def.data.importSettings.action.label': 'Импортировать…',
-  'workbench.settings.def.data.saveDiagnosticsBundle.label': 'Диагностический пакет',
+  'workbench.settings.def.data.settingsBackup.import.done': 'Импортировано настроек: {applied} из {found}.',
+  'workbench.settings.def.data.settingsBackup.import.invalid': 'Этот файл не является экспортом настроек.',
+  'workbench.settings.def.data.saveDiagnosticsBundle.label': 'Пакет',
   'workbench.settings.def.data.saveDiagnosticsBundle.description':
     'Скачать один ZIP с файлами журналов, диагностическим журналом, снимком состояния, событиями телеметрии и отчётами о сбоях этой сессии, вашими настройками и сведениями о системе. Домашний каталог, ваши папки, учётные данные в URL и адреса электронной почты удаляются перед сохранением. Ничего не отправляется; проверьте архив и приложите его к отчёту об ошибке сами.',
   'workbench.settings.def.data.saveDiagnosticsBundle.action.label': 'Скачать анонимизированный диагностический пакет…',
-  'workbench.settings.def.data.exportObservabilityLog.label': 'Экспорт диагностического журнала',
-  'workbench.settings.def.data.exportObservabilityLog.description':
+  'workbench.settings.def.data.diagnosticLog.label': 'Журнал',
+  'workbench.settings.def.data.diagnosticLog.description':
+    'Что приложение записывает о своей работе: последние 500 событий.',
+  'workbench.settings.def.data.diagnosticLog.export.label': 'Экспортировать',
+  'workbench.settings.def.data.diagnosticLog.export.description':
     'Скачать последние 500 структурированных событий (пересборки правил, ошибки запросов, переключения рабочих пространств) как JSON. Только локально; ничто не покидает устройство, если вы сами не приложите файл к отчёту об ошибке.',
-  'workbench.settings.def.data.exportObservabilityLog.action.label': 'Экспортировать журнал',
-  'workbench.settings.def.data.clearObservabilityLog.label': 'Очистка диагностического журнала',
-  'workbench.settings.def.data.clearObservabilityLog.description':
+  'workbench.settings.def.data.diagnosticLog.clear.label': 'Очистить',
+  'workbench.settings.def.data.diagnosticLog.clear.description':
     'Удалить все накопленные события. Не затрагивает правила, запросы и данные рабочих пространств.',
-  'workbench.settings.def.data.clearObservabilityLog.action.label': 'Очистить',
-  'workbench.settings.def.data.clearObservabilityLog.confirm':
+  'workbench.settings.def.data.diagnosticLog.clear.confirm':
     'Очистить диагностический журнал? Все накопленные события будут удалены.',
-  'workbench.settings.def.data.exportImportReports.label': 'Экспорт отчётов об импорте',
-  'workbench.settings.def.data.exportImportReports.description':
+  'workbench.settings.def.data.diagnosticLog.clear.done': 'Диагностический журнал очищен.',
+  'workbench.settings.def.data.importReports.label': 'Отчёты',
+  'workbench.settings.def.data.importReports.description':
+    'Что каждый импорт в это рабочее пространство отбросил или изменил.',
+  'workbench.settings.def.data.importReports.export.label': 'Экспортировать',
+  'workbench.settings.def.data.importReports.export.description':
     'Скачать структурированные отчёты об отброшенном и преобразованном для каждого импорта (сегодня curl; далее HAR / Postman / Insomnia) как JSON. Хранятся по рабочим пространствам — 50 последних импортов на пространство. Ничто не покидает устройство, если вы сами не приложите файл.',
-  'workbench.settings.def.data.exportImportReports.action.label': 'Экспортировать отчёты',
-  'workbench.settings.def.data.clearImportReports.label': 'Очистка отчётов об импорте',
-  'workbench.settings.def.data.clearImportReports.description':
+  'workbench.settings.def.data.importReports.clear.label': 'Очистить',
+  'workbench.settings.def.data.importReports.clear.description':
     'Удалить все отчёты об импорте активного рабочего пространства. Не затрагивает сами запросы — только журнал того, что было отброшено или преобразовано при импорте.',
-  'workbench.settings.def.data.clearImportReports.action.label': 'Очистить',
-  'workbench.settings.def.data.clearImportReports.confirm':
+  'workbench.settings.def.data.importReports.clear.confirm':
     'Очистить отчёты об импорте для этого рабочего пространства? Это действие нельзя отменить.',
-  'workbench.settings.def.data.uploadFile.label': 'Загрузить файл',
-  'workbench.settings.def.data.uploadFile.description':
-    'Добавить файл в активное рабочее пространство для использования в телах multipart и ссылках `{{file.X}}`. Файлы адресуются по содержимому (sha256), так что повторная загрузка тех же байтов остаётся одним блобом. Хранилище — локальный IndexedDB; ничто не покидает устройство.',
-  'workbench.settings.def.data.uploadFile.action.label': 'Загрузить…',
-  'workbench.settings.def.data.exportFilesManifest.label': 'Экспорт манифеста файлов',
-  'workbench.settings.def.data.exportFilesManifest.description':
-    'Скачать список файлов активного рабочего пространства (имя файла, хеш, размер, MIME-тип) как JSON. Байты НЕ включаются — это манифест для аудита и повторной загрузки коллегами, а не резервная копия содержимого.',
-  'workbench.settings.def.data.exportFilesManifest.action.label': 'Экспортировать манифест',
+  'workbench.settings.def.data.importReports.clear.done': 'Отчёты об импорте очищены.',
   'workbench.settings.def.data.filesBrowser.label': 'Файлы',
   'workbench.settings.def.data.filesBrowser.description':
     'Каждый загруженный блоб активного рабочего пространства. Скачивайте байты, копируйте короткий хеш или удаляйте. Метаданные файлов (имя файла, размер, MIME-тип, хеш) доступны для поиска по индексу настроек.',
-  'workbench.settings.def.data.clearAllFiles.label': 'Удалить все файлы',
-  'workbench.settings.def.data.clearAllFiles.description':
-    'Удалить все файловые блобы активного рабочего пространства. Запросы, ссылающиеся на эти файлы через части multipart, при выполнении дадут ошибку; файлы придётся загрузить заново или изменить такие запросы.',
-  'workbench.settings.def.data.clearAllFiles.action.label': 'Удалить все',
-  'workbench.settings.def.data.clearAllFiles.confirm':
-    'Удалить все файлы в этом рабочем пространстве? Части multipart, ссылающиеся на них, при отправке дадут ошибку.',
-  'workbench.settings.def.data.resetAllSettings.label': 'Сбросить все настройки',
-  'workbench.settings.def.data.resetAllSettings.description':
-    'Вернуть каждому параметру каждой категории значение по умолчанию.',
-  'workbench.settings.def.data.resetAllSettings.action.label': 'Сбросить по умолчанию',
-  'workbench.settings.def.data.resetAllSettings.confirm':
-    'Сбросить все параметры до значений по умолчанию? Это действие нельзя отменить.',
   'workbench.settings.def.data.removeLocalData.label': 'Данные и доверие для захвата',
   'workbench.settings.def.data.removeLocalData.description':
     'Удаляет всё, что это приложение хранит на этом устройстве, и отменяет доверие для захвата. Windows оставляет и то и другое при удалении приложения.',

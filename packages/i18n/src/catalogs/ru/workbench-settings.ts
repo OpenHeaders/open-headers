@@ -86,7 +86,7 @@ export const workbenchSettings = {
   'workbench.settings.row.managed': 'Управляется вашей организацией',
   'workbench.settings.row.managedBadge': 'Управляется',
   'workbench.settings.row.disabledManagedAria': 'Недоступно — управляется вашей организацией',
-  'workbench.settings.row.run': 'Запустить',
+  'workbench.settings.row.actions': 'Действия',
   'workbench.settings.row.presetsHeading': 'Предустановки',
 
   // ── Categories ─────────────────────────────────────────────────────
@@ -208,7 +208,10 @@ export const workbenchSettings = {
   'workbench.settings.category.codeEditor.sub.display': 'Отображение',
   'workbench.settings.category.codeEditor.sub.editing': 'Редактирование',
   'workbench.settings.category.requests.label': 'API-запросы',
-  'workbench.settings.category.requests.description': 'Отправка запросов и обработка ответов для каждого протокола.',
+  'workbench.settings.category.requests.description':
+    'Значения по умолчанию, с которыми отправляется запрос, и файлы, которые рабочее пространство хранит для своих запросов.',
+  'workbench.settings.category.requestDefaults.label': 'Значения по умолчанию',
+  'workbench.settings.category.requestFiles.label': 'Файлы',
   'workbench.settings.category.requests.sub.execution': 'Где выполняются запросы',
   'workbench.settings.category.requests.sub.tls': 'TLS',
   'workbench.settings.category.requests.sub.http': 'HTTP',
@@ -282,8 +285,7 @@ export const workbenchSettings = {
   'workbench.settings.category.data.description': 'Диагностика, импорт/экспорт и необратимое обслуживание.',
   'workbench.settings.category.data.sub.settings': 'Настройки',
   'workbench.settings.category.data.sub.diagnostics': 'Диагностика',
-  'workbench.settings.category.data.sub.importReports': 'Отчёты об импорте',
-  'workbench.settings.category.data.sub.files': 'Файлы',
+  'workbench.settings.category.data.sub.importReports': 'Импорт',
   'workbench.settings.category.data.sub.removal': 'Удаление',
   'workbench.settings.category.license.label': 'Лицензия',
   'workbench.settings.category.license.description':
@@ -350,7 +352,18 @@ export const workbenchSettings = {
   'workbench.settings.fields.files.deleteWarning':
     'Части Multipart, ссылающиеся на этот файл, при отправке дадут ошибку.',
   'workbench.settings.fields.files.loading': 'Загрузка файлов…',
-  'workbench.settings.fields.files.empty': 'Файлов пока нет — используйте действие «Загрузить файл» выше.',
+  'workbench.settings.fields.files.empty': 'Файлов пока нет',
+  'workbench.settings.fields.files.emptyHint': '«Загрузить…» добавит первый.',
+  'workbench.settings.fields.files.upload': 'Загрузить…',
+  'workbench.settings.fields.files.uploadAbout': 'Добавляет файл для тел multipart и ссылок `{{file.X}}`.',
+  'workbench.settings.fields.files.exportManifest': 'Экспортировать манифест',
+  'workbench.settings.fields.files.exportManifestAbout':
+    'Сохраняет список в JSON: имена, хеши, размеры и типы, без самих байтов.',
+  'workbench.settings.fields.files.clearAll': 'Удалить все',
+  'workbench.settings.fields.files.clearAllAbout':
+    'Удаляет все файлы. Запрос, использующий один из них, не выполнится, пока файл не загружен заново.',
+  'workbench.settings.fields.files.clearAllConfirm':
+    'Удалить все файлы в этом рабочем пространстве? Части multipart, ссылающиеся на них, при отправке дадут ошибку.',
   'workbench.settings.fields.keyValue.keyPlaceholder': 'ключ',
   'workbench.settings.fields.keyValue.valuePlaceholder': 'значение',
   'workbench.settings.fields.keyValue.addEntry': 'Добавить запись',

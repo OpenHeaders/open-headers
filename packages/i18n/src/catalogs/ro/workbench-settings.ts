@@ -88,7 +88,7 @@ export const workbenchSettings = {
   'workbench.settings.row.managed': 'Gestionat de organizația dvs.',
   'workbench.settings.row.managedBadge': 'Gestionat',
   'workbench.settings.row.disabledManagedAria': 'Dezactivat — gestionat de organizația dvs.',
-  'workbench.settings.row.run': 'Rulare',
+  'workbench.settings.row.actions': 'Acțiuni',
   'workbench.settings.row.presetsHeading': 'Presetări',
 
   // ── Categories ─────────────────────────────────────────────────────
@@ -212,7 +212,9 @@ export const workbenchSettings = {
   'workbench.settings.category.codeEditor.sub.editing': 'Editare',
   'workbench.settings.category.requests.label': 'Cereri API',
   'workbench.settings.category.requests.description':
-    'Trimiterea cererilor și tratarea răspunsurilor pentru fiecare protocol.',
+    'Valorile implicite cu care se trimite o cerere și fișierele pe care un spațiu de lucru le păstrează pentru cererile sale.',
+  'workbench.settings.category.requestDefaults.label': 'Valori implicite',
+  'workbench.settings.category.requestFiles.label': 'Fișiere',
   'workbench.settings.category.requests.sub.execution': 'Unde rulează cererile',
   'workbench.settings.category.requests.sub.tls': 'TLS',
   'workbench.settings.category.requests.sub.http': 'HTTP',
@@ -287,8 +289,7 @@ export const workbenchSettings = {
   'workbench.settings.category.data.description': 'Diagnostic, import/export și întreținere distructivă.',
   'workbench.settings.category.data.sub.settings': 'Setări',
   'workbench.settings.category.data.sub.diagnostics': 'Diagnostic',
-  'workbench.settings.category.data.sub.importReports': 'Rapoarte de import',
-  'workbench.settings.category.data.sub.files': 'Fișiere',
+  'workbench.settings.category.data.sub.importReports': 'Importuri',
   'workbench.settings.category.data.sub.removal': 'Eliminare',
   'workbench.settings.category.license.label': 'Licență',
   'workbench.settings.category.license.description':
@@ -357,7 +358,18 @@ export const workbenchSettings = {
   'workbench.settings.fields.files.deleteWarning':
     'Părțile multipart care fac referire la acest fișier vor da eroare la trimitere.',
   'workbench.settings.fields.files.loading': 'Se încarcă fișierele…',
-  'workbench.settings.fields.files.empty': 'Niciun fișier încă — folosiți acțiunea Încărcare fișier de mai sus.',
+  'workbench.settings.fields.files.empty': 'Niciun fișier încă',
+  'workbench.settings.fields.files.emptyHint': '„Încărcare…” îl adaugă pe primul.',
+  'workbench.settings.fields.files.upload': 'Încărcare…',
+  'workbench.settings.fields.files.uploadAbout': 'Adaugă un fișier pentru corpuri multipart și referințe `{{file.X}}`.',
+  'workbench.settings.fields.files.exportManifest': 'Export manifest',
+  'workbench.settings.fields.files.exportManifestAbout':
+    'Salvează lista ca JSON: nume, hashuri, dimensiuni și tipuri, nu octeții.',
+  'workbench.settings.fields.files.clearAll': 'Golire totală',
+  'workbench.settings.fields.files.clearAllAbout':
+    'Șterge toate fișierele. O cerere care folosește unul eșuează până când fișierul este încărcat din nou.',
+  'workbench.settings.fields.files.clearAllConfirm':
+    'Ștergeți fiecare fișier din acest spațiu de lucru? Părțile multipart care fac referire la ele vor da eroare la trimitere.',
   'workbench.settings.fields.keyValue.keyPlaceholder': 'cheie',
   'workbench.settings.fields.keyValue.valuePlaceholder': 'valoare',
   'workbench.settings.fields.keyValue.addEntry': 'Adăugare intrare',

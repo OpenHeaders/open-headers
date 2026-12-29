@@ -14,7 +14,13 @@
  */
 
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
-import { categoryPathLabel, resolveDescription, resolveLabel, translateEnglish } from '../localize';
+import {
+  categoryPathLabel,
+  resolveDescription,
+  resolveLabel,
+  resolveOptionalDescription,
+  translateEnglish,
+} from '../localize';
 import { allCategories } from '../registry';
 import type { PagedSettingDef, SettingDef } from '../types';
 import { bilingualTokens, tokenize } from './tokens';
@@ -30,6 +36,15 @@ export interface SearchableFields {
 
 type OwnFields = Omit<SearchableFields, 'category'>;
 
+/** A setting's description with what its `(i)` says of each button: the button's name and its own sentence. */
+function describedText(def: SettingDef, translate: Translate): string {
+  const acts = (def.actions ?? []).flatMap((action) => [
+    resolveLabel(action, translate),
+    resolveOptionalDescription(action, translate) ?? '',
+  ]);
+  return [resolveDescription(def, translate), ...acts].join(' ');
+}
+
 const ownFieldsByLocale = new WeakMap<Translate, WeakMap<SettingDef, OwnFields>>();
 
 function ownFields(def: SettingDef, translate: Translate): OwnFields {
@@ -43,7 +58,7 @@ function ownFields(def: SettingDef, translate: Translate): OwnFields {
     fields = {
       label: bilingualTokens(resolveLabel(def, translate), resolveLabel(def, translateEnglish)),
       tags: (def.tags ?? []).flatMap(tokenize),
-      description: bilingualTokens(resolveDescription(def, translate), resolveDescription(def, translateEnglish)),
+      description: bilingualTokens(describedText(def, translate), describedText(def, translateEnglish)),
       key: tokenize(def.key),
     };
     byDef.set(def, fields);

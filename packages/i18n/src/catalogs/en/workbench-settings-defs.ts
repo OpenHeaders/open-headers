@@ -640,58 +640,45 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.logLevel.option.info.description': 'Operational events',
   'workbench.settings.def.data.logLevel.option.debug.label': 'Debug',
   'workbench.settings.def.data.logLevel.option.debug.description': 'Verbose internals',
-  'workbench.settings.def.data.exportSettings.label': 'Export Settings',
-  'workbench.settings.def.data.exportSettings.description': 'Download all settings as a JSON file.',
-  'workbench.settings.def.data.exportSettings.action.label': 'Export',
-  'workbench.settings.def.data.importSettings.label': 'Import Settings',
-  'workbench.settings.def.data.importSettings.description': 'Load settings from a previously exported JSON file.',
-  'workbench.settings.def.data.importSettings.action.label': 'Import…',
-  'workbench.settings.def.data.saveDiagnosticsBundle.label': 'Diagnostic Bundle',
+  'workbench.settings.def.data.settingsBackup.label': 'Backup',
+  'workbench.settings.def.data.settingsBackup.description':
+    'Your settings as one file, to keep or to move to another device.',
+  'workbench.settings.def.data.settingsBackup.export.label': 'Export',
+  'workbench.settings.def.data.settingsBackup.export.description': 'Download all settings as a JSON file.',
+  'workbench.settings.def.data.settingsBackup.import.label': 'Import…',
+  'workbench.settings.def.data.settingsBackup.import.description':
+    'Load settings from a previously exported JSON file.',
+  'workbench.settings.def.data.settingsBackup.import.done': 'Settings imported: {applied} of {found}.',
+  'workbench.settings.def.data.settingsBackup.import.invalid': 'That file is not a settings export.',
+  'workbench.settings.def.data.saveDiagnosticsBundle.label': 'Bundle',
   'workbench.settings.def.data.saveDiagnosticsBundle.description':
     "Download one ZIP with the log files, the diagnostic log, the status snapshot, this session's telemetry events and crash reports, your settings and system facts. Your home directory, your folders, credentials inside URLs and e-mail addresses are removed before it is saved. Nothing is sent; review the archive and attach it to a bug report yourself.",
   'workbench.settings.def.data.saveDiagnosticsBundle.action.label': 'Download anonymized diagnostic bundle…',
-  'workbench.settings.def.data.exportObservabilityLog.label': 'Export Diagnostic Log',
-  'workbench.settings.def.data.exportObservabilityLog.description':
+  'workbench.settings.def.data.diagnosticLog.label': 'Log',
+  'workbench.settings.def.data.diagnosticLog.description': "The app's record of what it did: the last 500 events.",
+  'workbench.settings.def.data.diagnosticLog.export.label': 'Export',
+  'workbench.settings.def.data.diagnosticLog.export.description':
     'Download the last 500 structured events (rule rebuilds, request errors, workspace switches) as JSON. Local-only; nothing leaves the device unless you attach the file to a bug report yourself.',
-  'workbench.settings.def.data.exportObservabilityLog.action.label': 'Export log',
-  'workbench.settings.def.data.clearObservabilityLog.label': 'Clear Diagnostic Log',
-  'workbench.settings.def.data.clearObservabilityLog.description':
+  'workbench.settings.def.data.diagnosticLog.clear.label': 'Clear',
+  'workbench.settings.def.data.diagnosticLog.clear.description':
     'Drop every buffered event. Does not affect rules, requests, or any workspace data.',
-  'workbench.settings.def.data.clearObservabilityLog.action.label': 'Clear',
-  'workbench.settings.def.data.clearObservabilityLog.confirm':
+  'workbench.settings.def.data.diagnosticLog.clear.confirm':
     'Clear the diagnostic log? This drops every buffered event.',
-  'workbench.settings.def.data.exportImportReports.label': 'Export Import Reports',
-  'workbench.settings.def.data.exportImportReports.description':
+  'workbench.settings.def.data.diagnosticLog.clear.done': 'Diagnostic log cleared.',
+  'workbench.settings.def.data.importReports.label': 'Reports',
+  'workbench.settings.def.data.importReports.description': 'What each import into this workspace dropped or changed.',
+  'workbench.settings.def.data.importReports.export.label': 'Export',
+  'workbench.settings.def.data.importReports.export.description':
     'Download the structured drop/transform reports for every import run (curl today; HAR / Postman / Insomnia next) as JSON. Lives per-workspace — 50 most recent imports per workspace. Never leaves the device unless you attach the file.',
-  'workbench.settings.def.data.exportImportReports.action.label': 'Export reports',
-  'workbench.settings.def.data.clearImportReports.label': 'Clear Import Reports',
-  'workbench.settings.def.data.clearImportReports.description':
+  'workbench.settings.def.data.importReports.clear.label': 'Clear',
+  'workbench.settings.def.data.importReports.clear.description':
     'Drop every import report for the active workspace. Does not affect the requests themselves — only the audit log of what was dropped/transformed during import.',
-  'workbench.settings.def.data.clearImportReports.action.label': 'Clear',
-  'workbench.settings.def.data.clearImportReports.confirm':
+  'workbench.settings.def.data.importReports.clear.confirm':
     'Clear import reports for this workspace? This cannot be undone.',
-  'workbench.settings.def.data.uploadFile.label': 'Upload File',
-  'workbench.settings.def.data.uploadFile.description':
-    'Add a file to the active workspace for use in multipart bodies and `{{file.X}}` references. Files are content-addressed (sha256) so re-uploading the same bytes stays as one blob. Storage is local IndexedDB; nothing leaves the device.',
-  'workbench.settings.def.data.uploadFile.action.label': 'Upload…',
-  'workbench.settings.def.data.exportFilesManifest.label': 'Export Files Manifest',
-  'workbench.settings.def.data.exportFilesManifest.description':
-    'Download the list of files in the active workspace (filename, hash, size, MIME type) as JSON. Bytes are NOT included — this is a manifest for audit and re-upload by teammates, not a backup of the content.',
-  'workbench.settings.def.data.exportFilesManifest.action.label': 'Export manifest',
+  'workbench.settings.def.data.importReports.clear.done': 'Import reports cleared.',
   'workbench.settings.def.data.filesBrowser.label': 'Files',
   'workbench.settings.def.data.filesBrowser.description':
     'Every uploaded blob in the active workspace. Download bytes, copy the short hash, or delete. File metadata (filename, size, MIME type, hash) is searchable across the settings index.',
-  'workbench.settings.def.data.clearAllFiles.label': 'Clear All Files',
-  'workbench.settings.def.data.clearAllFiles.description':
-    'Delete every file blob in the active workspace. Requests that reference these files via multipart parts will error when executed; you will need to re-upload the files or edit those requests.',
-  'workbench.settings.def.data.clearAllFiles.action.label': 'Clear all',
-  'workbench.settings.def.data.clearAllFiles.confirm':
-    'Delete every file in this workspace? Multipart parts referencing them will error on send.',
-  'workbench.settings.def.data.resetAllSettings.label': 'Reset All Settings',
-  'workbench.settings.def.data.resetAllSettings.description':
-    'Return every setting in every category to its default value.',
-  'workbench.settings.def.data.resetAllSettings.action.label': 'Reset to defaults',
-  'workbench.settings.def.data.resetAllSettings.confirm': 'Reset every setting to its default? This cannot be undone.',
   // A Windows package removing its own data and capture trust: the row,
   // its two-step dialog, and what it says when the run is refused.
   'workbench.settings.def.data.removeLocalData.label': 'Data and Capture Trust',

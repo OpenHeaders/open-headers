@@ -2,9 +2,10 @@
  * FilesBrowserField — Phase 12.4b inline file browser.
  *
  * Lists every blob in the active workspace with filename / size /
- * mime / short hash + per-row download, rename, and delete actions.
+ * mime / short hash + per-row download, rename, and delete actions,
+ * under the list's own buttons on its label line (`FilesActs`).
  * Uses the shared `useFiles` hook so inserts / deletes / renames from
- * any surface (Upload File action, multipart editor's inline Upload
+ * any surface (the list's Upload, the multipart editor's inline Upload
  * button, sibling tabs) show up live without reload.
  *
  * Downloads fetch bytes through the `getFile` bridge RPC (base64
@@ -18,16 +19,23 @@
  * The name's edit and the bin write to the workspace at once: each is
  * drawn only where the person holds its act (`useFileOffers`). The
  * list and Download stay for everyone.
+ *
+ * A list with no file keeps its box and its heads and says so where the
+ * rows would stand, under its page's own icon (`EmptyList`), with the
+ * way to a first file where the person may add one.
  */
 
 import { DeleteOutlined, DownloadOutlined, FileOutlined } from '@ant-design/icons';
 import { useFiles } from '@openheaders/ui/shared/hooks/readers/useFiles';
-import { App, Button, Empty, Popconfirm, Space, Table, Tooltip, Typography, theme } from 'antd';
+import { App, Button, Popconfirm, Space, Table, Tooltip, Typography, theme } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type React from 'react';
 import { useCallback, useMemo } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import EmptyList from '../../components/server-admin/EmptyList';
 import { useFileOffers } from '../../offers/FileOffersContext';
+import FilesActs, { useFilesActsGlossary } from '../components/files/files-acts';
+import { getCategory } from '../registry';
 import type { ResolvedSettingDef } from '../types';
 import FieldRow from './FieldRow';
 
@@ -51,6 +59,7 @@ const FilesBrowserField: React.FC<FilesBrowserFieldProps> = ({ def }) => {
   const t = useT();
   const { files, isReady, deleteFile, renameFile, readFile } = useFiles();
   const fileOffers = useFileOffers();
+  const actsGlossary = useFilesActsGlossary();
   const { message } = App.useApp();
 
   const handleRename = useCallback(
@@ -181,6 +190,8 @@ const FilesBrowserField: React.FC<FilesBrowserFieldProps> = ({ def }) => {
       requiresConnection={def.requiresConnection}
       resettable={false}
       block
+      blockActions={<FilesActs />}
+      infoSections={actsGlossary}
     >
       <div
         style={{
@@ -190,20 +201,24 @@ const FilesBrowserField: React.FC<FilesBrowserFieldProps> = ({ def }) => {
           background: token.colorBgContainer,
         }}
       >
-        {rows.length === 0 ? (
-          <Empty
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description={
-              !isReady ? (
-                <Text type="secondary">{t('workbench.settings.fields.files.loading')}</Text>
-              ) : (
-                <Text type="secondary">{t('workbench.settings.fields.files.empty')}</Text>
-              )
-            }
-          />
-        ) : (
-          <Table<Row> size="small" pagination={false} columns={columns} dataSource={rows} scroll={{ y: 360 }} />
-        )}
+        <Table<Row>
+          size="small"
+          pagination={false}
+          columns={columns}
+          dataSource={rows}
+          scroll={{ y: 360 }}
+          locale={{
+            emptyText: isReady ? (
+              <EmptyList
+                icon={def.category !== undefined ? getCategory(def.category)?.icon : undefined}
+                title={t('workbench.settings.fields.files.empty')}
+                sentence={fileOffers.upload ? t('workbench.settings.fields.files.emptyHint') : undefined}
+              />
+            ) : (
+              <Text type="secondary">{t('workbench.settings.fields.files.loading')}</Text>
+            ),
+          }}
+        />
       </div>
     </FieldRow>
   );

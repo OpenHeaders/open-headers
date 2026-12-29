@@ -640,58 +640,45 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.logLevel.option.info.description': '운영 이벤트',
   'workbench.settings.def.data.logLevel.option.debug.label': '디버그',
   'workbench.settings.def.data.logLevel.option.debug.description': '상세한 내부 정보',
-  'workbench.settings.def.data.exportSettings.label': '설정 내보내기',
-  'workbench.settings.def.data.exportSettings.description': '모든 설정을 JSON 파일로 다운로드합니다.',
-  'workbench.settings.def.data.exportSettings.action.label': '내보내기',
-  'workbench.settings.def.data.importSettings.label': '설정 가져오기',
-  'workbench.settings.def.data.importSettings.description': '이전에 내보낸 JSON 파일에서 설정을 불러옵니다.',
-  'workbench.settings.def.data.importSettings.action.label': '가져오기…',
-  'workbench.settings.def.data.saveDiagnosticsBundle.label': '진단 번들',
+  'workbench.settings.def.data.settingsBackup.label': '백업',
+  'workbench.settings.def.data.settingsBackup.description':
+    '설정을 파일 하나로 보관하거나 다른 기기로 옮길 수 있습니다.',
+  'workbench.settings.def.data.settingsBackup.export.label': '내보내기',
+  'workbench.settings.def.data.settingsBackup.export.description': '모든 설정을 JSON 파일로 다운로드합니다.',
+  'workbench.settings.def.data.settingsBackup.import.label': '가져오기…',
+  'workbench.settings.def.data.settingsBackup.import.description': '이전에 내보낸 JSON 파일에서 설정을 불러옵니다.',
+  'workbench.settings.def.data.settingsBackup.import.done': '설정을 가져왔습니다: {found}개 중 {applied}개.',
+  'workbench.settings.def.data.settingsBackup.import.invalid': '이 파일은 설정 내보내기 파일이 아닙니다.',
+  'workbench.settings.def.data.saveDiagnosticsBundle.label': '번들',
   'workbench.settings.def.data.saveDiagnosticsBundle.description':
     '로그 파일, 진단 로그, 상태 스냅샷, 이 세션의 텔레메트리 이벤트와 크래시 보고서, 설정, 시스템 정보를 하나의 ZIP으로 다운로드합니다. 홈 디렉터리, 폴더, URL 안의 자격 증명, 이메일 주소는 저장 전에 제거됩니다. 아무것도 전송되지 않습니다. 아카이브를 확인한 뒤 버그 보고서에 직접 첨부하세요.',
   'workbench.settings.def.data.saveDiagnosticsBundle.action.label': '익명화된 진단 번들 다운로드…',
-  'workbench.settings.def.data.exportObservabilityLog.label': '진단 로그 내보내기',
-  'workbench.settings.def.data.exportObservabilityLog.description':
+  'workbench.settings.def.data.diagnosticLog.label': '로그',
+  'workbench.settings.def.data.diagnosticLog.description': '앱이 자신의 동작을 기록한 것: 최근 이벤트 500개.',
+  'workbench.settings.def.data.diagnosticLog.export.label': '내보내기',
+  'workbench.settings.def.data.diagnosticLog.export.description':
     '최근 500개의 구조화된 이벤트 (규칙 재빌드, 요청 오류, 워크스페이스 전환)를 JSON 형식으로 다운로드합니다. 로컬 전용입니다. 파일을 버그 보고서에 직접 첨부하지 않는 한 아무것도 기기를 떠나지 않습니다.',
-  'workbench.settings.def.data.exportObservabilityLog.action.label': '로그 내보내기',
-  'workbench.settings.def.data.clearObservabilityLog.label': '진단 로그 지우기',
-  'workbench.settings.def.data.clearObservabilityLog.description':
+  'workbench.settings.def.data.diagnosticLog.clear.label': '지우기',
+  'workbench.settings.def.data.diagnosticLog.clear.description':
     '버퍼된 모든 이벤트를 버립니다. 규칙, 요청, 워크스페이스 데이터에는 영향이 없습니다.',
-  'workbench.settings.def.data.clearObservabilityLog.action.label': '지우기',
-  'workbench.settings.def.data.clearObservabilityLog.confirm':
+  'workbench.settings.def.data.diagnosticLog.clear.confirm':
     '진단 로그를 지우시겠습니까? 버퍼된 모든 이벤트가 버려집니다.',
-  'workbench.settings.def.data.exportImportReports.label': '가져오기 보고서 내보내기',
-  'workbench.settings.def.data.exportImportReports.description':
+  'workbench.settings.def.data.diagnosticLog.clear.done': '진단 로그를 지웠습니다.',
+  'workbench.settings.def.data.importReports.label': '보고서',
+  'workbench.settings.def.data.importReports.description':
+    '이 워크스페이스로의 각 가져오기에서 누락되거나 변경된 내용.',
+  'workbench.settings.def.data.importReports.export.label': '내보내기',
+  'workbench.settings.def.data.importReports.export.description':
     '모든 가져오기 실행 (지금은 curl, 다음은 HAR / Postman / Insomnia)의 구조화된 누락/변환 보고서를 JSON 형식으로 다운로드합니다. 워크스페이스별로 저장되며 워크스페이스당 최근 50개입니다. 파일을 첨부하지 않는 한 기기를 떠나지 않습니다.',
-  'workbench.settings.def.data.exportImportReports.action.label': '보고서 내보내기',
-  'workbench.settings.def.data.clearImportReports.label': '가져오기 보고서 지우기',
-  'workbench.settings.def.data.clearImportReports.description':
+  'workbench.settings.def.data.importReports.clear.label': '지우기',
+  'workbench.settings.def.data.importReports.clear.description':
     '활성 워크스페이스의 모든 가져오기 보고서를 버립니다. 요청 자체에는 영향이 없습니다. 가져오기 중 무엇이 누락/변환되었는지의 감사 로그만입니다.',
-  'workbench.settings.def.data.clearImportReports.action.label': '지우기',
-  'workbench.settings.def.data.clearImportReports.confirm':
+  'workbench.settings.def.data.importReports.clear.confirm':
     '이 워크스페이스의 가져오기 보고서를 지우시겠습니까? 되돌릴 수 없습니다.',
-  'workbench.settings.def.data.uploadFile.label': '파일 업로드',
-  'workbench.settings.def.data.uploadFile.description':
-    'multipart 본문과 `{{file.X}}` 참조에 쓸 파일을 활성 워크스페이스에 추가합니다. 파일은 내용 주소 방식 (sha256)이므로 같은 바이트를 다시 업로드해도 blob 하나로 유지됩니다. 저장소는 로컬 IndexedDB 저장소이며 아무것도 기기를 떠나지 않습니다.',
-  'workbench.settings.def.data.uploadFile.action.label': '업로드…',
-  'workbench.settings.def.data.exportFilesManifest.label': '파일 매니페스트 내보내기',
-  'workbench.settings.def.data.exportFilesManifest.description':
-    '활성 워크스페이스의 파일 목록 (파일 이름, 해시, 크기, MIME 유형)을 JSON 형식으로 다운로드합니다. 바이트는 포함되지 않습니다. 감사와 팀원의 재업로드를 위한 매니페스트이지 내용의 백업이 아닙니다.',
-  'workbench.settings.def.data.exportFilesManifest.action.label': '매니페스트 내보내기',
+  'workbench.settings.def.data.importReports.clear.done': '가져오기 보고서를 지웠습니다.',
   'workbench.settings.def.data.filesBrowser.label': '파일',
   'workbench.settings.def.data.filesBrowser.description':
     '활성 워크스페이스에 업로드된 모든 blob입니다. 바이트를 다운로드하거나, 짧은 해시를 복사하거나, 삭제합니다. 파일 메타데이터 (파일 이름, 크기, MIME 유형, 해시)는 설정 색인 전체에서 검색할 수 있습니다.',
-  'workbench.settings.def.data.clearAllFiles.label': '모든 파일 지우기',
-  'workbench.settings.def.data.clearAllFiles.description':
-    '활성 워크스페이스의 모든 파일 blob을 삭제합니다. multipart 파트로 이 파일을 참조하는 요청은 실행 시 오류가 납니다. 파일을 다시 업로드하거나 해당 요청을 편집해야 합니다.',
-  'workbench.settings.def.data.clearAllFiles.action.label': '모두 지우기',
-  'workbench.settings.def.data.clearAllFiles.confirm':
-    '이 워크스페이스의 모든 파일을 삭제하시겠습니까? 이를 참조하는 Multipart 파트는 보낼 때 오류가 납니다.',
-  'workbench.settings.def.data.resetAllSettings.label': '모든 설정 재설정',
-  'workbench.settings.def.data.resetAllSettings.description': '모든 범주의 모든 설정을 기본값으로 되돌립니다.',
-  'workbench.settings.def.data.resetAllSettings.action.label': '기본값으로 재설정',
-  'workbench.settings.def.data.resetAllSettings.confirm':
-    '모든 설정을 기본값으로 재설정하시겠습니까? 되돌릴 수 없습니다.',
   'workbench.settings.def.data.removeLocalData.label': '데이터 및 캡처 신뢰',
   'workbench.settings.def.data.removeLocalData.description':
     '이 앱이 이 기기에 보관하는 모든 것을 삭제하고 캡처 신뢰를 되돌립니다. Windows는 앱을 제거할 때 둘 다 남겨 둡니다.',

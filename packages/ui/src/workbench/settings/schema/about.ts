@@ -141,10 +141,12 @@ registerSetting({
   category: 'about',
   tags: ['bug', 'issue', 'report', 'support', 'github'],
   scope: 'user',
-  action: {
-    labelKey: 'workbench.settings.def.about.reportIssue.action.label',
-    run: () => openReportIssueDialog('bug'),
-  },
+  actions: [
+    {
+      labelKey: 'workbench.settings.def.about.reportIssue.action.label',
+      run: () => openReportIssueDialog('bug'),
+    },
+  ],
 });
 
 registerSetting({
@@ -158,8 +160,10 @@ registerSetting({
   category: 'about',
   tags: ['feature', 'request', 'idea', 'support', 'github'],
   scope: 'user',
-  action: {
-    labelKey: 'workbench.settings.def.about.requestFeature.action.label',
-    run: () => openReportIssueDialog('feature'),
-  },
+  actions: [
+    {
+      labelKey: 'workbench.settings.def.about.requestFeature.action.label',
+      run: () => openReportIssueDialog('feature'),
+    },
+  ],
 });

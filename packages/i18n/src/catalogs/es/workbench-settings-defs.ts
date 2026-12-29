@@ -821,75 +821,55 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.logLevel.option.info.description': 'Eventos operativos',
   'workbench.settings.def.data.logLevel.option.debug.label': 'Debug',
   'workbench.settings.def.data.logLevel.option.debug.description': 'Detalles internos verbosos',
-  'workbench.settings.def.data.exportSettings.label': 'Exportar los ajustes',
-  'workbench.settings.def.data.exportSettings.description': 'Descarga todos los ajustes como archivo JSON.',
-  'workbench.settings.def.data.exportSettings.action.label': 'Exportar',
-  'workbench.settings.def.data.importSettings.label': 'Importar los ajustes',
-  'workbench.settings.def.data.importSettings.description':
+  'workbench.settings.def.data.settingsBackup.label': 'Copia de seguridad',
+  'workbench.settings.def.data.settingsBackup.description':
+    'Tus ajustes en un solo archivo, para guardarlos o llevarlos a otro dispositivo.',
+  'workbench.settings.def.data.settingsBackup.export.label': 'Exportar',
+  'workbench.settings.def.data.settingsBackup.export.description': 'Descarga todos los ajustes como archivo JSON.',
+  'workbench.settings.def.data.settingsBackup.import.label': 'Importar…',
+  'workbench.settings.def.data.settingsBackup.import.description':
     'Carga los ajustes desde un archivo JSON exportado previamente.',
-  'workbench.settings.def.data.importSettings.action.label': 'Importar…',
-  'workbench.settings.def.data.saveDiagnosticsBundle.label': 'Paquete de diagnóstico',
+  'workbench.settings.def.data.settingsBackup.import.done': 'Ajustes importados: {applied} de {found}.',
+  'workbench.settings.def.data.settingsBackup.import.invalid': 'Ese archivo no es una exportación de ajustes.',
+  'workbench.settings.def.data.saveDiagnosticsBundle.label': 'Paquete',
   'workbench.settings.def.data.saveDiagnosticsBundle.description':
     'Descarga un ZIP con los archivos de registro, el registro de diagnóstico, la instantánea de estado, los eventos de telemetría e informes de fallos de esta sesión, tu configuración y datos del sistema. Tu directorio personal, tus carpetas, las credenciales dentro de URL y las direcciones de correo se eliminan antes de guardarlo. No se envía nada; revisa el archivo y adjúntalo tú mismo a un informe de error.',
   'workbench.settings.def.data.saveDiagnosticsBundle.action.label': 'Descargar paquete de diagnóstico anonimizado…',
-  'workbench.settings.def.data.exportObservabilityLog.label': 'Exportar el registro de diagnóstico',
-  'workbench.settings.def.data.exportObservabilityLog.description':
+  'workbench.settings.def.data.diagnosticLog.label': 'Registro',
+  'workbench.settings.def.data.diagnosticLog.description':
+    'Lo que la aplicación anota de su actividad: los últimos 500 eventos.',
+  'workbench.settings.def.data.diagnosticLog.export.label': 'Exportar',
+  'workbench.settings.def.data.diagnosticLog.export.description':
     'Descarga los últimos 500 eventos estructurados (recompilaciones de reglas, errores de solicitudes, ' +
     'cambios de espacio de trabajo) como JSON. Solo local; nada sale del dispositivo salvo que tú mismo ' +
     'adjuntes el archivo a un informe de error.',
-  'workbench.settings.def.data.exportObservabilityLog.action.label': 'Exportar el registro',
-  'workbench.settings.def.data.clearObservabilityLog.label': 'Borrar el registro de diagnóstico',
-  'workbench.settings.def.data.clearObservabilityLog.description':
+  'workbench.settings.def.data.diagnosticLog.clear.label': 'Borrar',
+  'workbench.settings.def.data.diagnosticLog.clear.description':
     'Descarta todos los eventos almacenados. No afecta a las reglas, las solicitudes ni a ningún dato del ' +
     'espacio de trabajo.',
-  'workbench.settings.def.data.clearObservabilityLog.action.label': 'Borrar',
-  'workbench.settings.def.data.clearObservabilityLog.confirm':
+  'workbench.settings.def.data.diagnosticLog.clear.confirm':
     '¿Borrar el registro de diagnóstico? Esto descarta todos los eventos almacenados.',
-  'workbench.settings.def.data.exportImportReports.label': 'Exportar los informes de importación',
-  'workbench.settings.def.data.exportImportReports.description':
+  'workbench.settings.def.data.diagnosticLog.clear.done': 'Registro de diagnóstico borrado.',
+  'workbench.settings.def.data.importReports.label': 'Informes',
+  'workbench.settings.def.data.importReports.description':
+    'Lo que cada importación a este espacio de trabajo descartó o cambió.',
+  'workbench.settings.def.data.importReports.export.label': 'Exportar',
+  'workbench.settings.def.data.importReports.export.description':
     'Descarga los informes estructurados de descartes/transformaciones de cada importación (curl hoy; HAR / ' +
     'Postman / Insomnia después) como JSON. Vive por espacio de trabajo — las 50 importaciones más recientes ' +
     'por espacio de trabajo. Nunca sale del dispositivo salvo que adjuntes el archivo.',
-  'workbench.settings.def.data.exportImportReports.action.label': 'Exportar los informes',
-  'workbench.settings.def.data.clearImportReports.label': 'Borrar los informes de importación',
-  'workbench.settings.def.data.clearImportReports.description':
+  'workbench.settings.def.data.importReports.clear.label': 'Borrar',
+  'workbench.settings.def.data.importReports.clear.description':
     'Descarta todos los informes de importación del espacio de trabajo activo. No afecta a las solicitudes ' +
     'en sí — solo al registro de auditoría de lo descartado/transformado durante la importación.',
-  'workbench.settings.def.data.clearImportReports.action.label': 'Borrar',
-  'workbench.settings.def.data.clearImportReports.confirm':
+  'workbench.settings.def.data.importReports.clear.confirm':
     '¿Borrar los informes de importación de este espacio de trabajo? Esto no se puede deshacer.',
-  'workbench.settings.def.data.uploadFile.label': 'Subir un archivo',
-  'workbench.settings.def.data.uploadFile.description':
-    'Añade un archivo al espacio de trabajo activo para usarlo en cuerpos multipart y referencias ' +
-    '`{{file.X}}`. Los archivos se direccionan por contenido (sha256), así que volver a subir los mismos ' +
-    'bytes sigue siendo un solo blob. El almacenamiento es el IndexedDB local; nada sale del dispositivo.',
-  'workbench.settings.def.data.uploadFile.action.label': 'Subir…',
-  'workbench.settings.def.data.exportFilesManifest.label': 'Exportar el manifiesto de archivos',
-  'workbench.settings.def.data.exportFilesManifest.description':
-    'Descarga la lista de archivos del espacio de trabajo activo (nombre, hash, tamaño, tipo MIME) como ' +
-    'JSON. Los bytes NO se incluyen — es un manifiesto para la auditoría y la resubida por compañeros, no ' +
-    'una copia de seguridad del contenido.',
-  'workbench.settings.def.data.exportFilesManifest.action.label': 'Exportar el manifiesto',
+  'workbench.settings.def.data.importReports.clear.done': 'Informes de importación borrados.',
   'workbench.settings.def.data.filesBrowser.label': 'Archivos',
   'workbench.settings.def.data.filesBrowser.description':
     'Todos los blobs subidos al espacio de trabajo activo. Descarga los bytes, copia el hash corto o ' +
     'elimina. Los metadatos de archivo (nombre, tamaño, tipo MIME, hash) se pueden buscar en el índice de ' +
     'la configuración.',
-  'workbench.settings.def.data.clearAllFiles.label': 'Borrar todos los archivos',
-  'workbench.settings.def.data.clearAllFiles.description':
-    'Elimina todos los blobs de archivo del espacio de trabajo activo. Las solicitudes que referencian ' +
-    'estos archivos mediante partes multipart darán error al ejecutarse; tendrás que volver a subir los ' +
-    'archivos o editar esas solicitudes.',
-  'workbench.settings.def.data.clearAllFiles.action.label': 'Borrar todo',
-  'workbench.settings.def.data.clearAllFiles.confirm':
-    '¿Eliminar todos los archivos de este espacio de trabajo? Las partes multipart que los referencian ' +
-    'darán error al enviar.',
-  'workbench.settings.def.data.resetAllSettings.label': 'Restablecer todos los ajustes',
-  'workbench.settings.def.data.resetAllSettings.description':
-    'Devuelve cada ajuste de cada categoría a su valor por defecto.',
-  'workbench.settings.def.data.resetAllSettings.action.label': 'Restablecer los valores por defecto',
-  'workbench.settings.def.data.resetAllSettings.confirm':
-    '¿Restablecer cada ajuste a su valor por defecto? Esto no se puede deshacer.',
   'workbench.settings.def.data.removeLocalData.label': 'Datos y confianza de captura',
   'workbench.settings.def.data.removeLocalData.description':
     'Elimina todo lo que esta aplicación guarda en este dispositivo y retira su confianza de captura. Windows deja ambas cosas cuando desinstala la aplicación.',

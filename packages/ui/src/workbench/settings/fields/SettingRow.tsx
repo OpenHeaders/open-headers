@@ -37,8 +37,11 @@ interface SettingRowProps {
   def: SettingDef;
 }
 
-/** Type → field-component dispatch for one render-ready def. */
-const SettingField: React.FC<{ def: ResolvedSettingDef }> = ({ def }) => {
+/**
+ * Type → field-component dispatch for one render-ready def. A custom
+ * editor resolves its own text, so it is handed the registered def.
+ */
+const SettingField: React.FC<{ def: ResolvedSettingDef; registered: SettingDef }> = ({ def, registered }) => {
   // A def-level customEditor takes priority over type-based dispatch.
   // Used by settings whose write needs guardrails the generic field
   // can't enforce (e.g. backend.mode runs a reachability + auth probe
@@ -51,7 +54,7 @@ const SettingField: React.FC<{ def: ResolvedSettingDef }> = ({ def }) => {
     const Editor = def.customEditor;
     return (
       <Suspense fallback={null}>
-        <Editor def={def} />
+        <Editor def={registered} />
       </Suspense>
     );
   }
@@ -109,7 +112,7 @@ const SettingRow: React.FC<SettingRowProps> = ({ def: rawDef }) => {
   }
   return (
     <>
-      <SettingField def={def} />
+      <SettingField def={def} registered={rawDef} />
       <SearchMatchSnippet label={def.label} description={def.description} />
     </>
   );

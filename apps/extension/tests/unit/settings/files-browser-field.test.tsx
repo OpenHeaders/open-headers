@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Settings › Data › Files — the workspace's files listed, with the two
+ * Settings › API Requests › Files — the workspace's files listed, with the two
  * writes that land at once: a name edited in place and the bin.
  *
  * Pins:
@@ -14,7 +14,7 @@
 
 import '../../helpers/resize-observer';
 import '@openheaders/ui/workbench/settings/categories';
-import '@openheaders/ui/workbench/settings/schema/data';
+import '@openheaders/ui/workbench/settings/schema/files';
 import type { FileRef } from '@openheaders/core/files';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { FileOffersProvider } from '@openheaders/ui/workbench/offers/FileOffersContext';

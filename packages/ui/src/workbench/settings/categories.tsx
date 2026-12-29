@@ -20,11 +20,13 @@ import {
   CloudSyncOutlined,
   ClusterOutlined,
   CodeOutlined,
+  ControlOutlined,
   DatabaseOutlined,
   DiffOutlined,
   DownloadOutlined,
   EditOutlined,
   ExportOutlined,
+  FileOutlined,
   FolderOpenOutlined,
   FunctionOutlined,
   FundViewOutlined,
@@ -449,6 +451,18 @@ registerCategory({
   icon: <ApiRequestsIcon />,
   order: 50,
   descriptionKey: 'workbench.settings.category.requests.description',
+  // Group node over what a request is sent with: the defaults every
+  // request starts from, and the files a workspace keeps for its
+  // requests' bodies. Both children are on every host.
+  renderPane: GroupLandingPane,
+});
+
+registerCategory({
+  id: 'requestDefaults',
+  labelKey: 'workbench.settings.category.requestDefaults.label',
+  parent: 'requests',
+  icon: <ControlOutlined />,
+  order: 10,
   // One section per request type, so each protocol's knobs read as a
   // block instead of one interleaved list.
   subcategories: [
@@ -463,6 +477,16 @@ registerCategory({
     { id: 'websocket', labelKey: 'workbench.settings.category.requests.sub.websocket', order: 40 },
     { id: 'mqtt', labelKey: 'workbench.settings.category.requests.sub.mqtt', order: 50 },
   ],
+});
+
+registerCategory({
+  id: 'requestFiles',
+  labelKey: 'workbench.settings.category.requestFiles.label',
+  parent: 'requests',
+  icon: <FileOutlined />,
+  order: 20,
+  // The page is one list: its row stands flush under the title, with no
+  // section of its own.
 });
 
 registerCategory({
@@ -664,7 +688,6 @@ registerCategory({
     { id: 'settings', labelKey: 'workbench.settings.category.data.sub.settings', order: 10 },
     { id: 'diagnostics', labelKey: 'workbench.settings.category.data.sub.diagnostics', order: 20 },
     { id: 'importReports', labelKey: 'workbench.settings.category.data.sub.importReports', order: 30 },
-    { id: 'files', labelKey: 'workbench.settings.category.data.sub.files', order: 40 },
     { id: 'removal', labelKey: 'workbench.settings.category.data.sub.removal', order: 50 },
   ],
 });

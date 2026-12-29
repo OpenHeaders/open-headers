@@ -69,7 +69,7 @@ export const workbenchSettings = {
   'workbench.settings.row.managed': '조직에서 관리함',
   'workbench.settings.row.managedBadge': '관리됨',
   'workbench.settings.row.disabledManagedAria': '비활성. 조직에서 관리함',
-  'workbench.settings.row.run': '실행',
+  'workbench.settings.row.actions': '작업',
   'workbench.settings.row.presetsHeading': '프리셋',
 
   // ── Categories ─────────────────────────────────────────────────────
@@ -185,7 +185,10 @@ export const workbenchSettings = {
   'workbench.settings.category.codeEditor.sub.display': '표시',
   'workbench.settings.category.codeEditor.sub.editing': '편집',
   'workbench.settings.category.requests.label': 'API 요청',
-  'workbench.settings.category.requests.description': '프로토콜별 요청 전송과 응답 처리입니다.',
+  'workbench.settings.category.requests.description':
+    '요청을 보낼 때 쓰는 기본값과 워크스페이스가 요청용으로 보관하는 파일.',
+  'workbench.settings.category.requestDefaults.label': '기본값',
+  'workbench.settings.category.requestFiles.label': '파일',
   'workbench.settings.category.requests.sub.execution': '요청 실행 위치',
   'workbench.settings.category.requests.sub.tls': 'TLS',
   'workbench.settings.category.requests.sub.http': 'HTTP',
@@ -257,8 +260,7 @@ export const workbenchSettings = {
   'workbench.settings.category.data.description': '진단, 가져오기/내보내기, 파괴적 유지 관리입니다.',
   'workbench.settings.category.data.sub.settings': '설정',
   'workbench.settings.category.data.sub.diagnostics': '진단',
-  'workbench.settings.category.data.sub.importReports': '가져오기 보고서',
-  'workbench.settings.category.data.sub.files': '파일',
+  'workbench.settings.category.data.sub.importReports': '가져오기',
   'workbench.settings.category.data.sub.removal': '제거',
   'workbench.settings.category.license.label': '라이선스',
   'workbench.settings.category.license.description':
@@ -323,7 +325,18 @@ export const workbenchSettings = {
   'workbench.settings.fields.files.deleteTitle': '{filename} 파일을 삭제하시겠습니까?',
   'workbench.settings.fields.files.deleteWarning': '이 파일을 참조하는 Multipart 파트는 보낼 때 오류가 납니다.',
   'workbench.settings.fields.files.loading': '파일을 불러오는 중…',
-  'workbench.settings.fields.files.empty': '아직 파일이 없습니다. 위의 파일 업로드 작업을 사용하세요.',
+  'workbench.settings.fields.files.empty': '아직 파일이 없습니다',
+  'workbench.settings.fields.files.emptyHint': '"업로드…"로 첫 파일을 추가합니다.',
+  'workbench.settings.fields.files.upload': '업로드…',
+  'workbench.settings.fields.files.uploadAbout': 'multipart 본문과 `{{file.X}}` 참조에 쓸 파일을 추가합니다.',
+  'workbench.settings.fields.files.exportManifest': '매니페스트 내보내기',
+  'workbench.settings.fields.files.exportManifestAbout':
+    '목록을 JSON 형식으로 저장합니다: 이름, 해시, 크기, 유형. 바이트는 포함하지 않습니다.',
+  'workbench.settings.fields.files.clearAll': '모두 지우기',
+  'workbench.settings.fields.files.clearAllAbout':
+    '모든 파일을 삭제합니다. 파일을 쓰는 요청은 파일을 다시 업로드할 때까지 실패합니다.',
+  'workbench.settings.fields.files.clearAllConfirm':
+    '이 워크스페이스의 모든 파일을 삭제하시겠습니까? 이를 참조하는 Multipart 파트는 보낼 때 오류가 납니다.',
   'workbench.settings.fields.keyValue.keyPlaceholder': '키',
   'workbench.settings.fields.keyValue.valuePlaceholder': '값',
   'workbench.settings.fields.keyValue.addEntry': '항목 추가',

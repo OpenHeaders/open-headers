@@ -101,17 +101,32 @@ export type FontPreset = {
   stack: string;
 } & OptionalDescribedText;
 
-export type ActionSpec = LabeledText & {
-  /**
-   * The button handler. Receives the active-locale translator so
-   * confirm prompts and other copy produced inside the handler localize
-   * — `resolveSettingDef` binds it, so the resolved action's `run`
-   * takes no arguments.
-   */
-  run: (t: Translate) => void | Promise<void>;
-  /** Render the button in danger style (destructive). */
-  danger?: boolean;
-};
+/** What an act says once it has run: the page's passing message. An act that says nothing is silent. */
+export interface ActionOutcome {
+  kind: 'success' | 'warning' | 'error';
+  text: string;
+}
+
+export type SayOutcome = (outcome: ActionOutcome) => void;
+
+/**
+ * One button of an action row. A row that holds several lists each in
+ * its `(i)` by the button's own name, with the act's description.
+ */
+export type ActionSpec = LabeledText &
+  OptionalDescribedText & {
+    /**
+     * The button handler. Receives the active-locale translator, so
+     * what it says localizes, and `say`, which hands the row its outcome
+     * — `resolveSettingDef` binds the translator, so the resolved
+     * action's `run` takes `say` alone.
+     */
+    run: (t: Translate, say: SayOutcome) => void | Promise<void>;
+    /** Render the button in danger style (destructive). */
+    danger?: boolean;
+    /** The question asked before the act runs, in the app's small confirm over the button. */
+    confirmKey?: MessageKey;
+  };
 
 // ── Setting definition ───────────────────────────────────────────────
 
@@ -215,8 +230,8 @@ export interface SettingDefBase<K extends SettingKey = SettingKey> {
   numberRange?: NumberRange;
   /** code only — syntax highlighting hint. */
   language?: 'json' | 'regex' | 'javascript' | 'plaintext';
-  /** action only — the button handler. */
-  action?: ActionSpec;
+  /** action only — the row's buttons, in the order they are drawn. */
+  actions?: readonly ActionSpec[];
   /** info only — read-only display resolver. */
   infoValue?: () => ReactNode;
 
@@ -256,18 +271,20 @@ export interface ResolvedEnumOption<T> {
 
 export interface ResolvedActionSpec {
   label: string;
-  run: () => void | Promise<void>;
+  description?: string;
+  run: (say: SayOutcome) => void | Promise<void>;
   danger?: boolean;
+  confirm?: string;
 }
 
 export type ResolvedSettingDef<K extends SettingKey = SettingKey> = Omit<
   SettingDefBase<K>,
-  'enumOptions' | 'getEnumOptions' | 'action'
+  'enumOptions' | 'getEnumOptions' | 'actions'
 > & {
   label: string;
   description: string;
   enumOptions?: readonly ResolvedEnumOption<EnumValue<K>>[];
-  action?: ResolvedActionSpec;
+  actions?: readonly ResolvedActionSpec[];
 };
 
 // ── Category definition ──────────────────────────────────────────────

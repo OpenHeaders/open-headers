@@ -198,9 +198,6 @@ const KEPT_FILE = 'team-terms.txt';
 const WORKSPACES = 'Workspaces';
 // Settings' rows, by their keys: the Files list, the three rows around it, and Workspace Certificates.
 const FILES_SETTING = 'data.filesBrowser';
-const UPLOAD_SETTING = 'data.uploadFile';
-const MANIFEST_SETTING = 'data.exportFilesManifest';
-const CLEAR_FILES_SETTING = 'data.clearAllFiles';
 const CERTIFICATES_SETTING = 'requests.trustedRoots';
 const SETTINGS_FILE = 'team-policy.txt';
 // What writes a workspace from its row in the Workspace Manager: its grip, its colour and icon, its name, its bin.
@@ -418,9 +415,9 @@ const addCertificate = (): Locator => page.getByTestId('trusted-root-add');
 /** A file's row in Settings' Files. */
 const listedFile = (filename: string, on: Page = page): Locator =>
   settingsRow(FILES_SETTING, on).getByRole('row').filter({ hasText: filename });
-/** The button of one of the rows around Settings' Files list. */
-const filesRowButton = (settingKey: string, name: string, on: Page = page): Locator =>
-  settingsRow(settingKey, on).getByRole('button', { name, exact: true });
+/** One of the list's own buttons, on the label line of Settings' Files. */
+const filesListButton = (name: string, on: Page = page): Locator =>
+  settingsRow(FILES_SETTING, on).getByRole('button', { name, exact: true });
 const workspaceSearch = (): Locator => page.getByPlaceholder('Search workspaces…');
 /** An entry at the foot of the top bar's workspace list: its accessible name leads with its icon's ("import Import"). */
 const workspaceListEntry = (label: string): Locator =>
@@ -950,9 +947,9 @@ async function expectPanelOnlyReads(value: string, files: string[]): Promise<voi
   await closePanelEnvironmentList();
 
   await openPanelFiles();
-  await expect(filesRowButton(MANIFEST_SETTING, 'Export manifest', panel)).toBeVisible();
-  await expect(settingsRow(UPLOAD_SETTING, panel)).toHaveCount(0);
-  await expect(settingsRow(CLEAR_FILES_SETTING, panel)).toHaveCount(0);
+  await expect(filesListButton('Export manifest', panel)).toBeVisible();
+  await expect(filesListButton('Upload…', panel)).toHaveCount(0);
+  await expect(filesListButton('Clear all', panel)).toHaveCount(0);
   for (const filename of files) {
     await expect(listedFile(filename, panel).getByRole('button', { name: /Download$/ }), filename).toBeVisible();
     await expect(listedFile(filename, panel).getByRole('button', { name: 'Rename file', exact: true })).toHaveCount(0);
@@ -1477,9 +1474,9 @@ test("nothing around the workspace writes it: no Add in Settings' Workspace Cert
   await closeSettingsWindow();
 
   await openSettingsOn(FILES_SETTING);
-  await expect(filesRowButton(MANIFEST_SETTING, 'Export manifest')).toBeVisible();
-  await expect(settingsRow(UPLOAD_SETTING)).toHaveCount(0);
-  await expect(settingsRow(CLEAR_FILES_SETTING)).toHaveCount(0);
+  await expect(filesListButton('Export manifest')).toBeVisible();
+  await expect(filesListButton('Upload…')).toHaveCount(0);
+  await expect(filesListButton('Clear all')).toHaveCount(0);
   await closeSettingsWindow();
 
   await openWorkspaceList();
@@ -1818,10 +1815,10 @@ test("made an owner, what writes the workspace from around it is back: Add in Wo
   await expect(listedFile(KEPT_FILE).getByRole('button', { name: /Download$/ })).toBeVisible();
   await expect(listedFile(KEPT_FILE).getByRole('button', { name: 'Rename file', exact: true })).toBeVisible();
   await expect(listedFile(KEPT_FILE).getByRole('button', { name: 'delete', exact: true })).toBeVisible();
-  await expect(filesRowButton(CLEAR_FILES_SETTING, 'Clear all')).toBeVisible();
+  await expect(filesListButton('Clear all')).toBeVisible();
   // The upload lands in the list of the workspace this tab shows; the browser's own chooser is answered here.
   const chooser = page.waitForEvent('filechooser');
-  await filesRowButton(UPLOAD_SETTING, 'Upload…').click();
+  await filesListButton('Upload…').click();
   await (await chooser).setFiles({
     name: SETTINGS_FILE,
     mimeType: 'text/plain',
@@ -1874,8 +1871,8 @@ test("made an owner, the DevTools panel's shared controls are back with no reloa
   await closePanelEnvironmentList();
 
   await openPanelFiles();
-  await expect(filesRowButton(UPLOAD_SETTING, 'Upload…', panel)).toBeVisible();
-  await expect(filesRowButton(CLEAR_FILES_SETTING, 'Clear all', panel)).toBeVisible();
+  await expect(filesListButton('Upload…', panel)).toBeVisible();
+  await expect(filesListButton('Clear all', panel)).toBeVisible();
   for (const filename of [KEPT_FILE, SETTINGS_FILE]) {
     await expect(listedFile(filename, panel).getByRole('button', { name: 'Rename file', exact: true })).toBeVisible();
     await expect(listedFile(filename, panel).getByRole('button', { name: 'delete', exact: true })).toBeVisible();
@@ -2112,9 +2109,9 @@ test("a reader again, nothing around the workspace writes it: the team's row is 
   await expect(listedFile(KEPT_FILE).getByRole('button', { name: 'Rename file', exact: true })).toHaveCount(0);
   await expect(listedFile(KEPT_FILE).getByRole('button', { name: 'delete', exact: true })).toHaveCount(0);
   await expect(listedFile(SETTINGS_FILE).getByRole('button', { name: /Download$/ })).toBeVisible();
-  await expect(filesRowButton(MANIFEST_SETTING, 'Export manifest')).toBeVisible();
-  await expect(settingsRow(UPLOAD_SETTING)).toHaveCount(0);
-  await expect(settingsRow(CLEAR_FILES_SETTING)).toHaveCount(0);
+  await expect(filesListButton('Export manifest')).toBeVisible();
+  await expect(filesListButton('Upload…')).toHaveCount(0);
+  await expect(filesListButton('Clear all')).toHaveCount(0);
   await closeSettingsWindow();
 
   await openSettingsOn(CERTIFICATES_SETTING);

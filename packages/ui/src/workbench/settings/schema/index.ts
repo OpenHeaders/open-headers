@@ -23,6 +23,7 @@ import './inspection';
 import './traffic-monitor';
 import './editor';
 import './requests';
+import './files';
 import './secret-managers';
 import './rules-engine';
 import './backend';

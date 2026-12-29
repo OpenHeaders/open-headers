@@ -600,55 +600,41 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.logLevel.option.info.description': '运行事件',
   'workbench.settings.def.data.logLevel.option.debug.label': '调试',
   'workbench.settings.def.data.logLevel.option.debug.description': '详细内部信息',
-  'workbench.settings.def.data.exportSettings.label': '导出设置',
-  'workbench.settings.def.data.exportSettings.description': '把所有设置下载为 JSON 文件。',
-  'workbench.settings.def.data.exportSettings.action.label': '导出',
-  'workbench.settings.def.data.importSettings.label': '导入设置',
-  'workbench.settings.def.data.importSettings.description': '从之前导出的 JSON 文件加载设置。',
-  'workbench.settings.def.data.importSettings.action.label': '导入…',
+  'workbench.settings.def.data.settingsBackup.label': '备份',
+  'workbench.settings.def.data.settingsBackup.description': '把设置保存为一个文件，用于留存或迁移到另一台设备。',
+  'workbench.settings.def.data.settingsBackup.export.label': '导出',
+  'workbench.settings.def.data.settingsBackup.export.description': '把所有设置下载为 JSON 文件。',
+  'workbench.settings.def.data.settingsBackup.import.label': '导入…',
+  'workbench.settings.def.data.settingsBackup.import.description': '从之前导出的 JSON 文件加载设置。',
+  'workbench.settings.def.data.settingsBackup.import.done': '已导入设置：{found} 项中的 {applied} 项。',
+  'workbench.settings.def.data.settingsBackup.import.invalid': '该文件不是设置导出文件。',
   'workbench.settings.def.data.saveDiagnosticsBundle.label': '诊断包',
   'workbench.settings.def.data.saveDiagnosticsBundle.description':
     '把日志文件、诊断日志、状态快照、本次会话的遥测事件和崩溃报告、你的设置以及系统信息下载为一个 ZIP。主目录、你的文件夹、URL 中的凭据和电子邮件地址会在保存前移除。不会发送任何内容；请自行检查压缩包并附到 bug 报告。',
   'workbench.settings.def.data.saveDiagnosticsBundle.action.label': '下载匿名化诊断包…',
-  'workbench.settings.def.data.exportObservabilityLog.label': '导出诊断日志',
-  'workbench.settings.def.data.exportObservabilityLog.description':
+  'workbench.settings.def.data.diagnosticLog.label': '日志',
+  'workbench.settings.def.data.diagnosticLog.description': '应用对自身运行的记录：最近 500 个事件。',
+  'workbench.settings.def.data.diagnosticLog.export.label': '导出',
+  'workbench.settings.def.data.diagnosticLog.export.description':
     '把最近 500 条结构化事件（规则重建、请求错误、工作区切换）下载为 JSON。仅限本地；除非你自己把文件附到 bug 报告，否则不会离开设备。',
-  'workbench.settings.def.data.exportObservabilityLog.action.label': '导出日志',
-  'workbench.settings.def.data.clearObservabilityLog.label': '清除诊断日志',
-  'workbench.settings.def.data.clearObservabilityLog.description':
+  'workbench.settings.def.data.diagnosticLog.clear.label': '清除',
+  'workbench.settings.def.data.diagnosticLog.clear.description':
     '丢弃所有已缓冲的事件。不影响规则、请求或任何工作区数据。',
-  'workbench.settings.def.data.clearObservabilityLog.action.label': '清除',
-  'workbench.settings.def.data.clearObservabilityLog.confirm': '清除诊断日志？这会丢弃所有已缓冲的事件。',
-  'workbench.settings.def.data.exportImportReports.label': '导出导入报告',
-  'workbench.settings.def.data.exportImportReports.description':
+  'workbench.settings.def.data.diagnosticLog.clear.confirm': '清除诊断日志？这会丢弃所有已缓冲的事件。',
+  'workbench.settings.def.data.diagnosticLog.clear.done': '诊断日志已清除。',
+  'workbench.settings.def.data.importReports.label': '报告',
+  'workbench.settings.def.data.importReports.description': '每次导入此工作区时丢弃或更改的内容。',
+  'workbench.settings.def.data.importReports.export.label': '导出',
+  'workbench.settings.def.data.importReports.export.description':
     '把每次导入运行的结构化丢弃/转换报告（目前是 curl；HAR / Postman / Insomnia 随后）下载为 JSON。按工作区保存——每个工作区最近 50 次导入。除非你附上文件，否则绝不离开设备。',
-  'workbench.settings.def.data.exportImportReports.action.label': '导出报告',
-  'workbench.settings.def.data.clearImportReports.label': '清除导入报告',
-  'workbench.settings.def.data.clearImportReports.description':
+  'workbench.settings.def.data.importReports.clear.label': '清除',
+  'workbench.settings.def.data.importReports.clear.description':
     '丢弃活动工作区的所有导入报告。不影响请求本身——只影响记录导入期间丢弃/转换内容的审计日志。',
-  'workbench.settings.def.data.clearImportReports.action.label': '清除',
-  'workbench.settings.def.data.clearImportReports.confirm': '清除此工作区的导入报告？此操作无法撤销。',
-  'workbench.settings.def.data.uploadFile.label': '上传文件',
-  'workbench.settings.def.data.uploadFile.description':
-    '向活动工作区添加文件，用于 multipart 正文和 `{{file.X}}` 引用。文件按内容寻址（sha256），重新上传相同字节仍是同一个 blob。存储在本地 IndexedDB；不会离开设备。',
-  'workbench.settings.def.data.uploadFile.action.label': '上传…',
-  'workbench.settings.def.data.exportFilesManifest.label': '导出文件清单',
-  'workbench.settings.def.data.exportFilesManifest.description':
-    '把活动工作区中的文件列表（文件名、哈希、大小、MIME 类型）下载为 JSON。不包含字节——这是供审计和队友重新上传的清单，不是内容备份。',
-  'workbench.settings.def.data.exportFilesManifest.action.label': '导出清单',
+  'workbench.settings.def.data.importReports.clear.confirm': '清除此工作区的导入报告？此操作无法撤销。',
+  'workbench.settings.def.data.importReports.clear.done': '导入报告已清除。',
   'workbench.settings.def.data.filesBrowser.label': '文件',
   'workbench.settings.def.data.filesBrowser.description':
     '活动工作区中每个已上传的 blob。可下载字节、复制短哈希或删除。文件元数据（文件名、大小、MIME 类型、哈希）可在设置索引中搜索。',
-  'workbench.settings.def.data.clearAllFiles.label': '清除所有文件',
-  'workbench.settings.def.data.clearAllFiles.description':
-    '删除活动工作区中的每个文件 blob。通过 multipart 部件引用这些文件的请求执行时会报错；你需要重新上传文件或编辑那些请求。',
-  'workbench.settings.def.data.clearAllFiles.action.label': '全部清除',
-  'workbench.settings.def.data.clearAllFiles.confirm':
-    '删除此工作区中的每个文件？引用它们的 multipart 部件在发送时会报错。',
-  'workbench.settings.def.data.resetAllSettings.label': '重置所有设置',
-  'workbench.settings.def.data.resetAllSettings.description': '把每个类别中的每个设置恢复为默认值。',
-  'workbench.settings.def.data.resetAllSettings.action.label': '重置为默认值',
-  'workbench.settings.def.data.resetAllSettings.confirm': '把每个设置重置为默认值？此操作无法撤销。',
   'workbench.settings.def.data.removeLocalData.label': '数据与捕获信任',
   'workbench.settings.def.data.removeLocalData.description':
     '删除此应用保存在此设备上的全部内容，并撤销其捕获信任。Windows 卸载应用时会留下这两者。',

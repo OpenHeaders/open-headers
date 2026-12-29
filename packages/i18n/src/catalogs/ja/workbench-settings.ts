@@ -65,7 +65,7 @@ export const workbenchSettings = {
   'workbench.settings.row.managed': '組織によって管理されています',
   'workbench.settings.row.managedBadge': '管理対象',
   'workbench.settings.row.disabledManagedAria': '無効：組織によって管理されています',
-  'workbench.settings.row.run': '実行',
+  'workbench.settings.row.actions': '操作',
   'workbench.settings.row.presetsHeading': 'プリセット',
 
   // ── Categories ─────────────────────────────────────────────────────
@@ -185,7 +185,10 @@ export const workbenchSettings = {
   'workbench.settings.category.codeEditor.sub.display': '表示',
   'workbench.settings.category.codeEditor.sub.editing': '編集',
   'workbench.settings.category.requests.label': 'API リクエスト',
-  'workbench.settings.category.requests.description': 'プロトコルごとのリクエスト送信とレスポンス処理。',
+  'workbench.settings.category.requests.description':
+    'リクエスト送信時の既定値と、ワークスペースがリクエスト用に保持するファイル。',
+  'workbench.settings.category.requestDefaults.label': '既定値',
+  'workbench.settings.category.requestFiles.label': 'ファイル',
   'workbench.settings.category.requests.sub.execution': 'リクエストの実行場所',
   'workbench.settings.category.requests.sub.tls': 'TLS',
   'workbench.settings.category.requests.sub.http': 'HTTP',
@@ -260,8 +263,7 @@ export const workbenchSettings = {
   'workbench.settings.category.data.description': '診断、インポート / エクスポート、破壊的なメンテナンス。',
   'workbench.settings.category.data.sub.settings': '設定',
   'workbench.settings.category.data.sub.diagnostics': '診断',
-  'workbench.settings.category.data.sub.importReports': 'インポートレポート',
-  'workbench.settings.category.data.sub.files': 'ファイル',
+  'workbench.settings.category.data.sub.importReports': 'インポート',
   'workbench.settings.category.data.sub.removal': '削除',
   'workbench.settings.category.license.label': 'ライセンス',
   'workbench.settings.category.license.description':
@@ -328,7 +330,18 @@ export const workbenchSettings = {
   'workbench.settings.fields.files.deleteWarning':
     'このファイルを参照する Multipart パートは送信時にエラーになります。',
   'workbench.settings.fields.files.loading': 'ファイルを読み込んでいます…',
-  'workbench.settings.fields.files.empty': 'ファイルはまだありません。上の「ファイルをアップロード」を使ってください。',
+  'workbench.settings.fields.files.empty': 'ファイルはまだありません',
+  'workbench.settings.fields.files.emptyHint': '「アップロード…」で最初のファイルを追加できます。',
+  'workbench.settings.fields.files.upload': 'アップロード…',
+  'workbench.settings.fields.files.uploadAbout': 'multipart ボディや `{{file.X}}` 参照で使うファイルを追加します。',
+  'workbench.settings.fields.files.exportManifest': 'マニフェストをエクスポート',
+  'workbench.settings.fields.files.exportManifestAbout':
+    '一覧を JSON で保存します：名前、ハッシュ、サイズ、種類。バイト列は含みません。',
+  'workbench.settings.fields.files.clearAll': 'すべてクリア',
+  'workbench.settings.fields.files.clearAllAbout':
+    'すべてのファイルを削除します。ファイルを使うリクエストは、再アップロードするまで失敗します。',
+  'workbench.settings.fields.files.clearAllConfirm':
+    'このワークスペースのすべてのファイルを削除しますか？それらを参照する multipart パートは送信時にエラーになります。',
   'workbench.settings.fields.keyValue.keyPlaceholder': 'key',
   'workbench.settings.fields.keyValue.valuePlaceholder': 'value',
   'workbench.settings.fields.keyValue.addEntry': 'エントリを追加',

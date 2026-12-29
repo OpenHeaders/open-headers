@@ -57,7 +57,7 @@ export const workbenchSettings = {
   'workbench.settings.row.managed': 'Managed by your organization',
   'workbench.settings.row.managedBadge': 'Managed',
   'workbench.settings.row.disabledManagedAria': 'Disabled — managed by your organization',
-  'workbench.settings.row.run': 'Run',
+  'workbench.settings.row.actions': 'Actions',
   'workbench.settings.row.presetsHeading': 'Presets',
 
   // ── Categories ─────────────────────────────────────────────────────
@@ -179,7 +179,10 @@ export const workbenchSettings = {
   'workbench.settings.category.codeEditor.sub.display': 'Display',
   'workbench.settings.category.codeEditor.sub.editing': 'Editing',
   'workbench.settings.category.requests.label': 'API Requests',
-  'workbench.settings.category.requests.description': 'Request sending and response handling per protocol.',
+  'workbench.settings.category.requests.description':
+    'The defaults a request is sent with, and the files a workspace keeps for its requests.',
+  'workbench.settings.category.requestDefaults.label': 'Defaults',
+  'workbench.settings.category.requestFiles.label': 'Files',
   'workbench.settings.category.requests.sub.execution': 'Where requests run',
   'workbench.settings.category.requests.sub.tls': 'TLS',
   'workbench.settings.category.requests.sub.http': 'HTTP',
@@ -253,8 +256,7 @@ export const workbenchSettings = {
   'workbench.settings.category.data.description': 'Diagnostics, import/export, and destructive maintenance.',
   'workbench.settings.category.data.sub.settings': 'Settings',
   'workbench.settings.category.data.sub.diagnostics': 'Diagnostics',
-  'workbench.settings.category.data.sub.importReports': 'Import Reports',
-  'workbench.settings.category.data.sub.files': 'Files',
+  'workbench.settings.category.data.sub.importReports': 'Imports',
   'workbench.settings.category.data.sub.removal': 'Removal',
   'workbench.settings.category.license.label': 'License',
   'workbench.settings.category.license.description':
@@ -319,7 +321,18 @@ export const workbenchSettings = {
   'workbench.settings.fields.files.deleteTitle': 'Delete {filename}?',
   'workbench.settings.fields.files.deleteWarning': 'Multipart parts referencing this file will error on send.',
   'workbench.settings.fields.files.loading': 'Loading files…',
-  'workbench.settings.fields.files.empty': 'No files yet — use the Upload File action above.',
+  'workbench.settings.fields.files.empty': 'No files yet',
+  'workbench.settings.fields.files.emptyHint': 'Upload… adds the first one.',
+  'workbench.settings.fields.files.upload': 'Upload…',
+  'workbench.settings.fields.files.uploadAbout': 'Adds a file for multipart bodies and `{{file.X}}` references.',
+  'workbench.settings.fields.files.exportManifest': 'Export manifest',
+  'workbench.settings.fields.files.exportManifestAbout':
+    'Saves the list as JSON: names, hashes, sizes and types, not the bytes.',
+  'workbench.settings.fields.files.clearAll': 'Clear all',
+  'workbench.settings.fields.files.clearAllAbout':
+    'Deletes every file. A request that uses one fails until the file is uploaded again.',
+  'workbench.settings.fields.files.clearAllConfirm':
+    'Delete every file in this workspace? Multipart parts referencing them will error on send.',
   'workbench.settings.fields.keyValue.keyPlaceholder': 'key',
   'workbench.settings.fields.keyValue.valuePlaceholder': 'value',
   'workbench.settings.fields.keyValue.addEntry': 'Add entry',

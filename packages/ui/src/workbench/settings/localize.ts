@@ -85,9 +85,11 @@ export function capabilityUnavailableHint(
 
 function resolveAction(action: ActionSpec, t: Translate): ResolvedActionSpec {
   return {
-    run: () => action.run(t),
+    run: (say) => action.run(t, say),
     danger: action.danger,
     label: resolveLabel(action, t),
+    description: resolveOptionalDescription(action, t),
+    confirm: action.confirmKey !== undefined ? t(action.confirmKey) : undefined,
   };
 }
 
@@ -106,13 +108,13 @@ function resolveEnumOption<T>(option: EnumOption<T>, t: Translate): ResolvedEnum
  * consumers that only read behavior (schema, when, scope, …).
  */
 export function resolveSettingDef<K extends SettingKey>(def: SettingDef<K>, t: Translate): ResolvedSettingDef<K> {
-  const { enumOptions, getEnumOptions, action, ...rest } = def;
+  const { enumOptions, getEnumOptions, actions, ...rest } = def;
   return {
     ...rest,
     label: resolveLabel(def, t),
     description: resolveDescription(def, t),
     capabilityUnavailableHint: capabilityUnavailableHint(def, t),
     enumOptions: (getEnumOptions?.() ?? enumOptions)?.map((opt) => resolveEnumOption(opt, t)),
-    action: action ? resolveAction(action, t) : undefined,
+    actions: actions?.map((action) => resolveAction(action, t)),
   };
 }

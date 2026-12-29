@@ -689,59 +689,47 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.data.logLevel.option.info.description': 'Evenimente operaționale',
   'workbench.settings.def.data.logLevel.option.debug.label': 'Depanare',
   'workbench.settings.def.data.logLevel.option.debug.description': 'Detalii interne complete',
-  'workbench.settings.def.data.exportSettings.label': 'Export setări',
-  'workbench.settings.def.data.exportSettings.description': 'Descarcă toate setările ca fișier JSON.',
-  'workbench.settings.def.data.exportSettings.action.label': 'Export',
-  'workbench.settings.def.data.importSettings.label': 'Import setări',
-  'workbench.settings.def.data.importSettings.description': 'Încarcă setările dintr-un fișier JSON exportat anterior.',
-  'workbench.settings.def.data.importSettings.action.label': 'Import…',
-  'workbench.settings.def.data.saveDiagnosticsBundle.label': 'Pachet de diagnostic',
+  'workbench.settings.def.data.settingsBackup.label': 'Copie de rezervă',
+  'workbench.settings.def.data.settingsBackup.description':
+    'Setările într-un singur fișier, de păstrat sau de mutat pe alt dispozitiv.',
+  'workbench.settings.def.data.settingsBackup.export.label': 'Export',
+  'workbench.settings.def.data.settingsBackup.export.description': 'Descarcă toate setările ca fișier JSON.',
+  'workbench.settings.def.data.settingsBackup.import.label': 'Import…',
+  'workbench.settings.def.data.settingsBackup.import.description':
+    'Încarcă setările dintr-un fișier JSON exportat anterior.',
+  'workbench.settings.def.data.settingsBackup.import.done': 'Setări importate: {applied} din {found}.',
+  'workbench.settings.def.data.settingsBackup.import.invalid': 'Acest fișier nu este un export de setări.',
+  'workbench.settings.def.data.saveDiagnosticsBundle.label': 'Pachet',
   'workbench.settings.def.data.saveDiagnosticsBundle.description':
     'Descarcă un ZIP cu fișierele jurnal, jurnalul de diagnostic, instantaneul de stare, evenimentele de telemetrie și rapoartele de blocare din această sesiune, setările dvs. și datele de sistem. Directorul personal, dosarele dvs., datele de autentificare din URL-uri și adresele de e-mail sunt eliminate înainte de salvare. Nimic nu este trimis; verificați arhiva și atașați-o dvs. la un raport de eroare.',
   'workbench.settings.def.data.saveDiagnosticsBundle.action.label': 'Descarcă pachetul de diagnostic anonimizat…',
-  'workbench.settings.def.data.exportObservabilityLog.label': 'Export jurnal de diagnostic',
-  'workbench.settings.def.data.exportObservabilityLog.description':
+  'workbench.settings.def.data.diagnosticLog.label': 'Jurnal',
+  'workbench.settings.def.data.diagnosticLog.description':
+    'Ce notează aplicația despre activitatea ei: ultimele 500 de evenimente.',
+  'workbench.settings.def.data.diagnosticLog.export.label': 'Export',
+  'workbench.settings.def.data.diagnosticLog.export.description':
     'Descarcă ultimele 500 de evenimente structurate (recompilări de reguli, erori de cereri, comutări de spații de lucru) ca JSON. Doar local; nimic nu părăsește dispozitivul decât dacă atașați dvs. fișierul la un raport de eroare.',
-  'workbench.settings.def.data.exportObservabilityLog.action.label': 'Export jurnal',
-  'workbench.settings.def.data.clearObservabilityLog.label': 'Golire jurnal de diagnostic',
-  'workbench.settings.def.data.clearObservabilityLog.description':
+  'workbench.settings.def.data.diagnosticLog.clear.label': 'Golire',
+  'workbench.settings.def.data.diagnosticLog.clear.description':
     'Elimină fiecare eveniment din memoria tampon. Nu afectează regulile, cererile sau alte date ale spațiului de lucru.',
-  'workbench.settings.def.data.clearObservabilityLog.action.label': 'Golire',
-  'workbench.settings.def.data.clearObservabilityLog.confirm':
+  'workbench.settings.def.data.diagnosticLog.clear.confirm':
     'Goliți jurnalul de diagnostic? Aceasta elimină fiecare eveniment din memoria tampon.',
-  'workbench.settings.def.data.exportImportReports.label': 'Export rapoarte de import',
-  'workbench.settings.def.data.exportImportReports.description':
+  'workbench.settings.def.data.diagnosticLog.clear.done': 'Jurnalul de diagnostic a fost golit.',
+  'workbench.settings.def.data.importReports.label': 'Rapoarte',
+  'workbench.settings.def.data.importReports.description':
+    'Ce a eliminat sau a schimbat fiecare import în acest spațiu de lucru.',
+  'workbench.settings.def.data.importReports.export.label': 'Export',
+  'workbench.settings.def.data.importReports.export.description':
     'Descarcă rapoartele structurate de eliminare/transformare pentru fiecare rulare de import (curl astăzi; HAR / Postman / Insomnia urmează) ca JSON. Stocate per spațiu de lucru — cele mai recente 50 de importuri per spațiu de lucru. Nu părăsesc niciodată dispozitivul decât dacă atașați fișierul.',
-  'workbench.settings.def.data.exportImportReports.action.label': 'Export rapoarte',
-  'workbench.settings.def.data.clearImportReports.label': 'Golire rapoarte de import',
-  'workbench.settings.def.data.clearImportReports.description':
+  'workbench.settings.def.data.importReports.clear.label': 'Golire',
+  'workbench.settings.def.data.importReports.clear.description':
     'Elimină fiecare raport de import pentru spațiul de lucru activ. Nu afectează cererile în sine — doar jurnalul de audit a ceea ce s-a eliminat/transformat la import.',
-  'workbench.settings.def.data.clearImportReports.action.label': 'Golire',
-  'workbench.settings.def.data.clearImportReports.confirm':
+  'workbench.settings.def.data.importReports.clear.confirm':
     'Goliți rapoartele de import pentru acest spațiu de lucru? Această acțiune nu poate fi anulată.',
-  'workbench.settings.def.data.uploadFile.label': 'Încărcare fișier',
-  'workbench.settings.def.data.uploadFile.description':
-    'Adaugă un fișier în spațiul de lucru activ pentru folosirea în corpuri multipart și în referințe `{{file.X}}`. Fișierele sunt adresate după conținut (sha256), așa că reîncărcarea acelorași octeți rămâne un singur blob. Stocarea este în IndexedDB local; nimic nu părăsește dispozitivul.',
-  'workbench.settings.def.data.uploadFile.action.label': 'Încărcare…',
-  'workbench.settings.def.data.exportFilesManifest.label': 'Export manifest al fișierelor',
-  'workbench.settings.def.data.exportFilesManifest.description':
-    'Descarcă lista fișierelor din spațiul de lucru activ (nume, hash, dimensiune, tip MIME) ca JSON. Octeții NU sunt incluși — este un manifest pentru audit și reîncărcare de către colegi, nu o copie de rezervă a conținutului.',
-  'workbench.settings.def.data.exportFilesManifest.action.label': 'Export manifest',
+  'workbench.settings.def.data.importReports.clear.done': 'Rapoartele de import au fost golite.',
   'workbench.settings.def.data.filesBrowser.label': 'Fișiere',
   'workbench.settings.def.data.filesBrowser.description':
     'Fiecare blob încărcat în spațiul de lucru activ. Descărcați octeții, copiați hash-ul scurt sau ștergeți. Metadatele fișierelor (nume, dimensiune, tip MIME, hash) pot fi căutate în indexul setărilor.',
-  'workbench.settings.def.data.clearAllFiles.label': 'Golire toate fișierele',
-  'workbench.settings.def.data.clearAllFiles.description':
-    'Șterge fiecare blob de fișier din spațiul de lucru activ. Cererile care fac referire la aceste fișiere prin părți multipart vor da eroare la executare; va trebui să reîncărcați fișierele sau să editați acele cereri.',
-  'workbench.settings.def.data.clearAllFiles.action.label': 'Golire totală',
-  'workbench.settings.def.data.clearAllFiles.confirm':
-    'Ștergeți fiecare fișier din acest spațiu de lucru? Părțile multipart care fac referire la ele vor da eroare la trimitere.',
-  'workbench.settings.def.data.resetAllSettings.label': 'Resetare toate setările',
-  'workbench.settings.def.data.resetAllSettings.description':
-    'Readuce fiecare setare din fiecare categorie la valoarea implicită.',
-  'workbench.settings.def.data.resetAllSettings.action.label': 'Resetare la valorile implicite',
-  'workbench.settings.def.data.resetAllSettings.confirm':
-    'Resetați fiecare setare la valoarea implicită? Această acțiune nu poate fi anulată.',
   'workbench.settings.def.data.removeLocalData.label': 'Date și încredere pentru captură',
   'workbench.settings.def.data.removeLocalData.description':
     'Șterge tot ce păstrează această aplicație pe acest dispozitiv și retrage încrederea pentru captură. Windows le lasă pe amândouă când dezinstalează aplicația.',

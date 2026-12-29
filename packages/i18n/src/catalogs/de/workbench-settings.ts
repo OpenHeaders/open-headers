@@ -70,7 +70,7 @@ export const workbenchSettings = {
   'workbench.settings.row.managed': 'Von deiner Organisation verwaltet',
   'workbench.settings.row.managedBadge': 'Verwaltet',
   'workbench.settings.row.disabledManagedAria': 'Deaktiviert — von deiner Organisation verwaltet',
-  'workbench.settings.row.run': 'Ausführen',
+  'workbench.settings.row.actions': 'Aktionen',
   'workbench.settings.row.presetsHeading': 'Voreinstellungen',
 
   // ── Categories ─────────────────────────────────────────────────────
@@ -197,7 +197,10 @@ export const workbenchSettings = {
   'workbench.settings.category.codeEditor.sub.display': 'Anzeige',
   'workbench.settings.category.codeEditor.sub.editing': 'Bearbeitung',
   'workbench.settings.category.requests.label': 'API-Anfragen',
-  'workbench.settings.category.requests.description': 'Senden von HTTP-Anfragen und Verarbeitung der Antworten.',
+  'workbench.settings.category.requests.description':
+    'Die Standardwerte, mit denen eine Anfrage gesendet wird, und die Dateien, die ein Arbeitsbereich für seine Anfragen bereithält.',
+  'workbench.settings.category.requestDefaults.label': 'Standardwerte',
+  'workbench.settings.category.requestFiles.label': 'Dateien',
   'workbench.settings.category.requests.sub.execution': 'Wo Anfragen laufen',
   'workbench.settings.category.requests.sub.tls': 'TLS',
   'workbench.settings.category.requests.sub.http': 'HTTP',
@@ -277,8 +280,7 @@ export const workbenchSettings = {
   'workbench.settings.category.data.description': 'Diagnose, Import/Export und destruktive Wartung.',
   'workbench.settings.category.data.sub.settings': 'Einstellungen',
   'workbench.settings.category.data.sub.diagnostics': 'Diagnose',
-  'workbench.settings.category.data.sub.importReports': 'Importberichte',
-  'workbench.settings.category.data.sub.files': 'Dateien',
+  'workbench.settings.category.data.sub.importReports': 'Importe',
   'workbench.settings.category.data.sub.removal': 'Entfernen',
   'workbench.settings.category.license.label': 'Lizenz',
   'workbench.settings.category.license.description':
@@ -347,7 +349,20 @@ export const workbenchSettings = {
   'workbench.settings.fields.files.deleteWarning':
     'Multipart-Teile, die auf diese Datei verweisen, schlagen beim Senden fehl.',
   'workbench.settings.fields.files.loading': 'Dateien werden geladen…',
-  'workbench.settings.fields.files.empty': 'Noch keine Dateien — nutze oben die Aktion Datei hochladen.',
+  'workbench.settings.fields.files.empty': 'Noch keine Dateien',
+  'workbench.settings.fields.files.emptyHint': '„Hochladen…“ fügt die erste hinzu.',
+  'workbench.settings.fields.files.upload': 'Hochladen…',
+  'workbench.settings.fields.files.uploadAbout':
+    'Fügt eine Datei für Multipart-Bodys und `{{file.X}}`-Referenzen hinzu.',
+  'workbench.settings.fields.files.exportManifest': 'Manifest exportieren',
+  'workbench.settings.fields.files.exportManifestAbout':
+    'Speichert die Liste als JSON: Namen, Hashes, Größen und Typen, nicht die Bytes.',
+  'workbench.settings.fields.files.clearAll': 'Alle löschen',
+  'workbench.settings.fields.files.clearAllAbout':
+    'Löscht jede Datei. Eine Anfrage, die eine davon nutzt, schlägt fehl, bis die Datei erneut hochgeladen ist.',
+  'workbench.settings.fields.files.clearAllConfirm':
+    'Jede Datei in diesem Arbeitsbereich löschen? Multipart-Teile, die sie referenzieren, schlagen beim ' +
+    'Senden fehl.',
   'workbench.settings.fields.keyValue.keyPlaceholder': 'Schlüssel',
   'workbench.settings.fields.keyValue.valuePlaceholder': 'Wert',
   'workbench.settings.fields.keyValue.addEntry': 'Eintrag hinzufügen',
