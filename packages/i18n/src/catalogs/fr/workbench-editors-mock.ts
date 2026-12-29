@@ -186,4 +186,27 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.fromExchange.bodyLeftOut': "Le corps n'est pas du texte et a été laissé de côté.",
   'workbench.editors.mock.fromExchange.bodyCut': "Le corps a été coupé à l'enregistrement.",
   'workbench.editors.mock.fromExchange.failed': "La route n'a pas pu être ajoutée.",
+  'workbench.editors.mock.fromSpec.title': 'AJOUTER À UN MOCK',
+  'workbench.editors.mock.fromSpec.hover': 'Ajoute les opérations de cette spécification à un mock, comme des routes',
+  'workbench.editors.mock.fromSpec.menu': 'Ajouter à un mock…',
+  'workbench.editors.mock.fromSpec.mock': 'Mock',
+  'workbench.editors.mock.fromSpec.dirtyHint':
+    "Les modifications non enregistrées de l'éditeur ne sont pas incluses — les routes sont lues dans le dernier document enregistré.",
+  'workbench.editors.mock.fromSpec.caption': 'Routes à ajouter',
+  'workbench.editors.mock.fromSpec.routesCount': ({ count }, locale) =>
+    plural(locale, Number(count), { one: '{count} route', many: '{count} routes', other: '{count} routes' }),
+  'workbench.editors.mock.fromSpec.answersCount': ({ count }, locale) =>
+    plural(locale, Number(count), { one: '{count} réponse', many: '{count} réponses', other: '{count} réponses' }),
+  'workbench.editors.mock.fromSpec.add': 'Ajouter {routes}',
+  'workbench.editors.mock.fromSpec.held': 'déjà dans {name}',
+  'workbench.editors.mock.fromSpec.leftOutStatus': 'laissée de côté : aucun numéro de statut',
+  'workbench.editors.mock.fromSpec.leftOutPath': 'laissée de côté : aucune route ne prend ce chemin',
+  'workbench.editors.mock.fromSpec.fromSchema': '(du schéma)',
+  'workbench.editors.mock.fromSpec.bodyUnmade': '(corps laissé vide)',
+  'workbench.editors.mock.fromSpec.responsesLeftOut': 'sans numéro de statut, laissées de côté : {count}',
+  'workbench.editors.mock.fromSpec.empty': "Cette spécification n'a aucune opération.",
+  'workbench.editors.mock.fromSpec.added': 'Ajouté à {name} : {routes}.',
+  'workbench.editors.mock.fromSpec.bodiesFromSchema': "Corps créés à partir d'un schéma : {count}.",
+  'workbench.editors.mock.fromSpec.behindLists': 'Routes auxquelles une liste de {name} répond en premier : {count}.',
+  'workbench.editors.mock.fromSpec.failed': "Les routes n'ont pas pu être ajoutées.",
 } as const satisfies Catalog;

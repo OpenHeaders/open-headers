@@ -47,9 +47,12 @@ export {
   resolveSpecGenerationChoices,
   SPEC_GENERATION_BASELINE,
 } from './choices';
+export { openApiSpecOperations } from './mock-operations';
 export { parseOpenApi, SCHEMA_ONLY_RESPONSES_DROP_PATH } from './parse';
 export {
   type OpenApiCollectionVariable,
+  type OpenApiDocumentedOperation,
+  type OpenApiDocumentedResponse,
   type OpenApiDocumentFault,
   type OpenApiParsedExample,
   type OpenApiParsedFolder,

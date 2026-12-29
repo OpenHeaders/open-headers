@@ -439,6 +439,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
         mayGenerateCollection={editorOffers.spec.generateCollection}
         mayUpdateCollection={editorOffers.spec.updateCollection}
+        onOpenMock={openMockEdit}
       />
     );
   }

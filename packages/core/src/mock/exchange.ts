@@ -103,8 +103,21 @@ function sameCalls(a: readonly RouteSegment[], b: readonly RouteSegment[]): bool
   return a.length === b.length && a.every((segment, at) => sameSegment(segment, b[at]));
 }
 
+/** The first stored route with answers that takes the calls of a method and a path: the one such a call lands on. */
+export function routeTakingCalls(
+  routes: readonly MockRoute[],
+  method: string,
+  path: readonly RouteSegment[],
+): AnswersMockRoute | undefined {
+  return routes.find((route): route is AnswersMockRoute => {
+    if (!isKnownRoute(route) || route.kind !== 'answers' || route.method !== method) return false;
+    const own = parseRoutePath(route.path);
+    return own !== null && sameCalls(own, path);
+  });
+}
+
 /** Whether a list stored in the mock takes the calls of a method and a path — a route added after it never answers them. */
-function listTakes(routes: readonly MockRoute[], method: string, path: readonly RouteSegment[]): boolean {
+export function listTakes(routes: readonly MockRoute[], method: string, path: readonly RouteSegment[]): boolean {
   return routes.some((route) => {
     if (!isKnownRoute(route) || route.kind !== 'list') return false;
     const list = parseRoutePath(route.path);
@@ -167,11 +180,7 @@ export function routeFromExchange(
   };
   const headersLeftOut = exchange.headers.length - carried.length;
 
-  const held = routes.find((route): route is AnswersMockRoute => {
-    if (!isKnownRoute(route) || route.kind !== 'answers' || route.method !== method) return false;
-    const own = parseRoutePath(route.path);
-    return own !== null && sameCalls(own, segments);
-  });
+  const held = routeTakingCalls(routes, method, segments);
   if (held !== undefined) {
     const route = addAnswer(held, answer, held.answers[0]?.uid);
     return { ok: true, write: { route, kind: 'new-answer', answerUid: answer.uid, headersLeftOut, behindList: false } };

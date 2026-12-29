@@ -54,6 +54,7 @@ import { createReport, type ImportReport, recordDrop, recordTransform } from '..
 import { readOperationAddress, readRootAddress } from './address';
 import { buildOpenApiBody, contentPlace, type OpenApiBodyRead, parametersPlace } from './body';
 import { type ResolvedSpecGenerationChoices, resolveSpecGenerationChoices } from './choices';
+import { readDocumentedResponses } from './documented';
 import { buildResponseExamples } from './examples';
 import { buildWholeQueryRows } from './query';
 import { createRefResolver, type RefResolver, refDropReason } from './ref';
@@ -831,6 +832,14 @@ function convertOperation(
     } else if (hasResponseContent(op.responses, produces, assembly)) {
       assembly.unmintedResponses++;
     }
+  }
+  if (assembly.options.documentedResponses === true) {
+    parsed.documented = {
+      path: pathKey,
+      responses: isRecord(op.responses)
+        ? readDocumentedResponses(op.responses, resolver, assembly.bodyRule, produces)
+        : [],
+    };
   }
   assembly.requests.push(parsed);
 }

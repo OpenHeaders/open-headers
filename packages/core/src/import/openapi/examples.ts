@@ -126,7 +126,7 @@ export function buildResponseExamples(
  * data. A sequence of JSON texts takes what is said as sent first: its
  * data is a list of its items, and its text is each written in turn.
  */
-function collectNamedExamples(
+export function collectNamedExamples(
   { mediaType, entry }: MediaTypeChoice,
   resolver: RefResolver,
   rule: OpenApiBodyRule,
@@ -146,7 +146,7 @@ function collectNamedExamples(
 }
 
 /** The one example a media type gives with no name: as it is, and for a sequence of JSON texts the text of it where it has one. */
-function unnamedExample({ mediaType, entry }: MediaTypeChoice, rule: OpenApiBodyRule): unknown {
+export function unnamedExample({ mediaType, entry }: MediaTypeChoice, rule: OpenApiBodyRule): unknown {
   if (!openApiJsonSequence(rule, mediaType)) return entry.example;
   return openApiJsonSequenceText(mediaType, entry.example) ?? entry.example;
 }
@@ -157,7 +157,7 @@ function unnamedExample({ mediaType, entry }: MediaTypeChoice, rule: OpenApiBody
  * headers contribute an empty value — the name is still the
  * documentation).
  */
-function responseHeadersOf(
+export function responseHeadersOf(
   rawHeaders: unknown,
   mediaType: string,
   resolver: RefResolver,
@@ -195,7 +195,7 @@ function scalarText(value: unknown): string {
   }
 }
 
-function bodyText(value: unknown): string {
+export function bodyText(value: unknown): string {
   if (typeof value === 'string') return value;
   try {
     return JSON.stringify(value, null, 2) ?? '';

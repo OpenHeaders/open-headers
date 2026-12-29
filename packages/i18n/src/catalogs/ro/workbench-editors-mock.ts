@@ -191,4 +191,31 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.fromExchange.bodyLeftOut': 'Corpul nu este text și a fost omis.',
   'workbench.editors.mock.fromExchange.bodyCut': 'Corpul a fost tăiat la salvare.',
   'workbench.editors.mock.fromExchange.failed': 'Ruta nu a putut fi adăugată.',
+  'workbench.editors.mock.fromSpec.title': 'ADAUGĂ LA UN MOCK',
+  'workbench.editors.mock.fromSpec.hover': 'Adaugă operațiile acestei specificații la un mock, ca rute',
+  'workbench.editors.mock.fromSpec.menu': 'Adaugă la un mock…',
+  'workbench.editors.mock.fromSpec.mock': 'Mock',
+  'workbench.editors.mock.fromSpec.dirtyHint':
+    'Modificările nesalvate din editor nu sunt incluse — rutele sunt citite din ultimul document salvat.',
+  'workbench.editors.mock.fromSpec.caption': 'Rute de adăugat',
+  'workbench.editors.mock.fromSpec.routesCount': ({ count }, locale) =>
+    plural(locale, Number(count), { one: '{count} rută', few: '{count} rute', other: '{count} de rute' }),
+  'workbench.editors.mock.fromSpec.answersCount': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} răspuns',
+      few: '{count} răspunsuri',
+      other: '{count} de răspunsuri',
+    }),
+  'workbench.editors.mock.fromSpec.add': 'Adaugă {routes}',
+  'workbench.editors.mock.fromSpec.held': 'deja în {name}',
+  'workbench.editors.mock.fromSpec.leftOutStatus': 'omisă: fără număr de stare',
+  'workbench.editors.mock.fromSpec.leftOutPath': 'omisă: nicio rută nu preia această cale',
+  'workbench.editors.mock.fromSpec.fromSchema': '(din schemă)',
+  'workbench.editors.mock.fromSpec.bodyUnmade': '(corp lăsat gol)',
+  'workbench.editors.mock.fromSpec.responsesLeftOut': 'fără număr de stare, omise: {count}',
+  'workbench.editors.mock.fromSpec.empty': 'Această specificație nu are nicio operație.',
+  'workbench.editors.mock.fromSpec.added': 'Adăugat în {name}: {routes}.',
+  'workbench.editors.mock.fromSpec.bodiesFromSchema': 'Corpuri create dintr-o schemă: {count}.',
+  'workbench.editors.mock.fromSpec.behindLists': 'Rute la care o listă din {name} răspunde prima: {count}.',
+  'workbench.editors.mock.fromSpec.failed': 'Rutele nu au putut fi adăugate.',
 } as const satisfies Catalog;

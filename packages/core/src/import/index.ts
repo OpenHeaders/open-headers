@@ -146,6 +146,7 @@ export {
   type OpenApiParseOptions,
   type OpenApiParseResult,
   type OpenApiSpecFormat,
+  openApiSpecOperations,
   parseOpenApi,
   type ResolvedSpecGenerationChoices,
   resolveSpecGenerationChoices,

@@ -179,4 +179,27 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.fromExchange.bodyLeftOut': 'The body is not text and was left out.',
   'workbench.editors.mock.fromExchange.bodyCut': 'The body was cut when it was saved.',
   'workbench.editors.mock.fromExchange.failed': 'The route could not be added.',
+  'workbench.editors.mock.fromSpec.title': 'ADD TO MOCK',
+  'workbench.editors.mock.fromSpec.hover': "Adds this spec's operations to a mock, as routes",
+  'workbench.editors.mock.fromSpec.menu': 'Add to Mock…',
+  'workbench.editors.mock.fromSpec.mock': 'Mock',
+  'workbench.editors.mock.fromSpec.dirtyHint':
+    'Unsaved editor changes are not included — the routes are read from the last saved document.',
+  'workbench.editors.mock.fromSpec.caption': 'Routes to add',
+  'workbench.editors.mock.fromSpec.routesCount': ({ count }, locale) =>
+    plural(locale, Number(count), { one: '{count} route', other: '{count} routes' }),
+  'workbench.editors.mock.fromSpec.answersCount': ({ count }, locale) =>
+    plural(locale, Number(count), { one: '{count} answer', other: '{count} answers' }),
+  'workbench.editors.mock.fromSpec.add': 'Add {routes}',
+  'workbench.editors.mock.fromSpec.held': 'already in {name}',
+  'workbench.editors.mock.fromSpec.leftOutStatus': 'left out: no status number',
+  'workbench.editors.mock.fromSpec.leftOutPath': 'left out: no route takes this path',
+  'workbench.editors.mock.fromSpec.fromSchema': '(from schema)',
+  'workbench.editors.mock.fromSpec.bodyUnmade': '(body left empty)',
+  'workbench.editors.mock.fromSpec.responsesLeftOut': 'with no status number, left out: {count}',
+  'workbench.editors.mock.fromSpec.empty': 'This specification has no operation.',
+  'workbench.editors.mock.fromSpec.added': 'Added to {name}: {routes}.',
+  'workbench.editors.mock.fromSpec.bodiesFromSchema': 'Bodies made from a schema: {count}.',
+  'workbench.editors.mock.fromSpec.behindLists': 'Routes a list in {name} answers first: {count}.',
+  'workbench.editors.mock.fromSpec.failed': 'The routes could not be added.',
 } as const satisfies Catalog;

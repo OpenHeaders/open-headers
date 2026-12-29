@@ -183,4 +183,27 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.fromExchange.bodyLeftOut': 'ボディはテキストではないため、除外しました。',
   'workbench.editors.mock.fromExchange.bodyCut': 'ボディは保存時に切り詰められています。',
   'workbench.editors.mock.fromExchange.failed': 'ルートを追加できませんでした。',
+  'workbench.editors.mock.fromSpec.title': 'モックに追加',
+  'workbench.editors.mock.fromSpec.hover': 'この仕様の操作を、ルートとしてモックに追加します',
+  'workbench.editors.mock.fromSpec.menu': 'モックに追加…',
+  'workbench.editors.mock.fromSpec.mock': 'モック',
+  'workbench.editors.mock.fromSpec.dirtyHint':
+    'エディターの未保存の変更は含まれません。ルートは最後に保存したドキュメントから読み取ります。',
+  'workbench.editors.mock.fromSpec.caption': '追加するルート',
+  'workbench.editors.mock.fromSpec.routesCount': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} 件のルート' }),
+  'workbench.editors.mock.fromSpec.answersCount': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} 件の応答' }),
+  'workbench.editors.mock.fromSpec.add': '{routes}を追加',
+  'workbench.editors.mock.fromSpec.held': '{name} に既にあります',
+  'workbench.editors.mock.fromSpec.leftOutStatus': '除外: ステータス番号がありません',
+  'workbench.editors.mock.fromSpec.leftOutPath': '除外: このパスを受け取れるルートがありません',
+  'workbench.editors.mock.fromSpec.fromSchema': '(スキーマから)',
+  'workbench.editors.mock.fromSpec.bodyUnmade': '(ボディは空)',
+  'workbench.editors.mock.fromSpec.responsesLeftOut': 'ステータス番号がないため除外: {count}',
+  'workbench.editors.mock.fromSpec.empty': 'この仕様には操作がありません。',
+  'workbench.editors.mock.fromSpec.added': '{name} に追加しました: {routes}。',
+  'workbench.editors.mock.fromSpec.bodiesFromSchema': 'スキーマから作成したボディ: {count}。',
+  'workbench.editors.mock.fromSpec.behindLists': '{name} のリストが先に応答するルート: {count}。',
+  'workbench.editors.mock.fromSpec.failed': 'ルートを追加できませんでした。',
 } as const satisfies Catalog;

@@ -177,4 +177,27 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.fromExchange.bodyLeftOut': '본문이 텍스트가 아니어서 제외했습니다.',
   'workbench.editors.mock.fromExchange.bodyCut': '본문은 저장될 때 잘렸습니다.',
   'workbench.editors.mock.fromExchange.failed': '라우트를 추가할 수 없습니다.',
+  'workbench.editors.mock.fromSpec.title': 'Mock에 추가',
+  'workbench.editors.mock.fromSpec.hover': '이 사양의 작업을 라우트로 Mock에 추가합니다',
+  'workbench.editors.mock.fromSpec.menu': 'Mock에 추가…',
+  'workbench.editors.mock.fromSpec.mock': 'Mock',
+  'workbench.editors.mock.fromSpec.dirtyHint':
+    '저장하지 않은 편집기 변경은 포함되지 않습니다. 라우트는 마지막으로 저장한 문서에서 읽습니다.',
+  'workbench.editors.mock.fromSpec.caption': '추가할 라우트',
+  'workbench.editors.mock.fromSpec.routesCount': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '라우트 {count}개' }),
+  'workbench.editors.mock.fromSpec.answersCount': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '응답 {count}개' }),
+  'workbench.editors.mock.fromSpec.add': '{routes} 추가',
+  'workbench.editors.mock.fromSpec.held': '이미 {name}에 있음',
+  'workbench.editors.mock.fromSpec.leftOutStatus': '제외됨: 상태 번호 없음',
+  'workbench.editors.mock.fromSpec.leftOutPath': '제외됨: 이 경로를 받는 라우트 없음',
+  'workbench.editors.mock.fromSpec.fromSchema': '(스키마에서)',
+  'workbench.editors.mock.fromSpec.bodyUnmade': '(본문 비워 둠)',
+  'workbench.editors.mock.fromSpec.responsesLeftOut': '상태 번호가 없어 제외됨: {count}',
+  'workbench.editors.mock.fromSpec.empty': '이 사양에는 작업이 없습니다.',
+  'workbench.editors.mock.fromSpec.added': '{name}에 추가했습니다: {routes}.',
+  'workbench.editors.mock.fromSpec.bodiesFromSchema': '스키마로 만든 본문: {count}.',
+  'workbench.editors.mock.fromSpec.behindLists': '{name}의 목록이 먼저 응답하는 라우트: {count}.',
+  'workbench.editors.mock.fromSpec.failed': '라우트를 추가할 수 없습니다.',
 } as const satisfies Catalog;

@@ -72,6 +72,12 @@ export interface OpenApiParsedRequest {
    * its import timestamp at mint time (core parsers are clock-free).
    */
   examples?: OpenApiParsedExample[];
+  /**
+   * Every response the operation documents, under its path as the
+   * document templates it — emitted only under
+   * `OpenApiParseOptions.documentedResponses`.
+   */
+  documented?: OpenApiDocumentedOperation;
 }
 
 /**
@@ -84,6 +90,35 @@ export interface OpenApiParsedExample {
   name: string;
   request: CapturedRequest;
   response: CapturedResponse;
+}
+
+/**
+ * One response an operation documents, as an answer would carry it
+ * (`documented.ts`): an entry an example where the response writes
+ * several, else one a response.
+ */
+export interface OpenApiDocumentedResponse {
+  /** The status the response is written under, as written: a number, `default`, a range. */
+  statusKey: string;
+  /** The status as a number; 0 where the key is none. */
+  status: number;
+  /** What the document says of the response; empty where it says nothing. */
+  description: string;
+  /** The example's name, where the response writes named ones. */
+  example?: string;
+  /** `Content-Type` of the content type read, then the headers the document writes with a value. */
+  headers: Array<{ key: string; value: string }>;
+  /** Headers the document names with no value. */
+  headersWithoutValue: number;
+  body: string;
+  /** Where the body comes from: an example the document writes, its schema, nothing, or a schema no body is made from. */
+  bodyFrom: 'written' | 'schema' | 'none' | 'unmade';
+}
+
+/** An operation's path as the document templates it (`/orders/{id}`), and every response it documents. */
+export interface OpenApiDocumentedOperation {
+  path: string;
+  responses: OpenApiDocumentedResponse[];
 }
 
 export interface OpenApiParsedFolder {
@@ -111,6 +146,12 @@ export interface OpenApiParseOptions {
    * discarding emitted examples (the Postman precedent).
    */
   responseExamples?: boolean;
+  /**
+   * Emit every response each operation documents as `documented` on its
+   * parsed request: what a mock answers with, where `examples` is what
+   * a server was seen to say.
+   */
+  documentedResponses?: boolean;
   /**
    * How the collection is shaped — request names, folders, optional
    * parameters, deprecated operations, authorization. An absent member

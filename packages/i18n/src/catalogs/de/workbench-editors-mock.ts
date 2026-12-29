@@ -184,4 +184,27 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.fromExchange.bodyLeftOut': 'Der Body ist kein Text und wurde ausgelassen.',
   'workbench.editors.mock.fromExchange.bodyCut': 'Der Body wurde beim Speichern gekürzt.',
   'workbench.editors.mock.fromExchange.failed': 'Die Route konnte nicht hinzugefügt werden.',
+  'workbench.editors.mock.fromSpec.title': 'ZU MOCK HINZUFÜGEN',
+  'workbench.editors.mock.fromSpec.hover': 'Fügt die Operationen dieser Spezifikation als Routen zu einem Mock hinzu',
+  'workbench.editors.mock.fromSpec.menu': 'Zu Mock hinzufügen…',
+  'workbench.editors.mock.fromSpec.mock': 'Mock',
+  'workbench.editors.mock.fromSpec.dirtyHint':
+    'Ungespeicherte Änderungen im Editor werden nicht einbezogen — die Routen werden aus dem zuletzt gespeicherten Dokument gelesen.',
+  'workbench.editors.mock.fromSpec.caption': 'Routen, die hinzugefügt werden',
+  'workbench.editors.mock.fromSpec.routesCount': ({ count }, locale) =>
+    plural(locale, Number(count), { one: '{count} Route', other: '{count} Routen' }),
+  'workbench.editors.mock.fromSpec.answersCount': ({ count }, locale) =>
+    plural(locale, Number(count), { one: '{count} Antwort', other: '{count} Antworten' }),
+  'workbench.editors.mock.fromSpec.add': '{routes} hinzufügen',
+  'workbench.editors.mock.fromSpec.held': 'bereits in {name}',
+  'workbench.editors.mock.fromSpec.leftOutStatus': 'ausgelassen: keine Statusnummer',
+  'workbench.editors.mock.fromSpec.leftOutPath': 'ausgelassen: keine Route nimmt diesen Pfad an',
+  'workbench.editors.mock.fromSpec.fromSchema': '(aus dem Schema)',
+  'workbench.editors.mock.fromSpec.bodyUnmade': '(Body leer gelassen)',
+  'workbench.editors.mock.fromSpec.responsesLeftOut': 'ohne Statusnummer, ausgelassen: {count}',
+  'workbench.editors.mock.fromSpec.empty': 'Diese Spezifikation hat keine Operation.',
+  'workbench.editors.mock.fromSpec.added': 'Zu {name} hinzugefügt: {routes}.',
+  'workbench.editors.mock.fromSpec.bodiesFromSchema': 'Aus einem Schema erzeugte Bodys: {count}.',
+  'workbench.editors.mock.fromSpec.behindLists': 'Routen, die eine Liste in {name} zuerst beantwortet: {count}.',
+  'workbench.editors.mock.fromSpec.failed': 'Die Routen konnten nicht hinzugefügt werden.',
 } as const satisfies Catalog;

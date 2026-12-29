@@ -186,4 +186,37 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.fromExchange.bodyLeftOut': 'Тело не является текстом и было пропущено.',
   'workbench.editors.mock.fromExchange.bodyCut': 'Тело было обрезано при сохранении.',
   'workbench.editors.mock.fromExchange.failed': 'Не удалось добавить маршрут.',
+  'workbench.editors.mock.fromSpec.title': 'ДОБАВИТЬ В МОК',
+  'workbench.editors.mock.fromSpec.hover': 'Добавляет операции этой спецификации в мок как маршруты',
+  'workbench.editors.mock.fromSpec.menu': 'Добавить в мок…',
+  'workbench.editors.mock.fromSpec.mock': 'Мок',
+  'workbench.editors.mock.fromSpec.dirtyHint':
+    'Несохранённые правки редактора не учитываются — маршруты читаются из последнего сохранённого документа.',
+  'workbench.editors.mock.fromSpec.caption': 'Добавляемые маршруты',
+  'workbench.editors.mock.fromSpec.routesCount': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} маршрут',
+      few: '{count} маршрута',
+      many: '{count} маршрутов',
+      other: '{count} маршрутов',
+    }),
+  'workbench.editors.mock.fromSpec.answersCount': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} ответ',
+      few: '{count} ответа',
+      many: '{count} ответов',
+      other: '{count} ответов',
+    }),
+  'workbench.editors.mock.fromSpec.add': 'Добавить {routes}',
+  'workbench.editors.mock.fromSpec.held': 'уже есть в {name}',
+  'workbench.editors.mock.fromSpec.leftOutStatus': 'пропущена: нет номера статуса',
+  'workbench.editors.mock.fromSpec.leftOutPath': 'пропущена: ни один маршрут не принимает этот путь',
+  'workbench.editors.mock.fromSpec.fromSchema': '(из схемы)',
+  'workbench.editors.mock.fromSpec.bodyUnmade': '(тело оставлено пустым)',
+  'workbench.editors.mock.fromSpec.responsesLeftOut': 'без номера статуса, пропущено: {count}',
+  'workbench.editors.mock.fromSpec.empty': 'В этой спецификации нет операций.',
+  'workbench.editors.mock.fromSpec.added': 'Добавлено в {name}: {routes}.',
+  'workbench.editors.mock.fromSpec.bodiesFromSchema': 'Тел, созданных по схеме: {count}.',
+  'workbench.editors.mock.fromSpec.behindLists': 'Маршрутов, на которые первым отвечает список в {name}: {count}.',
+  'workbench.editors.mock.fromSpec.failed': 'Не удалось добавить маршруты.',
 } as const satisfies Catalog;

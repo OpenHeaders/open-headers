@@ -48,4 +48,13 @@ export { mockReferences, mockTemplateTexts } from './references';
 export { type MockValues, resolveForCall } from './resolve';
 export { callPathSegments, parseRoutePath, type RouteSegment } from './route-path';
 export { LIST_COLLECTION_METHODS, LIST_ROW_METHODS, matchRoute, type RouteMatch } from './routes';
+export {
+  planSpecRoutes,
+  routePathOfTemplate,
+  type SpecBodySource,
+  type SpecOperation,
+  type SpecPlannedAnswer,
+  type SpecResponse,
+  type SpecRoutePlan,
+} from './spec-routes';
 export { isFixedAnswer, isKnownRoute, isKnownWhenRow } from './unknown';

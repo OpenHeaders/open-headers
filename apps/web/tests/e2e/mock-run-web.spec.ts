@@ -19,6 +19,14 @@
  *       mock runs at, its 404 saved, "Add to Mock" on the saved response
  *       with the route's line and the workspace's mock — and the mock,
  *       started again, answers that method and path with that response.
+ *   M6  a spec's operations become routes: a spec made by the page and
+ *       saved, "Add to Mock" on its tab — a row of the header's menu where
+ *       the header has no room for a button beside the spec's name, a button
+ *       of its own in a wider window — with a row a route: each answer
+ *       named, a body made from a schema said, an operation with no status
+ *       left out with the reason; the mock, started, answers with the spec's
+ *       example, with the body made from the schema and with no body; a
+ *       second press finds every route already there and adds none.
  *
  * Requires builds: `pnpm turbo build --filter=@openheaders/daemon` and
  * `pnpm turbo build --filter=@openheaders/web`. It dials no playground.
@@ -26,7 +34,14 @@
 
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { type ServedServer, startServedServer } from './fixtures/served-server';
-import { type InvitedPerson, invokeTab, openRequest, showRequestsView, signInOnNewDevice } from './fixtures/served-tab';
+import {
+  type InvitedPerson,
+  invokeTab,
+  openRequest,
+  replaceEditorText,
+  showRequestsView,
+  signInOnNewDevice,
+} from './fixtures/served-tab';
 
 // Port etiquette: off every other suite's ports (ledger through 24337).
 const SERVER_PORT = 24437;
@@ -35,6 +50,40 @@ const DOOR = `http://127.0.0.1:${MOCKS_PORT}`;
 
 const JOHN: InvitedPerson = { name: 'John Doe', email: 'john.doe@openheaders.io', password: 'john-first-password' };
 const JANE: InvitedPerson = { name: 'Jane Doe', email: 'jane.doe@openheaders.io', password: 'jane-first-password' };
+
+/** A spec on one line, as the editor takes one insert: an example, a schema alone, no body, and no status. */
+const ORDERS_API = JSON.stringify({
+  openapi: '3.1.0',
+  info: { title: 'Orders API', version: '1.0.0' },
+  paths: {
+    '/orders': {
+      post: {
+        responses: {
+          201: {
+            description: 'Created',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: { id: { type: 'integer' }, status: { type: 'string', enum: ['open', 'shipped'] } },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/orders/{id}': {
+      get: {
+        responses: {
+          200: { description: 'OK', content: { 'application/json': { example: { id: 42, status: 'open' } } } },
+        },
+      },
+      delete: { responses: { 204: { description: 'Deleted' } } },
+    },
+    '/health': { get: { responses: { default: { description: 'Any answer' } } } },
+  },
+});
 
 interface RunningRow {
   mockUid: string;
@@ -200,4 +249,113 @@ test('M5 — a saved response becomes a route of the mock, and the mock answers 
 
   await editor().getByTestId('mock-stop').click();
   await expect(editor().getByTestId('mock-start')).toBeVisible();
+});
+
+test('M6 — a spec’s operations become routes of the mock, the mock answers with them, and a second press adds none', async () => {
+  test.setTimeout(90_000);
+  // A fresh profile has Specs folded.
+  const specsHeader = page.getByRole('button', { name: /SPECS/ }).filter({ visible: true }).first();
+  if ((await specsHeader.getAttribute('aria-expanded')) !== 'true') await specsHeader.click();
+  await page.getByTestId('sidebar-create-spec').filter({ visible: true }).first().click();
+  await page
+    .locator('.ant-dropdown')
+    .filter({ visible: true })
+    .getByRole('menuitem', { name: /OpenAPI 3\.1/ })
+    .first()
+    .click();
+  // The create gesture's rename arrives focused with the default label selected.
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const el = document.activeElement;
+        return el instanceof HTMLInputElement ? el.value : '';
+      }),
+    )
+    .toMatch(/^New Specification/);
+  await page.keyboard.type('Orders API');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('spec-header-name').filter({ visible: true }).first()).toHaveText('Orders API');
+  await replaceEditorText(page, ORDERS_API);
+  await page
+    .locator('button')
+    .filter({ hasText: /^Save$/ })
+    .filter({ visible: true })
+    .first()
+    .click();
+  await expect(
+    page
+      .locator('button')
+      .filter({ hasText: /^Saved$/ })
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible();
+
+  // In the suite's window the header has no room for a button beside the spec's name: the name stands whole
+  // and the press is the first row of the header's menu.
+  const press = page.getByTestId('spec-add-to-mock');
+  await expect(page.getByTestId('spec-header-name').filter({ visible: true }).first()).toHaveText('Orders API');
+  await expect(press).toHaveCount(0);
+  await page
+    .locator('.rules-editor-header-actions')
+    .filter({ visible: true })
+    .last()
+    .getByRole('button', { name: 'More actions', exact: true })
+    .click();
+  await expect(page.locator('.ant-dropdown').filter({ visible: true }).getByRole('menuitem').first()).toHaveText(
+    'Add to Mock…',
+  );
+  await page.getByTestId('spec-add-to-mock-menu').click();
+
+  // The window: the workspace's one mock, a row a route in the spec's order, what each row says at its end.
+  const rows = page.getByTestId('add-spec-to-mock-row');
+  await expect(rows).toHaveText([
+    /^POST\/orders201 Created \(from schema\)$/,
+    /^GET\/orders\/:id200 OK$/,
+    /^DEL\/orders\/:id204 Deleted$/,
+    /^GET\/healthleft out: no status number$/,
+  ]);
+  await expect(page.getByTestId('add-spec-to-mock-counts')).toHaveText('3 routes · 3 answers');
+  await page.getByTestId('add-spec-to-mock-confirm').click();
+  const said = page.getByTestId('add-spec-to-mock-said');
+  await expect(said).toContainText(/Added to .+: 3 routes\./);
+  await expect(said).toContainText('Bodies made from a schema: 1.');
+  await said.getByTestId('add-spec-to-mock-open').click();
+
+  // The mock's tab, at the first route added; started, its address answers as the spec says.
+  await expect(editor()).toBeVisible();
+  await expect(editor()).toContainText('/orders/:id');
+  await editor().getByTestId('mock-start').click();
+  await expect(editor().getByTestId('mock-stop')).toBeVisible();
+  const [row] = await runningIn(page);
+  // M5's route holds /orders/42 itself: another order lands on the spec's.
+  const example = await fetch(`${row?.address}/orders/7`);
+  expect([example.status, example.headers.get('content-type')]).toEqual([200, 'application/json']);
+  expect(await example.json()).toEqual({ id: 42, status: 'open' });
+  const made = await fetch(`${row?.address}/orders`, { method: 'POST' });
+  expect(made.status).toBe(201);
+  expect(await made.json()).toEqual({ id: 0, status: 'open' });
+  const deleted = await fetch(`${row?.address}/orders/7`, { method: 'DELETE' });
+  expect([deleted.status, await deleted.text()]).toEqual([204, '']);
+  await editor().getByTestId('mock-stop').click();
+  await expect(editor().getByTestId('mock-start')).toBeVisible();
+
+  // A second press, in a wider window: the button is drawn, after "Generate Collection", and the name is whole.
+  // The mock holds every route the spec makes, so each is left as it stands and nothing is added.
+  await page
+    .locator('[data-item-id^="spec-"]')
+    .filter({ hasText: 'Orders API' })
+    .filter({ visible: true })
+    .first()
+    .click();
+  await page.setViewportSize({ width: 1512, height: 900 });
+  await expect(press).toBeVisible();
+  await expect(page.getByTestId('spec-header-name').filter({ visible: true }).first()).toHaveText('Orders API');
+  await press.click();
+  await expect(rows).toHaveText([
+    /^POST\/ordersalready in .+$/,
+    /^GET\/orders\/:idalready in .+$/,
+    /^DEL\/orders\/:idalready in .+$/,
+    /^GET\/healthleft out: no status number$/,
+  ]);
+  await expect(page.getByTestId('add-spec-to-mock-confirm')).toBeDisabled();
 });

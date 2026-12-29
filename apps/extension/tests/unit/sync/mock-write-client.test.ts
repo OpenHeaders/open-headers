@@ -15,6 +15,8 @@
  *   - an exchange becomes a route after the last, the first answer of
  *     the route that takes the same calls, or the one route of a new
  *     mock; one that makes no route fires nothing
+ *   - several routes land in one batch, each after the last, with what
+ *     the mock holds left as it stands; or as the routes of a new mock
  */
 
 import type { MockExchange } from '@openheaders/core/mock';
@@ -50,6 +52,7 @@ import type { RendererContextHandle } from '@openheaders/ui/context';
 import type { MockSyncMirror } from '@openheaders/ui/context/mirrors/mock-sync-mirror';
 import {
   applyMockAddExchange,
+  applyMockAddRoutes,
   applyMockCreate,
   applyMockDelete,
   applyMockDuplicate,
@@ -479,6 +482,47 @@ describe('applyMockAddExchange', () => {
       ),
     ).toEqual({ ok: false, reason: 'path' });
     expect(await applyMockAddExchange({ mockUid: 'missing1' }, exchange, optsFor([mock]))).toEqual({
+      ok: false,
+      reason: 'not-found',
+    });
+    expect(mockCall).not.toHaveBeenCalled();
+  });
+});
+
+describe('applyMockAddRoutes', () => {
+  const orders = makeRoute({ uid: 'route101', path: '/orders' });
+  const order = makeRoute({ uid: 'route102', path: '/orders/:id' });
+
+  it('adds every route in one batch, each after the last, and writes nothing the mock holds', async () => {
+    const mock = makeMock();
+    const result = await applyMockAddRoutes({ mockUid: mock.uid }, [orders, order], optsFor([mock]));
+    expect(result).toEqual({ ok: true, mock });
+    expect(mockCall).toHaveBeenCalledTimes(1);
+    const bodies = lastBatch().mutations.map(
+      (m) =>
+        m.body as { kind: string; id: string; path: string; itemId: string; orderKey: string; item: AnswersMockRoute },
+    );
+    expect(bodies.map((body) => [body.kind, body.id, body.path, body.itemId])).toEqual([
+      ['addToSet', mock.uid, MOCK_ROUTES_PATH, 'route101'],
+      ['addToSet', mock.uid, MOCK_ROUTES_PATH, 'route102'],
+    ]);
+    expect(bodies.map((body) => body.item)).toEqual([orders, order]);
+    // The mock's two routes hold 'm' and 'n': the new ones stand after both, in the order given.
+    expect(bodies[0].orderKey > 'n' && bodies[1].orderKey > bodies[0].orderKey).toBe(true);
+  });
+
+  it('makes a new mock with the routes as its own, under a name no mock holds', async () => {
+    const result = await applyMockAddRoutes({ newMockName: 'Notes' }, [orders, order], optsFor([makeMock()]));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.mock.name).toBe('Notes (2)');
+    expect(mockCall).toHaveBeenCalledTimes(1);
+    const added = lastBatch().mutations.filter((m) => m.body.kind === 'addToSet');
+    expect(added.map((m) => (m.body as { itemId: string }).itemId)).toEqual(['route101', 'route102']);
+  });
+
+  it('fires nothing for a mock the workspace does not hold', async () => {
+    expect(await applyMockAddRoutes({ mockUid: 'missing1' }, [orders], optsFor([makeMock()]))).toEqual({
       ok: false,
       reason: 'not-found',
     });

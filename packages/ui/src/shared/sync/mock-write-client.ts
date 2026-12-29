@@ -220,6 +220,42 @@ export async function applyMockAddExchange(
   return { ok: false, reason: 'other', message: ack.message };
 }
 
+export type MockRoutesResult =
+  | { ok: true; mock: Pick<Mock, 'uid' | 'name'> }
+  | { ok: false; reason: 'not-found' | 'no-free-port' }
+  | { ok: false; reason: 'other'; message?: string };
+
+/**
+ * Add routes to a mock in one write, each after the last and in the
+ * order given; what the mock holds is left as it stands. A new mock is
+ * made with them as its routes.
+ */
+export async function applyMockAddRoutes(
+  target: MockExchangeTarget,
+  routes: readonly MockRoute[],
+  opts: MockWriteOptions,
+): Promise<MockRoutesResult> {
+  const mirror = resolveMirror(opts, getMockSyncMirrorForWorkspace);
+  await mirror.hydrated;
+  if ('newMockName' in target) {
+    const taken = new Set(mirror.listMocks().map((mock) => mock.name));
+    return createMock(
+      { name: uniqueName(target.newMockName, taken), allowedOrigins: [], routes: [...routes] },
+      mirror,
+      opts,
+    );
+  }
+  const entry = mirror.getMockMirror(target.mockUid);
+  if (!entry) return { ok: false, reason: 'not-found' };
+  const held = entry.mock.routes;
+  const writes = planMockRouteWrites(held, mirror.liveRouteOrderKeys(target.mockUid), [...held, ...routes]);
+  const ctx = resolveRendererContext(opts).next(opts.batchId ? { batchId: opts.batchId } : undefined);
+  const ack = await applySyncPayload(buildSaveMockBatch(target.mockUid, {}, writes, ctx));
+  if (ack.ok) return { ok: true, mock: entry.mock };
+  if (ack.reason === 'not-found') return { ok: false, reason: 'not-found' };
+  return { ok: false, reason: 'other', message: ack.message };
+}
+
 export async function applyMockDelete(mockUid: string, opts: MockWriteOptions): Promise<MockSimpleResult> {
   const mirror = resolveMirror(opts, getMockSyncMirrorForWorkspace);
   await mirror.hydrated;

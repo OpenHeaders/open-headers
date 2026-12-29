@@ -92,6 +92,7 @@ import { applySpecSetFile } from '@openheaders/ui/shared/sync/spec-write-client'
 import type { Monaco } from '@monaco-editor/react';
 import { postSpecPreviewReveal } from '../../data/spec-preview-reveal';
 import { EditorSizesProvider } from '../editor-sizes';
+import AddSpecToMockButton from '../mock/AddSpecToMockButton';
 import { SPEC_SIZE_STEP } from '../panels/spec-preview/spec-card-sizes';
 import CodeEditor from '../shared/CodeEditor';
 import type { CodeEditorActionsTarget } from '../shared/CodeEditorActions';
@@ -196,6 +197,8 @@ interface SpecEditorTabProps {
   mayGenerateCollection: boolean;
   /** A generated collection's Update is drawn only for who may make every change it writes. */
   mayUpdateCollection: boolean;
+  /** Show a mock's tab at a route — where "Add to Mock" leads once its routes are written. */
+  onOpenMock?: (uid: string, name: string, autoRename?: boolean, routeUid?: string) => void;
 }
 
 const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
@@ -205,6 +208,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   registerSaveRef,
   mayGenerateCollection,
   mayUpdateCollection,
+  onOpenMock,
 }) => {
   const { token } = theme.useToken();
   const { message, modal } = App.useApp();
@@ -282,6 +286,12 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     [requestsApi.collections, specUid],
   );
   const [generateOpen, setGenerateOpen] = useState(false);
+
+  // "Add to Mock" gives its room to the spec's name: where the header has none left for the button, its press
+  // is handed here and stands as a row of the header's menu.
+  const nameRef = useRef<HTMLSpanElement | null>(null);
+  const [addToMockPress, setAddToMockPress] = useState<(() => void) | null>(null);
+  const handleAddToMockFolded = useCallback((press: (() => void) | null) => setAddToMockPress(() => press), []);
 
   // Drift (Phase F) — judged per link against the SAVED source's hash,
   // derived at read time; a dirty buffer never drifts anything.
@@ -1254,7 +1264,13 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   const headerTitle = (
     <>
       <FileTextOutlined style={{ fontSize: 13, color: token.colorTextTertiary }} />
-      <Typography.Text strong style={{ fontSize: 13 }} data-testid="spec-header-name">
+      <Typography.Text
+        ref={nameRef}
+        strong
+        ellipsis
+        style={{ fontSize: 13, minWidth: 0 }}
+        data-testid="spec-header-name"
+      >
         {spec.name}
       </Typography.Text>
       <PresenceBadge entityType={SPEC_ENTITY_TYPE} entityId={spec.uid} excludeInstanceId={localInstanceId} />
@@ -1284,6 +1300,8 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   // Update (spec-diff re-plan) is an OpenAPI flow — the button stays
   // disabled with the honest tooltip.
   const isGraphql = spec.format === 'graphql';
+  // A mock answers HTTP calls: only an OpenAPI spec's operations are routes.
+  const isOpenApi = !isProtobuf && !isAsyncApi && !isGraphql;
   const updateUnavailableHint = isProtobuf
     ? t('workbench.editors.spec.update.protoUnavailable')
     : isGraphql
@@ -1399,13 +1417,39 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
         {t('workbench.editors.spec.preview.button')}
       </Button>
       {(!isAsyncApi || asyncApiGeneratable) && generateAction}
+      {isOpenApi && (
+        <AddSpecToMockButton
+          workspaceId={workspaceId}
+          specName={spec.name}
+          content={rootFile.content}
+          editorDirty={isDirty}
+          nameRef={nameRef}
+          onFolded={handleAddToMockFolded}
+          onOpenMock={onOpenMock}
+        />
+      )}
     </>
   );
 
   return (
     <EntityScopeProvider shell={shell.scopeProps}>
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: token.colorBgContainer }}>
-        <EditorHeader title={headerTitle} actions={headerActions} shell={shell.headerProps} />
+        <EditorHeader
+          title={headerTitle}
+          actions={headerActions}
+          overflowItems={
+            addToMockPress === null
+              ? undefined
+              : [
+                  {
+                    key: 'add-to-mock',
+                    label: <span data-testid="spec-add-to-mock-menu">{t('workbench.editors.mock.fromSpec.menu')}</span>,
+                    onClick: addToMockPress,
+                  },
+                ]
+          }
+          shell={shell.headerProps}
+        />
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: 8 }}>
           {face !== 'visual' && (
             <SpecEditorToolbar
