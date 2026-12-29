@@ -21,8 +21,8 @@ export class ProtoCodecError extends Error {
   }
 }
 
-/** The wire types the codec speaks — groups (3/4) are rejected. */
-export type ProtoWireType = 0 | 1 | 2 | 5;
+/** The wire types the codec speaks — 3 and 4 open and close a group. */
+export type ProtoWireType = 0 | 1 | 2 | 3 | 4 | 5;
 
 /** Zigzag-encode a signed 64-bit value to its unsigned wire form. */
 export function zigzagEncode64(value: bigint): bigint {
@@ -105,6 +105,45 @@ export class ProtoReader {
       throw new ProtoCodecError('Length-delimited value overruns the message.');
     }
     return this.window(Number(length));
+  }
+
+  /**
+   * A group's body, read from after its start tag: the bytes up to the
+   * end tag of the same field number, which is consumed. Groups inside
+   * are walked on a list, not the stack — a hostile nesting costs
+   * memory by its length, never a stack overflow.
+   */
+  group(fieldNumber: number): Uint8Array {
+    const start = this.pos;
+    const open = [fieldNumber];
+    while (true) {
+      const at = this.pos;
+      const tag = this.varint();
+      const number = Number(tag >> 3n);
+      switch (Number(tag & 7n)) {
+        case 0:
+          this.varint();
+          break;
+        case 1:
+          this.need(8);
+          break;
+        case 2:
+          this.lengthDelimited();
+          break;
+        case 3:
+          open.push(number);
+          break;
+        case 4:
+          if (open.pop() !== number) throw new ProtoCodecError('A group ends under another field number.');
+          if (open.length === 0) return this.bytes.subarray(start, at);
+          break;
+        case 5:
+          this.need(4);
+          break;
+        default:
+          throw new ProtoCodecError(`Unsupported wire type ${Number(tag & 7n)}.`);
+      }
+    }
   }
 }
 

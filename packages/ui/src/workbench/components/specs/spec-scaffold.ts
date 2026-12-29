@@ -18,9 +18,10 @@
  * 3.1, and the OpenAPI 2.0 text and the AsyncAPI 2.6 texts, each
  * written its version's own way, have files of their own
  * (`spec-scaffold-openapi-20`, `spec-scaffold-asyncapi-26`). The
- * Protobuf template is a
- * proto3 notes service covering all four rpc call shapes plus
- * enum/map/oneof anatomy. AsyncAPI feeds two kinds and a document is
+ * Protobuf template is a notes service covering all four rpc call
+ * shapes plus enum/map/oneof anatomy; its text is one for proto2,
+ * proto3 and Edition 2023 bar the line that declares the version and
+ * the label a field takes there. AsyncAPI feeds two kinds and a document is
  * written for one transport, so a version has two note-events templates:
  * the WebSocket one names ws servers and addresses that are URL
  * paths, the MQTT one a broker and addresses that are topics; both
@@ -237,7 +238,12 @@ export const OPENAPI_32_SCAFFOLD = openApi3Notes('3.2.0');
 export const OPENAPI_31_SCAFFOLD = openApi3Notes('3.1.0');
 export const OPENAPI_30_SCAFFOLD = openApi3Notes('3.0.0');
 
-export const PROTO3_SCAFFOLD = `syntax = "proto3";
+/**
+ * The notes service in a version of the language: `label` is what a
+ * plain field leads with there, `told` what a field that tells unset
+ * from its default does.
+ */
+const protoNotes = (declaration: string, label: string, told: string): string => `${declaration}
 
 package sample.notes.v1;
 
@@ -256,12 +262,12 @@ service NotesService {
 }
 
 message Note {
-  string id = 1;
-  string title = 2;
-  string body = 3;
+  ${label}string id = 1;
+  ${label}string title = 2;
+  ${label}string body = 3;
   repeated string tags = 4;
-  Visibility visibility = 5;
-  google.protobuf.Timestamp created_at = 6;
+  ${label}Visibility visibility = 5;
+  ${label}google.protobuf.Timestamp created_at = 6;
   map<string, string> labels = 7;
 
   oneof placement {
@@ -277,27 +283,31 @@ enum Visibility {
 }
 
 message GetNoteRequest {
-  string id = 1;
+  ${label}string id = 1;
 }
 
 message ListNotesRequest {
-  optional Visibility visibility = 1;
-  uint32 page_size = 2;
+  ${told}Visibility visibility = 1;
+  ${label}uint32 page_size = 2;
 }
 
 message ImportNoteRequest {
-  Note note = 1;
+  ${label}Note note = 1;
 }
 
 message ImportNotesSummary {
-  uint32 imported = 1;
+  ${label}uint32 imported = 1;
 }
 
 message NoteEdit {
-  string note_id = 1;
-  string body = 2;
+  ${label}string note_id = 1;
+  ${label}string body = 2;
 }
 `;
+
+export const PROTO_EDITION_2023_SCAFFOLD = protoNotes('edition = "2023";', '', '');
+export const PROTO3_SCAFFOLD = protoNotes('syntax = "proto3";', '', 'optional ');
+export const PROTO2_SCAFFOLD = protoNotes('syntax = "proto2";', 'optional ', 'optional ');
 
 const ASYNCAPI_3_WEBSOCKET_NOTES = `info:
   title: Note Events API
@@ -673,10 +683,17 @@ const asyncApiStarter = (kind: Extract<SpecCreateKind, 'websocket' | 'mqtt'>, co
   content,
 });
 
+const protoStarter = (content: string): SpecStarter => ({
+  kind: 'grpc',
+  format: 'protobuf',
+  fileName: PROTO_SPEC_ROOT_FILE_NAME,
+  content,
+});
+
 /** The starter a kind's spec is made from where no version is picked. */
 export const KIND_STARTERS: Record<SpecCreateKind, SpecStarter> = {
   http: openApiStarter('openapi-3.1', OPENAPI_31_SCAFFOLD),
-  grpc: { kind: 'grpc', format: 'protobuf', fileName: PROTO_SPEC_ROOT_FILE_NAME, content: PROTO3_SCAFFOLD },
+  grpc: protoStarter(PROTO3_SCAFFOLD),
   websocket: asyncApiStarter('websocket', ASYNCAPI_30_WEBSOCKET_SCAFFOLD),
   mqtt: asyncApiStarter('mqtt', ASYNCAPI_30_MQTT_SCAFFOLD),
   graphql: { kind: 'graphql', format: 'graphql', fileName: GRAPHQL_SDL_ROOT_FILE_NAME, content: GRAPHQL_SDL_SCAFFOLD },
@@ -693,7 +710,9 @@ export const SPEC_STARTERS: readonly SpecStarter[] = [
   KIND_STARTERS.http,
   openApiStarter('openapi-3.0', OPENAPI_30_SCAFFOLD),
   openApiStarter('openapi-3.0', OPENAPI_20_SCAFFOLD),
+  protoStarter(PROTO_EDITION_2023_SCAFFOLD),
   KIND_STARTERS.grpc,
+  protoStarter(PROTO2_SCAFFOLD),
   asyncApiStarter('websocket', ASYNCAPI_31_WEBSOCKET_SCAFFOLD),
   asyncApiStarter('mqtt', ASYNCAPI_31_MQTT_SCAFFOLD),
   KIND_STARTERS.websocket,

@@ -1,13 +1,17 @@
 /**
- * Hand-rolled `.proto` census parser — proto3 first, proto2
- * read-tolerant (labels, `extend`, `group` bodies are consumed, never
- * authored). No third-party toolchain: a single tokenizer pass plus a
+ * Hand-rolled `.proto` census parser — proto2, proto3 and editions. No
+ * third-party toolchain: a single tokenizer pass plus a
  * recursive-descent walk over the statement grammar, recording the
  * declaration offset of every named node for outline navigation.
  *
  * The census is structural: option values, reserved ranges, and
  * `extend` blocks are skipped with balanced-delimiter consumption —
- * they carry nothing the spec plane or the codec registry reads. A
+ * they carry nothing the spec plane or the codec registry reads. Two
+ * of an edition's features are the exception, `field_presence` and
+ * `message_encoding`, at the two places the language takes them (a
+ * file's `option`, a field's own options): they decide a field's
+ * `presence` and `delimited`, which the codec follows. A proto2 group
+ * is read as what it declares — a nested message and a field of it. A
  * malformed document throws `ProtoParseError` with the position
  * formatted into the message (the validation strip shows it verbatim).
  */
@@ -126,10 +130,36 @@ function tokenize(source: string): Token[] {
   return tokens;
 }
 
+// ── Features ───────────────────────────────────────────────────────
+
+/** What an option says of the two features the census follows; null
+ *  where it says nothing. */
+interface FeatureSettings {
+  implicitPresence: boolean | null;
+  delimited: boolean | null;
+}
+
+function noFeatures(): FeatureSettings {
+  return { implicitPresence: null, delimited: null };
+}
+
+function noteFeature(into: FeatureSettings, name: string, value: string): void {
+  if (name === 'field_presence') into.implicitPresence = value === 'IMPLICIT';
+  else if (name === 'message_encoding') into.delimited = value === 'DELIMITED';
+}
+
+function isSymbol(token: Token | undefined, text: string): boolean {
+  return token !== undefined && token.kind === 'symbol' && token.text === text;
+}
+
 // ── Parser ─────────────────────────────────────────────────────────
 
 class Parser {
   private pos = 0;
+  /** A file's own `option features…` — they may stand after the
+   *  messages they reach, so fields are settled once the file is read. */
+  private readonly fileFeatures = noFeatures();
+  private readonly fields: Array<{ field: ProtoField; features: FeatureSettings }> = [];
 
   constructor(
     private readonly source: string,
@@ -249,15 +279,77 @@ class Parser {
     }
   }
 
-  /** Field options `[ … ]` — skipped with nesting (aggregates allowed). */
-  private skipFieldOptions(): void {
-    if (!this.eatSymbol('[')) return;
+  /**
+   * What the option whose name starts at token `at` says of the
+   * features: `features.name = VALUE`, or the aggregate
+   * `features = { name: VALUE … }`. Looks ahead only — the caller's
+   * skip consumes the option. A language's own features
+   * (`features.(pb.cpp).…`) and any other option say nothing.
+   */
+  private noteFeatures(at: number, into: FeatureSettings): void {
+    const tokens = this.tokens;
+    const head = tokens[at];
+    if (head === undefined || head.kind !== 'ident' || head.text !== 'features') return;
+    if (isSymbol(tokens[at + 1], '.')) {
+      const name = tokens[at + 2];
+      const value = tokens[at + 4];
+      if (name?.kind === 'ident' && isSymbol(tokens[at + 3], '=') && value?.kind === 'ident') {
+        noteFeature(into, name.text, value.text);
+      }
+      return;
+    }
+    if (!isSymbol(tokens[at + 1], '=') || !isSymbol(tokens[at + 2], '{')) return;
+    let depth = 1;
+    for (let i = at + 3; i < tokens.length && depth > 0; i++) {
+      const token = tokens[i];
+      if (token.kind === 'symbol') {
+        if (token.text === '{' || token.text === '[') depth++;
+        else if (token.text === '}' || token.text === ']') depth--;
+        continue;
+      }
+      const value = tokens[i + 2];
+      if (depth === 1 && token.kind === 'ident' && isSymbol(tokens[i + 1], ':') && value?.kind === 'ident') {
+        noteFeature(into, token.text, value.text);
+      }
+    }
+  }
+
+  /** Field options `[ … ]` — consumed with nesting (aggregates
+   *  allowed); what they say of the features is returned. */
+  private fieldOptions(): FeatureSettings {
+    const features = noFeatures();
+    if (!this.eatSymbol('[')) return features;
+    this.noteFeatures(this.pos, features);
     let depth = 1;
     while (depth > 0) {
       const token = this.next();
       if (token.kind !== 'symbol') continue;
       if (token.text === '[' || token.text === '{' || token.text === '(') depth++;
       else if (token.text === ']' || token.text === '}' || token.text === ')') depth--;
+      else if (token.text === ',' && depth === 1) this.noteFeatures(this.pos, features);
+    }
+    return features;
+  }
+
+  /**
+   * Settle every field's `presence` and `delimited` by its file's
+   * version: proto3 has presence under `optional` alone, proto2 (and a
+   * file that declares nothing) on every field, an edition unless the
+   * field's `field_presence` — its own, else the file's — is implicit.
+   * A group is delimited by its syntax, an edition's field by its
+   * `message_encoding`.
+   */
+  private settleFields(syntax: string | null): void {
+    const proto2 = syntax === null || syntax === 'proto2';
+    const edition = !proto2 && syntax !== 'proto3';
+    for (const { field, features } of this.fields) {
+      const labelled = field.label === 'optional' || field.label === 'required';
+      if (!edition) {
+        field.presence = proto2 || labelled;
+        continue;
+      }
+      field.presence = labelled || !(features.implicitPresence ?? this.fileFeatures.implicitPresence ?? false);
+      field.delimited = field.delimited || (features.delimited ?? this.fileFeatures.delimited ?? false);
     }
   }
 
@@ -299,6 +391,7 @@ class Parser {
           break;
         }
         case 'option': {
+          this.noteFeatures(this.pos, this.fileFeatures);
           this.skipStatement();
           break;
         }
@@ -323,26 +416,30 @@ class Parser {
           this.fail(`Unknown declaration \`${token.text}\``, token.offset);
       }
     }
+    this.settleFields(census.syntax);
     return census;
   }
 
   private message(offset: number, parentFullName: string): ProtoMessage {
-    const name = this.expectIdent();
-    const fullName = parentFullName === '' ? name.text : `${parentFullName}.${name.text}`;
-    const message: ProtoMessage = {
-      name: name.text,
-      fullName,
-      fields: [],
-      oneofs: [],
-      messages: [],
-      enums: [],
-      offset,
-    };
+    return this.messageBody(this.expectIdent().text, offset, parentFullName);
+  }
+
+  /** A message's `{ … }` under a name already read — a message's own, a group's. */
+  private messageBody(name: string, offset: number, parentFullName: string): ProtoMessage {
+    const fullName = parentFullName === '' ? name : `${parentFullName}.${name}`;
+    const message: ProtoMessage = { name, fullName, fields: [], oneofs: [], messages: [], enums: [], offset };
     this.expectSymbol('{');
     while (!this.eatSymbol('}')) {
       this.messageItem(message, fullName, null);
     }
     return message;
+  }
+
+  /** A field as declared; its `presence` waits for `settleFields`. */
+  private addField(message: ProtoMessage, declared: Omit<ProtoField, 'presence'>, features: FeatureSettings): void {
+    const field: ProtoField = { ...declared, presence: false };
+    message.fields.push(field);
+    this.fields.push({ field, features });
   }
 
   /** One statement inside a message (or oneof) body. */
@@ -389,7 +486,7 @@ class Parser {
           this.expectSymbol(',');
           const valueType = this.dottedName();
           this.expectSymbol('>');
-          message.fields.push(this.fieldTail(token.offset, 'none', valueType, keyType, oneofName));
+          this.fieldTail(message, token.offset, 'none', valueType, keyType, oneofName);
           return;
         }
         default:
@@ -403,41 +500,53 @@ class Parser {
     if (this.eatIdent('repeated')) label = 'repeated';
     else if (this.eatIdent('optional')) label = 'optional';
     else if (this.eatIdent('required')) label = 'required';
-    // Proto2 `group` bodies — consumed, recorded as a group-typed field.
+    // A proto2 group declares two things at once: a nested message of
+    // its name and a field of that message, named in lower case.
     if (this.eatIdent('group')) {
       const name = this.expectIdent();
       this.expectSymbol('=');
       const number = this.integer();
-      this.skipBlock();
-      message.fields.push({
-        name: name.text,
-        number: number.value,
-        label,
-        type: 'group',
-        mapKeyType: null,
-        oneofName,
-        offset: token.offset,
-      });
+      const features = this.fieldOptions();
+      message.messages.push(this.messageBody(name.text, token.offset, fullName));
+      this.addField(
+        message,
+        {
+          name: name.text.toLowerCase(),
+          number: number.value,
+          label,
+          type: name.text,
+          mapKeyType: null,
+          oneofName,
+          delimited: true,
+          offset: token.offset,
+        },
+        features,
+      );
       return;
     }
     const type = this.dottedName();
-    message.fields.push(this.fieldTail(token.offset, label, type, null, oneofName));
+    this.fieldTail(message, token.offset, label, type, null, oneofName);
   }
 
   /** `name = number [options] ;` — shared by plain and map fields. */
   private fieldTail(
+    message: ProtoMessage,
     offset: number,
     label: ProtoFieldLabel,
     type: string,
     mapKeyType: string | null,
     oneofName: string | null,
-  ): ProtoField {
+  ): void {
     const name = this.expectIdent();
     this.expectSymbol('=');
     const number = this.integer();
-    this.skipFieldOptions();
+    const features = this.fieldOptions();
     this.expectSymbol(';');
-    return { name: name.text, number: number.value, label, type, mapKeyType, oneofName, offset };
+    this.addField(
+      message,
+      { name: name.text, number: number.value, label, type, mapKeyType, oneofName, delimited: false, offset },
+      features,
+    );
   }
 
   private enum_(offset: number, parentFullName: string): ProtoEnum {
@@ -454,7 +563,7 @@ class Parser {
       }
       this.expectSymbol('=');
       const number = this.integer();
-      this.skipFieldOptions();
+      this.fieldOptions();
       this.expectSymbol(';');
       values.push({ name: entry.text, number: number.value, offset: entry.offset });
     }

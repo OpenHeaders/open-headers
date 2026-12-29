@@ -13,14 +13,18 @@
  * - Decode retains unknown fields structurally under `$unknown`
  *   (field number → varints/fixed words as exact decimals,
  *   length-delimited payloads as base64) so nothing silently drops.
- * - Decode emits only wire-present fields; absent proto3 defaults
- *   stay absent (an honest view of what the bytes say).
+ * - Decode emits only wire-present fields; absent defaults stay
+ *   absent (an honest view of what the bytes say).
  * - Encode rejects unknown JSON fields, double-set oneof arms, and
  *   unresolved-type fields with a clear error (compose-side honesty);
  *   `null` means absent (skipped), except for `google.protobuf.Value`
  *   where null is a value.
- * - Repeated scalar/enum fields encode packed (proto3 default) and
- *   decode both packed and expanded forms.
+ * - Repeated scalar/enum fields encode packed and decode both packed
+ *   and expanded forms — every version's reader takes both.
+ * - A delimited message field (a proto2 group, an edition's
+ *   `DELIMITED`) is written between its start and end tags; a message
+ *   is read in either form, whatever its field declares. An unknown
+ *   group is retained under `$unknown` as its body's base64.
  */
 
 import { decodeBase64Bytes, encodeBase64Bytes } from '../utils/base64';
@@ -202,11 +206,12 @@ function nanosSuffix(nanos: number): string {
 export interface ProtoDecodeOptions {
   /**
    * Canonical JSON's `emitDefaultValues`: fields absent from the wire
-   * that have NO presence — proto3 singular scalars and enums, repeated
-   * fields, maps — render as their defaults (`0`, `""`, `false`, the
-   * zero enum name, `[]`, `{}`). Fields WITH presence stay absent:
-   * message-typed, `optional`, and oneof members. Default false — the
-   * wire's own field set.
+   * that have NO presence — proto3 singular scalars and enums, an
+   * edition's implicit ones, repeated fields, maps — render as their
+   * defaults (`0`, `""`, `false`, the zero enum name, `[]`, `{}`).
+   * Fields WITH presence stay absent: message-typed, oneof members, a
+   * proto3 `optional`, every proto2 field, an edition's unless it is
+   * implicit. Default false — the wire's own field set.
    */
   emitDefaults?: boolean;
 }
@@ -241,12 +246,13 @@ function decodeMessageValue(
 }
 
 /** A field's default under `emitDefaults` — `undefined` for fields
- *  with presence (message-typed, `optional`, oneof members) and for
- *  unresolved types, which have no default to state. */
+ *  with presence (message-typed, oneof members, one its file's version
+ *  gives presence) and for unresolved types, which have no default to
+ *  state. */
 function fieldDefaultJson(registry: ProtoRegistry, field: RegistryField): ProtoJsonValue | undefined {
   if (field.mapKey !== null) return {};
   if (field.repeated) return [];
-  if (field.optional || field.oneofName !== null) return undefined;
+  if (field.presence || field.oneofName !== null) return undefined;
   switch (field.type.kind) {
     case 'scalar':
       return scalarDefaultJson(field.type.scalar);
@@ -258,7 +264,7 @@ function fieldDefaultJson(registry: ProtoRegistry, field: RegistryField): ProtoJ
 }
 
 /** An unknown or unresolved field's structural value by wire type. */
-function readUnknownValue(reader: ProtoReader, wireType: number): ProtoJsonValue {
+function readUnknownValue(reader: ProtoReader, fieldNumber: number, wireType: number): ProtoJsonValue {
   switch (wireType) {
     case 0:
       return reader.varint().toString();
@@ -268,6 +274,8 @@ function readUnknownValue(reader: ProtoReader, wireType: number): ProtoJsonValue
       return reader.fixed32();
     case 2:
       return encodeBase64Bytes(reader.lengthDelimited());
+    case 3:
+      return encodeBase64Bytes(reader.group(fieldNumber));
     default:
       throw new ProtoCodecError(`Unsupported wire type ${wireType}.`);
   }
@@ -328,6 +336,15 @@ function enumFromWire(
   return registry.enums.get(enumFullName)?.numberToName.get(number) ?? number;
 }
 
+/** A message field's bytes off the wire — a length's window or a
+ *  group's body, whichever the sender wrote: peers differ on an
+ *  edition's `DELIMITED`, and either form says the same message. */
+function messageBytesFromWire(reader: ProtoReader, field: RegistryField, wireType: number): Uint8Array {
+  if (wireType === 2) return reader.lengthDelimited();
+  if (wireType === 3) return reader.group(field.number);
+  throw new ProtoCodecError(`Wire type ${wireType} does not match message field \`${field.name}\`.`);
+}
+
 function mapKeyFromWire(reader: ProtoReader, keyType: ProtoMapKeyType, wireType: number): string {
   const value = scalarFromWire(reader, keyType, wireType);
   if (typeof value === 'string') return value;
@@ -367,7 +384,7 @@ function decodeMapEntry(
         scalarSet = true;
       }
     } else {
-      readUnknownValue(reader, wireType);
+      readUnknownValue(reader, fieldNumber, wireType);
     }
   }
   if (key === null) key = mapKeyFromWire(new ProtoReader(defaultKeyBytes(keyType)), keyType, wireTypeOfScalar(keyType));
@@ -441,11 +458,11 @@ function decodeGeneric(
     if (fieldNumber < 1) throw new ProtoCodecError('Invalid field number 0.');
     const field = message.fieldsByNumber.get(fieldNumber);
     if (field === undefined) {
-      pushInto(unknown, fieldNumber, readUnknownValue(reader, wireType));
+      pushInto(unknown, fieldNumber, readUnknownValue(reader, fieldNumber, wireType));
       continue;
     }
     if (field.type.kind === 'unresolved') {
-      pushInto(unresolvedAcc, fieldNumber, readUnknownValue(reader, wireType));
+      pushInto(unresolvedAcc, fieldNumber, readUnknownValue(reader, fieldNumber, wireType));
       continue;
     }
     if (field.mapKey !== null) {
@@ -459,13 +476,8 @@ function decodeGeneric(
     }
     if (field.repeated) {
       if (field.type.kind === 'message') {
-        if (wireType !== 2)
-          throw new ProtoCodecError(`Wire type ${wireType} does not match message field \`${field.name}\`.`);
-        pushInto(
-          arrays,
-          fieldNumber,
-          decodeMessageValue(registry, field.type.message, reader.lengthDelimited(), depth + 1, emitDefaults),
-        );
+        const bytes = messageBytesFromWire(reader, field, wireType);
+        pushInto(arrays, fieldNumber, decodeMessageValue(registry, field.type.message, bytes, depth + 1, emitDefaults));
         continue;
       }
       if (wireType === 2 && isPackable(field)) {
@@ -488,13 +500,12 @@ function decodeGeneric(
     }
     noteOneof(field);
     if (field.type.kind === 'message') {
-      if (wireType !== 2)
-        throw new ProtoCodecError(`Wire type ${wireType} does not match message field \`${field.name}\`.`);
       // Singular message occurrences MERGE per proto semantics —
       // chunk bytes concatenate, then decode once at assembly.
+      const bytes = messageBytesFromWire(reader, field, wireType);
       const list = chunks.get(fieldNumber);
-      if (list === undefined) chunks.set(fieldNumber, [reader.lengthDelimited()]);
-      else list.push(reader.lengthDelimited());
+      if (list === undefined) chunks.set(fieldNumber, [bytes]);
+      else list.push(bytes);
       continue;
     }
     const value =
@@ -818,6 +829,12 @@ function encodeSingleInto(
     }
     case 'message': {
       const bytes = encodeMessageInto(registry, field.type.message, value, path, depth + 1);
+      if (field.delimited) {
+        writer.tag(field.number, 3);
+        writer.raw(bytes);
+        writer.tag(field.number, 4);
+        return;
+      }
       writer.tag(field.number, 2);
       writer.varintNumber(bytes.length);
       writer.raw(bytes);

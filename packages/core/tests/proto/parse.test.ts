@@ -4,9 +4,13 @@
  * Pins the Phase A contract: package / imports / message trees /
  * enums / services parse with declaration offsets, rpc entries carry
  * the four streaming shapes from their `stream` keywords, option and
- * reserved statements are consumed without interpretation, and proto2
- * documents are read-tolerated. Malformed input throws
- * `ProtoParseError` with the position in the message.
+ * reserved statements are consumed without interpretation. A field
+ * carries what its file's version makes of it: presence (every proto2
+ * field, a proto3 `optional` one, an edition's unless its
+ * `field_presence` feature is implicit) and whether a message there is
+ * delimited (a proto2 group — read as the nested message and the field
+ * it declares — or an edition's `message_encoding`). Malformed input
+ * throws `ProtoParseError` with the position in the message.
  */
 
 import { ProtoParseError, parseProto } from '@openheaders/core/proto';
@@ -172,7 +176,7 @@ describe('parseProto', () => {
     expect(parseProto(empty).services[0].closeOffset).toBe(empty.indexOf('}'));
   });
 
-  it('tolerates a proto2 document with required labels, groups, and extend', () => {
+  it('reads a proto2 document: every field has presence, a group is a nested message and a field of it', () => {
     const census = parseProto(`syntax = "proto2";
 package openheaders.legacy;
 
@@ -191,11 +195,108 @@ extend Envelope {
 `);
     expect(census.syntax).toBe('proto2');
     const envelope = census.messages[0];
-    expect(envelope.fields.map((f) => [f.name, f.label, f.type])).toEqual([
-      ['id', 'required', 'string'],
-      ['weight', 'optional', 'int32'],
-      ['Attachment', 'repeated', 'group'],
+    expect(envelope.fields.map((f) => [f.name, f.label, f.type, f.presence, f.delimited])).toEqual([
+      ['id', 'required', 'string', true, false],
+      ['weight', 'optional', 'int32', true, false],
+      ['attachment', 'repeated', 'Attachment', true, true],
     ]);
+    expect(envelope.messages.map((m) => [m.fullName, m.fields.map((f) => f.name)])).toEqual([
+      ['openheaders.legacy.Envelope.Attachment', ['name']],
+    ]);
+    expect(envelope.messages[0].offset).toBe(envelope.fields[2].offset);
+  });
+
+  it('a group takes options before its body and stands in a oneof', () => {
+    const census = parseProto(`message Holder {
+  oneof pick {
+    group Left = 1 [deprecated = true] { optional string note = 1; }
+    string right = 2;
+  }
+}
+`);
+    const holder = census.messages[0];
+    expect(holder.fields.map((f) => [f.name, f.type, f.oneofName, f.delimited])).toEqual([
+      ['left', 'Left', 'pick', true],
+      ['right', 'string', 'pick', false],
+    ]);
+    expect(holder.messages[0].fields.map((f) => [f.name, f.oneofName])).toEqual([['note', null]]);
+  });
+
+  it('gives a proto3 field presence under `optional` alone, and a text that declares nothing proto2’s', () => {
+    const proto3 = parseProto('syntax = "proto3";\nmessage M { string a = 1; optional string b = 2; }');
+    expect(proto3.messages[0].fields.map((f) => [f.name, f.presence])).toEqual([
+      ['a', false],
+      ['b', true],
+    ]);
+    const undeclared = parseProto('message M { optional string a = 1; repeated M more = 2; }');
+    expect(undeclared.syntax).toBeNull();
+    expect(undeclared.messages[0].fields.map((f) => [f.name, f.presence, f.delimited])).toEqual([
+      ['a', true, false],
+      ['more', true, false],
+    ]);
+  });
+
+  it('settles an edition’s fields by its features: explicit and length-prefixed unless a field says otherwise', () => {
+    const census = parseProto(`edition = "2023";
+
+message Inner { bool ok = 1; }
+
+message Sample {
+  string id = 1;
+  int32 count = 2 [features.field_presence = IMPLICIT];
+  string must = 3 [features.field_presence = LEGACY_REQUIRED];
+  Inner inner = 4 [deprecated = true, features.message_encoding = DELIMITED];
+  Inner plain = 5;
+  string view = 6 [features.(pb.cpp).string_type = VIEW];
+  int32 both = 7 [features = { field_presence: IMPLICIT, message_encoding: DELIMITED }];
+}
+`);
+    expect(census.syntax).toBe('2023');
+    expect(census.messages[1].fields.map((f) => [f.name, f.presence, f.delimited])).toEqual([
+      ['id', true, false],
+      ['count', false, false],
+      ['must', true, false],
+      ['inner', true, true],
+      ['plain', true, false],
+      ['view', true, false],
+      ['both', false, true],
+    ]);
+  });
+
+  it('an edition file’s own features reach every field, wherever the option stands, and a field’s own win', () => {
+    const census = parseProto(`edition = "2023";
+
+message Inner { bool ok = 1; }
+
+message Sample {
+  string id = 1;
+  Inner inner = 2;
+  string kept = 3 [features = { field_presence: EXPLICIT }];
+  Inner plain = 4 [features.message_encoding = LENGTH_PREFIXED];
+}
+
+option features.field_presence = IMPLICIT;
+option features = { message_encoding: DELIMITED };
+option java_package = "io.openheaders.wide";
+`);
+    expect(census.messages[1].fields.map((f) => [f.name, f.presence, f.delimited])).toEqual([
+      ['id', false, true],
+      ['inner', false, true],
+      ['kept', true, true],
+      ['plain', false, false],
+    ]);
+  });
+
+  it('reads no feature off a proto3 file, or off another option that holds the words', () => {
+    const proto3 = parseProto('syntax = "proto3";\nmessage M { string a = 1 [features.field_presence = EXPLICIT]; }');
+    expect(proto3.messages[0].fields[0].presence).toBe(false);
+    const edition = parseProto(`edition = "2023";
+option (custom.features) = { field_presence: IMPLICIT };
+message M {
+  string a = 1 [(custom.note) = { features: { field_presence: IMPLICIT } }];
+}
+`);
+    expect(edition.messages[0].fields[0].presence).toBe(true);
   });
 
   it('consumes aggregate options and negative enum values', () => {

@@ -298,8 +298,8 @@ export function folderTag(Icon: typeof StopOutlined): React.ReactNode {
   );
 }
 
-/** The widest spec mark, `ASYNC 3.0`, at the tree tag's size in the code font. */
-const SPEC_MARK_WIDTH = 47;
+/** The widest spec mark, `PROTO 2023`, at the tree tag's size in the code font. */
+const SPEC_MARK_WIDTH = 52;
 
 /**
  * A spec's mark, the leaf "icon" of its row: its format's word in the

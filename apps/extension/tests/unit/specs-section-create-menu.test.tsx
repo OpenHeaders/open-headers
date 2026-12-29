@@ -10,7 +10,10 @@
  */
 
 import SpecsSection from '@openheaders/ui/workbench/components/sidebar/SpecsSection';
-import { ASYNCAPI_31_WEBSOCKET_SCAFFOLD } from '@openheaders/ui/workbench/components/specs/spec-scaffold';
+import {
+  ASYNCAPI_31_WEBSOCKET_SCAFFOLD,
+  PROTO_EDITION_2023_SCAFFOLD,
+} from '@openheaders/ui/workbench/components/specs/spec-scaffold';
 import { ASYNCAPI_26_MQTT_SCAFFOLD } from '@openheaders/ui/workbench/components/specs/spec-scaffold-asyncapi-26';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -59,7 +62,9 @@ describe('specs section create menu', () => {
       [['OAS', '3.0'], 'OpenAPI 3.0', 'HTTP'],
       [['OAS', '2.0'], 'OpenAPI 2.0', 'HTTP'],
       '—',
+      [['PROTO', '2023'], 'Protobuf Edition 2023', 'gRPC'],
       [['PROTO', '3'], 'Protobuf 3', 'gRPC'],
+      [['PROTO', '2'], 'Protobuf 2', 'gRPC'],
       '—',
       [['ASYNC', '3.1'], 'AsyncAPI 3.1', 'WS'],
       [['ASYNC', '3.1'], 'AsyncAPI 3.1', 'MQTT'],
@@ -70,14 +75,18 @@ describe('specs section create menu', () => {
       '—',
       [['GQL'], 'GraphQL', 'GQL'],
     ]);
-    expect(items[5].querySelector('.ant-dropdown-menu-item-extra span')?.getAttribute('title')).toBe('WebSocket');
-    fireEvent.click(items[10]);
+    expect(items[7].querySelector('.ant-dropdown-menu-item-extra span')?.getAttribute('title')).toBe('WebSocket');
+    fireEvent.click(items[12]);
     expect(createNewSpec).toHaveBeenLastCalledWith(
       expect.objectContaining({ kind: 'mqtt', format: 'asyncapi', content: ASYNCAPI_26_MQTT_SCAFFOLD }),
     );
-    fireEvent.click(items[5]);
+    fireEvent.click(items[7]);
     expect(createNewSpec).toHaveBeenLastCalledWith(
       expect.objectContaining({ kind: 'websocket', format: 'asyncapi', content: ASYNCAPI_31_WEBSOCKET_SCAFFOLD }),
+    );
+    fireEvent.click(items[4]);
+    expect(createNewSpec).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: 'grpc', format: 'protobuf', content: PROTO_EDITION_2023_SCAFFOLD }),
     );
   });
 });

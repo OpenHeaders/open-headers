@@ -94,8 +94,12 @@ export interface RegistryField {
   readonly jsonName: string;
   readonly number: number;
   readonly repeated: boolean;
-  /** Explicit `optional` label (proto3 presence tracking). */
-  readonly optional: boolean;
+  /** Whether the field tells unset from set to its default — the
+   *  census field's own, by its file's version. */
+  readonly presence: boolean;
+  /** A message that travels between a start and an end tag (a proto2
+   *  group, an edition's `DELIMITED`); never a scalar, an enum or a map. */
+  readonly delimited: boolean;
   /** Resolved type; for map fields this is the VALUE type. */
   readonly type: RegistryFieldType;
   /** Non-null marks a map field and holds its key type. */
@@ -299,7 +303,8 @@ export function buildRegistry(files: readonly ProtoSourceFile[]): ProtoRegistry 
       jsonName: jsonNameOf(field.name),
       number: field.number,
       repeated: field.label === 'repeated',
-      optional: field.label === 'optional',
+      presence: field.presence,
+      delimited: field.delimited && type.kind === 'message' && field.mapKeyType === null,
       type,
       mapKey,
       oneofName: field.oneofName,

@@ -20,7 +20,9 @@
  * version is; the 3.x ones are one text bar the line that declares the
  * version, and so are a transport's AsyncAPI 3.x ones; the 2.0 one and
  * the AsyncAPI 2.6 ones, written their version's own way, generate what
- * their newer twins do.
+ * their newer twins do; the Protobuf ones are one text bar the line
+ * that declares the version and the labels its fields take, and each
+ * plans the requests the proto3 one does.
  */
 
 import { parseAsyncApi } from '@openheaders/core/asyncapi';
@@ -42,7 +44,9 @@ import {
   OPENAPI_30_SCAFFOLD,
   OPENAPI_31_SCAFFOLD,
   OPENAPI_32_SCAFFOLD,
+  PROTO_EDITION_2023_SCAFFOLD,
   PROTO_SPEC_ROOT_FILE_NAME,
+  PROTO2_SCAFFOLD,
   PROTO3_SCAFFOLD,
   SPEC_ROOT_FILE_NAME,
   SPEC_STARTERS,
@@ -314,6 +318,45 @@ describe('the starters of the create menu', () => {
     const [declared, ...rest] = text.split('\n');
     expect(declared).toBe(`openapi: '${version}.0'`);
     expect(rest).toEqual(OPENAPI_31_SCAFFOLD.split('\n').slice(1));
+  });
+
+  it.each([
+    ['Edition 2023', PROTO_EDITION_2023_SCAFFOLD, 'edition = "2023";', ''],
+    ['2', PROTO2_SCAFFOLD, 'syntax = "proto2";', 'optional '],
+  ])(
+    'the Protobuf %s starter is the proto3 one bar its declaration and the label a field takes there',
+    (_version, text, declaration, label) => {
+      expect(starterOf(text)).toEqual({ ...KIND_STARTERS.grpc, content: text });
+      const [declared, ...rest] = text.split('\n');
+      expect(declared).toBe(declaration);
+      // A message's own singular field: two spaces in, a type, a name, a number.
+      const field = /^ {2}(optional )?(?!repeated )(?=\S+ \w+ = \d+;$)/;
+      expect(rest).toEqual(
+        PROTO3_SCAFFOLD.split('\n')
+          .slice(1)
+          .map((line) => line.replace(field, `  ${label}`)),
+      );
+    },
+  );
+
+  it.each([
+    ['Edition 2023', PROTO_EDITION_2023_SCAFFOLD],
+    ['2', PROTO2_SCAFFOLD],
+  ])('the Protobuf %s starter plans the proto3 one’s requests, each with its example message', (_version, text) => {
+    const planOfProto = (content: string) =>
+      buildProtoCollectionPlan({
+        ...createStarterSpecSeed('My Proto Spec', starterOf(content)),
+        schemaVersion: 5,
+        uid: 'spec0008',
+        path: 'specs/my-proto-spec-spec0008',
+      });
+    const plan = planOfProto(text);
+    expect(plan.parseFailures).toEqual([]);
+    expect(plan.issues).toEqual([]);
+    const requests = (one: ReturnType<typeof planOfProto>) =>
+      one.services.flatMap((service) => service.requests.map((request) => [request.name, request.seed.message]));
+    expect(requests(plan)).toEqual(requests(planOfProto(PROTO3_SCAFFOLD)));
+    expect(requests(plan)).toHaveLength(4);
   });
 
   it('the OpenAPI 2.0 starter generates the 3.x one’s collection: base URL, folder, a body and response examples', () => {

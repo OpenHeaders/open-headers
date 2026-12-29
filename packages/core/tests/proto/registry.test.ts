@@ -7,7 +7,8 @@
  * built-in well-known types satisfying `google/protobuf/*` imports,
  * service rpc type resolution, and the issue ledger — unresolved
  * types, missing imports, duplicate names, and invalid map keys are
- * REPORTED, never thrown.
+ * REPORTED, never thrown. A proto2 group resolves to the message it
+ * declares, and a message field alone is ever delimited.
  */
 
 import { buildRegistry, jsonNameOf, type ProtoSourceFile, parseProto } from '@openheaders/core/proto';
@@ -99,7 +100,8 @@ describe('buildRegistry', () => {
     expect(byName.get('labels')?.mapKey).toBe('string');
     expect(byName.get('labels')?.type).toEqual({ kind: 'scalar', scalar: 'string' });
     expect(byName.get('authors')?.repeated).toBe(true);
-    expect(byName.get('page_count')?.optional).toBe(true);
+    expect(byName.get('page_count')?.presence).toBe(true);
+    expect(byName.get('authors')?.delimited).toBe(false);
   });
 
   it('prefers the innermost scope when names shadow', () => {
@@ -204,6 +206,58 @@ message Holder { map<float, string> weights = 1; }
     const holder = registry.messages.get('openheaders.badmap.Holder');
     expect(holder?.fields[0].type.kind).toBe('unresolved');
     expect(holder?.fields[0].mapKey).toBeNull();
+  });
+
+  it('resolves a proto2 group to the message it declares, with no issue', () => {
+    const registry = buildRegistry([
+      fileOf(
+        'openheaders/legacy.proto',
+        `syntax = "proto2";
+package openheaders.legacy;
+message Envelope {
+  required string id = 1;
+  repeated group Attachment = 2 { optional string name = 1; }
+}
+`,
+      ),
+    ]);
+    expect(registry.issues).toEqual([]);
+    const attachment = registry.messages.get('openheaders.legacy.Envelope')?.fields[1];
+    expect(attachment?.name).toBe('attachment');
+    expect(attachment?.type).toEqual({ kind: 'message', message: 'openheaders.legacy.Envelope.Attachment' });
+    expect(attachment?.delimited).toBe(true);
+    expect(registry.messages.get('openheaders.legacy.Envelope.Attachment')?.fields.map((f) => f.name)).toEqual([
+      'name',
+    ]);
+  });
+
+  it('under an edition file’s DELIMITED a message field alone is delimited — never a scalar, an enum or a map', () => {
+    const registry = buildRegistry([
+      fileOf(
+        'openheaders/wide.proto',
+        `edition = "2023";
+package openheaders.wide;
+option features.message_encoding = DELIMITED;
+enum Mode { MODE_UNSPECIFIED = 0; }
+message Inner { bool ok = 1; }
+message Sample {
+  string id = 1;
+  Mode mode = 2;
+  Inner inner = 3;
+  repeated Inner many = 4;
+  map<string, Inner> by_key = 5;
+}
+`,
+      ),
+    ]);
+    const sample = registry.messages.get('openheaders.wide.Sample');
+    expect(sample?.fields.map((f) => [f.name, f.delimited])).toEqual([
+      ['id', false],
+      ['mode', false],
+      ['inner', true],
+      ['many', true],
+      ['by_key', false],
+    ]);
   });
 
   it('reports unresolved rpc types as null on the service', () => {

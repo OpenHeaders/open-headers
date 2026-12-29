@@ -10,6 +10,13 @@
  * unresolved-type fields reject), and the well-known JSON forms —
  * Timestamp, Duration, wrappers, Struct/Value/ListValue, FieldMask,
  * and Any.
+ *
+ * proto2 and Edition 2023: the bytes in the last block are the ones a
+ * schema-aware peer (grpcurl 1.9.3) wrote for each message, and each
+ * message the codec writes there was read back the same by that peer.
+ * The one case the peer could not write — an edition's DELIMITED
+ * message in its group form — is the codec's own bytes, which the peer
+ * read.
  */
 
 import {
@@ -397,5 +404,206 @@ message Ping { string msg = 1; }
     const registry = registryOf(WELL_KNOWN);
     expect(roundTrip(registry, ENVELOPE, { nothing: {} })).toEqual({ nothing: {} });
     expect(() => encodeMessage(registry, ENVELOPE, { nothing: { extra: 1 } })).toThrowError(/Unknown field/);
+  });
+});
+
+describe('proto codec — proto2 and Edition 2023', () => {
+  const bytesOf = (hex: string): Uint8Array => Uint8Array.from(Buffer.from(hex, 'hex'));
+  const hexOf = (bytes: Uint8Array): string => Buffer.from(bytes).toString('hex');
+
+  const LEGACY = `syntax = "proto2";
+package openheaders.legacy.v1;
+
+enum Color {
+  RED = 1;
+  GREEN = 2;
+}
+
+message Inner {
+  optional bool ok = 1;
+}
+
+message Sample {
+  required string id = 1;
+  optional int32 count = 2 [default = 7];
+  repeated int32 loose = 3;
+  repeated int32 tight = 4 [packed = true];
+  optional Color color = 5;
+  optional group Detail = 6 {
+    optional string note = 1;
+  }
+  repeated group Item = 7 {
+    optional int32 n = 1;
+  }
+  optional Inner inner = 8;
+  map<string, int32> tally = 9;
+  oneof pick {
+    string a = 10;
+    int32 b = 11;
+  }
+  extensions 100 to 199;
+}
+
+extend Sample {
+  optional string tag = 100;
+}
+`;
+  const LEGACY_TYPE = 'openheaders.legacy.v1.Sample';
+
+  const MODERN = `edition = "2023";
+package openheaders.modern.v1;
+
+enum Mode {
+  option features.enum_type = CLOSED;
+  FAST = 1;
+  SLOW = 2;
+}
+
+message Inner {
+  bool ok = 1;
+}
+
+message Sample {
+  string id = 1;
+  int32 count = 2 [features.field_presence = IMPLICIT];
+  string must = 3 [features.field_presence = LEGACY_REQUIRED];
+  repeated int32 tight = 4;
+  repeated int32 loose = 5 [features.repeated_field_encoding = EXPANDED];
+  Inner inner = 6 [features.message_encoding = DELIMITED];
+  Inner plain = 7;
+  Mode mode = 8;
+  int32 dflt = 9 [default = 5];
+}
+`;
+  const MODERN_TYPE = 'openheaders.modern.v1.Sample';
+
+  it('reads a proto2 peer’s message — unpacked and packed lists, an enum with no zero, a map, a oneof', () => {
+    const registry = registryOf(LEGACY);
+    const value: ProtoJsonValue = {
+      id: 'x',
+      count: 0,
+      loose: [1, 2],
+      tight: [3, 4],
+      color: 'GREEN',
+      inner: { ok: false },
+      tally: { k: 1 },
+      a: 's',
+    };
+    const peer = '0a0178100018011802220203042802420208004a050a016b1001520173';
+    expect(decodeMessage(registry, LEGACY_TYPE, bytesOf(peer))).toEqual(value);
+    // The codec packs `loose`; the peer read these bytes back as the same message.
+    expect(hexOf(encodeMessage(registry, LEGACY_TYPE, value))).toBe(
+      '0a017810001a020102220203042802420208004a050a016b1001520173',
+    );
+  });
+
+  it('reads and writes a group, singular and repeated, byte for byte as the peer does', () => {
+    const registry = registryOf(LEGACY);
+    const single: ProtoJsonValue = { id: 'x', detail: { note: 'n' } };
+    expect(decodeMessage(registry, LEGACY_TYPE, bytesOf('0a0178330a016e34'))).toEqual(single);
+    expect(hexOf(encodeMessage(registry, LEGACY_TYPE, single))).toBe('0a0178330a016e34');
+    const many: ProtoJsonValue = { id: 'x', item: [{ n: 1 }, { n: 2 }] };
+    expect(decodeMessage(registry, LEGACY_TYPE, bytesOf('0a01783b08013c3b08023c'))).toEqual(many);
+    expect(hexOf(encodeMessage(registry, LEGACY_TYPE, many))).toBe('0a01783b08013c3b08023c');
+  });
+
+  it('merges a singular group sent twice, as it does a message', () => {
+    const registry = registryOf(`syntax = "proto2";
+package openheaders.legacy.v1;
+message Holder {
+  optional group Detail = 6 { optional string note = 1; optional int32 n = 2; }
+}
+`);
+    expect(decodeMessage(registry, 'openheaders.legacy.v1.Holder', bytesOf('330a016e3433100534'))).toEqual({
+      detail: { note: 'n', n: 5 },
+    });
+  });
+
+  it('leaves every unset proto2 field out under emitDefaults, lists and maps aside', () => {
+    const registry = registryOf(LEGACY);
+    expect(decodeMessage(registry, LEGACY_TYPE, bytesOf('0a0178'), { emitDefaults: true })).toEqual({
+      id: 'x',
+      loose: [],
+      tight: [],
+      item: [],
+      tally: {},
+    });
+  });
+
+  it('retains a proto2 extension and a group it has no field for under $unknown', () => {
+    const registry = registryOf(LEGACY);
+    expect(decodeMessage(registry, LEGACY_TYPE, bytesOf('0a0178a2060174'))).toEqual({
+      id: 'x',
+      [PROTO_UNKNOWN_FIELDS_KEY]: { '100': 'dA==' },
+    });
+    const reduced = registryOf(
+      'syntax = "proto2";\npackage openheaders.legacy.v1;\nmessage Sample { required string id = 1; }',
+    );
+    expect(decodeMessage(reduced, LEGACY_TYPE, bytesOf('0a0178330a016e34'))).toEqual({
+      id: 'x',
+      [PROTO_UNKNOWN_FIELDS_KEY]: { '6': 'CgFu' },
+    });
+    // A group inside the unknown one is walked to its own end tag.
+    expect(decodeMessage(reduced, LEGACY_TYPE, bytesOf('333b08013c340a0178'))).toEqual({
+      id: 'x',
+      [PROTO_UNKNOWN_FIELDS_KEY]: { '6': 'OwgBPA==' },
+    });
+  });
+
+  it('refuses a group that never ends, ends under another number, or an end tag with no start', () => {
+    const registry = registryOf(LEGACY);
+    expect(() => decodeMessage(registry, LEGACY_TYPE, bytesOf('330a016e'))).toThrowError(/Truncated/);
+    expect(() => decodeMessage(registry, LEGACY_TYPE, bytesOf('333c'))).toThrowError(/another field number/);
+    expect(() => decodeMessage(registry, LEGACY_TYPE, bytesOf('34'))).toThrowError(/wire type 4/i);
+  });
+
+  it('walks a hostile nesting of unknown groups without the stack', () => {
+    const registry = registryOf(LEGACY);
+    const depth = 200_000;
+    const bytes = new Uint8Array(depth * 4);
+    // Field 100's start tag is `a3 06`, its end tag `a4 06`.
+    for (let i = 0; i < depth; i++) {
+      bytes.set([0xa3, 0x06], i * 2);
+      bytes.set([0xa4, 0x06], depth * 2 + i * 2);
+    }
+    const decoded = decodeMessage(registry, LEGACY_TYPE, bytes);
+    expect(Object.keys(decoded as object)).toEqual([PROTO_UNKNOWN_FIELDS_KEY]);
+  });
+
+  it('reads an edition peer’s message and writes its lists packed, which the peer read', () => {
+    const registry = registryOf(MODERN);
+    const value: ProtoJsonValue = {
+      id: '',
+      count: 0,
+      must: 'm',
+      tight: [1, 2],
+      loose: [3, 4],
+      plain: { ok: true },
+      mode: 'SLOW',
+    };
+    expect(decodeMessage(registry, MODERN_TYPE, bytesOf('0a0010001a016d20012002280328043a0208014002'))).toEqual(value);
+    expect(hexOf(encodeMessage(registry, MODERN_TYPE, value))).toBe('0a0010001a016d220201022a0203043a0208014002');
+  });
+
+  it('writes an edition’s DELIMITED message between its tags and reads it in either form', () => {
+    const registry = registryOf(MODERN);
+    const value: ProtoJsonValue = { must: 'm', inner: { ok: true } };
+    // The peer read this group form as the same message…
+    expect(hexOf(encodeMessage(registry, MODERN_TYPE, value))).toBe('1a016d33080134');
+    expect(decodeMessage(registry, MODERN_TYPE, bytesOf('1a016d33080134'))).toEqual(value);
+    // …and wrote the field behind a length.
+    expect(decodeMessage(registry, MODERN_TYPE, bytesOf('1a016d32020801'))).toEqual(value);
+    // A field that declares a length is read from a group too.
+    expect(decodeMessage(registry, MODERN_TYPE, bytesOf('3b08013c'))).toEqual({ plain: { ok: true } });
+  });
+
+  it('under emitDefaults an edition’s field shows a default only where its presence is implicit', () => {
+    const registry = registryOf(MODERN);
+    expect(decodeMessage(registry, MODERN_TYPE, bytesOf('1a016d'), { emitDefaults: true })).toEqual({
+      count: 0,
+      must: 'm',
+      tight: [],
+      loose: [],
+    });
   });
 });
