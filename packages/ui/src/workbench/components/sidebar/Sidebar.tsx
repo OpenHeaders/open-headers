@@ -26,6 +26,7 @@ import { useSteadyActions } from '@openheaders/ui/shared/steady-inputs';
 import type React from 'react';
 import type { RequestKind } from '../../request-kind-menu';
 import type { WorkflowSeedStep } from '../../types';
+import type { MockRouteRequest } from '../mock/route-request';
 import type { SidebarExportEntity } from '../workspace-export/build-export-scope';
 import type { SidebarView } from './types';
 import type { SidebarSearchHandle } from './useTreeSearch';
@@ -95,6 +96,8 @@ export interface SidebarActionProps {
   onOpenRulesFile?: () => void;
   /** Open a mock's tab (Mocks section row / create reveal). */
   onSelectMock?: (uid: string, name: string, autoRename?: boolean, routeUid?: string) => void;
+  /** Start a request at a mock's route in a new tab (a route row's mark). */
+  onOpenMockRequest?: (request: MockRouteRequest) => void;
   onOpenWorkspaceVariables?: () => void;
   onOpenVault?: () => void;
   onOpenLiveVariables?: () => void;

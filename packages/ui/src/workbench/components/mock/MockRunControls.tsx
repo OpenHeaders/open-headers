@@ -8,10 +8,10 @@
  * mock's mark on its tab.
  */
 
-import { CaretRightOutlined } from '@ant-design/icons';
+import { CaretRightOutlined, ExportOutlined } from '@ant-design/icons';
 import { mockAddressTail } from '@openheaders/core/mock';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { Button, ConfigProvider, Typography, theme } from 'antd';
+import { Button, ConfigProvider, Tooltip, Typography, theme } from 'antd';
 import type React from 'react';
 import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
 import { mockDot } from '../sidebar/icons';
@@ -67,10 +67,16 @@ export const MockRunButton: React.FC<MockRunButtonProps> = ({ running, busy, blo
 interface MockAddressProps {
   address: string;
   running: boolean;
+  /** Start a request at the address — the mark after the copy mark. Absent = no mark. */
+  onOpenRequest?: () => void;
 }
 
-/** The address a mock answers on, whole and as its port or path alone. Each form is one text with its own copy mark: both copy the whole address. */
-export const MockAddress: React.FC<MockAddressProps> = ({ address, running }) => {
+/**
+ * The address a mock answers on, whole and as its port or path alone. Each form is one text with its own
+ * copy mark: both copy the whole address. After them, the mark that opens the address in a new request.
+ */
+export const MockAddress: React.FC<MockAddressProps> = ({ address, running, onOpenRequest }) => {
+  const t = useT();
   const { token } = theme.useToken();
   const style = {
     fontSize: 12,
@@ -86,6 +92,19 @@ export const MockAddress: React.FC<MockAddressProps> = ({ address, running }) =>
       <Typography.Text copyable={{ text: address }} className="oh-mock-address-port" style={style}>
         {mockAddressTail(address)}
       </Typography.Text>
+      {onOpenRequest !== undefined && (
+        <Tooltip title={t('workbench.editors.mock.openRequest')}>
+          <button
+            type="button"
+            className="oh-mock-address-open"
+            data-testid="mock-open-request"
+            aria-label={t('workbench.editors.mock.openRequest')}
+            onClick={onOpenRequest}
+          >
+            <ExportOutlined />
+          </button>
+        </Tooltip>
+      )}
     </span>
   );
 };

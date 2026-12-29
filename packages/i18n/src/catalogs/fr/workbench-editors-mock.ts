@@ -132,6 +132,7 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.landing.chip': 'Mock · {name}',
   'workbench.editors.mock.landing.chipNotRunning': "Mock · {name} · à l'arrêt",
   'workbench.editors.mock.landing.open': 'Ouvrir le mock',
+  'workbench.editors.mock.openRequest': 'Ouvrir dans une nouvelle requête',
   'workbench.editors.mock.landing.notRunning': "Ce mock ne s'exécute pas.",
   'workbench.editors.mock.landing.unreachable':
     'Une requête exécutée sur le serveur ne peut pas atteindre un mock sur cet ordinateur.',
@@ -151,6 +152,7 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.log.foot': "Les {limit} derniers appels, conservés jusqu'au prochain démarrage du mock.",
   'workbench.editors.mock.log.event.started': 'Démarré sur :{port}',
   'workbench.editors.mock.log.event.startedAtServer': 'Démarré',
+  'workbench.editors.mock.log.event.sendRequest': 'Envoyer une requête',
   'workbench.editors.mock.log.event.updated': 'Mis à jour',
   'workbench.editors.mock.log.event.stopped': 'Arrêté',
   'workbench.editors.mock.log.openRoute': 'Ouvrir la route',

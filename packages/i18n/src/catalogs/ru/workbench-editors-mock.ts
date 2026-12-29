@@ -127,6 +127,7 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.landing.chip': 'Мок · {name}',
   'workbench.editors.mock.landing.chipNotRunning': 'Мок · {name} · не запущен',
   'workbench.editors.mock.landing.open': 'Открыть мок',
+  'workbench.editors.mock.openRequest': 'Открыть в новом запросе',
   'workbench.editors.mock.landing.notRunning': 'Этот мок не запущен.',
   'workbench.editors.mock.landing.unreachable':
     'Запрос, выполняемый на сервере, не может обратиться к моку на этом компьютере.',
@@ -146,6 +147,7 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.log.foot': 'Последние вызовы, не более {limit}; хранятся до следующего запуска мока.',
   'workbench.editors.mock.log.event.started': 'Запущен на :{port}',
   'workbench.editors.mock.log.event.startedAtServer': 'Запущен',
+  'workbench.editors.mock.log.event.sendRequest': 'Отправить запрос',
   'workbench.editors.mock.log.event.updated': 'Обновлён',
   'workbench.editors.mock.log.event.stopped': 'Остановлен',
   'workbench.editors.mock.log.openRoute': 'Открыть маршрут',

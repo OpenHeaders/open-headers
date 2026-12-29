@@ -7,9 +7,12 @@
  * end while it does. A route's row is the request tree's method tag and
  * the path; a list route is tagged LIST, a route of a kind this build
  * does not know is quiet and reads "needs update". A route's row opens
- * the mock's tab on that route.
+ * the mock's tab on that route; where its mock has an address a caller
+ * here can use, a mark at the row's end opens the route in a new
+ * request.
  */
 
+import { ExportOutlined } from '@ant-design/icons';
 import type { RunningMockWire } from '@openheaders/core/bridge';
 import { isKnownRoute } from '@openheaders/core/mock';
 import { MOCK_ENTITY_TYPE } from '@openheaders/core/sync';
@@ -20,7 +23,8 @@ import type React from 'react';
 import { createElement, useMemo } from 'react';
 import type { RowOffers } from '../../../../offers/row-offers';
 import { mockRouteTag } from '../../../mock/route-face';
-import { composeBadge, mockDot } from '../../icons';
+import { type MockRouteRequest, requestOfMockRoute } from '../../../mock/route-request';
+import { composeBadge, iconEl, mockDot } from '../../icons';
 import { NO_ROWS } from '../../no-rows';
 import { offeredRowWrites } from '../../offered-row';
 import { useKeptRows } from '../../rows/keep-rows';
@@ -38,6 +42,8 @@ export interface MockListData {
   mocks: readonly Mock[];
   /** The workspace's mocks that run, as the page last read them. */
   runningMocks: readonly RunningMockWire[];
+  /** The address a caller here can use for a mock, by the mock's uid; a mock with none is absent. */
+  addresses: ReadonlyMap<string, string>;
   filterText: string;
   isExpandedKey: (id: string) => boolean;
 }
@@ -50,6 +56,8 @@ export interface MockListActions {
   duplicateMock: (uid: string) => Promise<unknown> | unknown;
   deleteMock: (uid: string) => Promise<unknown> | unknown;
   onSelectMock?: (uid: string, name: string, autoRename?: boolean, routeUid?: string) => void;
+  /** Start a request at a route's method, path and address in a new tab. */
+  onOpenRequest?: (request: MockRouteRequest) => void;
 }
 
 interface MocksFaceContext {
@@ -74,16 +82,33 @@ function rowEnd(port: number | undefined): React.ReactNode {
 function mocksFace(row: MocksRow, { offers, t, act }: MocksFaceContext): TreeNode {
   const facts = row.of;
   if (facts.type === 'route') {
+    const { mock, address, route } = facts;
+    const known = isKnownRoute(route);
     return {
       ...placeOf(row),
-      icon: mockRouteTag(facts.route),
-      badge: isKnownRoute(facts.route)
+      icon: mockRouteTag(route),
+      badge: known
         ? undefined
         : composeBadge({ label: t('workbench.sidebar.badge.needsUpdate'), color: WARNING }, null, undefined, t),
       canRename: false,
       canDelete: false,
       canAddChild: false,
-      onOpen: () => act.onSelectMock?.(facts.mockUid, facts.mockName, false, facts.route.uid),
+      onOpen: () => act.onSelectMock?.(mock.uid, mock.name, false, route.uid),
+      // A route a request can be made of, at an address a caller here can use.
+      ...(known && address !== null
+        ? {
+            hoverActions: [
+              {
+                icon: iconEl(ExportOutlined, QUIET, 11),
+                tooltip: t('workbench.editors.mock.openRequest'),
+                onClick: () => {
+                  const request = requestOfMockRoute(mock, address, route);
+                  if (request !== null) act.onOpenRequest?.(request);
+                },
+              },
+            ],
+          }
+        : {}),
     };
   }
   const { mock } = facts;
@@ -130,11 +155,12 @@ export function useMockTree(data: MockListData, actions: MockListActions): Sideb
         ? mockRows({
             mocks: data.mocks,
             runningMocks: data.runningMocks,
+            addresses: data.addresses,
             isExpandedKey: data.isExpandedKey,
             lowerFilter,
           })
         : NO_MOCK_ROWS,
-    [data.sectionOpen, data.mocks, data.runningMocks, data.isExpandedKey, lowerFilter],
+    [data.sectionOpen, data.mocks, data.runningMocks, data.addresses, data.isExpandedKey, lowerFilter],
   );
   const rows = useKeptRows(walked);
 

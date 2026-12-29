@@ -22,6 +22,7 @@ import {
   type ResolvedExecutionPlace,
   resolveExecutionPlaceFromFacts,
 } from '@openheaders/core/execution-place';
+import { runningMockAddress, savedMockAddress } from '@openheaders/core/mock';
 import type { Mock } from '@openheaders/core/types';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import {
@@ -106,5 +107,41 @@ export function useOwnRunningMocks(workspaceId: string | null, mocks: readonly M
       if (row !== null) rows.push(row);
     }
     return rows.length > 0 ? rows : NO_ROWS;
+  }, [workspaceId, mocks, facts, picks, lists]);
+}
+
+/**
+ * The address a caller here can use for a mock: the one that answers
+ * while it runs; before Start the saved port's, where the mock's place
+ * answers it there. `null` where the place gives a mock its address at
+ * Start, and where no place runs it.
+ */
+export function mockAddressAt(
+  port: number,
+  running: RunningMockWire | null,
+  place: ResolvedExecutionPlace,
+): string | null {
+  if (running !== null) return runningMockAddress(running);
+  return place.state === 'ready' && place.mocksAddress === undefined ? savedMockAddress(port) : null;
+}
+
+const NO_ADDRESSES: ReadonlyMap<string, string> = new Map();
+
+/** The workspace's mocks that have an address a caller here can use, each read at the place its own Start goes to. */
+export function useMockAddresses(workspaceId: string | null, mocks: readonly Mock[]): ReadonlyMap<string, string> {
+  const facts = useExecutionPlaceFacts();
+  const picks = useRequestExecutionPlaces(workspaceId);
+  const lists = useSyncExternalStore(subscribeRunningMocks, getRunningMocksSnapshot);
+  return useMemo(() => {
+    if (workspaceId === null) return NO_ADDRESSES;
+    const addresses = new Map<string, string>();
+    for (const mock of mocks) {
+      const preference = picks.placeOf(mock.uid) ?? 'auto';
+      const place = resolveExecutionPlaceFromFacts(facts, { kind: 'mock', preference });
+      const running = lists.mock(workspaceId, place.target?.backendId ?? null, mock.uid);
+      const address = mockAddressAt(mock.port, running, place);
+      if (address !== null) addresses.set(mock.uid, address);
+    }
+    return addresses.size > 0 ? addresses : NO_ADDRESSES;
   }, [workspaceId, mocks, facts, picks, lists]);
 }

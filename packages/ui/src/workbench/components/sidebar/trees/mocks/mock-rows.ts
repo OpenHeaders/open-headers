@@ -23,8 +23,9 @@ export interface MockFacts {
 
 export interface MockRouteFacts {
   readonly type: 'route';
-  readonly mockUid: string;
-  readonly mockName: string;
+  readonly mock: Mock;
+  /** The address a caller here can use for the route's mock; `null` where there is none. */
+  readonly address: string | null;
   readonly route: MockRoute;
 }
 
@@ -51,11 +52,13 @@ export interface MockRowsInput {
   mocks: readonly Mock[];
   /** The workspace's mocks that run, each at the place its own Start goes to, as the page last read them. */
   runningMocks: readonly RunningMockWire[];
+  /** The address a caller here can use for a mock, by the mock's uid; a mock with none is absent. */
+  addresses: ReadonlyMap<string, string>;
   isExpandedKey: (id: string) => boolean;
   lowerFilter: string;
 }
 
-export function mockRows({ mocks, runningMocks, isExpandedKey, lowerFilter }: MockRowsInput): MocksRow[] {
+export function mockRows({ mocks, runningMocks, addresses, isExpandedKey, lowerFilter }: MockRowsInput): MocksRow[] {
   const rows: MocksRow[] = [];
   const runningByMock = new Map<string, RunningMockWire>();
   for (const running of runningMocks) {
@@ -97,7 +100,7 @@ export function mockRows({ mocks, runningMocks, isExpandedKey, lowerFilter }: Mo
         depth: 1,
         expandable: false,
         parentId: id,
-        of: { type: 'route', mockUid: mock.uid, mockName: mock.name, route },
+        of: { type: 'route', mock, address: addresses.get(mock.uid) ?? null, route },
       });
     }
   }

@@ -43,6 +43,11 @@
  *   D10 the Activity Monitor: its Mocks row says one runs and at which
  *       port; its arrow fronts API Requests and nothing ends; stopped
  *       where it is listed, the row says none runs.
+ *   D11 Open in new request: the mark on the header's address, the mark
+ *       at the end of a route's row and the link on the Log's "Started"
+ *       row each start a request at the mock's address — the bare
+ *       address, or the route's method and path — and the route's
+ *       request is answered by the mock once it runs.
  *
  * Nothing is seeded: the mock is made by the sidebar's own `+`, the
  * request is the sample collection's first. Requires
@@ -53,6 +58,7 @@ import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type ElectronApplication, expect, type Locator, type Page, test } from '@playwright/test';
+import { TreeRows } from '../../../extension/tests/e2e/pages/tree-rows';
 import { WorkbenchPage } from '../../../extension/tests/e2e/pages/workbench-page';
 import { launchDesktopApp } from './fixtures/launch-app';
 
@@ -445,4 +451,32 @@ test('D10 — the Activity Monitor says a mock runs and at which port, leads to 
   // Stopped where it is listed, the row says none runs at its next read.
   await editor().getByTestId('mock-stop').click();
   await expect(mocks).toContainText('none running', { timeout: 15_000 });
+});
+
+test('D11 — Open in new request: the header’s mark, a route row’s mark and the Log’s link each start a request at the mock’s address', async () => {
+  const workbench = new WorkbenchPage(page);
+  const input = workbench.urlInput();
+  const routeRows = page.locator(`[data-item-id^="mock-route-${mockNodeId.slice('mock-'.length)}-"]`);
+
+  // Stopped, the mock is known by its saved port: the mark stands on its address and opens it bare.
+  await editor().getByTestId('mock-open-request').click();
+  await expect(input).toHaveText(ADDRESS);
+
+  // A route's row carries the mark at its end: the route's method and path at the address.
+  await new TreeRows(page).expandIfCollapsed(mockNodeId);
+  await routeRows.filter({ hasText: '/notes' }).first().locator('.rules-sidebar-item-hover-action').click();
+  await expect(input).toHaveText(`${ADDRESS}/notes`);
+
+  // Started, the Log's first row offers the same request.
+  await tab().click();
+  await editor().getByTestId('mock-start').click();
+  await expect(address().locator('[data-running="true"]')).toHaveCount(1);
+  await editor().getByTestId('mock-log-send-request').click();
+  await expect(input).toHaveText(ADDRESS);
+
+  // The route's request, sent as it was opened, is answered by the mock.
+  await routeRows.filter({ hasText: '/notes' }).first().locator('.rules-sidebar-item-hover-action').click();
+  await expect(input).toHaveText(`${ADDRESS}/notes`);
+  await workbench.send();
+  expect(await workbench.responseStatusText()).toContain('200');
 });

@@ -268,6 +268,7 @@ vi.mock('@openheaders/ui/workbench/components/specs/use-spec-drift', () => ({
 }));
 vi.mock('@openheaders/ui/workbench/components/mock/use-running-mocks', () => ({
   useOwnRunningMocks: () => [],
+  useMockAddresses: () => new Map<string, string>(),
 }));
 vi.mock('@openheaders/ui/shared/hooks/variables/useVariableResolver', () => ({
   useVariableResolver: () => ({ resolve: () => undefined, resolveScopedWithDiagnostics: () => undefined }),

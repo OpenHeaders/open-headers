@@ -2499,6 +2499,24 @@ button.oh-wf-steps-grip {
   }
 }
 
+// The mark that opens the address in a new request, after the copy
+// mark and in its tone.
+.oh-mock-address-open {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ant-color-link);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--ant-color-link-hover);
+  }
+}
+
 @container editor (max-width: 640px) {
   .oh-mock-address > .oh-mock-address-whole {
     display: none;

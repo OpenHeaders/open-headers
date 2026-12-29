@@ -25,6 +25,7 @@
  * says how many calls a log keeps.
  */
 
+import { ExportOutlined } from '@ant-design/icons';
 import type { MockCallViewWire } from '@openheaders/core/bridge';
 import { MOCK_LOG_ROWS } from '@openheaders/core/mock';
 import type { Mock } from '@openheaders/core/types';
@@ -66,6 +67,8 @@ interface MockLogTabProps {
   filter: MockLogFilter;
   onFilterChange: (filter: MockLogFilter) => void;
   onOpenRoute: (routeUid: string) => void;
+  /** Start a request at the mock's address — the link on the row that says the mock started. Absent = no link. */
+  onOpenRequest?: () => void;
 }
 
 const CLOCK_MS = 5_000;
@@ -93,6 +96,7 @@ const MockLogTab: React.FC<MockLogTabProps> = ({
   filter,
   onFilterChange,
   onOpenRoute,
+  onOpenRequest,
 }) => {
   const { locale, t } = useLocale();
   const { startedAt, calls, events, refused } = reading;
@@ -176,6 +180,19 @@ const MockLogTab: React.FC<MockLogTabProps> = ({
                   <span className="oh-wf-history-cell">{formatCallTime(entry.event.at, locale)}</span>
                   <span className="oh-wf-history-cell oh-mock-log-event-words">
                     {describeLogEvent(entry.event, t, atServer)}
+                    {entry.event.kind === 'started' && onOpenRequest !== undefined && (
+                      <Button
+                        type="link"
+                        size="small"
+                        icon={<ExportOutlined />}
+                        iconPlacement="end"
+                        data-testid="mock-log-send-request"
+                        onClick={onOpenRequest}
+                        style={{ height: 'auto', padding: '0 0 0 8px', fontSize: 'inherit' }}
+                      >
+                        {t('workbench.editors.mock.log.event.sendRequest')}
+                      </Button>
+                    )}
                   </span>
                 </div>
               );

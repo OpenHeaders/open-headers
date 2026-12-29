@@ -434,6 +434,7 @@ const MOCKS_DATA: MocksData = {
   sectionOpen: true,
   mocks: [MOCK],
   runningMocks: [],
+  addresses: new Map(),
   filterText: '',
   isExpandedKey: everyRowOpen,
 };

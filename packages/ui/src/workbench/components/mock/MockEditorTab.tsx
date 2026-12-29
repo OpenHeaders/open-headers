@@ -60,7 +60,7 @@
  */
 
 import { ThunderboltOutlined } from '@ant-design/icons';
-import { isMockCallerKey, runningMockAddress, savedMockAddress } from '@openheaders/core/mock';
+import { isMockCallerKey } from '@openheaders/core/mock';
 import { isValidMockPort } from '@openheaders/core/schemas';
 import { canonicalJson, MOCK_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { Mock, MockRoute } from '@openheaders/core/types';
@@ -111,13 +111,20 @@ import {
   rebaseDraft,
   sameOrigins,
 } from './mock-draft';
+import { type MockRouteRequest, requestOfMockRoute } from './route-request';
 import { type OpenedMockCall, useMockCalls, useWatchMockCalls } from './use-mock-calls';
 import { useMockCompare } from './use-mock-compare';
 import { useMockConflictResolution } from './use-mock-conflict-resolution';
 import { useMockOtherDevices } from './use-mock-other-devices';
 import { useMockRun } from './use-mock-run';
 import { useMockState, useWatchMockState } from './use-mock-state';
-import { useRunningMock, useRunningMocks, useRunningMocksReads, useWatchRunningMocks } from './use-running-mocks';
+import {
+  mockAddressAt,
+  useRunningMock,
+  useRunningMocks,
+  useRunningMocksReads,
+  useWatchRunningMocks,
+} from './use-running-mocks';
 
 /** The left side's tabs: what the mock answers. */
 type MockAnswersTab = 'routes' | 'settings';
@@ -138,6 +145,8 @@ interface MockEditorTabProps {
   /** The route the Routes tab shows — the tab's own record of it. */
   routeUid?: string;
   onSelectRoute?: (routeUid: string) => void;
+  /** Start a request at the mock's address in a new tab. Absent = the tab offers none. */
+  onOpenRequest?: (request: MockRouteRequest) => void;
   /** What the workspace's server answers the person about a mock's run — the tab's own where the mock runs there. */
   serverRunOffers: MockRunOffers;
   onDirtyChange?: (dirty: boolean) => void;
@@ -151,6 +160,7 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
   workspaceId,
   routeUid,
   onSelectRoute,
+  onOpenRequest,
   serverRunOffers,
   onDirtyChange,
   registerSaveRef,
@@ -365,8 +375,15 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
   // port's, where the mock's place answers it there — an address a caller here can use. A place that
   // answers a mock at a path of its own address gives that path at Start, so none shows before it.
   const startsAtSavedPort = executionPlace.state === 'ready' && executionPlace.mocksAddress === undefined;
-  const address =
-    running !== null ? runningMockAddress(running) : startsAtSavedPort ? savedMockAddress(mock.port) : null;
+  const address = mockAddressAt(mock.port, running, executionPlace);
+  // A request at the address, where there is one and the tab can open a request.
+  const openRequest =
+    address === null || onOpenRequest === undefined
+      ? undefined
+      : () => {
+          const request = requestOfMockRoute(mock, address, null);
+          if (request !== null) onOpenRequest(request);
+        };
   const runsOlder = compared?.mock === 'different';
   const valuesChanged = compared?.mock === 'same' && compared.values === 'different';
   // Who the running mock answers. At a server the address is all a caller needs, unless the mock holds
@@ -399,7 +416,7 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
           actions={
             address !== null || runOffers.run ? (
               <>
-                {address !== null && <MockAddress address={address} running={isRunning} />}
+                {address !== null && <MockAddress address={address} running={isRunning} onOpenRequest={openRequest} />}
                 {runOffers.run && (
                   <PlaceRequiredHint
                     active={placeBlocked}
@@ -581,6 +598,7 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
                   atServer={atServer}
                   callView={runOffers.rawCalls ? 'raw' : 'masked'}
                   running={isRunning}
+                  onOpenRequest={openRequest}
                   reading={calls}
                   opened={openedCall}
                   onOpen={setOpenedCall}

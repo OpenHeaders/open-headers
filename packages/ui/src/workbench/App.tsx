@@ -1340,6 +1340,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
           openSpecEdit={openSpecEdit}
           openRulesFile={openRulesFile}
           openMockEdit={openMockEdit}
+          openDuplicateRequestScratch={openDuplicateRequestScratch}
           openCreateEnvironment={mayCreateEnvironment ? () => void handleCreateEnvironment() : undefined}
           openWorkspaceVariables={openWorkspaceVariables}
           openVault={openVault}
@@ -1407,6 +1408,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       openEnvironmentEdit,
       openSpecEdit,
       openMockEdit,
+      openDuplicateRequestScratch,
       handleCreateEnvironment,
       openVault,
       openWorkspaceVariables,

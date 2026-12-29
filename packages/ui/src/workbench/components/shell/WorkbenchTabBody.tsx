@@ -459,6 +459,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         workspaceId={editingScopeWorkspaceId}
         routeUid={tab.mockRouteUid}
         onSelectRoute={(routeUid) => setMockRoute(tab.id, routeUid)}
+        onOpenRequest={openDuplicateRequestScratch}
         serverRunOffers={editorOffers.mockAtServer}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}

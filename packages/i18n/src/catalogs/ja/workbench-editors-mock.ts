@@ -130,6 +130,7 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.landing.chip': 'モック · {name}',
   'workbench.editors.mock.landing.chipNotRunning': 'モック · {name} · 実行されていません',
   'workbench.editors.mock.landing.open': 'モックを開く',
+  'workbench.editors.mock.openRequest': '新しいリクエストで開く',
   'workbench.editors.mock.landing.notRunning': 'このモックは実行されていません。',
   'workbench.editors.mock.landing.unreachable':
     'サーバーで実行するリクエストは、このコンピューターのモックに到達できません。',
@@ -149,6 +150,7 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.log.foot': '最新の {limit} 件の呼び出しを、モックが次に開始するまで保持します。',
   'workbench.editors.mock.log.event.started': ':{port} で開始しました',
   'workbench.editors.mock.log.event.startedAtServer': '開始しました',
+  'workbench.editors.mock.log.event.sendRequest': 'リクエストを送信',
   'workbench.editors.mock.log.event.updated': '更新しました',
   'workbench.editors.mock.log.event.stopped': '停止しました',
   'workbench.editors.mock.log.openRoute': 'ルートを開く',

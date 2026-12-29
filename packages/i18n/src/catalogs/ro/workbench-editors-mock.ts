@@ -133,6 +133,7 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.landing.chip': 'Mock · {name}',
   'workbench.editors.mock.landing.chipNotRunning': 'Mock · {name} · nu rulează',
   'workbench.editors.mock.landing.open': 'Deschide mockul',
+  'workbench.editors.mock.openRequest': 'Deschide într-o cerere nouă',
   'workbench.editors.mock.landing.notRunning': 'Acest mock nu rulează.',
   'workbench.editors.mock.landing.unreachable':
     'O cerere rulată pe server nu poate ajunge la un mock de pe acest computer.',
@@ -152,6 +153,7 @@ export const workbenchEditorsMock = {
   'workbench.editors.mock.log.foot': 'Ultimele {limit} de apeluri, păstrate până când mockul pornește din nou.',
   'workbench.editors.mock.log.event.started': 'Pornit pe :{port}',
   'workbench.editors.mock.log.event.startedAtServer': 'Pornit',
+  'workbench.editors.mock.log.event.sendRequest': 'Trimite o cerere',
   'workbench.editors.mock.log.event.updated': 'Actualizat',
   'workbench.editors.mock.log.event.stopped': 'Oprit',
   'workbench.editors.mock.log.openRoute': 'Deschide ruta',

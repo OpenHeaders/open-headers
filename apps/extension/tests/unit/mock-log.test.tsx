@@ -146,10 +146,18 @@ interface HarnessProps {
   mock?: Mock;
   callView?: MockCallViewWire;
   atServer?: boolean;
+  onOpenRequest?: () => void;
 }
 
 /** The tab with the opened call and the filter held as its editor holds them. */
-function Harness({ reading, running = true, mock = makeMock(), callView = 'raw', atServer = false }: HarnessProps) {
+function Harness({
+  reading,
+  running = true,
+  mock = makeMock(),
+  callView = 'raw',
+  atServer = false,
+  onOpenRequest,
+}: HarnessProps) {
   const [opened, setOpened] = useState<OpenedMockCall | null>(null);
   const [filter, setFilter] = useState<MockLogFilter>(NO_LOG_FILTER);
   return (
@@ -168,6 +176,7 @@ function Harness({ reading, running = true, mock = makeMock(), callView = 'raw',
           filter={filter}
           onFilterChange={setFilter}
           onOpenRoute={onOpenRoute}
+          onOpenRequest={onOpenRequest}
         />
       </App>
     </ConfigProvider>
@@ -289,6 +298,22 @@ describe('the Log tab — the rows that are no call', () => {
     expect(screen.queryByTestId('mock-log-empty')).toBeNull();
     expect(wordsOf('started')).toBe('Started on :8141');
     expect(rowIds()).toEqual([]);
+  });
+
+  it('the "Started" row carries "Send Request" where the tab can open a request, and no other row does', () => {
+    const onOpenRequest = vi.fn();
+    const reading = makeReading([makeRow(1)], { events: [STARTED_ROW, STOPPED_ROW] });
+    const view = render(<Harness reading={reading} />);
+    expect(screen.queryByTestId('mock-log-send-request')).toBeNull();
+
+    view.rerender(<Harness reading={reading} onOpenRequest={onOpenRequest} />);
+    const links = screen.getAllByTestId('mock-log-send-request');
+    expect(links).toHaveLength(1);
+    expect(screen.getByTestId('mock-log-event-started').contains(links[0])).toBe(true);
+    expect(links[0].textContent).toBe('Send Request');
+
+    fireEvent.click(links[0]);
+    expect(onOpenRequest).toHaveBeenCalledTimes(1);
   });
 
   it('at the workspace’s server the row says "Started" alone: the port is no door a caller writes', () => {

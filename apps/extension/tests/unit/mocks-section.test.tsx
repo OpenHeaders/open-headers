@@ -54,7 +54,12 @@ function makeMock(overrides: Partial<Mock> = {}): Mock {
 
 function nodesOf(
   mocks: Mock[],
-  options: { expanded?: string[]; filterText?: string; running?: RunningMockWire[] } = {},
+  options: {
+    expanded?: string[];
+    filterText?: string;
+    running?: RunningMockWire[];
+    addresses?: ReadonlyMap<string, string>;
+  } = {},
 ) {
   const calls = {
     toggleExpand: vi.fn(),
@@ -62,6 +67,7 @@ function nodesOf(
     duplicateMock: vi.fn(),
     deleteMock: vi.fn(),
     onSelectMock: vi.fn(),
+    onOpenRequest: vi.fn(),
     confirmDelete: vi.fn((_name: string, onConfirm: () => void) => onConfirm()),
   };
   const expanded = new Set(options.expanded ?? []);
@@ -72,6 +78,7 @@ function nodesOf(
         sectionOpen: true,
         mocks,
         runningMocks: options.running ?? [],
+        addresses: options.addresses ?? new Map(),
         filterText: options.filterText ?? '',
         isExpandedKey: (id) => expanded.has(id),
       },
@@ -103,6 +110,35 @@ describe('the mocks tree', () => {
       canDelete: true,
       awareness: { entityType: MOCK_ENTITY_TYPE, entityId: 'mock0001' },
     });
+  });
+
+  it('a route of a mock with an address carries the mark that opens it in a new request', () => {
+    const mock = makeMock();
+    const expanded = [mockNodeId(mock.uid)];
+    // No address a caller here can use: no route carries the mark.
+    expect(nodesOf([mock], { expanded }).nodes.map((node) => node.hoverActions)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+
+    const addresses = new Map([[mock.uid, 'http://127.0.0.1:8141']]);
+    const { nodes, calls } = nodesOf([mock], { expanded, addresses });
+    const [mockRow, list, read, later] = nodes;
+    // The mock's own row and a route of a kind this build does not know carry none.
+    expect(mockRow.hoverActions).toBeUndefined();
+    expect(later.hoverActions).toBeUndefined();
+    expect(list.hoverActions?.map((action) => action.tooltip)).toEqual(['Open in new request']);
+
+    list.hoverActions?.[0].onClick();
+    read.hoverActions?.[0].onClick();
+    expect(calls.onOpenRequest.mock.calls.map(([request]) => [request.name, request.method, request.url])).toEqual([
+      ['GET /notes', 'GET', 'http://127.0.0.1:8141/notes'],
+      ['GET /notes/archived', 'GET', 'http://127.0.0.1:8141/notes/archived'],
+    ]);
+    // The mark opens a request and leaves the mock's tab where it is.
+    expect(calls.onSelectMock).not.toHaveBeenCalled();
   });
 
   it('a route is tagged by its method, a list route LIST, and a route of an unknown kind reads "needs update"', () => {

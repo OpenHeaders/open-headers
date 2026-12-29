@@ -88,6 +88,7 @@ interface WorkbenchToolWindowProps {
   openSpecEdit: UseTabOpenersApi['openSpecEdit'];
   openRulesFile: UseTabOpenersApi['openRulesFile'];
   openMockEdit: UseTabOpenersApi['openMockEdit'];
+  openDuplicateRequestScratch: UseTabOpenersApi['openDuplicateRequestScratch'];
   /** Handed in where an environment may be made in the shown workspace. */
   openCreateEnvironment?: () => void;
   openWorkspaceVariables: UseTabOpenersApi['openWorkspaceVariables'];
@@ -169,6 +170,7 @@ const WorkbenchToolWindow: React.FC<WorkbenchToolWindowProps> = ({
   openSpecEdit,
   openRulesFile,
   openMockEdit,
+  openDuplicateRequestScratch,
   openCreateEnvironment,
   openWorkspaceVariables,
   openVault,
@@ -297,6 +299,7 @@ const WorkbenchToolWindow: React.FC<WorkbenchToolWindowProps> = ({
           onSelectSpec={openSpecEdit}
           onOpenRulesFile={openRulesFile}
           onSelectMock={openMockEdit}
+          onOpenMockRequest={openDuplicateRequestScratch}
           onOpenWorkspaceVariables={openWorkspaceVariables}
           onOpenVault={openVault}
           onOpenLiveVariables={openLiveVariables}

@@ -21,7 +21,7 @@ import { offersRequestWithNoPlace } from '../../../offers/create-offers';
 import CreateWorkflowFromRequestsModal, {
   type WorkflowFromRequestsTarget,
 } from '../../live/CreateWorkflowFromRequestsModal';
-import { useOwnRunningMocks } from '../../mock/use-running-mocks';
+import { useMockAddresses, useOwnRunningMocks } from '../../mock/use-running-mocks';
 import { useDriftedSpecUids } from '../../specs/use-spec-drift';
 import { buildRequestImportMenuItems } from '../build-sidebar-menus';
 import EnvironmentsSection from '../EnvironmentsSection';
@@ -256,12 +256,14 @@ const ApiRequestsView: React.FC<SidebarViewProps> = ({
   const mocks = useMocks(activeWorkspaceId);
   const mockWrites = useMockWrites(activeWorkspaceId, { ...offers.rows.mocks, create: offers.creates.mock });
   const runningMocks = useOwnRunningMocks(activeWorkspaceId, mocks);
+  const mockAddresses = useMockAddresses(activeWorkspaceId, mocks);
   const mockTree = useMockTree(
     {
       offers: offers.rows.mocks,
       sectionOpen: sectionsExpanded.mocks === true,
       mocks,
       runningMocks,
+      addresses: mockAddresses,
       filterText: frame.filterText,
       isExpandedKey: frame.isExpandedKey,
     },
@@ -272,6 +274,7 @@ const ApiRequestsView: React.FC<SidebarViewProps> = ({
       duplicateMock: mockWrites.duplicateMock,
       deleteMock: mockWrites.deleteMock,
       onSelectMock: actions.onSelectMock,
+      onOpenRequest: actions.onOpenMockRequest,
     },
   );
 
