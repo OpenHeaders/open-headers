@@ -7,8 +7,8 @@
  * lazily on hosts registering `workspaceGit` — the binding list once,
  * then each workspace's status + refs on first read — and folds every
  * `workspaceTreeGitStatus` frame afterwards (refs refetch on a frame;
- * nothing polls). Hosts without the capability stay empty, so the
- * extension and web workbenches never show git chrome.
+ * nothing polls). Hosts without the capability stay empty: no git
+ * surface of theirs reads a repository.
  *
  * Snapshots are immutable objects swapped on change, so
  * `useSyncExternalStore` readers re-render only when their workspace
@@ -44,6 +44,7 @@ const snapshots = new Map<string, WorkspaceGitSnapshot>();
 const listeners = new Set<() => void>();
 const statusHydrated = new Set<string>();
 let listHydrate: Promise<void> | null = null;
+let listRead = false;
 let frameSubscribed = false;
 
 function notify(): void {
@@ -110,6 +111,11 @@ function hydrateList(): Promise<void> {
     })
     .catch(() => {
       // Host without the verb table — everything stays unbound.
+    })
+    .then(() => {
+      if (listRead) return;
+      listRead = true;
+      notify();
     });
   return listHydrate;
 }
@@ -186,10 +192,30 @@ export function useWorkspaceGitSnapshot(workspaceId: string | null): WorkspaceGi
   );
 }
 
+function subscribeWorkspaceGitList(listener: () => void): () => void {
+  if (hasCapability('workspaceGit')) {
+    subscribeFrames();
+    void hydrateList();
+  }
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/**
+ * Whether the binding list has been read. Before it has, a workspace's
+ * empty snapshot is not yet known to mean "no binding".
+ */
+export function useWorkspaceGitListRead(): boolean {
+  return useSyncExternalStore(subscribeWorkspaceGitList, () => listRead);
+}
+
 /** Test seam — forget every snapshot and hydration mark. */
 export function resetWorkspaceGitStoreForTests(): void {
   snapshots.clear();
   statusHydrated.clear();
   listHydrate = null;
+  listRead = false;
   frameSubscribed = false;
 }

@@ -795,6 +795,15 @@ export const workbenchChrome = {
   'workbench.gitBranch.widget.operation.cherryPick': '{branch} でチェリーピック中',
   'workbench.gitBranch.widget.operation.revert': '{branch} でリバート中',
   'workbench.gitBranch.widget.operation.bisect': '{branch} でバイセクト中',
+  'workbench.gitBranch.placeholder.label': 'Git',
+  'workbench.gitBranch.placeholder.local.body':
+    'このワークスペースをプレーンなファイルとしてフォルダーに保存し、Git でコミット、ブランチ、プル、プッシュを行えます。',
+  'workbench.gitBranch.placeholder.local.action': 'フォルダーをバインド…',
+  'workbench.gitBranch.placeholder.desktop.body':
+    'ワークスペースを Git リポジトリに保存し、デスクトップアプリからコミット、ブランチ、プル、プッシュを行えます。',
+  'workbench.gitBranch.placeholder.server.body':
+    'このサーバーは、ワークスペースを専用の Git フォルダーに保存できます。Git とコミットのウィンドウはデスクトップアプリにあります。',
+  'workbench.gitBranch.placeholder.server.action': '管理 › Git を開く',
   'workbench.gitBranch.abort.rebase': 'リベースを中止',
   'workbench.gitBranch.abort.merge': 'マージを中止',
   'workbench.gitBranch.abort.cherryPick': 'チェリーピックを中止',

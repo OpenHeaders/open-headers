@@ -1512,6 +1512,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
             onOpenBackendSettings={() => openSettings({ categoryId: 'backendConnections' })}
             onExportWorkspace={() => importExportRef.current?.openExportModal({ kind: 'workspace' })}
             onImportWorkspace={mayImport ? () => importExportRef.current?.openImportSource() : undefined}
+            onOpenGitAdministration={() => openServerAdmin('git')}
             environments={envApi.environments}
             activeEnvironmentId={envApi.activeEnvironmentId}
             onCreateEnvironment={mayCreateEnvironment ? () => void handleCreateEnvironment() : undefined}

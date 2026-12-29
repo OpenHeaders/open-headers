@@ -773,6 +773,15 @@ export const workbenchChrome = {
   'workbench.gitBranch.widget.operation.cherryPick': '正在 {branch} 上拣选',
   'workbench.gitBranch.widget.operation.revert': '正在 {branch} 上还原',
   'workbench.gitBranch.widget.operation.bisect': '正在 {branch} 上二分查找',
+  'workbench.gitBranch.placeholder.label': 'Git',
+  'workbench.gitBranch.placeholder.local.body':
+    '将此工作区以纯文本文件保存在文件夹中，并用 Git 进行提交、分支、拉取和推送。',
+  'workbench.gitBranch.placeholder.local.action': '绑定文件夹…',
+  'workbench.gitBranch.placeholder.desktop.body':
+    '将工作区保存在 Git 仓库中，并在桌面应用中提交、建立分支、拉取和推送。',
+  'workbench.gitBranch.placeholder.server.body':
+    '此服务器可以将工作区保存在它自己的 Git 文件夹中。Git 和提交窗口在桌面应用中。',
+  'workbench.gitBranch.placeholder.server.action': '打开管理 › Git',
   'workbench.gitBranch.abort.rebase': '中止变基',
   'workbench.gitBranch.abort.merge': '中止合并',
   'workbench.gitBranch.abort.cherryPick': '中止拣选',

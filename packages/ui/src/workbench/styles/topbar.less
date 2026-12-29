@@ -60,6 +60,7 @@
 
 .rules-topbar-search {
   flex: 1;
+  // Its full width is `TOP_BAR_SEARCH_WIDTH`'s in `top-bar-fit.ts`.
   max-width: 280px;
   height: 26px !important;
   padding: 2px 10px !important;
@@ -81,18 +82,20 @@
   cursor: default;
 }
 
-// Narrow-viewport collapse: kill the product title and strip the search
-// placeholder so just the icon + ⌘K hint remain. Keeps the topbar from
-// overflowing into the right cluster on split-screen widths.
-@media (max-width: 1200px) {
-  .rules-topbar {
-    grid-template-columns:
-      var(--ab-width-left, 78px) auto 1fr auto 1fr auto var(--ab-width-right, 78px);
-  }
+// The bar gives way by what its own contents need (`useTopBarFit`
+// sets `data-fit`), never at a fixed window width. First the product
+// title leaves the row — still laid out, so its width stays readable.
+.rules-topbar[data-fit='no-title'] .rules-topbar-title-full,
+.rules-topbar[data-fit='compact'] .rules-topbar-title-full {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
 
-  .rules-topbar-title-full {
-    display: none;
-  }
+// Then the search box folds to its icon and shortcut.
+.rules-topbar[data-fit='compact'] {
+  grid-template-columns:
+    var(--ab-width-left, 78px) auto 1fr auto 1fr auto var(--ab-width-right, 78px);
 
   .rules-topbar-search-label {
     display: none;

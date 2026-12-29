@@ -29,21 +29,9 @@ import { useUiTheme } from '@openheaders/ui/context/ui-theme';
 import { desktopAppRecord, useBackends } from '../backend';
 import { getCurrentHost } from '../host-vocabulary';
 import { useBackendSyncStatus } from '../hooks/useBackendSyncStatus';
-import { noteFeatureUsed } from '../product-telemetry';
 import type { DesktopFeature } from './features';
-import { DESKTOP_DOWNLOAD_URL, type DesktopInstaller, fetchLatestDesktopInstaller } from './update-feed';
-
-function openExternal(url: string): void {
-  const openUrl = getCapability('openExternalUrl');
-  if (openUrl) void openUrl(url);
-  else window.open(url, '_blank', 'noopener');
-}
-
-/** Download intent — the extension→desktop funnel signal (plan §3, S16). */
-function openDownload(url: string): void {
-  noteFeatureUsed('desktop-download');
-  openExternal(url);
-}
+import { openDesktopDownload } from './open-download';
+import { type DesktopInstaller, fetchLatestDesktopInstaller } from './update-feed';
 
 const DesktopTeaserActions: React.FC<{ feature: DesktopFeature }> = ({ feature }) => {
   const { saveAccent } = useUiTheme();
@@ -149,7 +137,7 @@ const DesktopTeaserActions: React.FC<{ feature: DesktopFeature }> = ({ feature }
       <Button
         type="primary"
         icon={<DownloadOutlined />}
-        onClick={() => openDownload(installer?.url ?? DESKTOP_DOWNLOAD_URL)}
+        onClick={() => openDesktopDownload(installer?.url)}
         data-testid="desktop-teaser-cta"
         // The variant's save accent (the editor shell's Save), with
         // the label eased off pure white — full-brightness text on
@@ -161,7 +149,7 @@ const DesktopTeaserActions: React.FC<{ feature: DesktopFeature }> = ({ feature }
       <Button
         type="link"
         size="small"
-        onClick={() => openDownload(DESKTOP_DOWNLOAD_URL)}
+        onClick={() => openDesktopDownload()}
         style={{ fontSize: 12, padding: 0, height: 'auto' }}
       >
         {t('shared.desktopTeaser.otherPlatforms')}

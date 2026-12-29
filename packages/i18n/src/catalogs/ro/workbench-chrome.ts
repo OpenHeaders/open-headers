@@ -830,6 +830,15 @@ export const workbenchChrome = {
   'workbench.gitBranch.widget.operation.cherryPick': 'Cherry-pick în curs pe {branch}',
   'workbench.gitBranch.widget.operation.revert': 'Revert în curs pe {branch}',
   'workbench.gitBranch.widget.operation.bisect': 'Bisect în curs pe {branch}',
+  'workbench.gitBranch.placeholder.label': 'Git',
+  'workbench.gitBranch.placeholder.local.body':
+    'Păstrați acest spațiu de lucru într-un folder, ca fișiere simple, și lucrați pe el cu Git: commit, ramuri, pull și push.',
+  'workbench.gitBranch.placeholder.local.action': 'Legare folder…',
+  'workbench.gitBranch.placeholder.desktop.body':
+    'Păstrați un spațiu de lucru într-un depozit Git și faceți commit, ramuri, pull și push din aplicația desktop.',
+  'workbench.gitBranch.placeholder.server.body':
+    'Acest server poate păstra un spațiu de lucru într-un folder Git propriu. Ferestrele Git și Commit sunt în aplicația desktop.',
+  'workbench.gitBranch.placeholder.server.action': 'Deschidere Administrare › Git',
   'workbench.gitBranch.abort.rebase': 'Abandonează rebase-ul',
   'workbench.gitBranch.abort.merge': 'Abandonează merge-ul',
   'workbench.gitBranch.abort.cherryPick': 'Abandonează cherry-pick-ul',

@@ -792,6 +792,15 @@ export const workbenchChrome = {
   'workbench.gitBranch.widget.operation.cherryPick': '체리픽 진행 중: {branch}',
   'workbench.gitBranch.widget.operation.revert': '되돌리기 진행 중: {branch}',
   'workbench.gitBranch.widget.operation.bisect': '이분 탐색 진행 중: {branch}',
+  'workbench.gitBranch.placeholder.label': 'Git',
+  'workbench.gitBranch.placeholder.local.body':
+    '이 워크스페이스를 폴더에 일반 파일로 보관하고 Git으로 커밋, 브랜치, 풀, 푸시 작업을 합니다.',
+  'workbench.gitBranch.placeholder.local.action': '폴더 바인딩…',
+  'workbench.gitBranch.placeholder.desktop.body':
+    '워크스페이스를 Git 저장소에 보관하고 데스크톱 앱에서 커밋, 브랜치, 풀, 푸시 작업을 합니다.',
+  'workbench.gitBranch.placeholder.server.body':
+    '이 서버는 워크스페이스를 자체 Git 폴더에 보관할 수 있습니다. Git 및 커밋 창은 데스크톱 앱에 있습니다.',
+  'workbench.gitBranch.placeholder.server.action': '관리 › Git 열기',
   'workbench.gitBranch.abort.rebase': '리베이스 중단',
   'workbench.gitBranch.abort.merge': '병합 중단',
   'workbench.gitBranch.abort.cherryPick': '체리픽 중단',

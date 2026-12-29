@@ -35,7 +35,9 @@ import type {
 } from '../../settings/schema/workspace-layout';
 import { TOOL_WINDOW_MAP } from '../../tool-windows';
 import GitBranchWidget from '../panels/git/branch-widget/GitBranchWidget';
+import GitPlaceholderWidget from '../panels/git/branch-widget/GitPlaceholderWidget';
 import EnvironmentSelector from './EnvironmentSelector';
+import { useTopBarFit } from './use-top-bar-fit';
 import { SettingsGearMenu } from '@openheaders/ui/shared/settings-menu';
 import WorkspaceSwitcher from '../workspace/WorkspaceSwitcher';
 
@@ -52,6 +54,8 @@ interface TopBarProps {
   onOpenBackendSettings: () => void;
   onExportWorkspace: () => void;
   onImportWorkspace?: () => void;
+  /** Open Administration › Git — where a server's folders are set up. */
+  onOpenGitAdministration: () => void;
   environments: Environment[];
   activeEnvironmentId: string | null;
   /** Handed in where an environment may be made in the shown workspace. */
@@ -83,6 +87,7 @@ const TopBar: React.FC<TopBarProps> = ({
   onOpenBackendSettings,
   onExportWorkspace,
   onImportWorkspace,
+  onOpenGitAdministration,
   environments,
   activeEnvironmentId,
   onCreateEnvironment,
@@ -103,6 +108,7 @@ const TopBar: React.FC<TopBarProps> = ({
   // desktop window) register `openAppMenu`; the button pops the same
   // application menu macOS shows in its system menu bar.
   const hasAppMenu = hasCapability('openAppMenu');
+  const { fit, refs: fitRefs } = useTopBarFit();
   // The native menu takes every input event while it is up, so the
   // button never sees the pointer leave and its tooltip would outlive
   // the menu. The call resolves when the menu closes; the tooltip is
@@ -324,7 +330,9 @@ const TopBar: React.FC<TopBarProps> = ({
 
   return (
     <div
+      ref={fitRefs.bar}
       className="rules-topbar"
+      data-fit={fit}
       style={
         {
           background: token.colorBgLayout,
@@ -345,7 +353,7 @@ const TopBar: React.FC<TopBarProps> = ({
           className="rules-topbar-logo"
         />
       </div>
-      <div className="rules-topbar-left">
+      <div ref={fitRefs.left} className="rules-topbar-left">
         {hasAppMenu && (
           <Tooltip
             title={t('workbench.shell.topbar.appMenu')}
@@ -362,7 +370,9 @@ const TopBar: React.FC<TopBarProps> = ({
             />
           </Tooltip>
         )}
-        <span className="rules-topbar-title rules-topbar-title-full">Open Headers</span>
+        <span ref={fitRefs.title} className="rules-topbar-title rules-topbar-title-full">
+          Open Headers
+        </span>
         <WorkspaceSwitcher
           workspaces={workspaces}
           activeWorkspaceId={activeWorkspaceId}
@@ -373,10 +383,18 @@ const TopBar: React.FC<TopBarProps> = ({
           onExport={onExportWorkspace}
           onImport={onImportWorkspace}
         />
-        {/* The IDE's toolbar branch widget — only on git hosts for a
-            bound workspace (the shared git status store answers
-            unbound everywhere else, so the row never shifts). */}
+        {/* The IDE's toolbar branch widget on a git host for a bound
+            workspace; everywhere else its placeholder stands in the
+            same place — exactly one of the two draws. */}
         <GitBranchWidget workspaceId={activeWorkspaceId} onOpenCommit={() => tl.activateWindow('commit')} />
+        <GitPlaceholderWidget
+          workspaceId={activeWorkspaceId}
+          onSetUp={() => {
+            if (tl.state.hidden.includes('git')) tl.restoreWindow('git');
+            tl.activateWindow('git');
+          }}
+          onOpenAdministration={onOpenGitAdministration}
+        />
       </div>
 
       <div aria-hidden />
@@ -414,7 +432,7 @@ const TopBar: React.FC<TopBarProps> = ({
 
       <div aria-hidden />
 
-      <div className="rules-topbar-right">
+      <div ref={fitRefs.right} className="rules-topbar-right">
         {!zeroWorkspaces && (
         <EnvironmentSelector
           environments={environments}

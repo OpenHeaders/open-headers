@@ -822,6 +822,15 @@ export const workbenchChrome = {
   'workbench.gitBranch.widget.operation.cherryPick': 'Идёт cherry-pick в {branch}',
   'workbench.gitBranch.widget.operation.revert': 'Идёт revert в {branch}',
   'workbench.gitBranch.widget.operation.bisect': 'Идёт bisect в {branch}',
+  'workbench.gitBranch.placeholder.label': 'Git',
+  'workbench.gitBranch.placeholder.local.body':
+    'Храните это рабочее пространство в папке в виде обычных файлов и работайте с ним через Git: коммиты, ветки, pull и push.',
+  'workbench.gitBranch.placeholder.local.action': 'Привязать папку…',
+  'workbench.gitBranch.placeholder.desktop.body':
+    'Храните рабочее пространство в репозитории Git и делайте коммиты, ветки, pull и push в настольном приложении.',
+  'workbench.gitBranch.placeholder.server.body':
+    'Этот сервер может хранить рабочее пространство в собственной папке Git. Окна Git и «Коммит» есть в настольном приложении.',
+  'workbench.gitBranch.placeholder.server.action': 'Открыть «Администрирование › Git»',
   'workbench.gitBranch.abort.rebase': 'Прервать rebase',
   'workbench.gitBranch.abort.merge': 'Прервать слияние',
   'workbench.gitBranch.abort.cherryPick': 'Прервать cherry-pick',

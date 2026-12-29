@@ -972,6 +972,15 @@ export const workbenchChrome = {
   'workbench.gitBranch.widget.operation.cherryPick': 'Cherry-pick en curso en {branch}',
   'workbench.gitBranch.widget.operation.revert': 'Reversión en curso en {branch}',
   'workbench.gitBranch.widget.operation.bisect': 'Bisect en curso en {branch}',
+  'workbench.gitBranch.placeholder.label': 'Git',
+  'workbench.gitBranch.placeholder.local.body':
+    'Guarda este espacio de trabajo en una carpeta como archivos de texto y trabaja en él con Git: commit, ramas, pull y push.',
+  'workbench.gitBranch.placeholder.local.action': 'Vincular una carpeta…',
+  'workbench.gitBranch.placeholder.desktop.body':
+    'Guarda un espacio de trabajo en un repositorio de Git y haz commit, ramas, pull y push desde la aplicación de escritorio.',
+  'workbench.gitBranch.placeholder.server.body':
+    'Este servidor puede guardar un espacio de trabajo en una carpeta de Git propia. Las ventanas Git y Commit están en la aplicación de escritorio.',
+  'workbench.gitBranch.placeholder.server.action': 'Abrir Administración › Git',
   'workbench.gitBranch.abort.rebase': 'Abortar rebase',
   'workbench.gitBranch.abort.merge': 'Abortar merge',
   'workbench.gitBranch.abort.cherryPick': 'Abortar cherry-pick',

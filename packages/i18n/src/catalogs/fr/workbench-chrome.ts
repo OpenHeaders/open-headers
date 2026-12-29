@@ -976,6 +976,15 @@ export const workbenchChrome = {
   'workbench.gitBranch.widget.operation.cherryPick': 'Cherry-pick en cours sur {branch}',
   'workbench.gitBranch.widget.operation.revert': 'Revert en cours sur {branch}',
   'workbench.gitBranch.widget.operation.bisect': 'Bisect en cours sur {branch}',
+  'workbench.gitBranch.placeholder.label': 'Git',
+  'workbench.gitBranch.placeholder.local.body':
+    'Conservez cet espace de travail dans un dossier, en fichiers texte, et travaillez dessus avec Git : commit, branches, pull et push.',
+  'workbench.gitBranch.placeholder.local.action': 'Lier un dossier…',
+  'workbench.gitBranch.placeholder.desktop.body':
+    "Conservez un espace de travail dans un dépôt Git et faites vos commits, branches, pull et push depuis l'application de bureau.",
+  'workbench.gitBranch.placeholder.server.body':
+    "Ce serveur peut conserver un espace de travail dans un dossier Git qui lui est propre. Les fenêtres Git et Commit sont dans l'application de bureau.",
+  'workbench.gitBranch.placeholder.server.action': 'Ouvrir Administration › Git',
   'workbench.gitBranch.abort.rebase': 'Abandonner le rebase',
   'workbench.gitBranch.abort.merge': 'Abandonner la fusion',
   'workbench.gitBranch.abort.cherryPick': 'Abandonner le cherry-pick',

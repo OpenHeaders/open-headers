@@ -781,6 +781,15 @@ export const workbenchChrome = {
   'workbench.gitBranch.widget.operation.cherryPick': 'Cherry-picking in {branch}',
   'workbench.gitBranch.widget.operation.revert': 'Reverting in {branch}',
   'workbench.gitBranch.widget.operation.bisect': 'Bisecting in {branch}',
+  'workbench.gitBranch.placeholder.label': 'Git',
+  'workbench.gitBranch.placeholder.local.body':
+    'Keep this workspace in a folder as plain files and work on it with Git: commit, branch, pull and push.',
+  'workbench.gitBranch.placeholder.local.action': 'Bind a Folder…',
+  'workbench.gitBranch.placeholder.desktop.body':
+    'Keep a workspace in a Git repository and commit, branch, pull and push from the desktop app.',
+  'workbench.gitBranch.placeholder.server.body':
+    'This server can keep a workspace in a Git folder of its own. The Git and Commit windows are in the desktop app.',
+  'workbench.gitBranch.placeholder.server.action': 'Open Administration › Git',
   'workbench.gitBranch.abort.rebase': 'Abort Rebase',
   'workbench.gitBranch.abort.merge': 'Abort Merge',
   'workbench.gitBranch.abort.cherryPick': 'Abort Cherry-Pick',
