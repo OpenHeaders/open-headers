@@ -602,6 +602,12 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.workspaceSharing.importPreviewShowMergeStrategy.label': '행에 병합 전략 표시',
   'workbench.settings.def.workspaceSharing.importPreviewShowMergeStrategy.description':
     '켜면 가져오기 미리보기의 왼쪽 사이드바에서 각 항목 행이 선택한 병합 전략 (새로 추가, 바꾸기, 건너뛰기 등)을 줄 수 옆에 인라인으로 표시합니다. 좁은 창에서 행 너비를 확보하려면 끄세요.',
+  'workbench.settings.def.diffViewer.style.label': '스타일',
+  'workbench.settings.def.diffViewer.style.description': 'Git의 차이 창이 파일의 변경 내용을 표시하는 뷰어입니다.',
+  'workbench.settings.def.diffViewer.style.option.connected.label': '연결',
+  'workbench.settings.def.diffViewer.style.option.connected.description': '변경마다 띠로 이어진 양쪽',
+  'workbench.settings.def.diffViewer.style.option.aligned.label': '정렬',
+  'workbench.settings.def.diffViewer.style.option.aligned.description': '대응하는 줄이 같은 높이에 오도록 양쪽을 채움',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.label': '레이아웃',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.description':
     '대상과 수신 내용을 나란히 또는 인라인으로 쌓아 렌더링합니다. 차이 창이 너무 좁으면 자동으로 통합으로 바뀝니다.',

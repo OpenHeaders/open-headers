@@ -650,6 +650,15 @@ export const workbenchSettingsDefs = {
     'Afișare strategie de îmbinare pe rânduri',
   'workbench.settings.def.workspaceSharing.importPreviewShowMergeStrategy.description':
     'Activată, fiecare rând de entitate din bara laterală stângă a previzualizării importului afișează strategia de îmbinare aleasă („Adăugare ca noi”, „Înlocuire”, „Omitere”, …) inline, lângă numărul de linii. Dezactivați pentru a elibera lățimea rândurilor în panourile înguste.',
+  'workbench.settings.def.diffViewer.style.label': 'Stil',
+  'workbench.settings.def.diffViewer.style.description':
+    'Vizualizatorul în care fereastra de diff din Git arată modificările unui fișier.',
+  'workbench.settings.def.diffViewer.style.option.connected.label': 'Conectat',
+  'workbench.settings.def.diffViewer.style.option.connected.description':
+    'Două părți unite printr-o bandă pentru fiecare modificare',
+  'workbench.settings.def.diffViewer.style.option.aligned.label': 'Aliniat',
+  'workbench.settings.def.diffViewer.style.option.aligned.description':
+    'Ambele părți completate astfel încât liniile corespunzătoare să stea la același nivel',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.label': 'Aspect',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.description':
     'Redă ținta față de conținutul primit alăturat sau suprapus inline. Trece automat la unificat când panoul de diff este prea îngust.',

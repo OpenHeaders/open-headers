@@ -1,10 +1,11 @@
 /**
- * DiffModal — one file's change as an old/new pair in the git diff
- * viewer (`GitDiffViewer`), with plain notices for binary and over-cap
- * blobs. The diff data arrives fetched; the surface that opened it says
- * what each side is and, where the file has a source, how to jump to
- * it. The title names the file as the workbench names it
- * (`NamedFileTitle`).
+ * DiffModal — one file's change as an old/new pair, with plain notices
+ * for binary and over-cap blobs. The pair shows in the viewer the Diff
+ * Viewer style setting names: connected (`GitDiffViewer`) or aligned
+ * (`GitAlignedDiffViewer`). The diff data arrives fetched; the surface
+ * that opened it says what each side is and, where the file has a
+ * source, how to jump to it. The title names the file as the workbench
+ * names it (`NamedFileTitle`).
  */
 
 import type { WorkspaceTreeFileDiffPairWire } from '@openheaders/core/bridge';
@@ -12,6 +13,8 @@ import { Modal } from 'antd';
 import type React from 'react';
 import '@openheaders/ui/workbench/components/monaco/bootstrap';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { useSettingValue } from '../../../settings/hooks';
+import GitAlignedDiffViewer from './diff/GitAlignedDiffViewer';
 import GitDiffViewer, { type GitDiffSides } from './diff/GitDiffViewer';
 import NamedFileTitle from './NamedFileTitle';
 
@@ -25,7 +28,7 @@ function diffLanguage(filePath: string): string {
 
 export interface DiffModalProps {
   diff: WorkspaceTreeFileDiffPairWire | null;
-  /** What the old and the new side are — a title over each pane. */
+  /** What the old and the new side are — a title over each pane of the connected viewer. */
   sides?: GitDiffSides;
   /** Opens the editor of what the file is and closes this window; absent, Jump to Source is greyed. */
   onJumpToSource?: (path: string) => void;
@@ -34,6 +37,7 @@ export interface DiffModalProps {
 
 const DiffModal: React.FC<DiffModalProps> = ({ diff, sides, onJumpToSource, onClose }) => {
   const t = useT();
+  const style = useSettingValue('diffViewer.style');
   return (
     <Modal
       open={diff !== null}
@@ -58,22 +62,30 @@ const DiffModal: React.FC<DiffModalProps> = ({ diff, sides, onJumpToSource, onCl
       )}
       {diff !== null && !diff.binary && !diff.tooLarge && (
         <div style={{ height: '62vh' }} data-testid="git-tool-diff-editor">
-          <GitDiffViewer
-            path={diff.path}
-            oldText={diff.oldContent ?? ''}
-            newText={diff.newContent ?? ''}
-            language={diffLanguage(diff.path)}
-            sides={sides}
-            onJumpToSource={
-              onJumpToSource === undefined
-                ? undefined
-                : () => {
-                    // The editor opens in a tab under this window: the window gives way to it.
-                    onJumpToSource(diff.path);
-                    onClose();
-                  }
-            }
-          />
+          {style === 'aligned' ? (
+            <GitAlignedDiffViewer
+              oldText={diff.oldContent ?? ''}
+              newText={diff.newContent ?? ''}
+              language={diffLanguage(diff.path)}
+            />
+          ) : (
+            <GitDiffViewer
+              path={diff.path}
+              oldText={diff.oldContent ?? ''}
+              newText={diff.newContent ?? ''}
+              language={diffLanguage(diff.path)}
+              sides={sides}
+              onJumpToSource={
+                onJumpToSource === undefined
+                  ? undefined
+                  : () => {
+                      // The editor opens in a tab under this window: the window gives way to it.
+                      onJumpToSource(diff.path);
+                      onClose();
+                    }
+              }
+            />
+          )}
         </div>
       )}
     </Modal>

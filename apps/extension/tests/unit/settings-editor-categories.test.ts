@@ -44,12 +44,15 @@ describe('editor settings group', () => {
     expect(allCategories().filter((c) => c.parent === 'editor')[0]?.id).toBe('codeEditor');
   });
 
-  it('diff viewer is its second child and owns the seven importPreviewDiff* defs under view, keys untouched', () => {
+  it('diff viewer is its second child; view opens on the style row, then the seven importPreviewDiff* defs, keys untouched', () => {
     const diffViewer = getCategory('diffViewer');
     expect(diffViewer?.parent).toBe('editor');
     expect(diffViewer?.labelKey).toBeTruthy();
     expect(diffViewer?.subcategories?.map((s) => s.id)).toEqual(['view', 'importPreview']);
-    const view = byCategory('diffViewer').filter((d) => d.subcategory === 'view');
+    const [style, ...view] = byCategory('diffViewer').filter((d) => d.subcategory === 'view');
+    expect(style?.key).toBe('diffViewer.style');
+    expect(style?.default).toBe('connected');
+    expect(style?.enumOptions?.map((option) => option.value)).toEqual(['connected', 'aligned']);
     expect(view).toHaveLength(7);
     for (const def of view) {
       expect(def.key.startsWith('workspaceSharing.importPreviewDiff'), def.key).toBe(true);
@@ -68,6 +71,6 @@ describe('editor settings group', () => {
     expect(keys).toEqual(['workspaceSharing.importPreviewShowMergeStrategy']);
     expect(allDefs().map((d) => String(d.key))).not.toContain('workspaceSharing.diffViewerHome');
     expect(getCategory('workspaceSharing')).toBeUndefined();
-    expect(byCategory('diffViewer')).toHaveLength(8);
+    expect(byCategory('diffViewer')).toHaveLength(9);
   });
 });

@@ -745,6 +745,15 @@ export const workbenchSettingsDefs = {
     'Wenn an, zeigt jede Entitätszeile in der linken Seitenleiste der Importvorschau die gewählte ' +
     'Merge-Strategie (als neu hinzufügen, Ersetzen, Überspringen, …) neben den Zeilenzählern. Ausschalten, ' +
     'um auf schmalen Bereichen Zeilenbreite freizugeben.',
+  'workbench.settings.def.diffViewer.style.label': 'Stil',
+  'workbench.settings.def.diffViewer.style.description':
+    'In welcher Ansicht das Diff-Fenster von Git die Änderungen einer Datei zeigt.',
+  'workbench.settings.def.diffViewer.style.option.connected.label': 'Verbunden',
+  'workbench.settings.def.diffViewer.style.option.connected.description':
+    'Zwei Seiten, je Änderung durch ein Band verbunden',
+  'workbench.settings.def.diffViewer.style.option.aligned.label': 'Ausgerichtet',
+  'workbench.settings.def.diffViewer.style.option.aligned.description':
+    'Beide Seiten aufgefüllt, sodass zusammengehörige Zeilen auf gleicher Höhe stehen',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.label': 'Anordnung',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.description':
     'Rendert Ziel und Eingehendes nebeneinander oder gestapelt in einer Spalte. Wechselt automatisch auf ' +

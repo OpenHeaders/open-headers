@@ -754,6 +754,15 @@ export const workbenchSettingsDefs = {
     "Quand activé, chaque ligne d'entité dans la barre latérale gauche de l'aperçu d'import affiche la " +
     'stratégie de fusion choisie (Ajouter comme nouveau, Remplacer, Ignorer, …) à côté des comptes de ' +
     'lignes. Désactivez pour libérer de la largeur sur les volets étroits.',
+  'workbench.settings.def.diffViewer.style.label': 'Style',
+  'workbench.settings.def.diffViewer.style.description':
+    "La visionneuse dans laquelle la fenêtre de diff de Git montre les modifications d'un fichier.",
+  'workbench.settings.def.diffViewer.style.option.connected.label': 'Connecté',
+  'workbench.settings.def.diffViewer.style.option.connected.description':
+    'Deux côtés reliés par une bande par modification',
+  'workbench.settings.def.diffViewer.style.option.aligned.label': 'Aligné',
+  'workbench.settings.def.diffViewer.style.option.aligned.description':
+    'Les deux côtés complétés pour que les lignes correspondantes soient au même niveau',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.label': 'Disposition',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.description':
     'Rend cible et entrant côte à côte ou empilés en ligne. Bascule automatiquement en unifié quand le volet ' +

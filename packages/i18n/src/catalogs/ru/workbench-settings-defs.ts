@@ -632,6 +632,15 @@ export const workbenchSettingsDefs = {
     'Показывать стратегию объединения в строках',
   'workbench.settings.def.workspaceSharing.importPreviewShowMergeStrategy.description':
     'Когда включено, каждая строка сущности в левой боковой панели предпросмотра импорта показывает выбранную стратегию объединения («Добавить как новые», «Заменить», «Пропустить», …) рядом со счётчиками строк. Выключите, чтобы освободить ширину строки в узких панелях.',
+  'workbench.settings.def.diffViewer.style.label': 'Стиль',
+  'workbench.settings.def.diffViewer.style.description':
+    'В каком просмотрщике окно сравнения Git показывает изменения файла.',
+  'workbench.settings.def.diffViewer.style.option.connected.label': 'Связанный',
+  'workbench.settings.def.diffViewer.style.option.connected.description':
+    'Две стороны, соединённые полосой на каждое изменение',
+  'workbench.settings.def.diffViewer.style.option.aligned.label': 'Выровненный',
+  'workbench.settings.def.diffViewer.style.option.aligned.description':
+    'Обе стороны дополнены так, чтобы соответствующие строки стояли на одном уровне',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.label': 'Компоновка',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.description':
     'Показывать целевую и входящую версии рядом или в едином встроенном виде. Автоматически переключается на единый вид, когда панель сравнения слишком узкая.',

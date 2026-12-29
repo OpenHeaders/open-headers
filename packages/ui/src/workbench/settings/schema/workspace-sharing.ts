@@ -7,6 +7,9 @@
  * user's preferences survive across sessions. Every def lives on the
  * Editor › Diff Viewer page; the storage keys keep their
  * `workspaceSharing.*` prefix from where the viewer first shipped.
+ *
+ * `diffViewer.style` is the page's first row: which of the two viewers
+ * the git diff window shows a file's change in.
  */
 
 import * as v from 'valibot';
@@ -14,6 +17,7 @@ import { registerSetting } from '../registry';
 
 declare module '@openheaders/ui/workbench/settings/types' {
   interface SettingsMap {
+    'diffViewer.style': 'connected' | 'aligned';
     'workspaceSharing.importPreviewShowMergeStrategy': boolean;
     'workspaceSharing.importPreviewDiffViewer': 'side-by-side' | 'unified';
     'workspaceSharing.importPreviewDiffWhitespace': 'none' | 'ignore';
@@ -35,6 +39,31 @@ registerSetting({
   descriptionKey: 'workbench.settings.def.workspaceSharing.importPreviewShowMergeStrategy.description',
   category: 'diffViewer',
   tags: ['import', 'preview', 'sidebar', 'strategy', 'sharing'],
+  scope: 'user',
+});
+
+registerSetting({
+  key: 'diffViewer.style',
+  subcategory: 'view',
+  type: 'enum',
+  default: 'connected',
+  schema: v.picklist(['connected', 'aligned']),
+  enumOptions: [
+    {
+      value: 'connected',
+      labelKey: 'workbench.settings.def.diffViewer.style.option.connected.label',
+      descriptionKey: 'workbench.settings.def.diffViewer.style.option.connected.description',
+    },
+    {
+      value: 'aligned',
+      labelKey: 'workbench.settings.def.diffViewer.style.option.aligned.label',
+      descriptionKey: 'workbench.settings.def.diffViewer.style.option.aligned.description',
+    },
+  ],
+  labelKey: 'workbench.settings.def.diffViewer.style.label',
+  descriptionKey: 'workbench.settings.def.diffViewer.style.description',
+  category: 'diffViewer',
+  tags: ['diff', 'git', 'viewer', 'style', 'bands', 'side-by-side'],
   scope: 'user',
 });
 

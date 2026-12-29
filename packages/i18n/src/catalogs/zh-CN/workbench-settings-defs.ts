@@ -564,6 +564,12 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.workspaceSharing.importPreviewShowMergeStrategy.label': '在行上显示合并策略',
   'workbench.settings.def.workspaceSharing.importPreviewShowMergeStrategy.description':
     '开启后，导入预览左侧边栏中的每个实体行都会在行计数旁内联显示所选合并策略（添加为新项、替换、跳过、…）。关闭可在窄窗格中释放行宽。',
+  'workbench.settings.def.diffViewer.style.label': '样式',
+  'workbench.settings.def.diffViewer.style.description': 'Git 的差异窗口用哪种查看器显示文件的更改。',
+  'workbench.settings.def.diffViewer.style.option.connected.label': '连接',
+  'workbench.settings.def.diffViewer.style.option.connected.description': '两侧按每处更改以色带相连',
+  'workbench.settings.def.diffViewer.style.option.aligned.label': '对齐',
+  'workbench.settings.def.diffViewer.style.option.aligned.description': '两侧补齐，使对应的行处于同一高度',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.label': '布局',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.description':
     '并排渲染目标与传入内容，或以内联堆叠渲染。差异窗格太窄时自动切换为统一视图。',

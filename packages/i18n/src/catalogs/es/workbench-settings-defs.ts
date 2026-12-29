@@ -781,6 +781,15 @@ export const workbenchSettingsDefs = {
     'importación muestra la estrategia de fusión elegida (Añadir como nuevo, Reemplazar el existente, ' +
     'Omitir, …) junto a los recuentos de líneas. Desactívalo para liberar ancho de fila en los paneles ' +
     'estrechos.',
+  'workbench.settings.def.diffViewer.style.label': 'Estilo',
+  'workbench.settings.def.diffViewer.style.description':
+    'El visor en el que la ventana de diff de Git muestra los cambios de un archivo.',
+  'workbench.settings.def.diffViewer.style.option.connected.label': 'Conectado',
+  'workbench.settings.def.diffViewer.style.option.connected.description':
+    'Dos lados unidos por una banda por cada cambio',
+  'workbench.settings.def.diffViewer.style.option.aligned.label': 'Alineado',
+  'workbench.settings.def.diffViewer.style.option.aligned.description':
+    'Ambos lados rellenados para que las líneas correspondientes queden a la misma altura',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.label': 'Disposición',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.description':
     'Muestra destino y entrante lado a lado o apilados en línea. Cambia automáticamente a unificado cuando ' +

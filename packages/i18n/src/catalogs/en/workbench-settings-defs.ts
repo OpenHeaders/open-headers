@@ -602,6 +602,13 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.workspaceSharing.importPreviewShowMergeStrategy.label': 'Show merge strategy on rows',
   'workbench.settings.def.workspaceSharing.importPreviewShowMergeStrategy.description':
     "When on, each entity row in the import-preview's left sidebar shows the chosen merge strategy (Add as new, Replace, Skip, …) inline next to the line counts. Toggle off to free up row width on narrow panes.",
+  'workbench.settings.def.diffViewer.style.label': 'Style',
+  'workbench.settings.def.diffViewer.style.description':
+    "Which viewer the diff window of Git shows a file's changes in.",
+  'workbench.settings.def.diffViewer.style.option.connected.label': 'Connected',
+  'workbench.settings.def.diffViewer.style.option.connected.description': 'Two sides joined by a band per change',
+  'workbench.settings.def.diffViewer.style.option.aligned.label': 'Aligned',
+  'workbench.settings.def.diffViewer.style.option.aligned.description': 'Both sides padded so matching lines sit level',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.label': 'Layout',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.description':
     'Render target vs incoming side by side or stacked inline. Auto-flips to unified when the diff pane is too narrow.',

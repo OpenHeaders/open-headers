@@ -609,6 +609,13 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.workspaceSharing.importPreviewShowMergeStrategy.label': '行にマージ戦略を表示',
   'workbench.settings.def.workspaceSharing.importPreviewShowMergeStrategy.description':
     'オンにすると、インポートプレビューの左サイドバーの各エンティティ行に、選択したマージ戦略（「新規として追加」、「置き換え」、「スキップ」、…）を行数の横にインラインで表示します。狭いペインで行の幅を空けるにはオフにしてください。',
+  'workbench.settings.def.diffViewer.style.label': 'スタイル',
+  'workbench.settings.def.diffViewer.style.description':
+    'Git の差分ウィンドウがファイルの変更を表示するビューアーです。',
+  'workbench.settings.def.diffViewer.style.option.connected.label': '連結',
+  'workbench.settings.def.diffViewer.style.option.connected.description': '2 つの側を変更ごとに帯でつなぐ',
+  'workbench.settings.def.diffViewer.style.option.aligned.label': '整列',
+  'workbench.settings.def.diffViewer.style.option.aligned.description': '対応する行が同じ高さに並ぶように両側を埋める',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.label': 'レイアウト',
   'workbench.settings.def.workspaceSharing.importPreviewDiffViewer.description':
     '対象と取り込み側を並列で描画するか、インラインで積み重ねて描画するかです。差分ペインが狭すぎるときは自動的に統合に切り替わります。',
