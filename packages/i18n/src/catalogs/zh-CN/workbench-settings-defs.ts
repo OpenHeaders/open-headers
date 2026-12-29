@@ -591,7 +591,8 @@ export const workbenchSettingsDefs = {
 
   // ── Data category defs ─────────────────────────────────────────────
   'workbench.settings.def.data.logLevel.label': '日志级别',
-  'workbench.settings.def.data.logLevel.description': '扩展日志器的详细程度。更高级别包含其上的每个级别。',
+  'workbench.settings.def.data.logLevel.description':
+    '应用写入日志文件的详细程度；没有日志文件时写入浏览器控制台。每个级别都包含它之前的级别。',
   'workbench.settings.def.data.logLevel.option.error.label': '错误',
   'workbench.settings.def.data.logLevel.option.error.description': '仅失败',
   'workbench.settings.def.data.logLevel.option.warn.label': '警告',

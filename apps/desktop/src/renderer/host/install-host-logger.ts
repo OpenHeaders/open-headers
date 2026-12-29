@@ -6,9 +6,11 @@
  * coherent interleaved log regardless of origin.
  *
  * Level filtering reuses the core `logger` from `@openheaders/core/utils`
- * — settings-bootstrap wires it to `data.logLevel`, so toggling that
- * setting silences both renderer and main consistently. `error` always
- * emits (losing failure context is never useful), matching `MainLogger`.
+ * — `SettingsProvider` has it follow `data.logLevel`, and the main
+ * process follows the same setting (`installLogLevelSubscription`), so
+ * toggling it silences both renderer and main consistently. `error`
+ * always emits (losing failure context is never useful), matching
+ * `MainLogger`.
  *
  * Devtools still sees every line via electron-log's renderer console
  * transport, so local debugging is unchanged.

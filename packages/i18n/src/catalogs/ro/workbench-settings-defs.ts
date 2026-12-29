@@ -680,7 +680,7 @@ export const workbenchSettingsDefs = {
   // ── Data category defs ─────────────────────────────────────────────
   'workbench.settings.def.data.logLevel.label': 'Nivel de jurnalizare',
   'workbench.settings.def.data.logLevel.description':
-    'Detalierea jurnalului extensiei. Nivelurile superioare le includ pe toate cele de deasupra lor.',
+    'Cât de mult scrie aplicația în fișierele ei de jurnal sau, acolo unde nu are, în consola browserului. Fiecare nivel le include pe cele dinaintea lui.',
   'workbench.settings.def.data.logLevel.option.error.label': 'Eroare',
   'workbench.settings.def.data.logLevel.option.error.description': 'Doar eșecurile',
   'workbench.settings.def.data.logLevel.option.warn.label': 'Avertisment',

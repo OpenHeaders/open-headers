@@ -638,7 +638,7 @@ export const workbenchSettingsDefs = {
   // ── Data category defs ─────────────────────────────────────────────
   'workbench.settings.def.data.logLevel.label': 'ログレベル',
   'workbench.settings.def.data.logLevel.description':
-    '拡張機能のロガーの詳細度です。高いレベルはその上のすべてのレベルを含みます。',
+    'アプリがログファイルに書き込む量です。ログファイルがない場合はブラウザーのコンソールに書き込みます。各レベルはそれより前のレベルを含みます。',
   'workbench.settings.def.data.logLevel.option.error.label': 'Error',
   'workbench.settings.def.data.logLevel.option.error.description': '失敗のみ',
   'workbench.settings.def.data.logLevel.option.warn.label': 'Warn',

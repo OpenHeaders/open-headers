@@ -15,7 +15,8 @@
  *
  * Capabilities beyond `electron-log/main`'s built-in `.scope()`:
  *   - `setGlobalLogLevel('debug' | 'info' | 'warn' | 'error')` — runtime
- *     toggle for verbose troubleshooting; wired to settings later.
+ *     toggle for verbose troubleshooting; `installLogLevelSubscription`
+ *     has it follow the `data.logLevel` setting.
  *   - `getLogDirectory()` — path to the log dir for a "Show Logs"
  *     affordance in settings or the tray menu.
  *   - `formatData(err | object | primitive)` — Error → `name: message`,
@@ -24,6 +25,8 @@
 
 import path from 'node:path';
 import type { HostLogger } from '@openheaders/core/logger';
+import type { HostStorage } from '@openheaders/core/storage';
+import { OH } from '@openheaders/core/storage';
 import { app } from 'electron';
 import log from 'electron-log/main';
 
@@ -94,6 +97,26 @@ export function setGlobalLogLevel(level: string): void {
   currentLevel = LOG_LEVELS[level];
   log.transports.file.level = level;
   log.transports.console.level = level;
+}
+
+function readLogLevelSetting(values: Record<string, unknown> | undefined): string {
+  const setting = values?.['data.logLevel'];
+  return typeof setting === 'string' ? setting : 'info';
+}
+
+/**
+ * Bind the level to the persisted `data.logLevel` once the host storage
+ * exists (called from `installRpcHost`): apply the stored value, then
+ * follow changes live. The renderer's lines pass the same transports,
+ * so the one setting governs the whole of main.log.
+ */
+export function installLogLevelSubscription(storage: Pick<HostStorage, 'get' | 'subscribe'>): void {
+  void storage.get(OH.settingsUser).then((values) => {
+    setGlobalLogLevel(readLogLevelSetting(values));
+  });
+  storage.subscribe(OH.settingsUser, (next) => {
+    setGlobalLogLevel(readLogLevelSetting(next));
+  });
 }
 
 export function getLogDirectory(): string {

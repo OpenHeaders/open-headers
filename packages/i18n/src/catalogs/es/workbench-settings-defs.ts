@@ -811,8 +811,7 @@ export const workbenchSettingsDefs = {
   // ── Data category defs ─────────────────────────────────────────────
   'workbench.settings.def.data.logLevel.label': 'Nivel de registro',
   'workbench.settings.def.data.logLevel.description':
-    'Verbosidad del registrador de la extensión. Los niveles superiores incluyen todos los niveles por ' +
-    'encima de ellos.',
+    'Cuánto escribe la aplicación en sus archivos de registro, o en la consola del navegador donde no los tiene. Cada nivel incluye los anteriores.',
   'workbench.settings.def.data.logLevel.option.error.label': 'Error',
   'workbench.settings.def.data.logLevel.option.error.description': 'Solo los fallos',
   'workbench.settings.def.data.logLevel.option.warn.label': 'Warn',

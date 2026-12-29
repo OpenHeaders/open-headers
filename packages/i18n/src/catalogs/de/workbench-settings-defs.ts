@@ -776,7 +776,7 @@ export const workbenchSettingsDefs = {
   // ── Data category defs ─────────────────────────────────────────────
   'workbench.settings.def.data.logLevel.label': 'Protokollstufe',
   'workbench.settings.def.data.logLevel.description':
-    'Ausführlichkeit des Erweiterungs-Loggers. Höhere Stufen schließen jede darüberliegende Stufe ein.',
+    'Wie viel die App in ihre Protokolldateien schreibt, oder in die Browserkonsole, wo sie keine hat. Jede Stufe schließt die vorherigen ein.',
   'workbench.settings.def.data.logLevel.option.error.label': 'Error',
   'workbench.settings.def.data.logLevel.option.error.description': 'Nur Fehlschläge',
   'workbench.settings.def.data.logLevel.option.warn.label': 'Warn',

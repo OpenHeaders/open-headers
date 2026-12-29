@@ -631,7 +631,7 @@ export const workbenchSettingsDefs = {
   // ── Data category defs ─────────────────────────────────────────────
   'workbench.settings.def.data.logLevel.label': '로그 수준',
   'workbench.settings.def.data.logLevel.description':
-    '확장 프로그램 로거의 상세도입니다. 높은 수준은 그 위의 모든 수준을 포함합니다.',
+    '앱이 로그 파일에 기록하는 양입니다. 로그 파일이 없으면 브라우저 콘솔에 기록합니다. 각 수준은 앞선 수준을 모두 포함합니다.',
   'workbench.settings.def.data.logLevel.option.error.label': '오류',
   'workbench.settings.def.data.logLevel.option.error.description': '실패만',
   'workbench.settings.def.data.logLevel.option.warn.label': '경고',

@@ -786,7 +786,7 @@ export const workbenchSettingsDefs = {
   // ── Data category defs ─────────────────────────────────────────────
   'workbench.settings.def.data.logLevel.label': 'Niveau de journalisation',
   'workbench.settings.def.data.logLevel.description':
-    "Verbosité du journaliseur de l'extension. Les niveaux supérieurs incluent chaque niveau au-dessus d'eux.",
+    "Ce que l'application écrit dans ses fichiers journaux, ou dans la console du navigateur là où elle n'en a pas. Chaque niveau inclut les précédents.",
   'workbench.settings.def.data.logLevel.option.error.label': 'Error',
   'workbench.settings.def.data.logLevel.option.error.description': 'Échecs uniquement',
   'workbench.settings.def.data.logLevel.option.warn.label': 'Warn',

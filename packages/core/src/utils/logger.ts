@@ -10,9 +10,9 @@
  * - debug: Detailed internals for troubleshooting (reconnect attempts, skip messages, etc.)
  *
  * The current level is held in-memory only. Persistence is owned by
- * the settings store: `data.logLevel` in `rules/settings/schema/data.ts`.
- * The bootstrap helper `wireLoggerToSettings()` (utils/settings-bootstrap)
- * reads that setting at init and subscribes for future changes.
+ * the settings store (`data.logLevel`); the shared settings'
+ * `followLogLevelSetting()` reads that setting and follows its changes
+ * in every context that starts the store.
  *
  * Sink: lines delegate to the installed {@link HostLogger} (hosts with
  * a durable sink — the desktop's main.log — capture every module this

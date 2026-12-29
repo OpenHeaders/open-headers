@@ -662,7 +662,7 @@ export const workbenchSettingsDefs = {
   // ── Data category defs ─────────────────────────────────────────────
   'workbench.settings.def.data.logLevel.label': 'Уровень журнала',
   'workbench.settings.def.data.logLevel.description':
-    'Подробность журнала расширения. Каждый уровень включает все уровни выше него.',
+    'Сколько приложение записывает в свои файлы журнала или, где их нет, в консоль браузера. Каждый уровень включает предыдущие.',
   'workbench.settings.def.data.logLevel.option.error.label': 'Ошибки',
   'workbench.settings.def.data.logLevel.option.error.description': 'Только сбои',
   'workbench.settings.def.data.logLevel.option.warn.label': 'Предупреждения',

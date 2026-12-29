@@ -112,7 +112,7 @@ import { writeRestartHiddenFlag } from './bootstrap/launch-flags';
 import { EXIT_GRACE_MS, registerTeardown, requestQuit } from './bootstrap/lifecycle';
 import { localDataRemovalTarget } from './bootstrap/local-data-removal';
 import { installLocaleSubscription, mainTranslator } from './bootstrap/locale';
-import { createEngineHostLogger } from './bootstrap/logger';
+import { createEngineHostLogger, installLogLevelSubscription } from './bootstrap/logger';
 import {
   hearPackageSwitchReports,
   keepStop,
@@ -346,6 +346,8 @@ export async function installRpcHost(): Promise<void> {
   // the title-bar overlay follow `appearance.theme` from here, before
   // the renderer mounts; the renderer adds the variant's palette later.
   installWindowChromeSubscription(hostStorage);
+  // And the log level: main.log follows `data.logLevel` from here.
+  installLogLevelSubscription(hostStorage);
 
   let serveWebApp = readServeWebApp((await hostStorage.get(OH.settingsUser)) ?? undefined);
   // Until a channel is chosen an install follows the one its build was released on.

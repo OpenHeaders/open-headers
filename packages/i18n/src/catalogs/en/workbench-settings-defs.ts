@@ -631,7 +631,7 @@ export const workbenchSettingsDefs = {
   // ── Data category defs ─────────────────────────────────────────────
   'workbench.settings.def.data.logLevel.label': 'Log Level',
   'workbench.settings.def.data.logLevel.description':
-    'Verbosity of the extension logger. Higher levels include every level above them.',
+    'How much the app writes to its log files, or to the browser console where it has none. Each level includes the ones before it.',
   'workbench.settings.def.data.logLevel.option.error.label': 'Error',
   'workbench.settings.def.data.logLevel.option.error.description': 'Failures only',
   'workbench.settings.def.data.logLevel.option.warn.label': 'Warn',
