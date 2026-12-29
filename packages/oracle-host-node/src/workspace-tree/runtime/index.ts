@@ -43,6 +43,7 @@ import {
   isWorkspaceRepo,
   probeGitAvailability,
   pushHeadToNewBranch,
+  type TagsPushScope,
 } from '../../git';
 import { bindWorkspaceTree, probeWorkspaceTree, reserveWorkspaceTreeForAdopt, unbindWorkspaceTree } from '../bind';
 import type { ApplyCommitResolution } from '../change-answers';
@@ -557,14 +558,14 @@ export function createWorkspaceTreeRuntime(options: WorkspaceTreeRuntimeOptions)
       );
     },
 
-    async push(workspaceId: string): Promise<PushWorkspaceTreeRpcResult> {
+    async push(workspaceId: string, tags?: TagsPushScope): Promise<PushWorkspaceTreeRpcResult> {
       const binding = open.get(workspaceId);
       if (!binding) return { ok: false, reason: 'not-bound' };
       return onChain<PushWorkspaceTreeRpcResult>(
         binding,
         { ok: false, reason: 'push-failed', detail: 'push pass did not run' },
         async () => {
-          const result = await runPush(ctx, binding);
+          const result = await runPush(ctx, binding, tags);
           await ctx.publishGitStatus(binding);
           return result;
         },

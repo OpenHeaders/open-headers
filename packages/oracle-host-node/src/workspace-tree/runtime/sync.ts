@@ -15,10 +15,12 @@ import {
   isSafeRefName,
   isWorkspaceRepo,
   listTags,
+  pushTagsToRemote,
   pushTagToRemote,
   pushWorkspaceBranch,
   resolveCommitIdentity,
   resolveUpstream,
+  type TagsPushScope,
 } from '../../git';
 import type { ApplyCommitResolution } from '../change-answers';
 import type { ForcePushChoice } from '../force-push';
@@ -192,9 +194,15 @@ export async function runPull(
  * One push pass — always on the binding's chain. Push is only ever
  * this explicit gesture or the auto-push-on-commit opt-in (§3.2);
  * a detected history rewrite refuses until the §16 trichotomy
- * resolves it.
+ * resolves it. Tags asked for go after the branch has landed, in a
+ * push of their own: a refused branch sends none, and a tag the remote
+ * refuses takes nothing back from the branch.
  */
-export async function runPush(ctx: RuntimeCtx, binding: OpenBinding): Promise<PushWorkspaceTreeRpcResult> {
+export async function runPush(
+  ctx: RuntimeCtx,
+  binding: OpenBinding,
+  tags?: TagsPushScope,
+): Promise<PushWorkspaceTreeRpcResult> {
   const { rootDir } = binding.record;
   const availability = await ctx.ensureGitAvailability(rootDir);
   if (!availability.available) return { ok: false, reason: 'git-unavailable' };
@@ -206,7 +214,11 @@ export async function runPush(ctx: RuntimeCtx, binding: OpenBinding): Promise<Pu
   if (!result.ok) return result;
   await ctx.recordWatermark(binding, result.remoteSha);
   if (result.pushed) logger.info(SCOPE, `pushed ${rootDir}: ${result.remoteSha}`);
-  return result;
+  if (tags === undefined) return result;
+  const sent = await pushTagsToRemote(ctx.gitRun, rootDir, tags);
+  if (sent.failed !== undefined) logger.warn(SCOPE, `tags of ${rootDir} not pushed: ${sent.failed}`);
+  else logger.info(SCOPE, `pushed ${sent.sent.length} tags of ${rootDir} (${tags})`);
+  return { ...result, tags: sent };
 }
 
 /**

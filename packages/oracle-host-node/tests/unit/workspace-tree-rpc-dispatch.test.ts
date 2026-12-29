@@ -419,6 +419,29 @@ describe('oh.workspaceTree.deleteTag — a tag row’s Delete', () => {
   });
 });
 
+describe('oh.workspaceTree.push — the Push window’s tags', () => {
+  const PUSH = 'oh.workspaceTree.push';
+
+  it.each(['all', 'branch'] as const)('hands the runtime the workspace and the tags it names: %s', async (tags) => {
+    const host = runtime();
+    await dispatchWorkspaceTreeRpc(host, PUSH, { workspaceId: WORKSPACE, tags });
+    expect(host.push).toHaveBeenCalledTimes(1);
+    expect(host.push).toHaveBeenCalledWith(WORKSPACE, tags);
+    expect(host.pushTag).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['no word of tags', {}],
+    ['a word it does not know', { tags: 'follow' }],
+    ['a word that is no text', { tags: true }],
+    ['a list of names', { tags: ['v2026.12.1'] }],
+  ])('%s asks for the branch alone', async (_name, fields) => {
+    const host = runtime();
+    await dispatchWorkspaceTreeRpc(host, PUSH, { workspaceId: WORKSPACE, ...fields });
+    expect(host.push).toHaveBeenCalledWith(WORKSPACE, undefined);
+  });
+});
+
 describe('oh.workspaceTree.pushTag — a tag row’s Push', () => {
   const PUSH_TAG = 'oh.workspaceTree.pushTag';
 

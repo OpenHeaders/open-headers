@@ -1011,6 +1011,12 @@ export const workbenchChrome = {
   'workbench.gitPush.detached': 'HEAD ist losgelöst. Zum Pushen einen Branch auschecken.',
   'workbench.gitPush.push': 'Pushen',
   'workbench.gitPush.cancel': 'Abbrechen',
+  'workbench.gitPush.tags.label': 'Tags pushen:',
+  'workbench.gitPush.tags.all': 'Alle',
+  'workbench.gitPush.tags.branch': 'Aktueller Branch',
+  'workbench.gitPush.tags.sent': 'Gepushte Tags: {count}',
+  'workbench.gitPush.tags.exists': 'Nicht gepusht, das Remote hat einen anderen Tag mit diesem Namen: {names}',
+  'workbench.gitPush.tags.failed': 'Tags konnten nicht gepusht werden: {detail}',
   'workbench.gitPush.rejected.title': 'Push abgelehnt',
   'workbench.gitPush.rejected.body':
     'Der Push des aktuellen Branches „{branch}“ wurde abgelehnt. Remote-Änderungen müssen vor dem Push zusammengeführt werden.',

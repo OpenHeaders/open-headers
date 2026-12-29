@@ -838,6 +838,12 @@ export const workbenchChrome = {
   'workbench.gitPush.detached': 'HEAD が切り離されています。プッシュするにはブランチをチェックアウトしてください。',
   'workbench.gitPush.push': 'プッシュ',
   'workbench.gitPush.cancel': 'キャンセル',
+  'workbench.gitPush.tags.label': 'タグをプッシュ：',
+  'workbench.gitPush.tags.all': 'すべて',
+  'workbench.gitPush.tags.branch': '現在のブランチ',
+  'workbench.gitPush.tags.sent': 'プッシュしたタグ：{count}',
+  'workbench.gitPush.tags.exists': 'プッシュされませんでした。リモートに同じ名前の別のタグがあります：{names}',
+  'workbench.gitPush.tags.failed': 'タグをプッシュできませんでした：{detail}',
   'workbench.gitPush.rejected.title': 'プッシュが拒否されました',
   'workbench.gitPush.rejected.body':
     '現在のブランチ「{branch}」のプッシュが拒否されました。プッシュする前にリモートの変更をマージする必要があります。',

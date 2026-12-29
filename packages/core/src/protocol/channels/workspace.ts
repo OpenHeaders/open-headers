@@ -377,9 +377,12 @@ export interface WorkspaceRpc {
    * permission failures come back as typed reasons the card renders
    * as the pull-first nudge / the §8.2 read-only affordance; a
    * detected force-push (§16) refuses until the trichotomy resolves.
+   * `tags` asks for tags too (the Push window's tick): once the branch
+   * has landed they go to the same remote in a push of their own, and
+   * the answer's `tags` says what became of them. Absent, no tag goes.
    */
   'oh.workspaceTree.push': {
-    req: { workspaceId: string };
+    req: { workspaceId: string; tags?: WorkspaceTreePushTagsScopeWire };
     res: WorkspaceTreePushWire;
   };
   /**
@@ -1004,8 +1007,31 @@ export type WorkspaceTreePullWire =
       file?: string;
     };
 
+/**
+ * Which tags a push sends with the branch: `all` every tag of the repo,
+ * `branch` every tag on the pushed branch's own history — lightweight
+ * and annotated alike.
+ */
+export type WorkspaceTreePushTagsScopeWire = 'all' | 'branch';
+
+/** What became of the tags a push was asked to send. */
+export interface WorkspaceTreePushedTagsWire {
+  /** The tags the remote took. */
+  sent: string[];
+  /** The tags the remote holds at another object — never forced. */
+  exists: string[];
+  /** The tags could not be sent, or some were refused another way: git's own words. */
+  failed?: string;
+}
+
 export type WorkspaceTreePushWire =
-  | { ok: true; pushed: boolean; remoteSha: string }
+  | {
+      ok: true;
+      pushed: boolean;
+      remoteSha: string;
+      /** Present when the push asked for tags. */
+      tags?: WorkspaceTreePushedTagsWire;
+    }
   | {
       ok: false;
       reason:

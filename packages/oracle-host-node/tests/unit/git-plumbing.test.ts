@@ -89,7 +89,13 @@ import {
   withCommitAttribution,
   workingChangesStamp,
 } from '../../src/git/repo';
-import { createLightweightTag, deleteLocalTag, pushTagToRemote } from '../../src/git/tag-ops';
+import {
+  createLightweightTag,
+  deleteLocalTag,
+  pushTagsToRemote,
+  pushTagToRemote,
+  refRuns,
+} from '../../src/git/tag-ops';
 import {
   checkoutPathsFromCommit,
   listHeadTreePaths,
@@ -1170,6 +1176,87 @@ describe('remote plumbing (Phase 4)', () => {
 
     await raw(repoB, 'remote', 'remove', 'mirror');
     expect(await pushTagToRemote(run, repoB, 'v1')).toMatchObject({ ok: false, reason: 'no-remote' });
+  });
+
+  it('pushTagsToRemote sends every tag on the branch’s own history, lightweight and annotated, and no tag of another branch; all sends that one too; a tag the remote holds elsewhere is named, never forced', async () => {
+    const onRemote = async (ref: string): Promise<string> =>
+      (await run(['--git-dir', bare, 'rev-parse', '--verify', '--quiet', ref], { cwd: tmpDir })).stdout.trim();
+    const local = async (ref: string): Promise<string> => (await raw(repoB, 'rev-parse', ref)).stdout.trim();
+    const remoteHad = await onRemote('refs/heads/main');
+    await writeIn(repoB, 'templates/local-t0000001/template.yaml', 'schemaVersion: 5\nuid: t0000001\n');
+    const sha = await commitIn(repoB, 'Local template');
+    expect((await createLightweightTag(run, repoB, 'v2026.12.2', sha)).ok).toBe(true);
+    await run([...repoArgs(repoB), 'tag', '-a', 'v2026.12.3', '-m', 'release 2026.12.3', sha], {
+      cwd: repoB,
+      env: IDENTITY_ENV,
+    });
+    expect((await createLightweightTag(run, repoB, 'on-a-pushed-commit', remoteHad)).ok).toBe(true);
+    await raw(repoB, 'checkout', '--quiet', '-b', 'feature/auth-headers');
+    await writeIn(repoB, 'templates/feature-t0000002/template.yaml', 'schemaVersion: 5\nuid: t0000002\n');
+    const onFeature = await commitIn(repoB, 'On the feature');
+    expect((await createLightweightTag(run, repoB, 'feature-preview', onFeature)).ok).toBe(true);
+    await raw(repoB, 'checkout', '--quiet', 'main');
+
+    // The branch first, as the push pass has it; then the tags of its own history.
+    expect(await pushWorkspaceBranch(run, repoB)).toMatchObject({ ok: true, pushed: true });
+    const ofBranch = await pushTagsToRemote(run, repoB, 'branch');
+    expect([...ofBranch.sent].sort()).toEqual(['on-a-pushed-commit', 'v2026.12.2', 'v2026.12.3']);
+    expect(ofBranch).toMatchObject({ exists: [] });
+    expect(ofBranch.failed).toBeUndefined();
+    expect(await onRemote('refs/tags/v2026.12.2')).toBe(sha);
+    // The annotated tag arrives as the tag object it is, not as its commit.
+    expect(await onRemote('refs/tags/v2026.12.3')).toBe(await local('refs/tags/v2026.12.3'));
+    expect(await onRemote('refs/tags/v2026.12.3')).not.toBe(sha);
+    expect(await onRemote('refs/tags/on-a-pushed-commit')).toBe(remoteHad);
+    // The other branch's tag stayed, and so did its commit.
+    expect(await onRemote('refs/tags/feature-preview')).toBe('');
+    expect((await run(['--git-dir', bare, 'cat-file', '-e', onFeature], { cwd: tmpDir })).code).not.toBe(0);
+
+    expect(await pushTagsToRemote(run, repoB, 'branch')).toEqual({ sent: [], exists: [] });
+
+    expect(await pushTagsToRemote(run, repoB, 'all')).toEqual({ sent: ['feature-preview'], exists: [] });
+    expect(await onRemote('refs/tags/feature-preview')).toBe(onFeature);
+
+    expect((await deleteLocalTag(run, repoB, 'v2026.12.2')).ok).toBe(true);
+    expect((await createLightweightTag(run, repoB, 'v2026.12.2', remoteHad)).ok).toBe(true);
+    expect((await createLightweightTag(run, repoB, 'made-later', sha)).ok).toBe(true);
+    expect(await pushTagsToRemote(run, repoB, 'branch')).toEqual({ sent: ['made-later'], exists: ['v2026.12.2'] });
+    expect(await onRemote('refs/tags/v2026.12.2')).toBe(sha);
+  });
+
+  it('pushTagsToRemote with no tag to send reaches for no remote; a remote that is gone and no remote at all are said, nothing sent', async () => {
+    await raw(repoB, 'remote', 'set-url', 'origin', path.join(tmpDir, 'gone.git'));
+    // No tag in the repo: the remote that is gone is never asked.
+    expect(await pushTagsToRemote(run, repoB, 'all')).toEqual({ sent: [], exists: [] });
+    expect(await pushTagsToRemote(run, repoB, 'branch')).toEqual({ sent: [], exists: [] });
+
+    const head = await localHeadSha(run, repoB);
+    if (head === null) throw new Error('no head');
+    expect((await createLightweightTag(run, repoB, 'v1', head)).ok).toBe(true);
+    const gone = await pushTagsToRemote(run, repoB, 'all');
+    expect(gone).toMatchObject({ sent: [], exists: [] });
+    expect(gone.failed).toContain('gone.git');
+
+    await raw(repoB, 'remote', 'remove', 'origin');
+    expect(await pushTagsToRemote(run, repoB, 'branch')).toEqual({
+      sent: [],
+      exists: [],
+      failed: 'no remote configured',
+    });
+  });
+
+  it('refRuns cuts refs into runs that fit a command line, in order, dropping none', () => {
+    expect(refRuns([])).toEqual([]);
+    const refs = ['refs/tags/a', 'refs/tags/b', 'refs/tags/c'];
+    // Each ref is eleven characters and the space after it: two fit in twenty-four, the third starts a run.
+    expect(refRuns(refs, 24)).toEqual([['refs/tags/a', 'refs/tags/b'], ['refs/tags/c']]);
+    expect(refRuns(refs, 23)).toEqual([['refs/tags/a'], ['refs/tags/b'], ['refs/tags/c']]);
+    // A ref longer than a whole run still goes, alone.
+    expect(refRuns(['refs/tags/a-very-long-name', 'refs/tags/b'], 12)).toEqual([
+      ['refs/tags/a-very-long-name'],
+      ['refs/tags/b'],
+    ]);
+    expect(refRuns(refs)).toEqual([refs]);
   });
 
   it('createRescueBranch mints a NEW ref and never overwrites an existing one', async () => {

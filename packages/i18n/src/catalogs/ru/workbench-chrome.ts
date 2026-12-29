@@ -866,6 +866,12 @@ export const workbenchChrome = {
   'workbench.gitPush.detached': 'HEAD отсоединён. Переключитесь на ветку, чтобы отправить.',
   'workbench.gitPush.push': 'Отправить',
   'workbench.gitPush.cancel': 'Отмена',
+  'workbench.gitPush.tags.label': 'Отправить теги:',
+  'workbench.gitPush.tags.all': 'Все',
+  'workbench.gitPush.tags.branch': 'Текущая ветка',
+  'workbench.gitPush.tags.sent': 'Отправлено тегов: {count}',
+  'workbench.gitPush.tags.exists': 'Не отправлены, в удалённом репозитории есть другой тег с таким именем: {names}',
+  'workbench.gitPush.tags.failed': 'Не удалось отправить теги: {detail}',
   'workbench.gitPush.rejected.title': 'Push отклонён',
   'workbench.gitPush.rejected.body':
     'Push текущей ветки «{branch}» отклонён. Перед отправкой нужно слить изменения с удалённого репозитория.',

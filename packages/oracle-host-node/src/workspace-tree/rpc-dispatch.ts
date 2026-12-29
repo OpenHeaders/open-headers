@@ -243,7 +243,8 @@ export async function dispatchWorkspaceTreeRpc(
   if (type === 'oh.workspaceTree.push') {
     const workspaceId = typeof message.workspaceId === 'string' ? message.workspaceId : '';
     if (!workspaceId || runtime === null) return { ok: false, reason: 'not-bound' };
-    return await runtime.push(workspaceId);
+    const tags = message.tags === 'all' || message.tags === 'branch' ? message.tags : undefined;
+    return await runtime.push(workspaceId, tags);
   }
   if (type === 'oh.workspaceTree.pushNewBranch') {
     const workspaceId = typeof message.workspaceId === 'string' ? message.workspaceId : '';

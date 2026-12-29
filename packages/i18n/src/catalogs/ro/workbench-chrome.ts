@@ -874,6 +874,12 @@ export const workbenchChrome = {
   'workbench.gitPush.detached': 'HEAD este detașat. Fă checkout pe un branch pentru a trimite.',
   'workbench.gitPush.push': 'Trimite',
   'workbench.gitPush.cancel': 'Anulează',
+  'workbench.gitPush.tags.label': 'Trimite etichetele:',
+  'workbench.gitPush.tags.all': 'Toate',
+  'workbench.gitPush.tags.branch': 'Ramura curentă',
+  'workbench.gitPush.tags.sent': 'Etichete trimise: {count}',
+  'workbench.gitPush.tags.exists': 'Netrimise, depozitul la distanță are o altă etichetă cu acest nume: {names}',
+  'workbench.gitPush.tags.failed': 'Etichetele nu au putut fi trimise: {detail}',
   'workbench.gitPush.rejected.title': 'Push respins',
   'workbench.gitPush.rejected.body':
     'Push-ul branch-ului curent „{branch}” a fost respins. Modificările remote trebuie îmbinate înainte de push.',

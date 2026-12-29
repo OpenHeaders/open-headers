@@ -71,6 +71,8 @@ import CommitForm, { type CommitFormHandle } from './CommitForm';
 import CommitToolbar from './CommitToolbar';
 import CommitWorkspaceTree from './CommitWorkspaceTree';
 import PushCommitsModal from '../push/PushCommitsModal';
+import { pushTagsSaid } from '../push/push-tags-said';
+import type { PushTagsChoice } from '../push/push-window-model';
 import PushRejectedModal from '../push/PushRejectedModal';
 import { shortSha } from '../short-sha';
 import PushNewBranchAlert from './PushNewBranchAlert';
@@ -288,17 +290,23 @@ const CommitToolBody: React.FC<CommitToolBodyProps> = ({ info, onHide, workspace
   // points at the banner, a read-only remote raises the
   // Push-as-New-Branch recovery instead of an error. The Push window's
   // own button signs the push it confirms; one sent after a merge has no
-  // dialog up.
-  const pushCurrent = useCallback(async (sign: GitWorkSign): Promise<void> => {
+  // dialog up — and carries no tag: the window's tick is for the push it
+  // confirms.
+  const pushCurrent = useCallback(async (sign: GitWorkSign, tags: PushTagsChoice = null): Promise<void> => {
     if (workspaceId === null) return;
     const push = await atHost(
       t('workbench.gitLog.working.push'),
-      () => hostBridge.call('oh.workspaceTree.push', { workspaceId }),
+      () => hostBridge.call('oh.workspaceTree.push', { workspaceId, ...(tags !== null ? { tags } : {}) }),
       sign,
     );
     if (push.ok) {
       setPushRecovery(false);
       message.success(t(push.pushed ? 'workbench.commitTool.pushed' : 'workbench.commitTool.nothingToPush'));
+      if (push.tags !== undefined) {
+        const said = pushTagsSaid(push.tags, t);
+        message.info(said.sent);
+        for (const problem of said.problems) message.warning(problem, 8);
+      }
       return;
     }
     if (push.reason === 'no-permission') {
@@ -793,7 +801,7 @@ const CommitToolBody: React.FC<CommitToolBodyProps> = ({ info, onHide, workspace
         workspaceId={workspaceId}
         open={pushOpen}
         onClose={() => setPushOpen(false)}
-        onConfirm={() => pushCurrent('dialog')}
+        onConfirm={(tags) => pushCurrent('dialog', tags)}
       />
       <PushRejectedModal
         open={pushRejected}

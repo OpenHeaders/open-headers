@@ -835,6 +835,12 @@ export const workbenchChrome = {
   'workbench.gitPush.detached': 'HEAD가 분리되어 있습니다. 푸시하려면 브랜치를 체크아웃하세요.',
   'workbench.gitPush.push': '푸시',
   'workbench.gitPush.cancel': '취소',
+  'workbench.gitPush.tags.label': '태그 푸시:',
+  'workbench.gitPush.tags.all': '모두',
+  'workbench.gitPush.tags.branch': '현재 브랜치',
+  'workbench.gitPush.tags.sent': '푸시된 태그: {count}',
+  'workbench.gitPush.tags.exists': '푸시되지 않음. 원격에 같은 이름의 다른 태그가 있습니다: {names}',
+  'workbench.gitPush.tags.failed': '태그를 푸시할 수 없습니다: {detail}',
   'workbench.gitPush.rejected.title': '푸시 거부됨',
   'workbench.gitPush.rejected.body':
     '현재 브랜치 "{branch}"의 푸시가 거부되었습니다. 푸시하기 전에 원격 변경 사항을 병합해야 합니다.',

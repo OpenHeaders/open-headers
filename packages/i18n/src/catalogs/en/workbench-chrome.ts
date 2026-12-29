@@ -824,6 +824,12 @@ export const workbenchChrome = {
   'workbench.gitPush.detached': 'HEAD is detached. Check out a branch to push.',
   'workbench.gitPush.push': 'Push',
   'workbench.gitPush.cancel': 'Cancel',
+  'workbench.gitPush.tags.label': 'Push tags:',
+  'workbench.gitPush.tags.all': 'All',
+  'workbench.gitPush.tags.branch': 'Current Branch',
+  'workbench.gitPush.tags.sent': 'Tags sent: {count}',
+  'workbench.gitPush.tags.exists': 'Not sent, the remote has a different tag by that name: {names}',
+  'workbench.gitPush.tags.failed': 'Could not push the tags: {detail}',
   'workbench.gitPush.rejected.title': 'Push Rejected',
   'workbench.gitPush.rejected.body':
     'Push of the current branch "{branch}" was rejected. Remote changes need to be merged before pushing.',

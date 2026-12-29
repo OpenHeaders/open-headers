@@ -23,6 +23,8 @@ import type {
   IgnoreTarget,
   RepoRef,
   RepoRemote,
+  TagsPushOutcome,
+  TagsPushScope,
   WorkingChange,
 } from '../../git';
 import type { BindWorkspaceTreeResult, probeWorkspaceTree, ReserveWorkspaceTreeForAdoptResult } from '../bind';
@@ -107,7 +109,13 @@ export type PullWorkspaceTreeRpcResult =
     };
 
 export type PushWorkspaceTreeRpcResult =
-  | { ok: true; pushed: boolean; remoteSha: string }
+  | {
+      ok: true;
+      pushed: boolean;
+      remoteSha: string;
+      /** What became of the tags the push was asked to send — absent when it asked for none. */
+      tags?: TagsPushOutcome;
+    }
   | {
       ok: false;
       reason:
@@ -773,9 +781,10 @@ export interface WorkspaceTreeRuntime {
    * Explicit Push gesture (§9, Phase 5): push the current branch to
    * its upstream. Typed non-fast-forward / permission failures feed
    * the card's pull-first nudge and the §8.2 read-only affordance;
-   * refused while a force-push is detected.
+   * refused while a force-push is detected. `tags` sends tags too,
+   * in a push of their own once the branch has landed.
    */
-  push(workspaceId: string): Promise<PushWorkspaceTreeRpcResult>;
+  push(workspaceId: string, tags?: TagsPushScope): Promise<PushWorkspaceTreeRpcResult>;
   /** The §8.2 affordance — publish local HEAD as a NEW remote branch. */
   pushNewBranch(workspaceId: string, branch: string): Promise<PushWorkspaceTreeRpcResult>;
   /** Opt-in auto-push after every engine commit (§3.2) — per binding, like the cadence. */

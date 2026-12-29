@@ -46,6 +46,8 @@ import {
   leftOutNotice,
 } from '../kept-local';
 import PushCommitsModal from '../push/PushCommitsModal';
+import { pushTagsSaid } from '../push/push-tags-said';
+import type { PushTagsChoice } from '../push/push-window-model';
 import PushRejectedModal from '../push/PushRejectedModal';
 import CheckoutRevisionModal from '../rail/CheckoutRevisionModal';
 import CreateBranchModal from '../rail/CreateBranchModal';
@@ -532,21 +534,25 @@ export function useGitBranchActions(options: GitBranchActionsOptions): GitBranch
   // prompt (Merge = pull, then push again), a rewrite points at the
   // banner, a read-only remote names the Commit window's
   // Push-as-New-Branch recovery. The Push window's own button signs the
-  // push it confirms; one sent after a merge has no dialog up.
-  const pushNow = async (sign: GitWorkSign): Promise<void> => {
+  // push it confirms; one sent after a merge has no dialog up — and
+  // carries no tag: the window's tick is for the push it confirms.
+  const pushNow = async (sign: GitWorkSign, tags: PushTagsChoice = null): Promise<void> => {
     if (pushBusy) return;
     setPushBusy(true);
     try {
       const result = await atHost(
         t('workbench.gitLog.working.push'),
-        () => hostBridge.call('oh.workspaceTree.push', { workspaceId }),
+        () => hostBridge.call('oh.workspaceTree.push', { workspaceId, ...(tags !== null ? { tags } : {}) }),
         sign,
       );
       if (result.ok) {
+        const said = result.tags !== undefined ? pushTagsSaid(result.tags, t) : null;
         notification.success({
           title: t(result.pushed ? 'workbench.commitTool.pushed' : 'workbench.commitTool.nothingToPush'),
+          ...(said !== null ? { description: said.sent } : {}),
           duration: 5,
         });
+        for (const problem of said?.problems ?? []) notification.warning({ title: problem, duration: 8 });
         return;
       }
       if (result.reason === 'rejected') {
@@ -621,7 +627,12 @@ export function useGitBranchActions(options: GitBranchActionsOptions): GitBranch
         }}
         onClose={() => setSwitchPrompt(null)}
       />
-      <PushCommitsModal workspaceId={workspaceId} open={pushOpen} onClose={() => setPushOpen(false)} onConfirm={() => pushNow('dialog')} />
+      <PushCommitsModal
+        workspaceId={workspaceId}
+        open={pushOpen}
+        onClose={() => setPushOpen(false)}
+        onConfirm={(tags) => pushNow('dialog', tags)}
+      />
       <PushRejectedModal
         open={pushRejected}
         branch={currentRef ?? 'HEAD'}

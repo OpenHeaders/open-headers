@@ -1020,6 +1020,12 @@ export const workbenchChrome = {
   'workbench.gitPush.detached': 'HEAD est détaché. Basculez sur une branche pour pousser.',
   'workbench.gitPush.push': 'Pousser',
   'workbench.gitPush.cancel': 'Annuler',
+  'workbench.gitPush.tags.label': 'Pousser les tags :',
+  'workbench.gitPush.tags.all': 'Tous',
+  'workbench.gitPush.tags.branch': 'Branche courante',
+  'workbench.gitPush.tags.sent': 'Tags poussés : {count}',
+  'workbench.gitPush.tags.exists': 'Non poussés, le dépôt distant a un autre tag de ce nom : {names}',
+  'workbench.gitPush.tags.failed': 'Impossible de pousser les tags : {detail}',
   'workbench.gitPush.rejected.title': 'Push refusé',
   'workbench.gitPush.rejected.body':
     'Le push de la branche actuelle « {branch} » a été refusé. Les modifications distantes doivent être fusionnées avant de pousser.',

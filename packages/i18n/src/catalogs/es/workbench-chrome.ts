@@ -1015,6 +1015,12 @@ export const workbenchChrome = {
   'workbench.gitPush.detached': 'HEAD está separado. Cambia a una rama para enviar.',
   'workbench.gitPush.push': 'Enviar',
   'workbench.gitPush.cancel': 'Cancelar',
+  'workbench.gitPush.tags.label': 'Enviar etiquetas:',
+  'workbench.gitPush.tags.all': 'Todas',
+  'workbench.gitPush.tags.branch': 'Rama actual',
+  'workbench.gitPush.tags.sent': 'Etiquetas enviadas: {count}',
+  'workbench.gitPush.tags.exists': 'No enviadas, el remoto tiene otra etiqueta con ese nombre: {names}',
+  'workbench.gitPush.tags.failed': 'No se pudieron enviar las etiquetas: {detail}',
   'workbench.gitPush.rejected.title': 'Push rechazado',
   'workbench.gitPush.rejected.body':
     'El push de la rama actual "{branch}" fue rechazado. Los cambios remotos deben fusionarse antes de enviar.',

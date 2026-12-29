@@ -9,25 +9,29 @@
  * / Show Details eye, Jump to Source — over the same per-workspace
  * view prefs, and the two dividers (commits | files, files | info)
  * are sashes on the Git window's track model, persisted per
- * workspace. Cancel and Push in the footer. The list is `compareRefs`
- * against the upstream (the commits it lacks) or the branch's log when
- * no upstream exists yet; it refetches on status frames while open,
- * and only the newest read's answer is taken.
- * The window never pushes itself — Push runs the caller's routine so
- * every surface keeps its own refusal face (the hook's balloons, the
- * Commit window's inline error and no-permission recovery) — and
- * closes once that routine settles. Window-centered like the diff
- * (it is wider than any tool window).
+ * workspace. The footer: "Push tags" on the left — a tick, and beside
+ * it which tags go with the branch (All, or the Current Branch's),
+ * off each time the window opens and greyed in a repo with no tag —
+ * then Cancel and Push. The list is `compareRefs` against the upstream
+ * (the commits it lacks) or the branch's log when no upstream exists
+ * yet; it refetches on status frames while open, and only the newest
+ * read's answer is taken.
+ * The window never pushes itself — Push runs the caller's routine,
+ * handed the tick's choice, so every surface keeps its own refusal
+ * face (the hook's balloons, the Commit window's inline error and
+ * no-permission recovery) — and closes once that routine settles.
+ * Window-centered like the diff (it is wider than any tool window).
  */
 
 import {
   hostBridge,
   type WorkspaceTreeEntityRefWire,
   type WorkspaceTreeLogEntryWire,
+  type WorkspaceTreePushTagsScopeWire,
   type WorkspaceTreeRefWire,
 } from '@openheaders/core/bridge';
 import { Sash } from '@openheaders/ui/shared/dock-layout';
-import { Button, Modal, theme } from 'antd';
+import { Button, Checkbox, Modal, Select, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -45,16 +49,30 @@ import PushCommitList from './PushCommitList';
 import { unionFiles } from '../changed-files-union';
 import { useLogHourCycle } from '../use-log-hour-cycle';
 import { useNewestRead } from '../use-newest-read';
-import { canPush, folderNameOf, type PushSelection, pushTarget, rangeDiffBase } from './push-window-model';
+import {
+  canPush,
+  folderNameOf,
+  hasTagToPush,
+  PUSH_TAGS_SCOPES,
+  type PushSelection,
+  type PushTagsChoice,
+  pushTarget,
+  rangeDiffBase,
+} from './push-window-model';
 import { usePushWindowLayout } from './use-push-window-layout';
 
 export interface PushCommitsModalProps {
   workspaceId: string;
   open: boolean;
   onClose: () => void;
-  /** The surface's push routine — runs on Push; the window closes when it settles. */
-  onConfirm: () => Promise<void>;
+  /** The surface's push routine — runs on Push with the tick's choice; the window closes when it settles. */
+  onConfirm: (tags: PushTagsChoice) => Promise<void>;
 }
+
+const TAGS_SCOPE_LABEL = {
+  all: 'workbench.gitPush.tags.all',
+  branch: 'workbench.gitPush.tags.branch',
+} as const;
 
 const PushCommitsModal: React.FC<PushCommitsModalProps> = ({ workspaceId, open, onClose, onConfirm }) => {
   const { token } = theme.useToken();
@@ -77,6 +95,8 @@ const PushCommitsModal: React.FC<PushCommitsModalProps> = ({ workspaceId, open, 
     setSelectedBase(base);
   };
   const [busy, setBusy] = useState(false);
+  const [pushTags, setPushTags] = useState(false);
+  const [tagsScope, setTagsScope] = useState<WorkspaceTreePushTagsScopeWire>(PUSH_TAGS_SCOPES[0]);
   const fileDiff = useFileDiff(workspaceId);
   const jumpToSource = useJumpToSource(workspaceId);
   const fileTreeRef = useRef<FileTreeViewHandle>(null);
@@ -135,6 +155,8 @@ const PushCommitsModal: React.FC<PushCommitsModalProps> = ({ workspaceId, open, 
     setSelection('all');
     setSelectedPath(null);
     setSelectedEntity(null);
+    setPushTags(false);
+    setTagsScope(PUSH_TAGS_SCOPES[0]);
     void reload();
   }, [open, reload]);
 
@@ -174,6 +196,7 @@ const PushCommitsModal: React.FC<PushCommitsModalProps> = ({ workspaceId, open, 
   const allFiles = useMemo(() => unionFiles(entries), [entries]);
   const rangeBase = useMemo(() => rangeDiffBase(target, entries, snapshot.refs), [target, entries, snapshot.refs]);
   const headSha = snapshot.status?.headSha ?? null;
+  const tagsOffered = useMemo(() => hasTagToPush(snapshot.refs), [snapshot.refs]);
 
   // The selected file's diff: one commit's change on a commit row — a
   // merge's against the parent its group is of — the whole range on the
@@ -188,7 +211,7 @@ const PushCommitsModal: React.FC<PushCommitsModalProps> = ({ workspaceId, open, 
     if (busy) return;
     setBusy(true);
     try {
-      await onConfirm();
+      await onConfirm(pushTags && tagsOffered ? tagsScope : null);
     } finally {
       setBusy(false);
       onClose();
@@ -205,7 +228,30 @@ const PushCommitsModal: React.FC<PushCommitsModalProps> = ({ workspaceId, open, 
         centered
         destroyOnHidden
         footer={
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {/* The footer aligns its text to the end: the dropdown's word starts at its box's start. */}
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minWidth: 0, textAlign: 'start' }}>
+              <Checkbox
+                checked={pushTags && tagsOffered}
+                disabled={!tagsOffered || busy}
+                onChange={(event) => setPushTags(event.target.checked)}
+                style={{ flex: '0 0 auto' }}
+                data-testid="git-push-tags"
+              >
+                <span style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{t('workbench.gitPush.tags.label')}</span>
+              </Checkbox>
+              <Select
+                size="small"
+                value={tagsScope}
+                onChange={setTagsScope}
+                disabled={!pushTags || !tagsOffered || busy}
+                popupMatchSelectWidth={false}
+                style={{ minWidth: 150, flexShrink: 0 }}
+                options={PUSH_TAGS_SCOPES.map((scope) => ({ value: scope, label: t(TAGS_SCOPE_LABEL[scope]) }))}
+                data-testid="git-push-tags-which"
+              />
+            </span>
+            <div style={{ flex: 1 }} />
             <Button onClick={onClose} disabled={busy} data-testid="git-push-cancel">
               {t('workbench.gitPush.cancel')}
             </Button>

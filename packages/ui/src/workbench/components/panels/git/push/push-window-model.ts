@@ -3,13 +3,15 @@
  * frame: the target line (`main → origin : main`), whether the window
  * lists the commits the upstream lacks or the whole branch (the first
  * push sets the upstream on a lone remote, the host's rule), the
- * title's folder name, and the target row's range base. The files as
- * one set are the shared `changed-files-union`. No bridge, no React.
+ * title's folder name, the target row's range base, and whether the
+ * "Push tags" tick has anything to offer. The files as one set are the
+ * shared `changed-files-union`. No bridge, no React.
  */
 
 import type {
   WorkspaceTreeGitStatusWire,
   WorkspaceTreeLogEntryWire,
+  WorkspaceTreePushTagsScopeWire,
   WorkspaceTreeRefWire,
 } from '@openheaders/core/bridge';
 
@@ -42,6 +44,17 @@ export function folderNameOf(rootDir: string | null): string {
       .split(/[\\/]/)
       .pop() ?? ''
   );
+}
+
+/** Which tags the window's tick sends with the branch; null while the tick is off. */
+export type PushTagsChoice = WorkspaceTreePushTagsScopeWire | null;
+
+/** The dropdown's choices, in the order it lists them — the first is where it stands as the window opens. */
+export const PUSH_TAGS_SCOPES = ['all', 'branch'] as const satisfies readonly WorkspaceTreePushTagsScopeWire[];
+
+/** The tick offers something only where the repository holds a tag. */
+export function hasTagToPush(refs: readonly WorkspaceTreeRefWire[]): boolean {
+  return refs.some((ref) => ref.kind === 'tag');
 }
 
 /** Push is a live verb only when there is a branch and something to send. */

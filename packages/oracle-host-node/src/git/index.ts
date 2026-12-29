@@ -197,10 +197,14 @@ export {
 export {
   createLightweightTag,
   deleteLocalTag,
+  pushTagsToRemote,
   pushTagToRemote,
+  refRuns,
   type TagCreateResult,
   type TagDeleteResult,
   type TagPushResult,
+  type TagsPushOutcome,
+  type TagsPushScope,
 } from './tag-ops';
 export {
   type StagedTreeFile,
