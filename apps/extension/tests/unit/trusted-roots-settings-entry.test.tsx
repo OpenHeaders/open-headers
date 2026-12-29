@@ -32,7 +32,7 @@ import {
   configureSettingsStorage,
   initSettingsStore,
 } from '@openheaders/ui/workbench/settings/store';
-import { cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { App } from 'antd';
 import type React from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -205,11 +205,16 @@ describe('workspace certificates block', () => {
     registerCapability('requestRuntime', () => 'node');
   });
 
-  it('renders the table with the empty line inside and a primary Add at zero roots', () => {
+  it('renders the table with the lists’ empty look inside and a primary Add at zero roots', () => {
     renderBlock(<TrustedRootsRow def={requireDef('requests.trustedRoots')} />);
     expect(screen.getByText('Workspace Certificates')).toBeTruthy();
     expect(screen.getByText('CERTIFICATES (0)')).toBeTruthy();
-    expect(screen.getByTestId('trusted-roots-empty')).toBeTruthy();
+    expect(screen.getByText('Name')).toBeTruthy();
+    const empty = within(screen.getByTestId('trusted-roots-empty'));
+    expect(empty.getByTestId('server-admin-empty-list').querySelector('.anticon-safety-certificate')).not.toBeNull();
+    expect(empty.getByText('No trusted certificates yet')).toBeTruthy();
+    expect(empty.getByText(/^Add your private CA root/)).toBeTruthy();
+    expect(screen.getByTestId('trusted-root-add').className).toContain('ant-btn-primary');
     expect(screen.queryAllByTestId('trusted-root-row')).toHaveLength(0);
   });
 
@@ -308,7 +313,10 @@ describe('device certificates block', () => {
 
   it('a pasted certificate pins through the device-trust client', async () => {
     renderBlock(<DeviceTrustRow def={requireDef('requests.deviceTrust')} />);
-    expect(screen.getByTestId('device-trust-empty')).toBeTruthy();
+    const empty = within(screen.getByTestId('device-trust-empty'));
+    expect(empty.getByTestId('server-admin-empty-list').querySelector('.anticon-safety-certificate')).not.toBeNull();
+    expect(empty.getByText('No certificates pinned on this device')).toBeTruthy();
+    expect(empty.getByText(/^Pins are usually added from a failed send/)).toBeTruthy();
     await pasteAndAdd('device-trust-add', caPem);
     await waitFor(() => expect(mockDevice.add).toHaveBeenCalledTimes(1));
     expect(mockDevice.add.mock.calls[0]?.[0]).toEqual({ name: 'OpenHeaders Test Root', certPem: caPem });

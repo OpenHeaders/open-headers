@@ -1,15 +1,18 @@
 /**
  * CertificateTable — the bordered header + rows block both trust lists
  * render (workspace certificates, device pins): the four projected
- * columns, the empty line inside the table when there is nothing, one
- * {@link TrustedRootRow} per certificate. Rename and remove are the
+ * columns, one {@link TrustedRootRow} per certificate and, while there
+ * is none, the lists' shared empty look where the rows would stand
+ * (`EmptyList`, under the certificate mark). Rename and remove are the
  * caller's gestures; absent handlers render the rows read-only.
  */
 
+import { SafetyCertificateOutlined } from '@ant-design/icons';
 import type { DeviceTrustedCertificate, TrustedRoot } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Typography, theme } from 'antd';
 import type React from 'react';
+import EmptyList from '../server-admin/EmptyList';
 import TrustedRootRow, { ROOT_GRID_COLUMNS } from './TrustedRootRow';
 
 const { Text } = Typography;
@@ -59,20 +62,8 @@ const CertificateTable: React.FC<CertificateTableProps> = ({
         <span />
       </div>
       {certificates.length === 0 ? (
-        <div
-          data-testid={`${testId}-empty`}
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 4,
-            padding: '16px 12px',
-            borderTop: `1px solid ${token.colorBorderSecondary}`,
-          }}
-        >
-          <Text>{emptyTitle}</Text>
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            {emptyHint}
-          </Text>
+        <div data-testid={`${testId}-empty`} style={{ padding: 8, borderTop: `1px solid ${token.colorBorderSecondary}` }}>
+          <EmptyList icon={<SafetyCertificateOutlined />} title={emptyTitle} sentence={emptyHint} />
         </div>
       ) : (
         certificates.map((certificate) => (
