@@ -7,12 +7,12 @@
  * centers on the window.
  */
 
-import { BranchIcon, TagIcon } from '@openheaders/ui/shared/icons';
 import { hostBridge, type WorkspaceTreeRefWire } from '@openheaders/core/bridge';
 import { Input, Modal, theme } from 'antd';
 import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import RefPickerRow from '../RefPickerRow';
 
 export interface CompareBranchModalProps {
   workspaceId: string;
@@ -74,35 +74,13 @@ const CompareBranchModal: React.FC<CompareBranchModalProps> = ({ workspaceId, op
             </span>
           )}
           {visible.map((ref) => (
-            <button
+            <RefPickerRow
               key={`${ref.kind}:${ref.name}`}
-              type="button"
-              className="git-tool-row"
-              onClick={() => onPick(ref.name)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                border: 'none',
-                // No background here: the row's fill at rest and under the pointer is the stylesheet's.
-                textAlign: 'left',
-                padding: '3px 6px',
-                fontSize: 13,
-                color: token.colorText,
-                cursor: 'pointer',
-              }}
-              data-testid="commit-tool-compare-ref"
-              data-ref={ref.name}
-            >
-              {ref.kind === 'tag' ? (
-                <TagIcon style={{ fontSize: 13, color: token.colorTextTertiary }} />
-              ) : (
-                <BranchIcon style={{ fontSize: 13, color: token.colorTextTertiary }} />
-              )}
-              <span style={{ flex: '1 1 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {ref.name}
-              </span>
-            </button>
+              kind={ref.kind}
+              name={ref.name}
+              onPick={() => onPick(ref.name)}
+              testid="commit-tool-compare-ref"
+            />
           ))}
         </div>
       </div>

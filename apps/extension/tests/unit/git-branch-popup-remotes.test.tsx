@@ -62,6 +62,7 @@ function actions(): GitBranchActions {
     checkoutRemote: vi.fn(),
     checkoutRevision: vi.fn(),
     checkoutTag: vi.fn(),
+    checkoutTagOrRevision: vi.fn(),
     newBranchFrom: vi.fn(),
     newTagAt: vi.fn(),
     mergeIntoCurrent: vi.fn(),
@@ -175,6 +176,21 @@ describe('GitBranchPopup — a tag’s row', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(verbs.deleteTag).toHaveBeenCalledWith('v2026.12.1');
     expect(verbs.deleteBranch).not.toHaveBeenCalled();
+  });
+});
+
+describe('GitBranchPopup — its actions', () => {
+  it('lists Checkout Tag or Revision… after New Branch…; a press closes the popup and opens the dialog', () => {
+    const { verbs, onClose } = mount();
+    const keys = [...document.querySelectorAll('[data-testid^="git-branch-popup-action-"]')].map((row) =>
+      (row.getAttribute('data-testid') as string).replace('git-branch-popup-action-', ''),
+    );
+    expect(keys).toEqual(['update', 'commit', 'push', 'new-branch', 'checkout-revision']);
+    const row = screen.getByTestId('git-branch-popup-action-checkout-revision');
+    expect(row.textContent).toBe('Checkout Tag or Revision…');
+    fireEvent.click(row);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(verbs.checkoutTagOrRevision).toHaveBeenCalledTimes(1);
   });
 });
 

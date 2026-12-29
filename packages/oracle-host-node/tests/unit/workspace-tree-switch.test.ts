@@ -160,11 +160,34 @@ describe('switchWorkspaceBranch', () => {
     expect(await currentBranch(run, repo)).toBe('main');
   });
 
-  it('a sha the repo does not hold and a short sha refuse', async () => {
+  it('a sha the repo does not hold refuses, and so does a start too short to be one', async () => {
     const sha = await resolveRefSha(run, repo, 'refs/heads/feature');
     if (sha === null) throw new Error('feature did not resolve');
     expect(await doSwitch('0'.repeat(40))).toMatchObject({ ok: false, reason: 'unknown-branch' });
-    expect(await doSwitch(sha.slice(0, 7))).toMatchObject({ ok: false, reason: 'unknown-branch' });
+    expect(await doSwitch(sha.slice(0, 3))).toMatchObject({ ok: false, reason: 'unknown-branch' });
+    expect(await doSwitch(sha.slice(0, 7).toUpperCase())).toMatchObject({ ok: false, reason: 'unknown-branch' });
+    expect(await currentBranch(run, repo)).toBe('main');
+  });
+
+  it('the start of a commit’s hash checks out that commit and is answered whole', async () => {
+    const sha = await resolveRefSha(run, repo, 'refs/heads/feature');
+    if (sha === null) throw new Error('feature did not resolve');
+    expect(await doSwitch(sha.slice(0, 7))).toEqual({ ok: true, branch: sha, switched: true });
+    expect(await currentBranch(run, repo)).toBeNull();
+    expect(await localHeadSha(run, repo)).toBe(sha);
+    // Already there, by another start of the same hash.
+    expect(await doSwitch(sha.slice(0, 12))).toEqual({ ok: true, branch: sha, switched: false });
+  });
+
+  it('a tag spelled in hex is not the start of a hash: the text names no commit that starts so', async () => {
+    const main = await resolveRefSha(run, repo, 'refs/heads/main');
+    const feature = await resolveRefSha(run, repo, 'refs/heads/feature');
+    if (main === null || feature === null) throw new Error('a branch did not resolve');
+    // A tag named as the start of main's hash, pointing at feature's commit.
+    const start = main.slice(0, 8);
+    expect(feature.startsWith(start)).toBe(false);
+    await raw('tag', start, feature);
+    expect(await doSwitch(start)).toMatchObject({ ok: false, reason: 'unknown-branch', detail: start });
     expect(await currentBranch(run, repo)).toBe('main');
   });
 

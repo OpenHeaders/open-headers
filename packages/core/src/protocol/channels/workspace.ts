@@ -424,8 +424,11 @@ export interface WorkspaceRpc {
    * `dirtyAction` refuses with the count so the surface raises the
    * prompt. The engine converges to the new branch's tree through the
    * same rung-2 sweep an external terminal checkout takes. `branch` is
-   * a local branch name, or a FULL commit sha the repo holds — the
-   * log's Checkout Revision, a detached HEAD at that commit.
+   * a local branch name, or the hash of a commit the repo holds — whole
+   * (the log's Checkout Revision) or its start of four or more hex
+   * characters, as a person types it: a detached HEAD at that commit,
+   * answered by its whole hash. A start that names no commit, or
+   * several, answers `unknown-branch`.
    */
   'oh.workspaceTree.switchBranch': {
     req: { workspaceId: string; branch: string; dirtyAction?: 'commit' | 'stash' | 'discard' };

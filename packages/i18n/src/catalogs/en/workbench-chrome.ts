@@ -808,6 +808,8 @@ export const workbenchChrome = {
   'workbench.gitBranch.action.commit': 'Commit…',
   'workbench.gitBranch.action.push': 'Push…',
   'workbench.gitBranch.action.newBranch': 'New Branch…',
+  'workbench.gitBranch.action.checkoutRevision': 'Checkout Tag or Revision…',
+  'workbench.gitBranch.checkoutRevision.title': 'Checkout Tag or Revision',
   'workbench.gitLog.jumpToSource.noEditor': 'No editor for {path}',
   'workbench.gitBranch.group.recent': 'Recent',
   'workbench.gitPush.title': 'Push Commits to {folder}',

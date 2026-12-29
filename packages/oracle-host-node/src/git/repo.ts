@@ -1407,6 +1407,18 @@ export function isCommitSha(sha: string): boolean {
 }
 
 /**
+ * The commit a hash, or the start of one, names — hex alone, from
+ * git's own shortest abbreviation up, so never a revision expression.
+ * Null when no commit starts so, when several do, and when the text
+ * resolved through a ref that happens to be spelled in hex.
+ */
+export async function resolveCommitByHashStart(run: GitRunner, rootDir: string, start: string): Promise<string | null> {
+  if (!/^[0-9a-f]{4,64}$/.test(start)) return null;
+  const sha = await resolveRefSha(run, rootDir, start);
+  return sha?.startsWith(start) ? sha : null;
+}
+
+/**
  * Strict tree-path gate for caller-supplied diff targets: a plain
  * repo-relative file path — no option injection (leading `-`), no
  * absolute paths, no `.`/`..` segments, no trailing slash, no control

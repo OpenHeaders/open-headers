@@ -166,6 +166,7 @@ export {
   readWorkingFileDiff,
   refsStamp,
   resolveAuthorFilterValue,
+  resolveCommitByHashStart,
   resolveCommitIdentity,
   resolveRefSha,
   resolveUpstream,

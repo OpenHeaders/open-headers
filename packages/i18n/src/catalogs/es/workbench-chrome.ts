@@ -999,6 +999,8 @@ export const workbenchChrome = {
   'workbench.gitBranch.action.commit': 'Commit…',
   'workbench.gitBranch.action.push': 'Push…',
   'workbench.gitBranch.action.newBranch': 'Nueva rama…',
+  'workbench.gitBranch.action.checkoutRevision': 'Checkout de la etiqueta o la revisión…',
+  'workbench.gitBranch.checkoutRevision.title': 'Checkout de la etiqueta o la revisión',
   'workbench.gitLog.jumpToSource.noEditor': 'No hay editor para {path}',
   'workbench.gitBranch.group.recent': 'Recientes',
   'workbench.gitPush.title': 'Enviar commits a {folder}',

@@ -849,6 +849,8 @@ export const workbenchChrome = {
   'workbench.gitBranch.action.commit': 'Коммит…',
   'workbench.gitBranch.action.push': 'Push…',
   'workbench.gitBranch.action.newBranch': 'Новая ветка…',
+  'workbench.gitBranch.action.checkoutRevision': 'Переключиться на тег или ревизию…',
+  'workbench.gitBranch.checkoutRevision.title': 'Переключиться на тег или ревизию',
   'workbench.gitLog.jumpToSource.noEditor': 'Нет редактора для {path}',
   'workbench.gitBranch.group.recent': 'Недавние',
   'workbench.gitPush.title': 'Отправить коммиты в {folder}',

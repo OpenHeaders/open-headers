@@ -9,7 +9,9 @@
  * ref — never raw `git merge`), Update (fast-forward a NON-current
  * branch from its upstream), Update Project (pull the current branch),
  * Push (the Push window over the current branch), Fetch, Delete of a
- * branch or a tag with the Restore toast, New Tag at a commit (the dialog), Manage
+ * branch or a tag with the Restore toast, New Tag at a commit (the dialog),
+ * Checkout Tag or Revision (the dialog — a ref by its row, a commit by
+ * the start of its hash), Manage
  * Remotes (the Git Remotes dialog), and a remote's own Edit and Remove
  * (the Define Remote form and the confirm — `use-remote-ops`).
  * A Pull or a Merge asks before it writes — about uncommitted work in a
@@ -43,6 +45,7 @@ import {
 } from '../kept-local';
 import PushCommitsModal from '../push/PushCommitsModal';
 import PushRejectedModal from '../push/PushRejectedModal';
+import CheckoutRevisionModal from '../rail/CheckoutRevisionModal';
 import CreateBranchModal from '../rail/CreateBranchModal';
 import CreateTagModal from '../rail/CreateTagModal';
 import RemotesModal from '../remotes/RemotesModal';
@@ -84,6 +87,8 @@ export interface GitBranchActions {
   checkoutRevision: (sha: string) => void;
   /** A tag's checkout — a detached HEAD at the commit the tag names, through the dirty prompt. */
   checkoutTag: (tag: string) => void;
+  /** The Checkout Tag or Revision dialog — a ref picked from its rows, or a commit by the start of its hash. */
+  checkoutTagOrRevision: () => void;
   /** The New Branch dialog anchored at a ref name or a full commit sha; null = the current branch. */
   newBranchFrom: (ref: string | null) => void;
   /** The New Tag dialog at a full commit sha. */
@@ -133,6 +138,7 @@ export function useGitBranchActions(options: GitBranchActionsOptions): GitBranch
   const [pushRejected, setPushRejected] = useState(false);
   const [remotesOpen, setRemotesOpen] = useState(false);
   const [tagAt, setTagAt] = useState<string | null>(null);
+  const [revisionOpen, setRevisionOpen] = useState(false);
   const answers = usePassAnswers();
   const remoteOps = useRemoteOps(workspaceId);
   // A verb at the host, named and counted (`use-git-work`): a pass's own
@@ -191,9 +197,10 @@ export function useGitBranchActions(options: GitBranchActionsOptions): GitBranch
         setSwitchPrompt({ target, branch, dirtyFiles: result.dirtyFiles ?? 0 });
       } else {
         setSwitchPrompt(null);
-        notification.error({
-          title: t('workbench.gitLog.switch.failed', { branch, detail: result.detail ?? result.reason }),
-        });
+        // A name or a hash the repository does not hold answers with the text itself: said in words.
+        const detail =
+          result.reason === 'unknown-branch' ? t('workbench.gitLog.goTo.notFound') : (result.detail ?? result.reason);
+        notification.error({ title: t('workbench.gitLog.switch.failed', { branch, detail }) });
       }
     } catch (err) {
       setSwitchPrompt(null);
@@ -561,6 +568,18 @@ export function useGitBranchActions(options: GitBranchActionsOptions): GitBranch
           });
         }}
       />
+      <CheckoutRevisionModal
+        open={revisionOpen}
+        refs={refs}
+        currentRef={currentRef}
+        onClose={() => setRevisionOpen(false)}
+        onCheckoutRef={(ref) => {
+          if (ref.kind === 'local') void switchTo(ref.name);
+          else if (ref.kind === 'remote') void checkoutRemote(ref.name);
+          else void checkoutTag(ref.name);
+        }}
+        onCheckoutCommit={(hashStart) => void switchTo(hashStart)}
+      />
       <SwitchBranchModal
         prompt={switchPrompt}
         busy={switching}
@@ -590,6 +609,7 @@ export function useGitBranchActions(options: GitBranchActionsOptions): GitBranch
     checkoutRemote: (ref) => void checkoutRemote(ref),
     checkoutRevision: (sha) => void switchTo(sha),
     checkoutTag: (tag) => void checkoutTag(tag),
+    checkoutTagOrRevision: () => setRevisionOpen(true),
     newBranchFrom: (ref) => setCreateFrom(ref ?? currentRef ?? 'HEAD'),
     newTagAt: (sha) => setTagAt(sha),
     mergeIntoCurrent: (ref) => void mergeIntoCurrent(ref),

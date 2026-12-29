@@ -13,12 +13,13 @@
  *   - absent — a dirty tree refuses with the count so the surface can
  *     raise the §6.2 prompt.
  *
- * The target is a local branch NAME, or a FULL commit sha the repo
- * holds (the log's Checkout Revision) — the sha checks out as a
- * detached HEAD through the same prompt. A branch that happens to be
- * named like a sha wins: the name is looked up first. Nothing else is a
- * target — a revision expression (`main~1`) would resolve and detach,
- * so the branch is asked of the ref itself, never resolved.
+ * The target is a local branch NAME, or the hash of a commit the repo
+ * holds — whole (the log's Checkout Revision) or its start, as a person
+ * types it — which checks out as a detached HEAD through the same
+ * prompt and is answered whole. A branch that happens to be named like
+ * a hash wins: the name is looked up first. Nothing else is a target —
+ * a revision expression (`main~1`) would resolve and detach, so the
+ * branch is asked of the ref itself and a hash is hex alone.
  *
  * While a link stands where the flush was refused (`refusedAt`), no
  * answer checks anything out: git's checkout replaces the link where
@@ -42,10 +43,9 @@ import {
   type GitRunner,
   gitOperationInProgress,
   hasLocalBranch,
-  isCommitSha,
   linkStandingAt,
   localHeadSha,
-  resolveRefSha,
+  resolveCommitByHashStart,
   stashWorkspaceTree,
 } from '../git';
 
@@ -85,13 +85,10 @@ export async function switchWorkspaceBranch(
   if (active === branch) return { ok: true, branch, switched: false };
 
   const detach = !(await hasLocalBranch(run, rootDir, branch));
-  if (detach) {
-    if (!isCommitSha(branch) || (await resolveRefSha(run, rootDir, branch)) === null) {
-      return { ok: false, reason: 'unknown-branch', detail: branch };
-    }
-    if (active === null && (await localHeadSha(run, rootDir)) === branch) {
-      return { ok: true, branch, switched: false };
-    }
+  const target = detach ? await resolveCommitByHashStart(run, rootDir, branch) : branch;
+  if (target === null) return { ok: false, reason: 'unknown-branch', detail: branch };
+  if (detach && active === null && (await localHeadSha(run, rootDir)) === target) {
+    return { ok: true, branch: target, switched: false };
   }
 
   const link = await linkStandingAt(rootDir, options.refusedAt);
@@ -110,14 +107,14 @@ export async function switchWorkspaceBranch(
         };
       }
     } else if (options.dirtyAction === 'stash') {
-      const label = detach ? branch.slice(0, 7) : branch;
+      const label = detach ? target.slice(0, 7) : target;
       const stashed = await stashWorkspaceTree(run, rootDir, `OpenHeaders: switch to ${label}`);
       if (!stashed.ok) return { ok: false, reason: 'stash-failed', detail: stashed.detail };
     }
   }
 
   const force = dirty > 0 && options.dirtyAction === 'discard';
-  const checkedOut = await checkoutWorkspaceBranch(run, rootDir, branch, { force, detach });
+  const checkedOut = await checkoutWorkspaceBranch(run, rootDir, target, { force, detach });
   if (!checkedOut.ok) return { ok: false, reason: 'checkout-failed', detail: checkedOut.detail };
 
   if (force) {
@@ -125,5 +122,5 @@ export async function switchWorkspaceBranch(
     if (!cleaned.ok) return { ok: false, reason: 'checkout-failed', detail: cleaned.detail };
   }
 
-  return { ok: true, branch, switched: true };
+  return { ok: true, branch: target, switched: true };
 }

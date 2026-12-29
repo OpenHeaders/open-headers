@@ -213,6 +213,13 @@ const GitBranchPopup: React.FC<GitBranchPopupProps> = ({
       hint: '⌥⌘N',
       onClick: closeThen(() => actions.newBranchFrom(null)),
     },
+    {
+      key: 'checkout-revision',
+      icon: null,
+      label: t('workbench.gitBranch.action.checkoutRevision'),
+      hint: '',
+      onClick: closeThen(actions.checkoutTagOrRevision),
+    },
   ].filter((row) => actionMatches(row.label, search));
 
   const rowStyle = (depth: number): React.CSSProperties => ({

@@ -822,6 +822,8 @@ export const workbenchChrome = {
   'workbench.gitBranch.action.commit': 'コミット…',
   'workbench.gitBranch.action.push': 'プッシュ…',
   'workbench.gitBranch.action.newBranch': '新しいブランチ…',
+  'workbench.gitBranch.action.checkoutRevision': 'タグまたはリビジョンをチェックアウト…',
+  'workbench.gitBranch.checkoutRevision.title': 'タグまたはリビジョンをチェックアウト',
   'workbench.gitLog.jumpToSource.noEditor': '{path} のエディターはありません',
   'workbench.gitBranch.group.recent': '最近',
   'workbench.gitPush.title': '{folder} にコミットをプッシュ',

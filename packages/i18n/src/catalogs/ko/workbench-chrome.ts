@@ -819,6 +819,8 @@ export const workbenchChrome = {
   'workbench.gitBranch.action.commit': '커밋…',
   'workbench.gitBranch.action.push': '푸시…',
   'workbench.gitBranch.action.newBranch': '새 브랜치…',
+  'workbench.gitBranch.action.checkoutRevision': '태그 또는 리비전 체크아웃…',
+  'workbench.gitBranch.checkoutRevision.title': '태그 또는 리비전 체크아웃',
   'workbench.gitLog.jumpToSource.noEditor': '{path}에 대한 편집기가 없습니다',
   'workbench.gitBranch.group.recent': '최근',
   'workbench.gitPush.title': '{folder}에 커밋 푸시',
