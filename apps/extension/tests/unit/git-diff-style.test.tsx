@@ -146,10 +146,11 @@ describe('the git diff window’s viewer', () => {
     expect(screen.getByTestId('connected-viewer')).toBeTruthy();
   });
 
-  it('keeps the plain notice for a binary file under either style', () => {
+  it('shows a binary file under the diff’s own header, whichever the style', () => {
     setSetting('diffViewer.style', 'aligned');
     open(makeDiff({ binary: true, oldContent: null, newContent: null }));
     expect(screen.getByTestId('git-tool-diff-binary')).toBeTruthy();
+    expect(screen.getByTestId('git-diff-toolbar')).toBeTruthy();
     expect(screen.queryByTestId('aligned-viewer')).toBeNull();
   });
 });
@@ -178,7 +179,7 @@ describe('the git diff window’s way to a tab', () => {
 });
 
 describe('the step through a diff’s files', () => {
-  it('stands over the notice of a file with no text to show, so the step goes on past it', () => {
+  it('stands in the header of a file with no text to show, so the step goes on past it', () => {
     const onNext = vi.fn();
     render(
       <DiffModal
@@ -194,9 +195,10 @@ describe('the step through a diff’s files', () => {
     expect(onNext).toHaveBeenCalledTimes(1);
   });
 
-  it('is not drawn over a notice where the file is in no list', () => {
+  it('says the one file, with no arrow, where a file with no text is in no list', () => {
     open(makeDiff({ tooLarge: true, oldContent: null, newContent: null }));
     expect(screen.getByTestId('git-tool-diff-too-large')).toBeTruthy();
-    expect(screen.queryByTestId('git-diff-notice-files')).toBeNull();
+    expect(screen.getByTestId('git-diff-files').textContent).toBe('1 file');
+    expect(screen.queryByTestId('git-diff-next-file')).toBeNull();
   });
 });

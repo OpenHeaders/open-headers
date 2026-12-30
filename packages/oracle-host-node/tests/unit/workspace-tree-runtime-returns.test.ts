@@ -84,6 +84,7 @@ import {
   snapshotSpecPostStates,
 } from '@openheaders/oracle/sync/service';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { COMMIT_FILE_DIFF_MAX_BYTES } from '../../src/git';
 import { acquireTreeLock, releaseTreeLock } from '../../src/workspace-tree/sidecar';
 import { openRuntimeHarness, type RuntimeHarness, until } from './_runtime-harness';
 
@@ -1454,6 +1455,112 @@ describe('the workspace-tree runtime: Delete… and the folder’s boundary', ()
     } finally {
       await fs.rm(outside, { recursive: true, force: true });
     }
+  });
+});
+
+describe('the workspace-tree runtime: a text put in the place of a working file', () => {
+  const COMMITTED = 'A workspace of mine.\n';
+  const EDITED = 'A workspace of mine.\nEdited by John Doe.\n';
+
+  it('is written where the file still reads as the text it stands in for, under the file’s mode', {
+    timeout: 30_000,
+  }, async () => {
+    await writeByHand('README.md', EDITED);
+    await fs.chmod(inTree('README.md'), 0o755);
+
+    expect(await harness.runtime.replaceFileText(harness.workspaceId, 'README.md', EDITED, COMMITTED)).toEqual({
+      ok: true,
+    });
+    expect(await fs.readFile(inTree('README.md'), 'utf-8')).toBe(COMMITTED);
+    if (process.platform !== 'win32') expect((await fs.stat(inTree('README.md'))).mode & 0o777).toBe(0o755);
+    // And back: the call has no direction of its own.
+    expect(await harness.runtime.replaceFileText(harness.workspaceId, 'README.md', COMMITTED, EDITED)).toEqual({
+      ok: true,
+    });
+    expect(await fs.readFile(inTree('README.md'), 'utf-8')).toBe(EDITED);
+  });
+
+  it('is not written where the file reads as anything else, or is gone: `changed`, and the file as it was', {
+    timeout: 30_000,
+  }, async () => {
+    await writeByHand('README.md', 'Edited since.\n');
+    expect(await harness.runtime.replaceFileText(harness.workspaceId, 'README.md', EDITED, COMMITTED)).toEqual({
+      ok: false,
+      reason: 'changed',
+    });
+    expect(await fs.readFile(inTree('README.md'), 'utf-8')).toBe('Edited since.\n');
+
+    await fs.rm(inTree('README.md'));
+    expect(await harness.runtime.replaceFileText(harness.workspaceId, 'README.md', EDITED, COMMITTED)).toEqual({
+      ok: false,
+      reason: 'changed',
+    });
+    expect(await isThere('README.md')).toBe(false);
+  });
+
+  it('is refused for a path no tree holds and for a text larger than a diff shows, before anything is read', async () => {
+    const large = 'x'.repeat(COMMIT_FILE_DIFF_MAX_BYTES + 1);
+    for (const [filePath, was, text] of [
+      ['../README.md', EDITED, COMMITTED],
+      ['README.md', large, COMMITTED],
+      ['README.md', EDITED, large],
+    ]) {
+      expect(await harness.runtime.replaceFileText(harness.workspaceId, filePath, was, text)).toEqual({
+        ok: false,
+        reason: 'unknown-path',
+      });
+    }
+    expect(await harness.runtime.replaceFileText('ws-john-doe-unbound', 'README.md', EDITED, COMMITTED)).toEqual({
+      ok: false,
+      reason: 'not-bound',
+    });
+  });
+
+  it('a file that lies through a link is not written: the refusal names the link, and the file stands', {
+    timeout: 30_000,
+  }, async () => {
+    const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'oh-tree-runtime-outside-'));
+    try {
+      await fs.writeFile(path.join(outside, 'victim.txt'), 'as its owner left it\n', 'utf-8');
+      await fs.symlink(outside, inTree('linked'));
+
+      expect(
+        await harness.runtime.replaceFileText(
+          harness.workspaceId,
+          'linked/victim.txt',
+          'as its owner left it\n',
+          'written through\n',
+        ),
+      ).toEqual({
+        ok: false,
+        reason: 'write-failed',
+        detail: '"linked/" is a link, on the way to "linked/victim.txt"',
+      });
+      expect(await fs.readFile(path.join(outside, 'victim.txt'), 'utf-8')).toBe('as its owner left it\n');
+    } finally {
+      await fs.rm(outside, { recursive: true, force: true });
+    }
+  });
+
+  it('a rule’s file given back its committed text is the rule as committed in the engine, and no change is left', {
+    timeout: 30_000,
+  }, async () => {
+    await commitTheCollectionAndItsRule();
+    await delay(TREE_AT_REST_MS);
+    const committed = await fs.readFile(ruleFile(), 'utf-8');
+    await writeByHand(RULE_FILE, committed.replace('enabled: true', 'enabled: false'));
+    await until('the engine takes the hand-edit in', () => ruleOf(RULE_UID)?.enabled === false, 8_000);
+    await delay(TREE_AT_REST_MS);
+    const edited = await fs.readFile(ruleFile(), 'utf-8');
+    expect(edited).not.toBe(committed);
+
+    expect(await harness.runtime.replaceFileText(harness.workspaceId, RULE_FILE, edited, committed)).toEqual({
+      ok: true,
+    });
+    expect(ruleOf(RULE_UID)?.enabled).toBe(true);
+    await delay(TREE_AT_REST_MS);
+    expect(await fs.readFile(ruleFile(), 'utf-8')).toBe(committed);
+    expect(await harness.git('status', '--porcelain')).toBe('');
   });
 });
 

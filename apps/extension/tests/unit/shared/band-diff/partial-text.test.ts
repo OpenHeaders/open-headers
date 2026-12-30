@@ -1,5 +1,5 @@
 import { computeChanges, splitLines } from '@openheaders/ui/shared/band-diff/model/changes';
-import { changeKey, partialText } from '@openheaders/ui/shared/band-diff/model/partial-text';
+import { changeKey, partialText, revertedText } from '@openheaders/ui/shared/band-diff/model/partial-text';
 import { describe, expect, it } from 'vitest';
 
 const changesOf = (oldText: string, newText: string) =>
@@ -83,5 +83,42 @@ describe('changeKey', () => {
     const edited = NEW.replace('host: api.openheaders.io', 'host: eu.openheaders.io');
     expect(keys(OLD, edited)[0]).not.toBe(keys(OLD, NEW)[0]);
     expect(keys(OLD, edited).slice(1)).toEqual(keys(OLD, NEW).slice(1));
+  });
+});
+
+describe('revertedText', () => {
+  const giveUp = (oldText: string, newText: string, reverted: number): string =>
+    revertedText(oldText, newText, changesOf(oldText, newText), reverted);
+
+  it('gives a modified line up alone: every other change stays as the new text has it', () => {
+    expect(giveUp(OLD, NEW, 0)).toBe(NEW.replace('host: api.openheaders.io', 'host: openheaders.io'));
+  });
+
+  it('takes an added line away, and puts a deleted line back where it stood', () => {
+    expect(giveUp(OLD, NEW, 1)).toBe(NEW.replace('timeout: 30\n', ''));
+    expect(giveUp(OLD, NEW, 2)).toBe(NEW.replace('retries: 2\n', 'retries: 2\nlegacy: yes\n'));
+  });
+
+  it('is the old text once each change has been given up in turn, the last first', () => {
+    const once = giveUp(OLD, NEW, 2);
+    const twice = giveUp(OLD, once, 1);
+    expect(giveUp(OLD, twice, 0)).toBe(OLD);
+  });
+
+  it('keeps the new text’s own separators on the lines it leaves, and the old line comes with its own', () => {
+    const oldText = 'a\nb\nc\n';
+    const newText = 'a\r\nB\r\nc\r\nd\r\n';
+    expect(changesOf(oldText, newText).map((change) => change.kind)).toEqual(['modified', 'added']);
+    expect(giveUp(oldText, newText, 0)).toBe('a\r\nb\nc\r\nd\r\n');
+    expect(giveUp(oldText, newText, 1)).toBe('a\r\nB\r\nc\r\n');
+  });
+
+  it('ends as the old text ends where the change given up is the text’s end', () => {
+    expect(giveUp('a\nb', 'a\nB\n', 0)).toBe('a\nb');
+    expect(giveUp('a\nb\n', 'a\nB', 0)).toBe('a\nb\n');
+  });
+
+  it('is the new text for a change the pair does not hold', () => {
+    expect(giveUp(OLD, NEW, 3)).toBe(NEW);
   });
 });

@@ -209,6 +209,35 @@
   transform: rotate(45deg);
 }
 
+/* A mark at the start of a change's band, on the old side: two arrowheads toward the new side. */
+
+.oh-band-diff__reverts {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.oh-band-diff__reverts span {
+  position: absolute;
+  top: 0;
+  left: 4px;
+  width: 12px;
+  height: 12px;
+  background-color: var(--oh-band-tick);
+  cursor: pointer;
+  --oh-band-revert-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath d='M2 2.5L5.5 6L2 9.5M6.5 2.5L10 6L6.5 9.5' fill='none' stroke='%23000' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  -webkit-mask: var(--oh-band-revert-mark) no-repeat center / 12px 12px;
+  mask: var(--oh-band-revert-mark) no-repeat center / 12px 12px;
+}
+
+.oh-band-diff__reverts span:hover {
+  background-color: var(--oh-band-number-changed);
+}
+
+.oh-band-diff__reverts span[hidden] {
+  display: none;
+}
+
 /* ── the panes' own paint ─────────────────────────────────────────────── */
 
 .oh-band-diff__line--pale {

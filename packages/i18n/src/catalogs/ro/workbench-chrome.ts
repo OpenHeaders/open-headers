@@ -724,6 +724,9 @@ export const workbenchChrome = {
   'workbench.gitDiff.previousFile': 'Fișierul anterior',
   'workbench.gitDiff.nextFile': 'Fișierul următor',
   'workbench.gitDiff.include': 'Include în commit',
+  'workbench.gitDiff.revert': 'Revenire',
+  'workbench.gitDiff.revert.changed': 'Nu s-a scris nimic: fișierul s-a schimbat după citirea acestui diff.',
+  'workbench.gitDiff.revert.failed': 'Fișierul nu a putut fi scris: {detail}',
   'workbench.gitDiff.count.included': '{differences}, incluse: {included}',
   'workbench.gitDiff.taken': '{taken} din {total} modificări',
   'workbench.gitDiff.files': ({ count }, locale) =>
@@ -734,6 +737,7 @@ export const workbenchChrome = {
     }),
   'workbench.gitDiff.collapse': 'Restrânge fragmentele nemodificate',
   'workbench.gitDiff.count.none': 'Nicio diferență',
+  'workbench.gitDiff.count.different': 'Conținuturile sunt diferite',
   'workbench.gitDiff.count': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: '{count} diferență',
@@ -998,6 +1002,7 @@ export const workbenchChrome = {
   'workbench.gitLog.working.createTag': 'Se creează eticheta {name}…',
   'workbench.gitLog.working.deleteTag': 'Se șterge eticheta {name}…',
   'workbench.gitLog.working.restoreTag': 'Se restaurează eticheta {name}…',
+  'workbench.gitLog.working.revertChange': 'Se revine asupra unei modificări…',
   'workbench.gitLog.working.pushTag': 'Se trimite eticheta {name}…',
   'workbench.gitLog.working.addRemote': 'Se adaugă depozitul la distanță {name}…',
   'workbench.gitLog.working.updateRemote': 'Se actualizează depozitul la distanță {name}…',

@@ -876,6 +876,9 @@ export const workbenchChrome = {
   'workbench.gitDiff.previousFile': 'Fichier précédent',
   'workbench.gitDiff.nextFile': 'Fichier suivant',
   'workbench.gitDiff.include': 'Inclure dans le commit',
+  'workbench.gitDiff.revert': 'Annuler la modification',
+  'workbench.gitDiff.revert.changed': 'Rien n’a été écrit : le fichier a changé depuis la lecture de ce diff.',
+  'workbench.gitDiff.revert.failed': 'Impossible d’écrire le fichier : {detail}',
   'workbench.gitDiff.count.included': '{differences}, incluses : {included}',
   'workbench.gitDiff.taken': '{taken} sur {total} modifications',
   'workbench.gitDiff.files': ({ count }, locale) =>
@@ -886,6 +889,7 @@ export const workbenchChrome = {
     }),
   'workbench.gitDiff.collapse': 'Replier les fragments inchangés',
   'workbench.gitDiff.count.none': 'Aucune différence',
+  'workbench.gitDiff.count.different': 'Les contenus sont différents',
   'workbench.gitDiff.count': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: '{count} différence',
@@ -1143,6 +1147,7 @@ export const workbenchChrome = {
   'workbench.gitLog.working.createTag': 'Création du tag {name}…',
   'workbench.gitLog.working.deleteTag': 'Suppression du tag {name}…',
   'workbench.gitLog.working.restoreTag': 'Restauration du tag {name}…',
+  'workbench.gitLog.working.revertChange': 'Annulation d’une modification…',
   'workbench.gitLog.working.pushTag': 'Push du tag {name} en cours…',
   'workbench.gitLog.working.addRemote': 'Ajout du dépôt distant {name}…',
   'workbench.gitLog.working.updateRemote': 'Mise à jour du dépôt distant {name}…',

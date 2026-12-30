@@ -13,6 +13,9 @@
  * stands there and is neither (a directory) is somebody's: it is not
  * replaced, and the write is refused.
  *
+ * A working file whose text a diff gives back (`replaceRegularFileText`)
+ * is asked at its own name the same way, and only a file is replaced.
+ *
  * The directories on the way are the boundary's (`tree-boundary.ts`),
  * which asks them once a pass; a file's own name is asked here, each
  * time. As there, this is no guard against another program of the user's
@@ -79,5 +82,36 @@ export async function putRegularFile(
   // Windows renames no file onto a link to a directory.
   if (link) await fs.unlink(placed.place.file);
   await staging.staged.land();
+  return { ok: true };
+}
+
+export type RegularFileReplaced = { ok: true } | { ok: false; changed: true } | { ok: false; refusal: TreeRefusal };
+
+/**
+ * Put `text` in the place of the regular file at `relative` if that file
+ * still reads as `was`, under the mode it has. `changed` where it reads
+ * as anything else, or what stands at the name is no file any more — a
+ * link is not read through — and nothing is written then.
+ */
+export async function replaceRegularFileText(
+  boundary: TreeBoundary,
+  relative: string,
+  was: string,
+  text: string,
+): Promise<RegularFileReplaced> {
+  const placed = await boundary.locate(relative);
+  if (!placed.ok) return placed;
+  const { file } = placed.place;
+  const stands = await fs.lstat(file).catch((err: unknown) => {
+    if (isGone(failureCode(err))) return null;
+    throw err;
+  });
+  if (stands === null || !stands.isFile()) return { ok: false, changed: true };
+  if ((await fs.readFile(file, 'utf-8')) !== was) return { ok: false, changed: true };
+  const staging = await boundary.stage(placed.place, text);
+  if (!staging.ok) return staging;
+  await staging.staged.land();
+  // The new file was made under the mode of any new file: a script stays one.
+  await fs.chmod(file, stands.mode);
   return { ok: true };
 }

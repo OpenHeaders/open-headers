@@ -52,6 +52,7 @@ function runtime(): WorkspaceTreeRuntime {
     unignorePath: vi.fn(),
     addToVcs: vi.fn(),
     rollbackPaths: vi.fn(),
+    replaceFileText: vi.fn(),
     deletePaths: vi.fn(),
     fileLog: vi.fn(),
     entityAtPath: vi.fn(),
@@ -416,6 +417,32 @@ describe('oh.workspaceTree.deleteTag — a tag row’s Delete', () => {
     const host = runtime();
     expect(await dispatchWorkspaceTreeRpc(host, DELETE_TAG, fields)).toEqual({ ok: false, reason: 'not-bound' });
     expect(host.deleteTag).not.toHaveBeenCalled();
+  });
+});
+
+describe('oh.workspaceTree.replaceFileText — a diff’s Revert of one change', () => {
+  const REPLACE = 'oh.workspaceTree.replaceFileText';
+  const ASK = { workspaceId: WORKSPACE, path: 'docs/README.md', was: 'Edited by John Doe.\n', text: 'As committed.\n' };
+
+  it('hands the runtime the workspace, the path and the two texts as sent — an empty text is a text', async () => {
+    const host = runtime();
+    await dispatchWorkspaceTreeRpc(host, REPLACE, ASK);
+    await dispatchWorkspaceTreeRpc(host, REPLACE, { ...ASK, text: '' });
+    expect(vi.mocked(host.replaceFileText).mock.calls).toEqual([
+      [WORKSPACE, 'docs/README.md', 'Edited by John Doe.\n', 'As committed.\n'],
+      [WORKSPACE, 'docs/README.md', 'Edited by John Doe.\n', ''],
+    ]);
+  });
+
+  it.each([
+    ['no workspace', { ...ASK, workspaceId: undefined }, 'not-bound'],
+    ['no path', { ...ASK, path: undefined }, 'not-bound'],
+    ['no text to compare the file with', { ...ASK, was: undefined }, 'unknown-path'],
+    ['a text to write that is no text', { ...ASK, text: 7 }, 'unknown-path'],
+  ])('%s is refused before the runtime is asked', async (_name, fields, reason) => {
+    const host = runtime();
+    expect(await dispatchWorkspaceTreeRpc(host, REPLACE, fields)).toEqual({ ok: false, reason });
+    expect(host.replaceFileText).not.toHaveBeenCalled();
   });
 });
 

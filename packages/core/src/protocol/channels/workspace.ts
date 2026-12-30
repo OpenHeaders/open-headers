@@ -773,6 +773,17 @@ export interface WorkspaceRpc {
     res: WorkspaceTreeRollbackPathsWire;
   };
   /**
+   * A diff's Revert of one change: `text` is put in the
+   * place of the working file at `path` if the file still reads as `was`,
+   * the text the diff showed — else nothing is written and the answer is
+   * `changed`. The file keeps its mode; the engine follows it. Neither
+   * text is larger than a diff shows.
+   */
+  'oh.workspaceTree.replaceFileText': {
+    req: { workspaceId: string; path: string; was: string; text: string };
+    res: WorkspaceTreeReplaceFileTextWire;
+  };
+  /**
    * The Commit window's Delete… verb: remove the files from disk. A
    * tracked file then reads as deleted until committed; an unversioned
    * one is simply gone. Files only — a directory row hands in its
@@ -1844,6 +1855,23 @@ export type WorkspaceTreeRollbackPathsWire =
         | 'op-in-progress'
         | 'index-locked'
         | 'rollback-failed';
+      detail?: string;
+    };
+
+/** Replace a file's text: written, or — `changed` — the file no longer reads as the text it was to stand in for. */
+export type WorkspaceTreeReplaceFileTextWire =
+  | { ok: true }
+  | {
+      ok: false;
+      reason:
+        | 'not-bound'
+        | 'git-unavailable'
+        | 'not-a-repo'
+        | 'unknown-path'
+        | 'op-in-progress'
+        | 'index-locked'
+        | 'changed'
+        | 'write-failed';
       detail?: string;
     };
 

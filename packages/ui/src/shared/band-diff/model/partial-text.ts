@@ -72,8 +72,32 @@ export function partialText(
     oldAt = change.oldEnd;
   });
   lines.push(...oldLines.slice(oldAt));
-  const between = [...newLines, ...oldLines].find((line) => line.end !== '')?.end ?? '\n';
+  return joined(lines, [...newLines, ...oldLines]);
+}
+
+/** Lines as one text; a line that lost its separator by coming to stand before another takes the first `from` has. */
+function joined(lines: readonly EndedLine[], from: readonly EndedLine[]): string {
+  const between = from.find((line) => line.end !== '')?.end ?? '\n';
   return lines
     .map((entry, index) => entry.line + (index === lines.length - 1 ? '' : entry.end === '' ? between : entry.end))
     .join('');
+}
+
+/**
+ * The new text with one change given up: the change's old lines back in
+ * the place of its new ones, and every other line as the new text has it
+ * — its other changes, and its own line separators. `changes` are the
+ * pair's, read with nothing ignored.
+ */
+export function revertedText(oldText: string, newText: string, changes: readonly Change[], reverted: number): string {
+  const change = changes[reverted];
+  if (change === undefined) return newText;
+  const oldLines = splitEndedLines(oldText);
+  const newLines = splitEndedLines(newText);
+  const lines = [
+    ...newLines.slice(0, change.newStart),
+    ...oldLines.slice(change.oldStart, change.oldEnd),
+    ...newLines.slice(change.newEnd),
+  ];
+  return joined(lines, [...newLines, ...oldLines]);
 }

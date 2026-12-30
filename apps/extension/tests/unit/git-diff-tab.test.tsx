@@ -48,6 +48,7 @@ vi.mock('@openheaders/ui/workbench/components/panels/git/diff/GitDiffBody', () =
     diff: WorkspaceTreeFileDiffPairWire;
     height: string;
     sides?: { old: string; new: string };
+    revert?: { onRevert: (text: string) => void };
     onJumpToSource?: () => void;
     windowChoice?: { separate: boolean; onToggle: () => void };
   }) => (
@@ -55,6 +56,7 @@ vi.mock('@openheaders/ui/workbench/components/panels/git/diff/GitDiffBody', () =
       <span data-testid="diff-body">
         {[props.diff.path, props.height, props.sides?.old, props.sides?.new, props.windowChoice?.separate].join('|')}
       </span>
+      <span data-testid="diff-revert">{props.revert === undefined ? 'no revert' : 'revert'}</span>
       <button type="button" data-testid="jump" onClick={props.onJumpToSource} />
       <button type="button" data-testid="tick" onClick={props.windowChoice?.onToggle} />
     </div>
@@ -295,6 +297,16 @@ describe('a diff’s tab', () => {
     expect(body.textContent).toBe(`${beside}|100%|HEAD|Working tree|false`);
     fireEvent.click(screen.getByTestId('jump'));
     expect(jump.mock.calls).toEqual([[PATH], [beside]]);
+  });
+
+  it('offers a change of the working tree to be given up, and none of a commit', async () => {
+    const working = render(<GitDiffTab source={WORKING} label={PATH} />);
+    await screen.findByTestId('diff-body');
+    expect(screen.getByTestId('diff-revert').textContent).toBe('revert');
+    working.unmount();
+    render(<GitDiffTab source={COMMIT} label={PATH} />);
+    await screen.findByTestId('diff-body');
+    expect(screen.getByTestId('diff-revert').textContent).toBe('no revert');
   });
 
   it('marks its file as the one on show for as long as it shows it', async () => {

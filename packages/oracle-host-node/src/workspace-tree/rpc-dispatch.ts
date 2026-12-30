@@ -524,6 +524,15 @@ export async function dispatchWorkspaceTreeRpc(
     if (!workspaceId || paths.length === 0 || runtime === null) return { ok: false, reason: 'not-bound' };
     return await runtime.rollbackPaths(workspaceId, paths, message.deleteAdded === true);
   }
+  if (type === 'oh.workspaceTree.replaceFileText') {
+    const workspaceId = typeof message.workspaceId === 'string' ? message.workspaceId : '';
+    const filePath = typeof message.path === 'string' ? message.path : '';
+    const { was, text } = message;
+    if (!workspaceId || !filePath || runtime === null) return { ok: false, reason: 'not-bound' };
+    // A text that does not read is no text to compare the file with, nor one to write.
+    if (typeof was !== 'string' || typeof text !== 'string') return { ok: false, reason: 'unknown-path' };
+    return await runtime.replaceFileText(workspaceId, filePath, was, text);
+  }
   if (type === 'oh.workspaceTree.listRemotes') {
     const workspaceId = typeof message.workspaceId === 'string' ? message.workspaceId : '';
     if (!workspaceId || runtime === null) return { ok: false, reason: 'not-bound' };

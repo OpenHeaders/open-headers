@@ -154,6 +154,7 @@ export type {
   WorkspaceTreeRemoteOpWire,
   WorkspaceTreeRemotesWire,
   WorkspaceTreeRemoteWire,
+  WorkspaceTreeReplaceFileTextWire,
   WorkspaceTreeRollbackPathsWire,
   WorkspaceTreeSwitchBranchWire,
   WorkspaceTreeTreeFilesWire,

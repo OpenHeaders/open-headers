@@ -17,6 +17,7 @@ import type { GitDiffFileStep } from './diff/GitDiffToolbar';
 import type { GitDiffSides } from './diff/GitDiffViewer';
 import { gitDiffHasTabs, moveGitDiffToTab } from './diff/git-diff-place';
 import { useGitDiffInclusion } from './diff/use-git-diff-inclusion';
+import { useGitDiffRevert } from './diff/use-git-diff-revert';
 import NamedFileTitle from './NamedFileTitle';
 
 export interface DiffModalProps {
@@ -29,11 +30,24 @@ export interface DiffModalProps {
   files?: GitDiffFileStep;
   /** Opens the editor of what the file is and closes this window; absent, Jump to Source is greyed. */
   onJumpToSource?: (path: string) => void;
+  /** Reads the pair again once this window has written the file; absent, the window gives no change up. */
+  onReread?: () => void;
   onClose: () => void;
 }
 
-const DiffModal: React.FC<DiffModalProps> = ({ diff, sides, source, files, onJumpToSource, onClose }) => {
+const NO_REREAD = (): void => {};
+
+const DiffModal: React.FC<DiffModalProps> = ({
+  diff,
+  sides,
+  source,
+  files,
+  onJumpToSource,
+  onReread,
+  onClose,
+}) => {
   const inclusion = useGitDiffInclusion(source, diff);
+  const revert = useGitDiffRevert(onReread === undefined ? null : source, diff, onReread ?? NO_REREAD);
   return (
     <Modal
       open={diff !== null}
@@ -51,6 +65,7 @@ const DiffModal: React.FC<DiffModalProps> = ({ diff, sides, source, files, onJum
           sides={sides}
           files={files}
           inclusion={inclusion}
+          revert={revert}
           onJumpToSource={
             onJumpToSource === undefined
               ? undefined

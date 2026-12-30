@@ -13,7 +13,7 @@
 
 import type React from 'react';
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import BandGutter, { type BandGutterHandle, type BandTicks, TICK } from './BandGutter';
+import BandGutter, { type BandGutterHandle, type BandReverts, type BandTicks, REVERT, TICK } from './BandGutter';
 import type { GutterWidths } from './model/band-path';
 import type { ChangeKind } from './model/changes';
 import { computeFolds, type Fold, foldKey } from './model/folds';
@@ -59,21 +59,29 @@ export interface BandDiffPanesProps {
   expandTitle: string;
   /** A box beside each change, where the host has something to tick. */
   ticks?: BandTicks;
+  /** A mark before each change that gives it up, where the host can write the new side's file. */
+  reverts?: BandReverts;
 }
 
 /**
  * The gutter's three widths for a pair: a number column wide enough for the longer side, twice, around the
- * divider — the new side's with room at its end for a tick box where the pair has ticks.
+ * divider — the new side's with room at its end for a tick box where the pair has ticks, the old side's with
+ * room at its start for a revert mark where the pair has those.
  */
 export function bandGutterWidths(
   oldCount: number,
   newCount: number,
   showLineNumbers: boolean,
   ticks = false,
+  reverts = false,
 ): GutterWidths {
   const digits = String(Math.max(oldCount, newCount, 1)).length;
   const column = showLineNumbers ? Math.ceil(digits * 7.3) + 18 : 0;
-  return { old: column, divider: DIVIDER_WIDTH, new: column + (ticks ? TICK.room : 0) };
+  return {
+    old: column + (reverts ? REVERT.room : 0),
+    divider: DIVIDER_WIDTH,
+    new: column + (ticks ? TICK.room : 0),
+  };
 }
 
 /** The width of each outer strip of edge marks; a host lays its own rows over the panes by it. */
@@ -125,6 +133,7 @@ const BandDiffPanes: React.FC<BandDiffPanesProps> = ({
   foldLabel,
   expandTitle,
   ticks,
+  reverts,
 }) => {
   const { oldLines, newLines, changes } = model;
   const oldContainer = useRef<HTMLDivElement | null>(null);
@@ -148,8 +157,9 @@ const BandDiffPanes: React.FC<BandDiffPanesProps> = ({
   );
   const kinds = useMemo(() => changes.map((change) => change.kind), [changes]);
   const widths = useMemo(
-    () => bandGutterWidths(oldLines.length, newLines.length, showLineNumbers, ticks !== undefined),
-    [oldLines, newLines, showLineNumbers, ticks],
+    () =>
+      bandGutterWidths(oldLines.length, newLines.length, showLineNumbers, ticks !== undefined, reverts !== undefined),
+    [oldLines, newLines, showLineNumbers, ticks, reverts],
   );
 
   // The folds a press has opened stay open while the same changes are shown collapsed.
@@ -275,6 +285,7 @@ const BandDiffPanes: React.FC<BandDiffPanesProps> = ({
         showNumbers={showLineNumbers}
         widths={widths}
         ticks={ticks}
+        reverts={reverts}
         lit={lit}
       />
       <div className="oh-band-diff__pane oh-band-diff__pane--new" data-testid="band-diff-new">

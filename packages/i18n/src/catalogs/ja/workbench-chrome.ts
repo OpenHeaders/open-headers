@@ -689,6 +689,9 @@ export const workbenchChrome = {
   'workbench.gitDiff.previousFile': '前のファイル',
   'workbench.gitDiff.nextFile': '次のファイル',
   'workbench.gitDiff.include': 'コミットに含める',
+  'workbench.gitDiff.revert': '元に戻す',
+  'workbench.gitDiff.revert.changed': '何も書き込まれませんでした：この差分の読み込み後にファイルが変更されました。',
+  'workbench.gitDiff.revert.failed': 'ファイルを書き込めませんでした：{detail}',
   'workbench.gitDiff.count.included': '{differences}、{included} 件を含む',
   'workbench.gitDiff.taken': '{total} 件中 {taken} 件の変更',
   'workbench.gitDiff.files': ({ count }, locale) =>
@@ -697,6 +700,7 @@ export const workbenchChrome = {
     }),
   'workbench.gitDiff.collapse': '変更のない部分を折りたたむ',
   'workbench.gitDiff.count.none': '差分なし',
+  'workbench.gitDiff.count.different': '内容が異なります',
   'workbench.gitDiff.count': ({ count }, locale) =>
     plural(locale, Number(count), {
       other: '{count} 件の差分',
@@ -955,6 +959,7 @@ export const workbenchChrome = {
   'workbench.gitLog.working.createTag': 'タグ {name} を作成中…',
   'workbench.gitLog.working.deleteTag': 'タグ {name} を削除中…',
   'workbench.gitLog.working.restoreTag': 'タグ {name} を復元中…',
+  'workbench.gitLog.working.revertChange': '変更を元に戻しています…',
   'workbench.gitLog.working.pushTag': 'タグ {name} をプッシュ中…',
   'workbench.gitLog.working.addRemote': 'リモート {name} を追加中…',
   'workbench.gitLog.working.updateRemote': 'リモート {name} を更新中…',

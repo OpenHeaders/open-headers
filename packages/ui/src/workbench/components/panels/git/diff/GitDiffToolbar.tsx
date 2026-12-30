@@ -4,8 +4,9 @@
  * stands among the files it was shown with and the step to the one
  * before and the one after, Collapse Unchanged Fragments; then, at the right,
  * the count of differences, the viewer switch (side by side | unified)
- * and the gear with every other choice. Built from the git panes' own
- * pieces. Presentational: the options and the handlers come in.
+ * and the gear with every other choice. Over a pair with no text to
+ * compare it keeps the files, Jump to Source and the gear, and says so
+ * in the count's place. Built from the git panes' own pieces. Presentational: the options and the handlers come in.
  */
 
 import { ArrowDownOutlined, ArrowUpOutlined, EditOutlined, SettingOutlined } from '@ant-design/icons';
@@ -53,6 +54,11 @@ export interface GitDiffToolbarProps {
   differences: number;
   /** How many of the differences the next commit takes; absent where the pair is not one a commit takes in part. */
   included?: number;
+  /**
+   * What the count's place says of a pair with no text to compare. With it the tools of a text — the step through
+   * the differences, Collapse, the viewer switch — are not offered.
+   */
+  says?: string;
   /** Absent where the diff's file is in no list: the diff is over one file. */
   files?: GitDiffFileStep;
   onStep: (by: 1 | -1) => void;
@@ -67,6 +73,7 @@ const GitDiffToolbar: React.FC<GitDiffToolbarProps> = ({
   onChange,
   differences,
   included,
+  says,
   files,
   onStep,
   onJumpToSource,
@@ -76,7 +83,8 @@ const GitDiffToolbar: React.FC<GitDiffToolbarProps> = ({
   const { token } = theme.useToken();
   const settings = useOptionMenu();
   const sideBySide = options.viewer === 'side-by-side';
-  const canStep = sideBySide && differences > 0;
+  const text = says === undefined;
+  const canStep = text && sideBySide && differences > 0;
   const quiet: React.CSSProperties = { fontSize: GIT_TEXT_SIZE, whiteSpace: 'nowrap' };
 
   return (
@@ -115,48 +123,58 @@ const GitDiffToolbar: React.FC<GitDiffToolbarProps> = ({
       />
       <ToolbarSeparator />
       <GitDiffFileStepper files={files} />
-      <ToolbarSeparator />
-      <ToolbarIconButton
-        icon={<CollapseAllIcon />}
-        title={t('workbench.gitDiff.collapse')}
-        active={options.collapsed}
-        onClick={() => onChange({ ...options, collapsed: !options.collapsed })}
-        testid="git-diff-collapse"
-      />
+      {text && (
+        <>
+          <ToolbarSeparator />
+          <ToolbarIconButton
+            icon={<CollapseAllIcon />}
+            title={t('workbench.gitDiff.collapse')}
+            active={options.collapsed}
+            onClick={() => onChange({ ...options, collapsed: !options.collapsed })}
+            testid="git-diff-collapse"
+          />
+        </>
+      )}
       <span style={{ flex: 1 }} />
       <span style={{ ...quiet, color: token.colorTextSecondary, marginRight: 10 }} data-testid="git-diff-count">
-        {differences === 0
-          ? t('workbench.gitDiff.count.none')
-          : included === undefined || included >= differences
-            ? t('workbench.gitDiff.count', { count: differences })
-            : t('workbench.gitDiff.count.included', {
-                differences: t('workbench.gitDiff.count', { count: differences }),
-                included,
-              })}
+        {says !== undefined
+          ? says
+          : differences === 0
+            ? t('workbench.gitDiff.count.none')
+            : included === undefined || included >= differences
+              ? t('workbench.gitDiff.count', { count: differences })
+              : t('workbench.gitDiff.count.included', {
+                  differences: t('workbench.gitDiff.count', { count: differences }),
+                  included,
+                })}
       </span>
-      <span
-        role="group"
-        aria-label={t('workbench.gitDiff.viewer.heading')}
-        style={{ display: 'inline-flex', flex: '0 0 auto' }}
-        data-testid="git-diff-viewer-switch"
-        data-viewer={options.viewer}
-      >
-        <ToolbarIconButton
-          icon={<SideBySideIcon />}
-          title={t('workbench.gitDiff.viewer.sideBySide')}
-          active={sideBySide}
-          onClick={() => onChange({ ...options, viewer: 'side-by-side' })}
-          testid="git-diff-viewer-side-by-side"
-        />
-        <ToolbarIconButton
-          icon={<UnifiedViewIcon />}
-          title={t('workbench.gitDiff.viewer.unified')}
-          active={!sideBySide}
-          onClick={() => onChange({ ...options, viewer: 'unified' })}
-          testid="git-diff-viewer-unified"
-        />
-      </span>
-      <ToolbarSeparator />
+      {text && (
+        <>
+          <span
+            role="group"
+            aria-label={t('workbench.gitDiff.viewer.heading')}
+            style={{ display: 'inline-flex', flex: '0 0 auto' }}
+            data-testid="git-diff-viewer-switch"
+            data-viewer={options.viewer}
+          >
+            <ToolbarIconButton
+              icon={<SideBySideIcon />}
+              title={t('workbench.gitDiff.viewer.sideBySide')}
+              active={sideBySide}
+              onClick={() => onChange({ ...options, viewer: 'side-by-side' })}
+              testid="git-diff-viewer-side-by-side"
+            />
+            <ToolbarIconButton
+              icon={<UnifiedViewIcon />}
+              title={t('workbench.gitDiff.viewer.unified')}
+              active={!sideBySide}
+              onClick={() => onChange({ ...options, viewer: 'unified' })}
+              testid="git-diff-viewer-unified"
+            />
+          </span>
+          <ToolbarSeparator />
+        </>
+      )}
       <Dropdown
         trigger={['click']}
         placement="bottomRight"

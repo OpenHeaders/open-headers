@@ -24,7 +24,7 @@ export interface GitDiffWindowProps {
 const GitDiffWindow: React.FC<GitDiffWindowProps> = ({ source }) => {
   const t = useT();
   const { message } = AntApp.useApp();
-  const { diff, error, of } = useGitDiffPair(source);
+  const { diff, error, of, reread } = useGitDiffPair(source);
   // Until the next file's pair lands the window shows, and says everything of, the pair it has.
   const shown = of ?? source;
   const jumpToSource = useJumpToSource(source.workspaceId);
@@ -46,6 +46,7 @@ const GitDiffWindow: React.FC<GitDiffWindowProps> = ({ source }) => {
       source={shown}
       files={files}
       onJumpToSource={(path) => jumpToSource(path)}
+      onReread={reread}
       onClose={closeWindowedGitDiff}
     />
   );

@@ -1,22 +1,22 @@
 /**
  * GitDiffBody — one file's pair as a diff's window and a diff's tab
- * both show it: a plain notice for a binary or an over-cap blob (under
- * the step through its files, where it is one of several), else
- * the viewer the Diff Viewer style setting names — connected
+ * both show it: a binary or an over-cap blob under the header every
+ * diff has, each pane saying why it draws nothing (`GitDiffNoText`),
+ * else the viewer the Diff Viewer style setting names — connected
  * (`GitDiffViewer`) or aligned (`GitAlignedDiffViewer`). The surface
- * says how tall the viewer stands.
+ * says how tall the body stands.
  */
 
 import type { WorkspaceTreeFileDiffPairWire } from '@openheaders/core/bridge';
 import type React from 'react';
 import '@openheaders/ui/workbench/components/monaco/bootstrap';
-import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useSettingValue } from '../../../../settings/hooks';
 import GitAlignedDiffViewer from './GitAlignedDiffViewer';
-import GitDiffFileStepper from './GitDiffFileStepper';
+import GitDiffNoText from './GitDiffNoText';
 import type { GitDiffFileStep, GitDiffWindowChoice } from './GitDiffToolbar';
 import GitDiffViewer, { type GitDiffSides } from './GitDiffViewer';
 import type { GitDiffInclusion } from './use-git-diff-inclusion';
+import type { GitDiffRevert } from './use-git-diff-revert';
 
 /** Monaco language for a tree path — the workspace tree is YAML-first. */
 function diffLanguage(filePath: string): string {
@@ -36,6 +36,8 @@ export interface GitDiffBodyProps {
   files?: GitDiffFileStep;
   /** What the next commit takes of the pair; absent where the pair is not one a commit takes in part. */
   inclusion?: GitDiffInclusion;
+  /** Gives one change of the pair up in the working file; absent where the new side is no file to write. */
+  revert?: GitDiffRevert;
   /** Absent where the file has no source to jump to: Jump to Source is greyed. */
   onJumpToSource?: () => void;
   /** Absent where the diff has no other place to go: the gear's row is greyed. */
@@ -48,37 +50,22 @@ const GitDiffBody: React.FC<GitDiffBodyProps> = ({
   sides,
   files,
   inclusion,
+  revert,
   onJumpToSource,
   windowChoice,
 }) => {
-  const t = useT();
   const style = useSettingValue('diffViewer.style');
-  // A file with no text to show is still one of its files: the step goes on past it.
-  const stepper = files !== undefined && (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 2, marginBottom: 8 }} data-testid="git-diff-notice-files">
-      <GitDiffFileStepper files={files} />
-    </div>
-  );
-  if (diff.binary) {
+  if (diff.binary || diff.tooLarge) {
     return (
-      <>
-        {stepper}
-        <p style={{ fontSize: 12, margin: 0 }} data-testid="git-tool-diff-binary">
-          {t('workbench.gitLog.diff.binary')}
-        </p>
-      </>
-    );
-  }
-  if (diff.tooLarge) {
-    return (
-      <>
-        {stepper}
-        <p style={{ fontSize: 12, margin: 0 }} data-testid="git-tool-diff-too-large">
-          {t('workbench.gitLog.diff.tooLarge', {
-            size: String(Math.ceil(Math.max(diff.oldSize ?? 0, diff.newSize ?? 0) / 1024)),
-          })}
-        </p>
-      </>
+      <div style={{ height }}>
+        <GitDiffNoText
+          diff={diff}
+          sides={sides}
+          files={files}
+          onJumpToSource={onJumpToSource}
+          windowChoice={windowChoice}
+        />
+      </div>
     );
   }
   return (
@@ -98,6 +85,7 @@ const GitDiffBody: React.FC<GitDiffBodyProps> = ({
           sides={sides}
           files={files}
           inclusion={inclusion}
+          revert={revert}
           onJumpToSource={onJumpToSource}
           windowChoice={windowChoice}
         />

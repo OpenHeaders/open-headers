@@ -20,6 +20,7 @@ import { moveGitDiffToWindow, nameGitDiffTab, stepGitDiffTab } from './git-diff-
 import { gitDiffSides } from './git-diff-sides';
 import { useGitDiffInclusion } from './use-git-diff-inclusion';
 import { useGitDiffPair } from './use-git-diff-pair';
+import { useGitDiffRevert } from './use-git-diff-revert';
 
 export interface GitDiffTabProps {
   source: GitDiffSource;
@@ -29,7 +30,7 @@ export interface GitDiffTabProps {
 
 const GitDiffTab: React.FC<GitDiffTabProps> = ({ source, label }) => {
   const t = useT();
-  const { diff, error, of } = useGitDiffPair(source);
+  const { diff, error, of, reread } = useGitDiffPair(source);
   // A step gives the tab its next source at once and the pair lands a moment later: until then the tab shows,
   // and says everything of, the pair it has.
   const shown = of ?? source;
@@ -38,6 +39,7 @@ const GitDiffTab: React.FC<GitDiffTabProps> = ({ source, label }) => {
   const name = useWorkspaceFileNamer()(source.path);
   const files = useGitDiffFileStep(shown, (to) => stepGitDiffTab(source, to));
   const inclusion = useGitDiffInclusion(shown, diff);
+  const revert = useGitDiffRevert(shown, diff, reread);
 
   useEffect(() => {
     if (name !== label) nameGitDiffTab(source, name);
@@ -54,15 +56,15 @@ const GitDiffTab: React.FC<GitDiffTabProps> = ({ source, label }) => {
       </p>
     );
   }
-  const notice = diff.binary || diff.tooLarge;
   return (
-    <div style={{ height: '100%', minHeight: 0, padding: notice ? 12 : 0 }} data-testid="git-diff-tab">
+    <div style={{ height: '100%', minHeight: 0 }} data-testid="git-diff-tab">
       <GitDiffBody
         diff={diff}
         height="100%"
         sides={gitDiffSides(shown, t('workbench.gitDiff.side.workingTree'))}
         files={files}
         inclusion={inclusion}
+        revert={revert}
         onJumpToSource={() => jumpToSource(shown.path)}
         windowChoice={{ separate: false, onToggle: () => moveGitDiffToWindow(source) }}
       />

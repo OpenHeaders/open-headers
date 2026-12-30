@@ -88,7 +88,14 @@ export {
   readCommitPatch,
 } from './patch-ops';
 export { composePickMessage, composeRevertMessage } from './pick-message';
-export { putRegularFile, type RegularFilePut, readRegularFile, type StandingFile } from './regular-file';
+export {
+  putRegularFile,
+  type RegularFilePut,
+  type RegularFileReplaced,
+  readRegularFile,
+  replaceRegularFileText,
+  type StandingFile,
+} from './regular-file';
 export {
   addRemote,
   checkRemoteUrl,

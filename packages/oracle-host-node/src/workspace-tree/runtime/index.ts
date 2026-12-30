@@ -169,6 +169,7 @@ import type {
   WorkspaceTreeRemoteOpRpcResult,
   WorkspaceTreeRemotePatch,
   WorkspaceTreeRemotesRpcResult,
+  WorkspaceTreeReplaceFileTextRpcResult,
   WorkspaceTreeRollbackPathsRpcResult,
   WorkspaceTreeRuntime,
   WorkspaceTreeRuntimeOptions,
@@ -179,7 +180,13 @@ import type {
 } from './types';
 import { runListChanges, runUserCommit, runWorkingFileDiff, validateUserCommitInput } from './user-commit';
 import { detectForcePush, recordWatermark, watermarkFor } from './watermark';
-import { runAddToVcs, runDeletePaths, runRollbackPaths } from './working-files';
+import {
+  isReplaceableFileText,
+  runAddToVcs,
+  runDeletePaths,
+  runReplaceFileText,
+  runRollbackPaths,
+} from './working-files';
 
 export type {
   AdoptWorkspaceTreeRpcResult,
@@ -221,6 +228,7 @@ export type {
   WorkspaceTreeRemoteOpRpcResult,
   WorkspaceTreeRemotePatch,
   WorkspaceTreeRemotesRpcResult,
+  WorkspaceTreeReplaceFileTextRpcResult,
   WorkspaceTreeRollbackPathsRpcResult,
   WorkspaceTreeRuntime,
   WorkspaceTreeRuntimeOptions,
@@ -917,6 +925,26 @@ export function createWorkspaceTreeRuntime(options: WorkspaceTreeRuntimeOptions)
         { ok: false, reason: 'rollback-failed', detail: 'rollback pass did not run' },
         async () => {
           const result = await runRollbackPaths(ctx, binding, paths, deleteAdded);
+          await ctx.publishGitStatus(binding);
+          return result;
+        },
+      );
+    },
+
+    async replaceFileText(
+      workspaceId: string,
+      filePath: string,
+      was: string,
+      text: string,
+    ): Promise<WorkspaceTreeReplaceFileTextRpcResult> {
+      const binding = open.get(workspaceId);
+      if (!binding) return { ok: false, reason: 'not-bound' };
+      if (!isReplaceableFileText(filePath, was, text)) return { ok: false, reason: 'unknown-path' };
+      return onChain<WorkspaceTreeReplaceFileTextRpcResult>(
+        binding,
+        { ok: false, reason: 'write-failed', detail: 'replace pass did not run' },
+        async () => {
+          const result = await runReplaceFileText(ctx, binding, filePath, was, text);
           await ctx.publishGitStatus(binding);
           return result;
         },

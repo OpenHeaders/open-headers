@@ -675,6 +675,9 @@ export const workbenchChrome = {
   'workbench.gitDiff.previousFile': '上一个文件',
   'workbench.gitDiff.nextFile': '下一个文件',
   'workbench.gitDiff.include': '包含到提交中',
+  'workbench.gitDiff.revert': '还原',
+  'workbench.gitDiff.revert.changed': '未写入任何内容：读取此差异后文件已更改。',
+  'workbench.gitDiff.revert.failed': '无法写入文件：{detail}',
   'workbench.gitDiff.count.included': '{differences},已包含 {included} 处',
   'workbench.gitDiff.taken': '{total} 处更改中的 {taken} 处',
   'workbench.gitDiff.files': ({ count }, locale) =>
@@ -683,6 +686,7 @@ export const workbenchChrome = {
     }),
   'workbench.gitDiff.collapse': '折叠未更改的片段',
   'workbench.gitDiff.count.none': '没有差异',
+  'workbench.gitDiff.count.different': '内容不同',
   'workbench.gitDiff.count': ({ count }, locale) =>
     plural(locale, Number(count), {
       other: '{count} 处差异',
@@ -926,6 +930,7 @@ export const workbenchChrome = {
   'workbench.gitLog.working.createTag': '正在创建标签 {name}…',
   'workbench.gitLog.working.deleteTag': '正在删除标签 {name}…',
   'workbench.gitLog.working.restoreTag': '正在恢复标签 {name}…',
+  'workbench.gitLog.working.revertChange': '正在还原更改…',
   'workbench.gitLog.working.pushTag': '正在推送标签 {name}…',
   'workbench.gitLog.working.addRemote': '正在添加远程仓库 {name}…',
   'workbench.gitLog.working.updateRemote': '正在更新远程仓库 {name}…',

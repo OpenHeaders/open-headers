@@ -435,6 +435,10 @@ const CommitToolBody: React.FC<CommitToolBodyProps> = ({ info, onHide, workspace
     [workspaceId, diff],
   );
   const diffFiles = useGitDiffFileStep(diffSource, (to) => void handleOpenDiff(to.path));
+  // A change given up in this window's own diff window wrote the file: its pair is read again.
+  const rereadDiff = useCallback((): void => {
+    if (diff !== null) void handleOpenDiff(diff.path);
+  }, [diff, handleOpenDiff]);
   // The change whose diff is on show — in a tab, the shell's window or this window's own — is the row selected.
   useEffect(() => (diffSource === null ? undefined : showGitDiffFile(diffSource)), [diffSource]);
   const shownPath = useGitDiffShownPath(workspaceId === null ? null : { kind: 'working', workspaceId });
@@ -830,6 +834,7 @@ const CommitToolBody: React.FC<CommitToolBodyProps> = ({ info, onHide, workspace
         source={diffSource ?? undefined}
         files={diffFiles}
         onJumpToSource={(path) => jumpToSource(path)}
+        onReread={rereadDiff}
         onClose={() => setDiff(null)}
       />
       <RollbackChangesModal

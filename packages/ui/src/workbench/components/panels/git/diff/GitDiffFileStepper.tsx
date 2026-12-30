@@ -2,9 +2,8 @@
  * GitDiffFileStepper — where a diff's file stands among the files it
  * was shown with ("6/20 files"), between the step to the file before
  * and the step to the file after. With no list it says the one file
- * and draws no arrow. It stands in the viewer's toolbar, and over the
- * notice of a file that has no text to show, so a step onto such a file
- * can go on past it.
+ * and draws no arrow. It stands in the diff's toolbar, which a file with
+ * no text to show has too, so a step onto such a file can go on past it.
  */
 
 import { ArrowLeftOutlined, ArrowRightOutlined } from '@ant-design/icons';

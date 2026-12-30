@@ -687,6 +687,9 @@ export const workbenchChrome = {
   'workbench.gitDiff.previousFile': '이전 파일',
   'workbench.gitDiff.nextFile': '다음 파일',
   'workbench.gitDiff.include': '커밋에 포함',
+  'workbench.gitDiff.revert': '되돌리기',
+  'workbench.gitDiff.revert.changed': '아무것도 기록되지 않았습니다: 이 차이를 읽은 뒤 파일이 변경되었습니다.',
+  'workbench.gitDiff.revert.failed': '파일을 쓸 수 없습니다: {detail}',
   'workbench.gitDiff.count.included': '{differences}, {included}개 포함',
   'workbench.gitDiff.taken': '변경 {total}개 중 {taken}개',
   'workbench.gitDiff.files': ({ count }, locale) =>
@@ -695,6 +698,7 @@ export const workbenchChrome = {
     }),
   'workbench.gitDiff.collapse': '변경되지 않은 부분 접기',
   'workbench.gitDiff.count.none': '차이 없음',
+  'workbench.gitDiff.count.different': '내용이 다릅니다',
   'workbench.gitDiff.count': ({ count }, locale) =>
     plural(locale, Number(count), {
       other: '차이 {count}개',
@@ -950,6 +954,7 @@ export const workbenchChrome = {
   'workbench.gitLog.working.createTag': '{name} 태그 만드는 중…',
   'workbench.gitLog.working.deleteTag': '{name} 태그 삭제하는 중…',
   'workbench.gitLog.working.restoreTag': '{name} 태그 복원하는 중…',
+  'workbench.gitLog.working.revertChange': '변경 사항 되돌리는 중…',
   'workbench.gitLog.working.pushTag': '{name} 태그 푸시하는 중…',
   'workbench.gitLog.working.addRemote': '원격 {name} 추가하는 중…',
   'workbench.gitLog.working.updateRemote': '원격 {name} 업데이트 중…',

@@ -1,8 +1,8 @@
 /**
  * useGitDiffInclusion — what the next commit takes of the pair a diff
- * shows, for the pair that can be taken in part: a tracked file's
- * working tree against HEAD, both sides text. The diff ticks single
- * changes, or the file whole, into the Commit window's own set
+ * shows, for the pair that can be taken in part (`working-text-pair`).
+ * The diff ticks single changes, or the file whole, into the Commit
+ * window's own set
  * (`commit-inclusion-store`), so the window's row and the diff say one
  * thing. Any other pair has no inclusion to show.
  */
@@ -19,6 +19,7 @@ import {
   toggleFileChange,
   trackedFileTaken,
 } from '../commit/commit-model';
+import { workingTextPair } from './working-text-pair';
 
 export interface GitDiffInclusion {
   /** What the commit takes of the file: none of its changes, some, or all. */
@@ -31,21 +32,15 @@ export interface GitDiffInclusion {
   onRead: (keys: readonly string[]) => void;
 }
 
-/** A character a text holds only where its bytes did not read as text: such a pair is not written back in part. */
-const UNREAD = '\uFFFD';
-
 export function useGitDiffInclusion(
   source: GitDiffSource | null | undefined,
   diff: WorkspaceTreeFileDiffPairWire | null,
 ): GitDiffInclusion | undefined {
-  const working = source?.kind === 'working' ? source : null;
-  const state = useCommitInclusion(working?.workspaceId ?? null);
+  const state = useCommitInclusion(source?.kind === 'working' ? source.workspaceId : null);
   return useMemo(() => {
-    if (working === null || diff === null || diff.binary || diff.tooLarge) return undefined;
-    const { oldContent, newContent } = diff;
-    if (oldContent === null || newContent === null) return undefined;
-    if (oldContent.includes(UNREAD) || newContent.includes(UNREAD)) return undefined;
-    const { workspaceId, path } = working;
+    const pair = workingTextPair(source, diff);
+    if (pair === null) return undefined;
+    const { workspaceId, path } = pair;
     const taken = trackedFileTaken(state, path);
     return {
       whole: taken === 'none' ? 'none' : taken === 'all' ? 'all' : 'some',
@@ -54,5 +49,5 @@ export function useGitDiffInclusion(
       onToggleWhole: (take) => updateCommitInclusion(workspaceId, (was) => setTrackedFileTaken(was, path, take)),
       onRead: (keys) => updateCommitInclusion(workspaceId, (was) => settleFileChanges(was, path, keys)),
     };
-  }, [working, diff, state]);
+  }, [source, diff, state]);
 }

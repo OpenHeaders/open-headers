@@ -3,11 +3,12 @@
  * surfaces that hold the source alone: a diff's tab, and the shell's
  * window of a diff that left its tab. A commit's pair is read once; a
  * working-tree pair is read again with every status frame of its
- * workspace, and the pair on show stays until the new one lands.
+ * workspace and whenever its surface asks, and the pair on show stays
+ * until the new one lands.
  */
 
 import { hostBridge, type WorkspaceTreeFileDiffPairWire } from '@openheaders/core/bridge';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useWorkspaceGitSnapshot } from '../../../../stores/git-status-store';
 import type { GitDiffSource } from '../../../../types';
 
@@ -49,12 +50,19 @@ async function readGitDiffPair(source: GitDiffSource): Promise<GitDiffPair> {
   }
 }
 
+/** A pair as its surface holds it: read by itself, and read again when the surface says the file was written. */
+export interface GitDiffPairRead extends GitDiffPair {
+  reread: () => void;
+}
+
 /** `source` is held by its owner (a tab, the window's store): a new object is a new read. */
-export function useGitDiffPair(source: GitDiffSource | null): GitDiffPair {
+export function useGitDiffPair(source: GitDiffSource | null): GitDiffPairRead {
   const [pair, setPair] = useState<GitDiffPair>(UNREAD);
+  const [asked, setAsked] = useState(0);
+  const reread = useCallback(() => setAsked((count) => count + 1), []);
   const { status } = useWorkspaceGitSnapshot(source?.kind === 'working' ? source.workspaceId : null);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a status frame is read for its arrival alone — the working tree may have moved under the pair.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a status frame and an ask are read for their arrival alone — the working tree may have moved under the pair.
   useEffect(() => {
     if (source === null) {
       setPair(UNREAD);
@@ -67,7 +75,7 @@ export function useGitDiffPair(source: GitDiffSource | null): GitDiffPair {
     return () => {
       stale = true;
     };
-  }, [source, status]);
+  }, [source, status, asked]);
 
-  return pair;
+  return useMemo(() => ({ ...pair, reread }), [pair, reread]);
 }

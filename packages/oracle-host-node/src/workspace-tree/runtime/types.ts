@@ -639,6 +639,23 @@ export type WorkspaceTreeRollbackPathsRpcResult =
       detail?: string;
     };
 
+/** Replace a file's text: written, or — `changed` — the file no longer reads as the text it was to stand in for. */
+export type WorkspaceTreeReplaceFileTextRpcResult =
+  | { ok: true }
+  | {
+      ok: false;
+      reason:
+        | 'not-bound'
+        | 'git-unavailable'
+        | 'not-a-repo'
+        | 'unknown-path'
+        | 'op-in-progress'
+        | 'index-locked'
+        | 'changed'
+        | 'write-failed';
+      detail?: string;
+    };
+
 /** Delete…: `deleted` counts the files removed before the first refusal, if any. */
 export type WorkspaceTreeDeletePathsRpcResult =
   | { ok: true; deleted: number }
@@ -969,6 +986,18 @@ export interface WorkspaceTreeRuntime {
     paths: readonly string[],
     deleteAdded: boolean,
   ): Promise<WorkspaceTreeRollbackPathsRpcResult>;
+  /**
+   * A diff's Revert of one change: `text` takes the place
+   * of the working file at `path` if the file still reads as `was`, and
+   * the engine follows it. On the per-binding chain; a status frame
+   * follows.
+   */
+  replaceFileText(
+    workspaceId: string,
+    path: string,
+    was: string,
+    text: string,
+  ): Promise<WorkspaceTreeReplaceFileTextRpcResult>;
   /**
    * The Commit window's Delete… verb: remove the files from disk (a
    * tracked file reads as deleted until committed). On the per-binding

@@ -872,6 +872,9 @@ export const workbenchChrome = {
   'workbench.gitDiff.previousFile': 'Archivo anterior',
   'workbench.gitDiff.nextFile': 'Archivo siguiente',
   'workbench.gitDiff.include': 'Incluir en el commit',
+  'workbench.gitDiff.revert': 'Revertir',
+  'workbench.gitDiff.revert.changed': 'No se escribió nada: el archivo cambió después de leer este diff.',
+  'workbench.gitDiff.revert.failed': 'No se pudo escribir el archivo: {detail}',
   'workbench.gitDiff.count.included': '{differences}, incluidas: {included}',
   'workbench.gitDiff.taken': '{taken} de {total} cambios',
   'workbench.gitDiff.files': ({ count }, locale) =>
@@ -882,6 +885,7 @@ export const workbenchChrome = {
     }),
   'workbench.gitDiff.collapse': 'Contraer los fragmentos sin cambios',
   'workbench.gitDiff.count.none': 'Sin diferencias',
+  'workbench.gitDiff.count.different': 'Los contenidos son diferentes',
   'workbench.gitDiff.count': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: '{count} diferencia',
@@ -1139,6 +1143,7 @@ export const workbenchChrome = {
   'workbench.gitLog.working.createTag': 'Creando la etiqueta {name}…',
   'workbench.gitLog.working.deleteTag': 'Eliminando la etiqueta {name}…',
   'workbench.gitLog.working.restoreTag': 'Restaurando la etiqueta {name}…',
+  'workbench.gitLog.working.revertChange': 'Revirtiendo un cambio…',
   'workbench.gitLog.working.pushTag': 'Enviando la etiqueta {name}…',
   'workbench.gitLog.working.addRemote': 'Añadiendo el remoto {name}…',
   'workbench.gitLog.working.updateRemote': 'Actualizando el remoto {name}…',

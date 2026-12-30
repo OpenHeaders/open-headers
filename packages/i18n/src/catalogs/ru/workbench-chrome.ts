@@ -716,6 +716,9 @@ export const workbenchChrome = {
   'workbench.gitDiff.previousFile': 'Предыдущий файл',
   'workbench.gitDiff.nextFile': 'Следующий файл',
   'workbench.gitDiff.include': 'Включить в коммит',
+  'workbench.gitDiff.revert': 'Откатить',
+  'workbench.gitDiff.revert.changed': 'Ничего не записано: файл изменился после чтения этого сравнения.',
+  'workbench.gitDiff.revert.failed': 'Не удалось записать файл: {detail}',
   'workbench.gitDiff.count.included': '{differences}, включено: {included}',
   'workbench.gitDiff.taken': '{taken} из {total} изменений',
   'workbench.gitDiff.files': ({ count }, locale) =>
@@ -727,6 +730,7 @@ export const workbenchChrome = {
     }),
   'workbench.gitDiff.collapse': 'Свернуть неизменённые фрагменты',
   'workbench.gitDiff.count.none': 'Различий нет',
+  'workbench.gitDiff.count.different': 'Содержимое различается',
   'workbench.gitDiff.count': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: '{count} различие',
@@ -994,6 +998,7 @@ export const workbenchChrome = {
   'workbench.gitLog.working.createTag': 'Создание тега {name}…',
   'workbench.gitLog.working.deleteTag': 'Удаление тега {name}…',
   'workbench.gitLog.working.restoreTag': 'Восстановление тега {name}…',
+  'workbench.gitLog.working.revertChange': 'Откат изменения…',
   'workbench.gitLog.working.pushTag': 'Отправка тега {name}…',
   'workbench.gitLog.working.addRemote': 'Добавление удалённого репозитория {name}…',
   'workbench.gitLog.working.updateRemote': 'Обновление удалённого репозитория {name}…',

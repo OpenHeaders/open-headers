@@ -16,25 +16,27 @@ import {
   type BandAppearance,
   BandDiffPanes,
   type BandDiffPanesHandle,
+  type BandReverts,
   type BandTicks,
   bandGutterWidths,
   changeKey,
+  revertedText,
   type Sameness,
   useBandDiffModel,
 } from '@openheaders/ui/shared/band-diff';
-import { LockIcon } from '@openheaders/ui/shared/icons';
 import {
   DEFAULT_DIFF_VIEWER_OPTIONS,
   type DiffViewerOptions,
   RichDiffEditor,
 } from '@openheaders/ui/workbench/components/diff-viewer';
-import { Checkbox, theme } from 'antd';
+import { theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { GIT_TEXT_SIZE } from '../git-type-scale';
+import GitDiffSidesRow from './GitDiffSidesRow';
 import GitDiffToolbar, { type GitDiffFileStep, type GitDiffWindowChoice } from './GitDiffToolbar';
 import { DEFAULT_GIT_DIFF_OPTIONS, type GitDiffOptions } from './git-diff-settings-menu';
 import type { GitDiffInclusion } from './use-git-diff-inclusion';
+import type { GitDiffRevert } from './use-git-diff-revert';
 
 /** What each side of the pair is: a commit's short id, HEAD, the working tree. */
 export interface GitDiffSides {
@@ -51,6 +53,8 @@ export interface GitDiffViewerProps {
   files?: GitDiffFileStep;
   /** What the next commit takes of the pair; absent where the pair is not one a commit takes in part. */
   inclusion?: GitDiffInclusion;
+  /** Gives one change of the pair up in the working file; absent where the new side is no file to write. */
+  revert?: GitDiffRevert;
   onJumpToSource?: () => void;
   windowChoice?: GitDiffWindowChoice;
 }
@@ -71,6 +75,7 @@ const GitDiffViewer: React.FC<GitDiffViewerProps> = ({
   sides,
   files,
   inclusion,
+  revert,
   onJumpToSource,
   windowChoice,
 }) => {
@@ -127,11 +132,20 @@ const GitDiffViewer: React.FC<GitDiffViewerProps> = ({
       onToggle: (index) => inclusion.onToggle(keys, keys[index]),
     };
   }, [inclusion, keys, taken, t]);
+  // A change is given up as the pair reads with nothing ignored: the text written is the new side without it.
+  const reverts = useMemo<BandReverts | undefined>(() => {
+    if (revert === undefined || keys === null) return undefined;
+    return {
+      title: t('workbench.gitDiff.revert'),
+      onRevert: (index) => revert.onRevert(revertedText(oldText, newText, model.changes, index)),
+    };
+  }, [revert, keys, oldText, newText, model, t]);
   const gutter = bandGutterWidths(
     model.oldLines.length,
     model.newLines.length,
     options.showLineNumbers,
     ticks !== undefined,
+    reverts !== undefined,
   );
 
   return (
@@ -156,46 +170,13 @@ const GitDiffViewer: React.FC<GitDiffViewerProps> = ({
         windowChoice={windowChoice}
       />
       {sides !== undefined && sideBySide && (
-        <div
-          style={{
-            display: 'flex',
-            padding: `4px ${BAND_EDGE_WIDTH}px`,
-            borderBottom: `1px solid ${token.colorBorderSecondary}`,
-            fontSize: GIT_TEXT_SIZE,
-            whiteSpace: 'nowrap',
-          }}
-          data-testid="git-diff-sides"
-        >
-          <span style={{ flex: '1 1 0', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', paddingLeft: 8 }}>
-            <span
-              role="img"
-              aria-label={t('workbench.gitDiff.readOnly')}
-              title={t('workbench.gitDiff.readOnly')}
-              style={{ marginRight: 5 }}
-            >
-              <LockIcon />
-            </span>
-            <span data-testid="git-diff-side-old">{sides.old}</span>
-            <span style={{ marginLeft: 10, color: token.colorTextTertiary }}>{path}</span>
-          </span>
-          <span style={{ flex: `0 0 ${gutter.old + gutter.divider + gutter.new}px` }} />
-          <span
-            style={{ flex: '1 1 0', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', paddingLeft: 8 }}
-            data-testid="git-diff-side-new"
-          >
-            {inclusion !== undefined && (
-              <Checkbox
-                checked={inclusion.whole === 'all'}
-                indeterminate={inclusion.whole === 'some'}
-                onChange={(event) => inclusion.onToggleWhole(event.target.checked)}
-                title={t('workbench.gitDiff.include')}
-                style={{ marginRight: 6 }}
-                data-testid="git-diff-include-whole"
-              />
-            )}
-            {sides.new}
-          </span>
-        </div>
+        <GitDiffSidesRow
+          sides={sides}
+          path={path}
+          gutterWidth={gutter.old + gutter.divider + gutter.new}
+          edgeWidth={BAND_EDGE_WIDTH}
+          inclusion={inclusion}
+        />
       )}
       {model.sameness !== 'different' && (
         <div
@@ -227,6 +208,7 @@ const GitDiffViewer: React.FC<GitDiffViewerProps> = ({
             dark={isDarkMode}
             foldLabel={foldLabel}
             ticks={ticks}
+            reverts={reverts}
             expandTitle={t('workbench.gitDiff.fold.expand')}
           />
         ) : (

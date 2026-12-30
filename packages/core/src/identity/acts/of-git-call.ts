@@ -44,6 +44,7 @@ const ACT_BY_GIT_CALL: Readonly<Record<GitCall, GitAct | null>> = {
   'oh.workspaceTree.ignorePath': 'git:commit',
   'oh.workspaceTree.unignorePath': 'git:commit',
   'oh.workspaceTree.rollbackPaths': 'git:commit',
+  'oh.workspaceTree.replaceFileText': 'git:commit',
   'oh.workspaceTree.deletePaths': 'git:commit',
   'oh.workspaceTree.createTag': 'git:commit',
   'oh.workspaceTree.deleteTag': 'git:commit',
