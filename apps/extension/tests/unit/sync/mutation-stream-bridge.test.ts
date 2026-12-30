@@ -861,6 +861,116 @@ describe('applyInboundMutationBatch', () => {
       }
     });
 
+    describe('a write no engine takes', () => {
+      const BOBS = 'ws-bobs';
+      const asTheOperator = { snapshot: makePeerSnapshot(null, { localAdmin: true }), userId: PEER_USER_ID };
+      const asAnEditorOfTheirOwn = { snapshot: makePeerSnapshot('editor'), userId: PEER_USER_ID };
+
+      /** A workspace the peer holds nothing on, made by the operator before the case. */
+      beforeEach(async () => {
+        await applyInboundMutationBatch(
+          { batchId: 'b-bobs', mutations: [workspaceCreate(afterBoot(), BOBS)] },
+          asTheOperator,
+        );
+        expect(getWorkspace(BOBS)).not.toBeNull();
+      });
+
+      it("drops a removal of another workspace's row sent under the peer's own workspace — it is never judged as an edit of theirs", async () => {
+        const audits: ResolvedAuditEntry[] = [];
+        setAuditSink((entry) => audits.push(entry));
+        try {
+          const underTheirOwn: MutationEnvelope = { ...rowRemoval(afterBoot() + 1, BOBS), workspaceId: wsId };
+          const answer = await applyInboundMutationBatch(
+            { batchId: 'b-out-of-scope', mutations: [underTheirOwn] },
+            asAnEditorOfTheirOwn,
+          );
+          expect(answer).toEqual({ refused: null });
+          expect(audits).toEqual([]);
+          expect(hasRecentlyApplied(underTheirOwn.mutationId)).toBe(false);
+          expect(getWorkspace(BOBS)).not.toBeNull();
+        } finally {
+          resetAuditSink();
+        }
+      });
+
+      it('applies the writes of a batch that are sound and drops the one that is not', async () => {
+        const rule = makeRule(generateUid());
+        const sound = seedRule(rule, ctx(afterBoot() + 2)).mutations;
+        const underTheirOwn: MutationEnvelope = { ...rowRemoval(afterBoot() + 3, BOBS), workspaceId: wsId };
+        await applyInboundMutationBatch(
+          { batchId: 'b-one-unsound', mutations: [...sound, underTheirOwn] },
+          asAnEditorOfTheirOwn,
+        );
+        for (const env of sound) expect(hasRecentlyApplied(env.mutationId)).toBe(true);
+        expect(hasRecentlyApplied(underTheirOwn.mutationId)).toBe(false);
+        expect(getWorkspace(BOBS)).not.toBeNull();
+      });
+
+      it("drops a row named by no workspace id — the operator's own too", async () => {
+        const removal = rowRemoval(afterBoot() + 4, '..');
+        const answer = await applyInboundMutationBatch(
+          { batchId: 'b-no-workspace-id', mutations: [removal] },
+          asTheOperator,
+        );
+        expect(answer).toEqual({ refused: null });
+        expect(hasRecentlyApplied(removal.mutationId)).toBe(false);
+      });
+
+      it('drops a slot added under one id that says another inside', async () => {
+        const sayingAnother = globalEnvelope(afterBoot() + 5, {
+          kind: 'addToSet',
+          type: EXTENSION_WORKSPACE_ENTITY_TYPE,
+          id: EXTENSION_WORKSPACE_ID,
+          path: EXTENSION_WORKSPACES_SET_PATH,
+          itemId: 'ws-created-d',
+          item: {
+            id: BOBS,
+            kind: 'personal',
+            name: 'taken',
+            createdAt: '2026-07-14T00:00:00.000Z',
+            updatedAt: '2026-07-14T00:00:00.000Z',
+            orgId: TEST_ORG_ID,
+          },
+          orderKey: 'a3',
+        });
+        await applyInboundMutationBatch(
+          { batchId: 'b-slot-says-another', mutations: [sayingAnother] },
+          {
+            snapshot: makePeerSnapshot(null, { functionalRoles: [WORKSPACE_CREATE_FUNCTIONAL_ROLE] }),
+            userId: PEER_USER_ID,
+          },
+        );
+        expect(hasRecentlyApplied(sayingAnother.mutationId)).toBe(false);
+        expect(getWorkspace('ws-created-d')).toBeNull();
+        expect(getWorkspace(BOBS)?.name).toBe(BOBS);
+      });
+
+      it("applies nothing of a batch whose envelopes name two scopes, each its own: the list's write is judged as the list's and refused", async () => {
+        const rule = makeRule(generateUid());
+        const inTheirOwn = seedRule(rule, ctx(afterBoot() + 6)).mutations;
+        const inTheList = slotReplace(afterBoot() + 7);
+        const answer = await applyInboundMutationBatch(
+          { batchId: 'b-two-scopes', mutations: [...inTheirOwn, inTheList] },
+          asAnEditorOfTheirOwn,
+        );
+        expect(answer.refused).toMatchObject({ act: 'workspace:create', workspaceId: wsId });
+        for (const env of [...inTheirOwn, inTheList]) expect(hasRecentlyApplied(env.mutationId)).toBe(false);
+        expect(getOracleForCurrentWorkspace()?.materializeOne(RULE_ENTITY_TYPE, rule.uid)).toBeFalsy();
+        expect(getWorkspace(wsId)?.name).toBe(wsId);
+      });
+
+      it('is rejected where a batch enters an engine too, whoever sends it', () => {
+        const underTheirOwn: MutationEnvelope = { ...rowRemoval(afterBoot() + 8, BOBS), workspaceId: wsId };
+        expect(() =>
+          applySyncRequest(
+            { type: 'oh.sync.apply', batch: { batchId: 'b-page-out-of-scope', mutations: [underTheirOwn] } },
+            'person',
+          ),
+        ).toThrow('a write whose envelope names a scope its kind does not live in');
+        expect(getWorkspace(BOBS)).not.toBeNull();
+      });
+    });
+
     it('the workspace.create grant admits the mint and the creator lands an owner WRA', async () => {
       const audits: ResolvedAuditEntry[] = [];
       setAuditSink((entry) => audits.push(entry));

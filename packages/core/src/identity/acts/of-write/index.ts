@@ -34,9 +34,9 @@ export function actsOfWrite(write: WriteToJudge, prior: PriorOfWrite): WriteJudg
   const row = writeRowOfKind(body.type);
   if (row?.judged === 'outside-the-table') return OUTSIDE_THE_TABLE;
   if (row?.judged === 'server-alone') return SERVER_ALONE;
-  if (workspaceId === EXTENSION_WORKSPACE_GLOBAL_SCOPE) {
-    return row?.judged === 'as-the-workspace-list' ? judgeWorkspaceListWrite(body, prior) : OPERATOR_ALONE;
-  }
+  // The list's kind is applied to the list whatever scope its envelope names, so it is judged as the list's.
+  if (row?.judged === 'as-the-workspace-list') return judgeWorkspaceListWrite(body, prior);
+  if (workspaceId === EXTENSION_WORKSPACE_GLOBAL_SCOPE) return OPERATOR_ALONE;
   return asking(workspaceId, actOnAWorkspace(row, write, prior));
 }
 

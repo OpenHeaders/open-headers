@@ -157,9 +157,21 @@ describe('a write this build has no name for', () => {
     expect(judge(fromANewerBuild('rule'))).toEqual(on('workspace:update'));
     expect(judge(fromANewerBuild('monitor'))).toEqual(on('workspace:update'));
   });
+});
 
-  it("to the workspace list's kind under a workspace's own id is a plain write to that workspace", () => {
-    expect(judge(addToSet('extensionWorkspace', 'workspaces', 'ws-other'))).toEqual(on('workspace:update'));
+describe("a write to the workspace list's kind under a workspace's own id", () => {
+  it("is judged as the list's, on the workspace its slot names — never as a write to the workspace its envelope names", () => {
+    expect(judge(addToSet('extensionWorkspace', 'workspaces', 'ws-other'))).toEqual(['workspace:create on ws-other']);
+    expect(judge(removeFromSet('extensionWorkspace', 'workspaces', 'ws-other'))).toEqual([
+      'workspace:delete on ws-other',
+    ]);
+    expect(judge(moveBefore('extensionWorkspace', 'workspaces', 'ws-other'))).toEqual(['workspace:update on ws-other']);
+  });
+
+  it("is the operator's alone where it names no slot, as in the list's own scope", () => {
+    expect(actsOfWrite(inTheWorkspace(setField('extensionWorkspace', 'name')), NOTHING_HELD)).toEqual({
+      judged: 'operator-alone',
+    });
   });
 });
 

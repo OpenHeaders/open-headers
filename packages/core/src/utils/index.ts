@@ -233,5 +233,5 @@ export {
   slugify,
   toFolderName,
 } from './workspace';
-export { generateWorkspaceId, isCanonicalWorkspaceId } from './workspace-id';
+export { generateWorkspaceId, isCanonicalWorkspaceId, isWorkspaceIdShape } from './workspace-id';
 export { WS_CLOSE_CODES, wsCloseCodePhrase } from './ws-close-codes';

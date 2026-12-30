@@ -60,6 +60,7 @@ export {
   type ExtensionWorkspaceSlot,
   extensionWorkspaceNamedBy,
   extensionWorkspaceRemovedBy,
+  extensionWorkspaceSlotFault,
   type MoveExtensionWorkspaceBeforeArgs,
   mintBatch as mintExtensionWorkspaceBatch,
   moveExtensionWorkspaceBefore,

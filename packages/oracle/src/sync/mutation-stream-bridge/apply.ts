@@ -1,5 +1,6 @@
 import { authorizedOrgIds, getIdentitySnapshot, isServerAloneKind } from '@openheaders/core/identity';
 import {
+  faultOfWrite,
   filterEnvelopesByOrg,
   isHostLocalMutation,
   type MutationBatch,
@@ -102,11 +103,22 @@ export async function applyInboundMutationBatch(
   // A record the server writes by itself is no peer's to write, the
   // operator's included. A client host is handed no actor and takes
   // the record from its back end as sent.
-  const accepted = actor ? wireAccepted.filter((env) => !isServerAloneKind(env.body.type)) : wireAccepted;
-  if (accepted.length < wireAccepted.length) {
+  const ownersAccepted = actor ? wireAccepted.filter((env) => !isServerAloneKind(env.body.type)) : wireAccepted;
+  if (ownersAccepted.length < wireAccepted.length) {
     logger.info(
       'MutationStreamBridge',
-      `inbound batch ${input.batchId}: dropped ${wireAccepted.length - accepted.length} envelope(s) of a record the server writes by itself`,
+      `inbound batch ${input.batchId}: dropped ${wireAccepted.length - ownersAccepted.length} envelope(s) of a record the server writes by itself`,
+    );
+  }
+  // A write no engine takes is dropped ahead of the gate: the gate reads
+  // the scope an envelope names and the engine is picked by its kind, so
+  // an envelope where the two differ would be judged in one place and
+  // land in another.
+  const accepted = ownersAccepted.filter((env) => faultOfWrite(env) === null);
+  if (accepted.length < ownersAccepted.length) {
+    logger.info(
+      'MutationStreamBridge',
+      `inbound batch ${input.batchId}: dropped ${ownersAccepted.length - accepted.length} envelope(s) no engine takes`,
     );
   }
   if (accepted.length === 0) return NOTHING_REFUSED;
@@ -121,19 +133,20 @@ export async function applyInboundMutationBatch(
   const batch: MutationBatch =
     !actor && accepted.length === input.mutations.length ? input : { batchId: input.batchId, mutations: attributed };
 
-  // All envelopes in a batch share one workspaceId per the mutation-log
-  // invariant; gate the batch on the first. A peer is judged by what each
-  // write asks — see `judgePeerBatch`. Without an actor (client hosts)
-  // the host's own person is asked whether they read the batch's scope.
-  const ws = batch.mutations[0]?.workspaceId;
+  // A batch has one scope: every envelope left names the scope its kind
+  // lives in, and the apply below rejects a batch of two. So the batch is
+  // gated on the first. A peer is judged by what each write asks — see
+  // `judgePeerBatch`. Without an actor (client hosts) the host's own
+  // person is asked whether they read the batch's scope.
+  const ws = batch.mutations[0].workspaceId;
   let createdWorkspaceIds: readonly string[] = [];
   let visibilityChangedWorkspaceIds: readonly string[] = [];
-  if (ws && actor) {
+  if (actor) {
     const gate = judgePeerBatch(batch, ws, actor);
     if (gate.refusal !== null) return refusedWhole(batch, ws, gate.refusal);
     createdWorkspaceIds = gate.createdWorkspaceIds;
     visibilityChangedWorkspaceIds = gate.visibilityChangedWorkspaceIds;
-  } else if (ws) {
+  } else {
     const refusal = judgeOwnReceive(ws);
     if (refusal !== null) return refusedWhole(batch, ws, refusal);
   }

@@ -307,7 +307,10 @@ describe('sync-rpc permission gate', () => {
       // Ride the daemon's own Org so the ingest org filter admits the
       // envelope and the decision under test is the write gate.
       batch.mutations[0] = { ...batch.mutations[0], orgId: record.org.id };
-      const result = dispatchSyncRpc({ type: 'oh.sync.mutationBatch', batch }, { userId: created.record.user.id });
+      const result = dispatchSyncRpc(
+        { type: 'oh.sync.mutationBatch', workspaceId: WS, batch },
+        { userId: created.record.user.id },
+      );
       expect(result?.kind).toBe('async');
       if (result?.kind !== 'async') return;
       expect(await result.promise).toEqual({

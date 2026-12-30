@@ -5,7 +5,7 @@
  */
 
 import type { SyncApplyRequest, SyncApplyResponse } from '@openheaders/core/protocol';
-import { isGlobalScopeEntityType } from '@openheaders/core/sync';
+import { faultOfWrite, isGlobalScopeEntityType } from '@openheaders/core/sync';
 import { handleSyncApply } from '../bridge';
 import { getGlobalOracle, whenGlobalHydrated } from '../global-service';
 import type { WriteSource } from '../write-source';
@@ -22,6 +22,10 @@ import { currentActive, services } from './state';
  * Routing rules:
  *   - Empty batches use the runtime-Active oracle (no workspaceId in
  *     payload to dispatch on; legacy invariant preserved).
+ *   - A batch holding a write no engine takes (`faultOfWrite`: an
+ *     envelope that names a scope its kind does not live in, a slot of
+ *     the workspace list under no workspace id) is rejected, whoever
+ *     sends it — the engine below is picked by kind and trusts the rest.
  *   - Mixed-scope batches (global + per-workspace) are rejected — the
  *     all-or-nothing per-batch contract requires a single lock domain.
  *   - Global-scope envelopes (the workspace list, this host's active
@@ -47,6 +51,8 @@ export function applySyncRequest(request: SyncApplyRequest, source: WriteSource)
 
   const isGlobal = isGlobalScopeEntityType(request.batch.mutations[0].body.type);
   for (const env of request.batch.mutations) {
+    const fault = faultOfWrite(env);
+    if (fault !== null) throw new Error(`SyncService.applySyncRequest: ${fault}`);
     const envIsGlobal = isGlobalScopeEntityType(env.body.type);
     if (envIsGlobal !== isGlobal) {
       throw new Error(

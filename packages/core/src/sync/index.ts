@@ -23,3 +23,4 @@ export * from './reach-scope';
 export * from './schema';
 export * from './state-vector';
 export * from './store';
+export * from './write-fault';

@@ -34,11 +34,25 @@
  *
  * **What this module does NOT do:**
  *
- *   - Enforce the format on inbound wire frames. The protocol schemas
- *     stay `minLength(1)` — peer-supplied ids are opaque on the wire
- *     and reformatted only when WE mint a new one.
+ *   - Enforce the canonical format on inbound wire frames. A
+ *     peer-supplied id is held to a workspace id's SHAPE
+ *     ({@link isWorkspaceIdShape}) and is otherwise opaque: it is
+ *     reformatted only when WE mint a new one.
  */
 import { isUuidV7, uuidv7 } from './uuidv7';
+
+const WORKSPACE_ID_SHAPE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
+
+/**
+ * True where `id` can be a workspace's: one path-safe segment. Every id
+ * a build has minted passes — an 8-character uid, a UUIDv7 — and nothing
+ * that names another folder, or the workspace list's own scope, does. A
+ * workspace's id names its row, its grants and its folder of files, so
+ * an id is held to this before any of them is read by it.
+ */
+export function isWorkspaceIdShape(id: unknown): id is string {
+  return typeof id === 'string' && WORKSPACE_ID_SHAPE.test(id);
+}
 
 /**
  * Mint a fresh workspace id. The same generator runs on extension SW,

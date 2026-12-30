@@ -12,7 +12,12 @@
  * consumer of the composed workspace-list post-state.
  */
 
-import { ACTIVE_WORKSPACE_ENTITY_TYPE, EXTENSION_WORKSPACE_ENTITY_TYPE } from './mutators';
+import type { MutationEnvelope } from './envelope';
+import {
+  ACTIVE_WORKSPACE_ENTITY_TYPE,
+  EXTENSION_WORKSPACE_ENTITY_TYPE,
+  EXTENSION_WORKSPACE_GLOBAL_SCOPE,
+} from './mutators';
 
 const GLOBAL_SCOPE_ENTITY_TYPES: ReadonlySet<string> = new Set([
   EXTENSION_WORKSPACE_ENTITY_TYPE,
@@ -22,4 +27,13 @@ const GLOBAL_SCOPE_ENTITY_TYPES: ReadonlySet<string> = new Set([
 /** True when mutations of `entityType` live in the `__global__` scope. */
 export function isGlobalScopeEntityType(entityType: string): boolean {
   return GLOBAL_SCOPE_ENTITY_TYPES.has(entityType);
+}
+
+/**
+ * True when a write's envelope names the scope its kind lives in. The
+ * kind picks the engine a write is applied by, so an envelope that
+ * names another scope would be judged in one place and land in another.
+ */
+export function isWriteInItsScope(write: Pick<MutationEnvelope, 'workspaceId' | 'body'>): boolean {
+  return isGlobalScopeEntityType(write.body.type) === (write.workspaceId === EXTENSION_WORKSPACE_GLOBAL_SCOPE);
 }

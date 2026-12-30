@@ -43,6 +43,7 @@ import type {
   SyncExtensionWorkspacePostState,
   SyncMutationBatchMessage,
   SyncMutationMessage,
+  SyncMutationReply,
   SyncRpcNotReadyResponse,
 } from '@openheaders/core/protocol';
 import {
@@ -50,6 +51,8 @@ import {
   SYNC_MUTATION_BATCH_TYPE,
   SYNC_MUTATION_TYPE,
   type SyncAwarenessPresenceMessage,
+  SyncMutationBatchMessageSchema,
+  SyncMutationMessageSchema,
 } from '@openheaders/core/protocol';
 import type { InverseEnvelopeContext, MutationEnvelope } from '@openheaders/core/sync';
 import {
@@ -58,6 +61,7 @@ import {
   resolveWorkspaceOrgId,
 } from '@openheaders/core/sync';
 import { logger } from '@openheaders/core/utils';
+import * as v from 'valibot';
 import { getOracleHostHooks, peekActiveWorkspaceId } from '../sync';
 import {
   listMutedActivityEntities,
@@ -288,6 +292,21 @@ function ownsSyncRpcChannel(type: string): boolean {
   );
 }
 
+/** A frame dropped by a rule that is not about the person is answered as any other such drop. */
+const MALFORMED_FRAME_DROPPED: SyncMutationReply = { ok: true };
+
+/**
+ * True when a peer's mutation frame has the shape its schema says — the
+ * check a client makes of its back end's frames, made of a peer's too:
+ * a frame that has not is dropped, never handed to the gate to read.
+ */
+function isWellFormedPeerFrame(schema: v.GenericSchema, message: Record<string, unknown>): boolean {
+  const result = v.safeParse(schema, message);
+  if (!result.success)
+    logger.warn('SyncRpc', `dropping a peer's malformed ${String(message.type)} frame`, result.issues);
+  return result.success;
+}
+
 /**
  * Gate + route a frame received from an authenticated WS peer. The
  * capability subject is the PEER's user, re-resolved from the directory
@@ -340,10 +359,12 @@ async function dispatchSyncRpcAsPeer(message: Record<string, unknown>, peer: Syn
 
   const actor: InboundMutationActor = { snapshot, userId: peer.userId };
   if (type === SYNC_MUTATION_TYPE) {
+    if (!isWellFormedPeerFrame(SyncMutationMessageSchema, message)) return MALFORMED_FRAME_DROPPED;
     const msg = message as unknown as SyncMutationMessage;
     return mutationReplyOf(await applyInboundMutationEnvelope(msg.envelope, actor));
   }
   if (type === SYNC_MUTATION_BATCH_TYPE) {
+    if (!isWellFormedPeerFrame(SyncMutationBatchMessageSchema, message)) return MALFORMED_FRAME_DROPPED;
     const msg = message as unknown as SyncMutationBatchMessage;
     return mutationReplyOf(await applyInboundMutationBatch(msg.batch, actor));
   }

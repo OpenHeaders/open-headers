@@ -236,11 +236,14 @@ describe('a workspace a wire brings to a device that keeps trust', () => {
     expect(landed(batch)).toBe(true);
   });
 
-  it('is held whatever scope its row is sent under: a batch is routed by what it writes', async () => {
-    await applyInboundMutationBatch(aRow(ARRIVING, ARRIVING, HELD_HERE));
+  it("is not taken where its row is sent under a workspace's own scope: no engine takes the write, so nothing lands and nothing is held", async () => {
+    const batch = aRow(ARRIVING, ARRIVING, HELD_HERE);
 
-    expect(getWorkspace(ARRIVING)).not.toBeNull();
-    expect(record(ARRIVING)).toEqual(WORKSPACE_HELD);
+    await applyInboundMutationBatch(batch);
+
+    expect(getWorkspace(ARRIVING)).toBeNull();
+    expect(record(ARRIVING)).toBeUndefined();
+    expect(landed(batch)).toBe(false);
   });
 
   it('is held only where its row is taken: beside it, a row of an Org this host does not consume marks nothing', async () => {

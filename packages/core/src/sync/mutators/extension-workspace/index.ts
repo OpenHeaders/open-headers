@@ -10,6 +10,7 @@ export {
   PURGE_WORKSPACE_DATA,
   purgeWorkspaceDataIntent,
 } from './side-effects';
+export { extensionWorkspaceSlotFault } from './slot-fault';
 export {
   EXTENSION_WORKSPACE_ACTIVE_ID_PATH,
   EXTENSION_WORKSPACE_ENTITY_TYPE,

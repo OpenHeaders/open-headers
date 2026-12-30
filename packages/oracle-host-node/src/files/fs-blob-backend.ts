@@ -137,6 +137,21 @@ function rowToFileRef(row: MetadataRow): FileRef {
   };
 }
 
+/**
+ * The path `names` deep below `rootDir`, each name one folder or file of
+ * its own. A name that climbs out, nests or names nothing builds no
+ * path: the store reads, writes and removes nowhere but below its root,
+ * whatever id a caller hands it.
+ */
+function pathBelow(rootDir: string, names: readonly string[]): string {
+  const target = path.resolve(rootDir, ...names);
+  const steps = path.relative(rootDir, target).split(path.sep);
+  if (steps.length !== names.length || steps.some((step, i) => step !== names[i] || step === '' || step === '..')) {
+    throw new Error('FileSystemBlobBackend: a name that is not one segment below the blobs root');
+  }
+  return target;
+}
+
 export interface FileSystemBlobBackendOptions {
   /** Absolute path to the blobs root directory. One subdir per workspace. */
   rootDir: string;
@@ -158,11 +173,11 @@ export class FileSystemBlobBackend implements BlobBackend {
   }
 
   private workspaceDir(workspaceId: string): string {
-    return path.join(this.rootDir, workspaceId);
+    return pathBelow(this.rootDir, [workspaceId]);
   }
 
   private blobPath(workspaceId: string, fileId: string): string {
-    return path.join(this.workspaceDir(workspaceId), `${fileId}.bin`);
+    return pathBelow(this.rootDir, [workspaceId, `${fileId}.bin`]);
   }
 
   async put(
@@ -246,8 +261,9 @@ export class FileSystemBlobBackend implements BlobBackend {
   }
 
   async clearWorkspace(workspaceId: string): Promise<void> {
+    const dir = this.workspaceDir(workspaceId);
     statementsFor(this.db).deleteWorkspace.run(workspaceId);
-    await fs.rm(this.workspaceDir(workspaceId), { recursive: true, force: true });
+    await fs.rm(dir, { recursive: true, force: true });
   }
 
   private async readBlob(workspaceId: string, fileId: string, mimeType: string): Promise<Blob | null> {

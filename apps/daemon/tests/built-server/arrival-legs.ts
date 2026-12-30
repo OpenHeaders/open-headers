@@ -158,6 +158,7 @@ export async function bringAWorkspace(server: BuiltServer, beside: string): Prom
     const now = new Date();
     await wire.call({
       type: 'oh.sync.mutation',
+      workspaceId: '__global__',
       envelope: {
         mutationId: `built-suite-brings-${now.getTime()}`,
         hlc: { physicalMs: now.getTime(), logical: 0, nodeId: 'built-suite-wire' },

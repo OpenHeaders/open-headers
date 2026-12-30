@@ -3,9 +3,10 @@
  * 8, slice 10): the mapping from a write to its act, with the answer a
  * hub adds where the table does not judge a write by acts.
  *
- * A batch is applied by one engine — the one its first write names — so
- * each of its writes is judged as a write to that scope, whatever
- * workspace the write itself names.
+ * A batch is applied by one engine, picked by the kind of its writes.
+ * It reaches the gate only once every write names the scope its kind
+ * lives in (`./apply`), and the apply rejects a batch that names two —
+ * so each write is judged as a write to the batch's scope.
  */
 
 import { type ActAsked, actsOfWrite, type PriorOfWrite, type WorkspaceAct } from '@openheaders/core/identity';
