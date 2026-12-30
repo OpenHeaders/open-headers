@@ -9,15 +9,21 @@
  *   - an rpc whose input type does not resolve still plans (message
  *     omitted — the editor's Use Example Message stays one click away);
  *   - unparseable files surface on parseFailures while parsed files
- *     still plan.
+ *     still plan;
+ *   - a plan from what a server answered under reflection is the same
+ *     plan with no specLink: each request carries the address and the
+ *     lock its server is reached by.
  */
 
 import type { Spec } from '@openheaders/core/types';
+import { deriveGrpcMethodsFrom } from '@openheaders/ui/workbench/components/grpc-request-editor/method-selector';
 import {
   buildProtoCollectionPlan,
+  buildReflectedCollectionPlan,
   plannedProtoTree,
 } from '@openheaders/ui/workbench/components/specs/proto-collection-plan';
 import { describe, expect, it } from 'vitest';
+import { GREETER_FILE, GREETER_SERVICE } from '../../helpers/grpc-reflected-files';
 
 const BOOKS_PROTO = [
   'syntax = "proto3";',
@@ -134,5 +140,37 @@ describe('buildProtoCollectionPlan', () => {
     );
     expect(plan.methodCount).toBe(0);
     expect(plan.services).toEqual([]);
+  });
+});
+
+describe('buildReflectedCollectionPlan', () => {
+  const REFLECTED = deriveGrpcMethodsFrom({ kind: 'descriptors', files: [GREETER_FILE] });
+
+  it('plans one request per method the server answered with, each reaching that server and linking no spec', () => {
+    const plan = buildReflectedCollectionPlan(REFLECTED, { url: '{{baseUrl}}', tls: false });
+
+    expect(plan.methodCount).toBe(4);
+    expect(plan.services.map((s) => s.service)).toEqual([GREETER_SERVICE]);
+    expect(plan.services[0]?.requests.map((r) => r.name)).toEqual([
+      'SayHello',
+      'SayHelloAgain',
+      'SayGoodbye',
+      'WatchHellos',
+    ]);
+    const sayHello = plan.services[0]?.requests[0];
+    expect(sayHello?.seed).toEqual({
+      method: { service: GREETER_SERVICE, rpc: 'SayHello' },
+      url: '{{baseUrl}}',
+      tls: false,
+      message: JSON.stringify({ name: 'name' }, null, 2),
+    });
+  });
+
+  it('lands a server of one service flat', () => {
+    const plan = buildReflectedCollectionPlan(REFLECTED, { url: 'grpc.openheaders.io:443', tls: true });
+
+    expect(plan.foldered).toBe(false);
+    expect(plannedProtoTree(plan).folderCount).toBe(0);
+    expect(plan.services[0]?.requests[0]?.seed.tls).toBe(true);
   });
 });

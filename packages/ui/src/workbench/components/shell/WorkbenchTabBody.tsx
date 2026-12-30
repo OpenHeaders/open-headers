@@ -559,6 +559,8 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
           onOpenContainerSettings={openContainerSettings}
           onOpenPackageLibrary={openScriptPackages}
           mayImportSpec={createOffers.spec}
+          mayGenerateCollection={createOffers.requestCollection}
+          onOpenGrpcRequest={openGrpcRequestEditTab}
           maySaveResponse={editorOffers.request.saveResponse}
           maySendAtServer={editorOffers.request.sendAtServer}
           onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}

@@ -165,6 +165,7 @@ describe("a gRPC request's Import a .proto file…", () => {
                 entity={SAY_HELLO}
                 workspaceId="ws-shown"
                 mayImportSpec={mayImportSpec}
+                mayGenerateCollection
                 maySaveResponse
                 maySendAtServer
               />

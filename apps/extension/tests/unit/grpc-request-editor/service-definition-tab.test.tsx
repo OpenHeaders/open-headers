@@ -8,7 +8,8 @@
  *     the send is not offered, the stamp and "Refresh" once the server
  *     answered, the address the answer came from once the request
  *     writes another, a failure in its own line with the earlier answer
- *     still counted, the names the server refused;
+ *     still counted, the names the server refused; Generate Collection
+ *     beside the counts once an answer is kept and a way is handed in;
  *   - the tab under "Linked Protobuf spec": the spec by name with the
  *     way to the Spec tab, no ask, a pick of reflection clearing the
  *     link, and a pick of the spec source with none linked;
@@ -22,7 +23,9 @@
  *     files; the list, once open, asks by itself and fills in place,
  *     not again after an ask that gave nothing; a press of Invoke on a
  *     request that names no method opens the list and closes its own
- *     hint; the list's reflection line opens the tab.
+ *     hint; the list's reflection line opens the tab; Generate
+ *     Collection, for a person who may make a collection, makes one of
+ *     the server's methods and opens the first.
  */
 
 import '../../helpers/monaco-page';
@@ -66,19 +69,38 @@ const h = vi.hoisted(
     /** The pick a press makes in place of a call, as the editor last handed it. */
     pickMethodFirst: (() => void) | null;
     reflectGrpc: ReturnType<typeof vi.fn>;
+    createCollection: ReturnType<typeof vi.fn>;
+    createGrpcRequest: ReturnType<typeof vi.fn>;
+    setCollectionVariables: ReturnType<typeof vi.fn>;
     specs: unknown[];
     /** The requests reader's answer — ONE object for the tab's life: a
      *  fresh list a render would have the editor render without end. */
     requests: unknown;
   } => {
     const reflectGrpc = vi.fn();
+    const createCollection = vi.fn();
+    const createGrpcRequest = vi.fn();
+    const setCollectionVariables = vi.fn();
     return {
       plane: null,
       handed: null,
       pickMethodFirst: null,
       reflectGrpc,
+      createCollection,
+      createGrpcRequest,
+      setCollectionVariables,
       specs: [],
-      requests: { collections: [], collectionTrees: [], folders: [], updateGrpcRequest: vi.fn(), reflectGrpc },
+      requests: {
+        collections: [],
+        collectionTrees: [],
+        folders: [],
+        updateGrpcRequest: vi.fn(),
+        reflectGrpc,
+        createCollection,
+        createFolder: vi.fn(),
+        createGrpcRequest,
+        setCollectionVariables,
+      },
     };
   },
 );
@@ -178,9 +200,12 @@ describe("a gRPC request's Service definition tab under Server reflection", () =
     blockedReason?: string | null;
     offered?: boolean;
     mayImport?: boolean;
+    generates?: boolean;
+    generating?: boolean;
   }
   const onReflect = vi.fn();
   const onImportProto = vi.fn();
+  const onGenerateCollection = vi.fn();
 
   const tab = ({
     state = definition(),
@@ -188,6 +213,8 @@ describe("a gRPC request's Service definition tab under Server reflection", () =
     blockedReason = null,
     offered = true,
     mayImport = true,
+    generates = true,
+    generating = false,
   }: Handed) => (
     <GrpcServiceDefinitionTab
       state={state}
@@ -198,10 +225,14 @@ describe("a gRPC request's Service definition tab under Server reflection", () =
       onUnlinkSpec={() => undefined}
       {...(mayImport ? { onImportProto } : {})}
       onOpenSpecTab={() => undefined}
+      {...(generates ? { onGenerateCollection } : {})}
+      generating={generating}
     />
   );
 
   const ask = (): HTMLButtonElement | null => screen.queryByTestId<HTMLButtonElement>('grpc-definition-reflect');
+  const generate = (): HTMLButtonElement | null =>
+    screen.queryByTestId<HTMLButtonElement>('grpc-definition-generate-collection');
 
   it('says nothing is reflected yet, offers the ask and the import on one line, and counts nothing', () => {
     render(tab({}));
@@ -300,6 +331,32 @@ describe("a gRPC request's Service definition tab under Server reflection", () =
       'admin.v1.Admin: permission denied (status 7)',
     );
   });
+
+  it('offers Generate Collection beside the counts once the server answered, and a press makes it', () => {
+    render(tab({ state: ANSWERED }));
+
+    expect(generate()?.textContent).toBe('Generate Collection');
+    expect(generate()?.parentElement).toBe(screen.getByTestId('grpc-definition-summary'));
+
+    fireEvent.click(generate() ?? document.body);
+    expect(onGenerateCollection).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no Generate Collection before any answer, or where no way to make one is handed in', () => {
+    render(tab({}));
+    expect(generate()).toBeNull();
+    cleanup();
+
+    render(tab({ state: ANSWERED, generates: false }));
+    expect(generate()).toBeNull();
+    expect(screen.getByTestId('grpc-definition-summary')).toBeTruthy();
+  });
+
+  it('spins Generate Collection while the collection is made', () => {
+    render(tab({ state: ANSWERED, generating: true }));
+
+    expect(generate()?.className).toContain('ant-btn-loading');
+  });
 });
 
 describe("a gRPC request's Service definition tab under Linked Protobuf spec", () => {
@@ -316,6 +373,7 @@ describe("a gRPC request's Service definition tab under Linked Protobuf spec", (
       onUnlinkSpec={onUnlinkSpec}
       onImportProto={() => undefined}
       onOpenSpecTab={onOpenSpecTab}
+      onGenerateCollection={() => undefined}
     />
   );
 
@@ -331,6 +389,7 @@ describe("a gRPC request's Service definition tab under Linked Protobuf spec", (
     expect(screen.getByTestId('grpc-definition-spec-name').textContent).toBe('Shelf');
     expect(screen.queryByTestId('grpc-definition-reflect')).toBeNull();
     expect(screen.queryByTestId('grpc-definition-stamp')).toBeNull();
+    expect(screen.queryByTestId('grpc-definition-generate-collection')).toBeNull();
     expect(
       [...screen.getByTestId('grpc-definition-summary').querySelectorAll('.ant-tag')].map((tag) => tag.textContent),
     ).toEqual(['1 service', '1 method']);
@@ -560,7 +619,9 @@ describe("a gRPC request's tab and its Service definition", () => {
     };
   }
 
-  const editor = (entity: GrpcRequest, maySendAtServer = true) => (
+  const onOpenGrpcRequest = vi.fn();
+
+  const editor = (entity: GrpcRequest, maySendAtServer = true, mayGenerateCollection = true) => (
     <App>
       <AwarenessIdentityProvider value={testIdentity}>
         <DocsNavProvider>
@@ -569,6 +630,8 @@ describe("a gRPC request's tab and its Service definition", () => {
               entity={entity}
               workspaceId="ws-shown"
               mayImportSpec
+              mayGenerateCollection={mayGenerateCollection}
+              onOpenGrpcRequest={onOpenGrpcRequest}
               maySaveResponse
               maySendAtServer={maySendAtServer}
             />
@@ -823,5 +886,47 @@ describe("a gRPC request's tab and its Service definition", () => {
     render(editor({ ...A_REQUEST, uid: 'grpc4008', specLink: { specUid: SHELF.uid }, method }));
 
     expect(h.handed).toEqual({ reflectedFiles: undefined, asksFirst: false, picksFirst: false });
+  });
+
+  it('makes a collection of the server’s methods on a press of Generate Collection, and opens the first', async () => {
+    h.plane = planeAt(placeOver(aBrowserWithAServer(true), { kind: 'grpc' }));
+    h.createCollection.mockImplementation(async (name: string) => ({
+      uid: 'col04020',
+      path: `requests/${name}`,
+      name,
+    }));
+    h.setCollectionVariables.mockResolvedValue(true);
+    h.createGrpcRequest.mockImplementation(async (input: { name: string; parentPath: string }) =>
+      buildEmptyGrpcRequest({
+        uid: `made-${input.name}`,
+        path: `${input.parentPath}/${input.name}`,
+        name: input.name,
+      }),
+    );
+    await writeGrpcDefinitionCache('ws-shown', 'grpc4020', KEPT);
+    render(editor({ ...A_REQUEST, uid: 'grpc4020' }));
+    await waitFor(() => expect(h.handed?.reflectedFiles).toEqual([GREETER_FILE]));
+    openTheTab();
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('grpc-definition-generate-collection'));
+    });
+
+    await waitFor(() => expect(onOpenGrpcRequest).toHaveBeenCalledWith('made-SayHello', 'SayHello'));
+    expect(h.createCollection).toHaveBeenCalledWith(ADDRESS, { arrival: true });
+    expect(h.createGrpcRequest).toHaveBeenCalledTimes(4);
+    expect(h.createGrpcRequest.mock.calls[0][0].seed).toMatchObject({ url: '{{baseUrl}}', tls: A_REQUEST.tls });
+    expect(h.reflectGrpc).not.toHaveBeenCalled();
+  });
+
+  it('has no Generate Collection for a person who may not make a collection', async () => {
+    h.plane = planeAt(placeOver(aBrowserWithAServer(true), { kind: 'grpc' }));
+    await writeGrpcDefinitionCache('ws-shown', 'grpc4021', KEPT);
+    render(editor({ ...A_REQUEST, uid: 'grpc4021' }, true, false));
+    await waitFor(() => expect(h.handed?.reflectedFiles).toEqual([GREETER_FILE]));
+    openTheTab();
+
+    expect(screen.getByTestId('grpc-definition-summary')).toBeTruthy();
+    expect(screen.queryByTestId('grpc-definition-generate-collection')).toBeNull();
   });
 });

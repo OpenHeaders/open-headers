@@ -9,6 +9,8 @@
  *     reflection, kept on this device), its derivation, and the ask.
  *   - `useGrpcMethodListAsk` — the ask the open method list makes by
  *     itself where the server defines the request.
+ *   - `useGrpcCollectionFromReflection` — Generate Collection from what
+ *     the server answered.
  *   - `useGrpcInvokePlane` — Invoke/Stop on the `executeGrpcRequest`
  *     channel (node hosts + companion-forwarding surfaces), the live
  *     stream session, client/bidi upstream controls, Save Response.
@@ -102,6 +104,7 @@ import { useUnresolvedTemplateGroups } from '../shared/unresolved-template-group
 import { type AutoSuggestionContextValue, SuggestionContextProvider } from '../template-input';
 import SpecTabLabel from '../shared/SpecTabLabel';
 import GrpcTargetRow from './GrpcTargetRow';
+import { useGrpcCollectionFromReflection } from './useGrpcCollectionFromReflection';
 import { useGrpcDefinition } from './useGrpcDefinition';
 import { useGrpcInvokePlane } from './useGrpcInvokePlane';
 import { useGrpcMethodListAsk } from './useGrpcMethodListAsk';
@@ -136,6 +139,10 @@ export interface GrpcRequestEditorProps {
   onOpenPackageLibrary?: () => void;
   /** Whether the person may make a spec — a .proto file is imported as one. */
   mayImportSpec: boolean;
+  /** Whether the person may make a collection — the Service definition tab's Generate Collection. */
+  mayGenerateCollection: boolean;
+  /** Opens another gRPC request's tab — the first method of a collection just generated. */
+  onOpenGrpcRequest?: (uid: string, name: string) => void;
   /** Whether the person may save a response as an example — the result pane's Save Response. */
   maySaveResponse: boolean;
   /** What the workspace's server answers the person for a send — read only where the call goes to it. */
@@ -155,6 +162,8 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
   onOpenContainerSettings,
   onOpenPackageLibrary,
   mayImportSpec,
+  mayGenerateCollection,
+  onOpenGrpcRequest,
   maySaveResponse,
   maySendAtServer,
   onDirtyChange,
@@ -289,6 +298,16 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
     },
     [workspaceId, mayImportSpec, toast, t],
   );
+
+  // A collection of the server's methods, made from what it answered.
+  const collection = useGrpcCollectionFromReflection({
+    requestName: entity.name,
+    tls: draft.tls,
+    definition,
+    workspaceId,
+    mayGenerate: mayGenerateCollection,
+    onOpenGrpcRequest,
+  });
 
   const handleUseExample = useCallback(() => {
     if (exampleText === null) return;
@@ -755,6 +774,8 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
                           onUnlinkSpec={() => setDraft((d) => ({ ...d, specLink: undefined }))}
                           onImportProto={importProto}
                           onOpenSpecTab={() => setActiveTab('spec')}
+                          {...(collection.generate !== null ? { onGenerateCollection: collection.generate } : {})}
+                          generating={collection.generating}
                         />
                       )}
                       {activeTab === 'spec' && (

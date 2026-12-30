@@ -137,6 +137,7 @@ function tab(maySendAtServer: boolean) {
               entity={SAY_HELLO}
               workspaceId="ws-shown"
               mayImportSpec
+              mayGenerateCollection
               maySaveResponse
               maySendAtServer={maySendAtServer}
             />

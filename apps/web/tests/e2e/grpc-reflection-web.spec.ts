@@ -25,6 +25,11 @@
  *       the server and then calls.
  *   R7  A press whose ask gets no definition makes no call and says
  *       why in the result.
+ *   R8  Generate Collection, beside the counts once the server
+ *       answered: a collection named by the address, its address a
+ *       variable every request writes, the first method's tab opened
+ *       with its method resolved and nobody asked, and its call back
+ *       `0 OK`.
  *
  * Requires builds: `pnpm turbo build --filter=@openheaders/daemon` and
  * `pnpm turbo build --filter=@openheaders/web`. The playground is
@@ -320,4 +325,32 @@ test('R7 — a press whose ask gets no definition makes no call and says why', a
   await expect(detail).toBeVisible({ timeout: 60_000 });
   await expect(detail).toContainText(/^Reflection failed: /);
   await expect(definitionDot()).toHaveCount(1);
+});
+
+test('R8 — Generate Collection: the server’s methods as a collection, the first one opened and called', async () => {
+  const generate = page.getByTestId('grpc-definition-generate-collection').filter({ visible: true });
+  await visible('grpc-url-input').fill(ADDRESS);
+  await tab('Service definition').click();
+  // Nothing is kept of the server on this device: there is nothing to make a collection from yet.
+  await expect(generate).toHaveCount(0);
+  await visible('grpc-definition-reflect').click();
+  await expect(visible('grpc-definition-summary')).toContainText('7 methods', { timeout: 30_000 });
+
+  await generate.first().click();
+  await expect(page.getByText(`Generated "${ADDRESS}" — 7 gRPC requests`)).toBeVisible({ timeout: 30_000 });
+  // A reload does not bring the requests' list back for sure.
+  await showRequestsView(page);
+  await expect(
+    page.locator('[data-item-id^="req-col-"]').filter({ hasText: ADDRESS }).filter({ visible: true }),
+  ).toHaveCount(1);
+
+  // The first method's tab: its address the collection's variable, its method read from the answer handed to it.
+  await expect(visible('grpc-url-input')).toHaveText('{{baseUrl}}', { timeout: 15_000 });
+  await expect(methodList()).toContainText('BookService / GetBook');
+  await tab('Service definition').click();
+  await expect(visible('grpc-definition-stamp')).toContainText(/^Reflected /);
+  await expect(visible('grpc-definition-stamp')).not.toContainText(' from ');
+
+  await visible('grpc-invoke-button').click();
+  await expect(requestPane()).toContainText('0 OK', { timeout: 30_000 });
 });

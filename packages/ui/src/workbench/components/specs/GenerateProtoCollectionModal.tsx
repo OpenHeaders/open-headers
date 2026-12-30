@@ -6,9 +6,10 @@
  * The OpenAPI flow rides the import machinery (parse → sectioned
  * landing loop → HTTP request seeds); rpcs have no such import shape,
  * so this modal walks its own plan (`proto-collection-plan.ts`):
- * create the collection, one folder per service when the spec declares
- * more than one, one GrpcRequest per rpc with the example message
- * pre-filled, then record the collection's `specLink`
+ * create the collection, land the plan into it
+ * (`land-proto-collection.ts` — one folder per service when the spec
+ * declares more than one, one GrpcRequest per rpc with the example
+ * message pre-filled), then record the collection's `specLink`
  * ({specUid, sourceHash} — the root file's saved-content hash, the
  * same identity the drift judge compares against). The tree beside the
  * name is that plan, drawn as it will land. Write-path failures count
@@ -25,6 +26,7 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
 import PlannedCollectionTreeView from '../import/PlannedCollectionTreeView';
 import { GenerateCollectionFrame, GenerateColumns, GenerateNameField } from './GenerateCollectionFrame';
+import { landProtoCollectionPlan } from './land-proto-collection';
 import { buildProtoCollectionPlan, type ProtoCollectionPlan, plannedProtoTree } from './proto-collection-plan';
 
 interface GenerateProtoCollectionModalProps {
@@ -81,21 +83,9 @@ const GenerateProtoCollectionModal: React.FC<GenerateProtoCollectionModalProps> 
         message.error(t('workbench.editors.spec.generate.failed'));
         return;
       }
-      let created = 0;
-      let failed = 0;
-      for (const service of plan.services) {
-        let parentPath = coll.path;
-        if (plan.foldered) {
-          const folder = await requestsApi.createFolder(service.service, coll.path);
-          if (folder) parentPath = folder.path;
-          else failed++;
-        }
-        for (const request of service.requests) {
-          const landed = await requestsApi.createGrpcRequest({ name: request.name, parentPath, seed: request.seed });
-          if (landed) created++;
-          else failed++;
-        }
-      }
+      const landing = await landProtoCollectionPlan(plan, coll.path, requestsApi);
+      const created = landing.requests.length;
+      const failed = landing.failed;
       const linked = await requestsApi.setCollectionSpecLink(coll.uid, { specUid: spec.uid, sourceHash });
       if (!linked) {
         message.warning(t('workbench.editors.spec.generate.linkFailed'));

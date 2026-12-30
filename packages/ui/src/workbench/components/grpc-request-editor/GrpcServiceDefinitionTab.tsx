@@ -15,7 +15,9 @@
  * of carrying a second picker; picking reflection while a spec is
  * linked clears the link (a save-worthy change). The standing
  * definition reports its counts, the names the server refused and what
- * does not resolve.
+ * does not resolve; beside a reflected definition's counts stands
+ * Generate Collection, which makes a collection of the server's methods
+ * (`useGrpcCollectionFromReflection`).
  */
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -49,6 +51,12 @@ interface GrpcServiceDefinitionTabProps {
   onImportProto?: () => void;
   /** Switches the editor to the Spec tab — where the link is set. */
   onOpenSpecTab: () => void;
+  /** Makes a collection of the server's methods. Handed in only where
+   *  there is an answer to make one from and the person may: the tab
+   *  has no Generate Collection without it. */
+  onGenerateCollection?: () => void;
+  /** That collection is being made. */
+  generating?: boolean;
 }
 
 const linkStyle: React.CSSProperties = { padding: 0, fontSize: 12, height: 'auto' };
@@ -64,6 +72,8 @@ const GrpcServiceDefinitionTab: React.FC<GrpcServiceDefinitionTabProps> = ({
   onUnlinkSpec,
   onImportProto,
   onOpenSpecTab,
+  onGenerateCollection,
+  generating = false,
 }) => {
   const t = useT();
   const linked = state.choice === 'spec';
@@ -206,6 +216,17 @@ const GrpcServiceDefinitionTab: React.FC<GrpcServiceDefinitionTabProps> = ({
                 count: standing.groups.reduce((n, group) => n + group.options.length, 0),
               })}
             </Tag>
+            {choice === 'reflection' && onGenerateCollection !== undefined && (
+              <Button
+                size="small"
+                style={{ fontSize: 11 }}
+                loading={generating}
+                onClick={onGenerateCollection}
+                data-testid="grpc-definition-generate-collection"
+              >
+                {t('workbench.editors.spec.generate.button')}
+              </Button>
+            )}
           </span>
         ) : null
       }
