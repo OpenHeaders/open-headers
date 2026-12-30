@@ -24,7 +24,7 @@
  * or is a part of — a file's row in any shape by its path.
  */
 
-import { ClockCircleOutlined, EditOutlined, GithubOutlined, PlusOutlined, StopOutlined, SwapOutlined } from '@ant-design/icons';
+import { ClockCircleOutlined, EditOutlined, GithubOutlined, PlusOutlined, StopOutlined } from '@ant-design/icons';
 import type { WorkspaceTreeEntityRefWire, WorkspaceTreeWorkingChangeWire } from '@openheaders/core/bridge';
 import type { MenuProps } from 'antd';
 import type React from 'react';
@@ -38,6 +38,7 @@ import {
   RefreshIcon,
   RollbackIcon,
   ShelveIcon,
+  ShowDiffIcon,
 } from '@openheaders/ui/shared/icons';
 import { menuLabel } from '../git-menu-label';
 import { type CommitMenuTarget, rollbackPaths } from './commit-model';
@@ -189,7 +190,7 @@ function showDiffItem(facts: TargetFacts, h: CommitRowMenuHandlers, t: Translate
   const diffPath = facts.diffPath;
   return {
     key,
-    label: menuLabel(<SwapOutlined />, t('workbench.commitTool.menu.showDiff'), '⌘D'),
+    label: menuLabel(<ShowDiffIcon />, t('workbench.commitTool.menu.showDiff'), '⌘D'),
     disabled: diffPath === null,
     ...(diffPath === null ? {} : { onClick: () => h.onShowDiff(diffPath) }),
   };
@@ -387,7 +388,7 @@ export function buildCommitRowMenu(target: CommitMenuTarget, t: Translate, h: Co
     showDiffItem(facts, h, t, 'show-diff'),
     {
       key: 'show-diff-new-tab',
-      label: menuLabel(<SwapOutlined />, t('workbench.commitTool.menu.showDiffNewTab')),
+      label: menuLabel(<ShowDiffIcon />, t('workbench.commitTool.menu.showDiffNewTab')),
       disabled: true,
     },
     jumpToSourceItem(facts, h, t),

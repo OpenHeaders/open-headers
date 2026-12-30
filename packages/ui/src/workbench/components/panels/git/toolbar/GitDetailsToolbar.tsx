@@ -11,11 +11,11 @@
  * dock the tail folds behind the › chevron's hover strip.
  */
 
-import { EditOutlined, EyeOutlined, SwapOutlined } from '@ant-design/icons';
+import { EditOutlined, EyeOutlined } from '@ant-design/icons';
 import { Dropdown } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { CollapseAllIcon, ExpandAllIcon, RollbackIcon } from '@openheaders/ui/shared/icons';
+import { CollapseAllIcon, ExpandAllIcon, RollbackIcon, ShowDiffIcon } from '@openheaders/ui/shared/icons';
 import type { FilesViewMode } from '../files-view-mode';
 import type { GitLogViewPrefs } from '../git-log-view-prefs';
 import { menuCheckIcon } from '../../../shared/menu-check';
@@ -118,7 +118,7 @@ const GitDetailsToolbar: React.FC<GitDetailsToolbarProps> = ({
       key: 'diff',
       node: (
         <ToolbarIconButton
-          icon={<SwapOutlined />}
+          icon={<ShowDiffIcon />}
           title={t('workbench.gitLog.details.showDiff')}
           onClick={onShowDiff}
           disabled={!canShowDiff}

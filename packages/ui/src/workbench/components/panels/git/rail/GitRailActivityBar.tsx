@@ -23,13 +23,12 @@ import {
   SearchOutlined,
   SettingOutlined,
   StarFilled,
-  SwapOutlined,
 } from '@ant-design/icons';
 import { Dropdown, theme, Tooltip } from 'antd';
 import type React from 'react';
 import { createContext, useContext, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { CollapseAllIcon, ExpandAllIcon, FetchIcon, PullIcon } from '@openheaders/ui/shared/icons';
+import { CollapseAllIcon, ExpandAllIcon, FetchIcon, PullIcon, ShowDiffIcon } from '@openheaders/ui/shared/icons';
 import { type ToolbarOverflowItem, useToolbarOverflow } from '@openheaders/ui/shared/toolbar-overflow';
 import { menuCheckIcon } from '../../../shared/menu-check';
 import { GIT_BAR_GLYPH_SIZE } from '../git-type-scale';
@@ -306,7 +305,7 @@ const GitRailActivityBar: React.FC<GitRailActivityBarProps> = (props) => {
       key: 'compare',
       node: (
         <BarButton
-          icon={<SwapOutlined />}
+          icon={<ShowDiffIcon />}
           title={t('workbench.gitLog.rail.compareWithCurrent')}
           onClick={props.onCompareWithCurrent}
           disabled={!props.compareEnabled}

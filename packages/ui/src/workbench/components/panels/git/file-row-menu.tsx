@@ -10,9 +10,10 @@
  * handler is visible-disabled.
  */
 
-import { ClockCircleOutlined, EditOutlined, SwapOutlined } from '@ant-design/icons';
+import { ClockCircleOutlined, EditOutlined } from '@ant-design/icons';
 import type { MenuProps } from 'antd';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
+import { ShowDiffIcon } from '@openheaders/ui/shared/icons';
 import { menuLabel } from './git-menu-label';
 
 export interface FileRowMenuHandlers {
@@ -27,7 +28,7 @@ export function buildFileRowMenu(t: Translate, h: FileRowMenuHandlers): MenuProp
   const items: MenuItems = [
     {
       key: 'show-diff',
-      label: menuLabel(<SwapOutlined />, t('workbench.gitLog.fileMenu.showDiff'), '⌘D', 'git-tool-file-menu-diff'),
+      label: menuLabel(<ShowDiffIcon />, t('workbench.gitLog.fileMenu.showDiff'), '⌘D', 'git-tool-file-menu-diff'),
       disabled: h.onShowDiff === undefined,
       ...(h.onShowDiff === undefined ? {} : { onClick: h.onShowDiff }),
     },

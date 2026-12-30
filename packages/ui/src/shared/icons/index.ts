@@ -32,6 +32,7 @@ export { ShelveIcon } from './ShelveIcon';
 export { ShieldAlertIcon } from './ShieldAlertIcon';
 export { ShieldIcon } from './ShieldIcon';
 export { ShortenPathsIcon } from './ShortenPathsIcon';
+export { ShowDiffIcon } from './ShowDiffIcon';
 export { SideBySideIcon } from './SideBySideIcon';
 export { SoftWrapIcon } from './SoftWrapIcon';
 export { TagFilledIcon } from './TagFilledIcon';
