@@ -2634,6 +2634,16 @@ button.oh-wf-steps-grip {
   }
 }
 
+// The Code face: the mock's file fills the left side, what keeps it
+// from reading said over it.
+.oh-mock-code {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+}
+
 // The one screen: what the mock answers, and docked beside it what its
 // run left, on one grid. Side by side the docked track is
 // `--oh-mock-run-width` — four tenths of the pane until a drag sets it,

@@ -52,6 +52,7 @@ import { type HostStorage, requireHostStorage, wsKeys } from '@openheaders/core/
 import type { Mock, MockRoute, VaultSecret } from '@openheaders/core/types';
 import type { VaultContextValue } from '@openheaders/ui/context';
 import type { MergeConflictModalProps } from '@openheaders/ui/shared/merge-editor';
+import { __resetMockFacesForTests } from '@openheaders/ui/workbench/components/mock/mock-face';
 import type { KeyValueRow } from '@openheaders/ui/workbench/components/request-editor/KeyValueTable';
 import { __resetMockCallsStoreForTests } from '@openheaders/ui/workbench/data/mock-calls-store';
 import { __resetMockStateStoreForTests } from '@openheaders/ui/workbench/data/mock-state-store';
@@ -1451,5 +1452,175 @@ describe('the header where this app runs mocks', () => {
       await screen.findByTestId('mock-start');
       expect(screen.queryByTestId('mock-other-devices-line')).toBeNull();
     });
+  });
+});
+
+describe('the Code face — the mock’s file in place of Routes and Settings', () => {
+  afterEach(__resetMockFacesForTests);
+
+  function showCode(): void {
+    fireEvent.click(screen.getByTestId('mock-face-code'));
+  }
+
+  function code(): HTMLTextAreaElement {
+    return within(screen.getByTestId('mock-code')).getByTestId('code-editor') as HTMLTextAreaElement;
+  }
+
+  function write(text: string): void {
+    fireEvent.change(code(), { target: { value: text } });
+  }
+
+  function visualOption(): HTMLInputElement {
+    const input = screen.getByTestId('mock-face-visual').closest('label')?.querySelector('input');
+    if (!input) throw new Error('no Visual option');
+    return input;
+  }
+
+  const NEW_ROUTE = '  - kind: list\n    path: /tags\n    seedRows: "[]"\n';
+
+  it('opens on Visual; Code shows the file as git has it, and Visual brings the tabs back', () => {
+    renderTab();
+    expect(screen.getByTestId('mock-tab-routes')).toBeTruthy();
+    expect(screen.queryByTestId('mock-code')).toBeNull();
+
+    showCode();
+    expect(screen.queryByTestId('mock-tab-routes')).toBeNull();
+    expect(screen.queryByTestId('mock-tab-settings')).toBeNull();
+    expect(code().value.startsWith('schemaVersion: 5\nuid: mock0001\nname: Notes\nkey: notes\nport: 8141\n')).toBe(
+      true,
+    );
+    expect(code().value).toContain('    path: /notes/:id\n');
+    // The Log and the State stay beside it.
+    expect(screen.getByTestId('mock-tab-log')).toBeTruthy();
+    expect(saveButton().disabled).toBe(true);
+
+    fireEvent.click(screen.getByTestId('mock-face-visual'));
+    expect(screen.getByTestId('mock-tab-routes')).toBeTruthy();
+    expect(screen.queryByTestId('mock-code')).toBeNull();
+  });
+
+  it('keeps the face a mock’s tab had when the tab is opened again', () => {
+    renderTab();
+    showCode();
+    cleanup();
+    renderTab();
+    expect(screen.getByTestId('mock-code')).toBeTruthy();
+  });
+
+  it('a text that reads is the draft: a save writes what was typed, and Visual shows it', async () => {
+    const { calls } = renderTab();
+    showCode();
+    write(code().value.replace('port: 8141', 'port: 9100').replace('path: /notes/:id', 'path: /notes/:noteId'));
+    expect(screen.queryByTestId('mock-code-problem')).toBeNull();
+    await waitFor(() => expect(calls.onDirtyChange).toHaveBeenLastCalledWith(true));
+
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    const { base, next } = lastSave();
+    expect(base.routes[1]).toMatchObject({ path: '/notes/:id' });
+    expect(next).toMatchObject({ key: 'notes', port: 9100 });
+    expect(next.routes[1]).toMatchObject({ uid: 'route001', path: '/notes/:noteId' });
+
+    fireEvent.click(screen.getByTestId('mock-face-visual'));
+    fireEvent.click(screen.getByTestId('mock-route-route001'));
+    expect((screen.getByTestId('mock-route-path') as HTMLInputElement).value).toBe('/notes/:noteId');
+  });
+
+  it('a route written with no id is given one, and keeps it from one keystroke to the next', async () => {
+    renderTab();
+    showCode();
+    const before = code().value;
+    write(before + NEW_ROUTE);
+    expect(screen.queryByTestId('mock-code-problem')).toBeNull();
+    write(before + NEW_ROUTE.replace('/tags', '/labels'));
+
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    const added = lastSave().next.routes[3];
+    expect(added).toMatchObject({ kind: 'list', path: '/labels' });
+    expect(added.uid).toMatch(/^[a-z0-9]{8}$/);
+
+    // Visual reads the same row under the same id.
+    fireEvent.click(screen.getByTestId('mock-face-visual'));
+    expect(screen.getByTestId(`mock-route-${added.uid}`).textContent).toBe('LIST/labels');
+  });
+
+  it('a route pasted as a copy is a route of its own', async () => {
+    renderTab();
+    showCode();
+    write(`${code().value}  - uid: list0001\n    kind: list\n    path: /copies\n    seedRows: "[]"\n`);
+    expect(screen.queryByTestId('mock-code-problem')).toBeNull();
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    const uids = lastSave().next.routes.map((route) => route.uid);
+    expect(uids.slice(0, 3)).toEqual(['list0001', 'route001', 'route002']);
+    expect(uids[3]).not.toBe('list0001');
+  });
+
+  it('a text that does not read says why with its line, holds the save and Visual, and reads again once put right', async () => {
+    renderTab();
+    showCode();
+    const before = code().value;
+    write(before.replace('port: 8141', 'port: eighty'));
+    const problem = screen.getByTestId('mock-code-problem');
+    expect(problem.textContent).toContain('This code does not read as a mock yet. Line 5: port: ');
+    expect(visualOption().disabled).toBe(true);
+
+    // The typing is no part of the draft yet, and the tab does not read "Saved" over it.
+    expect(saveButton().disabled).toBe(false);
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(document.querySelector('.ant-message-notice')?.textContent).toContain('Line 5'));
+    expect(saveMock).not.toHaveBeenCalled();
+
+    write(before.replace('port: 8141', 'port: 9100'));
+    expect(screen.queryByTestId('mock-code-problem')).toBeNull();
+    expect(visualOption().disabled).toBe(false);
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    expect(lastSave().next.port).toBe(9100);
+  });
+
+  it('a text that says another name or id is not read as this mock', () => {
+    renderTab();
+    showCode();
+    write(code().value.replace('name: Notes', 'name: Tasks'));
+    expect(screen.getByTestId('mock-code-problem').textContent).toBe(
+      'The id and the name of a mock are not changed in its code.',
+    );
+  });
+
+  it('is written again when another surface saves, with what the text had changed kept', () => {
+    const { rerender } = renderTab();
+    showCode();
+    write(code().value.replace('port: 8141', 'port: 9100'));
+    mocksState = [makeMock({ routes: [LIST, { ...READ, path: '/notes/:noteId' }, LATER] })];
+    rerender();
+    expect(code().value).toContain('port: 9100\n');
+    expect(code().value).toContain('    path: /notes/:noteId\n');
+  });
+
+  it('is left as typed by another surface’s save while it does not read', () => {
+    const { rerender } = renderTab();
+    showCode();
+    const unread = code().value.replace('port: 8141', 'port: eighty');
+    write(unread);
+    mocksState = [makeMock({ routes: [LIST, { ...READ, path: '/notes/:noteId' }, LATER] })];
+    rerender();
+    expect(code().value).toBe(unread);
+    expect(screen.getByTestId('mock-code-problem')).toBeTruthy();
+  });
+
+  it('is the saved file once its own save lands: the id a row was given is written in it', async () => {
+    const { rerender } = renderTab();
+    showCode();
+    write(code().value + NEW_ROUTE);
+    expect(code().value.endsWith(NEW_ROUTE)).toBe(true);
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    const saved = lastSave().next.routes;
+    mocksState = [makeMock({ routes: saved })];
+    rerender();
+    await waitFor(() => expect(code().value).toContain(`  - uid: ${saved[3].uid}\n    kind: list\n    path: /tags\n`));
+    expect(saveButton().disabled).toBe(true);
   });
 });

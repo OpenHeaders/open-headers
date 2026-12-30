@@ -14,6 +14,7 @@ import { parseMock, serializeMock } from '@openheaders/core/codec/yaml';
 import { freshDocument } from '@openheaders/core/schemas';
 import type { Mock } from '@openheaders/core/types';
 import { useCallback, useMemo, useState } from 'react';
+import { mockCodeOf } from './mock-code';
 import {
   conflictCount,
   type DraftConflicts,
@@ -21,7 +22,6 @@ import {
   draftFromMock,
   draftWithSaved,
   type MockDraft,
-  mockWithDraft,
   NO_CONFLICTS,
   standingConflicts,
 } from './mock-draft';
@@ -45,8 +45,6 @@ export interface MockConflictResolution {
   baseText: string | undefined;
   mineText: string;
 }
-
-const fileText = (mock: Mock, edited: MockDraft): string => serializeMock(freshDocument(mockWithDraft(mock, edited)));
 
 export function useMockConflictResolution({
   mock,
@@ -81,13 +79,13 @@ export function useMockConflictResolution({
     [isConflictDialogOpen, mock],
   );
   const mineText = useMemo(
-    () => (isConflictDialogOpen && mock !== null && draft !== null ? fileText(mock, draft) : ''),
+    () => (isConflictDialogOpen && mock !== null && draft !== null ? mockCodeOf(mock, draft) : ''),
     [isConflictDialogOpen, mock, draft],
   );
   const baseText = useMemo(
     () =>
       isConflictDialogOpen && mock !== null && draft !== null && saved !== null
-        ? fileText(mock, draftAncestor(standing, draft, saved))
+        ? mockCodeOf(mock, draftAncestor(standing, draft, saved))
         : undefined,
     [isConflictDialogOpen, mock, draft, saved, standing],
   );

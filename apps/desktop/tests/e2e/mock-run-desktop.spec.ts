@@ -55,6 +55,11 @@
  *       "Set as variable" window opens under the address with it filled
  *       in, Save takes a name, and a request written with that variable
  *       lands on the mock.
+ *   D14 the Code face: the header's switch shows the mock's file in
+ *       place of Routes and Settings with the Log still beside it; a
+ *       route written there with no id answers once saved, and the text
+ *       is then the saved file; a text that does not read says so and
+ *       holds Visual until it is put right; Visual lists the route.
  *
  * Nothing is seeded: the mock is made by the sidebar's own `+`, the
  * request is the sample collection's first. Requires
@@ -74,6 +79,8 @@ const APP_ROOT = path.resolve(__dirname, '../..');
 const DAEMON_PORT = 22937;
 const MOCK_PORT = 22938;
 const ADDRESS = `http://127.0.0.1:${MOCK_PORT}`;
+// The key that takes a text's caret to its end.
+const TEXT_END = process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End';
 
 let electronApp: ElectronApplication;
 let page: Page;
@@ -549,4 +556,42 @@ test('D13 — the header’s menu keeps the address as a variable: the window op
     'data-standing',
     'running',
   );
+});
+
+test('D14 — the Code face: the mock’s file in place of the tabs, a route written there answers once saved, and Visual lists it', async () => {
+  await tab().click();
+  await editor().getByTestId('mock-face-code').click();
+  const code = editor().getByTestId('mock-code');
+  // The text stands where the route the tab shows is written: a route's own lines are in view, whichever it is.
+  await expect(code).toContainText(/kind:\s*(answers|list)/);
+  await expect(editor().getByTestId('mock-tab-routes')).toHaveCount(0);
+  await expect(editor().getByTestId('mock-log')).toBeVisible();
+
+  // A route written on one line with no id, after the file's last.
+  await code.locator('.monaco-editor').click();
+  await page.keyboard.press(TEXT_END);
+  await page.keyboard.insertText('  - { kind: list, path: /tags, seedRows: "[]" }');
+  await page.keyboard.press('Escape');
+  await expect(editor().getByTestId('mock-code-problem')).toHaveCount(0);
+  await editor().locator('button').filter({ hasText: 'Save' }).click();
+  await expect(editor().locator('button').filter({ hasText: 'Saved' })).toBeVisible();
+
+  // The mock runs: the save handed it the route, and the text is the saved file — at its end, the row in the
+  // file's own form.
+  await expect.poll(async () => (await fetch(`${ADDRESS}/tags`)).status).toBe(200);
+  await code.locator('.monaco-editor').click();
+  await page.keyboard.press(TEXT_END);
+  await expect(code).toContainText(/kind:\s*list\s*path:\s*\/tags/);
+  await expect(code).not.toContainText('{ kind: list');
+
+  // A stray letter after the last route is no mock's file: said over the text, and Visual waits until it is taken out.
+  await page.keyboard.insertText('x');
+  const problem = editor().getByTestId('mock-code-problem');
+  await expect(problem).toContainText('This code does not read as a mock yet');
+  await expect(editor().getByTestId('mock-face').locator('.ant-segmented-item-disabled')).toHaveCount(1);
+  await page.keyboard.press('Backspace');
+  await expect(problem).toHaveCount(0);
+
+  await editor().getByTestId('mock-face-visual').click();
+  await expect(editor().getByTestId('mock-routes')).toContainText('/tags');
 });

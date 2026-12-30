@@ -46,8 +46,8 @@ export type { LiveVariableCodecContext } from './live-variable';
 export { parseLiveVariable, serializeLiveVariable } from './live-variable';
 export type { LiveWorkflowCodecContext } from './live-workflow';
 export { parseLiveWorkflow, serializeLiveWorkflow } from './live-workflow';
-export type { MockCodecContext } from './mock';
-export { parseMock, serializeMock } from './mock';
+export type { MockCodecContext, WrittenMock } from './mock';
+export { parseMock, readWrittenMock, serializeMock } from './mock';
 export type { MqttRequestCodecContext, MqttRequestSerializeOutput, MqttRequestSiblingFile } from './mqtt-request';
 export { canonicalizeMqttRequest, parseMqttRequest, serializeMqttRequest } from './mqtt-request';
 export {

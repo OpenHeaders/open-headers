@@ -59,6 +59,12 @@
  * dialog. A save is held back over a port that does not read: the write
  * would be refused whole. The mock's stored key rides the draft as it
  * was saved and is shown nowhere.
+ *
+ * What the mock answers has two faces, picked in the header as a spec's
+ * are (`mock-face`): Visual, the Routes and Settings tabs, and Code, the
+ * mock's file typed in (`MockCodeFace`). Both edit the one draft. While
+ * the text does not read as the mock, the draft stays as it last read:
+ * a save is held, and Visual waits, so nothing typed is dropped.
  */
 
 import { ThunderboltOutlined } from '@ant-design/icons';
@@ -84,10 +90,12 @@ import { PlaceRequiredHint } from '../../execution-place/PlaceRequiredHint';
 import { useExecutionPlace } from '../../execution-place/useExecutionPlace';
 import { type MockRunOffers, mockRunOffersAt } from '../../offers/mock-run-offers';
 import { TabCount, toneDot } from '../request-editor/request-tab-items';
+import FaceSwitch from '../shared/FaceSwitch';
 import EditorHeader from '../shell/EditorHeader';
 import { mockDot } from '../sidebar/icons';
 import DismissLayer from '../template-input/DismissLayer';
 import SetAsVariablePopover from '../template-input/SetAsVariablePopover';
+import MockCodeFace from './MockCodeFace';
 import MockLogTab from './MockLogTab';
 import MockOtherDevicesLine from './MockOtherDevicesLine';
 import MockRoutesTab from './MockRoutesTab';
@@ -95,6 +103,8 @@ import { MockAddress, MockRunButton } from './MockRunControls';
 import MockScreen from './MockScreen';
 import MockSettingsTab from './MockSettingsTab';
 import MockStateTab from './MockStateTab';
+import { type MockCodeProblem, mockCodeProblemSentence } from './mock-code';
+import { setMockFace, useMockFace } from './mock-face';
 import { type MockLogFilter, NO_LOG_FILTER } from './mock-log-filter';
 import {
   answersWithOthersValues,
@@ -181,6 +191,9 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
   const [pickedUid, setPickedUid] = useState<string | undefined>(routeUid);
   const [answersTab, setAnswersTab] = useState<MockAnswersTab>('routes');
   const [runTab, setRunTab] = useState<MockRunTab>('log');
+  const face = useMockFace(mockUid);
+  // What keeps the Code face's text from being the draft, while it does.
+  const [codeProblem, setCodeProblem] = useState<MockCodeProblem | null>(null);
   // A route named from outside — its row in the sidebar — is shown on the Routes tab.
   const [namedUid, setNamedUid] = useState(routeUid);
   if (routeUid !== namedUid) {
@@ -292,6 +305,11 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
 
   const handleSave = useCallback(async () => {
     if (mock === null || draft === null || workspaceId === null) return;
+    // The text shown is not the draft: a save would write something other than what is read.
+    if (codeProblem !== null) {
+      message.error(mockCodeProblemSentence(codeProblem, t));
+      return;
+    }
     if (!isValidMockPort(draft.port)) {
       message.error(t('workbench.editors.request.toast.invalidSetting', { label: t('workbench.editors.mock.port') }));
       return;
@@ -326,13 +344,14 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
     } finally {
       setHandingOver(false);
     }
-  }, [mock, draft, workspaceId, message, t, isRunning, runOffers.run, othersValues, run.update]);
+  }, [mock, draft, workspaceId, codeProblem, message, t, isRunning, runOffers.run, othersValues, run.update]);
   const handleSaveSync = useCallback(() => void handleSave(), [handleSave]);
 
   const shell = useEditorShell({
     entityType: MOCK_ENTITY_TYPE,
     entityId: mock?.uid ?? null,
-    isDirty,
+    // A text that does not read is typing no save holds yet: the tab is not "Saved" over it.
+    isDirty: isDirty || codeProblem !== null,
     onSave: handleSaveSync,
     onDirtyChange,
     registerSaveRef,
@@ -360,6 +379,12 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
   const editDraft = (patch: Partial<MockDraft>) =>
     setEditing((current) => (current === null ? current : { ...current, draft: { ...current.draft, ...patch } }));
   const setRoutes = (routes: MockRoute[]) => editDraft({ routes });
+  const setDraft = (next: MockDraft) =>
+    setEditing((current) => (current === null ? current : { ...current, draft: next }));
+  // A press that asks for a tab of the Visual face shows that face — where the text reads.
+  const showVisual = () => {
+    if (codeProblem === null) setMockFace(mockUid, 'visual');
+  };
   const setSettings = (settings: MockSettings) =>
     setEditing((current) =>
       current === null ? current : { ...current, draft: draftWithSettings(current.draft, settings) },
@@ -430,30 +455,34 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
             </>
           }
           actions={
-            address !== null || runOffers.run ? (
-              <>
-                {address !== null && (
-                  <MockAddress ref={addressRef} address={address} running={isRunning} onOpenRequest={openRequest} />
-                )}
-                {runOffers.run && (
-                  <PlaceRequiredHint
-                    active={placeBlocked}
-                    resolution={executionPlace}
-                    reason={executionPlaceCopy(executionPlace, t, placeSubject).reason}
-                    onChoose={() => setPlaceOpen(true)}
-                    subject={placeSubject}
-                  >
-                    <MockRunButton
-                      running={isRunning}
-                      busy={run.busy}
-                      blocked={placeBlocked}
-                      onStart={() => void run.start()}
-                      onStop={() => void run.stop()}
-                    />
-                  </PlaceRequiredHint>
-                )}
-              </>
-            ) : undefined
+            <>
+              <FaceSwitch
+                face={face}
+                onChange={(next) => setMockFace(mockUid, next)}
+                testId="mock-face"
+                visualDisabled={codeProblem !== null}
+              />
+              {address !== null && (
+                <MockAddress ref={addressRef} address={address} running={isRunning} onOpenRequest={openRequest} />
+              )}
+              {runOffers.run && (
+                <PlaceRequiredHint
+                  active={placeBlocked}
+                  resolution={executionPlace}
+                  reason={executionPlaceCopy(executionPlace, t, placeSubject).reason}
+                  onChoose={() => setPlaceOpen(true)}
+                  subject={placeSubject}
+                >
+                  <MockRunButton
+                    running={isRunning}
+                    busy={run.busy}
+                    blocked={placeBlocked}
+                    onStart={() => void run.start()}
+                    onStop={() => void run.stop()}
+                  />
+                </PlaceRequiredHint>
+              )}
+            </>
           }
           trailing={
             <ExecutionPlaceControl
@@ -542,7 +571,15 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
         {openToAddress && (
           <div className="oh-mock-run-line" data-testid="mock-open-line">
             {t('workbench.editors.mock.run.anyoneWithAddress')}
-            <Button type="link" size="small" data-testid="mock-require-key" onClick={() => setAnswersTab('settings')}>
+            <Button
+              type="link"
+              size="small"
+              data-testid="mock-require-key"
+              onClick={() => {
+                setAnswersTab('settings');
+                showVisual();
+              }}
+            >
               {t('workbench.editors.mock.settings.callerKey')}
             </Button>
           </div>
@@ -565,49 +602,62 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
         />
         <MockScreen
           answers={
-            <>
-              <Tabs
-                className="oh-mock-tabs"
-                size="small"
-                activeKey={answersTab}
-                onChange={(key) => setAnswersTab(key === 'settings' ? 'settings' : 'routes')}
-                items={[
-                  {
-                    key: 'routes',
-                    label: (
-                      <span data-testid="mock-tab-routes">
-                        {t('workbench.editors.mock.routes.title')}
-                        {toneDot(false, routesUnsaved, false)}
-                      </span>
-                    ),
-                  },
-                  {
-                    key: 'settings',
-                    label: (
-                      <span data-testid="mock-tab-settings">
-                        {t('workbench.editors.mock.settings.title')}
-                        {toneDot(false, settingsUnsaved, false)}
-                      </span>
-                    ),
-                  },
-                ]}
+            face === 'code' ? (
+              <MockCodeFace
+                mock={mock}
+                saved={savedMock}
+                draft={draft}
+                fingerprint={formFingerprint}
+                routeUid={routeUid ?? pickedUid}
+                problem={codeProblem}
+                onDraft={setDraft}
+                onProblem={setCodeProblem}
               />
-              {answersTab === 'routes' ? (
-                <MockRoutesTab
-                  routes={draft.routes}
-                  onChange={setRoutes}
-                  selectedUid={routeUid ?? pickedUid}
-                  onSelect={selectRoute}
+            ) : (
+              <>
+                <Tabs
+                  className="oh-mock-tabs"
+                  size="small"
+                  activeKey={answersTab}
+                  onChange={(key) => setAnswersTab(key === 'settings' ? 'settings' : 'routes')}
+                  items={[
+                    {
+                      key: 'routes',
+                      label: (
+                        <span data-testid="mock-tab-routes">
+                          {t('workbench.editors.mock.routes.title')}
+                          {toneDot(false, routesUnsaved, false)}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: 'settings',
+                      label: (
+                        <span data-testid="mock-tab-settings">
+                          {t('workbench.editors.mock.settings.title')}
+                          {toneDot(false, settingsUnsaved, false)}
+                        </span>
+                      ),
+                    },
+                  ]}
                 />
-              ) : (
-                <MockSettingsTab
-                  value={draft}
-                  saved={mock}
-                  onChange={setSettings}
-                  otherDevices={startsAtSavedPort ? otherDevices : undefined}
-                />
-              )}
-            </>
+                {answersTab === 'routes' ? (
+                  <MockRoutesTab
+                    routes={draft.routes}
+                    onChange={setRoutes}
+                    selectedUid={routeUid ?? pickedUid}
+                    onSelect={selectRoute}
+                  />
+                ) : (
+                  <MockSettingsTab
+                    value={draft}
+                    saved={mock}
+                    onChange={setSettings}
+                    otherDevices={startsAtSavedPort ? otherDevices : undefined}
+                  />
+                )}
+              </>
+            )
           }
           run={
             <>
