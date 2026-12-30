@@ -8,11 +8,13 @@
  * (`useBandDiffModel`), so the host's toolbar counts the same changes
  * the panes show; the host also owns every choice (highlight, collapse,
  * carry, appearance) and the words on a fold's hover; a fold's strip says
- * where its lines sit in the file when the language has a reader.
+ * where its lines sit in the file when the language has a reader. A pair
+ * with no change, collapsed, shows no line at all: one fold across both
+ * panes, which a press opens.
  */
 
 import type React from 'react';
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import BandGutter, { type BandGutterHandle, type BandReverts, type BandTicks, REVERT, TICK } from './BandGutter';
 import type { GutterWidths } from './model/band-path';
 import type { ChangeKind } from './model/changes';
@@ -164,11 +166,15 @@ const BandDiffPanes: React.FC<BandDiffPanesProps> = ({
 
   // The folds a press has opened stay open while the same changes are shown collapsed.
   const [opened, setOpened] = useState<ReadonlySet<string>>(NONE_OPENED);
+  const [wholeOpened, setWholeOpened] = useState(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: other changes, or a collapse turned off, start from every fold closed.
-  useEffect(() => {
+  useLayoutEffect(() => {
     setOpened(NONE_OPENED);
+    setWholeOpened(false);
     current.current = -1;
   }, [changes, collapsed]);
+  // A pair with no change, collapsed, is one fold: no line of it is drawn until that fold is pressed.
+  const whole = collapsed && changes.length === 0 && !wholeOpened;
   const folds = useMemo(() => {
     if (!collapsed) return NO_FOLDS;
     return computeFolds(changes, oldLines.length, newLines.length, FOLD).filter((fold) => !opened.has(foldKey(fold)));
@@ -208,7 +214,7 @@ const BandDiffPanes: React.FC<BandDiffPanesProps> = ({
 
   const editors = useBandEditors({ oldContainer, newContainer, oldText, newText, language, appearance, theme });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (editors === null) return;
     const painted = [
       editors.old.createDecorationsCollection(paneDecorations('old', changes, marks, oldLines.length)),
@@ -242,7 +248,7 @@ const BandDiffPanes: React.FC<BandDiffPanesProps> = ({
   // The gutter, and the gap round a fold's label, stand on the editors' own ground, whatever the theme makes it.
   const root = useRef<HTMLDivElement | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the theme is read for its change alone — the editors' ground moves with it.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const pane = editors?.new.getDomNode();
     if (pane === null || pane === undefined) return;
     const ground = getComputedStyle(pane).getPropertyValue('--vscode-editor-background');
@@ -292,6 +298,30 @@ const BandDiffPanes: React.FC<BandDiffPanesProps> = ({
         <div ref={newContainer} />
       </div>
       <EdgeMarks side="new" kinds={kinds} geometry={measured} />
+      {whole && (
+        // Over the editors, which an editor cannot be told to hide whole: the frame of the panes, and the one fold.
+        <div className="oh-band-diff__same" data-testid="band-diff-same">
+          <div className="oh-band-diff__edge" aria-hidden />
+          <div className="oh-band-diff__pane" />
+          <div
+            className="oh-band-diff__gutter"
+            style={{ flex: `0 0 ${widths.old + widths.divider + widths.new}px` }}
+            aria-hidden
+          />
+          <div className="oh-band-diff__pane" />
+          <div className="oh-band-diff__edge" aria-hidden />
+          <button
+            type="button"
+            className="oh-band-diff__fold oh-band-diff__same-fold"
+            title={foldLabel(Math.max(oldLines.length, newLines.length))}
+            aria-label={expandTitle}
+            onClick={() => setWholeOpened(true)}
+            data-testid="band-diff-same-fold"
+          >
+            <i className="oh-band-diff__fold-wave" />
+          </button>
+        </div>
+      )}
     </div>
   );
 };

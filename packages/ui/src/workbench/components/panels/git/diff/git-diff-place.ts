@@ -9,9 +9,12 @@
 
 import { get as getSetting, set as setSetting } from '../../../../settings/store';
 import type { GitDiffSource } from '../../../../types';
+import { readGitDiffPairAhead } from './use-git-diff-pair';
 
 /** The shell's acts on a diff's tab. */
 export interface GitDiffTabs {
+  /** Whether a tab holds the pair already. */
+  shows: (source: GitDiffSource) => boolean;
   open: (source: GitDiffSource) => void;
   close: (source: GitDiffSource) => void;
   /** The tab strip's label for the pair's tab. */
@@ -48,12 +51,15 @@ export function gitDiffHasTabs(): boolean {
 /**
  * Show the pair in its tab. False where it shows in the window instead
  * — the setting says so, or no shell holds tabs — and the caller opens
- * its window.
+ * its window. A pair no tab holds yet is read first and its tab opened
+ * when the read lands: what was on show stays until the diff can be
+ * drawn whole, and no empty tab is seen in between.
  */
 export function openGitDiffInTab(source: GitDiffSource): boolean {
   const held = tabs();
   if (held === null || getSetting('diffViewer.separateWindow')) return false;
-  held.open(source);
+  if (held.shows(source)) held.open(source);
+  else void readGitDiffPairAhead(source).then(() => tabs()?.open(source));
   return true;
 }
 

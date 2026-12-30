@@ -917,6 +917,7 @@ export const workbenchChrome = {
   'workbench.gitDiff.appearance.showIndentGuides': 'Mostrar las guías de sangría',
   'workbench.gitDiff.appearance.softWrap': 'Ajuste de línea',
   'workbench.gitDiff.help': 'Ayuda',
+  'workbench.gitDiff.notice.hide': 'Ocultar',
   'workbench.gitDiff.notice.identical': 'Los contenidos son idénticos',
   'workbench.gitDiff.notice.lineSeparators': 'Los contenidos solo difieren en los separadores de línea',
   'workbench.gitDiff.notice.ignored': 'Los contenidos solo tienen diferencias ignoradas',

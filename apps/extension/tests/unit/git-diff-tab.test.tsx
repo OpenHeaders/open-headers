@@ -79,6 +79,7 @@ import {
   getWindowedGitDiff,
   registerGitDiffTabs,
 } from '@openheaders/ui/workbench/components/panels/git/diff/git-diff-place';
+import { readGitDiffPairAhead } from '@openheaders/ui/workbench/components/panels/git/diff/use-git-diff-pair';
 import { useFileDiff } from '@openheaders/ui/workbench/components/panels/git/use-file-diff';
 import { useGitOpeners } from '@openheaders/ui/workbench/hooks/tab-openers/git-openers';
 
@@ -116,6 +117,7 @@ function makeTab(overrides: Partial<WorkbenchTab> = {}): WorkbenchTab {
 }
 
 const held = {
+  shows: vi.fn<GitDiffTabs['shows']>(() => false),
   open: vi.fn<GitDiffTabs['open']>(),
   close: vi.fn<GitDiffTabs['close']>(),
   name: vi.fn<GitDiffTabs['name']>(),
@@ -196,12 +198,14 @@ describe('the opener of a diff’s tab', () => {
 });
 
 describe('the open the log, Compare and the Push window share', () => {
-  it('sends the diff to its tab and fetches nothing', async () => {
+  it('sends the diff to its tab — the pair read once, ahead of the tab — and holds no pair of its own', async () => {
     holdTabs();
     const { result } = renderHook(() => useFileDiff('ws-john-doe'));
     await act(() => result.current.open(SHA, PATH, BASE));
-    expect(held.open.mock.calls).toEqual([[{ ...COMMIT, base: BASE }]]);
-    expect(mockCall).not.toHaveBeenCalled();
+    await waitFor(() => expect(held.open.mock.calls).toEqual([[{ ...COMMIT, base: BASE }]]));
+    expect(mockCall.mock.calls).toEqual([
+      ['oh.workspaceTree.fileDiff', { workspaceId: 'ws-john-doe', sha: SHA, path: PATH, base: BASE }],
+    ]);
     expect(result.current.diff).toBeNull();
   });
 
@@ -240,6 +244,15 @@ describe('a diff’s tab', () => {
     expect(mockCall.mock.calls).toEqual([
       ['oh.workspaceTree.workingFileDiff', { workspaceId: 'ws-john-doe', path: PATH }],
     ]);
+  });
+
+  it('comes up with a pair read ahead of it: drawn in its first render, and not read a second time', async () => {
+    await readGitDiffPairAhead(WORKING);
+    expect(mockCall).toHaveBeenCalledTimes(1);
+    render(<GitDiffTab source={WORKING} label={PATH} />);
+    expect(screen.getByTestId('diff-body').textContent).toBe(`${PATH}|100%|HEAD|Working tree|false`);
+    await act(async () => {});
+    expect(mockCall).toHaveBeenCalledTimes(1);
   });
 
   it('reads a commit’s pair by its commit and its base', async () => {

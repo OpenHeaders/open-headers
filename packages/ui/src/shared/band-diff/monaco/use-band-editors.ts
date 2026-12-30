@@ -6,11 +6,16 @@
  * an editor lets go of its model before either is disposed. Neither
  * draws line numbers — the gutter between them draws both sides' — and
  * only the new side shows a vertical scrollbar.
+ *
+ * What changes what the panes show is done before the paint, here and
+ * in the hooks beside this one (the paint, the folds, the measure), in
+ * that order: a pair comes up whole, never its frame without the text
+ * nor the text before its folds.
  */
 
 import type * as monaco from 'monaco-editor';
 import { editor as monacoEditor } from 'monaco-editor/esm/vs/editor/edcore.main';
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
 import type { Side } from '../model/scroll-map';
 
 export interface BandAppearance {
@@ -78,7 +83,7 @@ export function useBandEditors(args: BandEditorsArgs): BandEditors | null {
   const models = useRef<monaco.editor.ITextModel[]>([]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only — the first values seed the editors, later ones flow through the effects below.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const oldHost = oldContainer.current;
     const newHost = newContainer.current;
     if (oldHost === null || newHost === null) return;
@@ -99,7 +104,7 @@ export function useBandEditors(args: BandEditorsArgs): BandEditors | null {
     };
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (editors === null) return;
     const next = [monacoEditor.createModel(oldText, language), monacoEditor.createModel(newText, language)];
     editors.old.setModel(next[0]);
@@ -108,11 +113,11 @@ export function useBandEditors(args: BandEditorsArgs): BandEditors | null {
     models.current = next;
   }, [editors, oldText, newText, language]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     monacoEditor.setTheme(theme);
   }, [theme]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (editors === null) return;
     editors.old.updateOptions(appearanceOptions(appearance));
     editors.new.updateOptions(appearanceOptions(appearance));

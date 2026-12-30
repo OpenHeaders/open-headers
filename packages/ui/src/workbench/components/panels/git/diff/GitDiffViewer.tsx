@@ -15,6 +15,7 @@ import {
   BAND_EDGE_WIDTH,
   type BandAppearance,
   BandDiffPanes,
+  type BandDiffModel,
   type BandDiffPanesHandle,
   type BandReverts,
   type BandTicks,
@@ -29,9 +30,9 @@ import {
   type DiffViewerOptions,
   RichDiffEditor,
 } from '@openheaders/ui/workbench/components/diff-viewer';
-import { theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import GitDiffNotice from './GitDiffNotice';
 import GitDiffSidesRow from './GitDiffSidesRow';
 import GitDiffToolbar, { type GitDiffFileStep, type GitDiffWindowChoice } from './GitDiffToolbar';
 import { DEFAULT_GIT_DIFF_OPTIONS, type GitDiffOptions } from './git-diff-settings-menu';
@@ -80,10 +81,11 @@ const GitDiffViewer: React.FC<GitDiffViewerProps> = ({
   windowChoice,
 }) => {
   const t = useT();
-  const { token } = theme.useToken();
   const { isDarkMode, monacoTheme } = useUiTheme();
   const [options, setOptions] = useState<GitDiffOptions>(DEFAULT_GIT_DIFF_OPTIONS);
   const model = useBandDiffModel(oldText, newText, options.ignore);
+  // The pair whose notice was hidden: another pair, or another reading of this one, says its own again.
+  const [hiddenFor, setHiddenFor] = useState<BandDiffModel | null>(null);
   const panes = useRef<BandDiffPanesHandle | null>(null);
 
   const appearance = useMemo<BandAppearance>(
@@ -169,6 +171,9 @@ const GitDiffViewer: React.FC<GitDiffViewerProps> = ({
         onJumpToSource={onJumpToSource}
         windowChoice={windowChoice}
       />
+      {model.sameness !== 'different' && hiddenFor !== model && (
+        <GitDiffNotice says={t(NOTICE[model.sameness])} dark={isDarkMode} onHide={() => setHiddenFor(model)} />
+      )}
       {sides !== undefined && sideBySide && (
         <GitDiffSidesRow
           sides={sides}
@@ -177,19 +182,6 @@ const GitDiffViewer: React.FC<GitDiffViewerProps> = ({
           edgeWidth={BAND_EDGE_WIDTH}
           inclusion={inclusion}
         />
-      )}
-      {model.sameness !== 'different' && (
-        <div
-          style={{
-            padding: '4px 12px',
-            borderBottom: `1px solid ${token.colorBorderSecondary}`,
-            background: token.colorFillQuaternary,
-            fontSize: 12,
-          }}
-          data-testid="git-diff-notice"
-        >
-          {t(NOTICE[model.sameness])}
-        </div>
       )}
       <div style={{ flex: 1, minHeight: 0 }} data-testid="git-diff-panes">
         {sideBySide ? (

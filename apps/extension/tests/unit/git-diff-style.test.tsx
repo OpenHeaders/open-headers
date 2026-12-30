@@ -99,6 +99,7 @@ function open(
 }
 
 const held = {
+  shows: vi.fn<GitDiffTabs['shows']>(() => false),
   open: vi.fn<GitDiffTabs['open']>(),
   close: vi.fn<GitDiffTabs['close']>(),
   name: vi.fn<GitDiffTabs['name']>(),

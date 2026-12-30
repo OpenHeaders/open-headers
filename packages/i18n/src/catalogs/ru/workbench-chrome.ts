@@ -763,6 +763,7 @@ export const workbenchChrome = {
   'workbench.gitDiff.appearance.showIndentGuides': 'Показывать направляющие отступов',
   'workbench.gitDiff.appearance.softWrap': 'Мягкий перенос',
   'workbench.gitDiff.help': 'Справка',
+  'workbench.gitDiff.notice.hide': 'Скрыть',
   'workbench.gitDiff.notice.identical': 'Содержимое идентично',
   'workbench.gitDiff.notice.lineSeparators': 'Содержимое различается только разделителями строк',
   'workbench.gitDiff.notice.ignored': 'В содержимом только игнорируемые различия',

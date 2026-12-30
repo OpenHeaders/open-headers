@@ -10,7 +10,7 @@
 
 import type * as monaco from 'monaco-editor';
 import { editor as monacoEditor } from 'monaco-editor/esm/vs/editor/edcore.main';
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import { WAVE } from '../model/band-path';
 import type { Fold } from '../model/folds';
 import type { Side } from '../model/scroll-map';
@@ -113,7 +113,7 @@ export function phaseFoldStrips(editors: BandEditors, gutterWidth: number): numb
 }
 
 export function useBandFolds({ editors, folds, places, label, expandTitle, onOpen, onLit }: BandFoldsArgs): void {
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (editors === null) return;
     const sides: Side[] = ['old', 'new'];
     // A fold has its stretches in each pane; the pointer over any lights them all, and the gutter between them.

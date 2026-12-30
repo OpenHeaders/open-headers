@@ -135,6 +135,7 @@ describe('a step to the file beside it', () => {
 
   it('turns the diff’s tab into that file’s, through the shell', () => {
     const tabs = {
+      shows: vi.fn<GitDiffTabs['shows']>(() => false),
       open: vi.fn<GitDiffTabs['open']>(),
       close: vi.fn<GitDiffTabs['close']>(),
       name: vi.fn<GitDiffTabs['name']>(),

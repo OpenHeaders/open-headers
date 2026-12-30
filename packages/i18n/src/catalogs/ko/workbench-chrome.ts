@@ -728,6 +728,7 @@ export const workbenchChrome = {
   'workbench.gitDiff.appearance.showIndentGuides': '들여쓰기 안내선 표시',
   'workbench.gitDiff.appearance.softWrap': '자동 줄 바꿈',
   'workbench.gitDiff.help': '도움말',
+  'workbench.gitDiff.notice.hide': '숨기기',
   'workbench.gitDiff.notice.identical': '내용이 동일합니다',
   'workbench.gitDiff.notice.lineSeparators': '내용의 차이는 줄 구분자뿐입니다',
   'workbench.gitDiff.notice.ignored': '내용의 차이는 무시된 차이뿐입니다',

@@ -31,6 +31,16 @@ import {
 import type { GitDiffSource } from '@openheaders/ui/workbench/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const { mockCall } = vi.hoisted(() => ({ mockCall: vi.fn() }));
+
+vi.mock('@openheaders/core/bridge', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@openheaders/core/bridge')>();
+  return {
+    ...actual,
+    hostBridge: { call: mockCall, subscribe: () => () => undefined, broadcast: vi.fn(), presence: vi.fn() },
+  };
+});
+
 class NoopDictStorage implements DictStorage {
   async load(_scope: SettingScope): Promise<Record<string, unknown>> {
     return {};
@@ -52,6 +62,7 @@ const RANGE: GitDiffSource = { ...COMMIT, base: 'ffeeddccbbaa9988776655443322110
 
 function shell(): { tabs: { [K in keyof GitDiffTabs]: ReturnType<typeof vi.fn<GitDiffTabs[K]>> }; leave: () => void } {
   const tabs = {
+    shows: vi.fn<GitDiffTabs['shows']>(() => false),
     open: vi.fn<GitDiffTabs['open']>(),
     close: vi.fn<GitDiffTabs['close']>(),
     name: vi.fn<GitDiffTabs['name']>(),
@@ -72,6 +83,7 @@ afterEach(() => {
   leave?.();
   leave = null;
   closeWindowedGitDiff();
+  vi.clearAllMocks();
   __resetStoreForTests();
 });
 
@@ -81,12 +93,40 @@ describe('a diff asked for by a git pane', () => {
     expect(openGitDiffInTab(WORKING)).toBe(false);
   });
 
-  it('opens in its tab, the setting at its default', () => {
+  it('opens in its tab, the setting at its default — once its pair is read, and not before', async () => {
     const held = shell();
     leave = held.leave;
+    let land: (answer: unknown) => void = () => undefined;
+    mockCall.mockReturnValue(
+      new Promise((resolve) => {
+        land = resolve;
+      }),
+    );
     expect(gitDiffHasTabs()).toBe(true);
     expect(openGitDiffInTab(COMMIT)).toBe(true);
-    expect(held.tabs.open.mock.calls).toEqual([[COMMIT]]);
+    expect(mockCall.mock.calls).toEqual([
+      [
+        'oh.workspaceTree.fileDiff',
+        {
+          workspaceId: 'ws-john-doe',
+          sha: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678',
+          path: 'requests/openheaders-io.yaml',
+        },
+      ],
+    ]);
+    await Promise.resolve();
+    expect(held.tabs.open).not.toHaveBeenCalled();
+    land({ ok: false, reason: 'not-a-repo' });
+    await vi.waitFor(() => expect(held.tabs.open.mock.calls).toEqual([[COMMIT]]));
+  });
+
+  it('shows at once the tab that holds the pair already, and reads nothing', () => {
+    const held = shell();
+    leave = held.leave;
+    held.tabs.shows.mockReturnValue(true);
+    expect(openGitDiffInTab(WORKING)).toBe(true);
+    expect(held.tabs.open.mock.calls).toEqual([[WORKING]]);
+    expect(mockCall).not.toHaveBeenCalled();
   });
 
   it('is left to the pane’s own window where the setting says the separate window', () => {

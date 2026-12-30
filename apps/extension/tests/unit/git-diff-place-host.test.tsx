@@ -6,15 +6,33 @@
  * is then shown while this one gives way.
  */
 
+import '@openheaders/ui/workbench/settings/schema/workspace-sharing';
 import {
   closeWindowedGitDiff,
   nameGitDiffTab,
+  openGitDiffInTab,
   stepGitDiffTab,
 } from '@openheaders/ui/workbench/components/panels/git/diff/git-diff-place';
 import GitDiffPlaceHost from '@openheaders/ui/workbench/components/shell/GitDiffPlaceHost';
+import type { DictStorage, SettingScope } from '@openheaders/ui/workbench/settings/storage/adapter';
+import {
+  __resetStoreForTests,
+  configureSettingsStorage,
+  initSettingsStore,
+} from '@openheaders/ui/workbench/settings/store';
 import type { GitDiffSource, WorkbenchTab } from '@openheaders/ui/workbench/types';
 import { cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+class NoopDictStorage implements DictStorage {
+  async load(_scope: SettingScope): Promise<Record<string, unknown>> {
+    return {};
+  }
+  async save(): Promise<void> {}
+  subscribe(): () => void {
+    return () => {};
+  }
+}
 
 const HEALTH: GitDiffSource = { kind: 'working', workspaceId: 'ws-john-doe', path: 'requests/openheaders-io.yaml' };
 const STATUS: GitDiffSource = { ...HEALTH, path: 'requests/status-openheaders-io.yaml' };
@@ -41,9 +59,16 @@ function shell(tabs: WorkbenchTab[]) {
   return acts;
 }
 
+beforeEach(async () => {
+  __resetStoreForTests();
+  configureSettingsStorage(new NoopDictStorage());
+  await initSettingsStore();
+});
+
 afterEach(() => {
   cleanup();
   closeWindowedGitDiff();
+  __resetStoreForTests();
 });
 
 describe('a step from a diff’s tab to the file beside it', () => {
@@ -71,6 +96,14 @@ describe('a step from a diff’s tab to the file beside it', () => {
     stepGitDiffTab(HEALTH, { ...HEALTH, path: 'requests/orders-openheaders-io.yaml' });
     expect(acts.updateTab).not.toHaveBeenCalled();
     expect(acts.closeTab).not.toHaveBeenCalled();
+  });
+});
+
+describe('whether a tab holds a pair already', () => {
+  it('is answered by what the tabs hold: a pair with a tab is shown at once and read by nobody', () => {
+    const acts = shell([makeTab()]);
+    expect(openGitDiffInTab({ ...HEALTH })).toBe(true);
+    expect(acts.openGitDiff.mock.calls).toEqual([[HEALTH]]);
   });
 });
 

@@ -4,11 +4,12 @@
  * window of a diff that left its tab. A commit's pair is read once; a
  * working-tree pair is read again with every status frame of its
  * workspace and whenever its surface asks, and the pair on show stays
- * until the new one lands.
+ * until the new one lands. A tab's pair is read ahead of the tab
+ * (`readGitDiffPairAhead`): the tab comes up with it.
  */
 
 import { hostBridge, type WorkspaceTreeFileDiffPairWire } from '@openheaders/core/bridge';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWorkspaceGitSnapshot } from '../../../../stores/git-status-store';
 import type { GitDiffSource } from '../../../../types';
 
@@ -50,6 +51,18 @@ async function readGitDiffPair(source: GitDiffSource): Promise<GitDiffPair> {
   }
 }
 
+/** Pairs read ahead of the surface that will show them, by the source object that surface is handed. */
+const ahead = new WeakMap<GitDiffSource, GitDiffPair>();
+
+/**
+ * Reads a pair before its surface is shown, so the surface comes up with
+ * the pair in hand and draws it in its first frame. A read that failed
+ * is kept too: the surface says it.
+ */
+export async function readGitDiffPairAhead(source: GitDiffSource): Promise<void> {
+  ahead.set(source, await readGitDiffPair(source));
+}
+
 /** A pair as its surface holds it: read by itself, and read again when the surface says the file was written. */
 export interface GitDiffPairRead extends GitDiffPair {
   reread: () => void;
@@ -57,7 +70,9 @@ export interface GitDiffPairRead extends GitDiffPair {
 
 /** `source` is held by its owner (a tab, the window's store): a new object is a new read. */
 export function useGitDiffPair(source: GitDiffSource | null): GitDiffPairRead {
-  const [pair, setPair] = useState<GitDiffPair>(UNREAD);
+  const [pair, setPair] = useState<GitDiffPair>(() => (source === null ? UNREAD : (ahead.get(source) ?? UNREAD)));
+  // The source whose pair came read ahead: its first read here is that one.
+  const inHand = useRef(pair.of);
   const [asked, setAsked] = useState(0);
   const reread = useCallback(() => setAsked((count) => count + 1), []);
   const { status } = useWorkspaceGitSnapshot(source?.kind === 'working' ? source.workspaceId : null);
@@ -66,6 +81,13 @@ export function useGitDiffPair(source: GitDiffSource | null): GitDiffPairRead {
   useEffect(() => {
     if (source === null) {
       setPair(UNREAD);
+      return;
+    }
+    const read = inHand.current === source;
+    inHand.current = null;
+    if (read) {
+      // Taken once: a later surface of the same source reads for itself.
+      ahead.delete(source);
       return;
     }
     let stale = false;

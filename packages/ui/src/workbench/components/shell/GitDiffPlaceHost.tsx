@@ -36,6 +36,7 @@ const GitDiffPlaceHost: React.FC<GitDiffPlaceHostProps> = ({ openGitDiff, closeT
   const tabOf = (source: GitDiffSource): string | null => findGitDiffTab(tabs, source)?.id ?? null;
   // The ref carries the latest closures so the registration itself happens once.
   const acts: GitDiffTabs = {
+    shows: (source) => tabOf(source) !== null,
     open: openGitDiff,
     close: (source) => {
       const own = tabOf(source);

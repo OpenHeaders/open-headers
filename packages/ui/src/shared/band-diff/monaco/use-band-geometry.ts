@@ -7,7 +7,7 @@
 
 import type * as monaco from 'monaco-editor';
 import { editor as monacoEditor } from 'monaco-editor/esm/vs/editor/edcore.main';
-import { type RefObject, useEffect, useRef } from 'react';
+import { type RefObject, useLayoutEffect, useRef } from 'react';
 import type { Change } from '../model/changes';
 import type { Fold } from '../model/folds';
 import type { Span } from '../model/scroll-map';
@@ -51,7 +51,7 @@ export function useBandGeometry(args: BandGeometryArgs): RefObject<BandGeometry>
   const { editors, changes, folds, oldCount, newCount, onMeasured } = args;
   const geometry = useRef<BandGeometry>(NONE);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (editors === null) {
       geometry.current = NONE;
       return;

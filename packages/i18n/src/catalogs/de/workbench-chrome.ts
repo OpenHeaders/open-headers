@@ -912,6 +912,7 @@ export const workbenchChrome = {
   'workbench.gitDiff.appearance.showIndentGuides': 'Einrückungslinien anzeigen',
   'workbench.gitDiff.appearance.softWrap': 'Weicher Zeilenumbruch',
   'workbench.gitDiff.help': 'Hilfe',
+  'workbench.gitDiff.notice.hide': 'Ausblenden',
   'workbench.gitDiff.notice.identical': 'Die Inhalte sind identisch',
   'workbench.gitDiff.notice.lineSeparators': 'Die Inhalte unterscheiden sich nur in den Zeilentrennern',
   'workbench.gitDiff.notice.ignored': 'Die Inhalte haben nur ignorierte Unterschiede',

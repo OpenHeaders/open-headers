@@ -716,6 +716,7 @@ export const workbenchChrome = {
   'workbench.gitDiff.appearance.showIndentGuides': '显示缩进参考线',
   'workbench.gitDiff.appearance.softWrap': '自动换行',
   'workbench.gitDiff.help': '帮助',
+  'workbench.gitDiff.notice.hide': '隐藏',
   'workbench.gitDiff.notice.identical': '内容相同',
   'workbench.gitDiff.notice.lineSeparators': '内容仅在行分隔符上有差异',
   'workbench.gitDiff.notice.ignored': '内容仅有被忽略的差异',

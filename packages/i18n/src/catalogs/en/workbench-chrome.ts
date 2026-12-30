@@ -719,6 +719,7 @@ export const workbenchChrome = {
   'workbench.gitDiff.appearance.showIndentGuides': 'Show indent guides',
   'workbench.gitDiff.appearance.softWrap': 'Soft-wrap',
   'workbench.gitDiff.help': 'Help',
+  'workbench.gitDiff.notice.hide': 'Hide',
   'workbench.gitDiff.notice.identical': 'Contents are identical',
   'workbench.gitDiff.notice.lineSeparators': 'Contents have differences only in line separators',
   'workbench.gitDiff.notice.ignored': 'Contents have only ignored differences',

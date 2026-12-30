@@ -730,6 +730,7 @@ export const workbenchChrome = {
   'workbench.gitDiff.appearance.showIndentGuides': 'インデントガイドを表示',
   'workbench.gitDiff.appearance.softWrap': 'ソフトラップ',
   'workbench.gitDiff.help': 'ヘルプ',
+  'workbench.gitDiff.notice.hide': '非表示',
   'workbench.gitDiff.notice.identical': '内容は同一です',
   'workbench.gitDiff.notice.lineSeparators': '内容の違いは行区切りのみです',
   'workbench.gitDiff.notice.ignored': '内容の違いは無視された差分のみです',

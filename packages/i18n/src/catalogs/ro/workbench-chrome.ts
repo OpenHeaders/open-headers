@@ -769,6 +769,7 @@ export const workbenchChrome = {
   'workbench.gitDiff.appearance.showIndentGuides': 'Afișează ghidajele de indentare',
   'workbench.gitDiff.appearance.softWrap': 'Încadrare automată a liniilor',
   'workbench.gitDiff.help': 'Ajutor',
+  'workbench.gitDiff.notice.hide': 'Ascunde',
   'workbench.gitDiff.notice.identical': 'Conținuturile sunt identice',
   'workbench.gitDiff.notice.lineSeparators': 'Conținuturile diferă doar prin separatorii de linie',
   'workbench.gitDiff.notice.ignored': 'Conținuturile au doar diferențe ignorate',
