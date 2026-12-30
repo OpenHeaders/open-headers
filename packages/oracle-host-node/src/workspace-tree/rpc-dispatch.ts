@@ -466,9 +466,24 @@ export async function dispatchWorkspaceTreeRpc(
         ? message.paths
         : null;
     if (!workspaceId || paths === null || runtime === null) return { ok: false, reason: 'not-bound' };
+    // A text that does not read is refused whole: without it the commit would record more of the file than was chosen.
+    const given: unknown[] = Array.isArray(message.contents) ? message.contents : [];
+    const contents = given.filter(
+      (content): content is { path: string; text: string } =>
+        typeof content === 'object' &&
+        content !== null &&
+        'path' in content &&
+        typeof content.path === 'string' &&
+        'text' in content &&
+        typeof content.text === 'string',
+    );
+    if ((message.contents !== undefined && !Array.isArray(message.contents)) || contents.length !== given.length) {
+      return { ok: false, reason: 'invalid-paths' };
+    }
     return await runtime.userCommit(workspaceId, {
       message: commitMessage,
       paths,
+      ...(contents.length > 0 ? { contents: contents.map(({ path, text }) => ({ path, text })) } : {}),
       ...(message.amend === true ? { amend: true } : {}),
       ...(message.signOff === true ? { signOff: true } : {}),
       ...(message.bypassHooks === true ? { bypassHooks: true } : {}),

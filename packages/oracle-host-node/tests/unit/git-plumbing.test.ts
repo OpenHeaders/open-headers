@@ -38,6 +38,7 @@ import {
   setRemoteUrl,
 } from '../../src/git/remote-ops';
 import {
+  COMMIT_FILE_DIFF_MAX_BYTES,
   type CommitLogEntry,
   checkoutWorkspaceBranch,
   cleanUntracked,
@@ -3035,6 +3036,54 @@ describe('Commit window plumbing (S22)', () => {
     expect(await userIndexHasStagedChanges(run, tmpDir)).toBe(false);
   });
 
+  it('pathspec commit records the text given for a checked path in place of its file, and the file keeps the rest', async () => {
+    await initialCommit();
+    await write('note.yaml', 'kind: note\nowner: John Doe\n');
+    await write('run.sh', '#!/bin/sh\noh run\n');
+    await fs.chmod(path.join(tmpDir, 'run.sh'), 0o755);
+    await commitWorkspaceTree({
+      run,
+      rootDir: tmpDir,
+      message: 'Add the note and the script',
+      identityEnv: IDENTITY_ENV,
+      paths: ['note.yaml', 'run.sh'],
+    });
+    await write('note.yaml', 'kind: memo\nowner: John Doe\nsite: openheaders.io\n');
+    await write('run.sh', '#!/bin/sh\noh run --all\noh lint\n');
+    await write('other.yaml', 'kind: other\n');
+
+    const result = await commitWorkspaceTree({
+      run,
+      rootDir: tmpDir,
+      message: 'The note becomes a memo',
+      identityEnv: IDENTITY_ENV,
+      paths: ['note.yaml', 'run.sh'],
+      contents: [
+        { path: 'note.yaml', text: 'kind: memo\nowner: John Doe\n' },
+        { path: 'run.sh', text: '#!/bin/sh\noh run --all\n' },
+        // A text for a path that is not checked is not recorded.
+        { path: 'other.yaml', text: 'kind: never\n' },
+      ],
+    });
+    expect(result).toMatchObject({ ok: true, committed: true });
+
+    const git = (...args: string[]) =>
+      run(['--git-dir', path.join(tmpDir, '.git'), '--work-tree', tmpDir, ...args], { cwd: tmpDir });
+    // HEAD holds the texts given, the script still under its executable mode.
+    expect((await git('show', 'HEAD:note.yaml')).stdout).toBe('kind: memo\nowner: John Doe\n');
+    expect((await git('show', 'HEAD:run.sh')).stdout).toBe('#!/bin/sh\noh run --all\n');
+    expect((await git('ls-tree', 'HEAD', '--', 'run.sh')).stdout.startsWith('100755 ')).toBe(true);
+    expect((await git('ls-tree', '--name-only', 'HEAD', '--', 'other.yaml')).stdout).toBe('');
+    // The files on disk are as they were, and each still reads as a change by what was left out.
+    expect(await fs.readFile(path.join(tmpDir, 'note.yaml'), 'utf-8')).toBe(
+      'kind: memo\nowner: John Doe\nsite: openheaders.io\n',
+    );
+    const rows = (await listWorkingChanges(run, tmpDir)) ?? [];
+    expect(rows.map((row) => row.path).sort()).toEqual(['note.yaml', 'other.yaml', 'run.sh']);
+    expect((await git('diff', '--stat', 'HEAD', '--', 'note.yaml')).stdout).toContain('1 insertion(+)');
+    expect(await userIndexHasStagedChanges(run, tmpDir)).toBe(false);
+  });
+
   it('pathspec commit leaves the user-staged paths exactly as found (§3.3)', async () => {
     await initialCommit();
     await write('staged.yaml', 'kind: staged\n');
@@ -3291,6 +3340,35 @@ describe('Commit window plumbing (S22)', () => {
     expect(validateUserCommitInput({ message: 'ok', paths: [] })).toEqual({ ok: false, reason: 'no-paths' });
     expect(validateUserCommitInput({ message: 'ok', paths: [], amend: true })).toEqual({ ok: true });
     expect(validateUserCommitInput({ message: 'ok', paths: ['rules/a.yaml'] })).toEqual({ ok: true });
+  });
+
+  it('validateUserCommitInput takes a text for a checked path, once, and no larger than a diff shows', () => {
+    const paths = ['rules/a.yaml', 'rules/b.yaml'];
+    const text = 'name: John Doe\n';
+    expect(validateUserCommitInput({ message: 'ok', paths, contents: [{ path: 'rules/a.yaml', text }] })).toEqual({
+      ok: true,
+    });
+    expect(validateUserCommitInput({ message: 'ok', paths, contents: [{ path: 'rules/c.yaml', text }] })).toEqual({
+      ok: false,
+      reason: 'invalid-paths',
+    });
+    expect(
+      validateUserCommitInput({
+        message: 'ok',
+        paths,
+        contents: [
+          { path: 'rules/a.yaml', text },
+          { path: 'rules/a.yaml', text },
+        ],
+      }),
+    ).toEqual({ ok: false, reason: 'invalid-paths' });
+    expect(
+      validateUserCommitInput({
+        message: 'ok',
+        paths,
+        contents: [{ path: 'rules/a.yaml', text: 'x'.repeat(COMMIT_FILE_DIFF_MAX_BYTES + 1) }],
+      }),
+    ).toEqual({ ok: false, reason: 'invalid-paths' });
   });
 });
 

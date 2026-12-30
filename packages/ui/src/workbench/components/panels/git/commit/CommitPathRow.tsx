@@ -137,6 +137,7 @@ const CommitPathRow: React.FC<CommitPathRowProps> = ({ row, scope }) => {
     const change = scope.rowsByPath.get(row.path);
     if (change === undefined) return <div {...placed} style={{ flex: 'none', height: COMMIT_ROW_HEIGHT }} />;
     const suffix = row.flat ? dirSuffix(row.path) || scope.rootLabel : '';
+    const part = scope.partialOf(change);
     return (
       <div
         {...placed}
@@ -153,7 +154,8 @@ const CommitPathRow: React.FC<CommitPathRowProps> = ({ row, scope }) => {
         <span aria-hidden style={{ flex: 'none', width: CARET_SLOT }} />
         {face.checkable && (
           <Checkbox
-            checked={scope.isChecked(change)}
+            checked={scope.isChecked(change) && part === undefined}
+            indeterminate={part !== undefined}
             onChange={(event) => scope.onSetChecked([row.path], event.target.checked)}
             data-testid="commit-tool-file-check"
           />
@@ -168,6 +170,14 @@ const CommitPathRow: React.FC<CommitPathRowProps> = ({ row, scope }) => {
             dimColor={scope.dimColor}
             palette={scope.palette}
           />
+          {part !== undefined && (
+            <span
+              style={{ flex: 'none', color: scope.dimColor, fontStyle: 'italic', whiteSpace: 'nowrap' }}
+              data-testid="commit-tool-file-part"
+            >
+              {scope.t('workbench.gitDiff.taken', { taken: part.taken.size, total: part.total })}
+            </span>
+          )}
         </span>
         {scope.loadingPath === row.path && <Spin size="small" style={{ flex: '0 0 auto' }} />}
       </div>

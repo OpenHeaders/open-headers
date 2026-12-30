@@ -13,6 +13,7 @@
 
 import { logger } from '@openheaders/core/utils';
 import {
+  COMMIT_FILE_DIFF_MAX_BYTES,
   checkIgnoreProvenance,
   commitParents,
   commitWorkspaceTree,
@@ -105,6 +106,18 @@ export function validateUserCommitInput(
   if (input.paths.length > USER_COMMIT_MAX_PATHS || !input.paths.every((path) => isSafeTreePath(path))) {
     return { ok: false, reason: 'invalid-paths' };
   }
+  // A text stands for a checked path, once, and is no larger than a diff shows.
+  const texts = input.contents ?? [];
+  const named = new Set(input.paths);
+  const textPaths = new Set(texts.map((content) => content.path));
+  if (
+    textPaths.size !== texts.length ||
+    !texts.every(
+      (content) => named.has(content.path) && Buffer.byteLength(content.text, 'utf-8') <= COMMIT_FILE_DIFF_MAX_BYTES,
+    )
+  ) {
+    return { ok: false, reason: 'invalid-paths' };
+  }
   // Zero checked files is only meaningful as a message-only Amend.
   if (input.paths.length === 0 && input.amend !== true) return { ok: false, reason: 'no-paths' };
   return { ok: true };
@@ -157,6 +170,7 @@ export async function runUserCommit(
     message: input.message.trim(),
     identityEnv: identity.env,
     paths: input.paths,
+    ...(input.contents !== undefined ? { contents: input.contents } : {}),
     leftAsHead: flushed.refusedAt,
     ...(input.amend === true ? { amend: true } : {}),
     ...(input.signOff === true ? { signOff: true } : {}),

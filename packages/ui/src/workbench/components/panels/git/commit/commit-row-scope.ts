@@ -9,7 +9,7 @@
 import type { WorkspaceTreeWorkingChangeWire } from '@openheaders/core/bridge';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import type React from 'react';
-import type { ChangeGroupKey, CheckAggregate } from './commit-model';
+import type { ChangeGroupKey, CheckAggregate, PartialFile } from './commit-model';
 import type { VcsPalette } from './vcs-colors';
 
 /** A git group as its header reads. */
@@ -35,6 +35,8 @@ export interface CommitRowScope {
   filesCountText: (count: number) => string;
   isSelected: (key: string) => boolean;
   isChecked: (row: WorkspaceTreeWorkingChangeWire) => boolean;
+  /** The part a checked file is taken in; undefined where it is taken whole. */
+  partialOf: (row: WorkspaceTreeWorkingChangeWire) => PartialFile | undefined;
   /** The tri-state of a row that holds others, by its key. */
   aggregateOf: (key: string) => CheckAggregate;
   /** The files under a row that holds others, by its key — its checkbox's set. */

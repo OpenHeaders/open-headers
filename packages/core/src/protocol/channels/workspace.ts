@@ -706,13 +706,19 @@ export interface WorkspaceRpc {
    * `signOff` adds the `Signed-off-by` trailer; `bypassHooks` is the
    * per-commit "Run Git hooks" inverse, seeded from the binding
    * setting and never written back. An empty `paths` array is only
-   * meaningful with `amend` (message-only amend).
+   * meaningful with `amend` (message-only amend). `contents` is the
+   * commit of PART of a file: for a path among `paths` the commit
+   * records the text given, as git would store it at that path, in
+   * place of the file on disk — which is not written, and keeps the
+   * rest as a change. A text over the diff's size cap, or for a path
+   * that is not among `paths`, refuses `invalid-paths`.
    */
   'oh.workspaceTree.userCommit': {
     req: {
       workspaceId: string;
       message: string;
       paths: string[];
+      contents?: Array<{ path: string; text: string }>;
       amend?: boolean;
       signOff?: boolean;
       bypassHooks?: boolean;

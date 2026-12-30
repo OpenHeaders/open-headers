@@ -575,6 +575,8 @@ export type WorkspaceTreeChangesRpcResult =
 export interface WorkspaceTreeUserCommitInput {
   message: string;
   paths: string[];
+  /** For a path among `paths`: the text the commit records in place of the file on disk. */
+  contents?: Array<{ path: string; text: string }>;
   amend?: boolean;
   signOff?: boolean;
   bypassHooks?: boolean;

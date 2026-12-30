@@ -15,6 +15,7 @@
   --oh-band-wave: #c9ccd6;
   --oh-band-number: #aeb3c2;
   --oh-band-number-changed: #5a5d6b;
+  --oh-band-tick: #8a8e9b;
   --oh-band-rule: #ebecf0;
 
   position: relative;
@@ -33,6 +34,7 @@
   --oh-band-wave: #4e5157;
   --oh-band-number: #4b5059;
   --oh-band-number-changed: #b4b8bf;
+  --oh-band-tick: #9da1a8;
   --oh-band-rule: #2b2d30;
 }
 
@@ -112,6 +114,42 @@
 
 .oh-band-diff__numbers--old span {
   text-align: right;
+}
+
+/* A box at the end of a change's band, on the new side: empty, or holding a mark. */
+
+.oh-band-diff__ticks {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.oh-band-diff__ticks span {
+  position: absolute;
+  top: 0;
+  left: 3px;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--oh-band-tick);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.oh-band-diff__ticks span[hidden] {
+  display: none;
+}
+
+.oh-band-diff__ticks span[aria-checked='true']::after {
+  position: absolute;
+  top: 0;
+  left: 3px;
+  width: 3px;
+  height: 6px;
+  border: solid var(--oh-band-tick);
+  border-width: 0 1.5px 1.5px 0;
+  content: '';
+  transform: rotate(45deg);
 }
 
 /* ── the panes' own paint ─────────────────────────────────────────────── */

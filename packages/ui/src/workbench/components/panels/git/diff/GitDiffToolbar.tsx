@@ -51,6 +51,8 @@ export interface GitDiffToolbarProps {
   options: GitDiffOptions;
   onChange: (next: GitDiffOptions) => void;
   differences: number;
+  /** How many of the differences the next commit takes; absent where the pair is not one a commit takes in part. */
+  included?: number;
   /** Absent where the diff's file is in no list: the diff is over one file. */
   files?: GitDiffFileStep;
   onStep: (by: 1 | -1) => void;
@@ -64,6 +66,7 @@ const GitDiffToolbar: React.FC<GitDiffToolbarProps> = ({
   options,
   onChange,
   differences,
+  included,
   files,
   onStep,
   onJumpToSource,
@@ -122,7 +125,14 @@ const GitDiffToolbar: React.FC<GitDiffToolbarProps> = ({
       />
       <span style={{ flex: 1 }} />
       <span style={{ ...quiet, color: token.colorTextSecondary, marginRight: 10 }} data-testid="git-diff-count">
-        {differences === 0 ? t('workbench.gitDiff.count.none') : t('workbench.gitDiff.count', { count: differences })}
+        {differences === 0
+          ? t('workbench.gitDiff.count.none')
+          : included === undefined || included >= differences
+            ? t('workbench.gitDiff.count', { count: differences })
+            : t('workbench.gitDiff.count.included', {
+                differences: t('workbench.gitDiff.count', { count: differences }),
+                included,
+              })}
       </span>
       <span
         role="group"

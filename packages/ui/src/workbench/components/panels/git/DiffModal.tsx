@@ -16,6 +16,7 @@ import GitDiffBody from './diff/GitDiffBody';
 import type { GitDiffFileStep } from './diff/GitDiffToolbar';
 import type { GitDiffSides } from './diff/GitDiffViewer';
 import { gitDiffHasTabs, moveGitDiffToTab } from './diff/git-diff-place';
+import { useGitDiffInclusion } from './diff/use-git-diff-inclusion';
 import NamedFileTitle from './NamedFileTitle';
 
 export interface DiffModalProps {
@@ -31,45 +32,49 @@ export interface DiffModalProps {
   onClose: () => void;
 }
 
-const DiffModal: React.FC<DiffModalProps> = ({ diff, sides, source, files, onJumpToSource, onClose }) => (
-  <Modal
-    open={diff !== null}
-    title={diff !== null ? <NamedFileTitle messageKey="workbench.gitLog.diff.title" path={diff.path} /> : ''}
-    onCancel={onClose}
-    footer={null}
-    width="82%"
-    destroyOnHidden
-    data-testid="git-tool-diff-modal"
-  >
-    {diff !== null && (
-      <GitDiffBody
-        diff={diff}
-        height="62vh"
-        sides={sides}
-        files={files}
-        onJumpToSource={
-          onJumpToSource === undefined
-            ? undefined
-            : () => {
-                // The editor opens in a tab under this window: the window gives way to it.
-                onJumpToSource(diff.path);
-                onClose();
-              }
-        }
-        windowChoice={
-          source === undefined || !gitDiffHasTabs()
-            ? undefined
-            : {
-                separate: true,
-                onToggle: () => {
-                  moveGitDiffToTab(source);
+const DiffModal: React.FC<DiffModalProps> = ({ diff, sides, source, files, onJumpToSource, onClose }) => {
+  const inclusion = useGitDiffInclusion(source, diff);
+  return (
+    <Modal
+      open={diff !== null}
+      title={diff !== null ? <NamedFileTitle messageKey="workbench.gitLog.diff.title" path={diff.path} /> : ''}
+      onCancel={onClose}
+      footer={null}
+      width="82%"
+      destroyOnHidden
+      data-testid="git-tool-diff-modal"
+    >
+      {diff !== null && (
+        <GitDiffBody
+          diff={diff}
+          height="62vh"
+          sides={sides}
+          files={files}
+          inclusion={inclusion}
+          onJumpToSource={
+            onJumpToSource === undefined
+              ? undefined
+              : () => {
+                  // The editor opens in a tab under this window: the window gives way to it.
+                  onJumpToSource(diff.path);
                   onClose();
-                },
-              }
-        }
-      />
-    )}
-  </Modal>
-);
+                }
+          }
+          windowChoice={
+            source === undefined || !gitDiffHasTabs()
+              ? undefined
+              : {
+                  separate: true,
+                  onToggle: () => {
+                    moveGitDiffToTab(source);
+                    onClose();
+                  },
+                }
+          }
+        />
+      )}
+    </Modal>
+  );
+};
 
 export default DiffModal;

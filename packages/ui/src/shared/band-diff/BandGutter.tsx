@@ -3,16 +3,18 @@
  * numbers, the divider, the new side's line numbers, and over all three
  * one band per change in the change's own colour, level across each
  * number column and curved across the divider. A fold's wavy line runs
- * on across it from one pane to the other.
+ * on across it from one pane to the other. Where the host gives ticks,
+ * a box stands at the end of each change's band, on the new side.
  *
  * It is drawn by hand, not rendered: a scroll moves it on every frame,
- * so `draw` writes the shapes and moves a pool of number cells straight
- * into the DOM. The owner calls it once per frame at most.
+ * so `draw` writes the shapes and moves pools of number cells and tick
+ * boxes straight into the DOM. The owner calls it once per frame at
+ * most.
  */
 
 import { editor as monacoEditor } from 'monaco-editor/esm/vs/editor/edcore.main';
 import type React from 'react';
-import { type RefObject, useImperativeHandle, useMemo, useRef } from 'react';
+import { type RefObject, useCallback, useImperativeHandle, useMemo, useRef } from 'react';
 import { bandPath, type GutterWidths, wavePath } from './model/band-path';
 import type { Change, ChangeKind } from './model/changes';
 import type { Span } from './model/scroll-map';
@@ -22,6 +24,17 @@ import type { BandGeometry } from './monaco/use-band-geometry';
 export interface BandGutterHandle {
   draw(): void;
 }
+
+/** A box beside each change: what each holds, what a box says of itself, and the flip of one. */
+export interface BandTicks {
+  /** Parallel to the pair's changes. */
+  checked: readonly boolean[];
+  title: string;
+  onToggle: (index: number) => void;
+}
+
+/** The room a tick box takes at the end of the new side's number column, and the box's own side. */
+export const TICK = { room: 20, box: 12 };
 
 export interface BandGutterProps {
   ref: React.Ref<BandGutterHandle>;
@@ -33,11 +46,15 @@ export interface BandGutterProps {
   oldCount: number;
   newCount: number;
   showNumbers: boolean;
+  /** The new column's width holds the ticks' room where there are ticks. */
   widths: GutterWidths;
+  ticks?: BandTicks;
 }
 
 /** A line number, where its cell goes, and whether the line is part of a change. */
 type NumberCell = readonly [line: number, top: number, changed: boolean];
+/** A change's index, where its box goes, and whether it is ticked. */
+type TickCell = readonly [change: number, top: number, checked: boolean];
 
 const shifted = (span: Span, oldBy: number, newBy: number): Span => ({
   oldTop: span.oldTop - oldBy,
@@ -46,21 +63,29 @@ const shifted = (span: Span, oldBy: number, newBy: number): Span => ({
   newBottom: span.newBottom - newBy,
 });
 
-/** Shows `lines` in a pool of cells under `layer`, each at its own top; the pool grows and never shrinks. */
-function place(layer: HTMLElement, cells: HTMLSpanElement[], lines: readonly NumberCell[]): void {
-  while (cells.length < lines.length) {
+/** Shows `items` in a pool of cells under `layer`, each written by `show`; the pool grows and never shrinks. */
+function place<Item>(
+  layer: HTMLElement,
+  cells: HTMLSpanElement[],
+  items: readonly Item[],
+  show: (cell: HTMLSpanElement, item: Item) => void,
+): void {
+  while (cells.length < items.length) {
     const cell = document.createElement('span');
     layer.appendChild(cell);
     cells.push(cell);
   }
   cells.forEach((cell, at) => {
-    const line = lines[at];
-    cell.hidden = line === undefined;
-    if (line === undefined) return;
-    cell.textContent = String(line[0]);
-    cell.style.transform = `translateY(${line[1]}px)`;
-    cell.toggleAttribute('data-changed', line[2]);
+    const item = items[at];
+    cell.hidden = item === undefined;
+    if (item !== undefined) show(cell, item);
   });
+}
+
+function showNumber(cell: HTMLSpanElement, [line, top, changed]: NumberCell): void {
+  cell.textContent = String(line);
+  cell.style.transform = `translateY(${top}px)`;
+  cell.toggleAttribute('data-changed', changed);
 }
 
 const BandGutter: React.FC<BandGutterProps> = ({
@@ -73,12 +98,24 @@ const BandGutter: React.FC<BandGutterProps> = ({
   newCount,
   showNumbers,
   widths,
+  ticks,
 }) => {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const shapesRef = useRef<SVGSVGElement | null>(null);
   const oldNumbersRef = useRef<HTMLDivElement | null>(null);
   const newNumbersRef = useRef<HTMLDivElement | null>(null);
-  const cells = useRef<{ old: HTMLSpanElement[]; new: HTMLSpanElement[] }>({ old: [], new: [] });
+  const ticksRef = useRef<HTMLDivElement | null>(null);
+  const cells = useRef<{ old: HTMLSpanElement[]; new: HTMLSpanElement[]; ticks: HTMLSpanElement[] }>({
+    old: [],
+    new: [],
+    ticks: [],
+  });
+
+  // The ticks' layer comes and goes with the ticks; each time it comes it is empty, and so is its pool.
+  const holdTicks = useCallback((layer: HTMLDivElement | null) => {
+    ticksRef.current = layer;
+    cells.current.ticks = [];
+  }, []);
 
   // Which lines a change holds, by 1-based line number: their numbers are drawn to be read on the band.
   const changed = useMemo(() => {
@@ -98,6 +135,7 @@ const BandGutter: React.FC<BandGutterProps> = ({
       const oldBy = editors.old.getScrollTop();
       const newBy = editors.new.getScrollTop();
       const height = host.clientHeight;
+      const lineHeight = editors.new.getOption(monacoEditor.EditorOption.lineHeight);
       const seenOf = (span: Span): Span | null => {
         const seen = shifted(span, oldBy, newBy);
         const above = Math.max(seen.oldBottom, seen.newBottom) < -1;
@@ -108,11 +146,15 @@ const BandGutter: React.FC<BandGutterProps> = ({
         const seen = seenOf(fold);
         if (seen !== null) paths += `<path class="oh-band-diff__wave" d="${wavePath(seen, widths)}"/>`;
       }
+      const boxes: TickCell[] = [];
       geometry.current.changes.forEach((span, index) => {
         const kind = kinds[index];
         const seen = seenOf(span);
         if (kind === undefined || seen === null) return;
         paths += `<path class="oh-band-diff__band oh-band-diff__band--${kind}" d="${bandPath(seen, widths)}"/>`;
+        // The box stands on the change's first new line; a change with no new line has it where its line would go.
+        const boxTop = seen.newTop + (lineHeight - TICK.box) / 2;
+        if (ticks !== undefined) boxes.push([index, boxTop, ticks.checked[index] === true]);
       });
       shapes.innerHTML = paths;
 
@@ -127,10 +169,20 @@ const BandGutter: React.FC<BandGutterProps> = ({
             }
           }
         }
-        place(layer, cells.current[side], lines);
+        place(layer, cells.current[side], lines, showNumber);
       };
       numbers(oldNumbersRef.current, 'old', oldCount, oldBy);
       numbers(newNumbersRef.current, 'new', newCount, newBy);
+
+      if (ticksRef.current !== null) {
+        place(ticksRef.current, cells.current.ticks, boxes, (cell, [change, top, checked]) => {
+          cell.dataset.change = String(change);
+          cell.style.transform = `translateY(${top}px)`;
+          cell.setAttribute('role', 'checkbox');
+          cell.setAttribute('aria-checked', String(checked));
+          cell.title = ticks?.title ?? '';
+        });
+      }
     },
   }));
 
@@ -154,6 +206,21 @@ const BandGutter: React.FC<BandGutterProps> = ({
         style={{ left: widths.old + widths.divider, width: widths.new }}
         aria-hidden
       />
+      {ticks !== undefined && (
+        // biome-ignore lint/a11y/noStaticElementInteractions: the boxes are drawn by hand into this layer, and it hears the press for all of them.
+        // biome-ignore lint/a11y/useKeyWithClickEvents: a box is pressed with the pointer; the keys of the viewer step through the changes.
+        <div
+          ref={holdTicks}
+          className="oh-band-diff__ticks"
+          style={{ left: widths.old + widths.divider + widths.new - TICK.room, width: TICK.room }}
+          onClick={(event) => {
+            const box = event.target instanceof HTMLElement ? event.target.closest('[data-change]') : null;
+            const change = box instanceof HTMLElement ? Number(box.dataset.change) : Number.NaN;
+            if (!Number.isNaN(change)) ticks.onToggle(change);
+          }}
+          data-testid="band-diff-ticks"
+        />
+      )}
     </div>
   );
 };

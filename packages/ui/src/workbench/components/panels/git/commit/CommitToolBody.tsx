@@ -60,6 +60,8 @@ import {
   setPathsChecked,
   splitChangeGroups,
 } from './commit-model';
+import { resetCommitInclusion, updateCommitInclusion, useCommitInclusion } from './commit-inclusion-store';
+import { readPartialContents } from './partial-contents';
 import { buildCommitRowMenu, buildIgnoredRowMenu, type CommitRowMenuHandlers } from './commit-row-menu';
 import CompareBranchModal from './CompareBranchModal';
 import { COMMIT_MESSAGE_HISTORY_LIMIT, commitMessageHistory } from './commit-message-history';
@@ -95,7 +97,21 @@ const CommitToolBody: React.FC<CommitToolBodyProps> = ({ info, onHide, workspace
 
   const [rows, setRows] = useState<WorkspaceTreeWorkingChangeWire[]>([]);
   const [selectedRows, setSelectedRows] = useState<readonly WorkspaceTreeWorkingChangeWire[]>([]);
-  const [checked, setChecked] = useState<CheckedState>(EMPTY_CHECKED_STATE);
+  // What the commit takes is kept beside the window: a change's diff ticks single changes into it.
+  const checked = useCommitInclusion(workspaceId);
+  const setChecked = useCallback(
+    (next: CheckedState | ((was: CheckedState) => CheckedState)): void => {
+      if (workspaceId !== null) updateCommitInclusion(workspaceId, typeof next === 'function' ? next : () => next);
+    },
+    [workspaceId],
+  );
+  // It ends with the window's showing of the workspace, as everything the window holds of one does.
+  useEffect(
+    () => () => {
+      if (workspaceId !== null) resetCommitInclusion(workspaceId);
+    },
+    [workspaceId],
+  );
   const [amend, setAmend] = useState(false);
   const [amendAuthor, setAmendAuthor] = useState<CommitAuthor | null>(null);
   const [history, setHistory] = useState<string[]>([]);
@@ -182,6 +198,7 @@ const CommitToolBody: React.FC<CommitToolBodyProps> = ({ info, onHide, workspace
     [rows, checked],
   );
   const paths = useMemo(() => checkedPaths(rows, checked), [rows, checked]);
+  const partial = checked.partial;
   const toolbarRollback = useMemo(() => rollbackPaths(selectedRows), [selectedRows]);
   // With no change selected the toolbar's Rollback names them all (the reference).
   const allChangePaths = useMemo(() => groups.changes.map((row) => row.path), [groups]);
@@ -196,7 +213,7 @@ const CommitToolBody: React.FC<CommitToolBodyProps> = ({ info, onHide, workspace
     (target: readonly string[], value: boolean): void => {
       setChecked((prev) => setPathsChecked(rows, prev, target, value));
     },
-    [rows],
+    [rows, setChecked],
   );
 
   // The Commit Message History popup reads the bound repo's own log on
@@ -338,11 +355,18 @@ const CommitToolBody: React.FC<CommitToolBodyProps> = ({ info, onHide, workspace
       setCommitting(true);
       setError(null);
       try {
+        // A file taken in part is recorded as the text its taken changes make.
+        const part = await readPartialContents(workspaceId, partial, paths);
+        if (!part.ok) {
+          setError(t('workbench.gitDiff.loadFailed', { detail: part.path }));
+          return;
+        }
         const result = await atHost(t('workbench.gitLog.working.commit'), () =>
           hostBridge.call('oh.workspaceTree.userCommit', {
             workspaceId,
             message: prefs.draft,
             paths,
+            ...(part.contents.length > 0 ? { contents: part.contents } : {}),
             ...(amend ? { amend: true } : {}),
             ...(prefs.signOff ? { signOff: true } : {}),
             ...(runGitHooks ? {} : { bypassHooks: true }),
@@ -376,9 +400,11 @@ const CommitToolBody: React.FC<CommitToolBodyProps> = ({ info, onHide, workspace
       prefs.draft,
       prefs.signOff,
       paths,
+      partial,
       amend,
       runGitHooks,
       commitErrorText,
+      setChecked,
       message,
       refreshChanges,
       t,
@@ -417,7 +443,7 @@ const CommitToolBody: React.FC<CommitToolBodyProps> = ({ info, onHide, workspace
       setChecked(checkedOnly(rows, paths));
       formRef.current?.focusMessage();
     },
-    [rows],
+    [rows, setChecked],
   );
 
   // Answers whether the pull landed — the Push Rejected prompt's Merge

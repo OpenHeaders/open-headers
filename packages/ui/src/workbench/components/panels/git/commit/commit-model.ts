@@ -2,7 +2,8 @@
  * Commit tool window — pure model over the `changes` verb's rows: the
  * three display groups (Changes / Unversioned Files / Ignored Files),
  * the checked-set algebra (tracked rows default checked, unversioned
- * default unchecked — the reference convention), and the counter's
+ * default unchecked — the reference convention; a tracked file may be
+ * taken in part, by the changes its diff ticks), and the counter's
  * parts for the rows a commit would take. No React, no bridge.
  */
 
@@ -41,6 +42,19 @@ export function splitChangeGroups(rows: readonly WorkspaceTreeWorkingChangeWire[
 export interface CheckedState {
   uncheckedTracked: ReadonlySet<string>;
   checkedUnversioned: ReadonlySet<string>;
+  /** The checked tracked files taken in part, by path; absent where every checked file is taken whole. */
+  partial?: ReadonlyMap<string, PartialFile>;
+}
+
+/**
+ * A file the commit takes in part: the keys of the changes taken
+ * (`changeKey`), and how many changes the file had when its diff last
+ * read them. Never none of them and never all — a file is then
+ * unchecked, or checked whole.
+ */
+export interface PartialFile {
+  taken: ReadonlySet<string>;
+  total: number;
 }
 
 export const EMPTY_CHECKED_STATE: CheckedState = {
@@ -76,8 +90,11 @@ export function setPathsChecked(
   const target = new Set(paths);
   const uncheckedTracked = new Set(state.uncheckedTracked);
   const checkedUnversioned = new Set(state.checkedUnversioned);
+  // A file flipped as a whole is taken whole, or not at all.
+  const partial = new Map(state.partial);
   for (const row of rows) {
     if (!target.has(row.path) || row.ignored) continue;
+    partial.delete(row.path);
     if (row.unversioned) {
       if (checked) checkedUnversioned.add(row.path);
       else checkedUnversioned.delete(row.path);
@@ -86,7 +103,81 @@ export function setPathsChecked(
       else uncheckedTracked.add(row.path);
     }
   }
-  return { uncheckedTracked, checkedUnversioned };
+  return { uncheckedTracked, checkedUnversioned, ...(partial.size > 0 ? { partial } : {}) };
+}
+
+/** The part a checked row is taken in; undefined where it is taken whole, or not checked. */
+export function rowPartial(row: WorkspaceTreeWorkingChangeWire, state: CheckedState): PartialFile | undefined {
+  return isRowChecked(row, state) ? state.partial?.get(row.path) : undefined;
+}
+
+/** What the commit takes of one tracked file's changes: none, all, or those named. */
+export type FileTaken = 'none' | 'all' | PartialFile;
+
+export function trackedFileTaken(state: CheckedState, filePath: string): FileTaken {
+  if (state.uncheckedTracked.has(filePath)) return 'none';
+  return state.partial?.get(filePath) ?? 'all';
+}
+
+/** One tracked file set to: not taken, taken whole, or taken in the part given. */
+function withTrackedFile(state: CheckedState, filePath: string, taken: FileTaken): CheckedState {
+  const uncheckedTracked = new Set(state.uncheckedTracked);
+  const partial = new Map(state.partial);
+  partial.delete(filePath);
+  if (taken === 'none') uncheckedTracked.add(filePath);
+  else {
+    uncheckedTracked.delete(filePath);
+    if (taken !== 'all') partial.set(filePath, taken);
+  }
+  return {
+    uncheckedTracked,
+    checkedUnversioned: state.checkedUnversioned,
+    ...(partial.size > 0 ? { partial } : {}),
+  };
+}
+
+/** What `taken` of a file's `keys` come to: none, all, or that part. */
+function partOf(keys: readonly string[], taken: ReadonlySet<string>): FileTaken {
+  if (taken.size === 0) return 'none';
+  return taken.size === keys.length ? 'all' : { taken, total: keys.length };
+}
+
+/** The keys among `keys` — a tracked file's changes as its diff reads them now — that the commit takes. */
+export function takenChangeKeys(state: CheckedState, filePath: string, keys: readonly string[]): ReadonlySet<string> {
+  const taken = trackedFileTaken(state, filePath);
+  if (taken === 'none') return new Set();
+  return new Set(taken === 'all' ? keys : keys.filter((key) => taken.taken.has(key)));
+}
+
+/** Flip one change of a tracked file: with the last one left the file is unchecked, with every one taken it is checked whole. */
+export function toggleFileChange(
+  state: CheckedState,
+  filePath: string,
+  keys: readonly string[],
+  key: string,
+): CheckedState {
+  const taken = new Set(takenChangeKeys(state, filePath, keys));
+  if (taken.has(key)) taken.delete(key);
+  else taken.add(key);
+  return withTrackedFile(state, filePath, partOf(keys, taken));
+}
+
+/** Take a tracked file whole, or not at all — the tick over its diff. */
+export function setTrackedFileTaken(state: CheckedState, filePath: string, taken: boolean): CheckedState {
+  return withTrackedFile(state, filePath, taken ? 'all' : 'none');
+}
+
+/**
+ * A file taken in part, read again: the changes that are gone leave the
+ * part and its count follows the file. The state itself where nothing
+ * moved — a diff settles on every read.
+ */
+export function settleFileChanges(state: CheckedState, filePath: string, keys: readonly string[]): CheckedState {
+  const held = state.partial?.get(filePath);
+  if (held === undefined || state.uncheckedTracked.has(filePath)) return state;
+  const taken = takenChangeKeys(state, filePath, keys);
+  if (taken.size === held.taken.size && keys.length === held.total) return state;
+  return withTrackedFile(state, filePath, partOf(keys, taken));
 }
 
 /**
@@ -156,13 +247,15 @@ export function aggregateChecked(
   const target = new Set(paths);
   let checked = 0;
   let total = 0;
+  let inPart = false;
   for (const row of rows) {
     if (!target.has(row.path) || row.ignored) continue;
     total += 1;
     if (isRowChecked(row, state)) checked += 1;
+    if (rowPartial(row, state) !== undefined) inPart = true;
   }
   if (total === 0 || checked === 0) return 'none';
-  return checked === total ? 'all' : 'some';
+  return checked === total && !inPart ? 'all' : 'some';
 }
 
 /**
@@ -182,13 +275,16 @@ export function checkAggregates(
     if (held !== undefined) return held;
     let checked = 0;
     let total = 0;
+    let inPart = false;
     for (const path of pathsByKey.get(key) ?? []) {
       const row = rowsByPath.get(path);
       if (row === undefined || row.ignored) continue;
       total += 1;
       if (isRowChecked(row, state)) checked += 1;
+      if (rowPartial(row, state) !== undefined) inPart = true;
     }
-    const aggregate: CheckAggregate = total === 0 || checked === 0 ? 'none' : checked === total ? 'all' : 'some';
+    const whole = checked === total && !inPart;
+    const aggregate: CheckAggregate = total === 0 || checked === 0 ? 'none' : whole ? 'all' : 'some';
     known.set(key, aggregate);
     return aggregate;
   };

@@ -867,6 +867,9 @@ export const workbenchChrome = {
   'workbench.gitDiff.next': 'Nächster Unterschied',
   'workbench.gitDiff.previousFile': 'Vorherige Datei',
   'workbench.gitDiff.nextFile': 'Nächste Datei',
+  'workbench.gitDiff.include': 'In den Commit aufnehmen',
+  'workbench.gitDiff.count.included': '{differences}, {included} einbezogen',
+  'workbench.gitDiff.taken': '{taken} von {total} Änderungen',
   'workbench.gitDiff.files': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: '{count} Datei',

@@ -91,6 +91,20 @@ describe('GitDiffToolbar', () => {
     expect(onNext).toHaveBeenCalledTimes(1);
   });
 
+  it('says how many differences the commit takes, only where it takes some and not all', () => {
+    toolbar({ included: 0 });
+    expect(button('git-diff-count').textContent).toBe('4 differences, 0 included');
+    cleanup();
+    toolbar({ included: 3 });
+    expect(button('git-diff-count').textContent).toBe('4 differences, 3 included');
+    cleanup();
+    toolbar({ included: 4 });
+    expect(button('git-diff-count').textContent).toBe('4 differences');
+    cleanup();
+    toolbar({ differences: 0, included: 0 });
+    expect(button('git-diff-count').textContent).toBe('No differences');
+  });
+
   it('greys the step before the first file and the step after the last', () => {
     toolbar({ files: { at: 0, count: 1 } });
     expect(button('git-diff-files').textContent).toBe('1/1 file');

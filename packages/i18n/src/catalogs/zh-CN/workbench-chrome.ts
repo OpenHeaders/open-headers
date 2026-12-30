@@ -674,6 +674,9 @@ export const workbenchChrome = {
   'workbench.gitDiff.next': '下一个差异',
   'workbench.gitDiff.previousFile': '上一个文件',
   'workbench.gitDiff.nextFile': '下一个文件',
+  'workbench.gitDiff.include': '包含到提交中',
+  'workbench.gitDiff.count.included': '{differences},已包含 {included} 处',
+  'workbench.gitDiff.taken': '{total} 处更改中的 {taken} 处',
   'workbench.gitDiff.files': ({ count }, locale) =>
     plural(locale, Number(count), {
       other: '{count} 个文件',

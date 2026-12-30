@@ -17,6 +17,7 @@ import GitDiffBody from './GitDiffBody';
 import { useGitDiffFileStep } from './git-diff-files';
 import { moveGitDiffToWindow, nameGitDiffTab, stepGitDiffTab } from './git-diff-place';
 import { gitDiffSides } from './git-diff-sides';
+import { useGitDiffInclusion } from './use-git-diff-inclusion';
 import { useGitDiffPair } from './use-git-diff-pair';
 
 export interface GitDiffTabProps {
@@ -31,6 +32,7 @@ const GitDiffTab: React.FC<GitDiffTabProps> = ({ source, label }) => {
   const jumpToSource = useJumpToSource(source.workspaceId);
   const name = useWorkspaceFileNamer()(source.path);
   const files = useGitDiffFileStep(source, (to) => stepGitDiffTab(source, to));
+  const inclusion = useGitDiffInclusion(source, diff);
 
   useEffect(() => {
     if (name !== label) nameGitDiffTab(source, name);
@@ -52,6 +54,7 @@ const GitDiffTab: React.FC<GitDiffTabProps> = ({ source, label }) => {
         height="100%"
         sides={gitDiffSides(source, t('workbench.gitDiff.side.workingTree'))}
         files={files}
+        inclusion={inclusion}
         onJumpToSource={() => jumpToSource(source.path)}
         windowChoice={{ separate: false, onToggle: () => moveGitDiffToWindow(source) }}
       />

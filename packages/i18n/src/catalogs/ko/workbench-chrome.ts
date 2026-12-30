@@ -686,6 +686,9 @@ export const workbenchChrome = {
   'workbench.gitDiff.next': '다음 차이',
   'workbench.gitDiff.previousFile': '이전 파일',
   'workbench.gitDiff.nextFile': '다음 파일',
+  'workbench.gitDiff.include': '커밋에 포함',
+  'workbench.gitDiff.count.included': '{differences}, {included}개 포함',
+  'workbench.gitDiff.taken': '변경 {total}개 중 {taken}개',
   'workbench.gitDiff.files': ({ count }, locale) =>
     plural(locale, Number(count), {
       other: '파일 {count}개',

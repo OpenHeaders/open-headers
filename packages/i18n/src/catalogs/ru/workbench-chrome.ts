@@ -715,6 +715,9 @@ export const workbenchChrome = {
   'workbench.gitDiff.next': 'Следующее различие',
   'workbench.gitDiff.previousFile': 'Предыдущий файл',
   'workbench.gitDiff.nextFile': 'Следующий файл',
+  'workbench.gitDiff.include': 'Включить в коммит',
+  'workbench.gitDiff.count.included': '{differences}, включено: {included}',
+  'workbench.gitDiff.taken': '{taken} из {total} изменений',
   'workbench.gitDiff.files': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: '{count} файл',

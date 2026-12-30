@@ -1656,6 +1656,14 @@ export interface CommitWorkspaceTreeOptions {
    */
   fromTree?: string;
   /**
+   * The commit of part of a file: for a path among `paths`, the text
+   * the commit records in place of the file the working tree holds —
+   * stored as git stores a file at that path, under the mode the path
+   * has. The file itself is not written. Requires `paths`; not with
+   * `fromTree`.
+   */
+  contents?: ReadonlyArray<{ path: string; text: string }>;
+  /**
    * A commit of the working tree leaves these places, and all that lies
    * beneath each, as HEAD has them: where the engine's flush was refused
    * — a link standing at a document's directory or at its own name. Git
@@ -1798,6 +1806,54 @@ async function leaveAsHead(
   return null;
 }
 
+/**
+ * Set each path, in the index `env` names, to the text given for it: the
+ * text is written to the object store as an add of a file at that path
+ * would write it (the path's filters apply), and the index entry takes
+ * it under the mode the path has there — a plain file's where it has
+ * none. The working tree is not read or written. Null on success, else
+ * the failed invocation.
+ */
+async function stagePathContents(
+  run: GitRunner,
+  rootDir: string,
+  env: Record<string, string>,
+  contents: ReadonlyArray<{ path: string; text: string }>,
+): Promise<GitExecResult | null> {
+  if (contents.length === 0) return null;
+  const textDir = await fs.mkdtemp(path.join(os.tmpdir(), 'oh-commit-text-'));
+  try {
+    for (const [index, content] of contents.entries()) {
+      const textPath = path.join(textDir, String(index));
+      await fs.writeFile(textPath, content.text, 'utf-8');
+      const written = await run([...repoArgs(rootDir), 'hash-object', '-w', `--path=${content.path}`, '--', textPath], {
+        cwd: rootDir,
+      });
+      if (written.code !== 0) return written;
+      const entry = await run(
+        [...repoArgs(rootDir), '--literal-pathspecs', 'ls-files', '--stage', '-z', '--', content.path],
+        { cwd: rootDir, env },
+      );
+      if (entry.code !== 0) return entry;
+      const mode = entry.stdout.split(' ')[0] || '100644';
+      const update = await run(
+        [
+          ...repoArgs(rootDir),
+          'update-index',
+          '--add',
+          '--cacheinfo',
+          `${mode},${written.stdout.trim()},${content.path}`,
+        ],
+        { cwd: rootDir, env },
+      );
+      if (update.code !== 0) return update;
+    }
+    return null;
+  } finally {
+    await fs.rm(textDir, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
 export type CommitWorkspaceTreeResult =
   | { ok: true; committed: false }
   | { ok: true; committed: true; sha: string }
@@ -1900,6 +1956,9 @@ async function commitHoldingIndex(
         if (restore !== null) return { ok: false, reason: 'stage-failed', detail: failureDetail(restore) };
         const left = await leaveAsHead(run, rootDir, indexEnv, options.leftAsHead ?? []);
         if (left !== null) return { ok: false, reason: 'stage-failed', detail: failureDetail(left) };
+        const texts = (options.contents ?? []).filter((content) => named.includes(content.path));
+        const given = await stagePathContents(run, rootDir, indexEnv, texts);
+        if (given !== null) return { ok: false, reason: 'stage-failed', detail: failureDetail(given) };
       }
     }
 

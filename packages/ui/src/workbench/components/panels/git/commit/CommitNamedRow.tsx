@@ -92,9 +92,20 @@ const CommitNamedRow: React.FC<CommitNamedRowProps> = ({ row, scope }) => {
   const change = file === undefined ? undefined : scope.rowsByPath.get(file);
   if (file !== undefined && change === undefined) return <div {...placed} />;
 
-  /** What a file's row says beside its name: its diff being read, where a rename came from, which source ignores it. */
+  /**
+   * What a file's row says beside its name: its diff being read, how many of its changes the commit takes where
+   * it takes a part, where a rename came from, which source ignores it.
+   */
   const noteOf = (of: WorkspaceTreeWorkingChangeWire): React.ReactNode => {
     if (scope.loadingPath === of.path) return <Spin size="small" />;
+    const part = scope.partialOf(of);
+    if (part !== undefined) {
+      return (
+        <span style={{ ...dim, fontStyle: 'italic' }} data-testid="commit-tool-file-part">
+          {t('workbench.gitDiff.taken', { taken: part.taken.size, total: part.total })}
+        </span>
+      );
+    }
     if (of.renamedFrom !== undefined) {
       return (
         <span style={dim} data-testid="commit-tool-renamed-from">

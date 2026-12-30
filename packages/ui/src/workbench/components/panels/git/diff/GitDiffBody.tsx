@@ -16,6 +16,7 @@ import GitAlignedDiffViewer from './GitAlignedDiffViewer';
 import GitDiffFileStepper from './GitDiffFileStepper';
 import type { GitDiffFileStep, GitDiffWindowChoice } from './GitDiffToolbar';
 import GitDiffViewer, { type GitDiffSides } from './GitDiffViewer';
+import type { GitDiffInclusion } from './use-git-diff-inclusion';
 
 /** Monaco language for a tree path — the workspace tree is YAML-first. */
 function diffLanguage(filePath: string): string {
@@ -33,13 +34,23 @@ export interface GitDiffBodyProps {
   sides?: GitDiffSides;
   /** Absent where the diff's file is in no list: the connected viewer counts one file. */
   files?: GitDiffFileStep;
+  /** What the next commit takes of the pair; absent where the pair is not one a commit takes in part. */
+  inclusion?: GitDiffInclusion;
   /** Absent where the file has no source to jump to: Jump to Source is greyed. */
   onJumpToSource?: () => void;
   /** Absent where the diff has no other place to go: the gear's row is greyed. */
   windowChoice?: GitDiffWindowChoice;
 }
 
-const GitDiffBody: React.FC<GitDiffBodyProps> = ({ diff, height, sides, files, onJumpToSource, windowChoice }) => {
+const GitDiffBody: React.FC<GitDiffBodyProps> = ({
+  diff,
+  height,
+  sides,
+  files,
+  inclusion,
+  onJumpToSource,
+  windowChoice,
+}) => {
   const t = useT();
   const style = useSettingValue('diffViewer.style');
   // A file with no text to show is still one of its files: the step goes on past it.
@@ -86,6 +97,7 @@ const GitDiffBody: React.FC<GitDiffBodyProps> = ({ diff, height, sides, files, o
           language={diffLanguage(diff.path)}
           sides={sides}
           files={files}
+          inclusion={inclusion}
           onJumpToSource={onJumpToSource}
           windowChoice={windowChoice}
         />

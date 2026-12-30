@@ -54,6 +54,7 @@ import {
   type CommitMenuTarget,
   checkAggregates,
   isRowChecked,
+  rowPartial,
 } from './commit-model';
 import type { CommitNamedGroups } from './commit-named-tree';
 import type { CommitGroupFace, CommitRowScope } from './commit-row-scope';
@@ -268,6 +269,7 @@ const CommitChangesTree = forwardRef<CommitChangesTreeHandle, CommitChangesTreeP
     filesCountText: (count) => commitFilesCountText(t, count),
     isSelected,
     isChecked: (row) => isRowChecked(row, checked),
+    partialOf: (row) => rowPartial(row, checked),
     aggregateOf,
     pathsOf: (key) => pathsByRowKey.get(key) ?? NO_PATHS,
     onSetChecked,

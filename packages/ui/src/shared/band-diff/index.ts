@@ -11,9 +11,11 @@
 
 export type { BandDiffPanesHandle, BandDiffPanesProps } from './BandDiffPanes';
 export { BAND_EDGE_WIDTH, bandGutterWidths, default as BandDiffPanes } from './BandDiffPanes';
+export type { BandTicks } from './BandGutter';
 export type { GutterWidths } from './model/band-path';
 export type { Change, ChangeKind, IgnorePolicy, Sameness } from './model/changes';
 export type { Highlight } from './model/inner-marks';
+export { changeKey } from './model/partial-text';
 export type { BandAppearance } from './monaco/use-band-editors';
 export type { BandDiffModel } from './use-band-diff-model';
 export { useBandDiffModel } from './use-band-diff-model';
