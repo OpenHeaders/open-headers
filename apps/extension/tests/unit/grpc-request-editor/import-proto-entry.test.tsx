@@ -21,7 +21,6 @@ import { DocsNavProvider } from '@openheaders/ui/shared/docs/use-docs-nav';
 import { draftFromGrpcRequest } from '@openheaders/ui/workbench/components/grpc-request-editor/draft';
 import GrpcRequestEditor from '@openheaders/ui/workbench/components/grpc-request-editor/GrpcRequestEditor';
 import GrpcSpecTab from '@openheaders/ui/workbench/components/grpc-request-editor/GrpcSpecTab';
-import GrpcTargetRow from '@openheaders/ui/workbench/components/grpc-request-editor/GrpcTargetRow';
 import type { GrpcDefinitionState } from '@openheaders/ui/workbench/components/grpc-request-editor/useGrpcDefinition';
 import type { GrpcSpecBinding } from '@openheaders/ui/workbench/components/grpc-request-editor/useGrpcSpecBinding';
 import { createImportedProtoSpecSeed } from '@openheaders/ui/workbench/components/specs/spec-scaffold';
@@ -29,6 +28,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { App } from 'antd';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveWorkbenchIdentity } from '@/host/surface-identity-resolvers';
+import { TargetRowWithItsList } from '../../helpers/grpc-method-list';
 import { InAShownWorkspace, seatAPersonWhoMaySave, unseatThePerson } from '../../helpers/save-seating';
 
 vi.mock('@openheaders/ui/shared/hooks/readers/useRequests', () => ({
@@ -101,14 +101,14 @@ const named = (entries: HTMLElement[], name: string): HTMLElement | undefined =>
 describe("a gRPC request's Import a .proto file…", () => {
   describe('in the method picker', () => {
     const row = (onImportProto?: () => void) => (
-      <GrpcTargetRow
+      <TargetRowWithItsList
         draft={DRAFT}
         setDraft={() => undefined}
         spec={NO_SPEC}
         definition={NO_DEFINITION}
         workspaceId="ws-shown"
         onImportProto={onImportProto}
-        reflectReady={false}
+        reflectWaitsFor={null}
       />
     );
 

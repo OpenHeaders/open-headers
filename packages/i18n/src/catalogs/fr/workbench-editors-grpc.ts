@@ -139,14 +139,13 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.method.refreshSpec': 'Reconstruire depuis les fichiers actuels de la spec',
   // ── Service definition tab — the definition's source, server reflection ──
   'workbench.editors.grpc.tab.definition': 'Définition du service',
-  'workbench.editors.grpc.method.fromReflection': 'De {address} par réflexion du serveur',
+  'workbench.editors.grpc.method.usingReflection': 'Utilise la réflexion du serveur',
   'workbench.editors.grpc.method.refreshReflection': 'Interroger de nouveau le serveur',
+  'workbench.editors.grpc.method.reflecting': 'Interrogation du serveur sur ses méthodes…',
+  'workbench.editors.grpc.method.reflectRetry': 'Réessayer',
   'workbench.editors.grpc.method.unresolvedGroupReflected': 'Absent de la définition du serveur',
-  'workbench.editors.grpc.invoke.needsDefinition':
-    'Utilisez la réflexion du serveur ou liez une spec Protobuf pour choisir une méthode',
   'workbench.editors.grpc.invoke.asksFirst': 'Invoquer — demande d’abord sa définition au serveur',
-  'workbench.editors.grpc.invoke.needsMethodReflected':
-    'Choisissez une méthode que la définition du serveur déclare pour invoquer',
+  'workbench.editors.grpc.invoke.picksFirst': 'Invoquer — sélectionnez d’abord une méthode',
   'workbench.editors.grpc.example.needsMethodReflected':
     'Choisissez d’abord une méthode que la définition du serveur déclare',
   'workbench.editors.grpc.definition.sourceLabel': 'Source de la définition',

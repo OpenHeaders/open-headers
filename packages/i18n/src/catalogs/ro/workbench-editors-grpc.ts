@@ -136,14 +136,13 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.method.refreshSpec': 'Reconstruire din fișierele curente ale specificației',
   // ── Service definition tab — the definition's source, server reflection ──
   'workbench.editors.grpc.tab.definition': 'Definiția serviciului',
-  'workbench.editors.grpc.method.fromReflection': 'De la {address} prin reflexia serverului',
+  'workbench.editors.grpc.method.usingReflection': 'Se folosește reflexia serverului',
   'workbench.editors.grpc.method.refreshReflection': 'Întrebați din nou serverul',
+  'workbench.editors.grpc.method.reflecting': 'Se cer serverului metodele sale…',
+  'workbench.editors.grpc.method.reflectRetry': 'Reîncercare',
   'workbench.editors.grpc.method.unresolvedGroupReflected': 'Nu este în definiția serverului',
-  'workbench.editors.grpc.invoke.needsDefinition':
-    'Folosiți reflexia serverului sau legați o specificație Protobuf pentru a alege o metodă',
   'workbench.editors.grpc.invoke.asksFirst': 'Invocare — cere mai întâi serverului definiția sa',
-  'workbench.editors.grpc.invoke.needsMethodReflected':
-    'Alegeți o metodă pe care definiția serverului o declară pentru a invoca',
+  'workbench.editors.grpc.invoke.picksFirst': 'Invocare — selectați mai întâi o metodă',
   'workbench.editors.grpc.example.needsMethodReflected':
     'Alegeți mai întâi o metodă pe care definiția serverului o declară',
   'workbench.editors.grpc.definition.sourceLabel': 'Sursa definiției',

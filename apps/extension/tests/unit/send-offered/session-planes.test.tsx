@@ -184,9 +184,9 @@ const useGrpcPlane = ({ maySendAtServer }: Answer) =>
     workspaceId: WORKSPACE,
     protobufSpecs: h.none,
     selectedOption: null,
-    definitionSource: 'none',
     reflectedFiles: undefined,
     askFirst: null,
+    pickMethodFirst: null,
     sendInvalidMessage: false,
     maySaveResponse: true,
     maySendAtServer,
@@ -292,12 +292,12 @@ describe('the plane of a gRPC call and the definition its request stands on', ()
   const KEPT: GrpcReflectedFile[] = [{ name: 'greeter.proto', descriptorBase64: 'CgA=' }];
 
   type Ask = NonNullable<Parameters<typeof useGrpcInvokePlane>[0]['askFirst']>;
+  const ADDRESS = 'grpc.openheaders.io:443';
 
   /** The plane over a browser surface, its request defined as the test says. */
   function plane(
-    definitionSource: 'none' | 'reflection' | 'spec',
     reflectedFiles: GrpcReflectedFile[] | undefined,
-    press: { askFirst?: Ask; draft?: typeof SAY_HELLO_DRAFT } = {},
+    press: { askFirst?: Ask; pickMethodFirst?: () => void; draft?: typeof SAY_HELLO_DRAFT } = {},
   ) {
     h.place = placeOver(aBrowserWithAServer(true), { kind: 'grpc' });
     return renderHook(
@@ -309,9 +309,9 @@ describe('the plane of a gRPC call and the definition its request stands on', ()
           workspaceId: WORKSPACE,
           protobufSpecs: h.none,
           selectedOption: null,
-          definitionSource,
           reflectedFiles,
           askFirst: press.askFirst ?? null,
+          pickMethodFirst: press.pickMethodFirst ?? null,
           sendInvalidMessage: false,
           maySaveResponse: true,
           maySendAtServer: true,
@@ -321,7 +321,7 @@ describe('the plane of a gRPC call and the definition its request stands on', ()
   }
 
   it('hands a call the server’s kept definition where the request links no spec', async () => {
-    const { result } = plane('reflection', KEPT);
+    const { result } = plane(KEPT);
 
     await act(() => result.current.handleInvoke());
 
@@ -330,29 +330,43 @@ describe('the plane of a gRPC call and the definition its request stands on', ()
   });
 
   it('hands a call none where a spec stands or nothing is kept', async () => {
-    const { result } = plane('spec', undefined);
+    const { result } = plane(undefined);
 
     await act(() => result.current.handleInvoke());
 
     expect(h.executeGrpc.mock.calls[0][0]).not.toHaveProperty('reflectedFiles');
   });
 
-  it('says what Invoke waits for by where the methods would come from', () => {
-    expect(plane('none', undefined).result.current.invokeDisabledReason).toBe(
-      'Use server reflection or link a Protobuf spec to pick a method',
-    );
-    cleanup();
-    expect(plane('reflection', KEPT).result.current.invokeDisabledReason).toBe(
-      'Pick a method the server’s definition declares to invoke',
-    );
-    cleanup();
-    expect(plane('spec', undefined).result.current.invokeDisabledReason).toBe(
+  it('greys Invoke for a method nothing resolves where a press would neither pick one nor ask the server', () => {
+    expect(plane(undefined).result.current.invokeDisabledReason).toBe(
       'Pick a method that resolves against the linked spec to invoke',
     );
   });
 
+  describe('a press on a request that names no method yet', () => {
+    const written = (url: string) => ({ ...SAY_HELLO_DRAFT, url });
+
+    it('picks a method first and calls nothing', async () => {
+      const pickMethodFirst = vi.fn();
+      const { result } = plane(undefined, { pickMethodFirst, draft: written(ADDRESS) });
+      expect(result.current.invokeDisabledReason).toBeNull();
+
+      await act(() => result.current.handleInvoke());
+
+      expect(pickMethodFirst).toHaveBeenCalledTimes(1);
+      expect(h.executeGrpc).not.toHaveBeenCalled();
+      expect(result.current.invoking).toBe(false);
+      expect(result.current.response).toBeNull();
+    });
+
+    it('waits for an address and nothing else', () => {
+      const { result } = plane(undefined, { pickMethodFirst: vi.fn(), draft: written('  ') });
+
+      expect(result.current.invokeDisabledReason).toBe('Enter a target host to invoke');
+    });
+  });
+
   describe('a press on a request that names a method this device holds no definition for', () => {
-    const ADDRESS = 'grpc.openheaders.io:443';
     const naming = (rpc: string, url = ADDRESS) => ({
       ...SAY_HELLO_DRAFT,
       url,
@@ -363,7 +377,7 @@ describe('the plane of a gRPC call and the definition its request stands on', ()
 
     it('asks the server first, under its own Stop id and through its own place, then calls from that very answer', async () => {
       const askFirst = answering();
-      const { result } = plane('none', undefined, { askFirst, draft: naming('SayHello') });
+      const { result } = plane(undefined, { askFirst, draft: naming('SayHello') });
       expect(result.current.invokeDisabledReason).toBeNull();
 
       await act(() => result.current.handleInvoke());
@@ -384,7 +398,7 @@ describe('the plane of a gRPC call and the definition its request stands on', ()
 
     it('makes no call where the server gives no definition, and says why in the result', async () => {
       const askFirst = vi.fn<Ask>(async () => ({ kept: null, failure: { kind: 'unavailable' } }));
-      const { result } = plane('none', undefined, { askFirst, draft: naming('SayHello') });
+      const { result } = plane(undefined, { askFirst, draft: naming('SayHello') });
 
       await act(() => result.current.handleInvoke());
 
@@ -396,7 +410,7 @@ describe('the plane of a gRPC call and the definition its request stands on', ()
 
     it('ends in silence where nothing was asked — no workspace to keep an answer under', async () => {
       const askFirst = vi.fn<Ask>(async () => ({ kept: null, failure: null }));
-      const { result } = plane('none', undefined, { askFirst, draft: naming('SayHello') });
+      const { result } = plane(undefined, { askFirst, draft: naming('SayHello') });
 
       await act(() => result.current.handleInvoke());
 
@@ -406,7 +420,7 @@ describe('the plane of a gRPC call and the definition its request stands on', ()
     });
 
     it('opens the result as a stream for a streaming method the answer declares', async () => {
-      const { result } = plane('none', undefined, { askFirst: answering(), draft: naming('WatchHellos') });
+      const { result } = plane(undefined, { askFirst: answering(), draft: naming('WatchHellos') });
 
       await act(() => result.current.handleInvoke());
 
@@ -415,7 +429,7 @@ describe('the plane of a gRPC call and the definition its request stands on', ()
     });
 
     it('calls all the same where the answer still does not declare the method — the call’s own gate says so', async () => {
-      const { result } = plane('reflection', [GREETER_FILE], { askFirst: answering(), draft: naming('Vanished') });
+      const { result } = plane([GREETER_FILE], { askFirst: answering(), draft: naming('Vanished') });
 
       await act(() => result.current.handleInvoke());
 
@@ -425,7 +439,7 @@ describe('the plane of a gRPC call and the definition its request stands on', ()
     });
 
     it('waits for an address and nothing else', () => {
-      const { result } = plane('none', undefined, { askFirst: answering(), draft: naming('SayHello', '  ') });
+      const { result } = plane(undefined, { askFirst: answering(), draft: naming('SayHello', '  ') });
 
       expect(result.current.invokeDisabledReason).toBe('Enter a target host to invoke');
     });

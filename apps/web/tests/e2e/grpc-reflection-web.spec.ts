@@ -5,14 +5,18 @@
  * it with no spec linked. The playground's gRPC probe is the server.
  *
  *   R1  A Protobuf spec the workspace holds (R5 links it).
- *   R2  Before any ask: the tab's ask waits for an address, then offers
- *       "Use server reflection"; the method list holds the same ask.
- *   R3  The server answers: the stamp, the counts, the list by service
- *       with where it came from; a call written from the kept answer
- *       comes back `0 OK`.
+ *   R2  Before any ask: the tab's ask and Invoke wait for an address;
+ *       with one written and no method named, a press of Invoke opens
+ *       the method list, and the open list asks the server by itself
+ *       and fills in place.
+ *   R3  The tab followed that answer: the stamp, the counts; a call
+ *       written from the kept answer comes back `0 OK`.
  *   R4  A refresh at an address where nothing listens: the stamp names
  *       the address the kept answer came from, the failure has its own
- *       line and marks the tab, the earlier counts stay.
+ *       line and marks the tab, the earlier counts stay; the method
+ *       list says the failure in a line of its own with "Try again",
+ *       the earlier methods still listed; a press on the list's
+ *       "Using server reflection" opens the tab.
  *   R5  The failure was of that address: the first one written again
  *       takes it away. A linked spec stands with no ask; a pick of
  *       Server reflection brings the kept answer back.
@@ -164,7 +168,7 @@ test('R1 — a Protobuf spec the workspace holds', async () => {
   await expect(visible('spec-header-name')).toHaveText('Notes Calls');
 });
 
-test('R2 — before any ask: the tab’s ask waits for an address, and the method list holds it too', async () => {
+test('R2 — before any ask: the tab and Invoke wait for an address; Invoke opens the method list, which asks by itself', async () => {
   const row = page.locator('[data-item-id^="req-col-"]').filter({ visible: true }).first();
   await row.hover();
   await row.locator('.rules-sidebar-collection-actions .anticon-plus').first().click();
@@ -184,6 +188,7 @@ test('R2 — before any ask: the tab’s ask waits for an address, and the metho
   await tab('Service definition').click();
   await expect(visible('grpc-definition-reflect')).toBeDisabled();
   await expect(definitionTab()).toContainText('Enter the server address first.');
+  await expect(visible('grpc-invoke-button')).toBeDisabled();
 
   await visible('grpc-url-input').fill(ADDRESS);
   // The probe is plaintext h2c.
@@ -196,21 +201,23 @@ test('R2 — before any ask: the tab’s ask waits for an address, and the metho
   await expect(visible('grpc-definition-reflect')).toHaveText('Use server reflection');
   await expect(visible('grpc-definition-stamp')).toContainText(/^Not reflected yet/);
 
-  const popup = await openMethodList();
-  await expect(popup.locator('.ant-select-item-option').filter({ hasText: 'Use server reflection' })).toBeVisible();
+  // No method is named: a press of Invoke opens the method list, and the open list asks the server.
+  await expect(visible('grpc-invoke-button')).toBeEnabled();
+  await visible('grpc-invoke-button').click();
+  const popup = page.locator('.ant-select-dropdown').filter({ visible: true }).last();
+  await expect(popup).toContainText('openheaders.playground.v1.BookService', { timeout: 30_000 });
+  await expect(visible('grpc-method-source')).toHaveText('Using server reflection');
+  await expect(popup.locator('.ant-select-item-option').filter({ hasText: 'Use server reflection' })).toHaveCount(0);
   await page.keyboard.press('Escape');
 });
 
-test('R3 — the server answers: the stamp, the counts, the list, and a call written from the kept answer', async () => {
-  await visible('grpc-definition-reflect').click();
-  await expect(visible('grpc-definition-reflect')).toHaveText('Refresh', { timeout: 30_000 });
+test('R3 — the tab followed the answer: the stamp, the counts, and a call written from the kept answer', async () => {
+  await expect(visible('grpc-definition-reflect')).toHaveText('Refresh');
   await expect(visible('grpc-definition-stamp')).toContainText(/^Reflected /);
   await expect(visible('grpc-definition-summary')).toContainText('2 services');
 
   const popup = await openMethodList();
   await expect(popup).toContainText('openheaders.playground.v1.BookService');
-  await expect(visible('grpc-method-source')).toHaveText(`From ${ADDRESS} by server reflection`);
-  await expect(popup.locator('.ant-select-item-option').filter({ hasText: 'Use server reflection' })).toHaveCount(0);
   await popup.locator('.ant-select-item-option[title="GetBook"]').first().click();
   await expect(methodList()).toContainText('BookService / GetBook');
 
@@ -231,6 +238,21 @@ test('R4 — a refresh that gives nothing: its line, the dot, the earlier answer
   await expect(visible('grpc-definition-error')).toContainText(/^Reflection failed: /);
   await expect(visible('grpc-definition-summary')).toContainText('2 services');
   await expect(definitionDot()).toHaveCount(1);
+
+  // The method list says it too, the earlier methods still listed under where they came from.
+  const popup = await openMethodList();
+  await expect(visible('grpc-method-reflect-failed')).toContainText(/^Reflection failed: .*Try again$/, {
+    timeout: 60_000,
+  });
+  await expect(popup).toContainText('openheaders.playground.v1.BookService');
+  await expect(visible('grpc-method-source')).toHaveText('Using server reflection');
+
+  // That line is the way back to the tab.
+  await tab('Message').click();
+  await openMethodList();
+  await visible('grpc-method-source').getByRole('button', { name: 'Using server reflection' }).click();
+  await expect(tab('Service definition')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.ant-select-dropdown').filter({ visible: true })).toHaveCount(0);
 });
 
 test('R5 — a linked spec stands, and a pick of Server reflection brings the kept answer back', async () => {

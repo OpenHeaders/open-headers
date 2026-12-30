@@ -4,28 +4,31 @@
  * glyphs. The selector is also the definition's entry point in EVERY
  * state — workspace protobuf specs offer to link inline (linked, the
  * other specs read as a switch), an import-a-.proto action mints a
- * spec and links it, and a request with neither a spec nor a kept
- * answer offers to ask its server (once kept, the list's footer names
- * where the methods came from and asks again); a persisted method the
- * definition no longer declares stays visible as an unresolved entry
- * instead of silently blanking.
+ * spec and links it, and a request its server defines has the list ask
+ * for its methods by itself once open (`useGrpcMethodListAsk`): the
+ * list's last lines say the ask is out, why it gave nothing with the
+ * way to ask again, what it waits for, and — once an answer is kept —
+ * that the server's own reflection is in use, the line a way to the
+ * Service definition tab; a persisted method the definition no
+ * longer declares stays visible as an unresolved entry instead of
+ * silently blanking.
  */
 
-import { LockOutlined, ReloadOutlined, UnlockOutlined } from '@ant-design/icons';
+import { LoadingOutlined, LockOutlined, ReloadOutlined, UnlockOutlined } from '@ant-design/icons';
 import type { GrpcMethodRef } from '@openheaders/core/types';
 import type { ProtoStreamingShape } from '@openheaders/core/proto';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { Button, Select, type SelectProps, Tooltip, Typography, theme } from 'antd';
+import { Button, type RefSelectProps, Select, type SelectProps, Tooltip, Typography, theme } from 'antd';
 import type React from 'react';
-import { type Dispatch, type SetStateAction, useCallback, useMemo } from 'react';
+import { type Dispatch, type SetStateAction, useCallback, useEffect, useMemo, useRef } from 'react';
 import { TemplateInput } from '../template-input';
 import type { GrpcDraft } from './draft';
+import { reflectionFailureText } from './grpc-reflection-copy';
 import type { GrpcDefinitionState } from './useGrpcDefinition';
 import type { GrpcSpecBinding } from './useGrpcSpecBinding';
 import {
   findMethodOption,
   GRPC_IMPORT_PROTO_VALUE,
-  GRPC_REFLECT_VALUE,
   GRPC_SPEC_LINK_VALUE_PREFIX,
   GRPC_STREAMING_ARROWS,
   parseGrpcSelectValue,
@@ -50,8 +53,15 @@ interface GrpcTargetRowProps {
   /** Ask the server for its definition. Handed in only where that send
    *  is offered: the list has no ask without it. */
   onReflect?: () => void;
-  /** An offered ask can go now — an address is written and a place can open it. */
-  reflectReady: boolean;
+  /** What an offered ask waits for, in the window's words — an address,
+   *  a place that can open it; null = it can go now. */
+  reflectWaitsFor: string | null;
+  /** Opens the Service definition tab — the reflection line's press.
+   *  Handed in by the request's tab; without it the line is plain words. */
+  onOpenDefinition?: () => void;
+  /** The list is open — the editor's, so Invoke can open it. */
+  listOpen: boolean;
+  onListOpenChange: (open: boolean) => void;
 }
 
 const GrpcTargetRow: React.FC<GrpcTargetRowProps> = ({
@@ -62,13 +72,22 @@ const GrpcTargetRow: React.FC<GrpcTargetRowProps> = ({
   workspaceId,
   onImportProto,
   onReflect,
-  reflectReady,
+  reflectWaitsFor,
+  onOpenDefinition,
+  listOpen,
+  onListOpenChange,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
   const { protobufSpecs, linkedSpec, refreshDerivation } = spec;
   const { derivation } = definition;
   const reflected = definition.choice === 'reflection';
+
+  // A list opened from outside (Invoke) takes the keyboard as one opened by a press does.
+  const listRef = useRef<RefSelectProps>(null);
+  useEffect(() => {
+    if (listOpen) listRef.current?.focus();
+  }, [listOpen]);
 
   const selectedOption = findMethodOption(derivation, draft.method);
 
@@ -136,18 +155,6 @@ const GrpcTargetRow: React.FC<GrpcTargetRowProps> = ({
         title: importLabel,
       });
     }
-    // A request with neither a spec nor a kept answer asks its server
-    // from here; once an answer is kept the footer asks again.
-    if (reflected && definition.kept === null && onReflect) {
-      const reflectLabel = t('workbench.editors.grpc.definition.reflect');
-      groups.push({
-        value: GRPC_REFLECT_VALUE,
-        label: reflectLabel,
-        selectedLabel: reflectLabel,
-        title: reflectLabel,
-        disabled: !reflectReady,
-      });
-    }
     // A persisted method the definition no longer declares stays visible
     // as an unresolved entry instead of silently blanking the select.
     if (draft.method && !selectedOption) {
@@ -174,9 +181,6 @@ const GrpcTargetRow: React.FC<GrpcTargetRowProps> = ({
     workspaceId,
     onImportProto,
     reflected,
-    definition.kept,
-    onReflect,
-    reflectReady,
     draft.method,
     selectedOption,
     t,
@@ -192,24 +196,107 @@ const GrpcTargetRow: React.FC<GrpcTargetRowProps> = ({
         setDraft((d) => ({ ...d, method }));
       } else if (action.kind === 'link-spec') {
         setDraft((d) => ({ ...d, specLink: { specUid: action.specUid } }));
-      } else if (action.kind === 'reflect') {
-        onReflect?.();
       } else {
         onImportProto?.();
       }
     },
-    [setDraft, onImportProto, onReflect],
+    [setDraft, onImportProto],
   );
 
-  // The list's last line — where its methods come from.
+  // The list's last lines — where its methods come from, and what the
+  // ask of the server is doing.
   const footerStyle: React.CSSProperties = {
     display: 'flex',
-    alignItems: 'center',
-    gap: 4,
+    flexDirection: 'column',
+    gap: 2,
     marginTop: 4,
     padding: '4px 12px 0',
     borderTop: `1px solid ${token.colorBorderSecondary}`,
   };
+  const lineStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' };
+  const lineText: React.CSSProperties = { fontSize: 11 };
+
+  const { kept, reflecting, failure } = definition;
+  const asking = reflecting && (kept === null || kept.url !== draft.url);
+  const waitsFor = onReflect && kept === null && !reflecting && failure === null ? reflectWaitsFor : null;
+  const footer = linkedSpec ? (
+    <div style={footerStyle}>
+      <div style={lineStyle} data-testid="grpc-method-source">
+        <Text type="secondary" style={lineText}>
+          {t('workbench.editors.grpc.method.usingSpec', { name: linkedSpec.name })}
+        </Text>
+        <Tooltip title={t('workbench.editors.grpc.method.refreshSpec')}>
+          <Button
+            size="small"
+            type="text"
+            icon={<ReloadOutlined style={{ fontSize: 11 }} />}
+            onClick={refreshDerivation}
+          />
+        </Tooltip>
+      </div>
+    </div>
+  ) : reflected && (asking || (!reflecting && failure !== null) || waitsFor !== null || kept !== null) ? (
+    <div style={footerStyle}>
+      {asking && (
+        <div style={lineStyle} data-testid="grpc-method-reflecting">
+          <LoadingOutlined style={{ fontSize: 11, color: token.colorTextSecondary }} />
+          <Text type="secondary" style={lineText}>
+            {t('workbench.editors.grpc.method.reflecting')}
+          </Text>
+        </div>
+      )}
+      {!reflecting && failure !== null && (
+        <div style={lineStyle} data-testid="grpc-method-reflect-failed">
+          <Text type="danger" style={lineText}>
+            {t('workbench.editors.grpc.definition.failed', { message: reflectionFailureText(failure, t) })}
+          </Text>
+          {onReflect && (
+            <Button
+              size="small"
+              type="link"
+              style={{ padding: 0, height: 'auto', fontSize: 11 }}
+              disabled={reflectWaitsFor !== null}
+              onClick={onReflect}
+              data-testid="grpc-method-reflect-retry"
+            >
+              {t('workbench.editors.grpc.method.reflectRetry')}
+            </Button>
+          )}
+        </div>
+      )}
+      {waitsFor !== null && (
+        <Text type="secondary" style={lineText} data-testid="grpc-method-reflect-waits">
+          {waitsFor}
+        </Text>
+      )}
+      {kept !== null && (
+        <div style={lineStyle} data-testid="grpc-method-source">
+          <Text type="secondary" style={lineText}>
+            {onOpenDefinition ? (
+              <button type="button" className="grpc-method-source-link" onClick={onOpenDefinition}>
+                {t('workbench.editors.grpc.method.usingReflection')}
+              </button>
+            ) : (
+              t('workbench.editors.grpc.method.usingReflection')
+            )}
+          </Text>
+          {onReflect && (
+            <Tooltip title={t('workbench.editors.grpc.method.refreshReflection')}>
+              <Button
+                size="small"
+                type="text"
+                icon={<ReloadOutlined style={{ fontSize: 11 }} />}
+                loading={reflecting}
+                disabled={reflectWaitsFor !== null}
+                onClick={onReflect}
+                data-testid="grpc-method-reflect-again"
+              />
+            </Tooltip>
+          )}
+        </div>
+      )}
+    </div>
+  ) : null;
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
@@ -240,57 +327,26 @@ const GrpcTargetRow: React.FC<GrpcTargetRowProps> = ({
         data-testid="grpc-url-input"
       />
       <Select
+        ref={listRef}
         style={{ width: 280, flexShrink: 0 }}
         placeholder={t('workbench.editors.grpc.method.placeholder')}
         // null, not undefined — an undefined value flips the antd
-        // Select to uncontrolled, so a clicked link/import/ask action
+        // Select to uncontrolled, so a clicked link/import action
         // option would linger as the displayed label.
         value={draft.method ? methodKey(draft.method) : null}
         options={selectOptions}
         onChange={handleSelectChange}
+        open={listOpen}
+        onOpenChange={onListOpenChange}
         showSearch
         optionFilterProp="title"
         optionLabelProp="selectedLabel"
+        // A list with no entry yet still opens on its last lines, with no "No data" over them.
+        {...(footer !== null && selectOptions.length === 0 ? { notFoundContent: <span /> } : {})}
         popupRender={(menu) => (
           <>
             {menu}
-            {linkedSpec ? (
-              <div style={footerStyle} data-testid="grpc-method-source">
-                <Text type="secondary" style={{ fontSize: 11 }}>
-                  {t('workbench.editors.grpc.method.usingSpec', { name: linkedSpec.name })}
-                </Text>
-                <Tooltip title={t('workbench.editors.grpc.method.refreshSpec')}>
-                  <Button
-                    size="small"
-                    type="text"
-                    icon={<ReloadOutlined style={{ fontSize: 11 }} />}
-                    onClick={refreshDerivation}
-                  />
-                </Tooltip>
-              </div>
-            ) : (
-              reflected &&
-              definition.kept !== null && (
-                <div style={footerStyle} data-testid="grpc-method-source">
-                  <Text type="secondary" style={{ fontSize: 11 }}>
-                    {t('workbench.editors.grpc.method.fromReflection', { address: definition.kept.url })}
-                  </Text>
-                  {onReflect && (
-                    <Tooltip title={t('workbench.editors.grpc.method.refreshReflection')}>
-                      <Button
-                        size="small"
-                        type="text"
-                        icon={<ReloadOutlined style={{ fontSize: 11 }} />}
-                        loading={definition.reflecting}
-                        disabled={!reflectReady}
-                        onClick={onReflect}
-                        data-testid="grpc-method-reflect-again"
-                      />
-                    </Tooltip>
-                  )}
-                </div>
-              )
-            )}
+            {footer}
           </>
         )}
         data-testid="grpc-method-select"

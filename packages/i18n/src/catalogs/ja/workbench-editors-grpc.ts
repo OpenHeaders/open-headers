@@ -131,14 +131,13 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.method.refreshSpec': '仕様の現在のファイルから再構築',
   // ── Service definition tab — the definition's source, server reflection ──
   'workbench.editors.grpc.tab.definition': 'サービス定義',
-  'workbench.editors.grpc.method.fromReflection': '{address} からサーバーリフレクションで取得',
+  'workbench.editors.grpc.method.usingReflection': 'サーバーリフレクションを使用中',
   'workbench.editors.grpc.method.refreshReflection': 'サーバーにもう一度問い合わせる',
+  'workbench.editors.grpc.method.reflecting': 'サーバーにメソッドを問い合わせています…',
+  'workbench.editors.grpc.method.reflectRetry': '再試行',
   'workbench.editors.grpc.method.unresolvedGroupReflected': 'サーバーの定義にありません',
-  'workbench.editors.grpc.invoke.needsDefinition':
-    'メソッドを選ぶには、サーバーリフレクションを使うか Protobuf 仕様をリンクしてください',
   'workbench.editors.grpc.invoke.asksFirst': '呼び出し — まずサーバーに定義を問い合わせます',
-  'workbench.editors.grpc.invoke.needsMethodReflected':
-    '呼び出すには、サーバーの定義が宣言するメソッドを選んでください',
+  'workbench.editors.grpc.invoke.picksFirst': '呼び出し — まずメソッドを選択してください',
   'workbench.editors.grpc.example.needsMethodReflected': 'まず、サーバーの定義が宣言するメソッドを選んでください',
   'workbench.editors.grpc.definition.sourceLabel': '定義のソース',
   'workbench.editors.grpc.definition.source.reflection': 'サーバーリフレクション',

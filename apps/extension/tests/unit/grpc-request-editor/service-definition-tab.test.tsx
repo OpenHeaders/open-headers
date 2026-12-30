@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
- * A gRPC request's "Service definition" tab, the method list's ask of
- * the server, and the request's tab that hands both their facts. Pins:
+ * A gRPC request's "Service definition" tab, the method list's last
+ * lines about its server, and the request's tab that hands both their
+ * facts. Pins:
  *   - the tab under "Server reflection": what it says before any ask,
  *     the ask and what it waits for (an address, a place), no ask where
  *     the send is not offered, the stamp and "Refresh" once the server
@@ -11,12 +12,17 @@
  *   - the tab under "Linked Protobuf spec": the spec by name with the
  *     way to the Spec tab, no ask, a pick of reflection clearing the
  *     link, and a pick of the spec source with none linked;
- *   - the method list: the ask's row while nothing is kept, greyed
- *     until it can go, absent where it is not offered; the server's
- *     methods and the footer's line once an answer is kept;
+ *   - the method list: no row that asks; its last lines say an ask is
+ *     out, why one gave nothing with the way to ask again, what an ask
+ *     waits for, and where the methods came from once an answer is
+ *     kept; nothing of the server where the send is not offered or a
+ *     spec is linked;
  *   - the request's tab: the new tab stands after Scripts, an ask rides
- *     the call's place and fills the list, and the call is handed the
- *     kept files.
+ *     the call's place and fills the list, the call is handed the kept
+ *     files; the list, once open, asks by itself and fills in place,
+ *     not again after an ask that gave nothing; a press of Invoke on a
+ *     request that names no method opens the list and closes its own
+ *     hint; the list's reflection line opens the tab.
  */
 
 import '../../helpers/monaco-page';
@@ -31,7 +37,6 @@ import { DocsNavProvider } from '@openheaders/ui/shared/docs/use-docs-nav';
 import { draftFromGrpcRequest } from '@openheaders/ui/workbench/components/grpc-request-editor/draft';
 import GrpcRequestEditor from '@openheaders/ui/workbench/components/grpc-request-editor/GrpcRequestEditor';
 import GrpcServiceDefinitionTab from '@openheaders/ui/workbench/components/grpc-request-editor/GrpcServiceDefinitionTab';
-import GrpcTargetRow from '@openheaders/ui/workbench/components/grpc-request-editor/GrpcTargetRow';
 import {
   type GrpcDefinitionCacheEntry,
   writeGrpcDefinitionCache,
@@ -48,6 +53,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { App } from 'antd';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveWorkbenchIdentity } from '@/host/surface-identity-resolvers';
+import { TargetRowWithItsList } from '../../helpers/grpc-method-list';
 import { GREETER_DEFINITION, GREETER_FILE, GREETER_SERVICE } from '../../helpers/grpc-reflected-files';
 import { InAShownWorkspace, seatAPersonWhoMaySave, unseatThePerson } from '../../helpers/save-seating';
 import { aBrowserWithAServer, aServedTab, placeOver } from '../../helpers/send-places';
@@ -55,8 +61,10 @@ import { aBrowserWithAServer, aServedTab, placeOver } from '../../helpers/send-p
 const h = vi.hoisted(
   (): {
     plane: unknown;
-    /** What the editor last handed its plane of the request's definition. */
-    handed: { definitionSource: string; reflectedFiles: unknown; asksFirst: boolean } | null;
+    /** What the editor last handed its plane of the request's definition and of a press. */
+    handed: { reflectedFiles: unknown; asksFirst: boolean; picksFirst: boolean } | null;
+    /** The pick a press makes in place of a call, as the editor last handed it. */
+    pickMethodFirst: (() => void) | null;
     reflectGrpc: ReturnType<typeof vi.fn>;
     specs: unknown[];
     /** The requests reader's answer — ONE object for the tab's life: a
@@ -67,6 +75,7 @@ const h = vi.hoisted(
     return {
       plane: null,
       handed: null,
+      pickMethodFirst: null,
       reflectGrpc,
       specs: [],
       requests: { collections: [], collectionTrees: [], folders: [], updateGrpcRequest: vi.fn(), reflectGrpc },
@@ -75,12 +84,13 @@ const h = vi.hoisted(
 );
 
 vi.mock('@openheaders/ui/workbench/components/grpc-request-editor/useGrpcInvokePlane', () => ({
-  useGrpcInvokePlane: (input: { definitionSource: string; reflectedFiles: unknown; askFirst: unknown }) => {
+  useGrpcInvokePlane: (input: { reflectedFiles: unknown; askFirst: unknown; pickMethodFirst: (() => void) | null }) => {
     h.handed = {
-      definitionSource: input.definitionSource,
       reflectedFiles: input.reflectedFiles,
       asksFirst: input.askFirst !== null,
+      picksFirst: input.pickMethodFirst !== null,
     };
+    h.pickMethodFirst = input.pickMethodFirst;
     return h.plane;
   },
 }));
@@ -103,6 +113,7 @@ afterEach(() => {
   unseatThePerson();
   h.plane = null;
   h.handed = null;
+  h.pickMethodFirst = null;
   h.specs = [];
 });
 
@@ -370,7 +381,7 @@ describe("a gRPC request's Service definition tab under Linked Protobuf spec", (
   });
 });
 
-describe("a gRPC request's method list and the ask of its server", () => {
+describe("a gRPC request's method list and what it says of its server", () => {
   const SAY_HELLO = buildEmptyGrpcRequest({
     uid: 'grpc3001',
     path: 'requests/greeter-col00001/say-hello-grpc3001',
@@ -383,63 +394,120 @@ describe("a gRPC request's method list and the ask of its server", () => {
     state?: GrpcDefinitionState;
     spec?: GrpcSpecBinding;
     offered?: boolean;
-    ready?: boolean;
+    waitsFor?: string | null;
+    url?: string;
     method?: { service: string; rpc: string };
   }
 
-  const row = ({ state = definition(), spec = NO_SPEC, offered = true, ready = true, method }: Handed) => (
-    <GrpcTargetRow
-      draft={{ ...DRAFT, method }}
+  const row = ({
+    state = definition(),
+    spec = NO_SPEC,
+    offered = true,
+    waitsFor = null,
+    url = ADDRESS,
+    method,
+  }: Handed) => (
+    <TargetRowWithItsList
+      draft={{ ...DRAFT, url, method }}
       setDraft={() => undefined}
       spec={spec}
       definition={state}
       workspaceId="ws-shown"
       {...(offered ? { onReflect } : {})}
-      reflectReady={ready}
+      reflectWaitsFor={waitsFor}
     />
   );
 
-  it('holds the ask’s row while nothing is kept, and a pick of it asks', () => {
+  const line = (testId: string): string | null => screen.queryByTestId(testId)?.textContent ?? null;
+
+  it('holds no row that asks: before any answer its entries are the specs to link', () => {
     render(row({}));
 
-    const entry = named(entriesOf('grpc-method-select'), REFLECT);
-    expect(entry).toBeDefined();
-    expect(entry?.className).not.toContain('ant-select-item-option-disabled');
-    if (entry) fireEvent.click(entry);
+    expect(entriesOf('grpc-method-select').map((entry) => entry.textContent)).toEqual(['Shelf']);
+    expect(line('grpc-method-source')).toBeNull();
+    expect(line('grpc-method-reflecting')).toBeNull();
+  });
+
+  it('says an ask is out while the server is asked', () => {
+    render(row({ state: definition({ reflecting: true }) }));
+
+    entriesOf('grpc-method-select');
+
+    expect(line('grpc-method-reflecting')).toBe('Asking the server for its methods…');
+    expect(line('grpc-method-reflect-failed')).toBeNull();
+  });
+
+  it('opens on that line alone where it has no entry yet', () => {
+    render(row({ state: definition({ reflecting: true }), spec: { ...NO_SPEC, protobufSpecs: [] } }));
+
+    expect(entriesOf('grpc-method-select')).toEqual([]);
+    expect(line('grpc-method-reflecting')).toBe('Asking the server for its methods…');
+    expect(document.querySelector('.ant-empty')).toBeNull();
+  });
+
+  it('says why the server gave nothing in a line of its own, and asks again on a press', () => {
+    render(row({ state: definition({ failure: { kind: 'unavailable' } }) }));
+
+    entriesOf('grpc-method-select');
+
+    expect(line('grpc-method-reflect-failed')).toBe(
+      'Reflection failed: The server does not offer reflection.Try again',
+    );
+    fireEvent.click(screen.getByTestId('grpc-method-reflect-retry'));
     expect(onReflect).toHaveBeenCalledTimes(1);
   });
 
-  it('greys the row until the ask can go', () => {
-    render(row({ ready: false }));
+  it('says what an ask waits for where it cannot go', () => {
+    render(row({ waitsFor: 'Enter the server address first.' }));
 
-    const entry = named(entriesOf('grpc-method-select'), REFLECT);
-    expect(entry?.className).toContain('ant-select-item-option-disabled');
-    if (entry) fireEvent.click(entry);
-    expect(onReflect).not.toHaveBeenCalled();
+    entriesOf('grpc-method-select');
+
+    expect(line('grpc-method-reflect-waits')).toBe('Enter the server address first.');
   });
 
-  it('has no such row where the send is not offered, or where a spec is linked', () => {
-    render(row({ offered: false }));
-    expect(named(entriesOf('grpc-method-select'), REFLECT)).toBeUndefined();
+  it('says nothing of the server where the send is not offered, or where a spec is linked', () => {
+    render(row({ offered: false, waitsFor: 'Enter the server address first.' }));
+    entriesOf('grpc-method-select');
+    expect(line('grpc-method-reflect-waits')).toBeNull();
     cleanup();
 
-    render(row({ state: BY_THE_SPEC, spec: SHELF_LINKED }));
-    expect(named(entriesOf('grpc-method-select'), REFLECT)).toBeUndefined();
-    expect(screen.getByTestId('grpc-method-source').textContent).toBe('Using Shelf');
+    render(row({ state: { ...BY_THE_SPEC, reflecting: true }, spec: SHELF_LINKED }));
+    entriesOf('grpc-method-select');
+    expect(line('grpc-method-reflecting')).toBeNull();
+    expect(line('grpc-method-source')).toBe('Using Shelf');
   });
 
-  it('lists the server’s methods once an answer is kept, and its footer says where they came from and asks again', () => {
+  it('lists the server’s methods once an answer is kept, and its last line says reflection is in use and asks again', () => {
     render(row({ state: ANSWERED }));
 
     const entries = entriesOf('grpc-method-select');
-    expect(named(entries, REFLECT)).toBeUndefined();
     expect(entries.map((entry) => entry.getAttribute('title'))).toEqual(
       expect.arrayContaining(['SayHello', 'SayHelloAgain', 'SayGoodbye', 'WatchHellos']),
     );
-    expect(screen.getByTestId('grpc-method-source').textContent).toBe(`From ${ADDRESS} by server reflection`);
+    expect(line('grpc-method-source')).toBe('Using server reflection');
+    expect(line('grpc-method-reflecting')).toBeNull();
 
     fireEvent.click(screen.getByTestId('grpc-method-reflect-again'));
     expect(onReflect).toHaveBeenCalledTimes(1);
+  });
+
+  it('names no address in that line, and is plain words where no way to the tab is handed in', () => {
+    render(row({ state: ANSWERED, url: 'grpc.staging.openheaders.io:443' }));
+
+    entriesOf('grpc-method-select');
+
+    expect(line('grpc-method-source')).toBe('Using server reflection');
+    expect(screen.getByTestId('grpc-method-source').querySelector('button.grpc-method-source-link')).toBeNull();
+  });
+
+  it('keeps the earlier answer listed while another address is asked, and says both', () => {
+    render(row({ state: { ...ANSWERED, reflecting: true }, url: 'grpc.staging.openheaders.io:443' }));
+
+    const entries = entriesOf('grpc-method-select');
+
+    expect(entries.map((entry) => entry.getAttribute('title'))).toEqual(expect.arrayContaining(['SayHello']));
+    expect(line('grpc-method-reflecting')).toBe('Asking the server for its methods…');
+    expect(line('grpc-method-source')).toBe('Using server reflection');
   });
 
   it('keeps a method the server’s definition does not declare, under its own heading', () => {
@@ -535,8 +603,8 @@ describe("a gRPC request's tab and its Service definition", () => {
     h.plane = planeAt(place);
     h.reflectGrpc.mockResolvedValue(answered);
     render(editor(A_REQUEST));
-    // No method is named yet: a press has nothing to ask the server for.
-    expect(h.handed).toEqual({ definitionSource: 'none', reflectedFiles: undefined, asksFirst: false });
+    // No method is named yet: a press has nothing to ask the server for, and picks one first.
+    expect(h.handed).toEqual({ reflectedFiles: undefined, asksFirst: false, picksFirst: true });
     openTheTab();
 
     await act(async () => {
@@ -549,9 +617,9 @@ describe("a gRPC request's tab and its Service definition", () => {
     expect(place.target).not.toBeNull();
     await waitFor(() => expect(screen.getByTestId('grpc-definition-reflect').textContent).toBe('Refresh'));
     expect(h.handed).toEqual({
-      definitionSource: 'reflection',
       reflectedFiles: [GREETER_FILE] satisfies GrpcReflectedFile[],
       asksFirst: false,
+      picksFirst: true,
     });
     expect(entriesOf('grpc-method-select').map((entry) => entry.getAttribute('title'))).toEqual(
       expect.arrayContaining(['SayHello', 'WatchHellos']),
@@ -573,7 +641,7 @@ describe("a gRPC request's tab and its Service definition", () => {
     );
     const label = screen.getByRole('tab', { name: /Service definition/ });
     expect(label.querySelector('[data-testid="oh-section-unresolved"]')).not.toBeNull();
-    expect(h.handed).toEqual({ definitionSource: 'none', reflectedFiles: undefined, asksFirst: false });
+    expect(h.handed).toEqual({ reflectedFiles: undefined, asksFirst: false, picksFirst: true });
   });
 
   it('has a press ask the server first where the request names a method this device holds no definition for', () => {
@@ -581,7 +649,7 @@ describe("a gRPC request's tab and its Service definition", () => {
     const method = { service: GREETER_SERVICE, rpc: 'SayHello' };
     render(editor({ ...A_REQUEST, uid: 'grpc4005', method }));
 
-    expect(h.handed).toEqual({ definitionSource: 'none', reflectedFiles: undefined, asksFirst: true });
+    expect(h.handed).toEqual({ reflectedFiles: undefined, asksFirst: true, picksFirst: false });
   });
 
   it('has a press ask again where the kept answer does not declare the named method, and only call where it does', async () => {
@@ -590,12 +658,12 @@ describe("a gRPC request's tab and its Service definition", () => {
     await writeGrpcDefinitionCache('ws-shown', 'grpc4007', KEPT);
 
     render(editor({ ...A_REQUEST, uid: 'grpc4006', method: { service: GREETER_SERVICE, rpc: 'Vanished' } }));
-    await waitFor(() => expect(h.handed?.definitionSource).toBe('reflection'));
+    await waitFor(() => expect(h.handed?.reflectedFiles).toEqual([GREETER_FILE]));
     expect(h.handed?.asksFirst).toBe(true);
     cleanup();
 
     render(editor({ ...A_REQUEST, uid: 'grpc4007', method: { service: GREETER_SERVICE, rpc: 'SayHello' } }));
-    await waitFor(() => expect(h.handed?.definitionSource).toBe('reflection'));
+    await waitFor(() => expect(h.handed?.reflectedFiles).toEqual([GREETER_FILE]));
     expect(h.handed?.asksFirst).toBe(false);
   });
 
@@ -605,8 +673,139 @@ describe("a gRPC request's tab and its Service definition", () => {
     openTheTab();
 
     expect(screen.queryByTestId('grpc-definition-reflect')).toBeNull();
-    expect(named(entriesOf('grpc-method-select'), REFLECT)).toBeUndefined();
+    entriesOf('grpc-method-select');
+    expect(screen.queryByTestId('grpc-method-reflecting')).toBeNull();
+    expect(screen.queryByTestId('grpc-method-reflect-waits')).toBeNull();
     expect(h.reflectGrpc).not.toHaveBeenCalled();
+  });
+
+  it('has the method list ask the server by itself once it is opened, and fill in place', async () => {
+    const place = placeOver(aBrowserWithAServer(true), { kind: 'grpc' });
+    h.plane = planeAt(place);
+    h.reflectGrpc.mockResolvedValue(answered);
+    render(editor({ ...A_REQUEST, uid: 'grpc4010' }));
+    expect(h.reflectGrpc).not.toHaveBeenCalled();
+
+    await act(async () => {
+      entriesOf('grpc-method-select');
+    });
+
+    expect(h.reflectGrpc).toHaveBeenCalledTimes(1);
+    expect(h.reflectGrpc.mock.calls[0][0]).toMatchObject({ draft: { uid: 'grpc4010', url: ADDRESS } });
+    expect(h.reflectGrpc.mock.calls[0][0].executionPlace).toEqual(place.target);
+    await waitFor(() => expect(document.querySelector('.ant-select-item-option[title="SayHello"]')).not.toBeNull());
+    expect(screen.getByTestId('grpc-method-source').textContent).toBe('Using server reflection');
+    expect(screen.queryByTestId('grpc-method-reflecting')).toBeNull();
+  });
+
+  it('has a press on the list’s reflection line close the list and open the Service definition tab', async () => {
+    h.plane = planeAt(placeOver(aBrowserWithAServer(true), { kind: 'grpc' }));
+    await writeGrpcDefinitionCache('ws-shown', 'grpc4014', KEPT);
+    render(editor({ ...A_REQUEST, uid: 'grpc4014' }));
+    await waitFor(() => expect(h.handed?.reflectedFiles).toEqual([GREETER_FILE]));
+    const list = screen.getByTestId('grpc-method-select');
+
+    await act(async () => {
+      entriesOf('grpc-method-select');
+    });
+    const way = screen.getByTestId('grpc-method-source').querySelector<HTMLElement>('button.grpc-method-source-link');
+    expect(way?.textContent).toBe('Using server reflection');
+    await act(async () => {
+      if (way) fireEvent.click(way);
+    });
+
+    await waitFor(() => expect(list.className).not.toContain('ant-select-open'));
+    expect(screen.getByRole('tab', { name: 'Service definition' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('grpc-definition-stamp').textContent).toMatch(/^Reflected /);
+    expect(h.reflectGrpc).not.toHaveBeenCalled();
+  });
+
+  it('says in the list why the server gave nothing, and does not ask again by itself', async () => {
+    h.plane = planeAt(placeOver(aBrowserWithAServer(true), { kind: 'grpc' }));
+    h.reflectGrpc.mockResolvedValue({ definition: null, failure: { kind: 'unavailable' }, durationMs: 2 });
+    render(editor({ ...A_REQUEST, uid: 'grpc4011' }));
+
+    await act(async () => {
+      entriesOf('grpc-method-select');
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId('grpc-method-reflect-failed').textContent).toBe(
+        'Reflection failed: The server does not offer reflection.Try again',
+      ),
+    );
+    expect(h.reflectGrpc).toHaveBeenCalledTimes(1);
+
+    // Closed, then opened again: the line stands and nothing is asked.
+    const list = screen.getByTestId('grpc-method-select');
+    await act(async () => {
+      fireEvent.keyDown(list.querySelector('input') ?? list, { key: 'Escape', keyCode: 27, which: 27 });
+    });
+    await waitFor(() => expect(list.className).not.toContain('ant-select-open'));
+    await act(async () => {
+      entriesOf('grpc-method-select');
+    });
+    expect(list.className).toContain('ant-select-open');
+    expect(h.reflectGrpc).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('grpc-method-reflect-retry'));
+    });
+    expect(h.reflectGrpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks nothing when the list is opened on a request that links a spec', async () => {
+    h.plane = planeAt(placeOver(aBrowserWithAServer(true), { kind: 'grpc' }));
+    h.specs = [SHELF];
+    render(editor({ ...A_REQUEST, uid: 'grpc4012', specLink: { specUid: SHELF.uid } }));
+
+    await act(async () => {
+      entriesOf('grpc-method-select');
+    });
+
+    expect(document.querySelector('.ant-select-item-option[title="List"]')).not.toBeNull();
+    expect(h.reflectGrpc).not.toHaveBeenCalled();
+  });
+
+  it('has a press of Invoke open the method list where the request names no method, and the open list asks', async () => {
+    h.plane = planeAt(placeOver(aBrowserWithAServer(true), { kind: 'grpc' }));
+    h.reflectGrpc.mockResolvedValue(answered);
+    render(editor({ ...A_REQUEST, uid: 'grpc4013' }));
+    expect(h.handed?.picksFirst).toBe(true);
+    expect(document.querySelector('.ant-select-item-option')).toBeNull();
+
+    await act(async () => {
+      h.pickMethodFirst?.();
+    });
+
+    expect(h.reflectGrpc).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(document.querySelector('.ant-select-item-option[title="SayHello"]')).not.toBeNull());
+  });
+
+  it('closes Invoke’s hint with the press that opens the list, and leaves it closed when the list goes', async () => {
+    h.plane = planeAt(placeOver(aBrowserWithAServer(true), { kind: 'grpc' }));
+    h.reflectGrpc.mockResolvedValue(answered);
+    render(editor({ ...A_REQUEST, uid: 'grpc4015' }));
+    // A hint that is leaving is gone: this page never ends a leave, so it never gets the hidden mark.
+    const shownHint = (): string | null =>
+      document.querySelector('.ant-tooltip:not(.ant-tooltip-hidden):not(.ant-zoom-big-fast-leave)')?.textContent ??
+      null;
+    const list = screen.getByTestId('grpc-method-select');
+
+    fireEvent.mouseEnter(screen.getByTestId('grpc-invoke-button').parentElement ?? document.body);
+    await waitFor(() => expect(shownHint()).toMatch(/Invoke — select a method first$/));
+
+    // The pointer never leaves the button.
+    await act(async () => {
+      h.pickMethodFirst?.();
+    });
+    await waitFor(() => expect(shownHint()).toBeNull());
+    expect(list.className).toContain('ant-select-open');
+
+    await act(async () => {
+      fireEvent.keyDown(list.querySelector('input') ?? list, { key: 'Escape', keyCode: 27, which: 27 });
+    });
+    await waitFor(() => expect(list.className).not.toContain('ant-select-open'));
+    expect(shownHint()).toBeNull();
   });
 
   it('hands the call nothing of the server’s where the request links a spec', () => {
@@ -614,7 +813,7 @@ describe("a gRPC request's tab and its Service definition", () => {
     h.specs = [SHELF];
     render(editor({ ...A_REQUEST, uid: 'grpc4004', specLink: { specUid: SHELF.uid } }));
 
-    expect(h.handed).toEqual({ definitionSource: 'spec', reflectedFiles: undefined, asksFirst: false });
+    expect(h.handed).toEqual({ reflectedFiles: undefined, asksFirst: false, picksFirst: true });
   });
 
   it('has a press only call where a spec is linked, though the spec does not declare the named method', () => {
@@ -623,6 +822,6 @@ describe("a gRPC request's tab and its Service definition", () => {
     const method = { service: GREETER_SERVICE, rpc: 'SayHello' };
     render(editor({ ...A_REQUEST, uid: 'grpc4008', specLink: { specUid: SHELF.uid }, method }));
 
-    expect(h.handed).toEqual({ definitionSource: 'spec', reflectedFiles: undefined, asksFirst: false });
+    expect(h.handed).toEqual({ reflectedFiles: undefined, asksFirst: false, picksFirst: false });
   });
 });

@@ -134,14 +134,13 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.method.refreshSpec': 'Пересобрать из текущих файлов спецификации',
   // ── Service definition tab — the definition's source, server reflection ──
   'workbench.editors.grpc.tab.definition': 'Определение сервиса',
-  'workbench.editors.grpc.method.fromReflection': 'С {address} через рефлексию сервера',
+  'workbench.editors.grpc.method.usingReflection': 'Используется рефлексия сервера',
   'workbench.editors.grpc.method.refreshReflection': 'Спросить сервер ещё раз',
+  'workbench.editors.grpc.method.reflecting': 'Запрашиваем у сервера его методы…',
+  'workbench.editors.grpc.method.reflectRetry': 'Повторить',
   'workbench.editors.grpc.method.unresolvedGroupReflected': 'Нет в определении сервера',
-  'workbench.editors.grpc.invoke.needsDefinition':
-    'Используйте рефлексию сервера или привяжите спецификацию Protobuf, чтобы выбрать метод',
   'workbench.editors.grpc.invoke.asksFirst': 'Вызвать — сначала запросит у сервера его определение',
-  'workbench.editors.grpc.invoke.needsMethodReflected':
-    'Для вызова выберите метод, который объявлен в определении сервера',
+  'workbench.editors.grpc.invoke.picksFirst': 'Вызвать — сначала выберите метод',
   'workbench.editors.grpc.example.needsMethodReflected':
     'Сначала выберите метод, который объявлен в определении сервера',
   'workbench.editors.grpc.definition.sourceLabel': 'Источник определения',

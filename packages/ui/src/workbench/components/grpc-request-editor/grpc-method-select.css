@@ -7,3 +7,18 @@
 .ant-select-content-has-search-value .grpc-method-selected-label {
   visibility: hidden;
 }
+
+/* The list's reflection line is a way to the Service definition tab: it
+ * reads as the line it is and underlines under the pointer. */
+.grpc-method-source-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.grpc-method-source-link:hover {
+  text-decoration: underline;
+}

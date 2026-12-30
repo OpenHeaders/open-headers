@@ -129,13 +129,13 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.method.refreshSpec': '사양의 현재 파일에서 다시 빌드',
   // ── Service definition tab — the definition's source, server reflection ──
   'workbench.editors.grpc.tab.definition': '서비스 정의',
-  'workbench.editors.grpc.method.fromReflection': '{address}에서 서버 리플렉션으로 가져옴',
+  'workbench.editors.grpc.method.usingReflection': '서버 리플렉션 사용 중',
   'workbench.editors.grpc.method.refreshReflection': '서버에 다시 묻기',
+  'workbench.editors.grpc.method.reflecting': '서버에 메서드를 묻는 중…',
+  'workbench.editors.grpc.method.reflectRetry': '다시 시도',
   'workbench.editors.grpc.method.unresolvedGroupReflected': '서버의 정의에 없음',
-  'workbench.editors.grpc.invoke.needsDefinition':
-    '메서드를 고르려면 서버 리플렉션을 사용하거나 Protobuf 사양을 연결하세요',
   'workbench.editors.grpc.invoke.asksFirst': '호출 — 먼저 서버에 정의를 묻습니다',
-  'workbench.editors.grpc.invoke.needsMethodReflected': '호출하려면 서버의 정의가 선언한 메서드를 고르세요',
+  'workbench.editors.grpc.invoke.picksFirst': '호출 — 먼저 메서드를 선택하세요',
   'workbench.editors.grpc.example.needsMethodReflected': '먼저 서버의 정의가 선언한 메서드를 고르세요',
   'workbench.editors.grpc.definition.sourceLabel': '정의 소스',
   'workbench.editors.grpc.definition.source.reflection': '서버 리플렉션',

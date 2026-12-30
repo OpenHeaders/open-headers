@@ -13,7 +13,9 @@
  * method this device holds no definition for asks the server FIRST
  * (`askFirst`), under the same Stop id, and writes the call from that
  * very answer; an ask that gives none ends the press with its sentence
- * in the result pane and no call. In flight it morphs to Stop
+ * in the result pane and no call. A press on a request that names no
+ * method yet picks one first (`pickMethodFirst`) and calls nothing. In
+ * flight it morphs to Stop
  * (`abortRequestSend` on the shared active-send registry). Streaming
  * invokes ride `useLiveGrpcStream` while open and settle into the
  * session the stream pane joins positionally. Client/bidi upstream
@@ -73,9 +75,6 @@ interface UseGrpcInvokePlaneInput {
   /** The method the compose targets — stamps the result pane's shape
    *  at invoke time. */
   selectedOption: GrpcMethodOption | null;
-  /** Where the request's methods come from, for the gate's sentence:
-   *  nothing yet, its server's own answer, or a linked spec. */
-  definitionSource: 'none' | 'reflection' | 'spec';
   /** The server's kept definition — rides every call of a request
    *  that links no spec; absent where a spec stands or nothing is kept. */
   reflectedFiles: GrpcReflectedFile[] | undefined;
@@ -83,6 +82,10 @@ interface UseGrpcInvokePlaneInput {
    *  the request names a method, links no spec, and this device's kept
    *  answer (if any) does not declare it; null = a press only calls. */
   askFirst: GrpcDefinitionState['reflect'] | null;
+  /** What a press does IN PLACE of a call — handed in exactly where the
+   *  request names no method yet: it opens the method list; null = a
+   *  press calls. */
+  pickMethodFirst: (() => void) | null;
   /** Opt-in reference-client posture: a message that isn't valid JSON
    *  invokes anyway as an EMPTY message and the server answers. */
   sendInvalidMessage: boolean;
@@ -136,9 +139,9 @@ export function useGrpcInvokePlane({
   workspaceId,
   protobufSpecs,
   selectedOption,
-  definitionSource,
   reflectedFiles,
   askFirst,
+  pickMethodFirst,
   sendInvalidMessage,
   onOpenGrpcResponseExample,
   maySaveResponse,
@@ -196,6 +199,10 @@ export function useGrpcInvokePlane({
 
   const handleInvoke = useCallback(async () => {
     if (!entity || invoking || !sendOfferedAt(executionPlace, maySendAtServer)) return;
+    if (pickMethodFirst !== null) {
+      pickMethodFirst();
+      return;
+    }
     // The CURRENT compose state invokes — saved or not (the HTTP
     // editor's draft-send law); identity fields ride along verbatim.
     const draftEntity = grpcDraftEntity(entity, draft);
@@ -266,6 +273,7 @@ export function useGrpcInvokePlane({
     selectedOption,
     reflectedFiles,
     askFirst,
+    pickMethodFirst,
     executeGrpc,
     executionPlace,
     maySendAtServer,
@@ -325,24 +333,17 @@ export function useGrpcInvokePlane({
 
   const canSaveResponse = maySaveResponse && workspaceId !== null && response !== null && response.error === null;
 
+  // A press that picks a method or asks the server first waits for an
+  // address alone; a named method no definition resolves is a linked
+  // spec's (the server's own is asked for at the press).
   const invokeDisabledReason =
     executionPlace.state !== 'ready'
       ? executionPlaceCopy(executionPlace, t).reason
-      : askFirst !== null
-        ? draft.url.trim() === ''
+      : pickMethodFirst === null && askFirst === null && !selectedOption
+        ? t('workbench.editors.grpc.invoke.needsMethod')
+        : draft.url.trim() === ''
           ? t('workbench.editors.grpc.invoke.needsUrl')
-          : null
-        : !selectedOption
-          ? t(
-              definitionSource === 'none'
-                ? 'workbench.editors.grpc.invoke.needsDefinition'
-                : definitionSource === 'reflection'
-                  ? 'workbench.editors.grpc.invoke.needsMethodReflected'
-                  : 'workbench.editors.grpc.invoke.needsMethod',
-            )
-          : draft.url.trim() === ''
-            ? t('workbench.editors.grpc.invoke.needsUrl')
-            : null;
+          : null;
 
   const clientStreamShape =
     selectedOption !== null &&

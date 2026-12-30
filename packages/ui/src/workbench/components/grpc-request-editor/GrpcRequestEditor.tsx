@@ -7,6 +7,8 @@
  *   - `useGrpcDefinition` — which source the request's definition
  *     stands on (the linked spec, else what its server answered under
  *     reflection, kept on this device), its derivation, and the ask.
+ *   - `useGrpcMethodListAsk` — the ask the open method list makes by
+ *     itself where the server defines the request.
  *   - `useGrpcInvokePlane` — Invoke/Stop on the `executeGrpcRequest`
  *     channel (node hosts + companion-forwarding surfaces), the live
  *     stream session, client/bidi upstream controls, Save Response.
@@ -100,9 +102,9 @@ import { useUnresolvedTemplateGroups } from '../shared/unresolved-template-group
 import { type AutoSuggestionContextValue, SuggestionContextProvider } from '../template-input';
 import SpecTabLabel from '../shared/SpecTabLabel';
 import GrpcTargetRow from './GrpcTargetRow';
-import { reflectionFailureText } from './grpc-reflection-copy';
 import { useGrpcDefinition } from './useGrpcDefinition';
 import { useGrpcInvokePlane } from './useGrpcInvokePlane';
+import { useGrpcMethodListAsk } from './useGrpcMethodListAsk';
 import { useGrpcSpecBinding } from './useGrpcSpecBinding';
 import {
   buildGrpcRequestUpdates,
@@ -304,6 +306,23 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
       ? definition.reflect
       : null;
 
+  // The method list is the editor's to open: a press of Invoke on a
+  // request that names no method yet opens it in place of a call.
+  // That press leaves the pointer on Invoke: its hint is closed with
+  // it, or it would stand over the list it opened.
+  const [methodListOpen, setMethodListOpen] = useState(false);
+  const [invokeHintOpen, setInvokeHintOpen] = useState(false);
+  const openMethodList = useCallback(() => {
+    setInvokeHintOpen(false);
+    setMethodListOpen(true);
+  }, []);
+  // The list's reflection line leads to the tab that says the rest.
+  const openDefinitionFromList = useCallback(() => {
+    setMethodListOpen(false);
+    setActiveTab('definition');
+  }, []);
+  const pickMethodFirst = draft.method === undefined ? openMethodList : null;
+
   // ── Invoke plane ─────────────────────────────────────────────────
   // Opt-in posture: a message that isn't valid JSON invokes anyway as
   // an EMPTY message and the server answers. Default off — the
@@ -320,9 +339,9 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
     workspaceId,
     protobufSpecs: spec.protobufSpecs,
     selectedOption,
-    definitionSource: definition.derivation === null ? 'none' : definition.choice,
     reflectedFiles: definition.reflectedFiles,
     askFirst,
+    pickMethodFirst,
     sendInvalidMessage,
     onOpenGrpcResponseExample,
     maySaveResponse,
@@ -335,20 +354,24 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
 
   // ── The ask of the server ────────────────────────────────────────
   // An exchange by the call's own road, so offered where Invoke is and
-  // riding the place the call resolved. The tab says a failure in its
-  // own line; the method list has no room for one, so its ask toasts.
+  // riding the place the call resolved. The tab and the method list
+  // each say a failure in a line of their own; the list, once open,
+  // asks by itself.
   const mayReflect = maySend && workspaceId !== null;
   const reflectPlace = invoke.executionPlace.target;
   const reflectBlockedReason =
     invoke.executionPlace.state !== 'ready' ? executionPlaceCopy(invoke.executionPlace, t).reason : null;
+  const reflectWaitsFor =
+    draft.url.trim() === '' ? t('workbench.editors.grpc.definition.needsUrl') : reflectBlockedReason;
   const reflectDefinition = definition.reflect;
   const handleReflect = useCallback(() => void reflectDefinition(reflectPlace), [reflectDefinition, reflectPlace]);
-  const handleReflectFromList = useCallback(() => {
-    void reflectDefinition(reflectPlace).then(({ failure }) => {
-      if (failure === null) return;
-      toast.error(t('workbench.editors.grpc.definition.failed', { message: reflectionFailureText(failure, t) }));
-    });
-  }, [reflectDefinition, reflectPlace, toast, t]);
+  useGrpcMethodListAsk({
+    open: methodListOpen,
+    definition,
+    url: draft.url,
+    tls: draft.tls,
+    ask: mayReflect && reflectWaitsFor === null ? handleReflect : null,
+  });
 
   // ⌘/Ctrl+Enter invokes from anywhere in the editor — same gate as
   // the Invoke button, and the same MORPH: while a call is in flight
@@ -435,8 +458,11 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
         definition={definition}
         workspaceId={workspaceId}
         onImportProto={importProto}
-        {...(mayReflect ? { onReflect: handleReflectFromList } : {})}
-        reflectReady={draft.url.trim() !== '' && reflectBlockedReason === null}
+        {...(mayReflect ? { onReflect: handleReflect } : {})}
+        reflectWaitsFor={reflectWaitsFor}
+        onOpenDefinition={openDefinitionFromList}
+        listOpen={methodListOpen}
+        onListOpenChange={setMethodListOpen}
       />
     </SessionLock>
   );
@@ -496,10 +522,18 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
     >
       <Tooltip
         placement="bottom"
+        open={invokeHintOpen && !placeBlocked}
+        onOpenChange={setInvokeHintOpen}
         title={
           placeBlocked ? null : (invoke.invokeDisabledReason ?? (
             <ShortcutHintTitle label={INVOKE_SHORTCUT}>
-              {t(askFirst !== null ? 'workbench.editors.grpc.invoke.asksFirst' : 'workbench.editors.grpc.invoke.label')}
+              {t(
+                pickMethodFirst !== null
+                  ? 'workbench.editors.grpc.invoke.picksFirst'
+                  : askFirst !== null
+                    ? 'workbench.editors.grpc.invoke.asksFirst'
+                    : 'workbench.editors.grpc.invoke.label',
+              )}
             </ShortcutHintTitle>
           ))
         }
