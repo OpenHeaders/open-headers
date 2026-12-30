@@ -7,7 +7,8 @@
  * It draws what it is given. The pair's changes arrive computed
  * (`useBandDiffModel`), so the host's toolbar counts the same changes
  * the panes show; the host also owns every choice (highlight, collapse,
- * carry, appearance) and the words on a fold.
+ * carry, appearance) and the words on a fold's hover; a fold's strip says
+ * where its lines sit in the file when the language has a reader.
  */
 
 import type React from 'react';
@@ -18,18 +19,21 @@ import type { ChangeKind } from './model/changes';
 import { computeFolds, type Fold, foldKey } from './model/folds';
 import { type Highlight, markChange } from './model/inner-marks';
 import type { Side } from './model/scroll-map';
+import { structurePaths } from './model/structure-path';
 import { paneDecorations } from './monaco/pane-decorations';
 import { type BandAppearance, useBandEditors } from './monaco/use-band-editors';
-import { useBandFolds } from './monaco/use-band-folds';
+import { type FoldPlaces, useBandFolds } from './monaco/use-band-folds';
 import { type BandGeometry, useBandGeometry } from './monaco/use-band-geometry';
 import { CARRY_ANCHOR, useBandScroll } from './monaco/use-band-scroll';
 import type { BandDiffModel } from './use-band-diff-model';
 import './band-diff.css';
 
 /** Lines of context kept beside a change, and the fewest lines worth a fold. */
-const FOLD = { context: 2, minimum: 4 };
+const FOLD = { context: 4, minimum: 4 };
 const DIVIDER_WIDTH = 40;
 const NO_FOLDS: readonly Fold[] = [];
+/** Between the steps of the place a fold's strip says: `items > 6`. */
+const PLACE_JOIN = ' > ';
 const NONE_OPENED: ReadonlySet<string> = new Set();
 
 export interface BandDiffPanesHandle {
@@ -148,6 +152,18 @@ const BandDiffPanes: React.FC<BandDiffPanesProps> = ({
     if (!collapsed) return NO_FOLDS;
     return computeFolds(changes, oldLines.length, newLines.length, FOLD).filter((fold) => !opened.has(foldKey(fold)));
   }, [collapsed, changes, oldLines, newLines, opened]);
+  // What each fold's strip says: where the last line it hides sits in the file, on each side.
+  const places = useMemo<FoldPlaces>(() => {
+    const said = (lines: readonly string[], ends: readonly number[]): string[] => {
+      const last = ends.map((end) => end - 1);
+      const paths = structurePaths(lines, language, last);
+      return ends.map((_, index) => (paths?.[index] ?? []).join(PLACE_JOIN));
+    };
+    return {
+      old: said(oldLines, folds.map((fold) => fold.oldEnd)),
+      new: said(newLines, folds.map((fold) => fold.newEnd)),
+    };
+  }, [folds, oldLines, newLines, language]);
   const openFold = useCallback((fold: Fold) => {
     setOpened((keys) => new Set(keys).add(foldKey(fold)));
   }, []);
@@ -182,7 +198,7 @@ const BandDiffPanes: React.FC<BandDiffPanesProps> = ({
     };
   }, [editors, changes, marks, oldLines, newLines]);
 
-  useBandFolds({ editors, folds, label: foldLabel, expandTitle, onOpen: openFold });
+  useBandFolds({ editors, folds, places, label: foldLabel, expandTitle, onOpen: openFold });
   const geometry = useBandGeometry({
     editors,
     changes,
@@ -218,6 +234,7 @@ const BandDiffPanes: React.FC<BandDiffPanesProps> = ({
         ref={gutter}
         editors={editors}
         geometry={geometry}
+        changes={changes}
         kinds={kinds}
         oldCount={oldLines.length}
         newCount={newLines.length}

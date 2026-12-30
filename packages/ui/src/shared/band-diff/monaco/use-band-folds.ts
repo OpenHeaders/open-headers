@@ -1,6 +1,8 @@
 /**
  * The folds of a collapsed viewer, in both editors: the hidden lines and
- * the one-line strip that stands for them and opens them.
+ * the one-line strip that stands for them and opens them — a wavy line
+ * across the pane, led by where the hidden lines sit in the file when
+ * that is known.
  *
  * `setHiddenAreas` is the same call the merge window's compact view
  * rides: on every editor instance, absent from the public types.
@@ -19,25 +21,36 @@ interface EditorWithHiddenAreas extends monaco.editor.ICodeEditor {
 
 const SOURCE = 'oh-band-diff-folds';
 
+/** What each side's strip says of its fold, parallel to the folds; '' where nothing is known. */
+export type FoldPlaces = Record<Side, readonly string[]>;
+
 export interface BandFoldsArgs {
   editors: BandEditors | null;
   folds: readonly Fold[];
-  /** What a strip reads for the count of lines it stands for. */
+  places: FoldPlaces;
+  /** What a strip reads on a hover for the count of lines it stands for. */
   label: (count: number) => string;
   expandTitle: string;
   onOpen: (fold: Fold) => void;
 }
 
 /** A zone's own node lies under the editor's text layer; the strip inside it is raised over that layer to take a press. */
-function strip(text: string, title: string, onPress: () => void): HTMLElement {
+function strip(place: string, title: string, name: string, onPress: () => void): HTMLElement {
   const zone = document.createElement('div');
   const node = document.createElement('div');
   node.className = 'oh-band-diff__fold';
   node.title = title;
   node.setAttribute('role', 'button');
-  const words = document.createElement('span');
-  words.textContent = text;
-  node.appendChild(words);
+  node.setAttribute('aria-label', name);
+  if (place !== '') {
+    const words = document.createElement('span');
+    words.className = 'oh-band-diff__fold-place';
+    words.textContent = place;
+    node.appendChild(words);
+  }
+  const wave = document.createElement('i');
+  wave.className = 'oh-band-diff__fold-wave';
+  node.appendChild(wave);
   // The editor takes a mousedown for its caret before a click is made of it.
   node.addEventListener('mousedown', (event) => event.stopPropagation());
   node.addEventListener('click', (event) => {
@@ -49,7 +62,7 @@ function strip(text: string, title: string, onPress: () => void): HTMLElement {
   return zone;
 }
 
-export function useBandFolds({ editors, folds, label, expandTitle, onOpen }: BandFoldsArgs): void {
+export function useBandFolds({ editors, folds, places, label, expandTitle, onOpen }: BandFoldsArgs): void {
   useEffect(() => {
     if (editors === null) return;
     const sides: Side[] = ['old', 'new'];
@@ -78,7 +91,7 @@ export function useBandFolds({ editors, folds, label, expandTitle, onOpen }: Ban
               heightInPx: height,
               // The line under the strip is one of those it hides; without this the strip has no height.
               showInHiddenAreas: true,
-              domNode: strip(label(end - start), expandTitle, () => onOpen(fold)),
+              domNode: strip(places[side][index] ?? '', label(end - start), expandTitle, () => onOpen(fold)),
             }),
           );
         });
@@ -93,5 +106,5 @@ export function useBandFolds({ editors, folds, label, expandTitle, onOpen }: Ban
     return () => {
       for (const clear of undo) clear();
     };
-  }, [editors, folds, label, expandTitle, onOpen]);
+  }, [editors, folds, places, label, expandTitle, onOpen]);
 }

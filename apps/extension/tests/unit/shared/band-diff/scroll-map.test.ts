@@ -1,4 +1,4 @@
-import { bandPath } from '@openheaders/ui/shared/band-diff/model/band-path';
+import { bandPath, WAVE, wavePath } from '@openheaders/ui/shared/band-diff/model/band-path';
 import { type Span, transferOffset } from '@openheaders/ui/shared/band-diff/model/scroll-map';
 import { describe, expect, it } from 'vitest';
 
@@ -58,5 +58,46 @@ describe('bandPath', () => {
 
   it('keeps a mouth of one pixel on a side that has nothing', () => {
     expect(bandPath(added, widths)).toBe('M0,100H50C70,100 70,100 90,100H130V160H90C70,160 70,101 50,101H0Z');
+  });
+});
+
+describe('wavePath', () => {
+  const widths = { old: 50, divider: 40, new: 40 };
+  // A fold's strip is one line: at 200–220 on the old side, at 260–280 on the new.
+  const fold: Span = { oldTop: 200, oldBottom: 220, newTop: 260, newBottom: 280 };
+  const points = wavePath(fold, widths)
+    .slice(1)
+    .split('L')
+    .map((point) => point.split(',').map(Number));
+
+  it('runs from the gutter’s left edge to its right', () => {
+    expect(wavePath(fold, widths).startsWith('M0,210')).toBe(true);
+    expect(points.at(-1)).toEqual([130, 271.3]);
+    expect(points.map(([x]) => x)).toEqual([...Array.from({ length: 65 }, (_, index) => index * WAVE.step), 130]);
+  });
+
+  it('waves about the middle of each side’s strip over that side’s numbers', () => {
+    for (const [x, y] of points) {
+      if (x <= 50) expect(Math.abs(y - 210)).toBeLessThanOrEqual(WAVE.rise);
+      if (x >= 90) expect(Math.abs(y - 270)).toBeLessThanOrEqual(WAVE.rise);
+    }
+    expect(points.some(([, y]) => y < 210)).toBe(true);
+    expect(points.some(([x, y]) => x >= 90 && y > 270)).toBe(true);
+  });
+
+  it('crosses the divider between the two heights and never past them', () => {
+    for (const [x, y] of points) {
+      if (x > 50 && x < 90) {
+        expect(y).toBeGreaterThanOrEqual(210 - WAVE.rise);
+        expect(y).toBeLessThanOrEqual(270 + WAVE.rise);
+      }
+    }
+  });
+
+  it('is a level wave where both sides hold the fold at one height', () => {
+    const level = wavePath({ oldTop: 40, oldBottom: 60, newTop: 40, newBottom: 60 }, widths);
+    for (const point of level.slice(1).split('L')) {
+      expect(Math.abs(Number(point.split(',')[1]) - 50)).toBeLessThanOrEqual(WAVE.rise);
+    }
   });
 });
