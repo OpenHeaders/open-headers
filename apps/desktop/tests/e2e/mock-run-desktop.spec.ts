@@ -56,7 +56,9 @@
  *       in, Save takes a name, and a request written with that variable
  *       lands on the mock.
  *   D14 the Code face: the header's switch shows the mock's file in
- *       place of Routes and Settings with the Log still beside it; a
+ *       place of Routes and Settings with the Log still beside it, the
+ *       text's row of buttons over it and its strip under it; a route
+ *       pressed in the sidebar is marked down the text's edge; a
  *       route written there with no id answers once saved, and the text
  *       is then the saved file; a text that does not read says so and
  *       holds Visual until it is put right; Visual lists the route.
@@ -566,6 +568,16 @@ test('D14 — the Code face: the mock’s file in place of the tabs, a route wri
   await expect(code).toContainText(/kind:\s*(answers|list)/);
   await expect(editor().getByTestId('mock-tab-routes')).toHaveCount(0);
   await expect(editor().getByTestId('mock-log')).toBeVisible();
+  // Laid out as a spec's text is: the text's own buttons over it, the strip under it.
+  await expect(code.getByTestId('mock-code-toolbar').getByTestId('spec-editor-menu')).toBeVisible();
+  await expect(code.getByTestId('mock-code-clean')).toHaveText('No problems found');
+
+  // A route pressed in the sidebar stands in view, marked down the text's edge as a spec's part is.
+  const routeRows = page.locator(`[data-item-id^="mock-route-${mockNodeId.slice('mock-'.length)}-"]`);
+  await new TreeRows(page).expandIfCollapsed(mockNodeId);
+  await routeRows.filter({ hasText: '/notes' }).first().click();
+  await expect(code.locator('.oh-spec-nav-section').first()).toBeVisible();
+  await expect(code).toContainText(/kind:\s*list\s*path:\s*\/notes/);
 
   // A route written on one line with no id, after the file's last.
   await code.locator('.monaco-editor').click();

@@ -8,6 +8,9 @@
  * again. A row written with no id, or pasted as a copy, is given one.
  * The mock's id and name are the mock's, not the draft's: a text that
  * says another is not read as this mock.
+ *
+ * A route is found in the text by its id, so the text can be marked
+ * and brought into view where the tab shows that route.
  */
 
 import { readWrittenMock, serializeMock } from '@openheaders/core/codec/yaml';
@@ -42,4 +45,33 @@ export function mockCodeProblemSentence(problem: MockCodeProblem, t: Translate):
   return problem.line === null
     ? t('workbench.editors.mock.code.unread', { reason: problem.message })
     : t('workbench.editors.mock.code.unreadAt', { line: problem.line, reason: problem.message });
+}
+
+const leadOf = (line: string): number => line.length - line.trimStart().length;
+
+/**
+ * The lines a route stands on in a mock's text, counted from 1: from
+ * the line its list item opens at to its last line that says something.
+ * `null` for a route the text does not say the id of.
+ */
+export function routeLinesIn(text: string, routeUid: string): { first: number; last: number } | null {
+  const lines = text.split('\n');
+  const said = new RegExp(`^\\s*(- )?uid: ["']?${routeUid}["']?\\s*$`);
+  const at = lines.findIndex((line) => said.test(line));
+  if (at === -1) return null;
+  // The item opens at the line's own dash, or at the nearest one above that its keys hang under.
+  let first = at;
+  if (!lines[at].trimStart().startsWith('- ')) {
+    const keyLead = leadOf(lines[at]);
+    while (first >= 0 && !(lines[first].trimStart().startsWith('- ') && leadOf(lines[first]) + 2 === keyLead)) first--;
+    if (first === -1) return null;
+  }
+  const dashLead = leadOf(lines[first]);
+  let last = first;
+  for (let i = first + 1; i < lines.length; i++) {
+    if (lines[i].trim() === '') continue;
+    if (leadOf(lines[i]) <= dashLead) break;
+    last = i;
+  }
+  return { first: first + 1, last: last + 1 };
 }

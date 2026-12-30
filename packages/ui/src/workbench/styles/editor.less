@@ -2634,9 +2634,17 @@ button.oh-wf-steps-grip {
   }
 }
 
-// The Code face: the mock's file fills the left side, what keeps it
-// from reading said over it.
+// The Code face: the left side laid out as a spec's text is — the
+// text's row and the text in the room it has, the strip under them at
+// the pane's own width.
 .oh-mock-code {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.oh-mock-code-text {
   flex: 1;
   min-height: 0;
   display: flex;

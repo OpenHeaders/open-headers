@@ -1492,6 +1492,12 @@ describe('the Code face — the mock’s file in place of Routes and Settings', 
     expect(code().value).toContain('    path: /notes/:id\n');
     // The Log and the State stay beside it.
     expect(screen.getByTestId('mock-tab-log')).toBeTruthy();
+    // Laid out as a spec's text is: what it is written in and the text's buttons over it, the strip under it.
+    const bar = screen.getByTestId('mock-code-toolbar');
+    expect(within(bar).getByTestId('mock-code-syntax').textContent).toBe('YAML');
+    expect(within(bar).getByTestId('spec-editor-menu')).toBeTruthy();
+    expect(within(bar).getByTestId('spec-copy')).toBeTruthy();
+    expect(screen.getByTestId('mock-code-clean').textContent).toBe('No problems found');
     expect(saveButton().disabled).toBe(true);
 
     fireEvent.click(screen.getByTestId('mock-face-visual'));
@@ -1564,6 +1570,9 @@ describe('the Code face — the mock’s file in place of Routes and Settings', 
     write(before.replace('port: 8141', 'port: eighty'));
     const problem = screen.getByTestId('mock-code-problem');
     expect(problem.textContent).toContain('This code does not read as a mock yet. Line 5: port: ');
+    // Said in the strip under the text, in place of "No problems found": nothing over the text moves it.
+    expect(screen.getByTestId('mock-code-strip').contains(problem)).toBe(true);
+    expect(screen.queryByTestId('mock-code-clean')).toBeNull();
     expect(visualOption().disabled).toBe(true);
 
     // The typing is no part of the draft yet, and the tab does not read "Saved" over it.
