@@ -40,7 +40,7 @@ const GitDiffFileStepper: React.FC<GitDiffFileStepperProps> = ({ files }) => {
         onClick={files.onPrevious}
         testid="git-diff-previous-file"
       />
-      <span style={{ ...words, color: token.colorTextSecondary }} data-testid="git-diff-files">
+      <span style={{ ...words, color: token.colorLink }} data-testid="git-diff-files">
         {`${files.at + 1}/${t('workbench.gitDiff.files', { count: files.count })}`}
       </span>
       <ToolbarIconButton

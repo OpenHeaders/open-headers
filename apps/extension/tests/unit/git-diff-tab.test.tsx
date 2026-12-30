@@ -70,6 +70,7 @@ vi.mock('@openheaders/ui/workbench/components/panels/git/use-jump-to-source', ()
 }));
 
 import GitDiffTab from '@openheaders/ui/workbench/components/panels/git/diff/GitDiffTab';
+import { useGitDiffShownPath } from '@openheaders/ui/workbench/components/panels/git/diff/git-diff-files';
 import {
   closeWindowedGitDiff,
   type GitDiffTabs,
@@ -153,13 +154,13 @@ describe('the opener of a diff’s tab', () => {
     return { context, openGitDiff: result.current.openGitDiff };
   }
 
-  it('mints a read-only tab that carries the pair, seeded with the path', () => {
+  it('mints a read-only tab that carries the pair, seeded with the path, under an id of its own', () => {
     const { context, openGitDiff } = openers([makeTab()]);
     openGitDiff(COMMIT);
     expect(context.addTab.mock.calls).toEqual([
       [
         {
-          id: `git-diff-ws-john-doe-..${SHA}-${PATH}`,
+          id: expect.stringMatching(/^git-diff-\d+-[a-z0-9]+$/),
           label: PATH,
           ruleType: '',
           dirty: false,
@@ -170,12 +171,25 @@ describe('the opener of a diff’s tab', () => {
     ]);
   });
 
-  it('switches to the tab of a pair already open', () => {
-    const open = makeTab({ id: `git-diff-ws-john-doe-working-${PATH}`, mode: 'git-diff', gitDiff: WORKING });
+  it('switches to the tab that holds a pair already open, whatever file that tab was opened for', () => {
+    const open = makeTab({ id: 'git-diff-1798632000000-k3x9qa', mode: 'git-diff', gitDiff: WORKING });
     const { context, openGitDiff } = openers([makeTab(), open]);
     openGitDiff({ ...WORKING });
     expect(context.switchTab.mock.calls).toEqual([[open.id]]);
     expect(context.addTab).not.toHaveBeenCalled();
+  });
+
+  it('mints a tab for a file whose first tab has stepped on to another', () => {
+    const stepped = makeTab({
+      id: 'git-diff-1798632000000-k3x9qa',
+      mode: 'git-diff',
+      gitDiff: { ...WORKING, path: 'requests/status-openheaders-io.yaml' },
+    });
+    const { context, openGitDiff } = openers([stepped]);
+    openGitDiff(WORKING);
+    expect(context.switchTab).not.toHaveBeenCalled();
+    expect(context.addTab).toHaveBeenCalledTimes(1);
+    expect(context.addTab.mock.calls[0][0].id).not.toBe(stepped.id);
   });
 });
 
@@ -258,6 +272,38 @@ describe('a diff’s tab', () => {
     expect(held.name.mock.calls).toEqual([[WORKING, 'Health Check']]);
     rerender(<GitDiffTab source={WORKING} label="Health Check" />);
     expect(held.name).toHaveBeenCalledTimes(1);
+  });
+
+  it('given its next file keeps its body and the pair on show, and says all of that pair, until the next pair lands', async () => {
+    const beside = 'requests/status-openheaders-io.yaml';
+    const { rerender } = render(<GitDiffTab source={WORKING} label={PATH} />);
+    const body = await screen.findByTestId('diff-body');
+    let land: (answer: { ok: true; diff: WorkspaceTreeFileDiffPairWire }) => void = () => undefined;
+    mockCall.mockReturnValue(
+      new Promise((resolve) => {
+        land = resolve;
+      }),
+    );
+    rerender(<GitDiffTab source={{ ...WORKING, path: beside }} label={PATH} />);
+    await act(async () => {});
+    expect(screen.getByTestId('diff-body').textContent).toBe(`${PATH}|100%|HEAD|Working tree|false`);
+    fireEvent.click(screen.getByTestId('jump'));
+    expect(jump.mock.calls).toEqual([[PATH]]);
+
+    await act(async () => land({ ok: true, diff: makePair({ path: beside }) }));
+    expect(screen.getByTestId('diff-body')).toBe(body);
+    expect(body.textContent).toBe(`${beside}|100%|HEAD|Working tree|false`);
+    fireEvent.click(screen.getByTestId('jump'));
+    expect(jump.mock.calls).toEqual([[PATH], [beside]]);
+  });
+
+  it('marks its file as the one on show for as long as it shows it', async () => {
+    const { result } = renderHook(() => useGitDiffShownPath({ kind: 'working', workspaceId: 'ws-john-doe' }));
+    const tab = render(<GitDiffTab source={WORKING} label={PATH} />);
+    await screen.findByTestId('diff-body');
+    expect(result.current).toBe(PATH);
+    tab.unmount();
+    expect(result.current).toBeNull();
   });
 
   it('says a read that failed in a sentence', async () => {

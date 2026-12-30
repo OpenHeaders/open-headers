@@ -70,6 +70,8 @@ export interface CommitChangesTreeProps {
   onOpenFile: (path: string) => void;
   /** The file whose working diff is being read — its row says so at its end; null when none is. */
   loadingPath?: string | null;
+  /** The file whose diff is on show, in a tab or a window — its row is the one selected; null when none is. */
+  shownPath?: string | null;
   groupByDirectory: boolean;
   /**
    * The Workspace view mode: each group's files as the workbench
@@ -103,6 +105,7 @@ const CommitChangesTree = forwardRef<CommitChangesTreeHandle, CommitChangesTreeP
     onSetChecked,
     onOpenFile,
     loadingPath = null,
+    shownPath = null,
     groupByDirectory,
     named,
     showIgnored,
@@ -150,6 +153,18 @@ const CommitChangesTree = forwardRef<CommitChangesTreeHandle, CommitChangesTreeP
     const top = nearestScrollTopForRow(rowWindow.prefix, index, container.scrollTop, container.clientHeight);
     if (top !== container.scrollTop) container.scrollTop = top;
   };
+
+  // The change whose diff is on show is the row selected: when the diff comes to show another file, or that
+  // file's row comes to be listed — never when the list is only read again, so a selection made since stands.
+  const shownKey = useMemo(() => {
+    if (shownPath === null) return null;
+    return navRows.find((row) => row.kind === 'file' && row.path === shownPath)?.key ?? null;
+  }, [navRows, shownPath]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the diff's file is followed on its change alone.
+  useEffect(() => {
+    if (shownKey === null || (selection.ids.size === 1 && isSelected(shownKey))) return;
+    selectRow(shownKey);
+  }, [shownKey]);
 
   // The file rows the selection covers — every selected key's paths
   // (a dir or group brings its subtree), ignored rows excluded.

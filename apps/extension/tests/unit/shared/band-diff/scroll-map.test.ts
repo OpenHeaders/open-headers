@@ -1,4 +1,4 @@
-import { bandPath, WAVE, wavePath } from '@openheaders/ui/shared/band-diff/model/band-path';
+import { bandPath, bandRimPath, WAVE, wavePath } from '@openheaders/ui/shared/band-diff/model/band-path';
 import { type Span, transferOffset } from '@openheaders/ui/shared/band-diff/model/scroll-map';
 import { describe, expect, it } from 'vitest';
 
@@ -72,7 +72,7 @@ describe('wavePath', () => {
 
   it('runs from the gutter’s left edge to its right', () => {
     expect(wavePath(fold, widths).startsWith('M0,210')).toBe(true);
-    expect(points.at(-1)).toEqual([130, 271.3]);
+    expect(points.at(-1)).toEqual([130, 267.9]);
     expect(points.map(([x]) => x)).toEqual([...Array.from({ length: 65 }, (_, index) => index * WAVE.step), 130]);
   });
 
@@ -99,5 +99,42 @@ describe('wavePath', () => {
     for (const point of level.slice(1).split('L')) {
       expect(Math.abs(Number(point.split(',')[1]) - 50)).toBeLessThanOrEqual(WAVE.rise);
     }
+  });
+
+  it('starts where the old pane’s line ends: its phase is how far along the viewer’s one wave the gutter stands', () => {
+    const level: Span = { oldTop: 40, oldBottom: 60, newTop: 40, newBottom: 60 };
+    const heights = (phase: number): Map<number, number> =>
+      new Map(
+        wavePath(level, widths, phase)
+          .slice(1)
+          .split('L')
+          .map((point) => point.split(',').map(Number) as [number, number]),
+      );
+    const run = heights(0);
+    expect(run.get(WAVE.length / 4)).toBe(50 - WAVE.rise);
+    expect(run.get((WAVE.length * 3) / 4)).toBe(50 + WAVE.rise);
+    expect(heights(6).get(0)).toBe(run.get(6));
+    expect(heights(6).get(10)).toBe(run.get(16));
+    expect(heights(WAVE.length).get(4)).toBe(run.get(4));
+  });
+});
+
+describe('bandRimPath', () => {
+  const widths = { old: 40, divider: 40, new: 60 };
+
+  it('draws the top and the bottom of a band half a pixel inside it, from one edge of the gutter to the other', () => {
+    const span: Span = { oldTop: 18, oldBottom: 36, newTop: 54, newBottom: 90 };
+    expect(bandRimPath(span, widths)).toBe(
+      'M0,18.5H40C60,18.5 60,54.5 80,54.5H140' + 'M0,35.5H40C60,35.5 60,89.5 80,89.5H140',
+    );
+    expect(bandPath(span, widths).startsWith('M0,18H40C60,18 60,54 80,54H140')).toBe(true);
+  });
+
+  it('draws both lines as one where a side holds no line of the change', () => {
+    const rim = bandRimPath({ oldTop: 18, oldBottom: 18, newTop: 54, newBottom: 72 }, widths);
+    expect(rim.split(/(?=M)/)).toEqual([
+      'M0,18.5H40C60,18.5 60,54.5 80,54.5H140',
+      'M0,18.5H40C60,18.5 60,71.5 80,71.5H140',
+    ]);
   });
 });

@@ -34,7 +34,7 @@ import { localWorkspaceTreeTransport } from '../../../git/transport';
 import { refreshWorkspaceGit, useWorkspaceGitSnapshot } from '../../../../stores/git-status-store';
 import DiffModal from '../DiffModal';
 import type { GitDiffSource } from '../../../../types';
-import { listGitDiffFiles, useGitDiffFileStep } from '../diff/git-diff-files';
+import { listGitDiffFiles, showGitDiffFile, useGitDiffFileStep, useGitDiffShownPath } from '../diff/git-diff-files';
 import { openGitDiffInTab } from '../diff/git-diff-place';
 import { type FilesViewMode, setFilesViewMode, useFilesViewMode } from '../files-view-mode';
 import ForcePushBanner from '../ForcePushBanner';
@@ -435,6 +435,9 @@ const CommitToolBody: React.FC<CommitToolBodyProps> = ({ info, onHide, workspace
     [workspaceId, diff],
   );
   const diffFiles = useGitDiffFileStep(diffSource, (to) => void handleOpenDiff(to.path));
+  // The change whose diff is on show — in a tab, the shell's window or this window's own — is the row selected.
+  useEffect(() => (diffSource === null ? undefined : showGitDiffFile(diffSource)), [diffSource]);
+  const shownPath = useGitDiffShownPath(workspaceId === null ? null : { kind: 'working', workspaceId });
 
   // Commit File… (reference gesture, scoped to our own commit UI): check
   // ONLY that file and land in the message box.
@@ -701,6 +704,7 @@ const CommitToolBody: React.FC<CommitToolBodyProps> = ({ info, onHide, workspace
     onSetChecked: handleSetChecked,
     onOpenFile: (filePath) => void handleOpenDiff(filePath),
     loadingPath: diffLoading,
+    shownPath,
     groupByDirectory: prefs.groupByDirectory,
     showIgnored: prefs.showIgnored,
     rootLabel: rootDir === null ? '' : (rootDir.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? ''),

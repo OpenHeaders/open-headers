@@ -2,14 +2,18 @@
  * The two-pane viewer with bands. Its colours are written on its own
  * root, by theme: a changed word and the band across the gutter take the
  * full colour of the change's kind, the rest of a modified line takes
- * the pale tint, and a number on a band is drawn to be read on it.
+ * the pale tint, and a number on a band is drawn to be read on it. Where
+ * changes are ticked, the band of one that is not takes its kind's pale
+ * tint between two lines of the full colour.
  */
 
 .oh-band-diff {
   --oh-band-modified: #c2d8f2;
   --oh-band-modified-pale: #e4edf9;
   --oh-band-added: #bee6be;
+  --oh-band-added-pale: #e5f5e5;
   --oh-band-deleted: #d6d6d6;
+  --oh-band-deleted-pale: #efefef;
   --oh-band-fold: #f2f3f5;
   --oh-band-fold-text: #6c707e;
   --oh-band-wave: #c9ccd6;
@@ -28,14 +32,16 @@
   --oh-band-modified: #385570;
   --oh-band-modified-pale: #25323e;
   --oh-band-added: #294436;
+  --oh-band-added-pale: #1e2b26;
   --oh-band-deleted: #484a4a;
-  --oh-band-fold: #2b2d30;
-  --oh-band-fold-text: #868a91;
-  --oh-band-wave: #4e5157;
+  --oh-band-deleted-pale: #2c2d2e;
+  --oh-band-fold: #2a2c30;
+  --oh-band-fold-text: #858a94;
+  --oh-band-wave: #555555;
   --oh-band-number: #4b5059;
   --oh-band-number-changed: #b4b8bf;
   --oh-band-tick: #9da1a8;
-  --oh-band-rule: #2b2d30;
+  --oh-band-rule: #323438;
 }
 
 .oh-band-diff__pane {
@@ -49,13 +55,27 @@
   inset: 0;
 }
 
+/* How far into a pane's text a fold's label stands: the line leads it by a whole wave on the old side. */
+
+.oh-band-diff__pane--old {
+  --oh-band-fold-lead: 16px;
+}
+
+.oh-band-diff__pane--new {
+  --oh-band-fold-lead: 2px;
+}
+
 /* ── the gutter between the panes ─────────────────────────────────────── */
+
+/* It stands on the editors' own ground, a rule down each side under the shapes: a band runs over the rules. */
 
 .oh-band-diff__gutter {
   position: relative;
   overflow: hidden;
-  border-right: 1px solid var(--oh-band-rule);
-  border-left: 1px solid var(--oh-band-rule);
+  background: var(--oh-band-ground, transparent);
+  box-shadow:
+    inset 1px 0 var(--oh-band-rule),
+    inset -1px 0 var(--oh-band-rule);
 }
 
 .oh-band-diff__shapes {
@@ -77,10 +97,47 @@
   fill: var(--oh-band-deleted);
 }
 
+.oh-band-diff__band--modified.oh-band-diff__band--faded {
+  fill: var(--oh-band-modified-pale);
+}
+
+.oh-band-diff__band--added.oh-band-diff__band--faded {
+  fill: var(--oh-band-added-pale);
+}
+
+.oh-band-diff__band--deleted.oh-band-diff__band--faded {
+  fill: var(--oh-band-deleted-pale);
+}
+
+/* The top and the bottom of a faded band, in its kind's full colour. */
+
+.oh-band-diff__rim {
+  fill: none;
+  stroke-width: 1;
+}
+
+.oh-band-diff__rim--modified {
+  stroke: var(--oh-band-modified);
+}
+
+.oh-band-diff__rim--added {
+  stroke: var(--oh-band-added);
+}
+
+.oh-band-diff__rim--deleted {
+  stroke: var(--oh-band-deleted);
+}
+
 .oh-band-diff__wave {
   fill: none;
   stroke: var(--oh-band-wave);
   stroke-width: 1;
+}
+
+/* The fold under the pointer: its line is drawn heavier, here and in both panes. */
+
+.oh-band-diff__wave--lit {
+  stroke-width: 2;
 }
 
 .oh-band-diff__numbers {
@@ -189,52 +246,61 @@
   box-shadow: inset 0 -2px 0 var(--oh-band-point);
 }
 
-/* A fold: a wavy line across the pane, led by where its lines sit in the file. */
+/*
+ * A fold: one wavy line from the pane's edge to its other edge, and over
+ * it a label that says where the fold's lines sit in the file. The line
+ * is the viewer's one wave: each strip is told how far along that wave
+ * its own left edge stands, so it runs on through the gutter unbroken.
+ */
 
 .oh-band-diff__fold {
   position: relative;
   z-index: 5;
   display: flex;
   align-items: center;
-  gap: 4px;
   box-sizing: border-box;
   height: 100%;
   color: var(--oh-band-fold-text);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
   cursor: pointer;
 }
 
-.oh-band-diff__fold-place {
-  flex: 0 1 auto;
-  min-width: 0;
-  margin-left: 12px;
-  padding: 0 6px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: var(--oh-band-fold);
-  line-height: 16px;
-  text-overflow: ellipsis;
+/* The stretch of the line over the editor's own margin, before the text. */
+
+.oh-band-diff__fold--margin {
+  --oh-band-wave-at: var(--oh-band-wave-margin-at, 0px);
 }
 
 .oh-band-diff__fold-wave {
-  flex: 1 1 0;
-  min-width: 0;
-  height: 6px;
+  position: absolute;
+  inset: 0;
   background-color: var(--oh-band-wave);
-  /* One wave, 12 px long: the line is the wave's colour shown through it. */
-  --oh-band-wave-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='6'%3E%3Cpath d='M0 3Q3 0 6 3T12 3' fill='none' stroke='%23000'/%3E%3C/svg%3E");
-  -webkit-mask: var(--oh-band-wave-tile) repeat-x left center / 12px 6px;
-  mask: var(--oh-band-wave-tile) repeat-x left center / 12px 6px;
+  /* One wave, 16 px long and 3 px each way: the line is the wave's colour shown through it. */
+  --oh-band-wave-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='8'%3E%3Cpath d='M0 4Q4 -2 8 4T16 4' fill='none' stroke='%23000'/%3E%3C/svg%3E");
+  -webkit-mask: var(--oh-band-wave-tile) repeat-x var(--oh-band-wave-at, 0px) center / 16px 8px;
+  mask: var(--oh-band-wave-tile) repeat-x var(--oh-band-wave-at, 0px) center / 16px 8px;
 }
 
-.oh-band-diff__fold:hover .oh-band-diff__fold-wave {
-  background-color: var(--oh-band-fold-text);
+.oh-band-diff__fold[data-lit] .oh-band-diff__fold-wave {
+  --oh-band-wave-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='8'%3E%3Cpath d='M0 4Q4 -2 8 4T16 4' fill='none' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E");
 }
 
-.oh-band-diff__fold:hover {
-  color: inherit;
+/* The label lies on the line, which stops two pixels short of it each side. */
+
+.oh-band-diff__fold-place {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: var(--oh-band-fold-lead, 2px);
+  padding: 0 5px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--oh-band-fold);
+  box-shadow: 0 0 0 2px var(--oh-band-ground, transparent);
+  line-height: 16px;
+  text-overflow: ellipsis;
 }
 
 /* ── the marks along the two outer edges ──────────────────────────────── */

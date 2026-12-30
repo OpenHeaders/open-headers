@@ -33,13 +33,17 @@ function listKey(of: GitDiffRevisions): string {
   return `${of.workspaceId}\n${of.kind === 'working' ? 'working' : `${of.base ?? ''}..${of.sha}`}`;
 }
 
+function tell(): void {
+  for (const listener of listeners) listener();
+}
+
 /** A surface says the files it lists for a pair of revisions, in the order it shows them. */
 export function listGitDiffFiles(of: GitDiffRevisions, paths: readonly string[]): void {
   const key = listKey(of);
   const held = lists.get(key) ?? NONE;
   if (held.length === paths.length && held.every((path, index) => path === paths[index])) return;
   lists.set(key, [...paths]);
-  for (const listener of listeners) listener();
+  tell();
 }
 
 function subscribe(listener: () => void): () => void {
@@ -47,6 +51,30 @@ function subscribe(listener: () => void): () => void {
   return () => {
     listeners.delete(listener);
   };
+}
+
+/** The file whose diff is on show, per pair of revisions: the surface that lists the files marks its row. */
+const shown = new Map<string, string>();
+
+/**
+ * A diff's surface says the file it has on show; the returned function
+ * takes the word back when the surface stops showing it.
+ */
+export function showGitDiffFile(source: GitDiffSource): () => void {
+  const key = listKey(source);
+  shown.set(key, source.path);
+  tell();
+  return () => {
+    if (shown.get(key) !== source.path) return;
+    shown.delete(key);
+    tell();
+  };
+}
+
+/** The file whose diff is on show among a pair of revisions' files, kept current; null where none is. */
+export function useGitDiffShownPath(of: GitDiffRevisions | null): string | null {
+  const key = of === null ? null : listKey(of);
+  return useSyncExternalStore(subscribe, () => (key === null ? null : (shown.get(key) ?? null)));
 }
 
 function placeIn(paths: readonly string[], source: GitDiffSource): GitDiffFilePlace | null {

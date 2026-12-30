@@ -1712,9 +1712,8 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
           <GitDiffPlaceHost
             openGitDiff={openGitDiff}
             closeTab={(tabId) => void handleCloseTab(tabId)}
-            labelTab={(tabId, label) => updateTab(tabId, { label })}
-            replaceTab={replaceTab}
-            hasTab={(tabId) => allTabs.some((tab) => tab.id === tabId)}
+            updateTab={updateTab}
+            tabs={allTabs}
           />
 
           <MigrationReportModal

@@ -8,13 +8,14 @@
  */
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { useTabActive } from '@openheaders/ui/shared/awareness/TabActiveContext';
 import type React from 'react';
 import { useEffect } from 'react';
 import type { GitDiffSource } from '../../../../types';
 import { useJumpToSource } from '../use-jump-to-source';
 import { useWorkspaceFileNamer } from '../use-workspace-file-namer';
 import GitDiffBody from './GitDiffBody';
-import { useGitDiffFileStep } from './git-diff-files';
+import { showGitDiffFile, useGitDiffFileStep } from './git-diff-files';
 import { moveGitDiffToWindow, nameGitDiffTab, stepGitDiffTab } from './git-diff-place';
 import { gitDiffSides } from './git-diff-sides';
 import { useGitDiffInclusion } from './use-git-diff-inclusion';
@@ -28,15 +29,22 @@ export interface GitDiffTabProps {
 
 const GitDiffTab: React.FC<GitDiffTabProps> = ({ source, label }) => {
   const t = useT();
-  const { diff, error } = useGitDiffPair(source);
+  const { diff, error, of } = useGitDiffPair(source);
+  // A step gives the tab its next source at once and the pair lands a moment later: until then the tab shows,
+  // and says everything of, the pair it has.
+  const shown = of ?? source;
+  const active = useTabActive();
   const jumpToSource = useJumpToSource(source.workspaceId);
   const name = useWorkspaceFileNamer()(source.path);
-  const files = useGitDiffFileStep(source, (to) => stepGitDiffTab(source, to));
-  const inclusion = useGitDiffInclusion(source, diff);
+  const files = useGitDiffFileStep(shown, (to) => stepGitDiffTab(source, to));
+  const inclusion = useGitDiffInclusion(shown, diff);
 
   useEffect(() => {
     if (name !== label) nameGitDiffTab(source, name);
   }, [source, name, label]);
+
+  // The surface that lists this file marks its row while this tab is the one on show.
+  useEffect(() => (active ? showGitDiffFile(shown) : undefined), [active, shown]);
 
   if (diff === null) {
     if (error === null) return null;
@@ -52,10 +60,10 @@ const GitDiffTab: React.FC<GitDiffTabProps> = ({ source, label }) => {
       <GitDiffBody
         diff={diff}
         height="100%"
-        sides={gitDiffSides(source, t('workbench.gitDiff.side.workingTree'))}
+        sides={gitDiffSides(shown, t('workbench.gitDiff.side.workingTree'))}
         files={files}
         inclusion={inclusion}
-        onJumpToSource={() => jumpToSource(source.path)}
+        onJumpToSource={() => jumpToSource(shown.path)}
         windowChoice={{ separate: false, onToggle: () => moveGitDiffToWindow(source) }}
       />
     </div>

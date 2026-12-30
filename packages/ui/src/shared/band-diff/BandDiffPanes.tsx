@@ -209,7 +209,16 @@ const BandDiffPanes: React.FC<BandDiffPanesProps> = ({
     };
   }, [editors, changes, marks, oldLines, newLines]);
 
-  useBandFolds({ editors, folds, places, label: foldLabel, expandTitle, onOpen: openFold });
+  // The fold under the pointer: its strips say it, and the gutter's next frame draws its line as they do.
+  const lit = useRef(-1);
+  const lightFold = useCallback(
+    (index: number) => {
+      lit.current = index;
+      requestDraw();
+    },
+    [requestDraw],
+  );
+  useBandFolds({ editors, folds, places, label: foldLabel, expandTitle, onOpen: openFold, onLit: lightFold });
   const geometry = useBandGeometry({
     editors,
     changes,
@@ -219,6 +228,16 @@ const BandDiffPanes: React.FC<BandDiffPanesProps> = ({
     onMeasured,
   });
   useBandScroll({ editors, geometry, sync: syncScroll, onScroll: requestDraw });
+
+  // The gutter, and the gap round a fold's label, stand on the editors' own ground, whatever the theme makes it.
+  const root = useRef<HTMLDivElement | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the theme is read for its change alone — the editors' ground moves with it.
+  useEffect(() => {
+    const pane = editors?.new.getDomNode();
+    if (pane === null || pane === undefined) return;
+    const ground = getComputedStyle(pane).getPropertyValue('--vscode-editor-background');
+    root.current?.style.setProperty('--oh-band-ground', ground);
+  }, [editors, theme]);
 
   // The gutter draws what the last render gave it: the kinds, the widths, whether numbers show.
   useEffect(requestDraw);
@@ -236,9 +255,13 @@ const BandDiffPanes: React.FC<BandDiffPanesProps> = ({
   }));
 
   return (
-    <div className={dark ? 'oh-band-diff oh-band-diff--dark' : 'oh-band-diff'} data-testid="band-diff-panes">
+    <div
+      ref={root}
+      className={dark ? 'oh-band-diff oh-band-diff--dark' : 'oh-band-diff'}
+      data-testid="band-diff-panes"
+    >
       <EdgeMarks side="old" kinds={kinds} geometry={measured} />
-      <div className="oh-band-diff__pane" data-testid="band-diff-old">
+      <div className="oh-band-diff__pane oh-band-diff__pane--old" data-testid="band-diff-old">
         <div ref={oldContainer} />
       </div>
       <BandGutter
@@ -252,8 +275,9 @@ const BandDiffPanes: React.FC<BandDiffPanesProps> = ({
         showNumbers={showLineNumbers}
         widths={widths}
         ticks={ticks}
+        lit={lit}
       />
-      <div className="oh-band-diff__pane" data-testid="band-diff-new">
+      <div className="oh-band-diff__pane oh-band-diff__pane--new" data-testid="band-diff-new">
         <div ref={newContainer} />
       </div>
       <EdgeMarks side="new" kinds={kinds} geometry={measured} />

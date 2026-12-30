@@ -12,7 +12,7 @@ import { useEffect } from 'react';
 import type { GitDiffSource } from '../../../../types';
 import DiffModal from '../DiffModal';
 import { useJumpToSource } from '../use-jump-to-source';
-import { useGitDiffFileStep } from './git-diff-files';
+import { showGitDiffFile, useGitDiffFileStep } from './git-diff-files';
 import { closeWindowedGitDiff, stepWindowedGitDiff } from './git-diff-place';
 import { gitDiffSides } from './git-diff-sides';
 import { useGitDiffPair } from './use-git-diff-pair';
@@ -24,9 +24,11 @@ export interface GitDiffWindowProps {
 const GitDiffWindow: React.FC<GitDiffWindowProps> = ({ source }) => {
   const t = useT();
   const { message } = AntApp.useApp();
-  const { diff, error } = useGitDiffPair(source);
+  const { diff, error, of } = useGitDiffPair(source);
+  // Until the next file's pair lands the window shows, and says everything of, the pair it has.
+  const shown = of ?? source;
   const jumpToSource = useJumpToSource(source.workspaceId);
-  const files = useGitDiffFileStep(source, stepWindowedGitDiff);
+  const files = useGitDiffFileStep(shown, stepWindowedGitDiff);
 
   useEffect(() => {
     if (error === null) return;
@@ -34,11 +36,14 @@ const GitDiffWindow: React.FC<GitDiffWindowProps> = ({ source }) => {
     closeWindowedGitDiff();
   }, [error, message, t]);
 
+  // The surface that lists this file marks its row while the window shows it.
+  useEffect(() => showGitDiffFile(shown), [shown]);
+
   return (
     <DiffModal
       diff={diff}
-      sides={gitDiffSides(source, t('workbench.gitDiff.side.workingTree'))}
-      source={source}
+      sides={gitDiffSides(shown, t('workbench.gitDiff.side.workingTree'))}
+      source={shown}
       files={files}
       onJumpToSource={(path) => jumpToSource(path)}
       onClose={closeWindowedGitDiff}

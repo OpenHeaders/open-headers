@@ -1,8 +1,8 @@
 /**
  * Where a file's diff shows — an editor tab unless the one setting says
  * its separate window, or no shell holds tabs; the gear's tick moves
- * the diff in hand and turns the setting with it; a pair goes by one
- * tab id, and each of its sides by what it is.
+ * the diff in hand and turns the setting with it; a pair's tab is found
+ * by the pair it holds, and each of its sides goes by what it is.
  */
 
 import '@openheaders/ui/workbench/settings/schema/workspace-sharing';
@@ -19,7 +19,7 @@ import {
   subscribeWindowedGitDiff,
 } from '@openheaders/ui/workbench/components/panels/git/diff/git-diff-place';
 import { gitDiffSides } from '@openheaders/ui/workbench/components/panels/git/diff/git-diff-sides';
-import { gitDiffTabId } from '@openheaders/ui/workbench/data/git-diff-ref';
+import { findGitDiffTab, gitDiffPairKey, gitDiffTab } from '@openheaders/ui/workbench/data/git-diff-ref';
 import type { DictStorage, SettingScope } from '@openheaders/ui/workbench/settings/storage/adapter';
 import {
   __resetStoreForTests,
@@ -138,13 +138,23 @@ describe('a diff’s tab', () => {
     expect(held.tabs.name.mock.calls).toEqual([[WORKING, 'Health Check']]);
   });
 
-  it('goes by one id a pair: the workspace, the two revisions, the path', () => {
-    expect(gitDiffTabId(WORKING)).toBe('git-diff-ws-john-doe-working-requests/openheaders-io.yaml');
-    expect(gitDiffTabId(COMMIT)).toBe(
-      'git-diff-ws-john-doe-..a1b2c3d4e5f60718293a4b5c6d7e8f9012345678-requests/openheaders-io.yaml',
-    );
-    expect(gitDiffTabId(RANGE)).not.toBe(gitDiffTabId(COMMIT));
-    expect(gitDiffTabId({ ...WORKING })).toBe(gitDiffTabId(WORKING));
+  it('is found by the pair it holds — the workspace, the two revisions, the path — and has an id of its own', () => {
+    const working = gitDiffTab(WORKING);
+    const commit = gitDiffTab(COMMIT);
+    expect(findGitDiffTab([working, commit], { ...WORKING })).toBe(working);
+    expect(findGitDiffTab([working, commit], COMMIT)).toBe(commit);
+    expect(findGitDiffTab([working, commit], RANGE)).toBeUndefined();
+    expect(gitDiffPairKey(RANGE)).not.toBe(gitDiffPairKey(COMMIT));
+    expect(gitDiffTab(WORKING).id).not.toBe(working.id);
+  });
+
+  it('that came to hold another file is that file’s tab, under the id it had', () => {
+    const tab = gitDiffTab(WORKING);
+    const beside: GitDiffSource = { ...WORKING, path: 'requests/status-openheaders-io.yaml' };
+    const stepped = { ...tab, gitDiff: beside };
+    expect(findGitDiffTab([stepped], beside)).toBe(stepped);
+    expect(findGitDiffTab([stepped], WORKING)).toBeUndefined();
+    expect(stepped.id).toBe(tab.id);
   });
 
   it('says what each side is: HEAD and the working tree, a commit and its parent, a commit and its base', () => {

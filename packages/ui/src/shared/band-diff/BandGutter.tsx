@@ -15,10 +15,11 @@
 import { editor as monacoEditor } from 'monaco-editor/esm/vs/editor/edcore.main';
 import type React from 'react';
 import { type RefObject, useCallback, useImperativeHandle, useMemo, useRef } from 'react';
-import { bandPath, type GutterWidths, wavePath } from './model/band-path';
+import { bandPath, bandRimPath, type GutterWidths, wavePath } from './model/band-path';
 import type { Change, ChangeKind } from './model/changes';
 import type { Span } from './model/scroll-map';
 import type { BandEditors } from './monaco/use-band-editors';
+import { phaseFoldStrips } from './monaco/use-band-folds';
 import type { BandGeometry } from './monaco/use-band-geometry';
 
 export interface BandGutterHandle {
@@ -48,7 +49,10 @@ export interface BandGutterProps {
   showNumbers: boolean;
   /** The new column's width holds the ticks' room where there are ticks. */
   widths: GutterWidths;
+  /** Where there are ticks, the band of a change that is not ticked is drawn faded, between two lines of its colour. */
   ticks?: BandTicks;
+  /** The fold under the pointer in a pane, by its index, or -1: its line is drawn heavier. */
+  lit: RefObject<number>;
 }
 
 /** A line number, where its cell goes, and whether the line is part of a change. */
@@ -99,6 +103,7 @@ const BandGutter: React.FC<BandGutterProps> = ({
   showNumbers,
   widths,
   ticks,
+  lit,
 }) => {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const shapesRef = useRef<SVGSVGElement | null>(null);
@@ -117,15 +122,17 @@ const BandGutter: React.FC<BandGutterProps> = ({
     cells.current.ticks = [];
   }, []);
 
-  // Which lines a change holds, by 1-based line number: their numbers are drawn to be read on the band.
+  // Which lines lie on a full band, by 1-based line number: their numbers are drawn to be read on it.
+  const taken = ticks?.checked;
   const changed = useMemo(() => {
     const flags = { old: new Uint8Array(oldCount + 1), new: new Uint8Array(newCount + 1) };
-    for (const change of changes) {
+    changes.forEach((change, index) => {
+      if (taken !== undefined && taken[index] !== true) return;
       flags.old.fill(1, change.oldStart + 1, change.oldEnd + 1);
       flags.new.fill(1, change.newStart + 1, change.newEnd + 1);
-    }
+    });
     return flags;
-  }, [changes, oldCount, newCount]);
+  }, [changes, oldCount, newCount, taken]);
 
   useImperativeHandle(ref, () => ({
     draw(): void {
@@ -141,20 +148,30 @@ const BandGutter: React.FC<BandGutterProps> = ({
         const above = Math.max(seen.oldBottom, seen.newBottom) < -1;
         return above || Math.min(seen.oldTop, seen.newTop) > height + 1 ? null : seen;
       };
+      // The folds' lines are one wave with the panes' strips: they are told their place in it as the gutter is.
+      const phase = phaseFoldStrips(editors, widths.old + widths.divider + widths.new);
       let paths = '';
-      for (const fold of geometry.current.folds) {
+      geometry.current.folds.forEach((fold, index) => {
         const seen = seenOf(fold);
-        if (seen !== null) paths += `<path class="oh-band-diff__wave" d="${wavePath(seen, widths)}"/>`;
-      }
+        if (seen === null) return;
+        const weight = index === lit.current ? ' oh-band-diff__wave--lit' : '';
+        paths += `<path class="oh-band-diff__wave${weight}" d="${wavePath(seen, widths, phase)}"/>`;
+      });
       const boxes: TickCell[] = [];
       geometry.current.changes.forEach((span, index) => {
         const kind = kinds[index];
         const seen = seenOf(span);
         if (kind === undefined || seen === null) return;
-        paths += `<path class="oh-band-diff__band oh-band-diff__band--${kind}" d="${bandPath(seen, widths)}"/>`;
+        const checked = ticks?.checked[index] === true;
+        const faded = ticks !== undefined && !checked;
+        const tone = faded ? ' oh-band-diff__band--faded' : '';
+        paths += `<path class="oh-band-diff__band oh-band-diff__band--${kind}${tone}" d="${bandPath(seen, widths)}"/>`;
+        if (faded) {
+          paths += `<path class="oh-band-diff__rim oh-band-diff__rim--${kind}" d="${bandRimPath(seen, widths)}"/>`;
+        }
         // The box stands on the change's first new line; a change with no new line has it where its line would go.
         const boxTop = seen.newTop + (lineHeight - TICK.box) / 2;
-        if (ticks !== undefined) boxes.push([index, boxTop, ticks.checked[index] === true]);
+        if (ticks !== undefined) boxes.push([index, boxTop, checked]);
       });
       shapes.innerHTML = paths;
 

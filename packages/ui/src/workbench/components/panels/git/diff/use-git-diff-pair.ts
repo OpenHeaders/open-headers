@@ -16,9 +16,16 @@ export interface GitDiffPair {
   diff: WorkspaceTreeFileDiffPairWire | null;
   /** Typed failure of the last read (`detail ?? reason`). */
   error: string | null;
+  /**
+   * The source the last read was for; null until one lands. It trails
+   * the source in hand while the next read is on its way: what a surface
+   * says of the pair on show (its file's place, its sides, what a commit
+   * takes of it) is said of this one.
+   */
+  of: GitDiffSource | null;
 }
 
-const UNREAD: GitDiffPair = { diff: null, error: null };
+const UNREAD: GitDiffPair = { diff: null, error: null, of: null };
 
 async function readGitDiffPair(source: GitDiffSource): Promise<GitDiffPair> {
   try {
@@ -34,9 +41,11 @@ async function readGitDiffPair(source: GitDiffSource): Promise<GitDiffPair> {
             path: source.path,
             ...(source.base !== undefined ? { base: source.base } : {}),
           });
-    return result.ok ? { diff: result.diff, error: null } : { diff: null, error: result.detail ?? result.reason };
+    return result.ok
+      ? { diff: result.diff, error: null, of: source }
+      : { diff: null, error: result.detail ?? result.reason, of: source };
   } catch (err) {
-    return { diff: null, error: (err as Error).message };
+    return { diff: null, error: (err as Error).message, of: source };
   }
 }
 

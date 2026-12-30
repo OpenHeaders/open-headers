@@ -30,15 +30,34 @@ export function bandPath(span: Span, widths: GutterWidths): string {
   );
 }
 
+/**
+ * The two long edges of that shape, its top and its bottom, as open
+ * lines: each lies half a pixel inside the shape, so a stroke of one
+ * pixel covers the shape's own first and last row.
+ */
+export function bandRimPath(span: Span, widths: GutterWidths): string {
+  const oldBottom = Math.max(span.oldBottom, span.oldTop + 1);
+  const newBottom = Math.max(span.newBottom, span.newTop + 1);
+  const left = widths.old;
+  const right = widths.old + widths.divider;
+  const end = right + widths.new;
+  const mid = (left + right) / 2;
+  const edge = (from: number, to: number): string =>
+    `M0,${from}H${left}C${mid},${from} ${mid},${to} ${right},${to}H${end}`;
+  return edge(span.oldTop + 0.5, span.newTop + 0.5) + edge(oldBottom - 0.5, newBottom - 0.5);
+}
+
 /** One wave of a fold's line, in pixels: its length, how far it rises, and how finely it is drawn. */
-export const WAVE = { length: 12, rise: 1.5, step: 2 };
+export const WAVE = { length: 16, rise: 3, step: 2 };
 
 /**
  * The wavy line of one fold across the gutter: along the middle of the
  * fold's strip on each side, level over each number column and eased
- * from one side's height to the other's across the divider.
+ * from one side's height to the other's across the divider. `phase` is
+ * how far along the viewer's one wave the gutter starts, so the line runs
+ * on from the old pane's strip and into the new pane's.
  */
-export function wavePath(span: Span, widths: GutterWidths): string {
+export function wavePath(span: Span, widths: GutterWidths, phase = 0): string {
   const left = widths.old;
   const right = left + widths.divider;
   const end = right + widths.new;
@@ -47,7 +66,7 @@ export function wavePath(span: Span, widths: GutterWidths): string {
   const point = (x: number): string => {
     const across = Math.min(1, Math.max(0, (x - left) / widths.divider));
     const eased = across * across * (3 - 2 * across);
-    const y = from + (to - from) * eased - WAVE.rise * Math.sin((x / WAVE.length) * 2 * Math.PI);
+    const y = from + (to - from) * eased - WAVE.rise * Math.sin(((x + phase) / WAVE.length) * 2 * Math.PI);
     return `${x},${Math.round(y * 10) / 10}`;
   };
   let path = `M${point(0)}`;
