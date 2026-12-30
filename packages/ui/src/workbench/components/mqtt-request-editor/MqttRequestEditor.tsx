@@ -76,6 +76,7 @@ import {
   canonicalMqttRequestProjection,
   draftFromMqttRequest,
   type MqttDraft,
+  mqttDraftEntity,
   payloadEncodingError,
   propertiesToDraft,
 } from './draft';
@@ -99,6 +100,7 @@ import MqttSettingsTab from './MqttSettingsTab';
 import MqttSpecTab from './MqttSpecTab';
 import SessionLock from '../shared/SessionLock';
 import { useUnresolvedTemplateGroups } from '../shared/unresolved-template-groups';
+import { useUnsavedWork } from '../shared/use-unsaved-work';
 import { type AutoSuggestionContextValue, SuggestionContextProvider } from '../template-input';
 import MqttTargetRow from './MqttTargetRow';
 import VersionGateLine from './VersionGateLine';
@@ -132,6 +134,9 @@ export interface MqttRequestEditorProps {
   maySaveResponse: boolean;
   /** What the workspace's server answers the person for a send — read only where the session opens at it. */
   maySendAtServer: boolean;
+  /** Handed in while no collection holds the request: Save hands the
+   *  request over as the form stands, to be given a place. */
+  onSaveUnsaved?: (request: MqttRequestEntity) => void;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
 }
@@ -146,6 +151,7 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
   onOpenPackageLibrary,
   maySaveResponse,
   maySendAtServer,
+  onSaveUnsaved,
   onDirtyChange,
   registerSaveRef,
 }) => {
@@ -153,6 +159,7 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
   const { message: toast } = App.useApp();
   const t = useT();
   const { collections, collectionTrees, folders, updateMqttRequest } = useRequests();
+  const unsaved = onSaveUnsaved !== undefined;
 
   const [draft, rawSetDraft] = useState<MqttDraft>(() => draftFromMqttRequest(entity));
 
@@ -230,7 +237,7 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
     onPrimed: setSavedEntity,
     handed: handedItemOf(MQTT_REQUEST_ENTITY_TYPE),
   });
-  const isDirty = reprime.isDirty;
+  const { isDirty, nothingTyped } = useUnsavedWork(unsaved, entity.name, reprime.isDirty);
 
   // Saved side of the unsaved comparisons, in the same projection as
   // `draftUpdates`; the two readings the tab labels and the Settings
@@ -379,6 +386,10 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
 
   // ── Save ─────────────────────────────────────────────────────────
   const handleSave = useCallback(async () => {
+    if (onSaveUnsaved !== undefined) {
+      onSaveUnsaved(mqttDraftEntity(entity, draft));
+      return;
+    }
     if (!isDirty) return;
     const result = await updateMqttRequest(entity.uid, buildMqttRequestUpdates(draft));
     if (result.ok) return;
@@ -391,7 +402,7 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
           : t('workbench.editors.mqtt.toast.updateFailed'),
       );
     }
-  }, [entity, isDirty, draft, updateMqttRequest, toast, t]);
+  }, [entity, isDirty, draft, onSaveUnsaved, updateMqttRequest, toast, t]);
 
   const handleSaveSync = useCallback(() => {
     void handleSave();
@@ -399,8 +410,9 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
 
   const shell = useEditorShell({
     entityType: MQTT_REQUEST_ENTITY_TYPE,
-    entityId: entity.uid,
+    entityId: unsaved ? null : entity.uid,
     isDirty,
+    nothingTyped,
     isUnresolved: hasUnresolvedRefs,
     hasNoValue: hasNoValueRefs,
     noValueInRun,

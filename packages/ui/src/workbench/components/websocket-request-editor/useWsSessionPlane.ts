@@ -42,7 +42,7 @@ import { sendOfferedAt } from '../../offers/send-offers';
 import { findRequestAncestry, resolveInheritedAuthFor } from '../request-container/ancestry';
 import type { InheritedSettingsView } from '../shared/inherited-settings/inherited-settings';
 import { capturedWsRequestFromDraft, capturedWsResponseFromSnapshot } from '../ws-response-example/ws-example-draft';
-import { buildWebSocketRequestUpdates, type WebSocketDraft } from './draft';
+import { type WebSocketDraft, webSocketDraftEntity } from './draft';
 import { type LiveWsSession, useLiveWsSession, type WsSessionTiming } from './useLiveWsSession';
 import { reconnectingAt } from './ws-lifecycle';
 import { makeWsPageResolutionFactory, publishWsPageResolutionFactory } from './ws-page-session';
@@ -206,14 +206,7 @@ export function useWsSessionPlane({
     if (!entity || inFlight || !sendOfferedAt(executionPlace, maySendAtServer)) return;
     // The CURRENT compose state connects — saved or not (the HTTP
     // editor's draft-send law); identity fields ride along verbatim.
-    const draftEntity: WebSocketRequestEntity = {
-      schemaVersion: 5,
-      uid: entity.uid,
-      path: entity.path,
-      name: entity.name,
-      flavor: entity.flavor,
-      ...buildWebSocketRequestUpdates(draft),
-    };
+    const draftEntity = webSocketDraftEntity(entity, draft);
     // Per-knob honesty on the page-session path: the platform socket
     // cannot carry custom handshake headers or skip TLS verification —
     // a CONFIGURED knob is named for the session's whole life instead

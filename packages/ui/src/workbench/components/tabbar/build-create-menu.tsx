@@ -7,9 +7,9 @@
  * level (as this menu once did) made the API request — the more common
  * gesture — one row among twelve.
  *
- * Each family holds what the person may make: the request kinds offered
- * with no place named (an HTTP request's draft always is), the rules
- * only where a rule may be made.
+ * Each family holds what the person may make: every request kind (a
+ * new request's tab writes nothing until its Save), the rules only
+ * where a rule may be made.
  */
 
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
@@ -23,11 +23,10 @@ interface BuildCreateMenuOptions {
   onCreateRule: (type: string) => void;
   onCreateRequest: (kind: RequestKind) => void;
   createOffers: CreateOffers;
-  offersRequestKind: (kind: RequestKind) => boolean;
 }
 
 export function buildCreateMenuItems(
-  { onCreateRule, onCreateRequest, createOffers, offersRequestKind }: BuildCreateMenuOptions,
+  { onCreateRule, onCreateRequest, createOffers }: BuildCreateMenuOptions,
   t: Translate,
 ): ItemType[] {
   return [
@@ -35,7 +34,7 @@ export function buildCreateMenuItems(
       key: 'api-request',
       icon: <ApiRequestsIcon />,
       label: t('workbench.tabbar.createApiRequest'),
-      children: buildRequestKindMenuItems(onCreateRequest, t, offersRequestKind),
+      children: buildRequestKindMenuItems(onCreateRequest, t),
     },
     ...(createOffers.rule
       ? [

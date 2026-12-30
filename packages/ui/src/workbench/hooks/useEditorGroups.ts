@@ -27,6 +27,7 @@ import {
 } from '../editor-groups';
 import { noteTabFeatureUsed } from '../feature-usage';
 import type { ClosedTab, WorkbenchTab } from '../types';
+import { isUnsavedRequestTab } from '../unsaved-request';
 import {
   type EditorGroupsState,
   locateTab,
@@ -138,7 +139,7 @@ export function useEditorGroups({ perTab }: UseEditorGroupsArgs): UseEditorGroup
         if (!tab) return prev;
 
         // Skip dirty close unless forced — lifecycle layer handles confirmation.
-        if (!force && (tab.dirty || tab.mode === 'request-create')) return prev;
+        if (!force && (tab.dirty || tab.mode === 'request-create' || isUnsavedRequestTab(tab))) return prev;
 
         if (!SKIP_RECENTLY_CLOSED.has(tab.mode)) {
           setRecentlyClosed((rc) =>

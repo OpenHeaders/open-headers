@@ -63,6 +63,7 @@ import type { OpenBeside } from '../../hooks/use-open-beside';
 import type { UseEditorGroupsApi } from '../../hooks/useEditorGroups';
 import type { SaveRequestFlowApi } from '../../hooks/useSaveRequestFlow';
 import type { SaveRuleFlowApi } from '../../hooks/useSaveRuleFlow';
+import type { SaveUnsavedRequestFlowApi } from '../../hooks/useSaveUnsavedRequestFlow';
 import type { UseTabOpenersApi } from '../../hooks/useTabOpeners';
 import type { CreateOffers } from '../../offers/create-offers';
 import type { EditorOffers } from '../../offers/editor-offers';
@@ -132,6 +133,10 @@ interface WorkbenchTabBodyProps {
   handleSwitchWorkspace: (targetId: string, opts?: { makeActive?: boolean }) => void;
   onRuleSaveDraft: SaveRuleFlowApi['handleSaveDraft'];
   onRequestSaveDraft: SaveRequestFlowApi['handleSaveDraft'];
+  /** Save on a request of another kind that no collection holds yet. */
+  onUnsavedRequestSave: SaveUnsavedRequestFlowApi['handleSave'];
+  /** The workspace holds a tab's request now — the tab lets go of its own. */
+  clearUnsavedRequest: (tabId: string) => void;
   replaceTab: UseEditorGroupsApi['replaceTab'];
   workspacesApi: UseWorkspacesApi;
   editingScopeWorkspaceId: string | null;
@@ -189,6 +194,8 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
   handleSwitchWorkspace,
   onRuleSaveDraft,
   onRequestSaveDraft,
+  onUnsavedRequestSave,
+  clearUnsavedRequest,
   replaceTab,
   workspacesApi,
   editingScopeWorkspaceId,
@@ -552,6 +559,9 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
       <EditorSizesProvider step="compact">
         <GrpcRequestEditorTab
           grpcRequestUid={tab.grpcRequestUid}
+          {...(tab.unsavedRequest?.kind === 'grpc' ? { unsavedRequest: tab.unsavedRequest.request } : {})}
+          onSaveUnsaved={(request) => onUnsavedRequestSave(tab.id, { kind: 'grpc', request })}
+          onSaved={() => clearUnsavedRequest(tab.id)}
           workspaceId={editingScopeWorkspaceId}
           onOpenGrpcResponseExample={openGrpcResponseExampleTab}
           onOpenContainerAuth={openContainerAuth}
@@ -574,6 +584,9 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
       <EditorSizesProvider step="compact">
         <WebSocketRequestEditorTab
           websocketRequestUid={tab.websocketRequestUid}
+          {...(tab.unsavedRequest?.kind === 'websocket' ? { unsavedRequest: tab.unsavedRequest.request } : {})}
+          onSaveUnsaved={(request) => onUnsavedRequestSave(tab.id, { kind: 'websocket', request })}
+          onSaved={() => clearUnsavedRequest(tab.id)}
           workspaceId={editingScopeWorkspaceId}
           onOpenWsResponseExample={openWsResponseExampleTab}
           onOpenContainerAuth={openContainerAuth}
@@ -593,6 +606,9 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
       <EditorSizesProvider step="compact">
         <MqttRequestEditorTab
           mqttRequestUid={tab.mqttRequestUid}
+          {...(tab.unsavedRequest?.kind === 'mqtt' ? { unsavedRequest: tab.unsavedRequest.request } : {})}
+          onSaveUnsaved={(request) => onUnsavedRequestSave(tab.id, { kind: 'mqtt', request })}
+          onSaved={() => clearUnsavedRequest(tab.id)}
           workspaceId={editingScopeWorkspaceId}
           onOpenMqttResponseExample={openMqttResponseExampleTab}
           onOpenContainerAuth={openContainerAuth}
@@ -612,6 +628,9 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
       <EditorSizesProvider step="compact">
         <GraphqlRequestEditorTab
           graphqlRequestUid={tab.graphqlRequestUid}
+          {...(tab.unsavedRequest?.kind === 'graphql' ? { unsavedRequest: tab.unsavedRequest.request } : {})}
+          onSaveUnsaved={(request) => onUnsavedRequestSave(tab.id, { kind: 'graphql', request })}
+          onSaved={() => clearUnsavedRequest(tab.id)}
           workspaceId={editingScopeWorkspaceId}
           onOpenMock={openMockEdit}
           onOpenResponseExample={openResponseExampleTab}

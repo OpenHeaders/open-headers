@@ -3,7 +3,8 @@
  *
  * Pins:
  *   - a new tab's name is the draft's own: editable for a read-only
- *     member too;
+ *     member too — and so is the name of a request no collection holds
+ *     yet, under its own tab mode;
  *   - a saved thing's name is editable for who holds every act and plain
  *     text for a read-only member, on each of the thirteen kinds of
  *     saved tab;
@@ -13,11 +14,17 @@
  *   - a tab with no name to edit has none for anyone.
  */
 
+import {
+  buildEmptyGraphqlRequest,
+  buildEmptyGrpcRequest,
+  buildEmptyMqttRequest,
+  buildEmptyWebSocketRequest,
+} from '@openheaders/core/utils';
 import type { CollectionFamily } from '@openheaders/ui/shared/variables';
 import { breadcrumbRenameOffered } from '@openheaders/ui/workbench/components/shell/breadcrumb-rename';
 import { type ContainerKind, containerTabId } from '@openheaders/ui/workbench/hooks/tab-openers/container-tab';
 import { editorOffersOf } from '@openheaders/ui/workbench/offers/editor-offers';
-import type { TabMode, WorkbenchTab } from '@openheaders/ui/workbench/types';
+import type { TabMode, UnsavedRequest, WorkbenchTab } from '@openheaders/ui/workbench/types';
 import { describe, expect, it } from 'vitest';
 import { A_PERSON_WHO_HOLDS_EVERYTHING, A_PERSON_WHO_ONLY_READS, aPersonWhoHolds } from '../../helpers/held-acts';
 
@@ -36,6 +43,15 @@ const containerTab = (family: CollectionFamily, kind: ContainerKind): WorkbenchT
 });
 
 const NEW_TABS: readonly TabMode[] = ['request-create', 'rule-create', 'live-workflow-create'];
+
+const AT = { uid: 'req00001', name: 'A name', path: 'requests/draft/a-name-req00001' };
+
+const UNSAVED_REQUESTS: readonly (readonly [TabMode, UnsavedRequest])[] = [
+  ['grpc-edit', { kind: 'grpc', request: buildEmptyGrpcRequest(AT) }],
+  ['websocket-edit', { kind: 'websocket', request: buildEmptyWebSocketRequest({ ...AT, flavor: 'raw' }) }],
+  ['mqtt-edit', { kind: 'mqtt', request: buildEmptyMqttRequest(AT) }],
+  ['graphql-edit', { kind: 'graphql', request: buildEmptyGraphqlRequest(AT) }],
+];
 
 const SAVED_TABS: readonly TabMode[] = [
   'edit',
@@ -65,6 +81,13 @@ describe('the breadcrumb’s name', () => {
   it.each(NEW_TABS)('is the draft’s own on a new tab (%s): editable for a read-only member', (mode) => {
     expect(breadcrumbRenameOffered(tab(mode), READER)).toBe(true);
   });
+
+  it.each(UNSAVED_REQUESTS)(
+    'is the tab’s own on a request no collection holds yet (%s): editable for a read-only member',
+    (mode, unsavedRequest) => {
+      expect(breadcrumbRenameOffered({ ...tab(mode), unsavedRequest }, READER)).toBe(true);
+    },
+  );
 
   it.each(SAVED_TABS)('of a saved thing (%s) is editable for who holds every act, plain text for a reader', (mode) => {
     expect(breadcrumbRenameOffered(tab(mode), OWNER)).toBe(true);

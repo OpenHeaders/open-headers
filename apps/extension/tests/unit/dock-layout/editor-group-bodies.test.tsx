@@ -147,7 +147,6 @@ function tree(root: EditorNode, focusedLeafId: string, focusLeaf: (leafId: strin
         onCreateRule={noop}
         onCreateRequest={noop}
         createOffers={createOffersOf(A_PERSON_WHO_HOLDS_EVERYTHING)}
-        offersRequestKind={() => true}
         onCloseTab={noop}
         onCloseOther={noop}
         onCloseAll={noop}

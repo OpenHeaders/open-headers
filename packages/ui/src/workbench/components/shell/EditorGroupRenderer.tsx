@@ -286,7 +286,6 @@ export interface EditorGroupRendererProps {
   /** What the person may make, and which request kinds a + that names
    *  no place holds — forwarded to each leaf's TabBar. */
   createOffers: CreateOffers;
-  offersRequestKind: (kind: RequestKind) => boolean;
   createMenuOpen?: boolean;
   onCreateMenuOpenChange?: (open: boolean) => void;
   /** Hide every leaf's + create trigger (the zero-workspace admin
@@ -327,7 +326,6 @@ export const EditorGroupRenderer: React.FC<EditorGroupRendererProps> = ({
   onCreateRule,
   onCreateRequest,
   createOffers,
-  offersRequestKind,
   createMenuOpen,
   onCreateMenuOpenChange,
   showCreateAction,
@@ -578,7 +576,6 @@ export const EditorGroupRenderer: React.FC<EditorGroupRendererProps> = ({
           onCreateRule={onCreateRule}
           onCreateRequest={onCreateRequest}
           createOffers={createOffers}
-          offersRequestKind={offersRequestKind}
           onCloseOther={onCloseOther}
           onCloseAll={onCloseAll}
           onCloseUnmodified={onCloseUnmodified}

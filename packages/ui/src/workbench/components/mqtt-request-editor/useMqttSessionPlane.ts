@@ -52,7 +52,7 @@ import {
   capturedMqttResponseFromSnapshot,
 } from '../mqtt-response-example/mqtt-example-draft';
 import type { InheritedSettingsView } from '../shared/inherited-settings/inherited-settings';
-import { buildMqttRequestUpdates, type MqttDraft, trimTopicRows } from './draft';
+import { type MqttDraft, mqttDraftEntity, trimTopicRows } from './draft';
 import { makeMqttPageResolutionFactory, publishMqttPageResolutionFactory } from './mqtt-page-session';
 import { reconnectingAt } from './mqtt-timeline-model';
 import { type LiveMqttSession, type MqttSessionTiming, useLiveMqttSession } from './useLiveMqttSession';
@@ -261,13 +261,7 @@ export function useMqttSessionPlane({
     if (!entity || inFlight || !sendOfferedAt(executionPlace, maySendAtServer)) return;
     // The CURRENT compose state connects — saved or not (the HTTP
     // editor's draft-send law); identity fields ride along verbatim.
-    const draftEntity: MqttRequestEntity = {
-      schemaVersion: 5,
-      uid: entity.uid,
-      path: entity.path,
-      name: entity.name,
-      ...buildMqttRequestUpdates(draft),
-    };
+    const draftEntity = mqttDraftEntity(entity, draft);
     // The open-time SUBSCRIBE grouping mirrors the executor's: one
     // packet for the plain rows, one per Subscription Identifier —
     // grants map back onto rows positionally within each group.

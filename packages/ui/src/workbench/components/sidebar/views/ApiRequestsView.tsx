@@ -17,7 +17,6 @@ import { useWsResponseExamplesByRequest } from '@openheaders/ui/shared/hooks/rea
 import { useVariableResolver } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
 import type React from 'react';
 import { memo, useCallback, useMemo, useState } from 'react';
-import { offersRequestWithNoPlace } from '../../../offers/create-offers';
 import CreateWorkflowFromRequestsModal, {
   type WorkflowFromRequestsTarget,
 } from '../../live/CreateWorkflowFromRequestsModal';
@@ -353,13 +352,11 @@ const ApiRequestsView: React.FC<SidebarViewProps> = ({
   // The roads the workbench hands in, each kept only where the person
   // is offered what it makes.
   const addSampleCollection = offers.creates.sampleCollection ? actions.onAddSampleCollection : undefined;
-  const hasRequestCollection = requestCollections.length > 0;
   const requestImportMenuItems = buildRequestImportMenuItems(
     {
       ...(createNewRequestCollection ? { createNewRequestCollection } : {}),
       onCreateRequest: actions.onCreateRequest,
       onCreateRequestOfKind: actions.onCreateRequestOfKind,
-      offersRequestKind: (kind) => offersRequestWithNoPlace(offers.creates, kind, hasRequestCollection),
       ...(addSampleCollection ? { onAddSampleCollection: addSampleCollection } : {}),
       ...(actions.onImport && offers.creates.importDoor ? { onImport: actions.onImport } : {}),
     },

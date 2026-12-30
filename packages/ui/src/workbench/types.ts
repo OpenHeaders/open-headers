@@ -3,7 +3,15 @@
  */
 
 import type { TelemetryRuleCreatedOrigin } from '@openheaders/core/telemetry';
-import type { Request, Rule, RuleDraft } from '@openheaders/core/types';
+import type {
+  GraphqlRequest,
+  GrpcRequest,
+  MqttRequest,
+  Request,
+  Rule,
+  RuleDraft,
+  WebSocketRequest,
+} from '@openheaders/core/types';
 import type { JarCookieKey } from '../panel/host-cookie-jar';
 import type { DomStorageArea } from '../panel/host-storage-inspector';
 
@@ -70,6 +78,13 @@ export type WorkspaceAdminSection = 'members' | 'access' | 'roles';
 
 /** Every page the Administration tab can show. */
 export type AdministrationSection = WorkspaceAdminSection | ServerAdminSection;
+
+/** A request of one of the four kinds whose tab holds it until Save gives it a place (`unsaved-request.ts`). */
+export type UnsavedRequest =
+  | { kind: 'grpc'; request: GrpcRequest }
+  | { kind: 'websocket'; request: WebSocketRequest }
+  | { kind: 'mqtt'; request: MqttRequest }
+  | { kind: 'graphql'; request: GraphqlRequest };
 
 export type TabMode =
   | 'edit'
@@ -237,6 +252,14 @@ export interface WorkbenchTab {
   mqttRequestUid?: string;
   /** For graphql-edit tabs: the GraphqlRequest uid being edited. */
   graphqlRequestUid?: string;
+  /**
+   * For a grpc-edit, websocket-edit, mqtt-edit or graphql-edit tab opened
+   * with no place named: the request itself, under the tab's uid, until
+   * Save writes it into a collection. Absent once the workspace holds it.
+   * Kept with the tab's session as the tab opened it — what is typed
+   * stays with the editor.
+   */
+  unsavedRequest?: UnsavedRequest;
   /** For response-example tabs: the frozen example being viewed. */
   responseExampleUid?: string;
   /** For grpc-response-example tabs: the captured example being viewed. */

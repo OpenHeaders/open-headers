@@ -101,6 +101,7 @@ import GrpcStreamPane from './GrpcStreamPane';
 import { grpcInvokePulse } from './grpc-invoke-pulse';
 import SessionLock from '../shared/SessionLock';
 import { useUnresolvedTemplateGroups } from '../shared/unresolved-template-groups';
+import { useUnsavedWork } from '../shared/use-unsaved-work';
 import { type AutoSuggestionContextValue, SuggestionContextProvider } from '../template-input';
 import SpecTabLabel from '../shared/SpecTabLabel';
 import GrpcTargetRow from './GrpcTargetRow';
@@ -114,6 +115,7 @@ import {
   canonicalGrpcRequestProjection,
   draftFromGrpcRequest,
   type GrpcDraft,
+  grpcDraftEntity,
   metadataToRows,
 } from './draft';
 import { findMethodOption, synthesizeExampleText } from './method-selector';
@@ -147,6 +149,9 @@ export interface GrpcRequestEditorProps {
   maySaveResponse: boolean;
   /** What the workspace's server answers the person for a send — read only where the call goes to it. */
   maySendAtServer: boolean;
+  /** Handed in while no collection holds the request: Save hands the
+   *  request over as the form stands, to be given a place. */
+  onSaveUnsaved?: (request: GrpcRequest) => void;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
 }
@@ -166,6 +171,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
   onOpenGrpcRequest,
   maySaveResponse,
   maySendAtServer,
+  onSaveUnsaved,
   onDirtyChange,
   registerSaveRef,
 }) => {
@@ -173,6 +179,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
   const { message: toast } = App.useApp();
   const t = useT();
   const { collections, collectionTrees, folders, updateGrpcRequest, reflectGrpc } = useRequests();
+  const unsaved = onSaveUnsaved !== undefined;
 
   const [draft, setDraft] = useState<GrpcDraft>(() => draftFromGrpcRequest(entity));
 
@@ -234,7 +241,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
     populate: (e) => setDraft(draftFromGrpcRequest(e)),
     handed: handedItemOf(GRPC_REQUEST_ENTITY_TYPE),
   });
-  const isDirty = reprime.isDirty;
+  const { isDirty, nothingTyped } = useUnsavedWork(unsaved, entity.name, reprime.isDirty);
 
   // "Open in Request" hand-off from a saved example's viewer — the
   // captured request block lands as unsaved draft edits (auth and
@@ -449,6 +456,10 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
 
   // ── Save ─────────────────────────────────────────────────────────
   const handleSave = useCallback(async () => {
+    if (onSaveUnsaved !== undefined) {
+      onSaveUnsaved(grpcDraftEntity(entity, draft));
+      return;
+    }
     if (!isDirty) return;
     const result = await updateGrpcRequest(entity.uid, buildGrpcRequestUpdates(draft));
     if (result.ok) return;
@@ -461,7 +472,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
           : t('workbench.editors.grpc.toast.updateFailed'),
       );
     }
-  }, [entity, isDirty, draft, updateGrpcRequest, toast, t]);
+  }, [entity, isDirty, draft, onSaveUnsaved, updateGrpcRequest, toast, t]);
 
   const handleSaveSync = useCallback(() => {
     void handleSave();
@@ -469,8 +480,9 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
 
   const shell = useEditorShell({
     entityType: GRPC_REQUEST_ENTITY_TYPE,
-    entityId: entity.uid,
+    entityId: unsaved ? null : entity.uid,
     isDirty,
+    nothingTyped,
     isUnresolved: hasUnresolvedRefs,
     hasNoValue: hasNoValueRefs,
     noValueInRun,

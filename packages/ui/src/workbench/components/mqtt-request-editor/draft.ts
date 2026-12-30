@@ -428,6 +428,19 @@ export function buildMqttRequestUpdates(draft: MqttDraft): MqttRequestUpdates {
   };
 }
 
+/** The request as the form holds it now — what a session takes and
+ *  what a first Save writes: the CURRENT compose state, saved or not,
+ *  under the entity's identity. */
+export function mqttDraftEntity(entity: MqttRequest, draft: MqttDraft): MqttRequest {
+  return {
+    schemaVersion: 5,
+    uid: entity.uid,
+    path: entity.path,
+    name: entity.name,
+    ...buildMqttRequestUpdates(draft),
+  };
+}
+
 /** Project a live `MqttRequest` into the same shape
  *  `buildMqttRequestUpdates` emits — fingerprint comparison stays
  *  apples-to-apples. */

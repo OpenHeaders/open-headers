@@ -42,7 +42,7 @@ import type {
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { findCollectionByPath } from '@openheaders/ui/shared/variables';
 import { useCallback, useEffect, useMemo } from 'react';
-import { computeBreadcrumbs, scratchLabelForMode } from '../breadcrumbs';
+import { computeBreadcrumbs, scratchLabelFor } from '../breadcrumbs';
 import type { EditorLeaf } from '../editor-groups';
 import type { EnvSwitcherCollectionContext } from '../services/env-switcher';
 import { useSettingValue } from '../settings/hooks';
@@ -277,7 +277,7 @@ export function useWorkbenchActiveTab({
       websocketRequests,
       mqttRequests,
     );
-    const scratchLabel = scratchLabelForMode(activeTab.mode, t);
+    const scratchLabel = scratchLabelFor(activeTab, t);
     if (scratchLabel && base.length >= 2) {
       return [...base.slice(0, -1), scratchLabel, base[base.length - 1]];
     }

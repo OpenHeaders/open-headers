@@ -10,9 +10,11 @@
 import { containerTabFamily } from '../../hooks/tab-openers/container-tab';
 import type { RenameOffers } from '../../offers/editor-offers';
 import type { WorkbenchTab } from '../../types';
+import { isUnsavedRequestTab } from '../../unsaved-request';
 
 /** A collection's or folder's tab takes the answer of its own tree. */
 export function breadcrumbRenameOffered(tab: WorkbenchTab, offers: RenameOffers): boolean {
+  if (isUnsavedRequestTab(tab)) return true;
   switch (tab.mode) {
     case 'request-create':
     case 'rule-create':

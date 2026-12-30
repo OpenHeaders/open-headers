@@ -26,6 +26,7 @@ import type { CollectionFamily } from '@openheaders/ui/shared/variables';
 import { administrationTrail } from './components/server-admin/administration-nav';
 import { containerTabFamily } from './hooks/tab-openers/container-tab';
 import type { WorkbenchTab } from './types';
+import { isUnsavedRequestTab } from './unsaved-request';
 
 /** The breadcrumb's first word for a tree's collections and folders. */
 function familyRoot(family: CollectionFamily, t: Translate): string {
@@ -38,11 +39,12 @@ function familyRoot(family: CollectionFamily, t: Translate): string {
  * Label for the grey "Scratch" breadcrumb segment injected before an
  * unsaved entity. Entity-typed ("Scratch Rule" vs "Scratch Request") so
  * the breadcrumb conveys both that the tab is transient AND what kind
- * of thing it will become once saved. Returns null for modes that
- * aren't create-modes.
+ * of thing it will become once saved. Returns null for a tab whose
+ * thing is saved.
  */
-export function scratchLabelForMode(mode: WorkbenchTab['mode'], t: Translate): string | null {
-  switch (mode) {
+export function scratchLabelFor(tab: WorkbenchTab, t: Translate): string | null {
+  if (isUnsavedRequestTab(tab)) return t('workbench.scratch.request');
+  switch (tab.mode) {
     case 'request-create':
       return t('workbench.scratch.request');
     case 'rule-create':

@@ -9,9 +9,8 @@
 
 import type { HeldActs } from '@openheaders/ui/shared/permissions/held-acts';
 import { useHeldActs } from '@openheaders/ui/shared/permissions/useHeldActs';
-import { useCallback, useMemo } from 'react';
-import type { RequestKind } from '../request-kind-menu';
-import { type CreateOffers, createOffersOf, offersRequestWithNoPlace } from './create-offers';
+import { useMemo } from 'react';
+import { type CreateOffers, createOffersOf } from './create-offers';
 import { type EditorOffers, editorOffersOf } from './editor-offers';
 import { type FileOffers, fileOffersOf } from './file-offers';
 import { type SaveToPackageOffers, saveToPackageOffersOf } from './save-to-package-offers';
@@ -26,14 +25,9 @@ export interface WorkbenchOffers {
   readonly saveToPackageOffers: SaveToPackageOffers;
   readonly fileOffers: FileOffers;
   readonly tokenOffers: TokenOffers;
-  /**
-   * A request started from a "+" that names no place: which kinds that
-   * "+" holds, and what the shell's own create answers before it writes.
-   */
-  readonly offersRequestKind: (kind: RequestKind) => boolean;
 }
 
-export function useWorkbenchOffers(workspaceId: string | null, hasRequestCollection: boolean): WorkbenchOffers {
+export function useWorkbenchOffers(workspaceId: string | null): WorkbenchOffers {
   const heldActs = useHeldActs(workspaceId);
   const createOffers = useMemo(() => createOffersOf(heldActs), [heldActs]);
   const editorOffers = useMemo(() => editorOffersOf(heldActs), [heldActs]);
@@ -41,10 +35,6 @@ export function useWorkbenchOffers(workspaceId: string | null, hasRequestCollect
   const saveToPackageOffers = useMemo(() => saveToPackageOffersOf(heldActs), [heldActs]);
   const fileOffers = useMemo(() => fileOffersOf(heldActs), [heldActs]);
   const tokenOffers = useMemo(() => tokenOffersOf(heldActs), [heldActs]);
-  const offersRequestKind = useCallback(
-    (kind: RequestKind) => offersRequestWithNoPlace(createOffers, kind, hasRequestCollection),
-    [createOffers, hasRequestCollection],
-  );
   return {
     heldActs,
     createOffers,
@@ -53,6 +43,5 @@ export function useWorkbenchOffers(workspaceId: string | null, hasRequestCollect
     saveToPackageOffers,
     fileOffers,
     tokenOffers,
-    offersRequestKind,
   };
 }

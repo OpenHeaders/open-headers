@@ -118,6 +118,7 @@ import { type ResponsiveLayout, useResponsiveLayout } from './hooks/useResponsiv
 import { useAdoptActiveWorkspaceIntoSurface } from './hooks/useAdoptActiveWorkspaceIntoSurface';
 import { useRequestExecutionPlaces } from './execution-place/local-place';
 import { useSaveRequestFlow } from './hooks/useSaveRequestFlow';
+import { useSaveUnsavedRequestFlow } from './hooks/useSaveUnsavedRequestFlow';
 import { useSaveRuleFlow } from './hooks/useSaveRuleFlow';
 import { useTabLifecycle } from './hooks/useTabLifecycle';
 import { useTabOpeners } from './hooks/useTabOpeners';
@@ -325,8 +326,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     saveToPackageOffers,
     fileOffers,
     tokenOffers,
-    offersRequestKind,
-  } = useWorkbenchOffers(editingScopeWorkspaceId, requestsApi.collections.length > 0);
+  } = useWorkbenchOffers(editingScopeWorkspaceId);
   // All examples in the editing-scope workspace — feeds the live tab
   // display-label lookup for response-example viewer tabs.
   const responseExamples = useAllResponseExamples(editingScopeWorkspaceId);
@@ -712,6 +712,18 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     replaceTab,
     saveExecutionPlace: requestPlaces.setPlace,
   });
+  // A request of another kind that no collection holds yet: its Save
+  // asks the same window where it goes, and the tab stays its tab.
+  const unsavedRequestSaveFlow = useSaveUnsavedRequestFlow({
+    requestCollections: requestsApi.collections,
+    workspaceId: editingScopeWorkspaceId,
+    surfaceId: 'workbench',
+    updateTab,
+  });
+  const clearUnsavedRequest = useCallback(
+    (tabId: string) => updateTab(tabId, { unsavedRequest: undefined }),
+    [updateTab],
+  );
   const ruleSaveFlow = useSaveRuleFlow({
     allTabs,
     workspaceId: editingScopeWorkspaceId,
@@ -1098,6 +1110,8 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
           handleSwitchWorkspace={handleSwitchWorkspace}
           onRuleSaveDraft={ruleSaveFlow.handleSaveDraft}
           onRequestSaveDraft={requestSaveFlow.handleSaveDraft}
+          onUnsavedRequestSave={unsavedRequestSaveFlow.handleSave}
+          clearUnsavedRequest={clearUnsavedRequest}
           replaceTab={replaceTab}
           workspacesApi={workspacesApi}
           editingScopeWorkspaceId={editingScopeWorkspaceId}
@@ -1121,6 +1135,8 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       openTemplateFolderOverview,
       workspacesApi,
       requestSaveFlow.handleSaveDraft,
+      unsavedRequestSaveFlow.handleSave,
+      clearUnsavedRequest,
       ruleSaveFlow.handleSaveDraft,
       openLiveWorkflowEdit,
       openLiveVariableEdit,
@@ -1195,14 +1211,11 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
 
   // Context-less request creates (tab-strip `+`, editor empty state).
   const handleCreateRequestOfKind = useCreateRequestOfKind({
-    offersRequestKind,
     openCreateRequestTab,
     openCreateGrpcRequestTab,
     openCreateWebSocketRequestTab,
     openCreateMqttRequestTab,
     openCreateGraphqlRequestTab,
-    requestCollections: requestsApi.collections,
-    createRequestCollection: requestsApi.createCollection,
   });
 
   const handleAddSampleCollection = useAddSampleCollection({
@@ -1219,7 +1232,6 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
       ) : (
       <EmptyState
         createOffers={createOffers}
-        offersRequestKind={offersRequestKind}
         // Empty-state creates carry their own rule_created origin — the
         // zero-rules onboarding lever is measured from birth (S16).
         onCreateRule={(type) => openCreateTab(type, undefined, undefined, undefined, 'empty-state-nudge')}
@@ -1238,7 +1250,6 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
     [
       zeroWorkspaces,
       createOffers,
-      offersRequestKind,
       openServerAdmin,
       openCreateTab,
       handleBrowseTemplates,
@@ -1607,7 +1618,6 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
                 onCreateRule={openCreateTab}
                 onCreateRequest={handleCreateRequestOfKind}
                 createOffers={createOffers}
-                offersRequestKind={offersRequestKind}
                 showCreateAction={!zeroWorkspaces}
                 createMenuOpen={createMenuOpen}
                 onCreateMenuOpenChange={setCreateMenuOpen}
@@ -1677,6 +1687,18 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
             onCreateCollection={requestsApi.createCollection}
             onCreateFolder={requestsApi.createFolder}
             onCancel={requestSaveFlow.closeSaveModal}
+            defaultNewCollectionName={t('shared.defaults.newRequestsCollection')}
+          />
+
+          <SaveToCollectionModal
+            open={unsavedRequestSaveFlow.saveModalOpen}
+            entityName={unsavedRequestSaveFlow.saveModalEntityName}
+            collectionTrees={requestsApi.collectionTrees}
+            collections={requestsApi.collections}
+            onSave={(params) => void unsavedRequestSaveFlow.handleSaveModalConfirm(params)}
+            onCreateCollection={requestsApi.createCollection}
+            onCreateFolder={requestsApi.createFolder}
+            onCancel={unsavedRequestSaveFlow.closeSaveModal}
             defaultNewCollectionName={t('shared.defaults.newRequestsCollection')}
           />
 

@@ -17,7 +17,7 @@ import type React from 'react';
 import { useMemo, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useUiTheme } from '@openheaders/ui/context';
-import { scratchLabelForMode } from '../../breadcrumbs';
+import { scratchLabelFor } from '../../breadcrumbs';
 import { useDragIntent } from '../../drag-intent';
 import type { WorkbenchTab } from '../../types';
 import TabPillContent from './TabPillContent';
@@ -187,7 +187,7 @@ const SortableTab: React.FC<SortableTabProps> = ({
   // and entity. "Scratch" is chosen over "Draft" because persisted
   // entities can also carry a draft state and the two would collide.
   type TooltipSegmentKind = 'root' | 'folder' | 'scratch' | 'entity';
-  const scratchLabel = scratchLabelForMode(tab.mode, t);
+  const scratchLabel = scratchLabelFor(tab, t);
   const tooltipSegments: { label: string; kind: TooltipSegmentKind }[] = [];
   if (tabPath && tabPath.length > 0) {
     tooltipSegments.push({ label: tabPath[0], kind: 'root' });

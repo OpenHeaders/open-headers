@@ -7,9 +7,9 @@
  * get Save and the line goes — the draft kept all along.
  *
  * Around the tab they get no control that writes: a sidebar whose one
- * "+" is API Requests' (an HTTP request's draft is everyone's to keep), a
+ * "+" is API Requests' (a request's draft is everyone's to keep), a
  * row's menu that only exports, keys and a drag that do nothing, a tab
- * strip "+" with the HTTP request alone, an unpublished rule's tab that
+ * strip "+" with the request kinds and no rule, an unpublished rule's tab that
  * closes as a saved rule's does, a collection's Overview with no Add
  * Rule, and an environment list and a Variables window that make no
  * environment. Made an owner, the controls come back with no reload.
@@ -1282,11 +1282,11 @@ test('the sidebar holds no control that writes: one "+", a menu that only export
   await expect(sidebarRule(ruleUid)).toHaveCount(1);
 });
 
-test('the tab strip\'s "+" offers the HTTP request alone: its new tab closes untouched with no prompt, and asks once typed in', async () => {
+test('the tab strip\'s "+" offers every request kind and no rule: an HTTP request\'s new tab closes untouched with no prompt, and asks once typed in', async () => {
   let kinds = await openCreateFamily(/Create API Request/);
   await expect(page.getByRole('menuitem', { name: /Create Rule/ })).toHaveCount(0);
-  await expect(kinds.getByRole('menuitem')).toHaveText(/HTTP/);
-  await kinds.getByRole('menuitem').click();
+  await expect(kinds.getByRole('menuitem')).toHaveText([/HTTP/, /gRPC/, /WebSocket/, /Socket\.IO/, /MQTT/, /GraphQL/]);
+  await kinds.getByRole('menuitem', { name: /HTTP/ }).click();
   await expect(newRequestTab()).toHaveCount(1);
   await expect(requestUrl()).toBeVisible();
 
@@ -1296,7 +1296,7 @@ test('the tab strip\'s "+" offers the HTTP request alone: its new tab closes unt
   await expect(newRequestTab()).toHaveCount(0);
 
   kinds = await openCreateFamily(/Create API Request/);
-  await kinds.getByRole('menuitem').click();
+  await kinds.getByRole('menuitem', { name: /HTTP/ }).click();
   await requestUrl().click();
   await page.keyboard.insertText(REQUEST_URL);
   await expect(requestUrl()).toHaveText(REQUEST_URL);
@@ -1987,7 +1987,8 @@ test("a reader again, the requests hold no import, no convert, no Save to Packag
   // Each list opens, on nothing.
   await tabNamed(GRPC_REQUEST_NAME).click();
   let list = await openList('grpc-method-select');
-  await expect(list).toContainText('No data');
+  // The method list's own line, where the request writes no address: it offers nothing to press.
+  await expect(list).toContainText('Enter the server address first.');
   await expect(list.locator('.ant-select-item-option')).toHaveCount(0);
   await closeList();
   await editorPane('Spec').click();

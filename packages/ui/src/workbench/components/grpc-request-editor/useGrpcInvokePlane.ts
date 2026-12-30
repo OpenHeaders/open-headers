@@ -297,9 +297,9 @@ export function useGrpcInvokePlane({
     setStreamSession(null);
   }, []);
 
-  // Save Response — gRPC requests are context-create-only (always
-  // persisted), so there is no needs-save gate: the button shows
-  // whenever a non-error result is on screen, to who may save one.
+  // Save Response — the button shows whenever a non-error result is on
+  // screen, to who may save one; a request no collection holds yet is
+  // handed `maySaveResponse` false by its tab, so there is no gate here.
   const handleSaveResponse = useCallback(async () => {
     if (!maySaveResponse || !entity || !workspaceId || !response || response.error !== null) return;
     const mirror = getGrpcResponseExampleSyncMirrorForWorkspace(workspaceId);

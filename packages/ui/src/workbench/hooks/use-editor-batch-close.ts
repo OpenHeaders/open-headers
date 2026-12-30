@@ -7,6 +7,8 @@
 
 import { useCallback, useMemo } from 'react';
 import { activateTabInLeaf, type EditorNode, findLeaf, insertTabIntoLeaf, removeAllFromLeaf } from '../editor-groups';
+import type { WorkbenchTab } from '../types';
+import { isUnsavedRequestTab } from '../unsaved-request';
 import {
   type EditorGroupsTransform,
   locateTab,
@@ -69,9 +71,10 @@ export function useEditorBatchClose({
     transform((prev) => {
       const leaf = findLeaf(prev.root, prev.focusedLeafId);
       if (!leaf) return prev;
-      const keep = leaf.tabs.filter((t) => t.dirty || t.mode === 'request-create');
+      const kept = (t: WorkbenchTab): boolean => t.dirty || t.mode === 'request-create' || isUnsavedRequestTab(t);
+      const keep = leaf.tabs.filter(kept);
       for (const t of leaf.tabs) {
-        if (!t.dirty && t.mode !== 'request-create') {
+        if (!kept(t)) {
           dirtyMap.current.delete(t.id);
           saveRefMap.current.delete(t.id);
         }

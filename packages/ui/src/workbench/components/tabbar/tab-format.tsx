@@ -28,6 +28,7 @@ import { ShowDiffIcon } from '@openheaders/ui/shared/icons';
 import { theme } from 'antd';
 import type React from 'react';
 import type { WorkbenchTab } from '../../types';
+import { isUnsavedRequestTab } from '../../unsaved-request';
 import { ExampleChip } from '../shared/ExampleChip';
 import { buildRuleIcon } from '../shared/rule-icon';
 import { MockTabDot } from '../mock/MockRunControls';
@@ -165,16 +166,18 @@ export function tabIcon(
   }
   if (tab.mode === 'grpc-edit') {
     // gRPC tabs carry the sidebar leaf's cased tag — NOT the rule-icon
-    // fallback, which uppercases unknown type codes into "GRPC".
+    // fallback, which uppercases unknown type codes into "GRPC". Grey
+    // while no collection holds the request (the HTTP draft's tag).
     return (
       <span
         style={{
           fontSize: 9,
           fontWeight: 700,
-          color: 'var(--oh-method-grpc, #0b5cad)',
+          color: isUnsavedRequestTab(tab) ? TAB_ICON_GRAY : 'var(--oh-method-grpc, #0b5cad)',
           fontFamily: "'SF Mono', monospace",
           minWidth: options?.compact ? undefined : 36,
           display: 'inline-block',
+          opacity: isUnsavedRequestTab(tab) ? 0.7 : 1,
         }}
       >
         gRPC
@@ -191,10 +194,11 @@ export function tabIcon(
         style={{
           fontSize: 9,
           fontWeight: 700,
-          color: 'var(--oh-method-ws, #c2410c)',
+          color: isUnsavedRequestTab(tab) ? TAB_ICON_GRAY : 'var(--oh-method-ws, #c2410c)',
           fontFamily: "'SF Mono', monospace",
           minWidth: options?.compact ? undefined : 36,
           display: 'inline-block',
+          opacity: isUnsavedRequestTab(tab) ? 0.7 : 1,
         }}
       >
         {tab.ruleType === 'SIO' ? 'S.IO' : 'WS'}
@@ -264,14 +268,17 @@ export function isRuleDraftTab(tab: WorkbenchTab, rules: Rule[]): boolean {
  * tab dot (orthogonal to dirty/orange). Symmetric across rules and
  * requests: both global-create gestures (header +, command palette)
  * land here. Context-create gestures persist immediately and open in
- * the regular 'edit' / 'request-edit' mode, so they bypass this.
+ * the regular 'edit' / 'request-edit' mode, so they bypass this. A
+ * request of another kind that no collection holds yet is such a draft
+ * under its own tab mode.
  */
 export function isCreateDraftMode(tab: WorkbenchTab): boolean {
   return (
     tab.mode === 'request-create' ||
     tab.mode === 'rule-create' ||
     tab.mode === 'live-variable-create' ||
-    tab.mode === 'live-workflow-create'
+    tab.mode === 'live-workflow-create' ||
+    isUnsavedRequestTab(tab)
   );
 }
 

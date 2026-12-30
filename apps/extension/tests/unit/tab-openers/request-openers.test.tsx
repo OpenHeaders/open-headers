@@ -3,8 +3,10 @@
  *
  * A request made inside a collection or folder is written by the press,
  * so for a person who may not make a request every such road goes quiet
- * here: no write, no tab. An HTTP request's new tab writes nothing — it
- * sends — so it opens for everyone, and a copy of a request's tab too.
+ * here: no write, no tab. A request opened with no place named writes
+ * nothing — it sends — so it opens for everyone: an HTTP request's new
+ * tab and a copy of a request's tab, and every other kind's own tab,
+ * holding the request until its Save.
  */
 
 import type { Collection } from '@openheaders/core/types';
@@ -148,6 +150,79 @@ describe('a request made inside a collection', () => {
       for (const each of Object.values(writes)) expect(each).not.toHaveBeenCalled();
       expect(context.addTab).not.toHaveBeenCalled();
     });
+  }
+});
+
+interface NoPlaceRoad {
+  kind: string;
+  press: (openers: RequestOpeners) => void;
+  mode: WorkbenchTab['mode'];
+  idPrefix: string;
+  held: 'grpc' | 'websocket' | 'mqtt' | 'graphql';
+  request: Record<string, string>;
+}
+
+const NO_PLACE_ROADS: NoPlaceRoad[] = [
+  {
+    kind: 'a gRPC request',
+    press: (openers) => openers.openCreateGrpcRequestTab(),
+    mode: 'grpc-edit',
+    idPrefix: 'grpc-request-',
+    held: 'grpc',
+    request: { name: 'New gRPC Request' },
+  },
+  {
+    kind: 'a WebSocket request',
+    press: (openers) => openers.openCreateWebSocketRequestTab({ flavor: 'raw' }),
+    mode: 'websocket-edit',
+    idPrefix: 'websocket-request-',
+    held: 'websocket',
+    request: { name: 'New WebSocket Request', flavor: 'raw' },
+  },
+  {
+    kind: 'a Socket.IO request',
+    press: (openers) => openers.openCreateWebSocketRequestTab({ flavor: 'socketio' }),
+    mode: 'websocket-edit',
+    idPrefix: 'websocket-request-',
+    held: 'websocket',
+    request: { name: 'New Socket.IO Request', flavor: 'socketio' },
+  },
+  {
+    kind: 'an MQTT request',
+    press: (openers) => openers.openCreateMqttRequestTab(),
+    mode: 'mqtt-edit',
+    idPrefix: 'mqtt-request-',
+    held: 'mqtt',
+    request: { name: 'New MQTT Request' },
+  },
+  {
+    kind: 'a GraphQL request',
+    press: (openers) => openers.openCreateGraphqlRequestTab(),
+    mode: 'graphql-edit',
+    idPrefix: 'graphql-request-',
+    held: 'graphql',
+    request: { name: 'New GraphQL Request' },
+  },
+];
+
+describe('a request of another kind opened with no place named', () => {
+  for (const { kind, press, mode, idPrefix, held, request } of NO_PLACE_ROADS) {
+    for (const { who, mayCreateRequest } of PEOPLE) {
+      it(`${kind} opens as its tab’s own, with nothing written, for ${who}`, () => {
+        const { context, openers } = openersOver(mayCreateRequest);
+        press(openers);
+
+        for (const each of Object.values(writes)) expect(each).not.toHaveBeenCalled();
+        expect(context.addTab).toHaveBeenCalledTimes(1);
+        const tab = (context.addTab as Mock).mock.calls[0]?.[0] as WorkbenchTab;
+        expect(tab).toMatchObject({ mode, dirty: false, label: request.name });
+        expect(tab.unsavedRequest).toMatchObject({ kind: held, request });
+        // The tab and the request share the uid a later Save writes under.
+        expect(tab.id).toBe(`${idPrefix}${tab.unsavedRequest?.request.uid}`);
+        expect(tab.unsavedRequest?.request.path).toMatch(/^requests\/draft\//);
+        expect(context.setPendingRenameTabId).toHaveBeenCalledWith(tab.id);
+      });
+    }
   }
 });
 

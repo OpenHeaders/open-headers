@@ -6,15 +6,15 @@
  *
  * A create either writes at once or opens a new tab whose Save writes.
  * Both are asked the same press: a road to a tab with no Save is not
- * offered. One draft is everyone's — an HTTP request's, which sends
- * without being saved — so its road is not asked about at all.
+ * offered. One draft is everyone's — a request's, of any kind, opened
+ * with no place named: it is sent without being saved, so its road is
+ * not asked about at all.
  *
  * Each answer is one press of the table: nothing here names an act.
  */
 
 import type { HeldActs } from '@openheaders/ui/shared/permissions/held-acts';
 import { type Press, pressOffered } from '@openheaders/ui/shared/permissions/press-acts';
-import type { RequestKind } from '../request-kind-menu';
 
 export interface CreateOffers {
   readonly ruleCollection: boolean;
@@ -63,19 +63,4 @@ export function createOffersOf(held: HeldActs): CreateOffers {
     scriptPackage: offered('script-package.create'),
     importDoor: offered('import.workspace-file'),
   };
-}
-
-/**
- * Whether a request of `kind` may be started from a "+" that names no
- * place. An HTTP request opens a new tab that writes nothing. Every
- * other kind is written at once into the first collection — and that
- * collection is made on the spot where the workspace has none.
- */
-export function offersRequestWithNoPlace(
-  offers: CreateOffers,
-  kind: RequestKind,
-  hasRequestCollection: boolean,
-): boolean {
-  if (kind === 'http') return true;
-  return offers.request && (hasRequestCollection || offers.requestCollection);
 }

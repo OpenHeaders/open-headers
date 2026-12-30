@@ -92,8 +92,6 @@ interface TabBarProps {
   /** What the person may make — the + menu and a tab's Duplicate hold
    *  only what is offered. */
   createOffers: CreateOffers;
-  /** Whether a request of the kind may be started with no place named. */
-  offersRequestKind: (kind: RequestKind) => boolean;
   onCloseOther: (tabId: string) => void;
   onCloseAll: () => void;
   onCloseUnmodified: () => void;
@@ -161,7 +159,6 @@ const TabBar: React.FC<TabBarProps> = ({
   onCreateRule,
   onCreateRequest,
   createOffers,
-  offersRequestKind,
   onCloseOther,
   onCloseAll,
   onCloseUnmodified,
@@ -334,7 +331,7 @@ const TabBar: React.FC<TabBarProps> = ({
     setCreateMenuPlacement(window.innerWidth - rect.left >= CREATE_MENU_WIDTH_PX ? 'bottomLeft' : 'bottomRight');
   }, [createMenuOpen, measureCreateMenu, createTriggerRef]);
 
-  const createMenuItems = buildCreateMenuItems({ onCreateRule, onCreateRequest, createOffers, offersRequestKind }, t);
+  const createMenuItems = buildCreateMenuItems({ onCreateRule, onCreateRequest, createOffers }, t);
   const sortableIds = tabs.map((t) => `${leafId}::${t.id}`);
 
   // Track whether the tabs strip is actually overflowing so the

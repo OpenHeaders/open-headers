@@ -1,7 +1,12 @@
 /**
  * Request-family tab openers — the collection/folder container tabs
- * (and their sections), edit tabs, the unsaved-draft create path, and
- * the duplicate-tab scratch.
+ * (and their sections), edit tabs, the create paths, and the
+ * duplicate-tab scratch.
+ *
+ * A create that names a place writes the request there at once; one
+ * that names none opens a tab that holds the request until its Save
+ * (an HTTP request's `request-create` tab, another kind's own tab with
+ * the request on it — `unsaved-request.ts`).
  */
 
 import type { Collection, Request } from '@openheaders/core/types';
@@ -22,6 +27,7 @@ import { applyRequestCreate } from '@openheaders/ui/shared/sync/request-write-cl
 import { applyWebSocketRequestCreate } from '@openheaders/ui/shared/sync/websocket-request-write-client';
 import { useCallback } from 'react';
 import type { RequestContainerSection } from '../../types';
+import { unsavedRequestPath } from '../../unsaved-request';
 import { containerTabId } from './container-tab';
 import { resolveContextParentPath, type TabOpenerContext, type UseTabOpenersApi } from './shared';
 
@@ -34,8 +40,8 @@ export interface UseRequestOpenersOptions {
   /** Surface attribution carried on every emitted envelope. */
   surfaceId: string;
   /** Whether the person may make a request inside a collection or
-   *  folder. Where not, every create that writes at once goes quiet. An
-   *  HTTP request's new tab writes nothing and opens for everyone. */
+   *  folder. Where not, every create that writes at once goes quiet. A
+   *  new tab that names no place writes nothing and opens for everyone. */
   mayCreateRequest: boolean;
 }
 
@@ -262,13 +268,7 @@ export function useRequestOpeners(
   );
 
   const openCreateGrpcRequestTab = useCallback(
-    (context: { collectionId?: string; folderPath?: string }) => {
-      // Context-create only — no draft mode: the gesture always comes
-      // from a container's "+" menu, so the destination is known and
-      // the entity persists immediately (born clean, like the rule
-      // context-create path).
-      const parentPath = resolveContextParentPath(context, requestCollections);
-      if (!mayCreateRequest || !workspaceId || !parentPath) return;
+    (context?: { collectionId?: string; folderPath?: string }) => {
       const baseName = t('workbench.shell.tabLabel.newGrpcRequest');
       const existingNames = new Set<string>();
       for (const tab of allTabs) existingNames.add(tab.label);
@@ -278,12 +278,33 @@ export function useRequestOpeners(
         draftName = `${baseName} (${counter++})`;
       }
       const uid = generateUid();
+      const tabId = `grpc-request-${uid}`;
+      // No place named (the tab strip's "+"): the request is the tab's
+      // own until its Save asks where it goes. A place named (a
+      // container's "+" menu): it is written there at once, born clean.
+      const parentPath = resolveContextParentPath(context, requestCollections);
+      if (!parentPath) {
+        addTab({
+          id: tabId,
+          label: draftName,
+          ruleType: 'gRPC',
+          dirty: false,
+          mode: 'grpc-edit',
+          grpcRequestUid: uid,
+          unsavedRequest: {
+            kind: 'grpc',
+            request: buildEmptyGrpcRequest({ uid, name: draftName, path: unsavedRequestPath(draftName, uid) }),
+          },
+        });
+        setPendingRenameTabId(tabId);
+        return;
+      }
+      if (!mayCreateRequest || !workspaceId) return;
       const seed = buildEmptyGrpcRequest({
         uid,
         name: draftName,
         path: `${parentPath}/${toFolderName(draftName, uid)}`,
       });
-      const tabId = `grpc-request-${uid}`;
       void applyGrpcRequestCreate(seed, { workspaceId, surfaceId }).then((result) => {
         if (!result.ok) return;
         addTab({
@@ -325,12 +346,7 @@ export function useRequestOpeners(
 
   const openCreateWebSocketRequestTab = useCallback(
     (context: { collectionId?: string; folderPath?: string; flavor: 'raw' | 'socketio' }) => {
-      // Context-create only — no draft mode: the gesture always comes
-      // from a container's "+" menu, so the destination is known and
-      // the entity persists immediately (born clean, like the gRPC
-      // context-create path). The menu entry pre-sets the flavor.
-      const parentPath = resolveContextParentPath(context, requestCollections);
-      if (!mayCreateRequest || !workspaceId || !parentPath) return;
+      // The menu entry pre-sets the flavor.
       const baseName =
         context.flavor === 'socketio'
           ? t('workbench.shell.tabLabel.newSocketIoRequest')
@@ -343,13 +359,38 @@ export function useRequestOpeners(
         draftName = `${baseName} (${counter++})`;
       }
       const uid = generateUid();
+      const tabId = `websocket-request-${uid}`;
+      // No place named: the tab's own until its Save; a place named:
+      // written there at once (the gRPC opener's two roads).
+      const parentPath = resolveContextParentPath(context, requestCollections);
+      if (!parentPath) {
+        addTab({
+          id: tabId,
+          label: draftName,
+          ruleType: context.flavor === 'socketio' ? 'SIO' : 'WS',
+          dirty: false,
+          mode: 'websocket-edit',
+          websocketRequestUid: uid,
+          unsavedRequest: {
+            kind: 'websocket',
+            request: buildEmptyWebSocketRequest({
+              uid,
+              name: draftName,
+              path: unsavedRequestPath(draftName, uid),
+              flavor: context.flavor,
+            }),
+          },
+        });
+        setPendingRenameTabId(tabId);
+        return;
+      }
+      if (!mayCreateRequest || !workspaceId) return;
       const seed = buildEmptyWebSocketRequest({
         uid,
         name: draftName,
         path: `${parentPath}/${toFolderName(draftName, uid)}`,
         flavor: context.flavor,
       });
-      const tabId = `websocket-request-${uid}`;
       void applyWebSocketRequestCreate(seed, { workspaceId, surfaceId }).then((result) => {
         if (!result.ok) return;
         addTab({
@@ -390,13 +431,7 @@ export function useRequestOpeners(
   );
 
   const openCreateMqttRequestTab = useCallback(
-    (context: { collectionId?: string; folderPath?: string }) => {
-      // Context-create only — no draft mode: the gesture always comes
-      // from a container's "+" menu, so the destination is known and
-      // the entity persists immediately (born clean, like the gRPC
-      // context-create path).
-      const parentPath = resolveContextParentPath(context, requestCollections);
-      if (!mayCreateRequest || !workspaceId || !parentPath) return;
+    (context?: { collectionId?: string; folderPath?: string }) => {
       const baseName = t('workbench.shell.tabLabel.newMqttRequest');
       const existingNames = new Set<string>();
       for (const tab of allTabs) existingNames.add(tab.label);
@@ -406,12 +441,32 @@ export function useRequestOpeners(
         draftName = `${baseName} (${counter++})`;
       }
       const uid = generateUid();
+      const tabId = `mqtt-request-${uid}`;
+      // No place named: the tab's own until its Save; a place named:
+      // written there at once (the gRPC opener's two roads).
+      const parentPath = resolveContextParentPath(context, requestCollections);
+      if (!parentPath) {
+        addTab({
+          id: tabId,
+          label: draftName,
+          ruleType: 'MQTT',
+          dirty: false,
+          mode: 'mqtt-edit',
+          mqttRequestUid: uid,
+          unsavedRequest: {
+            kind: 'mqtt',
+            request: buildEmptyMqttRequest({ uid, name: draftName, path: unsavedRequestPath(draftName, uid) }),
+          },
+        });
+        setPendingRenameTabId(tabId);
+        return;
+      }
+      if (!mayCreateRequest || !workspaceId) return;
       const seed = buildEmptyMqttRequest({
         uid,
         name: draftName,
         path: `${parentPath}/${toFolderName(draftName, uid)}`,
       });
-      const tabId = `mqtt-request-${uid}`;
       void applyMqttRequestCreate(seed, { workspaceId, surfaceId }).then((result) => {
         if (!result.ok) return;
         addTab({
@@ -543,13 +598,7 @@ export function useRequestOpeners(
   );
 
   const openCreateGraphqlRequestTab = useCallback(
-    (context: { collectionId?: string; folderPath?: string }) => {
-      // Context-create only — no draft mode: the gesture always comes
-      // from a container's "+" menu, so the destination is known and
-      // the entity persists immediately (born clean, like the gRPC
-      // context-create path).
-      const parentPath = resolveContextParentPath(context, requestCollections);
-      if (!mayCreateRequest || !workspaceId || !parentPath) return;
+    (context?: { collectionId?: string; folderPath?: string }) => {
       const baseName = t('workbench.shell.tabLabel.newGraphqlRequest');
       const existingNames = new Set<string>();
       for (const tab of allTabs) existingNames.add(tab.label);
@@ -559,12 +608,32 @@ export function useRequestOpeners(
         draftName = `${baseName} (${counter++})`;
       }
       const uid = generateUid();
+      const tabId = `graphql-request-${uid}`;
+      // No place named: the tab's own until its Save; a place named:
+      // written there at once (the gRPC opener's two roads).
+      const parentPath = resolveContextParentPath(context, requestCollections);
+      if (!parentPath) {
+        addTab({
+          id: tabId,
+          label: draftName,
+          ruleType: 'GQL',
+          dirty: false,
+          mode: 'graphql-edit',
+          graphqlRequestUid: uid,
+          unsavedRequest: {
+            kind: 'graphql',
+            request: buildEmptyGraphqlRequest({ uid, name: draftName, path: unsavedRequestPath(draftName, uid) }),
+          },
+        });
+        setPendingRenameTabId(tabId);
+        return;
+      }
+      if (!mayCreateRequest || !workspaceId) return;
       const seed = buildEmptyGraphqlRequest({
         uid,
         name: draftName,
         path: `${parentPath}/${toFolderName(draftName, uid)}`,
       });
-      const tabId = `graphql-request-${uid}`;
       void applyGraphqlRequestCreate(seed, { workspaceId, surfaceId }).then((result) => {
         if (!result.ok) return;
         addTab({

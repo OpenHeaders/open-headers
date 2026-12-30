@@ -60,6 +60,7 @@ import type { OpenContainerScripts } from '../script-editor/AncestorScriptsLine'
 import { scriptSlotValuesOf, withScriptSlot } from '../script-editor/script-slots';
 import SessionLock from '../shared/SessionLock';
 import { useUnresolvedTemplateGroups } from '../shared/unresolved-template-groups';
+import { useUnsavedWork } from '../shared/use-unsaved-work';
 import { type AutoSuggestionContextValue, SuggestionContextProvider } from '../template-input';
 import SpecTabLabel from '../shared/SpecTabLabel';
 import ExecutionPlaceControl from '../../execution-place/ExecutionPlaceControl';
@@ -79,6 +80,7 @@ import {
   savedMessageFromFrame,
   splitSocketIoUrl,
   type WebSocketDraft,
+  webSocketDraftEntity,
 } from './draft';
 import { useSocketIoArgs } from './useSocketIoArgs';
 import { useWsSavedSelection } from './useWsSavedSelection';
@@ -124,6 +126,9 @@ export interface WebSocketRequestEditorProps {
   maySaveResponse: boolean;
   /** What the workspace's server answers the person for a send — read only where the session opens at it. */
   maySendAtServer: boolean;
+  /** Handed in while no collection holds the request: Save hands the
+   *  request over as the form stands, to be given a place. */
+  onSaveUnsaved?: (request: WebSocketRequestEntity) => void;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
 }
@@ -138,6 +143,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
   onOpenPackageLibrary,
   maySaveResponse,
   maySendAtServer,
+  onSaveUnsaved,
   onDirtyChange,
   registerSaveRef,
 }) => {
@@ -145,6 +151,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
   const { message: toast } = App.useApp();
   const t = useT();
   const { collections, collectionTrees, folders, updateWebSocketRequest } = useRequests();
+  const unsaved = onSaveUnsaved !== undefined;
 
   const [draft, rawSetDraft] = useState<WebSocketDraft>(() => draftFromWebSocketRequest(entity));
 
@@ -208,7 +215,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
     populate: (e: WebSocketRequestEntity) => rawSetDraft(draftFromWebSocketRequest(e)),
     handed: handedItemOf(WEBSOCKET_REQUEST_ENTITY_TYPE),
   });
-  const isDirty = reprime.isDirty;
+  const { isDirty, nothingTyped } = useUnsavedWork(unsaved, entity.name, reprime.isDirty);
 
   const socketioFlavor = entity.flavor === 'socketio';
 
@@ -346,6 +353,10 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
 
   // ── Save ─────────────────────────────────────────────────────────
   const handleSave = useCallback(async () => {
+    if (onSaveUnsaved !== undefined) {
+      onSaveUnsaved(webSocketDraftEntity(entity, draft));
+      return;
+    }
     if (!isDirty) return;
     const result = await updateWebSocketRequest(entity.uid, buildWebSocketRequestUpdates(draft));
     if (result.ok) return;
@@ -358,7 +369,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
           : t('workbench.editors.websocket.toast.updateFailed'),
       );
     }
-  }, [entity, isDirty, draft, updateWebSocketRequest, toast, t]);
+  }, [entity, isDirty, draft, onSaveUnsaved, updateWebSocketRequest, toast, t]);
 
   const handleSaveSync = useCallback(() => {
     void handleSave();
@@ -366,8 +377,9 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
 
   const shell = useEditorShell({
     entityType: WEBSOCKET_REQUEST_ENTITY_TYPE,
-    entityId: entity.uid,
+    entityId: unsaved ? null : entity.uid,
     isDirty,
+    nothingTyped,
     isUnresolved: hasUnresolvedRefs,
     hasNoValue: hasNoValueRefs,
     noValueInRun,

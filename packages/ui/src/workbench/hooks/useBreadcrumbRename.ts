@@ -22,6 +22,7 @@ import { useCallback } from 'react';
 import { breadcrumbRenameOffered } from '../components/shell/breadcrumb-rename';
 import type { RenameOffers } from '../offers/editor-offers';
 import type { WorkbenchTab } from '../types';
+import { unsavedRequestAs } from '../unsaved-request';
 import { containerTabFamily } from './tab-openers/container-tab';
 import type { useEditorGroups } from './useEditorGroups';
 
@@ -67,7 +68,11 @@ export function useBreadcrumbRename({
 }: UseBreadcrumbRenameArgs): BreadcrumbRenameOf {
   const handleBreadcrumbRenameFor = useCallback(
     (tab: WorkbenchTab, newName: string) => {
-      if (tab.mode === 'collection-overview' && tab.entityId) {
+      if (tab.unsavedRequest !== undefined) {
+        // No collection holds the request yet: the name is the tab's
+        // own until Save, on the label and on the request it holds.
+        updateTab(tab.id, { label: newName, unsavedRequest: unsavedRequestAs(tab.unsavedRequest, newName) });
+      } else if (tab.mode === 'collection-overview' && tab.entityId) {
         const family = containerTabFamily(tab.id);
         if (family === 'request') void requestsApi.renameCollection(tab.entityId, newName);
         else if (family === 'template') void renameTemplateCollection(tab.entityId, newName);

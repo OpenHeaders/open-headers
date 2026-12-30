@@ -37,8 +37,6 @@ export type VariableCreateScope = 'environment' | 'workspace' | 'live' | 'vault'
 interface EmptyStateProps {
   /** What the person may make in the shown workspace. */
   createOffers: CreateOffers;
-  /** Whether a request of the kind may be started with no place named. */
-  offersRequestKind: (kind: RequestKind) => boolean;
   onCreateRule: (type: string) => void;
   onCreateRuleFromTemplate: (type: string, templateKey: string) => void;
   onBrowseTemplates: () => void;
@@ -184,7 +182,6 @@ export const ZeroWorkspaceAdminEmptyState: React.FC<{ onOpenServerAdmin: () => v
 
 const EmptyState: React.FC<EmptyStateProps> = ({
   createOffers,
-  offersRequestKind,
   onCreateRule,
   onCreateRuleFromTemplate,
   onBrowseTemplates,
@@ -257,7 +254,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
           </Dropdown>
         )}
         <Dropdown
-          menu={{ items: buildRequestKindMenuItems(onCreateRequest, t, offersRequestKind) }}
+          menu={{ items: buildRequestKindMenuItems(onCreateRequest, t) }}
           popupRender={(menu) => (
             <CappedMenuPopup
               menu={menu}

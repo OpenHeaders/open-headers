@@ -95,6 +95,7 @@ const SAVES_ALONE: Readonly<Record<string, string>> = {
   'components/variables/use-collection-variables-draft.ts': 'save',
   'components/ws-response-example/WsResponseExampleView.tsx': 'handleSave',
   'hooks/useSaveRuleFlow.ts': 'persist',
+  'hooks/useSaveUnsavedRequestFlow.ts': 'writeRequest',
 };
 
 /** A file that writes nothing a role is asked for. */

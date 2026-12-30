@@ -3,10 +3,11 @@
  * tab's Duplicate, the empty editor and the command palette.
  *
  * Pins, for a person who only reads against one who holds every act:
- *   - the "+" holds the HTTP request alone, and no rules;
+ *   - the "+" holds every request kind — a new request's tab writes
+ *     nothing until its Save — and no rules;
  *   - a rule tab's menu has no Duplicate Tab, a request tab's keeps it;
  *   - the empty editor draws no rule row, no workflow row, no Import
- *     and no Migrate; its request menu holds the HTTP request and no
+ *     and no Migrate; its request menu holds every request kind and no
  *     sample collection, its variable menu the two entries that open a
  *     page;
  *   - the palette lists no command that makes a rule and no system
@@ -21,8 +22,7 @@ import EmptyState from '@openheaders/ui/workbench/components/shell/EmptyState';
 import { buildCreateMenuItems } from '@openheaders/ui/workbench/components/tabbar/build-create-menu';
 import { buildTabContextMenu } from '@openheaders/ui/workbench/components/tabbar/build-tab-context-menu';
 import { useCommandPaletteData } from '@openheaders/ui/workbench/hooks/useCommandPaletteData';
-import { createOffersOf, offersRequestWithNoPlace } from '@openheaders/ui/workbench/offers/create-offers';
-import type { RequestKind } from '@openheaders/ui/workbench/request-kind-menu';
+import { createOffersOf } from '@openheaders/ui/workbench/offers/create-offers';
 import type { WorkbenchTab } from '@openheaders/ui/workbench/types';
 import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import type { ItemType } from 'antd/es/menu/interface';
@@ -47,11 +47,9 @@ function translate(): Translate {
   return renderHook(() => useT()).result.current;
 }
 
-/** The roads' two facts for a person, in a workspace with no request collection. */
+/** The roads' one fact for a person. */
 function factsFor(held: HeldActs) {
-  const createOffers = createOffersOf(held);
-  const offersRequestKind = (kind: RequestKind): boolean => offersRequestWithNoPlace(createOffers, kind, false);
-  return { createOffers, offersRequestKind };
+  return { createOffers: createOffersOf(held) };
 }
 
 function keysOf(items: readonly ItemType[]): string[] {
@@ -69,11 +67,11 @@ describe('the tab strip\'s "+"', () => {
   const plusFor = (held: HeldActs): ItemType[] =>
     buildCreateMenuItems({ onCreateRule: noop, onCreateRequest: noop, ...factsFor(held) }, translate());
 
-  it('holds the HTTP request alone, and no rules, for a person who only reads', () => {
+  it('holds every request kind, and no rules, for a person who only reads', () => {
     const items = plusFor(A_PERSON_WHO_ONLY_READS);
 
     expect(keysOf(items)).toEqual(['api-request']);
-    expect(childKeysOf(items, 'api-request')).toEqual(['http']);
+    expect(childKeysOf(items, 'api-request')).toEqual(EVERY_REQUEST_KIND);
   });
 
   it('holds every request kind and the rules for a person who holds every act', () => {
@@ -168,10 +166,10 @@ describe('the empty editor', () => {
     expect(screen.queryByText(translate()('workbench.shell.empty.migrate'))).toBeNull();
   });
 
-  it('offers a person who only reads the HTTP request and no sample collection', async () => {
+  it('offers a person who only reads every request kind and no sample collection', async () => {
     emptyEditorFor(A_PERSON_WHO_ONLY_READS);
 
-    expect(await menuOf('Create API request')).toEqual(['http']);
+    expect(await menuOf('Create API request')).toEqual(EVERY_REQUEST_KIND);
     expect(screen.queryByTestId('empty-add-sample-collection')).toBeNull();
   });
 

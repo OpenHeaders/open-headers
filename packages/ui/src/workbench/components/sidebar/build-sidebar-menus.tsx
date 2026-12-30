@@ -42,10 +42,8 @@ interface BuildRequestImportMenuItemsOptions {
   createNewRequestCollection?: () => Promise<void>;
   onCreateRequest?: (context?: { collectionId?: string; folderPath?: string }) => void;
   /** Destination-less create per protocol. When wired, "New Request"
-   *  expands into the four kinds instead of minting HTTP outright. */
+   *  expands into the kinds instead of opening an HTTP one outright. */
   onCreateRequestOfKind?: (kind: RequestKind) => void;
-  /** The kinds "New Request" lists for the person looking; every kind when absent. */
-  offersRequestKind?: (kind: RequestKind) => boolean;
   /** Adds the sample request collection. */
   onAddSampleCollection?: () => Promise<void>;
   /** Opens the import hub — curl/URL/HAR/Postman/workspace are
@@ -58,7 +56,6 @@ export function buildRequestImportMenuItems(
     createNewRequestCollection,
     onCreateRequest,
     onCreateRequestOfKind,
-    offersRequestKind,
     onAddSampleCollection,
     onImport,
   }: BuildRequestImportMenuItemsOptions,
@@ -82,7 +79,7 @@ export function buildRequestImportMenuItems(
                 key: 'new-request',
                 icon: <PlusOutlined />,
                 label: t('workbench.sidebar.menu.newRequest'),
-                children: buildRequestKindMenuItems(onCreateRequestOfKind, t, offersRequestKind),
+                children: buildRequestKindMenuItems(onCreateRequestOfKind, t),
               }
             : {
                 key: 'new-request',

@@ -110,6 +110,7 @@ import {
 } from '../shared/inherited-settings/inherited-settings';
 import SpecTabLabel from '../shared/SpecTabLabel';
 import { useUnresolvedTemplateGroups } from '../shared/unresolved-template-groups';
+import { useUnsavedWork } from '../shared/use-unsaved-work';
 import { createImportedGraphqlSpecSeed } from '../specs/spec-scaffold';
 import WsSessionPane from '../websocket-request-editor/WsSessionPane';
 import {
@@ -165,6 +166,9 @@ export interface GraphqlRequestEditorProps {
   maySaveResponse: boolean;
   /** What the workspace's server answers the person for a send — read only where the send goes to it. */
   maySendAtServer: boolean;
+  /** Handed in while no collection holds the request: Save hands the
+   *  request over as the form stands, to be given a place. */
+  onSaveUnsaved?: (request: GraphqlRequestEntity) => void;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
 }
@@ -210,6 +214,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
   mayImportSpec,
   maySaveResponse,
   maySendAtServer,
+  onSaveUnsaved,
   onDirtyChange,
   registerSaveRef,
 }) => {
@@ -217,6 +222,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
   const { message: toast } = App.useApp();
   const t = useT();
   const { collections, collectionTrees, folders, updateGraphqlRequest, executeGraphql } = useRequests();
+  const unsaved = onSaveUnsaved !== undefined;
   const editingScopeWorkspaceId = useWorkbenchEditingScopeWorkspaceId();
   const copySnippet = useCopyRequestSnippet();
 
@@ -375,10 +381,14 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
     populate: (e: GraphqlRequestEntity) => setDraft(draftFromGraphqlRequest(e)),
     handed: handedItemOf(GRAPHQL_REQUEST_ENTITY_TYPE),
   });
-  const isDirty = reprime.isDirty;
+  const { isDirty, nothingTyped } = useUnsavedWork(unsaved, entity.name, reprime.isDirty);
 
   // ── Save ─────────────────────────────────────────────────────────
   const handleSave = useCallback(async () => {
+    if (onSaveUnsaved !== undefined) {
+      onSaveUnsaved(draftEntity(entity, draft));
+      return;
+    }
     if (!isDirty) return;
     const result = await updateGraphqlRequest(entity.uid, buildGraphqlRequestUpdates(draft));
     if (result.ok) return;
@@ -391,7 +401,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
           : t('workbench.editors.graphql.toast.updateFailed'),
       );
     }
-  }, [entity, isDirty, draft, updateGraphqlRequest, toast, t]);
+  }, [entity, isDirty, draft, onSaveUnsaved, updateGraphqlRequest, toast, t]);
 
   const handleSaveSync = useCallback(() => {
     void handleSave();
@@ -399,8 +409,9 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
 
   const shell = useEditorShell({
     entityType: GRAPHQL_REQUEST_ENTITY_TYPE,
-    entityId: entity.uid,
+    entityId: unsaved ? null : entity.uid,
     isDirty,
+    nothingTyped,
     isUnresolved: hasUnresolvedRefs,
     hasNoValue: hasNoValueRefs,
     noValueInRun,

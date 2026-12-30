@@ -379,6 +379,20 @@ export function buildWebSocketRequestUpdates(draft: WebSocketDraft): WebSocketRe
   };
 }
 
+/** The request as the form holds it now — what a session takes and
+ *  what a first Save writes: the CURRENT compose state, saved or not,
+ *  under the entity's identity. */
+export function webSocketDraftEntity(entity: WebSocketRequest, draft: WebSocketDraft): WebSocketRequest {
+  return {
+    schemaVersion: 5,
+    uid: entity.uid,
+    path: entity.path,
+    name: entity.name,
+    flavor: entity.flavor,
+    ...buildWebSocketRequestUpdates(draft),
+  };
+}
+
 /** Project a live `WebSocketRequest` into the same shape
  *  `buildWebSocketRequestUpdates` emits — fingerprint comparison stays
  *  apples-to-apples. */

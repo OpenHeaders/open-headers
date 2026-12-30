@@ -137,19 +137,18 @@ export interface UseTabOpenersApi {
   /** Open a GrpcRequest in its dedicated edit tab. */
   openGrpcRequestEditTab: (uid: string, name: string, autoRename?: boolean) => void;
   /**
-   * Context-create a gRPC request. Unlike {@link openCreateRequestTab}
-   * there is no draft mode — the gesture always originates from a
-   * container's "+" menu with a known destination, so the entity is
-   * persisted immediately and opened as `grpc-edit` (born clean).
+   * Open a new gRPC request. With a place named (a container's "+"
+   * menu) it is written there at once and opened as `grpc-edit`, born
+   * clean. With none it opens as the tab's own — the same `grpc-edit`
+   * tab holding the request — and its Save asks where it goes.
    */
-  openCreateGrpcRequestTab: (context: { collectionId?: string; folderPath?: string }) => void;
+  openCreateGrpcRequestTab: (context?: { collectionId?: string; folderPath?: string }) => void;
   /** Open a WebSocketRequest in its dedicated edit tab. */
   openWebSocketRequestEditTab: (uid: string, name: string, flavor?: 'raw' | 'socketio', autoRename?: boolean) => void;
   /**
-   * Context-create a WebSocket request. Same posture as
-   * {@link openCreateGrpcRequestTab} — no draft mode, persisted
-   * immediately, opened as `websocket-edit` (born clean). The creation
-   * menu's two entries (WebSocket / Socket.IO) pre-set `flavor`.
+   * Open a new WebSocket request — {@link openCreateGrpcRequestTab}'s
+   * two roads, as `websocket-edit`. The creation menu's two entries
+   * (WebSocket / Socket.IO) pre-set `flavor`.
    */
   openCreateWebSocketRequestTab: (context: {
     collectionId?: string;
@@ -159,19 +158,17 @@ export interface UseTabOpenersApi {
   /** Open an MqttRequest in its dedicated edit tab. */
   openMqttRequestEditTab: (uid: string, name: string, autoRename?: boolean) => void;
   /**
-   * Context-create an MQTT request. Same posture as
-   * {@link openCreateGrpcRequestTab} — no draft mode, persisted
-   * immediately, opened as `mqtt-edit` (born clean).
+   * Open a new MQTT request — {@link openCreateGrpcRequestTab}'s two
+   * roads, as `mqtt-edit`.
    */
-  openCreateMqttRequestTab: (context: { collectionId?: string; folderPath?: string }) => void;
+  openCreateMqttRequestTab: (context?: { collectionId?: string; folderPath?: string }) => void;
   /** Open a GraphqlRequest in its dedicated edit tab. */
   openGraphqlRequestEditTab: (uid: string, name: string, autoRename?: boolean) => void;
   /**
-   * Context-create a GraphQL request. Same posture as
-   * {@link openCreateGrpcRequestTab} — no draft mode, persisted
-   * immediately, opened as `graphql-edit` (born clean).
+   * Open a new GraphQL request — {@link openCreateGrpcRequestTab}'s two
+   * roads, as `graphql-edit`.
    */
-  openCreateGraphqlRequestTab: (context: { collectionId?: string; folderPath?: string }) => void;
+  openCreateGraphqlRequestTab: (context?: { collectionId?: string; folderPath?: string }) => void;
   /**
    * Open a fresh `rule-create` scratch seeded with another tab's current
    * rule content ("Duplicate Tab"). The copy is a scratch regardless of
