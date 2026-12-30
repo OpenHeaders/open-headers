@@ -31,6 +31,7 @@ import type { ConsoleEntry, ConsoleStackFrame } from '@openheaders/core/console-
 import type { JsContext } from '@openheaders/core/js-contexts';
 import { hostNavigation } from '@openheaders/core/navigation';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { BROUGHT_TO_MARK_MS } from '@openheaders/ui/shared/brought-to-mark';
 import { createPanelHeaderWiring, PanelHeader } from '@openheaders/ui/shared/dock-layout';
 import { CollapseAllIcon, ExpandAllIcon } from '@openheaders/ui/shared/icons';
 import { DebugModeAsk, type DebugModeTurnOn, useDebugModeTurnOn } from '@openheaders/ui/shared/debug-mode';
@@ -607,7 +608,7 @@ export function ConsoleView({
   }, []);
   useEffect(() => {
     if (flashKey === null) return;
-    const timer = setTimeout(() => setFlashKey(null), 1800);
+    const timer = setTimeout(() => setFlashKey(null), BROUGHT_TO_MARK_MS);
     return () => clearTimeout(timer);
   }, [flashKey]);
 

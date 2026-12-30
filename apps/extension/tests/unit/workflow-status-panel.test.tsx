@@ -20,6 +20,7 @@ import {
   type WorkflowRunRecord,
 } from '@openheaders/core/live';
 import type { LiveWorkflow } from '@openheaders/core/types';
+import { BROUGHT_TO_MARK_MS } from '@openheaders/ui/shared/brought-to-mark';
 import { type HeldActs, heldActsKey, heldActsOfKey } from '@openheaders/ui/shared/permissions/held-acts';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { App, ConfigProvider } from 'antd';
@@ -593,7 +594,7 @@ describe('a row’s Pause and Resume', () => {
 describe('the row a workflow’s header led to', () => {
   const LIT_FRAMES = 3;
 
-  it('is brought into view and lit for two seconds, and no other row is', async () => {
+  it('is brought into view and marked as every thing brought to is, and no other row is', async () => {
     renderPanel();
 
     await act(async () => postWorkflowStatusReveal({ workflowUid: workflow.uid, environmentId: STAGING }));
@@ -605,11 +606,12 @@ describe('the row a workflow’s header led to', () => {
     expect(animated.mock.contexts[0]).toBe(rowOf(STAGING));
     const [frames, timing] = animated.mock.calls[0];
     expect(frames).toHaveLength(LIT_FRAMES);
-    // Held, then faded: the light stands whole to past the half of its time.
-    expect(frames[1]).toMatchObject({ ...frames[0], offset: 0.55 });
-    expect(String(frames[0].boxShadow)).toMatch(/^inset 2px 0 0 /);
-    expect(frames[2].boxShadow).toBe('inset 2px 0 0 transparent');
-    expect(timing).toEqual({ duration: 2200, easing: 'ease-out' });
+    // Held, then faded: the orange border stands whole to past the half of its time.
+    expect(frames[0]).toMatchObject({ outlineStyle: 'solid', outlineWidth: '2px', outlineOffset: '-2px' });
+    expect(frames[1]).toMatchObject({ ...frames[0] });
+    expect(frames[1].offset).toBeGreaterThan(0.5);
+    expect(frames[2].outlineColor).toBe('transparent');
+    expect(timing).toEqual({ duration: BROUGHT_TO_MARK_MS, easing: 'ease-out' });
   });
 
   it('is lit once: a later fact of a run does not light it again, a second press does', async () => {

@@ -15,6 +15,7 @@ export { KeyboardIcon } from './KeyboardIcon';
 export { KeyIcon } from './KeyIcon';
 export { LanguageIcon, type LanguageIconProps } from './LanguageIcon';
 export { LockIcon } from './LockIcon';
+export { LockOffIcon } from './LockOffIcon';
 export { MergeIcon } from './MergeIcon';
 export { PullIcon } from './PullIcon';
 export { PushIcon } from './PushIcon';

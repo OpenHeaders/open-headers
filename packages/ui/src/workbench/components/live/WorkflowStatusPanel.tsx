@@ -46,6 +46,8 @@ import { isWorkflowSchedulePaused } from '@openheaders/core/live';
 import type { RefreshPolicy } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { RollbackIcon } from '@openheaders/ui/shared/icons';
+import { useUiTheme } from '@openheaders/ui/context/ui-theme';
+import { markBroughtTo } from '@openheaders/ui/shared/brought-to-mark';
 import { App, Badge, Button, Empty, Space, Tag, Tooltip, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -112,9 +114,6 @@ interface Row {
 function rowKeyOf(workflowUid: string, environmentId: string | null): string {
   return `${workflowUid}:${environmentId ?? '__none__'}`;
 }
-
-/** How long a row a workflow's header led to stays lit: held, then faded. */
-const ROW_LIT_MS = 2200;
 
 const WorkflowStatusPanel: React.FC<Props> = ({ info, onClose, onOpenWorkflow, onCreateWorkflow }) => {
   const { token } = theme.useToken();
@@ -448,21 +447,16 @@ const WorkflowStatusRow: React.FC<RowProps> = ({
 }) => {
   const { token } = theme.useToken();
   const t = useT();
+  const { saveAccent } = useUiTheme();
   const rowRef = useRef<HTMLDivElement>(null);
   const restBackground = isActiveEnv ? token.colorFillAlter : 'transparent';
   useEffect(() => {
     const element = rowRef.current;
     if (!revealed || element === null) return;
     element.scrollIntoView({ block: 'nearest' });
-    if (typeof element.animate === 'function') {
-      const lit = { backgroundColor: token.colorPrimaryBg, boxShadow: `inset 2px 0 0 ${token.colorPrimary}` };
-      element.animate(
-        [lit, { ...lit, offset: 0.55 }, { backgroundColor: restBackground, boxShadow: 'inset 2px 0 0 transparent' }],
-        { duration: ROW_LIT_MS, easing: 'ease-out' },
-      );
-    }
+    markBroughtTo(element, saveAccent);
     onRevealed();
-  }, [revealed, onRevealed, token.colorPrimaryBg, token.colorPrimary, restBackground]);
+  }, [revealed, onRevealed, saveAccent]);
   // The row's Stop reaches a run of any trigger: a press here or elsewhere, a schedule's fire, an agent's run.
   const rowRun = useRunByHand(workspaceId, row.workflowUid, row.environmentId, 'any');
   const stopsTheRun = mayStop && rowRun.stoppableRunId !== null;

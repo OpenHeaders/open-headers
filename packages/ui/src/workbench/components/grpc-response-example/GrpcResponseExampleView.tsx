@@ -21,7 +21,7 @@
  * decode is a display-side view.
  */
 
-import { ExportOutlined, LoadingOutlined, LockOutlined, UnlockOutlined } from '@ant-design/icons';
+import { ExportOutlined, LoadingOutlined } from '@ant-design/icons';
 import { GRPC_RESPONSE_EXAMPLE_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { GrpcResponseExample } from '@openheaders/core/types';
 import { Allotment } from 'allotment';
@@ -37,6 +37,7 @@ import { applyGrpcResponseExampleUpdate } from '@openheaders/ui/shared/sync/grpc
 import EditorHeader from '../shell/EditorHeader';
 import CodeEditor from '../shared/CodeEditor';
 import KeyValueTable from '../request-editor/KeyValueTable';
+import GrpcTlsLock from '../grpc-request-editor/GrpcTlsLock';
 import { publishGrpcPrefill } from '../grpc-request-editor/grpc-prefill-bus';
 import GrpcExampleResultPane from './GrpcExampleResultPane';
 import { useGrpcExampleRegistry } from './useGrpcExampleRegistry';
@@ -149,19 +150,7 @@ const GrpcResponseExampleView: React.FC<GrpcResponseExampleViewProps> = ({
 
   const headerTitle = (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
-      <Tooltip placement="bottom" title={draft.tls ? t('workbench.editors.grpc.tls.on') : t('workbench.editors.grpc.tls.off')}>
-        <Button
-          icon={
-            draft.tls ? (
-              <LockOutlined style={{ color: token.colorSuccess }} />
-            ) : (
-              <UnlockOutlined style={{ color: token.colorWarning }} />
-            )
-          }
-          onClick={() => setDraft((d) => (d ? { ...d, tls: !d.tls } : d))}
-          aria-label={draft.tls ? t('workbench.editors.grpc.tls.on') : t('workbench.editors.grpc.tls.off')}
-        />
-      </Tooltip>
+      <GrpcTlsLock tls={draft.tls} onToggle={() => setDraft((d) => (d ? { ...d, tls: !d.tls } : d))} />
       <Input
         style={{ flex: 1, minWidth: 0, fontFamily: "'SF Mono', monospace", fontSize: 12 }}
         placeholder={t('workbench.editors.grpc.urlPlaceholder')}

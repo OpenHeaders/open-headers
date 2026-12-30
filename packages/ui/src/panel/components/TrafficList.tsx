@@ -11,6 +11,7 @@ import {
   useState,
 } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { BROUGHT_TO_MARK_MS } from '@openheaders/ui/shared/brought-to-mark';
 import { NETWORK_AUTO_COMPACT_MAX_PX } from '../responsive';
 import type { FilterConfig } from '../data/filter-engine';
 import { currentHarEntry, type InspectorRowWithFires } from '../data/inspector-row-projection';
@@ -321,7 +322,7 @@ export function TrafficList({
       scrollToRow(requestId);
       setFlashId(requestId);
       if (flashTimerRef.current != null) clearTimeout(flashTimerRef.current);
-      flashTimerRef.current = setTimeout(() => setFlashId(null), 1000);
+      flashTimerRef.current = setTimeout(() => setFlashId(null), BROUGHT_TO_MARK_MS);
     },
     [onSelect, scrollToRow],
   );

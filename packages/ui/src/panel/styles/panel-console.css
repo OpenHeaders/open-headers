@@ -55,21 +55,11 @@
   background: var(--dt-row-hover);
 }
 
-/* Flash pulse for a search-result jump — the traffic list's cross-row
- * jump tint (dt-row--flash), held longer so the eye finds the message
- * in a dense log. The view clears the class on its own timer. */
+/* The mark of a message a search-result jump landed on — the traffic
+ * list's own (`dt-brought-to`, `panel-traffic.css`). The view clears
+ * the class when the drawing has ended. */
 .dt-console-row--flash {
-  animation: dt-console-row-flash 1600ms ease-out;
-}
-
-@keyframes dt-console-row-flash {
-  0%,
-  40% {
-    background: rgba(255, 213, 79, 0.55);
-  }
-  100% {
-    background: transparent;
-  }
+  animation: dt-brought-to 1800ms ease-out;
 }
 
 .dt-console-dot {

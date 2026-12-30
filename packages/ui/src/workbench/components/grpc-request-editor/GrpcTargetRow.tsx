@@ -1,7 +1,9 @@
 /**
  * GrpcTargetRow — the editor header's title slot: TLS lock + authority
  * input + the method selector grouped by service with call-shape
- * glyphs. The selector is also the definition's entry point in EVERY
+ * glyphs. The selector takes two thirds of the row and its list is as
+ * wide as it is: a list of full method names and its last line's two
+ * ends want the room more than an address does. The selector is also the definition's entry point in EVERY
  * state — workspace protobuf specs offer to link inline (linked, the
  * other specs read as a switch), an import-a-.proto action mints a
  * spec and links it, and a request its server defines has the list ask
@@ -9,12 +11,13 @@
  * list's last lines say the ask is out, why it gave nothing with the
  * way to ask again, what it waits for, and — once an answer is kept —
  * that the server's own reflection is in use, the line a way to the
- * Service definition tab; a persisted method the definition no
+ * Service definition tab, with Generate Collection at its end; a
+ * persisted method the definition no
  * longer declares stays visible as an unresolved entry instead of
  * silently blanking.
  */
 
-import { LoadingOutlined, LockOutlined, ReloadOutlined, UnlockOutlined } from '@ant-design/icons';
+import { FolderOutlined, LoadingOutlined, ReloadOutlined } from '@ant-design/icons';
 import type { GrpcMethodRef } from '@openheaders/core/types';
 import type { ProtoStreamingShape } from '@openheaders/core/proto';
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -23,6 +26,7 @@ import type React from 'react';
 import { type Dispatch, type SetStateAction, useCallback, useEffect, useMemo, useRef } from 'react';
 import { TemplateInput } from '../template-input';
 import type { GrpcDraft } from './draft';
+import GrpcTlsLock from './GrpcTlsLock';
 import { reflectionFailureText } from './grpc-reflection-copy';
 import type { GrpcDefinitionState } from './useGrpcDefinition';
 import type { GrpcSpecBinding } from './useGrpcSpecBinding';
@@ -59,6 +63,12 @@ interface GrpcTargetRowProps {
   /** Opens the Service definition tab — the reflection line's press.
    *  Handed in by the request's tab; without it the line is plain words. */
   onOpenDefinition?: () => void;
+  /** Makes a collection of the server's methods — the reflection line's
+   *  Generate Collection. Handed in only where there is an answer to
+   *  make one from and the person may. */
+  onGenerateCollection?: () => void;
+  /** Opens the settings of TLS and trust — the lock's popover link. */
+  onOpenTlsSettings?: () => void;
   /** The list is open — the editor's, so Invoke can open it. */
   listOpen: boolean;
   onListOpenChange: (open: boolean) => void;
@@ -74,6 +84,8 @@ const GrpcTargetRow: React.FC<GrpcTargetRowProps> = ({
   onReflect,
   reflectWaitsFor,
   onOpenDefinition,
+  onGenerateCollection,
+  onOpenTlsSettings,
   listOpen,
   onListOpenChange,
 }) => {
@@ -270,28 +282,42 @@ const GrpcTargetRow: React.FC<GrpcTargetRowProps> = ({
         </Text>
       )}
       {kept !== null && (
-        <div style={lineStyle} data-testid="grpc-method-source">
-          <Text type="secondary" style={lineText}>
-            {onOpenDefinition ? (
-              <button type="button" className="grpc-method-source-link" onClick={onOpenDefinition}>
-                {t('workbench.editors.grpc.method.usingReflection')}
-              </button>
-            ) : (
-              t('workbench.editors.grpc.method.usingReflection')
+        <div style={{ ...lineStyle, justifyContent: 'space-between' }}>
+          <div style={lineStyle} data-testid="grpc-method-source">
+            <Text type="secondary" style={lineText}>
+              {onOpenDefinition ? (
+                <button type="button" className="grpc-method-source-link" onClick={onOpenDefinition}>
+                  {t('workbench.editors.grpc.method.usingReflection')}
+                </button>
+              ) : (
+                t('workbench.editors.grpc.method.usingReflection')
+              )}
+            </Text>
+            {onReflect && (
+              <Tooltip title={t('workbench.editors.grpc.method.refreshReflection')}>
+                <Button
+                  size="small"
+                  type="text"
+                  icon={<ReloadOutlined style={{ fontSize: 11 }} />}
+                  loading={reflecting}
+                  disabled={reflectWaitsFor !== null}
+                  onClick={onReflect}
+                  data-testid="grpc-method-reflect-again"
+                />
+              </Tooltip>
             )}
-          </Text>
-          {onReflect && (
-            <Tooltip title={t('workbench.editors.grpc.method.refreshReflection')}>
-              <Button
-                size="small"
-                type="text"
-                icon={<ReloadOutlined style={{ fontSize: 11 }} />}
-                loading={reflecting}
-                disabled={reflectWaitsFor !== null}
-                onClick={onReflect}
-                data-testid="grpc-method-reflect-again"
-              />
-            </Tooltip>
+          </div>
+          {onGenerateCollection && (
+            <Button
+              size="small"
+              type="link"
+              icon={<FolderOutlined style={{ fontSize: 11 }} />}
+              style={{ padding: 0, height: 'auto', fontSize: 11 }}
+              onClick={onGenerateCollection}
+              data-testid="grpc-method-generate-collection"
+            >
+              {t('workbench.editors.spec.generate.button')}
+            </Button>
           )}
         </div>
       )}
@@ -300,19 +326,11 @@ const GrpcTargetRow: React.FC<GrpcTargetRowProps> = ({
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
-      <Tooltip placement="bottom" title={draft.tls ? t('workbench.editors.grpc.tls.on') : t('workbench.editors.grpc.tls.off')}>
-        <Button
-          icon={
-            draft.tls ? (
-              <LockOutlined style={{ color: token.colorSuccess }} />
-            ) : (
-              <UnlockOutlined style={{ color: token.colorWarning }} />
-            )
-          }
-          onClick={() => setDraft((d) => ({ ...d, tls: !d.tls }))}
-          aria-label={draft.tls ? t('workbench.editors.grpc.tls.on') : t('workbench.editors.grpc.tls.off')}
-        />
-      </Tooltip>
+      <GrpcTlsLock
+        tls={draft.tls}
+        onToggle={() => setDraft((d) => ({ ...d, tls: !d.tls }))}
+        onOpenSettings={onOpenTlsSettings}
+      />
       {/* The target rides the variable plane (the WS target row's dress):
         `{{refs}}` paint, suggest and flag — the executor resolves the
         authority at Invoke. */}
@@ -323,12 +341,12 @@ const GrpcTargetRow: React.FC<GrpcTargetRowProps> = ({
         size="small"
         flagUnresolved
         expandOnFocus
-        style={{ flex: 1, minWidth: 0, fontFamily: "'SF Mono', monospace", fontSize: 12 }}
+        style={{ flex: '1 1 0', minWidth: 0, fontFamily: "'SF Mono', monospace", fontSize: 12 }}
         data-testid="grpc-url-input"
       />
       <Select
         ref={listRef}
-        style={{ width: 280, flexShrink: 0 }}
+        style={{ flex: '2 1 0', minWidth: 280 }}
         placeholder={t('workbench.editors.grpc.method.placeholder')}
         // null, not undefined — an undefined value flips the antd
         // Select to uncontrolled, so a clicked link/import action

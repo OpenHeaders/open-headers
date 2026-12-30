@@ -22,8 +22,11 @@ export const workbenchEditorsGrpc = {
   // ── gRPC request editor ─────────────────────────────────────────────
   'workbench.editors.grpc.notFound': 'gRPC-Anfrage nicht gefunden.',
   'workbench.editors.grpc.urlPlaceholder': 'URL eingeben',
-  'workbench.editors.grpc.tls.on': 'TLS an — klicke, um zu Klartext zu wechseln',
-  'workbench.editors.grpc.tls.off': 'TLS aus (Klartext) — klicke, um zu TLS zu wechseln',
+  'workbench.editors.grpc.tls.disable': 'TLS deaktivieren',
+  'workbench.editors.grpc.tls.enable': 'TLS aktivieren',
+  'workbench.editors.grpc.tls.secured': 'Dieser Aufruf läuft über eine gesicherte Verbindung.',
+  'workbench.editors.grpc.tls.plaintext': 'Dieser Aufruf läuft im Klartext, ungesichert.',
+  'workbench.editors.grpc.tls.settings': 'Einstellungen für TLS & Vertrauen',
   'workbench.editors.grpc.method.placeholder': 'Wähle eine Methode',
   'workbench.editors.grpc.method.noSpecPlaceholder': 'Verknüpfe eine Protobuf-Spezifikation, um eine Methode zu wählen',
   'workbench.editors.grpc.method.unresolvedGroup': 'Nicht in der verknüpften Spezifikation',

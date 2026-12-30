@@ -28,8 +28,11 @@ export const workbenchEditorsGrpc = {
   // ── gRPC request editor ─────────────────────────────────────────────
   'workbench.editors.grpc.notFound': 'Запрос gRPC не найден.',
   'workbench.editors.grpc.urlPlaceholder': 'Введите URL-адрес',
-  'workbench.editors.grpc.tls.on': 'TLS включён — нажмите, чтобы переключиться на открытый текст',
-  'workbench.editors.grpc.tls.off': 'TLS выключен (открытый текст) — нажмите, чтобы переключиться на TLS',
+  'workbench.editors.grpc.tls.disable': 'Отключить TLS',
+  'workbench.editors.grpc.tls.enable': 'Включить TLS',
+  'workbench.editors.grpc.tls.secured': 'Этот вызов идёт по защищённому соединению.',
+  'workbench.editors.grpc.tls.plaintext': 'Этот вызов идёт открытым текстом, без защиты.',
+  'workbench.editors.grpc.tls.settings': 'Настройки TLS и доверия',
   'workbench.editors.grpc.method.placeholder': 'Выберите метод',
   'workbench.editors.grpc.method.noSpecPlaceholder': 'Привяжите спецификацию Protobuf, чтобы выбрать метод',
   'workbench.editors.grpc.method.unresolvedGroup': 'Нет в привязанной спецификации',

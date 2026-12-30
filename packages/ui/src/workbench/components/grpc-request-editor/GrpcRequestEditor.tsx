@@ -341,6 +341,25 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
     setActiveTab('definition');
   }, []);
   const pickMethodFirst = draft.method === undefined ? openMethodList : null;
+  // The lock's link leads to the Settings tab's TLS & trust group, brought into view there.
+  const [tlsSettingsRevealed, setTlsSettingsRevealed] = useState(false);
+  const openTlsSettings = useCallback(() => {
+    setActiveTab('settings');
+    setTlsSettingsRevealed(true);
+  }, []);
+  const endTlsSettingsReveal = useCallback(() => setTlsSettingsRevealed(false), []);
+  // The list's Generate Collection closes the list it stands in: the first method's tab is about to open.
+  const generateCollection = collection.generate;
+  const generateFromList = useMemo(
+    () =>
+      generateCollection === null
+        ? undefined
+        : () => {
+            setMethodListOpen(false);
+            generateCollection();
+          },
+    [generateCollection],
+  );
 
   // ── Invoke plane ─────────────────────────────────────────────────
   // Opt-in posture: a message that isn't valid JSON invokes anyway as
@@ -480,6 +499,8 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
         {...(mayReflect ? { onReflect: handleReflect } : {})}
         reflectWaitsFor={reflectWaitsFor}
         onOpenDefinition={openDefinitionFromList}
+        {...(generateFromList !== undefined ? { onGenerateCollection: generateFromList } : {})}
+        onOpenTlsSettings={openTlsSettings}
         listOpen={methodListOpen}
         onListOpenChange={setMethodListOpen}
       />
@@ -794,6 +815,8 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
                           sendInvalidMessage={sendInvalidMessage}
                           onSendInvalidMessageChange={setSendInvalidMessage}
                           inherited={inheritedSettings}
+                          tlsRevealed={tlsSettingsRevealed}
+                          onTlsRevealed={endTlsSettingsReveal}
                         />
                       )}
                       </SessionLock>

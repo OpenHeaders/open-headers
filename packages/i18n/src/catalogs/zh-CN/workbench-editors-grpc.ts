@@ -21,8 +21,11 @@ export const workbenchEditorsGrpc = {
   // ── gRPC request editor ─────────────────────────────────────────────
   'workbench.editors.grpc.notFound': '未找到 gRPC 请求。',
   'workbench.editors.grpc.urlPlaceholder': '输入 URL',
-  'workbench.editors.grpc.tls.on': 'TLS 已开启——点击切换为明文',
-  'workbench.editors.grpc.tls.off': 'TLS 已关闭（明文）——点击切换为 TLS',
+  'workbench.editors.grpc.tls.disable': '停用 TLS',
+  'workbench.editors.grpc.tls.enable': '启用 TLS',
+  'workbench.editors.grpc.tls.secured': '此调用通过安全连接发送。',
+  'workbench.editors.grpc.tls.plaintext': '此调用以明文发送，未受保护。',
+  'workbench.editors.grpc.tls.settings': 'TLS 与信任设置',
   'workbench.editors.grpc.method.placeholder': '选择一个方法',
   'workbench.editors.grpc.method.noSpecPlaceholder': '关联一个 Protobuf 规范以挑选方法',
   'workbench.editors.grpc.method.unresolvedGroup': '不在已关联的规范中',

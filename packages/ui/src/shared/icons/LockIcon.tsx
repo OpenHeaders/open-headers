@@ -1,5 +1,6 @@
 /**
- * LockIcon — a closed padlock. It stands for a spec's security schemes: the ways a call proves who makes it. Drawn on a 16x16 grid with 1.5px strokes and wrapped
+ * LockIcon — a closed padlock. It stands for a spec's security schemes: the ways a call proves who makes it; and for
+ * a channel that is secured (`LockOffIcon` is its other state). Drawn on a 16x16 grid with 1.5px strokes and wrapped
  * in antd's Icon so it inherits `.anticon` sizing and currentColor like
  * every stock icon.
  */

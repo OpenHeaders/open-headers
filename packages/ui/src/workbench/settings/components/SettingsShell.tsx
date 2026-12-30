@@ -11,6 +11,8 @@ import { Button, ConfigProvider, type InputRef, Popconfirm, Skeleton, theme } fr
 import type React from 'react';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { useUiTheme } from '@openheaders/ui/context/ui-theme';
+import { markBroughtTo } from '@openheaders/ui/shared/brought-to-mark';
 import { DesktopTeaser } from '@openheaders/ui/shared/desktop-teaser';
 import { RollbackIcon } from '@openheaders/ui/shared/icons';
 import { useModifiedCount, useResetAllSettings, useSetting } from '../hooks';
@@ -32,6 +34,7 @@ interface SettingsShellProps {
 
 const SettingsShell: React.FC<SettingsShellProps> = ({ initialSettingKey, initialCategoryId }) => {
   const { token } = theme.useToken();
+  const { saveAccent } = useUiTheme();
   const t = useT();
   const [query, setQuery] = useState('');
   const [showLabels] = useSetting('general.settingsShowCategoryLabels');
@@ -141,7 +144,7 @@ const SettingsShell: React.FC<SettingsShellProps> = ({ initialSettingKey, initia
   }, [activeId, query]);
 
   // Deep-link landing: when the shell opened targeted at one setting,
-  // scroll its row into view and flash-highlight it once the pane
+  // scroll its row into view and mark it as brought to once the pane
   // content carries it (panes lazy-load, so the row can arrive a few
   // frames after mount — poll briefly instead of racing Suspense).
   useEffect(() => {
@@ -153,16 +156,7 @@ const SettingsShell: React.FC<SettingsShellProps> = ({ initialSettingKey, initia
       const row = paneRef.current?.querySelector<HTMLElement>(`[data-setting-key="${initialSettingKey}"]`);
       if (row) {
         row.scrollIntoView({ block: 'center' });
-        if (typeof row.animate === 'function') {
-          row.animate(
-            [
-              { backgroundColor: token.colorWarningBg },
-              { backgroundColor: token.colorWarningBg, offset: 0.6 },
-              { backgroundColor: 'transparent' },
-            ],
-            { duration: 2400, easing: 'ease-out' },
-          );
-        }
+        markBroughtTo(row, saveAccent);
         return;
       }
       tries += 1;
@@ -172,34 +166,7 @@ const SettingsShell: React.FC<SettingsShellProps> = ({ initialSettingKey, initia
     return () => {
       cancelled = true;
     };
-  }, [initialSettingKey, token.colorWarningBg]);
-
-  // Deep-link on mount: scroll the matching setting into view and flash it.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only deep link
-  useEffect(() => {
-    if (!initialSettingKey) return;
-    const id = window.requestAnimationFrame(() => {
-      const pane = paneRef.current;
-      if (!pane) return;
-      const el = pane.querySelector<HTMLElement>(`[data-setting-key="${initialSettingKey}"]`);
-      if (!el) return;
-      const containerRect = pane.getBoundingClientRect();
-      const elRect = el.getBoundingClientRect();
-      const offset = elRect.top - containerRect.top + pane.scrollTop - pane.clientHeight / 2 + elRect.height / 2;
-      pane.scrollTo({ top: Math.max(0, offset), behavior: 'auto' });
-      // Hold the flash, then fade — long enough to survive the eye
-      // travel from wherever the deep link was clicked.
-      el.animate(
-        [
-          { background: token.colorPrimaryBg, offset: 0 },
-          { background: token.colorPrimaryBg, offset: 0.85 },
-          { background: 'transparent', offset: 1 },
-        ],
-        { duration: 5000, easing: 'ease-out' },
-      );
-    });
-    return () => window.cancelAnimationFrame(id);
-  }, []);
+  }, [initialSettingKey, saveAccent]);
 
   // ── Render ──────────────────────────────────────────────────────────
 

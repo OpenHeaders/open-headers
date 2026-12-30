@@ -16,8 +16,9 @@
  *   - the method list: no row that asks; its last lines say an ask is
  *     out, why one gave nothing with the way to ask again, what an ask
  *     waits for, and where the methods came from once an answer is
- *     kept; nothing of the server where the send is not offered or a
- *     spec is linked;
+ *     kept, with Generate Collection at that line's end where a way is
+ *     handed in; nothing of the server where the send is not offered or
+ *     a spec is linked;
  *   - the request's tab: the new tab stands after Scripts, an ask rides
  *     the call's place and fills the list, the call is handed the kept
  *     files; the list, once open, asks by itself and fills in place,
@@ -25,7 +26,8 @@
  *     request that names no method opens the list and closes its own
  *     hint; the list's reflection line opens the tab; Generate
  *     Collection, for a person who may make a collection, makes one of
- *     the server's methods and opens the first.
+ *     the server's methods and opens the first — from the tab, and from
+ *     the list, which it closes.
  */
 
 import '../../helpers/monaco-page';
@@ -448,6 +450,7 @@ describe("a gRPC request's method list and what it says of its server", () => {
   });
   const DRAFT = { ...draftFromGrpcRequest(SAY_HELLO), url: ADDRESS };
   const onReflect = vi.fn();
+  const onGenerateCollection = vi.fn();
 
   interface Handed {
     state?: GrpcDefinitionState;
@@ -456,6 +459,7 @@ describe("a gRPC request's method list and what it says of its server", () => {
     waitsFor?: string | null;
     url?: string;
     method?: { service: string; rpc: string };
+    generates?: boolean;
   }
 
   const row = ({
@@ -465,6 +469,7 @@ describe("a gRPC request's method list and what it says of its server", () => {
     waitsFor = null,
     url = ADDRESS,
     method,
+    generates = false,
   }: Handed) => (
     <TargetRowWithItsList
       draft={{ ...DRAFT, url, method }}
@@ -474,6 +479,7 @@ describe("a gRPC request's method list and what it says of its server", () => {
       workspaceId="ws-shown"
       {...(offered ? { onReflect } : {})}
       reflectWaitsFor={waitsFor}
+      {...(generates ? { onGenerateCollection } : {})}
     />
   );
 
@@ -557,6 +563,36 @@ describe("a gRPC request's method list and what it says of its server", () => {
 
     expect(line('grpc-method-source')).toBe('Using server reflection');
     expect(screen.getByTestId('grpc-method-source').querySelector('button.grpc-method-source-link')).toBeNull();
+  });
+
+  it('ends that line with Generate Collection where a way to make one is handed in, and a press makes it', () => {
+    render(row({ state: ANSWERED, generates: true }));
+
+    entriesOf('grpc-method-select');
+
+    const generate = screen.getByTestId('grpc-method-generate-collection');
+    expect(generate.textContent).toBe('Generate Collection');
+    expect(generate.parentElement).toBe(screen.getByTestId('grpc-method-source').parentElement);
+    expect(line('grpc-method-source')).toBe('Using server reflection');
+
+    fireEvent.click(generate);
+    expect(onGenerateCollection).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no Generate Collection in the list before any answer, under a linked spec, or where none is handed in', () => {
+    render(row({ generates: true }));
+    entriesOf('grpc-method-select');
+    expect(screen.queryByTestId('grpc-method-generate-collection')).toBeNull();
+    cleanup();
+
+    render(row({ state: BY_THE_SPEC, spec: SHELF_LINKED, generates: true }));
+    entriesOf('grpc-method-select');
+    expect(screen.queryByTestId('grpc-method-generate-collection')).toBeNull();
+    cleanup();
+
+    render(row({ state: ANSWERED }));
+    entriesOf('grpc-method-select');
+    expect(screen.queryByTestId('grpc-method-generate-collection')).toBeNull();
   });
 
   it('keeps the earlier answer listed while another address is asked, and says both', () => {
@@ -919,7 +955,7 @@ describe("a gRPC request's tab and its Service definition", () => {
     expect(h.reflectGrpc).not.toHaveBeenCalled();
   });
 
-  it('has no Generate Collection for a person who may not make a collection', async () => {
+  it('has no Generate Collection, in the tab or in the list, for a person who may not make a collection', async () => {
     h.plane = planeAt(placeOver(aBrowserWithAServer(true), { kind: 'grpc' }));
     await writeGrpcDefinitionCache('ws-shown', 'grpc4021', KEPT);
     render(editor({ ...A_REQUEST, uid: 'grpc4021' }, true, false));
@@ -928,5 +964,44 @@ describe("a gRPC request's tab and its Service definition", () => {
 
     expect(screen.getByTestId('grpc-definition-summary')).toBeTruthy();
     expect(screen.queryByTestId('grpc-definition-generate-collection')).toBeNull();
+    await act(async () => {
+      entriesOf('grpc-method-select');
+    });
+    expect(screen.getByTestId('grpc-method-source').textContent).toBe('Using server reflection');
+    expect(screen.queryByTestId('grpc-method-generate-collection')).toBeNull();
+  });
+
+  it('has a press of Generate Collection in the method list close the list and make the collection', async () => {
+    h.plane = planeAt(placeOver(aBrowserWithAServer(true), { kind: 'grpc' }));
+    h.createCollection.mockImplementation(async (name: string) => ({
+      uid: 'col04022',
+      path: `requests/${name}`,
+      name,
+    }));
+    h.setCollectionVariables.mockResolvedValue(true);
+    h.createGrpcRequest.mockImplementation(async (input: { name: string; parentPath: string }) =>
+      buildEmptyGrpcRequest({
+        uid: `listed-${input.name}`,
+        path: `${input.parentPath}/${input.name}`,
+        name: input.name,
+      }),
+    );
+    await writeGrpcDefinitionCache('ws-shown', 'grpc4022', KEPT);
+    render(editor({ ...A_REQUEST, uid: 'grpc4022' }));
+    await waitFor(() => expect(h.handed?.reflectedFiles).toEqual([GREETER_FILE]));
+    const list = screen.getByTestId('grpc-method-select');
+
+    await act(async () => {
+      entriesOf('grpc-method-select');
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('grpc-method-generate-collection'));
+    });
+
+    await waitFor(() => expect(onOpenGrpcRequest).toHaveBeenCalledWith('listed-SayHello', 'SayHello'));
+    expect(list.className).not.toContain('ant-select-open');
+    expect(h.createCollection).toHaveBeenCalledWith(ADDRESS, { arrival: true });
+    expect(h.createGrpcRequest).toHaveBeenCalledTimes(4);
+    expect(h.reflectGrpc).not.toHaveBeenCalled();
   });
 });

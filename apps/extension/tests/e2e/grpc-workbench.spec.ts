@@ -535,7 +535,7 @@ test('a generated request invokes with only the authority filled', async () => {
   // Still on the generated GetBook tab. The seed factory defaults are
   // url '' + TLS on; the probe is plaintext h2c.
   await page.getByTestId('grpc-url-input').filter({ visible: true }).first().fill(PROBE_URL);
-  await page.getByLabel('TLS on — click to switch to plaintext').filter({ visible: true }).first().click();
+  await page.getByLabel('Disable TLS').filter({ visible: true }).first().click();
   await invokeAndAwaitOk();
   const responsePane = page.getByTestId('grpc-response-pane').filter({ visible: true }).first();
   await expect(responsePane).toContainText('The Open Headers Field Guide');

@@ -6,6 +6,8 @@
  *
  *   R1  A Protobuf spec the workspace holds (R5 links it).
  *   R2  Before any ask: the tab's ask and Invoke wait for an address;
+ *       the lock is turned and its popover leads to the Settings tab's
+ *       TLS & trust group;
  *       with one written and no method named, a press of Invoke opens
  *       the method list, and the open list asks the server by itself
  *       and fills in place.
@@ -25,8 +27,10 @@
  *       the server and then calls.
  *   R7  A press whose ask gets no definition makes no call and says
  *       why in the result.
- *   R8  Generate Collection, beside the counts once the server
- *       answered: a collection named by the address, its address a
+ *   R8  Generate Collection, beside the tab's counts and at the right
+ *       end of the method list's "Using server reflection" row once the
+ *       server answered; pressed
+ *       in the list: a collection named by the address, its address a
  *       variable every request writes, the first method's tab opened
  *       with its method resolved and nobody asked, and its call back
  *       `0 OK`.
@@ -197,11 +201,15 @@ test('R2 — before any ask: the tab and Invoke wait for an address; Invoke open
 
   await visible('grpc-url-input').fill(ADDRESS);
   // The probe is plaintext h2c.
-  await page
-    .getByRole('button', { name: /^TLS on/ })
-    .filter({ visible: true })
-    .first()
-    .click();
+  await visible('grpc-tls-lock').click();
+  await expect(visible('grpc-tls-lock')).toHaveAttribute('data-tls', 'off');
+  // The lock's popover leads to the Settings tab's TLS & trust group.
+  await visible('grpc-tls-lock').hover();
+  await expect(visible('grpc-tls-popover')).toContainText('Enable TLS');
+  await visible('grpc-tls-settings').click();
+  await expect(tab('Settings')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('button', { name: 'TLS & trust' }).filter({ visible: true }).first()).toBeInViewport();
+  await tab('Service definition').click();
   await expect(visible('grpc-definition-reflect')).toBeEnabled();
   await expect(visible('grpc-definition-reflect')).toHaveText('Use server reflection');
   await expect(visible('grpc-definition-stamp')).toContainText(/^Not reflected yet/);
@@ -336,7 +344,19 @@ test('R8 — Generate Collection: the server’s methods as a collection, the fi
   await visible('grpc-definition-reflect').click();
   await expect(visible('grpc-definition-summary')).toContainText('7 methods', { timeout: 30_000 });
 
-  await generate.first().click();
+  await expect(generate).toHaveCount(1);
+
+  // The method list's last line ends with it too; pressed there, the list closes and the collection is made.
+  await openMethodList();
+  await expect(visible('grpc-method-source')).toHaveText('Using server reflection');
+  // One row: the link stands to the right of the reflection line, level with it.
+  const line = await visible('grpc-method-source').boundingBox();
+  const link = await visible('grpc-method-generate-collection').boundingBox();
+  if (line === null || link === null) throw new Error('the list’s last row is not drawn');
+  expect(link.x).toBeGreaterThan(line.x + line.width);
+  expect(Math.abs(link.y + link.height / 2 - (line.y + line.height / 2))).toBeLessThan(line.height / 2);
+  await visible('grpc-method-generate-collection').click();
+  await expect(page.locator('.ant-select-dropdown').filter({ visible: true })).toHaveCount(0);
   await expect(page.getByText(`Generated "${ADDRESS}" — 7 gRPC requests`)).toBeVisible({ timeout: 30_000 });
   // A reload does not bring the requests' list back for sure.
   await showRequestsView(page);

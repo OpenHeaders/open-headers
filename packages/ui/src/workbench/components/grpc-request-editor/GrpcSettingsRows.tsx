@@ -28,6 +28,8 @@ import {
 } from '@openheaders/core/schemas';
 import type { KindSettings } from '@openheaders/core/settings-inheritance';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { useUiTheme } from '@openheaders/ui/context/ui-theme';
+import { markBroughtTo } from '@openheaders/ui/shared/brought-to-mark';
 import {
   byteSizeInterpreter,
   durationMsInterpreter,
@@ -45,7 +47,7 @@ import {
 } from '@openheaders/ui/shared/settings-rows';
 import { ConfigProvider, theme } from 'antd';
 import type React from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ExecutionPlaceKnobRow from '../../execution-place/ExecutionPlaceKnobRow';
 import type { OwnExecutionPlace } from '../../execution-place/local-place';
 import DialRows, { isDialModified } from '../shared/dial/DialRows';
@@ -151,6 +153,10 @@ export interface GrpcSettingsRowsProps {
   unsaved?: ReadonlySet<string>;
   /** The ancestor plane — see the shared blocks. */
   inherited?: InheritedSettingsView;
+  /** The rows were opened for the TLS & trust group: it is unfolded,
+   *  brought into view and marked, and the caller is told once. */
+  tlsRevealed?: boolean;
+  onTlsRevealed?: () => void;
 }
 
 const GrpcSettingsRows: React.FC<GrpcSettingsRowsProps> = ({
@@ -161,9 +167,12 @@ const GrpcSettingsRows: React.FC<GrpcSettingsRowsProps> = ({
   messages,
   unsaved,
   inherited,
+  tlsRevealed = false,
+  onTlsRevealed,
 }) => {
   const t = useT();
   const { token } = theme.useToken();
+  const { saveAccent } = useUiTheme();
   const runtime: RequestRuntimeKind = getCapability('requestRuntime')?.() ?? 'browser';
   const container = scope === 'container';
   const rows = inheritedRowsFor(inherited);
@@ -177,6 +186,22 @@ const GrpcSettingsRows: React.FC<GrpcSettingsRowsProps> = ({
       sessionCollapsed[key] = next;
       return { ...c, [key]: next };
     });
+  const tlsGroupRef = useRef<HTMLDivElement>(null);
+  const tlsFolded = collapsed.tls === true;
+  useEffect(() => {
+    if (!tlsRevealed) return;
+    if (tlsFolded) {
+      sessionCollapsed.tls = false;
+      setCollapsed((c) => ({ ...c, tls: false }));
+      return;
+    }
+    const group = tlsGroupRef.current;
+    if (group !== null) {
+      group.scrollIntoView({ block: 'nearest' });
+      markBroughtTo(group, saveAccent);
+    }
+    onTlsRevealed?.();
+  }, [tlsRevealed, tlsFolded, onTlsRevealed, saveAccent]);
   // The keepalive timeout rides an interval — the row's own or the
   // inherited one.
   const keepaliveIntervalEffective = value.keepaliveIntervalMs ?? inherited?.settings.keepaliveIntervalMs;
@@ -341,19 +366,21 @@ const GrpcSettingsRows: React.FC<GrpcSettingsRowsProps> = ({
             />
           )}
         </GroupSection>
-        <TlsTrustGroup
-          groupLabel={t(GRPC_GROUP_LABEL_KEY.tls)}
-          groupInfo={grpcSettingsGroupInfo(t, 'tls')}
-          expanded={collapsed.tls !== true}
-          onToggle={() => toggleGroup('tls')}
-          value={value}
-          onChange={(next) => set(next)}
-          rowInfo={(key) => grpcSettingsRowInfo(t, key)}
-          unsaved={unsaved}
-          inherited={inherited}
-          trustedRootsRow={!container}
-          testIdPrefix="grpc"
-        />
+        <div ref={tlsGroupRef} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <TlsTrustGroup
+            groupLabel={t(GRPC_GROUP_LABEL_KEY.tls)}
+            groupInfo={grpcSettingsGroupInfo(t, 'tls')}
+            expanded={!tlsFolded}
+            onToggle={() => toggleGroup('tls')}
+            value={value}
+            onChange={(next) => set(next)}
+            rowInfo={(key) => grpcSettingsRowInfo(t, key)}
+            unsaved={unsaved}
+            inherited={inherited}
+            trustedRootsRow={!container}
+            testIdPrefix="grpc"
+          />
+        </div>
         {messages !== undefined && !container && (
           <GroupSection
             label={t(GRPC_GROUP_LABEL_KEY.messages)}

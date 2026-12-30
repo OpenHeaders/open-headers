@@ -34,6 +34,8 @@ import { Button, Checkbox, Dropdown, Input, type InputRef, theme } from 'antd';
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { useUiTheme } from '@openheaders/ui/context/ui-theme';
+import { markBroughtTo } from '@openheaders/ui/shared/brought-to-mark';
 import {
   type BackendConnectionPatch,
   dismissBackendIdentityChange,
@@ -84,6 +86,7 @@ const MAX_NAME_LENGTH = 64;
 
 export const BackendConnectionsList: React.FC<{ host: Host }> = ({ host }) => {
   const { token } = theme.useToken();
+  const { saveAccent } = useUiTheme();
   const t = useT();
   const backends = useBackends();
   const orgConflicts = useBackendOrgConflicts();
@@ -137,12 +140,7 @@ export const BackendConnectionsList: React.FC<{ host: Host }> = ({ host }) => {
     );
     if (!shown) return;
     shown.scrollIntoView({ block: 'nearest' });
-    if (typeof shown.animate !== 'function') return;
-    const ring = `0 0 0 2px ${token.colorPrimary}`;
-    shown.animate([{ boxShadow: ring }, { boxShadow: ring, offset: 0.8 }, { boxShadow: '0 0 0 2px transparent' }], {
-      duration: 1600,
-      easing: 'ease-out',
-    });
+    markBroughtTo(shown, saveAccent);
   };
 
   const connectDesktopAppInstead = (): void => {

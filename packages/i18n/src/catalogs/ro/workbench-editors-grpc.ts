@@ -28,8 +28,11 @@ export const workbenchEditorsGrpc = {
   // ── gRPC request editor ─────────────────────────────────────────────
   'workbench.editors.grpc.notFound': 'Cererea gRPC nu a fost găsită.',
   'workbench.editors.grpc.urlPlaceholder': 'Introduceți adresa URL',
-  'workbench.editors.grpc.tls.on': 'TLS activat — apăsați pentru a trece la text simplu',
-  'workbench.editors.grpc.tls.off': 'TLS dezactivat (text simplu) — apăsați pentru a trece la TLS',
+  'workbench.editors.grpc.tls.disable': 'Dezactivați TLS',
+  'workbench.editors.grpc.tls.enable': 'Activați TLS',
+  'workbench.editors.grpc.tls.secured': 'Acest apel trece printr-o conexiune securizată.',
+  'workbench.editors.grpc.tls.plaintext': 'Acest apel trece în text simplu, nesecurizat.',
+  'workbench.editors.grpc.tls.settings': 'Setări TLS și încredere',
   'workbench.editors.grpc.method.placeholder': 'Selectați o metodă',
   'workbench.editors.grpc.method.noSpecPlaceholder': 'Legați o specificație Protobuf pentru a alege o metodă',
   'workbench.editors.grpc.method.unresolvedGroup': 'Nu este în specificația legată',

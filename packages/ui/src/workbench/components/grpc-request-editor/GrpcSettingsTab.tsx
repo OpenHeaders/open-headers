@@ -32,6 +32,9 @@ interface GrpcSettingsTabProps {
   onSendInvalidMessageChange: (next: boolean) => void;
   /** The ancestor plane — see the rows. */
   inherited?: InheritedSettingsView;
+  /** The tab was opened for its TLS & trust group — see the rows. */
+  tlsRevealed?: boolean;
+  onTlsRevealed?: () => void;
 }
 
 /** The draft as the rows' value: the inheritable keys as they are plus
@@ -50,6 +53,8 @@ const GrpcSettingsTab: React.FC<GrpcSettingsTabProps> = ({
   sendInvalidMessage,
   onSendInvalidMessageChange,
   inherited,
+  tlsRevealed,
+  onTlsRevealed,
 }) => (
   <GrpcSettingsRows
     value={valueOf(draft)}
@@ -57,6 +62,8 @@ const GrpcSettingsTab: React.FC<GrpcSettingsTabProps> = ({
     place={place}
     messages={{ sendInvalidMessage, onSendInvalidMessageChange }}
     inherited={inherited}
+    tlsRevealed={tlsRevealed}
+    onTlsRevealed={onTlsRevealed}
   />
 );
 

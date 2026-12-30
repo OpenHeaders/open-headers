@@ -150,19 +150,24 @@
   background: var(--dt-row-selected);
 }
 
-/* Flash pulse for cross-row jumps (preflight ⇄ parent, etc.). The row
- * picks up a warm yellow tint, then fades out over ~1s. The CSS
- * animation is the timer — TrafficList only sets/clears the class. */
+/* The mark of a row a jump landed on (preflight ⇄ parent, etc.) — the
+ * app's one drawing of a thing brought into view
+ * (`shared/brought-to-mark`): an orange border inside the row's own
+ * box, held a little over a second, then faded. TrafficList sets the
+ * class and clears it when the drawing has ended. */
 .dt-row--flash {
-  animation: dt-row-flash 1000ms ease-out;
+  animation: dt-brought-to 1800ms ease-out;
 }
 
-@keyframes dt-row-flash {
-  0% {
-    background: rgba(255, 213, 79, 0.55);
+@keyframes dt-brought-to {
+  0%,
+  65% {
+    outline: 2px solid var(--dt-status-orange);
+    outline-offset: -2px;
   }
   100% {
-    background: transparent;
+    outline: 2px solid transparent;
+    outline-offset: -2px;
   }
 }
 

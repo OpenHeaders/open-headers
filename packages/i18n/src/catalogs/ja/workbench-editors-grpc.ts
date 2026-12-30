@@ -22,8 +22,11 @@ export const workbenchEditorsGrpc = {
   // ── gRPC request editor ─────────────────────────────────────────────
   'workbench.editors.grpc.notFound': 'gRPC リクエストが見つかりません。',
   'workbench.editors.grpc.urlPlaceholder': 'URL を入力',
-  'workbench.editors.grpc.tls.on': 'TLS オン。クリックで平文に切り替え',
-  'workbench.editors.grpc.tls.off': 'TLS オフ（平文）。クリックで TLS に切り替え',
+  'workbench.editors.grpc.tls.disable': 'TLS を無効にする',
+  'workbench.editors.grpc.tls.enable': 'TLS を有効にする',
+  'workbench.editors.grpc.tls.secured': 'この呼び出しは保護された接続で送られます。',
+  'workbench.editors.grpc.tls.plaintext': 'この呼び出しは平文で送られ、保護されません。',
+  'workbench.editors.grpc.tls.settings': 'TLS と信頼の設定',
   'workbench.editors.grpc.method.placeholder': 'メソッドを選択',
   'workbench.editors.grpc.method.noSpecPlaceholder': 'メソッドを選ぶには Protobuf 仕様をリンクしてください',
   'workbench.editors.grpc.method.unresolvedGroup': 'リンクされた仕様にありません',

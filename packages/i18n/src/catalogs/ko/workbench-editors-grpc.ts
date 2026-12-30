@@ -25,8 +25,11 @@ export const workbenchEditorsGrpc = {
   // ── gRPC request editor ─────────────────────────────────────────────
   'workbench.editors.grpc.notFound': 'gRPC 요청을 찾을 수 없습니다.',
   'workbench.editors.grpc.urlPlaceholder': 'URL 주소를 입력하세요',
-  'workbench.editors.grpc.tls.on': 'TLS 켜짐. 클릭하면 평문으로 전환',
-  'workbench.editors.grpc.tls.off': 'TLS 꺼짐 (평문). 클릭하면 TLS 모드로 전환',
+  'workbench.editors.grpc.tls.disable': 'TLS 끄기',
+  'workbench.editors.grpc.tls.enable': 'TLS 켜기',
+  'workbench.editors.grpc.tls.secured': '이 호출은 보안 연결로 전송됩니다.',
+  'workbench.editors.grpc.tls.plaintext': '이 호출은 보호 없이 평문으로 전송됩니다.',
+  'workbench.editors.grpc.tls.settings': 'TLS 및 신뢰 설정',
   'workbench.editors.grpc.method.placeholder': '메서드 선택',
   'workbench.editors.grpc.method.noSpecPlaceholder': '메서드를 고르려면 Protobuf 사양을 연결하세요',
   'workbench.editors.grpc.method.unresolvedGroup': '연결된 사양에 없음',
