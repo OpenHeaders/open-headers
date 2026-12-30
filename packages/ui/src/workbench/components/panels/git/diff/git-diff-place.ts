@@ -16,6 +16,8 @@ export interface GitDiffTabs {
   close: (source: GitDiffSource) => void;
   /** The tab strip's label for the pair's tab. */
   name: (source: GitDiffSource, label: string) => void;
+  /** One pair's tab becomes another's, where it stands in the strip. */
+  step: (from: GitDiffSource, to: GitDiffSource) => void;
 }
 
 const registered = new Map<symbol, () => GitDiffTabs>();
@@ -86,6 +88,16 @@ export function subscribeWindowedGitDiff(listener: () => void): () => void {
 
 export function closeWindowedGitDiff(): void {
   if (windowed !== null) setWindowed(null);
+}
+
+/** A step to the file beside it, in a tab: the tab becomes that file's diff. */
+export function stepGitDiffTab(from: GitDiffSource, to: GitDiffSource): void {
+  tabs()?.step(from, to);
+}
+
+/** A step to the file beside it, in the shell's window: the window shows that file's diff. */
+export function stepWindowedGitDiff(to: GitDiffSource): void {
+  if (windowed !== null) setWindowed(to);
 }
 
 /** The gear's tick, pressed in a tab: diffs open in the window from now on, this one first. */

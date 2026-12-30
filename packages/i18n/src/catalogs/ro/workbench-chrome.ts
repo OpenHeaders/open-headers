@@ -721,6 +721,8 @@ export const workbenchChrome = {
   'workbench.gitLog.diff.tooLarge': 'Fișier prea mare pentru previzualizare ({size} KB).',
   'workbench.gitDiff.previous': 'Diferența anterioară',
   'workbench.gitDiff.next': 'Diferența următoare',
+  'workbench.gitDiff.previousFile': 'Fișierul anterior',
+  'workbench.gitDiff.nextFile': 'Fișierul următor',
   'workbench.gitDiff.files': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: '{count} fișier',

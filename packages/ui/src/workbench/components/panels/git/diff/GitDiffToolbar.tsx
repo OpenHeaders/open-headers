@@ -1,7 +1,8 @@
 /**
  * GitDiffToolbar — the diff viewer's row of tools, in the reference's
- * order: Previous and Next Difference, Jump to Source, how many files
- * the diff is over, Collapse Unchanged Fragments; then, at the right,
+ * order: Previous and Next Difference, Jump to Source, where the file
+ * stands among the files it was shown with and the step to the one
+ * before and the one after, Collapse Unchanged Fragments; then, at the right,
  * the count of differences, the viewer switch (side by side | unified)
  * and the gear with every other choice. Built from the git panes' own
  * pieces. Presentational: the options and the handlers come in.
@@ -16,6 +17,7 @@ import { GIT_TEXT_SIZE } from '../git-type-scale';
 import ToolbarIconButton from '../toolbar/ToolbarIconButton';
 import ToolbarSeparator from '../toolbar/ToolbarSeparator';
 import { useOptionMenu } from '../use-option-menu';
+import GitDiffFileStepper from './GitDiffFileStepper';
 import {
   type GitDiffOptions,
   gitDiffSettingsMenuItems,
@@ -34,11 +36,23 @@ export interface GitDiffWindowChoice {
   onToggle: () => void;
 }
 
+/** Where the diff's file stands among the files it was shown with, and the step to the one beside it. */
+export interface GitDiffFileStep {
+  /** 0-based. */
+  at: number;
+  count: number;
+  /** Absent at the list's first file. */
+  onPrevious?: () => void;
+  /** Absent at the list's last file. */
+  onNext?: () => void;
+}
+
 export interface GitDiffToolbarProps {
   options: GitDiffOptions;
   onChange: (next: GitDiffOptions) => void;
   differences: number;
-  fileCount: number;
+  /** Absent where the diff's file is in no list: the diff is over one file. */
+  files?: GitDiffFileStep;
   onStep: (by: 1 | -1) => void;
   /** Absent where the file has no source to jump to: the pencil is greyed. */
   onJumpToSource?: () => void;
@@ -50,7 +64,7 @@ const GitDiffToolbar: React.FC<GitDiffToolbarProps> = ({
   options,
   onChange,
   differences,
-  fileCount,
+  files,
   onStep,
   onJumpToSource,
   windowChoice,
@@ -97,9 +111,7 @@ const GitDiffToolbar: React.FC<GitDiffToolbarProps> = ({
         testid="git-diff-jump-to-source"
       />
       <ToolbarSeparator />
-      <span style={{ ...quiet, color: token.colorTextTertiary }} data-testid="git-diff-files">
-        {t('workbench.gitDiff.files', { count: fileCount })}
-      </span>
+      <GitDiffFileStepper files={files} />
       <ToolbarSeparator />
       <ToolbarIconButton
         icon={<CollapseAllIcon />}

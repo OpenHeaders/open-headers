@@ -12,7 +12,8 @@ import { useEffect } from 'react';
 import type { GitDiffSource } from '../../../../types';
 import DiffModal from '../DiffModal';
 import { useJumpToSource } from '../use-jump-to-source';
-import { closeWindowedGitDiff } from './git-diff-place';
+import { useGitDiffFileStep } from './git-diff-files';
+import { closeWindowedGitDiff, stepWindowedGitDiff } from './git-diff-place';
 import { gitDiffSides } from './git-diff-sides';
 import { useGitDiffPair } from './use-git-diff-pair';
 
@@ -25,6 +26,7 @@ const GitDiffWindow: React.FC<GitDiffWindowProps> = ({ source }) => {
   const { message } = AntApp.useApp();
   const { diff, error } = useGitDiffPair(source);
   const jumpToSource = useJumpToSource(source.workspaceId);
+  const files = useGitDiffFileStep(source, stepWindowedGitDiff);
 
   useEffect(() => {
     if (error === null) return;
@@ -37,6 +39,7 @@ const GitDiffWindow: React.FC<GitDiffWindowProps> = ({ source }) => {
       diff={diff}
       sides={gitDiffSides(source, t('workbench.gitDiff.side.workingTree'))}
       source={source}
+      files={files}
       onJumpToSource={(path) => jumpToSource(path)}
       onClose={closeWindowedGitDiff}
     />

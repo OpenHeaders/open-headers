@@ -102,6 +102,7 @@ const held = {
   open: vi.fn<GitDiffTabs['open']>(),
   close: vi.fn<GitDiffTabs['close']>(),
   name: vi.fn<GitDiffTabs['name']>(),
+  step: vi.fn<GitDiffTabs['step']>(),
 };
 let leave: (() => void) | null = null;
 
@@ -173,5 +174,29 @@ describe('the git diff window’s way to a tab', () => {
     expect(getSetting('diffViewer.separateWindow')).toBe(false);
     expect(held.open.mock.calls).toEqual([[SOURCE]]);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the step through a diff’s files', () => {
+  it('stands over the notice of a file with no text to show, so the step goes on past it', () => {
+    const onNext = vi.fn();
+    render(
+      <DiffModal
+        diff={makeDiff({ binary: true, oldContent: null, newContent: null })}
+        files={{ at: 1, count: 3, onNext }}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByTestId('git-tool-diff-binary')).toBeTruthy();
+    expect(screen.getByTestId('git-diff-files').textContent).toBe('2/3 files');
+    expect(screen.getByTestId('git-diff-previous-file').getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(screen.getByTestId('git-diff-next-file'));
+    expect(onNext).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not drawn over a notice where the file is in no list', () => {
+    open(makeDiff({ tooLarge: true, oldContent: null, newContent: null }));
+    expect(screen.getByTestId('git-tool-diff-too-large')).toBeTruthy();
+    expect(screen.queryByTestId('git-diff-notice-files')).toBeNull();
   });
 });

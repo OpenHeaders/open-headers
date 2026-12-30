@@ -3,7 +3,8 @@
  * names, read here, in the body the separate window shows. The tab
  * names its file as the workbench names it and tells the strip. Jump to
  * Source opens the file's editor beside it and the tab stays; the
- * gear's tick moves the diff to its separate window.
+ * gear's tick moves the diff to its separate window; a step to the file
+ * before or after turns this tab into that file's.
  */
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -13,7 +14,8 @@ import type { GitDiffSource } from '../../../../types';
 import { useJumpToSource } from '../use-jump-to-source';
 import { useWorkspaceFileNamer } from '../use-workspace-file-namer';
 import GitDiffBody from './GitDiffBody';
-import { moveGitDiffToWindow, nameGitDiffTab } from './git-diff-place';
+import { useGitDiffFileStep } from './git-diff-files';
+import { moveGitDiffToWindow, nameGitDiffTab, stepGitDiffTab } from './git-diff-place';
 import { gitDiffSides } from './git-diff-sides';
 import { useGitDiffPair } from './use-git-diff-pair';
 
@@ -28,6 +30,7 @@ const GitDiffTab: React.FC<GitDiffTabProps> = ({ source, label }) => {
   const { diff, error } = useGitDiffPair(source);
   const jumpToSource = useJumpToSource(source.workspaceId);
   const name = useWorkspaceFileNamer()(source.path);
+  const files = useGitDiffFileStep(source, (to) => stepGitDiffTab(source, to));
 
   useEffect(() => {
     if (name !== label) nameGitDiffTab(source, name);
@@ -48,6 +51,7 @@ const GitDiffTab: React.FC<GitDiffTabProps> = ({ source, label }) => {
         diff={diff}
         height="100%"
         sides={gitDiffSides(source, t('workbench.gitDiff.side.workingTree'))}
+        files={files}
         onJumpToSource={() => jumpToSource(source.path)}
         windowChoice={{ separate: false, onToggle: () => moveGitDiffToWindow(source) }}
       />

@@ -869,6 +869,8 @@ export const workbenchChrome = {
   'workbench.gitLog.diff.tooLarge': 'Archivo demasiado grande para la vista previa ({size} KB).',
   'workbench.gitDiff.previous': 'Diferencia anterior',
   'workbench.gitDiff.next': 'Diferencia siguiente',
+  'workbench.gitDiff.previousFile': 'Archivo anterior',
+  'workbench.gitDiff.nextFile': 'Archivo siguiente',
   'workbench.gitDiff.files': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: '{count} archivo',

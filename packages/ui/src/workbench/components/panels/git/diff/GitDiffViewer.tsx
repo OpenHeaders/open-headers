@@ -28,7 +28,7 @@ import { theme } from 'antd';
 import type React from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { GIT_TEXT_SIZE } from '../git-type-scale';
-import GitDiffToolbar, { type GitDiffWindowChoice } from './GitDiffToolbar';
+import GitDiffToolbar, { type GitDiffFileStep, type GitDiffWindowChoice } from './GitDiffToolbar';
 import { DEFAULT_GIT_DIFF_OPTIONS, type GitDiffOptions } from './git-diff-settings-menu';
 
 /** What each side of the pair is: a commit's short id, HEAD, the working tree. */
@@ -43,7 +43,7 @@ export interface GitDiffViewerProps {
   newText: string;
   language: string;
   sides?: GitDiffSides;
-  fileCount?: number;
+  files?: GitDiffFileStep;
   onJumpToSource?: () => void;
   windowChoice?: GitDiffWindowChoice;
 }
@@ -62,7 +62,7 @@ const GitDiffViewer: React.FC<GitDiffViewerProps> = ({
   newText,
   language,
   sides,
-  fileCount = 1,
+  files,
   onJumpToSource,
   windowChoice,
 }) => {
@@ -114,7 +114,7 @@ const GitDiffViewer: React.FC<GitDiffViewerProps> = ({
         options={options}
         onChange={setOptions}
         differences={model.changes.length}
-        fileCount={fileCount}
+        files={files}
         onStep={step}
         onJumpToSource={onJumpToSource}
         windowChoice={windowChoice}

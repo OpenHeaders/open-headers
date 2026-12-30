@@ -13,6 +13,7 @@ import { Modal } from 'antd';
 import type React from 'react';
 import type { GitDiffSource } from '../../../types';
 import GitDiffBody from './diff/GitDiffBody';
+import type { GitDiffFileStep } from './diff/GitDiffToolbar';
 import type { GitDiffSides } from './diff/GitDiffViewer';
 import { gitDiffHasTabs, moveGitDiffToTab } from './diff/git-diff-place';
 import NamedFileTitle from './NamedFileTitle';
@@ -23,12 +24,14 @@ export interface DiffModalProps {
   sides?: GitDiffSides;
   /** What the pair is of. Absent where this window is the diff's only place (over another window). */
   source?: GitDiffSource;
+  /** Where the file stands among the files it was shown with; absent, the diff is over one file. */
+  files?: GitDiffFileStep;
   /** Opens the editor of what the file is and closes this window; absent, Jump to Source is greyed. */
   onJumpToSource?: (path: string) => void;
   onClose: () => void;
 }
 
-const DiffModal: React.FC<DiffModalProps> = ({ diff, sides, source, onJumpToSource, onClose }) => (
+const DiffModal: React.FC<DiffModalProps> = ({ diff, sides, source, files, onJumpToSource, onClose }) => (
   <Modal
     open={diff !== null}
     title={diff !== null ? <NamedFileTitle messageKey="workbench.gitLog.diff.title" path={diff.path} /> : ''}
@@ -43,6 +46,7 @@ const DiffModal: React.FC<DiffModalProps> = ({ diff, sides, source, onJumpToSour
         diff={diff}
         height="62vh"
         sides={sides}
+        files={files}
         onJumpToSource={
           onJumpToSource === undefined
             ? undefined

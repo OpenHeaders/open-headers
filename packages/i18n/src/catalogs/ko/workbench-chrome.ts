@@ -684,6 +684,8 @@ export const workbenchChrome = {
   'workbench.gitLog.diff.tooLarge': '파일이 너무 커서 미리 볼 수 없습니다 ({size} KB).',
   'workbench.gitDiff.previous': '이전 차이',
   'workbench.gitDiff.next': '다음 차이',
+  'workbench.gitDiff.previousFile': '이전 파일',
+  'workbench.gitDiff.nextFile': '다음 파일',
   'workbench.gitDiff.files': ({ count }, locale) =>
     plural(locale, Number(count), {
       other: '파일 {count}개',

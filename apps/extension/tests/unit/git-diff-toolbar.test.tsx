@@ -36,7 +36,6 @@ function toolbar(overrides: Partial<React.ComponentProps<typeof GitDiffToolbar>>
       options={DEFAULT_GIT_DIFF_OPTIONS}
       onChange={onChange}
       differences={4}
-      fileCount={1}
       onStep={onStep}
       {...overrides}
     />,
@@ -68,6 +67,35 @@ describe('GitDiffToolbar', () => {
     toolbar();
     expect(button('git-diff-files').textContent).toBe('1 file');
     expect(button('git-diff-count').textContent).toBe('4 differences');
+    expect(screen.queryByTestId('git-diff-previous-file')).toBeNull();
+    expect(screen.queryByTestId('git-diff-next-file')).toBeNull();
+  });
+
+  it('says where the file stands among its files, between the steps to the one before and the one after', () => {
+    const onPrevious = vi.fn();
+    const onNext = vi.fn();
+    toolbar({ files: { at: 5, count: 20, onPrevious, onNext } });
+    expect(button('git-diff-files').textContent).toBe('6/20 files');
+    const order = [...button('git-diff-toolbar').querySelectorAll('[data-testid]')].map((node) =>
+      node.getAttribute('data-testid'),
+    );
+    const at = order.indexOf('git-diff-files');
+    expect(order.slice(at - 1, at + 2)).toEqual(['git-diff-previous-file', 'git-diff-files', 'git-diff-next-file']);
+    expect(order[at - 2]).toBe('git-diff-jump-to-source');
+    expect(order[at + 2]).toBe('git-diff-collapse');
+
+    fireEvent.click(button('git-diff-previous-file'));
+    expect(onPrevious).toHaveBeenCalledTimes(1);
+    expect(onNext).not.toHaveBeenCalled();
+    fireEvent.click(button('git-diff-next-file'));
+    expect(onNext).toHaveBeenCalledTimes(1);
+  });
+
+  it('greys the step before the first file and the step after the last', () => {
+    toolbar({ files: { at: 0, count: 1 } });
+    expect(button('git-diff-files').textContent).toBe('1/1 file');
+    expect(off('git-diff-previous-file')).toBe(true);
+    expect(off('git-diff-next-file')).toBe(true);
   });
 
   it('says there is no difference, and greys the arrows, for a pair with none', () => {

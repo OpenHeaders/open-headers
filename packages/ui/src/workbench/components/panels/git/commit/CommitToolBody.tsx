@@ -33,6 +33,8 @@ import GitBindForm from '../../../git/GitBindForm';
 import { localWorkspaceTreeTransport } from '../../../git/transport';
 import { refreshWorkspaceGit, useWorkspaceGitSnapshot } from '../../../../stores/git-status-store';
 import DiffModal from '../DiffModal';
+import type { GitDiffSource } from '../../../../types';
+import { listGitDiffFiles, useGitDiffFileStep } from '../diff/git-diff-files';
 import { openGitDiffInTab } from '../diff/git-diff-place';
 import { type FilesViewMode, setFilesViewMode, useFilesViewMode } from '../files-view-mode';
 import ForcePushBanner from '../ForcePushBanner';
@@ -183,6 +185,10 @@ const CommitToolBody: React.FC<CommitToolBodyProps> = ({ info, onHide, workspace
   const toolbarRollback = useMemo(() => rollbackPaths(selectedRows), [selectedRows]);
   // With no change selected the toolbar's Rollback names them all (the reference).
   const allChangePaths = useMemo(() => groups.changes.map((row) => row.path), [groups]);
+  // A change's diff steps through the changes as this window lists them.
+  useEffect(() => {
+    if (workspaceId !== null) listGitDiffFiles({ kind: 'working', workspaceId }, allChangePaths);
+  }, [workspaceId, allChangePaths]);
   const runGitHooks = prefs.runGitHooks ?? !bypassHooksSetting;
   const canCommit = bound && !committing && prefs.draft.trim().length > 0 && (paths.length > 0 || amend);
 
@@ -397,6 +403,12 @@ const CommitToolBody: React.FC<CommitToolBodyProps> = ({ info, onHide, workspace
     },
     [workspaceId],
   );
+  // The pair this window's own diff window shows; null while it is closed.
+  const diffSource = useMemo<GitDiffSource | null>(
+    () => (workspaceId !== null && diff !== null ? { kind: 'working', workspaceId, path: diff.path } : null),
+    [workspaceId, diff],
+  );
+  const diffFiles = useGitDiffFileStep(diffSource, (to) => void handleOpenDiff(to.path));
 
   // Commit File… (reference gesture, scoped to our own commit UI): check
   // ONLY that file and land in the message box.
@@ -785,7 +797,8 @@ const CommitToolBody: React.FC<CommitToolBodyProps> = ({ info, onHide, workspace
       <DiffModal
         diff={diff}
         sides={{ old: 'HEAD', new: t('workbench.gitDiff.side.workingTree') }}
-        source={workspaceId !== null && diff !== null ? { kind: 'working', workspaceId, path: diff.path } : undefined}
+        source={diffSource ?? undefined}
+        files={diffFiles}
         onJumpToSource={(path) => jumpToSource(path)}
         onClose={() => setDiff(null)}
       />

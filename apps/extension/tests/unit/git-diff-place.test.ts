@@ -55,6 +55,7 @@ function shell(): { tabs: { [K in keyof GitDiffTabs]: ReturnType<typeof vi.fn<Gi
     open: vi.fn<GitDiffTabs['open']>(),
     close: vi.fn<GitDiffTabs['close']>(),
     name: vi.fn<GitDiffTabs['name']>(),
+    step: vi.fn<GitDiffTabs['step']>(),
   };
   return { tabs, leave: registerGitDiffTabs(() => tabs) };
 }

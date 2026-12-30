@@ -116,6 +116,7 @@ const held = {
   open: vi.fn<GitDiffTabs['open']>(),
   close: vi.fn<GitDiffTabs['close']>(),
   name: vi.fn<GitDiffTabs['name']>(),
+  step: vi.fn<GitDiffTabs['step']>(),
 };
 let leave: (() => void) | null = null;
 const holdTabs = (): void => {
