@@ -1,6 +1,6 @@
 [package]
 name = "openheaders-installer"
-version = "2026.12.1"
+version = "2026.12.2"
 edition = "2024"
 publish = false
 build = "build.rs"
