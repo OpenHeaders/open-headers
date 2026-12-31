@@ -60,6 +60,7 @@ import type { ProxyCaptureControl } from './proxy/proxy-capture-service';
 import type { ProxyTrustService } from './proxy/proxy-trust';
 import type { ProxyRoutingControl } from './proxy/routing-push';
 import type { BrowserTelemetryPeerTabs } from './telemetry/browser-live-relay';
+import { subjectOfNewToken } from './token-subject';
 
 export { PASSWORD_MIN_LENGTH } from './password/password-verifier';
 
@@ -183,6 +184,8 @@ export interface AdminChannelDeps {
 /** The peer a frame came from, as the peer plane admitted it. */
 export interface AdminCaller {
   userId: string;
+  /** Whether that peer is this host's own operator. */
+  operator: boolean;
 }
 
 /**
@@ -298,10 +301,11 @@ export function createAdminChannelHandlers(deps: AdminChannelDeps): ReadonlyMap<
     return { ok: true, stopped: (await deps.mocks?.stop(workspaceId, mockUid)) ?? false };
   });
 
-  handlers.set('oh.daemon.pairing.start', (message) => {
+  handlers.set('oh.daemon.pairing.start', (message, caller) => {
     try {
       const deviceLabel = typeof message.deviceLabel === 'string' ? message.deviceLabel.trim() || undefined : undefined;
-      const userId = typeof message.userId === 'string' ? message.userId.trim() || undefined : undefined;
+      const named = typeof message.userId === 'string' ? message.userId.trim() || undefined : undefined;
+      const userId = subjectOfNewToken(named, caller);
       const { code, expiresAt } = pairing.startPair({ deviceLabel, ...(userId ? { userId } : {}) });
       const boundPort = deps.getBoundPort();
       const addresses = listLanIpv4Addresses();
@@ -366,13 +370,14 @@ export function createAdminChannelHandlers(deps: AdminChannelDeps): ReadonlyMap<
     };
   });
 
-  handlers.set('oh.daemon.tokens.mint', async (message) => {
+  handlers.set('oh.daemon.tokens.mint', async (message, caller) => {
     // Mint in the host process so the persist shares this realm's
     // token-store mutex with HELLO validation (a surface's separate
     // mutex can't).
     try {
       const label = typeof message.label === 'string' ? message.label.trim() || undefined : undefined;
-      const userId = typeof message.userId === 'string' ? message.userId.trim() || undefined : undefined;
+      const named = typeof message.userId === 'string' ? message.userId.trim() || undefined : undefined;
+      const userId = subjectOfNewToken(named, caller);
       const minted = await mintDaemonAuthToken({ label, ...(userId ? { userId } : {}) });
       return { ok: true, tokenId: minted.record.id, secret: minted.secret };
     } catch (err) {

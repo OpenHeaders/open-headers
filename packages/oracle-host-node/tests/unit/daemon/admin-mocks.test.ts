@@ -202,7 +202,11 @@ describe('oh.daemon.mocks.*', () => {
     });
     const list = table.get('oh.daemon.mocks.list');
 
-    expect(await list?.({}, { userId: 'john-doe' })).toEqual({ address: ADDRESS, stated: true, mocks: [] });
+    expect(await list?.({}, { userId: 'john-doe', operator: false })).toEqual({
+      address: ADDRESS,
+      stated: true,
+      mocks: [],
+    });
     await list?.({});
     expect(readers).toEqual(['john-doe', null]);
   });

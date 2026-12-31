@@ -824,6 +824,27 @@ describe('peer admin plane — gated oh.daemon.* over real sockets', () => {
     expect(hasCapability(snapshot, 'daemon.operator')).toEqual({ allow: false, reason: 'not-daemon-operator' });
   });
 
+  it('an admin’s token that names no user is the admin’s own; the operator’s is bound to no one', async () => {
+    const bob = await addUserWithGrant('Bob', null);
+    await setDaemonUserDaemonAdmin(bob.user.id, true);
+    const port = await freePort();
+    server = await startServerWithAdminPlane(port);
+    const admin = await connectAs(port, bob, 'ext-bob');
+    const operator = await connectOperator(port, 'web-operator');
+
+    const adminsOwn = await callOverWire(admin, { type: 'oh.daemon.tokens.mint', label: 'made by an admin' });
+    expect(adminsOwn.payload?.ok).toBe(true);
+    const operators = await callOverWire(operator, { type: 'oh.daemon.tokens.mint', label: 'made by the operator' });
+    expect(operators.payload?.ok).toBe(true);
+
+    const listed = await callOverWire(operator, { type: 'oh.daemon.tokens.list' });
+    const rows = listed.payload?.tokens as Array<{ id: string; userId?: string }>;
+    expect(rows.find((row) => row.id === adminsOwn.payload?.tokenId)?.userId).toBe(bob.user.id);
+    const operatorsRow = rows.find((row) => row.id === operators.payload?.tokenId);
+    expect(operatorsRow).toBeDefined();
+    expect(operatorsRow?.userId).toBeUndefined();
+  });
+
   it('an administrator reads every running mock and stops any; a mock’s address is said only where they may read its workspace', async () => {
     // John administers the server and may read `WS_ID` alone.
     const john = await addUserWithGrant('John Doe', 'viewer');
