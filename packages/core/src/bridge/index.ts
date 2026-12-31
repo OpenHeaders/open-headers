@@ -123,6 +123,7 @@ export type {
   WorkspaceTreeFetchWire,
   WorkspaceTreeFileDiffPairWire,
   WorkspaceTreeFileDiffWire,
+  WorkspaceTreeFolderRefusalWire,
   WorkspaceTreeForcePushResolveWire,
   WorkspaceTreeForcePushStateWire,
   WorkspaceTreeGitConsoleRowWire,

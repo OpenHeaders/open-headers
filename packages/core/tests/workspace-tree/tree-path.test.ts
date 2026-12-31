@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { OH_SIDECAR_DIR, treePathRefusal } from '../../src/workspace-tree';
+import { isReservedTreeName, OH_SIDECAR_DIR, treePathRefusal } from '../../src/workspace-tree';
 
 const refusals = (paths: readonly string[]): Array<string | null> => paths.map(treePathRefusal);
 
@@ -88,5 +88,17 @@ describe('treePathRefusal', () => {
       '".o‍h"',
     ]);
     expect(refusals(['oh~1/lock', 'OH~1/lock'])).toEqual(['"oh~1"', '"OH~1"']);
+  });
+});
+
+describe('isReservedTreeName — one name of a path, asked by itself', () => {
+  it('holds for git’s directory and the sidecar, by every name a filesystem folds onto them', () => {
+    const reserved = ['.git', '.GIT', '.git.', '.git ', 'git~1', '.git:stream', '.oh', '.OH', '.oh..', 'OH~1'];
+    expect(reserved.filter((name) => !isReservedTreeName(name))).toEqual([]);
+  });
+
+  it('does not hold for a name that only begins as one, or for a plain name', () => {
+    const plain = ['.gitignore', '.github', '.ohmy', 'git', 'oh', 'hooks', 'workspaces', ''];
+    expect(plain.filter((name) => isReservedTreeName(name))).toEqual([]);
   });
 });

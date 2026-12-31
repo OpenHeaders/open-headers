@@ -836,6 +836,13 @@ export const workbenchSettingsPanes = {
   'workbench.settings.gitPane.refusal.invalidManifest': 'No se pudo leer el workspace.yaml de la carpeta: {message}',
   'workbench.settings.gitPane.refusal.alreadyBound': 'Este espacio de trabajo ya está vinculado a una carpeta.',
   'workbench.settings.gitPane.refusal.unknownWorkspace': 'No hay ningún espacio de trabajo que vincular.',
+  'workbench.settings.gitPane.refusal.folderOutsideRoot':
+    'En este servidor, las carpetas de los espacios de trabajo están en {root}.',
+  'workbench.settings.gitPane.refusal.folderNoRoot': 'La carpeta se vincula en la aplicación del equipo donde está.',
+  'workbench.settings.gitPane.refusal.folderOverlapsBinding':
+    'Esta carpeta está dentro de la carpeta de otro espacio de trabajo, o contiene una.',
+  'workbench.settings.gitPane.refusal.folderReservedName':
+    'La carpeta de un espacio de trabajo no puede estar dentro de .git ni de .oh.',
   'workbench.settings.gitPane.adoptHint':
     'Ábrelo aquí como su propio espacio de trabajo: la carpeta conserva su identidad, así que sigue siendo el espacio de trabajo al que tu equipo hace push. Para una copia privada de un espacio de trabajo que ya usas desde un servidor, duplica ese espacio de trabajo.',
   'workbench.settings.gitPane.adoptButton': 'Abrir como espacio de trabajo «{name}»',

@@ -33,6 +33,11 @@ const HFS_IGNORED = /[‌-‏‪-‮⁪-⁯﻿]/g;
  */
 const RESERVED_NAME = /^(?:\.git|git~1|\.oh|oh~1)[. ]*(?::.*)?$/i;
 
+/** Whether `name` is git's directory or the sidecar to a filesystem that folds names. */
+export function isReservedTreeName(name: string): boolean {
+  return RESERVED_NAME.test(name.replace(HFS_IGNORED, ''));
+}
+
 /**
  * What of `path` no tree can hold, as a row names it — the name in
  * quotes, or what the name is. Null when `path` is a path of a tree.
@@ -45,7 +50,7 @@ export function treePathRefusal(path: string): string | null {
   }
   for (const name of path.split('/')) {
     if (name === '') return 'an empty name';
-    if (name === '.' || name === '..' || RESERVED_NAME.test(name.replace(HFS_IGNORED, ''))) return `"${name}"`;
+    if (name === '.' || name === '..' || isReservedTreeName(name)) return `"${name}"`;
   }
   return null;
 }

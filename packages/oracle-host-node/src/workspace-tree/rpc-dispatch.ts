@@ -15,6 +15,7 @@
 
 import type { CommitResolution } from '@openheaders/core/workspace-tree';
 import type { ApplyCommitResolution } from './change-answers';
+import type { TreeFolderAsker } from './folder-ground';
 import type {
   CommitLocalWork,
   WorkspaceTreeCommitCadence,
@@ -145,10 +146,16 @@ export function ownsWorkspaceTreeRpc(type: unknown): type is string {
   return typeof type === 'string' && type.startsWith('oh.workspaceTree.');
 }
 
+/**
+ * `asker` is who the door says is calling. The verbs that take a folder
+ * of the host from the caller — bind, adopt, probe — hand it on: where
+ * a workspace's folder may stand is asked of it (`folder-ground.ts`).
+ */
 export async function dispatchWorkspaceTreeRpc(
   runtime: WorkspaceTreeRuntime | null,
   type: string,
   message: Record<string, unknown>,
+  asker: TreeFolderAsker,
 ): Promise<unknown> {
   // Workspace-tree bindings (the git-sync plan §9 — the settings Git card's
   // host side); refusals return typed reasons the card renders as its
@@ -159,7 +166,7 @@ export async function dispatchWorkspaceTreeRpc(
     if (!workspaceId || !rootDir || runtime === null) {
       return { ok: false, reason: 'unknown-workspace' };
     }
-    return await runtime.bind(workspaceId, rootDir);
+    return await runtime.bind(workspaceId, rootDir, asker);
   }
   if (type === 'oh.workspaceTree.unbind') {
     const workspaceId = typeof message.workspaceId === 'string' ? message.workspaceId : '';
@@ -171,12 +178,12 @@ export async function dispatchWorkspaceTreeRpc(
   if (type === 'oh.workspaceTree.adopt') {
     const rootDir = typeof message.rootDir === 'string' ? message.rootDir : '';
     if (!rootDir || runtime === null) return { ok: false, reason: 'not-a-workspace' };
-    return await runtime.adopt(rootDir);
+    return await runtime.adopt(rootDir, asker);
   }
   if (type === 'oh.workspaceTree.probe') {
     const rootDir = typeof message.rootDir === 'string' ? message.rootDir : '';
     if (!rootDir || runtime === null) return { present: false };
-    return await runtime.probe(rootDir);
+    return await runtime.probe(rootDir, asker);
   }
   if (type === 'oh.workspaceTree.list') {
     const bindings = runtime?.list() ?? [];

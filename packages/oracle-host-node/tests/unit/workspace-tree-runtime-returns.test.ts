@@ -2114,7 +2114,7 @@ describe('the workspace-tree runtime: a folder another engine bound, opened as a
       // Another engine: it holds nothing of the folder.
       await harness.dispose();
       harness = await openRuntimeHarness();
-      const adopted = await harness.runtime.adopt(left);
+      const adopted = await harness.runtime.adopt(left, { operator: true });
       if (!adopted.ok) throw new Error(`the folder was not opened: ${adopted.reason}`);
       await delay(TREE_AT_REST_MS);
 

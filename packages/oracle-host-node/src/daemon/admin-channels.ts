@@ -47,6 +47,7 @@ import * as v from 'valibot';
 import type { OracleWsServer } from '../host-runtime/ws-server';
 import type { AuditQueryCursor, AuditQueryFilter } from '../sync/sqlite-audit-log';
 import { projectArchivedSession, type TrafficSessionArchive, type TrafficTap } from '../traffic';
+import type { TreeFolderAsker } from '../workspace-tree';
 import type { AdminMocks } from './admin-mocks';
 import { parseAuditSearch } from './audit-search-request';
 import type { CliProvisionService } from './cli-provision';
@@ -176,9 +177,11 @@ export interface AdminChannelDeps {
    * The `oh.daemon.workspaceTree.dispatch` backing — the spine's
    * shared `oh.workspaceTree.*` verb table, so the admin console's
    * Git card drives the daemon's bindings over the wire through the
-   * exact dispatch the local operator surface uses.
+   * exact dispatch the local operator surface uses. `asker` is who
+   * calls: a folder of the host is the operator's alone to choose
+   * freely.
    */
-  workspaceTreeDispatch(type: string, message: Record<string, unknown>): Promise<unknown>;
+  workspaceTreeDispatch(type: string, message: Record<string, unknown>, asker: TreeFolderAsker): Promise<unknown>;
 }
 
 /** The peer a frame came from, as the peer plane admitted it. */
@@ -940,11 +943,13 @@ export function createAdminChannelHandlers(deps: AdminChannelDeps): ReadonlyMap<
   // `{ op, ...payload }`, delegating to the spine's shared verb table.
   // Non-tree ops refuse up front; host-only verbs (the native folder
   // picker) answer the table's own not-implemented shape.
-  handlers.set('oh.daemon.workspaceTree.dispatch', async (message) => {
+  handlers.set('oh.daemon.workspaceTree.dispatch', async (message, caller) => {
     const op = typeof message.op === 'string' ? message.op : '';
     if (!op.startsWith('oh.workspaceTree.')) return { ok: false, error: 'unknown workspace-tree op' };
     const payload = typeof message.payload === 'object' && message.payload !== null ? message.payload : {};
-    return await deps.workspaceTreeDispatch(op, payload as Record<string, unknown>);
+    return await deps.workspaceTreeDispatch(op, payload as Record<string, unknown>, {
+      operator: caller === undefined || caller.operator,
+    });
   });
 
   handlers.set('oh.daemon.users.absorbSeat', async (message) => {

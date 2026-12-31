@@ -370,6 +370,17 @@ export interface DaemonSpineConfig {
     onSetupCodeChange?: (code: string | null) => void;
   };
   /**
+   * The folder for workspaces, declared by a host whose callers reach it
+   * from elsewhere: a caller who is not its operator binds a workspace
+   * beneath `root` alone. Absent = no such folder — where a workspace's
+   * folder stands is then chosen at the host by its operator, and no
+   * other caller binds one.
+   */
+  workspaceFolders?: {
+    /** Absolute. */
+    root: string;
+  };
+  /**
    * WAN-hardening posture (Phase 3). Absent = defaults: no trusted
    * proxy, no extra allowed hosts — the matrix still admits IP
    * literals, `localhost`, and `*.local`, which covers every direct
@@ -913,6 +924,7 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
   };
   workspaceTreeRuntime = createWorkspaceTreeRuntime({
     hostId: config.handshakeIdentity.nodeId,
+    ...(config.workspaceFolders !== undefined ? { foldersRoot: config.workspaceFolders.root } : {}),
     keepsArrivalTrust: config.keepsArrivalTrust,
     onGitStatus: onWorkspaceTreeGitStatus,
     onGitConsole: (workspaceId, seq) => broadcastLocal('workspaceTreeGitConsole', { workspaceId, seq }),
@@ -1226,8 +1238,10 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
     trafficArchive,
     // The admin console's Git card rides the same verb table the local
     // operator dispatch uses (the git-sync plan §11.5) — gated `daemon.admin`
-    // by the peer plane like every other channel in this table.
-    workspaceTreeDispatch: (type, message) => dispatchWorkspaceTreeRpc(workspaceTreeRuntime, type, message),
+    // by the peer plane like every other channel in this table; who
+    // calls rides with it, for the verbs that take a folder of the host.
+    workspaceTreeDispatch: (type, message, asker) =>
+      dispatchWorkspaceTreeRpc(workspaceTreeRuntime, type, message, asker),
   });
 
   // 4b'. `/healthz` — unauthenticated, data-free liveness for ops
@@ -1771,7 +1785,7 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
       return await oauthRpc.dispatch(type, message);
     }
     if (ownsWorkspaceTreeRpc(type)) {
-      return await dispatchWorkspaceTreeRpc(workspaceTreeRuntime, type, message);
+      return await dispatchWorkspaceTreeRpc(workspaceTreeRuntime, type, message, { operator: true });
     }
     // Daemon-admin channels (pairing/tokens/users/grants + the admin
     // probe) — the shared table built above. The local caller is the

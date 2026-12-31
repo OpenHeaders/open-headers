@@ -89,9 +89,14 @@ export async function until(what: string, check: () => boolean | Promise<boolean
   }
 }
 
-/** `gitRunner` stands in for the machine's git — one that is not there, say; absent, the real one runs. */
+/**
+ * `gitRunner` stands in for the machine's git — one that is not there,
+ * say; absent, the real one runs. The harness binds as the host's
+ * operator, so its own folders stand wherever it makes them whatever
+ * `foldersRoot` the host declares.
+ */
 export async function openRuntimeHarness(
-  options: Pick<WorkspaceTreeRuntimeOptions, 'keepsArrivalTrust' | 'gitRunner'> = {},
+  options: Pick<WorkspaceTreeRuntimeOptions, 'keepsArrivalTrust' | 'gitRunner' | 'foldersRoot'> = {},
 ): Promise<RuntimeHarness> {
   const logged: string[] = [];
   const capture =
@@ -135,7 +140,7 @@ export async function openRuntimeHarness(
   });
   const bind = async (id: string): Promise<BoundFolder> => {
     const rootDir = await makeRoot();
-    const bound = await runtime.bind(id, rootDir);
+    const bound = await runtime.bind(id, rootDir, { operator: true });
     if (!bound.ok) throw new Error(`the harness could not bind ${rootDir}: ${bound.reason}`);
     await delay(TREE_WATCH_LIVE_MS);
     return { workspaceId: id, rootDir };

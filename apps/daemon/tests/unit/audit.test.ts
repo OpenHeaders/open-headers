@@ -54,6 +54,7 @@ function makeConfig(): DaemonConfig {
     egress: { allowPrivate: EMPTY_PRIVATE_ALLOW_LIST, allowOwnMachine: false },
     mocksAddress: null,
     mocksPort: 8139,
+    workspacesDir: path.join(dataDir, 'workspaces'),
     configPath: path.join(dataDir, 'daemon.json'),
   };
 }

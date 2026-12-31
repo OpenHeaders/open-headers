@@ -154,6 +154,30 @@ describe('resolveDaemonConfig — precedence', () => {
     expect(path.isAbsolute(resolve(['--license-file', 'relative/license.key']).licenseFile ?? '')).toBe(true);
   });
 
+  it('resolves workspacesDir as an absolute path, the variable over the file, defaulting inside the data dir', () => {
+    expect(resolve().workspacesDir).toBe(`${HOME}/.local/state/openheaders-daemon/workspaces`);
+    expect(resolve(['--data-dir', '/srv/oh']).workspacesDir).toBe('/srv/oh/workspaces');
+    const file = writeConfigFile({ dataDir: '/srv/oh', workspacesDir: '/srv/repos' });
+    expect(resolve(['--config', file]).workspacesDir).toBe('/srv/repos');
+    expect(resolve(['--config', file], { OH_DAEMON_WORKSPACES_DIR: '/mnt/checkouts' }).workspacesDir).toBe(
+      '/mnt/checkouts',
+    );
+    expect(path.isAbsolute(resolve([], { OH_DAEMON_WORKSPACES_DIR: 'relative/repos' }).workspacesDir)).toBe(true);
+  });
+
+  it('reads a blank workspacesDir as none stated, in the variable and in the file alike', () => {
+    const blank = writeConfigFile({ dataDir: '/srv/oh', workspacesDir: '  ' });
+    expect(resolve(['--config', blank]).workspacesDir).toBe('/srv/oh/workspaces');
+    const stated = writeConfigFile({ dataDir: '/srv/oh', workspacesDir: '/srv/repos' });
+    expect(resolve(['--config', stated], { OH_DAEMON_WORKSPACES_DIR: '' }).workspacesDir).toBe('/srv/repos');
+  });
+
+  it('rejects a workspacesDir that is no text in the config file', () => {
+    expect(() => resolve(['--config', writeConfigFile({ workspacesDir: 42 })])).toThrow(
+      /workspacesDir must be a string/,
+    );
+  });
+
   it('resolves licenseRefresh through the chain, defaulting to on', () => {
     expect(resolve().licenseRefresh).toBe(true);
     const file = writeConfigFile({ licenseRefresh: false });

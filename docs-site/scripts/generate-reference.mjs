@@ -360,6 +360,7 @@ const FIELD_ROWS = {
   egress: ['object', 'not set (no private address, not its own machine)', '`OH_DAEMON_EGRESS_ALLOW_*` (see below)', '—', 'Where the daemon may send on a person\'s word. It never sends to a link-local or cloud metadata address; it sends to a private address only when a listed range holds it, and to its own machine only when that is switched on. See the fields below.'],
   mocksAddress: ['string', 'not set', '`OH_DAEMON_MOCKS_ADDRESS`', '—', 'The address this server\'s mocks answer at, as a caller writes it: a scheme and a host, with a port where it has one — a host name of its own behind the proxy (`https://mocks.example.com`), or the server\'s address at the mocks port. Every mock is a path under it. Never the app\'s own address. With none set, a server bound to its own machine with no proxy answers its mocks at `http://127.0.0.1:<mocksPort>`, and a server others reach takes no mock and says so. Read at start: a change needs a restart.'],
   mocksPort: ['number', `\`${SERVER_MOCKS_PORT}\``, '`OH_DAEMON_MOCKS_PORT`', '—', 'The port the door for mocks listens on, at the bind address — what the proxy\'s block for the mocks host name forwards to, or the port published beside the app\'s. Never the app\'s own port.'],
+  workspacesDir: ['string', '`<dataDir>/workspaces`', '`OH_DAEMON_WORKSPACES_DIR`', '—', 'The folder for workspaces. A workspace bound to a folder from a browser tab or another device is bound beneath it alone — never the server\'s own data, another program\'s files or a folder inside another workspace\'s. Name another to bind folders that stand elsewhere, such as a checkout on a volume of its own. A binding made before a change stays bound. Read at start: a change needs a restart.'],
 };
 for (const field of CONFIG_FIELDS) {
   if (!(field in FIELD_ROWS)) fail(`daemon.json field '${field}' has no curated row — add it to FIELD_ROWS`);
@@ -441,6 +442,7 @@ const ENV_ROWS = {
   OH_DAEMON_EGRESS_ALLOW_OWN_MACHINE: '`1`/`0` — lets the daemon send to the machine it runs on (a test rig, or your own machine).',
   OH_DAEMON_MOCKS_ADDRESS: 'The address this server\'s mocks answer at, as a caller writes it.',
   OH_DAEMON_MOCKS_PORT: 'The port the door for mocks listens on.',
+  OH_DAEMON_WORKSPACES_DIR: 'The folder for workspaces: a workspace is bound to a folder beneath it alone.',
   OH_DAEMON_TOKEN: 'Paired token for `ohd status --verbose` (the token-gated `/metrics` route).',
   OH_DAEMON_USER_PASSWORD: '`ohd user set-password` non-interactive input (value directly).',
   OH_DAEMON_USER_PASSWORD_FILE: 'Same, from a secret file. Exactly one of the pair.',

@@ -721,6 +721,11 @@ export const workbenchSettingsPanes = {
   'workbench.settings.gitPane.refusal.invalidManifest': 'The folder’s workspace.yaml could not be read: {message}',
   'workbench.settings.gitPane.refusal.alreadyBound': 'This workspace is already bound to a folder.',
   'workbench.settings.gitPane.refusal.unknownWorkspace': 'No workspace to bind.',
+  'workbench.settings.gitPane.refusal.folderOutsideRoot': 'Workspace folders on this server stand under {root}.',
+  'workbench.settings.gitPane.refusal.folderNoRoot': 'Bind the folder in the app on the computer that holds it.',
+  'workbench.settings.gitPane.refusal.folderOverlapsBinding':
+    'This folder is inside another workspace’s folder, or holds one.',
+  'workbench.settings.gitPane.refusal.folderReservedName': 'A workspace’s folder cannot stand inside .git or .oh.',
   'workbench.settings.gitPane.adoptHint':
     'Open it here as its own workspace instead: the folder keeps its identity, so it stays the workspace your teammates push to. For a private copy of a workspace you already use from a server, duplicate that workspace instead.',
   'workbench.settings.gitPane.adoptButton': 'Open as workspace “{name}”',

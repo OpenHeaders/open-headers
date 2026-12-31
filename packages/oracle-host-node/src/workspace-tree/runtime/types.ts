@@ -27,9 +27,10 @@ import type {
   TagsPushScope,
   WorkingChange,
 } from '../../git';
-import type { BindWorkspaceTreeResult, probeWorkspaceTree, ReserveWorkspaceTreeForAdoptResult } from '../bind';
+import type { BindWorkspaceTreeResult, ProbeWorkspaceTreeResult, ReserveWorkspaceTreeForAdoptResult } from '../bind';
 import type { ApplyCommitResolution, ApplyCommitResolve } from '../change-answers';
 import type { CommitFileEntity } from '../commit-entities';
+import type { TreeFolderAsker, TreeFolderRefusal } from '../folder-ground';
 import type { ForcePushChoice } from '../force-push';
 import type { LogRow, LogRunInfo } from '../history';
 import type { SweepWorkspaceTreeResult } from '../sweep';
@@ -37,21 +38,33 @@ import type { SwitchDirtyAction } from '../switch';
 
 export type WorkspaceTreeCommitCadence = 'off' | 'auto' | 'on-blur' | 'every-5m' | 'every-15m' | 'every-30m';
 
+/** The folder is not the asker's to bind (`folder-ground.ts`) — nothing was read or made at it. */
+export interface TreeFolderRefusedRpcResult {
+  ok: false;
+  reason: 'folder-refused';
+  folder: TreeFolderRefusal;
+}
+
 export type BindWorkspaceTreeRpcResult =
   | { ok: true; initialized: boolean; sweep: SweepWorkspaceTreeResult | null }
   | { ok: false; reason: 'unknown-workspace' | 'already-bound' }
+  | TreeFolderRefusedRpcResult
   | Exclude<BindWorkspaceTreeResult, { ok: true }>;
 
 /**
- * Adopt (§3.5 / §5, gap K): the pre-flight's refusals, the mint's
- * failure, and the ordinary bind's refusal after the mint (an
- * invariant breach — the store holds the workspace, the tree names
- * its uid, the lock is ours — reported, never swallowed).
+ * Adopt (§3.5 / §5, gap K): the folder's refusal, the pre-flight's
+ * refusals, the mint's failure, and the ordinary bind's refusal after
+ * the mint (an invariant breach — the store holds the workspace, the
+ * tree names its uid, the lock is ours — reported, never swallowed).
  */
 export type AdoptWorkspaceTreeRpcResult =
   | { ok: true; workspaceId: string; name: string; sweep: SweepWorkspaceTreeResult | null }
+  | TreeFolderRefusedRpcResult
   | Exclude<ReserveWorkspaceTreeForAdoptResult, { ok: true }>
   | { ok: false; reason: 'create-failed' | 'bind-failed'; detail: string };
+
+/** A probe's answer: the folder's own, or that the folder is not the asker's to bind. */
+export type ProbeWorkspaceTreeRpcResult = ProbeWorkspaceTreeResult | { present: false; refused: TreeFolderRefusal };
 
 export type CommitWorkspaceTreeRpcResult =
   | { ok: true; committed: boolean; sha?: string }
@@ -769,15 +782,20 @@ export interface WorkspaceTreeRuntime {
   onSyncEvent(event: OracleSyncBroadcastEvent): void;
   /** A scope's engine was re-made from its log (host hook) — no envelope says so, and its bound tree follows. */
   onScopeRemade(workspaceId: string): void;
-  bind(workspaceId: string, rootDir: string): Promise<BindWorkspaceTreeRpcResult>;
+  /**
+   * Bind a workspace to a folder. `asker` is who names the folder: the
+   * three calls that take one from a caller ask whether it is theirs to
+   * bind before anything is read or made at it (`folder-ground.ts`).
+   */
+  bind(workspaceId: string, rootDir: string, asker: TreeFolderAsker): Promise<BindWorkspaceTreeRpcResult>;
   /**
    * Open an existing tree as a NEW local workspace: mint the record
    * from the manifest (uid preserved, home-Org tenancy), then bind it
    * — the cold sweep fills the workspace from the tree.
    */
-  adopt(rootDir: string): Promise<AdoptWorkspaceTreeRpcResult>;
+  adopt(rootDir: string, asker: TreeFolderAsker): Promise<AdoptWorkspaceTreeRpcResult>;
   unbind(workspaceId: string): Promise<{ ok: boolean }>;
-  probe(rootDir: string): ReturnType<typeof probeWorkspaceTree>;
+  probe(rootDir: string, asker: TreeFolderAsker): Promise<ProbeWorkspaceTreeRpcResult>;
   list(): WorkspaceTreeBindingRecord[];
   /** How many of the bindings are open — their folders watched, their passes running. */
   openCount(): number;
@@ -1108,6 +1126,12 @@ export interface WorkspaceTreeRuntime {
 export interface WorkspaceTreeRuntimeOptions {
   /** Stable engine-instance identity for the `.oh/lock` file. */
   hostId: string;
+  /**
+   * The folder this host declares for workspaces: a caller who is not
+   * its operator binds beneath it alone (`folder-ground.ts`). Absent =
+   * the host declares none, and such a caller binds no folder.
+   */
+  foldersRoot?: string;
   /**
    * This device keeps trust at arrival (`runtime/arrival.ts`): a folder
    * opened as a workspace is held whole, and what a tree brings into a

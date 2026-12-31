@@ -169,9 +169,19 @@ same file.
 | — | `OH_DAEMON_AUDIT_RETENTION_DAYS` | `auditRetentionDays` | `90` |
 | — | `OH_DAEMON_MOCKS_ADDRESS` | `mocksAddress` | none |
 | — | `OH_DAEMON_MOCKS_PORT` | `mocksPort` | `8139` |
+| — | `OH_DAEMON_WORKSPACES_DIR` | `workspacesDir` | `<data dir>/workspaces` |
 
 Everything the daemon persists (`storage.json`, `oracle.db`, blobs) lives under
 the data dir.
+
+### Workspace folders
+
+A workspace bound to a folder (Administration › Git) is bound beneath
+`workspacesDir` alone: whoever binds one names a path of the server's machine
+from a browser tab or another device, and no such path reaches the server's
+own data, another program's files or a folder inside another workspace's. To
+bind folders that stand elsewhere — a checkout on a volume of its own — name
+that place as `workspacesDir`. A binding made before a change stays bound.
 
 ### Mocks
 

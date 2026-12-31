@@ -261,7 +261,8 @@ export interface WorkspaceRpc {
       | { ok: false; reason: 'locked'; holder: { pid: number; hostId: string; acquiredAt: string } }
       | { ok: false; reason: 'uuid-collision'; treeWorkspaceUid: string }
       | { ok: false; reason: 'identity-mismatch'; treeWorkspaceUid: string; treeWorkspaceName: string }
-      | { ok: false; reason: 'invalid-manifest'; message: string };
+      | { ok: false; reason: 'invalid-manifest'; message: string }
+      | { ok: false; reason: 'folder-refused'; folder: WorkspaceTreeFolderRefusalWire };
   };
   /**
    * Open an existing workspace tree (a teammate's clone) as a NEW local
@@ -286,12 +287,13 @@ export interface WorkspaceRpc {
    * Identity probe — what workspace (if any) a folder claims to be.
    * `missingFolder`: the folder itself is not there — the path a bind
    * would create, as the host resolves it; a host that does not say
-   * leaves it out.
+   * leaves it out. `refused`: the folder is not one the caller may bind
+   * here, and nothing of it was read.
    */
   'oh.workspaceTree.probe': {
     req: { rootDir: string };
     res:
-      | { present: false; missingFolder?: string }
+      | { present: false; missingFolder?: string; refused?: WorkspaceTreeFolderRefusalWire }
       | { present: true; workspaceUid: string; name: string; description?: string }
       | { present: true; error: string };
   };
@@ -943,9 +945,24 @@ export interface WorkspaceRpc {
 
 export type WorkspaceTreeCommitCadence = 'off' | 'auto' | 'on-blur' | 'every-5m' | 'every-15m' | 'every-30m';
 
+/**
+ * Why a folder is not one the caller may bind a workspace to on this
+ * host. Where a workspace's folder may stand is the host's word, and
+ * only its operator chooses freely: anyone else binds beneath the one
+ * folder the host declares (`outside-root` names it), and binds none
+ * where the host declares no such folder (`no-root`). For every caller,
+ * two bound folders never hold one another (`overlaps-binding`), and no
+ * bound folder stands inside git's directory or the sidecar
+ * (`reserved-name`).
+ */
+export type WorkspaceTreeFolderRefusalWire =
+  | { why: 'outside-root'; root: string }
+  | { why: 'no-root' | 'overlaps-binding' | 'reserved-name' };
+
 export type WorkspaceTreeAdoptWire =
   | { ok: true; workspaceId: string; name: string; sweep: WorkspaceTreeSweepSummary | null }
   | { ok: false; reason: 'not-a-workspace' }
+  | { ok: false; reason: 'folder-refused'; folder: WorkspaceTreeFolderRefusalWire }
   | { ok: false; reason: 'locked'; holder: { pid: number; hostId: string; acquiredAt: string } }
   | { ok: false; reason: 'uuid-collision'; treeWorkspaceUid: string }
   | { ok: false; reason: 'invalid-manifest'; message: string }

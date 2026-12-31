@@ -808,6 +808,14 @@ export const workbenchSettingsPanes = {
     'Fișierul workspace.yaml al folderului nu a putut fi citit: {message}',
   'workbench.settings.gitPane.refusal.alreadyBound': 'Acest spațiu de lucru este legat deja de un folder.',
   'workbench.settings.gitPane.refusal.unknownWorkspace': 'Niciun spațiu de lucru de legat.',
+  'workbench.settings.gitPane.refusal.folderOutsideRoot':
+    'Pe acest server, folderele spațiilor de lucru stau în {root}.',
+  'workbench.settings.gitPane.refusal.folderNoRoot':
+    'Folderul se leagă din aplicația de pe calculatorul pe care se află.',
+  'workbench.settings.gitPane.refusal.folderOverlapsBinding':
+    'Acest folder se află în folderul altui spațiu de lucru sau conține unul.',
+  'workbench.settings.gitPane.refusal.folderReservedName':
+    'Folderul unui spațiu de lucru nu poate sta în .git sau .oh.',
   'workbench.settings.gitPane.adoptHint':
     'Deschide-l aici ca spațiu de lucru propriu: folderul își păstrează identitatea, deci rămâne spațiul de lucru în care echipa ta face push. Pentru o copie privată a unui spațiu de lucru pe care îl folosești deja de pe un server, duplică acel spațiu de lucru.',
   'workbench.settings.gitPane.adoptButton': 'Deschide ca spațiul de lucru „{name}”',

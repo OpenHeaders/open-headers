@@ -8,8 +8,18 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
-import { dispatchWorkspaceTreeRpc } from '../../src/workspace-tree/rpc-dispatch';
+import type { TreeFolderAsker } from '../../src/workspace-tree/folder-ground';
+import { dispatchWorkspaceTreeRpc as dispatchFor } from '../../src/workspace-tree/rpc-dispatch';
 import type { WorkspaceTreeRuntime } from '../../src/workspace-tree/runtime';
+
+const OPERATOR: TreeFolderAsker = { operator: true };
+
+/** A call from the host's own window: who asks matters to the verbs that take a folder, held in their own block. */
+const dispatchWorkspaceTreeRpc = (
+  host: WorkspaceTreeRuntime | null,
+  type: string,
+  message: Record<string, unknown>,
+): Promise<unknown> => dispatchFor(host, type, message, OPERATOR);
 
 /** Every member a spy: the interface growing is a type error here. */
 function runtime(): WorkspaceTreeRuntime {
@@ -490,5 +500,22 @@ describe('oh.workspaceTree.pushTag — a tag row’s Push', () => {
     const host = runtime();
     expect(await dispatchWorkspaceTreeRpc(host, PUSH_TAG, fields)).toEqual({ ok: false, reason: 'not-bound' });
     expect(host.pushTag).not.toHaveBeenCalled();
+  });
+});
+
+describe('bind, adopt and probe — the verbs that take a folder of the host from the caller', () => {
+  const FOLDER = '/srv/openheaders/workspaces/team';
+
+  it.each([
+    ['the operator', { operator: true }],
+    ['a caller who is not the operator', { operator: false }],
+  ])('each hands the runtime who asks beside the folder — %s', async (_name, asker) => {
+    const host = runtime();
+    await dispatchFor(host, 'oh.workspaceTree.bind', { workspaceId: WORKSPACE, rootDir: FOLDER }, asker);
+    await dispatchFor(host, 'oh.workspaceTree.adopt', { rootDir: FOLDER }, asker);
+    await dispatchFor(host, 'oh.workspaceTree.probe', { rootDir: FOLDER }, asker);
+    expect(host.bind).toHaveBeenCalledWith(WORKSPACE, FOLDER, asker);
+    expect(host.adopt).toHaveBeenCalledWith(FOLDER, asker);
+    expect(host.probe).toHaveBeenCalledWith(FOLDER, asker);
   });
 });

@@ -149,7 +149,7 @@ describe('a folder opened as a workspace someone else made', () => {
     const mintedAtMark: boolean[] = [];
     onMark(() => mintedAtMark.push(getWorkspace(SOMEONE_ELSES_UID) !== null));
 
-    const adopted = await harness.runtime.adopt(folder);
+    const adopted = await harness.runtime.adopt(folder, { operator: true });
     if (!adopted.ok) throw new Error(`the folder was not opened: ${adopted.reason}`);
     await until(
       'the folder fills the workspace',
@@ -174,7 +174,7 @@ describe('a folder opened as a workspace someone else made', () => {
       if (full) throw new Error('storage is full');
     });
 
-    expect(await harness.runtime.adopt(folder)).toEqual({
+    expect(await harness.runtime.adopt(folder, { operator: true })).toEqual({
       ok: false,
       reason: 'create-failed',
       detail: 'storage is full',
@@ -183,7 +183,7 @@ describe('a folder opened as a workspace someone else made', () => {
     expect(harness.runtime.list().map((record) => record.workspaceId)).toEqual([harness.workspaceId]);
 
     full = false;
-    const again = await harness.runtime.adopt(folder);
+    const again = await harness.runtime.adopt(folder, { operator: true });
     expect(again.ok).toBe(true);
     expect(await harness.runtime.unbind(SOMEONE_ELSES_UID)).toEqual({ ok: true });
   });
@@ -194,7 +194,7 @@ describe('a folder opened as a workspace someone else made', () => {
     harness = await openRuntimeHarness();
     const folder = await someoneElsesFolder();
 
-    const adopted = await harness.runtime.adopt(folder);
+    const adopted = await harness.runtime.adopt(folder, { operator: true });
     if (!adopted.ok) throw new Error(`the folder was not opened: ${adopted.reason}`);
     await until(
       'the folder fills the workspace',

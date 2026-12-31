@@ -822,6 +822,14 @@ export const workbenchSettingsPanes = {
     'Die workspace.yaml des Ordners ließ sich nicht lesen: {message}',
   'workbench.settings.gitPane.refusal.alreadyBound': 'Dieser Arbeitsbereich ist bereits an einen Ordner gebunden.',
   'workbench.settings.gitPane.refusal.unknownWorkspace': 'Kein Arbeitsbereich zum Binden.',
+  'workbench.settings.gitPane.refusal.folderOutsideRoot':
+    'Ordner für Arbeitsbereiche liegen auf diesem Server unter {root}.',
+  'workbench.settings.gitPane.refusal.folderNoRoot':
+    'Der Ordner wird in der App auf dem Computer gebunden, auf dem er liegt.',
+  'workbench.settings.gitPane.refusal.folderOverlapsBinding':
+    'Dieser Ordner liegt im Ordner eines anderen Arbeitsbereichs oder enthält einen.',
+  'workbench.settings.gitPane.refusal.folderReservedName':
+    'Der Ordner eines Arbeitsbereichs kann nicht in .git oder .oh liegen.',
   'workbench.settings.gitPane.adoptHint':
     'Öffnen Sie ihn stattdessen hier als eigenen Arbeitsbereich: Der Ordner behält seine Identität und bleibt der Arbeitsbereich, in den Ihr Team pusht. Für eine private Kopie eines Arbeitsbereichs, den Sie bereits über einen Server nutzen, duplizieren Sie stattdessen diesen Arbeitsbereich.',
   'workbench.settings.gitPane.adoptButton': 'Als Arbeitsbereich „{name}“ öffnen',

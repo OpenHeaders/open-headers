@@ -16,6 +16,7 @@ export type {
 export { bindWorkspaceTree, probeWorkspaceTree, reserveWorkspaceTreeForAdopt, unbindWorkspaceTree } from './bind';
 export type { ApplyCommitResolution, ApplyCommitResolve } from './change-answers';
 export { COMMIT_CONFLICT_MAX_CHARS } from './change-answers';
+export type { TreeFolderAsker } from './folder-ground';
 export type { ForcePushChoice, ResolveForcePushOptions, ResolveForcePushResult } from './force-push';
 export { resolveForcePushWorkspaceTree } from './force-push';
 export type { GitDirWatcherOptions } from './git-dir-watcher';

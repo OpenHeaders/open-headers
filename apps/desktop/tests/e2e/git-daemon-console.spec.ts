@@ -223,7 +223,16 @@ async function spawnDaemon(): Promise<void> {
       '--web-root',
       WEB_ROOT,
     ],
-    { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', GIT_CONFIG_GLOBAL: daemonGitConfig } },
+    {
+      env: {
+        ...process.env,
+        ELECTRON_RUN_AS_NODE: '1',
+        GIT_CONFIG_GLOBAL: daemonGitConfig,
+        // The claimant binds from a browser tab, so the folder stands
+        // beneath the one this server declares for workspaces.
+        OH_DAEMON_WORKSPACES_DIR: root,
+      },
+    },
   );
   for (const stream of [daemonProc.stdout, daemonProc.stderr]) {
     stream?.on('data', (chunk: Buffer) => daemonLog.push(chunk.toString()));

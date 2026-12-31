@@ -659,6 +659,11 @@ export const workbenchSettingsPanes = {
   'workbench.settings.gitPane.refusal.invalidManifest': '文件夹的 workspace.yaml 无法读取：{message}',
   'workbench.settings.gitPane.refusal.alreadyBound': '此工作区已绑定到一个文件夹。',
   'workbench.settings.gitPane.refusal.unknownWorkspace': '没有可绑定的工作区。',
+  'workbench.settings.gitPane.refusal.folderOutsideRoot': '在此服务器上，工作区的文件夹位于 {root} 之下。',
+  'workbench.settings.gitPane.refusal.folderNoRoot': '请在文件夹所在计算机上的应用中绑定该文件夹。',
+  'workbench.settings.gitPane.refusal.folderOverlapsBinding':
+    '此文件夹位于另一个工作区的文件夹之内，或包含另一个工作区的文件夹。',
+  'workbench.settings.gitPane.refusal.folderReservedName': '工作区的文件夹不能位于 .git 或 .oh 之内。',
   'workbench.settings.gitPane.adoptHint':
     '改为在此处将其作为独立工作区打开：文件夹保留其标识，因此仍是团队推送到的那个工作区。如需为已从服务器使用的工作区创建私有副本，请改为复制该工作区。',
   'workbench.settings.gitPane.adoptButton': '作为工作区“{name}”打开',

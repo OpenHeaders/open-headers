@@ -236,6 +236,17 @@ export interface DaemonConfig {
    * `daemon.json` or `OH_DAEMON_MOCKS_PORT`.
    */
   mocksPort: number;
+  /**
+   * The folder for workspaces: a workspace bound to a folder from a
+   * browser tab or another device is bound beneath it alone, so no
+   * caller names the server's own data, another program's files or a
+   * folder inside another workspace's. Default `<dataDir>/workspaces`;
+   * name another to bind folders that stand elsewhere — a checkout on a
+   * volume of its own. Absolute once resolved. `workspacesDir` in
+   * `daemon.json` or `OH_DAEMON_WORKSPACES_DIR`; read once, so a change
+   * needs a restart, and a binding made before it stays bound.
+   */
+  workspacesDir: string;
   /** The `daemon.json` path that was consulted (whether or not it existed). */
   configPath: string;
 }
@@ -280,6 +291,7 @@ interface ConfigFile {
   egress?: EgressConfigFile;
   mocksAddress?: string;
   mocksPort?: number;
+  workspacesDir?: string;
 }
 
 export interface ResolveConfigInput {
@@ -854,6 +866,10 @@ function parseConfigRecord(record: Record<string, unknown>, configPath: string):
     if (typeof record.mocksPort !== 'number') throw new Error(`${configPath}: mocksPort must be a number`);
     out.mocksPort = record.mocksPort;
   }
+  if (record.workspacesDir !== undefined) {
+    if (typeof record.workspacesDir !== 'string') throw new Error(`${configPath}: workspacesDir must be a string`);
+    out.workspacesDir = record.workspacesDir;
+  }
   return out;
 }
 
@@ -1065,6 +1081,10 @@ export function resolveDaemonConfig(input: ResolveConfigInput): DaemonConfig {
   assertMocksApart(mocksAddress, statedMocksPort, bindPort, trustedProxy, allowedHosts);
   const mocksPort = statedMocksPort ?? SERVER_MOCKS_PORT;
 
+  // A blank value states none, in the variable and in the file alike.
+  const statedWorkspacesDir = input.env.OH_DAEMON_WORKSPACES_DIR?.trim() || file.workspacesDir?.trim();
+  const workspacesDir = path.resolve(statedWorkspacesDir || path.join(dataDir, 'workspaces'));
+
   const rawWebRoot = values['web-root'] ?? input.env.OH_DAEMON_WEB_ROOT ?? file.webRoot;
   const webRoot = rawWebRoot === undefined ? null : path.resolve(rawWebRoot);
 
@@ -1179,6 +1199,7 @@ export function resolveDaemonConfig(input: ResolveConfigInput): DaemonConfig {
     egress: { allowPrivate: egressAllowPrivate, allowOwnMachine: egressAllowOwnMachine },
     mocksAddress,
     mocksPort,
+    workspacesDir,
     configPath,
   };
 }

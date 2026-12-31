@@ -47,6 +47,13 @@ import {
 } from '../../git';
 import { bindWorkspaceTree, probeWorkspaceTree, reserveWorkspaceTreeForAdopt, unbindWorkspaceTree } from '../bind';
 import type { ApplyCommitResolution } from '../change-answers';
+import {
+  isTreeFolderUnder,
+  judgeTreeFolder,
+  type TreeFolderAsker,
+  type TreeFolderJudged,
+  treeFolderGroundOf,
+} from '../folder-ground';
 import type { ForcePushChoice } from '../force-push';
 import { createLogHistories } from '../history';
 import type { SweepWorkspaceTreeResult } from '../sweep';
@@ -140,6 +147,7 @@ import type {
   FetchWorkspaceTreeRpcResult,
   GitConsoleRow,
   MergeBranchRpcResult,
+  ProbeWorkspaceTreeRpcResult,
   PullWorkspaceTreeRpcResult,
   PushTagRpcResult,
   PushWorkspaceTreeRpcResult,
@@ -386,10 +394,22 @@ export function createWorkspaceTreeRuntime(options: WorkspaceTreeRuntimeOptions)
       .map((ws) => ws.id)
       .filter((id) => id !== workspaceId);
 
-  /** Bind, the record saying how the folder came: bound to a workspace made here, or adopted. */
+  /** Whether the folder a caller named is theirs to bind, and the folder the bind is then made at. */
+  const judgeFolder = (rootDir: string, asker: TreeFolderAsker): Promise<TreeFolderJudged> =>
+    judgeTreeFolder({
+      rootDir,
+      ground: treeFolderGroundOf(asker, options.foldersRoot),
+      boundFolders: records.map((record) => record.rootDir),
+    });
+
+  /**
+   * Bind, the record saying how the folder came: bound to a workspace
+   * made here, or adopted. The folder is one already judged, or the one
+   * a caller named — judged once the workspace is known to be free.
+   */
   const bindAs = async (
     workspaceId: string,
-    rootDir: string,
+    folder: { judged: string } | { named: string; by: TreeFolderAsker },
     origin: Pick<WorkspaceTreeBindingRecord, 'adopted'>,
   ): Promise<BindWorkspaceTreeRpcResult> => {
     if (records.some((record) => record.workspaceId === workspaceId)) {
@@ -397,6 +417,14 @@ export function createWorkspaceTreeRuntime(options: WorkspaceTreeRuntimeOptions)
     }
     const workspace = await workspaceEntity(workspaceId);
     if (!workspace) return { ok: false, reason: 'unknown-workspace' };
+    let rootDir: string;
+    if ('judged' in folder) {
+      rootDir = folder.judged;
+    } else {
+      const judged = await judgeFolder(folder.named, folder.by);
+      if (!judged.ok) return { ok: false, reason: 'folder-refused', folder: judged.refusal };
+      rootDir = judged.folder;
+    }
     const bound = await bindWorkspaceTree({
       rootDir,
       workspace,
@@ -430,6 +458,17 @@ export function createWorkspaceTreeRuntime(options: WorkspaceTreeRuntimeOptions)
         if (!workspace) {
           logger.warn(SCOPE, `binding for unknown workspace ${record.workspaceId} skipped (${record.rootDir})`);
           continue;
+        }
+        // A binding kept from before stays bound wherever it stands: the
+        // folder is asked about when it is named, and the host's operator
+        // is told of each that a caller could not name today.
+        const { foldersRoot } = options;
+        if (foldersRoot !== undefined && !(await isTreeFolderUnder(foldersRoot, record.rootDir))) {
+          logger.warn(
+            SCOPE,
+            `binding of workspace ${record.workspaceId} stands outside the folder for workspaces ` +
+              `(${foldersRoot}) and is kept: ${record.rootDir}`,
+          );
         }
         const bound = await bindWorkspaceTree({
           rootDir: record.rootDir,
@@ -478,9 +517,13 @@ export function createWorkspaceTreeRuntime(options: WorkspaceTreeRuntimeOptions)
       if (binding) followRemade(ctx, binding);
     },
 
-    bind: (workspaceId: string, rootDir: string) => bindAs(workspaceId, rootDir, {}),
+    bind: (workspaceId: string, rootDir: string, asker: TreeFolderAsker) =>
+      bindAs(workspaceId, { named: rootDir, by: asker }, {}),
 
-    async adopt(rootDir: string): Promise<AdoptWorkspaceTreeRpcResult> {
+    async adopt(named: string, asker: TreeFolderAsker): Promise<AdoptWorkspaceTreeRpcResult> {
+      const judged = await judgeFolder(named, asker);
+      if (!judged.ok) return { ok: false, reason: 'folder-refused', folder: judged.refusal };
+      const rootDir = judged.folder;
       const reserved = await reserveWorkspaceTreeForAdopt({
         rootDir,
         knownWorkspaceUids: knownWorkspaceUidsExcept(null),
@@ -505,7 +548,7 @@ export function createWorkspaceTreeRuntime(options: WorkspaceTreeRuntimeOptions)
         await unbindWorkspaceTree(rootDir, options.hostId);
         return { ok: false, reason: 'create-failed', detail: err instanceof Error ? err.message : String(err) };
       }
-      const bound = await bindAs(workspaceId, rootDir, { adopted: true });
+      const bound = await bindAs(workspaceId, { judged: rootDir }, { adopted: true });
       if (!bound.ok) {
         await deleteWorkspace(workspaceId);
         await unbindWorkspaceTree(rootDir, options.hostId);
@@ -528,8 +571,10 @@ export function createWorkspaceTreeRuntime(options: WorkspaceTreeRuntimeOptions)
       return { ok: record !== undefined };
     },
 
-    probe(rootDir: string): ReturnType<typeof probeWorkspaceTree> {
-      return probeWorkspaceTree(rootDir);
+    async probe(rootDir: string, asker: TreeFolderAsker): Promise<ProbeWorkspaceTreeRpcResult> {
+      const judged = await judgeFolder(rootDir, asker);
+      if (!judged.ok) return { present: false, refused: judged.refusal };
+      return probeWorkspaceTree(judged.folder);
     },
 
     async commit(workspaceId: string, message?: string): Promise<CommitWorkspaceTreeRpcResult> {

@@ -128,7 +128,7 @@ export {
   type WorkspaceTreePlan,
 } from './plan';
 export { readWorkspaceTree } from './read';
-export { treePathIssue, treePathRefusal } from './tree-path';
+export { isReservedTreeName, treePathIssue, treePathRefusal } from './tree-path';
 export type {
   ForeignHistoryNote,
   TreeFile,

@@ -7,7 +7,9 @@
  * typed refusal rendering — the caller supplies the transport and hears
  * `onBound` when the workspace lands. A path whose folder is not there
  * is bound all the same — the bind creates it — and the form says so
- * under the field first, with the path as the host resolves it.
+ * under the field first, with the path as the host resolves it. A path
+ * the host would not bind for this caller is said there too, in the one
+ * sentence the press would answer with.
  *
  * The `identity-mismatch` refusal is an OFFER (the git-sync plan §3.5,
  * gap K): a folder that belongs to a workspace this host has never seen
@@ -25,8 +27,9 @@ import { useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { whenWorkspaceListed } from '@openheaders/ui/shared/sync/when-workspace-listed';
 import { useSwitchWorkspace } from '../../hooks/SwitchWorkspaceContext';
+import { folderRefusalText } from './folder-refusal';
 import type { WorkspaceTreeTransport } from './transport';
-import { useFolderToCreate } from './use-folder-to-create';
+import { useFolderProbe } from './use-folder-probe';
 
 export interface GitBindFormProps {
   call: WorkspaceTreeTransport;
@@ -61,7 +64,7 @@ const GitBindForm: React.FC<GitBindFormProps> = ({
   const [busy, setBusy] = useState(false);
   const [bindError, setBindError] = useState<string | null>(null);
   const [adoptOffer, setAdoptOffer] = useState<AdoptOffer | null>(null);
-  const folderToCreate = useFolderToCreate(call, draftPath);
+  const folderProbe = useFolderProbe(call, draftPath);
 
   const resetFeedback = (): void => {
     setBindError(null);
@@ -101,6 +104,8 @@ const GitBindForm: React.FC<GitBindFormProps> = ({
         setBindError(t('workbench.settings.gitPane.refusal.invalidManifest', { message: result.message }));
       } else if (result.reason === 'already-bound') {
         setBindError(t('workbench.settings.gitPane.refusal.alreadyBound'));
+      } else if (result.reason === 'folder-refused') {
+        setBindError(folderRefusalText(t, result.folder));
       } else {
         setBindError(t('workbench.settings.gitPane.refusal.unknownWorkspace'));
       }
@@ -134,6 +139,8 @@ const GitBindForm: React.FC<GitBindFormProps> = ({
         setBindError(t('workbench.settings.gitPane.refusal.invalidManifest', { message: result.message }));
       } else if (result.reason === 'not-a-workspace') {
         setBindError(t('workbench.settings.gitPane.refusal.notAWorkspace'));
+      } else if (result.reason === 'folder-refused') {
+        setBindError(folderRefusalText(t, result.folder));
       } else {
         setBindError(t('workbench.settings.gitPane.refusal.adoptFailed', { detail: result.detail }));
       }
@@ -169,12 +176,20 @@ const GitBindForm: React.FC<GitBindFormProps> = ({
           </Button>
         )}
       </div>
-      {folderToCreate !== null && (
+      {folderProbe.willCreate !== null && (
         <div
           style={{ marginTop: 6, fontSize: 11.5, color: token.colorTextSecondary, overflowWrap: 'anywhere' }}
           data-testid={`${testidPrefix}-will-create`}
         >
-          {t('workbench.settings.gitPane.willCreateFolder', { path: folderToCreate })}
+          {t('workbench.settings.gitPane.willCreateFolder', { path: folderProbe.willCreate })}
+        </div>
+      )}
+      {folderProbe.refused !== null && bindError === null && (
+        <div
+          style={{ marginTop: 6, fontSize: 12, color: token.colorError, overflowWrap: 'anywhere' }}
+          data-testid={`${testidPrefix}-folder-refused`}
+        >
+          {folderRefusalText(t, folderProbe.refused)}
         </div>
       )}
       {bindError !== null && <div style={{ marginTop: 6, fontSize: 12, color: token.colorError }}>{bindError}</div>}

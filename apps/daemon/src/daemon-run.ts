@@ -312,6 +312,10 @@ export async function runDaemon(argv: readonly string[]): Promise<void> {
           log.info(SCOPE, '  where to point that browser: ohd status');
         },
       },
+      // Nobody sits at a server to choose a folder: whoever binds a
+      // workspace names a path of this machine from elsewhere, so the
+      // server says where such folders stand.
+      workspaceFolders: { root: config.workspacesDir },
       ...(config.oidc ? { oidc: config.oidc } : {}),
       sessionTtlDays: config.sessionTtlDays,
       auditRetentionDays: config.auditRetentionDays,

@@ -7,6 +7,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import type { License, LicenseKeyRing, LicenseSnapshot } from '@openheaders/core/licensing';
 import { generateLicenseSigningKeys, signLicense } from '@openheaders/core/licensing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,6 +15,12 @@ import { installLicenseSlot, type LicenseSlotHandle } from '../../../src/daemon/
 
 const DAY = 86_400_000;
 const KID = 'oh-lic-2026dev';
+/**
+ * The platform's watch hears nothing for a moment after it is asked for
+ * — longer on a machine where many are being opened at once — and a
+ * write made in that moment is never told to it.
+ */
+const WATCH_LIVE_MS = 500;
 
 let dir: string;
 let filePath: string;
@@ -165,7 +172,9 @@ describe('installLicenseSlot — external changes', () => {
   it('the watcher picks up an external write without an RPC', async () => {
     const seen: LicenseSnapshot[] = [];
     const slot = await makeSlot({ broadcast: (s) => seen.push(s) });
-    fs.writeFileSync(filePath, await signer.sign(makeLicense()));
+    const signed = await signer.sign(makeLicense());
+    await delay(WATCH_LIVE_MS);
+    fs.writeFileSync(filePath, signed);
     await vi.waitFor(() => expect(slot.getSnapshot().status).toBe('licensed'), { timeout: 3000 });
     expect(seen.map((s) => s.status)).toEqual(['licensed']);
   });

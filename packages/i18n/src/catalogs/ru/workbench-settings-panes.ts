@@ -806,6 +806,14 @@ export const workbenchSettingsPanes = {
   'workbench.settings.gitPane.refusal.invalidManifest': 'Не удалось прочитать workspace.yaml в папке: {message}',
   'workbench.settings.gitPane.refusal.alreadyBound': 'Это рабочее пространство уже привязано к папке.',
   'workbench.settings.gitPane.refusal.unknownWorkspace': 'Нет рабочего пространства для привязки.',
+  'workbench.settings.gitPane.refusal.folderOutsideRoot':
+    'На этом сервере папки рабочих пространств находятся в {root}.',
+  'workbench.settings.gitPane.refusal.folderNoRoot':
+    'Папка привязывается в приложении на том компьютере, где она находится.',
+  'workbench.settings.gitPane.refusal.folderOverlapsBinding':
+    'Эта папка находится внутри папки другого рабочего пространства или содержит такую.',
+  'workbench.settings.gitPane.refusal.folderReservedName':
+    'Папка рабочего пространства не может находиться внутри .git или .oh.',
   'workbench.settings.gitPane.adoptHint':
     'Откройте её здесь как отдельное рабочее пространство: папка сохраняет свой идентификатор и остаётся тем рабочим пространством, в которое пушит ваша команда. Для личной копии рабочего пространства, которым вы уже пользуетесь с сервера, продублируйте это рабочее пространство.',
   'workbench.settings.gitPane.adoptButton': 'Открыть как рабочее пространство «{name}»',
