@@ -178,10 +178,11 @@ describe('ambient WS coverage — live rigs', () => {
   });
 
   it('falls through a dead chain entry to the live proxy behind it', async () => {
-    const dead = `http://127.0.0.1:${await closedPort()}`;
     const proxy = await startConnectProxy();
     cleanups.push(proxy.close);
     const { url, port } = await startWsEcho();
+    // Taken last: a listener started after it could be handed the freed port.
+    const dead = `http://127.0.0.1:${await closedPort()}`;
     const run = await runWsSession(
       url,
       resolverOf([
