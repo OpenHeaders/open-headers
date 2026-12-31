@@ -109,6 +109,12 @@ export type EvaluateHelloOutcome =
        */
       readonly tokenId: string | null;
       /**
+       * ms-since-epoch at which that token ends, or null for a token
+       * that never expires. The host stamps it beside the token id so
+       * the connection ends with its token.
+       */
+      readonly tokenExpiresAt: number | null;
+      /**
        * The user the peer acts as, resolved from the token's directory
        * binding (unbound token → the daemon operator's own user). Null
        * only on the `requireAuth`-off test seam. `deviceId` is the
@@ -235,6 +241,7 @@ export async function evaluateHello(
     return { kind: 'reject', welcome, reason };
   }
   let tokenId: string | null = null;
+  let tokenExpiresAt: number | null = null;
   let claims: PeerClaims | null = null;
   let user: SyncWelcomeUser | undefined;
   if (options.requireAuth) {
@@ -279,6 +286,7 @@ export async function evaluateHello(
       return { kind: 'reject', welcome, reason: HANDSHAKE_REJECT_REASONS.AUTH_REQUIRED };
     }
     tokenId = result.tokenId;
+    tokenExpiresAt = result.expiresAt ?? null;
     claims = { userId: resolved.userId, deviceId: result.tokenId, capabilities: new Set() };
     // The person a BOUND token acts as (the client sign-in plan F0-c) —
     // display fields the joiner's "Signed in as …" line reads. An
@@ -322,7 +330,7 @@ export async function evaluateHello(
     ...(options.tellsActs === true ? { tellsActs: true } : {}),
     ...(options.servesPublicCopies !== undefined ? { servesPublicCopies: options.servesPublicCopies } : {}),
   };
-  return { kind: 'accept', hello, welcome, tokenId, claims };
+  return { kind: 'accept', hello, welcome, tokenId, tokenExpiresAt, claims };
 }
 
 export type HandleStateVectorOutcome =

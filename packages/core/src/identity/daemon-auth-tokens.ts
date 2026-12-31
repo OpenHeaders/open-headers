@@ -72,6 +72,8 @@ export interface ValidateDaemonAuthTokenSuccess {
   readonly label?: string;
   /** The token's directory-user binding; absent on unbound tokens. */
   readonly userId?: string;
+  /** ms-since-epoch at which the token ends; absent on a token that never expires. */
+  readonly expiresAt?: number;
 }
 
 export interface ValidateDaemonAuthTokenFailure {
@@ -237,6 +239,7 @@ export async function peekDaemonAuthToken(
       tokenId: candidate.id,
       label: candidate.label,
       ...(candidate.userId !== undefined ? { userId: candidate.userId } : {}),
+      ...(candidate.expiresAt !== undefined ? { expiresAt: candidate.expiresAt } : {}),
     };
   }
   return { ok: false, reason: sawRevokedMatch ? 'revoked' : 'unknown' };
@@ -298,6 +301,7 @@ export async function validateDaemonAuthToken(
       tokenId: match.id,
       label: match.label,
       ...(match.userId !== undefined ? { userId: match.userId } : {}),
+      ...(match.expiresAt !== undefined ? { expiresAt: match.expiresAt } : {}),
     };
   });
 }

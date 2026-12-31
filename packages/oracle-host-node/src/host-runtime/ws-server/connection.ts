@@ -210,6 +210,11 @@ export function handleConnection(socket: WebSocket, request: IncomingMessage, de
   }, HANDSHAKE_TIMEOUT_MS);
 
   socket.on('message', (raw: RawData) => {
+    // A frame that arrives once this server began closing the socket is
+    // never dispatched. The socket library keeps delivering frames until
+    // the peer answers the close, so a peer that never answers would
+    // otherwise go on acting after it was turned away.
+    if (socket.readyState !== WebSocket.OPEN) return;
     // Any inbound application frame proves the peer is alive — re-arm
     // so a busy peer whose protocol pong was dropped isn't reaped.
     alive.set(socket, true);
@@ -304,6 +309,7 @@ export function handleConnection(socket: WebSocket, request: IncomingMessage, de
           workspaceId: outcome.hello.workspaceId,
           protocolVersion: outcome.hello.protocolVersion,
           tokenId: outcome.tokenId,
+          tokenExpiresAt: outcome.tokenExpiresAt,
           claims: outcome.claims,
           send: (frame) => {
             if (socket.readyState !== WebSocket.OPEN) return false;

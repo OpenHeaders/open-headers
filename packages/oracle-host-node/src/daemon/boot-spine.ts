@@ -1395,6 +1395,7 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
     gateMode,
     passwordLogin: passwordLoginService,
     consent: consentRouter,
+    closePeersByTokenId: (tokenId) => wsServer?.closePeersByTokenId(tokenId),
     trustedProxy: config.admission?.trustedProxy,
     reportGuess: admission.recordFailure,
   });

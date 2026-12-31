@@ -84,6 +84,12 @@ export interface PeerConnection {
    * to mark which ledger entries map to a peer connected right now.
    */
   readonly tokenId: string | null;
+  /**
+   * ms-since-epoch at which that token ends, or null for a token that
+   * never expires. A connection lives no longer than the token that
+   * opened it: the host closes the peer once this has passed.
+   */
+  readonly tokenExpiresAt: number | null;
 
   /** False once `close` has been called or the underlying transport reported a close. */
   isOpen(): boolean;
@@ -115,6 +121,8 @@ export interface PeerConnectionSpec {
   readonly claims?: PeerClaims | null;
   /** Validated daemon-auth-token id, or null for loopback peers. */
   readonly tokenId?: string | null;
+  /** When that token ends, or null for one that never expires. */
+  readonly tokenExpiresAt?: number | null;
   /** Underlying transport write. Returning false signals a closed/errored socket. */
   readonly send: (frame: object) => boolean;
   /** Underlying transport close. */
@@ -136,6 +144,7 @@ export function createPeerConnection(spec: PeerConnectionSpec): PeerConnection {
     connectedAt,
     claims: spec.claims ?? null,
     tokenId: spec.tokenId ?? null,
+    tokenExpiresAt: spec.tokenExpiresAt ?? null,
     isOpen: () => open,
     reply: (frame) => {
       if (!open) return false;

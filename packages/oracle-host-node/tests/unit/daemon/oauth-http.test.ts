@@ -49,6 +49,8 @@ interface Rig {
   readonly port: number;
   readonly authorization: DaemonAuthorizationService;
   readonly audited: AuditEntryInput[];
+  /** Each close the handler asked of the socket server, with what the ledger said of the token at that instant. */
+  readonly closedPeers: { tokenId: string; revokedInLedger: Promise<boolean> }[];
   advance(ms: number): void;
 }
 
@@ -75,6 +77,7 @@ async function startRig(options: RigOptions = {}): Promise<Rig> {
     sessionTtlMs: 60_000,
   });
   const audited: AuditEntryInput[] = [];
+  const closedPeers: Rig['closedPeers'] = [];
   const oidcConfigured = options.ssoProvider !== undefined;
   const passwordLogin = oidcConfigured ? null : createDaemonPasswordLoginService();
   const setup = createDaemonSetupClaimService({
@@ -106,6 +109,12 @@ async function startRig(options: RigOptions = {}): Promise<Rig> {
       spaServed: () => options.spaServed ?? false,
       ...(options.trustedProxy ? { trustedProxy: true } : {}),
     }),
+    closePeersByTokenId: (tokenId) => {
+      const revokedInLedger = listDaemonAuthTokens().then((tokens) =>
+        tokens.some((token) => token.id === tokenId && token.revokedAt !== null),
+      );
+      closedPeers.push({ tokenId, revokedInLedger });
+    },
     ...(options.trustedProxy ? { trustedProxy: true } : {}),
     reportGuess: admission.recordFailure,
     emitAudit: (entry) => audited.push(entry),
@@ -129,6 +138,7 @@ async function startRig(options: RigOptions = {}): Promise<Rig> {
     port,
     authorization,
     audited,
+    closedPeers,
     advance: (ms) => {
       now += ms;
     },
@@ -924,6 +934,23 @@ describe('revoke (RFC 7009)', () => {
     expect((await postJson(`${rig.origin}/auth/oauth/revoke`, { token: 'oh_nope' })).status).toBe(200);
     expect((await postForm(`${rig.origin}/auth/oauth/revoke`, {})).status).toBe(400);
     expect((await get(`${rig.origin}/auth/oauth/revoke`)).status).toBe(405);
+  });
+
+  it('closes the connections the token opened, once the ledger holds the revoke', async () => {
+    const rig = await startRig();
+    const minted = await mintDaemonAuthToken({ kind: 'session', label: 'device:cli:ci-box' });
+    await postForm(`${rig.origin}/auth/oauth/revoke`, { token: minted.secret });
+    expect(rig.closedPeers.map((closed) => closed.tokenId)).toEqual([minted.record.id]);
+    expect(await rig.closedPeers[0].revokedInLedger).toBe(true);
+  });
+
+  it('closes nothing for a token the ledger does not hold live', async () => {
+    const rig = await startRig();
+    const minted = await mintDaemonAuthToken({ kind: 'session', label: 'device:cli:ci-box' });
+    await postForm(`${rig.origin}/auth/oauth/revoke`, { token: minted.secret });
+    await postForm(`${rig.origin}/auth/oauth/revoke`, { token: minted.secret });
+    await postJson(`${rig.origin}/auth/oauth/revoke`, { token: 'oh_nope' });
+    expect(rig.closedPeers).toHaveLength(1);
   });
 });
 

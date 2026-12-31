@@ -207,6 +207,7 @@ async function startDaemonHttp(
     }),
     passwordLogin: null,
     consent,
+    closePeersByTokenId: () => undefined,
   });
   const oidc = createOidcHttpHandler({
     service,

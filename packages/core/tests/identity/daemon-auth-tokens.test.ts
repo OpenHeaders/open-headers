@@ -12,6 +12,7 @@ import {
   listDaemonAuthTokens,
   mintDaemonAuthToken,
   noteDaemonAuthTokenClient,
+  peekDaemonAuthToken,
   revokeDaemonAuthToken,
   validateDaemonAuthToken,
 } from '../../src/identity';
@@ -100,6 +101,18 @@ describe('daemon auth tokens', () => {
     const { secret } = await mintDaemonAuthToken();
     const result = await validateDaemonAuthToken(secret, { now: () => Number.MAX_SAFE_INTEGER });
     expect(result.ok).toBe(true);
+  });
+
+  it('a valid token says when it ends, and one with no end says nothing of it', async () => {
+    const ending = await mintDaemonAuthToken({ expiresAt: 10_000 });
+    const endless = await mintDaemonAuthToken();
+    expect(await validateDaemonAuthToken(ending.secret, { now: () => 9_999 })).toMatchObject({
+      ok: true,
+      expiresAt: 10_000,
+    });
+    expect(await peekDaemonAuthToken(ending.secret, () => 9_999)).toMatchObject({ ok: true, expiresAt: 10_000 });
+    expect(await validateDaemonAuthToken(endless.secret)).not.toHaveProperty('expiresAt');
+    expect(await peekDaemonAuthToken(endless.secret)).not.toHaveProperty('expiresAt');
   });
 
   it('revoked wins over expired when both apply', async () => {

@@ -5,6 +5,7 @@ import { setBackendReach } from '@openheaders/core/backends';
 import { hostLogger as logger } from '@openheaders/core/logger';
 import { DEFAULT_MAX_FRAME_BYTES, WS_PORT } from '@openheaders/core/protocol';
 import { SELF_BACKEND_REACH_KEY } from '@openheaders/core/storage';
+import type { PeerConnection } from '@openheaders/oracle/host-runtime/peer-connection';
 import { WebSocket, WebSocketServer } from 'ws';
 import { bindReach, isLoopbackRemote } from './classify';
 import { handleConnection } from './connection';
@@ -13,12 +14,13 @@ import { createPeerRegistry } from './peer-registry';
 import { SCOPE } from './shared';
 
 /**
- * Close code sent when a peer is force-disconnected because its auth
- * token was revoked. 1008 (policy violation) is the standard WS code for
- * "you broke a rule of this server"; the peer's reconnect re-HELLOs and
- * gets `auth-required`, surfacing the re-pair UX (A6).
+ * Close code sent when a peer is force-disconnected because the token
+ * that opened its connection ended — revoked, or past its expiry. 1008
+ * (policy violation) is the standard WS code for "you broke a rule of
+ * this server"; the peer's reconnect re-HELLOs and gets `auth-required`,
+ * surfacing the re-pair UX (A6).
  */
-const TOKEN_REVOKED_CLOSE_CODE = 1008;
+const TOKEN_ENDED_CLOSE_CODE = 1008;
 
 /**
  * Server-driven liveness sweep cadence. Each tick terminates any peer
@@ -195,12 +197,45 @@ export async function startOracleWsServer(options: OracleWsServerOptions): Promi
     });
   });
 
-  // Server-driven liveness sweep. A peer that answered neither the prior
-  // PING nor sent any frame since the last tick is terminated; the
-  // `terminate()` fires the socket's `'close'` handler, which runs the
-  // same registry cleanup + `disconnect` emission as a clean close. The
-  // timer is `unref`'d so it never holds the process open on its own.
+  /**
+   * Close every open peer whose token `ended` says is over. The close
+   * goes through the peer's own connection, so what it had queued or
+   * was streaming stops at once and not when the socket's close lands.
+   * Victims are snapshotted first — a close mutates `peerBySocket` from
+   * the socket's `'close'` handler — and a peer already closed is not
+   * counted twice.
+   */
+  function closePeersWhoseTokenEnded(ended: (peer: PeerConnection) => boolean, reason: string): number {
+    const victims: PeerConnection[] = [];
+    for (const peer of peerBySocket.values()) {
+      if (peer.isOpen() && ended(peer)) victims.push(peer);
+    }
+    for (const peer of victims) peer.close(TOKEN_ENDED_CLOSE_CODE, reason);
+    return victims.length;
+  }
+
+  // A connection lives no longer than the token that opened it. A
+  // token's end never moves after its mint, so the end stamped at HELLO
+  // is the whole fact — no ledger read per tick. It rides the sweep
+  // rather than a timer per socket: a session's lifetime in days is past
+  // the longest delay a timer holds.
+  function closePeersPastTokenExpiry(): void {
+    const nowMs = Date.now();
+    const count = closePeersWhoseTokenEnded(
+      (peer) => peer.tokenExpiresAt !== null && peer.tokenExpiresAt <= nowMs,
+      'token expired',
+    );
+    if (count > 0) logger.info(SCOPE, `evicted ${count} peer(s) for expired token`);
+  }
+
+  // Server-driven sweep. First the peers whose token expired are closed.
+  // Then liveness: a peer that answered neither the prior PING nor sent
+  // any frame since the last tick is terminated; the `terminate()` fires
+  // the socket's `'close'` handler, which runs the same registry cleanup
+  // + `disconnect` emission as a clean close. The timer is `unref`'d so
+  // it never holds the process open on its own.
   const heartbeatTimer = setInterval(() => {
+    closePeersPastTokenExpiry();
     for (const socket of wss.clients) {
       if (alive.get(socket) === false) {
         socket.terminate();
@@ -272,22 +307,7 @@ export async function startOracleWsServer(options: OracleWsServerOptions): Promi
     },
     closePeersByTokenId(tokenId) {
       if (closed) return 0;
-      let count = 0;
-      // Snapshot first — closing a socket mutates `peerBySocket` from the
-      // synchronous `'close'` handler, so iterating it live would skip
-      // entries.
-      const victims: WebSocket[] = [];
-      for (const [socket, peer] of peerBySocket) {
-        if (peer.tokenId === tokenId) victims.push(socket);
-      }
-      for (const socket of victims) {
-        try {
-          socket.close(TOKEN_REVOKED_CLOSE_CODE, 'token revoked');
-        } catch (err) {
-          logger.warn(SCOPE, 'closePeersByTokenId close failed', err);
-        }
-        count++;
-      }
+      const count = closePeersWhoseTokenEnded((peer) => peer.tokenId === tokenId, 'token revoked');
       if (count > 0) logger.info(SCOPE, `evicted ${count} peer(s) for revoked token`);
       return count;
     },

@@ -266,6 +266,22 @@ describe('evaluateHello', () => {
       }
     });
 
+    it("carries the token's end onto the accept, and null for a token with none", async () => {
+      const resolveUser = async () => ({ ok: true as const, userId: 'operator-1', displayName: 'Operator' });
+      const ending = await evaluateHello(
+        { ...validHello, authToken: 'oh_valid' } as unknown as Record<string, unknown>,
+        localIdentity,
+        { requireAuth: true, validate: async () => ({ ok: true, tokenId: 'token-9', expiresAt: 10_000 }), resolveUser },
+      );
+      const endless = await evaluateHello(
+        { ...validHello, authToken: 'oh_valid' } as unknown as Record<string, unknown>,
+        localIdentity,
+        { requireAuth: true, validate: async () => ({ ok: true, tokenId: 'token-9' }), resolveUser },
+      );
+      expect(ending).toMatchObject({ kind: 'accept', tokenExpiresAt: 10_000 });
+      expect(endless).toMatchObject({ kind: 'accept', tokenExpiresAt: null });
+    });
+
     it('rejects with AUTH_REQUIRED when the token user is deactivated', async () => {
       const outcome = await evaluateHello(
         { ...validHello, authToken: 'oh_valid' } as unknown as Record<string, unknown>,

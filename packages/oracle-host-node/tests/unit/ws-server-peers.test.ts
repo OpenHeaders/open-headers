@@ -35,7 +35,7 @@ import {
   type PeerChangeEvent,
   startOracleWsServer,
 } from '@openheaders/oracle-host-node/host-runtime/ws-server';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientOptions } from 'ws';
 import { WebSocket } from 'ws';
 import { createHostStorageFake } from './_host-storage-fake';
@@ -605,6 +605,95 @@ describe('OracleWsServer — closePeersByTokenId (revocation eviction)', () => {
 
     expect(server.closePeersByTokenId('token-nobody-holds')).toBe(0);
     expect(server.connectedCount()).toBe(1);
+  });
+
+  it('dispatches no frame from a peer it has begun to close', async () => {
+    const port = await freePort();
+    const handled: unknown[] = [];
+    server = await startOracleWsServer({
+      host: '127.0.0.1',
+      port,
+      handshakeIdentity: IDENTITY,
+      peerPush: {
+        owns: (type) => type === TELEMETRY_LIFECYCLE_BATCH_TYPE,
+        handle: (message) => {
+          handled.push(message.consumerId);
+        },
+      },
+    });
+    const push = (consumerId: string): string =>
+      JSON.stringify({ type: TELEMETRY_LIFECYCLE_BATCH_TYPE, tabId: 7, consumerId, messages: [] });
+
+    const connected = nextEvent(server, 'connect');
+    const client = await connectAccepted(port, hello());
+    await connected;
+    client.send(push('before'));
+    await vi.waitFor(() => expect(handled).toEqual(['before']));
+
+    // The client stops reading, so the server's close frame goes
+    // unanswered — a peer holding on to the connection it was turned
+    // away from. What it sends meanwhile reaches the server ahead of its
+    // late answer to the close.
+    client.pause();
+    const disconnected = nextEvent(server, 'disconnect');
+    expect(server.closePeersByTokenId(authTokenId)).toBe(1);
+    client.send(push('after'));
+    client.resume();
+    await disconnected;
+
+    expect(handled).toEqual(['before']);
+  });
+});
+
+describe('OracleWsServer — a connection ends with its token', () => {
+  it('closes a peer whose token expires while it is connected', async () => {
+    const port = await freePort();
+    server = await startOracleWsServer({
+      host: '127.0.0.1',
+      port,
+      handshakeIdentity: IDENTITY,
+      // Fast sweep so the close lands a tick after the token's end.
+      heartbeatIntervalMs: 40,
+    });
+    const session = await mintDaemonAuthToken({ kind: 'session', label: 'peer-session', expiresAt: Date.now() + 500 });
+
+    const connected = nextEvent(server, 'connect');
+    const client = await connectAccepted(port, hello({ authToken: session.secret }));
+    await connected;
+    const closed = new Promise<{ code: number; reason: string }>((resolve) => {
+      client.once('close', (code, reason) => resolve({ code, reason: reason.toString() }));
+    });
+
+    const event = await nextEvent(server, 'disconnect');
+    expect(event.peer.tokenId).toBe(session.record.id);
+    expect(await closed).toEqual({ code: 1008, reason: 'token expired' });
+    expect(server.connectedCount()).toBe(0);
+  });
+
+  it('keeps a peer whose token has no end, and one whose end is not reached, across sweeps', async () => {
+    const port = await freePort();
+    server = await startOracleWsServer({
+      host: '127.0.0.1',
+      port,
+      handshakeIdentity: IDENTITY,
+      heartbeatIntervalMs: 30,
+    });
+    const session = await mintDaemonAuthToken({
+      kind: 'session',
+      label: 'peer-session',
+      expiresAt: Date.now() + 60_000,
+    });
+
+    const firstConnected = nextEvent(server, 'connect');
+    await connectAccepted(port, hello({ nodeId: 'ext-a' }));
+    await firstConnected;
+    const secondConnected = nextEvent(server, 'connect');
+    await connectAccepted(port, hello({ nodeId: 'ext-b', authToken: session.secret }));
+    await secondConnected;
+
+    await new Promise((resolve) => setTimeout(resolve, 150));
+
+    expect(server.connectedCount()).toBe(2);
   });
 });
 

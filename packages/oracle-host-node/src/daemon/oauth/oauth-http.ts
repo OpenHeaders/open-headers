@@ -50,7 +50,8 @@
  *     `token_type: "Bearer"`, `expires_in`. An `invalid_grant` on an
  *     UNKNOWN code or device code is reported to admission as a guess.
  *   - `POST /auth/oauth/revoke` — RFC 7009: the ledger's revoke of the
- *     presented token; 200 whatever the outcome.
+ *     presented token, then the close of every connection it opened;
+ *     200 whatever the outcome.
  *
  * The token is never on any page: the code alone yields nothing, the
  * verifier / the device code binds the client, the mint happens at the
@@ -137,6 +138,8 @@ export interface OAuthHttpOptions {
   readonly passwordLogin: DaemonPasswordLoginService | null;
   /** Decides the consent rendering — the SPA's fragment entry or the server-rendered page. */
   readonly consent: ConsentRouter;
+  /** Closes the connections a token opened — called once the holder's own revoke is in the ledger. */
+  readonly closePeersByTokenId: (tokenId: string) => void;
   /** Same trust posture as the admission control's peer resolution. */
   readonly trustedProxy?: boolean;
   /** Admission's guess counter — called once per `invalid_grant` on an unknown code or device code. */
@@ -875,7 +878,10 @@ export function createOAuthHttp(options: OAuthHttpOptions): OAuthHttp {
       try {
         const peeked = await peekToken(token);
         if (peeked.ok) {
+          // The ledger first, then the connections the token opened: a
+          // peer that reconnects in between meets the revoked ledger.
           await revokeToken(peeked.tokenId);
+          options.closePeersByTokenId(peeked.tokenId);
           logger.info(SCOPE, `token ${peeked.tokenId} revoked by its holder`);
         }
       } catch (err) {
