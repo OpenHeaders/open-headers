@@ -96,6 +96,7 @@ const EXCLUDE = [
   'apps/extension/tsconfig.test.json',
   // Internal store-process docs and prototypes — not reviewer-relevant.
   'apps/extension/STORE_SUBMISSION.md',
+  'apps/extension/store/**',
   'apps/extension/docs/**',
   'apps/extension/prototypes/**',
   '**/.DS_Store',

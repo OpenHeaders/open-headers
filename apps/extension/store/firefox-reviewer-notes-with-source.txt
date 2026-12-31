@@ -1,0 +1,31 @@
+ABOUT
+Open Headers modifies live request/response headers and redirects, organizes API request collections, and provides a DevTools network inspector. No account, login, or payment is needed to review — all core features work standalone immediately after install.
+
+QUICK FUNCTIONAL TEST (~1 min)
+1. Click the toolbar icon to open the popup.
+2. Add a Request header rule: name "x-debug", value "true", URL pattern * (or https://example.com/*), and enable it.
+3. Open https://example.com, open DevTools > Network, select the document request, and confirm "x-debug: true" under Request Headers.
+
+SOURCE CODE & BUILD INSTRUCTIONS
+The extension is TypeScript, bundled/minified with Vite, so full source is provided. It lives in a pnpm workspace with local packages (@openheaders/core, i18n, oracle, oracle-host-browser, rule-engine, spec-rules, ui); the archive contains the extension, those packages, and the workspace root manifests.
+
+Requirements: Node.js 24+, pnpm 10+.
+
+From the archive root:
+1. pnpm install --ignore-scripts
+2. pnpm --filter @openheaders/core build
+   (the extension's vite.config reads protocol constants from core's build output)
+3. pnpm --filter @openheaders/extension build:firefox
+4. The unpacked add-on is written to apps/extension/dist/firefox/ (manifest.json at the root).
+5. To reproduce the submitted package:
+   cd apps/extension/dist/firefox && zip -r ../../open-headers-firefox.zip .
+
+Reproducibility: the build embeds build-info.json (timestamp + git commit) via vite.config.ts. These vary per build — from this archive (no .git) commit is "0000000" and build 0; the submitted package carries the real commit. The functional code is identical.
+
+FIREFOX-SPECIFIC BUILD NOTE
+The Firefox build intentionally omits Monaco editor's TypeScript language worker (~8 MB) via a build-time module swap (firefoxTsServiceStubPlugin in apps/extension/vite.config.ts) to stay under the 5 MB per-file limit, so the Firefox bundle differs from Chrome/Edge by design. The in-app code editor keeps JS/TS syntax highlighting but has no type-aware completions on Firefox.
+
+EXPECTED VALIDATION WARNINGS (all intentional)
+- "sidePanel.open / offscreen.* not supported": feature-detected at runtime; on Firefox the code no-ops and uses sidebar_action instead.
+- "Function constructor is eval" (js/sandbox/index.js): runs user-provided pre-request/test scripts via new Function inside an isolated sandbox origin; no other extension page's CSP is relaxed.
+- "Unsafe innerHTML / insertAdjacentHTML": bundled third-party libraries (Monaco editor, Ant Design) and the shared dock-layout module.

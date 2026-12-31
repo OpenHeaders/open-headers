@@ -1,0 +1,7 @@
+ABOUT
+Open Headers modifies live request/response headers and redirects, organizes API request collections, and provides a DevTools network inspector. No account, login, or payment is needed to review — all core features work standalone immediately after install.
+
+QUICK FUNCTIONAL TEST (~1 min)
+1. Click the toolbar icon to open the popup.
+2. Add a Request header rule: name "x-debug", value "true", URL pattern * (or https://example.com/*), and enable it.
+3. Open https://example.com, open DevTools > Network, select the document request, and confirm "x-debug: true" under Request Headers.

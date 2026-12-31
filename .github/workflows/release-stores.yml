@@ -1,0 +1,299 @@
+name: Release Stores
+
+# The extension's store round. A stable release whose extension has a
+# changelog entry is built into the three store packages, and each
+# store is handed its own: the Chrome Web Store, Microsoft Edge Add-ons
+# and Firefox Add-ons. It runs after the Release run has published — a
+# workflow of its own, so no store can colour, slow or fail a release,
+# and the feed's sweep waits for none of them.
+#
+# A store is submitted to only when the repository variable
+# `STORE_SUBMIT` names it (`chrome,edge,firefox`). A store it does not
+# name is rehearsed: the store is read with its credential and what
+# would be sent is printed. A store whose secrets are missing is
+# skipped with a warning. A store that already holds the version is
+# left alone, so a run may be started again.
+#
+# A manual run takes a stable tag and one store or all three. It is a
+# dry run by default; with `dry_run` off it submits, whatever
+# `STORE_SUBMIT` names — the retry of a store that failed. The
+# packages are the run's artifact either way.
+#
+# The packages are built from the tag; the scripts and the notes a
+# store is sent are read from the branch the workflow runs on.
+
+run-name: Stores ${{ inputs.tag || github.event.workflow_run.head_branch }}
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The stable release tag to send (v2026.12.2)
+        type: string
+        required: true
+      store:
+        description: Store to run
+        type: choice
+        options:
+          - all
+          - chrome
+          - edge
+          - firefox
+        default: all
+      dry_run:
+        description: Dry run — read each store and print what would be sent; submit nothing
+        type: boolean
+        default: true
+      firefox_source:
+        description: Firefox — attach the source archive and send the notes with the build steps
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Two rounds never interleave their calls to one store; a queued round
+# is never cancelled, its package may already be with a store.
+concurrency:
+  group: release-stores
+  cancel-in-progress: false
+
+env:
+  NODE_OPTIONS: --max-old-space-size=4096
+  TURBO_TELEMETRY_DISABLED: 1
+  DO_NOT_TRACK: 1
+  RELEASE_TAG: ${{ inputs.tag || github.event.workflow_run.head_branch }}
+  # The commit the packages are built from: the Release run's own on a
+  # release, the tag's on a manual run.
+  RELEASE_REF: ${{ github.event.workflow_run.head_sha || format('refs/tags/{0}', inputs.tag) }}
+
+jobs:
+  # A Release run that ended red, a dry run of it, a beta: nothing
+  # starts. The plan then holds the tag to a stable release whose
+  # extension has an entry, and says what each store's job does.
+  plan:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && !contains(github.event.workflow_run.head_branch, '-')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      go: ${{ steps.plan.outputs.go }}
+      version: ${{ steps.plan.outputs.version }}
+      chrome: ${{ steps.plan.outputs.chrome }}
+      edge: ${{ steps.plan.outputs.edge }}
+      firefox: ${{ steps.plan.outputs.firefox }}
+      firefox_source: ${{ steps.plan.outputs.firefox_source }}
+    steps:
+      - &checkout_scripts_step
+        name: Checkout the scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Checkout the release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_REF }}
+          path: release
+          persist-credentials: false
+
+      - &node_step
+        name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .node-version
+
+      # `shell: bash` for its pipefail: a plan that fails must fail the
+      # step, not be hidden by the copy into the outputs.
+      - name: Plan the round
+        id: plan
+        shell: bash
+        run: |
+          node scripts/stores/plan.mjs --root release --tag "$RELEASE_TAG" \
+            --event "$EVENT" --submit "$STORE_SUBMIT" --store "$INPUT_STORE" \
+            --dry-run "$INPUT_DRY_RUN" --firefox-source "$INPUT_FIREFOX_SOURCE" | tee -a "$GITHUB_OUTPUT"
+        env:
+          EVENT: ${{ github.event_name == 'workflow_dispatch' && 'manual' || 'release' }}
+          STORE_SUBMIT: ${{ vars.STORE_SUBMIT }}
+          INPUT_STORE: ${{ inputs.store }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_FIREFOX_SOURCE: ${{ inputs.firefox_source }}
+
+  # The three packages, built from the release's own commit by the
+  # script that builds them by hand (no channel set: the review build).
+  # No secret reaches this job, the one that installs dependencies. The
+  # packages stay two weeks as the run's artifact: a store whose job
+  # went red is submitted by hand from them.
+  build:
+    needs: plan
+    if: needs.plan.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout the release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_REF }}
+          # Full history: the package's build stamp counts commits.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the packages the extension reads
+        run: pnpm turbo build --filter='@openheaders/extension^...'
+
+      - name: Build the store packages
+        run: pnpm --filter @openheaders/extension run release
+
+      - name: Build the source archive
+        if: needs.plan.outputs.firefox_source == 'true'
+        run: pnpm --filter @openheaders/extension run source-zip
+
+      # Each package's manifest must name the release: a store keeps a
+      # version it was sent for good.
+      - name: Check the packages
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          for BROWSER in chrome edge firefox; do
+            ZIP="apps/extension/releases/open-headers-${BROWSER}-v${VERSION}.zip"
+            if [ ! -s "$ZIP" ]; then
+              echo "::error::${ZIP} was not built"
+              exit 1
+            fi
+            FOUND=$(unzip -p "$ZIP" manifest.json | jq -r .version)
+            if [ "$FOUND" != "$VERSION" ]; then
+              echo "::error::${ZIP} names version ${FOUND}, the release is ${VERSION}"
+              exit 1
+            fi
+            echo "${ZIP}: version ${FOUND}, $(stat -c %s "$ZIP") bytes, sha256 $(sha256sum "$ZIP" | cut -d' ' -f1)"
+          done
+
+      - name: Upload the packages
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: store-packages
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+          path: apps/extension/releases/*.zip
+
+  # Each store's job installs nothing: it reads the packages and runs
+  # one script of Node built-ins. A store's secrets reach that one step
+  # and no other; without them the store is skipped with a warning.
+  # Anything but `submit` is a dry run.
+  chrome:
+    name: Chrome Web Store (${{ needs.plan.outputs.chrome }})
+    needs: [plan, build]
+    if: needs.plan.outputs.chrome != 'skip'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout_scripts_step
+      - *node_step
+      - &download_packages_step
+        name: Download the packages
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: store-packages
+          path: packages
+
+      - name: Send to the Chrome Web Store
+        shell: bash
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          MODE: ${{ needs.plan.outputs.chrome }}
+          # The item is the extension's id (check-store-versions.yml
+          # reads the same one); the publisher's id is the developer
+          # dashboard's.
+          CWS_ITEM_ID: ablaikadpbfblkmhpmbbnbbfjoibeejb
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+          CWS_SERVICE_ACCOUNT_KEY: ${{ secrets.CWS_SERVICE_ACCOUNT_KEY }}
+        run: |
+          if [ -z "$CWS_SERVICE_ACCOUNT_KEY" ] || [ -z "$CWS_PUBLISHER_ID" ]; then
+            echo "::warning::CWS_SERVICE_ACCOUNT_KEY (secret) or CWS_PUBLISHER_ID (variable) not configured — the Chrome Web Store is skipped"
+            exit 0
+          fi
+          node scripts/stores/chrome.mjs --zip "packages/open-headers-chrome-v${VERSION}.zip" \
+            --version "$VERSION" $([ "$MODE" = "submit" ] || echo --dry-run)
+
+  edge:
+    name: Edge Add-ons (${{ needs.plan.outputs.edge }})
+    needs: [plan, build]
+    if: needs.plan.outputs.edge != 'skip'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout_scripts_step
+      - *node_step
+      - *download_packages_step
+
+      - name: Send to Edge Add-ons
+        shell: bash
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          MODE: ${{ needs.plan.outputs.edge }}
+          # The public id the store's product details are read by; the
+          # product id is Partner Center's own.
+          EDGE_EXT_ID: gnbibobkkddlflknjkgcmokdlpddegpo
+          EDGE_PRODUCT_ID: ${{ vars.EDGE_PRODUCT_ID }}
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+        run: |
+          if [ -z "$EDGE_CLIENT_ID" ] || [ -z "$EDGE_API_KEY" ] || [ -z "$EDGE_PRODUCT_ID" ]; then
+            echo "::warning::EDGE_CLIENT_ID, EDGE_API_KEY (secrets) or EDGE_PRODUCT_ID (variable) not configured — Edge Add-ons is skipped"
+            exit 0
+          fi
+          node scripts/stores/edge.mjs --zip "packages/open-headers-edge-v${VERSION}.zip" \
+            --version "$VERSION" --notes apps/extension/store/edge-certification-notes.txt \
+            $([ "$MODE" = "submit" ] || echo --dry-run)
+
+  firefox:
+    name: Firefox Add-ons (${{ needs.plan.outputs.firefox }})
+    needs: [plan, build]
+    if: needs.plan.outputs.firefox != 'skip'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout_scripts_step
+      - *node_step
+      - *download_packages_step
+
+      # With the source archive go the notes that carry its build
+      # steps; without it, the short notes.
+      - name: Send to Firefox Add-ons
+        shell: bash
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          MODE: ${{ needs.plan.outputs.firefox }}
+          WITH_SOURCE: ${{ needs.plan.outputs.firefox_source }}
+          AMO_ADDON: open-headers
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          if [ -z "$AMO_JWT_ISSUER" ] || [ -z "$AMO_JWT_SECRET" ]; then
+            echo "::warning::AMO_JWT_ISSUER or AMO_JWT_SECRET (secrets) not configured — Firefox Add-ons is skipped"
+            exit 0
+          fi
+          NOTES=apps/extension/store/firefox-reviewer-notes.txt
+          SOURCE=()
+          if [ "$WITH_SOURCE" = "true" ]; then
+            NOTES=apps/extension/store/firefox-reviewer-notes-with-source.txt
+            SOURCE=(--source "packages/open-headers-source-v${VERSION}.zip")
+          fi
+          node scripts/stores/firefox.mjs --zip "packages/open-headers-firefox-v${VERSION}.zip" \
+            --version "$VERSION" --notes "$NOTES" "${SOURCE[@]}" \
+            $([ "$MODE" = "submit" ] || echo --dry-run)
