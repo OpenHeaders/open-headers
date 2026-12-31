@@ -10,10 +10,14 @@
  *     provider's authorization URL. `?authorize=<id>` is the
  *     authorization arm (the client sign-in plan §14.4): the pending
  *     authorization's id parks in the pending login and the callback
- *     approves it instead of minting a session, landing where the
- *     consent router sends a browser for that record — the SPA's
- *     `/#authorize=<id>` or the server-rendered page — with the
- *     refusal's reason appended when the sign-in is refused. The
+ *     lands where the consent router sends a browser for that record,
+ *     with WHO signed in and no approval — a link to this route is
+ *     never a decision. Where the web app draws the consent the
+ *     callback lands `/#authorize=<id>&oidc=<claim>`, a session to
+ *     claim and the card to press; on the server-rendered page it
+ *     hands who signed in to the OAuth plane, which keeps it as that
+ *     browser's proof of its approver, and the page offers Approve.
+ *     A refused sign-in lands beside the record with its reason. The
  *     binding nonce rides back to the
  *     browser as an HttpOnly SameSite=Lax cookie (`__Host-`-prefixed
  *     with `Secure` when the effective scheme is https; a host-scoped
@@ -41,7 +45,14 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { hostLogger as logger } from '@openheaders/core/logger';
 import { resolveExternalOrigin } from '../../host-runtime/external-origin';
 import { readRawBody } from '../../host-runtime/http-body';
-import { authorizationRedirectTarget, type ConsentRouter, fallbackConsentLocation } from '../oauth/consent-route';
+import {
+  clearServerCookie,
+  readServerCookie,
+  type ServerCookieName,
+  setServerCookie,
+} from '../../host-runtime/http-cookie';
+import type { Approver } from '../oauth/approver-proof';
+import { type ConsentRouter, fallbackConsentLocation, spaConsentClaimLocation } from '../oauth/consent-route';
 import { type DaemonOidcService, PENDING_LOGIN_TTL_MS } from './oidc-service';
 
 const SCOPE = 'OidcHttp';
@@ -74,6 +85,12 @@ export interface OidcHttpHandlerOptions {
    * consent page stands.
    */
   readonly consent?: ConsentRouter;
+  /**
+   * The OAuth plane's keeper of the server page's proof: who a
+   * provider sign-in said stands at this browser, for one record. The
+   * callback hands it the person and never an approval.
+   */
+  readonly rememberApprover: (req: IncomingMessage, res: ServerResponse, id: string, approver: Approver) => void;
 }
 
 /** Composition contract shared with healthz/pairing/mcp: `true` = response owned. */
@@ -109,34 +126,10 @@ function notFound(res: ServerResponse): void {
   jsonResponse(res, 404, { ok: false });
 }
 
-function bindingCookieName(secure: boolean): string {
-  return secure ? BINDING_COOKIE_SECURE : BINDING_COOKIE_INSECURE;
-}
-
-function bindingCookieValue(name: string, value: string, maxAgeSeconds: number, secure: boolean): string {
-  const parts = [`${name}=${value}`, 'HttpOnly', 'SameSite=Lax', 'Path=/', `Max-Age=${maxAgeSeconds}`];
-  if (secure) parts.push('Secure');
-  return parts.join('; ');
-}
+const BINDING_COOKIE: ServerCookieName = { secure: BINDING_COOKIE_SECURE, insecure: BINDING_COOKIE_INSECURE };
 
 function setBindingCookie(res: ServerResponse, value: string, secure: boolean): void {
-  const maxAge = Math.floor(PENDING_LOGIN_TTL_MS / 1000);
-  res.setHeader('Set-Cookie', bindingCookieValue(bindingCookieName(secure), value, maxAge, secure));
-}
-
-function clearBindingCookie(res: ServerResponse, secure: boolean): void {
-  res.setHeader('Set-Cookie', bindingCookieValue(bindingCookieName(secure), '', 0, secure));
-}
-
-function readBindingCookie(req: IncomingMessage, secure: boolean): string {
-  const header = req.headers.cookie;
-  if (typeof header !== 'string') return '';
-  const wanted = `${bindingCookieName(secure)}=`;
-  for (const part of header.split(';')) {
-    const trimmed = part.trim();
-    if (trimmed.startsWith(wanted)) return trimmed.slice(wanted.length);
-  }
-  return '';
+  setServerCookie(res, BINDING_COOKIE, value, Math.floor(PENDING_LOGIN_TTL_MS / 1000), secure);
 }
 
 /** The authorization id's shape — base64url, never a path segment's worth of anything else. */
@@ -182,11 +175,15 @@ export function createOidcHttpHandler(options: OidcHttpHandlerOptions): OidcHttp
       // anything else is not an id and starts an ordinary login.
       const authorize = query.get('authorize') ?? '';
       const authorizationId = AUTHORIZATION_ID_PATTERN.test(authorize) ? authorize : '';
+      // The rendering this browser returns to decides what the sign-in
+      // ends in: the web app claims a session and shows the card; the
+      // server page holds none and is handed who signed in.
+      const signsIn = options.consent?.spaHosts(req) ?? false;
       void (async () => {
         try {
           const begun = await service.beginLogin(origin, {
             ...(personalLicense ? { personalLicense } : {}),
-            ...(authorizationId ? { authorizationId } : {}),
+            ...(authorizationId ? { authorization: { id: authorizationId, signsIn } } : {}),
           });
           if (begun.ok) {
             setBindingCookie(res, begun.bindingNonce, secure);
@@ -211,8 +208,8 @@ export function createOidcHttpHandler(options: OidcHttpHandlerOptions): OidcHttp
       // The binding cookie is spent by this callback whatever the
       // outcome — success, refusal, or provider error.
       const secure = externalOrigin(req).startsWith('https:');
-      const bindingNonce = readBindingCookie(req, secure);
-      clearBindingCookie(res, secure);
+      const bindingNonce = readServerCookie(req, BINDING_COOKIE, secure);
+      clearServerCookie(res, BINDING_COOKIE, secure);
       const idpError = query.get('error');
       if (idpError) {
         logger.warn(SCOPE, `provider returned error=${idpError}`);
@@ -229,17 +226,19 @@ export function createOidcHttpHandler(options: OidcHttpHandlerOptions): OidcHttp
         try {
           const completed = await service.completeLogin({ code, state, bindingNonce });
           if (completed.ok) {
-            if (completed.kind === 'authorization') {
-              // The record is approved. On the code grant the browser
-              // goes straight to the client's registered redirect with
-              // the one-shot code (RFC 6749 §4.1.2, `iss` per RFC 9207);
-              // on the device grant the consent rendering shows the
-              // verdict and the device's poll takes it from there.
-              if (completed.approval.grant === 'code') {
-                redirectResponse(res, authorizationRedirectTarget(completed.approval, externalOrigin(req)));
-                return;
-              }
-              redirectResponse(res, consentLocation(req, completed.authorizationId));
+            // The authorization arm lands on the consent rendering with
+            // who signed in and the record still pending — the person's
+            // press there is the approval, on either grant.
+            if (completed.kind === 'approver') {
+              options.rememberApprover(req, res, completed.authorizationId, {
+                userId: completed.userId,
+                email: completed.email,
+              });
+              redirectResponse(res, fallbackConsentLocation(completed.authorizationId));
+              return;
+            }
+            if (completed.authorizationId !== undefined) {
+              redirectResponse(res, spaConsentClaimLocation(completed.authorizationId, completed.claimCode));
               return;
             }
             redirectResponse(res, `/#oidc=${encodeURIComponent(completed.claimCode)}`);

@@ -189,17 +189,13 @@ interface DaemonRig {
  */
 async function startDaemonHttp(
   service: DaemonOidcService,
-  options: { trustedProxy?: boolean; authorization?: DaemonAuthorizationService } = {},
+  options: { trustedProxy?: boolean; authorization?: DaemonAuthorizationService; spaServed?: boolean } = {},
 ): Promise<DaemonRig> {
-  const admission = createAdmissionControl({ oidcEnabled: true });
+  const spaServed = options.spaServed ?? false;
+  const admission = createAdmissionControl({ oidcEnabled: true, webEnabled: spaServed });
   const healthz = createHealthzHandler();
   let origin = '';
-  const consent = createConsentRouter({ spaServed: () => false });
-  const oidc = createOidcHttpHandler({
-    service,
-    consent,
-    ...(options.trustedProxy ? { trustedProxy: true } : {}),
-  });
+  const consent = createConsentRouter({ spaServed: () => spaServed });
   const authorization = options.authorization ?? createDaemonAuthorizationService();
   const oauth = createOAuthHttp({
     authorization,
@@ -211,6 +207,12 @@ async function startDaemonHttp(
     }),
     passwordLogin: null,
     consent,
+  });
+  const oidc = createOidcHttpHandler({
+    service,
+    consent,
+    rememberApprover: oauth.rememberApprover,
+    ...(options.trustedProxy ? { trustedProxy: true } : {}),
   });
   const composed = admission.wrapHttpHandler(
     (req, res) => healthz(req, res) || oauth.handler(req, res) || oidc(req, res),
@@ -268,6 +270,32 @@ async function runLoginFlow(daemonOrigin: string): Promise<string> {
   const callback = await getRedirect(authorize.location, { cookie });
   expect(callback.status).toBe(302);
   return callback.location;
+}
+
+/** The `name=value` pair of the approver-proof cookie a hop set, '' when absent or cleared. */
+function approverPair(setCookie: string[]): string {
+  const found = setCookie.find((entry) => entry.startsWith('oh-approver=') && !entry.includes('Max-Age=0'));
+  return found ? found.split(';', 1)[0] : '';
+}
+
+/** What opening `start?authorize=<id>` does in one browser: start → provider → callback, the binding cookie carried. */
+async function openAuthorizeLink(daemonOrigin: string, id: string): Promise<RedirectHop> {
+  const start = await getRedirect(`${daemonOrigin}/auth/oidc/start?authorize=${id}`);
+  expect(start.status).toBe(302);
+  const authorize = await getRedirect(start.location);
+  const callback = await getRedirect(authorize.location, { cookie: bindingPair(start.setCookie) });
+  expect(callback.status).toBe(302);
+  return callback;
+}
+
+/** The server page's Approve press: a same-origin form POST carrying whatever cookie the browser holds. */
+async function pressApprove(daemonOrigin: string, id: string, headers: Record<string, string>): Promise<Response> {
+  return fetch(`${daemonOrigin}/auth/oauth/authorize/${id}/approve`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', ...headers },
+    body: '',
+    redirect: 'manual',
+  });
 }
 
 let issuerStub: StubIssuer | null = null;
@@ -473,14 +501,12 @@ describe('OIDC login e2e — stub issuer over real sockets', () => {
     expect(refused.setCookie.find((entry) => entry.startsWith('oh-oidc-bind='))).toContain('Max-Age=0');
   });
 
-  it('the authorization arm: start?authorize=<id> → provider → callback approves the record, lands on the consent page, the token endpoint mints', async () => {
+  it("the authorization arm on the server page: opening start?authorize=<id> approves NOTHING — the provider says who, the page's Approve press decides, the token endpoint mints", async () => {
     const created = await createDaemonUser({ displayName: 'Alice', email: 'alice@openheaders.io' });
     if (!created.ok) throw new Error('directory create failed');
     const authorization = createDaemonAuthorizationService({ generateId: () => 'auth-1' });
-    // The OAuth plane's audited verb is the seam the spine wires; here
-    // the same authorization service is bound directly.
-    const service = buildService({}, { approveAuthorization: (id, userId) => authorization.approve(id, userId) });
-    daemonRig = await startDaemonHttp(service, { authorization });
+    daemonRig = await startDaemonHttp(buildService(), { authorization });
+    const origin = daemonRig.origin;
     const begun = await authorization.beginDevice({
       clientId: DAEMON_CLI_CLIENT_ID,
       peer: '127.0.0.1',
@@ -489,19 +515,58 @@ describe('OIDC login e2e — stub issuer over real sockets', () => {
     if (!begun.ok) throw new Error('device start failed');
 
     // The consent page offers the provider into the authorization arm.
-    const page = await (await fetch(`${daemonRig.origin}/auth/oauth/authorize/auth-1`)).text();
+    const page = await (await fetch(`${origin}/auth/oauth/authorize/auth-1`)).text();
     expect(page).toContain('href="/auth/oidc/start?authorize=auth-1"');
 
-    const start = await getRedirect(`${daemonRig.origin}/auth/oidc/start?authorize=auth-1`);
-    expect(start.status).toBe(302);
-    const cookie = bindingPair(start.setCookie);
-    const authorize = await getRedirect(start.location);
-    const callback = await getRedirect(authorize.location, { cookie });
-    expect(callback.status).toBe(302);
+    // A stranger's link, opened by a person the provider knows: the
+    // whole round-trip runs with no screen, and lands on the page.
+    const callback = await openAuthorizeLink(origin, 'auth-1');
     expect(callback.location).toBe('/auth/oauth/authorize/auth-1');
-    // No browser session and no claim code: the callback minted nothing.
+    // The record is still pending, nothing is minted, nothing is audited as an approval.
+    expect(authorization.facts('auth-1')?.status).toBe('pending');
     expect(await listDaemonAuthTokens()).toHaveLength(0);
-    const approvedPage = await fetch(`${daemonRig.origin}/auth/oauth/authorize/auth-1`);
+    expect(audits.some((entry) => entry.capability === 'daemon.device-login')).toBe(false);
+
+    // What the round-trip left is this browser's proof of who signed in.
+    const proofCookie = callback.setCookie.find((entry) => entry.startsWith('oh-approver='));
+    expect(proofCookie).toContain('HttpOnly');
+    expect(proofCookie).toContain('SameSite=Lax');
+    expect(proofCookie).toContain('Path=/');
+    const proof = approverPair(callback.setCookie);
+    expect(proof).toMatch(/^oh-approver=.+/);
+
+    // The page, in that browser: who they are signed in as, the device
+    // and its code, and Approve as a form — no provider link now.
+    const confirm = await (await fetch(`${origin}/auth/oauth/authorize/auth-1`, { headers: { cookie: proof } })).text();
+    expect(confirm).toContain('You are signed in as <strong>alice@openheaders.io</strong>.');
+    expect(confirm).toContain('laptop');
+    expect(confirm).toContain(`<code>${begun.userCode}</code>`);
+    expect(confirm).toContain('action="/auth/oauth/authorize/auth-1/approve"');
+    expect(confirm).toContain('action="/auth/oauth/authorize/auth-1/deny"');
+    expect(confirm).not.toContain('/auth/oidc/start');
+    // Any other browser — the stranger's — is shown the provider link, never the form.
+    const strangers = await (await fetch(`${origin}/auth/oauth/authorize/auth-1`)).text();
+    expect(strangers).toContain('href="/auth/oidc/start?authorize=auth-1"');
+    expect(strangers).not.toContain('You are signed in as');
+
+    // A press with no proof, a forged proof, or from another site's page approves nothing.
+    expect((await pressApprove(origin, 'auth-1', { origin })).status).toBe(404);
+    expect((await pressApprove(origin, 'auth-1', { origin, cookie: 'oh-approver=not-the-proof' })).status).toBe(404);
+    expect((await pressApprove(origin, 'auth-1', { origin: 'https://evil.example.com', cookie: proof })).status).toBe(
+      403,
+    );
+    expect(authorization.facts('auth-1')?.status).toBe('pending');
+
+    // The person's own press: approved as Alice, audited, the proof spent.
+    const pressed = await pressApprove(origin, 'auth-1', { origin, cookie: proof });
+    expect(pressed.status).toBe(303);
+    expect(pressed.headers.get('location')).toBe('/auth/oauth/authorize/auth-1');
+    expect(pressed.headers.getSetCookie().find((entry) => entry.startsWith('oh-approver='))).toContain('Max-Age=0');
+    expect(authorization.facts('auth-1')?.status).toBe('approved');
+    expect(audits.filter((entry) => entry.capability === 'daemon.device-login')).toEqual([
+      expect.objectContaining({ actorUserId: created.record.user.id, decision: { allow: true } }),
+    ]);
+    const approvedPage = await fetch(`${origin}/auth/oauth/authorize/auth-1`);
     expect(approvedPage.status).toBe(200);
     expect(await approvedPage.text()).toContain('Device approved');
 
@@ -525,12 +590,11 @@ describe('OIDC login e2e — stub issuer over real sockets', () => {
     expect(token).toMatchObject({ kind: 'session', userId: created.record.user.id, label: 'device:cli:laptop' });
   });
 
-  it("the authorization arm on the code grant: the callback 302s straight to the client's redirect with code, state and iss; the verifier redeems", async () => {
+  it("the authorization arm on the code grant: the callback lands on the page with the record pending; the Approve press 303s to the client's redirect with code, state and iss; the verifier redeems", async () => {
     const created = await createDaemonUser({ displayName: 'Alice', email: 'alice@openheaders.io' });
     if (!created.ok) throw new Error('directory create failed');
     const authorization = createDaemonAuthorizationService({ generateId: () => 'auth-1' });
-    const service = buildService({}, { approveAuthorization: (id, userId) => authorization.approve(id, userId) });
-    daemonRig = await startDaemonHttp(service, { authorization });
+    daemonRig = await startDaemonHttp(buildService(), { authorization });
     const verifier = generateCodeVerifier((n) => crypto.getRandomValues(new Uint8Array(n)));
     const challenge = await computeCodeChallenge(verifier, async (bytes) => {
       const buf = new ArrayBuffer(bytes.byteLength);
@@ -547,12 +611,17 @@ describe('OIDC login e2e — stub issuer over real sockets', () => {
     });
     if (!begun.ok) throw new Error('code start failed');
 
-    const start = await getRedirect(`${daemonRig.origin}/auth/oidc/start?authorize=auth-1`);
-    const cookie = bindingPair(start.setCookie);
-    const authorize = await getRedirect(start.location);
-    const callback = await getRedirect(authorize.location, { cookie });
-    expect(callback.status).toBe(302);
-    const target = new URL(callback.location);
+    // The provider's answer sends no code anywhere: the browser lands
+    // on the consent page and the record waits.
+    const callback = await openAuthorizeLink(daemonRig.origin, 'auth-1');
+    expect(callback.location).toBe('/auth/oauth/authorize/auth-1');
+    expect(authorization.facts('auth-1')?.status).toBe('pending');
+    const pressed = await pressApprove(daemonRig.origin, 'auth-1', {
+      origin: daemonRig.origin,
+      cookie: approverPair(callback.setCookie),
+    });
+    expect(pressed.status).toBe(303);
+    const target = new URL(pressed.headers.get('location') ?? '');
     expect(`${target.origin}${target.pathname}`).toBe('http://127.0.0.1:8137/oauth/callback');
     expect(target.searchParams.get('state')).toBe('st-1');
     expect(target.searchParams.get('iss')).toBe(daemonRig.origin);
@@ -579,15 +648,13 @@ describe('OIDC login e2e — stub issuer over real sockets', () => {
   it('the authorization arm lands a refused sign-in beside the record with a fixed sentence', async () => {
     issuerStub?.setUser({ email: 'mallory@openheaders.io' });
     const authorization = createDaemonAuthorizationService({ generateId: () => 'auth-1' });
-    const service = buildService({}, { approveAuthorization: (id, userId) => authorization.approve(id, userId) });
-    daemonRig = await startDaemonHttp(service, { authorization });
+    daemonRig = await startDaemonHttp(buildService(), { authorization });
     const begun = await authorization.beginDevice({ clientId: DAEMON_CLI_CLIENT_ID, peer: '127.0.0.1' });
     if (!begun.ok) throw new Error('device start failed');
-    const start = await getRedirect(`${daemonRig.origin}/auth/oidc/start?authorize=auth-1`);
-    const cookie = bindingPair(start.setCookie);
-    const authorize = await getRedirect(start.location);
-    const callback = await getRedirect(authorize.location, { cookie });
+    const callback = await openAuthorizeLink(daemonRig.origin, 'auth-1');
     expect(callback.location).toBe('/auth/oauth/authorize/auth-1?error=unknown-user');
+    // A refused sign-in proves nobody: no proof is left in the browser.
+    expect(approverPair(callback.setCookie)).toBe('');
     const page = await (await fetch(`${daemonRig.origin}${callback.location}`)).text();
     expect(page).toContain('That account is not a user on this server.');
     expect(page).toContain('href="/auth/oidc/start?authorize=auth-1"');
@@ -596,6 +663,87 @@ describe('OIDC login e2e — stub issuer over real sockets', () => {
     expect(
       await authorization.pollDevice({ deviceCode: begun.deviceCode, clientId: DAEMON_CLI_CLIENT_ID }),
     ).toMatchObject({ status: 'pending' });
+  });
+
+  it("the authorization arm where the web app draws the consent: the link signs the browser in and lands on the card with the claim — the record waits for the card's Allow", async () => {
+    const created = await createDaemonUser({ displayName: 'Alice', email: 'alice@openheaders.io' });
+    if (!created.ok) throw new Error('directory create failed');
+    const authorization = createDaemonAuthorizationService({ generateId: () => 'auth-1' });
+    daemonRig = await startDaemonHttp(buildService(), { authorization, spaServed: true });
+    const origin = daemonRig.origin;
+    const begun = await authorization.beginDevice({ clientId: DAEMON_CLI_CLIENT_ID, peer: '127.0.0.1' });
+    if (!begun.ok) throw new Error('device start failed');
+
+    const landing = '/#authorize=auth-1&oidc=';
+    const callback = await openAuthorizeLink(origin, 'auth-1');
+    expect(callback.location.startsWith(landing)).toBe(true);
+    // The web app holds a session, so the page's proof is not made.
+    expect(approverPair(callback.setCookie)).toBe('');
+    expect(authorization.facts('auth-1')?.status).toBe('pending');
+
+    const claim = await fetch(`${origin}/auth/oidc/claim`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin },
+      body: JSON.stringify({ code: decodeURIComponent(callback.location.slice(landing.length)) }),
+    });
+    expect(claim.status).toBe(200);
+    const claimed = (await claim.json()) as { ok: boolean; secret: string };
+    // Signed in, and the device is no nearer: only the browser's own session exists.
+    expect(authorization.facts('auth-1')?.status).toBe('pending');
+    expect((await listDaemonAuthTokens()).map((token) => token.label)).toEqual(['sso:alice@openheaders.io']);
+
+    // The card's Allow — the session bearer names the approver.
+    const allowed = await fetch(`${origin}/auth/oauth/authorize/auth-1/approve`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json',
+        authorization: `Bearer ${claimed.secret}`,
+        origin,
+      },
+      body: '{}',
+    });
+    expect(allowed.status).toBe(200);
+    expect(await allowed.json()).toEqual({ ok: true });
+    expect(authorization.facts('auth-1')?.status).toBe('approved');
+    expect(audits.filter((entry) => entry.capability === 'daemon.device-login')).toEqual([
+      expect.objectContaining({ actorUserId: created.record.user.id, decision: { allow: true } }),
+    ]);
+  });
+
+  it('a proof names the approver of its own record alone, and Not me spends it', async () => {
+    await createDaemonUser({ displayName: 'Alice', email: 'alice@openheaders.io' });
+    let ids = 0;
+    const authorization = createDaemonAuthorizationService({ generateId: () => `auth-${++ids}` });
+    daemonRig = await startDaemonHttp(buildService(), { authorization });
+    const origin = daemonRig.origin;
+    for (const peer of ['127.0.0.1', '127.0.0.1']) {
+      const begun = await authorization.beginDevice({ clientId: DAEMON_CLI_CLIENT_ID, peer });
+      if (!begun.ok) throw new Error('device start failed');
+    }
+    const callback = await openAuthorizeLink(origin, 'auth-1');
+    const proof = approverPair(callback.setCookie);
+    expect(proof).not.toBe('');
+
+    // The other record, in the same browser: the provider link, and a press that approves nothing.
+    const other = await (await fetch(`${origin}/auth/oauth/authorize/auth-2`, { headers: { cookie: proof } })).text();
+    expect(other).toContain('href="/auth/oidc/start?authorize=auth-2"');
+    expect(other).not.toContain('You are signed in as');
+    expect((await pressApprove(origin, 'auth-2', { origin, cookie: proof })).status).toBe(404);
+    expect(authorization.facts('auth-2')?.status).toBe('pending');
+
+    // Not me on the proof's own record: denied, the cookie cleared, the proof gone.
+    const denied = await fetch(`${origin}/auth/oauth/authorize/auth-1/deny`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', origin, cookie: proof },
+      body: '',
+      redirect: 'manual',
+    });
+    expect(denied.status).toBe(200);
+    expect(denied.headers.getSetCookie().find((entry) => entry.startsWith('oh-approver='))).toContain('Max-Age=0');
+    expect(authorization.facts('auth-1')?.status).toBe('denied');
+    expect((await pressApprove(origin, 'auth-1', { origin, cookie: proof })).status).toBe(404);
+    expect(authorization.facts('auth-1')?.status).toBe('denied');
   });
 
   it('a malformed authorize parameter starts an ordinary login', async () => {

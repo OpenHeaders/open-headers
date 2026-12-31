@@ -25,6 +25,7 @@ import {
   type MockDoorOptions,
   type MockPlacePolicy,
 } from '../mock';
+import { APPROVER_COOKIE } from './oauth/approver-proof';
 import { BINDING_COOKIE_INSECURE, BINDING_COOKIE_SECURE } from './oidc/oidc-http';
 
 const SCOPE = 'MockDoor';
@@ -105,8 +106,13 @@ export async function composeMockDoor(
         port,
         lettersOf,
         peerOf: composition.peerOf,
-        // The sign-in's one cookie knows no port: on a plain-http address it reaches this door too.
-        withheldCookies: [BINDING_COOKIE_SECURE, BINDING_COOKIE_INSECURE],
+        // The sign-in's cookies know no port: on a plain-http address they reach this door too.
+        withheldCookies: [
+          BINDING_COOKIE_SECURE,
+          BINDING_COOKIE_INSECURE,
+          APPROVER_COOKIE.secure,
+          APPROVER_COOKIE.insecure,
+        ],
       });
       void listener.open().then((bound) => {
         if (bound !== null) hostLogger.info(SCOPE, `mocks answer at ${address} — the door listens on ${host}:${bound}`);

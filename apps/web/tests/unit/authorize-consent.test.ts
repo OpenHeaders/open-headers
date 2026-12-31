@@ -84,6 +84,14 @@ describe('consumeAuthorizeHash', () => {
     expect(replaced).toEqual(['/']);
   });
 
+  it('carries the session claim the SSO round-trip landed beside the id — signed in, the record still to decide', () => {
+    const replaced: string[] = [];
+    expect(consumeAuthorizeHash({ hash: '#authorize=abc_123&oidc=claim%2Bcode' }, (url) => replaced.push(url))).toEqual(
+      { id: 'abc_123', claimCode: 'claim+code' },
+    );
+    expect(replaced).toEqual(['/']);
+  });
+
   it('strips an empty id and yields nothing to decide', () => {
     const replaced: string[] = [];
     expect(consumeAuthorizeHash({ hash: '#authorize=' }, (url) => replaced.push(url))).toBeNull();

@@ -68,6 +68,19 @@ export function spaConsentLocation(id: string, error?: string): string {
   return error ? `${base}&error=${encodeURIComponent(error)}` : base;
 }
 
+/** The fragment key the one-shot session claim rides beside the id. */
+export const CONSENT_CLAIM_FRAGMENT_KEY = 'oidc';
+
+/**
+ * Where the provider round-trip lands when the web app draws the
+ * consent: the record's id with the one-shot session claim beside it.
+ * The web app claims the session and shows the card — the sign-in says
+ * who the person is, the card's Allow is the approval.
+ */
+export function spaConsentClaimLocation(id: string, claimCode: string): string {
+  return `${spaConsentLocation(id)}&${CONSENT_CLAIM_FRAGMENT_KEY}=${encodeURIComponent(claimCode)}`;
+}
+
 /**
  * The redirect target of an approved code grant — `redirect_uri?code&state&iss`
  * (RFC 6749 §4.1.2, RFC 9207). Built wherever an approval lands in a

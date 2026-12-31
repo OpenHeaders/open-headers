@@ -1319,10 +1319,6 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
         // tokens' sockets — same persist-before-evict the claim uses.
         closePeersByTokenId: (tokenId) => wsServer?.closePeersByTokenId(tokenId),
         sessionTtlMs,
-        // The authorization arm approves a pending authorization through
-        // the OAuth plane's audited verb (composed below; called only at
-        // a completion).
-        approveAuthorization: (id, userId) => oauthHttp.approveAuthorization(id, userId),
       })
     : null;
   // Where a browser decides on a pending authorization (the client
@@ -1340,6 +1336,11 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
           redirectOrigin: config.oidc.redirectOrigin,
           trustedProxy: config.admission?.trustedProxy,
           consent: consentRouter,
+          // A provider sign-in made for the server page's record says
+          // who the person is and approves nothing: the OAuth plane
+          // (composed below; called only at a callback) keeps it as
+          // that browser's proof of its approver.
+          rememberApprover: (req, res, id, approver) => oauthHttp.rememberApprover(req, res, id, approver),
         })
       : null;
 

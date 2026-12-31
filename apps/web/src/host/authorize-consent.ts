@@ -27,6 +27,8 @@ const SCOPE = 'AuthorizeConsent';
 
 const AUTHORIZE_HASH_KEY = 'authorize';
 const AUTHORIZE_HASH_PREFIX = `#${AUTHORIZE_HASH_KEY}=`;
+/** The one-shot session claim the SSO round-trip lands beside the id. */
+const CLAIM_HASH_KEY = 'oidc';
 const RECORD_PATH_PREFIX = '/auth/oauth/authorize/';
 
 const CLIENT_KINDS: ReadonlySet<string> = new Set(['desktop', 'extension', 'cli']);
@@ -34,10 +36,16 @@ const GRANTS: ReadonlySet<string> = new Set(['code', 'device']);
 const STATUSES: ReadonlySet<string> = new Set(['pending', 'approved', 'denied', 'consumed', 'expired']);
 const DECISION_REFUSALS: ReadonlySet<string> = new Set(['unknown', 'expired', 'denied', 'consumed']);
 
-/** A pending decision carried across the boot — the record's id and the SSO arm's refusal when there was one. */
+/**
+ * A pending decision carried across the boot — the record's id, the SSO
+ * arm's refusal when there was one, and the one-shot session claim when
+ * the provider round-trip came back signed in: the sign-in says who the
+ * person is, the card's Allow is the approval.
+ */
 export interface PendingAuthorization {
   readonly id: string;
   readonly error?: string;
+  readonly claimCode?: string;
 }
 
 /** The fragment the boot lands on, rebuilt when the tab must reload with the decision kept. */
@@ -59,9 +67,10 @@ export function consumeAuthorizeHash(
   const params = new URLSearchParams(hash.slice(1));
   const id = params.get(AUTHORIZE_HASH_KEY) ?? '';
   const error = params.get('error') ?? '';
+  const claimCode = params.get(CLAIM_HASH_KEY) ?? '';
   replaceUrl('/');
   if (!id) return null;
-  return error ? { id, error } : { id };
+  return { id, ...(error ? { error } : {}), ...(claimCode ? { claimCode } : {}) };
 }
 
 function isFacts(value: unknown): value is AuthorizationFacts {

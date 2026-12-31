@@ -44,18 +44,19 @@
  * moment a real admin provably exists.
  *
  * The authorization arm (the client sign-in plan §14.4): a start that
- * carries a pending authorization's id parks it in the pending login;
- * the completion, after the grant fold and the declared-admin
- * promotion, approves that authorization for the resolved user through
- * the `approveAuthorization` seam and answers the id back — NO browser
- * session is minted on this arm, and no claim code: the person came to
- * approve a device, and the device redeems its own credential at the
- * token endpoint.
+ * carries a pending authorization's id parks it in the pending login,
+ * and the completion answers the id back. The provider's answer says
+ * WHO the person is and never approves the record — the approval is a
+ * press on the consent rendering the browser returns to. Where that is
+ * the web app (`signsIn`), the completion is an ordinary sign-in: the
+ * session and its claim code, and the card approves with it. Where it
+ * is the server-rendered page, which holds no session, nothing is
+ * minted: the completion answers who signed in, and the OAuth plane
+ * keeps that as the page's proof of its approver.
  */
 
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import {
-  type ApproveAuthorizationResult,
   type CreateDaemonUserResult,
   createDaemonUser,
   daemonUserPrincipalKind,
@@ -121,8 +122,7 @@ export type OidcLoginFailureReason =
   | 'personal-seats-disabled'
   | 'personal-license-invalid'
   | 'personal-license-identity-mismatch'
-  | 'personal-license-no-identity'
-  | 'authorization-unavailable';
+  | 'personal-license-no-identity';
 
 export type OidcCompleteResult =
   | {
@@ -131,13 +131,14 @@ export type OidcCompleteResult =
       readonly claimCode: string;
       readonly userId: string;
       readonly email: string;
+      /** The authorization arm where the web app draws the consent — the card it returns to, the session in hand. */
+      readonly authorizationId?: string;
     }
   | {
+      /** The authorization arm where the server page draws the consent: who signed in, nothing minted, nothing approved. */
       readonly ok: true;
-      readonly kind: 'authorization';
+      readonly kind: 'approver';
       readonly authorizationId: string;
-      /** The approval's answer — the code grant's redirect target rides it to the callback. */
-      readonly approval: Extract<ApproveAuthorizationResult, { ok: true }>;
       readonly userId: string;
       readonly email: string;
     }
@@ -148,10 +149,17 @@ export type OidcCompleteResult =
       readonly authorizationId?: string;
     };
 
+/** The pending authorization a sign-in is made for, and whether the rendering it returns to holds a session. */
+export interface OidcAuthorizationArm {
+  readonly id: string;
+  /** True where the web app draws the consent; false on the server-rendered page. */
+  readonly signsIn: boolean;
+}
+
 export interface OidcBeginOptions {
   readonly personalLicense?: string;
-  /** The authorization arm: the pending authorization this sign-in approves. */
-  readonly authorizationId?: string;
+  /** The authorization arm: the sign-in proves who decides on this record. */
+  readonly authorization?: OidcAuthorizationArm;
 }
 
 export type OidcBeginResult =
@@ -203,12 +211,6 @@ export interface OidcServiceDeps {
    * substitute a claims decoder so they don't stand up a signing issuer.
    */
   verifyIdToken?: (idToken: string, metadata: OidcProviderMetadata, clientId: string) => Promise<OidcIdTokenClaims>;
-  /**
-   * The authorization arm's approval — the audited verb the OAuth plane
-   * owns. Absent = no OAuth plane composed; an authorization-arm
-   * completion refuses.
-   */
-  approveAuthorization?: (id: string, userId: string) => Promise<ApproveAuthorizationResult>;
 }
 
 export interface DaemonOidcService {
@@ -242,8 +244,8 @@ interface PendingLogin {
   readonly bindingHash: Buffer;
   /** Personal-seat key pasted at the refusal; handed to the seat gate at auto-provision. */
   readonly personalLicense?: string;
-  /** The authorization arm's record — approved on completion instead of a session mint. */
-  readonly authorizationId?: string;
+  /** The authorization arm's record, and whether its completion signs the browser in. */
+  readonly authorization?: OidcAuthorizationArm;
   readonly createdAt: number;
 }
 
@@ -304,7 +306,6 @@ export function createDaemonOidcService(config: DaemonOidcConfig, deps: OidcServ
   const closePeersByTokenId = deps.closePeersByTokenId ?? ((): void => undefined);
   const offerGrantedWorkspaces = deps.offerGrantedWorkspaces;
   const retractRevokedWorkspaces = deps.retractRevokedWorkspaces;
-  const approveAuthorization = deps.approveAuthorization;
 
   // The declared floor (A3/A11) is on whenever SSO is — absent config
   // means the sentinel workspace at viewer, never zero grants.
@@ -593,14 +594,14 @@ export function createDaemonOidcService(config: DaemonOidcConfig, deps: OidcServ
       const bindingNonce = randomToken();
       const redirectUri = redirectUriFor(externalOrigin);
       const personalLicense = options?.personalLicense?.trim();
-      const authorizationId = options?.authorizationId?.trim();
+      const authorization = options?.authorization;
       pendingLogins.set(state, {
         nonce,
         codeVerifier,
         redirectUri,
         bindingHash: bindingHashOf(bindingNonce),
         ...(personalLicense ? { personalLicense } : {}),
-        ...(authorizationId ? { authorizationId } : {}),
+        ...(authorization ? { authorization } : {}),
         createdAt: now(),
       });
       const url = new URL(metadata.authorizationEndpoint);
@@ -632,11 +633,11 @@ export function createDaemonOidcService(config: DaemonOidcConfig, deps: OidcServ
       // From here the pending login is known: a refusal on the
       // authorization arm carries its id so the callback lands it
       // beside the record.
-      const authorizationId = pending.authorizationId;
+      const authorization = pending.authorization;
       const refuse = (reason: OidcLoginFailureReason): OidcCompleteResult => ({
         ok: false,
         reason,
-        ...(authorizationId !== undefined ? { authorizationId } : {}),
+        ...(authorization !== undefined ? { authorizationId: authorization.id } : {}),
       });
       let metadata: OidcProviderMetadata;
       try {
@@ -694,33 +695,24 @@ export function createDaemonOidcService(config: DaemonOidcConfig, deps: OidcServ
 
       // Grants and the declared-admin promotion land before the mint so
       // the session's first join already sees what the login confers —
-      // and before the authorization's approval, so the device's first
-      // join does too.
+      // and before any approval the person then gives, so the device's
+      // first join does too.
       await applyLoginGrants(resolved.record, claims);
       await conferDeclaredAdmin(resolved.record);
 
       const email = resolved.record.userIdentity.value ?? claims.email ?? '';
-      if (authorizationId !== undefined) {
-        // The authorization arm: approve the record, mint nothing — the
-        // device redeems its own credential at the token endpoint, and
-        // this browser is not signed in by approving (the plan's §12).
-        const approved = await approveAuthorization?.(authorizationId, resolved.record.user.id);
-        if (approved === undefined || !approved.ok) {
-          logger.warn(
-            SCOPE,
-            `SSO device sign-in could not approve authorization ${authorizationId}: ${approved === undefined ? 'no OAuth plane' : approved.reason}`,
-          );
-          return refuse('authorization-unavailable');
-        }
+      if (authorization !== undefined && !authorization.signsIn) {
+        // The server page's arm: say who signed in and stop. Nothing is
+        // minted for a page that holds no session, and the record is
+        // not touched — its approval is the person's press on the page.
         logger.info(
           SCOPE,
-          `SSO device sign-in approved authorization ${authorizationId} for user=${resolved.record.user.id}`,
+          `SSO sign-in proved user=${resolved.record.user.id} for authorization ${authorization.id}; the record waits for their approval`,
         );
         return {
           ok: true,
-          kind: 'authorization',
-          authorizationId,
-          approval: approved,
+          kind: 'approver',
+          authorizationId: authorization.id,
           userId: resolved.record.user.id,
           email,
         };
@@ -734,7 +726,14 @@ export function createDaemonOidcService(config: DaemonOidcConfig, deps: OidcServ
       const claimCode = randomToken();
       pendingClaims.set(claimCode, { secret: minted.secret, createdAt: now() });
       logger.info(SCOPE, `SSO login minted session token ${minted.record.id} for user=${resolved.record.user.id}`);
-      return { ok: true, kind: 'session', claimCode, userId: resolved.record.user.id, email };
+      return {
+        ok: true,
+        kind: 'session',
+        claimCode,
+        userId: resolved.record.user.id,
+        email,
+        ...(authorization !== undefined ? { authorizationId: authorization.id } : {}),
+      };
     },
 
     claimToken(claimCode: string): { secret: string } | null {

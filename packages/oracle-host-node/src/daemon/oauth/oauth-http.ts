@@ -28,9 +28,13 @@
  *     the user code on the device grant, the peer comparison, then the
  *     gate — the claim pointer, the credential form, the provider link
  *     (`/auth/oidc/start?authorize=<id>`) or the no-login sentence.
+ *     Back from the provider the page names who signed in and offers
+ *     Approve: the provider's answer is kept as this browser's proof
+ *     of its approver (`approver-proof.ts`) and approves nothing.
  *   - `POST /auth/oauth/authorize/<id>/approve` · `/deny` — the
- *     decision: the SPA's session bearer names the approver (the MCP
- *     handler's bearer idiom), or the fallback page's credential form
+ *     decision, ALWAYS a press: the SPA's session bearer names the
+ *     approver (the MCP handler's bearer idiom), or the page's proof of
+ *     a provider sign-in does, or the fallback page's credential form
  *     verifies through the password service WITHOUT minting a browser
  *     session. Approve on the code grant answers the redirect target
  *     (`redirect_uri?code&state&iss`, RFC 9207) — JSON `{redirectTo}`
@@ -72,10 +76,12 @@ import { hostLogger as logger } from '@openheaders/core/logger';
 import { DEVICE_CODE_GRANT_TYPE } from '@openheaders/core/oauth';
 import { resolveExternalOrigin } from '../../host-runtime/external-origin';
 import { readRawBody } from '../../host-runtime/http-body';
+import { clearServerCookie, readServerCookie, setServerCookie } from '../../host-runtime/http-cookie';
 import { escapeHtml, htmlResponse, pageShell, renderState } from '../../host-runtime/pairing-http';
 import { isLoopbackRemote } from '../../host-runtime/ws-server/classify';
 import type { DaemonGateMode, GateModeResolver } from '../gate-mode';
 import type { DaemonPasswordLoginService } from '../password/password-login-service';
+import { APPROVER_COOKIE, type Approver, createApproverProofs } from './approver-proof';
 import {
   authorizationDeniedRedirectTarget,
   authorizationRedirectTarget,
@@ -149,12 +155,13 @@ export type OAuthHttpHandler = (req: IncomingMessage, res: ServerResponse) => bo
 export interface OAuthHttp {
   readonly handler: OAuthHttpHandler;
   /**
-   * The audited approval — the ONE verb every arm binds a record with:
-   * the SPA's bearer and the page's form here, the OIDC completion
-   * through its `approveAuthorization` seam. One `daemon.device-login`
-   * allow row per approval, the person as the actor.
+   * A provider sign-in made for a record the server page decides: who
+   * signed in is kept as this browser's proof of its approver, the
+   * cookie set on `res`. It approves NOTHING — the record waits for
+   * that person's press on the page. A record that is not pending
+   * keeps no proof; the page the browser lands on says why.
    */
-  readonly approveAuthorization: (id: string, userId: string) => Promise<ApproveAuthorizationResult>;
+  readonly rememberApprover: (req: IncomingMessage, res: ServerResponse, id: string, approver: Approver) => void;
 }
 
 function jsonResponse(res: ServerResponse, statusCode: number, payload: unknown): void {
@@ -300,6 +307,21 @@ ${noticeHtml}
   }
 }
 
+/**
+ * The page back from the provider: who signed in, and the press that
+ * approves. The form carries no field — the browser's proof names the
+ * approver, and the POST is the decision.
+ */
+function renderConfirm(facts: AuthorizationFacts, approver: Approver, viewerPeer: string): string {
+  return `${consentHeading(facts, viewerPeer)}
+<p>You are signed in as <strong>${escapeHtml(approver.email)}</strong>.</p>
+<form method="POST" action="${escapeHtml(fallbackConsentLocation(facts.id))}/approve" id="approve"></form>
+<div class="row">
+  <button type="submit" form="approve">Approve</button>
+  ${notMeForm(facts.id)}
+</div>`;
+}
+
 function renderApproved(): string {
   return pageShell(
     'Device approved',
@@ -405,6 +427,32 @@ export function createOAuthHttp(options: OAuthHttpOptions): OAuthHttp {
     emitAudit({ actorUserId: userId, capability: 'daemon.device-login', decision: { allow: true } });
     logger.info(SCOPE, `device sign-in approved for user=${userId} (${result.grant} grant)`);
     return result;
+  }
+
+  // The server page's proof of its approver — who a provider sign-in
+  // said the person at this browser is, for one pending record.
+  const approverProofs = createApproverProofs();
+  const cookieSecure = (req: IncomingMessage): boolean => externalOrigin(req).startsWith('https:');
+  const isPending = (id: string): boolean => authorization.facts(id)?.status === 'pending';
+
+  function rememberApprover(req: IncomingMessage, res: ServerResponse, id: string, approver: Approver): void {
+    approverProofs.prune(isPending);
+    const facts = authorization.facts(id);
+    if (facts?.status !== 'pending') return;
+    const secret = approverProofs.keep(id, approver);
+    const life = Math.max(0, Math.ceil((facts.expiresAt - Date.now()) / 1000));
+    setServerCookie(res, APPROVER_COOKIE, secret, life, cookieSecure(req));
+  }
+
+  /** The person this browser's proof names for this record; null without one. */
+  function provenApprover(req: IncomingMessage, id: string): Approver | null {
+    return approverProofs.read(id, readServerCookie(req, APPROVER_COOKIE, cookieSecure(req)));
+  }
+
+  /** A decision spends the record's proof, and the browser's cookie with it. */
+  function spendProof(req: IncomingMessage, res: ServerResponse, id: string): void {
+    if (provenApprover(req, id) !== null) clearServerCookie(res, APPROVER_COOKIE, cookieSecure(req));
+    approverProofs.drop(id);
   }
 
   /** The redirect target of an approved code grant — `redirect_uri?code&state&iss` (RFC 9207). */
@@ -567,6 +615,11 @@ export function createOAuthHttp(options: OAuthHttpOptions): OAuthHttp {
       return;
     }
     const viewerPeer = resolvePeer(req);
+    const approver = provenApprover(req, id);
+    if (approver !== null) {
+      htmlResponse(res, 200, pageShell('Approve this device?', renderConfirm(facts, approver, viewerPeer)));
+      return;
+    }
     const errorParam = new URL(req.url ?? '', 'http://placeholder').searchParams.get('error');
     const notice = errorParam === null ? null : (SSO_ERROR_LINES[errorParam] ?? SSO_ERROR_FALLBACK);
     void (async () => {
@@ -595,6 +648,25 @@ export function createOAuthHttp(options: OAuthHttpOptions): OAuthHttp {
     return resolved.userId;
   }
 
+  /**
+   * The server page's approval, however its approver was named: the
+   * code grant leaves for the client's redirect, the device grant
+   * returns to the page's verdict.
+   */
+  async function approveFromPage(req: IncomingMessage, res: ServerResponse, id: string, userId: string): Promise<void> {
+    const approved = await approveAuthorization(id, userId);
+    if (!approved.ok) {
+      const page = settledStatePage(approved.reason);
+      htmlResponse(res, page.status, page.body);
+      return;
+    }
+    if (approved.grant === 'code') {
+      redirectResponse(res, 303, redirectTarget(req, approved));
+      return;
+    }
+    redirectResponse(res, 303, fallbackConsentLocation(id));
+  }
+
   function handleApprove(id: string, req: IncomingMessage, res: ServerResponse): void {
     if (req.method !== 'POST') {
       methodNotAllowed(res, 'POST');
@@ -616,6 +688,22 @@ export function createOAuthHttp(options: OAuthHttpOptions): OAuthHttp {
             200,
             approved.grant === 'code' ? { ok: true, redirectTo: redirectTarget(req, approved) } : { ok: true },
           );
+          return;
+        }
+        // The page's proof of a provider sign-in: the press is the
+        // approval and the proof names who pressed. One press spends
+        // it, whatever the record then answers; the person is read
+        // again so a record deactivated since the sign-in approves
+        // nothing.
+        const proven = provenApprover(req, id);
+        if (proven !== null) {
+          spendProof(req, res, id);
+          const resolved = await resolvePeerUser(proven.userId);
+          if (!resolved.ok) {
+            redirectResponse(res, 303, fallbackConsentLocation(id, 'user-deactivated'));
+            return;
+          }
+          await approveFromPage(req, res, id, resolved.userId);
           return;
         }
         // The fallback page's form — only where password login is
@@ -642,17 +730,7 @@ export function createOAuthHttp(options: OAuthHttpOptions): OAuthHttp {
           htmlResponse(res, 401, renderRefusedCredential(id));
           return;
         }
-        const approved = await approveAuthorization(id, verified.userId);
-        if (!approved.ok) {
-          const page = settledStatePage(approved.reason);
-          htmlResponse(res, page.status, page.body);
-          return;
-        }
-        if (approved.grant === 'code') {
-          redirectResponse(res, 303, redirectTarget(req, approved));
-          return;
-        }
-        redirectResponse(res, 303, fallbackConsentLocation(id));
+        await approveFromPage(req, res, id, verified.userId);
       } catch (err) {
         logger.warn(SCOPE, 'approve failed', err);
         if (bearer !== null) oauthError(res, 500, 'server_error');
@@ -666,6 +744,7 @@ export function createOAuthHttp(options: OAuthHttpOptions): OAuthHttp {
       methodNotAllowed(res, 'POST');
       return;
     }
+    spendProof(req, res, id);
     const denied = authorization.deny(id);
     // The code grant carries the refusal to the client's redirect (RFC
     // 6749 §4.1.2.1) — the browser leg ends the way an approval ends;
@@ -838,5 +917,5 @@ export function createOAuthHttp(options: OAuthHttpOptions): OAuthHttp {
     return true;
   };
 
-  return { handler, approveAuthorization };
+  return { handler, rememberApprover };
 }

@@ -118,8 +118,8 @@ export function isSeatRefusalReason(reason: string | null | undefined): boolean 
  * is redeemed at auto-provision (it is not a bearer secret — it only
  * admits the identity it names). A pending authorization's id rides
  * the same start (the client sign-in plan §14.4): the callback then
- * approves that record as the signed-in person instead of minting a
- * session, and lands where the server sends it.
+ * lands on that record's consent card with the session claim beside
+ * the id — signed in, the record still to be approved there.
  */
 export function startOidcLogin(
   navigate: (url: string) => void = (url) => window.location.assign(url),

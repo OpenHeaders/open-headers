@@ -391,10 +391,9 @@ describe('daemon OIDC service', () => {
   describe('the authorization arm (the client sign-in plan §14.4)', () => {
     const W1 = '01900000-cccc-7000-8000-000000000001';
 
-    it('a start carrying an authorization id completes by approving the record — no session, no claim code', async () => {
+    it("a start for the server page's record completes by saying who signed in — nothing minted, nothing approved", async () => {
       const created = await createDaemonUser({ displayName: 'Alice', email: 'alice@openheaders.io' });
       if (!created.ok) throw new Error('setup failed');
-      const approvals: Array<[string, string]> = [];
       const audited: AuditEntryInput[] = [];
       const rig = buildRig({
         config: { adminEmails: ['alice@openheaders.io'] },
@@ -402,13 +401,45 @@ describe('daemon OIDC service', () => {
           workspaceExists: () => true,
           firstWorkspaceId: () => W1,
           emitAudit: (entry) => audited.push(entry),
-          approveAuthorization: async (id, userId) => {
-            approvals.push([id, userId]);
-            return { ok: true, grant: 'device' };
-          },
         },
       });
-      const begun = await rig.service.beginLogin('https://oh.openheaders.io', { authorizationId: ' auth-1 ' });
+      const begun = await rig.service.beginLogin('https://oh.openheaders.io', {
+        authorization: { id: 'auth-1', signsIn: false },
+      });
+      if (!begun.ok) throw new Error('beginLogin refused');
+      const url = new URL(begun.authorizationUrl);
+      rig.setFlowNonce(url.searchParams.get('nonce') ?? undefined);
+      const completed = await rig.service.completeLogin({
+        code: 'c',
+        state: url.searchParams.get('state') ?? '',
+        bindingNonce: begun.bindingNonce,
+      });
+      // The provider's answer names the person. The service holds no
+      // way to approve a record: that is a press on the consent page.
+      expect(completed).toEqual({
+        ok: true,
+        kind: 'approver',
+        authorizationId: 'auth-1',
+        userId: created.record.user.id,
+        email: 'alice@openheaders.io',
+      });
+      // Nothing minted for a page that holds no session; nothing to claim.
+      expect(await listDaemonAuthTokens()).toHaveLength(0);
+      // The grant fold and the declared-admin promotion still ran first.
+      const rows = await listWorkspaceRolesForPrincipal(created.record.principal.id);
+      expect(rows).toEqual([expect.objectContaining({ workspaceId: W1, role: 'viewer', origin: 'idp' })]);
+      const users = await listDaemonUsers();
+      expect(users[0].membership.functionalRoles).toContain(DAEMON_ADMIN_FUNCTIONAL_ROLE);
+      expect(audited.map((entry) => entry.capability)).toEqual(['daemon.sso-grant', 'daemon.sso-admin']);
+    });
+
+    it("a start for the web app's card completes as an ordinary sign-in that names the record — a session to claim, nothing approved", async () => {
+      const created = await createDaemonUser({ displayName: 'Alice', email: 'alice@openheaders.io' });
+      if (!created.ok) throw new Error('setup failed');
+      const rig = buildRig();
+      const begun = await rig.service.beginLogin('https://oh.openheaders.io', {
+        authorization: { id: 'auth-1', signsIn: true },
+      });
       if (!begun.ok) throw new Error('beginLogin refused');
       const url = new URL(begun.authorizationUrl);
       rig.setFlowNonce(url.searchParams.get('nonce') ?? undefined);
@@ -419,58 +450,28 @@ describe('daemon OIDC service', () => {
       });
       expect(completed).toEqual({
         ok: true,
-        kind: 'authorization',
+        kind: 'session',
+        claimCode: expect.any(String),
         authorizationId: 'auth-1',
-        approval: { ok: true, grant: 'device' },
         userId: created.record.user.id,
         email: 'alice@openheaders.io',
       });
-      expect(approvals).toEqual([['auth-1', created.record.user.id]]);
-      // Nothing minted for the approving browser; nothing to claim.
-      expect(await listDaemonAuthTokens()).toHaveLength(0);
-      // The grant fold and the declared-admin promotion still ran first.
-      const rows = await listWorkspaceRolesForPrincipal(created.record.principal.id);
-      expect(rows).toEqual([expect.objectContaining({ workspaceId: W1, role: 'viewer', origin: 'idp' })]);
-      const users = await listDaemonUsers();
-      expect(users[0].membership.functionalRoles).toContain(DAEMON_ADMIN_FUNCTIONAL_ROLE);
-      expect(audited.map((entry) => entry.capability)).toEqual(['daemon.sso-grant', 'daemon.sso-admin']);
-    });
-
-    it('a refused approval and an absent OAuth plane both answer authorization-unavailable with the id', async () => {
-      await createDaemonUser({ displayName: 'Alice', email: 'alice@openheaders.io' });
-      const refusing = buildRig({
-        deps: { approveAuthorization: async () => ({ ok: false, reason: 'expired' }) },
-      });
-      const first = await refusing.service.beginLogin('https://oh.openheaders.io', { authorizationId: 'auth-1' });
-      if (!first.ok) throw new Error('beginLogin refused');
-      let url = new URL(first.authorizationUrl);
-      refusing.setFlowNonce(url.searchParams.get('nonce') ?? undefined);
-      expect(
-        await refusing.service.completeLogin({
-          code: 'c',
-          state: url.searchParams.get('state') ?? '',
-          bindingNonce: first.bindingNonce,
-        }),
-      ).toEqual({ ok: false, reason: 'authorization-unavailable', authorizationId: 'auth-1' });
-
-      const noPlane = buildRig();
-      const second = await noPlane.service.beginLogin('https://oh.openheaders.io', { authorizationId: 'auth-1' });
-      if (!second.ok) throw new Error('beginLogin refused');
-      url = new URL(second.authorizationUrl);
-      noPlane.setFlowNonce(url.searchParams.get('nonce') ?? undefined);
-      expect(
-        await noPlane.service.completeLogin({
-          code: 'c',
-          state: url.searchParams.get('state') ?? '',
-          bindingNonce: second.bindingNonce,
-        }),
-      ).toEqual({ ok: false, reason: 'authorization-unavailable', authorizationId: 'auth-1' });
-      expect(await listDaemonAuthTokens()).toHaveLength(0);
+      if (!completed.ok || completed.kind !== 'session') return;
+      // The one mint is the browser's own session — the card's bearer.
+      const claimed = rig.service.claimToken(completed.claimCode);
+      const valid = await validateDaemonAuthToken(claimed?.secret);
+      expect(valid.ok).toBe(true);
+      if (valid.ok) expect(valid.userId).toBe(created.record.user.id);
+      const ledger = await listDaemonAuthTokens();
+      expect(ledger).toHaveLength(1);
+      expect(ledger[0]).toMatchObject({ kind: 'session', label: 'sso:alice@openheaders.io' });
     });
 
     it('a sign-in refusal on the authorization arm carries the id; a plain login carries none', async () => {
-      const rig = buildRig({ deps: { approveAuthorization: async () => ({ ok: true, grant: 'device' }) } });
-      const begun = await rig.service.beginLogin('https://oh.openheaders.io', { authorizationId: 'auth-1' });
+      const rig = buildRig();
+      const begun = await rig.service.beginLogin('https://oh.openheaders.io', {
+        authorization: { id: 'auth-1', signsIn: false },
+      });
       if (!begun.ok) throw new Error('beginLogin refused');
       const url = new URL(begun.authorizationUrl);
       rig.setFlowNonce(url.searchParams.get('nonce') ?? undefined);

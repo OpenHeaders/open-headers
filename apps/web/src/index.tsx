@@ -31,7 +31,7 @@ import { hasDaemonToken } from '@/host/daemon-token';
 import { installDaemonWire } from '@/host/daemon-wire';
 import { awaitPostJoinAdoption, decideGate, resolveGateMode, submitDaemonToken } from '@/host/join-gate';
 import { seedLocalWorkspaceIfNeverJoined } from '@/host/mount-decision';
-import { claimOidcToken, consumeOidcHash } from '@/host/oidc-login';
+import { claimOidcToken, consumeOidcHash, type OidcHashResult } from '@/host/oidc-login';
 import { publicViewWorkspaceId } from '@/host/public-view';
 import { InsecureContextNotice } from '@/InsecureContextNotice';
 import { LoginGate } from '@/LoginGate';
@@ -159,8 +159,13 @@ if (!window.isSecureContext) {
   // URL before anything else reads it. A claim code swaps for the
   // session token daemon-side, and the token then rides the exact
   // pasted-token path — candidate in memory, real HELLO, persisted only
-  // on WELCOME accept.
-  const oidcResult = consumeOidcHash();
+  // on WELCOME accept. A round-trip made for a pending decision lands
+  // its claim beside the record's id: the sign-in says who the person
+  // is, and the card below is where they approve.
+  const oidcResult: OidcHashResult | null =
+    pendingAuthorization?.claimCode !== undefined
+      ? { kind: 'claim', code: pendingAuthorization.claimCode }
+      : consumeOidcHash();
   let ssoJoined = false;
   let ssoErrorReason: string | null = null;
   if (oidcResult?.kind === 'claim') {
@@ -185,25 +190,34 @@ if (!window.isSecureContext) {
   // joins in the background. Signing in is the only way past a gate that
   // IS showing: a local-only mount is what an absent daemon degrades to,
   // never a choice offered while the server is right there answering.
-  if (ssoJoined) {
+  if (pendingAuthorization !== null && (ssoJoined || hasDaemonToken())) {
+    // A session in hand — held already, or claimed a moment ago from
+    // the provider round-trip the gate sent this browser on: the
+    // consent card at once, over the wire so the probe can name the
+    // person the approval signs the device in as. Signing in approves
+    // nothing; the card's Allow does. The Workbench follows the
+    // verdict, after the join's adoption when the session is new.
+    wire.start();
+    renderShell(
+      <ConsentCard
+        wire={wire}
+        pending={pendingAuthorization}
+        onContinue={ssoJoined ? mountAdopted : () => void mountWorkbench()}
+      />,
+    );
+  } else if (ssoJoined) {
     // Mount only after join → adopt promoted the daemon's workspace so
     // the first workbench tab pins to the adopted scope.
     await awaitPostJoinAdoption(wire);
     await mountWorkbench();
-  } else if (pendingAuthorization !== null && hasDaemonToken()) {
-    // A session in hand: the consent card at once, over the wire so
-    // the probe can name the person the approval signs the device in
-    // as. The Workbench follows the verdict.
-    wire.start();
-    renderShell(<ConsentCard wire={wire} pending={pendingAuthorization} onContinue={() => void mountWorkbench()} />);
   } else if (pendingAuthorization !== null) {
     // No session. The server page's rule: a settled record answers its
-    // verdict to anyone — the device-grant SSO round-trip lands here
-    // approved with no session minted — while a pending one needs a
-    // person, so the gate draws first and hands back to the card.
+    // verdict to anyone — a device approved from elsewhere reads so
+    // here — while a pending one needs a person, so the gate draws
+    // first and hands back to the card.
     const read = await fetchAuthorizationFacts(pendingAuthorization.id);
     if (consentStateFromRead(read).kind === 'pending') {
-      await renderGate(pendingAuthorization, pendingAuthorization.error ?? null);
+      await renderGate(pendingAuthorization, pendingAuthorization.error ?? ssoErrorReason);
     } else {
       renderShell(
         <ConsentCard

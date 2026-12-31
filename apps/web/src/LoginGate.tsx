@@ -115,8 +115,9 @@ export interface LoginGateProps {
   /**
    * A native client's sign-in waiting on this browser's decision (the
    * client sign-in plan §14.4): the gate draws exactly as it would, and
-   * the SSO start carries the id so the provider round-trip approves
-   * that record as the person who signs in.
+   * the SSO start carries the id so the provider round-trip comes back
+   * signed in ON that record's consent card — the sign-in says who the
+   * person is, the card's Allow approves.
    */
   authorizationId?: string | null;
 }
