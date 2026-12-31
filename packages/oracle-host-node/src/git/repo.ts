@@ -40,6 +40,7 @@ import { type HeldIndexLock, lockRefusalReason, withIndexLock } from './index-lo
 import { NEVER_CLEANED_OPTIONS, namedPaths, WHOLE_TREE_PATHSPECS } from './never-committed';
 import { repoArgs } from './repo-args';
 import { atOrBeneath } from './tree-places';
+import { readWorkingFile } from './working-file';
 
 export { repoArgs };
 
@@ -1558,8 +1559,10 @@ export function looksBinary(content: string): boolean {
 /**
  * One file's change between HEAD and the WORKING TREE — the Commit
  * window's diff feed. The old side is HEAD's blob (null when the file
- * is new/unversioned or HEAD is unborn), the new side the on-disk
- * bytes (null when deleted). Same caps and typed flags as
+ * is new/unversioned or HEAD is unborn), the new side what a commit of
+ * the working tree would record at the path (`working-file.ts`; null
+ * when no file of the tree stands there). A path no commit can hold is
+ * refused before git or the disk is asked. Same caps and typed flags as
  * {@link readCommitFileDiff}; the caller supplies a validated tree
  * path, re-checked here as defense in depth.
  */
@@ -1570,19 +1573,14 @@ export async function readWorkingFileDiff(
   maxBytes: number = COMMIT_FILE_DIFF_MAX_BYTES,
 ): Promise<CommitFileDiffResult> {
   if (!isSafeTreePath(filePath)) return { ok: false, reason: 'unknown-path' };
+  const working = await readWorkingFile(rootDir, filePath, maxBytes);
+  if (working.kind === 'refused') return { ok: false, reason: 'unknown-path', detail: working.detail };
+  if (working.kind === 'unread') return { ok: false, reason: 'diff-failed', detail: working.detail };
   const headRev = `HEAD:${filePath}`;
   const oldSize = await readBlobSize(run, rootDir, headRev);
-
-  const absPath = path.join(rootDir, filePath);
-  let newSize: number | null = null;
-  try {
-    const stat = await fs.stat(absPath);
-    if (stat.isFile()) newSize = stat.size;
-  } catch {
-    // absent on disk — deleted (or never existed)
-  }
+  const newSize = working.kind === 'absent' ? null : working.size;
   if (oldSize === null && newSize === null) return { ok: false, reason: 'unknown-path' };
-  const tooLarge = (oldSize ?? 0) > maxBytes || (newSize ?? 0) > maxBytes;
+  const tooLarge = (oldSize ?? 0) > maxBytes || working.kind === 'too-large';
 
   const base: CommitFileDiff = {
     path: filePath,
@@ -1601,14 +1599,7 @@ export async function readWorkingFileDiff(
     if (blob.code !== 0) return { ok: false, reason: 'diff-failed', detail: failureDetail(blob) };
     oldContent = blob.stdout;
   }
-  let newContent: string | null = null;
-  if (newSize !== null) {
-    try {
-      newContent = await fs.readFile(absPath, 'utf-8');
-    } catch (err) {
-      return { ok: false, reason: 'diff-failed', detail: (err as Error).message };
-    }
-  }
+  const newContent = working.kind === 'text' ? working.text : null;
   if ((oldContent !== null && looksBinary(oldContent)) || (newContent !== null && looksBinary(newContent))) {
     return { ok: true, diff: { ...base, binary: true } };
   }
