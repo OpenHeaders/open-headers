@@ -13,8 +13,9 @@
  * runs the store it names, or all three, as a dry run unless it says
  * otherwise; only such a run may ask for Firefox's source archive.
  *
- * Prints `key=value` lines for the job's outputs; the reasons go to
- * the log as notices.
+ * Prints `key=value` lines for the job's outputs — each store's mode,
+ * and `stores`, the ones that run, which is all the build builds; the
+ * reasons go to the log as notices.
  *
  * Usage: node scripts/stores/plan.mjs --tag <tag> --event <release|manual>
  *          [--submit <chrome,edge,firefox>] [--store <all|chrome|edge|firefox>]
@@ -56,6 +57,7 @@ function plan(go, version, modes, source) {
   console.log(`go=${go}`);
   console.log(`version=${version}`);
   for (const name of STORES) console.log(`${name}=${modes[name] ?? 'skip'}`);
+  console.log(`stores=${STORES.filter((name) => modes[name] !== undefined).join(',')}`);
   console.log(`firefox_source=${source}`);
   process.exit(0);
 }

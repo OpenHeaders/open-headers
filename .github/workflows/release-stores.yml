@@ -84,6 +84,7 @@ jobs:
       chrome: ${{ steps.plan.outputs.chrome }}
       edge: ${{ steps.plan.outputs.edge }}
       firefox: ${{ steps.plan.outputs.firefox }}
+      stores: ${{ steps.plan.outputs.stores }}
       firefox_source: ${{ steps.plan.outputs.firefox_source }}
     steps:
       - &checkout_scripts_step
@@ -121,11 +122,13 @@ jobs:
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
           INPUT_FIREFOX_SOURCE: ${{ inputs.firefox_source }}
 
-  # The three packages, built from the release's own commit by the
-  # script that builds them by hand (no channel set: the review build).
-  # No secret reaches this job, the one that installs dependencies. The
-  # packages stay two weeks as the run's artifact: a store whose job
-  # went red is submitted by hand from them.
+  # The packages of the stores this round runs, built from the
+  # release's own commit by the script that builds them by hand (no
+  # channel set: the review build). A round of one store builds that
+  # store's package alone; a release whose script predates that choice
+  # builds all three. No secret reaches this job, the one that installs
+  # dependencies. The packages stay two weeks as the run's artifact: a
+  # store whose job went red is submitted by hand from them.
   build:
     needs: plan
     if: needs.plan.outputs.go == 'true'
@@ -156,7 +159,9 @@ jobs:
         run: pnpm turbo build --filter='@openheaders/extension^...'
 
       - name: Build the store packages
-        run: pnpm --filter @openheaders/extension run release
+        env:
+          STORES: ${{ needs.plan.outputs.stores }}
+        run: pnpm --filter @openheaders/extension run release "--browsers=${STORES}"
 
       - name: Build the source archive
         if: needs.plan.outputs.firefox_source == 'true'
@@ -167,8 +172,9 @@ jobs:
       - name: Check the packages
         env:
           VERSION: ${{ needs.plan.outputs.version }}
+          STORES: ${{ needs.plan.outputs.stores }}
         run: |
-          for BROWSER in chrome edge firefox; do
+          for BROWSER in ${STORES//,/ }; do
             ZIP="apps/extension/releases/open-headers-${BROWSER}-v${VERSION}.zip"
             if [ ! -s "$ZIP" ]; then
               echo "::error::${ZIP} was not built"
@@ -196,7 +202,7 @@ jobs:
   # and no other; without them the store is skipped with a warning.
   # Anything but `submit` is a dry run.
   chrome:
-    name: Chrome Web Store (${{ needs.plan.outputs.chrome }})
+    name: Chrome Web Store
     needs: [plan, build]
     if: needs.plan.outputs.chrome != 'skip'
     runs-on: ubuntu-latest
@@ -231,7 +237,7 @@ jobs:
             --version "$VERSION" $([ "$MODE" = "submit" ] || echo --dry-run)
 
   edge:
-    name: Edge Add-ons (${{ needs.plan.outputs.edge }})
+    name: Edge Add-ons
     needs: [plan, build]
     if: needs.plan.outputs.edge != 'skip'
     runs-on: ubuntu-latest
@@ -262,7 +268,7 @@ jobs:
             $([ "$MODE" = "submit" ] || echo --dry-run)
 
   firefox:
-    name: Firefox Add-ons (${{ needs.plan.outputs.firefox }})
+    name: Firefox Add-ons
     needs: [plan, build]
     if: needs.plan.outputs.firefox != 'skip'
     runs-on: ubuntu-latest

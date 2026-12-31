@@ -4,6 +4,7 @@
  * Usage:
  *   npm run release           # Build all + zip
  *   npm run release -- --skip-build  # Zip existing builds (skip npm run build)
+ *   npm run release -- --browsers=chrome,firefox  # Build + zip the named browsers alone
  */
 
 import { execSync } from 'node:child_process';
@@ -19,9 +20,24 @@ const RELEASES = path.join(ROOT, 'releases');
 const VERSION: string = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 // Safari is not a supported target yet — release zips cover the three
 // store browsers only (`pnpm build` still builds all four for dev).
-const BROWSERS = ['chrome', 'firefox', 'edge'] as const;
+const STORE_BROWSERS = ['chrome', 'firefox', 'edge'] as const;
 
 const skipBuild = process.argv.includes('--skip-build');
+
+// `--browsers=<names>` narrows the run to the browsers it names — the
+// store round builds only the stores it is about to send to.
+const BROWSERS_FLAG = '--browsers=';
+const named = process.argv
+  .find((arg) => arg.startsWith(BROWSERS_FLAG))
+  ?.slice(BROWSERS_FLAG.length)
+  .split(',')
+  .filter(Boolean);
+const strangers = (named ?? []).filter((name) => !STORE_BROWSERS.some((browser) => browser === name));
+if (strangers.length > 0 || named?.length === 0) {
+  console.error(`\n  ${BROWSERS_FLAG} takes ${STORE_BROWSERS.join(', ')}; it was given "${(named ?? []).join(',')}"\n`);
+  process.exit(1);
+}
+const BROWSERS = named ? STORE_BROWSERS.filter((browser) => named.includes(browser)) : STORE_BROWSERS;
 
 // ── Helpers ─────────────────────────────────────────────────────────
 

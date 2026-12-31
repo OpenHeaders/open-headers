@@ -58,6 +58,7 @@ describe('stores/plan', () => {
       chrome: 'dry-run',
       edge: 'dry-run',
       firefox: 'dry-run',
+      stores: 'chrome,edge,firefox',
       firefox_source: 'false',
     });
   });
@@ -113,7 +114,13 @@ describe('stores/plan', () => {
       'true',
     ]);
 
-    expect(outputs).toMatchObject({ chrome: 'skip', edge: 'skip', firefox: 'submit', firefox_source: 'true' });
+    expect(outputs).toMatchObject({
+      chrome: 'skip',
+      edge: 'skip',
+      firefox: 'submit',
+      stores: 'firefox',
+      firefox_source: 'true',
+    });
   });
 
   it('sends no source archive when the hand start leaves Firefox out', () => {
@@ -137,7 +144,7 @@ describe('stores/plan', () => {
     const { code, outputs, stderr } = plan(['--tag', tag, '--event', 'release', '--submit', 'chrome,edge,firefox']);
 
     expect(code).toBe(0);
-    expect(outputs).toMatchObject({ go: 'false', chrome: 'skip', edge: 'skip', firefox: 'skip' });
+    expect(outputs).toMatchObject({ go: 'false', chrome: 'skip', edge: 'skip', firefox: 'skip', stores: '' });
     expect(stderr).toContain('not a stable release tag');
   });
 
