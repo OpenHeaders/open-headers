@@ -35,6 +35,11 @@
  * claim there would mint exactly the local bypass credential the
  * OIDC/password mutual exclusion exists to prevent. Its first IdP login
  * is the admin instead.
+ *
+ * Neither is a host that offers no claim (`claimOffered`): where the
+ * operator sits at the host, accounts are made in Administration, and
+ * an empty directory there is no door for whoever reaches loopback
+ * first.
  */
 
 import {
@@ -46,7 +51,7 @@ import {
   setDaemonUserPassword,
 } from '@openheaders/core/identity';
 import { hostLogger as logger } from '@openheaders/core/logger';
-import { isServerUnclaimed } from '../gate-mode';
+import { type FirstRunGround, isServerUnclaimed } from '../gate-mode';
 import { hashPassword, PASSWORD_MIN_LENGTH } from '../password/password-verifier';
 import { revokeUnboundTokens } from '../revoke-unbound-tokens';
 import { DEFAULT_SESSION_TTL_MS } from '../session-ttl';
@@ -56,7 +61,7 @@ const SCOPE = 'SetupClaim';
 
 /** What the SPA needs to know to pick a screen — and nothing else (O1). */
 export interface DaemonSetupMeta {
-  /** No directory user has ever been admitted, and no IdP is configured. */
+  /** The host offers the claim, no directory user has ever been admitted, and no IdP is configured. */
   readonly unclaimed: boolean;
   /** THIS peer's claim must carry the setup code — false on the server's own machine, where nothing is asked. */
   readonly requiresCode: boolean;
@@ -75,6 +80,7 @@ export type DaemonSetupClaimInvalidReason = 'display-name-required' | 'email-req
 
 /** Anything that turns on server STATE — answered by one uniform refusal, counted (O9). */
 export type DaemonSetupClaimRefusedReason =
+  | 'no-claim-offered'
   | 'already-claimed'
   | 'sso-configured'
   | 'bad-setup-code'
@@ -92,9 +98,7 @@ export type DaemonSetupClaimResult =
   | { readonly ok: false; readonly kind: 'invalid'; readonly reason: DaemonSetupClaimInvalidReason }
   | { readonly ok: false; readonly kind: 'refused'; readonly reason: DaemonSetupClaimRefusedReason };
 
-export interface DaemonSetupClaimServiceOptions {
-  /** An IdP is configured — this server is never unclaimed (O4). */
-  readonly oidcConfigured: boolean;
+export interface DaemonSetupClaimServiceOptions extends FirstRunGround {
   /** Workspaces this host serves; the claimed admin is made owner of each. */
   readonly listWorkspaceIds: () => readonly string[];
   /** Evict a revoked token's live sockets — same persist-before-evict order `tokens.revoke` uses. */
@@ -135,7 +139,7 @@ export function createDaemonSetupClaimService(options: DaemonSetupClaimServiceOp
 
   // The gate truth lives in `gate-mode.ts` so the device page and the
   // meta routes read one answer (the client sign-in plan §6.3).
-  const unclaimed = (): Promise<boolean> => isServerUnclaimed(options.oidcConfigured);
+  const unclaimed = (): Promise<boolean> => isServerUnclaimed(options);
 
   return {
     async ensureSetupCode(): Promise<string | null> {
@@ -154,6 +158,8 @@ export function createDaemonSetupClaimService(options: DaemonSetupClaimServiceOp
     },
 
     async claim(input: DaemonSetupClaimInput, peerIsLoopback: boolean): Promise<DaemonSetupClaimResult> {
+      // No input can be put right on a host that offers no claim.
+      if (!options.claimOffered) return refuse('no-claim-offered');
       const displayName = input.displayName.trim();
       const email = input.email.trim();
       if (!displayName) return { ok: false, kind: 'invalid', reason: 'display-name-required' };

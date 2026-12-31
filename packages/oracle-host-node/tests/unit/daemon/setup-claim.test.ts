@@ -12,6 +12,7 @@ import {
   createDaemonUser,
   ensureSyntheticIdentity,
   hasCapability,
+  isDaemonDirectoryEmpty,
   listDaemonAuthTokens,
   listWorkspaceRolesForPrincipal,
   mintDaemonAuthToken,
@@ -26,6 +27,7 @@ import { setHostStorage } from '@openheaders/core/storage';
 import { logger as consoleLogger } from '@openheaders/core/utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createAdmissionControl } from '../../../src/daemon/admission-control';
+import { createGateModeResolver } from '../../../src/daemon/gate-mode';
 import { PASSWORD_MIN_LENGTH } from '../../../src/daemon/password/password-verifier';
 import {
   createDaemonSetupClaimService,
@@ -47,6 +49,7 @@ function makeService(overrides: Partial<DaemonSetupClaimServiceOptions> = {}): {
   const closed: string[] = [];
   const codes: (string | null)[] = [];
   const service = createDaemonSetupClaimService({
+    claimOffered: true,
     oidcConfigured: false,
     listWorkspaceIds: () => [WORKSPACE_ID],
     closePeersByTokenId: (tokenId) => closed.push(tokenId),
@@ -119,6 +122,36 @@ describe('setup claim service', () => {
     );
     expect(result).toEqual({ ok: false, kind: 'refused', reason: 'sso-configured' });
     expect(await listDaemonAuthTokens()).toHaveLength(0);
+  });
+
+  it('a host that offers no claim is never unclaimed: its empty directory opens nothing, from loopback either', async () => {
+    const { service, closed, codes } = makeService({ claimOffered: false });
+    expect(await service.ensureSetupCode()).toBeNull();
+    expect(codes).toEqual([null]);
+    expect(await service.meta(true)).toEqual({ unclaimed: false, requiresCode: false });
+    expect(await service.meta(false)).toEqual({ unclaimed: false, requiresCode: false });
+    const gate = createGateModeResolver({
+      ssoProvider: null,
+      setupMeta: (peerIsLoopback) => service.meta(peerIsLoopback),
+      passwordEnabled: async () => false,
+    });
+    expect(await gate(true)).toEqual({ kind: 'no-login' });
+    // A paired device's token, as the app holds for its own browser.
+    const device = await mintDaemonAuthToken({ label: 'laptop' });
+
+    const refused = { ok: false, kind: 'refused', reason: 'no-claim-offered' };
+    expect(
+      await service.claim({ displayName: 'John Doe', email: 'john@openheaders.io', password: GOOD_PASSWORD }, true),
+    ).toEqual(refused);
+    // There is no form here whose input could be put right.
+    expect(await service.claim({ displayName: '', email: '', password: 'x' }, true)).toEqual(refused);
+
+    // Nobody was made, and the device keeps its token and its socket.
+    expect(await isDaemonDirectoryEmpty()).toBe(true);
+    const tokens = await listDaemonAuthTokens();
+    expect(tokens.map((token) => token.id)).toEqual([device.record.id]);
+    expect(tokens[0]?.revokedAt).toBeNull();
+    expect(closed).toEqual([]);
   });
 
   it('claims from loopback: admin role, owner grant, session token, and the code retires', async () => {
@@ -313,6 +346,23 @@ describe('setup HTTP surface over a real socket', () => {
     });
     expect(second.status).toBe(403);
     expect(await second.text()).toBe('{"ok":false}');
+  });
+
+  it('a host that offers no claim answers the probe as claimed and a loopback claim with the uniform refusal', async () => {
+    const { service } = makeService({ claimOffered: false });
+    await service.ensureSetupCode();
+    const origin = await startDaemonHttp({ service });
+
+    expect(await (await fetch(`${origin}/auth/setup/meta`)).json()).toEqual({ unclaimed: false, requiresCode: false });
+    const refused = await post(origin, {
+      displayName: 'John Doe',
+      email: 'john@openheaders.io',
+      password: GOOD_PASSWORD,
+    });
+    expect(refused.status).toBe(403);
+    expect(await refused.text()).toBe('{"ok":false}');
+    expect(await isDaemonDirectoryEmpty()).toBe(true);
+    expect(await listDaemonAuthTokens()).toHaveLength(0);
   });
 
   it('a remote peer is refused without the code and admitted with it', async () => {

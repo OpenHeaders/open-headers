@@ -78,6 +78,7 @@ async function startRig(options: RigOptions = {}): Promise<Rig> {
   const oidcConfigured = options.ssoProvider !== undefined;
   const passwordLogin = oidcConfigured ? null : createDaemonPasswordLoginService();
   const setup = createDaemonSetupClaimService({
+    claimOffered: true,
     oidcConfigured,
     listWorkspaceIds: () => [],
     closePeersByTokenId: () => undefined,

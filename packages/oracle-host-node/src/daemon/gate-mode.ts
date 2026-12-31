@@ -6,12 +6,13 @@
  * them server-side. Both read this module's truth so the two
  * front doors can never disagree:
  *
- *   - `setup`     — no directory user has ever been admitted and no IdP
- *                   is configured: the first browser claims the server.
+ *   - `setup`     — the host offers a first-run claim, no directory user
+ *                   has ever been admitted and no IdP is configured: the
+ *                   first browser claims the server.
  *   - `sso`       — an IdP is configured: the provider button is the way in.
- *   - `password`  — a claimed server where some active user holds a password.
- *   - `no-login`  — a claimed server with neither: only an admin-issued
- *                   code or token can bring a device in.
+ *   - `password`  — some active user holds a password.
+ *   - `no-login`  — none of the above: only an admin-issued code or
+ *                   token can bring a device in.
  *
  * Precedence is the web tab's: SSO first (an IdP-fronted server is never
  * unclaimed, O4), then the claim, then the password holder.
@@ -37,9 +38,21 @@ export interface GateModeDeps {
 /** `peerIsLoopback` is the asking browser's — the setup code is demanded only off the server's own machine. */
 export type GateModeResolver = (peerIsLoopback: boolean) => Promise<DaemonGateMode>;
 
-/** Unclaimed = an empty directory on a daemon with no IdP (the front-door plan O4). */
-export async function isServerUnclaimed(oidcConfigured: boolean): Promise<boolean> {
-  if (oidcConfigured) return false;
+/** What a host states about its own first run. */
+export interface FirstRunGround {
+  /**
+   * The host offers a first-run claim: nobody sits at it to make its
+   * first account, so its first browser does. A host whose operator is
+   * at it makes its accounts in Administration and offers none.
+   */
+  readonly claimOffered: boolean;
+  /** An IdP is configured — this host is never unclaimed (the front-door plan O4). */
+  readonly oidcConfigured: boolean;
+}
+
+/** Unclaimed = an empty directory on a host that offers the claim and has no IdP. */
+export async function isServerUnclaimed(ground: FirstRunGround): Promise<boolean> {
+  if (!ground.claimOffered || ground.oidcConfigured) return false;
   return isDaemonDirectoryEmpty();
 }
 

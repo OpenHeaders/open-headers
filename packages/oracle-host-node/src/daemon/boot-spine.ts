@@ -352,15 +352,23 @@ export interface DaemonSpineConfig {
    */
   onBindStateChange?: (state: DaemonBindState) => void;
   /**
-   * Optional observer of this boot's setup code (the front-door plan
-   * §4.3) — the code a REMOTE browser must present to claim an
-   * unclaimed server, or `null` when there is nothing to claim (a
-   * directory that already holds users, an SSO daemon) and again the
-   * moment a claim succeeds. The headless daemon logs it and carries
-   * it in the runtime manifest so `ohd status` can show the operator
-   * where to point a browser; hosts with their own UI omit it.
+   * The first-run claim (the front-door plan §4.2), declared by a host
+   * nobody sits at: while its directory is empty, its first browser
+   * creates the admin account. Absent = no claim, ever — a host whose
+   * operator is at it makes its accounts in Administration, and an
+   * empty directory there opens nothing to whoever reaches loopback.
    */
-  onSetupCodeChange?: (code: string | null) => void;
+  firstRunClaim?: {
+    /**
+     * Observer of this boot's setup code (§4.3) — the code a REMOTE
+     * browser must present to claim an unclaimed server, or `null` when
+     * there is nothing to claim (a directory that already holds users,
+     * an SSO daemon) and again the moment a claim succeeds. The headless
+     * daemon logs it and carries it in the runtime manifest so
+     * `ohd status` can show the operator where to point a browser.
+     */
+    onSetupCodeChange?: (code: string | null) => void;
+  };
   /**
    * WAN-hardening posture (Phase 3). Absent = defaults: no trusted
    * proxy, no extra allowed hosts — the matrix still admits IP
@@ -1332,15 +1340,19 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
   // 4c'''''. Server claim (the front-door plan §4.2) — `/auth/setup/*`,
   //          composed on EVERY deployment including SSO, where it
   //          answers `unclaimed: false` rather than letting the meta
-  //          probe fall through to the SPA (O8). Loopback is decided
-  //          from admission's resolved peer so a same-box reverse proxy
-  //          cannot make every remote client look local.
+  //          probe fall through to the SPA (O8), and on a host that
+  //          declares no first-run claim, where it answers the same.
+  //          Loopback is decided from admission's resolved peer so a
+  //          same-box reverse proxy cannot make every remote client
+  //          look local.
+  const onSetupCodeChange = config.firstRunClaim?.onSetupCodeChange;
   const setupClaimService = createDaemonSetupClaimService({
+    claimOffered: config.firstRunClaim !== undefined,
     oidcConfigured: config.oidc !== undefined,
     listWorkspaceIds: () => listWorkspaces().map((ws) => ws.id),
     closePeersByTokenId: (tokenId) => wsServer?.closePeersByTokenId(tokenId),
     sessionTtlMs,
-    ...(config.onSetupCodeChange ? { onSetupCodeChange: config.onSetupCodeChange } : {}),
+    ...(onSetupCodeChange ? { onSetupCodeChange } : {}),
   });
   await setupClaimService.ensureSetupCode().catch((err: unknown) => {
     hostLogger.warn(SCOPE, 'could not determine whether this server is unclaimed', err);
