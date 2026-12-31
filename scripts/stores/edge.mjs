@@ -11,7 +11,8 @@
  *
  * A publish the store refuses because a submission is in review
  * (`InProgressSubmission`) is reported and fails the run; it is never
- * made again here.
+ * made again here, and the review is left to end: the store is started
+ * again by hand after it.
  *
  * Usage: node scripts/stores/edge.mjs --zip <file> --version <version> --notes <file> [--dry-run]
  *   env: EDGE_CLIENT_ID, EDGE_API_KEY, EDGE_PRODUCT_ID, EDGE_EXT_ID,
@@ -95,10 +96,12 @@ async function operation(what, route, body, contentType, statusRoute) {
   if (!ended) fail(SCRIPT, `${what}: operation ${id} did not end; read its state in Partner Center`);
   if (ended.status !== 'Succeeded') {
     const errors = (ended.errors ?? []).map((error) => (typeof error === 'string' ? error : error.message)).join('; ');
-    fail(
-      SCRIPT,
-      `${what}: ${ended.status} ${ended.errorCode ?? ''} ${ended.message ?? ''} ${errors}`.replace(/\s+/g, ' ').trim(),
-    );
+    const next =
+      ended.errorCode === 'InProgressSubmission' ? ' — start this store again by hand when the review has ended' : '';
+    const said = `${ended.status} ${ended.errorCode ?? ''} ${ended.message ?? ''} ${errors}`
+      .replace(/\s+/g, ' ')
+      .trim();
+    fail(SCRIPT, `${what}: ${said}${next}`);
   }
   report(`${what}: ${ended.message ?? ended.status}`);
 }

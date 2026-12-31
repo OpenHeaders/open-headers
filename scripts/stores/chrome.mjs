@@ -9,6 +9,11 @@
  * alone. Under `--dry-run` that read is the whole run: nothing is
  * uploaded and nothing is submitted.
  *
+ * A review in progress is never disturbed: reviews take days, and a
+ * release that cancelled the one before it would start that wait again.
+ * While another version is in review nothing is sent and the run
+ * fails; the store is started again by hand once the review has ended.
+ *
  * The credential is a service account's JSON key (the account's email
  * is added under Account in the developer dashboard): a token is asked
  * for with an assertion the key signs.
@@ -110,6 +115,14 @@ const before = await readStatus();
 const inReview = before.submitted && ['PENDING_REVIEW', 'STAGED'].includes(before.submitted.state);
 if (before.published.includes(args.version) || (inReview && versionsOf(before.submitted).includes(args.version))) {
   report(`the store already holds ${args.version}: nothing sent`);
+  process.exit(0);
+}
+
+if (inReview) {
+  const waiting = `${versionsOf(before.submitted).join(', ') || 'another version'} is in review (${before.submitted.state})`;
+  const next = 'start this store again by hand when the review has ended';
+  if (!args.dryRun) fail(SCRIPT, `${waiting}: nothing sent; ${next}`);
+  report(`dry run: ${waiting}; a run that submits would send nothing and fail: ${next}`);
   process.exit(0);
 }
 

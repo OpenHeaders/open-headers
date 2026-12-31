@@ -154,6 +154,35 @@ describe('stores/chrome', () => {
     expect(stdout).toContain(`submitted: ${VERSION} (PENDING_REVIEW)`);
   });
 
+  it.each(['PENDING_REVIEW', 'STAGED'])('sends nothing and fails while another version is %s', async (state) => {
+    const { base, requests } = await store((seen) =>
+      seen.url.endsWith(':fetchStatus')
+        ? { body: statusBody({ published: '2026.12.1', submitted: { version: '2026.12.2', state } }) }
+        : undefined,
+    );
+    const { code, stderr } = await run(base);
+
+    expect(code).toBe(1);
+    expect(calls(requests)).toEqual(['POST /token', STATUS]);
+    expect(stderr).toContain(`2026.12.2 is in review (${state}): nothing sent`);
+    expect(stderr).toContain('start this store again by hand when the review has ended');
+  });
+
+  it('says under --dry-run that a run would fail while another version is in review', async () => {
+    const { base, requests } = await store((seen) =>
+      seen.url.endsWith(':fetchStatus')
+        ? { body: statusBody({ published: '2026.12.1', submitted: { version: '2026.12.2', state: 'PENDING_REVIEW' } }) }
+        : undefined,
+    );
+    const { code, stdout } = await run(base, ['--dry-run']);
+
+    expect(code).toBe(0);
+    expect(calls(requests)).toEqual(['POST /token', STATUS]);
+    expect(stdout).toContain('dry run: 2026.12.2 is in review (PENDING_REVIEW)');
+    expect(stdout).toContain('a run that submits would send nothing and fail');
+    expect(stdout).not.toContain('would upload');
+  });
+
   it('sends the version again after the store rejected it', async () => {
     const { base, requests } = await store((seen, earlier) =>
       seen.url.endsWith(':fetchStatus') && earlier.length === 1

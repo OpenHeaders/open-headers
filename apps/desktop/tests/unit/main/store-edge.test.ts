@@ -180,6 +180,7 @@ describe('stores/edge', () => {
     expect(code).toBe(1);
     expect(calls(requests).filter((call) => call === PUBLISH)).toHaveLength(1);
     expect(stderr).toContain('publish: Failed InProgressSubmission');
+    expect(stderr).toContain('start this store again by hand when the review has ended');
   });
 
   it('fails when the store names no operation', async () => {
