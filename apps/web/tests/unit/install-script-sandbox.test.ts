@@ -11,6 +11,7 @@
  * nothing.
  */
 
+import type { ScriptRunGround } from '@openheaders/core/scripts';
 import type { Request } from '@openheaders/core/types';
 import type { RequestRouteHost } from '@openheaders/oracle/live/request-route/host';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -125,7 +126,7 @@ const WIRE_REQUEST = { method: 'POST', url: 'https://auth.openheaders.io/token',
 
 type Seam = {
   refreshTransport: { send: (request: unknown) => Promise<unknown> };
-  sendRequest: (draft: Request) => Promise<unknown>;
+  sendRequest: (draft: Request, ground: ScriptRunGround | null) => Promise<unknown>;
 };
 
 describe('install-script-sandbox', () => {
@@ -177,7 +178,7 @@ describe('install-script-sandbox', () => {
   it('services oh.* over the tab seam — an ad-hoc send through the tab Send route, the refresh leg through the delegating transport', async () => {
     await import('@/host/install-script-sandbox');
     const seam = h.handlerSeams[0] as Seam;
-    await seam.sendRequest(DRAFT);
+    await seam.sendRequest(DRAFT, null);
     expect(h.routed).toHaveLength(1);
     expect(h.routed[0].message).toEqual({ draft: DRAFT });
     await seam.refreshTransport.send(WIRE_REQUEST);
@@ -199,17 +200,23 @@ describe('install-script-sandbox', () => {
     setHostScriptCapabilities({ safe: room('safe'), developer: room('developer') });
     h.scriptModes = { 'ws-tab': 'developer' };
 
-    await (h.handlerSeams[0] as Seam).sendRequest(DRAFT);
+    await (h.handlerSeams[0] as Seam).sendRequest(DRAFT, null);
     const scriptSend = await h.routed[0].host.resolveScriptRunner?.({ workspaceId: 'ws-tab' });
     expect(scriptSend?.mode).toBe('safe');
     const ownSend = await webRequestRouteHost.resolveScriptRunner?.({ workspaceId: 'ws-tab' });
     expect(ownSend?.mode).toBe('developer');
   });
 
+  it("a script's own send names the workspace its run stands in", async () => {
+    await import('@/host/install-script-sandbox');
+    await (h.handlerSeams[0] as Seam).sendRequest(DRAFT, { workspaceId: 'ws-other', actsFor: null });
+    expect(h.routed.map((each) => each.message)).toEqual([{ draft: DRAFT, workspaceId: 'ws-other' }]);
+  });
+
   it("a script's own send rides the route's run, so a failure under it reaches the servicing as it was thrown", async () => {
     await import('@/host/install-script-sandbox');
     h.routeAccident = new Error('the mirror of ws-tab could not be read');
-    await expect((h.handlerSeams[0] as Seam).sendRequest(DRAFT)).rejects.toBe(h.routeAccident);
+    await expect((h.handlerSeams[0] as Seam).sendRequest(DRAFT, null)).rejects.toBe(h.routeAccident);
     expect(h.routed).toHaveLength(1);
   });
 

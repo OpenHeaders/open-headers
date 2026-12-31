@@ -230,6 +230,21 @@ export interface ScriptVariableScope {
 }
 
 /**
+ * Where one execution stands — what every `oh.*` call of it that
+ * reaches past the variable scope is held to: a write, a send of its
+ * own, an OAuth token, a package. The gate that starts the run states
+ * it from the send the script belongs to; it is kept host-side under
+ * the execution's id and never crosses into the sandbox.
+ */
+export interface ScriptRunGround {
+  /** The workspace the send ran in. */
+  workspaceId: string;
+  /** The person another host's send was run for; `null` where this
+   *  host's own person asked, or nobody did (a schedule). */
+  actsFor: string | null;
+}
+
+/**
  * Host → sandbox: run this script — the envelope's shared half. The
  * family (HTTP or session) decides what the script sees; the union
  * below discriminates on `kind`.

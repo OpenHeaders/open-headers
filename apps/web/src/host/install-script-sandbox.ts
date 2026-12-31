@@ -60,7 +60,11 @@ if (!isPublicView()) {
       }),
     handleHostRequest: createScriptHostRequestHandler({
       refreshTransport: tabRefreshTransport,
-      sendRequest: (draft) => runExecuteRequest({ draft }, scriptSendRouteHost),
+      sendRequest: (draft, ground) =>
+        runExecuteRequest(
+          ground === null ? { draft } : { draft, workspaceId: ground.workspaceId },
+          scriptSendRouteHost,
+        ),
     }),
   });
   setHostScriptCapabilities({

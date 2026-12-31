@@ -50,6 +50,7 @@ import type {
   ScriptHostRequest,
   ScriptHostResponse,
   ScriptPackageModule,
+  ScriptRunGround,
   ScriptVariableScope,
   ScriptWireMessage,
   SessionHookInput,
@@ -80,6 +81,9 @@ interface RunScriptBase {
   /** The execution's variable scope — what `oh.variables.get` and
    *  `oh.vault.get` read; see the module doc. */
   scope?: ScriptVariableScope;
+  /** Where the execution stands — the workspace its send ran in and the
+   *  person it was run for; what every other `oh.*` call is held to. */
+  ground?: ScriptRunGround;
 }
 
 /** An HTTP send's one-shot script run. */
@@ -101,13 +105,15 @@ export interface RunSessionScriptOptions extends RunScriptBase {
 export type RunScriptOptions = RunHttpScriptOptions | RunSessionScriptOptions;
 
 /** Answers one `oh.*` host request under the execution's variable
- *  scope (`null` for a run dispatched without one). A refusal the host
- *  means is an answer too, and the broker forwards whatever comes back
- *  straight into the runtime. A throw is an accident inside the host:
- *  this broker writes its message into a refusal. */
+ *  scope and on its ground (each `null` for a run dispatched without
+ *  one). A refusal the host means is an answer too, and the broker
+ *  forwards whatever comes back straight into the runtime. A throw is
+ *  an accident inside the host: this broker writes its message into a
+ *  refusal. */
 export type ScriptHostRequestHandler = (
   request: ScriptHostRequest,
   scope: ScriptVariableScope | null,
+  ground: ScriptRunGround | null,
 ) => Promise<ScriptHostResponse>;
 
 export interface ScriptBroker {
@@ -126,8 +132,9 @@ export interface ScriptBrokerDeps {
   createTransport: (onUp: (message: unknown) => void) => SandboxTransport;
   handleHostRequest: ScriptHostRequestHandler;
   /** Workspace script packages for `oh.require` — the host's read of
-   *  the active workspace's Package Library. */
-  listScriptPackages: () => ScriptPackageModule[];
+   *  the Package Library of the workspace the run stands in; `null` for
+   *  a run dispatched without a ground. */
+  listScriptPackages: (workspaceId: string | null) => ScriptPackageModule[];
 }
 
 export function createScriptBroker(deps: ScriptBrokerDeps): ScriptBroker {
@@ -167,7 +174,7 @@ export function createScriptBroker(deps: ScriptBrokerDeps): ScriptBroker {
     const admission = ledger.admit(request);
     if (!admission.admitted) return admission.response;
     try {
-      return await deps.handleHostRequest(request, admission.scope);
+      return await deps.handleHostRequest(request, admission.scope, admission.ground);
     } catch (err) {
       return {
         executionId: request.executionId,
@@ -236,7 +243,7 @@ export function createScriptBroker(deps: ScriptBrokerDeps): ScriptBroker {
       const session = 'hook' in opts;
       if (session) openSessions.add(opts.sessionId);
 
-      const packages = deps.listScriptPackages();
+      const packages = deps.listScriptPackages(opts.ground?.workspaceId ?? null);
       const executionId = nextExecutionId();
       const base = {
         executionId,
@@ -248,7 +255,7 @@ export function createScriptBroker(deps: ScriptBrokerDeps): ScriptBroker {
         ? { ...base, kind: opts.kind, sessionId: opts.sessionId, hook: opts.hook }
         : { ...base, kind: opts.kind, request: opts.request, response: opts.response };
 
-      ledger.open(executionId, { hostContext: opts.hostContext, scope: opts.scope });
+      ledger.open(executionId, { hostContext: opts.hostContext, scope: opts.scope, ground: opts.ground });
       try {
         return await sendExecute(request);
       } catch (err) {

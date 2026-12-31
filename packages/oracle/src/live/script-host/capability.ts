@@ -32,7 +32,7 @@
  * honestly.
  */
 
-import type { ScriptExecutionMode, ScriptExecutionResult } from '@openheaders/core/scripts';
+import type { ScriptExecutionMode, ScriptExecutionResult, ScriptRunGround } from '@openheaders/core/scripts';
 import { DEFAULT_SCRIPT_EXECUTION_MODE, readScriptExecutionMode } from '@openheaders/core/scripts';
 import type { RunScriptOptions } from '@openheaders/core/scripts/broker';
 import { hostStorage, OH } from '../../storage';
@@ -105,8 +105,21 @@ export interface ResolvedScriptRunner {
  * a suite, under the read-only tier, which no asker changes.
  */
 export type ScriptDispatch =
-  | { hostContext: 'interactive'; workspaceId: string | null; asker: ExecuteAsker }
+  | { hostContext: 'interactive'; workspaceId: string | null; asker: ExecuteAsker; actsFor?: string | null }
   | { hostContext: 'chain'; workspaceId: string | null };
+
+/**
+ * The ground a dispatch's runs stand on: the workspace it reads under
+ * and the person its door named. A dispatch that names no workspace has
+ * none, and its runs fall to this host's active one.
+ */
+function groundOf(dispatch: ScriptDispatch): ScriptRunGround | undefined {
+  if (dispatch.workspaceId === null) return undefined;
+  return {
+    workspaceId: dispatch.workspaceId,
+    actsFor: dispatch.hostContext === 'interactive' ? (dispatch.actsFor ?? null) : null,
+  };
+}
 
 /**
  * Resolve the script runner for one dispatch, or `null` when this host
@@ -120,6 +133,7 @@ export type ScriptDispatch =
 export async function resolveScriptRunner(dispatch: ScriptDispatch): Promise<ResolvedScriptRunner | null> {
   const cap = await resolveCapability(dispatch);
   if (!cap) return null;
+  const ground = groundOf(dispatch);
   return {
     mode: cap.mode,
     runner: (input) =>
@@ -131,6 +145,7 @@ export async function resolveScriptRunner(dispatch: ScriptDispatch): Promise<Res
           response: input.response,
           hostContext: dispatch.hostContext,
           scope: input.scope,
+          ground,
         })
         .catch(runtimeUnavailable),
   };
@@ -146,6 +161,7 @@ export async function resolveScriptRunner(dispatch: ScriptDispatch): Promise<Res
 export async function resolveSessionScriptHost(dispatch: ScriptDispatch): Promise<SessionScriptHost | null> {
   const cap = await resolveCapability(dispatch);
   if (!cap) return null;
+  const ground = groundOf(dispatch);
   return {
     mode: cap.mode,
     run: (input) =>
@@ -157,6 +173,7 @@ export async function resolveSessionScriptHost(dispatch: ScriptDispatch): Promis
           hook: input.hook,
           hostContext: dispatch.hostContext,
           scope: input.scope,
+          ground,
         })
         .catch(runtimeUnavailable),
     endSession: (sessionId) => cap.endSession(sessionId),
@@ -173,14 +190,17 @@ export interface DoorScriptSeams {
 
 /**
  * The script seams of one door. The door states who asks through it
- * once, where it is built; a route asks the seam for the workspace a
- * send reads under and never learns who asked.
+ * once, where it is built — and, where it lets in another host's
+ * person, who that is (`actsFor`): a script's write is then theirs. A
+ * route asks the seam for the workspace a send reads under and never
+ * learns who asked.
  */
-export function scriptSeamsOf(asker: ExecuteAsker): DoorScriptSeams {
+export function scriptSeamsOf(asker: ExecuteAsker, actsFor: string | null = null): DoorScriptSeams {
   return {
-    resolveScriptRunner: ({ workspaceId }) => resolveScriptRunner({ hostContext: 'interactive', workspaceId, asker }),
+    resolveScriptRunner: ({ workspaceId }) =>
+      resolveScriptRunner({ hostContext: 'interactive', workspaceId, asker, actsFor }),
     resolveScriptHost: ({ workspaceId }) =>
-      resolveSessionScriptHost({ hostContext: 'interactive', workspaceId, asker }),
+      resolveSessionScriptHost({ hostContext: 'interactive', workspaceId, asker, actsFor }),
   };
 }
 

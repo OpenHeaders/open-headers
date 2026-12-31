@@ -131,3 +131,13 @@ export async function activeWorkspaceScriptScope(): Promise<ScriptVariableScope>
   const { resolver, context } = await buildResolver(undefined);
   return scriptScopeOverResolver(resolver, {}, context.vault);
 }
+
+/**
+ * The same fallback for a run that stands in a workspace of its own
+ * (`ScriptRunGround`): that workspace's mirrors under its own active
+ * environment pointer, never the runtime-Active workspace's.
+ */
+export async function workspaceScriptScope(workspaceId: string): Promise<ScriptVariableScope> {
+  const { resolver, context } = await buildResolver(workspaceId);
+  return scriptScopeOverResolver(resolver, {}, context.vault);
+}

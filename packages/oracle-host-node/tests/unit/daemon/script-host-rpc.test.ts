@@ -224,7 +224,15 @@ describe('handleScriptHostRequest — sendRequest', () => {
     await expect(handleScriptHostRequest(sendRequest())).rejects.toBe(accident);
     expect(h.executeRequestRpc).toHaveBeenCalledWith(
       { draft: expect.objectContaining({ method: 'GET' }) },
-      { asker: 'script' },
+      { asker: 'script', actsFor: null },
+    );
+  });
+
+  it("a script's own send names the workspace its run stands in and the person the run was started for", async () => {
+    await handleScriptHostRequest(sendRequest(), null, { workspaceId: 'ws-2', actsFor: 'user-john-doe' });
+    expect(h.executeRequestRpc).toHaveBeenLastCalledWith(
+      { draft: expect.objectContaining({ method: 'GET' }), workspaceId: 'ws-2' },
+      { asker: 'script', actsFor: 'user-john-doe' },
     );
   });
 });

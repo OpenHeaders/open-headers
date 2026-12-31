@@ -16,6 +16,7 @@ import type {
   ScriptExecutionRequest,
   ScriptExecutionResult,
   ScriptHostRequest,
+  ScriptRunGround,
   ScriptVariableScope,
   SessionHookInput,
 } from '@openheaders/core/scripts';
@@ -86,18 +87,20 @@ function makeRig(options: RigOptions = {}) {
     ok: true as const,
     value: 'host-value',
   }));
+  const listScriptPackages = vi.fn((_workspaceId: string | null) => [{ name: 'util', source: 'module.exports = {};' }]);
   const broker: ScriptBroker = createScriptBroker({
     createTransport: (onUp) => {
       upListener = onUp;
       return transport as unknown as SandboxTransport;
     },
     handleHostRequest,
-    listScriptPackages: () => [{ name: 'util', source: 'module.exports = {};' }],
+    listScriptPackages,
   });
   return {
     broker,
     transport,
     handleHostRequest,
+    listScriptPackages,
     /** One message up from the sandbox, as the transport delivers it. */
     up: (message: unknown) => upListener?.(message),
     /** Answer one execute by hand — for rigs built with `autoRespond: false`. */
@@ -236,7 +239,7 @@ describe('host-request tiering', () => {
   it('interactive executions get the full oh.* surface', async () => {
     const rig = makeRig({ hostRequestOp: 'variables.set' });
     await run(rig, 'interactive');
-    expect(rig.handleHostRequest).toHaveBeenCalledWith(expect.objectContaining({ op: 'variables.set' }), null);
+    expect(rig.handleHostRequest).toHaveBeenCalledWith(expect.objectContaining({ op: 'variables.set' }), null, null);
     expect(rig.hostResponses()[0]?.ok).toBe(true);
   });
 
@@ -259,7 +262,7 @@ describe('host-request tiering', () => {
   it('chain executions keep the read tier — oh.variables.get passes through', async () => {
     const rig = makeRig({ hostRequestOp: 'variables.get' });
     await run(rig, 'chain');
-    expect(rig.handleHostRequest).toHaveBeenCalledWith(expect.objectContaining({ op: 'variables.get' }), null);
+    expect(rig.handleHostRequest).toHaveBeenCalledWith(expect.objectContaining({ op: 'variables.get' }), null, null);
     expect(rig.hostResponses()[0]?.ok).toBe(true);
   });
 
@@ -306,11 +309,15 @@ describe('host-request scope', () => {
     const scope: ScriptVariableScope = { readVariable: async () => 'scoped', takeWorkspaceVariable: () => {} };
     await rig.broker.runScript({ kind: 'pre-request', source: 'x;', request: snapshot, scope });
     await vi.advanceTimersByTimeAsync(0);
-    expect(rig.handleHostRequest).toHaveBeenCalledWith(expect.objectContaining({ op: 'variables.get' }), scope);
+    expect(rig.handleHostRequest).toHaveBeenCalledWith(expect.objectContaining({ op: 'variables.get' }), scope, null);
     // The settled run's id answers no scope any more.
     await rig.broker.runScript({ kind: 'pre-request', source: 'x;', request: snapshot });
     await vi.advanceTimersByTimeAsync(0);
-    expect(rig.handleHostRequest).toHaveBeenLastCalledWith(expect.objectContaining({ op: 'variables.get' }), null);
+    expect(rig.handleHostRequest).toHaveBeenLastCalledWith(
+      expect.objectContaining({ op: 'variables.get' }),
+      null,
+      null,
+    );
   });
 
   it('a session hook carries its scope too', async () => {
@@ -318,6 +325,18 @@ describe('host-request scope', () => {
     const scope: ScriptVariableScope = { readVariable: async () => null, takeWorkspaceVariable: () => {} };
     await rig.broker.runScript({ kind: 'ws-on-message', source: 'x;', sessionId: 's1', hook: INBOUND, scope });
     await vi.advanceTimersByTimeAsync(0);
-    expect(rig.handleHostRequest).toHaveBeenCalledWith(expect.objectContaining({ op: 'vault.get' }), scope);
+    expect(rig.handleHostRequest).toHaveBeenCalledWith(expect.objectContaining({ op: 'vault.get' }), scope, null);
+  });
+
+  it("hands the handler the execution's ground with each RPC, and reads the packages of its workspace", async () => {
+    const rig = makeRig({ hostRequestOp: 'variables.set' });
+    const ground: ScriptRunGround = { workspaceId: 'ws-2', actsFor: 'user-john-doe' };
+    await rig.broker.runScript({ kind: 'pre-request', source: 'x;', request: snapshot, ground });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(rig.handleHostRequest).toHaveBeenCalledWith(expect.objectContaining({ op: 'variables.set' }), null, ground);
+    expect(rig.listScriptPackages).toHaveBeenLastCalledWith('ws-2');
+    // A run started on no ground reads this host's active workspace's packages.
+    await rig.broker.runScript({ kind: 'pre-request', source: 'x;', request: snapshot });
+    expect(rig.listScriptPackages).toHaveBeenLastCalledWith(null);
   });
 });

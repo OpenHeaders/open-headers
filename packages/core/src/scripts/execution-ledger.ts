@@ -1,7 +1,8 @@
 /**
  * Execution ledger — the script executions a host started and has not
  * seen settle, and the one decision every `oh.*` host request passes:
- * is it answered, and under which variable scope.
+ * is it answered, under which variable scope, and on which ground —
+ * the workspace and the person the execution's other calls are held to.
  *
  * The execution id on a host request is the runtime's word, and the
  * runtime is the untrusted side: a host answers only for an execution
@@ -21,7 +22,7 @@
  * rooms.
  */
 
-import type { ScriptHostRequest, ScriptHostResponse, ScriptVariableScope } from './index';
+import type { ScriptHostRequest, ScriptHostResponse, ScriptRunGround, ScriptVariableScope } from './index';
 
 /** The host-API tier an execution runs under. */
 export type ScriptHostContext = 'interactive' | 'chain';
@@ -31,10 +32,12 @@ export interface ExecutionTerms {
   hostContext?: ScriptHostContext;
   /** What `oh.variables.get` and `oh.vault.get` read for this execution. */
   scope?: ScriptVariableScope;
+  /** Where this execution stands: the workspace and the person its other calls are held to. */
+  ground?: ScriptRunGround;
 }
 
 export type HostRequestAdmission =
-  | { admitted: true; scope: ScriptVariableScope | null }
+  | { admitted: true; scope: ScriptVariableScope | null; ground: ScriptRunGround | null }
   | { admitted: false; response: Extract<ScriptHostResponse, { ok: false }> };
 
 export interface ExecutionLedger {
@@ -78,7 +81,7 @@ export function createExecutionLedger(): ExecutionLedger {
           `${api} is not available in workflow runs — step scripts are read-only (captures publish values; requests belong to steps)`,
         );
       }
-      return { admitted: true, scope: terms.scope ?? null };
+      return { admitted: true, scope: terms.scope ?? null, ground: terms.ground ?? null };
     },
   };
 }

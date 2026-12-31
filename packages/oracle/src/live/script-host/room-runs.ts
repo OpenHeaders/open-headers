@@ -18,18 +18,19 @@
  *     text;
  *   • under which terms: the run is open in the ledger
  *     (`@openheaders/core/scripts/execution-ledger`) from the moment it
- *     is handed over until it is answered, with its tier and the
- *     variable scope its send resolved under. A call under a run that
- *     is not open is refused, and so is a write or a send from a
- *     workflow's run; the script reads why;
+ *     is handed over until it is answered, with its tier, the variable
+ *     scope its send resolved under and the ground it stands on (the
+ *     workspace its send ran in, the person it was run for). A call
+ *     under a run that is not open is refused, and so is a write or a
+ *     send from a workflow's run; the script reads why;
  *   • what answers: an admitted call goes to the host's `oh.*`
  *     servicing as it is. A refusal the servicing means is its answer,
  *     in its own words. What it throws is an accident inside the host:
  *     it is noted in the host's log and let through as it was thrown,
  *     never made an answer here, so the call is the room's to word, in
  *     its one fixed sentence, and none of the host's words cross;
- *   • what `oh.require` resolves: the active workspace's script
- *     packages, read when the run starts.
+ *   • what `oh.require` resolves: the script packages of the workspace
+ *     the run stands in, read when the run starts.
  *
  * A room rejects no run: whatever happened in one is a result.
  */
@@ -45,8 +46,8 @@ import type {
 } from '@openheaders/core/scripts';
 import type { ScriptHostRequestHandler } from '@openheaders/core/scripts/broker';
 import { createExecutionLedger } from '@openheaders/core/scripts/execution-ledger';
-import { listActiveScriptPackages } from './active-script-packages';
 import type { HostScriptRunOptions } from './capability';
+import { listRunScriptPackages } from './run-script-packages';
 
 const SCOPE = 'script-host';
 
@@ -68,10 +69,10 @@ export interface RoomRuns {
 export interface RoomScriptRunsDeps {
   /** Opens the host's runs, every `oh.*` call of theirs answered by `answer`. Called once. */
   openRuns(answer: RoomAnswerer): RoomRuns;
-  /** The host's `oh.*` servicing, asked for an admitted call under its run's variable scope. */
+  /** The host's `oh.*` servicing, asked for an admitted call under its run's variable scope and on its ground. */
   handleHostRequest: ScriptHostRequestHandler;
-  /** Workspace script packages for `oh.require`. Defaults to the active workspace's, off the sync cache. */
-  listScriptPackages?: () => ScriptPackageModule[];
+  /** Workspace script packages for `oh.require`. Defaults to those of the run's workspace, off the sync cache. */
+  listScriptPackages?: (workspaceId: string | null) => ScriptPackageModule[];
 }
 
 /** What a host registers as its script capability, and lets go of at shutdown. */
@@ -90,14 +91,14 @@ function detailOf(accident: unknown): string {
 
 export function createRoomScriptRuns(deps: RoomScriptRunsDeps): RoomScriptRuns {
   const ledger = createExecutionLedger();
-  const listScriptPackages = deps.listScriptPackages ?? listActiveScriptPackages;
+  const listScriptPackages = deps.listScriptPackages ?? listRunScriptPackages;
   let started = 0;
 
   const runs = deps.openRuns(async (request) => {
     const admission = ledger.admit(request);
     if (!admission.admitted) return admission.response;
     try {
-      return await deps.handleHostRequest(request, admission.scope);
+      return await deps.handleHostRequest(request, admission.scope, admission.ground);
     } catch (accident) {
       logger.error(SCOPE, `${request.op} of run ${request.executionId} failed inside the host: ${detailOf(accident)}`);
       throw accident;
@@ -117,14 +118,14 @@ export function createRoomScriptRuns(deps: RoomScriptRunsDeps): RoomScriptRuns {
         // No script is no run: no room is opened for it.
         return { executionId, succeeded: true, assertions: [], consoleLog: [], durationMs: 0 };
       }
-      const packages = listScriptPackages();
+      const packages = listScriptPackages(opts.ground?.workspaceId ?? null);
       const base = {
         executionId,
         source: opts.source,
         timeoutMs: opts.timeoutMs,
         packages: packages.length > 0 ? packages : undefined,
       };
-      ledger.open(executionId, { hostContext: opts.hostContext, scope: opts.scope });
+      ledger.open(executionId, { hostContext: opts.hostContext, scope: opts.scope, ground: opts.ground });
       try {
         return 'hook' in opts
           ? await runs.hook({ ...base, kind: opts.kind, sessionId: opts.sessionId, hook: opts.hook })

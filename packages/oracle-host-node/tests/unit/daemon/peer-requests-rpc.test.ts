@@ -246,7 +246,7 @@ describe('createPeerRequestsRpc — executeRequest', () => {
         decision: { allow: true },
       },
     ]);
-    expect(execute).toHaveBeenCalledWith(message, expect.any(Function));
+    expect(execute).toHaveBeenCalledWith(message, expect.any(Function), PEER.userId);
   });
 
   it("strips a place a peer's context frame names — this host answers, it never hops onward", async () => {
@@ -259,6 +259,7 @@ describe('createPeerRequestsRpc — executeRequest', () => {
     expect(execute).toHaveBeenCalledWith(
       { type: 'executeRequest', draft: {}, workspaceId: 'ws-tab' },
       expect.any(Function),
+      PEER.userId,
     );
   });
 
@@ -371,7 +372,7 @@ describe('createPeerRequestsRpc — executeGrpcRequest', () => {
         decision: { allow: true },
       },
     ]);
-    expect(execute).toHaveBeenCalledWith(message, expect.any(Function));
+    expect(execute).toHaveBeenCalledWith(message, expect.any(Function), PEER.userId);
   });
 
   it("hands the handler a sink that fans grpcStreamEvent frames to the calling user's peers", async () => {

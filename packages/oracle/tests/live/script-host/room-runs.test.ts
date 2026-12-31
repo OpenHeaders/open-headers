@@ -19,6 +19,7 @@ import type {
   ScriptExecutionResult,
   ScriptHostRequest,
   ScriptHostResponse,
+  ScriptRunGround,
   ScriptVariableScope,
   SessionHookInput,
   SessionScriptExecution,
@@ -44,8 +45,14 @@ beforeEach(() => {
 
 const cachedPackages = vi.fn(() => [{ name: 'cached', source: 'module.exports = { fromCache: true };' }]);
 
+/** The packages of a workspace that is not the active one, by its id. */
+const packagesOf = vi.fn((workspaceId: string) => [{ name: 'own', source: `module.exports = '${workspaceId}';` }]);
+
 vi.mock('@openheaders/oracle/sync/service', () => ({
   getActiveCacheForRegistration: () => ({ getScriptPackages: cachedPackages }),
+  getCacheForWorkspace: (_registration: unknown, workspaceId: string) => ({
+    getScriptPackages: () => packagesOf(workspaceId),
+  }),
 }));
 
 import { createRoomScriptRuns, type RoomAnswerer } from '../../../src/live/script-host/room-runs';
@@ -90,7 +97,11 @@ interface RigOptions {
 function makeRig(options: RigOptions = {}) {
   const out: RunOut[] = [];
   const ended: string[] = [];
-  const handled: Array<{ request: ScriptHostRequest; scope: ScriptVariableScope | null }> = [];
+  const handled: Array<{
+    request: ScriptHostRequest;
+    scope: ScriptVariableScope | null;
+    ground: ScriptRunGround | null;
+  }> = [];
   let closed = 0;
   let opened = 0;
   let answer: RoomAnswerer | undefined;
@@ -129,8 +140,8 @@ function makeRig(options: RigOptions = {}) {
     },
     handleHostRequest:
       options.handleHostRequest ??
-      (async (request, runScope) => {
-        handled.push({ request, scope: runScope });
+      (async (request, runScope, runGround) => {
+        handled.push({ request, scope: runScope, ground: runGround });
         return { executionId: request.executionId, rpcId: request.rpcId, ok: true, value: 'answered' };
       }),
     ...(options.listScriptPackages !== undefined ? { listScriptPackages: options.listScriptPackages } : {}),
@@ -242,6 +253,19 @@ describe("a host's scripts in rooms — the packages", () => {
     expect(rig.out[0]?.request.packages).toEqual([{ name: 'cached', source: 'module.exports = { fromCache: true };' }]);
   });
 
+  it("reads the packages of the workspace the run stands in, not the active workspace's", () => {
+    cachedPackages.mockClear();
+    const rig = makeRig();
+    void rig.scripts.runScript({
+      kind: 'pre-request',
+      source: 'x;',
+      request: snapshot,
+      ground: { workspaceId: 'ws-2', actsFor: null },
+    });
+    expect(cachedPackages).not.toHaveBeenCalled();
+    expect(rig.out[0]?.request.packages).toEqual([{ name: 'own', source: "module.exports = 'ws-2';" }]);
+  });
+
   it('takes a lister of the host instead, read anew for each run', () => {
     let version = 1;
     const rig = makeRig({ listScriptPackages: () => [{ name: 'own', source: `module.exports = ${version};` }] });
@@ -269,6 +293,18 @@ describe("a host's scripts in rooms — the calls", () => {
     });
     await rig.call({ ...ids(bare), op: 'variables.set', name: 'region', value: 'eu' });
     expect(rig.handled.map((each) => each.scope)).toEqual([scope, null]);
+  });
+
+  it('answers a call on the ground its own run was started on, and on none for a run that has none', async () => {
+    const ground: ScriptRunGround = { workspaceId: 'ws-2', actsFor: 'user-john-doe' };
+    const rig = makeRig();
+    void rig.scripts.runScript({ kind: 'pre-request', source: 'x;', request: snapshot, ground });
+    void rig.scripts.runScript({ kind: 'pre-request', source: 'y;', request: snapshot });
+    const [grounded, bare] = rig.out.map((run) => run.request.executionId) as [string, string];
+
+    await rig.call({ ...ids(grounded), op: 'variables.set', name: 'region', value: 'eu' });
+    await rig.call({ ...ids(bare), op: 'variables.set', name: 'region', value: 'eu' });
+    expect(rig.handled.map((each) => each.ground)).toEqual([ground, null]);
   });
 
   it('refuses a call under an id no run was started with, and the servicing is not asked', async () => {

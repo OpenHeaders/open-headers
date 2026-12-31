@@ -7,10 +7,13 @@
  * and an ad-hoc `oh.sendRequest` draft goes through this host's own
  * workbench-Send route, sharing its transport, dispatcher cache and
  * cookie jars — as a send a SCRIPT asked for: whatever room the asking
- * script runs in, a script its send would run rides Safe. The draft
- * rides the route's run and not the channel's answer, so a send that
- * failed unexpectedly reaches the servicing as the accident it was,
- * never as a refusal's words.
+ * script runs in, a script its send would run rides Safe. The send
+ * stays on the asking run's ground: its frame names the workspace the
+ * run stands in, never left to whichever one this host has active, and
+ * its door names the person the run was started for. The draft rides
+ * the route's run and not the channel's answer, so a send that failed
+ * unexpectedly reaches the servicing as the accident it was, never as
+ * a refusal's words.
  */
 
 import { createScriptHostRequestHandler } from '@openheaders/oracle/live/script-host/host-rpc';
@@ -19,5 +22,9 @@ import { runExecuteRequestThroughDoor } from './execute-request-rpc';
 
 export const handleScriptHostRequest = createScriptHostRequestHandler({
   refreshTransport: createNodeRequestTransport(),
-  sendRequest: (draft) => runExecuteRequestThroughDoor({ draft }, { asker: 'script' }),
+  sendRequest: (draft, ground) =>
+    runExecuteRequestThroughDoor(ground === null ? { draft } : { draft, workspaceId: ground.workspaceId }, {
+      asker: 'script',
+      actsFor: ground?.actsFor ?? null,
+    }),
 });

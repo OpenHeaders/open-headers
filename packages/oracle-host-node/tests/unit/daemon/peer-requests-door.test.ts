@@ -3,7 +3,8 @@
  * over its OWN handlers (nothing injected), with the three handlers'
  * run legs stood in so the door each was handed can be read: a send, a
  * GraphQL send and a gRPC call from a peer all arrive as another host's,
- * whichever workspace the frame names, and carry the peer's own sink.
+ * whichever workspace the frame names, name the peer's user as the
+ * person they are run for, and carry the peer's own sink.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -69,6 +70,12 @@ describe('the door for other hosts', () => {
       expect(h.doors).toHaveLength(1);
       expect(h.doors[0].channel).toBe(channel);
       expect(h.doors[0].door.asker).toBe('other-host');
+    });
+
+    it.each(FRAMES)("names the peer's user as the person the send is run for, %s", async (_name, frame) => {
+      const rpc = createPeerRequestsRpc();
+      await rpc.dispatch({ type: channel, draft: {}, ...frame }, PEER);
+      expect(h.doors[0].door.actsFor).toBe('user-1');
     });
 
     it("hands on the peer's own sink for the live frames", async () => {

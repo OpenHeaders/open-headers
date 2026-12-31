@@ -229,6 +229,33 @@ describe('scriptSeamsOf — the seams one door hands the routes', () => {
     },
   );
 
+  it("a run a door's seams start stands in the workspace the send reads under, for the person the door named", async () => {
+    const runScript = vi.fn(async (_opts: HostScriptRunOptions) => okResult());
+    setHostScriptCapabilities({ safe: { mode: 'safe', runScript, endSession: () => {} } });
+
+    const peer = await scriptSeamsOf('other-host', 'user-john-doe').resolveScriptRunner({ workspaceId: 'ws2' });
+    await peer?.runner(input);
+    expect(runScript).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ground: { workspaceId: 'ws2', actsFor: 'user-john-doe' } }),
+    );
+
+    const own = await scriptSeamsOf('own-window').resolveScriptRunner({ workspaceId: 'ws1' });
+    await own?.runner(input);
+    expect(runScript).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ground: { workspaceId: 'ws1', actsFor: null } }),
+    );
+  });
+
+  it("a workflow's run stands in its workspace and is nobody's", async () => {
+    const runScript = vi.fn(async (_opts: HostScriptRunOptions) => okResult());
+    setHostScriptCapabilities({ safe: { mode: 'safe', runScript, endSession: () => {} } });
+    const chain = await resolveScriptRunner({ workspaceId: 'ws2', hostContext: 'chain' });
+    await chain?.runner(input);
+    expect(runScript).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ground: { workspaceId: 'ws2', actsFor: null } }),
+    );
+  });
+
   it('every door answers null on a host with no script room', async () => {
     for (const asker of ['own-window', 'other-host', 'script'] as const) {
       expect(await scriptSeamsOf(asker).resolveScriptRunner({ workspaceId: 'ws1' })).toBeNull();
@@ -287,6 +314,7 @@ describe('resolveSessionScriptHost', () => {
       sessionId: 'send-1',
       hook,
       hostContext: 'interactive',
+      ground: { workspaceId: 'ws1', actsFor: null },
     });
     host?.endSession('send-1');
     expect(endSession).toHaveBeenCalledWith('send-1');
@@ -358,6 +386,7 @@ describe('resolveSessionScriptHost — a session a workflow run opened', () => {
       sessionId: 'run-1',
       hook,
       hostContext: 'chain',
+      ground: { workspaceId: 'ws1', actsFor: null },
     });
     expect(developer.runScript).not.toHaveBeenCalled();
   });

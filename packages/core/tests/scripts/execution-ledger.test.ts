@@ -5,7 +5,7 @@
  * the read-only tier for as long as it is open.
  */
 
-import type { ScriptHostRequest, ScriptVariableScope } from '@openheaders/core/scripts';
+import type { ScriptHostRequest, ScriptRunGround, ScriptVariableScope } from '@openheaders/core/scripts';
 import { createExecutionLedger, EXECUTION_ENDED_MESSAGE } from '@openheaders/core/scripts/execution-ledger';
 import { describe, expect, it } from 'vitest';
 
@@ -46,11 +46,11 @@ describe('execution ledger', () => {
     });
   });
 
-  it('admits every op of an open interactive execution, scope-less when it carries none', () => {
+  it('admits every op of an open interactive execution, with no scope and no ground when it carries none', () => {
     const ledger = createExecutionLedger();
     ledger.open('exec-1');
     for (const op of ['variables.get', 'variables.set', 'vault.get', 'sendRequest'] as const) {
-      expect(ledger.admit(hostRequest('exec-1', op))).toEqual({ admitted: true, scope: null });
+      expect(ledger.admit(hostRequest('exec-1', op))).toEqual({ admitted: true, scope: null, ground: null });
     }
   });
 
@@ -59,8 +59,23 @@ describe('execution ledger', () => {
     const scope: ScriptVariableScope = { readVariable: async () => 'scoped', takeWorkspaceVariable: () => {} };
     ledger.open('exec-1', { scope });
     ledger.open('exec-2');
-    expect(ledger.admit(hostRequest('exec-1', 'variables.get'))).toEqual({ admitted: true, scope });
-    expect(ledger.admit(hostRequest('exec-2', 'variables.get'))).toEqual({ admitted: true, scope: null });
+    expect(ledger.admit(hostRequest('exec-1', 'variables.get'))).toEqual({ admitted: true, scope, ground: null });
+    expect(ledger.admit(hostRequest('exec-2', 'variables.get'))).toEqual({ admitted: true, scope: null, ground: null });
+  });
+
+  it("admits on the execution's own ground, never another's", () => {
+    const ledger = createExecutionLedger();
+    const ground: ScriptRunGround = { workspaceId: 'ws-2', actsFor: 'user-john-doe' };
+    ledger.open('exec-1', { ground });
+    ledger.open('exec-2', { ground: { workspaceId: 'ws-1', actsFor: null } });
+    for (const op of ['variables.set', 'vault.get', 'sendRequest'] as const) {
+      expect(ledger.admit(hostRequest('exec-1', op))).toEqual({ admitted: true, scope: null, ground });
+    }
+    expect(ledger.admit(hostRequest('exec-2', 'variables.set'))).toEqual({
+      admitted: true,
+      scope: null,
+      ground: { workspaceId: 'ws-1', actsFor: null },
+    });
   });
 
   it('refuses a request once its execution is closed', () => {
