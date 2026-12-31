@@ -1172,7 +1172,7 @@
     },
     {
       "name": "@types/node",
-      "version": "22.20.1",
+      "version": "24.19.5",
       "license": "MIT",
       "hosts": [
         "desktop",
@@ -2438,7 +2438,7 @@
     },
     {
       "name": "hono",
-      "version": "4.13.18",
+      "version": "4.13.28",
       "license": "MIT",
       "hosts": [
         "desktop"
@@ -2864,7 +2864,7 @@
     },
     {
       "name": "js-yaml",
-      "version": "4.3.2",
+      "version": "4.3.3",
       "license": "MIT",
       "hosts": [
         "desktop"
@@ -4622,7 +4622,7 @@
     },
     {
       "name": "undici-types",
-      "version": "6.21.0",
+      "version": "7.24.6",
       "license": "MIT",
       "hosts": [
         "desktop",
@@ -4860,7 +4860,7 @@
     },
     {
       "name": "ws",
-      "version": "8.23.1",
+      "version": "8.23.4",
       "license": "MIT",
       "hosts": [
         "desktop"

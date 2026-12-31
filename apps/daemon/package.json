@@ -30,7 +30,7 @@
     "postject": "^1.0.0-alpha.6",
     "terser": "^5.51.3",
     "typescript": "^5.9.3",
-    "vite": "^7.3.7",
+    "vite": "^7.3.8",
     "vitest": "^4.1.12"
   }
 }
