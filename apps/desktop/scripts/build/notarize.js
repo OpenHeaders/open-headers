@@ -1,6 +1,8 @@
-const { notarize } = require('@electron/notarize');
-const path = require('path');
+const { execFileSync } = require('child_process');
 const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { notarize } = require('./notary');
 
 // This function will be called by electron-builder after signing
 async function notarizeApp(context) {
@@ -52,19 +54,22 @@ async function notarizeApp(context) {
     console.log(`📝 Notarizing ${appName} (${appBundleId}) at: ${appPath}`);
     console.log('This may take several minutes. Please be patient...');
 
+    // The notary service takes a file, so the bundle goes up as a zip;
+    // the ticket is stapled to the bundle itself.
+    const zipDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oh-notarize-'));
+    const zipPath = path.join(zipDir, `${appName}.zip`);
     try {
-        await notarize({
-            tool: 'notarytool',
-            appPath,
-            appleId: process.env.APPLE_ID,
-            appleIdPassword: process.env.APPLE_APP_SPECIFIC_PASSWORD,
-            teamId: process.env.APPLE_TEAM_ID
+        execFileSync('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', path.basename(appPath), zipPath], {
+            cwd: path.dirname(appPath),
+            stdio: 'inherit'
         });
-
+        await notarize(zipPath, appPath);
         console.log(`✅ Successfully notarized ${appName}`);
     } catch (error) {
         console.error('❌ Notarization failed:', error);
         throw error;
+    } finally {
+        fs.rmSync(zipDir, { recursive: true, force: true });
     }
 }
 

@@ -349,7 +349,6 @@
     "@openheaders/windows-process-reader": "file:../../native/windows-process-reader"
   },
   "devDependencies": {
-    "@electron/notarize": "^3.0.1",
     "@electron/rebuild": "^4.0.4",
     "@octokit/rest": "^21.1.1",
     "@openheaders/core": "workspace:*",
