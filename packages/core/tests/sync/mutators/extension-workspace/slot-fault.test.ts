@@ -15,6 +15,7 @@ import {
   type MutatorContext,
   moveExtensionWorkspaceBefore,
   REQUEST_ENTITY_TYPE,
+  type RemoveFromSetMutation,
   removeExtensionWorkspace,
   setExtensionWorkspace,
 } from '../../../../src/sync';
@@ -36,7 +37,7 @@ const slot: ExtensionWorkspaceSlot = {
   orgId: 'org-test',
 };
 
-const removalOf = (itemId: string): MutationBody => ({
+const removalOf = (itemId: string): RemoveFromSetMutation => ({
   kind: 'removeFromSet',
   type: EXTENSION_WORKSPACE_ENTITY_TYPE,
   id: EXTENSION_WORKSPACE_ID,
