@@ -95,6 +95,7 @@ import GrpcResponseEmptyState from './GrpcResponseEmptyState';
 import { SendPulseBar } from '../request-editor/response/SendPulse';
 import GrpcResponsePane from './GrpcResponsePane';
 import GrpcServiceDefinitionTab from './GrpcServiceDefinitionTab';
+import { grpcDefinitionFault } from './grpc-definition-fault';
 import GrpcSettingsTab from './GrpcSettingsTab';
 import GrpcSpecTab from './GrpcSpecTab';
 import GrpcStreamPane from './GrpcStreamPane';
@@ -410,6 +411,13 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
     draft.url.trim() === '' ? t('workbench.editors.grpc.definition.needsUrl') : reflectBlockedReason;
   const reflectDefinition = definition.reflect;
   const handleReflect = useCallback(() => void reflectDefinition(reflectPlace), [reflectDefinition, reflectPlace]);
+  const linkSpec = useCallback((specUid: string) => setDraft((d) => ({ ...d, specLink: { specUid } })), []);
+  const unlinkSpec = useCallback(() => setDraft((d) => ({ ...d, specLink: undefined })), []);
+  // The list's turn to the server's own answer: the linked spec is let go, then the server is asked.
+  const turnToReflectionFromList = useCallback(() => {
+    unlinkSpec();
+    handleReflect();
+  }, [unlinkSpec, handleReflect]);
   useGrpcMethodListAsk({
     open: methodListOpen,
     definition,
@@ -508,7 +516,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
         definition={definition}
         workspaceId={workspaceId}
         onImportProto={importProto}
-        {...(mayReflect ? { onReflect: handleReflect } : {})}
+        {...(mayReflect ? { onReflect: handleReflect, onUseReflection: turnToReflectionFromList } : {})}
         reflectWaitsFor={reflectWaitsFor}
         onOpenDefinition={openDefinitionFromList}
         {...(generateFromList !== undefined ? { onGenerateCollection: generateFromList } : {})}
@@ -716,7 +724,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
                           label: (
                             <span>
                               {t('workbench.editors.grpc.tab.definition')}
-                              {definition.failure !== null && <TabDot tone="error" />}
+                              {grpcDefinitionFault(definition, spec, t) !== null && <TabDot tone="error" />}
                             </span>
                           ),
                         },
@@ -804,18 +812,16 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
                           url={draft.url}
                           {...(mayReflect ? { onReflect: handleReflect } : {})}
                           blockedReason={reflectBlockedReason}
-                          onUnlinkSpec={() => setDraft((d) => ({ ...d, specLink: undefined }))}
+                          onLinkSpec={linkSpec}
+                          onUnlinkSpec={unlinkSpec}
                           onImportProto={importProto}
-                          onOpenSpecTab={() => setActiveTab('spec')}
-                          {...(collection.generate !== null ? { onGenerateCollection: collection.generate } : {})}
-                          generating={collection.generating}
                         />
                       )}
                       {activeTab === 'spec' && (
                         <GrpcSpecTab
                           spec={spec}
-                          workspaceId={workspaceId}
-                          onLinkSpec={(specUid) => setDraft((d) => ({ ...d, specLink: { specUid } }))}
+                          onLinkSpec={linkSpec}
+                          onUnlinkSpec={unlinkSpec}
                           onImportProto={importProto}
                         />
                       )}

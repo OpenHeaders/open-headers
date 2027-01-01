@@ -199,6 +199,18 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.definition.noSpecLinked': 'Keine Protobuf-Spezifikation verknüpft.',
   'workbench.editors.grpc.definition.hint':
     'Die Definition speist die Methodenliste, die Beispielnachricht und wie ein Aufruf geschrieben und gelesen wird — per Reflection vom Server über die Authentifizierung und Einstellungen dieser Anfrage, aus einer verknüpften Protobuf-Spezifikation oder aus einer importierten .proto-Datei.',
+  'workbench.editors.grpc.definition.fault.imports': 'Einige Import-Anweisungen konnten nicht aufgelöst werden.',
+  'workbench.editors.grpc.definition.fault.importDetail': 'nicht aufgelöster Import: {path}',
+  'workbench.editors.grpc.definition.fault.unreadable': 'Der Text der Spezifikation lässt sich nicht lesen.',
+  'workbench.editors.grpc.definition.fault.names': 'Einige Namen der Spezifikation konnten nicht aufgelöst werden.',
+  'workbench.editors.grpc.definition.fault.reflection': 'Der Server hat nicht mit seiner Definition geantwortet.',
+  'workbench.editors.grpc.definition.fault.refused': 'Der Server hat einige seiner Namen zurückgehalten.',
+  'workbench.editors.grpc.method.useSpecLead':
+    'Eine Protobuf-Spezifikation verwenden, um die Dienste und Methoden zu laden.',
+  'workbench.editors.grpc.method.moreSpecs': 'Weitere Spezifikationen anzeigen',
+  'workbench.editors.grpc.method.faultDetails': 'Fehlerdetails anzeigen',
+  'workbench.editors.grpc.method.importProtoLine': 'Eine .proto-Datei von Ihrem Computer auswählen.',
+  'workbench.editors.grpc.method.useReflectionLine': 'Methoden über Server-Reflection laden.',
   'workbench.editors.grpc.settings.exampleCaption': 'Beispielaufruf',
   'workbench.editors.grpc.settings.group.connection': 'Verbindung',
   'workbench.editors.grpc.settings.group.tls': 'TLS & Vertrauen',

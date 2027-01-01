@@ -22,3 +22,14 @@
 .grpc-method-source-link:hover {
   text-decoration: underline;
 }
+
+/* The band's way to the fault's details reads as a link at rest too. */
+.grpc-method-fault-link {
+  text-decoration: underline;
+}
+
+/* A way to a definition that is no spec is a row of two lines: its
+ * second line wraps where the list is narrow. */
+.grpc-method-way .ant-select-item-option-content {
+  white-space: normal;
+}

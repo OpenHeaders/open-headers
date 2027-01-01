@@ -67,6 +67,14 @@ const visible = (testId: string): Locator => page.getByTestId(testId).filter({ v
 const tab = (name: string): Locator => page.getByRole('tab', { name, exact: true }).filter({ visible: true }).first();
 const menu = (): Locator => page.locator('.ant-dropdown').filter({ visible: true });
 const definitionTab = (): Locator => visible('grpc-definition-tab');
+/** What the way to ask again says of the kept answer, under the pointer; the pointer is taken off after. */
+async function stampSays(): Promise<string> {
+  await visible('grpc-definition-reflect-again').hover();
+  const said = await visible('grpc-definition-stamp').innerText();
+  await page.mouse.move(0, 0);
+  await expect(page.getByTestId('grpc-definition-stamp').filter({ visible: true })).toHaveCount(0);
+  return said;
+}
 const methodList = (): Locator => visible('grpc-method-select');
 const requestPane = (): Locator => visible('grpc-url-input').locator('xpath=ancestor::div[@tabindex="-1"][1]');
 const definitionDot = (): Locator => tab('Service definition').locator('[data-testid="oh-section-unresolved"]');
@@ -212,7 +220,7 @@ test('R2 — before any ask: the tab and Invoke wait for an address; Invoke open
   await tab('Service definition').click();
   await expect(visible('grpc-definition-reflect')).toBeEnabled();
   await expect(visible('grpc-definition-reflect')).toHaveText('Use server reflection');
-  await expect(visible('grpc-definition-stamp')).toContainText(/^Not reflected yet/);
+  await expect(page.getByTestId('grpc-definition-in-use').filter({ visible: true })).toHaveCount(0);
 
   // No method is named: a press of Invoke opens the method list, and the open list asks the server.
   await expect(visible('grpc-invoke-button')).toBeEnabled();
@@ -224,10 +232,10 @@ test('R2 — before any ask: the tab and Invoke wait for an address; Invoke open
   await page.keyboard.press('Escape');
 });
 
-test('R3 — the tab followed the answer: the stamp, the counts, and a call written from the kept answer', async () => {
-  await expect(visible('grpc-definition-reflect')).toHaveText('Refresh');
-  await expect(visible('grpc-definition-stamp')).toContainText(/^Reflected /);
-  await expect(visible('grpc-definition-summary')).toContainText('2 services');
+test('R3 — the tab followed the answer: reflection in use, when it answered, and a call written from the kept answer', async () => {
+  await expect(visible('grpc-definition-in-use')).toHaveText('Using server reflection');
+  await expect(page.getByTestId('grpc-definition-reflect').filter({ visible: true })).toHaveCount(0);
+  expect(await stampSays()).toMatch(/^Reflected /);
 
   const popup = await openMethodList();
   await expect(popup).toContainText('openheaders.playground.v1.BookService');
@@ -241,15 +249,18 @@ test('R3 — the tab followed the answer: the stamp, the counts, and a call writ
   await expect(visible('grpc-invoke-button')).toHaveText('Invoke', { timeout: 30_000 });
 });
 
-test('R4 — a refresh that gives nothing: its line, the dot, the earlier answer kept, the address it came from', async () => {
+test('R4 — an ask again that gives nothing: its card, the dot, the earlier answer kept, the address it came from', async () => {
   await tab('Service definition').click();
   await visible('grpc-url-input').fill(DEAD_ADDRESS);
-  await expect(visible('grpc-definition-stamp')).toContainText(`from ${ADDRESS}`);
+  expect(await stampSays()).toContain(`from ${ADDRESS}`);
 
-  await visible('grpc-definition-reflect').click();
-  await expect(visible('grpc-definition-error')).toBeVisible({ timeout: 60_000 });
-  await expect(visible('grpc-definition-error')).toContainText(/^Reflection failed: /);
-  await expect(visible('grpc-definition-summary')).toContainText('2 services');
+  await visible('grpc-definition-reflect-again').click();
+  await expect(visible('grpc-definition-tab-fault')).toBeVisible({ timeout: 60_000 });
+  await expect(visible('grpc-definition-tab-fault-sentence')).toHaveText(
+    'The server didn’t answer with its definition.',
+  );
+  await expect(visible('grpc-definition-tab-fault-retry')).toHaveText('Try again');
+  await expect(visible('grpc-definition-in-use')).toHaveText('Using server reflection');
   await expect(definitionDot()).toHaveCount(1);
 
   // The method list says it too, the earlier methods still listed under where they came from.
@@ -268,12 +279,12 @@ test('R4 — a refresh that gives nothing: its line, the dot, the earlier answer
   await expect(page.locator('.ant-select-dropdown').filter({ visible: true })).toHaveCount(0);
 });
 
-test('R5 — a linked spec stands, and a pick of Server reflection brings the kept answer back', async () => {
+test('R5 — a linked spec stands in the box, and the turn to server reflection brings the server’s answer back', async () => {
   // The failure was of the other address: writing the first one again takes its line and its dot away.
   await visible('grpc-url-input').fill(ADDRESS);
-  await expect(page.getByTestId('grpc-definition-error').filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByTestId('grpc-definition-tab-fault').filter({ visible: true })).toHaveCount(0);
   await expect(definitionDot()).toHaveCount(0);
-  await expect(visible('grpc-definition-stamp')).not.toContainText(' from ');
+  expect(await stampSays()).not.toContain(' from ');
 
   await tab('Spec').click();
   await visible('grpc-spec-select').click();
@@ -286,21 +297,16 @@ test('R5 — a linked spec stands, and a pick of Server reflection brings the ke
   await expect(visible('grpc-spec-select')).toContainText('Notes Calls');
 
   await tab('Service definition').click();
-  await expect(visible('grpc-definition-spec-name')).toHaveText('Notes Calls');
-  await expect(visible('grpc-definition-source')).toContainText('Linked Protobuf spec');
-  await expect(page.getByTestId('grpc-definition-reflect').filter({ visible: true })).toHaveCount(0);
+  await expect(visible('grpc-definition-spec-box')).toContainText('Notes Calls');
+  await expect(visible('grpc-definition-spec-open')).toBeVisible();
+  await expect(visible('grpc-definition-spec-refresh')).toBeVisible();
+  await expect(page.getByTestId('grpc-definition-in-use').filter({ visible: true })).toHaveCount(0);
   await expect(definitionDot()).toHaveCount(0);
 
-  await visible('grpc-definition-source').click();
-  await page
-    .locator('.ant-select-item-option')
-    .filter({ hasText: 'Server reflection' })
-    .filter({ visible: true })
-    .first()
-    .click();
-  await expect(visible('grpc-definition-source')).toContainText('Server reflection');
-  await expect(visible('grpc-definition-stamp')).toContainText(/^Reflected /);
-  await expect(visible('grpc-definition-summary')).toContainText('2 services');
+  await visible('grpc-definition-reflect').click();
+  await expect(visible('grpc-definition-in-use')).toHaveText('Using server reflection', { timeout: 30_000 });
+  await expect(visible('grpc-definition-spec-box')).not.toContainText('Notes Calls');
+  await expect(page.getByTestId('grpc-definition-spec-open').filter({ visible: true })).toHaveCount(0);
 });
 
 test('R6 — a device that never asked: one press of Invoke asks the server and then calls', async () => {
@@ -314,14 +320,14 @@ test('R6 — a device that never asked: one press of Invoke asks the server and 
 
   await expect(methodList()).toContainText('GetBook (unresolved)');
   await tab('Service definition').click();
-  await expect(visible('grpc-definition-stamp')).toContainText(/^Not reflected yet/);
+  await expect(page.getByTestId('grpc-definition-in-use').filter({ visible: true })).toHaveCount(0);
   await expect(visible('grpc-invoke-button')).toBeEnabled();
   await visible('grpc-invoke-button').hover();
   await expect(page.getByText('asks the server for its definition first')).toBeVisible();
 
   await visible('grpc-invoke-button').click();
   await expect(methodList()).toContainText('BookService / GetBook', { timeout: 30_000 });
-  await expect(visible('grpc-definition-stamp')).toContainText(/^Reflected /);
+  await expect(visible('grpc-definition-in-use')).toHaveText('Using server reflection');
   await expect(requestPane()).toContainText('0 OK', { timeout: 30_000 });
 });
 
@@ -336,17 +342,14 @@ test('R7 — a press whose ask gets no definition makes no call and says why', a
 });
 
 test('R8 — Generate Collection: the server’s methods as a collection, the first one opened and called', async () => {
-  const generate = page.getByTestId('grpc-definition-generate-collection').filter({ visible: true });
   await visible('grpc-url-input').fill(ADDRESS);
   await tab('Service definition').click();
   // Nothing is kept of the server on this device: there is nothing to make a collection from yet.
-  await expect(generate).toHaveCount(0);
+  await expect(page.getByTestId('grpc-definition-in-use').filter({ visible: true })).toHaveCount(0);
   await visible('grpc-definition-reflect').click();
-  await expect(visible('grpc-definition-summary')).toContainText('7 methods', { timeout: 30_000 });
+  await expect(visible('grpc-definition-in-use')).toHaveText('Using server reflection', { timeout: 30_000 });
 
-  await expect(generate).toHaveCount(1);
-
-  // The method list's last line ends with it too; pressed there, the list closes and the collection is made.
+  // The method list's last line ends with it; pressed there, the list closes and the collection is made.
   await openMethodList();
   await expect(visible('grpc-method-source')).toHaveText('Using server reflection');
   // One row: the link stands to the right of the reflection line, level with it.
@@ -368,8 +371,8 @@ test('R8 — Generate Collection: the server’s methods as a collection, the fi
   await expect(visible('grpc-url-input')).toHaveText('{{baseUrl}}', { timeout: 15_000 });
   await expect(methodList()).toContainText('BookService / GetBook');
   await tab('Service definition').click();
-  await expect(visible('grpc-definition-stamp')).toContainText(/^Reflected /);
-  await expect(visible('grpc-definition-stamp')).not.toContainText(' from ');
+  await expect(visible('grpc-definition-in-use')).toHaveText('Using server reflection');
+  expect(await stampSays()).not.toContain(' from ');
 
   await visible('grpc-invoke-button').click();
   await expect(requestPane()).toContainText('0 OK', { timeout: 30_000 });

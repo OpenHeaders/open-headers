@@ -177,6 +177,10 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.definition.specMissing': 'Specificația legată nu mai există în acest spațiu de lucru.',
   'workbench.editors.request.definition.noAnswer': 'Gazda nu a răspuns.',
 
+  'workbench.editors.request.definition.openSpec': 'Deschideți specificația',
+  'workbench.editors.request.definition.noSpecsFound': 'Nu s-a găsit nicio specificație',
+  'workbench.editors.request.definition.faultDetails': 'Detalii:',
+  'workbench.editors.request.definition.retry': 'Reîncercare',
   // ── URL bar + method picker (method names stay raw parity vocab) ───
   'workbench.editors.request.url.placeholder': 'Introduceți adresa URL sau lipiți text',
   'workbench.editors.request.url.socketCta':

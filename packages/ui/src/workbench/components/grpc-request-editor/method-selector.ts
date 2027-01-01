@@ -108,15 +108,21 @@ export function findMethodOption(
  */
 export const GRPC_SPEC_LINK_VALUE_PREFIX = 'spec:';
 export const GRPC_IMPORT_PROTO_VALUE = 'action:import-proto';
+export const GRPC_MORE_SPECS_VALUE = 'action:more-specs';
+export const GRPC_USE_REFLECTION_VALUE = 'action:use-reflection';
 
 export type GrpcSelectAction =
   | { kind: 'method'; method: GrpcMethodRef }
   | { kind: 'link-spec'; specUid: string }
-  | { kind: 'import-proto' };
+  | { kind: 'import-proto' }
+  | { kind: 'more-specs' }
+  | { kind: 'use-reflection' };
 
 /** Route a selector value to its action; null on a malformed value. */
 export function parseGrpcSelectValue(value: string): GrpcSelectAction | null {
   if (value === GRPC_IMPORT_PROTO_VALUE) return { kind: 'import-proto' };
+  if (value === GRPC_MORE_SPECS_VALUE) return { kind: 'more-specs' };
+  if (value === GRPC_USE_REFLECTION_VALUE) return { kind: 'use-reflection' };
   if (value.startsWith(GRPC_SPEC_LINK_VALUE_PREFIX)) {
     const specUid = value.substring(GRPC_SPEC_LINK_VALUE_PREFIX.length);
     return specUid === '' ? null : { kind: 'link-spec', specUid };

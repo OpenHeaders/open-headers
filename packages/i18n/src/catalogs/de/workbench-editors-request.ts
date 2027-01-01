@@ -133,6 +133,10 @@ export const workbenchEditorsRequest = {
     'Die verknüpfte Spezifikation existiert in diesem Arbeitsbereich nicht mehr.',
   'workbench.editors.request.definition.noAnswer': 'Der Host hat nicht geantwortet.',
 
+  'workbench.editors.request.definition.openSpec': 'Spezifikation öffnen',
+  'workbench.editors.request.definition.noSpecsFound': 'Keine Spezifikationen gefunden',
+  'workbench.editors.request.definition.faultDetails': 'Details:',
+  'workbench.editors.request.definition.retry': 'Erneut versuchen',
   // ── URL bar + method picker (method names stay raw parity vocab) ───
   'workbench.editors.request.url.placeholder': 'URL eingeben oder Text einfügen',
   'workbench.editors.request.url.socketCta':

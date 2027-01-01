@@ -125,6 +125,10 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.definition.specMissing': 'La spec liée n’existe plus dans cet espace de travail.',
   'workbench.editors.request.definition.noAnswer': 'L’hôte n’a pas répondu.',
 
+  'workbench.editors.request.definition.openSpec': 'Ouvrir la spec',
+  'workbench.editors.request.definition.noSpecsFound': 'Aucune spec trouvée',
+  'workbench.editors.request.definition.faultDetails': 'Détails :',
+  'workbench.editors.request.definition.retry': 'Réessayer',
   // ── URL bar + method picker (method names stay raw parity vocab) ───
   'workbench.editors.request.url.placeholder': 'Saisissez une URL ou collez du texte',
   'workbench.editors.request.url.socketCta':

@@ -657,7 +657,7 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
 
   // Asks made inside the page that front a window, a sidebar section,
   // Settings or an administration domain's tab.
-  useShellReveals({ tl, sidebarState, openSettings, openServerAdmin });
+  useShellReveals({ tl, sidebarState, openSettings, openServerAdmin, openSpecEdit });
 
   // The Activity Monitor's opener — the palette's command, the System
   // popover's link and the desktop Diagnostics menu share it: a hidden

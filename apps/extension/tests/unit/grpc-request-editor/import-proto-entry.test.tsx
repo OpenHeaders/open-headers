@@ -96,7 +96,7 @@ function entriesOf(testId: string): HTMLElement[] {
 }
 
 const named = (entries: HTMLElement[], name: string): HTMLElement | undefined =>
-  entries.find((entry) => entry.textContent === name);
+  entries.find((entry) => entry.getAttribute('title') === name);
 
 describe("a gRPC request's Import a .proto file…", () => {
   describe('in the method picker', () => {
@@ -133,25 +133,29 @@ describe("a gRPC request's Import a .proto file…", () => {
 
   describe('in the Spec tab', () => {
     const tab = (onImportProto?: () => void) => (
-      <GrpcSpecTab spec={NO_SPEC} workspaceId="ws-shown" onLinkSpec={() => undefined} onImportProto={onImportProto} />
+      <GrpcSpecTab
+        spec={NO_SPEC}
+        onLinkSpec={() => undefined}
+        onUnlinkSpec={() => undefined}
+        onImportProto={onImportProto}
+      />
     );
 
-    it('ends the list where the import is handed in, and a pick opens the file picker', () => {
+    it('stands under the box where the import is handed in, and a press opens the file picker', () => {
       const onImportProto = vi.fn();
       render(tab(onImportProto));
 
-      const entry = named(entriesOf('grpc-spec-select'), IMPORT);
-      expect(entry).toBeDefined();
-      if (entry) fireEvent.click(entry);
+      const link = screen.getByTestId('grpc-spec-tab-import');
+      expect(link.textContent).toBe(IMPORT);
+      fireEvent.click(link);
       expect(onImportProto).toHaveBeenCalledTimes(1);
     });
 
-    it('is not in the list where no import is handed in', () => {
+    it('is not on the tab where no import is handed in, and the box still lists the spec', () => {
       render(tab());
 
-      const entries = entriesOf('grpc-spec-select');
-      expect(named(entries, GREETER.name)).toBeDefined();
-      expect(named(entries, IMPORT)).toBeUndefined();
+      expect(screen.queryByTestId('grpc-spec-tab-import')).toBeNull();
+      expect(named(entriesOf('grpc-spec-select'), GREETER.name)).toBeDefined();
     });
   });
 

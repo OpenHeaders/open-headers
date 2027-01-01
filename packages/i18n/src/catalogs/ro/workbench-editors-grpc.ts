@@ -176,6 +176,18 @@ export const workbenchEditorsGrpc = {
   'workbench.editors.grpc.definition.noSpecLinked': 'Nicio specificație Protobuf nu este legată.',
   'workbench.editors.grpc.definition.hint':
     'Definiția alimentează lista de metode, mesajul exemplu și felul în care un apel este scris și citit — prin reflexia serverului cu autentificarea și setările acestei cereri, dintr-o specificație Protobuf legată sau dintr-un fișier .proto importat.',
+  'workbench.editors.grpc.definition.fault.imports': 'Unele directive de import nu au putut fi rezolvate.',
+  'workbench.editors.grpc.definition.fault.importDetail': 'import nerezolvat: {path}',
+  'workbench.editors.grpc.definition.fault.unreadable': 'Textul specificației nu poate fi citit.',
+  'workbench.editors.grpc.definition.fault.names': 'Unele nume din specificație nu au putut fi rezolvate.',
+  'workbench.editors.grpc.definition.fault.reflection': 'Serverul nu a răspuns cu definiția sa.',
+  'workbench.editors.grpc.definition.fault.refused': 'Serverul a păstrat pentru sine unele dintre numele sale.',
+  'workbench.editors.grpc.method.useSpecLead':
+    'Folosiți o specificație Protobuf pentru a încărca serviciile și metodele.',
+  'workbench.editors.grpc.method.moreSpecs': 'Vedeți mai multe specificații',
+  'workbench.editors.grpc.method.faultDetails': 'Vedeți detaliile erorii',
+  'workbench.editors.grpc.method.importProtoLine': 'Selectați un fișier .proto de pe computer.',
+  'workbench.editors.grpc.method.useReflectionLine': 'Încărcați metodele prin reflexia serverului.',
   'workbench.editors.grpc.settings.exampleCaption': 'Exemplu de apel',
   'workbench.editors.grpc.settings.group.connection': 'Conexiune',
   'workbench.editors.grpc.settings.group.tls': 'TLS și încredere',

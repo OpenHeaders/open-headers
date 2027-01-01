@@ -124,6 +124,10 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.definition.specMissing': '연결된 사양이 이 워크스페이스에 더 이상 없습니다.',
   'workbench.editors.request.definition.noAnswer': '호스트가 응답하지 않았습니다.',
 
+  'workbench.editors.request.definition.openSpec': '사양 열기',
+  'workbench.editors.request.definition.noSpecsFound': '사양을 찾을 수 없습니다',
+  'workbench.editors.request.definition.faultDetails': '세부 정보:',
+  'workbench.editors.request.definition.retry': '다시 시도',
   // ── URL bar + method picker (method names stay raw parity vocab) ───
   'workbench.editors.request.url.placeholder': 'URL 주소를 입력하거나 텍스트를 붙여넣으세요',
   'workbench.editors.request.url.socketCta':

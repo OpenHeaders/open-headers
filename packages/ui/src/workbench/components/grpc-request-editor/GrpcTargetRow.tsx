@@ -3,38 +3,57 @@
  * input + the method selector grouped by service with call-shape
  * glyphs. The selector takes two thirds of the row and its list is as
  * wide as it is: a list of full method names and its last line's two
- * ends want the room more than an address does. The selector is also the definition's entry point in EVERY
- * state — workspace protobuf specs offer to link inline (linked, the
- * other specs read as a switch), an import-a-.proto action mints a
- * spec and links it, and a request its server defines has the list ask
- * for its methods by itself once open (`useGrpcMethodListAsk`): the
- * list's last lines say the ask is out, why it gave nothing with the
- * way to ask again, what it waits for, and — once an answer is kept —
- * that the server's own reflection is in use, the line a way to the
- * Service definition tab, with Generate Collection at its end; a
- * persisted method the definition no
- * longer declares stays visible as an unresolved entry instead of
+ * ends want the room more than an address does.
+ *
+ * Once the request's definition gives methods the list is those
+ * methods and its last lines, nothing else: where they come from (a
+ * linked spec by its name, or the server's own answer — the name and
+ * that line each a way to the Service definition tab, the server's line
+ * with Generate Collection at its end), and
+ * what an ask of the server is doing. A persisted method the definition
+ * no longer declares stays visible as an unresolved entry instead of
  * silently blanking.
+ *
+ * While it gives none the list is the ways to a definition: the
+ * workspace's Protobuf specs to link, the way to all of them on the
+ * Service definition tab, the import of a .proto file as a spec, and,
+ * where a linked spec gives nothing, the turn to the server's own
+ * answer. A request its server defines has the list ask for its
+ * methods by itself once open (`useGrpcMethodListAsk`).
+ *
+ * A linked spec's fault stands as a band over the list, with the way
+ * to its details on the Service definition tab (`grpc-definition-fault`).
  */
 
-import { FolderOutlined, LoadingOutlined, ReloadOutlined } from '@ant-design/icons';
+import {
+  CloudSyncOutlined,
+  FileTextOutlined,
+  FolderOutlined,
+  ImportOutlined,
+  LoadingOutlined,
+  ReloadOutlined,
+} from '@ant-design/icons';
 import type { GrpcMethodRef } from '@openheaders/core/types';
 import type { ProtoStreamingShape } from '@openheaders/core/proto';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, type RefSelectProps, Select, type SelectProps, Tooltip, Typography, theme } from 'antd';
 import type React from 'react';
 import { type Dispatch, type SetStateAction, useCallback, useEffect, useMemo, useRef } from 'react';
+import { specSavedLabel } from '../specs/spec-said-version';
 import { TemplateInput } from '../template-input';
 import type { GrpcDraft } from './draft';
 import GrpcTlsLock from './GrpcTlsLock';
+import { grpcSpecFault } from './grpc-definition-fault';
 import { reflectionFailureText } from './grpc-reflection-copy';
 import type { GrpcDefinitionState } from './useGrpcDefinition';
 import type { GrpcSpecBinding } from './useGrpcSpecBinding';
 import {
   findMethodOption,
   GRPC_IMPORT_PROTO_VALUE,
+  GRPC_MORE_SPECS_VALUE,
   GRPC_SPEC_LINK_VALUE_PREFIX,
   GRPC_STREAMING_ARROWS,
+  GRPC_USE_REFLECTION_VALUE,
   parseGrpcSelectValue,
 } from './method-selector';
 import './grpc-method-select.css';
@@ -42,6 +61,12 @@ import './grpc-method-select.css';
 const { Text } = Typography;
 
 const methodKey = (m: GrpcMethodRef): string => `${m.service}/${m.rpc}`;
+
+/** Where a sentence names the linked spec, while the sentence is read around the name. */
+const SPEC_NAME_PLACE = '\u0000';
+
+/** How many of the workspace's specs the list names itself; the rest are a press away on the Service definition tab. */
+const LISTED_SPECS = 5;
 
 interface GrpcTargetRowProps {
   draft: GrpcDraft;
@@ -57,6 +82,9 @@ interface GrpcTargetRowProps {
   /** Ask the server for its definition. Handed in only where that send
    *  is offered: the list has no ask without it. */
   onReflect?: () => void;
+  /** Lets the linked spec go and asks the server — the list's turn to
+   *  reflection. Handed in only where that send is offered. */
+  onUseReflection?: () => void;
   /** What an offered ask waits for, in the window's words — an address,
    *  a place that can open it; null = it can go now. */
   reflectWaitsFor: string | null;
@@ -82,6 +110,7 @@ const GrpcTargetRow: React.FC<GrpcTargetRowProps> = ({
   workspaceId,
   onImportProto,
   onReflect,
+  onUseReflection,
   reflectWaitsFor,
   onOpenDefinition,
   onGenerateCollection,
@@ -102,6 +131,9 @@ const GrpcTargetRow: React.FC<GrpcTargetRowProps> = ({
   }, [listOpen]);
 
   const selectedOption = findMethodOption(derivation, draft.method);
+  // The ways to a definition stand in the list only while it gives no method.
+  const hasMethods = (derivation?.groups.length ?? 0) > 0;
+  const specFault = linkedSpec ? grpcSpecFault(derivation, t) : null;
 
   const selectOptions = useMemo(() => {
     // Call-shape accent per streaming direction; the double-struck
@@ -119,7 +151,8 @@ const GrpcTargetRow: React.FC<GrpcTargetRowProps> = ({
     const groups: NonNullable<SelectProps['options']> = [];
     for (const group of derivation?.groups ?? []) {
       groups.push({
-        label: group.service,
+        // A service's name stands out over its methods.
+        label: <span style={{ fontWeight: 600, color: token.colorTextSecondary }}>{group.service}</span>,
         options: group.options.map((option) => ({
           value: `${option.service}/${option.rpc}`,
           label: (
@@ -143,29 +176,80 @@ const GrpcTargetRow: React.FC<GrpcTargetRowProps> = ({
         })),
       });
     }
-    // The selector is the spec entry point in every state: link a
-    // workspace protobuf spec inline (linked, the OTHER specs read as
-    // a switch), or import a .proto file as one.
-    const linkableSpecs = protobufSpecs.filter((s) => s.uid !== linkedSpec?.uid);
-    if (linkableSpecs.length > 0) {
-      groups.push({
-        label: t('workbench.editors.grpc.method.linkGroup'),
-        options: linkableSpecs.map((s) => ({
-          value: `${GRPC_SPEC_LINK_VALUE_PREFIX}${s.uid}`,
-          label: s.name,
-          selectedLabel: s.name,
-          title: s.name,
-        })),
-      });
-    }
-    if (workspaceId && onImportProto) {
-      const importLabel = t('workbench.editors.grpc.method.importProto');
-      groups.push({
-        value: GRPC_IMPORT_PROTO_VALUE,
-        label: importLabel,
-        selectedLabel: importLabel,
-        title: importLabel,
-      });
+    if (!hasMethods) {
+      const faint: React.CSSProperties = { fontSize: 11, color: token.colorTextTertiary };
+      // A way that is no spec stands behind a rule of its own.
+      const wayStyle: React.CSSProperties = {
+        marginTop: 4,
+        paddingTop: 6,
+        borderTop: `${token.lineWidth}px solid ${token.colorBorderSecondary}`,
+        borderRadius: 0,
+      };
+      const withItsLine = (icon: React.ReactNode, title: string, line: string) => (
+        <span style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '2px 0', whiteSpace: 'normal' }}>
+          <span>{icon}</span>
+          <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.35 }}>
+            <span>{title}</span>
+            <span style={faint}>{line}</span>
+          </span>
+        </span>
+      );
+      if (protobufSpecs.length > 0) {
+        const moreLabel = t('workbench.editors.grpc.method.moreSpecs');
+        groups.push({
+          label: t('workbench.editors.grpc.method.useSpecLead'),
+          options: [
+            ...protobufSpecs.slice(0, LISTED_SPECS).map((s) => ({
+              value: `${GRPC_SPEC_LINK_VALUE_PREFIX}${s.uid}`,
+              label: (
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <FileTextOutlined style={{ color: token.colorTextSecondary }} />
+                  <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.name}</span>
+                  <span style={faint}>{specSavedLabel(s)}</span>
+                </span>
+              ),
+              selectedLabel: s.name,
+              title: s.name,
+            })),
+            ...(onOpenDefinition
+              ? [
+                  {
+                    value: GRPC_MORE_SPECS_VALUE,
+                    label: <span style={{ color: token.colorLink }}>{moreLabel}</span>,
+                    selectedLabel: moreLabel,
+                    title: moreLabel,
+                  },
+                ]
+              : []),
+          ],
+        });
+      }
+      if (workspaceId && onImportProto) {
+        const importLabel = t('workbench.editors.grpc.method.importProto');
+        groups.push({
+          value: GRPC_IMPORT_PROTO_VALUE,
+          className: 'grpc-method-way',
+          style: wayStyle,
+          label: withItsLine(<ImportOutlined />, importLabel, t('workbench.editors.grpc.method.importProtoLine')),
+          selectedLabel: importLabel,
+          title: importLabel,
+        });
+      }
+      if (linkedSpec && onUseReflection) {
+        const reflectLabel = t('workbench.editors.grpc.definition.reflect');
+        groups.push({
+          value: GRPC_USE_REFLECTION_VALUE,
+          className: 'grpc-method-way',
+          style: wayStyle,
+          label: withItsLine(
+            <CloudSyncOutlined />,
+            reflectLabel,
+            t('workbench.editors.grpc.method.useReflectionLine'),
+          ),
+          selectedLabel: reflectLabel,
+          title: reflectLabel,
+        });
+      }
     }
     // A persisted method the definition no longer declares stays visible
     // as an unresolved entry instead of silently blanking the select.
@@ -187,11 +271,14 @@ const GrpcTargetRow: React.FC<GrpcTargetRowProps> = ({
     }
     return groups;
   }, [
+    hasMethods,
     linkedSpec,
     derivation,
     protobufSpecs,
     workspaceId,
     onImportProto,
+    onOpenDefinition,
+    onUseReflection,
     reflected,
     draft.method,
     selectedOption,
@@ -208,11 +295,15 @@ const GrpcTargetRow: React.FC<GrpcTargetRowProps> = ({
         setDraft((d) => ({ ...d, method }));
       } else if (action.kind === 'link-spec') {
         setDraft((d) => ({ ...d, specLink: { specUid: action.specUid } }));
+      } else if (action.kind === 'more-specs') {
+        onOpenDefinition?.();
+      } else if (action.kind === 'use-reflection') {
+        onUseReflection?.();
       } else {
         onImportProto?.();
       }
     },
-    [setDraft, onImportProto],
+    [setDraft, onImportProto, onOpenDefinition, onUseReflection],
   );
 
   // The list's last lines — where its methods come from, and what the
@@ -231,11 +322,24 @@ const GrpcTargetRow: React.FC<GrpcTargetRowProps> = ({
   const { kept, reflecting, failure } = definition;
   const asking = reflecting && (kept === null || kept.url !== draft.url);
   const waitsFor = onReflect && kept === null && !reflecting && failure === null ? reflectWaitsFor : null;
+  // The linked spec's name is the way to the Service definition tab: the sentence is said around it, in the
+  // order each language writes it.
+  const [usingSpecBefore, usingSpecAfter = ''] = t('workbench.editors.grpc.method.usingSpec', {
+    name: SPEC_NAME_PLACE,
+  }).split(SPEC_NAME_PLACE);
   const footer = linkedSpec ? (
     <div style={footerStyle}>
       <div style={lineStyle} data-testid="grpc-method-source">
         <Text type="secondary" style={lineText}>
-          {t('workbench.editors.grpc.method.usingSpec', { name: linkedSpec.name })}
+          {usingSpecBefore}
+          {onOpenDefinition ? (
+            <button type="button" className="grpc-method-source-link" onClick={onOpenDefinition}>
+              {linkedSpec.name}
+            </button>
+          ) : (
+            linkedSpec.name
+          )}
+          {usingSpecAfter}
         </Text>
         <Tooltip title={t('workbench.editors.grpc.method.refreshSpec')}>
           <Button
@@ -357,12 +461,39 @@ const GrpcTargetRow: React.FC<GrpcTargetRowProps> = ({
         open={listOpen}
         onOpenChange={onListOpenChange}
         showSearch
+        // The ways to a definition are rows of two lines: such a list lays its rows out by their own height.
+        virtual={hasMethods}
         optionFilterProp="title"
         optionLabelProp="selectedLabel"
         // A list with no entry yet still opens on its last lines, with no "No data" over them.
         {...(footer !== null && selectOptions.length === 0 ? { notFoundContent: <span /> } : {})}
         popupRender={(menu) => (
           <>
+            {specFault !== null && (
+              <div
+                style={{
+                  margin: '0 4px 6px',
+                  padding: '8px 12px',
+                  borderRadius: token.borderRadiusSM,
+                  background: token.colorErrorBg,
+                  border: `${token.lineWidth}px solid ${token.colorErrorBorder}`,
+                  fontSize: 12,
+                }}
+                data-testid="grpc-method-fault"
+              >
+                {specFault.sentence}{' '}
+                {onOpenDefinition && (
+                  <button
+                    type="button"
+                    className="grpc-method-source-link grpc-method-fault-link"
+                    onClick={onOpenDefinition}
+                    data-testid="grpc-method-fault-details"
+                  >
+                    {t('workbench.editors.grpc.method.faultDetails')}
+                  </button>
+                )}
+              </div>
+            )}
             {menu}
             {footer}
           </>

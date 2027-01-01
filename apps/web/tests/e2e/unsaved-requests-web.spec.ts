@@ -193,8 +193,7 @@ test('U4 — Save asks where, and the saved request goes on in the same tab', as
   await expect(requestPane()).toContainText('0 OK');
   // What the server answered while the request was unsaved is the saved request's.
   await tab('Service definition').click();
-  await expect(visible('grpc-definition-stamp')).toContainText(/^Reflected /);
-  await expect(visible('grpc-definition-summary')).toContainText('7 methods');
+  await expect(visible('grpc-definition-in-use')).toHaveText('Using server reflection');
 });
 
 test('U5 — a WebSocket request connected before it is saved stays connected through its Save', async () => {

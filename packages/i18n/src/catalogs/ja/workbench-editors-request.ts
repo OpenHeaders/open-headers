@@ -126,6 +126,10 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.definition.specMissing': 'リンクされた仕様はこのワークスペースにもう存在しません。',
   'workbench.editors.request.definition.noAnswer': 'ホストが応答しませんでした。',
 
+  'workbench.editors.request.definition.openSpec': '仕様を開く',
+  'workbench.editors.request.definition.noSpecsFound': '仕様が見つかりません',
+  'workbench.editors.request.definition.faultDetails': '詳細:',
+  'workbench.editors.request.definition.retry': '再試行',
   // ── URL bar + method picker (method names stay raw parity vocab) ───
   'workbench.editors.request.url.placeholder': 'URL を入力するかテキストを貼り付け',
   'workbench.editors.request.url.socketCta':

@@ -1680,11 +1680,15 @@ test("made an owner, a request's controls are back: Convert to GraphQL request, 
 
   await addRequest('gRPC', GRPC_REQUEST_NAME);
   let list = await openList('grpc-method-select');
-  await expect(list.locator('.ant-select-item-option')).toHaveText([IMPORT_PROTO]);
+  await expect(list.locator('.ant-select-item-option')).toHaveText([
+    `${IMPORT_PROTO}Select a .proto file from your computer.`,
+  ]);
   await closeList();
   await editorPane('Spec').click();
+  // The import stands under the spec box; the box itself lists no spec yet.
+  await expect(page.getByTestId('grpc-spec-tab-import').filter({ visible: true })).toHaveText(IMPORT_PROTO);
   list = await openList('grpc-spec-select');
-  await expect(list.locator('.ant-select-item-option')).toHaveText([IMPORT_PROTO]);
+  await expect(list.locator('.ant-select-item-option')).toHaveCount(0);
   await closeList();
 
   // The File row's menu uploads: two files in one pick, the browser's own chooser answered here. Taken off the
@@ -1992,8 +1996,9 @@ test("a reader again, the requests hold no import, no convert, no Save to Packag
   await expect(list.locator('.ant-select-item-option')).toHaveCount(0);
   await closeList();
   await editorPane('Spec').click();
+  await expect(page.getByTestId('grpc-spec-tab-import').filter({ visible: true })).toHaveCount(0);
   list = await openList('grpc-spec-select');
-  await expect(list).toContainText('No data');
+  await expect(list).toContainText('spec in this workspace yet.');
   await expect(list.locator('.ant-select-item-option')).toHaveCount(0);
   await closeList();
 

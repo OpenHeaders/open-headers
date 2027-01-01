@@ -104,6 +104,10 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.definition.specMissing': 'The linked spec no longer exists in this workspace.',
   'workbench.editors.request.definition.noAnswer': 'The host did not answer.',
 
+  'workbench.editors.request.definition.openSpec': 'Open specification',
+  'workbench.editors.request.definition.noSpecsFound': 'Couldn’t find any specs',
+  'workbench.editors.request.definition.faultDetails': 'Details:',
+  'workbench.editors.request.definition.retry': 'Try again',
   // ── URL bar + method picker (method names stay raw parity vocab) ───
   'workbench.editors.request.url.placeholder': 'Enter URL or paste text',
   'workbench.editors.request.url.socketCta': 'Socket-style URL — sends dial {path} via the Unix-socket setting.',

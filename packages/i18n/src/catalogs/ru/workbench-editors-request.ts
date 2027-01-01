@@ -178,6 +178,10 @@ export const workbenchEditorsRequest = {
     'Привязанной спецификации больше нет в этом рабочем пространстве.',
   'workbench.editors.request.definition.noAnswer': 'Хост не ответил.',
 
+  'workbench.editors.request.definition.openSpec': 'Открыть спецификацию',
+  'workbench.editors.request.definition.noSpecsFound': 'Спецификации не найдены',
+  'workbench.editors.request.definition.faultDetails': 'Подробности:',
+  'workbench.editors.request.definition.retry': 'Повторить',
   // ── URL bar + method picker (method names stay raw parity vocab) ───
   'workbench.editors.request.url.placeholder': 'Введите URL-адрес или вставьте текст',
   'workbench.editors.request.url.socketCta':

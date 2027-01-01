@@ -1,7 +1,7 @@
 /**
  * useShellReveals — asks made inside the page that the shell answers by
  * bringing something forward: a tool window, a sidebar section,
- * Settings, or an administration domain's tab. The asker has already
+ * Settings, a spec's tab, or an administration domain's tab. The asker has already
  * parked what it wants shown; the shell only fronts the place.
  */
 
@@ -11,6 +11,7 @@ import { subscribeNotAcceptedReveal } from '../data/not-accepted-reveal';
 import { takeServerAdminLanding } from '../data/server-admin-landing';
 import { subscribeServerAdminReveal } from '../data/server-admin-reveal';
 import { subscribeSettingsReveal } from '../data/settings-reveal';
+import { subscribeSpecOpen } from '../data/spec-open';
 import { subscribeSpecPreviewReveal } from '../data/spec-preview-reveal';
 import { subscribeSpecsSectionReveal } from '../data/specs-section-reveal';
 import { subscribeTerminalReveal } from '../data/terminal-reveal';
@@ -26,9 +27,16 @@ interface UseShellRevealsArgs {
   sidebarState: UseWorkbenchSidebarStateApi;
   openSettings: (target?: SettingsTarget) => void;
   openServerAdmin: ReturnType<typeof useTabOpeners>['openServerAdmin'];
+  openSpecEdit: ReturnType<typeof useTabOpeners>['openSpecEdit'];
 }
 
-export function useShellReveals({ tl, sidebarState, openSettings, openServerAdmin }: UseShellRevealsArgs): void {
+export function useShellReveals({
+  tl,
+  sidebarState,
+  openSettings,
+  openServerAdmin,
+  openSpecEdit,
+}: UseShellRevealsArgs): void {
   // "Reveal in Storage" from a storage-document editor tab: activate
   // the Traffic Monitor; the mounted panel consumes the parked intent.
   useEffect(() => subscribeTrafficStorageReveal(() => tl.activateWindow('traffic-monitor')), [tl]);
@@ -94,6 +102,9 @@ export function useShellReveals({ tl, sidebarState, openSettings, openServerAdmi
       }),
     [tl, sidebarState],
   );
+
+  // A spec box's "Open specification": the linked spec's own tab.
+  useEffect(() => subscribeSpecOpen((specUid, specName) => openSpecEdit(specUid, specName)), [openSpecEdit]);
 
   // The post-claim landing the host parked before this mount: once the
   // admin probe has let the Server Admin window into the layout, open
