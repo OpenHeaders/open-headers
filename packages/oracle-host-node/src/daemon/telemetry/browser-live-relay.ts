@@ -21,8 +21,13 @@
  * Peer lifecycle: a watch survives the peer's socket (extension SW
  * eviction, reconnect) — on the peer's next connect every live watch
  * for its `nodeId` re-sends `subscribe`, and the fresh `ready` + replay
- * rebuilds each consumer's mirror. Routing is by the REGISTRY summary's
- * `nodeId` (authenticated identity), never by anything a frame claims.
+ * rebuilds each consumer's mirror. Routing is by the REGISTRY summary
+ * the peer's HELLO wrote (`installId`, else `nodeId`), never by anything
+ * a frame claims.
+ *
+ * Same-device wires only, both ways: a frame from a peer on another
+ * device is claimed and dropped, none is sent to one and none is listed.
+ * An answer settles only an ask sent to the socket it came from.
  *
  * One exception to the re-subscribe: a watch whose replay got the peer's
  * connection closed for frame size is HELD (see
@@ -180,21 +185,24 @@ interface WatchEntry {
   readonly ports: Map<string, IncomingLifelinePort>;
 }
 
-interface PendingTabsSlot {
+/** An ask in flight — only the socket it was sent to settles it. */
+interface PendingSlot {
+  readonly peerId: string;
+}
+
+interface PendingTabsSlot extends PendingSlot {
   settle(payload: TelemetryTabsListResponsePayload | null): void;
 }
 
-interface PendingDebugSlot {
+interface PendingDebugSlot extends PendingSlot {
   settle(payload: TelemetryDebugControlResponsePayload | null): void;
 }
 
-interface PendingStorageSlot {
+interface PendingStorageSlot extends PendingSlot {
   settle(ok: boolean, payload: unknown): void;
 }
 
-interface PendingFaviconsSlot {
-  /** The peer that was asked — nobody else's reply settles the pull. */
-  readonly peerKey: string;
+interface PendingFaviconsSlot extends PendingSlot {
   readonly keys: ReadonlySet<string>;
   settle(icons: Record<string, string>): void;
 }
@@ -240,6 +248,12 @@ function watchKey(key: string, tabId: number): string {
   return `${key}\0${tabId}`;
 }
 
+/** The oldest ask sent to this peer's socket, taken out of its queue. */
+function takeAsked<Slot extends PendingSlot>(queue: Slot[] | undefined, peer: PeerSummary): Slot | undefined {
+  const index = queue?.findIndex((slot) => slot.peerId === peer.peerId) ?? -1;
+  return queue && index >= 0 ? queue.splice(index, 1)[0] : undefined;
+}
+
 function isConsumerMessage(msg: unknown): msg is LifecycleConsumerMessage {
   const kind = (msg as { kind?: unknown } | null)?.kind;
   return kind === 'subscribe' || kind === 'clear-session' || kind === 'request-body';
@@ -264,8 +278,13 @@ export function createBrowserLiveRelay(): BrowserLiveRelay {
   let storageCallSeq = 0;
   let faviconsCallSeq = 0;
 
+  /** The peers this plane knows — same-device wires only. */
+  function sameDevicePeers(): PeerSummary[] {
+    return server?.listConnectedPeers().filter((p) => p.isLoopback) ?? [];
+  }
+
   function sendToPeer(key: string, frame: Record<string, unknown>): void {
-    server?.broadcastFrame(frame, { filterPeer: (p) => peerKey(p) === key });
+    server?.broadcastFrame(frame, { filterPeer: (p) => p.isLoopback && peerKey(p) === key });
   }
 
   /** Fan one watch envelope to every open inventory viewer port. */
@@ -290,8 +309,7 @@ export function createBrowserLiveRelay(): BrowserLiveRelay {
     const consumerId = `c${++consumerSeq}`;
     tabsWatchPorts.set(consumerId, port);
     if (tabsWatchPorts.size === 1) logger.info(SCOPE, 'tab-inventory watch opened');
-    const connected = server?.listConnectedPeers() ?? [];
-    port.postMessage({ kind: 'peers', nodeIds: connected.map(peerKey) } satisfies TelemetryTabsWatchMessage);
+    port.postMessage({ kind: 'peers', nodeIds: sameDevicePeers().map(peerKey) } satisfies TelemetryTabsWatchMessage);
     // Same-device wires only, like every telemetry frame.
     server?.broadcastFrame(
       { type: TELEMETRY_TABS_SUBSCRIBE_TYPE, favicons: INVENTORY_FAVICONS },
@@ -481,8 +499,7 @@ export function createBrowserLiveRelay(): BrowserLiveRelay {
   }
 
   function handleTabsResponse(message: Record<string, unknown>, peer: PeerSummary): void {
-    const queue = pendingTabs.get(peerKey(peer));
-    const slot = queue?.shift();
+    const slot = takeAsked(pendingTabs.get(peerKey(peer)), peer);
     if (!slot) return;
     const payload = message.payload as TelemetryTabsListResponsePayload | undefined;
     slot.settle(payload && Array.isArray(payload.tabs) ? payload : null);
@@ -517,7 +534,7 @@ export function createBrowserLiveRelay(): BrowserLiveRelay {
     const callId = message.callId;
     if (typeof callId !== 'string') return;
     const slot = pendingFavicons.get(callId);
-    if (!slot || slot.peerKey !== peerKey(peer)) return;
+    if (!slot || slot.peerId !== peer.peerId) return;
     pendingFavicons.delete(callId);
     const answered = (message.payload as { icons?: unknown } | undefined)?.icons;
     const icons: Record<string, string> = {};
@@ -532,18 +549,17 @@ export function createBrowserLiveRelay(): BrowserLiveRelay {
   }
 
   function handleDebugResponse(message: Record<string, unknown>, peer: PeerSummary): void {
-    const queue = pendingDebug.get(peerKey(peer));
-    const slot = queue?.shift();
+    const slot = takeAsked(pendingDebug.get(peerKey(peer)), peer);
     if (!slot) return;
     const payload = message.payload as TelemetryDebugControlResponsePayload | undefined;
     slot.settle(payload && typeof payload.debug === 'object' && payload.debug !== null ? payload : null);
   }
 
-  function handleStorageResponse(message: Record<string, unknown>): void {
+  function handleStorageResponse(message: Record<string, unknown>, peer: PeerSummary): void {
     const callId = message.callId;
     if (typeof callId !== 'string') return;
     const slot = pendingStorage.get(callId);
-    if (!slot) return;
+    if (!slot || slot.peerId !== peer.peerId) return;
     pendingStorage.delete(callId);
     // A consent-refused verb settles `ok: false` — the same honest
     // unreadable state a vanished peer produces, without the timeout.
@@ -606,6 +622,8 @@ export function createBrowserLiveRelay(): BrowserLiveRelay {
       );
     },
     handle(message, peer) {
+      // Same-device wires only — claimed and dropped otherwise.
+      if (!peer.isLoopback) return;
       if (message.type === TELEMETRY_LIFECYCLE_BATCH_TYPE) handleBatch(message, peer);
       else if (message.type === TELEMETRY_CONSOLE_BATCH_TYPE) handleConsoleBatch(message, peer);
       else if (message.type === TELEMETRY_HOST_READY_TYPE) {
@@ -615,7 +633,7 @@ export function createBrowserLiveRelay(): BrowserLiveRelay {
       } else if (message.type === TELEMETRY_TABS_PUSH_TYPE) handleTabsPush(message, peer);
       else if (message.type === TABS_FAVICONS_RESPONSE_TYPE) handleFaviconsResponse(message, peer);
       else if (message.type === DEBUG_CONTROL_RESPONSE_TYPE) handleDebugResponse(message, peer);
-      else if (message.type === STORAGE_CALL_RESPONSE_TYPE) handleStorageResponse(message);
+      else if (message.type === STORAGE_CALL_RESPONSE_TYPE) handleStorageResponse(message, peer);
       else if (message.type === TELEMETRY_STORAGE_INVALIDATION_TYPE) handleStorageInvalidation(message, peer);
       else if (message.type === TELEMETRY_WATCH_REFUSED_TYPE) handleWatchRefused(message, peer);
       else handleTabsResponse(message, peer);
@@ -686,6 +704,8 @@ export function createBrowserLiveRelay(): BrowserLiveRelay {
       server = next;
       if (next) {
         unsubscribePeerChange = next.subscribePeerChange((event) => {
+          // Same-device wires only — another device's peer moves nothing here.
+          if (!event.peer.isLoopback) return;
           if (event.kind === 'connect') {
             rejoinPeerWatches(event.peer, 'reconnected');
             return;
@@ -698,7 +718,7 @@ export function createBrowserLiveRelay(): BrowserLiveRelay {
         });
         // Peers already past handshake on an attached server (relay
         // installed after first bind) get their watches re-joined too.
-        for (const peer of next.listConnectedPeers()) rejoinPeerWatches(peer, 'already connected');
+        for (const peer of sameDevicePeers()) rejoinPeerWatches(peer, 'already connected');
       }
     },
     installLifeline() {
@@ -709,9 +729,8 @@ export function createBrowserLiveRelay(): BrowserLiveRelay {
     listTabs() {
       const liveServer = server;
       if (!liveServer) return Promise.resolve({ peers: [] });
-      const peers = liveServer.listConnectedPeers();
       return Promise.all(
-        peers.map(
+        sameDevicePeers().map(
           (peer) =>
             new Promise<BrowserTelemetryPeerTabs | null>((resolve) => {
               const key = peerKey(peer);
@@ -721,6 +740,7 @@ export function createBrowserLiveRelay(): BrowserLiveRelay {
                 pendingTabs.set(key, queue);
               }
               const slot: PendingTabsSlot = {
+                peerId: peer.peerId,
                 settle(payload) {
                   clearTimeout(timer);
                   resolve(payload ? peerTabsRow(payload, peer) : null);
@@ -744,7 +764,7 @@ export function createBrowserLiveRelay(): BrowserLiveRelay {
       const liveServer = server;
       const asked = [...new Set(keys)].slice(0, TELEMETRY_FAVICONS_PER_PULL);
       if (!liveServer || asked.length === 0) return Promise.resolve({});
-      const peer = liveServer.listConnectedPeers().find((p) => peerKey(p) === nodeId);
+      const peer = sameDevicePeers().find((p) => peerKey(p) === nodeId);
       if (!peer) return Promise.resolve({});
       return new Promise<Record<string, string>>((resolve) => {
         const callId = `fv${++faviconsCallSeq}`;
@@ -753,7 +773,7 @@ export function createBrowserLiveRelay(): BrowserLiveRelay {
           resolve({});
         }, TABS_FAVICONS_TIMEOUT_MS);
         pendingFavicons.set(callId, {
-          peerKey: nodeId,
+          peerId: peer.peerId,
           keys: new Set(asked),
           settle(icons) {
             clearTimeout(timer);
@@ -769,7 +789,7 @@ export function createBrowserLiveRelay(): BrowserLiveRelay {
     debugControl(nodeId, command) {
       const liveServer = server;
       if (!liveServer) return Promise.resolve(null);
-      const peer = liveServer.listConnectedPeers().find((p) => peerKey(p) === nodeId);
+      const peer = sameDevicePeers().find((p) => peerKey(p) === nodeId);
       if (!peer) return Promise.resolve(null);
       return new Promise<TelemetryDebugState | null>((resolve) => {
         let queue = pendingDebug.get(nodeId);
@@ -778,6 +798,7 @@ export function createBrowserLiveRelay(): BrowserLiveRelay {
           pendingDebug.set(nodeId, queue);
         }
         const slot: PendingDebugSlot = {
+          peerId: peer.peerId,
           settle(payload) {
             clearTimeout(timer);
             resolve(payload ? payload.debug : null);
@@ -798,11 +819,12 @@ export function createBrowserLiveRelay(): BrowserLiveRelay {
     storageCall(nodeId, method, params) {
       const liveServer = server;
       if (!liveServer || !isTelemetryStorageMethod(method)) return Promise.resolve({ ok: false, payload: null });
-      const peer = liveServer.listConnectedPeers().find((p) => peerKey(p) === nodeId);
+      const peer = sameDevicePeers().find((p) => peerKey(p) === nodeId);
       if (!peer) return Promise.resolve({ ok: false, payload: null });
       return new Promise<{ ok: boolean; payload: unknown }>((resolve) => {
         const callId = `sc${++storageCallSeq}`;
         const slot: PendingStorageSlot = {
+          peerId: peer.peerId,
           settle(ok, payload) {
             clearTimeout(timer);
             resolve({ ok, payload });

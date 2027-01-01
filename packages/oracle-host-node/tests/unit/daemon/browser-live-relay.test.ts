@@ -100,7 +100,10 @@ function fakeServer(peers: PeerSummary[]): {
   const server: OracleWsServer = {
     broadcast: () => undefined,
     broadcastFrame(frame, opts) {
-      const to = peers.filter((p) => (opts?.filterPeer ? opts.filterPeer(p) : true)).map((p) => p.peerId);
+      const to = peers
+        .filter((p) => !opts?.loopbackOnly || p.isLoopback)
+        .filter((p) => (opts?.filterPeer ? opts.filterPeer(p) : true))
+        .map((p) => p.peerId);
       frames.push({ frame, to });
     },
     connectedCount: () => peers.length,
@@ -781,6 +784,197 @@ describe('createBrowserLiveRelay', () => {
     const pending = relay.storageCall('node-a', 'getStorageQuota', { tabId: 7, frameId: 0 });
     await vi.advanceTimersByTimeAsync(STORAGE_CALL_TIMEOUT_MS + 10);
     expect(await pending).toEqual({ ok: false, payload: null });
+    relay.dispose();
+  });
+});
+
+/** The same peer, connected from another device. */
+function offDevice(peer: PeerSummary): PeerSummary {
+  return { ...peer, isLoopback: false };
+}
+
+describe('createBrowserLiveRelay — same-device wires only', () => {
+  it('drops every push frame from a peer on another device, whatever key it names', () => {
+    const connect = installFakeLifeline();
+    const relay = createBrowserLiveRelay();
+    const far = offDevice(peerSummary('node-a', 'peer-far'));
+    const { server, frames } = fakeServer([peerSummary('node-a'), far]);
+    relay.setWsServer(server);
+    relay.installLifeline();
+
+    const lifecycle = fakePort('oh-lifecycle:7@node-a');
+    connect(lifecycle);
+    lifecycle.send({ kind: 'subscribe' });
+    const storage = fakePort('oh-storage:7@node-a');
+    connect(storage);
+    const consolePort = fakePort('oh-console:7@node-a');
+    connect(consolePort);
+    const tabs = fakePort(TELEMETRY_TABS_PORT_NAME);
+    connect(tabs);
+    const sent = frames.length;
+
+    const pushes: Record<string, unknown>[] = [
+      {
+        type: TELEMETRY_LIFECYCLE_BATCH_TYPE,
+        tabId: 7,
+        consumerId: 'c1',
+        messages: [{ kind: 'tab-cleared', tabId: 7 }],
+      },
+      { type: TELEMETRY_WATCH_REFUSED_TYPE, plane: 'lifecycle', tabId: 7, consumerId: 'c1', reason: 'consent-off' },
+      { type: TELEMETRY_STORAGE_INVALIDATION_TYPE, tabId: 7, consumerId: 'c2', kind: 'indexeddb' },
+      { type: TELEMETRY_CONSOLE_BATCH_TYPE, tabId: 7, consumerId: 'c3', messages: [{ kind: 'ready', tabId: 7 }] },
+      { type: TELEMETRY_TABS_PUSH_TYPE, payload: { tabs: [], browser: { name: 'Chrome', platform: 'macOS' } } },
+      { type: TELEMETRY_HOST_READY_TYPE },
+    ];
+    for (const push of pushes) relay.peerPush.handle(push, far);
+
+    expect(lifecycle.posted).toEqual([]);
+    expect(storage.posted).toEqual([]);
+    expect(consolePort.posted).toEqual([]);
+    expect(tabs.posted).toEqual([{ kind: 'peers', nodeIds: ['node-a'] }]);
+    // The ready announce re-subscribed nothing.
+    expect(frames).toHaveLength(sent);
+    expect(frames.every((f) => !f.to.includes('peer-far'))).toBe(true);
+    relay.dispose();
+  });
+
+  it('lists, asks and watches no peer on another device', async () => {
+    const connect = installFakeLifeline();
+    const relay = createBrowserLiveRelay();
+    const { server, frames } = fakeServer([peerSummary('node-a'), offDevice(peerSummary('node-far'))]);
+    relay.setWsServer(server);
+    relay.installLifeline();
+
+    const tabs = fakePort(TELEMETRY_TABS_PORT_NAME);
+    connect(tabs);
+    expect(tabs.posted).toEqual([{ kind: 'peers', nodeIds: ['node-a'] }]);
+
+    const listed = relay.listTabs();
+    const asks = frames.filter((f) => f.frame.type === TELEMETRY_TABS_LIST_TYPE);
+    expect(asks).toHaveLength(1);
+    expect(asks[0].to).toEqual(['peer-node-a']);
+
+    expect(await relay.storageCall('node-far', 'getStorageQuota', { tabId: 7, frameId: 0 })).toEqual({
+      ok: false,
+      payload: null,
+    });
+    expect(await relay.debugControl('node-far', { kind: 'enable', enabled: true })).toBeNull();
+    expect(await relay.favicons('node-far', ['k1'])).toEqual({});
+
+    const watch = fakePort('oh-lifecycle:7@node-far');
+    connect(watch);
+    watch.send({ kind: 'subscribe' });
+
+    expect(frames.every((f) => !f.to.includes('peer-node-far'))).toBe(true);
+    relay.dispose();
+    expect(await listed).toEqual({ peers: [] });
+  });
+
+  it('moves nothing when a peer on another device connects or closes under a watched key', () => {
+    const connect = installFakeLifeline();
+    const relay = createBrowserLiveRelay();
+    const far = offDevice(peerSummary('node-a', 'peer-far'));
+    const { server, frames, emitPeerConnect, emitPeerDisconnect } = fakeServer([peerSummary('node-a'), far]);
+    relay.setWsServer(server);
+    relay.installLifeline();
+
+    const lifecycle = fakePort('oh-lifecycle:7@node-a');
+    connect(lifecycle);
+    lifecycle.send({ kind: 'subscribe' });
+    const tabs = fakePort(TELEMETRY_TABS_PORT_NAME);
+    connect(tabs);
+    const sent = frames.length;
+
+    emitPeerConnect(far);
+    emitPeerDisconnect(far);
+
+    expect(frames).toHaveLength(sent);
+    expect(tabs.posted).toEqual([{ kind: 'peers', nodeIds: ['node-a'] }]);
+    relay.dispose();
+  });
+});
+
+describe('createBrowserLiveRelay — an answer settles only the ask sent to its socket', () => {
+  it('leaves a storage call open for another socket’s answer, and settles it with the asked one’s', async () => {
+    const relay = createBrowserLiveRelay();
+    const { server, frames } = fakeServer([peerSummary('node-a'), peerSummary('node-b')]);
+    relay.setWsServer(server);
+
+    let settled = false;
+    const pending = relay.storageCall('node-a', 'getStorageQuota', { tabId: 7, frameId: 0 }).then((result) => {
+      settled = true;
+      return result;
+    });
+    const callId = frames.find((f) => f.frame.type === TELEMETRY_STORAGE_CALL_TYPE)?.frame.callId as string;
+
+    relay.peerPush.handle(
+      { type: `${TELEMETRY_STORAGE_CALL_TYPE}:response`, callId, payload: { quota: { usage: 9, quota: 9 } } },
+      peerSummary('node-b'),
+    );
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    relay.peerPush.handle(
+      { type: `${TELEMETRY_STORAGE_CALL_TYPE}:response`, callId, payload: { quota: { usage: 1, quota: 2 } } },
+      peerSummary('node-a'),
+    );
+    expect(await pending).toEqual({ ok: true, payload: { quota: { usage: 1, quota: 2 } } });
+    relay.dispose();
+  });
+
+  it('settles a debug command with the asked socket’s answer when two sockets name one key', async () => {
+    const relay = createBrowserLiveRelay();
+    const asked = peerSummary('node-home', 'peer-1', 'install-a');
+    const other = peerSummary('node-other', 'peer-2', 'install-a');
+    const { server, frames } = fakeServer([asked, other]);
+    relay.setWsServer(server);
+
+    const pending = relay.debugControl('install-a', { kind: 'enable', enabled: true });
+    const commands = frames.filter((f) => f.frame.type === TELEMETRY_DEBUG_CONTROL_TYPE);
+    expect(commands).toHaveLength(1);
+    expect(commands[0].to).toEqual(['peer-1']);
+
+    relay.peerPush.handle(
+      {
+        type: `${TELEMETRY_DEBUG_CONTROL_TYPE}:response`,
+        payload: { debug: { available: true, enabled: false, attachedTabs: [], pinnedTabs: [99] } },
+      },
+      other,
+    );
+    relay.peerPush.handle(
+      {
+        type: `${TELEMETRY_DEBUG_CONTROL_TYPE}:response`,
+        payload: { debug: { available: true, enabled: true, attachedTabs: [], pinnedTabs: [] } },
+      },
+      asked,
+    );
+    expect(await pending).toEqual({ available: true, enabled: true, attachedTabs: [], pinnedTabs: [] });
+    relay.dispose();
+  });
+
+  it('files a tab list under the socket that answered when two sockets name one key', async () => {
+    vi.useFakeTimers();
+    const relay = createBrowserLiveRelay();
+    const silent = peerSummary('node-home', 'peer-1', 'install-a');
+    const answering: PeerSummary = {
+      ...peerSummary('node-other', 'peer-2', 'install-a'),
+      agent: '@openheaders/extension@2.0.0',
+    };
+    const { server } = fakeServer([silent, answering]);
+    relay.setWsServer(server);
+
+    const pending = relay.listTabs();
+    relay.peerPush.handle(
+      {
+        type: `${TELEMETRY_TABS_LIST_TYPE}:response`,
+        payload: { tabs: [], browser: { name: 'Chrome', platform: 'macOS' } },
+      },
+      answering,
+    );
+    await vi.advanceTimersByTimeAsync(TABS_LIST_TIMEOUT_MS + 10);
+
+    const result = await pending;
+    expect(result.peers.map((peer) => peer.agent)).toEqual(['@openheaders/extension@2.0.0']);
     relay.dispose();
   });
 });
