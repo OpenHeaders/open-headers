@@ -31,9 +31,10 @@ export function whatAListWriteAsks(body: MutationBody, prior: PriorOfWrite): Lis
  * What a peer is asked for a write to a workspace that the table does not
  * judge by acts — the vault, state of a person's own machine. On that
  * person's host it asks nothing; sent to a hub it changes what the hub
- * holds for the workspace, so it asks what any write to it asks.
+ * holds for the workspace, so it asks what any write to it asks. A hub
+ * hands the vault back by the same act (`../vault-holder`).
  */
-const A_WRITE_TO_THE_WORKSPACE: WorkspaceAct = 'workspace:update';
+export const A_WRITE_TO_THE_WORKSPACE: WorkspaceAct = 'workspace:update';
 
 /** A write to a workspace: every act it asks, each judged on that workspace. */
 export function whatAWorkspaceWriteAsks(

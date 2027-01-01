@@ -1,7 +1,7 @@
 /**
  * WS-B B1 — the catch-up reach gate.
  *
- * `respondToStateVector`'s `offDevicePeer` option must strip the vault
+ * `respondToStateVector`'s `withholdSameDeviceOnly` option must strip the vault
  * (same-device-only root secrets) from BOTH the snapshot blob and the
  * delta stream, while leaving every other entity — including the
  * trust-zone-scoped OAuth bundles / live values — flowing to the peer.
@@ -143,7 +143,7 @@ function collectingReply() {
   };
 }
 
-describe('respondToStateVector — WS-B reach gate (offDevicePeer)', () => {
+describe('respondToStateVector — WS-B reach gate (withholdSameDeviceOnly)', () => {
   beforeEach(() => {
     deltaEnvelopes.length = 0;
     deltaEnvelopes.push(makeEnvelope(VAULT_ENTITY_TYPE, 'm-vault'), makeEnvelope(RULE_ENTITY_TYPE, 'm-rule'));
@@ -151,7 +151,7 @@ describe('respondToStateVector — WS-B reach gate (offDevicePeer)', () => {
 
   it('strips the vault from the snapshot and the delta stream for an off-device peer', async () => {
     const reply = collectingReply();
-    const result = await respondToStateVector(MESSAGE, reply, { offDevicePeer: true });
+    const result = await respondToStateVector(MESSAGE, reply, { withholdSameDeviceOnly: true });
 
     const snapshotFrame = reply.frames.find((f) => f.type === SYNC_SNAPSHOT_TYPE);
     expect(snapshotFrame?.snapshot?.vault).toEqual([]);
@@ -167,7 +167,7 @@ describe('respondToStateVector — WS-B reach gate (offDevicePeer)', () => {
 
   it('keeps the vault in both the snapshot and the delta stream for a same-device peer', async () => {
     const reply = collectingReply();
-    const result = await respondToStateVector(MESSAGE, reply, { offDevicePeer: false });
+    const result = await respondToStateVector(MESSAGE, reply, { withholdSameDeviceOnly: false });
 
     const snapshotFrame = reply.frames.find((f) => f.type === SYNC_SNAPSHOT_TYPE);
     expect(snapshotFrame?.snapshot?.vault).toEqual([VAULT_SNAPSHOT_ROW]);
@@ -188,7 +188,7 @@ describe('respondToStateVector — host-local strip (layout)', () => {
     // Host-local is an ownership boundary, not a reach one — the strip is
     // unconditional on the wire path, loopback peers included.
     const reply = collectingReply();
-    const result = await respondToStateVector(MESSAGE, reply, { offDevicePeer: false });
+    const result = await respondToStateVector(MESSAGE, reply, { withholdSameDeviceOnly: false });
 
     const snapshotFrame = reply.frames.find((f) => f.type === SYNC_SNAPSHOT_TYPE);
     expect(snapshotFrame?.snapshot?.layoutState).toEqual([]);
@@ -201,7 +201,7 @@ describe('respondToStateVector — host-local strip (layout)', () => {
 
   it('strips the layout for an off-device peer too', async () => {
     const reply = collectingReply();
-    await respondToStateVector(MESSAGE, reply, { offDevicePeer: true });
+    await respondToStateVector(MESSAGE, reply, { withholdSameDeviceOnly: true });
 
     const snapshotFrame = reply.frames.find((f) => f.type === SYNC_SNAPSHOT_TYPE);
     expect(snapshotFrame?.snapshot?.layoutState).toEqual([]);
@@ -216,7 +216,7 @@ describe('respondToStateVector — host-local strip (layout)', () => {
       makeEnvelope(RULE_ENTITY_TYPE, 'm-rule'),
     );
     const reply = collectingReply();
-    const result = await respondToStateVector(MESSAGE, reply, { offDevicePeer: false });
+    const result = await respondToStateVector(MESSAGE, reply, { withholdSameDeviceOnly: false });
 
     const mutationFrames = reply.frames.filter((f) => f.type === SYNC_MUTATION_TYPE);
     expect(mutationFrames.map((f) => f.envelope?.mutationId)).toEqual(['m-rule']);
@@ -230,7 +230,7 @@ describe('respondToStateVector — host-local strip (layout)', () => {
       makeEnvelope(RULE_ENTITY_TYPE, 'm-rule'),
     );
     const reply = collectingReply();
-    const result = await respondToStateVector(MESSAGE, reply, { offDevicePeer: false });
+    const result = await respondToStateVector(MESSAGE, reply, { withholdSameDeviceOnly: false });
 
     const mutationFrames = reply.frames.filter((f) => f.type === SYNC_MUTATION_TYPE);
     expect(mutationFrames.map((f) => f.envelope?.mutationId)).toEqual(['m-rule']);

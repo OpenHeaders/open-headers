@@ -63,16 +63,17 @@ export function forwardMutationToWsPeers(event: OracleSyncBroadcastEvent): void 
     envelope: event.envelope,
   };
   // WS-B reach gate: a vault mutation carries a root secret (TOTP seed)
-  // in its payload and must reach same-device (loopback) peers only.
-  // Classify here (we hold the typed envelope); the transport enforces
-  // the per-socket reach.
-  const loopbackOnly = isSameDeviceOnlyMutation(event.envelope);
+  // in its payload and must reach same-device (loopback) peers only,
+  // and of those the ones whose person holds the workspace's vault.
+  // Classify here (we hold the typed envelope); the filtered broadcast
+  // keeps both halves of the reach.
+  const sameDeviceOnly = isSameDeviceOnlyMutation(event.envelope);
   // Hub relay: local mints go to every peer; inbound-applied envelopes
   // go to every peer EXCEPT the one that minted them (its HELLO nodeId
   // matches the envelope's hlc.nodeId). A local mint's nodeId is this
   // host's own, which never matches a peer, so passing it is a no-op.
   filteredBroadcast.enqueue(frame as unknown as Record<string, unknown>, event.envelope.workspaceId, {
-    loopbackOnly,
+    sameDeviceOnly,
     excludeNodeId: event.envelope.hlc.nodeId,
   });
 }

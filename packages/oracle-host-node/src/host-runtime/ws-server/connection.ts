@@ -382,8 +382,9 @@ export function handleConnection(socket: WebSocket, request: IncomingMessage, de
           // WS-B reach gate on the catch-up path: an off-device peer's
           // snapshot bootstrap + delta replay must omit same-device-only
           // secrets (vault), mirroring the live-broadcast gate so a
-          // reconnecting LAN peer can't pull seed history.
-          responder: { offDevicePeer: !isLoopback, ...(gitHead !== null ? { gitHead } : {}) },
+          // reconnecting LAN peer can't pull seed history. This is the
+          // device's half; the dispatcher adds the person's.
+          responder: { withholdSameDeviceOnly: !isLoopback, ...(gitHead !== null ? { gitHead } : {}) },
         }).catch((err) => {
           logger.warn(SCOPE, `handleStateVector threw for peer ${peerConn.peerId}`, err);
         });

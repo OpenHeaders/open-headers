@@ -16,18 +16,20 @@
  * stop iterating; the workspace service refcount around the reads
  * makes a partial drain safe (the next handshake re-walks the log).
  *
- * **Reach gate (WS-B B1).** `options.offDevicePeer` strips the vault
- * (same-device-only root secrets) from BOTH the snapshot blob and the
- * delta stream when the receiving peer is off-device (non-loopback), so
- * a reconnecting LAN peer can't bootstrap or replay seed history. The
- * transport sets it from the socket's loopback classification.
+ * **Reach gate (WS-B B1).** `options.withholdSameDeviceOnly` strips the
+ * vault (same-device-only root secrets) from BOTH the snapshot blob and
+ * the delta stream, so a peer the vault does not reach can't bootstrap
+ * or replay seed history. Two facts set it, either one enough: the
+ * transport's, a peer on another device (off loopback); and the
+ * handshake dispatcher's, a person who does not hold the workspace's
+ * vault (`./vault-holder`).
  *
  * **Sensitivity (Phase D seam).** `options.redactSensitive` is the
  * broader cross-trust-zone strip — vault + oauth-bundle (+ live values)
  * from the snapshot per the data-plane topologies design §11.1`. Distinct
- * from `offDevicePeer`: that gate is reach-scoped (vault only); this one
- * is trust-zone-scoped (all sensitive entities). Phase C localhost is
- * same-user same-process — defaults to off.
+ * from `withholdSameDeviceOnly`: that gate is reach-scoped (vault only);
+ * this one is trust-zone-scoped (all sensitive entities). Phase C
+ * localhost is same-user same-process — defaults to off.
  *
  * **What this does NOT do:**
  *   - validate the inbound message (the caller already did, against
@@ -91,14 +93,16 @@ export interface RespondToStateVectorOptions {
    */
   readonly redactSensitive?: boolean;
   /**
-   * Peer is off-device (non-loopback). Strips same-device-only secrets
-   * (the vault) from both the snapshot blob and the delta stream — the
-   * WS-B reach gate (B1). Distinct from {@link redactSensitive}, which
-   * is the broader cross-trust-zone strip (vault + OAuth + live values);
-   * an off-device peer still bootstraps derived OAuth/live values, only
-   * the root-secret vault is withheld. Defaults to `false`.
+   * The vault does not reach this peer: it sits on another device
+   * (non-loopback), or its person does not hold the workspace's vault.
+   * Strips same-device-only secrets (the vault) from both the snapshot
+   * blob and the delta stream — the WS-B reach gate (B1). Distinct from
+   * {@link redactSensitive}, which is the broader cross-trust-zone strip
+   * (vault + OAuth + live values); such a peer still bootstraps derived
+   * OAuth/live values, only the root-secret vault is withheld. Defaults
+   * to `false`.
    */
-  readonly offDevicePeer?: boolean;
+  readonly withholdSameDeviceOnly?: boolean;
   /**
    * Override the snapshot-vs-delta threshold. Defaults to
    * {@link DEFAULT_SNAPSHOT_THRESHOLDS}. Test seam + future per-peer
@@ -189,7 +193,7 @@ export async function respondToStateVector(
       // keeps its own; unconditional, unlike the reach/trust strips.
       let snapshot: WorkspaceSnapshot = redactHostLocalSnapshotKeys(built);
       if (options.redactSensitive) snapshot = redactSensitiveSnapshotKeys(snapshot);
-      else if (options.offDevicePeer) snapshot = redactSameDeviceOnlySnapshotKeys(snapshot);
+      else if (options.withholdSameDeviceOnly) snapshot = redactSameDeviceOnlySnapshotKeys(snapshot);
       const snapshotFrame: SyncSnapshotMessage = {
         type: SYNC_SNAPSHOT_TYPE,
         workspaceId,
@@ -210,11 +214,11 @@ export async function respondToStateVector(
   for await (const envelope of readWorkspaceDeltaStream(workspaceId, streamFromVector)) {
     // Host-local UI state (layout) never rides the wire, any peer.
     if (isHostLocalMutation(envelope)) continue;
-    // WS-B reach gate: an off-device peer's catch-up delta must omit
-    // same-device-only secrets (vault), matching the snapshot strip above
-    // and the live-broadcast gate — otherwise a reconnecting LAN peer
-    // pulls seed history through the delta stream.
-    if (options.offDevicePeer && isSameDeviceOnlyMutation(envelope)) continue;
+    // WS-B reach gate: the catch-up delta of a peer the vault does not
+    // reach must omit same-device-only secrets (vault), matching the
+    // snapshot strip above and the live-broadcast gate — otherwise a
+    // reconnecting peer pulls seed history through the delta stream.
+    if (options.withholdSameDeviceOnly && isSameDeviceOnlyMutation(envelope)) continue;
     // Per-row grant gate on the workspace-list scope: an envelope
     // revealing a workspace id the filter refuses never reaches the
     // peer — the same posture the live fan-out applies, so catch-up

@@ -18,13 +18,14 @@
  * resolutions racing.
  */
 
-import { hasAct, resolveDaemonPeerIdentitySnapshot } from '@openheaders/core/identity';
+import { hasAct, type IdentitySnapshot, resolveDaemonPeerIdentitySnapshot } from '@openheaders/core/identity';
 import { hostLogger as logger } from '@openheaders/core/logger';
 import {
   EXTENSION_WORKSPACE_GLOBAL_SCOPE,
   type MutationEnvelope,
   workspaceListReadSubjectForMutation,
 } from '@openheaders/core/sync';
+import { holdsTheVaultOf } from '@openheaders/oracle/sync/vault-holder';
 import type { OracleWsServer, PeerSummary } from '../host-runtime/ws-server';
 
 const SCOPE = 'peer-read-filter';
@@ -56,14 +57,31 @@ export async function makeWorkspaceReadFilter(
   if (workspaceId === EXTENSION_WORKSPACE_GLOBAL_SCOPE) {
     return () => true;
   }
+  return peersWhosePerson(peers, (snapshot) => hasAct(snapshot, 'workspace:read', { workspaceId }).allow);
+}
+
+/**
+ * Resolve which of the connected peers hold the vault of `workspaceId`
+ * — the person's half of a same-device-only frame's reach: reading a
+ * workspace is not reading its vault. Where each peer sits is the
+ * transport's half (`broadcastFrame`'s `loopbackOnly`).
+ */
+export async function makeVaultHolderFilter(
+  workspaceId: string,
+  peers: readonly PeerSummary[],
+): Promise<(peer: PeerSummary) => boolean> {
+  return peersWhosePerson(peers, (snapshot) => holdsTheVaultOf(snapshot, workspaceId));
+}
+
+/** One resolution a distinct peer user, asked `holds`; a peer of none passes (the `requireAuth`-off test seam). */
+async function peersWhosePerson(
+  peers: readonly PeerSummary[],
+  holds: (snapshot: IdentitySnapshot | null) => boolean,
+): Promise<(peer: PeerSummary) => boolean> {
   const decisions = new Map<string, boolean>();
-  const userIds = new Set<string>();
   for (const peer of peers) {
-    if (peer.userId !== null) userIds.add(peer.userId);
-  }
-  for (const userId of userIds) {
-    const snapshot = await resolveDaemonPeerIdentitySnapshot(userId);
-    decisions.set(userId, hasAct(snapshot, 'workspace:read', { workspaceId }).allow);
+    if (peer.userId === null || decisions.has(peer.userId)) continue;
+    decisions.set(peer.userId, holds(await resolveDaemonPeerIdentitySnapshot(peer.userId)));
   }
   return (peer) => (peer.userId === null ? true : (decisions.get(peer.userId) ?? false));
 }
@@ -73,11 +91,15 @@ export interface FilteredPeerBroadcast {
    * Queue one frame for read-filtered fan-out. Sends run strictly in
    * enqueue order; a missing server at send time (mid-rebind, disposed)
    * drops the frame — live peers re-converge via their next catch-up.
+   *
+   * `sameDeviceOnly` says the frame carries a same-device-only secret
+   * (a vault write): it goes to peers on this device whose person holds
+   * the workspace's vault, in place of those who read the workspace.
    */
   enqueue(
     frame: Record<string, unknown>,
     workspaceId: string,
-    opts?: { loopbackOnly?: boolean; excludeNodeId?: string },
+    opts?: { sameDeviceOnly?: boolean; excludeNodeId?: string },
   ): void;
 }
 
@@ -102,11 +124,18 @@ export function createFilteredPeerBroadcast(getServer: () => OracleWsServer | nu
           // keep the scope's any-admitted-user posture.
           const subjectWorkspaceId =
             workspaceId === EXTENSION_WORKSPACE_GLOBAL_SCOPE ? workspaceListReadSubjectForFrame(frame) : null;
-          const filterPeer = await makeWorkspaceReadFilter(
-            subjectWorkspaceId ?? workspaceId,
-            server.listConnectedPeers(),
-          );
-          server.broadcastFrame(frame, { ...opts, filterPeer });
+          const peers = server.listConnectedPeers();
+          // The vault's reach, both halves: the transport keeps the
+          // frame on this device, the filter to the people who hold it.
+          const sameDeviceOnly = opts?.sameDeviceOnly === true;
+          const filterPeer = sameDeviceOnly
+            ? await makeVaultHolderFilter(workspaceId, peers)
+            : await makeWorkspaceReadFilter(subjectWorkspaceId ?? workspaceId, peers);
+          server.broadcastFrame(frame, {
+            ...(opts?.excludeNodeId !== undefined ? { excludeNodeId: opts.excludeNodeId } : {}),
+            loopbackOnly: sameDeviceOnly,
+            filterPeer,
+          });
         })
         .catch((err: unknown) => {
           logger.warn(SCOPE, 'filtered broadcast failed', err);

@@ -2,9 +2,9 @@
  * The gate table of the sync + awareness dispatcher: a rule that names
  * an act must answer exactly as the capability it is audited under —
  * the decision and its reason — and the channels that name none are
- * the three that have no act. Two channels are kept from a peer: the
- * read of the host's own "Not accepted" record, and an entry of it
- * applied again.
+ * the three that have no act. Kept from a peer: the read of a
+ * workspace's vault, the reads of the host's own "Not accepted" record,
+ * and an entry of it applied again.
  */
 
 import { hasCapability, type IdentitySnapshot } from '@openheaders/core/identity';
@@ -104,7 +104,7 @@ describe("the sync dispatcher's gate table", () => {
     for (const [channel, act] of named) expect(act, channel).toBe('workspace:read');
   });
 
-  it('serves a peer every channel but the three of the "Not accepted" record: its two reads and its apply again', () => {
+  it('serves a peer every channel but the vault\'s read and the three of the "Not accepted" record', () => {
     const keptFromAPeer = [...SYNC_GATE_RULES]
       .filter(([, rule]) => rule.peer !== undefined)
       .map(([channel]) => channel);
@@ -112,12 +112,19 @@ describe("the sync dispatcher's gate table", () => {
       'oh.sync.applyNotAcceptedAgain',
       'oh.sync.readNotAcceptedVersion',
       'oh.sync.snapshotNotAccepted',
+      'oh.sync.snapshotVault',
     ]);
 
     for (const channel of SYNC_GATE_RULES.keys()) {
       expect(servesAPeer(channel), channel).toBe(!keptFromAPeer.includes(channel));
     }
     expect(servesAPeer('oh.sync.mutation')).toBe(true);
+
+    // Reading a workspace is not reading its vault: a page asks its own
+    // host, and a hub answers no peer on this channel.
+    const vault = SYNC_GATE_RULES.get('oh.sync.snapshotVault');
+    expect(vault).toMatchObject({ capability: 'workspace.read', act: 'workspace:read', peer: 'not-served' });
+    expect(vault?.ownPerson).toBeUndefined();
 
     const read = SYNC_GATE_RULES.get('oh.sync.snapshotNotAccepted');
     expect(read).toMatchObject({ capability: 'workspace.read', act: 'workspace:read', peer: 'not-served' });

@@ -35,7 +35,7 @@
  * and a **reach floor (WS-B B1)**: a same-device-only
  * mutation (a vault root secret) must never cross the wire to an
  * off-device backend. This is the client→backend mirror of the host-side
- * `loopbackOnly` broadcast + `offDevicePeer` catch-up gates (which cover
+ * `loopbackOnly` broadcast + `withholdSameDeviceOnly` catch-up gates (which cover
  * only the backend→peer direction). The "is the backend off-device?"
  * predicate is host-injected ({@link setOutboundReachGuard}) because the
  * loopback classification lives in the host.
@@ -133,7 +133,7 @@ export function evaluateOutboundEnvelope(envelope: MutationEnvelope): OutboundVe
 
   // Reach floor (WS-B B1): a same-device-only mutation (vault root secret)
   // must not cross the wire to an off-device backend — the client→backend
-  // mirror of the host-side loopbackOnly broadcast + offDevicePeer catch-up
+  // mirror of the host-side loopbackOnly broadcast + withholdSameDeviceOnly catch-up
   // gates. Cheapest + strongest (entity-type + a host predicate, no
   // snapshot), so it runs first.
   if (isSameDeviceOnlyMutation(envelope) && isBackendOffDevice(envelope.orgId)) {

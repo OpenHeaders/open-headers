@@ -82,6 +82,7 @@ import {
   type RespondToStateVectorResult,
   respondToStateVector,
 } from '../sync/handshake-responder';
+import { holdsTheVaultOf } from '../sync/vault-holder';
 
 const SCOPE = 'HandshakeDispatch';
 
@@ -426,6 +427,13 @@ export async function handleStateVector(
       };
       peerConn.reply(syncedFrame);
       return { kind: 'rejected', reason: 'permission-denied', detail: decision.reason };
+    }
+    // The person's half of the vault's reach: reading a workspace is
+    // not reading its vault, so a peer whose person does not hold it is
+    // caught up without it on the host's own device too — whatever the
+    // transport said of where the peer sits.
+    if (!isGlobalScope && !holdsTheVaultOf(snapshot, message.workspaceId)) {
+      responderOptions = { ...responderOptions, withholdSameDeviceOnly: true };
     }
     // Per-row read gate on the `__global__` workspace-list scope
     // (Phase 5 slice 2): `workspace.list` admits any directory user to

@@ -12,7 +12,7 @@
  * entry applied again.
  *
  * A rule is asked of a peer a hub serves and of the host's own person
- * alike, unless it says why its own person is not asked. Three rules
+ * alike, unless it says why its own person is not asked. Four rules
  * say a peer is not served their channel at all: what it reads or
  * applies again is the host's own.
  */
@@ -43,8 +43,8 @@ export interface SyncGateRule {
   /**
    * Why a peer a hub serves is not answered, where it is not.
    * `not-served`: the channel reads or applies again what is the host's
-   * own and never leaves it, so to a peer the dispatcher does not own
-   * the channel.
+   * own and never leaves it by this road, so to a peer the dispatcher
+   * does not own the channel.
    */
   readonly peer?: 'not-served';
   /**
@@ -90,7 +90,6 @@ const SNAPSHOT_READ_CHANNELS = [
   'oh.sync.snapshotEnvironments',
   'oh.sync.snapshotCollections',
   'oh.sync.snapshotWorkspaceVariables',
-  'oh.sync.snapshotVault',
   'oh.sync.snapshotFolders',
   'oh.sync.snapshotRequests',
   'oh.sync.snapshotGrpcRequests',
@@ -130,6 +129,11 @@ export const SYNC_GATE_RULES: ReadonlyMap<string, SyncGateRule> = new Map<string
   ],
 
   ...SNAPSHOT_READ_CHANNELS.map((type) => [type, aRead('workspace:read')] as const),
+
+  // The vault — a page's read of its own host's. Reading a workspace is
+  // not reading its vault: a hub hands one to a peer on its own plane,
+  // by the vault's reach (`../sync/vault-holder`), never on this one.
+  ['oh.sync.snapshotVault', { ...aRead('workspace:read'), peer: 'not-served' }],
 
   // The "Not accepted" record — what this host's person changed and the
   // server refused. Never on a wire, so never read by a peer.
