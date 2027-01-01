@@ -33,6 +33,7 @@ const h = vi.hoisted(() => ({
     string,
     { list: () => unknown[]; clear: () => void; delete?: (name: string, domain: string, path: string) => void }
   >(),
+  actsListeners: [] as Array<() => void>,
 }));
 
 vi.mock('@openheaders/core/identity', () => ({
@@ -42,6 +43,10 @@ vi.mock('@openheaders/core/identity', () => ({
   hasAct: (snapshot: unknown, act: string, ctx?: unknown) => h.hasAct(snapshot, act, ctx),
   emitAuditEntry: (entry: Record<string, unknown>) => {
     h.audits.push(entry);
+  },
+  listenToPeerSnapshotInputs: (onChange: () => void) => {
+    h.actsListeners.push(onChange);
+    return () => {};
   },
 }));
 vi.mock('@openheaders/core/storage', () => ({
@@ -82,8 +87,16 @@ beforeEach(() => {
   h.decision = { allow: true };
   h.audits = [];
   h.jars = new Map();
+  h.actsListeners = [];
   setHostScriptCapabilities(null);
 });
+
+/** The sender's role is taken back: what their acts are built from changed, and the act is now refused. */
+async function takeTheActBack(): Promise<void> {
+  h.decision = { allow: false, reason: 'no-workspace-role-assignment' };
+  for (const listener of [...h.actsListeners]) listener();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
 
 describe('createPeerRequestsRpc — ownership', () => {
   it('owns exactly the ten request channels', () => {
@@ -639,5 +652,80 @@ describe('createPeerRequestsRpc — cookie-jar channels', () => {
       'permission denied: workspace.write on ws-tab (no-grant)',
     );
     expect(clear).not.toHaveBeenCalled();
+  });
+});
+
+describe('createPeerRequestsRpc — a running send and its act', () => {
+  /** A send on the wire: it registers its Stop as the person it is run for and settles when stopped. */
+  function runningSend(sendId: string): {
+    execute: (message: Record<string, unknown>, emit: unknown, peer: SendPeer) => Promise<{ success: boolean }>;
+    started: () => boolean;
+    stopped: () => boolean;
+  } {
+    let started = false;
+    let stopped = false;
+    return {
+      execute: (_message, _emit, peer) =>
+        new Promise((resolve) => {
+          started = true;
+          const unregister = registerActiveSend(
+            sendId,
+            () => {
+              stopped = true;
+              unregister();
+              resolve({ success: true });
+            },
+            peer.actsFor,
+          );
+        }),
+      started: () => started,
+      stopped: () => stopped,
+    };
+  }
+
+  it.each(['executeRequest', 'executeGraphqlRequest', 'executeGrpcRequest'] as const)(
+    'stops a running %s whose act is taken back, as its own Stop does, audited',
+    async (type) => {
+      const send = runningSend('send-held');
+      const rpc = createPeerRequestsRpc({ [type]: send.execute });
+      const pending = rpc.dispatch({ type, sendId: 'send-held', workspaceId: 'ws-1' }, PEER);
+      await vi.waitFor(() => expect(send.started()).toBe(true));
+      h.audits = [];
+      await takeTheActBack();
+      expect(send.stopped()).toBe(true);
+      await expect(pending).resolves.toEqual({ success: true });
+      expect(h.audits).toEqual([
+        {
+          actorUserId: 'user-1',
+          capability: 'workspace.write',
+          act: 'request:run',
+          workspaceId: 'ws-1',
+          decision: { allow: false, reason: 'no-workspace-role-assignment' },
+        },
+      ]);
+    },
+  );
+
+  it('keeps a running send through a change that leaves its act', async () => {
+    const send = runningSend('send-kept');
+    const rpc = createPeerRequestsRpc({ executeRequest: send.execute });
+    const pending = rpc.dispatch({ type: 'executeRequest', sendId: 'send-kept', workspaceId: 'ws-1' }, PEER);
+    await vi.waitFor(() => expect(send.started()).toBe(true));
+    for (const listener of [...h.actsListeners]) listener();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(send.stopped()).toBe(false);
+    await rpc.dispatch({ type: 'abortRequestSend', sendId: 'send-kept' }, PEER);
+    await pending;
+  });
+
+  it('asks nothing for a send that settled, one that names no id, or a jar channel', async () => {
+    h.jars.set('ws-1', { list: () => [], clear: () => {} });
+    const rpc = createPeerRequestsRpc({ executeRequest: async () => ({ success: true }) });
+    await rpc.dispatch({ type: 'executeRequest', sendId: 'send-done', workspaceId: 'ws-1' }, PEER);
+    await rpc.dispatch({ type: 'executeRequest', workspaceId: 'ws-1' }, PEER);
+    await rpc.dispatch({ type: 'getCookieJarSummary', workspaceId: 'ws-1' }, PEER);
+    h.resolveSnapshot.mockClear();
+    await takeTheActBack();
+    expect(h.resolveSnapshot).not.toHaveBeenCalled();
   });
 });

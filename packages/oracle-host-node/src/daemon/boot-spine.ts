@@ -191,6 +191,7 @@ import { createGateModeResolver } from './gate-mode';
 import { offerWorkspaceRowsToUserPeers } from './grant-workspace-offer';
 import { retractWorkspaceRowsFromUserPeers } from './grant-workspace-retract';
 import { createHealthzHandler } from './healthz';
+import { createHeldUnderAct } from './held-under-act';
 import { detectNodeHostOs } from './host-os';
 import { installLicenseRefreshAgent } from './license-refresh-agent';
 import { installLicenseSlot } from './license-slot';
@@ -1204,6 +1205,9 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
   // personal machine on another device's behalf is the operator's
   // call). The stored record overrides either.
   const peerExecute = createPeerExecuteOptIn({ hostKind: config.identity.hostKind });
+  // What the three run planes hold open for a peer — one list, so a
+  // role taken back ends the sockets and the sends it opened.
+  const heldUnderAct = createHeldUnderAct();
 
   const adminChannels = createAdminChannelHandlers({
     pairing: pairingService,
@@ -1861,9 +1865,9 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
       handshakeIdentity: config.handshakeIdentity,
       peerRpc: composePeerRpc(
         createPeerAdminRpc({ channels: adminChannels }),
-        createPeerRequestsRpc({ cliStatus: () => cliProvision.status(), peerExecute }),
-        createDelegatedRequestsRpc({ peerExecute }),
-        createDelegatedSocketsRpc({ peerExecute }),
+        createPeerRequestsRpc({ cliStatus: () => cliProvision.status(), peerExecute, heldUnderAct }),
+        createDelegatedRequestsRpc({ peerExecute, heldUnderAct }),
+        createDelegatedSocketsRpc({ peerExecute, heldUnderAct }),
         ...(mockDoor !== null
           ? [
               createDelegatedMocksRpc({
@@ -1949,6 +1953,7 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
     unsubscribeTrafficStatus();
     captureFeedbackPush.dispose();
     actsTeller.dispose();
+    heldUnderAct.dispose();
     trafficTap.dispose();
     trafficMirror.dispose();
     uninstallTrafficMirrorInterposer();

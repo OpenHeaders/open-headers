@@ -39,6 +39,10 @@
  * says whether the peer sits on another device: such a send reads no
  * vault entry of this host — the same-device law the sync planes hold
  * (`@openheaders/oracle/live/request-exec/vault-reach`).
+ *
+ * A send is held under the act it was sent with for as long as it runs
+ * (`held-under-act.ts`): the act taken back, it is stopped as its own
+ * Stop stops it — so an open stream ends with the role that opened it.
  */
 
 import type { GrpcStreamEventWire, RequestStreamEventWire } from '@openheaders/core/bridge';
@@ -56,7 +60,8 @@ import { handleExecuteGraphqlRequestRpc } from './execute-graphql-request-rpc';
 import { type ExecuteGrpcRequestRpcResult, handleExecuteGrpcRequestRpc } from './execute-grpc-request-rpc';
 import { type ExecuteRequestRpcResult, handleExecuteRequestRpc } from './execute-request-rpc';
 import { daemonExecutedOn } from './executed-on';
-import { assertPeerAct, type PeerActGate, RUNS_A_REQUEST } from './peer-act-gate';
+import { createHeldUnderAct, type GrantedAct, type HeldUnderAct } from './held-under-act';
+import { type PeerActGate, RUNS_A_REQUEST } from './peer-act-gate';
 import { defaultPeerExecuteOptIn, type PeerExecuteOptIn } from './peer-execute-opt-in';
 import { peerGrpcStreamFrameSink, peerStreamFrameSink } from './peer-stream-sinks';
 import { type ExecuteAsker, getHostScriptCapability } from './script-capability';
@@ -125,10 +130,37 @@ export interface PeerRequestsRpcOptions {
   /** The egress opt-in gate — the spine composes one per host posture;
    *  absent (test rigs) the desktop's remote-off default. */
   peerExecute?: PeerExecuteOptIn;
+  /** What this host holds open under an act — the spine's one; absent
+   *  (test rigs) one of this plane's own. */
+  heldUnderAct?: HeldUnderAct;
+}
+
+/**
+ * Run a send held under its act: taken back, the send is stopped as its
+ * own Stop stops it. A send that names no id has no Stop — one exchange,
+ * answered whole — and is not held.
+ */
+async function whileHeld<T>(
+  granted: GrantedAct,
+  frame: Record<string, unknown>,
+  userId: string,
+  run: () => Promise<T>,
+): Promise<T> {
+  const { sendId } = frame;
+  if (typeof sendId !== 'string') return run();
+  const release = granted.hold(() => {
+    stopActiveSend(sendId, userId);
+  });
+  try {
+    return await run();
+  } finally {
+    release();
+  }
 }
 
 export function createPeerRequestsRpc(options: PeerRequestsRpcOptions = {}): WsPeerRpcHooks {
   const peerExecute = options.peerExecute ?? defaultPeerExecuteOptIn();
+  const heldUnderAct = options.heldUnderAct ?? createHeldUnderAct();
   const executeRequest =
     options.executeRequest ??
     ((message: Record<string, unknown>, emitStreamFrame: (event: RequestStreamEventWire) => void, peer: SendPeer) =>
@@ -212,7 +244,7 @@ export function createPeerRequestsRpc(options: PeerRequestsRpcOptions = {}): WsP
       // the handlers' own fallback.
       const workspaceId =
         typeof message.workspaceId === 'string' ? message.workspaceId : (getActiveWorkspaceId() ?? 'default');
-      await assertPeerAct(peer, GATE_BY_CHANNEL[type], workspaceId);
+      const granted = await heldUnderAct.ask(peer, GATE_BY_CHANNEL[type], workspaceId);
 
       // A context send from a peer is answered HERE — a place the frame
       // names would make this host hop onward, which no surface asks
@@ -234,14 +266,18 @@ export function createPeerRequestsRpc(options: PeerRequestsRpcOptions = {}): WsP
           // network locale, not the calling surface's. Stamped at run
           // time on success and error snapshots alike; refusals throw
           // above and carry no snapshot to stamp.
-          const result = await executeRequest(contextFrame, peerStreamFrameSink(peer.userId), sendPeer);
+          const result = await whileHeld(granted, contextFrame, peer.userId, () =>
+            executeRequest(contextFrame, peerStreamFrameSink(peer.userId), sendPeer),
+          );
           return result.snapshot
             ? { ...result, snapshot: { ...result.snapshot, executedOn: daemonExecutedOn() } }
             : result;
         }
         case 'executeGraphqlRequest': {
           // The compiled HTTP send — the HTTP branch's stamp verbatim.
-          const result = await executeGraphqlRequest(contextFrame, peerStreamFrameSink(peer.userId), sendPeer);
+          const result = await whileHeld(granted, contextFrame, peer.userId, () =>
+            executeGraphqlRequest(contextFrame, peerStreamFrameSink(peer.userId), sendPeer),
+          );
           return result.snapshot
             ? { ...result, snapshot: { ...result.snapshot, executedOn: daemonExecutedOn() } }
             : result;
@@ -249,7 +285,9 @@ export function createPeerRequestsRpc(options: PeerRequestsRpcOptions = {}): WsP
         case 'executeGrpcRequest': {
           // Same egress-attribution stamp as the HTTP branch — this
           // machine dialed the gRPC target on the peer's behalf.
-          const result = await executeGrpcRequest(contextFrame, peerGrpcStreamFrameSink(peer.userId), sendPeer);
+          const result = await whileHeld(granted, contextFrame, peer.userId, () =>
+            executeGrpcRequest(contextFrame, peerGrpcStreamFrameSink(peer.userId), sendPeer),
+          );
           return result.snapshot
             ? { ...result, snapshot: { ...result.snapshot, executedOn: daemonExecutedOn() } }
             : result;

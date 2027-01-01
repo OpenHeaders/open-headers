@@ -23,7 +23,9 @@
  * are authorized by the caller-minted socket id AND its owner — a
  * socket answers only the user that opened it. A socket whose user
  * has no peer left on this host is torn down (its events would go
- * nowhere).
+ * nowhere). A socket is held under the act it was opened with
+ * (`held-under-act.ts`): the act taken back, it is aborted and its end
+ * says the refusal.
  */
 
 import {
@@ -60,7 +62,8 @@ import { createNodeGrpcTransport } from '../live/node-grpc-transport';
 import { createNodeMqttTransport } from '../live/node-mqtt-transport';
 import { createNodeWsTransport } from '../live/node-ws-transport';
 import { daemonExecutedOn } from './executed-on';
-import { assertPeerAct, RUNS_A_REQUEST } from './peer-act-gate';
+import { createHeldUnderAct, type GrantedAct, type HeldUnderAct } from './held-under-act';
+import { RUNS_A_REQUEST } from './peer-act-gate';
 import { defaultPeerExecuteOptIn, type PeerExecuteOptIn } from './peer-execute-opt-in';
 import { getWsPeerServer } from './ws-peer-slot';
 
@@ -72,6 +75,9 @@ export interface DelegatedSocketsRpcOptions {
   /** The egress opt-in gate — the spine composes one per host posture;
    *  absent (test rigs) the desktop's remote-off default. */
   peerExecute?: PeerExecuteOptIn;
+  /** What this host holds open under an act — the spine's one; absent
+   *  (test rigs) one of this plane's own. */
+  heldUnderAct?: HeldUnderAct;
 }
 
 type OpenSocket =
@@ -107,6 +113,7 @@ export function createDelegatedSocketsRpc(options: DelegatedSocketsRpcOptions = 
   const mqttTransport = options.mqttTransport ?? createNodeMqttTransport();
   const grpcTransport = options.grpcTransport ?? createNodeGrpcTransport();
   const peerExecute = options.peerExecute ?? defaultPeerExecuteOptIn();
+  const heldUnderAct = options.heldUnderAct ?? createHeldUnderAct();
   const sockets = new Map<string, OpenSocket>();
   // A user's sockets die with their last peer — subscribed once per
   // server instance (a bind swap mints a new server).
@@ -128,16 +135,36 @@ export function createDelegatedSocketsRpc(options: DelegatedSocketsRpcOptions = 
     });
   }
 
-  async function gate(message: Record<string, unknown>, peer: WsPeerRpcContext): Promise<string> {
+  async function gate(message: Record<string, unknown>, peer: WsPeerRpcContext): Promise<GrantedAct> {
     await peerExecute.assert(peer);
     const workspaceId =
       typeof message.workspaceId === 'string' && message.workspaceId !== '' ? message.workspaceId : null;
     if (workspaceId === null) throw new Error(DELEGATED_SEND_WORKSPACE_REQUIRED_MESSAGE);
-    await assertPeerAct(peer, RUNS_A_REQUEST, workspaceId);
-    return workspaceId;
+    return heldUnderAct.ask(peer, RUNS_A_REQUEST, workspaceId);
   }
 
-  function openWs(message: Record<string, unknown>, peer: WsPeerRpcContext): DelegatedSocketOpenResult {
+  /** Hold a socket under its act. Taken back, the socket is gone at
+   *  once and aborted, and its end says the refusal whatever the seam's
+   *  own end carries. */
+  function holdSocket(
+    granted: GrantedAct,
+    socketId: string,
+    controller: AbortController,
+  ): { release: () => void; refusal: () => DelegatedSocketEndError | undefined } {
+    let refusal: DelegatedSocketEndError | undefined;
+    const release = granted.hold((message) => {
+      refusal = { message };
+      sockets.delete(socketId);
+      controller.abort();
+    });
+    return { release, refusal: () => refusal };
+  }
+
+  function openWs(
+    message: Record<string, unknown>,
+    peer: WsPeerRpcContext,
+    granted: GrantedAct,
+  ): DelegatedSocketOpenResult {
     const executedOn = daemonExecutedOn();
     const parsed = parseDelegatedWsOpenFrame(message);
     if (!parsed.ok) return { success: false, error: parsed.error, executedOn };
@@ -147,6 +174,7 @@ export function createDelegatedSocketsRpc(options: DelegatedSocketsRpcOptions = 
     ensureSweep();
     const emit = socketEventSink(peer.userId);
     const controller = new AbortController();
+    const act = holdSocket(granted, socketId, controller);
     let seq = 0;
     const writer = wsTransport.connect(
       request,
@@ -158,7 +186,9 @@ export function createDelegatedSocketsRpc(options: DelegatedSocketsRpcOptions = 
         onClose: (close) => emit({ socketId, seq: seq++, kind: 'close', ...close }),
         onEnd: (error) => {
           sockets.delete(socketId);
-          emit({ socketId, seq: seq++, kind: 'end', ...(error !== undefined ? { error: endErrorOf(error) } : {}) });
+          act.release();
+          const ended = act.refusal() ?? (error !== undefined ? endErrorOf(error) : undefined);
+          emit({ socketId, seq: seq++, kind: 'end', ...(ended !== undefined ? { error: ended } : {}) });
         },
       },
       controller.signal,
@@ -167,7 +197,11 @@ export function createDelegatedSocketsRpc(options: DelegatedSocketsRpcOptions = 
     return { success: true, executedOn };
   }
 
-  function openMqtt(message: Record<string, unknown>, peer: WsPeerRpcContext): DelegatedSocketOpenResult {
+  function openMqtt(
+    message: Record<string, unknown>,
+    peer: WsPeerRpcContext,
+    granted: GrantedAct,
+  ): DelegatedSocketOpenResult {
     const executedOn = daemonExecutedOn();
     const parsed = parseDelegatedMqttOpenFrame(message);
     if (!parsed.ok) return { success: false, error: parsed.error, executedOn };
@@ -177,6 +211,7 @@ export function createDelegatedSocketsRpc(options: DelegatedSocketsRpcOptions = 
     ensureSweep();
     const emit = socketEventSink(peer.userId);
     const controller = new AbortController();
+    const act = holdSocket(granted, socketId, controller);
     let seq = 0;
     const writer = mqttTransport.connect(
       request,
@@ -186,7 +221,9 @@ export function createDelegatedSocketsRpc(options: DelegatedSocketsRpcOptions = 
         onData: (chunk) => emit({ socketId, seq: seq++, kind: 'data', dataBase64: toBase64(chunk) }),
         onEnd: (error) => {
           sockets.delete(socketId);
-          emit({ socketId, seq: seq++, kind: 'end', ...(error !== undefined ? { error: endErrorOf(error) } : {}) });
+          act.release();
+          const ended = act.refusal() ?? (error !== undefined ? endErrorOf(error) : undefined);
+          emit({ socketId, seq: seq++, kind: 'end', ...(ended !== undefined ? { error: ended } : {}) });
         },
       },
       controller.signal,
@@ -199,7 +236,11 @@ export function createDelegatedSocketsRpc(options: DelegatedSocketsRpcOptions = 
    *  the trailers fan as they arrive (unwrapping is the context's
    *  core-proto pass); a pre-head failure ends with the canonical
    *  status the transport assigned it beside the trust remedy. */
-  function openGrpc(message: Record<string, unknown>, peer: WsPeerRpcContext): DelegatedSocketOpenResult {
+  function openGrpc(
+    message: Record<string, unknown>,
+    peer: WsPeerRpcContext,
+    granted: GrantedAct,
+  ): DelegatedSocketOpenResult {
     const executedOn = daemonExecutedOn();
     const parsed = parseDelegatedGrpcOpenFrame(message);
     if (!parsed.ok) return { success: false, error: parsed.error, executedOn };
@@ -213,22 +254,21 @@ export function createDelegatedSocketsRpc(options: DelegatedSocketsRpcOptions = 
     ensureSweep();
     const emit = socketEventSink(peer.userId);
     const controller = new AbortController();
+    const act = holdSocket(granted, socketId, controller);
     let seq = 0;
     const onEnd = (error?: GrpcTransportError): void => {
       sockets.delete(socketId);
-      emit({
-        socketId,
-        seq: seq++,
-        kind: 'end',
-        ...(error !== undefined
+      act.release();
+      // A refusal is this host's, not the target's: it carries no status.
+      const ended =
+        act.refusal() ??
+        (error !== undefined
           ? {
-              error: {
-                ...endErrorOf(error),
-                ...(error.canonicalStatus !== undefined ? { canonicalStatus: error.canonicalStatus } : {}),
-              },
+              ...endErrorOf(error),
+              ...(error.canonicalStatus !== undefined ? { canonicalStatus: error.canonicalStatus } : {}),
             }
-          : {}),
-      });
+          : undefined);
+      emit({ socketId, seq: seq++, kind: 'end', ...(ended !== undefined ? { error: ended } : {}) });
     };
     let writer: GrpcStreamWriter;
     try {
@@ -260,6 +300,7 @@ export function createDelegatedSocketsRpc(options: DelegatedSocketsRpcOptions = 
     } catch (err) {
       // A transport that refuses synchronously (a malformed target)
       // never registered a socket — the refusal is the open's answer.
+      act.release();
       return { success: false, error: err instanceof Error ? err.message : String(err), executedOn };
     }
     sockets.set(socketId, { kind: 'grpc', userId: peer.userId, writer, abort: () => controller.abort() });
@@ -330,18 +371,9 @@ export function createDelegatedSocketsRpc(options: DelegatedSocketsRpcOptions = 
     },
     async dispatch(message: Record<string, unknown>, peer: WsPeerRpcContext): Promise<unknown> {
       const type = message.type;
-      if (type === DELEGATE_WS_OPEN_CHANNEL) {
-        await gate(message, peer);
-        return openWs(message, peer);
-      }
-      if (type === DELEGATE_MQTT_OPEN_CHANNEL) {
-        await gate(message, peer);
-        return openMqtt(message, peer);
-      }
-      if (type === DELEGATE_GRPC_OPEN_CHANNEL) {
-        await gate(message, peer);
-        return openGrpc(message, peer);
-      }
+      if (type === DELEGATE_WS_OPEN_CHANNEL) return openWs(message, peer, await gate(message, peer));
+      if (type === DELEGATE_MQTT_OPEN_CHANNEL) return openMqtt(message, peer, await gate(message, peer));
+      if (type === DELEGATE_GRPC_OPEN_CHANNEL) return openGrpc(message, peer, await gate(message, peer));
       // The riders ride ahead of the capability tier — the socket id
       // and its owner are the authorization (the Stop precedent); no
       // capability decision is made, so no audit row.

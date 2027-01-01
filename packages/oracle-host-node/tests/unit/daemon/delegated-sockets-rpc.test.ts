@@ -6,7 +6,8 @@
  * opener's peers alone, tagged by the caller-minted id with a
  * per-socket sequence; the riders write into the socket by its id
  * and answer only its owner; the abort tears it down; a user's
- * sockets die with their last peer.
+ * sockets die with their last peer, and a socket with the act it was
+ * opened under.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,6 +20,7 @@ const h = vi.hoisted(() => ({
   hasCapability: vi.fn((_snapshot: unknown, _capability: string, _ctx?: unknown) => h.decision),
   hasAct: vi.fn((_snapshot: unknown, _act: string, _ctx?: unknown) => h.decision),
   audits: [] as Record<string, unknown>[],
+  actsListeners: [] as Array<() => void>,
 }));
 
 vi.mock('@openheaders/core/identity', () => ({
@@ -28,6 +30,10 @@ vi.mock('@openheaders/core/identity', () => ({
   hasAct: (snapshot: unknown, act: string, ctx?: unknown) => h.hasAct(snapshot, act, ctx),
   emitAuditEntry: (entry: Record<string, unknown>) => {
     h.audits.push(entry);
+  },
+  listenToPeerSnapshotInputs: (onChange: () => void) => {
+    h.actsListeners.push(onChange);
+    return () => {};
   },
 }));
 vi.mock('@openheaders/core/storage', () => ({
@@ -156,8 +162,18 @@ beforeEach(() => {
   h.settings = { 'backend.allowRemotePeerExecute': true };
   h.decision = { allow: true };
   h.audits = [];
+  h.actsListeners = [];
   setWsPeerServer(null);
 });
+
+/** The opener's role is taken back: what their acts are built from changed, and the act is now refused. */
+async function takeTheActBack(): Promise<void> {
+  h.decision = { allow: false, reason: 'no-workspace-role-assignment' };
+  for (const listener of [...h.actsListeners]) listener();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+const TAKEN_BACK = 'permission denied: workspace.write on ws-1 (no-workspace-role-assignment)';
 
 describe('createDelegatedSocketsRpc — ownership and the gate', () => {
   it('owns the three opens and the seven riders', () => {
@@ -300,6 +316,55 @@ describe('createDelegatedSocketsRpc — a WebSocket', () => {
     server.listeners[0]({ kind: 'disconnect', peer: { userId: 'user-1' } as PeerSummary });
     expect(ws.sessions[0].signal?.aborted).toBe(true);
   });
+
+  it('ends a socket whose act is taken back: aborted, gone to its riders, its end saying the refusal', async () => {
+    const server = installFakeServer();
+    const ws = fakeWsTransport();
+    const rpc = createDelegatedSocketsRpc({ wsTransport: ws, mqttTransport: fakeMqttTransport() });
+    await rpc.dispatch(openWs(), PEER);
+    ws.sessions[0].callbacks.onOpen('', '');
+    h.audits = [];
+    await takeTheActBack();
+    expect(ws.sessions[0].signal?.aborted).toBe(true);
+    expect(server.frames.at(-1)?.payload).toEqual({
+      socketId: 'sock-1',
+      seq: 1,
+      kind: 'end',
+      error: { message: TAKEN_BACK },
+    });
+    expect(h.audits).toEqual([
+      {
+        actorUserId: 'user-1',
+        capability: 'workspace.write',
+        act: 'request:run',
+        workspaceId: 'ws-1',
+        decision: { allow: false, reason: 'no-workspace-role-assignment' },
+      },
+    ]);
+    await expect(rpc.dispatch({ type: 'delegateWsSend', socketId: 'sock-1', text: 'late' }, PEER)).resolves.toEqual({
+      success: false,
+      error: 'No such socket',
+    });
+    expect(ws.sent).toEqual([]);
+  });
+
+  it('keeps a socket open through a change that leaves its act, and asks nothing for one that ended', async () => {
+    const server = installFakeServer();
+    const ws = fakeWsTransport();
+    const rpc = createDelegatedSocketsRpc({ wsTransport: ws, mqttTransport: fakeMqttTransport() });
+    await rpc.dispatch(openWs(), PEER);
+    for (const listener of [...h.actsListeners]) listener();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(ws.sessions[0].signal?.aborted).toBe(false);
+    await expect(
+      rpc.dispatch({ type: 'delegateWsSend', socketId: 'sock-1', text: 'still here' }, PEER),
+    ).resolves.toEqual({ success: true });
+    ws.sessions[0].callbacks.onEnd();
+    h.resolveSnapshot.mockClear();
+    await takeTheActBack();
+    expect(h.resolveSnapshot).not.toHaveBeenCalled();
+    expect(server.frames.filter((frame) => frame.payload.kind === 'end')).toHaveLength(1);
+  });
 });
 
 describe('createDelegatedSocketsRpc — an MQTT byte stream', () => {
@@ -340,6 +405,28 @@ describe('createDelegatedSocketsRpc — an MQTT byte stream', () => {
       success: false,
       error: 'Not a WebSocket',
     });
+  });
+
+  it('ends a stream whose act is taken back, its end saying the refusal', async () => {
+    const server = installFakeServer();
+    const mqtt = fakeMqttTransport();
+    const rpc = createDelegatedSocketsRpc({ wsTransport: fakeWsTransport(), mqttTransport: mqtt });
+    await rpc.dispatch(
+      { type: 'delegateMqttOpen', socketId: 'sock-m', workspaceId: 'ws-1', request: MQTT_REQUEST },
+      PEER,
+    );
+    mqtt.streams[0].callbacks.onConnect();
+    await takeTheActBack();
+    expect(server.frames.at(-1)?.payload).toEqual({
+      socketId: 'sock-m',
+      seq: 1,
+      kind: 'end',
+      error: { message: TAKEN_BACK },
+    });
+    await expect(
+      rpc.dispatch({ type: 'delegateMqttWrite', socketId: 'sock-m', bytesBase64: 'EAA=' }, PEER),
+    ).resolves.toEqual({ success: false, error: 'No such socket' });
+    expect(mqtt.written).toEqual([]);
   });
 });
 
@@ -482,6 +569,41 @@ describe('createDelegatedSocketsRpc — a gRPC streaming call', () => {
     });
     expect(grpc.streams[1].signal?.aborted).toBe(true);
     expect(server.frames.at(-1)?.payload).toMatchObject({ socketId: 'sock-g2', kind: 'end' });
+  });
+
+  it("ends a stream whose act is taken back: the refusal, and no status of the seam's own end", async () => {
+    const server = installFakeServer();
+    const grpc = fakeGrpcTransport();
+    grpc.openStream = (request, callbacks, signal) => {
+      grpc.streams.push({ request, callbacks, signal });
+      signal?.addEventListener('abort', () =>
+        callbacks.onEnd(new GrpcTransportError('Call aborted before a response arrived.', 1)),
+      );
+      return {
+        sendMessage: (message) => {
+          grpc.sent.push(message);
+        },
+        halfClose: () => {},
+      };
+    };
+    const rpc = createDelegatedSocketsRpc({
+      wsTransport: fakeWsTransport(),
+      mqttTransport: fakeMqttTransport(),
+      grpcTransport: grpc,
+    });
+    await rpc.dispatch(openGrpc(), PEER);
+    await takeTheActBack();
+    expect(grpc.streams[0].signal?.aborted).toBe(true);
+    expect(server.frames.at(-1)?.payload).toEqual({
+      socketId: 'sock-g',
+      seq: 0,
+      kind: 'end',
+      error: { message: TAKEN_BACK },
+    });
+    await expect(
+      rpc.dispatch({ type: 'delegateGrpcSend', socketId: 'sock-g', messageBase64: 'CAE=' }, PEER),
+    ).resolves.toEqual({ success: false, error: 'No such socket' });
+    expect(grpc.sent).toEqual([]);
   });
 
   it('refuses the open, stamped, on a place whose transport cannot open streams', async () => {

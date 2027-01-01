@@ -7,7 +7,8 @@
  * the transport's streaming leg with the head and chunk frames fanned
  * to the calling user's peers, the shared Stop registry aborting it,
  * and every answer — success or the transport's classified failure —
- * stamped with this host's label. Nothing here resolves anything.
+ * stamped with this host's label; a running send is aborted with the
+ * act it was sent under. Nothing here resolves anything.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,6 +21,7 @@ const h = vi.hoisted(() => ({
   hasCapability: vi.fn((_snapshot: unknown, _capability: string, _ctx?: unknown) => h.decision),
   hasAct: vi.fn((_snapshot: unknown, _act: string, _ctx?: unknown) => h.decision),
   audits: [] as Record<string, unknown>[],
+  actsListeners: [] as Array<() => void>,
 }));
 
 vi.mock('@openheaders/core/identity', () => ({
@@ -29,6 +31,10 @@ vi.mock('@openheaders/core/identity', () => ({
   hasAct: (snapshot: unknown, act: string, ctx?: unknown) => h.hasAct(snapshot, act, ctx),
   emitAuditEntry: (entry: Record<string, unknown>) => {
     h.audits.push(entry);
+  },
+  listenToPeerSnapshotInputs: (onChange: () => void) => {
+    h.actsListeners.push(onChange);
+    return () => {};
   },
 }));
 vi.mock('@openheaders/core/storage', () => ({
@@ -144,8 +150,16 @@ beforeEach(() => {
   h.settings = { 'backend.allowRemotePeerExecute': true };
   h.decision = { allow: true };
   h.audits = [];
+  h.actsListeners = [];
   setWsPeerServer(null);
 });
+
+/** The sender's role is taken back: what their acts are built from changed, and the act is now refused. */
+async function takeTheActBack(): Promise<void> {
+  h.decision = { allow: false, reason: 'no-workspace-role-assignment' };
+  for (const listener of [...h.actsListeners]) listener();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
 
 describe('createDelegatedRequestsRpc — ownership', () => {
   it('owns the delegateRequest and delegateGrpcInvoke channels alone', () => {
@@ -373,6 +387,37 @@ describe('createDelegatedRequestsRpc — the exchange', () => {
     expect(calls).toHaveLength(1);
     expect(result.success).toBe(true);
   });
+
+  it('aborts a running send whose act is taken back, audited, and asks nothing for one that settled', async () => {
+    const transport = fakeTransport(
+      (_request, _observer, signal) =>
+        new Promise<TransportResponse>((resolve) => {
+          signal?.addEventListener('abort', () =>
+            resolve({ ...RESPONSE, body: '{"ok"', bodyBytes: 5, streamEndedEarly: { reason: 'aborted' } }),
+          );
+        }),
+    );
+    const rpc = createDelegatedRequestsRpc({ transport });
+    const pending = rpc.dispatch(frame({ sendId: 'send-held' }), PEER);
+    await vi.waitFor(() => expect(transport.calls).toHaveLength(1));
+    h.audits = [];
+    await takeTheActBack();
+    const result = (await pending) as DelegatedRequestResult;
+    expect(result.success && result.response.streamEndedEarly).toEqual({ reason: 'aborted' });
+    expect(h.audits).toEqual([
+      {
+        actorUserId: 'user-1',
+        capability: 'workspace.write',
+        act: 'request:run',
+        workspaceId: 'ws-1',
+        decision: { allow: false, reason: 'no-workspace-role-assignment' },
+      },
+    ]);
+    // The send settled: it is held no longer, so the next change reads nothing.
+    h.resolveSnapshot.mockClear();
+    await takeTheActBack();
+    expect(h.resolveSnapshot).not.toHaveBeenCalled();
+  });
 });
 
 // ── The unary gRPC call — the request half's second exchange ────────
@@ -504,6 +549,24 @@ describe('createDelegatedRequestsRpc — a unary gRPC call', () => {
     const result = (await pending) as DelegatedGrpcInvokeResult;
     expect(result.success && result.response.bodyBase64).toBe('');
     expect(stopActiveSend('grpc-stop', PEER.userId)).toBe(false);
+  });
+
+  it('aborts a running call whose act is taken back', async () => {
+    const grpc = fakeGrpcTransport(
+      (_request, signal) =>
+        new Promise<GrpcTransportResponse>((resolve) => {
+          signal?.addEventListener('abort', () =>
+            resolve({ ...GRPC_RESPONSE, body: new Uint8Array(), bodyTruncated: false }),
+          );
+        }),
+    );
+    const rpc = createDelegatedRequestsRpc({ transport: fakeTransport(async () => RESPONSE), grpcTransport: grpc });
+    const pending = rpc.dispatch(grpcFrame({ sendId: 'grpc-held' }), PEER);
+    await vi.waitFor(() => expect(grpc.calls).toHaveLength(1));
+    await takeTheActBack();
+    expect(grpc.calls[0].signal?.aborted).toBe(true);
+    const result = (await pending) as DelegatedGrpcInvokeResult;
+    expect(result.success && result.response.bodyBase64).toBe('');
   });
 
   it("answers the transport's classified pre-head failure with its canonical status and hint, stamped", async () => {

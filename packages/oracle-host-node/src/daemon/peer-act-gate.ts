@@ -9,6 +9,7 @@
 
 import {
   type Capability,
+  type CapabilityDecision,
   emitAuditEntry,
   hasAct,
   resolveDaemonPeerIdentitySnapshot,
@@ -26,12 +27,33 @@ export interface PeerActGate {
 /** A send, a call or a socket this host opens on a peer's behalf — both request families ask it. */
 export const RUNS_A_REQUEST: PeerActGate = { act: 'request:run', capability: 'workspace.write' };
 
+/** Judge `userId` on `workspaceId` over a fresh snapshot — no row, no throw. */
+export async function judgePeerAct(
+  userId: string,
+  gate: PeerActGate,
+  workspaceId: string,
+): Promise<CapabilityDecision> {
+  return hasAct(await resolveDaemonPeerIdentitySnapshot(userId), gate.act, { workspaceId });
+}
+
+/** The row a decision of this gate writes. */
+export function auditPeerAct(
+  userId: string,
+  gate: PeerActGate,
+  workspaceId: string,
+  decision: CapabilityDecision,
+): void {
+  emitAuditEntry({ actorUserId: userId, capability: gate.capability, act: gate.act, workspaceId, decision });
+}
+
+/** The sentence a refusal of this gate carries. */
+export function peerActRefusal(gate: PeerActGate, workspaceId: string, decision: CapabilityDecision): string {
+  return `permission denied: ${gate.capability} on ${workspaceId} (${decision.reason ?? 'denied'})`;
+}
+
 /** Judge the peer's user on `workspaceId`, audited; a refusal throws. */
 export async function assertPeerAct(peer: WsPeerRpcContext, gate: PeerActGate, workspaceId: string): Promise<void> {
-  const snapshot = await resolveDaemonPeerIdentitySnapshot(peer.userId);
-  const decision = hasAct(snapshot, gate.act, { workspaceId });
-  emitAuditEntry({ actorUserId: peer.userId, capability: gate.capability, act: gate.act, workspaceId, decision });
-  if (!decision.allow) {
-    throw new Error(`permission denied: ${gate.capability} on ${workspaceId} (${decision.reason ?? 'denied'})`);
-  }
+  const decision = await judgePeerAct(peer.userId, gate, workspaceId);
+  auditPeerAct(peer.userId, gate, workspaceId, decision);
+  if (!decision.allow) throw new Error(peerActRefusal(gate, workspaceId, decision));
 }

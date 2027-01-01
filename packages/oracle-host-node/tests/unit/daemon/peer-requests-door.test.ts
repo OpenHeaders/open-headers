@@ -20,6 +20,7 @@ vi.mock('@openheaders/core/identity', () => ({
   hasCapability: () => ({ allow: true }),
   hasAct: () => ({ allow: true }),
   emitAuditEntry: () => {},
+  listenToPeerSnapshotInputs: () => () => {},
 }));
 vi.mock('@openheaders/core/storage', () => ({
   hostStorage: { get: async () => ({ 'backend.allowRemotePeerExecute': true }) },

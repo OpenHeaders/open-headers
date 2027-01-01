@@ -39,7 +39,9 @@
  * its Stop and nobody else's is. The HTTP send's
  * flush-batched `requestStreamEvent` emitter fans the head and body
  * chunks back to the calling user's peers. The context does everything
- * after the answer: its snapshot, its jar, its scripts.
+ * after the answer: its snapshot, its jar, its scripts. An exchange is
+ * held under the act it was sent with (`held-under-act.ts`): the act
+ * taken back, it is aborted as its Stop aborts it.
  */
 
 import {
@@ -65,7 +67,8 @@ import type { WsPeerRpcContext, WsPeerRpcHooks } from '../host-runtime/ws-server
 import { createNodeGrpcTransport } from '../live/node-grpc-transport';
 import { createNodeRequestTransport } from '../live/node-request-transport';
 import { daemonExecutedOn } from './executed-on';
-import { assertPeerAct, RUNS_A_REQUEST } from './peer-act-gate';
+import { createHeldUnderAct, type GrantedAct, type HeldUnderAct } from './held-under-act';
+import { RUNS_A_REQUEST } from './peer-act-gate';
 import { defaultPeerExecuteOptIn, type PeerExecuteOptIn } from './peer-execute-opt-in';
 import { peerStreamFrameSink } from './peer-stream-sinks';
 
@@ -80,22 +83,25 @@ export interface DelegatedRequestsRpcOptions {
   /** The egress opt-in gate — the spine composes one per host posture;
    *  absent (test rigs) the desktop's remote-off default. */
   peerExecute?: PeerExecuteOptIn;
+  /** What this host holds open under an act — the spine's one; absent
+   *  (test rigs) one of this plane's own. */
+  heldUnderAct?: HeldUnderAct;
 }
 
 export function createDelegatedRequestsRpc(options: DelegatedRequestsRpcOptions = {}): WsPeerRpcHooks {
   const transport = options.transport ?? createNodeRequestTransport();
   const grpcTransport = options.grpcTransport ?? createNodeGrpcTransport();
   const peerExecute = options.peerExecute ?? defaultPeerExecuteOptIn();
+  const heldUnderAct = options.heldUnderAct ?? createHeldUnderAct();
 
-  /** The gate, in order — the frame's workspace comes out as the
-   *  audited subject; every refusal throws. */
-  async function gate(message: Record<string, unknown>, peer: WsPeerRpcContext): Promise<string> {
+  /** The gate, in order — the frame's workspace is the audited
+   *  subject; every refusal throws. */
+  async function gate(message: Record<string, unknown>, peer: WsPeerRpcContext): Promise<GrantedAct> {
     await peerExecute.assert(peer);
     const workspaceId =
       typeof message.workspaceId === 'string' && message.workspaceId !== '' ? message.workspaceId : null;
     if (workspaceId === null) throw new Error(DELEGATED_SEND_WORKSPACE_REQUIRED_MESSAGE);
-    await assertPeerAct(peer, RUNS_A_REQUEST, workspaceId);
-    return workspaceId;
+    return heldUnderAct.ask(peer, RUNS_A_REQUEST, workspaceId);
   }
 
   return {
@@ -106,40 +112,49 @@ export function createDelegatedRequestsRpc(options: DelegatedRequestsRpcOptions 
       message: Record<string, unknown>,
       peer: WsPeerRpcContext,
     ): Promise<DelegatedRequestResult | DelegatedGrpcInvokeResult> {
-      await gate(message, peer);
+      const granted = await gate(message, peer);
       // Egress attribution: THIS machine opens (or fails to open) the
       // socket on the peer's behalf — the target sees its address.
       const executedOn: DelegatedExecutedOn = daemonExecutedOn();
       if (message.type === DELEGATE_GRPC_INVOKE_CHANNEL) {
         const parsed = parseDelegatedGrpcInvokeFrame(message);
         if (!parsed.ok) return { success: false, error: parsed.error, executedOn };
-        return runDelegatedGrpcInvoke(parsed.frame, grpcTransport, peer.userId, executedOn);
+        return runDelegatedGrpcInvoke(parsed.frame, grpcTransport, peer.userId, granted, executedOn);
       }
       const parsed = parseDelegatedRequestFrame(message);
       if (!parsed.ok) return { success: false, error: parsed.error, executedOn };
-      return runDelegatedSend(parsed.frame, transport, peer.userId, peerStreamFrameSink(peer.userId), executedOn);
+      return runDelegatedSend(
+        parsed.frame,
+        transport,
+        peer.userId,
+        granted,
+        peerStreamFrameSink(peer.userId),
+        executedOn,
+      );
     },
   };
 }
 
 /**
- * One delegated exchange: the emitter and the Stop hook exist only
- * while the socket is open; the transport's classified failure rides
- * back as the refusal with its hint (the context stamps it on its own
- * error snapshot). An abort or mid-body failure after the head arrived
- * resolves with the partial body and `streamEndedEarly`, exactly as the
- * seam promises an in-process caller.
+ * One delegated exchange: the emitter, the Stop hook and the hold under
+ * its act exist only while the socket is open; the transport's
+ * classified failure rides back as the refusal with its hint (the
+ * context stamps it on its own error snapshot). An abort or mid-body
+ * failure after the head arrived resolves with the partial body and
+ * `streamEndedEarly`, exactly as the seam promises an in-process caller.
  */
 async function runDelegatedSend(
   frame: ParsedDelegatedRequestFrame,
   transport: RequestTransport,
   owner: string,
+  granted: GrantedAct,
   emitFrame: Parameters<typeof createStreamEmitter>[1],
   executedOn: DelegatedExecutedOn,
 ): Promise<DelegatedRequestResult> {
   const emitter = createStreamEmitter(frame.sendId, emitFrame);
   const controller = new AbortController();
   const unregister = registerActiveSend(frame.sendId, () => controller.abort(), owner);
+  const release = granted.hold(() => controller.abort());
   try {
     const response =
       transport.sendStreaming !== undefined
@@ -172,25 +187,29 @@ async function runDelegatedSend(
   } finally {
     emitter.done();
     unregister();
+    release();
   }
 }
 
 /**
- * One delegated unary call: the Stop hook exists only while the
- * session is open; the reply comes back whole (a non-zero grpc-status
- * is a normal reply, the seam's law); a pre-head failure rides back as
- * the refusal with the canonical status and the trust remedy the
- * transport classified. An abort after the head resolves with the
- * partial body, exactly as the seam promises an in-process caller.
+ * One delegated unary call: the Stop hook and the hold under its act
+ * exist only while the session is open; the reply comes back whole (a
+ * non-zero grpc-status is a normal reply, the seam's law); a pre-head
+ * failure rides back as the refusal with the canonical status and the
+ * trust remedy the transport classified. An abort after the head
+ * resolves with the partial body, exactly as the seam promises an
+ * in-process caller.
  */
 async function runDelegatedGrpcInvoke(
   frame: { sendId: string; workspaceId: string; request: Parameters<GrpcTransport['invoke']>[0] },
   transport: GrpcTransport,
   owner: string,
+  granted: GrantedAct,
   executedOn: DelegatedExecutedOn,
 ): Promise<DelegatedGrpcInvokeResult> {
   const controller = new AbortController();
   const unregister = registerActiveSend(frame.sendId, () => controller.abort(), owner);
+  const release = granted.hold(() => controller.abort());
   try {
     const response = await transport.invoke(frame.request, controller.signal);
     return { success: true, response: encodeDelegatedGrpcResponse(response), executedOn };
@@ -206,5 +225,6 @@ async function runDelegatedGrpcInvoke(
     };
   } finally {
     unregister();
+    release();
   }
 }
