@@ -58,10 +58,6 @@ export const workbenchEditorsGraphql = {
   'workbench.editors.graphql.variables.placeholder': '{ "id": "1" }',
   'workbench.editors.graphql.headers.hint.contentType':
     'すべての GraphQL 操作は {query, variables, operationName} のエンベロープを JSON として POST します。上書きするには独自の Content-Type 行を追加してください。',
-  'workbench.editors.graphql.schema.sourceLabel': 'スキーマのソース',
-  'workbench.editors.graphql.schema.sourcePlaceholder': 'スキーマのソースを選択',
-  'workbench.editors.graphql.schema.hint':
-    'スキーマはエクスプローラー、補完、検証を支えます。このリクエストの認証と設定を通してサーバーからイントロスペクションするか、GraphQL 仕様からリンクするか、SDL またはイントロスペクションのファイルからインポートします。',
   'workbench.editors.graphql.scripts.beforeQuery': 'クエリの前',
   'workbench.editors.graphql.scripts.afterResponse': 'レスポンスの後',
   'workbench.editors.graphql.toast.deletedOtherTab': 'この GraphQL リクエストは別のタブで削除されました。',
@@ -84,23 +80,14 @@ export const workbenchEditorsGraphql = {
   'workbench.editors.graphql.explorer.insert': 'カーソル位置に挿入',
   'workbench.editors.graphql.explorer.insertHint':
     'フィールドをカーソル位置でドキュメントに追加します。必須の引数は変数として、オブジェクトを返す場合は空の選択セットとして追加します。一方向で、ドキュメントはあなたのものです。',
-  'workbench.editors.graphql.schema.source.introspection': 'GraphQL イントロスペクション',
-  'workbench.editors.graphql.schema.source.spec': 'リンクされた GraphQL 仕様',
   'workbench.editors.graphql.schema.fetchedAt': '{when} にイントロスペクション',
   'workbench.editors.graphql.schema.fetchedAtFrom': '{when} に {address} からイントロスペクション',
-  'workbench.editors.graphql.schema.notIntrospected':
-    'まだイントロスペクションしていません。スキーマは、このリクエストの認証、ヘッダー、設定を通してエンドポイントから読み込まれます。',
-  'workbench.editors.graphql.schema.introspectFailed': 'イントロスペクションに失敗しました：{message}',
   'workbench.editors.graphql.schema.failure.noSchema': '応答に __schema がありません。',
-  'workbench.editors.graphql.schema.noSpecLinked': 'GraphQL 仕様がリンクされていません。',
-  'workbench.editors.graphql.schema.summaryTypes': ({ count }, locale) =>
-    plural(locale, Number(count), { other: '{count} 個の型' }),
-  'workbench.editors.graphql.schema.problems': ({ count }, locale) =>
-    plural(locale, Number(count), { other: '{count} 件のスキーマの問題' }),
+  'workbench.editors.graphql.schema.fault.problems': 'スキーマの一部を読み取れませんでした。',
+  'workbench.editors.graphql.schema.usingIntrospection': 'GraphQL イントロスペクションを使用中',
   'workbench.editors.graphql.schema.importReadFailed': 'ファイルの読み取りに失敗しました：{message}',
   'workbench.editors.graphql.schema.importFailed': 'スキーマのインポートに失敗しました',
   'workbench.editors.graphql.schema.imported': '「{name}」を GraphQL 仕様としてインポートし、リンクしました。',
-  'workbench.editors.graphql.spec.selectLabel': 'GraphQL 仕様',
   'workbench.editors.graphql.spec.selectPlaceholder': 'GraphQL 仕様をリンク…',
   'workbench.editors.graphql.spec.none': 'このリクエストに GraphQL 仕様はリンクされていません。',
   'workbench.editors.graphql.spec.hint':

@@ -102,13 +102,10 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.tab.body': 'Body',
   'workbench.editors.request.tab.scripts': 'Scripts',
   'workbench.editors.request.tab.settings': 'Einstellungen',
-  'workbench.editors.request.spec.selectLabel': 'OpenAPI-Spezifikation',
   'workbench.editors.request.spec.none': 'Mit dieser Anfrage ist keine OpenAPI-Spezifikation verknüpft.',
   'workbench.editors.request.spec.selectPlaceholder': 'OpenAPI-Spezifikation verknüpfen…',
   'workbench.editors.request.spec.inheritedPlaceholder': 'Aus der Sammlung geerbt: {name}',
   'workbench.editors.request.spec.fromCollection': 'Aus der Sammlung {name}',
-  'workbench.editors.request.spec.missing': 'Die verknüpfte Spezifikation ist nicht mehr in diesem Arbeitsbereich.',
-  'workbench.editors.request.spec.parseFailure': 'Spezifikation konnte nicht gelesen werden: {message}',
   'workbench.editors.request.spec.drifted': 'Die Spezifikation hat sich nach dem Erzeugen dieser Sammlung geändert.',
   'workbench.editors.request.spec.operation': 'Operation',
   'workbench.editors.request.spec.noOperation': 'Keine Operation der Spezifikation passt zu {method} {url}.',
@@ -127,10 +124,9 @@ export const workbenchEditorsRequest = {
   // ── Where a request’s definition comes from — the gRPC Service definition and GraphQL Schema tabs ──
   'workbench.editors.request.definition.or': 'ODER',
   'workbench.editors.request.definition.refresh': 'Aktualisieren',
-  'workbench.editors.request.definition.linkInSpecTab': 'Im Tab „Spec“ verknüpfen',
-  'workbench.editors.request.definition.changeInSpecTab': 'Im Tab „Spec“ ändern',
   'workbench.editors.request.definition.specMissing':
     'Die verknüpfte Spezifikation existiert in diesem Arbeitsbereich nicht mehr.',
+  'workbench.editors.request.definition.unreadable': 'Der Text der Spezifikation lässt sich nicht lesen.',
   'workbench.editors.request.definition.noAnswer': 'Der Host hat nicht geantwortet.',
 
   'workbench.editors.request.definition.openSpec': 'Spezifikation öffnen',

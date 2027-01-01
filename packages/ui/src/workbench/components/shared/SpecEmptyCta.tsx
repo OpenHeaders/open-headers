@@ -1,9 +1,8 @@
 /**
- * SpecEmptyCta — what a Spec tab shows when the workspace holds no spec
- * of the editor's format: the fact, and the one action that resolves
- * it — a jump to the sidebar's SPECS section, whose header creates
- * specs. Replaces the picker (a Select with nothing to select is not a
- * control); the picker returns once a spec exists.
+ * SpecEmptyCta — what the spec box's open list says when the workspace
+ * holds no spec of the editor's format: the fact, and the one action
+ * that resolves it — a jump to the sidebar's SPECS section, whose
+ * header creates specs.
  */
 
 import { useT } from '@openheaders/ui/context/LocaleContext';

@@ -67,6 +67,8 @@ export interface GraphqlSchemaState {
    *  with the failure, or null on an answer and where nothing was asked
    *  — no workspace to keep an answer under. */
   readonly introspect: () => Promise<GraphqlIntrospectionFailure | null>;
+  /** Reads the resolved source again — a linked spec's text, or the kept answer. */
+  readonly refresh: () => void;
 }
 
 interface UseGraphqlSchemaArgs {
@@ -177,7 +179,10 @@ export function useGraphqlSchema({
     return read.ok ? null : read.failure;
   }, [entity, draft, workspaceId, executionPlace, executeGraphql]);
 
+  const [readNonce, setReadNonce] = useState(0);
+  const refresh = useCallback(() => setReadNonce((n) => n + 1), []);
   const resolved = useMemo<{ schema: GraphqlSchema | null; problems: readonly string[] }>(() => {
+    void readNonce;
     if (choice === 'spec') {
       const content = linkedSpec === null ? null : specRootContent(linkedSpec);
       if (content === null) return { schema: null, problems: [] };
@@ -187,7 +192,7 @@ export function useGraphqlSchema({
     if (kept === null) return { schema: null, problems: [] };
     const result = schemaFromIntrospection(kept.introspection);
     return { schema: result.schema, problems: result.errors.map((error) => error.message) };
-  }, [choice, linkedSpec, kept]);
+  }, [choice, linkedSpec, kept, readNonce]);
 
   return {
     choice,
@@ -197,5 +202,6 @@ export function useGraphqlSchema({
     introspecting,
     failure: choice === 'introspection' && failed !== null && failed.url === draft.url ? failed.failure : null,
     introspect,
+    refresh,
   };
 }

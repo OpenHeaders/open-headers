@@ -213,10 +213,8 @@ export const workbenchEditorsMqtt = {
     'Секунды, которые брокер ждёт после обрыва сеанса перед публикацией последней воли; переподключение в этот срок отменяет её. MQTT 5.0.',
   'workbench.editors.mqtt.will.delayPlaceholder': '0 с (по умолчанию)',
   'workbench.editors.mqtt.will.payloadPlaceholder': 'Составьте полезную нагрузку последней воли…',
-  'workbench.editors.mqtt.spec.selectLabel': 'Спецификация AsyncAPI',
   'workbench.editors.mqtt.spec.selectPlaceholder': 'Привязать спецификацию AsyncAPI',
   'workbench.editors.mqtt.spec.summary': 'серверов: {servers} · каналов: {channels} · операций: {operations}',
-  'workbench.editors.mqtt.spec.parseFailure': 'Спецификация не разбирается: {message}',
   'workbench.editors.mqtt.spec.issues': 'проблем в спецификации: {count}',
   'workbench.editors.mqtt.spec.useExample': 'Использовать пример сообщения…',
   'workbench.editors.mqtt.spec.browser.hint':

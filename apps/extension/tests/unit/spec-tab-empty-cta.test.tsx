@@ -1,14 +1,18 @@
 // @vitest-environment jsdom
 /**
- * The Spec tabs with no spec of their format in the workspace: the
- * picker gives way to the fact plus one action — a jump to the
- * sidebar's SPECS section (posted through the specs-section-reveal
- * intent the shell subscribes to). Pins the CTA on HTTP (OpenAPI), WS
- * and MQTT (AsyncAPI), the post on click, and the picker's return the
- * moment a spec of the format exists.
+ * The Spec tabs with no spec of their format in the workspace: the box
+ * stands, and its open list says the fact plus one action — a jump to
+ * the sidebar's SPECS section (posted through the specs-section-reveal
+ * intent the shell subscribes to). Pins the fact on HTTP (OpenAPI), WS
+ * and MQTT (AsyncAPI) and GraphQL, the post on click, and the specs in
+ * the list the moment one of the format exists.
  */
 
+// The box's open list measures itself.
+import '../helpers/resize-observer';
+
 import type { Spec } from '@openheaders/core/types';
+import GraphqlSpecTab from '@openheaders/ui/workbench/components/graphql-request-editor/GraphqlSpecTab';
 import MqttSpecTab from '@openheaders/ui/workbench/components/mqtt-request-editor/MqttSpecTab';
 import type { MqttComposeAids } from '@openheaders/ui/workbench/components/mqtt-request-editor/useMqttComposeAids';
 import { emptyDraft } from '@openheaders/ui/workbench/components/request-editor/draft';
@@ -49,13 +53,22 @@ function makeSpec(format: Spec['format']): Spec {
 function aids(asyncapiSpecs: Spec[]): WsComposeAids & MqttComposeAids {
   return {
     asyncapiSpecs,
+    linkedSpecUid: null,
     linkedSpec: null,
     census: { census: null, parseError: null },
+    refreshCensus: () => undefined,
     exampleMessages: [],
     applyExampleMessage: () => undefined,
     browserTree: [],
     handleBrowserSelect: () => undefined,
   };
+}
+
+/** Open the box a test id names and hand back its entries. */
+function entriesOf(testId: string): HTMLElement[] {
+  const list = screen.getByTestId(testId);
+  fireEvent.mouseDown(list.querySelector('.ant-select-selector') ?? list);
+  return [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')];
 }
 
 describe('specs-section reveal intent', () => {
@@ -71,71 +84,86 @@ describe('specs-section reveal intent', () => {
 });
 
 describe('HTTP Spec tab with no OpenAPI spec in the workspace', () => {
-  it('shows the fact and a Go to Specs action instead of the picker, and posts the reveal', () => {
+  const tab = () => (
+    <SpecTab
+      workspaceId="ws1"
+      collection={undefined}
+      requestName="Books"
+      draft={emptyDraft()}
+      setDraft={() => undefined}
+    />
+  );
+
+  it('says the fact in the open box with a Go to Specs action, and posts the reveal', () => {
     const listener = vi.fn();
     const unsubscribe = subscribeSpecsSectionReveal(listener);
-    render(
-      <SpecTab
-        workspaceId="ws1"
-        collection={undefined}
-        requestName="Books"
-        draft={emptyDraft()}
-        setDraft={() => undefined}
-      />,
+    render(tab());
+
+    expect(entriesOf('request-spec-select')).toEqual([]);
+    expect(screen.getByTestId('request-spec-select-empty').textContent).toContain(
+      'No OpenAPI spec in this workspace yet.',
     );
-    expect(screen.getByTestId('request-spec-empty').textContent).toContain('No OpenAPI spec in this workspace yet.');
-    expect(screen.queryByTestId('request-spec-select')).toBeNull();
-    fireEvent.click(screen.getByTestId('request-spec-empty-go'));
+    fireEvent.click(screen.getByTestId('request-spec-select-empty-go'));
     expect(listener).toHaveBeenCalledTimes(1);
     unsubscribe();
   });
 
-  it('renders the picker once an OpenAPI spec exists (a protobuf spec does not count)', () => {
+  it('lists the spec once an OpenAPI spec exists (a protobuf spec does not count)', () => {
     mockUseSpecs.mockReturnValue([makeSpec('protobuf')]);
-    const first = render(
-      <SpecTab
-        workspaceId="ws1"
-        collection={undefined}
-        requestName="Books"
-        draft={emptyDraft()}
-        setDraft={() => undefined}
-      />,
-    );
-    expect(screen.getByTestId('request-spec-empty')).toBeTruthy();
+    const first = render(tab());
+    expect(entriesOf('request-spec-select')).toEqual([]);
+    expect(screen.getByTestId('request-spec-select-empty')).toBeTruthy();
     first.unmount();
 
     mockUseSpecs.mockReturnValue([makeSpec('openapi-3.1')]);
-    render(
-      <SpecTab
-        workspaceId="ws1"
-        collection={undefined}
-        requestName="Books"
-        draft={emptyDraft()}
-        setDraft={() => undefined}
-      />,
-    );
-    expect(screen.queryByTestId('request-spec-empty')).toBeNull();
-    expect(screen.getByTestId('request-spec-select')).toBeTruthy();
+    render(tab());
+    expect(entriesOf('request-spec-select').map((entry) => entry.getAttribute('title'))).toEqual(['Books API']);
+    expect(screen.queryByTestId('request-spec-select-empty')).toBeNull();
   });
 });
 
 describe('WS and MQTT Spec tabs with no AsyncAPI spec in the workspace', () => {
-  it('WS shows the AsyncAPI CTA and the picker once a spec exists', () => {
-    const empty = render(<WsSpecTab aids={aids([])} onLinkSpec={() => undefined} />);
-    expect(screen.getByTestId('websocket-spec-empty').textContent).toContain('No AsyncAPI spec in this workspace yet.');
-    expect(screen.queryByTestId('websocket-spec-select')).toBeNull();
+  it('WS says the AsyncAPI fact in the open box, and lists the spec once one exists', () => {
+    const empty = render(<WsSpecTab aids={aids([])} onLinkSpec={() => undefined} onUnlinkSpec={() => undefined} />);
+    expect(entriesOf('websocket-spec-select')).toEqual([]);
+    expect(screen.getByTestId('websocket-spec-select-empty').textContent).toContain(
+      'No AsyncAPI spec in this workspace yet.',
+    );
     empty.unmount();
-    render(<WsSpecTab aids={aids([makeSpec('asyncapi')])} onLinkSpec={() => undefined} />);
-    expect(screen.getByTestId('websocket-spec-select')).toBeTruthy();
+
+    render(
+      <WsSpecTab aids={aids([makeSpec('asyncapi')])} onLinkSpec={() => undefined} onUnlinkSpec={() => undefined} />,
+    );
+    expect(entriesOf('websocket-spec-select')).toHaveLength(1);
   });
 
-  it('MQTT shows the AsyncAPI CTA and posts the reveal on click', () => {
+  it('MQTT says the AsyncAPI fact in the open box and posts the reveal on click', () => {
     const listener = vi.fn();
     const unsubscribe = subscribeSpecsSectionReveal(listener);
-    render(<MqttSpecTab aids={aids([])} onLinkSpec={() => undefined} />);
-    expect(screen.queryByTestId('mqtt-spec-select')).toBeNull();
-    fireEvent.click(screen.getByTestId('mqtt-spec-empty-go'));
+    render(<MqttSpecTab aids={aids([])} onLinkSpec={() => undefined} onUnlinkSpec={() => undefined} />);
+
+    expect(entriesOf('mqtt-spec-select')).toEqual([]);
+    fireEvent.click(screen.getByTestId('mqtt-spec-select-empty-go'));
     expect(listener).toHaveBeenCalledTimes(1);
     unsubscribe();
+  });
+});
+
+describe('GraphQL Spec tab with no GraphQL spec in the workspace', () => {
+  it('says the GraphQL fact in the open box', () => {
+    render(
+      <GraphqlSpecTab
+        specs={{ binding: { kind: 'unlinked' }, graphqlSpecs: [] }}
+        specLink={undefined}
+        onSpecLinkChange={() => undefined}
+        fault={null}
+        onRefresh={() => undefined}
+      />,
+    );
+
+    expect(entriesOf('graphql-spec-select')).toEqual([]);
+    expect(screen.getByTestId('graphql-spec-select-empty').textContent).toContain(
+      'No GraphQL spec in this workspace yet.',
+    );
   });
 });

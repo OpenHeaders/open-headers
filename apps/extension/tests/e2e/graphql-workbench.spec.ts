@@ -497,10 +497,13 @@ test('E8 — the explorer CTA introspects through the SW twin: fields, deprecati
   await explorer.getByTestId('graphql-explorer-insert').click();
   await expect.poll(async () => workbench.monacoText(0), { timeout: 5_000 }).toContain('me { }');
 
-  // The Schema tab reports the resolved schema and offers Refresh.
+  // The Schema tab says the endpoint's answer is in use and offers the fetch again.
   await page.getByRole('tab', { name: 'Schema', exact: true }).filter({ visible: true }).first().click();
-  await expect(page.getByTestId('graphql-schema-summary').filter({ visible: true }).first()).toContainText('Query');
-  await expect(page.getByTestId('graphql-schema-introspect').filter({ visible: true }).first()).toHaveText('Refresh');
+  await expect(page.getByTestId('graphql-schema-in-use').filter({ visible: true }).first()).toHaveText(
+    'Using GraphQL introspection',
+  );
+  await expect(page.getByTestId('graphql-schema-introspect-again').filter({ visible: true }).first()).toBeEnabled();
+  await expect(page.getByTestId('graphql-schema-tab-fault')).toHaveCount(0);
 });
 
 // ── E9: the spec source ─────────────────────────────────────────────
@@ -538,27 +541,21 @@ test('E9 — a GraphQL spec from the SPECS menu outlines its SDL, and the reques
   });
   await expect(outlineRow('field:Mutation.createNote')).toBeVisible();
 
-  // Back on the request: the Schema tab's spec source has no link yet
-  // and points at the Spec tab — the binding surface — where the link
-  // is set; the Schema tab then reads the same link.
+  // Back on the request: the Schema tab's spec box has no link yet; a
+  // pick in it links the spec, its two presses join the box, and the
+  // Spec tab's box reads the same link.
   await openGraphqlRequest(GRAPHQL_NAME);
   await page.getByRole('tab', { name: 'Schema', exact: true }).filter({ visible: true }).first().click();
-  await page.getByTestId('graphql-schema-source').filter({ visible: true }).first().click();
-  await page
-    .locator('.ant-select-dropdown')
-    .filter({ visible: true })
-    .getByTitle('Linked GraphQL spec')
-    .first()
-    .click();
-  await page.getByTestId('graphql-schema-spec-link').filter({ visible: true }).first().click();
-  await page.getByTestId('graphql-spec-select').filter({ visible: true }).first().click();
+  const schemaBox = page.getByTestId('graphql-schema-spec').filter({ visible: true }).first();
+  await expect(page.getByTestId('graphql-schema-spec-open')).toHaveCount(0);
+  await schemaBox.click();
   await page.locator('.ant-select-dropdown').filter({ visible: true }).getByTitle(SPEC_NAME).first().click();
-  await expect(page.getByTestId('graphql-spec-name').filter({ visible: true }).first()).toHaveText(SPEC_NAME);
-  await page.getByRole('tab', { name: 'Schema', exact: true }).filter({ visible: true }).first().click();
-  await expect(page.getByTestId('graphql-schema-spec-name').filter({ visible: true }).first()).toHaveText(SPEC_NAME);
-  await expect(page.getByTestId('graphql-schema-summary').filter({ visible: true }).first()).toContainText(
-    'Subscription',
-  );
+  await expect(schemaBox).toContainText(SPEC_NAME);
+  await expect(page.getByTestId('graphql-schema-spec-open').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByTestId('graphql-schema-spec-refresh').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByTestId('graphql-schema-tab-fault')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Spec', exact: true }).filter({ visible: true }).first().click();
+  await expect(page.getByTestId('graphql-spec-select').filter({ visible: true }).first()).toContainText(SPEC_NAME);
   await page.getByRole('tab', { name: 'Query', exact: true }).filter({ visible: true }).first().click();
   const explorer = page.getByTestId('graphql-explorer').filter({ visible: true }).first();
   await expect(explorer.getByTestId('graphql-explorer-field-Query.viewer')).toBeVisible();
@@ -1319,48 +1316,36 @@ test('E22 — the Spec tab reads the generated request’s link with its collect
   await page.getByRole('tab', { name: 'Spec', exact: true }).filter({ visible: true }).first().click();
   const specTab = page.getByTestId('graphql-spec-tab').filter({ visible: true }).first();
   await specTab.waitFor({ state: 'visible', timeout: 5_000 });
-  await expect(specTab.getByTestId('graphql-spec-name')).toHaveText(SPEC_NAME);
+  const select = specTab.getByTestId('graphql-spec-select');
+  await expect(select).toContainText(SPEC_NAME);
   await expect(specTab.getByTestId('graphql-spec-from-collection')).toContainText(GENERATED_COLLECTION);
   await expect(specTab.getByTestId('graphql-spec-drifted')).toHaveCount(0);
 
-  // The picker changes the request's own link — the collection line
-  // goes (a different spec than the generation's); the Schema tab
-  // resolves the new one.
-  await specTab.getByTestId('graphql-spec-select').click();
+  // The box changes the request's own link — the collection line goes
+  // (a different spec than the generation's); the Schema tab's box
+  // reads the new one.
+  await select.click();
   await page.locator('.ant-select-dropdown').filter({ visible: true }).getByTitle(PASTED_SPEC_NAME).first().click();
-  await expect(specTab.getByTestId('graphql-spec-name')).toHaveText(PASTED_SPEC_NAME);
+  await expect(select).toContainText(PASTED_SPEC_NAME);
   await expect(specTab.getByTestId('graphql-spec-from-collection')).toHaveCount(0);
   await page.getByRole('tab', { name: 'Schema', exact: true }).filter({ visible: true }).first().click();
-  await expect(page.getByTestId('graphql-schema-spec-name').filter({ visible: true }).first()).toHaveText(
-    PASTED_SPEC_NAME,
-  );
-  const summary = page.getByTestId('graphql-schema-summary').filter({ visible: true }).first();
-  await expect(summary).toContainText('Query');
-  await expect(summary).not.toContainText('Mutation');
-  // The Schema tab's link opens the Spec tab.
-  await page.getByTestId('graphql-schema-spec-link').filter({ visible: true }).first().click();
+  const schemaBox = page.getByTestId('graphql-schema-spec').filter({ visible: true }).first();
+  await expect(schemaBox).toContainText(PASTED_SPEC_NAME);
+  await expect(page.getByTestId('graphql-schema-tab-fault')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Spec', exact: true }).filter({ visible: true }).first().click();
   await specTab.waitFor({ state: 'visible', timeout: 5_000 });
 
-  // Clearing the picker leaves the request reading the collection's
-  // link — the inherited placeholder, the collection line back.
-  const select = specTab.getByTestId('graphql-spec-select');
+  // Clearing the box leaves the request reading the collection's
+  // link — named in the empty box, the collection line back.
   await select.hover();
   await select.locator('.ant-select-clear').click();
   await expect(select).toContainText(`Inherited from the collection: ${SPEC_NAME}`);
-  await expect(specTab.getByTestId('graphql-spec-name')).toHaveText(SPEC_NAME);
   await expect(specTab.getByTestId('graphql-spec-from-collection')).toContainText(GENERATED_COLLECTION);
   // An inherited link is not the request's to clear — the Schema tab's
-  // introspection source is disabled under it.
+  // box names it the same way, and its turn to introspection is greyed.
   await page.getByRole('tab', { name: 'Schema', exact: true }).filter({ visible: true }).first().click();
-  await expect(page.getByTestId('graphql-schema-spec-name').filter({ visible: true }).first()).toHaveText(SPEC_NAME);
-  await page.getByTestId('graphql-schema-source').filter({ visible: true }).first().click();
-  await expect(
-    page
-      .locator('.ant-select-dropdown')
-      .filter({ visible: true })
-      .locator('.ant-select-item-option-disabled[title="GraphQL introspection"]'),
-  ).toBeVisible();
-  await page.keyboard.press('Escape');
+  await expect(schemaBox).toContainText(`Inherited from the collection: ${SPEC_NAME}`);
+  await expect(page.getByTestId('graphql-schema-introspect').filter({ visible: true }).first()).toBeDisabled();
   await saveAndAwaitClean();
 });
 

@@ -128,6 +128,7 @@ import GraphqlSchemaTab from './GraphqlSchemaTab';
 import GraphqlSpecTab from './GraphqlSpecTab';
 import GraphqlSubscriptionTags from './GraphqlSubscriptionTags';
 import { introspectionFailureText } from './graphql-introspection-copy';
+import { graphqlSchemaFault } from './graphql-schema-fault';
 import {
   graphqlSubscriptionEndTone,
   graphqlSubscriptionPulse,
@@ -301,10 +302,12 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
       ? () => void schemaState.introspect()
       : undefined;
   const introspectBlockedReason = queryPlace.state !== 'ready' ? executionPlaceCopy(queryPlace, t).reason : null;
-  // The last introspection's failure — the explorer's card and the
-  // Schema tab's dot read the same line.
+  // The last introspection's failure, as the explorer's card says it.
   const introspectionError =
     schemaState.failure === null ? null : introspectionFailureText(schemaState.failure, t);
+  // What stands in the way of the schema — the Schema tab's card and
+  // its dot, and the Spec tab's card while a link stands.
+  const schemaFault = graphqlSchemaFault(schemaState, specs.binding, t);
   const schemaFileInputRef = useRef<HTMLInputElement>(null);
   const handleImportSchema = useCallback(() => schemaFileInputRef.current?.click(), []);
   // The import's two entry points take it only where the person may
@@ -833,7 +836,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
                           label: (
                             <>
                               {t('workbench.editors.graphql.tab.schema')}
-                              {introspectionError !== null && <TabDot tone="error" />}
+                              {schemaFault !== null && <TabDot tone="error" />}
                             </>
                           ),
                         },
@@ -918,12 +921,13 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
                         <GraphqlSchemaTab
                           state={schemaState}
                           specs={specs}
+                          specLink={draft.specLink}
                           url={draft.url}
                           onIntrospect={introspect}
                           blockedReason={introspectBlockedReason}
+                          onLinkSpec={(specUid) => setDraft((d) => ({ ...d, specLink: { specUid } }))}
                           onUnlinkSpec={() => setDraft((d) => ({ ...d, specLink: undefined }))}
                           onImportSchema={importSchema}
-                          onOpenSpecTab={() => setActiveTab('spec')}
                         />
                       )}
                       {activeTab === 'scripts' && (
@@ -962,6 +966,8 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
                           onSpecLinkChange={(specUid) =>
                             setDraft((d) => ({ ...d, specLink: specUid === undefined ? undefined : { specUid } }))
                           }
+                          fault={specs.binding.kind === 'unlinked' ? null : schemaFault}
+                          onRefresh={schemaState.refresh}
                         />
                       )}
                     </div>

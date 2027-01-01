@@ -5,13 +5,14 @@
  * linked document once per saved root content, judges drift against
  * the collection link's `sourceHash` (async hash, the sidebar's rule —
  * a request link has no generation to drift from), and resolves this
- * request's operation.
+ * request's operation. The document is read again when its text
+ * changes, and on `refresh`.
  */
 
 import { type OpenApiParseResult, parseOpenApi } from '@openheaders/core/import';
 import type { Collection, Spec } from '@openheaders/core/types';
 import { useSpecs } from '@openheaders/ui/shared/hooks/readers/useSpecs';
-import { useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useSpecSourceHash } from '../specs/use-spec-drift';
 import type { Draft } from './draft';
 import { rowsToHeaders, rowsToParams, rowsToPathParams } from './draft';
@@ -35,6 +36,12 @@ export type RequestSpecBinding =
 /** Where the binding's link lives. */
 export type SpecLinkSource = { kind: 'request' } | { kind: 'collection'; collection: Collection };
 
+export interface RequestSpecBindingState {
+  binding: RequestSpecBinding;
+  /** Reads the linked document again. */
+  refresh: () => void;
+}
+
 const UNLINKED: RequestSpecBinding = { kind: 'unlinked' };
 
 function specRootContent(spec: Spec): string | null {
@@ -47,7 +54,7 @@ export function useRequestSpecBinding(
   collection: Collection | undefined,
   draft: Draft,
   requestName: string,
-): RequestSpecBinding {
+): RequestSpecBindingState {
   const specs = useSpecs(workspaceId);
   const source = useMemo<SpecLinkSource | null>(() => {
     if (draft.specLink) return { kind: 'request' };
@@ -59,14 +66,17 @@ export function useRequestSpecBinding(
   const content = spec ? specRootContent(spec) : null;
   const savedHash = useSpecSourceHash(content);
 
+  const [readNonce, setReadNonce] = useState(0);
+  const refresh = useCallback(() => setReadNonce((n) => n + 1), []);
   const parsed = useMemo<{ result: OpenApiParseResult } | { message: string } | null>(() => {
+    void readNonce;
     if (content === null) return null;
     try {
       return { result: parseOpenApi(content) };
     } catch (err) {
       return { message: err instanceof Error ? err.message : String(err) };
     }
-  }, [content]);
+  }, [content, readNonce]);
 
   const { method, url, description, headers, params, pathParams, auth, body } = draft;
   const operation = useMemo(
@@ -87,7 +97,7 @@ export function useRequestSpecBinding(
     [parsed, requestName, description, method, url, headers, params, pathParams, auth, body],
   );
 
-  return useMemo<RequestSpecBinding>(() => {
+  const binding = useMemo<RequestSpecBinding>(() => {
     if (source === null) return UNLINKED;
     if (!spec || !parsed) return { kind: 'missing', source };
     if ('message' in parsed) return { kind: 'parseError', source, spec, message: parsed.message };
@@ -99,4 +109,6 @@ export function useRequestSpecBinding(
         : false;
     return { kind: 'linked', source, spec, parsed: parsed.result, drifted, operation };
   }, [source, spec, parsed, savedHash, operation]);
+
+  return useMemo(() => ({ binding, refresh }), [binding, refresh]);
 }

@@ -51,10 +51,6 @@ export const workbenchEditorsGraphql = {
   'workbench.editors.graphql.variables.placeholder': '{ "id": "1" }',
   'workbench.editors.graphql.headers.hint.contentType':
     'Every GraphQL operation posts the {query, variables, operationName} envelope as JSON. Add your own Content-Type row to override.',
-  'workbench.editors.graphql.schema.sourceLabel': 'Schema source',
-  'workbench.editors.graphql.schema.sourcePlaceholder': 'Select a schema source',
-  'workbench.editors.graphql.schema.hint':
-    'The schema feeds the explorer, completion and validation — introspected from the server through this request’s auth and settings, linked from a GraphQL spec, or imported from an SDL or introspection file.',
   'workbench.editors.graphql.scripts.beforeQuery': 'Before query',
   'workbench.editors.graphql.scripts.afterResponse': 'After response',
   'workbench.editors.graphql.toast.deletedOtherTab': 'This GraphQL request was deleted in another tab.',
@@ -77,23 +73,14 @@ export const workbenchEditorsGraphql = {
   'workbench.editors.graphql.explorer.insert': 'Insert at cursor',
   'workbench.editors.graphql.explorer.insertHint':
     'Adds the field to the document at the cursor — its required arguments as variables, an empty selection set when it returns an object. One-way: the document stays yours.',
-  'workbench.editors.graphql.schema.source.introspection': 'GraphQL introspection',
-  'workbench.editors.graphql.schema.source.spec': 'Linked GraphQL spec',
   'workbench.editors.graphql.schema.fetchedAt': 'Introspected {when}',
   'workbench.editors.graphql.schema.fetchedAtFrom': 'Introspected {when} from {address}',
-  'workbench.editors.graphql.schema.notIntrospected':
-    'Not introspected yet — the schema loads from the endpoint through this request’s auth, headers and settings.',
-  'workbench.editors.graphql.schema.introspectFailed': 'Introspection failed: {message}',
   'workbench.editors.graphql.schema.failure.noSchema': 'The answer holds no __schema.',
-  'workbench.editors.graphql.schema.noSpecLinked': 'No GraphQL spec is linked.',
-  'workbench.editors.graphql.schema.summaryTypes': ({ count }, locale) =>
-    plural(locale, Number(count), { one: '{count} type', other: '{count} types' }),
-  'workbench.editors.graphql.schema.problems': ({ count }, locale) =>
-    plural(locale, Number(count), { one: '{count} schema problem', other: '{count} schema problems' }),
+  'workbench.editors.graphql.schema.fault.problems': 'Some of the schema couldn’t be read.',
+  'workbench.editors.graphql.schema.usingIntrospection': 'Using GraphQL introspection',
   'workbench.editors.graphql.schema.importReadFailed': 'Reading the file failed: {message}',
   'workbench.editors.graphql.schema.importFailed': 'Importing the schema failed',
   'workbench.editors.graphql.schema.imported': 'Imported “{name}” as a GraphQL spec and linked it.',
-  'workbench.editors.graphql.spec.selectLabel': 'GraphQL spec',
   'workbench.editors.graphql.spec.selectPlaceholder': 'Link a GraphQL spec…',
   'workbench.editors.graphql.spec.none': 'No GraphQL spec is linked to this request.',
   'workbench.editors.graphql.spec.hint':

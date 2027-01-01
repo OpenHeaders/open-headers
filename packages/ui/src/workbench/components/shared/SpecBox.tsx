@@ -7,7 +7,8 @@
  *
  * A workspace with no spec of the format says so in the open list, with
  * the way to where one is made (`SpecEmptyCta`); a search that matches
- * none says that.
+ * none says that. A link to a spec that is gone leaves the box reading
+ * as empty, with its clear still there to let the link go.
  */
 
 import { ExportOutlined, FileTextOutlined, ReloadOutlined } from '@ant-design/icons';
@@ -58,8 +59,10 @@ const SpecBox: React.FC<SpecBoxProps> = ({ specs, value, onChange, placeholder, 
         allowClear
         optionFilterProp="title"
         placeholder={placeholder}
-        // null, not undefined — an undefined value flips the antd Select to uncontrolled.
-        value={picked?.uid ?? null}
+        // null, not undefined — an undefined value flips the antd Select to uncontrolled. A link to a spec that is
+        // gone stays the value, so the box can still be emptied; it reads as the empty box does.
+        value={value}
+        labelRender={({ label }) => label ?? <span style={{ color: token.colorTextPlaceholder }}>{placeholder}</span>}
         notFoundContent={
           specs.length === 0 ? (
             <SpecEmptyCta format={format} testid={`${testid}-empty`} />

@@ -311,8 +311,9 @@ describe("a GraphQL request's schema fetch, a send by the query's road", () => {
     expect(screen.getByTestId('graphql-explorer-error').textContent).toContain('The host did not answer.');
 
     fireEvent.click(schemaTab);
-    expect(screen.getByTestId('graphql-schema-error').textContent).toBe(
-      'Introspection failed: The host did not answer.',
+    expect(screen.getByTestId('graphql-schema-tab-fault-sentence').textContent).toBe(
+      'Could not load the GraphQL schema.',
     );
+    expect(screen.getByTestId('graphql-schema-tab-fault-details').textContent).toBe('The host did not answer.');
   });
 });

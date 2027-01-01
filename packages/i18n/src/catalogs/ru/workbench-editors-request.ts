@@ -147,13 +147,10 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.tab.body': 'Тело',
   'workbench.editors.request.tab.scripts': 'Скрипты',
   'workbench.editors.request.tab.settings': 'Настройки',
-  'workbench.editors.request.spec.selectLabel': 'Спецификация OpenAPI',
   'workbench.editors.request.spec.none': 'К этому запросу не привязана спецификация OpenAPI.',
   'workbench.editors.request.spec.selectPlaceholder': 'Привязать спецификацию OpenAPI…',
   'workbench.editors.request.spec.inheritedPlaceholder': 'Наследуется от коллекции: {name}',
   'workbench.editors.request.spec.fromCollection': 'Из коллекции {name}',
-  'workbench.editors.request.spec.missing': 'Привязанной спецификации больше нет в этом рабочем пространстве.',
-  'workbench.editors.request.spec.parseFailure': 'Спецификация не разобрана: {message}',
   'workbench.editors.request.spec.drifted': 'Спецификация изменилась после создания этой коллекции.',
   'workbench.editors.request.spec.operation': 'Операция',
   'workbench.editors.request.spec.noOperation': 'В спецификации нет операции, соответствующей {method} {url}.',
@@ -172,10 +169,9 @@ export const workbenchEditorsRequest = {
   // ── Where a request’s definition comes from — the gRPC Service definition and GraphQL Schema tabs ──
   'workbench.editors.request.definition.or': 'ИЛИ',
   'workbench.editors.request.definition.refresh': 'Обновить',
-  'workbench.editors.request.definition.linkInSpecTab': 'Привяжите её на вкладке «Спецификация»',
-  'workbench.editors.request.definition.changeInSpecTab': 'Изменить на вкладке «Спецификация»',
   'workbench.editors.request.definition.specMissing':
     'Привязанной спецификации больше нет в этом рабочем пространстве.',
+  'workbench.editors.request.definition.unreadable': 'Текст спецификации не читается.',
   'workbench.editors.request.definition.noAnswer': 'Хост не ответил.',
 
   'workbench.editors.request.definition.openSpec': 'Открыть спецификацию',

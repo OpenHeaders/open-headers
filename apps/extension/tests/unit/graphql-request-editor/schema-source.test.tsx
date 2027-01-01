@@ -9,14 +9,19 @@
  *   - a failure is said of the endpoint it was asked at, and only while
  *     introspection is the source; an answer clears it;
  *   - nothing is asked with no workspace to keep the answer under;
- *   - the tab under each source: the stamp (and the endpoint, once the
- *     request writes another), the fetch that becomes Refresh, the
- *     failure's own line, the standing schema's counts — never another
- *     source's — and the linked spec with the way to the Spec tab;
+ *   - a refresh reads the standing source again;
+ *   - the tab, one column: the spec box (a pick links, its clear lets
+ *     go, a link inherited from the collection is named in the empty
+ *     box), the import as a link, and under the rule the turn to
+ *     introspection or, once the endpoint answered, that it is in use
+ *     with the press that fetches again (its hint the stamp, and the
+ *     endpoint once the request writes another); what stands in the way
+ *     is the card on top — a failed fetch, what the source leaves
+ *     unread, a linked spec that is gone;
  *   - each failure kind as the window says it.
  */
 
-// The source select's open list measures itself.
+// The spec box's open list measures itself.
 import '../../helpers/resize-observer';
 
 import { readGraphqlSchemaSource } from '@openheaders/core/graphql';
@@ -202,6 +207,16 @@ describe("a GraphQL request's schema under introspection", () => {
     expect(hook.result.current.schema?.queryType).toBe('Query');
   });
 
+  it('reads the linked spec again on a refresh', async () => {
+    const { hook } = readSchema([]);
+    hook.rerender({ url: ENDPOINT, binding: LINKED });
+    const before = hook.result.current.schema;
+
+    act(() => hook.result.current.refresh());
+    expect(hook.result.current.schema).not.toBe(before);
+    expect(hook.result.current.schema?.types.has('Order')).toBe(true);
+  });
+
   it('asks nothing with no workspace to keep the answer under', async () => {
     const { hook, executeGraphql, introspect } = readSchema([ANSWERED], null);
 
@@ -242,6 +257,7 @@ const NOTHING_YET: GraphqlSchemaState = {
   introspecting: false,
   failure: null,
   introspect: async () => null,
+  refresh: () => undefined,
 };
 const AN_ANSWER: GraphqlSchemaState = {
   ...NOTHING_YET,
@@ -255,10 +271,14 @@ const A_LINKED_SPEC: GraphqlSchemaState = {
 };
 
 const text = (testId: string): string => screen.getByTestId(testId).textContent ?? '';
+const card = (part: '' | '-sentence' | '-details' | '-retry'): HTMLElement | null =>
+  screen.queryByTestId(`graphql-schema-tab-fault${part}`);
 
 interface TabOver {
   state?: GraphqlSchemaState;
   specs?: GraphqlSpecBindingState;
+  /** The request links the spec itself; false leaves the link to its collection, or none. */
+  own?: boolean;
   url?: string;
   offered?: boolean;
   mayImport?: boolean;
@@ -267,152 +287,219 @@ interface TabOver {
 function renderTab({
   state = NOTHING_YET,
   specs = NO_SPECS,
+  own = specs.binding.kind !== 'unlinked',
   url = ENDPOINT,
   offered = true,
   mayImport = true,
 }: TabOver) {
   const onIntrospect = vi.fn();
+  const onLinkSpec = vi.fn();
   const onUnlinkSpec = vi.fn();
-  const onOpenSpecTab = vi.fn();
+  const refresh = vi.fn();
   render(
     <GraphqlSchemaTab
-      state={state}
+      state={{ ...state, refresh }}
       specs={specs}
+      specLink={own ? { specUid: A_SPEC.uid } : undefined}
       url={url}
       {...(offered ? { onIntrospect } : {})}
       blockedReason={null}
+      onLinkSpec={onLinkSpec}
       onUnlinkSpec={onUnlinkSpec}
       {...(mayImport ? { onImportSchema: () => undefined } : {})}
-      onOpenSpecTab={onOpenSpecTab}
     />,
   );
-  return { onIntrospect, onUnlinkSpec, onOpenSpecTab };
+  return { onIntrospect, onLinkSpec, onUnlinkSpec, refresh };
 }
 
-/** Pick a source in the tab's select. */
-function pickSource(label: string): void {
-  const select = screen.getByTestId('graphql-schema-source');
-  fireEvent.mouseDown(select.querySelector('.ant-select-selector') ?? select);
-  const option = [...document.querySelectorAll('.ant-select-item-option')].find((el) => el.textContent === label);
-  if (option === undefined) throw new Error(`no source "${label}"`);
-  fireEvent.click(option);
+/** Open the spec box and hand back its entries. */
+function boxEntries(): HTMLElement[] {
+  const list = screen.getByTestId('graphql-schema-spec');
+  fireEvent.mouseDown(list.querySelector('.ant-select-selector') ?? list);
+  return [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')];
 }
 
-describe("a GraphQL request's Schema tab under GraphQL introspection", () => {
-  it('says nothing is introspected yet, offers the fetch and the import on one line, and counts nothing', () => {
-    renderTab({});
+/** What the hint of the fetch-again press says: the stamp, then the press's own words. */
+async function stamp(): Promise<string> {
+  fireEvent.mouseEnter(screen.getByTestId('graphql-schema-introspect-again'));
+  return (await screen.findByTestId('graphql-schema-stamp')).textContent ?? '';
+}
 
-    expect(text('graphql-schema-stamp')).toMatch(/^Not introspected yet/);
-    const fetch = screen.getByTestId('graphql-schema-introspect');
-    expect(fetch.textContent).toBe('Use GraphQL introspection');
-    expect(fetch.parentElement).toBe(screen.getByTestId('graphql-schema-import').parentElement);
-    expect(fetch.parentElement?.textContent).toContain('OR');
-    expect(screen.queryByTestId('graphql-schema-summary')).toBeNull();
-    expect(screen.queryByTestId('graphql-schema-error')).toBeNull();
+describe("a GraphQL request's Schema tab and what its endpoint answers", () => {
+  it('before any fetch offers the turn to introspection under the rule, the import as a link, and no card', () => {
+    const { onIntrospect } = renderTab({});
+
+    const server = screen.getByTestId('graphql-schema-tab-server');
+    expect(server.textContent).toBe('Use GraphQL introspection');
+    expect(server.previousElementSibling?.textContent).toBe('OR');
+    expect(text('graphql-schema-tab-import')).toBe('Import a GraphQL schema');
+    expect(screen.queryByTestId('graphql-schema-in-use')).toBeNull();
+    expect(card('')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('graphql-schema-introspect'));
+    expect(onIntrospect).toHaveBeenCalledTimes(1);
   });
 
   it('has no import where the person may not make a spec', () => {
     renderTab({ mayImport: false });
 
-    expect(screen.queryByTestId('graphql-schema-import')).toBeNull();
+    expect(screen.queryByTestId('graphql-schema-tab-import')).toBeNull();
     expect(screen.getByTestId('graphql-schema-introspect')).toBeTruthy();
   });
 
-  it('says when the endpoint answered, turns the fetch into Refresh, and counts its types and roots', () => {
-    renderTab({ state: AN_ANSWER });
+  it('says the answer is in use, with the press that fetches again and when the endpoint answered as its hint', async () => {
+    const { onIntrospect } = renderTab({ state: AN_ANSWER });
 
-    expect(text('graphql-schema-stamp')).toMatch(/^Introspected /);
-    expect(text('graphql-schema-stamp')).not.toContain(' from ');
-    expect(text('graphql-schema-introspect')).toBe('Refresh');
-    expect(text('graphql-schema-summary')).toBe('1 typeQuery');
+    expect(text('graphql-schema-in-use')).toBe('Using GraphQL introspection');
+    expect(screen.queryByTestId('graphql-schema-introspect')).toBeNull();
+    const said = await stamp();
+    expect(said).toMatch(/^Introspected .+Refresh$/);
+    expect(said).not.toContain(' from ');
+
+    fireEvent.click(screen.getByTestId('graphql-schema-introspect-again'));
+    expect(onIntrospect).toHaveBeenCalledTimes(1);
   });
 
-  it('names the endpoint the answer came from once the request writes another', () => {
+  it('names the endpoint the answer came from once the request writes another', async () => {
     renderTab({ state: AN_ANSWER, url: OTHER_ENDPOINT });
 
-    expect(text('graphql-schema-stamp')).toMatch(new RegExp(`^Introspected .+ from ${ENDPOINT}$`));
+    expect(await stamp()).toMatch(new RegExp(`^Introspected .+ from ${ENDPOINT}Refresh$`));
   });
 
-  it('names no endpoint for an answer kept before one was recorded', () => {
+  it('names no endpoint for an answer kept before one was recorded', async () => {
     const { url: _url, ...kept } = AN_ANSWER.kept ?? { fetchedAt: '', introspection: null };
     renderTab({ state: { ...AN_ANSWER, kept }, url: OTHER_ENDPOINT });
 
-    expect(text('graphql-schema-stamp')).toMatch(/^Introspected /);
-    expect(text('graphql-schema-stamp')).not.toContain(' from ');
+    const said = await stamp();
+    expect(said).toMatch(/^Introspected /);
+    expect(said).not.toContain(' from ');
   });
 
-  it('says a failed refresh in its own line and still counts the earlier answer', () => {
-    renderTab({
+  it('says a failed fetch as the card on top, fetches again on Try again, and keeps the earlier answer in use', () => {
+    const { onIntrospect } = renderTab({
       state: { ...AN_ANSWER, failure: { kind: 'http', status: 500, statusText: 'Internal Server Error' } },
     });
 
-    expect(text('graphql-schema-error')).toBe('Introspection failed: HTTP 500 Internal Server Error');
-    expect(text('graphql-schema-summary')).toBe('1 typeQuery');
+    expect(card('-sentence')?.textContent).toBe('Could not load the GraphQL schema.');
+    expect(card('-details')?.textContent).toBe('HTTP 500 Internal Server Error');
+    expect(screen.getByTestId('graphql-schema-in-use')).toBeTruthy();
+
+    fireEvent.click(card('-retry') ?? document.body);
+    expect(onIntrospect).toHaveBeenCalledTimes(1);
   });
 
-  it('spins the fetch while it is out', () => {
+  it('has nothing to try on the card where the fetch is not offered', () => {
+    renderTab({
+      state: { ...NOTHING_YET, failure: { kind: 'no-answer' } },
+      offered: false,
+    });
+
+    expect(card('-sentence')?.textContent).toBe('Could not load the GraphQL schema.');
+    expect(card('-retry')).toBeNull();
+  });
+
+  it('spins the turn while a fetch is out', () => {
     renderTab({ state: { ...NOTHING_YET, introspecting: true } });
 
     expect(screen.getByTestId('graphql-schema-introspect').className).toContain('ant-btn-loading');
   });
 
-  it('lists the schema’s build problems under the counts', () => {
+  it('says what the answer leaves unread as the card', () => {
     renderTab({ state: { ...AN_ANSWER, problems: ['Type "Order" is defined twice.'] } });
 
-    expect(text('graphql-schema-problems')).toBe('1 schema problemType "Order" is defined twice.');
+    expect(card('-sentence')?.textContent).toBe('Some of the schema couldn’t be read.');
+    expect(card('-details')?.textContent).toBe('Type "Order" is defined twice.');
   });
 });
 
-describe("a GraphQL request's Schema tab under Linked GraphQL spec", () => {
-  it('names the linked spec with the way to the Spec tab, counts its types, and has no fetch', () => {
-    const { onOpenSpecTab } = renderTab({ state: A_LINKED_SPEC, specs: ONE_SPEC_LINKED });
+describe("a GraphQL request's Schema tab and a linked GraphQL spec", () => {
+  it('names the linked spec in the box with its two presses, and offers the turn to introspection under the rule', () => {
+    const { refresh } = renderTab({ state: A_LINKED_SPEC, specs: ONE_SPEC_LINKED });
 
-    expect(text('graphql-schema-source')).toContain('Linked GraphQL spec');
-    expect(text('graphql-schema-spec-name')).toBe('Shop schema');
-    expect(text('graphql-schema-summary')).toBe('2 typesQuery');
-    expect(screen.queryByTestId('graphql-schema-introspect')).toBeNull();
-    expect(screen.queryByTestId('graphql-schema-stamp')).toBeNull();
+    expect(text('graphql-schema-spec-box')).toContain('Shop schema');
+    expect(screen.getByTestId('graphql-schema-spec-open')).toBeTruthy();
+    expect(text('graphql-schema-tab-server')).toBe('Use GraphQL introspection');
+    expect(screen.queryByTestId('graphql-schema-in-use')).toBeNull();
+    expect(card('')).toBeNull();
 
-    fireEvent.click(screen.getByTestId('graphql-schema-spec-link'));
-    expect(text('graphql-schema-spec-link')).toBe('Change in the Spec tab');
-    expect(onOpenSpecTab).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('graphql-schema-spec-refresh'));
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  it('clears the link on a pick of GraphQL introspection', () => {
-    const { onUnlinkSpec } = renderTab({ state: A_LINKED_SPEC, specs: ONE_SPEC_LINKED });
+  it('links the spec picked in the box, each row saying what the spec is', () => {
+    const { onLinkSpec } = renderTab({ state: AN_ANSWER, specs: ONE_SPEC_UNLINKED });
 
-    pickSource('GraphQL introspection');
+    const entry = boxEntries().find((row) => row.getAttribute('title') === 'Shop schema');
+    expect(entry?.textContent).toBe('Shop schemaGraphQL');
+    fireEvent.click(entry ?? document.body);
+    expect(onLinkSpec).toHaveBeenCalledWith(A_SPEC.uid);
+  });
+
+  it('lets the linked spec go on the box’s clear', () => {
+    const { onUnlinkSpec, onIntrospect } = renderTab({ state: A_LINKED_SPEC, specs: ONE_SPEC_LINKED });
+
+    fireEvent.click(screen.getByTestId('graphql-schema-spec-box').querySelector('.ant-select-clear') ?? document.body);
     expect(onUnlinkSpec).toHaveBeenCalledTimes(1);
+    expect(onIntrospect).not.toHaveBeenCalled();
   });
 
-  it('says a linked spec that is gone, with the way to the Spec tab', () => {
-    renderTab({
+  it('lets the linked spec go, then fetches, on the turn to introspection', () => {
+    const { onUnlinkSpec, onIntrospect } = renderTab({ state: A_LINKED_SPEC, specs: ONE_SPEC_LINKED });
+
+    fireEvent.click(screen.getByTestId('graphql-schema-introspect'));
+    expect(onUnlinkSpec).toHaveBeenCalledTimes(1);
+    expect(onIntrospect).toHaveBeenCalledTimes(1);
+  });
+
+  it('names a link inherited from the collection in the empty box, and greys the turn: it is not the request’s to clear', () => {
+    const { onUnlinkSpec, onIntrospect } = renderTab({
+      state: A_LINKED_SPEC,
+      specs: { binding: { ...LINKED, source: 'collection' }, graphqlSpecs: [A_SPEC] },
+      own: false,
+    });
+
+    expect(text('graphql-schema-spec-box')).toContain('Inherited from the collection: Shop schema');
+    expect(screen.queryByTestId('graphql-schema-spec-open')).toBeNull();
+    const turn = screen.getByTestId('graphql-schema-introspect');
+    expect(turn).toHaveProperty('disabled', true);
+    fireEvent.click(turn);
+    expect(onUnlinkSpec).not.toHaveBeenCalled();
+    expect(onIntrospect).not.toHaveBeenCalled();
+  });
+
+  it('says what the linked spec leaves unread as the card, and reads the spec again on Try again', () => {
+    const { refresh, onIntrospect } = renderTab({
+      state: { ...A_LINKED_SPEC, problems: ['Type "Order" is defined twice.'] },
+      specs: ONE_SPEC_LINKED,
+    });
+
+    expect(card('-sentence')?.textContent).toBe('Some of the schema couldn’t be read.');
+    expect(card('-details')?.textContent).toBe('Type "Order" is defined twice.');
+
+    fireEvent.click(card('-retry') ?? document.body);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(onIntrospect).not.toHaveBeenCalled();
+  });
+
+  it('says a linked spec that is gone as the card, with nothing to try and the turn to introspection still there', () => {
+    const { onUnlinkSpec } = renderTab({
       state: { ...A_LINKED_SPEC, schema: null },
       specs: { binding: { kind: 'missing', source: 'request' }, graphqlSpecs: [] },
     });
 
-    expect(text('graphql-schema-spec-missing')).toBe('The linked spec no longer exists in this workspace.');
-    expect(text('graphql-schema-spec-link')).toBe('Change in the Spec tab');
-    expect(screen.queryByTestId('graphql-schema-summary')).toBeNull();
+    expect(card('-sentence')?.textContent).toBe('The linked spec no longer exists in this workspace.');
+    expect(card('-details')).toBeNull();
+    expect(card('-retry')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('graphql-schema-introspect'));
+    expect(onUnlinkSpec).toHaveBeenCalledTimes(1);
   });
 
-  it('on a pick of the spec source with none linked, points at the Spec tab and counts nothing of the endpoint’s', () => {
-    const { onUnlinkSpec } = renderTab({ state: AN_ANSWER, specs: ONE_SPEC_UNLINKED });
-    expect(screen.getByTestId('graphql-schema-summary')).toBeTruthy();
-
-    pickSource('Linked GraphQL spec');
-    expect(text('graphql-schema-spec-link')).toBe('Link one in the Spec tab');
-    expect(screen.queryByTestId('graphql-schema-summary')).toBeNull();
-    expect(screen.queryByTestId('graphql-schema-introspect')).toBeNull();
-    expect(onUnlinkSpec).not.toHaveBeenCalled();
-  });
-
-  it('where the workspace holds no GraphQL spec at all, says so in place of the pointer', () => {
+  it('where the workspace holds no GraphQL spec at all, says so in the open box with the way to Specs', () => {
     renderTab({ state: AN_ANSWER, specs: NO_SPECS });
 
-    pickSource('Linked GraphQL spec');
+    expect(boxEntries()).toEqual([]);
     expect(screen.getByTestId('graphql-schema-spec-empty')).toBeTruthy();
-    expect(screen.queryByTestId('graphql-schema-spec-link')).toBeNull();
   });
 });
 

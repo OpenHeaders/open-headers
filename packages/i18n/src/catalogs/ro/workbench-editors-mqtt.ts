@@ -219,10 +219,8 @@ export const workbenchEditorsMqtt = {
     'Secundele pe care brokerul le așteaptă după căderea sesiunii înainte de a publica ultima dorință; o reconectare în acest interval o anulează. MQTT 5.0.',
   'workbench.editors.mqtt.will.delayPlaceholder': '0 s (implicit)',
   'workbench.editors.mqtt.will.payloadPlaceholder': 'Compuneți conținutul util al ultimei dorințe…',
-  'workbench.editors.mqtt.spec.selectLabel': 'Specificație AsyncAPI',
   'workbench.editors.mqtt.spec.selectPlaceholder': 'Legați o specificație AsyncAPI',
   'workbench.editors.mqtt.spec.summary': 'servere: {servers} · canale: {channels} · operații: {operations}',
-  'workbench.editors.mqtt.spec.parseFailure': 'Specificația nu s-a parsat: {message}',
   'workbench.editors.mqtt.spec.issues': 'probleme în specificație: {count}',
   'workbench.editors.mqtt.spec.useExample': 'Utilizare mesaj exemplu…',
   'workbench.editors.mqtt.spec.browser.hint':

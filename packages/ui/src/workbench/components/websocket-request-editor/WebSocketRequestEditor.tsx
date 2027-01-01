@@ -665,6 +665,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
                         <WsSpecTab
                           aids={aids}
                           onLinkSpec={(specUid) => setDraft((d) => ({ ...d, specLink: { specUid } }))}
+                          onUnlinkSpec={() => setDraft((d) => ({ ...d, specLink: undefined }))}
                         />
                       )}
                       {/* The session's hooks — edited live: a saved slot

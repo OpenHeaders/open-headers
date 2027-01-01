@@ -1676,7 +1676,7 @@ test("made an owner, a request's controls are back: Convert to GraphQL request, 
   await expect(emptyExplorer().getByTestId('graphql-explorer-import')).toBeVisible();
   await editorPane('Schema').click();
   await expect(schemaPane().getByText('OR', { exact: true })).toBeVisible();
-  await expect(schemaPane().getByTestId('graphql-schema-import')).toBeVisible();
+  await expect(schemaPane().getByTestId('graphql-schema-tab-import')).toBeVisible();
 
   await addRequest('gRPC', GRPC_REQUEST_NAME);
   let list = await openList('grpc-method-select');
@@ -1985,8 +1985,7 @@ test("a reader again, the requests hold no import, no convert, no Save to Packag
   await expect(emptyExplorer().getByTestId('graphql-explorer-import')).toHaveCount(0);
   await editorPane('Schema').click();
   await expect(schemaPane().getByTestId('graphql-schema-introspect')).toBeVisible();
-  await expect(schemaPane().getByText('OR', { exact: true })).toHaveCount(0);
-  await expect(schemaPane().getByTestId('graphql-schema-import')).toHaveCount(0);
+  await expect(schemaPane().getByTestId('graphql-schema-tab-import')).toHaveCount(0);
 
   // Each list opens, on nothing.
   await tabNamed(GRPC_REQUEST_NAME).click();

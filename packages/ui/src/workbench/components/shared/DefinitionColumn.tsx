@@ -4,7 +4,8 @@
  * A fault stands on top as a card (what went wrong, its details, and the
  * way to try again); under it the spec box, the import as a link, then a
  * rule with the word between the two ways and the server's own answer
- * as one line. What a tab says beyond that follows under it.
+ * as one line. What a tab says beyond that follows under it. A Spec tab
+ * is the same column with the card, the box and its own lines alone.
  */
 
 import { CloseCircleOutlined } from '@ant-design/icons';
@@ -26,8 +27,8 @@ export interface DefinitionFault {
 interface DefinitionColumnProps {
   fault: DefinitionFault | null;
   box: React.ReactNode;
-  /** The import link's words. */
-  importLabel: string;
+  /** The import link's words; absent on a tab that has no import. */
+  importLabel?: string;
   /** Opens the import; absent where the person may not make a spec. */
   onImport?: () => void;
   /** The server's own answer, under the rule; absent on a tab that has none. */
@@ -100,7 +101,7 @@ const DefinitionColumn: React.FC<DefinitionColumnProps> = ({
     >
       {fault !== null && <DefinitionFaultCard fault={fault} testid={`${testid}-fault`} />}
       {box}
-      {onImport !== undefined && (
+      {importLabel !== undefined && onImport !== undefined && (
         <div>
           <Button
             type="link"

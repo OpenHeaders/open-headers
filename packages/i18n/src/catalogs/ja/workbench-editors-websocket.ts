@@ -109,7 +109,6 @@ export const workbenchEditorsWebsocket = {
     'ハンドシェイク応答で node ランタイムが受け入れるコンテンツエンコーディングです。',
   'workbench.editors.websocket.headers.browserNotSent':
     '送信されません。ブラウザーはハンドシェイクのヘッダーを自身で設定します。カスタムヘッダーは、セッションがデスクトップアプリまたはサーバーで実行されるときに適用されます。',
-  'workbench.editors.websocket.spec.selectLabel': 'AsyncAPI 仕様',
   'workbench.editors.websocket.spec.selectPlaceholder': 'AsyncAPI 仕様をリンク',
   'workbench.editors.websocket.spec.summary':
     '{servers} 個のサーバー · {channels} 個のチャネル · {operations} 個の操作',

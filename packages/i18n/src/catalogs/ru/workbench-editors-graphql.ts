@@ -70,10 +70,6 @@ export const workbenchEditorsGraphql = {
   'workbench.editors.graphql.variables.placeholder': '{ "id": "1" }',
   'workbench.editors.graphql.headers.hint.contentType':
     'Каждая операция GraphQL отправляет оболочку {query, variables, operationName} как JSON. Добавьте собственную строку Content-Type, чтобы переопределить.',
-  'workbench.editors.graphql.schema.sourceLabel': 'Источник схемы',
-  'workbench.editors.graphql.schema.sourcePlaceholder': 'Выберите источник схемы',
-  'workbench.editors.graphql.schema.hint':
-    'Схема питает обозреватель, автодополнение и проверку — получена интроспекцией с сервера через авторизацию и настройки этого запроса, привязана из спецификации GraphQL или импортирована из файла SDL или интроспекции.',
   'workbench.editors.graphql.scripts.beforeQuery': 'Перед запросом',
   'workbench.editors.graphql.scripts.afterResponse': 'После ответа',
   'workbench.editors.graphql.toast.deletedOtherTab': 'Этот запрос GraphQL был удалён в другой вкладке.',
@@ -96,33 +92,14 @@ export const workbenchEditorsGraphql = {
   'workbench.editors.graphql.explorer.insert': 'Вставить в позицию курсора',
   'workbench.editors.graphql.explorer.insertHint':
     'Добавляет поле в документ в позицию курсора — обязательные аргументы как переменные, пустой набор выборки, если возвращается объект. В одну сторону: документ остаётся вашим.',
-  'workbench.editors.graphql.schema.source.introspection': 'Интроспекция GraphQL',
-  'workbench.editors.graphql.schema.source.spec': 'Привязанная спецификация GraphQL',
   'workbench.editors.graphql.schema.fetchedAt': 'Интроспекция выполнена {when}',
   'workbench.editors.graphql.schema.fetchedAtFrom': 'Интроспекция выполнена {when} с {address}',
-  'workbench.editors.graphql.schema.notIntrospected':
-    'Интроспекция ещё не выполнялась — схема загружается с конечной точки через авторизацию, заголовки и настройки этого запроса.',
-  'workbench.editors.graphql.schema.introspectFailed': 'Интроспекция не удалась: {message}',
   'workbench.editors.graphql.schema.failure.noSchema': 'В ответе нет __schema.',
-  'workbench.editors.graphql.schema.noSpecLinked': 'Спецификация GraphQL не привязана.',
-  'workbench.editors.graphql.schema.summaryTypes': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: '{count} тип',
-      few: '{count} типа',
-      many: '{count} типов',
-      other: '{count} типов',
-    }),
-  'workbench.editors.graphql.schema.problems': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: '{count} проблема со схемой',
-      few: '{count} проблемы со схемой',
-      many: '{count} проблем со схемой',
-      other: '{count} проблем со схемой',
-    }),
+  'workbench.editors.graphql.schema.fault.problems': 'Часть схемы не удалось прочитать.',
+  'workbench.editors.graphql.schema.usingIntrospection': 'Используется интроспекция GraphQL',
   'workbench.editors.graphql.schema.importReadFailed': 'Не удалось прочитать файл: {message}',
   'workbench.editors.graphql.schema.importFailed': 'Не удалось импортировать схему',
   'workbench.editors.graphql.schema.imported': 'Файл «{name}» импортирован как спецификация GraphQL и привязан.',
-  'workbench.editors.graphql.spec.selectLabel': 'Спецификация GraphQL',
   'workbench.editors.graphql.spec.selectPlaceholder': 'Привязать спецификацию GraphQL…',
   'workbench.editors.graphql.spec.none': 'К этому запросу не привязана спецификация GraphQL.',
   'workbench.editors.graphql.spec.hint':

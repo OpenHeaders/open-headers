@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
 /**
- * A GraphQL request's "Import a GraphQL schema" — the button under
- * "OR" in the Schema tab, and one of the two sources under the rule in
- * the Query tab's empty explorer. Pins, each place:
+ * A GraphQL request's "Import a GraphQL schema" — the link under the
+ * spec box in the Schema tab, and one of the two sources under the rule
+ * in the Query tab's empty explorer. Pins, each place:
  *   - handed the import, the control is drawn and a press opens the
  *     file picker;
  *   - handed none — the person may not make a spec — the control is
- *     absent, the Schema tab's "OR" with it, and what stands beside it
- *     stays.
+ *     absent, and what stands beside it stays.
  * And the editor hands the import on only for who may make a spec.
  */
 
@@ -72,6 +71,7 @@ const NO_SCHEMA_YET: GraphqlSchemaState = {
   introspecting: false,
   failure: null,
   introspect: async () => null,
+  refresh: () => undefined,
 };
 
 const NO_SPEC_LINKED: GraphqlSpecBindingState = { binding: { kind: 'unlinked' }, graphqlSpecs: [] };
@@ -90,30 +90,32 @@ describe("a GraphQL request's Import a GraphQL schema", () => {
       <GraphqlSchemaTab
         state={NO_SCHEMA_YET}
         specs={NO_SPEC_LINKED}
+        specLink={undefined}
         url="https://api.openheaders.io/graphql"
         blockedReason={null}
         onIntrospect={() => undefined}
+        onLinkSpec={() => undefined}
         onUnlinkSpec={() => undefined}
         onImportSchema={onImportSchema}
-        onOpenSpecTab={() => undefined}
       />
     );
 
-    it('is drawn under "OR" where the import is handed in, and a press opens the file picker', () => {
+    it('is drawn as a link under the box where the import is handed in, and a press opens the file picker', () => {
       const onImportSchema = vi.fn();
       render(tab(onImportSchema));
 
-      expect(screen.getByText('OR')).toBeTruthy();
-      fireEvent.click(screen.getByTestId('graphql-schema-import'));
+      const link = screen.getByTestId('graphql-schema-tab-import');
+      expect(link.textContent).toBe('Import a GraphQL schema');
+      fireEvent.click(link);
       expect(onImportSchema).toHaveBeenCalledTimes(1);
     });
 
-    it('is absent with its "OR" where no import is handed in, and Introspect stays', () => {
+    it('is absent where no import is handed in, and Introspect stays under its "OR"', () => {
       render(tab());
 
       expect(screen.getByTestId('graphql-schema-introspect')).toBeTruthy();
-      expect(screen.queryByTestId('graphql-schema-import')).toBeNull();
-      expect(screen.queryByText('OR')).toBeNull();
+      expect(screen.queryByTestId('graphql-schema-tab-import')).toBeNull();
+      expect(screen.getByText('OR')).toBeTruthy();
     });
   });
 

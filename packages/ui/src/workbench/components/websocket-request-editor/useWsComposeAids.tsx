@@ -23,7 +23,7 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useSpecs } from '@openheaders/ui/shared/hooks/readers/useSpecs';
 import type { TreeDataNode } from 'antd';
 import type React from 'react';
-import { type Dispatch, type SetStateAction, useCallback, useMemo } from 'react';
+import { type Dispatch, type SetStateAction, useCallback, useMemo, useState } from 'react';
 import type { WebSocketDraft } from './draft';
 
 export interface WsExampleMessageOption {
@@ -35,8 +35,12 @@ export interface WsExampleMessageOption {
 
 export interface WsComposeAids {
   asyncapiSpecs: ReturnType<typeof useSpecs>;
+  /** The uid the request's link names — also when its spec is gone; null for no link. */
+  linkedSpecUid: string | null;
   linkedSpec: ReturnType<typeof useSpecs>[number] | null;
   census: { census: AsyncApiCensus | null; parseError: string | null };
+  /** Reads the linked spec again. */
+  refreshCensus: () => void;
   exampleMessages: WsExampleMessageOption[];
   applyExampleMessage: (key: string) => void;
   browserTree: TreeDataNode[];
@@ -69,7 +73,10 @@ export function useWsComposeAids({
 
   // Census derived live from the linked spec's root file — issues
   // reported, parse failure surfaced, nothing cached (ids-only link).
+  const [censusNonce, setCensusNonce] = useState(0);
+  const refreshCensus = useCallback(() => setCensusNonce((n) => n + 1), []);
   const census = useMemo((): { census: AsyncApiCensus | null; parseError: string | null } => {
+    void censusNonce;
     if (!linkedSpec) return { census: null, parseError: null };
     const root = linkedSpec.files.find((f) => f.uid === linkedSpec.rootFileUid);
     if (!root) return { census: null, parseError: null };
@@ -78,7 +85,7 @@ export function useWsComposeAids({
     } catch (err) {
       return { census: null, parseError: err instanceof AsyncApiParseError ? err.message : String(err) };
     }
-  }, [linkedSpec]);
+  }, [linkedSpec, censusNonce]);
 
   // Channel messages first (channel-local keys — the vendor outline
   // shape), then reusable component messages not shadowed by a channel
@@ -202,5 +209,15 @@ export function useWsComposeAids({
     [applyExampleMessage],
   );
 
-  return { asyncapiSpecs, linkedSpec, census, exampleMessages, applyExampleMessage, browserTree, handleBrowserSelect };
+  return {
+    asyncapiSpecs,
+    linkedSpecUid: specLink?.specUid ?? null,
+    linkedSpec,
+    census,
+    refreshCensus,
+    exampleMessages,
+    applyExampleMessage,
+    browserTree,
+    handleBrowserSelect,
+  };
 }

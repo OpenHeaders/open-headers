@@ -114,7 +114,6 @@ export const workbenchEditorsWebsocket = {
     'Кодировки содержимого, которые среда выполнения node принимает в ответе на рукопожатие.',
   'workbench.editors.websocket.headers.browserNotSent':
     'Не отправляется — браузер сам задаёт заголовки рукопожатия. Пользовательские заголовки действуют, когда сеанс выполняется в настольном приложении или на сервере.',
-  'workbench.editors.websocket.spec.selectLabel': 'Спецификация AsyncAPI',
   'workbench.editors.websocket.spec.selectPlaceholder': 'Привязать спецификацию AsyncAPI',
   'workbench.editors.websocket.spec.summary': 'серверов: {servers} · каналов: {channels} · операций: {operations}',
   'workbench.editors.websocket.spec.parseFailure': 'Спецификация не разбирается: {message}',

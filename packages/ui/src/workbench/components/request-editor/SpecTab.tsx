@@ -1,25 +1,27 @@
 /**
- * SpecTab — the HTTP request's spec binding surface: the picker for
- * the request's own OpenAPI link (a request inside a spec-generated
+ * SpecTab — the HTTP request's spec binding surface, in the one column
+ * every Spec tab has (`DefinitionColumn`): the spec box for the
+ * request's own OpenAPI link (a request inside a spec-generated
  * collection inherits the collection's link until it picks one), the
- * linked document and its drift, the operation this request pairs
- * with by method + URL template, and the fields that differ from the
- * spec with a per-field Apply — the same comparison the collection's
- * Update dialog runs, one request at a time.
+ * collection it reads through and its drift, the operation this request
+ * pairs with by method + URL template, and the fields that differ from
+ * the spec with a per-field Apply — the same comparison the collection's
+ * Update dialog runs, one request at a time. A linked spec that is gone,
+ * or whose text does not read, is the card on top.
  */
 
 import type { Collection } from '@openheaders/core/types';
-import { useT } from '@openheaders/ui/context/LocaleContext';
+import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import { useSpecs } from '@openheaders/ui/shared/hooks/readers/useSpecs';
-import { Button, Select, Tag, Typography } from 'antd';
+import { Button, Typography } from 'antd';
 import type React from 'react';
 import { useCallback, useMemo } from 'react';
-import SpecEmptyCta from '../shared/SpecEmptyCta';
-import { specSavedLabel } from '../specs/spec-said-version';
+import DefinitionColumn, { type DefinitionFault } from '../shared/DefinitionColumn';
+import SpecBox from '../shared/SpecBox';
 import type { SpecChangedField } from '../specs/spec-update-plan';
 import type { Draft } from './draft';
 import { applySpecOperation, type RequestSpecOperation } from './request-spec-binding';
-import { useRequestSpecBinding } from './useRequestSpecBinding';
+import { type RequestSpecBindingState, useRequestSpecBinding } from './useRequestSpecBinding';
 
 const { Text } = Typography;
 
@@ -57,9 +59,25 @@ interface SpecTabProps {
   setDraft: React.Dispatch<React.SetStateAction<Draft>>;
 }
 
+/** What stands in the way of the linked document; null for one that reads, and for no link. */
+function specFault({ binding, refresh }: RequestSpecBindingState, t: Translate): DefinitionFault | null {
+  if (binding.kind === 'missing') {
+    return { sentence: t('workbench.editors.request.definition.specMissing'), details: [] };
+  }
+  if (binding.kind === 'parseError') {
+    return {
+      sentence: t('workbench.editors.request.definition.unreadable'),
+      details: [binding.message],
+      onRetry: refresh,
+    };
+  }
+  return null;
+}
+
 const SpecTab: React.FC<SpecTabProps> = ({ workspaceId, collection, requestName, draft, setDraft }) => {
   const t = useT();
-  const binding = useRequestSpecBinding(workspaceId, collection, draft, requestName);
+  const state = useRequestSpecBinding(workspaceId, collection, draft, requestName);
+  const { binding, refresh } = state;
   const specs = useSpecs(workspaceId);
   const openapiSpecs = useMemo(
     () => specs.filter((s) => s.format === 'openapi-3.0' || s.format === 'openapi-3.1'),
@@ -77,78 +95,41 @@ const SpecTab: React.FC<SpecTabProps> = ({ workspaceId, collection, requestName,
     [setDraft],
   );
 
-  const picker = openapiSpecs.length === 0 ? (
-    <SpecEmptyCta format="OpenAPI" testid="request-spec-empty" />
-  ) : (
-    <div>
-      <Text type="secondary" style={{ display: 'block', fontSize: 11, marginBottom: 4 }}>
-        {t('workbench.editors.request.spec.selectLabel')}
-      </Text>
-      <Select
-        style={{ width: '100%' }}
-        allowClear
-        placeholder={
-          inheritedSpecName !== null
-            ? t('workbench.editors.request.spec.inheritedPlaceholder', { name: inheritedSpecName })
-            : t('workbench.editors.request.spec.selectPlaceholder')
-        }
-        // null, not undefined — an undefined value flips the antd
-        // Select to uncontrolled.
-        value={draft.specLink?.specUid ?? null}
-        options={openapiSpecs.map((s) => ({ value: s.uid, label: s.name }))}
-        onChange={(specUid: string | undefined) =>
-          setDraft((d) => ({ ...d, specLink: specUid === undefined ? undefined : { specUid } }))
-        }
-        data-testid="request-spec-select"
-      />
-    </div>
-  );
-
-  if (binding.kind === 'unlinked') {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 560 }} data-testid="request-spec-tab">
-        {picker}
-        {openapiSpecs.length > 0 && (
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            {t('workbench.editors.request.spec.none')}
-          </Text>
-        )}
-      </div>
-    );
-  }
-
-  const specName = binding.kind === 'missing' ? null : binding.spec.name;
   const applicable =
     binding.kind === 'linked'
       ? binding.operation?.changedFields.filter((f) => APPLICABLE_FIELDS.includes(f))
       : undefined;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 560 }} data-testid="request-spec-tab">
-      {picker}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        {specName !== null && (
-          <Text style={{ fontSize: 12 }} data-testid="request-spec-name">
-            {specName}
-          </Text>
-        )}
-        {binding.kind !== 'missing' && (
-          <Tag style={{ margin: 0, fontSize: 11 }}>{specSavedLabel(binding.spec)}</Tag>
-        )}
-        {inherited && (
-          <Text type="secondary" style={{ fontSize: 11 }}>
-            {t('workbench.editors.request.spec.fromCollection', { name: inherited.name })}
-          </Text>
-        )}
-      </div>
-      {binding.kind === 'missing' && (
-        <Text type="warning" style={{ fontSize: 11 }} data-testid="request-spec-missing">
-          {t('workbench.editors.request.spec.missing')}
+    <DefinitionColumn
+      testid="request-spec-tab"
+      fault={specFault(state, t)}
+      box={
+        <SpecBox
+          testid="request-spec-select"
+          specs={openapiSpecs}
+          value={draft.specLink?.specUid ?? null}
+          placeholder={
+            inheritedSpecName !== null
+              ? t('workbench.editors.request.spec.inheritedPlaceholder', { name: inheritedSpecName })
+              : t('workbench.editors.request.spec.selectPlaceholder')
+          }
+          format="OpenAPI"
+          onChange={(specUid) =>
+            setDraft((d) => ({ ...d, specLink: specUid === undefined ? undefined : { specUid } }))
+          }
+          onRefresh={refresh}
+        />
+      }
+    >
+      {binding.kind === 'unlinked' && openapiSpecs.length > 0 && (
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          {t('workbench.editors.request.spec.none')}
         </Text>
       )}
-      {binding.kind === 'parseError' && (
-        <Text type="warning" style={{ fontSize: 11 }}>
-          {t('workbench.editors.request.spec.parseFailure', { message: binding.message })}
+      {inherited && (
+        <Text type="secondary" style={{ fontSize: 11 }} data-testid="request-spec-from-collection">
+          {t('workbench.editors.request.spec.fromCollection', { name: inherited.name })}
         </Text>
       )}
       {binding.kind === 'linked' && binding.drifted === true && (
@@ -182,9 +163,7 @@ const SpecTab: React.FC<SpecTabProps> = ({ workspaceId, collection, requestName,
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {applicable.map((field) => (
                 <div key={field} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Text style={{ fontSize: 12, flex: 1 }}>
-                    {t(FIELD_DIFFERS_KEYS[field])}
-                  </Text>
+                  <Text style={{ fontSize: 12, flex: 1 }}>{t(FIELD_DIFFERS_KEYS[field])}</Text>
                   <Button
                     size="small"
                     onClick={() => binding.operation && apply(binding.operation, [field])}
@@ -210,7 +189,7 @@ const SpecTab: React.FC<SpecTabProps> = ({ workspaceId, collection, requestName,
           )}
         </div>
       )}
-    </div>
+    </DefinitionColumn>
   );
 };
 

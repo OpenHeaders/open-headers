@@ -36,7 +36,7 @@ export function grpcSpecFault(derivation: GrpcMethodDerivation | null, t: Transl
   }
   if (derivation.parseFailures.length > 0) {
     return {
-      sentence: t('workbench.editors.grpc.definition.fault.unreadable'),
+      sentence: t('workbench.editors.request.definition.unreadable'),
       details: derivation.parseFailures.map((failure) =>
         t('workbench.editors.grpc.spec.parseFailure', { path: failure.path, message: failure.message }),
       ),

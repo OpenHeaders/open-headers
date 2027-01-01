@@ -360,12 +360,12 @@ test('G6 — the explorer introspects through the route: fields with description
   await explorer.getByTestId('graphql-explorer-field-Query.me').getByRole('button', { name: 'me' }).click();
   await expect(explorer.getByTestId('graphql-explorer-deprecated')).toContainText('Use `viewer`.');
   await workbench.getByRole('tab', { name: 'Schema', exact: true }).filter({ visible: true }).first().click();
-  await expect(workbench.getByTestId('graphql-schema-summary').filter({ visible: true }).first()).toContainText(
-    'Mutation',
+  await expect(workbench.getByTestId('graphql-schema-in-use').filter({ visible: true }).first()).toHaveText(
+    'Using GraphQL introspection',
   );
-  await expect(workbench.getByTestId('graphql-schema-introspect').filter({ visible: true }).first()).toHaveText(
-    'Refresh',
-  );
+  await expect(
+    workbench.getByTestId('graphql-schema-introspect-again').filter({ visible: true }).first(),
+  ).toBeEnabled();
 });
 
 // ── G7: schema-fed completion ───────────────────────────────────────
@@ -646,19 +646,15 @@ test('G13 — the Spec tab names the linked spec, its collection and the drift; 
   await workbench.getByRole('tab', { name: 'Spec', exact: true }).filter({ visible: true }).first().click();
   const specTab = workbench.getByTestId('graphql-spec-tab').filter({ visible: true }).first();
   await specTab.waitFor({ state: 'visible', timeout: 5_000 });
-  await expect(specTab.getByTestId('graphql-spec-name')).toHaveText('Probe Schema');
+  await expect(specTab.getByTestId('graphql-spec-select')).toContainText('Probe Schema');
   await expect(specTab.getByTestId('graphql-spec-from-collection')).toContainText('Probe Generated');
   // The collection's link hashes a generation the saved root no longer matches.
   await expect(specTab.getByTestId('graphql-spec-drifted')).toBeVisible();
 
   await workbench.getByRole('tab', { name: 'Schema', exact: true }).filter({ visible: true }).first().click();
-  await expect(workbench.getByTestId('graphql-schema-source').filter({ visible: true }).first()).toContainText(
-    'Linked GraphQL spec',
-  );
-  await expect(workbench.getByTestId('graphql-schema-spec-name').filter({ visible: true }).first()).toHaveText(
+  await expect(workbench.getByTestId('graphql-schema-spec').filter({ visible: true }).first()).toContainText(
     'Probe Schema',
   );
-  await expect(workbench.getByTestId('graphql-schema-summary').filter({ visible: true }).first()).toContainText(
-    'Query',
-  );
+  await expect(workbench.getByTestId('graphql-schema-in-use')).toHaveCount(0);
+  await expect(workbench.getByTestId('graphql-schema-tab-fault')).toHaveCount(0);
 });

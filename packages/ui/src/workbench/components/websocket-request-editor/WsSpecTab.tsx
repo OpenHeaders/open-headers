@@ -1,14 +1,18 @@
 /**
- * WsSpecTab — the AsyncAPI binding surface: link a workspace AsyncAPI
- * spec (ids-only), the census summary, the channel browser (pick a
- * message row to land its synthesized example on the compose
- * surface), and every parse failure / census issue named honestly.
+ * WsSpecTab — the AsyncAPI binding surface, in the one column every
+ * Spec tab has (`DefinitionColumn`): the spec box (link a workspace
+ * AsyncAPI spec, ids-only; let it go; open it; read it again), the
+ * census summary, the channel browser (pick a message row to land its
+ * synthesized example on the compose surface), and every census issue
+ * named honestly. A linked spec that is gone, or whose text does not
+ * read, is the card on top.
  */
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { Select, Tree, Typography } from 'antd';
+import { Tree, Typography } from 'antd';
 import type React from 'react';
-import SpecEmptyCta from '../shared/SpecEmptyCta';
+import DefinitionColumn, { type DefinitionFault } from '../shared/DefinitionColumn';
+import SpecBox from '../shared/SpecBox';
 import type { WsComposeAids } from './useWsComposeAids';
 
 const { Text } = Typography;
@@ -16,30 +20,38 @@ const { Text } = Typography;
 interface WsSpecTabProps {
   aids: WsComposeAids;
   onLinkSpec: (specUid: string) => void;
+  onUnlinkSpec: () => void;
 }
 
-const WsSpecTab: React.FC<WsSpecTabProps> = ({ aids, onLinkSpec }) => {
+const WsSpecTab: React.FC<WsSpecTabProps> = ({ aids, onLinkSpec, onUnlinkSpec }) => {
   const t = useT();
-  const { asyncapiSpecs, linkedSpec, census, browserTree, handleBrowserSelect } = aids;
+  const { asyncapiSpecs, linkedSpecUid, linkedSpec, census, refreshCensus, browserTree, handleBrowserSelect } = aids;
+  const fault: DefinitionFault | null =
+    linkedSpecUid !== null && linkedSpec === null
+      ? { sentence: t('workbench.editors.request.definition.specMissing'), details: [] }
+      : census.parseError !== null
+        ? {
+            sentence: t('workbench.editors.request.definition.unreadable'),
+            details: [census.parseError],
+            onRetry: refreshCensus,
+          }
+        : null;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 560 }}>
-      {asyncapiSpecs.length === 0 ? (
-        <SpecEmptyCta format="AsyncAPI" testid="websocket-spec-empty" />
-      ) : (
-        <div>
-          <Text type="secondary" style={{ display: 'block', fontSize: 11, marginBottom: 4 }}>
-            {t('workbench.editors.websocket.spec.selectLabel')}
-          </Text>
-          <Select
-            style={{ width: '100%' }}
-            placeholder={t('workbench.editors.websocket.spec.selectPlaceholder')}
-            value={linkedSpec?.uid}
-            options={asyncapiSpecs.map((s) => ({ value: s.uid, label: s.name }))}
-            onChange={onLinkSpec}
-            data-testid="websocket-spec-select"
-          />
-        </div>
-      )}
+    <DefinitionColumn
+      testid="websocket-spec-tab"
+      fault={fault}
+      box={
+        <SpecBox
+          testid="websocket-spec-select"
+          specs={asyncapiSpecs}
+          value={linkedSpecUid}
+          placeholder={t('workbench.editors.websocket.spec.selectPlaceholder')}
+          format="AsyncAPI"
+          onChange={(specUid) => (specUid === undefined ? onUnlinkSpec() : onLinkSpec(specUid))}
+          onRefresh={refreshCensus}
+        />
+      }
+    >
       {census.census && (
         <Text type="secondary" style={{ fontSize: 11 }}>
           {t('workbench.editors.websocket.spec.summary', {
@@ -64,17 +76,12 @@ const WsSpecTab: React.FC<WsSpecTabProps> = ({ aids, onLinkSpec }) => {
           />
         </div>
       )}
-      {census.parseError !== null && (
-        <Text type="warning" style={{ fontSize: 11 }}>
-          {t('workbench.editors.websocket.spec.parseFailure', { message: census.parseError })}
-        </Text>
-      )}
       {census.census?.issues.map((issue) => (
         <Text key={`${issue.kind}:${issue.reference}`} type="warning" style={{ fontSize: 11 }}>
           {`${issue.kind}: ${issue.reference}`}
         </Text>
       ))}
-    </div>
+    </DefinitionColumn>
   );
 };
 

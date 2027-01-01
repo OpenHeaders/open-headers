@@ -4,8 +4,8 @@
  * two tabs that draw it. Pins, each tab:
  *   - handed the fetch, the tab holds its press and a press runs it;
  *   - handed none — the send is not offered — the tab has no Introspect,
- *     no Refresh, no Try again and no line that asks for a URL to fetch
- *     with; what it shows of the schema, and its other sources, stay;
+ *     no fetch again, no Try again and no line that asks for a URL to
+ *     fetch with; that an answer is in use, and its other sources, stay;
  *   - handed the fetch where no place can send it now, every press of it
  *     stands greyed — the Schema tab says the place's reason beside its
  *     own, the explorer's stay silent (the Query button says it).
@@ -47,6 +47,7 @@ vi.mock('@openheaders/ui/workbench/components/graphql-request-editor/GraphqlExpl
 
 afterEach(cleanup);
 
+const ENDPOINT = 'https://api.openheaders.io/graphql';
 const NEEDS_URL = 'Enter the endpoint URL first.';
 const PLACE_REASON = 'The desktop app is not running.';
 
@@ -60,6 +61,7 @@ const NO_SCHEMA_YET: GraphqlSchemaState = {
   introspecting: false,
   failure: null,
   introspect: async () => null,
+  refresh: () => undefined,
 };
 
 const DRAFT = draftFromGraphqlRequest(
@@ -73,15 +75,21 @@ function aSchema(): GraphqlSchema {
 }
 
 describe("a GraphQL request's schema fetch in the Schema tab", () => {
-  const tab = (onIntrospect: (() => void) | undefined, hasUrl = true, blockedReason: string | null = null) => (
+  const tab = (
+    onIntrospect: (() => void) | undefined,
+    hasUrl = true,
+    blockedReason: string | null = null,
+    state: GraphqlSchemaState = NO_SCHEMA_YET,
+  ) => (
     <GraphqlSchemaTab
-      state={NO_SCHEMA_YET}
+      state={state}
       specs={NO_SPEC_LINKED}
-      url={hasUrl ? 'https://api.openheaders.io/graphql' : ''}
+      specLink={undefined}
+      url={hasUrl ? ENDPOINT : ''}
       onIntrospect={onIntrospect}
       blockedReason={blockedReason}
+      onLinkSpec={() => undefined}
       onUnlinkSpec={() => undefined}
-      onOpenSpecTab={() => undefined}
     />
   );
 
@@ -93,11 +101,26 @@ describe("a GraphQL request's schema fetch in the Schema tab", () => {
     expect(onIntrospect).toHaveBeenCalledTimes(1);
   });
 
-  it('is absent where none is handed in, and what the tab says of the schema stays', () => {
+  it('is absent where none is handed in, and that the endpoint’s answer is in use stays', () => {
     render(tab(undefined));
-
-    expect(screen.getByTestId('graphql-schema-stamp')).toBeTruthy();
     expect(screen.queryByTestId('graphql-schema-introspect')).toBeNull();
+    cleanup();
+
+    const answered: GraphqlSchemaState = {
+      ...NO_SCHEMA_YET,
+      schema: aSchema(),
+      kept: { fetchedAt: '2026-12-01T10:00:00.000Z', url: ENDPOINT, introspection: {} },
+    };
+    render(tab(undefined, true, null, answered));
+    expect(screen.getByTestId('graphql-schema-in-use').textContent).toBe('Using GraphQL introspection');
+    expect(screen.queryByTestId('graphql-schema-introspect')).toBeNull();
+    expect(screen.queryByTestId('graphql-schema-introspect-again')).toBeNull();
+    cleanup();
+
+    const onIntrospect = vi.fn();
+    render(tab(onIntrospect, true, null, answered));
+    fireEvent.click(screen.getByTestId('graphql-schema-introspect-again'));
+    expect(onIntrospect).toHaveBeenCalledTimes(1);
   });
 
   it('asks for a URL only where a fetch could use one', () => {
