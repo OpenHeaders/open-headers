@@ -129,6 +129,7 @@ function tab(maySendAtServer: boolean) {
             <MqttRequestEditor
               entity={SENSORS}
               workspaceId="ws-shown"
+              mayCreateSpec
               maySaveResponse
               maySendAtServer={maySendAtServer}
             />

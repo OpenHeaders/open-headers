@@ -93,7 +93,7 @@ export const workbenchEditorsWebsocket = {
     'The content encodings the node runtime accepts on the handshake response.',
   'workbench.editors.websocket.headers.browserNotSent':
     'Not sent — the browser sets the handshake headers itself. Custom headers apply when the session runs on the desktop app or server.',
-  'workbench.editors.websocket.spec.selectPlaceholder': 'Link an AsyncAPI spec',
+  'workbench.editors.websocket.spec.selectPlaceholder': 'Link an AsyncAPI spec…',
   'workbench.editors.websocket.spec.summary': '{servers} servers · {channels} channels · {operations} operations',
   'workbench.editors.websocket.spec.parseFailure': 'Spec did not parse: {message}',
   'workbench.editors.websocket.spec.issues': '{count} spec issues',

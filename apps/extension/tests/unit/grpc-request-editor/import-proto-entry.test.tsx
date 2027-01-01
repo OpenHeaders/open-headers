@@ -134,7 +134,10 @@ describe("a gRPC request's Import a .proto file…", () => {
   describe('in the Spec tab', () => {
     const tab = (onImportProto?: () => void) => (
       <GrpcSpecTab
+        state={NO_DEFINITION}
         spec={NO_SPEC}
+        url=""
+        blockedReason={null}
         onLinkSpec={() => undefined}
         onUnlinkSpec={() => undefined}
         onImportProto={onImportProto}

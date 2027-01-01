@@ -203,7 +203,7 @@ export const workbenchEditorsMqtt = {
     'Segundos que el bróker espera tras la caída de la sesión antes de publicar el testamento; una reconexión dentro de ese plazo lo cancela. MQTT 5.0.',
   'workbench.editors.mqtt.will.delayPlaceholder': '0 s (por defecto)',
   'workbench.editors.mqtt.will.payloadPlaceholder': 'Compón la carga útil del testamento…',
-  'workbench.editors.mqtt.spec.selectPlaceholder': 'Vincular una especificación AsyncAPI',
+  'workbench.editors.mqtt.spec.selectPlaceholder': 'Vincular una especificación AsyncAPI…',
   'workbench.editors.mqtt.spec.summary': '{servers} servidores · {channels} canales · {operations} operaciones',
   'workbench.editors.mqtt.spec.issues': '{count} problemas de especificación',
   'workbench.editors.mqtt.spec.useExample': 'Usar un mensaje de ejemplo…',

@@ -95,7 +95,6 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.tab.body': 'Corps',
   'workbench.editors.request.tab.scripts': 'Scripts',
   'workbench.editors.request.tab.settings': 'Paramètres',
-  'workbench.editors.request.spec.none': 'Aucune spec OpenAPI n’est liée à cette requête.',
   'workbench.editors.request.spec.selectPlaceholder': 'Lier une spec OpenAPI…',
   'workbench.editors.request.spec.inheritedPlaceholder': 'Héritée de la collection : {name}',
   'workbench.editors.request.spec.fromCollection': 'Depuis la collection {name}',
@@ -115,7 +114,7 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.spec.applyAll': 'Tout appliquer',
 
   // ── Where a request’s definition comes from — the gRPC Service definition and GraphQL Schema tabs ──
-  'workbench.editors.request.definition.or': 'OU',
+  'workbench.editors.request.definition.or': 'ou',
   'workbench.editors.request.definition.refresh': 'Actualiser',
   'workbench.editors.request.definition.specMissing': 'La spec liée n’existe plus dans cet espace de travail.',
   'workbench.editors.request.definition.unreadable': 'Le texte de la spec ne se lit pas.',
@@ -125,6 +124,12 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.definition.noSpecsFound': 'Aucune spec trouvée',
   'workbench.editors.request.definition.faultDetails': 'Détails :',
   'workbench.editors.request.definition.retry': 'Réessayer',
+  'workbench.editors.request.definition.fromSpec': 'DEPUIS LA SPEC',
+  'workbench.editors.request.definition.importFile': 'Importer un fichier {format}…',
+  'workbench.editors.request.definition.createSpec': 'Créer une spec {format}',
+  'workbench.editors.request.definition.importReadFailed': 'Échec de la lecture du fichier : {message}',
+  'workbench.editors.request.definition.importFailed': 'Échec de l’import du fichier comme spec',
+  'workbench.editors.request.definition.importNotFormat': 'Ce fichier n’est pas un document {format}.',
   // ── URL bar + method picker (method names stay raw parity vocab) ───
   'workbench.editors.request.url.placeholder': 'Saisissez une URL ou collez du texte',
   'workbench.editors.request.url.socketCta':

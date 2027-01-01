@@ -94,7 +94,7 @@ export const workbenchEditorsWebsocket = {
   'workbench.editors.websocket.headers.hint.node.acceptEncoding': 'node 运行时在握手响应中接受的内容编码。',
   'workbench.editors.websocket.headers.browserNotSent':
     '未发送——浏览器自行设置握手标头。自定义标头在会话运行于桌面应用或服务器时生效。',
-  'workbench.editors.websocket.spec.selectPlaceholder': '关联一个 AsyncAPI 规范',
+  'workbench.editors.websocket.spec.selectPlaceholder': '关联一个 AsyncAPI 规范…',
   'workbench.editors.websocket.spec.summary': '{servers} 个服务器 · {channels} 个频道 · {operations} 个操作',
   'workbench.editors.websocket.spec.parseFailure': '规范未能解析：{message}',
   'workbench.editors.websocket.spec.issues': '{count} 个规范问题',

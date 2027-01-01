@@ -91,9 +91,6 @@ export const workbenchEditorsGraphql = {
   'workbench.editors.graphql.schema.importFailed': '스키마를 가져오지 못했습니다',
   'workbench.editors.graphql.schema.imported': '“{name}”을 GraphQL 사양으로 가져와 연결했습니다.',
   'workbench.editors.graphql.spec.selectPlaceholder': 'GraphQL 사양 연결…',
-  'workbench.editors.graphql.spec.none': '이 요청에 연결된 GraphQL 사양이 없습니다.',
-  'workbench.editors.graphql.spec.hint':
-    '연결된 사양이 이 요청의 스키마 소스입니다. 탐색기, 자동 완성, 유효성 검사가 이를 읽습니다. 사양으로 생성된 컬렉션 안에서는 요청이 자체 연결을 만들기 전까지 컬렉션의 연결을 읽습니다.',
   'workbench.editors.graphql.explorer.title': '스키마 탐색기',
   'workbench.editors.graphql.explorer.hide': '탐색기 숨기기',
   'workbench.editors.graphql.explorer.show': '탐색기 표시',

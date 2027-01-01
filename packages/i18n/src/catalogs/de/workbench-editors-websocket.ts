@@ -114,7 +114,7 @@ export const workbenchEditorsWebsocket = {
     'Die Inhaltskodierungen, die die Node-Laufzeit in der Handshake-Antwort akzeptiert.',
   'workbench.editors.websocket.headers.browserNotSent':
     'Nicht gesendet — der Browser setzt die Handshake-Header selbst. Eigene Header gelten, wenn die Sitzung in der Desktop-App oder auf dem Server läuft.',
-  'workbench.editors.websocket.spec.selectPlaceholder': 'AsyncAPI-Spezifikation verknüpfen',
+  'workbench.editors.websocket.spec.selectPlaceholder': 'AsyncAPI-Spezifikation verknüpfen…',
   'workbench.editors.websocket.spec.summary': '{servers} Server · {channels} Kanäle · {operations} Operationen',
   'workbench.editors.websocket.spec.parseFailure': 'Die Spezifikation ließ sich nicht parsen: {message}',
   'workbench.editors.websocket.spec.issues': '{count} Probleme in der Spezifikation',

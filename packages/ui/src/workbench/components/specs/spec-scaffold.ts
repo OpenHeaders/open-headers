@@ -39,6 +39,7 @@ import {
   graphqlSchemaSourceKind,
   isGraphqlSchemaFileName,
 } from '@openheaders/core/graphql';
+import { readDeclaredSpecVersion, type SpecFamily, specVersionBefore } from '@openheaders/core/spec-version';
 import type { Spec, SpecFormat } from '@openheaders/core/types';
 import { generateUid } from '@openheaders/core/utils';
 import type { RequestKind } from '../../request-kind-menu';
@@ -752,13 +753,6 @@ function isJsonDocument(content: string): boolean {
 }
 
 /**
- * Seed for `applySpecCreate` from an imported OpenAPI document (import
- * hub "Specification with a Collection", Insomnia `api_spec`
- * retention). The source lands verbatim as the single root file; the
- * extension follows the document's syntax so language derivation
- * (invariant #15) reads it right.
- */
-/**
  * Seed for `applySpecCreate` from an imported .proto file (the gRPC
  * editor's method-selector import action). The source lands verbatim
  * as the single root file under its original file name, so intra-file
@@ -804,10 +798,36 @@ export function createImportedGraphqlSpecSeed(
   };
 }
 
+/** The formats a document imported as a spec is kept under. */
+export type ImportedDocumentFormat = Extract<SpecFormat, 'openapi-3.0' | 'openapi-3.1' | 'asyncapi'>;
+
+/**
+ * The format an OpenAPI or AsyncAPI text is kept under, by the version it
+ * declares; null for a text that declares none of the family's. A
+ * record's format has no value for OpenAPI 2.0 or 3.2: a 2.0 text is
+ * kept under the oldest it has, a 3.2 one under the newest.
+ */
+export function importedDocumentFormat(
+  content: string,
+  family: Extract<SpecFamily, 'openapi' | 'asyncapi'>,
+): ImportedDocumentFormat | null {
+  const declared = readDeclaredSpecVersion(content, family);
+  if (declared === null) return null;
+  if (family === 'asyncapi') return 'asyncapi';
+  return specVersionBefore(declared, 3) || declared.minor === 0 ? 'openapi-3.0' : 'openapi-3.1';
+}
+
+/**
+ * Seed for `applySpecCreate` from an imported OpenAPI or AsyncAPI
+ * document (import hub "Specification with a Collection", Insomnia
+ * `api_spec` retention, a request's Spec tab). The source lands verbatim
+ * as the single root file; the extension follows the document's syntax
+ * so language derivation (invariant #15) reads it right.
+ */
 export function createImportedSpecSeed(
   name: string,
   content: string,
-  format: Extract<SpecFormat, 'openapi-3.0' | 'openapi-3.1'>,
+  format: ImportedDocumentFormat,
 ): Omit<Spec, 'uid' | 'path' | 'schemaVersion'> {
   const rootFileUid = generateUid();
   const fileName = isJsonDocument(content) ? JSON_SPEC_ROOT_FILE_NAME : SPEC_ROOT_FILE_NAME;

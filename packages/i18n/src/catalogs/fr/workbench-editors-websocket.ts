@@ -105,7 +105,7 @@ export const workbenchEditorsWebsocket = {
     'Les encodages de contenu que le runtime node accepte sur la réponse de la poignée de main.',
   'workbench.editors.websocket.headers.browserNotSent':
     'Non envoyé — le navigateur définit lui-même les en-têtes de la poignée de main. Les en-têtes personnalisés s’appliquent quand la session s’exécute sur l’application de bureau ou le serveur.',
-  'workbench.editors.websocket.spec.selectPlaceholder': 'Lier une spécification AsyncAPI',
+  'workbench.editors.websocket.spec.selectPlaceholder': 'Lier une spécification AsyncAPI…',
   'workbench.editors.websocket.spec.summary': '{servers} serveurs · {channels} canaux · {operations} opérations',
   'workbench.editors.websocket.spec.parseFailure': "La spécification ne s'analyse pas : {message}",
   'workbench.editors.websocket.spec.issues': '{count} problèmes dans la spécification',

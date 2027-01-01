@@ -329,9 +329,9 @@ describe("a GraphQL request's Schema tab and what its endpoint answers", () => {
   it('before any fetch offers the turn to introspection under the rule, the import as a link, and no card', () => {
     const { onIntrospect } = renderTab({});
 
-    const server = screen.getByTestId('graphql-schema-tab-server');
+    const server = screen.getByTestId('graphql-schema-tab-second');
     expect(server.textContent).toBe('Use GraphQL introspection');
-    expect(server.previousElementSibling?.textContent).toBe('OR');
+    expect(server.previousElementSibling?.textContent).toBe('or');
     expect(text('graphql-schema-tab-import')).toBe('Import a GraphQL schema');
     expect(screen.queryByTestId('graphql-schema-in-use')).toBeNull();
     expect(card('')).toBeNull();
@@ -418,7 +418,7 @@ describe("a GraphQL request's Schema tab and a linked GraphQL spec", () => {
 
     expect(text('graphql-schema-spec-box')).toContain('Shop schema');
     expect(screen.getByTestId('graphql-schema-spec-open')).toBeTruthy();
-    expect(text('graphql-schema-tab-server')).toBe('Use GraphQL introspection');
+    expect(text('graphql-schema-tab-second')).toBe('Use GraphQL introspection');
     expect(screen.queryByTestId('graphql-schema-in-use')).toBeNull();
     expect(card('')).toBeNull();
 

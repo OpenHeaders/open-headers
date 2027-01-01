@@ -16,6 +16,9 @@
  *     turn to the server that lets the spec go, an import no file
  *     answers and a spec that is gone as the card, and a workspace with
  *     no spec saying so in the open box;
+ *   - the Spec tab: the same column under its own ids — the box, the
+ *     import, the server's line past the rule — and, under a rule of
+ *     their own, the linked spec's counts;
  *   - the method list: no row that asks; while its definition gives no
  *     method, the ways to one (the specs by name, a linked spec's fault
  *     as a band, the turn to the server), and none of them once it gives
@@ -48,6 +51,7 @@ import { DocsNavProvider } from '@openheaders/ui/shared/docs/use-docs-nav';
 import { draftFromGrpcRequest } from '@openheaders/ui/workbench/components/grpc-request-editor/draft';
 import GrpcRequestEditor from '@openheaders/ui/workbench/components/grpc-request-editor/GrpcRequestEditor';
 import GrpcServiceDefinitionTab from '@openheaders/ui/workbench/components/grpc-request-editor/GrpcServiceDefinitionTab';
+import GrpcSpecTab from '@openheaders/ui/workbench/components/grpc-request-editor/GrpcSpecTab';
 import {
   type GrpcDefinitionCacheEntry,
   writeGrpcDefinitionCache,
@@ -206,6 +210,58 @@ const titled = (entries: HTMLElement[], name: string): HTMLElement | undefined =
 const card = (part: '' | '-sentence' | '-details' | '-retry'): HTMLElement | null =>
   screen.queryByTestId(`grpc-definition-tab-fault${part}`);
 
+describe("a gRPC request's Spec tab", () => {
+  const onReflect = vi.fn();
+  const onImportProto = vi.fn();
+
+  const tab = (state: GrpcDefinitionState, spec: GrpcSpecBinding) => (
+    <GrpcSpecTab
+      state={state}
+      spec={spec}
+      url={ADDRESS}
+      onReflect={onReflect}
+      blockedReason={null}
+      onLinkSpec={() => undefined}
+      onUnlinkSpec={() => undefined}
+      onImportProto={onImportProto}
+    />
+  );
+
+  beforeEach(() => {
+    onReflect.mockReset();
+    onImportProto.mockReset();
+  });
+
+  it('stands on the Service definition tab’s column: the box, the import, and the turn to the server past the rule', () => {
+    render(tab(definition(), NO_SPEC));
+
+    expect(screen.getByTestId('grpc-spec-select-box')).toBeTruthy();
+    expect(screen.getByTestId('grpc-spec-tab-import').textContent).toBe('Import a .proto file…');
+    expect(screen.getByTestId('grpc-spec-tab-second').textContent).toBe(REFLECT);
+    fireEvent.click(screen.getByTestId('grpc-spec-reflect'));
+    expect(onReflect).toHaveBeenCalledTimes(1);
+
+    // Nothing is read from a spec: no rule, no counts.
+    expect(screen.queryByTestId('grpc-spec-tab-from-spec')).toBeNull();
+    expect(screen.queryByTestId('grpc-spec-summary')).toBeNull();
+  });
+
+  it('says reflection is in use once the server answered', () => {
+    render(tab(ANSWERED, NO_SPEC));
+
+    expect(screen.getByTestId('grpc-spec-in-use').textContent).toBe('Using server reflection');
+    expect(screen.queryByTestId('grpc-spec-reflect')).toBeNull();
+  });
+
+  it('says the linked spec’s counts under a rule of their own', () => {
+    render(tab(BY_THE_SPEC, SHELF_LINKED));
+
+    expect(screen.getByTestId('grpc-spec-select-box').textContent).toContain('Shelf');
+    expect(screen.getByTestId('grpc-spec-tab-from-spec').textContent).toBe('FROM THE SPEC');
+    expect(screen.getByTestId('grpc-spec-summary').textContent).toBe('1 services · 1 methods');
+  });
+});
+
 describe("a gRPC request's Service definition tab and its server's own answer", () => {
   interface Handed {
     state?: GrpcDefinitionState;
@@ -247,7 +303,7 @@ describe("a gRPC request's Service definition tab and its server's own answer", 
     expect(card('')).toBeNull();
     expect(screen.getByTestId('grpc-definition-spec-box')).toBeTruthy();
     expect(screen.getByTestId('grpc-definition-tab-import').textContent).toBe('Import a .proto file…');
-    expect(screen.getByTestId('grpc-definition-tab-server').textContent).toBe(REFLECT);
+    expect(screen.getByTestId('grpc-definition-tab-second').textContent).toBe(REFLECT);
     expect(ask()?.disabled).toBe(false);
     expect(screen.queryByTestId('grpc-definition-in-use')).toBeNull();
 
@@ -277,7 +333,7 @@ describe("a gRPC request's Service definition tab and its server's own answer", 
     render(tab({ offered: false }));
 
     expect(ask()).toBeNull();
-    expect(screen.queryByTestId('grpc-definition-tab-server')).toBeNull();
+    expect(screen.queryByTestId('grpc-definition-tab-second')).toBeNull();
     expect(screen.queryByTestId('grpc-definition-blocked')).toBeNull();
     expect(screen.getByTestId('grpc-definition-tab-import')).toBeTruthy();
   });
@@ -399,7 +455,7 @@ describe("a gRPC request's Service definition tab and a linked spec", () => {
     expect(screen.getByTestId('grpc-definition-spec-box').textContent).toContain('Shelf');
     expect(screen.getByTestId('grpc-definition-spec-open')).toBeTruthy();
     expect(screen.getByTestId('grpc-definition-spec-refresh')).toBeTruthy();
-    expect(screen.getByTestId('grpc-definition-tab-server').textContent).toBe(REFLECT);
+    expect(screen.getByTestId('grpc-definition-tab-second').textContent).toBe(REFLECT);
     expect(screen.queryByTestId('grpc-definition-in-use')).toBeNull();
     expect(card('')).toBeNull();
   });

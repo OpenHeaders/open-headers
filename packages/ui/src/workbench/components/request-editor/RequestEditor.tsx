@@ -171,6 +171,8 @@ interface RequestEditorProps {
   mayConvertToGraphql: boolean;
   /** Whether the person may make a workflow — the response's Create new workflow. */
   mayCreateWorkflow: boolean;
+  /** Whether the person may make a spec — the Spec tab's import and the spec made there. */
+  mayCreateSpec: boolean;
   /** Whether the person may save a response as an example — the response's Save Response. */
   maySaveResponse: boolean;
   /** What the workspace's server answers the person for a send — read only where the send goes to it. */
@@ -208,6 +210,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
   onOpenContainerSettings,
   mayConvertToGraphql,
   mayCreateWorkflow,
+  mayCreateSpec,
   maySaveResponse,
   maySendAtServer,
 }) => {
@@ -1168,6 +1171,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
                         inheritedSettings={inheritedSettings}
                         {...(delegatedKnobs ? { knobsRuntime: 'node' as const } : {})}
                         requestName={summary?.name}
+                        mayCreateSpec={mayCreateSpec}
                       />
                     </div>
                   </div>

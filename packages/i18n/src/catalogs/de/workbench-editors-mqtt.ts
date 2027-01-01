@@ -208,7 +208,7 @@ export const workbenchEditorsMqtt = {
     'Sekunden, die der Broker nach dem Abbruch der Sitzung wartet, bevor er das Testament veröffentlicht; eine Wiederverbindung innerhalb des Fensters hebt es auf. MQTT 5.0.',
   'workbench.editors.mqtt.will.delayPlaceholder': '0 s (Standard)',
   'workbench.editors.mqtt.will.payloadPlaceholder': 'Testament-Nutzlast verfassen…',
-  'workbench.editors.mqtt.spec.selectPlaceholder': 'AsyncAPI-Spezifikation verknüpfen',
+  'workbench.editors.mqtt.spec.selectPlaceholder': 'AsyncAPI-Spezifikation verknüpfen…',
   'workbench.editors.mqtt.spec.summary': '{servers} Server · {channels} Kanäle · {operations} Operationen',
   'workbench.editors.mqtt.spec.issues': '{count} Spezifikationsprobleme',
   'workbench.editors.mqtt.spec.useExample': 'Beispielnachricht verwenden…',

@@ -128,6 +128,7 @@ function tab(maySendAtServer: boolean) {
             <WebSocketRequestEditor
               entity={TICKER}
               workspaceId="ws-shown"
+              mayCreateSpec
               maySaveResponse
               maySendAtServer={maySendAtServer}
             />

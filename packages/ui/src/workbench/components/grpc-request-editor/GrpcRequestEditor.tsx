@@ -819,7 +819,11 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
                       )}
                       {activeTab === 'spec' && (
                         <GrpcSpecTab
+                          state={definition}
                           spec={spec}
+                          url={draft.url}
+                          {...(mayReflect ? { onReflect: handleReflect } : {})}
+                          blockedReason={reflectBlockedReason}
                           onLinkSpec={linkSpec}
                           onUnlinkSpec={unlinkSpec}
                           onImportProto={importProto}

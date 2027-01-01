@@ -1675,7 +1675,7 @@ test("made an owner, a request's controls are back: Convert to GraphQL request, 
   await expect(emptyExplorer().getByTestId('graphql-explorer-spec')).toBeVisible();
   await expect(emptyExplorer().getByTestId('graphql-explorer-import')).toBeVisible();
   await editorPane('Schema').click();
-  await expect(schemaPane().getByText('OR', { exact: true })).toBeVisible();
+  await expect(schemaPane().getByText('or', { exact: true })).toBeVisible();
   await expect(schemaPane().getByTestId('graphql-schema-tab-import')).toBeVisible();
 
   await addRequest('gRPC', GRPC_REQUEST_NAME);

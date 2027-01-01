@@ -122,6 +122,8 @@ export interface WebSocketRequestEditorProps {
   onOpenContainerSettings?: (kind: 'collection' | 'folder', uid: string, name: string) => void;
   /** Open the Package Library tab (the Scripts tab's Packages popover footer). */
   onOpenPackageLibrary?: () => void;
+  /** Whether the person may make a spec — the Spec tab's import and the spec made there. */
+  mayCreateSpec: boolean;
   /** Whether the person may save a response as an example — the session pane's Save Response. */
   maySaveResponse: boolean;
   /** What the workspace's server answers the person for a send — read only where the session opens at it. */
@@ -141,6 +143,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
   onOpenContainerScripts,
   onOpenContainerSettings,
   onOpenPackageLibrary,
+  mayCreateSpec,
   maySaveResponse,
   maySendAtServer,
   onSaveUnsaved,
@@ -664,6 +667,8 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
                       {activeTab === 'spec' && (
                         <WsSpecTab
                           aids={aids}
+                          workspaceId={workspaceId}
+                          mayCreateSpec={mayCreateSpec}
                           onLinkSpec={(specUid) => setDraft((d) => ({ ...d, specLink: { specUid } }))}
                           onUnlinkSpec={() => setDraft((d) => ({ ...d, specLink: undefined }))}
                         />

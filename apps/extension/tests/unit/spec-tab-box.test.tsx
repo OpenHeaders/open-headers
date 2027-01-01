@@ -12,7 +12,9 @@
  *     and its link can still be let go; a text that does not read is the
  *     card with its details, and Try again reads it again;
  *   - a GraphQL link inherited from the collection is named in the empty
- *     box, with the collection under it.
+ *     box, with the collection under a rule of its own;
+ *   - the GraphQL tab stands on the Schema tab's column: the import and,
+ *     past the rule, introspection.
  */
 
 // The box's open list measures itself.
@@ -21,6 +23,7 @@ import '../helpers/resize-observer';
 import { parseOpenApi } from '@openheaders/core/import';
 import type { Collection, Spec } from '@openheaders/core/types';
 import GraphqlSpecTab from '@openheaders/ui/workbench/components/graphql-request-editor/GraphqlSpecTab';
+import type { GraphqlSchemaState } from '@openheaders/ui/workbench/components/graphql-request-editor/use-graphql-schema';
 import type { GraphqlSpecBindingState } from '@openheaders/ui/workbench/components/graphql-request-editor/useGraphqlSpecBinding';
 import MqttSpecTab from '@openheaders/ui/workbench/components/mqtt-request-editor/MqttSpecTab';
 import type { MqttComposeAids } from '@openheaders/ui/workbench/components/mqtt-request-editor/useMqttComposeAids';
@@ -95,7 +98,16 @@ describe("an HTTP request's Spec tab", () => {
 
   function renderTab(draft: Draft) {
     const setDraft = vi.fn<React.Dispatch<React.SetStateAction<Draft>>>();
-    render(<SpecTab workspaceId="ws1" collection={undefined} requestName="Books" draft={draft} setDraft={setDraft} />);
+    render(
+      <SpecTab
+        workspaceId="ws1"
+        collection={undefined}
+        requestName="Books"
+        draft={draft}
+        setDraft={setDraft}
+        mayCreateSpec={false}
+      />,
+    );
     /** The draft the tab's last write makes of `from`. */
     const written = (from: Draft): Draft => {
       const action = setDraft.mock.lastCall?.[0];
@@ -205,7 +217,15 @@ describe.each([
   function renderTab(over: Partial<Aids>) {
     const onLinkSpec = vi.fn();
     const onUnlinkSpec = vi.fn();
-    render(<Tab aids={aids(over)} onLinkSpec={onLinkSpec} onUnlinkSpec={onUnlinkSpec} />);
+    render(
+      <Tab
+        aids={aids(over)}
+        workspaceId="ws1"
+        mayCreateSpec={false}
+        onLinkSpec={onLinkSpec}
+        onUnlinkSpec={onUnlinkSpec}
+      />,
+    );
     return { onLinkSpec, onUnlinkSpec };
   }
 
@@ -264,29 +284,49 @@ describe("a GraphQL request's Spec tab", () => {
     graphqlSpecs: [SHOP],
   };
 
+  /** The schema's reader while the linked spec stands. */
+  const BY_THE_SPEC: GraphqlSchemaState = {
+    choice: 'spec',
+    schema: null,
+    problems: [],
+    kept: null,
+    introspecting: false,
+    failure: null,
+    introspect: async () => null,
+    refresh: () => undefined,
+  };
+
   interface Handed {
     specs: GraphqlSpecBindingState;
     own?: boolean;
-    fault?: { sentence: string; details: string[] } | null;
+    /** What the linked spec's text leaves unread. */
+    problems?: string[];
   }
 
-  function renderTab({ specs, own = true, fault = null }: Handed) {
-    const onSpecLinkChange = vi.fn();
+  function renderTab({ specs, own = true, problems = [] }: Handed) {
+    const onLinkSpec = vi.fn();
+    const onUnlinkSpec = vi.fn();
     const onRefresh = vi.fn();
+    const onIntrospect = vi.fn();
+    const onImportSchema = vi.fn();
     render(
       <GraphqlSpecTab
+        state={{ ...BY_THE_SPEC, problems, refresh: onRefresh }}
         specs={specs}
         specLink={own ? { specUid: SHOP.uid } : undefined}
-        onSpecLinkChange={onSpecLinkChange}
-        fault={fault}
-        onRefresh={onRefresh}
+        url="https://api.openheaders.io/graphql"
+        onIntrospect={onIntrospect}
+        blockedReason={null}
+        onLinkSpec={onLinkSpec}
+        onUnlinkSpec={onUnlinkSpec}
+        onImportSchema={onImportSchema}
       />,
     );
-    return { onSpecLinkChange, onRefresh };
+    return { onLinkSpec, onUnlinkSpec, onRefresh, onIntrospect, onImportSchema };
   }
 
   it('names the linked spec in the box, reads it again on Refresh, and lets it go on the clear', () => {
-    const { onSpecLinkChange, onRefresh } = renderTab({ specs: OWN });
+    const { onLinkSpec, onUnlinkSpec, onRefresh } = renderTab({ specs: OWN });
 
     expect(boxText('graphql-spec-select')).toContain('Shop schema');
     expect(screen.getByTestId('graphql-spec-select-open')).toBeTruthy();
@@ -294,8 +334,25 @@ describe("a GraphQL request's Spec tab", () => {
     expect(onRefresh).toHaveBeenCalledTimes(1);
 
     emptyTheBox('graphql-spec-select');
-    expect(onSpecLinkChange).toHaveBeenCalledTimes(1);
-    expect(onSpecLinkChange.mock.lastCall?.[0]).toBeUndefined();
+    expect(onUnlinkSpec).toHaveBeenCalledTimes(1);
+    expect(onLinkSpec).not.toHaveBeenCalled();
+  });
+
+  it('stands the import under the box and introspection past the rule, with no rule over nothing read from the spec', () => {
+    const { onIntrospect, onImportSchema, onUnlinkSpec } = renderTab({ specs: OWN });
+
+    const link = screen.getByTestId('graphql-spec-tab-import');
+    expect(link.textContent).toBe('Import a GraphQL schema');
+    fireEvent.click(link);
+    expect(onImportSchema).toHaveBeenCalledTimes(1);
+
+    expect(screen.getByTestId('graphql-spec-tab-second').textContent).toBe('Use GraphQL introspection');
+    // The turn to the endpoint lets the request's own link go first.
+    fireEvent.click(screen.getByTestId('graphql-spec-introspect'));
+    expect(onUnlinkSpec).toHaveBeenCalledTimes(1);
+    expect(onIntrospect).toHaveBeenCalledTimes(1);
+
+    expect(screen.queryByTestId('graphql-spec-tab-from-spec')).toBeNull();
   });
 
   it('names a link inherited from the collection in the empty box, with the collection under it', () => {
@@ -319,13 +376,14 @@ describe("a GraphQL request's Spec tab", () => {
 
     expect(boxText('graphql-spec-select')).toContain('Inherited from the collection: Shop schema');
     expect(screen.queryByTestId('graphql-spec-select-open')).toBeNull();
+    expect(screen.getByTestId('graphql-spec-tab-from-spec').textContent).toBe('FROM THE SPEC');
     expect(screen.getByTestId('graphql-spec-from-collection').textContent).toBe('From collection Shop');
   });
 
   it('says what the linked spec leaves unread as the card, and reads it again on Try again', () => {
     const { onRefresh } = renderTab({
       specs: OWN,
-      fault: { sentence: 'Some of the schema couldn’t be read.', details: ['Type "Order" is defined twice.'] },
+      problems: ['Type "Order" is defined twice.'],
     });
 
     expect(card('graphql-spec-tab', '-sentence')?.textContent).toBe('Some of the schema couldn’t be read.');
@@ -337,7 +395,6 @@ describe("a GraphQL request's Spec tab", () => {
   it('says a linked spec that is gone as the card, with nothing to try', () => {
     renderTab({
       specs: { binding: { kind: 'missing', source: 'request' }, graphqlSpecs: [] },
-      fault: { sentence: GONE, details: [] },
     });
 
     expect(card('graphql-spec-tab', '-sentence')?.textContent).toBe(GONE);

@@ -389,6 +389,13 @@ test('an AsyncAPI spec binds through the picker and the specLink persists', asyn
   await openWebsocketRequest(RAW_NAME);
   // Exact: the editor's Spec tab, never a document tab.
   await page.getByRole('tab', { name: 'Spec', exact: true }).filter({ visible: true }).first().click();
+  // The rows every Spec tab has: the import as a link and, past the rule, the spec made here.
+  await expect(page.getByTestId('websocket-spec-tab-import').filter({ visible: true })).toHaveText(
+    'Import an AsyncAPI file…',
+  );
+  await expect(page.getByTestId('websocket-spec-tab-second').filter({ visible: true })).toHaveText(
+    'Create an AsyncAPI spec',
+  );
   await page.getByTestId('websocket-spec-select').filter({ visible: true }).first().click();
   await page
     .locator('.ant-select-dropdown')

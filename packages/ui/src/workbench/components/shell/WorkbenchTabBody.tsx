@@ -537,6 +537,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
           onOpenContainerSettings={openContainerSettings}
           mayConvertToGraphql={editorOffers.request.convertToGraphql}
           mayCreateWorkflow={createOffers.workflow}
+          mayCreateSpec={createOffers.spec}
           maySaveResponse={editorOffers.request.saveResponse}
           maySendAtServer={editorOffers.request.sendAtServer}
           onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
@@ -593,6 +594,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
           onOpenContainerScripts={openContainerScripts}
           onOpenContainerSettings={openContainerSettings}
           onOpenPackageLibrary={openScriptPackages}
+          mayCreateSpec={createOffers.spec}
           maySaveResponse={editorOffers.request.saveResponse}
           maySendAtServer={editorOffers.request.sendAtServer}
           onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
@@ -615,6 +617,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
           onOpenContainerScripts={openContainerScripts}
           onOpenContainerSettings={openContainerSettings}
           onOpenPackageLibrary={openScriptPackages}
+          mayCreateSpec={createOffers.spec}
           maySaveResponse={editorOffers.request.saveResponse}
           maySendAtServer={editorOffers.request.sendAtServer}
           onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
@@ -683,6 +686,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
           preferredFolderPath={tab.preferredFolderPath}
           mayConvertToGraphql={editorOffers.request.convertToGraphql}
           mayCreateWorkflow={createOffers.workflow}
+          mayCreateSpec={createOffers.spec}
           maySaveResponse={editorOffers.request.saveResponse}
           maySendAtServer={editorOffers.request.sendAtServer}
           onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}

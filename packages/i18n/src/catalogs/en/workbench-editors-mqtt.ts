@@ -205,7 +205,7 @@ export const workbenchEditorsMqtt = {
   'workbench.editors.mqtt.will.info.delay':
     'Seconds the broker waits after the session drops before publishing the will; a reconnect within the window cancels it. MQTT 5.0.',
   'workbench.editors.mqtt.will.payloadPlaceholder': 'Compose the will payload…',
-  'workbench.editors.mqtt.spec.selectPlaceholder': 'Link an AsyncAPI spec',
+  'workbench.editors.mqtt.spec.selectPlaceholder': 'Link an AsyncAPI spec…',
   'workbench.editors.mqtt.spec.summary': '{servers} servers · {channels} channels · {operations} operations',
   'workbench.editors.mqtt.spec.issues': '{count} spec issues',
   'workbench.editors.mqtt.spec.useExample': 'Use example message…',

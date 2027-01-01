@@ -115,7 +115,7 @@ export const workbenchEditorsWebsocket = {
     'Codificările de conținut pe care runtime-ul node le acceptă în răspunsul de handshake.',
   'workbench.editors.websocket.headers.browserNotSent':
     'Netrimise — browserul setează singur antetele de handshake. Antetele personalizate se aplică atunci când sesiunea rulează în aplicația desktop sau pe server.',
-  'workbench.editors.websocket.spec.selectPlaceholder': 'Legați o specificație AsyncAPI',
+  'workbench.editors.websocket.spec.selectPlaceholder': 'Legați o specificație AsyncAPI…',
   'workbench.editors.websocket.spec.summary': 'servere: {servers} · canale: {channels} · operații: {operations}',
   'workbench.editors.websocket.spec.parseFailure': 'Specificația nu s-a parsat: {message}',
   'workbench.editors.websocket.spec.issues': 'probleme în specificație: {count}',

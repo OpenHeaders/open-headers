@@ -82,9 +82,6 @@ export const workbenchEditorsGraphql = {
   'workbench.editors.graphql.schema.importFailed': 'Importing the schema failed',
   'workbench.editors.graphql.schema.imported': 'Imported “{name}” as a GraphQL spec and linked it.',
   'workbench.editors.graphql.spec.selectPlaceholder': 'Link a GraphQL spec…',
-  'workbench.editors.graphql.spec.none': 'No GraphQL spec is linked to this request.',
-  'workbench.editors.graphql.spec.hint':
-    'The linked spec is this request’s schema source — the explorer, completion and validation read it. Inside a spec-generated collection the request reads the collection’s link until it links its own.',
   'workbench.editors.graphql.explorer.title': 'Schema explorer',
   'workbench.editors.graphql.explorer.hide': 'Hide the explorer',
   'workbench.editors.graphql.explorer.show': 'Show the explorer',

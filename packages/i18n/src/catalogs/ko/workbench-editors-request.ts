@@ -94,7 +94,6 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.tab.body': '본문',
   'workbench.editors.request.tab.scripts': '스크립트',
   'workbench.editors.request.tab.settings': '설정',
-  'workbench.editors.request.spec.none': '이 요청에 연결된 OpenAPI 사양이 없습니다.',
   'workbench.editors.request.spec.selectPlaceholder': 'OpenAPI 사양 연결…',
   'workbench.editors.request.spec.inheritedPlaceholder': '컬렉션에서 상속됨: {name}',
   'workbench.editors.request.spec.fromCollection': '{name} 컬렉션에서',
@@ -124,6 +123,12 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.definition.noSpecsFound': '사양을 찾을 수 없습니다',
   'workbench.editors.request.definition.faultDetails': '세부 정보:',
   'workbench.editors.request.definition.retry': '다시 시도',
+  'workbench.editors.request.definition.fromSpec': '사양에서',
+  'workbench.editors.request.definition.importFile': '{format} 파일 가져오기…',
+  'workbench.editors.request.definition.createSpec': '{format} 사양 만들기',
+  'workbench.editors.request.definition.importReadFailed': '파일을 읽지 못했습니다: {message}',
+  'workbench.editors.request.definition.importFailed': '파일을 사양으로 가져오지 못했습니다',
+  'workbench.editors.request.definition.importNotFormat': '이 파일은 {format} 문서가 아닙니다.',
   // ── URL bar + method picker (method names stay raw parity vocab) ───
   'workbench.editors.request.url.placeholder': 'URL 주소를 입력하거나 텍스트를 붙여넣으세요',
   'workbench.editors.request.url.socketCta':

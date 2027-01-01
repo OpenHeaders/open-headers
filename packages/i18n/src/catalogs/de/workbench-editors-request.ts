@@ -102,7 +102,6 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.tab.body': 'Body',
   'workbench.editors.request.tab.scripts': 'Scripts',
   'workbench.editors.request.tab.settings': 'Einstellungen',
-  'workbench.editors.request.spec.none': 'Mit dieser Anfrage ist keine OpenAPI-Spezifikation verknüpft.',
   'workbench.editors.request.spec.selectPlaceholder': 'OpenAPI-Spezifikation verknüpfen…',
   'workbench.editors.request.spec.inheritedPlaceholder': 'Aus der Sammlung geerbt: {name}',
   'workbench.editors.request.spec.fromCollection': 'Aus der Sammlung {name}',
@@ -122,7 +121,7 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.spec.applyAll': 'Alle übernehmen',
 
   // ── Where a request’s definition comes from — the gRPC Service definition and GraphQL Schema tabs ──
-  'workbench.editors.request.definition.or': 'ODER',
+  'workbench.editors.request.definition.or': 'oder',
   'workbench.editors.request.definition.refresh': 'Aktualisieren',
   'workbench.editors.request.definition.specMissing':
     'Die verknüpfte Spezifikation existiert in diesem Arbeitsbereich nicht mehr.',
@@ -133,6 +132,12 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.definition.noSpecsFound': 'Keine Spezifikationen gefunden',
   'workbench.editors.request.definition.faultDetails': 'Details:',
   'workbench.editors.request.definition.retry': 'Erneut versuchen',
+  'workbench.editors.request.definition.fromSpec': 'AUS DER SPEZIFIKATION',
+  'workbench.editors.request.definition.importFile': 'Eine {format}-Datei importieren…',
+  'workbench.editors.request.definition.createSpec': 'Eine {format}-Spezifikation erstellen',
+  'workbench.editors.request.definition.importReadFailed': 'Datei konnte nicht gelesen werden: {message}',
+  'workbench.editors.request.definition.importFailed': 'Datei konnte nicht als Spezifikation importiert werden',
+  'workbench.editors.request.definition.importNotFormat': 'Diese Datei ist kein {format}-Dokument.',
   // ── URL bar + method picker (method names stay raw parity vocab) ───
   'workbench.editors.request.url.placeholder': 'URL eingeben oder Text einfügen',
   'workbench.editors.request.url.socketCta':

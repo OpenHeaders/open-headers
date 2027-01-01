@@ -2,16 +2,18 @@
  * DefinitionColumn — the one arrangement of a tab that says where a
  * request's definition comes from: one column in the middle of the tab.
  * A fault stands on top as a card (what went wrong, its details, and the
- * way to try again); under it the spec box, the import as a link, then a
- * rule with the word between the two ways and the server's own answer
- * as one line. What a tab says beyond that follows under it. A Spec tab
- * is the same column with the card, the box and its own lines alone.
+ * way to try again); under it the spec box, then one line of the two
+ * other ways to a definition with the word between them: the import as
+ * a link, and the server's own answer where a server can be asked, a
+ * spec made here where none can. What a tab reads from the linked spec
+ * follows under a rule.
  */
 
 import { CloseCircleOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, Typography, theme } from 'antd';
 import type React from 'react';
+import { Children } from 'react';
 
 const { Text } = Typography;
 
@@ -31,8 +33,9 @@ interface DefinitionColumnProps {
   importLabel?: string;
   /** Opens the import; absent where the person may not make a spec. */
   onImport?: () => void;
-  /** The server's own answer, under the rule; absent on a tab that has none. */
-  server?: React.ReactNode;
+  /** The second way, after the import on its line; absent where the tab offers none. */
+  second?: React.ReactNode;
+  /** What the tab reads from the linked spec, under a rule. */
   children?: React.ReactNode;
   testid: string;
 }
@@ -83,17 +86,32 @@ const DefinitionFaultCard: React.FC<{ fault: DefinitionFault; testid: string }> 
   );
 };
 
+/** A rule across the column, led by the word that says what stands under it. */
+const ColumnRule: React.FC<{ word: string }> = ({ word }) => {
+  const { token } = theme.useToken();
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <Text type="secondary" style={{ fontSize: 11 }}>
+        {word}
+      </Text>
+      <div style={{ flex: 1, height: token.lineWidth, background: token.colorBorderSecondary }} />
+    </div>
+  );
+};
+
 const DefinitionColumn: React.FC<DefinitionColumnProps> = ({
   fault,
   box,
   importLabel,
   onImport,
-  server,
+  second,
   children,
   testid,
 }) => {
   const t = useT();
-  const { token } = theme.useToken();
+  const imports = importLabel !== undefined && onImport !== undefined;
+  const hasSecond = second !== undefined && second !== null;
+  const fromSpec = Children.toArray(children).length > 0;
   return (
     <div
       style={{ display: 'flex', flexDirection: 'column', gap: 14, width: '100%', maxWidth: 640, margin: '8px auto 0' }}
@@ -101,34 +119,33 @@ const DefinitionColumn: React.FC<DefinitionColumnProps> = ({
     >
       {fault !== null && <DefinitionFaultCard fault={fault} testid={`${testid}-fault`} />}
       {box}
-      {importLabel !== undefined && onImport !== undefined && (
-        <div>
-          <Button
-            type="link"
-            size="small"
-            style={{ padding: 0, height: 'auto' }}
-            onClick={onImport}
-            data-testid={`${testid}-import`}
-          >
-            {importLabel}
-          </Button>
+      {(imports || hasSecond) && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }} data-testid={`${testid}-ways`}>
+          {imports && (
+            <Button
+              type="link"
+              size="small"
+              style={{ padding: 0, height: 'auto' }}
+              onClick={onImport}
+              data-testid={`${testid}-import`}
+            >
+              {importLabel}
+            </Button>
+          )}
+          {imports && hasSecond && (
+            <Text data-testid={`${testid}-or`}>{t('workbench.editors.request.definition.or')}</Text>
+          )}
+          {hasSecond && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} data-testid={`${testid}-second`}>
+              {second}
+            </span>
+          )}
         </div>
       )}
-      {server !== undefined && server !== null && (
-        <>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Text type="secondary" style={{ fontSize: 11 }}>
-              {t('workbench.editors.request.definition.or')}
-            </Text>
-            <div style={{ flex: 1, height: token.lineWidth, background: token.colorBorderSecondary }} />
-          </div>
-          <div
-            style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
-            data-testid={`${testid}-server`}
-          >
-            {server}
-          </div>
-        </>
+      {fromSpec && (
+        <div style={{ marginTop: 6 }} data-testid={`${testid}-from-spec`}>
+          <ColumnRule word={t('workbench.editors.request.definition.fromSpec')} />
+        </div>
       )}
       {children}
     </div>

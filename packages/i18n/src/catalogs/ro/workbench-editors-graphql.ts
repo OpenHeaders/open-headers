@@ -96,9 +96,6 @@ export const workbenchEditorsGraphql = {
   'workbench.editors.graphql.schema.importFailed': 'Importul schemei a eșuat',
   'workbench.editors.graphql.schema.imported': '„{name}” a fost importat ca specificație GraphQL și legat.',
   'workbench.editors.graphql.spec.selectPlaceholder': 'Legați o specificație GraphQL…',
-  'workbench.editors.graphql.spec.none': 'Nicio specificație GraphQL nu este legată de această cerere.',
-  'workbench.editors.graphql.spec.hint':
-    'Specificația legată este sursa de schemă a acestei cereri — exploratorul, completarea și validarea o citesc. Într-o colecție generată dintr-o specificație, cererea citește legătura colecției până își leagă propria specificație.',
   'workbench.editors.graphql.explorer.title': 'Explorator de schemă',
   'workbench.editors.graphql.explorer.hide': 'Ascundere explorator',
   'workbench.editors.graphql.explorer.show': 'Afișare explorator',

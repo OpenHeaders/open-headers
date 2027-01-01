@@ -74,7 +74,6 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.tab.body': 'Body',
   'workbench.editors.request.tab.scripts': 'Scripts',
   'workbench.editors.request.tab.settings': 'Settings',
-  'workbench.editors.request.spec.none': 'No OpenAPI spec is linked to this request.',
   'workbench.editors.request.spec.selectPlaceholder': 'Link an OpenAPI spec…',
   'workbench.editors.request.spec.inheritedPlaceholder': 'Inherited from the collection: {name}',
   'workbench.editors.request.spec.fromCollection': 'From collection {name}',
@@ -94,7 +93,7 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.spec.applyAll': 'Apply all',
 
   // ── Where a request’s definition comes from — the gRPC Service definition and GraphQL Schema tabs ──
-  'workbench.editors.request.definition.or': 'OR',
+  'workbench.editors.request.definition.or': 'or',
   'workbench.editors.request.definition.refresh': 'Refresh',
   'workbench.editors.request.definition.specMissing': 'The linked spec no longer exists in this workspace.',
   'workbench.editors.request.definition.unreadable': 'The spec’s text doesn’t read.',
@@ -104,6 +103,12 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.definition.noSpecsFound': 'Couldn’t find any specs',
   'workbench.editors.request.definition.faultDetails': 'Details:',
   'workbench.editors.request.definition.retry': 'Try again',
+  'workbench.editors.request.definition.fromSpec': 'FROM THE SPEC',
+  'workbench.editors.request.definition.importFile': 'Import an {format} file…',
+  'workbench.editors.request.definition.createSpec': 'Create an {format} spec',
+  'workbench.editors.request.definition.importReadFailed': 'Failed to read the file: {message}',
+  'workbench.editors.request.definition.importFailed': 'Failed to import the file as a spec',
+  'workbench.editors.request.definition.importNotFormat': 'That file is not an {format} document.',
   // ── URL bar + method picker (method names stay raw parity vocab) ───
   'workbench.editors.request.url.placeholder': 'Enter URL or paste text',
   'workbench.editors.request.url.socketCta': 'Socket-style URL — sends dial {path} via the Unix-socket setting.',

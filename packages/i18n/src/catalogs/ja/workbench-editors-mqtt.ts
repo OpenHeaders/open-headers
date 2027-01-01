@@ -211,7 +211,7 @@ export const workbenchEditorsMqtt = {
     'セッションが落ちてからブローカーが遺言をパブリッシュするまで待つ秒数です。その間に再接続すれば取り消されます。MQTT 5.0。',
   'workbench.editors.mqtt.will.delayPlaceholder': '0 s（デフォルト）',
   'workbench.editors.mqtt.will.payloadPlaceholder': '遺言のペイロードを作成…',
-  'workbench.editors.mqtt.spec.selectPlaceholder': 'AsyncAPI 仕様をリンク',
+  'workbench.editors.mqtt.spec.selectPlaceholder': 'AsyncAPI 仕様をリンク…',
   'workbench.editors.mqtt.spec.summary': '{servers} 個のサーバー · {channels} 個のチャネル · {operations} 個の操作',
   'workbench.editors.mqtt.spec.issues': '{count} 件の仕様の問題',
   'workbench.editors.mqtt.spec.useExample': '例のメッセージを使う…',

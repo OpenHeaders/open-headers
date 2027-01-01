@@ -110,7 +110,7 @@ export const workbenchEditorsWebsocket = {
     'node 런타임이 핸드셰이크 응답에서 받아들이는 콘텐츠 인코딩입니다.',
   'workbench.editors.websocket.headers.browserNotSent':
     '전송되지 않습니다. 브라우저가 핸드셰이크 헤더를 직접 설정합니다. 사용자 지정 헤더는 세션이 데스크톱 앱이나 서버에서 실행될 때 적용됩니다.',
-  'workbench.editors.websocket.spec.selectPlaceholder': 'AsyncAPI 사양 연결',
+  'workbench.editors.websocket.spec.selectPlaceholder': 'AsyncAPI 사양 연결…',
   'workbench.editors.websocket.spec.summary': '서버 {servers}개 · 채널 {channels}개 · 작업 {operations}개',
   'workbench.editors.websocket.spec.parseFailure': '사양을 파싱하지 못했습니다: {message}',
   'workbench.editors.websocket.spec.issues': '사양 문제 {count}건',

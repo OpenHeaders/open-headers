@@ -425,6 +425,13 @@ test('E4 — an AsyncAPI spec binds through the picker and the specLink persists
 
   await openMqttRequest(MQTT_NAME);
   await editorTab('Spec').click();
+  // The rows every Spec tab has: the import as a link and, past the rule, the spec made here.
+  await expect(page.getByTestId('mqtt-spec-tab-import').filter({ visible: true })).toHaveText(
+    'Import an AsyncAPI file…',
+  );
+  await expect(page.getByTestId('mqtt-spec-tab-second').filter({ visible: true })).toHaveText(
+    'Create an AsyncAPI spec',
+  );
   await page.getByTestId('mqtt-spec-select').filter({ visible: true }).first().click();
   await page
     .locator('.ant-select-dropdown')

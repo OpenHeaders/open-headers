@@ -1318,6 +1318,11 @@ test('E22 — the Spec tab reads the generated request’s link with its collect
   await specTab.waitFor({ state: 'visible', timeout: 5_000 });
   const select = specTab.getByTestId('graphql-spec-select');
   await expect(select).toContainText(SPEC_NAME);
+  // The Schema tab's column: the import as a link and introspection past the rule; the collection stands under
+  // the rule of what the tab reads from the spec.
+  await expect(specTab.getByTestId('graphql-spec-tab-import')).toHaveText('Import a GraphQL schema');
+  await expect(specTab.getByTestId('graphql-spec-tab-second')).toHaveText('Use GraphQL introspection');
+  await expect(specTab.getByTestId('graphql-spec-tab-from-spec')).toHaveText('FROM THE SPEC');
   await expect(specTab.getByTestId('graphql-spec-from-collection')).toContainText(GENERATED_COLLECTION);
   await expect(specTab.getByTestId('graphql-spec-drifted')).toHaveCount(0);
 

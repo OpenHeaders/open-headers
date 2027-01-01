@@ -96,7 +96,6 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.tab.body': 'ボディ',
   'workbench.editors.request.tab.scripts': 'スクリプト',
   'workbench.editors.request.tab.settings': '設定',
-  'workbench.editors.request.spec.none': 'このリクエストにリンクされた OpenAPI 仕様はありません。',
   'workbench.editors.request.spec.selectPlaceholder': 'OpenAPI 仕様をリンク…',
   'workbench.editors.request.spec.inheritedPlaceholder': 'コレクションから継承：{name}',
   'workbench.editors.request.spec.fromCollection': 'コレクション {name} から',
@@ -126,6 +125,12 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.definition.noSpecsFound': '仕様が見つかりません',
   'workbench.editors.request.definition.faultDetails': '詳細:',
   'workbench.editors.request.definition.retry': '再試行',
+  'workbench.editors.request.definition.fromSpec': '仕様から',
+  'workbench.editors.request.definition.importFile': '{format} ファイルをインポート…',
+  'workbench.editors.request.definition.createSpec': '{format} 仕様を作成',
+  'workbench.editors.request.definition.importReadFailed': 'ファイルの読み取りに失敗しました：{message}',
+  'workbench.editors.request.definition.importFailed': 'ファイルを仕様としてインポートできませんでした',
+  'workbench.editors.request.definition.importNotFormat': 'このファイルは {format} ドキュメントではありません。',
   // ── URL bar + method picker (method names stay raw parity vocab) ───
   'workbench.editors.request.url.placeholder': 'URL を入力するかテキストを貼り付け',
   'workbench.editors.request.url.socketCta':

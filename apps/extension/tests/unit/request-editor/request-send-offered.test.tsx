@@ -107,6 +107,7 @@ function tab(maySendAtServer: boolean) {
               requestUid={ORDERS.uid}
               mayConvertToGraphql
               mayCreateWorkflow
+              mayCreateSpec
               maySaveResponse
               maySendAtServer={maySendAtServer}
             />

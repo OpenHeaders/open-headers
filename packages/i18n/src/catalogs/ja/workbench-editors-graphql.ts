@@ -89,9 +89,6 @@ export const workbenchEditorsGraphql = {
   'workbench.editors.graphql.schema.importFailed': 'スキーマのインポートに失敗しました',
   'workbench.editors.graphql.schema.imported': '「{name}」を GraphQL 仕様としてインポートし、リンクしました。',
   'workbench.editors.graphql.spec.selectPlaceholder': 'GraphQL 仕様をリンク…',
-  'workbench.editors.graphql.spec.none': 'このリクエストに GraphQL 仕様はリンクされていません。',
-  'workbench.editors.graphql.spec.hint':
-    'リンクされた仕様はこのリクエストのスキーマのソースです。エクスプローラー、補完、検証がそれを読みます。仕様から生成されたコレクションの中では、リクエストが自身のリンクを持つまでコレクションのリンクを読みます。',
   'workbench.editors.graphql.explorer.title': 'スキーマエクスプローラー',
   'workbench.editors.graphql.explorer.hide': 'エクスプローラーを非表示',
   'workbench.editors.graphql.explorer.show': 'エクスプローラーを表示',

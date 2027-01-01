@@ -204,7 +204,7 @@ export const workbenchEditorsMqtt = {
     '세션이 끊긴 뒤 브로커가 유언을 게시하기까지 기다리는 초입니다. 그 안에 다시 연결하면 취소됩니다. MQTT 5.0.',
   'workbench.editors.mqtt.will.delayPlaceholder': '0 s (기본값)',
   'workbench.editors.mqtt.will.payloadPlaceholder': '유언 페이로드를 작성하세요…',
-  'workbench.editors.mqtt.spec.selectPlaceholder': 'AsyncAPI 사양 연결',
+  'workbench.editors.mqtt.spec.selectPlaceholder': 'AsyncAPI 사양 연결…',
   'workbench.editors.mqtt.spec.summary': '서버 {servers}개 · 채널 {channels}개 · 작업 {operations}개',
   'workbench.editors.mqtt.spec.issues': '사양 문제 {count}건',
   'workbench.editors.mqtt.spec.useExample': '예시 메시지 사용…',

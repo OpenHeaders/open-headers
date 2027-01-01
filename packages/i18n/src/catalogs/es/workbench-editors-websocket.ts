@@ -110,7 +110,7 @@ export const workbenchEditorsWebsocket = {
     'Las codificaciones de contenido que el runtime de node acepta en la respuesta del saludo.',
   'workbench.editors.websocket.headers.browserNotSent':
     'No se envía — el navegador fija por sí mismo las cabeceras del saludo. Las cabeceras personalizadas se aplican cuando la sesión se ejecuta en la aplicación de escritorio o el servidor.',
-  'workbench.editors.websocket.spec.selectPlaceholder': 'Vincular una especificación AsyncAPI',
+  'workbench.editors.websocket.spec.selectPlaceholder': 'Vincular una especificación AsyncAPI…',
   'workbench.editors.websocket.spec.summary': '{servers} servidores · {channels} canales · {operations} operaciones',
   'workbench.editors.websocket.spec.parseFailure': 'La especificación no se pudo analizar: {message}',
   'workbench.editors.websocket.spec.issues': '{count} problemas en la especificación',

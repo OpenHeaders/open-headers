@@ -84,9 +84,6 @@ export const workbenchEditorsGraphql = {
   'workbench.editors.graphql.schema.importFailed': 'L’import du schéma a échoué',
   'workbench.editors.graphql.schema.imported': '« {name} » importé comme spec GraphQL et lié.',
   'workbench.editors.graphql.spec.selectPlaceholder': 'Lier une spec GraphQL…',
-  'workbench.editors.graphql.spec.none': 'Aucune spec GraphQL n’est liée à cette requête.',
-  'workbench.editors.graphql.spec.hint':
-    'La spec liée est la source de schéma de cette requête — l’explorateur, la complétion et la validation la lisent. Dans une collection générée depuis une spec, la requête lit le lien de la collection tant qu’elle n’a pas lié la sienne.',
   'workbench.editors.graphql.explorer.title': 'Explorateur de schéma',
   'workbench.editors.graphql.explorer.hide': 'Masquer l’explorateur',
   'workbench.editors.graphql.explorer.show': 'Afficher l’explorateur',

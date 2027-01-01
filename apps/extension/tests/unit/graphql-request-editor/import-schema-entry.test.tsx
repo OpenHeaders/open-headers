@@ -110,12 +110,12 @@ describe("a GraphQL request's Import a GraphQL schema", () => {
       expect(onImportSchema).toHaveBeenCalledTimes(1);
     });
 
-    it('is absent where no import is handed in, and Introspect stays under its "OR"', () => {
+    it('is absent where no import is handed in, and Introspect stands on the line alone', () => {
       render(tab());
 
       expect(screen.getByTestId('graphql-schema-introspect')).toBeTruthy();
       expect(screen.queryByTestId('graphql-schema-tab-import')).toBeNull();
-      expect(screen.getByText('OR')).toBeTruthy();
+      expect(screen.queryByTestId('graphql-schema-tab-or')).toBeNull();
     });
   });
 

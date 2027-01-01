@@ -305,8 +305,8 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
   // The last introspection's failure, as the explorer's card says it.
   const introspectionError =
     schemaState.failure === null ? null : introspectionFailureText(schemaState.failure, t);
-  // What stands in the way of the schema — the Schema tab's card and
-  // its dot, and the Spec tab's card while a link stands.
+  // What stands in the way of the schema, as the Schema tab's dot
+  // follows it (the card is the column's own reading of the same).
   const schemaFault = graphqlSchemaFault(schemaState, specs.binding, t);
   const schemaFileInputRef = useRef<HTMLInputElement>(null);
   const handleImportSchema = useCallback(() => schemaFileInputRef.current?.click(), []);
@@ -961,13 +961,15 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
                       )}
                       {activeTab === 'spec' && (
                         <GraphqlSpecTab
+                          state={schemaState}
                           specs={specs}
                           specLink={draft.specLink}
-                          onSpecLinkChange={(specUid) =>
-                            setDraft((d) => ({ ...d, specLink: specUid === undefined ? undefined : { specUid } }))
-                          }
-                          fault={specs.binding.kind === 'unlinked' ? null : schemaFault}
-                          onRefresh={schemaState.refresh}
+                          url={draft.url}
+                          onIntrospect={introspect}
+                          blockedReason={introspectBlockedReason}
+                          onLinkSpec={(specUid) => setDraft((d) => ({ ...d, specLink: { specUid } }))}
+                          onUnlinkSpec={() => setDraft((d) => ({ ...d, specLink: undefined }))}
+                          onImportSchema={importSchema}
                         />
                       )}
                     </div>

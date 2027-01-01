@@ -101,9 +101,6 @@ export const workbenchEditorsGraphql = {
   'workbench.editors.graphql.schema.importFailed': 'Не удалось импортировать схему',
   'workbench.editors.graphql.schema.imported': 'Файл «{name}» импортирован как спецификация GraphQL и привязан.',
   'workbench.editors.graphql.spec.selectPlaceholder': 'Привязать спецификацию GraphQL…',
-  'workbench.editors.graphql.spec.none': 'К этому запросу не привязана спецификация GraphQL.',
-  'workbench.editors.graphql.spec.hint':
-    'Привязанная спецификация — источник схемы этого запроса; обозреватель, автодополнение и проверка читают её. Внутри коллекции, созданной из спецификации, запрос читает привязку коллекции, пока не привяжет собственную.',
   'workbench.editors.graphql.explorer.title': 'Обозреватель схемы',
   'workbench.editors.graphql.explorer.hide': 'Скрыть обозреватель',
   'workbench.editors.graphql.explorer.show': 'Показать обозреватель',

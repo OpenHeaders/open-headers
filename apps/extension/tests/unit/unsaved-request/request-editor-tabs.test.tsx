@@ -129,6 +129,7 @@ const KINDS: readonly KindUnderTest[] = [
     tab: ({ unsaved, onSaved, onSaveUnsaved }) => (
       <WebSocketRequestEditorTab
         {...SHARED}
+        mayCreateSpec
         websocketRequestUid={UID}
         {...(unsaved ? { unsavedRequest: WEBSOCKET } : {})}
         {...(onSaved ? { onSaved } : {})}
@@ -143,6 +144,7 @@ const KINDS: readonly KindUnderTest[] = [
     tab: ({ unsaved, onSaved, onSaveUnsaved }) => (
       <MqttRequestEditorTab
         {...SHARED}
+        mayCreateSpec
         mqttRequestUid={UID}
         {...(unsaved ? { unsavedRequest: MQTT } : {})}
         {...(onSaved ? { onSaved } : {})}

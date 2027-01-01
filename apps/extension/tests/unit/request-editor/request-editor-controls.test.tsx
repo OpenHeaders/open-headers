@@ -9,7 +9,9 @@
  *     who may make one — the editor hands the answer on to its response
  *     panel;
  *   - the response's "⋯" holds Save Response only for who may save one;
- *     Copy body stays for everyone.
+ *     Copy body stays for everyone;
+ *   - the Spec tab holds the import and the spec made there only for
+ *     who may make a spec.
  */
 
 import '../../helpers/monaco-page';
@@ -82,11 +84,15 @@ const AN_ANSWER: ExecutedRequestSnapshot = {
 };
 
 type EditorProps = React.ComponentProps<typeof RequestEditor>;
-type Answers = Pick<EditorProps, 'mayConvertToGraphql' | 'mayCreateWorkflow' | 'maySaveResponse' | 'maySendAtServer'>;
+type Answers = Pick<
+  EditorProps,
+  'mayConvertToGraphql' | 'mayCreateWorkflow' | 'mayCreateSpec' | 'maySaveResponse' | 'maySendAtServer'
+>;
 
 const EVERY_ANSWER_YES: Answers = {
   mayConvertToGraphql: true,
   mayCreateWorkflow: true,
+  mayCreateSpec: true,
   maySaveResponse: true,
   maySendAtServer: true,
 };
@@ -177,5 +183,19 @@ describe("a saved HTTP request's tab", () => {
     stashHandoffResponse(VIEWER_QUERY.uid, AN_ANSWER);
     await mount(EVERY_ANSWER_YES);
     expect(await responseActions()).toContain('Save Response');
+  });
+
+  it('holds the import and the spec made there on its Spec tab only for who may make a spec', async () => {
+    await mount({ ...EVERY_ANSWER_YES, mayCreateSpec: false });
+    fireEvent.click(screen.getByText('Spec'));
+    await waitFor(() => expect(screen.getByTestId('request-spec-tab')).toBeTruthy());
+    expect(screen.queryByTestId('request-spec-tab-import')).toBeNull();
+    expect(screen.queryByTestId('request-spec-tab-create')).toBeNull();
+    cleanup();
+
+    await mount(EVERY_ANSWER_YES);
+    fireEvent.click(screen.getByText('Spec'));
+    await waitFor(() => expect(screen.getByTestId('request-spec-tab-import')).toBeTruthy());
+    expect(screen.getByTestId('request-spec-tab-create')).toBeTruthy();
   });
 });

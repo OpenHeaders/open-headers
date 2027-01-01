@@ -147,7 +147,6 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.tab.body': 'Тело',
   'workbench.editors.request.tab.scripts': 'Скрипты',
   'workbench.editors.request.tab.settings': 'Настройки',
-  'workbench.editors.request.spec.none': 'К этому запросу не привязана спецификация OpenAPI.',
   'workbench.editors.request.spec.selectPlaceholder': 'Привязать спецификацию OpenAPI…',
   'workbench.editors.request.spec.inheritedPlaceholder': 'Наследуется от коллекции: {name}',
   'workbench.editors.request.spec.fromCollection': 'Из коллекции {name}',
@@ -167,7 +166,7 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.spec.applyAll': 'Применить всё',
 
   // ── Where a request’s definition comes from — the gRPC Service definition and GraphQL Schema tabs ──
-  'workbench.editors.request.definition.or': 'ИЛИ',
+  'workbench.editors.request.definition.or': 'или',
   'workbench.editors.request.definition.refresh': 'Обновить',
   'workbench.editors.request.definition.specMissing':
     'Привязанной спецификации больше нет в этом рабочем пространстве.',
@@ -178,6 +177,12 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.definition.noSpecsFound': 'Спецификации не найдены',
   'workbench.editors.request.definition.faultDetails': 'Подробности:',
   'workbench.editors.request.definition.retry': 'Повторить',
+  'workbench.editors.request.definition.fromSpec': 'ИЗ СПЕЦИФИКАЦИИ',
+  'workbench.editors.request.definition.importFile': 'Импортировать файл {format}…',
+  'workbench.editors.request.definition.createSpec': 'Создать спецификацию {format}',
+  'workbench.editors.request.definition.importReadFailed': 'Не удалось прочитать файл: {message}',
+  'workbench.editors.request.definition.importFailed': 'Не удалось импортировать файл как спецификацию',
+  'workbench.editors.request.definition.importNotFormat': 'Этот файл не является документом {format}.',
   // ── URL bar + method picker (method names stay raw parity vocab) ───
   'workbench.editors.request.url.placeholder': 'Введите URL-адрес или вставьте текст',
   'workbench.editors.request.url.socketCta':

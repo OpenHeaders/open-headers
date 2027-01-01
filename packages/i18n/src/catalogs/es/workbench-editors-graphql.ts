@@ -84,9 +84,6 @@ export const workbenchEditorsGraphql = {
   'workbench.editors.graphql.schema.importFailed': 'La importación del esquema falló',
   'workbench.editors.graphql.schema.imported': '«{name}» importado como spec GraphQL y vinculado.',
   'workbench.editors.graphql.spec.selectPlaceholder': 'Vincular una spec GraphQL…',
-  'workbench.editors.graphql.spec.none': 'No hay ninguna spec GraphQL vinculada a esta solicitud.',
-  'workbench.editors.graphql.spec.hint':
-    'La spec vinculada es la fuente del esquema de esta solicitud: el explorador, el autocompletado y la validación la leen. Dentro de una colección generada desde una spec, la solicitud lee el vínculo de la colección hasta que vincula la suya.',
   'workbench.editors.graphql.explorer.title': 'Explorador de esquema',
   'workbench.editors.graphql.explorer.hide': 'Ocultar el explorador',
   'workbench.editors.graphql.explorer.show': 'Mostrar el explorador',

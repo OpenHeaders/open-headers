@@ -57,6 +57,9 @@ interface RequestTabContentProps {
   collection?: Collection;
   /** Saved request name — the Spec tab's operation comparison reads it. */
   requestName?: string;
+  /** Whether the person may make a spec — the Spec tab's import and the
+   *  spec made there. Absent on a surface that shows no Spec tab. */
+  mayCreateSpec?: boolean;
   /** What Inherit resolves to for this request — the Authorization
    *  tab's Inherit pane and the Headers / Params generated rows. */
   inheritedAuth?: InheritedAuthAttribution;
@@ -95,6 +98,7 @@ const RequestTabContent: React.FC<RequestTabContentProps> = ({
   unsavedSections,
   collection,
   requestName,
+  mayCreateSpec,
   inheritedAuth,
   ancestry,
   onOpenContainerAuth,
@@ -168,6 +172,7 @@ const RequestTabContent: React.FC<RequestTabContentProps> = ({
           requestName={requestName ?? ''}
           draft={draft}
           setDraft={setDraft}
+          mayCreateSpec={mayCreateSpec === true}
         />
       );
     case 'settings':
