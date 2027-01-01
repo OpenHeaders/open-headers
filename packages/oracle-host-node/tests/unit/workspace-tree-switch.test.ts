@@ -165,7 +165,9 @@ describe('switchWorkspaceBranch', () => {
     if (sha === null) throw new Error('feature did not resolve');
     expect(await doSwitch('0'.repeat(40))).toMatchObject({ ok: false, reason: 'unknown-branch' });
     expect(await doSwitch(sha.slice(0, 3))).toMatchObject({ ok: false, reason: 'unknown-branch' });
-    expect(await doSwitch(sha.slice(0, 7).toUpperCase())).toMatchObject({ ok: false, reason: 'unknown-branch' });
+    // Long enough to hold a letter: a start of digits alone reads the same in upper case.
+    const lettered = sha.slice(0, Math.max(7, sha.search(/[a-f]/) + 1));
+    expect(await doSwitch(lettered.toUpperCase())).toMatchObject({ ok: false, reason: 'unknown-branch' });
     expect(await currentBranch(run, repo)).toBe('main');
   });
 
