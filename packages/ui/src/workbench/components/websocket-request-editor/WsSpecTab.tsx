@@ -27,13 +27,7 @@ interface WsSpecTabProps {
   onUnlinkSpec: () => void;
 }
 
-const WsSpecTab: React.FC<WsSpecTabProps> = ({
-  aids,
-  workspaceId,
-  mayCreateSpec,
-  onLinkSpec,
-  onUnlinkSpec,
-}) => {
+const WsSpecTab: React.FC<WsSpecTabProps> = ({ aids, workspaceId, mayCreateSpec, onLinkSpec, onUnlinkSpec }) => {
   const t = useT();
   const made = useSpecMadeHere({
     workspaceId,
@@ -69,6 +63,7 @@ const WsSpecTab: React.FC<WsSpecTabProps> = ({
             format="AsyncAPI"
             onChange={(specUid) => (specUid === undefined ? onUnlinkSpec() : onLinkSpec(specUid))}
             onRefresh={refreshCensus}
+            readAt={census.readAt}
           />
         }
       >

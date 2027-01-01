@@ -16,7 +16,8 @@
  * What stands in the way of the schema is the card on top
  * (`graphql-schema-fault`): a linked spec that is gone, why the last
  * fetch gave nothing, what the standing source leaves unread. "Try
- * again" reads the spec again, or fetches again.
+ * again" reads the spec again, or fetches again — a try that waits for
+ * as long as the endpoint takes.
  */
 
 import { CheckCircleFilled, CloudSyncOutlined, ReloadOutlined } from '@ant-design/icons';
@@ -97,7 +98,10 @@ const GraphqlSchemaColumn: React.FC<ColumnProps> = ({
   // A spec is read again; the endpoint is asked again, where the fetch can go. A spec that is gone has nothing to try.
   const retrySpec = binding.kind === 'linked' ? state.refresh : undefined;
   const retry = linked ? retrySpec : canAsk ? onIntrospect : undefined;
-  const fault = said === null ? null : { ...said, ...(retry !== undefined ? { onRetry: retry } : {}) };
+  const fault =
+    said === null
+      ? null
+      : { ...said, ...(retry !== undefined ? { onRetry: retry } : {}), retrying: !linked && state.introspecting };
 
   // The turn to what the endpoint answers: the request's own link is let go first.
   const turnToIntrospection = onIntrospect !== undefined && (
@@ -185,6 +189,7 @@ const GraphqlSchemaColumn: React.FC<ColumnProps> = ({
           format={specFormatLabel('graphql', null)}
           onChange={(specUid) => (specUid === undefined ? onUnlinkSpec() : onLinkSpec(specUid))}
           onRefresh={state.refresh}
+          readAt={state.readAt}
         />
       }
       importLabel={t('workbench.editors.graphql.explorer.importSchema')}

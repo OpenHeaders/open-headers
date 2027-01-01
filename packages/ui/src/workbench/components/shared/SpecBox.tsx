@@ -3,7 +3,8 @@
  * links one: the workspace's specs of the request's format, each with
  * what it is, and a search inside the list. Once a spec is picked two
  * presses stand joined to the box: the spec's own tab, and a fresh read
- * of it.
+ * of it, which spins while the read is out (`definition-read`) and
+ * whose hint says when the spec was last read.
  *
  * A workspace with no spec of the format says so in the open list, with
  * the way to where one is made (`SpecEmptyCta`); a search that matches
@@ -18,6 +19,7 @@ import { Button, Select, Tooltip, Typography, theme } from 'antd';
 import type React from 'react';
 import { postSpecOpen } from '../../data/spec-open';
 import { specSavedLabel } from '../specs/spec-said-version';
+import { formatReadTime, useDefinitionRead } from './definition-read';
 import SpecEmptyCta from './SpecEmptyCta';
 
 const { Text } = Typography;
@@ -34,12 +36,24 @@ interface SpecBoxProps {
   format: string;
   /** Reads the picked spec again. */
   onRefresh: () => void;
+  /** When the picked spec was last read. */
+  readAt: number;
   testid: string;
 }
 
-const SpecBox: React.FC<SpecBoxProps> = ({ specs, value, onChange, placeholder, format, onRefresh, testid }) => {
+const SpecBox: React.FC<SpecBoxProps> = ({
+  specs,
+  value,
+  onChange,
+  placeholder,
+  format,
+  onRefresh,
+  readAt,
+  testid,
+}) => {
   const t = useT();
   const { token } = theme.useToken();
+  const read = useDefinitionRead();
   const picked = value === null ? undefined : specs.find((spec) => spec.uid === value);
   return (
     <div
@@ -108,13 +122,22 @@ const SpecBox: React.FC<SpecBoxProps> = ({ specs, value, onChange, placeholder, 
               data-testid={`${testid}-open`}
             />
           </Tooltip>
-          <Tooltip title={t('workbench.editors.request.definition.refresh')}>
+          <Tooltip
+            title={
+              <span data-testid={`${testid}-read-at`}>
+                {t('workbench.editors.request.definition.readAt', { time: formatReadTime(readAt) })}
+                <br />
+                {t('workbench.editors.request.definition.refresh')}
+              </span>
+            }
+          >
             <Button
               size="small"
               type="text"
               icon={<ReloadOutlined />}
               aria-label={t('workbench.editors.request.definition.refresh')}
-              onClick={onRefresh}
+              loading={read.busy}
+              onClick={() => read.run(onRefresh)}
               data-testid={`${testid}-refresh`}
             />
           </Tooltip>

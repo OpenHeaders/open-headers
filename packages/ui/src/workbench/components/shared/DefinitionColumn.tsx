@@ -7,13 +7,19 @@
  * a link, and the server's own answer where a server can be asked, a
  * spec made here where none can. What a tab reads from the linked spec
  * follows under a rule.
+ *
+ * A read made again shows (`definition-read`): "Try again" and the
+ * box's "Refresh" spin while it is out, and once a try has settled a
+ * grey line beside "Try again" says when it was made — and that the
+ * card says what it said before, where it does.
  */
 
 import { CloseCircleOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, Typography, theme } from 'antd';
 import type React from 'react';
-import { Children } from 'react';
+import { Children, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type DefinitionRead, DefinitionReadContext, formatReadTime, READ_HOLD_MS } from './definition-read';
 
 const { Text } = Typography;
 
@@ -24,7 +30,18 @@ export interface DefinitionFault {
   details: readonly string[];
   /** Tries again; absent where there is nothing to try. */
   onRetry?: () => void;
+  /** A try is out and waits on a server; absent where a try is done within its press. */
+  retrying?: boolean;
 }
+
+/** A try: when it was made, what the card said before it and, once it settled, after it. */
+type DefinitionTry =
+  | { at: number; before: string | null; settled: false }
+  | { at: number; before: string | null; settled: true; after: string | null };
+
+/** What a card says, as one text; null for no card. */
+const saidBy = (fault: DefinitionFault | null): string | null =>
+  fault === null ? null : [fault.sentence, ...fault.details].join('\n');
 
 interface DefinitionColumnProps {
   fault: DefinitionFault | null;
@@ -42,7 +59,18 @@ interface DefinitionColumnProps {
 
 const detailStyle: React.CSSProperties = { fontSize: 12, fontFamily: "'SF Mono', monospace", overflowWrap: 'anywhere' };
 
-const DefinitionFaultCard: React.FC<{ fault: DefinitionFault; testid: string }> = ({ fault, testid }) => {
+interface DefinitionFaultCardProps {
+  fault: DefinitionFault;
+  /** A read is out. */
+  busy: boolean;
+  /** Runs the try under the column's spin. */
+  onRetry: (() => void) | undefined;
+  /** The settled try's line; null before any and while one is out. */
+  tried: string | null;
+  testid: string;
+}
+
+const DefinitionFaultCard: React.FC<DefinitionFaultCardProps> = ({ fault, busy, onRetry, tried, testid }) => {
   const t = useT();
   const { token } = theme.useToken();
   return (
@@ -58,7 +86,7 @@ const DefinitionFaultCard: React.FC<{ fault: DefinitionFault; testid: string }> 
       data-testid={testid}
     >
       <CloseCircleOutlined style={{ color: token.colorError, marginTop: 4 }} />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0, flex: 1 }}>
         <Text data-testid={`${testid}-sentence`}>{fault.sentence}</Text>
         {fault.details.length > 0 && (
           <div style={{ display: 'flex', gap: 6, fontSize: 12 }}>
@@ -74,11 +102,21 @@ const DefinitionFaultCard: React.FC<{ fault: DefinitionFault; testid: string }> 
             </div>
           </div>
         )}
-        {fault.onRetry && (
-          <div>
-            <Button size="small" onClick={fault.onRetry} data-testid={`${testid}-retry`}>
+        {onRetry && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <Button size="small" loading={busy} onClick={onRetry} data-testid={`${testid}-retry`}>
               {t('workbench.editors.request.definition.retry')}
             </Button>
+            {tried !== null && (
+              <Text
+                type="secondary"
+                role="status"
+                style={{ fontSize: 11, marginLeft: 'auto' }}
+                data-testid={`${testid}-tried`}
+              >
+                {tried}
+              </Text>
+            )}
           </div>
         )}
       </div>
@@ -109,6 +147,39 @@ const DefinitionColumn: React.FC<DefinitionColumnProps> = ({
   testid,
 }) => {
   const t = useT();
+  const said = saidBy(fault);
+  const [holding, setHolding] = useState(false);
+  const [lastTry, setLastTry] = useState<DefinitionTry | null>(null);
+  const hold = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(hold.current), []);
+  const busy = holding || fault?.retrying === true;
+
+  const run = useCallback(
+    (read: () => void) => {
+      setHolding(true);
+      setLastTry({ at: Date.now(), before: said, settled: false });
+      read();
+      window.clearTimeout(hold.current);
+      hold.current = window.setTimeout(() => setHolding(false), READ_HOLD_MS);
+    },
+    [said],
+  );
+  // A try has settled once nothing is out: what the card says then is kept beside what it said before.
+  useEffect(() => {
+    if (busy || lastTry === null || lastTry.settled) return;
+    setLastTry({ at: lastTry.at, before: lastTry.before, settled: true, after: said });
+  }, [busy, lastTry, said]);
+  const read = useMemo<DefinitionRead>(() => ({ busy, run }), [busy, run]);
+
+  // The line stands in the card the try left, for as long as that card says the same.
+  const stands = lastTry?.settled === true && !busy && lastTry.before !== null && lastTry.after === said;
+  const tried = !stands
+    ? null
+    : lastTry.before === lastTry.after
+      ? t('workbench.editors.request.definition.triedNoChange', { time: formatReadTime(lastTry.at) })
+      : t('workbench.editors.request.definition.tried', { time: formatReadTime(lastTry.at) });
+  const retry = fault?.onRetry;
+
   const imports = importLabel !== undefined && onImport !== undefined;
   const hasSecond = second !== undefined && second !== null;
   const fromSpec = Children.toArray(children).length > 0;
@@ -117,8 +188,16 @@ const DefinitionColumn: React.FC<DefinitionColumnProps> = ({
       style={{ display: 'flex', flexDirection: 'column', gap: 14, width: '100%', maxWidth: 640, margin: '8px auto 0' }}
       data-testid={testid}
     >
-      {fault !== null && <DefinitionFaultCard fault={fault} testid={`${testid}-fault`} />}
-      {box}
+      {fault !== null && (
+        <DefinitionFaultCard
+          fault={fault}
+          busy={busy}
+          onRetry={retry === undefined ? undefined : () => run(retry)}
+          tried={tried}
+          testid={`${testid}-fault`}
+        />
+      )}
+      <DefinitionReadContext.Provider value={read}>{box}</DefinitionReadContext.Provider>
       {(imports || hasSecond) && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }} data-testid={`${testid}-ways`}>
           {imports && (

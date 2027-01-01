@@ -174,6 +174,7 @@ const NO_SPEC: GrpcSpecBinding = {
   derivation: null,
   issueCount: 0,
   refreshDerivation: () => undefined,
+  readAt: 0,
 };
 const SHELF_LINKED: GrpcSpecBinding = { ...NO_SPEC, linkedSpec: SHELF, derivation: deriveGrpcMethods(SHELF) };
 

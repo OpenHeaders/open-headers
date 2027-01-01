@@ -56,7 +56,7 @@ function aids(asyncapiSpecs: Spec[]): WsComposeAids & MqttComposeAids {
     asyncapiSpecs,
     linkedSpecUid: null,
     linkedSpec: null,
-    census: { census: null, parseError: null },
+    census: { census: null, parseError: null, readAt: 0 },
     refreshCensus: () => undefined,
     exampleMessages: [],
     applyExampleMessage: () => undefined,
@@ -83,6 +83,7 @@ const NOTHING_YET: GraphqlSchemaState = {
   failure: null,
   introspect: async () => null,
   refresh: () => undefined,
+  readAt: 0,
 };
 
 /** Open the box a test id names and hand back its entries. */

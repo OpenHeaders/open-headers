@@ -6,7 +6,7 @@
  * the collection link's `sourceHash` (async hash, the sidebar's rule —
  * a request link has no generation to drift from), and resolves this
  * request's operation. The document is read again when its text
- * changes, and on `refresh`.
+ * changes, and on `refresh`; `readAt` is when it last was.
  */
 
 import { type OpenApiParseResult, parseOpenApi } from '@openheaders/core/import';
@@ -40,6 +40,8 @@ export interface RequestSpecBindingState {
   binding: RequestSpecBinding;
   /** Reads the linked document again. */
   refresh: () => void;
+  /** When the linked document was last read. */
+  readAt: number;
 }
 
 const UNLINKED: RequestSpecBinding = { kind: 'unlinked' };
@@ -68,15 +70,20 @@ export function useRequestSpecBinding(
 
   const [readNonce, setReadNonce] = useState(0);
   const refresh = useCallback(() => setReadNonce((n) => n + 1), []);
-  const parsed = useMemo<{ result: OpenApiParseResult } | { message: string } | null>(() => {
+  const read = useMemo<{
+    parsed: { result: OpenApiParseResult } | { message: string } | null;
+    readAt: number;
+  }>(() => {
     void readNonce;
-    if (content === null) return null;
+    const readAt = Date.now();
+    if (content === null) return { parsed: null, readAt };
     try {
-      return { result: parseOpenApi(content) };
+      return { parsed: { result: parseOpenApi(content) }, readAt };
     } catch (err) {
-      return { message: err instanceof Error ? err.message : String(err) };
+      return { parsed: { message: err instanceof Error ? err.message : String(err) }, readAt };
     }
   }, [content, readNonce]);
+  const { parsed, readAt } = read;
 
   const { method, url, description, headers, params, pathParams, auth, body } = draft;
   const operation = useMemo(
@@ -110,5 +117,5 @@ export function useRequestSpecBinding(
     return { kind: 'linked', source, spec, parsed: parsed.result, drifted, operation };
   }, [source, spec, parsed, savedHash, operation]);
 
-  return useMemo(() => ({ binding, refresh }), [binding, refresh]);
+  return useMemo(() => ({ binding, refresh, readAt }), [binding, refresh, readAt]);
 }

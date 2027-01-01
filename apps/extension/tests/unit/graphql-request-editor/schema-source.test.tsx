@@ -258,6 +258,7 @@ const NOTHING_YET: GraphqlSchemaState = {
   failure: null,
   introspect: async () => null,
   refresh: () => undefined,
+  readAt: 0,
 };
 const AN_ANSWER: GraphqlSchemaState = {
   ...NOTHING_YET,

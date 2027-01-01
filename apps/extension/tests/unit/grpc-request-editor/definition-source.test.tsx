@@ -62,6 +62,7 @@ const NO_SPEC: GrpcSpecBinding = {
   derivation: null,
   issueCount: 0,
   refreshDerivation: () => undefined,
+  readAt: 0,
 };
 
 const answered = (definition = GREETER_DEFINITION): ExecutedGrpcReflection => ({

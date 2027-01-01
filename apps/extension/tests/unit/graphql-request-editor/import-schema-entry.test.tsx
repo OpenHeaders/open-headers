@@ -72,6 +72,7 @@ const NO_SCHEMA_YET: GraphqlSchemaState = {
   failure: null,
   introspect: async () => null,
   refresh: () => undefined,
+  readAt: 0,
 };
 
 const NO_SPEC_LINKED: GraphqlSpecBindingState = { binding: { kind: 'unlinked' }, graphqlSpecs: [] };

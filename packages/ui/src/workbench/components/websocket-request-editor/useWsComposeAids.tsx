@@ -38,7 +38,8 @@ export interface WsComposeAids {
   /** The uid the request's link names — also when its spec is gone; null for no link. */
   linkedSpecUid: string | null;
   linkedSpec: ReturnType<typeof useSpecs>[number] | null;
-  census: { census: AsyncApiCensus | null; parseError: string | null };
+  /** The linked spec as last read, and when that was. */
+  census: { census: AsyncApiCensus | null; parseError: string | null; readAt: number };
   /** Reads the linked spec again. */
   refreshCensus: () => void;
   exampleMessages: WsExampleMessageOption[];
@@ -75,15 +76,16 @@ export function useWsComposeAids({
   // reported, parse failure surfaced, nothing cached (ids-only link).
   const [censusNonce, setCensusNonce] = useState(0);
   const refreshCensus = useCallback(() => setCensusNonce((n) => n + 1), []);
-  const census = useMemo((): { census: AsyncApiCensus | null; parseError: string | null } => {
+  const census = useMemo((): WsComposeAids['census'] => {
     void censusNonce;
-    if (!linkedSpec) return { census: null, parseError: null };
+    const readAt = Date.now();
+    if (!linkedSpec) return { census: null, parseError: null, readAt };
     const root = linkedSpec.files.find((f) => f.uid === linkedSpec.rootFileUid);
-    if (!root) return { census: null, parseError: null };
+    if (!root) return { census: null, parseError: null, readAt };
     try {
-      return { census: parseAsyncApi(root.content), parseError: null };
+      return { census: parseAsyncApi(root.content), parseError: null, readAt };
     } catch (err) {
-      return { census: null, parseError: err instanceof AsyncApiParseError ? err.message : String(err) };
+      return { census: null, parseError: err instanceof AsyncApiParseError ? err.message : String(err), readAt };
     }
   }, [linkedSpec, censusNonce]);
 
@@ -163,9 +165,10 @@ export function useWsComposeAids({
         children: c.channels.map((channel) => ({
           key: `ch:${channel.name}`,
           selectable: false,
-          title: channel.address !== null && channel.address !== channel.name
-            ? `${channel.name} · ${channel.address}`
-            : channel.name,
+          title:
+            channel.address !== null && channel.address !== channel.name
+              ? `${channel.name} · ${channel.address}`
+              : channel.name,
           children: channel.messages.map((message) => ({
             key: `msg:${channel.name}:${message.name}`,
             title: message.name,

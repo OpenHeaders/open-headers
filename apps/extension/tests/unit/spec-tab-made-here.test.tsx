@@ -85,7 +85,7 @@ function aids(over: Partial<WsComposeAids & MqttComposeAids>): WsComposeAids & M
     asyncapiSpecs: [],
     linkedSpecUid: null,
     linkedSpec: null,
-    census: { census: null, parseError: null },
+    census: { census: null, parseError: null, readAt: 0 },
     refreshCensus: () => undefined,
     exampleMessages: [],
     applyExampleMessage: () => undefined,
@@ -332,7 +332,7 @@ describe('the rule over what a Spec tab reads from the linked spec', () => {
             asyncapiSpecs: [events],
             linkedSpecUid: events.uid,
             linkedSpec: events,
-            census: { census: parseAsyncApi(ASYNCAPI_TEXT), parseError: null },
+            census: { census: parseAsyncApi(ASYNCAPI_TEXT), parseError: null, readAt: 0 },
           })}
           workspaceId="ws1"
           mayCreateSpec

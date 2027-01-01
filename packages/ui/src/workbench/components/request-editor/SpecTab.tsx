@@ -79,17 +79,10 @@ function specFault({ binding, refresh }: RequestSpecBindingState, t: Translate):
   return null;
 }
 
-const SpecTab: React.FC<SpecTabProps> = ({
-  workspaceId,
-  collection,
-  requestName,
-  draft,
-  setDraft,
-  mayCreateSpec,
-}) => {
+const SpecTab: React.FC<SpecTabProps> = ({ workspaceId, collection, requestName, draft, setDraft, mayCreateSpec }) => {
   const t = useT();
   const state = useRequestSpecBinding(workspaceId, collection, draft, requestName);
-  const { binding, refresh } = state;
+  const { binding, refresh, readAt } = state;
   const specs = useSpecs(workspaceId);
   const openapiSpecs = useMemo(
     () => specs.filter((s) => s.format === 'openapi-3.0' || s.format === 'openapi-3.1'),
@@ -100,10 +93,7 @@ const SpecTab: React.FC<SpecTabProps> = ({
   const inheritedSpecName =
     inherited && (binding.kind === 'linked' || binding.kind === 'parseError') ? binding.spec.name : null;
 
-  const linkSpec = useCallback(
-    (specUid: string) => setDraft((d) => ({ ...d, specLink: { specUid } })),
-    [setDraft],
-  );
+  const linkSpec = useCallback((specUid: string) => setDraft((d) => ({ ...d, specLink: { specUid } })), [setDraft]);
   const made = useSpecMadeHere({
     workspaceId,
     mayCreateSpec,
@@ -146,6 +136,7 @@ const SpecTab: React.FC<SpecTabProps> = ({
               setDraft((d) => ({ ...d, specLink: specUid === undefined ? undefined : { specUid } }))
             }
             onRefresh={refresh}
+            readAt={readAt}
           />
         }
       >

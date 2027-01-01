@@ -21,6 +21,8 @@ export interface GrpcSpecBinding {
   /** Force a recompute — derivation already tracks the live spec
    *  object, so this is peace of mind only. */
   refreshDerivation: () => void;
+  /** When the linked spec was last read. */
+  readAt: number;
 }
 
 export function useGrpcSpecBinding(specLink: GrpcSpecLink | undefined, workspaceId: string | null): GrpcSpecBinding {
@@ -31,13 +33,13 @@ export function useGrpcSpecBinding(specLink: GrpcSpecLink | undefined, workspace
     [protobufSpecs, specLink],
   );
   const [derivationNonce, setDerivationNonce] = useState(0);
-  const derivation = useMemo(() => {
+  const { derivation, readAt } = useMemo(() => {
     void derivationNonce;
-    return linkedSpec ? deriveGrpcMethods(linkedSpec) : null;
+    return { derivation: linkedSpec ? deriveGrpcMethods(linkedSpec) : null, readAt: Date.now() };
   }, [linkedSpec, derivationNonce]);
   const refreshDerivation = useCallback(() => setDerivationNonce((n) => n + 1), []);
 
   const issueCount = (derivation?.issues.length ?? 0) + (derivation?.parseFailures.length ?? 0);
 
-  return { protobufSpecs, linkedSpec, derivation, issueCount, refreshDerivation };
+  return { protobufSpecs, linkedSpec, derivation, issueCount, refreshDerivation, readAt };
 }

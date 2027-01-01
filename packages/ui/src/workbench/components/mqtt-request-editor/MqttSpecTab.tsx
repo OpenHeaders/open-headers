@@ -28,13 +28,7 @@ interface MqttSpecTabProps {
   onUnlinkSpec: () => void;
 }
 
-const MqttSpecTab: React.FC<MqttSpecTabProps> = ({
-  aids,
-  workspaceId,
-  mayCreateSpec,
-  onLinkSpec,
-  onUnlinkSpec,
-}) => {
+const MqttSpecTab: React.FC<MqttSpecTabProps> = ({ aids, workspaceId, mayCreateSpec, onLinkSpec, onUnlinkSpec }) => {
   const t = useT();
   const made = useSpecMadeHere({
     workspaceId,
@@ -70,6 +64,7 @@ const MqttSpecTab: React.FC<MqttSpecTabProps> = ({
             format="AsyncAPI"
             onChange={(specUid) => (specUid === undefined ? onUnlinkSpec() : onLinkSpec(specUid))}
             onRefresh={refreshCensus}
+            readAt={census.readAt}
           />
         }
       >

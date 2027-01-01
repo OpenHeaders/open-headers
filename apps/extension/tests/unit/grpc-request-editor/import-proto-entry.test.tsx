@@ -67,6 +67,7 @@ const NO_SPEC: GrpcSpecBinding = {
   derivation: null,
   issueCount: 0,
   refreshDerivation: () => undefined,
+  readAt: 0,
 };
 
 /** No spec is linked and this device keeps nothing of the request's server. */

@@ -196,7 +196,7 @@ function aids(over: Partial<Aids>): Aids {
     asyncapiSpecs: [],
     linkedSpecUid: null,
     linkedSpec: null,
-    census: { census: null, parseError: null },
+    census: { census: null, parseError: null, readAt: 0 },
     refreshCensus: () => undefined,
     exampleMessages: [],
     applyExampleMessage: () => undefined,
@@ -268,7 +268,11 @@ describe.each([
 
   it('says a text that does not read as the card with what the reader said, and reads it again on Try again', () => {
     const refreshCensus = vi.fn();
-    renderTab({ ...LINKED, census: { census: null, parseError: 'bad indentation at line 3' }, refreshCensus });
+    renderTab({
+      ...LINKED,
+      census: { census: null, parseError: 'bad indentation at line 3', readAt: 0 },
+      refreshCensus,
+    });
 
     expect(card(`${id}-spec-tab`, '-sentence')?.textContent).toBe(UNREADABLE);
     expect(card(`${id}-spec-tab`, '-details')?.textContent).toBe('bad indentation at line 3');
@@ -294,6 +298,7 @@ describe("a GraphQL request's Spec tab", () => {
     failure: null,
     introspect: async () => null,
     refresh: () => undefined,
+    readAt: 0,
   };
 
   interface Handed {

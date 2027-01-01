@@ -15,13 +15,15 @@
  *       written from the kept answer comes back `0 OK`.
  *   R4  A refresh at an address where nothing listens: the stamp names
  *       the address the kept answer came from, the failure has its own
- *       line and marks the tab, the earlier counts stay; the method
- *       list says the failure in a line of its own with "Try again",
+ *       line and marks the tab, the earlier counts stay; "Try again"
+ *       spins while the server is asked and then says when it tried; the
+ *       method list says the failure in a line of its own with "Try again",
  *       the earlier methods still listed; a press on the list's
  *       "Using server reflection" opens the tab.
  *   R5  The failure was of that address: the first one written again
- *       takes it away. A linked spec stands with no ask; a pick of
- *       Server reflection brings the kept answer back.
+ *       takes it away. A linked spec stands with no ask, its "Refresh"
+ *       spinning for the read and saying in its hint when the spec was
+ *       read; a pick of Server reflection brings the kept answer back.
  *   R6  A device that never asked: the saved request names its method
  *       as unresolved, Invoke says it asks first, and ONE press asks
  *       the server and then calls.
@@ -263,6 +265,15 @@ test('R4 — an ask again that gives nothing: its card, the dot, the earlier ans
   await expect(visible('grpc-definition-in-use')).toHaveText('Using server reflection');
   await expect(definitionDot()).toHaveCount(1);
 
+  // A second try shows: the button spins while the server is asked, then a line says when it tried.
+  await expect(page.getByTestId('grpc-definition-tab-fault-tried').filter({ visible: true })).toHaveCount(0);
+  await visible('grpc-definition-tab-fault-retry').click();
+  await expect(visible('grpc-definition-tab-fault-retry')).toHaveClass(/ant-btn-loading/);
+  await expect(visible('grpc-definition-tab-fault-tried')).toHaveText(/^Tried again at \d.* · no change$/, {
+    timeout: 60_000,
+  });
+  await expect(visible('grpc-definition-tab-fault-retry')).not.toHaveClass(/ant-btn-loading/);
+
   // The method list says it too, the earlier methods still listed under where they came from.
   const popup = await openMethodList();
   await expect(visible('grpc-method-reflect-failed')).toContainText(/^Reflection failed: .*Try again$/, {
@@ -300,6 +311,12 @@ test('R5 — a linked spec stands in the box, and the turn to server reflection 
   await expect(visible('grpc-definition-spec-box')).toContainText('Notes Calls');
   await expect(visible('grpc-definition-spec-open')).toBeVisible();
   await expect(visible('grpc-definition-spec-refresh')).toBeVisible();
+  // The box's Refresh spins for its read, and its hint says when the spec was read.
+  await visible('grpc-definition-spec-refresh').click();
+  await expect(visible('grpc-definition-spec-refresh')).toHaveClass(/ant-btn-loading/);
+  await expect(visible('grpc-definition-spec-refresh')).not.toHaveClass(/ant-btn-loading/);
+  await visible('grpc-definition-spec-refresh').hover();
+  await expect(visible('grpc-definition-spec-read-at')).toHaveText(/^Read at \d.*Refresh$/);
   await expect(page.getByTestId('grpc-definition-in-use').filter({ visible: true })).toHaveCount(0);
   await expect(definitionDot()).toHaveCount(0);
 

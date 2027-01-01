@@ -69,6 +69,8 @@ export interface GraphqlSchemaState {
   readonly introspect: () => Promise<GraphqlIntrospectionFailure | null>;
   /** Reads the resolved source again — a linked spec's text, or the kept answer. */
   readonly refresh: () => void;
+  /** When the resolved source was last read. */
+  readonly readAt: number;
 }
 
 interface UseGraphqlSchemaArgs {
@@ -181,17 +183,18 @@ export function useGraphqlSchema({
 
   const [readNonce, setReadNonce] = useState(0);
   const refresh = useCallback(() => setReadNonce((n) => n + 1), []);
-  const resolved = useMemo<{ schema: GraphqlSchema | null; problems: readonly string[] }>(() => {
+  const resolved = useMemo<{ schema: GraphqlSchema | null; problems: readonly string[]; readAt: number }>(() => {
     void readNonce;
+    const readAt = Date.now();
     if (choice === 'spec') {
       const content = linkedSpec === null ? null : specRootContent(linkedSpec);
-      if (content === null) return { schema: null, problems: [] };
+      if (content === null) return { schema: null, problems: [], readAt };
       const source = readGraphqlSchemaSource(content);
-      return { schema: source.result.schema, problems: source.result.errors.map((error) => error.message) };
+      return { schema: source.result.schema, problems: source.result.errors.map((error) => error.message), readAt };
     }
-    if (kept === null) return { schema: null, problems: [] };
+    if (kept === null) return { schema: null, problems: [], readAt };
     const result = schemaFromIntrospection(kept.introspection);
-    return { schema: result.schema, problems: result.errors.map((error) => error.message) };
+    return { schema: result.schema, problems: result.errors.map((error) => error.message), readAt };
   }, [choice, linkedSpec, kept, readNonce]);
 
   return {
@@ -203,5 +206,6 @@ export function useGraphqlSchema({
     failure: choice === 'introspection' && failed !== null && failed.url === draft.url ? failed.failure : null,
     introspect,
     refresh,
+    readAt: resolved.readAt,
   };
 }

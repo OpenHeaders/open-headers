@@ -13,7 +13,7 @@
  * (`grpc-definition-fault`): a linked spec's unresolved import, a file
  * that does not read, a spec that is gone; why the server gave nothing,
  * or the names it kept back. "Try again" reads the spec again, or asks
- * the server again.
+ * the server again — a try that waits for as long as the server takes.
  */
 
 import { CheckCircleFilled, CloudSyncOutlined, ReloadOutlined } from '@ant-design/icons';
@@ -85,7 +85,10 @@ const GrpcDefinitionColumn: React.FC<ColumnProps> = ({
   // A spec is read again; the server is asked again, where the ask can go. A spec that is gone has nothing to try.
   const retrySpec = spec.linkedSpec !== null ? spec.refreshDerivation : undefined;
   const retry = linked ? retrySpec : canAsk ? onReflect : undefined;
-  const fault = said === null ? null : { ...said, ...(retry !== undefined ? { onRetry: retry } : {}) };
+  const fault =
+    said === null
+      ? null
+      : { ...said, ...(retry !== undefined ? { onRetry: retry } : {}), retrying: !linked && state.reflecting };
 
   // The turn to the server's own answer: a linked spec is let go first.
   const turnToReflection = onReflect !== undefined && (
@@ -169,6 +172,7 @@ const GrpcDefinitionColumn: React.FC<ColumnProps> = ({
           format={specFormatLabel('protobuf', null)}
           onChange={(specUid) => (specUid === undefined ? onUnlinkSpec() : onLinkSpec(specUid))}
           onRefresh={spec.refreshDerivation}
+          readAt={spec.readAt}
         />
       }
       importLabel={t('workbench.editors.grpc.method.importProto')}
