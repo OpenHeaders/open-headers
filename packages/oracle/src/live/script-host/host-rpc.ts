@@ -206,7 +206,10 @@ async function readScopedVariable(
   name: string,
 ): Promise<string | null> {
   const reads =
-    scope ?? (ground === null ? await activeWorkspaceScriptScope() : await workspaceScriptScope(ground.workspaceId));
+    scope ??
+    (ground === null
+      ? await activeWorkspaceScriptScope()
+      : await workspaceScriptScope(ground.workspaceId, ground.offDevice === true));
   return reads.readVariable(name);
 }
 

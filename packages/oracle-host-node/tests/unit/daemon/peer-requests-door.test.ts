@@ -4,7 +4,8 @@
  * run legs stood in so the door each was handed can be read: a send, a
  * GraphQL send and a gRPC call from a peer all arrive as another host's,
  * whichever workspace the frame names, name the peer's user as the
- * person they are run for, and carry the peer's own sink.
+ * person they are run for, say whether the peer sits on another
+ * device, and carry the peer's own sink.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -76,6 +77,14 @@ describe('the door for other hosts', () => {
       const rpc = createPeerRequestsRpc();
       await rpc.dispatch({ type: channel, draft: {}, ...frame }, PEER);
       expect(h.doors[0].door.actsFor).toBe('user-1');
+    });
+
+    it('says a peer off loopback sits on another device, and one on loopback does not', async () => {
+      const rpc = createPeerRequestsRpc();
+      await rpc.dispatch({ type: channel, draft: {} }, PEER);
+      await rpc.dispatch({ type: channel, draft: {} }, { userId: 'user-1', isLoopback: false });
+      await rpc.dispatch({ type: channel, draft: {} }, { userId: 'user-1', isLoopback: true });
+      expect(h.doors.map(({ door }) => door.offDevice)).toEqual([true, true, false]);
     });
 
     it("hands on the peer's own sink for the live frames", async () => {

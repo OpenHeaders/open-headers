@@ -64,6 +64,7 @@ import {
   createPeerRequestsRpc,
   LOCAL_PEER_EXECUTE_DISABLED_MESSAGE,
   REMOTE_PEER_EXECUTE_DISABLED_MESSAGE,
+  type SendPeer,
 } from '../../../src/daemon/peer-requests-rpc';
 import { setHostScriptCapabilities } from '../../../src/daemon/script-capability';
 import { setWsPeerServer } from '../../../src/daemon/ws-peer-slot';
@@ -71,6 +72,8 @@ import type { OracleWsServer, PeerSummary } from '../../../src/host-runtime/ws-s
 
 const PEER = { userId: 'user-1' };
 const LOOPBACK_PEER = { userId: 'user-1', isLoopback: true };
+/** What the door says of `PEER` on a send: its user, and that a socket off loopback is another device. */
+const SENT_FOR_PEER = { actsFor: 'user-1', offDevice: true };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -246,7 +249,7 @@ describe('createPeerRequestsRpc — executeRequest', () => {
         decision: { allow: true },
       },
     ]);
-    expect(execute).toHaveBeenCalledWith(message, expect.any(Function), PEER.userId);
+    expect(execute).toHaveBeenCalledWith(message, expect.any(Function), SENT_FOR_PEER);
   });
 
   it("strips a place a peer's context frame names — this host answers, it never hops onward", async () => {
@@ -259,7 +262,7 @@ describe('createPeerRequestsRpc — executeRequest', () => {
     expect(execute).toHaveBeenCalledWith(
       { type: 'executeRequest', draft: {}, workspaceId: 'ws-tab' },
       expect.any(Function),
-      PEER.userId,
+      SENT_FOR_PEER,
     );
   });
 
@@ -314,18 +317,34 @@ describe('createPeerRequestsRpc — executeRequest', () => {
     expect(http).toHaveBeenCalledWith(
       { type: 'executeRequest', requestUid: 'req-1', workspaceId: 'ws-active' },
       expect.any(Function),
-      PEER.userId,
+      SENT_FOR_PEER,
     );
     expect(graphql).toHaveBeenCalledWith(
       { type: 'executeGraphqlRequest', graphqlRequestUid: 'gql-1', workspaceId: 'ws-active' },
       expect.any(Function),
-      PEER.userId,
+      SENT_FOR_PEER,
     );
     expect(grpc).toHaveBeenCalledWith(
       { type: 'executeGrpcRequest', grpcRequestUid: 'grpc-1', workspaceId: 'ws-active' },
       expect.any(Function),
-      PEER.userId,
+      SENT_FOR_PEER,
     );
+  });
+
+  it('says of every send whether its peer sits on another device — off loopback it does, on loopback it does not', async () => {
+    const said: SendPeer[] = [];
+    const note = async (_message: Record<string, unknown>, _emit: unknown, peer: SendPeer) => {
+      said.push(peer);
+      return { success: true };
+    };
+    const rpc = createPeerRequestsRpc({ executeRequest: note, executeGraphqlRequest: note, executeGrpcRequest: note });
+    for (const type of ['executeRequest', 'executeGraphqlRequest', 'executeGrpcRequest']) {
+      await rpc.dispatch({ type, draft: {} }, PEER);
+      await rpc.dispatch({ type, draft: {} }, LOOPBACK_PEER);
+    }
+    const offLoopback = { actsFor: 'user-1', offDevice: true };
+    const onLoopback = { actsFor: 'user-1', offDevice: false };
+    expect(said).toEqual([offLoopback, onLoopback, offLoopback, onLoopback, offLoopback, onLoopback]);
   });
 
   it('stamps executedOn onto the returned snapshot — this host made the egress connection', async () => {
@@ -401,7 +420,7 @@ describe('createPeerRequestsRpc — executeGrpcRequest', () => {
         decision: { allow: true },
       },
     ]);
-    expect(execute).toHaveBeenCalledWith(message, expect.any(Function), PEER.userId);
+    expect(execute).toHaveBeenCalledWith(message, expect.any(Function), SENT_FOR_PEER);
   });
 
   it("hands the handler a sink that fans grpcStreamEvent frames to the calling user's peers", async () => {

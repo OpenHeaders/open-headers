@@ -34,7 +34,10 @@
  * not at all, whichever workspace its frame names — this host's active
  * one, another, or none — and whatever script mode a person chose here.
  * It names the peer's user on each send too: what that script writes is
- * the peer's write, in the workspace the send was judged on.
+ * the peer's write, in the workspace the send was judged on. And it
+ * says whether the peer sits on another device: such a send reads no
+ * vault entry of this host — the same-device law the sync planes hold
+ * (`@openheaders/oracle/live/request-exec/vault-reach`).
  */
 
 import type { GrpcStreamEventWire, RequestStreamEventWire } from '@openheaders/core/bridge';
@@ -84,24 +87,32 @@ const GATE_BY_CHANNEL: Record<string, PeerActGate> = {
   getScriptRuntimeInfo: { act: 'workspace:read', capability: 'workspace.read' },
 };
 
+/** The peer a send is run for, as this plane's door states it: its user,
+ *  and whether it sits on another device — off loopback, the reading the
+ *  sync planes withhold the vault by. */
+export interface SendPeer {
+  actsFor: string;
+  offDevice: boolean;
+}
+
 export interface PeerRequestsRpcOptions {
-  /** Injectable for tests; defaults to the real handler (shared transport singleton). `actsFor` is the peer's user. */
+  /** Injectable for tests; defaults to the real handler (shared transport singleton). */
   executeRequest?: (
     message: Record<string, unknown>,
     emitStreamFrame: (event: RequestStreamEventWire) => void,
-    actsFor: string,
+    peer: SendPeer,
   ) => Promise<ExecuteRequestRpcResult>;
   /** Injectable for tests; defaults to the real GraphQL handler (the compile + the HTTP run leg). */
   executeGraphqlRequest?: (
     message: Record<string, unknown>,
     emitStreamFrame: (event: RequestStreamEventWire) => void,
-    actsFor: string,
+    peer: SendPeer,
   ) => Promise<ExecuteRequestRpcResult>;
   /** Injectable for tests; defaults to the real gRPC handler. */
   executeGrpcRequest?: (
     message: Record<string, unknown>,
     emitStreamEvent: (event: GrpcStreamEventWire) => void,
-    actsFor: string,
+    peer: SendPeer,
   ) => Promise<ExecuteGrpcRequestRpcResult>;
   /**
    * The `getCliStatusSummary` backing — the spine's CLI provisioning
@@ -119,16 +130,16 @@ export function createPeerRequestsRpc(options: PeerRequestsRpcOptions = {}): WsP
   const peerExecute = options.peerExecute ?? defaultPeerExecuteOptIn();
   const executeRequest =
     options.executeRequest ??
-    ((message: Record<string, unknown>, emitStreamFrame: (event: RequestStreamEventWire) => void, actsFor: string) =>
-      handleExecuteRequestRpc(message, { asker: OTHER_HOST, actsFor, emitStreamEvent: emitStreamFrame }));
+    ((message: Record<string, unknown>, emitStreamFrame: (event: RequestStreamEventWire) => void, peer: SendPeer) =>
+      handleExecuteRequestRpc(message, { asker: OTHER_HOST, ...peer, emitStreamEvent: emitStreamFrame }));
   const executeGraphqlRequest =
     options.executeGraphqlRequest ??
-    ((message: Record<string, unknown>, emitStreamFrame: (event: RequestStreamEventWire) => void, actsFor: string) =>
-      handleExecuteGraphqlRequestRpc(message, { asker: OTHER_HOST, actsFor, emitStreamEvent: emitStreamFrame }));
+    ((message: Record<string, unknown>, emitStreamFrame: (event: RequestStreamEventWire) => void, peer: SendPeer) =>
+      handleExecuteGraphqlRequestRpc(message, { asker: OTHER_HOST, ...peer, emitStreamEvent: emitStreamFrame }));
   const executeGrpcRequest =
     options.executeGrpcRequest ??
-    ((message: Record<string, unknown>, emitStreamEvent: (event: GrpcStreamEventWire) => void, actsFor: string) =>
-      handleExecuteGrpcRequestRpc(message, { asker: OTHER_HOST, actsFor, emitStreamEvent }));
+    ((message: Record<string, unknown>, emitStreamEvent: (event: GrpcStreamEventWire) => void, peer: SendPeer) =>
+      handleExecuteGrpcRequestRpc(message, { asker: OTHER_HOST, ...peer, emitStreamEvent }));
 
   return {
     owns(type: string): boolean {
@@ -206,6 +217,10 @@ export function createPeerRequestsRpc(options: PeerRequestsRpcOptions = {}): WsP
       // active by the time its route reads the pointer.
       const { executionPlace: _peerNamedPlace, ...peerFrame } = message;
       const contextFrame = { ...peerFrame, workspaceId };
+      // The same-device law: a peer off loopback is on another device,
+      // and its send reads no vault entry of this host. A peer whose
+      // socket says neither reads as one.
+      const sendPeer: SendPeer = { actsFor: peer.userId, offDevice: peer.isLoopback !== true };
 
       switch (type) {
         case 'executeRequest': {
@@ -214,14 +229,14 @@ export function createPeerRequestsRpc(options: PeerRequestsRpcOptions = {}): WsP
           // network locale, not the calling surface's. Stamped at run
           // time on success and error snapshots alike; refusals throw
           // above and carry no snapshot to stamp.
-          const result = await executeRequest(contextFrame, peerStreamFrameSink(peer.userId), peer.userId);
+          const result = await executeRequest(contextFrame, peerStreamFrameSink(peer.userId), sendPeer);
           return result.snapshot
             ? { ...result, snapshot: { ...result.snapshot, executedOn: daemonExecutedOn() } }
             : result;
         }
         case 'executeGraphqlRequest': {
           // The compiled HTTP send — the HTTP branch's stamp verbatim.
-          const result = await executeGraphqlRequest(contextFrame, peerStreamFrameSink(peer.userId), peer.userId);
+          const result = await executeGraphqlRequest(contextFrame, peerStreamFrameSink(peer.userId), sendPeer);
           return result.snapshot
             ? { ...result, snapshot: { ...result.snapshot, executedOn: daemonExecutedOn() } }
             : result;
@@ -229,7 +244,7 @@ export function createPeerRequestsRpc(options: PeerRequestsRpcOptions = {}): WsP
         case 'executeGrpcRequest': {
           // Same egress-attribution stamp as the HTTP branch — this
           // machine dialed the gRPC target on the peer's behalf.
-          const result = await executeGrpcRequest(contextFrame, peerGrpcStreamFrameSink(peer.userId), peer.userId);
+          const result = await executeGrpcRequest(contextFrame, peerGrpcStreamFrameSink(peer.userId), sendPeer);
           return result.snapshot
             ? { ...result, snapshot: { ...result.snapshot, executedOn: daemonExecutedOn() } }
             : result;

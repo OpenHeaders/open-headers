@@ -75,7 +75,10 @@ vi.mock('@openheaders/oracle/entity/environment-store', () => ({
   getActiveEnvironmentIdForWorkspace: async () => null,
   getDefaultEnvironmentIdForWorkspace: async () => null,
   getEnvironmentsForWorkspace: () => [],
-  getVaultForWorkspace: () => ({ schemaVersion: 5, secrets: [] }),
+  getVaultForWorkspace: (workspaceId: string) => ({
+    schemaVersion: 5,
+    secrets: workspaceId === 'ws-2' ? [{ uid: 'sec00002', kind: 'string', name: 'team_key', value: 'k-2' }] : [],
+  }),
 }));
 vi.mock('@openheaders/oracle/entity/oauth-token-store', () => ({
   getTokenBundle: (...args: unknown[]) => h.tokenBundle(...args),
@@ -308,6 +311,17 @@ describe("a run's ground — the workspace its send ran in, the person it was ru
     const read = { ...envelope, op: 'variables.get', name: 'region' } satisfies ScriptHostRequest;
     expect(await handle(read, null, inAnotherWorkspace)).toMatchObject({ value: 'ap' });
     expect(await handle(read)).toMatchObject({ value: 'eu' });
+  });
+
+  it('a run with no scope, asked from another device, reads no vault entry of the workspace it stands in', async () => {
+    const handle = createScriptHostRequestHandler(seam);
+    const entry = { ...envelope, op: 'vault.get', ref: 'team_key' } satisfies ScriptHostRequest;
+    expect(await handle(entry, null, inAnotherWorkspace)).toMatchObject({ value: 'k-2' });
+    const away: ScriptRunGround = { ...inAnotherWorkspace, offDevice: true };
+    expect(await handle(entry, null, away)).toMatchObject({ ok: true, value: null });
+    // What is not the vault's is read as ever.
+    const region = { ...envelope, op: 'variables.get', name: 'region' } satisfies ScriptHostRequest;
+    expect(await handle(region, null, away)).toMatchObject({ value: 'ap' });
   });
 
   it("a run started for another host's person writes as that person, what they may do resolved for the write", async () => {

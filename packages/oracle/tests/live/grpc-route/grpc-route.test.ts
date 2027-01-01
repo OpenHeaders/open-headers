@@ -173,6 +173,13 @@ describe('the gRPC route — the host seam', () => {
       { workspaceId: 'ws-peer', transport: REFRESH },
     ]);
   });
+
+  it("hands the executor the door's word that its asker sits on another device — never a field of the frame", async () => {
+    const away: GrpcRouteHost = { ...fakeHost(), offDevice: true };
+    await executeGrpcRequestRoute({ draft: grpcRequest() }, away);
+    await executeGrpcRequestRoute({ draft: grpcRequest(), offDevice: true }, fakeHost());
+    expect(h.runs.map((run) => run.options.offDevice)).toEqual([true, undefined]);
+  });
 });
 
 describe('the gRPC route — the pin rules and the loads', () => {

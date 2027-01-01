@@ -246,6 +246,35 @@ describe('scriptSeamsOf — the seams one door hands the routes', () => {
     );
   });
 
+  it('a run for a person on another device says so, for a send and for a session; a run for one on this device does not', async () => {
+    const runScript = vi.fn(async (_opts: HostScriptRunOptions) => okResult());
+    setHostScriptCapabilities({ safe: { mode: 'safe', runScript, endSession: () => {} } });
+    const away = scriptSeamsOf('other-host', 'user-john-doe', true);
+    const standsAway = expect.objectContaining({
+      ground: { workspaceId: 'ws2', actsFor: 'user-john-doe', offDevice: true },
+    });
+
+    await (await away.resolveScriptRunner({ workspaceId: 'ws2' }))?.runner(input);
+    expect(runScript).toHaveBeenLastCalledWith(standsAway);
+    const session = await away.resolveScriptHost({ workspaceId: 'ws2' });
+    await session?.run({
+      kind: 'ws-on-message',
+      source: 'x();',
+      sessionId: 'send-1',
+      hook: {
+        kind: 'ws-on-message',
+        message: { direction: 'down', text: 'hi', dataBase64: 'aGk=', binary: false, index: 0 },
+      },
+    });
+    expect(runScript).toHaveBeenLastCalledWith(standsAway);
+
+    const near = await scriptSeamsOf('other-host', 'user-john-doe', false).resolveScriptRunner({ workspaceId: 'ws2' });
+    await near?.runner(input);
+    expect(runScript).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ground: { workspaceId: 'ws2', actsFor: 'user-john-doe' } }),
+    );
+  });
+
   it("a workflow's run stands in its workspace and is nobody's", async () => {
     const runScript = vi.fn(async (_opts: HostScriptRunOptions) => okResult());
     setHostScriptCapabilities({ safe: { mode: 'safe', runScript, endSession: () => {} } });

@@ -108,6 +108,7 @@ vi.mock('@openheaders/oracle/entity/arrival-trust-store', () => ({
 import type { ScriptExecutionResult } from '@openheaders/core/scripts';
 import { OH, setHostStorage } from '@openheaders/core/storage';
 import { __resetRateLimiterForTests } from '@openheaders/oracle/live/request-exec/rate-limiter';
+import { OFF_DEVICE_VAULT_HINT } from '@openheaders/oracle/live/request-exec/vault-reach';
 import { handleExecuteGraphqlRequestRpc as graphqlRequestThroughDoor } from '../../../src/daemon/execute-graphql-request-rpc';
 import {
   type NodeRequestDoor,
@@ -903,5 +904,55 @@ describe('who asked decides the room, never the workspace a frame names', () => 
     expect(peer.snapshot?.scripts?.mode).toBe('safe');
     const own = await handleExecuteGraphqlRequestRpc({ draft }, transport);
     expect(own.snapshot?.scripts?.mode).toBe('developer');
+  });
+});
+
+describe("the door for another host's person — a send asked from another device", () => {
+  const SECRET: Vault = {
+    schemaVersion: 5,
+    secrets: [{ uid: 'sec00001', kind: 'string', name: 'api_key', value: 'k-john-doe' }],
+  };
+  const draft = () => makeRequest({ url: 'https://api.openheaders.io/ping?k={{vault.api_key}}' });
+  const doorOf = (transport: RequestTransport, offDevice: boolean): NodeRequestDoor => ({
+    asker: 'other-host',
+    actsFor: 'user-john-doe',
+    offDevice,
+    ownTransport: transport,
+  });
+
+  it('reads no vault entry of this host: the reference rides as written, on the wire and in the answer', async () => {
+    h.vault.mockReturnValue(SECRET);
+    const { transport, sent } = captureTransport();
+    const result = await requestThroughDoor({ draft: draft(), workspaceId: 'ws-active' }, doorOf(transport, true));
+    expect(sent().url).toBe('https://api.openheaders.io/ping?k={{vault.api_key}}');
+    expect(result.snapshot?.error).toBeNull();
+    expect(result.snapshot?.sentAsWritten).toEqual([{ reference: 'vault.api_key', hint: OFF_DEVICE_VAULT_HINT }]);
+    expect(JSON.stringify(result)).not.toContain('k-john-doe');
+  });
+
+  it('the same draft, asked from this device through the same door, carries the entry', async () => {
+    h.vault.mockReturnValue(SECRET);
+    const { transport, sent } = captureTransport();
+    const result = await requestThroughDoor({ draft: draft(), workspaceId: 'ws-active' }, doorOf(transport, false));
+    expect(sent().url).toBe('https://api.openheaders.io/ping?k=k-john-doe');
+    expect(result.snapshot?.sentAsWritten).toBeUndefined();
+  });
+
+  it('a GraphQL send through the door reads none either', async () => {
+    h.vault.mockReturnValue(SECRET);
+    const { transport, sent } = captureTransport();
+    const graphql = {
+      schemaVersion: 5,
+      uid: 'gqrq0001',
+      path: 'requests/viewer-gqrq0001',
+      name: 'Viewer',
+      url: 'https://api.openheaders.io/graphql?k={{vault.api_key}}',
+      query: 'query Viewer { viewer { id } }',
+      headers: [],
+      auth: { type: 'none' },
+    };
+    const result = await graphqlRequestThroughDoor({ draft: graphql }, doorOf(transport, true));
+    expect(sent().url).toBe('https://api.openheaders.io/graphql?k={{vault.api_key}}');
+    expect(JSON.stringify(result)).not.toContain('k-john-doe');
   });
 });

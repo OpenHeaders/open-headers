@@ -139,18 +139,20 @@ export const NO_VAULT: Vault = { schemaVersion: 5, secrets: [] };
  * The live scope of a pinned workspace reads that same environment's
  * runs, so `{{live.X}}` and `{{env.X}}` never answer from two.
  *
- * `held` is a send this device holds back (`leaf-hold.ts`): no TOTP
- * code is minted and no secret manager is asked — a vault entry stands
- * as "there, not read", which is how the held lookups know what they
- * took — and the context's vault is empty, so nothing that reads an
- * entry off it (a client certificate, a proxy credential) finds one.
+ * `vaultUnread` is a send that reads no vault entry — one this device
+ * holds back (`leaf-hold.ts`), or one asked from another device
+ * (`vault-reach.ts`): no TOTP code is minted and no secret manager is
+ * asked — a vault entry stands as "there, not read", which is how the
+ * send's lookups know what they took — and the context's vault is
+ * empty, so nothing that reads an entry off it (a client certificate,
+ * a proxy credential) finds one.
  */
 export async function buildResolver(
   workspaceId: string | undefined,
   stepCaptures?: ReadonlyMap<string, ReadonlyMap<string, string>>,
   secretNames: ReadonlySet<string> = NO_SECRET_NAMES,
   environmentId?: string | null,
-  held = false,
+  vaultUnread = false,
 ): Promise<{ resolver: VariableResolver; context: ResolverContext }> {
   const resolver = new VariableResolver();
   const scope = workspaceId ? await readPerWorkspaceScope(workspaceId) : readActiveScope();
@@ -159,7 +161,7 @@ export async function buildResolver(
   resolver.setActiveEnvironmentId(scope.activeEnvironmentId);
   resolver.setDefaultEnvironmentId(scope.defaultEnvironmentId);
   resolver.setWorkspaceVariables(scope.workspaceVariables);
-  if (held) {
+  if (vaultUnread) {
     resolver.setDeferredVaultMode('defer');
   } else {
     // TOTP scope — precompute the current code for every kind:'totp' vault
@@ -205,7 +207,7 @@ export async function buildResolver(
   }
   return {
     resolver,
-    context: { workspaceId: workspaceId ?? null, environmentId: null, vault: held ? NO_VAULT : scope.vault },
+    context: { workspaceId: workspaceId ?? null, environmentId: null, vault: vaultUnread ? NO_VAULT : scope.vault },
   };
 }
 

@@ -66,6 +66,7 @@ import { lookupsOf } from './script-scope';
 import { getSecretManagerBroker } from './secret-manager-broker';
 import type { SessionHold } from './session-hold';
 import { oracleTotpCooldownPlane } from './totp-usage';
+import { withholdVault } from './vault-reach';
 
 /** Resolve one template; every unresolved reference lands in the
  *  collector with its reason, every TOTP code on the batch's tracker. */
@@ -107,6 +108,8 @@ export interface SessionResolutionOptions {
   environmentId: string | null | undefined;
   /** A workflow run's captures, kept by reference — `{{step.<id>.<name>}}` reads one made after the session opened. */
   stepCaptures?: ReadonlyMap<string, ReadonlyMap<string, string>>;
+  /** The exchange was asked from another device: it reads no vault entry of this host (`vault-reach.ts`). */
+  offDevice?: boolean;
 }
 
 /** Two pre-pass halves into one answer — `null` when neither asks. */
@@ -134,16 +137,21 @@ export async function buildOracleSessionResolution(
   // arrival may hold.
   const collectionId = collectionUidForRequest(request, options.workspaceId);
   const held = await readLeafHeld(options.workspaceId, collectionId);
+  // The same-device law (`vault-reach.ts`), as the HTTP send reads it:
+  // an exchange asked from another device reads no vault entry, and a
+  // held one reads none already.
+  const offDevice = options.offDevice === true && !held;
   const { resolver, context: scope } = await buildResolver(
     options.workspaceId ?? undefined,
     options.stepCaptures,
     undefined,
     options.environmentId,
-    held,
+    held || offDevice,
   );
   const context = { collectionId, environmentId: options.environmentId };
   const hold = held ? holdLookups(lookupsOf(resolver, context)) : null;
-  const lookups = hold ?? lookupsOf(resolver, context);
+  const withheld = offDevice ? withholdVault(lookupsOf(resolver, context)) : null;
+  const lookups = hold ?? withheld ?? lookupsOf(resolver, context);
   const secrets = createSecretManagerScope(resolver, scope.vault, (entries) =>
     getSecretManagerBroker().resolveBatch(entries),
   );
@@ -157,7 +165,7 @@ export async function buildOracleSessionResolution(
     resolve: (template, unresolved, totp) => {
       const result = resolveTemplate(template, lookups.flat, lookups.scoped);
       totp?.observe(result.variables);
-      collectUnresolvedReferences(result.errors, unresolved);
+      collectUnresolvedReferences(withheld === null ? result.errors : withheld.named(result.errors), unresolved);
       return result.result;
     },
     prepare: (templates) => {

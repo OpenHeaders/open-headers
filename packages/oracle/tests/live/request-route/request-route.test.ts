@@ -186,6 +186,22 @@ describe('the request route — the host seam', () => {
     await executeRequestRoute({ draft: REQUEST }, host);
     expect(h.stepRuns[1].options.stream).toBeUndefined();
   });
+
+  it("hands both runners the door's word that its asker sits on another device — never a field of the frame", async () => {
+    const away: RequestRouteHost = { ...fakeHost(), offDevice: true };
+    await executeRequestRoute({ draft: REQUEST }, away);
+    await executeGraphqlRequestRoute({ draft: GRAPHQL }, away);
+    h.chain = { pre: [{ source: 'oh.setHeader("X", "1")' }], post: [] };
+    await executeRequestRoute({ draft: REQUEST }, away);
+    expect(h.stepRuns.map((run) => run.options.offDevice)).toEqual([true, true]);
+    expect(h.interactiveRuns.map((run) => run.options.offDevice)).toEqual([true]);
+
+    // A door that says nothing is on this device, whatever the frame claims.
+    h.chain = { pre: [], post: [] };
+    h.stepRuns = [];
+    await executeRequestRoute({ draft: REQUEST, offDevice: true }, fakeHost());
+    expect(h.stepRuns.map((run) => run.options.offDevice)).toEqual([undefined]);
+  });
 });
 
 describe('the request route — the pin rules', () => {

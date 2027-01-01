@@ -235,6 +235,18 @@ describe('handleScriptHostRequest — sendRequest', () => {
       { asker: 'script', actsFor: 'user-john-doe' },
     );
   });
+
+  it("a script's own send says its run was asked from another device, where it was", async () => {
+    await handleScriptHostRequest(sendRequest(), null, {
+      workspaceId: 'ws-2',
+      actsFor: 'user-john-doe',
+      offDevice: true,
+    });
+    expect(h.executeRequestRpc).toHaveBeenLastCalledWith(
+      { draft: expect.objectContaining({ method: 'GET' }), workspaceId: 'ws-2' },
+      { asker: 'script', actsFor: 'user-john-doe', offDevice: true },
+    );
+  });
 });
 
 // ── session.send — a session hook's reply into its own session ──────

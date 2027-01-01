@@ -69,6 +69,7 @@ import {
   underHeldHint,
   unresolvedReferenceLines,
 } from './unresolved-references';
+import { withholdVault } from './vault-reach';
 
 /** Resolved, wire-ready request. Auth + params are folded into `url`
  *  + `headers`; the body is the resolved domain union. */
@@ -304,6 +305,9 @@ export interface ResolveRequestOptions {
    * never gate the copy on their own.
    */
   resolveSecretManager?: boolean;
+  /** The send was asked from another device: it reads no vault entry
+   *  of this host (`vault-reach.ts`). Absent = asked from this one. */
+  offDevice?: boolean;
 }
 
 /** Thrown when a `{{ref}}` in the request REFUSES the send — a secret
@@ -381,16 +385,21 @@ export async function resolveRequest(
   // no script of it.
   const held = await readLeafHeld(scopeWorkspaceId, collectionId);
   const dial = settingsUnderHold(held, settings);
+  // The same-device law (`vault-reach.ts`): a send asked from another
+  // device reads no vault entry. A held send reads none already, and
+  // names what it took under the hold's own line.
+  const offDevice = options.offDevice === true && !held;
   const { resolver, context: scope } = await buildResolver(
     options.workspaceId,
     options.stepCaptures,
     secretNames,
     options.environmentId,
-    held,
+    held || offDevice,
   );
   const context = { collectionId, environmentId: options.environmentId };
   const hold = held ? holdLookups(lookupsOf(resolver, context)) : null;
-  const lookups = hold ?? lookupsOf(resolver, context);
+  const withheld = offDevice ? withholdVault(lookupsOf(resolver, context)) : null;
+  const lookups = hold ?? withheld ?? lookupsOf(resolver, context);
   const took: TookReference | undefined =
     hold === null ? undefined : (error) => hold.took(error.namespace, error.variableName);
 
@@ -404,7 +413,8 @@ export async function resolveRequest(
   const secretManagerReferencesKept: string[] = [];
   let sentAsWritten: SentAsWrittenReference[] | undefined;
   if (!resolvable) {
-    const errors = collectRequestResolutionErrors(gated, lookups.flat, lookups.scoped);
+    const collected = collectRequestResolutionErrors(gated, lookups.flat, lookups.scoped);
+    const errors = withheld === null ? collected : withheld.named(collected);
     // The copy-as-command path never resolves a secret-manager entry:
     // its references stay literal and gate nothing on their own (the
     // copied command carries the reference, never the value); beside a

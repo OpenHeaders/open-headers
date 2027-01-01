@@ -76,6 +76,8 @@ export interface RunStepRequestOptions {
   stream?: ExecuteStreamOptions;
   /** Aborts the send from outside — a workflow step of a run a person stopped. */
   signal?: AbortSignal;
+  /** See `ResolveRequestOptions.offDevice` — the send's door says it. */
+  offDevice?: boolean;
 }
 
 export async function runStepRequest(
@@ -94,6 +96,7 @@ export async function runStepRequest(
       environmentId: options.environmentId,
       stepCaptures: options.stepCaptures,
       refreshOAuth: options.refreshOAuth,
+      offDevice: options.offDevice,
     });
   } catch (err) {
     if (err instanceof UnresolvedRequestError) return errorSnapshot(err.message);

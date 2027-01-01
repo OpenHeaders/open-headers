@@ -70,6 +70,7 @@ export async function executeGrpcRequestRoute(
     const snapshot = await executeGrpcInvoke(request, {
       workspaceId,
       environmentId: scope.environmentId,
+      offDevice: host.offDevice,
       transport: lease.transport,
       spec,
       ...(reflectedFiles !== undefined ? { reflectedFiles } : {}),

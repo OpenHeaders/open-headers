@@ -105,19 +105,29 @@ export interface ResolvedScriptRunner {
  * a suite, under the read-only tier, which no asker changes.
  */
 export type ScriptDispatch =
-  | { hostContext: 'interactive'; workspaceId: string | null; asker: ExecuteAsker; actsFor?: string | null }
+  | {
+      hostContext: 'interactive';
+      workspaceId: string | null;
+      asker: ExecuteAsker;
+      actsFor?: string | null;
+      /** The door's asker sits on another device — see `ScriptRunGround.offDevice`. */
+      offDevice?: boolean;
+    }
   | { hostContext: 'chain'; workspaceId: string | null };
 
 /**
- * The ground a dispatch's runs stand on: the workspace it reads under
- * and the person its door named. A dispatch that names no workspace has
- * none, and its runs fall to this host's active one.
+ * The ground a dispatch's runs stand on: the workspace it reads under,
+ * the person its door named and whether they sit on another device. A
+ * dispatch that names no workspace has none, and its runs fall to this
+ * host's active one.
  */
 function groundOf(dispatch: ScriptDispatch): ScriptRunGround | undefined {
   if (dispatch.workspaceId === null) return undefined;
+  if (dispatch.hostContext !== 'interactive') return { workspaceId: dispatch.workspaceId, actsFor: null };
   return {
     workspaceId: dispatch.workspaceId,
-    actsFor: dispatch.hostContext === 'interactive' ? (dispatch.actsFor ?? null) : null,
+    actsFor: dispatch.actsFor ?? null,
+    ...(dispatch.offDevice === true ? { offDevice: true } : {}),
   };
 }
 
@@ -191,16 +201,18 @@ export interface DoorScriptSeams {
 /**
  * The script seams of one door. The door states who asks through it
  * once, where it is built — and, where it lets in another host's
- * person, who that is (`actsFor`): a script's write is then theirs. A
+ * person, who that is (`actsFor`): a script's write is then theirs —
+ * and whether they sit on another device (`offDevice`): a script's
+ * reads and its own sends then reach no vault entry of this host. A
  * route asks the seam for the workspace a send reads under and never
  * learns who asked.
  */
-export function scriptSeamsOf(asker: ExecuteAsker, actsFor: string | null = null): DoorScriptSeams {
+export function scriptSeamsOf(asker: ExecuteAsker, actsFor: string | null = null, offDevice = false): DoorScriptSeams {
   return {
     resolveScriptRunner: ({ workspaceId }) =>
-      resolveScriptRunner({ hostContext: 'interactive', workspaceId, asker, actsFor }),
+      resolveScriptRunner({ hostContext: 'interactive', workspaceId, asker, actsFor, offDevice }),
     resolveScriptHost: ({ workspaceId }) =>
-      resolveSessionScriptHost({ hostContext: 'interactive', workspaceId, asker, actsFor }),
+      resolveSessionScriptHost({ hostContext: 'interactive', workspaceId, asker, actsFor, offDevice }),
   };
 }
 

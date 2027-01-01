@@ -10,7 +10,8 @@
  * script runs in, a script its send would run rides Safe. The send
  * stays on the asking run's ground: its frame names the workspace the
  * run stands in, never left to whichever one this host has active, and
- * its door names the person the run was started for. The draft rides
+ * its door names the person the run was started for and whether they
+ * sit on another device. The draft rides
  * the route's run and not the channel's answer, so a send that failed
  * unexpectedly reaches the servicing as the accident it was, never as
  * a refusal's words.
@@ -26,5 +27,6 @@ export const handleScriptHostRequest = createScriptHostRequestHandler({
     runExecuteRequestThroughDoor(ground === null ? { draft } : { draft, workspaceId: ground.workspaceId }, {
       asker: 'script',
       actsFor: ground?.actsFor ?? null,
+      ...(ground?.offDevice === true ? { offDevice: true } : {}),
     }),
 });

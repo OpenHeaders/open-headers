@@ -60,6 +60,8 @@ export interface NodeGrpcDoor {
   asker: ExecuteAsker;
   /** The person another host asks for — a script's write is theirs. Absent where this host's own person asks. */
   actsFor?: string | null;
+  /** That person sits on another device — the call reads no vault entry of this host. Absent where the asker is on this one. */
+  offDevice?: boolean;
   /** Injectable for tests and the peer plane; default the node transport and the local broadcast. */
   ownTransport?: GrpcTransport;
   emitStreamEvent?: (event: GrpcStreamEventWire) => void;
@@ -72,8 +74,9 @@ export function createNodeGrpcRouteHost(door: NodeGrpcDoor): GrpcRouteHost {
       placeBackendId !== undefined
         ? delegatedGrpcTransportLease(delegatedGrpcWireFor(placeBackendId), workspaceId)
         : ownTransportLease(ownTransport),
-    resolveScriptHost: scriptSeamsOf(door.asker, door.actsFor).resolveScriptHost,
+    resolveScriptHost: scriptSeamsOf(door.asker, door.actsFor, door.offDevice).resolveScriptHost,
     refreshTransportFor: () => nodeRequestTransport,
+    offDevice: door.offDevice,
     emitStreamEvent: door.emitStreamEvent ?? broadcastGrpcStreamFrameLocally,
   };
 }

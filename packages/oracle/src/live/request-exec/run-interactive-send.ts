@@ -52,6 +52,8 @@ export interface RunInteractiveSendOptions {
   /** Streaming capture mode for this interactive send — see
    *  {@link ExecuteStreamOptions}. */
   stream?: ExecuteStreamOptions;
+  /** See `ResolveRequestOptions.offDevice` — the send's door says it. */
+  offDevice?: boolean;
 }
 
 export async function runInteractiveSend(
@@ -65,6 +67,7 @@ export async function runInteractiveSend(
       workspaceId: options.workspaceId ?? undefined,
       environmentId: options.environmentId,
       refreshOAuth: options.refreshOAuth,
+      offDevice: options.offDevice,
     });
   } catch (err) {
     if (err instanceof UnresolvedRequestError) return errorSnapshot(err.message);

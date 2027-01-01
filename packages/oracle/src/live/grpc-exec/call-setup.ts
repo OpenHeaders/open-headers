@@ -79,6 +79,9 @@ export interface GrpcCallSetupOptions {
   /** Tri-state: string pins an env, explicit `null` resolves with no
    *  environment, absent defers to the scope's active pointer. */
   environmentId: string | null | undefined;
+  /** The exchange was asked from another device: the setup's own
+   *  resolution reads no vault entry of this host (`vault-reach.ts`). */
+  offDevice?: boolean;
   /** Host hook renewing an expired OAuth 2.0 token before the exchange
    *  attaches it; absent = the stored bundle attaches as it is. */
   refreshOAuth?: OAuthRefreshFn;

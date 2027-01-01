@@ -45,6 +45,7 @@ import {
 } from '@openheaders/core/variables';
 import { buildResolver } from './resolver-scope';
 import { getSecretManagerBroker } from './secret-manager-broker';
+import { withholdVault } from './vault-reach';
 
 /** The halves a scope reads and writes through — the session resolution's shape. */
 export interface ScriptScopeResolution {
@@ -135,9 +136,12 @@ export async function activeWorkspaceScriptScope(): Promise<ScriptVariableScope>
 /**
  * The same fallback for a run that stands in a workspace of its own
  * (`ScriptRunGround`): that workspace's mirrors under its own active
- * environment pointer, never the runtime-Active workspace's.
+ * environment pointer, never the runtime-Active workspace's. A run
+ * asked from another device reads no vault entry there
+ * (`vault-reach.ts`).
  */
-export async function workspaceScriptScope(workspaceId: string): Promise<ScriptVariableScope> {
-  const { resolver, context } = await buildResolver(workspaceId);
-  return scriptScopeOverResolver(resolver, {}, context.vault);
+export async function workspaceScriptScope(workspaceId: string, offDevice = false): Promise<ScriptVariableScope> {
+  const { resolver, context } = await buildResolver(workspaceId, undefined, undefined, undefined, offDevice);
+  const lookups = lookupsOf(resolver, {});
+  return scriptScopeOverResolver(resolver, {}, context.vault, undefined, offDevice ? withholdVault(lookups) : lookups);
 }

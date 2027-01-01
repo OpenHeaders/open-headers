@@ -47,6 +47,8 @@ export interface GrpcRouteHost {
    * attaches as it is.
    */
   refreshTransportFor?(workspaceId: string): RequestTransport;
+  /** See `RequestRouteHost.offDevice` — the same word, for a call. */
+  offDevice?: boolean;
   /** The live-frame sink — the host's `grpcStreamEvent` broadcast. */
   emitStreamEvent(event: GrpcStreamEventWire): void;
 }

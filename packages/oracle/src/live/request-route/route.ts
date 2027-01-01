@@ -185,6 +185,7 @@ async function runRequestRoute(
         transport,
         scriptRunner: resolved.runner,
         refreshOAuth,
+        offDevice: host.offDevice,
         ...(stream !== undefined ? { stream } : {}),
       })
     : await runStepRequest(request, {
@@ -192,6 +193,7 @@ async function runRequestRoute(
         environmentId: scope.environmentId,
         transport,
         refreshOAuth,
+        offDevice: host.offDevice,
         ...(stream !== undefined ? { stream } : {}),
       });
   return resolved && snapshot.scripts

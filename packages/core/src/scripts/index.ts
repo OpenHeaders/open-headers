@@ -242,6 +242,9 @@ export interface ScriptRunGround {
   /** The person another host's send was run for; `null` where this
    *  host's own person asked, or nobody did (a schedule). */
   actsFor: string | null;
+  /** That person sits on another device: no call of the run reads a
+   *  vault entry of this host. Absent where the asker is on this one. */
+  offDevice?: true;
 }
 
 /**

@@ -40,6 +40,12 @@ export interface RequestRouteHost {
    * request's ancestor chain carries a script.
    */
   resolveScriptRunner?(input: { workspaceId: string }): Promise<ResolvedScriptRunner | null>;
+  /**
+   * The door's asker sits on another device: a send through it reads
+   * no vault entry of this host (`request-exec/vault-reach.ts`). The
+   * door's word, never a field of the frame. Absent = on this device.
+   */
+  offDevice?: boolean;
   /** The live-frame sink — the host's `requestStreamEvent` broadcast. */
   emitStreamEvent(event: RequestStreamEventWire): void;
 }
