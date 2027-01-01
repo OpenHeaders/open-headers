@@ -42,7 +42,7 @@ import { createHostStorageFake } from './_host-storage-fake';
 import { type AgentsToken, anAgentOfAnEditor, anAgentOfTheOperator } from './_operators-token';
 
 const WS = 'ws-traffic-tools';
-const WRITE_AND_OBSERVE_ON: McpPolicy = { enabledTiers: new Set(['write', 'observe']) };
+const WRITE_AND_OBSERVE_ON: McpPolicy = { enabledTiers: new Set(['write', 'observe']), sendsForOtherDevices: false };
 let CTX: AgentsToken;
 const UID = 'browser-tab:ext-node-1:7';
 const UID_A = 'browser-tab:ext-node-1:8';

@@ -49,7 +49,7 @@ async function aTokenOf(displayName: string, grants: Record<string, WorkspaceRol
   for (const [workspaceId, role] of Object.entries(grants)) {
     await grantWorkspaceRole({ principalId: created.record.principal.id, workspaceId, role });
   }
-  return { tokenId: `token-${created.record.user.id}`, userId: created.record.user.id };
+  return { tokenId: `token-${created.record.user.id}`, userId: created.record.user.id, offDevice: false };
 }
 
 function list(caller: McpToolCallContext): Promise<Listed> {
@@ -75,7 +75,7 @@ beforeEach(async () => {
   ]);
   await bootstrapWorkspaces({ seedOnEmpty: false });
   await refreshIdentitySnapshotFromHostStorage();
-  operator = { tokenId: 'token-operator', userId: identity.user.id };
+  operator = { tokenId: 'token-operator', userId: identity.user.id, offDevice: false };
   const activeId = getActiveWorkspaceId();
   if (activeId !== PAYMENTS && activeId !== PAYROLL) throw new Error('the host has neither workspace active');
   active = activeId;

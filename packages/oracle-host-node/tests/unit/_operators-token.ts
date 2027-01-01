@@ -32,7 +32,7 @@ export async function signInTheOperator(): Promise<SyntheticIdentityRecord> {
 
 export async function anAgentOfTheOperator(): Promise<AgentsToken> {
   const operator = await signInTheOperator();
-  return { tokenId: 'token-1', userId: operator.user.id };
+  return { tokenId: 'token-1', userId: operator.user.id, offDevice: false };
 }
 
 /** A second person of the host's directory, holding a role on the workspace, and a token that acts as them. */
@@ -45,7 +45,7 @@ export async function anAgentOfAMember(
   const created = await createDaemonUser({ displayName });
   if (!created.ok) throw new Error(`no directory user for ${displayName}: ${created.reason}`);
   await grantWorkspaceRole({ principalId: created.record.principal.id, workspaceId, role });
-  return { tokenId: `token-${created.record.user.id}`, userId: created.record.user.id };
+  return { tokenId: `token-${created.record.user.id}`, userId: created.record.user.id, offDevice: false };
 }
 
 export function anAgentOfAnEditor(displayName: string, workspaceId: string): Promise<AgentsToken> {
@@ -58,5 +58,5 @@ export async function anAgentOfACreator(displayName: string): Promise<AgentsToke
   const created = await createDaemonUser({ displayName });
   if (!created.ok) throw new Error(`no directory user for ${displayName}: ${created.reason}`);
   await setDaemonUserWorkspaceCreate(created.record.user.id, true);
-  return { tokenId: `token-${created.record.user.id}`, userId: created.record.user.id };
+  return { tokenId: `token-${created.record.user.id}`, userId: created.record.user.id, offDevice: false };
 }

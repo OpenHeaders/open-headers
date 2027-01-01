@@ -1,6 +1,8 @@
 /**
  * Coverage for the MCP tool registry + policy gate: duplicate-name
- * rejection, tier gating, the workspace-resolution contract
+ * rejection, tier gating (the family the host sends by asked the
+ * host's switch for other devices, of a call from one), the
+ * workspace-resolution contract
  * (`null` = workspace-less check, array = every id must pass,
  * `undefined` = skip), what a tool asks (an act where it names one, its
  * capability where it names none, every ask held or the call refused,
@@ -28,6 +30,7 @@ import {
   setDaemonUserWorkspaceCreate,
   type WorkspaceAct,
 } from '@openheaders/core/identity';
+import { REMOTE_PEER_EXECUTE_DISABLED_MESSAGE } from '@openheaders/core/protocol';
 import { setHostStorage } from '@openheaders/core/storage';
 import type { DaemonUserRecord, SyntheticIdentityRecord } from '@openheaders/core/types';
 import { queryAuditEntries, SqliteAuditLog } from '@openheaders/oracle-host-node/sync/sqlite-audit-log';
@@ -79,12 +82,19 @@ function aWriteTool(overrides: Partial<McpToolDefinition> = {}): McpToolDefiniti
   return makeTool({ tier: 'write', asks: A_PLAIN_WRITE, ...overrides });
 }
 
+/** A host with these families on, that sends for no other device. */
 function policyOf(...tiers: McpToolTier[]): McpPolicy {
-  return { enabledTiers: new Set(tiers) };
+  return { enabledTiers: new Set(tiers), sendsForOtherDevices: false };
 }
 
+/** A caller on the host's own device. */
 function ctxOf(userId: string): McpToolCallContext {
-  return { tokenId: 'tok-1', userId };
+  return { tokenId: 'tok-1', userId, offDevice: false };
+}
+
+/** The same person, calling from another device. */
+function fromAnotherDevice(userId: string): McpToolCallContext {
+  return { ...ctxOf(userId), offDevice: true };
 }
 
 async function reasonOf(gate: Promise<void>): Promise<string> {
@@ -487,6 +497,61 @@ describe('gateMcpToolCall', () => {
         ]);
       });
     });
+  });
+
+  describe('the family the host sends by, called from another device', () => {
+    const sends = makeTool({ tier: 'execute', asks: SENDS_FROM_THIS_HOST, resolveWorkspaceId: () => WS_ID });
+    const sendingForOtherDevices: McpPolicy = { ...policyOf('execute'), sendsForOtherDevices: true };
+
+    it("is refused while the host sends for no other device, in that switch's own sentence, with nobody judged", async () => {
+      const editor = await addUser('John Doe', 'editor');
+
+      for (const userId of [editor.user.id, operatorUserId]) {
+        const call = gateMcpToolCall(sends, {}, policyOf('execute'), fromAnotherDevice(userId));
+        await expect(call).rejects.toThrow(REMOTE_PEER_EXECUTE_DISABLED_MESSAGE);
+        expect(await reasonOf(call)).toBe('other-devices-disabled');
+      }
+      expect(audits).toEqual([]);
+    });
+
+    it('is judged by what its tool asks where the host sends for other devices', async () => {
+      const viewer = await addUser('John Doe (viewer)', 'viewer');
+      const editor = await addUser('John Doe (editor)', 'editor');
+
+      await expect(
+        gateMcpToolCall(sends, {}, sendingForOtherDevices, fromAnotherDevice(editor.user.id)),
+      ).resolves.toBeUndefined();
+      expect(
+        await reasonOf(gateMcpToolCall(sends, {}, sendingForOtherDevices, fromAnotherDevice(viewer.user.id))),
+      ).toBe('insufficient-workspace-role');
+      expect(audits.map((row) => [row.act, row.decision.allow])).toEqual([
+        ['request:run', true],
+        ['request:run', false],
+      ]);
+    });
+
+    it('is not asked the switch from the host’s own device', async () => {
+      const editor = await addUser('John Doe', 'editor');
+
+      await expect(gateMcpToolCall(sends, {}, policyOf('execute'), ctxOf(editor.user.id))).resolves.toBeUndefined();
+    });
+
+    it('says the family is off before the switch, wherever the caller sits', async () => {
+      expect(await reasonOf(gateMcpToolCall(sends, {}, policyOf('read'), fromAnotherDevice(operatorUserId)))).toBe(
+        'tier-disabled',
+      );
+    });
+
+    it.each<McpToolTier>(['read', 'observe', 'write', 'secrets'])(
+      'leaves the %s family to a caller on another device: the host sends nothing by it',
+      async (tier) => {
+        const tool = makeTool({ tier });
+
+        await expect(
+          gateMcpToolCall(tool, {}, policyOf(tier), fromAnotherDevice(operatorUserId)),
+        ).resolves.toBeUndefined();
+      },
+    );
   });
 
   describe('observe tier (the agent-traffic plan §4 — the S2 grant model)', () => {

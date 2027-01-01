@@ -8,6 +8,7 @@
  */
 
 import { clientFactsFromUserAgent } from '@openheaders/core/identity';
+import { REMOTE_PEER_EXECUTE_DISABLED_MESSAGE } from '@openheaders/core/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Connection } from '../../src/connection';
 import { AuthError, InterruptedError, UnreachableError } from '../../src/exit-codes';
@@ -110,6 +111,15 @@ describe('callTool', () => {
     );
     await expect(callTool(CONN, 'rules_toggle', {})).rejects.toThrow(denial);
     await expect(callTool(CONN, 'rules_toggle', {})).rejects.toBeInstanceOf(AuthError);
+  });
+
+  it("classifies the host's switch for other devices, off, as AuthError, copy verbatim", async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(() => Promise.resolve(toolError(REMOTE_PEER_EXECUTE_DISABLED_MESSAGE))),
+    );
+    await expect(callTool(CONN, 'requests_send', {})).rejects.toThrow(REMOTE_PEER_EXECUTE_DISABLED_MESSAGE);
+    await expect(callTool(CONN, 'requests_send', {})).rejects.toBeInstanceOf(AuthError);
   });
 
   it('classifies an in-band capability denial as AuthError', async () => {

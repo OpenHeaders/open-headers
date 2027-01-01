@@ -47,6 +47,7 @@ import {
 } from '@openheaders/core/identity';
 import { hostLogger as logger } from '@openheaders/core/logger';
 import { MCP_HTTP_PATH } from '@openheaders/core/protocol';
+import { isLoopbackRemote } from '../host-runtime/ws-server/classify';
 import type { McpPolicy } from './policy';
 import type { McpToolRegistry } from './registry';
 import { createMcpServer, type McpObserveCallEvent } from './server';
@@ -63,9 +64,10 @@ export interface McpHttpHandlerOptions {
   /** Host app version, announced in the MCP `initialize` response. */
   readonly serverVersion: string;
   /**
-   * Peer address for rejection log lines. Defaults to the socket's
-   * remote address; the daemon spine injects a trusted-proxy-aware
-   * resolver so logs behind a reverse proxy carry the real client.
+   * The address a call came from — what says whether its caller sits on
+   * this device, and what a rejection's log line names. Defaults to the
+   * socket's remote address; the daemon spine injects a trusted-proxy-
+   * aware resolver so both read the real client behind a reverse proxy.
    */
   readonly resolvePeer?: (req: IncomingMessage) => string;
   /** Observe-visibility sink — see {@link McpObserveCallEvent}. */
@@ -252,6 +254,9 @@ export function createMcpHttpHandler(options: McpHttpHandlerOptions): McpHttpHan
             tokenId: validation.tokenId,
             ...(validation.label !== undefined ? { tokenLabel: validation.label } : {}),
             userId: resolved.userId,
+            // The same-device reading the socket plane holds a peer to: off
+            // loopback is another device, and an address nobody could read is one.
+            offDevice: !isLoopbackRemote(remoteAddress),
           },
           ...(onObserveCall !== undefined ? { onObserveCall } : {}),
         });

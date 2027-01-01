@@ -1,9 +1,10 @@
 /**
  * Coverage for the MCP streamable-HTTP endpoint: path ownership, the
  * master switch, origin rejection, bearer-token admission against the
- * real daemon token ledger (in-memory HostStorage fake), and a full
+ * real daemon token ledger (in-memory HostStorage fake), a full
  * JSON-RPC round-trip (initialize / tools/list / tools/call) through
- * the SDK transport against a real bound socket.
+ * the SDK transport against a real bound socket, and where the endpoint
+ * says a caller sits.
  */
 
 import { createServer, request as httpRequest, type Server } from 'node:http';
@@ -23,7 +24,7 @@ import {
   revokeWorkspaceRole,
 } from '@openheaders/core/identity';
 import { setHostLogger } from '@openheaders/core/logger';
-import { MCP_HTTP_PATH } from '@openheaders/core/protocol';
+import { MCP_HTTP_PATH, REMOTE_PEER_EXECUTE_DISABLED_MESSAGE } from '@openheaders/core/protocol';
 import { setHostStorage } from '@openheaders/core/storage';
 import { logger as consoleLogger } from '@openheaders/core/utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -45,6 +46,9 @@ const ECHO_TOOL: McpToolDefinition = {
   resolveWorkspaceId: () => undefined,
   handler: async (args, ctx) => ({ echoed: args.value, tokenId: ctx.tokenId, userId: ctx.userId }),
 };
+
+/** A host with the family that reads on and no other, that sends for no other device. */
+const READ_ON: McpPolicy = { enabledTiers: new Set(['read']), sendsForOtherDevices: false };
 
 const RBAC_WS_ID = 'ws-mcp-rbac';
 
@@ -136,11 +140,10 @@ describe('MCP HTTP handler', () => {
     await ensureSyntheticIdentity({ hostKind: 'daemon', now: '2026-07-09T00:00:00.000Z' });
     secret = (await mintDaemonAuthToken({ label: 'test client' })).secret;
     const enabled = { value: true };
-    const policy: McpPolicy = { enabledTiers: new Set(['read']) };
     const handler = createMcpHttpHandler({
       registry: createMcpToolRegistry([ECHO_TOOL, WS_READ_TOOL, SECRETS_TOOL]),
       isEnabled: () => enabled.value,
-      getPolicy: () => policy,
+      getPolicy: () => READ_ON,
       serverVersion: '2026.7.0',
     });
     const started = await startHarness(handler);
@@ -360,7 +363,7 @@ describe('MCP HTTP handler — the list a caller is given', () => {
     const handler = createMcpHttpHandler({
       registry: createMcpToolRegistry([ECHO_TOOL, OPERATORS_TOOL]),
       isEnabled: () => enabled.value,
-      getPolicy: () => ({ enabledTiers: new Set(['read']) }),
+      getPolicy: () => READ_ON,
       serverVersion: '2026.7.0',
     });
     const started = await startHarness(handler);
@@ -433,7 +436,7 @@ describe('MCP HTTP handler — a caller that goes away', () => {
     const handler = createMcpHttpHandler({
       registry: createMcpToolRegistry([HOLD_TOOL]),
       isEnabled: () => enabled.value,
-      getPolicy: () => ({ enabledTiers: new Set(['read']) }),
+      getPolicy: () => READ_ON,
       serverVersion: '2026.7.0',
     });
     const started = await startHarness(handler);
@@ -491,7 +494,7 @@ describe('MCP HTTP handler — usage observer', () => {
     const handler = createMcpHttpHandler({
       registry: createMcpToolRegistry([ECHO_TOOL]),
       isEnabled: () => enabled.value,
-      getPolicy: () => ({ enabledTiers: new Set(['read']) }),
+      getPolicy: () => READ_ON,
       serverVersion: '2026.7.0',
     });
     const started = await startHarness(handler);
@@ -603,7 +606,7 @@ describe('MCP HTTP handler — runs_execute progress streaming (H6)', () => {
     const handler = createMcpHttpHandler({
       registry: createMcpToolRegistry([ECHO_TOOL, RUN_STREAM_TOOL]),
       isEnabled: () => true,
-      getPolicy: () => ({ enabledTiers: new Set(['read']) }),
+      getPolicy: () => READ_ON,
       serverVersion: '2026.7.0',
     });
     harness = await startHarness(handler);
@@ -742,7 +745,7 @@ describe('MCP HTTP handler on a 0.0.0.0 bind (LAN matrix)', () => {
     const mcpHandler = createMcpHttpHandler({
       registry: createMcpToolRegistry([ECHO_TOOL]),
       isEnabled: () => true,
-      getPolicy: () => ({ enabledTiers: new Set(['read']) }),
+      getPolicy: () => READ_ON,
       serverVersion: '2026.7.0',
     });
     // Same composition install-rpc-host wires onto the daemon bind.
@@ -814,4 +817,134 @@ describe('MCP HTTP handler on a 0.0.0.0 bind (LAN matrix)', () => {
     const mcp = await postRpc(`http://127.0.0.1:${port}`, secret, 'initialize', INITIALIZE_PARAMS);
     expect(mcp.status).toBe(200);
   });
+});
+
+// ── Where a caller sits ─────────────────────────────────────────────
+//
+// The endpoint says of each call whether its caller sits on another
+// device, from the address the call came from. The family the host
+// sends by asks the host's switch for other devices of such a call —
+// the one a peer's send asks — at the gate and in the listing.
+
+/** A tool of the family the host sends by: it sends nothing, and answers where the endpoint said its caller sits. */
+const SEND_TOOL: McpToolDefinition = {
+  name: 'send_stub',
+  title: 'Send stub',
+  description: 'stands for a send from this host',
+  inputSchema: { type: 'object', properties: {} },
+  tier: 'execute',
+  asks: READS_THE_WORKSPACE,
+  resolveWorkspaceId: () => undefined,
+  handler: async (_args, ctx) => ({ sent: true, offDevice: ctx.offDevice }),
+};
+
+interface ToolAnswer {
+  content: Array<{ type: string; text: string }>;
+  isError?: boolean;
+}
+
+describe('MCP HTTP handler — where a caller sits', () => {
+  let server: Server;
+  let port: number;
+  let secret: string;
+  let sendsForOtherDevices: boolean;
+  /** What the spine's resolver answers in place of the socket's own address; `null` leaves the socket's. */
+  let addressRead: string | null;
+
+  async function callSend(baseUrl: string): Promise<ToolAnswer> {
+    const { json } = await postRpc(baseUrl, secret, 'tools/call', { name: 'send_stub', arguments: {} });
+    return json.result as ToolAnswer;
+  }
+
+  async function listed(baseUrl: string): Promise<string[]> {
+    const { json } = await postRpc(baseUrl, secret, 'tools/list', {});
+    return (json.result as { tools: Array<{ name: string }> }).tools.map((tool) => tool.name);
+  }
+
+  beforeEach(async () => {
+    setHostLogger(consoleLogger);
+    setHostStorage(createHostStorageFake());
+    clearIdentitySnapshot();
+    await ensureSyntheticIdentity({ hostKind: 'daemon', now: '2026-07-09T00:00:00.000Z' });
+    secret = (await mintDaemonAuthToken({ label: 'an agent' })).secret;
+    sendsForOtherDevices = false;
+    addressRead = null;
+    const handler = createMcpHttpHandler({
+      registry: createMcpToolRegistry([ECHO_TOOL, SEND_TOOL]),
+      isEnabled: () => true,
+      getPolicy: () => ({ enabledTiers: new Set(['read', 'execute']), sendsForOtherDevices }),
+      serverVersion: '2026.7.0',
+      resolvePeer: (req) => addressRead ?? req.socket.remoteAddress ?? 'unknown',
+    });
+    server = createServer((req, res) => {
+      if (handler(req, res)) return;
+      res.statusCode = 400;
+      res.end('fallback');
+    });
+    await new Promise<void>((resolve) => server.listen(0, '0.0.0.0', resolve));
+    port = (server.address() as AddressInfo).port;
+  });
+
+  afterEach(async () => {
+    await new Promise<void>((resolve, reject) => {
+      server.close((err) => (err ? reject(err) : resolve()));
+    });
+  });
+
+  it('says a caller over loopback is on this device: the host sends for them, whatever its switch for other devices', async () => {
+    const onThisDevice = `http://127.0.0.1:${port}`;
+
+    const answer = await callSend(onThisDevice);
+
+    expect(answer.isError).toBeUndefined();
+    expect(JSON.parse(answer.content[0].text)).toEqual({ sent: true, offDevice: false });
+    expect(await listed(onThisDevice)).toEqual(['echo_args', 'send_stub']);
+  });
+
+  it('says a caller whose address reads off loopback is on another device: refused in the switch’s sentence and listed no such tool', async () => {
+    const throughAProxy = `http://127.0.0.1:${port}`;
+    addressRead = '203.0.113.7';
+
+    const refused = await callSend(throughAProxy);
+
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0].text).toBe(REMOTE_PEER_EXECUTE_DISABLED_MESSAGE);
+    expect(await listed(throughAProxy)).toEqual(['echo_args']);
+  });
+
+  it('sends for a caller on another device where the host’s switch for other devices is on, and tells the tool where they sit', async () => {
+    const throughAProxy = `http://127.0.0.1:${port}`;
+    addressRead = '203.0.113.7';
+    sendsForOtherDevices = true;
+
+    const answer = await callSend(throughAProxy);
+
+    expect(answer.isError).toBeUndefined();
+    expect(JSON.parse(answer.content[0].text)).toEqual({ sent: true, offDevice: true });
+    expect(await listed(throughAProxy)).toEqual(['echo_args', 'send_stub']);
+  });
+
+  it('reads an address nobody could read as another device', async () => {
+    addressRead = 'unknown';
+
+    expect((await callSend(`http://127.0.0.1:${port}`)).isError).toBe(true);
+  });
+
+  it.skipIf(!LAN_IP)(
+    'reads a call that came over the network as another device’s, and one over loopback as this one’s',
+    async () => {
+      const overTheNetwork = `http://${LAN_IP}:${port}`;
+
+      const refused = await callSend(overTheNetwork);
+      expect(refused.isError).toBe(true);
+      expect(refused.content[0].text).toBe(REMOTE_PEER_EXECUTE_DISABLED_MESSAGE);
+      expect(await listed(overTheNetwork)).toEqual(['echo_args']);
+
+      expect((await callSend(`http://127.0.0.1:${port}`)).isError).toBeUndefined();
+
+      sendsForOtherDevices = true;
+      const answer = await callSend(overTheNetwork);
+      expect(JSON.parse(answer.content[0].text)).toEqual({ sent: true, offDevice: true });
+    },
+  );
 });

@@ -66,18 +66,24 @@ const MEMBERS = [
   'serviceAccount',
 ] as const satisfies readonly Person[];
 
+/** A host with these families on, that sends for no other device. */
 function policyOf(...tiers: McpToolTier[]): McpPolicy {
-  return { enabledTiers: new Set(tiers) };
+  return { enabledTiers: new Set(tiers), sendsForOtherDevices: false };
 }
 
 const EVERY_FAMILY_ON = policyOf('read', 'observe', 'write', 'execute', 'secrets');
 
+/** The person's token, calling from the host's own device. */
 function tokenOf(rig: Rig): McpToolCallContext {
-  return { tokenId: 'token-tool-list', userId: rig.userId };
+  return { tokenId: 'token-tool-list', userId: rig.userId, offDevice: false };
 }
 
-async function listedTo(rig: Rig, policy: McpPolicy = EVERY_FAMILY_ON): Promise<string[]> {
-  return (await listMcpToolsFor(TOOLS, policy, tokenOf(rig))).map((tool) => tool.name);
+async function listedTo(
+  rig: Rig,
+  policy: McpPolicy = EVERY_FAMILY_ON,
+  caller: McpToolCallContext = tokenOf(rig),
+): Promise<string[]> {
+  return (await listMcpToolsFor(TOOLS, policy, caller)).map((tool) => tool.name);
 }
 
 function theTool(name: string): McpToolDefinition {
@@ -171,6 +177,23 @@ describe('the tools a caller is listed', () => {
       expect(await listedTo(rig, policyOf('read'))).toEqual(
         TOOLS.filter((tool) => tool.tier === 'read').map((tool) => tool.name),
       );
+    });
+  });
+
+  it('lists the family the host sends by to a caller on another device only where the host sends for other devices', async () => {
+    const theHostSendsBy = TOOLS.filter((tool) => tool.tier === 'execute').map((tool) => tool.name);
+    expect(theHostSendsBy).toEqual(expect.arrayContaining(['requests_send', 'runs_execute', 'mocks_start']));
+
+    await withRig('operator', async (rig) => {
+      const fromAnotherDevice = { ...tokenOf(rig), offDevice: true };
+
+      expect(await listedTo(rig, EVERY_FAMILY_ON, fromAnotherDevice)).toEqual(
+        EVERY_TOOL.filter((name) => !theHostSendsBy.includes(name)),
+      );
+      expect(await listedTo(rig, { ...EVERY_FAMILY_ON, sendsForOtherDevices: true }, fromAnotherDevice)).toEqual(
+        EVERY_TOOL,
+      );
+      expect(await listedTo(rig)).toEqual(EVERY_TOOL);
     });
   });
 

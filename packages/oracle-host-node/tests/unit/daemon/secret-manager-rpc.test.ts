@@ -205,6 +205,7 @@ describe('secret-manager rpc', () => {
 describe('the secret-manager peer plane', () => {
   const allowAll = {
     allowed: async () => true,
+    remoteIn: () => false,
     assert: async () => undefined,
     read: async () => ({ remote: false, hostKind: 'desktop' as const }),
     setRemote: async () => undefined,

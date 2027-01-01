@@ -20,7 +20,10 @@ import { createWriteToolDefinitions } from '../../../../src/mcp/tools/write-tool
 import type { Gate } from '../gate';
 import { verdictOf, verdictWhen } from '../verdict';
 
-const EVERY_TIER_ON: McpPolicy = { enabledTiers: new Set(['read', 'observe', 'write', 'execute', 'secrets']) };
+const EVERY_TIER_ON: McpPolicy = {
+  enabledTiers: new Set(['read', 'observe', 'write', 'execute', 'secrets']),
+  sendsForOtherDevices: false,
+};
 
 function theServersTool(name: string): McpToolDefinition {
   const tool = [
@@ -57,6 +60,7 @@ function call(tool: McpToolDefinition): Gate {
         gateMcpToolCall(tool, { workspaceId: rig.workspaceId }, EVERY_TIER_ON, {
           tokenId: 'device-matrix',
           userId: rig.userId,
+          offDevice: false,
         }),
       ),
     );
@@ -77,7 +81,7 @@ export const revealASecretThroughAnAgent = call(theServersTool('variables_reveal
 /** What the list answers past its gate: the rig's workspace is a row of it, or is not. */
 export const beListedAWorkspaceThroughAnAgent: Gate = async (rig) => {
   const tool = theServersTool('workspaces_list');
-  const caller = { tokenId: 'device-matrix', userId: rig.userId };
+  const caller = { tokenId: 'device-matrix', userId: rig.userId, offDevice: false };
   const admitted = await gateMcpToolCall(tool, {}, EVERY_TIER_ON, caller).then(
     () => true,
     () => false,

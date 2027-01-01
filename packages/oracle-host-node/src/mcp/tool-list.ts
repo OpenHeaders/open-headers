@@ -1,7 +1,8 @@
 /**
  * The tools a caller is listed (the Permissions plan, section 2): every
- * tool of a family the host has on, less a tool this caller can never
- * call whatever workspace a call names.
+ * tool of a family that is theirs to call — the host has it on, and
+ * where they sit the host sends for them (`familyRefusalFor`) — less a
+ * tool this caller can never call whatever workspace a call names.
  *
  * A tool is one they can never call where every call of it is asked
  * something that reads no workspace — what is the host's own: its
@@ -27,7 +28,7 @@ import {
   isServerAct,
   resolveDaemonPeerIdentitySnapshot,
 } from '@openheaders/core/identity';
-import { decisionOf, type McpPolicy } from './policy';
+import { decisionOf, familyRefusalFor, type McpPolicy } from './policy';
 import type { McpToolCallContext, McpToolDefinition } from './registry';
 import { isAskedOfEveryCall, type McpAsk } from './tool-asks';
 
@@ -51,5 +52,5 @@ export async function listMcpToolsFor(
   ctx: McpToolCallContext,
 ): Promise<readonly McpToolDefinition[]> {
   const snapshot = await resolveDaemonPeerIdentitySnapshot(ctx.userId);
-  return tools.filter((tool) => policy.enabledTiers.has(tool.tier) && !isNeverTheirs(tool, snapshot));
+  return tools.filter((tool) => familyRefusalFor(tool.tier, policy, ctx) === null && !isNeverTheirs(tool, snapshot));
 }

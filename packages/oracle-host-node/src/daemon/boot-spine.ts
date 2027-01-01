@@ -1277,6 +1277,9 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
     workflowSessionAuthoring: config.workflowSessionAuthoring,
     keepsArrivalTrust: config.keepsArrivalTrust,
     resolvePeer: admission.resolvePeer,
+    // One switch for one act: a tool that has this host send for a
+    // caller on another device asks what a peer's send asks.
+    peerExecute,
     // The mock tools start and stop at this host's door; a server with
     // no address for mocks has none, and the tools say so.
     mocks: { door: mockDoor, noAddressStated: servedMocks !== undefined && mockDoor === null },

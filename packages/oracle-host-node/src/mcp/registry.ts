@@ -17,7 +17,10 @@ import type { McpToolAsks } from './tool-asks';
  * `read` ships enabled with the server; `observe` / `write` / `execute`
  * / `secrets` are separate opt-ins, each a switch of the host's. A token
  * carries no family of its own: past the switch, a call is judged by
- * what its tool asks of the person the token acts as.
+ * what its tool asks of the person the token acts as. `execute` has the
+ * host send, or answer, for its caller: called from another device it
+ * asks the host's switch for other devices as well, the one a peer's
+ * send asks.
  *
  * `observe` (the agent-traffic plan §4) gates live-traffic observation —
  * deliberately NOT `read`: a host with `read` on serves nothing of the
@@ -41,6 +44,12 @@ export interface McpToolCallContext {
   /** The user the token acts as (directory binding; unbound → the
    *  daemon operator). Resolved once per request at the auth gate. */
   readonly userId: string;
+  /**
+   * The caller sits on another device — the endpoint's word, read off
+   * the address the call came from as the socket plane reads a peer's,
+   * never an argument of the call.
+   */
+  readonly offDevice: boolean;
   /**
    * Per-call progress seat, present only when the calling request
    * carried the MCP progress opt-in (`_meta.progressToken`). Emits a

@@ -13,7 +13,7 @@
  * (exit 1) carrying the tool's own copy verbatim.
  */
 
-import { MCP_HTTP_PATH } from '@openheaders/core/protocol';
+import { MCP_HTTP_PATH, REMOTE_PEER_EXECUTE_DISABLED_MESSAGE } from '@openheaders/core/protocol';
 import type { Connection } from './connection';
 import { AuthError, InterruptedError, UnreachableError } from './exit-codes';
 import { cliUserAgent } from './user-agent';
@@ -43,14 +43,19 @@ interface JsonRpcResponse {
 }
 
 /**
- * In-band denials ride `isError` tool results, not HTTP status. Two
+ * In-band denials ride `isError` tool results, not HTTP status. Three
  * shapes: a disabled tier, the policy gate's own copy ("… tools are
- * disabled on this host …"), and a refusal of who calls ("permission
- * denied: …") — one sentence whether the gate refuses the call or the
- * door refuses the batch the tool sends.
+ * disabled on this host …"); the host's switch for other devices, off,
+ * where this tool runs on another machine than the host's; and a
+ * refusal of who calls ("permission denied: …") — one sentence whether
+ * the gate refuses the call or the door refuses the batch the tool sends.
  */
 function isPermissionDenial(text: string): boolean {
-  return text.startsWith('permission denied:') || text.includes('tools are disabled on this host');
+  return (
+    text.startsWith('permission denied:') ||
+    text.includes('tools are disabled on this host') ||
+    text === REMOTE_PEER_EXECUTE_DISABLED_MESSAGE
+  );
 }
 
 async function postRpc(conn: Connection, method: string, params: unknown, interrupt?: AbortSignal): Promise<unknown> {

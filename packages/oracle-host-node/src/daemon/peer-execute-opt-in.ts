@@ -2,7 +2,9 @@
  * The daemon-side egress opt-in for sends a WS peer asks this host to
  * make — one gate for BOTH request families (the context sends of
  * `peer-requests-rpc.ts` and the delegated sends of
- * `delegated-requests-rpc.ts` / `delegated-sockets-rpc.ts`). Two-tiered
+ * `delegated-requests-rpc.ts` / `delegated-sockets-rpc.ts`). The agent
+ * tools' Execute family asks its remote tier too, of a call from
+ * another device (`mcp/policy.ts`): the same act by another door. Two-tiered
  * by the peer's loopback fact and read fresh from the settings record
  * per frame: same-device browsers ride `backend.allowLocalPeerExecute`
  * (default ON — the user paired this browser to use this app as its
@@ -42,6 +44,8 @@ export interface PeerExecuteState {
 
 export interface PeerExecuteOptIn {
   allowed(isLoopback: boolean): Promise<boolean>;
+  /** The remote tier's effective value in a settings record its caller already holds. */
+  remoteIn(values: Record<string, unknown>): boolean;
   /** Refuse before any identity resolution — no capability decision is
    *  made, so no audit row (the MCP tier-gate precedent). */
   assert(peer: WsPeerRpcContext): Promise<void>;
@@ -67,6 +71,7 @@ export function createPeerExecuteOptIn(options: PeerExecuteOptInOptions): PeerEx
   };
   return {
     allowed,
+    remoteIn: remoteOf,
     async assert(peer) {
       const loopback = peer.isLoopback === true;
       if (!(await allowed(loopback))) {

@@ -7,7 +7,11 @@
  *   1. Tier gate. The host controls which tool families are enabled
  *      (`read` rides the master switch; `observe` / `write` / `execute`
  *      / `secrets` are separate opt-ins). A disabled tier denies before
- *      any workspace context is even resolved.
+ *      any workspace context is even resolved. `execute` has the host
+ *      send for its caller, so a call from another device asks the
+ *      host's switch for other devices too — the one a peer's send asks
+ *      (`daemon/peer-execute-opt-in.ts`), refused in that switch's own
+ *      sentence. One reading ({@link familyRefusalFor}), the listing's too.
  *   2. What the tool asks. Same discipline as oracle's `gateDispatch`
  *      (the unified-oracle model §5.8): resolve the workspaceId(s) the
  *      tool acts on, ask the resolver everything the tool's definition
@@ -44,6 +48,7 @@ import {
   isOwnDeviceFor,
   resolveDaemonPeerIdentitySnapshot,
 } from '@openheaders/core/identity';
+import { REMOTE_PEER_EXECUTE_DISABLED_MESSAGE } from '@openheaders/core/protocol';
 import { permissionDeniedWords } from '@openheaders/oracle/sync/door/refusal';
 import type { McpToolCallContext, McpToolDefinition, McpToolTier } from './registry';
 import { asksOfCall, type McpAsk, type McpToolAsk } from './tool-asks';
@@ -51,6 +56,8 @@ import { asksOfCall, type McpAsk, type McpToolAsk } from './tool-asks';
 export interface McpPolicy {
   /** Tool families the host currently allows. */
   readonly enabledTiers: ReadonlySet<McpToolTier>;
+  /** Whether this host sends for a caller on another device — its switch for other devices, as a peer's send reads it. */
+  readonly sendsForOtherDevices: boolean;
 }
 
 /**
@@ -75,6 +82,29 @@ const TIER_LABEL: Record<McpToolTier, string> = {
   execute: 'Execute',
   secrets: 'Secrets',
 };
+
+/**
+ * Why a family is not this caller's to call, or `null` where it is: the
+ * host has it off, or it is the family the host sends by, called from
+ * another device while the host sends for none. No person is judged, so
+ * nothing is audited.
+ */
+export function familyRefusalFor(
+  tier: McpToolTier,
+  policy: McpPolicy,
+  caller: Pick<McpToolCallContext, 'offDevice'>,
+): McpPermissionDeniedError | null {
+  if (!policy.enabledTiers.has(tier)) {
+    return new McpPermissionDeniedError(
+      `${TIER_LABEL[tier]} tools are disabled on this host. Enable them in Open Headers → Settings → MCP.`,
+      'tier-disabled',
+    );
+  }
+  if (tier === 'execute' && caller.offDevice && !policy.sendsForOtherDevices) {
+    return new McpPermissionDeniedError(REMOTE_PEER_EXECUTE_DISABLED_MESSAGE, 'other-devices-disabled');
+  }
+  return null;
+}
 
 /** What a tool's ask asks of this caller on this workspace: itself, or what stands in its place on their own device. */
 function askedOf(snapshot: IdentitySnapshot | null, ask: McpToolAsk, workspaceId: string | null): McpAsk {
@@ -128,12 +158,8 @@ export async function gateMcpToolCall(
   policy: McpPolicy,
   ctx: McpToolCallContext,
 ): Promise<void> {
-  if (!policy.enabledTiers.has(tool.tier)) {
-    throw new McpPermissionDeniedError(
-      `${TIER_LABEL[tool.tier]} tools are disabled on this host. Enable them in Open Headers → Settings → MCP.`,
-      'tier-disabled',
-    );
-  }
+  const refused = familyRefusalFor(tool.tier, policy, ctx);
+  if (refused !== null) throw refused;
 
   const resolved = tool.resolveWorkspaceId(args);
   if (resolved === undefined) return;

@@ -69,7 +69,10 @@ import {
 
 let CTX: AgentsToken;
 
-const EVERY_FAMILY_ON: McpPolicy = { enabledTiers: new Set(['read', 'observe', 'write', 'execute', 'secrets']) };
+const EVERY_FAMILY_ON: McpPolicy = {
+  enabledTiers: new Set(['read', 'observe', 'write', 'execute', 'secrets']),
+  sendsForOtherDevices: false,
+};
 
 const tools = new Map<string, McpToolDefinition>(
   [...createRuntimeToolDefinitions(), ...createWriteToolDefinitions()].map((t) => [t.name, t]),

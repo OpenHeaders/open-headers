@@ -12,7 +12,9 @@
  *   - `mcp.enabled`      — master switch. Off ⇒ the `/mcp` path 404s.
  *   - `mcp.allowObserve` — enables `observe`-tier tools (agent traffic).
  *   - `mcp.allowWrite`   — enables `write`-tier tools (Phase 2).
- *   - `mcp.allowExecute` — enables `execute`-tier tools (Phase 3).
+ *   - `mcp.allowExecute` — enables `execute`-tier tools (Phase 3); a
+ *     call of one from another device asks the peer planes' remote
+ *     switch as well (`peer-execute-opt-in.ts`).
  *   - `mcp.allowSecrets` — enables `secrets`-tier tools (Phase 5).
  *   - `mcp.mockCallsUnmasked` — a call a mock took may be read as it
  *     came, by a caller the gate has asked the act of opening one.
@@ -48,6 +50,7 @@ import {
 import type { TrafficSessionQuery, TrafficTap } from '../traffic';
 import { runRegisteredWorkflowRefresh } from './live/chain-runner';
 import { runRequestSuite } from './live/suite-runner';
+import { defaultPeerExecuteOptIn, type PeerExecuteOptIn } from './peer-execute-opt-in';
 
 export interface McpServerInstall {
   readonly handler: McpHttpHandler;
@@ -63,21 +66,34 @@ interface McpSettings {
   mockCallsUnmasked: boolean;
 }
 
-function policyFromSettings(values: Record<string, unknown> | undefined): McpSettings {
+function policyFromSettings(
+  values: Record<string, unknown> | undefined,
+  peerExecute: Pick<PeerExecuteOptIn, 'remoteIn'>,
+): McpSettings {
   const enabled = values?.['mcp.enabled'] === true;
   const tiers = new Set<McpToolTier>(['read']);
   if (values?.['mcp.allowObserve'] === true) tiers.add('observe');
   if (values?.['mcp.allowWrite'] === true) tiers.add('write');
   if (values?.['mcp.allowExecute'] === true) tiers.add('execute');
   if (values?.['mcp.allowSecrets'] === true) tiers.add('secrets');
-  return { enabled, policy: { enabledTiers: tiers }, mockCallsUnmasked: values?.['mcp.mockCallsUnmasked'] === true };
+  return {
+    enabled,
+    policy: { enabledTiers: tiers, sendsForOtherDevices: peerExecute.remoteIn(values ?? {}) },
+    mockCallsUnmasked: values?.['mcp.mockCallsUnmasked'] === true,
+  };
 }
 
 export interface InstallMcpServerOptions {
   /** Reported in the MCP `initialize` result — the host app's version. */
   serverVersion: string;
-  /** Trusted-proxy-aware peer resolver for rejection log lines (Phase 3). */
+  /** Trusted-proxy-aware resolver of the address a call came from — see `McpHttpHandlerOptions`. */
   resolvePeer?: (req: IncomingMessage) => string;
+  /**
+   * The egress opt-in the peer planes hold: its remote tier is what the
+   * Execute family asks of a call from another device. Absent (test
+   * rigs) the desktop's remote-off default.
+   */
+  peerExecute?: Pick<PeerExecuteOptIn, 'remoteIn'>;
   /** Observe-visibility sink (the agent-traffic plan §4) — the spine
    *  lands each successful `observe`-tier call in the Activity Feed. */
   onObserveCall?: (event: McpObserveCallEvent) => void;
@@ -102,10 +118,11 @@ export interface InstallMcpServerOptions {
 }
 
 export async function installMcpServer(options: InstallMcpServerOptions): Promise<McpServerInstall> {
-  let current = policyFromSettings((await hostStorage.get(OH.settingsUser)) ?? {});
+  const peerExecute = options.peerExecute ?? defaultPeerExecuteOptIn();
+  let current = policyFromSettings((await hostStorage.get(OH.settingsUser)) ?? {}, peerExecute);
 
   const unsubscribe = hostStorage.subscribe(OH.settingsUser, (next) => {
-    current = policyFromSettings(next);
+    current = policyFromSettings(next, peerExecute);
   });
 
   const handler = createMcpHttpHandler({

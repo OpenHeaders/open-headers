@@ -64,7 +64,10 @@ import { makeMock } from '../_mock-fixtures';
 import { anAgentOfAMember, signInTheOperator } from '../_operators-token';
 import { aTapWithOneExchange } from './a-tap-with-one-exchange';
 
-const EVERY_FAMILY_ON: McpPolicy = { enabledTiers: new Set(['read', 'observe', 'write', 'execute', 'secrets']) };
+const EVERY_FAMILY_ON: McpPolicy = {
+  enabledTiers: new Set(['read', 'observe', 'write', 'execute', 'secrets']),
+  sendsForOtherDevices: false,
+};
 
 /** One batch a tool's call sent: what the mapping says it asks, and whether the engine applied it. */
 export interface SentBatch {
@@ -243,7 +246,7 @@ export async function bootToolAsksRig(workspaceId: string): Promise<ToolAsksRig>
   setHostLogger({ error() {}, warn() {}, info() {}, debug() {} });
   setHostStorage(createHostStorageFake());
   const operator = await signInTheOperator();
-  const caller: McpToolCallContext = { tokenId: 'token-tool-asks', userId: operator.user.id };
+  const caller: McpToolCallContext = { tokenId: 'token-tool-asks', userId: operator.user.id, offDevice: false };
   __initSyncServiceForTests(workspaceId);
   // A suite makes more sends to one origin in a minute than a host's own renewals may.
   __resetRateLimiterForTests();

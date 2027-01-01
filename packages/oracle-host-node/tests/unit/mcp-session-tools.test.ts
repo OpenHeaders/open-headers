@@ -130,9 +130,8 @@ function call(
 ): Promise<Record<string, unknown>> {
   const tool = tools.get(name);
   if (!tool) throw new Error(`missing tool ${name}`);
-  return tool.handler({ workspaceId: WS, ...args }, { tokenId: 'token-1', userId: 'user-1', ...ctx }) as Promise<
-    Record<string, unknown>
-  >;
+  const caller: McpToolCallContext = { tokenId: 'token-1', userId: 'user-1', offDevice: false, ...ctx };
+  return tool.handler({ workspaceId: WS, ...args }, caller) as Promise<Record<string, unknown>>;
 }
 
 describe('registration contract', () => {
