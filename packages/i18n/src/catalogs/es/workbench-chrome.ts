@@ -1000,6 +1000,7 @@ export const workbenchChrome = {
     'Un nombre de remoto usa letras, dígitos, puntos, guiones y guiones bajos.',
   'workbench.gitRemotes.define.urlEmpty': 'Introduce una URL.',
   'workbench.gitRemotes.define.urlInvalid': 'Una URL no puede empezar por un guion.',
+  'workbench.gitRemotes.define.urlRefused': 'Desde aquí solo se puede indicar una URL https, http, ssh o git.',
   'workbench.gitRemotes.exists': 'El remoto {name} ya existe.',
   'workbench.gitRemotes.unknown': 'El remoto {name} ya no existe.',
   'workbench.gitRemotes.failed': 'No se pudieron actualizar los remotos: {detail}',

@@ -817,6 +817,7 @@ export const workbenchChrome = {
   'workbench.gitRemotes.define.nameInvalid': 'リモート名に使えるのは英字、数字、ドット、ハイフン、アンダースコアです。',
   'workbench.gitRemotes.define.urlEmpty': 'URL を入力してください。',
   'workbench.gitRemotes.define.urlInvalid': 'URL をハイフンで始めることはできません。',
+  'workbench.gitRemotes.define.urlRefused': 'ここから設定できるのは https、http、ssh、git の URL だけです。',
   'workbench.gitRemotes.exists': 'リモート {name} は既に存在します。',
   'workbench.gitRemotes.unknown': 'リモート {name} はもう存在しません。',
   'workbench.gitRemotes.failed': 'リモートを更新できませんでした：{detail}',

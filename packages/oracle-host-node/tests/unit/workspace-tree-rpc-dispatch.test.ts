@@ -519,3 +519,30 @@ describe('bind, adopt and probe — the verbs that take a folder of the host fro
     expect(host.probe).toHaveBeenCalledWith(FOLDER, asker);
   });
 });
+
+describe('checkRemoteUrl, addRemote and updateRemote — the verbs that take a remote’s url from the caller', () => {
+  const REMOTE_URL = 'https://openheaders.io/team.git';
+
+  it.each([
+    ['the operator', { operator: true }],
+    ['a caller who is not the operator', { operator: false }],
+  ])('each hands the runtime who asks beside the url — %s', async (_name, asker) => {
+    const host = runtime();
+    await dispatchFor(host, 'oh.workspaceTree.checkRemoteUrl', { workspaceId: WORKSPACE, url: REMOTE_URL }, asker);
+    await dispatchFor(
+      host,
+      'oh.workspaceTree.addRemote',
+      { workspaceId: WORKSPACE, name: 'origin', url: REMOTE_URL },
+      asker,
+    );
+    await dispatchFor(
+      host,
+      'oh.workspaceTree.updateRemote',
+      { workspaceId: WORKSPACE, name: 'origin', newName: 'upstream', url: REMOTE_URL },
+      asker,
+    );
+    expect(host.checkRemoteUrl).toHaveBeenCalledWith(WORKSPACE, REMOTE_URL, asker);
+    expect(host.addRemote).toHaveBeenCalledWith(WORKSPACE, 'origin', REMOTE_URL, asker);
+    expect(host.updateRemote).toHaveBeenCalledWith(WORKSPACE, 'origin', { name: 'upstream', url: REMOTE_URL }, asker);
+  });
+});

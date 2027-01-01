@@ -1632,22 +1632,24 @@ export type WorkspaceTreeRemotesWire =
 
 /**
  * A url's check: a repository answers there, or a typed refusal —
- * `invalid-url` from the host's own gate, `unreachable` with git's own
- * words for why nothing answered.
+ * `invalid-url` from the host's own gate, `url-refused` for an address
+ * that is not the caller's to name (anyone but the host's operator
+ * names a network address: `https`, `http`, `ssh`, `git`), `unreachable`
+ * with git's own words for why nothing answered.
  */
 export type WorkspaceTreeRemoteCheckWire =
   | { ok: true }
   | {
       ok: false;
-      reason: 'not-bound' | 'git-unavailable' | 'not-a-repo' | 'invalid-url' | 'unreachable';
+      reason: 'not-bound' | 'git-unavailable' | 'not-a-repo' | 'invalid-url' | 'url-refused' | 'unreachable';
       detail?: string;
     };
 
 /**
  * One remote add / update / remove: it landed, or a typed refusal —
- * `invalid-name` / `invalid-url` from the host's own gates, `exists` /
- * `unknown-remote` from the remote list, `remote-failed` with git's
- * stderr for the rest.
+ * `invalid-name` / `invalid-url` from the host's own gates, `url-refused`
+ * as on the check, `exists` / `unknown-remote` from the remote list,
+ * `remote-failed` with git's stderr for the rest.
  */
 export type WorkspaceTreeRemoteOpWire =
   | { ok: true }
@@ -1659,6 +1661,7 @@ export type WorkspaceTreeRemoteOpWire =
         | 'not-a-repo'
         | 'invalid-name'
         | 'invalid-url'
+        | 'url-refused'
         | 'exists'
         | 'unknown-remote'
         | 'remote-failed';

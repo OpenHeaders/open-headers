@@ -806,6 +806,7 @@ export const workbenchChrome = {
   'workbench.gitRemotes.define.nameInvalid': 'A remote name uses letters, digits, dots, dashes and underscores.',
   'workbench.gitRemotes.define.urlEmpty': 'Enter a URL.',
   'workbench.gitRemotes.define.urlInvalid': 'A URL cannot start with a dash.',
+  'workbench.gitRemotes.define.urlRefused': 'Only an https, http, ssh or git URL can be set from here.',
   'workbench.gitRemotes.exists': 'Remote {name} already exists.',
   'workbench.gitRemotes.unknown': 'Remote {name} no longer exists.',
   'workbench.gitRemotes.failed': 'Could not update remotes: {detail}',

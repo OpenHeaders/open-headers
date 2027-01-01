@@ -1025,20 +1025,29 @@ export function createWorkspaceTreeRuntime(options: WorkspaceTreeRuntimeOptions)
       return runListRemotes(ctx, binding);
     },
 
-    async checkRemoteUrl(workspaceId: string, url: string): Promise<WorkspaceTreeRemoteCheckRpcResult> {
+    async checkRemoteUrl(
+      workspaceId: string,
+      url: string,
+      asker: TreeFolderAsker,
+    ): Promise<WorkspaceTreeRemoteCheckRpcResult> {
       const binding = open.get(workspaceId);
       if (!binding) return { ok: false, reason: 'not-bound' };
-      return runCheckRemoteUrl(ctx, binding, url);
+      return runCheckRemoteUrl(ctx, binding, url, asker);
     },
 
-    async addRemote(workspaceId: string, name: string, url: string): Promise<WorkspaceTreeRemoteOpRpcResult> {
+    async addRemote(
+      workspaceId: string,
+      name: string,
+      url: string,
+      asker: TreeFolderAsker,
+    ): Promise<WorkspaceTreeRemoteOpRpcResult> {
       const binding = open.get(workspaceId);
       if (!binding) return { ok: false, reason: 'not-bound' };
       return onChain<WorkspaceTreeRemoteOpRpcResult>(
         binding,
         { ok: false, reason: 'remote-failed', detail: 'remote pass did not run' },
         async () => {
-          const result = await runAddRemote(ctx, binding, name, url);
+          const result = await runAddRemote(ctx, binding, name, url, asker);
           await ctx.publishGitStatus(binding);
           return result;
         },
@@ -1049,6 +1058,7 @@ export function createWorkspaceTreeRuntime(options: WorkspaceTreeRuntimeOptions)
       workspaceId: string,
       name: string,
       patch: WorkspaceTreeRemotePatch,
+      asker: TreeFolderAsker,
     ): Promise<WorkspaceTreeRemoteOpRpcResult> {
       const binding = open.get(workspaceId);
       if (!binding) return { ok: false, reason: 'not-bound' };
@@ -1056,7 +1066,7 @@ export function createWorkspaceTreeRuntime(options: WorkspaceTreeRuntimeOptions)
         binding,
         { ok: false, reason: 'remote-failed', detail: 'remote pass did not run' },
         async () => {
-          const result = await runUpdateRemote(ctx, binding, name, patch);
+          const result = await runUpdateRemote(ctx, binding, name, patch, asker);
           await ctx.publishGitStatus(binding);
           return result;
         },

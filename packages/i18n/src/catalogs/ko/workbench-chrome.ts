@@ -814,6 +814,7 @@ export const workbenchChrome = {
   'workbench.gitRemotes.define.nameInvalid': '원격 이름에는 영문자, 숫자, 점, 대시, 밑줄만 사용할 수 있습니다.',
   'workbench.gitRemotes.define.urlEmpty': 'URL 주소를 입력하세요.',
   'workbench.gitRemotes.define.urlInvalid': 'URL 주소는 대시로 시작할 수 없습니다.',
+  'workbench.gitRemotes.define.urlRefused': '여기서는 https, http, ssh 또는 git URL 주소만 설정할 수 있습니다.',
   'workbench.gitRemotes.exists': '원격 {name}이(가) 이미 있습니다.',
   'workbench.gitRemotes.unknown': '원격 {name}이(가) 더 이상 없습니다.',
   'workbench.gitRemotes.failed': '원격을 업데이트할 수 없습니다: {detail}',

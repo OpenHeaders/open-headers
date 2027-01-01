@@ -150,6 +150,9 @@ export function ownsWorkspaceTreeRpc(type: unknown): type is string {
  * `asker` is who the door says is calling. The verbs that take a folder
  * of the host from the caller — bind, adopt, probe — hand it on: where
  * a workspace's folder may stand is asked of it (`folder-ground.ts`).
+ * So do the verbs that take a remote's url — the check, add, update:
+ * which addresses a caller may name is asked of it too
+ * (`git/remote-address.ts`).
  */
 export async function dispatchWorkspaceTreeRpc(
   runtime: WorkspaceTreeRuntime | null,
@@ -549,23 +552,28 @@ export async function dispatchWorkspaceTreeRpc(
     const workspaceId = typeof message.workspaceId === 'string' ? message.workspaceId : '';
     const url = typeof message.url === 'string' ? message.url : '';
     if (!workspaceId || runtime === null) return { ok: false, reason: 'not-bound' };
-    return await runtime.checkRemoteUrl(workspaceId, url);
+    return await runtime.checkRemoteUrl(workspaceId, url, asker);
   }
   if (type === 'oh.workspaceTree.addRemote') {
     const workspaceId = typeof message.workspaceId === 'string' ? message.workspaceId : '';
     const name = typeof message.name === 'string' ? message.name : '';
     const url = typeof message.url === 'string' ? message.url : '';
     if (!workspaceId || !name || runtime === null) return { ok: false, reason: 'not-bound' };
-    return await runtime.addRemote(workspaceId, name, url);
+    return await runtime.addRemote(workspaceId, name, url, asker);
   }
   if (type === 'oh.workspaceTree.updateRemote') {
     const workspaceId = typeof message.workspaceId === 'string' ? message.workspaceId : '';
     const name = typeof message.name === 'string' ? message.name : '';
     if (!workspaceId || !name || runtime === null) return { ok: false, reason: 'not-bound' };
-    return await runtime.updateRemote(workspaceId, name, {
-      ...(typeof message.newName === 'string' ? { name: message.newName } : {}),
-      ...(typeof message.url === 'string' ? { url: message.url } : {}),
-    });
+    return await runtime.updateRemote(
+      workspaceId,
+      name,
+      {
+        ...(typeof message.newName === 'string' ? { name: message.newName } : {}),
+        ...(typeof message.url === 'string' ? { url: message.url } : {}),
+      },
+      asker,
+    );
   }
   if (type === 'oh.workspaceTree.removeRemote') {
     const workspaceId = typeof message.workspaceId === 'string' ? message.workspaceId : '';

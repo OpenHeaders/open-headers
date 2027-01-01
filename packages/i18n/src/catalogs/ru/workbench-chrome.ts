@@ -854,6 +854,7 @@ export const workbenchChrome = {
     'Имя удалённого репозитория состоит из букв, цифр, точек, дефисов и подчёркиваний.',
   'workbench.gitRemotes.define.urlEmpty': 'Введите URL.',
   'workbench.gitRemotes.define.urlInvalid': 'URL не может начинаться с дефиса.',
+  'workbench.gitRemotes.define.urlRefused': 'Отсюда можно задать только URL https, http, ssh или git.',
   'workbench.gitRemotes.exists': 'Удалённый репозиторий {name} уже существует.',
   'workbench.gitRemotes.unknown': 'Удалённый репозиторий {name} больше не существует.',
   'workbench.gitRemotes.failed': 'Не удалось обновить удалённые репозитории: {detail}',

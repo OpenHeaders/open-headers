@@ -202,6 +202,38 @@ describe('RemotesModal (mounted)', () => {
     expect(ok.disabled).toBe(false);
   });
 
+  it.each([
+    ['the check', 'oh.workspaceTree.checkRemoteUrl'],
+    ['the write, from a caller that skipped the check', 'oh.workspaceTree.addRemote'],
+  ])(
+    'a url that is not the caller’s to name reads on its field in the form’s own sentence — refused by %s',
+    async (_by, refusing) => {
+      mockCall.mockImplementation(async (type: string) => {
+        if (type === 'oh.workspaceTree.listRemotes') return { ok: true, remotes: [ORIGIN] };
+        if (type === refusing) return { ok: false, reason: 'url-refused' };
+        return { ok: true };
+      });
+      mount();
+      await screen.findByTestId('git-remotes-row');
+      fireEvent.click(screen.getByTestId('git-remotes-add'));
+      fireEvent.change(await screen.findByTestId('git-remote-form-name'), { target: { value: 'local' } });
+      const url = screen.getByTestId('git-remote-form-url') as HTMLInputElement;
+      fireEvent.change(url, { target: { value: '/srv/git/team.git' } });
+      const ok = screen.getByTestId('git-remote-form-ok') as HTMLButtonElement;
+      await waitFor(() => expect(ok.disabled).toBe(false));
+      fireEvent.click(ok);
+
+      const error = await screen.findByTestId('git-remote-form-error');
+      expect(error.textContent).toBe('Only an https, http, ssh or git URL can be set from here.');
+      expect(error.getAttribute('data-field')).toBe('url');
+      expect(url.className).toContain('status-error');
+      expect(callsOf('oh.workspaceTree.fetch')).toHaveLength(0);
+      expect(callsOf('oh.workspaceTree.listRemotes')).toHaveLength(1);
+      expect(screen.getByTestId('git-remote-form')).toBeTruthy();
+      expect(url.value).toBe('/srv/git/team.git');
+    },
+  );
+
   it('Fetch remote is checked on every opening — the remotes are fetched once the change is in; unchecked, they are not', async () => {
     mount();
     await screen.findByTestId('git-remotes-row');

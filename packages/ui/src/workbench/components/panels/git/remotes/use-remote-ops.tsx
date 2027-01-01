@@ -51,6 +51,7 @@ const REFUSAL_FIELD: Partial<Record<Refusal['reason'], RemoteFormError['field']>
   exists: 'name',
   'invalid-name': 'name',
   'invalid-url': 'url',
+  'url-refused': 'url',
 };
 
 const failure = (err: unknown): string => (err instanceof Error ? err.message : String(err));
@@ -73,6 +74,8 @@ export function useRemoteOps(workspaceId: string, onChanged?: (name: string | nu
         return t('workbench.gitRemotes.define.nameInvalid');
       case 'invalid-url':
         return t('workbench.gitRemotes.define.urlInvalid');
+      case 'url-refused':
+        return t('workbench.gitRemotes.define.urlRefused');
       default:
         return t('workbench.gitRemotes.failed', { detail: result.detail ?? result.reason });
     }
@@ -104,6 +107,7 @@ export function useRemoteOps(workspaceId: string, onChanged?: (name: string | nu
     );
     if (check.ok) return null;
     if (check.reason === 'invalid-url') return { field: 'url', text: t('workbench.gitRemotes.define.urlInvalid') };
+    if (check.reason === 'url-refused') return { field: 'url', text: t('workbench.gitRemotes.define.urlRefused') };
     // Git's own words say what is wrong with the url better than a sentence around them would.
     if (check.reason === 'unreachable' && check.detail !== undefined) return { field: 'url', text: check.detail };
     return { field: null, text: t('workbench.gitRemotes.failed', { detail: check.detail ?? check.reason }) };

@@ -859,6 +859,7 @@ export const workbenchChrome = {
     'Un nume de depozit la distanță folosește litere, cifre, puncte, cratime și liniuțe de subliniere.',
   'workbench.gitRemotes.define.urlEmpty': 'Introduceți un URL.',
   'workbench.gitRemotes.define.urlInvalid': 'Un URL nu poate începe cu o cratimă.',
+  'workbench.gitRemotes.define.urlRefused': 'De aici se poate seta doar un URL https, http, ssh sau git.',
   'workbench.gitRemotes.exists': 'Depozitul la distanță {name} există deja.',
   'workbench.gitRemotes.unknown': 'Depozitul la distanță {name} nu mai există.',
   'workbench.gitRemotes.failed': 'Depozitele la distanță nu au putut fi actualizate: {detail}',

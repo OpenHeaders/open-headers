@@ -649,7 +649,7 @@ describe('commitWorkspaceTree', () => {
     await listRemotes(run, tmpDir);
     expect(auditRows.length).toBe(before);
 
-    await checkRemoteUrl(run, tmpDir, 'nothing-here.git');
+    await checkRemoteUrl(run, tmpDir, 'nothing-here.git', 'any');
     const asked = auditRows.slice(before);
     expect(asked.map((row) => row.command)).toEqual([['ls-remote', '--', 'nothing-here.git', 'HEAD']]);
     expect(asked[0].code).not.toBe(0);
@@ -3684,27 +3684,32 @@ describe('Remote ops (S41): the Git Remotes dialog', () => {
     await initialCommit();
     expect(await listRemotes(run, tmpDir)).toEqual([]);
 
-    expect(await addRemote(run, tmpDir, 'origin', 'https://openheaders.io/one.git')).toEqual({ ok: true });
-    expect(await addRemote(run, tmpDir, 'origin', 'https://openheaders.io/two.git')).toEqual({
+    expect(await addRemote(run, tmpDir, 'origin', 'https://openheaders.io/one.git', 'any')).toEqual({ ok: true });
+    expect(await addRemote(run, tmpDir, 'origin', 'https://openheaders.io/two.git', 'any')).toEqual({
       ok: false,
       reason: 'exists',
     });
-    expect(await addRemote(run, tmpDir, '-x', 'https://openheaders.io/two.git')).toEqual({
+    expect(await addRemote(run, tmpDir, '-x', 'https://openheaders.io/two.git', 'any')).toEqual({
       ok: false,
       reason: 'invalid-name',
     });
-    expect(await addRemote(run, tmpDir, 'evil', '--upload-pack=touch')).toEqual({ ok: false, reason: 'invalid-url' });
+    expect(await addRemote(run, tmpDir, 'evil', '--upload-pack=touch', 'any')).toEqual({
+      ok: false,
+      reason: 'invalid-url',
+    });
     expect(await listRemotes(run, tmpDir)).toEqual([
       { name: 'origin', url: 'https://openheaders.io/one.git', pushUrl: null },
     ]);
 
     expect(await renameRemote(run, tmpDir, 'origin', 'upstream')).toEqual({ ok: true });
     expect(await renameRemote(run, tmpDir, 'origin', 'other')).toEqual({ ok: false, reason: 'unknown-remote' });
-    expect(await addRemote(run, tmpDir, 'mirror', 'https://openheaders.io/mirror.git')).toEqual({ ok: true });
+    expect(await addRemote(run, tmpDir, 'mirror', 'https://openheaders.io/mirror.git', 'any')).toEqual({ ok: true });
     expect(await renameRemote(run, tmpDir, 'mirror', 'upstream')).toEqual({ ok: false, reason: 'exists' });
 
-    expect(await setRemoteUrl(run, tmpDir, 'upstream', 'https://openheaders.io/three.git')).toEqual({ ok: true });
-    expect(await setRemoteUrl(run, tmpDir, 'nope', 'https://openheaders.io/three.git')).toEqual({
+    expect(await setRemoteUrl(run, tmpDir, 'upstream', 'https://openheaders.io/three.git', 'any')).toEqual({
+      ok: true,
+    });
+    expect(await setRemoteUrl(run, tmpDir, 'nope', 'https://openheaders.io/three.git', 'any')).toEqual({
       ok: false,
       reason: 'unknown-remote',
     });
@@ -3737,19 +3742,54 @@ describe('Remote ops (S41): the Git Remotes dialog', () => {
     const bare = path.join(tmpDir, 'answering.git');
     await run(['init', '--bare', bare], { cwd: tmpDir });
 
-    expect(await checkRemoteUrl(run, tmpDir, bare)).toEqual({ ok: true });
+    expect(await checkRemoteUrl(run, tmpDir, bare, 'any')).toEqual({ ok: true });
     // A relative url is read against the work tree, as the remote's own would be.
-    expect(await checkRemoteUrl(run, tmpDir, 'answering.git')).toEqual({ ok: true });
+    expect(await checkRemoteUrl(run, tmpDir, 'answering.git', 'any')).toEqual({ ok: true });
 
-    const missing = await checkRemoteUrl(run, tmpDir, 'nothing-here.git');
+    const missing = await checkRemoteUrl(run, tmpDir, 'nothing-here.git', 'any');
     expect(missing).toMatchObject({ ok: false, reason: 'unreachable' });
     const words = missing.ok ? '' : (missing.detail ?? '');
     expect(words.split('\n')[0]).toBe("'nothing-here.git' does not appear to be a git repository");
     expect(words).not.toMatch(/fatal:|\n\n/);
 
-    expect(await checkRemoteUrl(run, tmpDir, '--upload-pack=touch')).toEqual({ ok: false, reason: 'invalid-url' });
-    expect(await checkRemoteUrl(run, tmpDir, '')).toEqual({ ok: false, reason: 'invalid-url' });
+    expect(await checkRemoteUrl(run, tmpDir, '--upload-pack=touch', 'any')).toEqual({
+      ok: false,
+      reason: 'invalid-url',
+    });
+    expect(await checkRemoteUrl(run, tmpDir, '', 'any')).toEqual({ ok: false, reason: 'invalid-url' });
 
     expect(await listRemotes(run, tmpDir)).toEqual([]);
+  });
+
+  it('refuses a url off the network ground on the check, the add and the set-url, with git never run', async () => {
+    await initialCommit();
+    const bare = path.join(tmpDir, 'answering.git');
+    await run(['init', '--bare', bare], { cwd: tmpDir });
+    expect(await addRemote(run, tmpDir, 'origin', 'https://openheaders.io/one.git', 'network')).toEqual({ ok: true });
+    const rowsBefore = auditRows.length;
+
+    const refused = { ok: false, reason: 'url-refused' };
+    const offGround = [bare, 'answering.git', `file://${bare}`, 'ext::sh -c id', 'fd::3', 'ftp://openheaders.io/r.git'];
+    for (const url of offGround) {
+      expect(await checkRemoteUrl(run, tmpDir, url, 'network')).toEqual(refused);
+      expect(await addRemote(run, tmpDir, 'mirror', url, 'network')).toEqual(refused);
+      expect(await setRemoteUrl(run, tmpDir, 'origin', url, 'network')).toEqual(refused);
+    }
+    // The check of a folder that answers says nothing of it, and no remote was written or moved.
+    expect(auditRows.length).toBe(rowsBefore);
+    expect(await listRemotes(run, tmpDir)).toEqual([
+      { name: 'origin', url: 'https://openheaders.io/one.git', pushUrl: null },
+    ]);
+
+    // A url that is an option stays the gate's own refusal on either ground.
+    expect(await addRemote(run, tmpDir, 'evil', '--upload-pack=touch', 'network')).toEqual({
+      ok: false,
+      reason: 'invalid-url',
+    });
+    // A network address is written on the network ground, in both of ssh's forms.
+    expect(await setRemoteUrl(run, tmpDir, 'origin', 'ssh://git@openheaders.io/two.git', 'network')).toEqual({
+      ok: true,
+    });
+    expect(await addRemote(run, tmpDir, 'short', 'git@openheaders.io:team/three.git', 'network')).toEqual({ ok: true });
   });
 });

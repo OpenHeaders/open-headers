@@ -520,12 +520,16 @@ export interface WorkspaceTreeRemotePatch {
   url?: string;
 }
 
-/** A url's check: a repository answers there, or the refusal — `unreachable` carries git's own words. */
+/**
+ * A url's check: a repository answers there, or the refusal —
+ * `unreachable` carries git's own words, `url-refused` is a url that is
+ * not the asker's to name, answered with git never run.
+ */
 export type WorkspaceTreeRemoteCheckRpcResult =
   | { ok: true }
   | {
       ok: false;
-      reason: 'not-bound' | 'git-unavailable' | 'not-a-repo' | 'invalid-url' | 'unreachable';
+      reason: 'not-bound' | 'git-unavailable' | 'not-a-repo' | 'invalid-url' | 'url-refused' | 'unreachable';
       detail?: string;
     };
 
@@ -540,6 +544,7 @@ export type WorkspaceTreeRemoteOpRpcResult =
         | 'not-a-repo'
         | 'invalid-name'
         | 'invalid-url'
+        | 'url-refused'
         | 'exists'
         | 'unknown-remote'
         | 'remote-failed';
@@ -1044,15 +1049,26 @@ export interface WorkspaceTreeRuntime {
   listRefs(workspaceId: string): Promise<WorkspaceTreeRefsRpcResult>;
   /** The Git Remotes dialog's list — a pure read. */
   listRemotes(workspaceId: string): Promise<WorkspaceTreeRemotesRpcResult>;
-  /** Whether a repository answers at a url (`git ls-remote`) — a read, off the chain: the network never holds a write. */
-  checkRemoteUrl(workspaceId: string, url: string): Promise<WorkspaceTreeRemoteCheckRpcResult>;
+  /**
+   * Whether a repository answers at a url (`git ls-remote`) — a read, off the chain: the network never holds a write.
+   * `asker` is who names the url, here and on the two writes below: the
+   * host's operator names any address git takes, anyone else a network
+   * address (`git/remote-address.ts`).
+   */
+  checkRemoteUrl(workspaceId: string, url: string, asker: TreeFolderAsker): Promise<WorkspaceTreeRemoteCheckRpcResult>;
   /** Add a remote (`git remote add`). On the per-binding chain; a status frame follows. */
-  addRemote(workspaceId: string, name: string, url: string): Promise<WorkspaceTreeRemoteOpRpcResult>;
+  addRemote(
+    workspaceId: string,
+    name: string,
+    url: string,
+    asker: TreeFolderAsker,
+  ): Promise<WorkspaceTreeRemoteOpRpcResult>;
   /** Rename a remote and/or set its fetch url. On the per-binding chain; a status frame follows. */
   updateRemote(
     workspaceId: string,
     name: string,
     patch: WorkspaceTreeRemotePatch,
+    asker: TreeFolderAsker,
   ): Promise<WorkspaceTreeRemoteOpRpcResult>;
   /** Remove a remote with its remote-tracking refs. On the per-binding chain; a status frame follows. */
   removeRemote(workspaceId: string, name: string): Promise<WorkspaceTreeRemoteOpRpcResult>;

@@ -1005,6 +1005,7 @@ export const workbenchChrome = {
     'Un nom de dépôt distant utilise des lettres, des chiffres, des points, des tirets et des traits de soulignement.',
   'workbench.gitRemotes.define.urlEmpty': 'Saisissez une URL.',
   'workbench.gitRemotes.define.urlInvalid': 'Une URL ne peut pas commencer par un tiret.',
+  'workbench.gitRemotes.define.urlRefused': 'Seule une URL https, http, ssh ou git peut être définie depuis ici.',
   'workbench.gitRemotes.exists': 'Le dépôt distant {name} existe déjà.',
   'workbench.gitRemotes.unknown': 'Le dépôt distant {name} n’existe plus.',
   'workbench.gitRemotes.failed': 'Impossible de mettre à jour les dépôts distants : {detail}',

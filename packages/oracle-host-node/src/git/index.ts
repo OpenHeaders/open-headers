@@ -97,6 +97,12 @@ export {
   type StandingFile,
 } from './regular-file';
 export {
+  isRemoteAddressOnGround,
+  type RemoteAddressForm,
+  type RemoteAddressGround,
+  readRemoteAddress,
+} from './remote-address';
+export {
   addRemote,
   checkRemoteUrl,
   isSafeRemoteName,
@@ -105,6 +111,7 @@ export {
   type RemoteOpResult,
   type RemoteUrlCheck,
   type RepoRemote,
+  remoteUrlRefusal,
   removeRemote,
   renameRemote,
   setRemoteUrl,

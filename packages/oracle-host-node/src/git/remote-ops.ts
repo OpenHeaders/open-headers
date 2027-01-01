@@ -5,13 +5,15 @@
  * `branch-ops.ts`: explicit repo addressing, the injected
  * {@link GitRunner} seam, caller-supplied names and urls re-checked
  * here as defense in depth (a name that is not a valid remote name or
- * a value that git would read as an option never reaches it),
+ * a value that git would read as an option never reaches it), a url
+ * asked of its caller's ground before git is run (`remote-address.ts`),
  * membership decided HERE from the remote list so the refusals stay
  * typed instead of parsed out of stderr, and the url read NUL-safe
  * through `git config -z`.
  */
 
 import type { GitRunner } from './git-exec';
+import { isRemoteAddressOnGround, type RemoteAddressGround } from './remote-address';
 import { failureDetail, repoArgs } from './repo';
 
 /** One configured remote — its fetch url and, when set apart, its push url. */
@@ -25,7 +27,7 @@ export type RemoteOpResult =
   | { ok: true }
   | {
       ok: false;
-      reason: 'invalid-name' | 'invalid-url' | 'exists' | 'unknown-remote' | 'remote-failed';
+      reason: 'invalid-name' | 'invalid-url' | 'url-refused' | 'exists' | 'unknown-remote' | 'remote-failed';
       detail?: string;
     };
 
@@ -48,8 +50,16 @@ export function isSafeRemoteUrl(url: string): boolean {
   return true;
 }
 
+/** Why `url` is not its caller's to hand to git — git would read it as an option, or it is off the caller's ground — or null. */
+export function remoteUrlRefusal(url: string, ground: RemoteAddressGround): 'invalid-url' | 'url-refused' | null {
+  if (!isSafeRemoteUrl(url)) return 'invalid-url';
+  return isRemoteAddressOnGround(url, ground) ? null : 'url-refused';
+}
+
 /** A url's check: a repository answers there, or git's own words for why none does. */
-export type RemoteUrlCheck = { ok: true } | { ok: false; reason: 'invalid-url' | 'unreachable'; detail?: string };
+export type RemoteUrlCheck =
+  | { ok: true }
+  | { ok: false; reason: 'invalid-url' | 'url-refused' | 'unreachable'; detail?: string };
 
 /** Git's refusal as a person reads it: its lines without the `fatal:` / `error:` lead, blank ones dropped. */
 function refusalWords(detail: string): string {
@@ -66,9 +76,17 @@ function refusalWords(detail: string): string {
  * its HEAD and writes nothing, here or there. A relative url resolves
  * against the work tree, as it would for the remote itself. No prompt
  * can hang it (the runner pins that) and the runner's timeout bounds it.
+ * A url off the caller's ground is refused with git never run, so the
+ * answer says nothing of what stands there.
  */
-export async function checkRemoteUrl(run: GitRunner, rootDir: string, url: string): Promise<RemoteUrlCheck> {
-  if (!isSafeRemoteUrl(url)) return { ok: false, reason: 'invalid-url' };
+export async function checkRemoteUrl(
+  run: GitRunner,
+  rootDir: string,
+  url: string,
+  ground: RemoteAddressGround,
+): Promise<RemoteUrlCheck> {
+  const refusal = remoteUrlRefusal(url, ground);
+  if (refusal !== null) return { ok: false, reason: refusal };
   const result = await run([...repoArgs(rootDir), 'ls-remote', '--', url, 'HEAD'], { cwd: rootDir });
   if (result.code === 0) return { ok: true };
   return {
@@ -116,10 +134,17 @@ async function remoteNames(run: GitRunner, rootDir: string): Promise<Set<string>
   return remotes === null ? null : new Set(remotes.map((remote) => remote.name));
 }
 
-/** `git remote add <name> <url>` — refused typed when the name is taken. */
-export async function addRemote(run: GitRunner, rootDir: string, name: string, url: string): Promise<RemoteOpResult> {
+/** `git remote add <name> <url>` — refused typed when the name is taken or the url is off the caller's ground. */
+export async function addRemote(
+  run: GitRunner,
+  rootDir: string,
+  name: string,
+  url: string,
+  ground: RemoteAddressGround,
+): Promise<RemoteOpResult> {
   if (!isSafeRemoteName(name)) return { ok: false, reason: 'invalid-name' };
-  if (!isSafeRemoteUrl(url)) return { ok: false, reason: 'invalid-url' };
+  const refusal = remoteUrlRefusal(url, ground);
+  if (refusal !== null) return { ok: false, reason: refusal };
   const names = await remoteNames(run, rootDir);
   if (names === null) return { ok: false, reason: 'remote-failed', detail: 'could not list remotes' };
   if (names.has(name)) return { ok: false, reason: 'exists' };
@@ -151,9 +176,11 @@ export async function setRemoteUrl(
   rootDir: string,
   name: string,
   url: string,
+  ground: RemoteAddressGround,
 ): Promise<RemoteOpResult> {
   if (!isSafeRemoteName(name)) return { ok: false, reason: 'invalid-name' };
-  if (!isSafeRemoteUrl(url)) return { ok: false, reason: 'invalid-url' };
+  const refusal = remoteUrlRefusal(url, ground);
+  if (refusal !== null) return { ok: false, reason: refusal };
   const names = await remoteNames(run, rootDir);
   if (names === null) return { ok: false, reason: 'remote-failed', detail: 'could not list remotes' };
   if (!names.has(name)) return { ok: false, reason: 'unknown-remote' };

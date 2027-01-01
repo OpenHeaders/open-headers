@@ -994,6 +994,8 @@ export const workbenchChrome = {
     'Ein Remote-Name besteht aus Buchstaben, Ziffern, Punkten, Bindestrichen und Unterstrichen.',
   'workbench.gitRemotes.define.urlEmpty': 'Geben Sie eine URL ein.',
   'workbench.gitRemotes.define.urlInvalid': 'Eine URL darf nicht mit einem Bindestrich beginnen.',
+  'workbench.gitRemotes.define.urlRefused':
+    'Von hier aus lässt sich nur eine https-, http-, ssh- oder git-URL festlegen.',
   'workbench.gitRemotes.exists': 'Remote {name} existiert bereits.',
   'workbench.gitRemotes.unknown': 'Remote {name} existiert nicht mehr.',
   'workbench.gitRemotes.failed': 'Remotes konnten nicht aktualisiert werden: {detail}',

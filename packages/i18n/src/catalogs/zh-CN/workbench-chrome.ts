@@ -795,6 +795,7 @@ export const workbenchChrome = {
   'workbench.gitRemotes.define.nameInvalid': '远程仓库名称只能使用字母、数字、点、短横线和下划线。',
   'workbench.gitRemotes.define.urlEmpty': '请输入 URL。',
   'workbench.gitRemotes.define.urlInvalid': 'URL 不能以短横线开头。',
+  'workbench.gitRemotes.define.urlRefused': '在这里只能设置 https、http、ssh 或 git 的 URL。',
   'workbench.gitRemotes.exists': '远程仓库 {name} 已存在。',
   'workbench.gitRemotes.unknown': '远程仓库 {name} 已不存在。',
   'workbench.gitRemotes.failed': '无法更新远程仓库：{detail}',
