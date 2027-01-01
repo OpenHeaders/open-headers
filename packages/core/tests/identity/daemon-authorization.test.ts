@@ -18,7 +18,9 @@ import {
   type DaemonAuthorizationServiceOptions,
   defaultGenerateUserCode,
   listDaemonAuthTokens,
+  mintDaemonAuthToken,
   normalizeUserCode,
+  revokeDaemonAuthToken,
   USER_CODE_ALPHABET,
 } from '../../src/identity';
 import { computeCodeChallenge, generateCodeVerifier } from '../../src/oauth';
@@ -493,6 +495,70 @@ describe('the device authorization grant', () => {
     expect(svc.lookupByUserCode('BCDF-GHJK')).toEqual({ ok: false, reason: 'unknown' });
     now += 30_001;
     expect(await svc.pollDevice(poll)).toEqual({ status: 'pending', intervalSeconds: 5 });
+  });
+});
+
+describe('the browser sign-in that approved', () => {
+  it('both grants name the client the session is issued to and the sign-in that pressed Allow; an approval no session gave names the client alone', async () => {
+    const signIn = await mintDaemonAuthToken({ userId: 'user-alice', kind: 'session', expiresAt: now + 60_000 });
+    let codes = 0;
+    const svc = service({
+      generateDeviceCode: () => 'device-code-1',
+      generateAuthorizationCode: () => `code-${++codes}`,
+    });
+    const { verifier, challenge } = await pkce();
+    await svc.beginDevice({ clientId: DAEMON_CLI_CLIENT_ID, peer: PEER });
+    svc.beginCode(codeRequest(challenge));
+    svc.beginCode(codeRequest(challenge, { state: 'st-2' }));
+    await svc.approve('auth-1', 'user-alice', signIn.record.id);
+    await svc.approve('auth-2', 'user-alice', signIn.record.id);
+    await svc.approve('auth-3', 'user-alice');
+    expect(svc.list().map((entry) => entry.approvedByTokenId)).toEqual([signIn.record.id, signIn.record.id, undefined]);
+    const redeem = (code: string) =>
+      svc.redeemCode({ code, codeVerifier: verifier, redirectUri: REDIRECT, clientId: DAEMON_DESKTOP_CLIENT_ID });
+    const polled = await svc.pollDevice({ deviceCode: 'device-code-1', clientId: DAEMON_CLI_CLIENT_ID });
+    expect(polled.status).toBe('approved');
+    expect((await redeem('code-1')).ok).toBe(true);
+    expect((await redeem('code-2')).ok).toBe(true);
+    const [, device, code, byThePage] = await listDaemonAuthTokens();
+    expect(device).toMatchObject({
+      kind: 'session',
+      userId: 'user-alice',
+      issuedToClientId: DAEMON_CLI_CLIENT_ID,
+      approvedByTokenId: signIn.record.id,
+      expiresAt: now + 60_000,
+    });
+    expect(code).toMatchObject({ issuedToClientId: DAEMON_DESKTOP_CLIENT_ID, approvedByTokenId: signIn.record.id });
+    expect(byThePage.issuedToClientId).toBe(DAEMON_DESKTOP_CLIENT_ID);
+    expect(byThePage).not.toHaveProperty('approvedByTokenId');
+  });
+
+  it('a device approval whose sign-in is revoked before the poll mints nothing: the poll hears denied, then and after', async () => {
+    const signIn = await mintDaemonAuthToken({ userId: 'user-alice', kind: 'session', expiresAt: now + 60_000 });
+    const svc = service({ generateDeviceCode: () => 'device-code-1' });
+    await svc.beginDevice({ clientId: DAEMON_CLI_CLIENT_ID, peer: PEER });
+    await svc.approve('auth-1', 'user-alice', signIn.record.id);
+    await revokeDaemonAuthToken(signIn.record.id);
+    const poll = { deviceCode: 'device-code-1', clientId: DAEMON_CLI_CLIENT_ID };
+    expect(await svc.pollDevice(poll)).toEqual({ status: 'denied' });
+    expect(svc.facts('auth-1')?.status).toBe('denied');
+    now += 5_000;
+    expect(await svc.pollDevice(poll)).toEqual({ status: 'denied' });
+    expect(await listDaemonAuthTokens()).toHaveLength(1);
+  });
+
+  it('a code whose approving sign-in expired before the redemption is refused as denied, on the retry too, and mints nothing', async () => {
+    const signIn = await mintDaemonAuthToken({ userId: 'user-alice', kind: 'session', expiresAt: now + 30_000 });
+    const svc = service({ generateAuthorizationCode: () => 'code-1' });
+    const { verifier, challenge } = await pkce();
+    svc.beginCode(codeRequest(challenge));
+    await svc.approve('auth-1', 'user-alice', signIn.record.id);
+    now += 30_000;
+    const base = { code: 'code-1', codeVerifier: verifier, redirectUri: REDIRECT, clientId: DAEMON_DESKTOP_CLIENT_ID };
+    expect(await svc.redeemCode(base)).toEqual({ ok: false, reason: 'denied' });
+    expect(svc.facts('auth-1')?.status).toBe('denied');
+    expect(await svc.redeemCode(base)).toEqual({ ok: false, reason: 'denied' });
+    expect(await listDaemonAuthTokens()).toHaveLength(1);
   });
 });
 

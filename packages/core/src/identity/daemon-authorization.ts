@@ -27,6 +27,9 @@
  * minted that nobody receives; a daemon restart invalidates every
  * pending authorization and orphans no ledger row. The code alone
  * yields nothing: the verifier / the device code binds the client.
+ * The minted row names the client it was issued to and, where a
+ * browser sign-in pressed Allow, that sign-in: the ledger refuses the
+ * mint once that sign-in has ended, and the record settles denied.
  *
  * The caps (32 pending, 4 per peer) bound an anonymous flood of starts;
  * the shared failed-lookup budget (`lookup-budget.ts`) covers every
@@ -38,7 +41,7 @@
  */
 
 import { computeCodeChallenge } from '../oauth/index';
-import { bytesToBase64Url, mintDaemonAuthToken, sha256Hex } from './daemon-auth-tokens';
+import { bytesToBase64Url, mintDaemonClientSession, sha256Hex } from './daemon-auth-tokens';
 import {
   type DaemonAuthorizationClient,
   type DaemonAuthorizationClientKind,
@@ -101,6 +104,8 @@ export interface PendingAuthorization {
   /** The admission-resolved address the start came from — what the consent rendering compares. */
   readonly peer: string;
   readonly approvedUserId?: string;
+  /** The browser sign-in that pressed Allow; absent where no session approved (the page's own arms). */
+  readonly approvedByTokenId?: string;
   readonly status: PendingAuthorizationStatus;
   readonly createdAt: number;
   readonly expiresAt: number;
@@ -204,9 +209,11 @@ export interface MintedAuthorization {
 /**
  * Every refusal is `invalid_grant` on the wire (RFC 6749 §5.2, RFC 7636
  * §4.6); the reason tells the caller whether the code was UNKNOWN (a
- * guess the limiter counts) or a live code presented wrongly.
+ * guess the limiter counts) or a live code presented wrongly. `denied`
+ * is an approval that no longer stands: the sign-in that gave it ended
+ * before the code was redeemed.
  */
-export type RedeemCodeRefusalReason = 'unknown' | 'mismatch' | 'expired' | 'consumed';
+export type RedeemCodeRefusalReason = 'unknown' | 'mismatch' | 'expired' | 'consumed' | 'denied';
 
 export type RedeemCodeResult =
   | ({ readonly ok: true } & MintedAuthorization)
@@ -245,8 +252,8 @@ export interface DaemonAuthorizationServiceOptions extends FailedLookupBudgetOpt
   generateUserCode?: () => string;
   /** Test seam — defaults to 32 crypto-random bytes as base64url. */
   generateAuthorizationCode?: () => string;
-  /** Test seam — defaults to {@link mintDaemonAuthToken}; the credential rides the same ledger as every mint. */
-  mintToken?: typeof mintDaemonAuthToken;
+  /** Test seam — defaults to {@link mintDaemonClientSession}; the credential rides the same ledger as every mint. */
+  mintToken?: typeof mintDaemonClientSession;
 }
 
 export interface DaemonAuthorizationService {
@@ -258,8 +265,13 @@ export interface DaemonAuthorizationService {
   facts(id: string): AuthorizationFacts | null;
   /** The verify page's lookup — case-folded, the hyphen optional; an unknown code draws the budget. */
   lookupByUserCode(userCode: string): LookupByUserCodeResult;
-  /** Bind the record to the person who approved it; the code grant mints its one-shot code here. */
-  approve(id: string, userId: string): Promise<ApproveAuthorizationResult>;
+  /**
+   * Bind the record to the person who approved it; the code grant mints
+   * its one-shot code here. `approvedByTokenId` names the browser
+   * sign-in that pressed Allow — the session minted for the record then
+   * ends with that sign-in's revoke. Absent where no session approved.
+   */
+  approve(id: string, userId: string, approvedByTokenId?: string): Promise<ApproveAuthorizationResult>;
   /** "Not me": the record settles denied and can never be approved. */
   deny(id: string): DenyAuthorizationResult;
   /** The token endpoint's `authorization_code` grant: verify, mint ONCE, settle. */
@@ -350,7 +362,7 @@ export function createDaemonAuthorizationService(
   const generateUserCode = options.generateUserCode ?? defaultGenerateUserCode;
   const generateAuthorizationCode =
     options.generateAuthorizationCode ?? (() => randomBase64Url(AUTHORIZATION_CODE_BYTES));
-  const mintToken = options.mintToken ?? mintDaemonAuthToken;
+  const mintToken = options.mintToken ?? mintDaemonClientSession;
   const budget = createFailedLookupBudget(options);
 
   const pending = new Map<string, PendingAuthorization>();
@@ -422,9 +434,11 @@ export function createDaemonAuthorizationService(
    * The one mint both grants share: reserve the slot BEFORE the ledger
    * write so two concurrent redemptions mint exactly one token; settle
    * consumed after it lands; release the approval on a failed write so
-   * the client's retry needs no second approval.
+   * the client's retry needs no second approval. Null = the ledger
+   * refused the mint because the sign-in that approved has ended: the
+   * approval no longer stands and the record settles denied.
    */
-  async function mintFor(entry: PendingAuthorization, t: number): Promise<MintedAuthorization> {
+  async function mintFor(entry: PendingAuthorization, t: number): Promise<MintedAuthorization | null> {
     const client = findDaemonAuthorizationClient(entry.clientId);
     if (client === null || entry.approvedUserId === undefined) {
       throw new Error('createDaemonAuthorizationService: mint reached an unapproved record');
@@ -433,11 +447,18 @@ export function createDaemonAuthorizationService(
     try {
       const expiresAt = t + sessionTtlMs;
       const minted = await mintToken({
+        clientId: entry.clientId,
         label: labelFor(entry, client),
         userId: entry.approvedUserId,
-        kind: 'session',
         expiresAt,
+        ...(entry.approvedByTokenId !== undefined ? { approvedByTokenId: entry.approvedByTokenId } : {}),
+        // The service's clock: the ledger reads the approving sign-in's end against it.
+        now: () => t,
       });
+      if (minted === null) {
+        setEntry({ ...entry, status: 'denied' });
+        return null;
+      }
       setEntry({ ...entry, status: 'consumed' });
       return { secret: minted.secret, tokenId: minted.record.id, userId: entry.approvedUserId, expiresAt };
     } catch (err) {
@@ -547,15 +568,16 @@ export function createDaemonAuthorizationService(
       return { ok: true, id };
     },
 
-    async approve(id, userId) {
+    async approve(id, userId, approvedByTokenId) {
       const t = now();
       sweep(t);
       const entry = pending.get(id);
       if (!entry) return { ok: false, reason: 'unknown' };
       const refused = decisionRefusal(entry);
       if (refused !== null) return { ok: false, reason: refused };
+      const approver = { approvedUserId: userId, ...(approvedByTokenId !== undefined ? { approvedByTokenId } : {}) };
       if (entry.grant === 'device') {
-        setEntry({ ...entry, status: 'approved', approvedUserId: userId });
+        setEntry({ ...entry, status: 'approved', ...approver });
         return { ok: true, grant: 'device' };
       }
       // The code grant: the one-shot code is minted here and handed to
@@ -567,7 +589,7 @@ export function createDaemonAuthorizationService(
       setEntry({
         ...current,
         status: 'approved',
-        approvedUserId: userId,
+        ...approver,
         authorizationCodeHash,
         authorizationCodeExpiresAt: t + authorizationCodeTtlMs,
       });
@@ -598,6 +620,7 @@ export function createDaemonAuthorizationService(
         return { ok: false, reason: 'unknown' };
       }
       if (entry.status === 'expired') return { ok: false, reason: 'expired' };
+      if (entry.status === 'denied') return { ok: false, reason: 'denied' };
       if (entry.status !== 'approved') return { ok: false, reason: 'consumed' };
       if (entry.authorizationCodeExpiresAt !== undefined && entry.authorizationCodeExpiresAt <= t) {
         return { ok: false, reason: 'expired' };
@@ -618,6 +641,9 @@ export function createDaemonAuthorizationService(
       const current = pending.get(entry.id);
       if (current?.status !== 'approved') return { ok: false, reason: 'consumed' };
       const minted = await mintFor(current, t);
+      // A refused mint keeps the code in the index: the client's retry
+      // reads the settled verdict, never an "unknown" that would count.
+      if (minted === null) return { ok: false, reason: 'denied' };
       idByAuthorizationCodeHash.delete(current.authorizationCodeHash ?? '');
       return { ok: true, ...minted };
     },
@@ -657,6 +683,9 @@ export function createDaemonAuthorizationService(
           return { status: 'unknown' };
         case 'approved': {
           const minted = await mintFor(polled, t);
+          // A refused mint settled the record denied; the device code
+          // stays indexed so a later poll hears the same verdict.
+          if (minted === null) return { status: 'denied' };
           // The secret is answered exactly once: the device code leaves
           // the index with the mint.
           idByDeviceCodeHash.delete(polled.deviceCodeHash ?? '');

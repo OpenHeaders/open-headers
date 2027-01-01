@@ -84,9 +84,10 @@ Each approved device is its own session: it appears under **Paired
 devices** in the admin console as a session bound to that person,
 expires after the server's `sessionTtlDays` (default 30 — the one policy
 every session on the server follows), and can be revoked on its own.
-Deactivating the person revokes all of theirs at once. When a session
-expires, its row reads **Sign-in needed**, and **Sign in again** goes
-the same way in.
+Revoking the browser sign-in that approved a device signs that device
+out with it. Deactivating the person revokes all of theirs at once.
+When a session expires, its row reads **Sign-in needed**, and **Sign in
+again** goes the same way in.
 
 What the page shows follows the server's state: an unclaimed server
 says it has no administrator yet and points at the

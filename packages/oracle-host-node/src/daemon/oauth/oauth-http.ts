@@ -33,7 +33,8 @@
  *     of its approver (`approver-proof.ts`) and approves nothing.
  *   - `POST /auth/oauth/authorize/<id>/approve` · `/deny` — the
  *     decision, ALWAYS a press: the SPA's session bearer names the
- *     approver (the MCP handler's bearer idiom), or the page's proof of
+ *     approver (a browser sign-in alone — no session a client was
+ *     issued, no API token), or the page's proof of
  *     a provider sign-in does, or the fallback page's credential form
  *     verifies through the password service WITHOUT minting a browser
  *     session. Approve on the code grant answers the redirect target
@@ -50,8 +51,8 @@
  *     `token_type: "Bearer"`, `expires_in`. An `invalid_grant` on an
  *     UNKNOWN code or device code is reported to admission as a guess.
  *   - `POST /auth/oauth/revoke` — RFC 7009: the ledger's revoke of the
- *     presented token, then the close of every connection it opened;
- *     200 whatever the outcome.
+ *     presented token and of the sessions it approved, then the close
+ *     of every connection they opened; 200 whatever the outcome.
  *
  * The token is never on any page: the code alone yields nothing, the
  * verifier / the device code binds the client, the mint happens at the
@@ -68,6 +69,7 @@ import {
   type DaemonAuthorizationService,
   emitAuditEntry,
   findDaemonAuthorizationClient,
+  isBrowserSignIn,
   peekDaemonAuthToken,
   resolveDaemonPeerUser,
   revokeDaemonAuthToken,
@@ -424,8 +426,13 @@ export function createOAuthHttp(options: OAuthHttpOptions): OAuthHttp {
   const externalOrigin = (req: IncomingMessage): string =>
     resolveExternalOrigin(req, { trustedProxy: options.trustedProxy });
 
-  async function approveAuthorization(id: string, userId: string): Promise<ApproveAuthorizationResult> {
-    const result = await authorization.approve(id, userId);
+  /** `approvedByTokenId` is the browser sign-in that pressed Allow; the page's own arms have none. */
+  async function approveAuthorization(
+    id: string,
+    userId: string,
+    approvedByTokenId?: string,
+  ): Promise<ApproveAuthorizationResult> {
+    const result = await authorization.approve(id, userId, approvedByTokenId);
     if (!result.ok) return result;
     emitAudit({ actorUserId: userId, capability: 'daemon.device-login', decision: { allow: true } });
     logger.info(SCOPE, `device sign-in approved for user=${userId} (${result.grant} grant)`);
@@ -640,15 +647,23 @@ export function createOAuthHttp(options: OAuthHttpOptions): OAuthHttp {
     })();
   }
 
-  /** The bearer arm of a decision: the presented session names the approver. Null = refused (401 answered). */
-  async function approverFromBearer(bearer: string, res: ServerResponse): Promise<string | null> {
+  /**
+   * The bearer arm of a decision: the person's own browser sign-in
+   * names the approver. A session a client was issued, an API token and
+   * a native-messaging mint are refused like a bad token — what the web
+   * app's card holds is always a sign-in. Null = refused (401 answered).
+   */
+  async function approverFromBearer(
+    bearer: string,
+    res: ServerResponse,
+  ): Promise<{ userId: string; tokenId: string } | null> {
     const validated = await validateToken(bearer);
-    const resolved = validated.ok ? await resolvePeerUser(validated.userId) : null;
-    if (resolved === null || !resolved.ok) {
+    const resolved = validated.ok && isBrowserSignIn(validated) ? await resolvePeerUser(validated.userId) : null;
+    if (!validated.ok || resolved === null || !resolved.ok) {
       oauthError(res, 401, 'invalid_token');
       return null;
     }
-    return resolved.userId;
+    return { userId: resolved.userId, tokenId: validated.tokenId };
   }
 
   /**
@@ -679,9 +694,9 @@ export function createOAuthHttp(options: OAuthHttpOptions): OAuthHttp {
     void (async () => {
       try {
         if (bearer !== null) {
-          const userId = await approverFromBearer(bearer, res);
-          if (userId === null) return;
-          const approved = await approveAuthorization(id, userId);
+          const approver = await approverFromBearer(bearer, res);
+          if (approver === null) return;
+          const approved = await approveAuthorization(id, approver.userId, approver.tokenId);
           if (!approved.ok) {
             jsonResponse(res, approved.reason === 'unknown' ? 404 : 410, { ok: false, reason: approved.reason });
             return;
@@ -880,8 +895,10 @@ export function createOAuthHttp(options: OAuthHttpOptions): OAuthHttp {
         if (peeked.ok) {
           // The ledger first, then the connections the token opened: a
           // peer that reconnects in between meets the revoked ledger.
-          await revokeToken(peeked.tokenId);
+          // The sessions the token approved ended with it, theirs too.
+          const endedWithIt = await revokeToken(peeked.tokenId);
           options.closePeersByTokenId(peeked.tokenId);
+          for (const tokenId of endedWithIt) options.closePeersByTokenId(tokenId);
           logger.info(SCOPE, `token ${peeked.tokenId} revoked by its holder`);
         }
       } catch (err) {

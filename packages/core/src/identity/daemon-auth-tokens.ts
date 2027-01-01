@@ -66,12 +66,30 @@ export interface MintDaemonAuthTokenResult {
   readonly secret: string;
 }
 
+export interface MintDaemonClientSessionInput {
+  /** The registered client the session is issued to. */
+  clientId: string;
+  /** The person who approved the sign-in — the session is theirs. */
+  userId: string;
+  label?: string;
+  /** ms-since-epoch after which validation refuses the session. */
+  expiresAt: number;
+  /** The browser sign-in whose holder pressed Allow; absent where no session approved. */
+  approvedByTokenId?: string;
+  /** Test seam — defaults to `Date.now()`. */
+  now?: () => number;
+}
+
 export interface ValidateDaemonAuthTokenSuccess {
   readonly ok: true;
   readonly tokenId: string;
   readonly label?: string;
   /** The token's directory-user binding; absent on unbound tokens. */
   readonly userId?: string;
+  /** What the token is, as its row says; absent on a row minted before the marker, which reads as `apiToken`. */
+  readonly kind?: DaemonAuthTokenKind;
+  /** The registered client a session was issued to; absent on a browser sign-in and on an operator mint. */
+  readonly issuedToClientId?: string;
   /** ms-since-epoch at which the token ends; absent on a token that never expires. */
   readonly expiresAt?: number;
 }
@@ -164,7 +182,16 @@ function constantTimeEqual(a: string, b: string): boolean {
  * secret exactly once.
  */
 export async function mintDaemonAuthToken(input: MintDaemonAuthTokenInput = {}): Promise<MintDaemonAuthTokenResult> {
-  const now = (input.now ?? Date.now)();
+  const minted = await newRecord(input, (input.now ?? Date.now)());
+  await withTokenStoreLock(async () => {
+    const current = await readTokens();
+    await writeTokens([...current, minted.record]);
+  });
+  return minted;
+}
+
+/** A fresh row and its raw secret — written by the caller, under the store lock. */
+async function newRecord(input: MintDaemonAuthTokenInput, now: number): Promise<MintDaemonAuthTokenResult> {
   const secret = mintRawSecret();
   const tokenHash = await sha256Hex(secret);
   const record: DaemonAuthToken = {
@@ -179,11 +206,52 @@ export async function mintDaemonAuthToken(input: MintDaemonAuthTokenInput = {}):
     lastUsedAt: null,
     revokedAt: null,
   };
-  await withTokenStoreLock(async () => {
-    const current = await readTokens();
-    await writeTokens([...current, record]);
-  });
   return { record, secret };
+}
+
+/**
+ * A person's own browser sign-in: a `session` no client was issued —
+ * the one credential that approves a device sign-in. A session handed
+ * to a client, an API token and a native-messaging mint approve
+ * nothing.
+ */
+export function isBrowserSignIn(token: Pick<DaemonAuthToken, 'kind' | 'issuedToClientId'>): boolean {
+  return token.kind === 'session' && token.issuedToClientId === undefined;
+}
+
+/**
+ * Mint the session the authorization server issues to a registered
+ * client. Where a browser sign-in approved it, the row is written only
+ * while that sign-in is live — read in the same lock as the write, so a
+ * revoke of it either finds this row or refuses it. Null = the
+ * approving sign-in has ended; nothing is written.
+ */
+export async function mintDaemonClientSession(
+  input: MintDaemonClientSessionInput,
+): Promise<MintDaemonAuthTokenResult | null> {
+  const now = (input.now ?? Date.now)();
+  const { approvedByTokenId } = input;
+  const minted = await newRecord(
+    { label: input.label, userId: input.userId, kind: 'session', expiresAt: input.expiresAt },
+    now,
+  );
+  const record: DaemonAuthToken = {
+    ...minted.record,
+    issuedToClientId: input.clientId,
+    ...(approvedByTokenId !== undefined ? { approvedByTokenId } : {}),
+  };
+  const written = await withTokenStoreLock(async () => {
+    const current = await readTokens();
+    if (approvedByTokenId !== undefined) {
+      const approver = current.find((t) => t.id === approvedByTokenId);
+      if (approver === undefined || approver.revokedAt !== null) return false;
+      if (approver.expiresAt !== undefined && approver.expiresAt <= now) return false;
+      if (!isBrowserSignIn(approver)) return false;
+    }
+    await writeTokens([...current, record]);
+    return true;
+  });
+  return written ? { record, secret: minted.secret } : null;
 }
 
 /**
@@ -194,18 +262,42 @@ export async function listDaemonAuthTokens(): Promise<readonly DaemonAuthToken[]
   return readTokens();
 }
 
-/** Mark a token revoked. No-op if the id is unknown or already revoked. */
-export async function revokeDaemonAuthToken(tokenId: string, now: () => number = Date.now): Promise<void> {
-  await withTokenStoreLock(async () => {
+/**
+ * Mark a token revoked, and in the same write every session it
+ * approved: what a browser sign-in let in ends with it. No-op if the id
+ * is unknown or already revoked. Answers the ids of the sessions that
+ * ended WITH it, so the caller closes their connections too. One pass
+ * is the whole walk — a session that was approved approves nothing.
+ */
+export async function revokeDaemonAuthToken(tokenId: string, now: () => number = Date.now): Promise<readonly string[]> {
+  return withTokenStoreLock(async () => {
     const current = await readTokens();
-    let dirty = false;
+    if (!current.some((t) => t.id === tokenId && t.revokedAt === null)) return [];
+    const revokedAt = now();
+    const endedWithIt: string[] = [];
     const next = current.map((t) => {
-      if (t.id !== tokenId || t.revokedAt !== null) return t;
-      dirty = true;
-      return { ...t, revokedAt: now() };
+      if (t.revokedAt !== null) return t;
+      if (t.id === tokenId) return { ...t, revokedAt };
+      if (t.approvedByTokenId !== tokenId) return t;
+      endedWithIt.push(t.id);
+      return { ...t, revokedAt };
     });
-    if (dirty) await writeTokens(next);
+    await writeTokens(next);
+    return endedWithIt;
   });
+}
+
+/** What a live row says of itself to the caller that presented its secret. */
+function validated(row: DaemonAuthToken): ValidateDaemonAuthTokenSuccess {
+  return {
+    ok: true,
+    tokenId: row.id,
+    label: row.label,
+    ...(row.userId !== undefined ? { userId: row.userId } : {}),
+    ...(row.kind !== undefined ? { kind: row.kind } : {}),
+    ...(row.issuedToClientId !== undefined ? { issuedToClientId: row.issuedToClientId } : {}),
+    ...(row.expiresAt !== undefined ? { expiresAt: row.expiresAt } : {}),
+  };
 }
 
 /**
@@ -234,13 +326,7 @@ export async function peekDaemonAuthToken(
     if (candidate.expiresAt !== undefined && candidate.expiresAt <= nowMs) {
       return { ok: false, reason: 'expired' };
     }
-    return {
-      ok: true,
-      tokenId: candidate.id,
-      label: candidate.label,
-      ...(candidate.userId !== undefined ? { userId: candidate.userId } : {}),
-      ...(candidate.expiresAt !== undefined ? { expiresAt: candidate.expiresAt } : {}),
-    };
+    return validated(candidate);
   }
   return { ok: false, reason: sawRevokedMatch ? 'revoked' : 'unknown' };
 }
@@ -296,13 +382,7 @@ export async function validateDaemonAuthToken(
       ...(client !== undefined ? { client: { ...client, saidAt: nowMs } } : {}),
     };
     await writeTokens(next).catch(() => undefined);
-    return {
-      ok: true,
-      tokenId: match.id,
-      label: match.label,
-      ...(match.userId !== undefined ? { userId: match.userId } : {}),
-      ...(match.expiresAt !== undefined ? { expiresAt: match.expiresAt } : {}),
-    };
+    return validated(match);
   });
 }
 

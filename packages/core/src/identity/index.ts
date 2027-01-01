@@ -82,10 +82,13 @@ export {
   bootstrapSyntheticIdentity,
 } from './bootstrap';
 export {
+  isBrowserSignIn,
   listDaemonAuthTokens,
   type MintDaemonAuthTokenInput,
   type MintDaemonAuthTokenResult,
+  type MintDaemonClientSessionInput,
   mintDaemonAuthToken,
+  mintDaemonClientSession,
   noteDaemonAuthTokenClient,
   peekDaemonAuthToken,
   revokeDaemonAuthToken,

@@ -395,9 +395,12 @@ export function createAdminChannelHandlers(deps: AdminChannelDeps): ReadonlyMap<
       // Persist the revoke BEFORE evicting the live socket: a peer that
       // reconnects in the eviction window then re-validates against the
       // already-revoked ledger and is rejected, rather than slipping a
-      // fresh connection past a not-yet-written revoke.
-      await revokeDaemonAuthToken(tokenId);
-      deps.getWsServer()?.closePeersByTokenId(tokenId);
+      // fresh connection past a not-yet-written revoke. The sessions a
+      // browser sign-in approved ended with it: their sockets go too.
+      const endedWithIt = await revokeDaemonAuthToken(tokenId);
+      const wsServer = deps.getWsServer();
+      wsServer?.closePeersByTokenId(tokenId);
+      for (const ended of endedWithIt) wsServer?.closePeersByTokenId(ended);
       return { ok: true };
     } catch (err) {
       return { ok: false, error: (err as Error).message };

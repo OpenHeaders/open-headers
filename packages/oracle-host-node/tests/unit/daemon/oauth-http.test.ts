@@ -25,6 +25,7 @@ import {
   ensureSyntheticIdentity,
   listDaemonAuthTokens,
   mintDaemonAuthToken,
+  mintDaemonClientSession,
   setDaemonUserPassword,
   validateDaemonAuthToken,
 } from '@openheaders/core/identity';
@@ -657,6 +658,38 @@ describe('the code grant end to end — the page approves, the token endpoint mi
     expect(throttled.status).toBe(429);
   });
 
+  it('only a browser sign-in approves by bearer: an API token, a native-messaging mint and a session a client was issued are refused 401 and bind nothing', async () => {
+    const userId = await addPasswordUser('alice@openheaders.io', 'alice-password-1');
+    const rig = await startRig({ limiter: { maxFailures: 10, windowMs: 60_000, blockMs: 120_000 } });
+    const { challenge } = await pkce();
+    const id = await parkedCode(rig, challenge);
+    const expiresAt = Date.now() + 60_000;
+    const apiToken = await mintDaemonAuthToken({ userId });
+    const unbound = await mintDaemonAuthToken();
+    const nativeMessaging = await mintDaemonAuthToken({ userId, kind: 'nmSession', expiresAt });
+    const issued = await mintDaemonClientSession({ clientId: DAEMON_CLI_CLIENT_ID, userId, expiresAt });
+    if (issued === null) throw new Error('mint refused');
+    for (const secret of [apiToken.secret, unbound.secret, nativeMessaging.secret, issued.secret]) {
+      const refused = await postJson(
+        `${rig.origin}/auth/oauth/authorize/${id}/approve`,
+        {},
+        { authorization: `Bearer ${secret}` },
+      );
+      expect(refused.status).toBe(401);
+      expect(await refused.json()).toEqual({ error: 'invalid_token' });
+    }
+    expect(rig.authorization.facts(id)?.status).toBe('pending');
+    expect(rig.audited).toEqual([]);
+    // The same person's browser sign-in is taken.
+    const signIn = await mintDaemonAuthToken({ userId, kind: 'session', expiresAt });
+    const approved = await postJson(
+      `${rig.origin}/auth/oauth/authorize/${id}/approve`,
+      {},
+      { authorization: `Bearer ${signIn.secret}` },
+    );
+    expect(approved.status).toBe(200);
+  });
+
   it('every refused credential on the form answers ONE uniform 401 page, binds nothing and counts', async () => {
     await addPasswordUser('alice@openheaders.io', 'alice-password-1');
     const rig = await startRig({ limiter: { maxFailures: 3, windowMs: 60_000, blockMs: 120_000 } });
@@ -863,6 +896,63 @@ describe('the device grant end to end — the start, the verify page, the poll',
     const second = await startedDevice(rig);
     rig.advance(5 * 60_000);
     expect(await (await pollToken(rig, second.device_code)).json()).toEqual({ error: 'expired_token' });
+  });
+
+  it("a device the SPA's session approved approves nothing itself, and is signed out with that session's revoke — both rows, both tokens' connections", async () => {
+    const userId = await addPasswordUser('alice@openheaders.io', 'alice-password-1');
+    const signIn = await mintDaemonAuthToken({ userId, kind: 'session', expiresAt: Date.now() + 60_000 });
+    const rig = await startRig({ limiter: { maxFailures: 10, windowMs: 60_000, blockMs: 120_000 } });
+    const started = await startedDevice(rig);
+    const approved = await postJson(
+      `${rig.origin}/auth/oauth/authorize/auth-1/approve`,
+      {},
+      { authorization: `Bearer ${signIn.secret}` },
+    );
+    expect(approved.status).toBe(200);
+    const minted = await pollToken(rig, started.device_code);
+    expect(minted.status).toBe(200);
+    const device = ((await minted.json()) as { access_token: string }).access_token;
+    const [, deviceRow] = await listDaemonAuthTokens();
+    expect(deviceRow).toMatchObject({
+      kind: 'session',
+      userId,
+      issuedToClientId: DAEMON_CLI_CLIENT_ID,
+      approvedByTokenId: signIn.record.id,
+    });
+
+    await startedDevice(rig);
+    const byTheDevice = await postJson(
+      `${rig.origin}/auth/oauth/authorize/auth-2/approve`,
+      {},
+      { authorization: `Bearer ${device}` },
+    );
+    expect(byTheDevice.status).toBe(401);
+    expect(rig.authorization.facts('auth-2')?.status).toBe('pending');
+
+    expect((await validateDaemonAuthToken(device)).ok).toBe(true);
+    await postForm(`${rig.origin}/auth/oauth/revoke`, { token: signIn.secret });
+    expect(rig.closedPeers.map((closed) => closed.tokenId)).toEqual([signIn.record.id, deviceRow.id]);
+    expect(await Promise.all(rig.closedPeers.map((closed) => closed.revokedInLedger))).toEqual([true, true]);
+    expect(await validateDaemonAuthToken(device)).toEqual({ ok: false, reason: 'revoked' });
+  });
+
+  it('a device approved by a session that is revoked before the poll is never signed in: the poll answers access_denied', async () => {
+    const userId = await addPasswordUser('alice@openheaders.io', 'alice-password-1');
+    const signIn = await mintDaemonAuthToken({ userId, kind: 'session', expiresAt: Date.now() + 60_000 });
+    const rig = await startRig();
+    const started = await startedDevice(rig);
+    const approved = await postJson(
+      `${rig.origin}/auth/oauth/authorize/auth-1/approve`,
+      {},
+      { authorization: `Bearer ${signIn.secret}` },
+    );
+    expect(approved.status).toBe(200);
+    await postForm(`${rig.origin}/auth/oauth/revoke`, { token: signIn.secret });
+    const polled = await pollToken(rig, started.device_code);
+    expect(polled.status).toBe(400);
+    expect(await polled.json()).toEqual({ error: 'access_denied' });
+    expect(await listDaemonAuthTokens()).toHaveLength(1);
+    expect(rig.closedPeers.map((closed) => closed.tokenId)).toEqual([signIn.record.id]);
   });
 });
 

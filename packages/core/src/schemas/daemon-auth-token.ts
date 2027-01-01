@@ -62,6 +62,20 @@ export const DaemonAuthTokenSchema = v.object({
    * not an identity proof — identity is the OS-verified caller chain.
    */
   nmInstallId: v.optional(v.string()),
+  /**
+   * A session the authorization server issued to a registered client
+   * (the desktop app, the extension, the CLI): that client's id. Absent
+   * on a browser sign-in and on every operator mint — the one fact that
+   * tells a person's own sign-in from a session a client was handed.
+   */
+  issuedToClientId: v.optional(v.string()),
+  /**
+   * The browser sign-in whose holder pressed Allow for this session.
+   * Absent where no session approved it (the server page's credential
+   * form, a provider sign-in). A revoke of that sign-in ends this row
+   * with it.
+   */
+  approvedByTokenId: v.optional(v.string()),
   /** ms-since-epoch of mint. */
   createdAt: v.pipe(v.number(), v.integer()),
   /** ms-since-epoch of the most recent successful HELLO validation; null until first use. */

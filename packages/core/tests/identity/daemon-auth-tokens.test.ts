@@ -9,8 +9,11 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  DAEMON_CLI_CLIENT_ID,
+  isBrowserSignIn,
   listDaemonAuthTokens,
   mintDaemonAuthToken,
+  mintDaemonClientSession,
   noteDaemonAuthTokenClient,
   peekDaemonAuthToken,
   revokeDaemonAuthToken,
@@ -267,5 +270,108 @@ describe('daemon auth tokens', () => {
     await Promise.all([revokeDaemonAuthToken(a.record.id, () => 1), revokeDaemonAuthToken(b.record.id, () => 2)]);
     const persisted = (await hostStorage.get(OH.daemonAuthTokens)) ?? [];
     expect(persisted.every((t) => t.revokedAt !== null)).toBe(true);
+  });
+
+  // A device sign-in is approved by a browser sign-in alone, and ends
+  // with that sign-in's revoke.
+
+  const clientSession = (approvedByTokenId?: string) =>
+    mintDaemonClientSession({
+      clientId: DAEMON_CLI_CLIENT_ID,
+      userId: 'user-john',
+      label: 'device:cli',
+      expiresAt: 10_000,
+      ...(approvedByTokenId !== undefined ? { approvedByTokenId } : {}),
+      now: () => 1_000,
+    });
+
+  it('a valid token says what it is, and only a session no client was issued is a browser sign-in', async () => {
+    const signIn = await mintDaemonAuthToken({ userId: 'user-john', kind: 'session', expiresAt: 10_000 });
+    const apiToken = await mintDaemonAuthToken({ userId: 'user-john' });
+    const nativeMessaging = await mintDaemonAuthToken({ kind: 'nmSession', nmInstallId: 'install-1' });
+    const issued = await clientSession();
+    if (issued === null) throw new Error('mint refused');
+    const said = (secret: string) => validateDaemonAuthToken(secret, { now: () => 1_000 });
+    expect(await said(signIn.secret)).toMatchObject({ ok: true, kind: 'session' });
+    expect(await said(signIn.secret)).not.toHaveProperty('issuedToClientId');
+    expect(await said(apiToken.secret)).toMatchObject({ ok: true, kind: 'apiToken' });
+    expect(await said(issued.secret)).toMatchObject({
+      ok: true,
+      kind: 'session',
+      issuedToClientId: DAEMON_CLI_CLIENT_ID,
+    });
+    expect(await peekDaemonAuthToken(issued.secret, () => 1_000)).toMatchObject({
+      ok: true,
+      kind: 'session',
+      issuedToClientId: DAEMON_CLI_CLIENT_ID,
+    });
+    expect(isBrowserSignIn(signIn.record)).toBe(true);
+    expect(isBrowserSignIn(issued.record)).toBe(false);
+    expect(isBrowserSignIn(apiToken.record)).toBe(false);
+    expect(isBrowserSignIn(nativeMessaging.record)).toBe(false);
+    // A row from before the marker reads as an API token.
+    expect(isBrowserSignIn({})).toBe(false);
+  });
+
+  it('a client session names its client and the sign-in that approved it; one no session approved names the client alone', async () => {
+    const signIn = await mintDaemonAuthToken({ userId: 'user-john', kind: 'session', expiresAt: 10_000 });
+    const approved = await clientSession(signIn.record.id);
+    const byThePage = await clientSession();
+    expect(approved?.secret).toMatch(/^oh_/);
+    expect(approved?.record).toMatchObject({
+      kind: 'session',
+      userId: 'user-john',
+      label: 'device:cli',
+      expiresAt: 10_000,
+      issuedToClientId: DAEMON_CLI_CLIENT_ID,
+      approvedByTokenId: signIn.record.id,
+      createdAt: 1_000,
+      revokedAt: null,
+    });
+    expect(byThePage?.record.issuedToClientId).toBe(DAEMON_CLI_CLIENT_ID);
+    expect(byThePage?.record).not.toHaveProperty('approvedByTokenId');
+    expect(await listDaemonAuthTokens()).toHaveLength(3);
+    expect(JSON.stringify(fake.snapshot().get(OH.daemonAuthTokens.key))).not.toContain(approved?.secret);
+  });
+
+  it('mints no client session for a sign-in that has ended, that is unknown, or that is no browser sign-in', async () => {
+    const revoked = await mintDaemonAuthToken({ userId: 'user-john', kind: 'session', expiresAt: 10_000 });
+    await revokeDaemonAuthToken(revoked.record.id);
+    const expired = await mintDaemonAuthToken({ userId: 'user-john', kind: 'session', expiresAt: 1_000 });
+    const apiToken = await mintDaemonAuthToken({ userId: 'user-john' });
+    const issued = await clientSession();
+    if (issued === null) throw new Error('mint refused');
+    const before = (await listDaemonAuthTokens()).length;
+    const approvers = [revoked.record.id, expired.record.id, apiToken.record.id, issued.record.id, 'no-such-id'];
+    for (const approver of approvers) expect(await clientSession(approver)).toBeNull();
+    expect(await listDaemonAuthTokens()).toHaveLength(before);
+  });
+
+  it('a revoke ends the sessions the token approved in the same write and names them; no other row moves', async () => {
+    const signIn = await mintDaemonAuthToken({ userId: 'user-john', kind: 'session', expiresAt: 10_000 });
+    const other = await mintDaemonAuthToken({ userId: 'user-john', kind: 'session', expiresAt: 10_000 });
+    const first = await clientSession(signIn.record.id);
+    const second = await clientSession(signIn.record.id);
+    const ofOther = await clientSession(other.record.id);
+    const byThePage = await clientSession();
+    if (first === null || second === null || ofOther === null || byThePage === null) throw new Error('mint refused');
+    // One of the two ended on its own first: it keeps its own moment.
+    expect(await revokeDaemonAuthToken(second.record.id, () => 2_000)).toEqual([]);
+    const set = vi.spyOn(fake, 'set');
+    expect(await revokeDaemonAuthToken(signIn.record.id, () => 4_242)).toEqual([first.record.id]);
+    expect(set).toHaveBeenCalledTimes(1);
+    const revokedAt = new Map((await listDaemonAuthTokens()).map((t) => [t.id, t.revokedAt]));
+    expect(revokedAt.get(signIn.record.id)).toBe(4_242);
+    expect(revokedAt.get(first.record.id)).toBe(4_242);
+    expect(revokedAt.get(second.record.id)).toBe(2_000);
+    expect(revokedAt.get(other.record.id)).toBeNull();
+    expect(revokedAt.get(ofOther.record.id)).toBeNull();
+    expect(revokedAt.get(byThePage.record.id)).toBeNull();
+    expect(await validateDaemonAuthToken(first.secret, { now: () => 5_000 })).toEqual({ ok: false, reason: 'revoked' });
+    expect((await validateDaemonAuthToken(ofOther.secret, { now: () => 5_000 })).ok).toBe(true);
+    // A second revoke and an unknown id end nothing, and write nothing.
+    expect(await revokeDaemonAuthToken(signIn.record.id)).toEqual([]);
+    expect(await revokeDaemonAuthToken('no-such-id')).toEqual([]);
+    expect(set).toHaveBeenCalledTimes(2);
   });
 });

@@ -25,6 +25,7 @@ import {
   clearIdentitySnapshot,
   createDaemonPairingService,
   createDaemonUser,
+  DAEMON_CLI_CLIENT_ID,
   deactivateDaemonUser,
   ensureSyntheticIdentity,
   ensureWorkspaceRoleAssignments,
@@ -33,6 +34,7 @@ import {
   listDeliveredWorkspaceIds,
   listWorkspaceRolesForPrincipal,
   mintDaemonAuthToken,
+  mintDaemonClientSession,
   type ResolvedAuditEntry,
   refreshIdentitySnapshotFromHostStorage,
   resetAuditSink,
@@ -151,6 +153,11 @@ async function connectDeviceAs(
   nodeId: string,
 ): Promise<{ client: WebSocket; tokenId: string }> {
   const bound = await mintDaemonAuthToken({ label: `${record.user.displayName} device`, userId: record.user.id });
+  return { client: await connectWithSecret(port, bound.secret, nodeId), tokenId: bound.record.id };
+}
+
+/** A welcomed socket riding the given token's secret. */
+async function connectWithSecret(port: number, secret: string, nodeId: string): Promise<WebSocket> {
   const client = new WebSocket(`ws://127.0.0.1:${port}`);
   clients.push(client);
   await new Promise<void>((resolve, reject) => {
@@ -171,11 +178,11 @@ async function connectDeviceAs(
       nodeId,
       workspaceId: WS_ID,
       agent: '@openheaders/extension@test',
-      authToken: bound.secret,
+      authToken: secret,
     }),
   );
   expect((await welcome).accepted).toBe(true);
-  return { client, tokenId: bound.record.id };
+  return client;
 }
 
 function makeRule(uid: string): Rule {
@@ -1041,6 +1048,44 @@ describe('peer admin plane — gated oh.daemon.* over real sockets', () => {
     // The client-side close can land before the server's own close
     // bookkeeping runs — the count converges, it isn't ordered.
     await vi.waitFor(() => expect(rig.connectedCount()).toBe(1));
+  });
+
+  it('an operator revokes a browser sign-in over the wire — the device it approved is revoked with it, both live sockets evicted, no other token of the person touched', async () => {
+    const bob = await addUserWithGrant('Bob', 'viewer');
+    const expiresAt = Date.now() + 60_000;
+    const signIn = await mintDaemonAuthToken({ label: 'Bob sign-in', userId: bob.user.id, kind: 'session', expiresAt });
+    const device = await mintDaemonClientSession({
+      clientId: DAEMON_CLI_CLIENT_ID,
+      userId: bob.user.id,
+      label: 'Bob approved device',
+      expiresAt,
+      approvedByTokenId: signIn.record.id,
+    });
+    if (device === null) throw new Error('mint refused');
+    const port = await freePort();
+    const rig = await startServerWithAdminPlane(port);
+    server = rig;
+    const operator = await connectOperator(port, 'web-operator');
+    const tab = await connectWithSecret(port, signIn.secret, 'web-bob');
+    const approved = await connectWithSecret(port, device.secret, 'cli-bob');
+    const untouched = await connectAs(port, bob, 'ext-bob');
+
+    const closed = Promise.all(
+      [tab, approved].map((client) => new Promise<void>((resolve) => client.once('close', () => resolve()))),
+    );
+    const result = await callOverWire(operator, { type: 'oh.daemon.tokens.revoke', tokenId: signIn.record.id });
+    expect(result.payload?.ok).toBe(true);
+    await closed;
+    await vi.waitFor(() => expect(rig.connectedCount()).toBe(2));
+    expect(untouched.readyState).toBe(WebSocket.OPEN);
+
+    const listed = await callOverWire(operator, { type: 'oh.daemon.tokens.list' });
+    const rows = listed.payload?.tokens as Array<Record<string, unknown>>;
+    expect(rows.find((r) => r.label === 'Bob sign-in')?.revokedAt).not.toBeNull();
+    expect(rows.find((r) => r.label === 'Bob approved device')?.revokedAt).not.toBeNull();
+    expect(rows.find((r) => r.label === 'Bob device')?.revokedAt).toBeNull();
+    // Which client a session was issued to, and who approved it, stay in the ledger.
+    expect(rows.every((r) => !('issuedToClientId' in r) && !('approvedByTokenId' in r))).toBe(true);
   });
 
   it('tokens.list projects the ledger to an operator — revoked rows kept, hash excluded; a directory user gets the uniform deny', async () => {
