@@ -17,7 +17,8 @@ product never calls.
   icon set, the privacy manifest.
 - `Extension/` — the `SafariWebExtensionHandler`, which answers nothing.
 - `upload-ordinal.json` — the last build-number ordinal uploaded for the
-  current version. Committed with every release.
+  current version. Committed with every release. The release also asks
+  the store which builds it holds, and the next ordinal is past both.
 
 ## Versions
 
@@ -33,19 +34,35 @@ by `pnpm run version:safari`, never typed into Xcode:
 ## Release
 
 ```sh
-pnpm run build:safari                     # the extension into dist/safari
 APPLE_TEAM_ID=… ASC_KEY_PATH=… ASC_KEY_ID=… ASC_ISSUER_ID=… \
-  pnpm run release:safari -- --skip-build # version, archive, export, upload
+  pnpm run release:safari               # the whole release, submitted for review
+  pnpm run release:safari -- --dry-run  # read the store and say what a run would do
 ```
 
-`--no-upload` exports a signed package under `archive/` instead of
-uploading. The ordinal is bumped on every attempt either way; commit
+One command builds the extension, asks the store what it holds,
+archives, uploads, then makes the store's version, sets what is new in
+its nine languages, attaches the build and submits it for review.
+`--no-submit` stops with the build attached. The store is read before
+anything is spent: a version it already holds, or another one in
+review, ends the run with nothing sent, and a build it already holds of
+this version is taken up in place of a new upload (`--new-build` uploads
+another).
+
+What is new is the changelog entry's highlights: the entry's own in
+English, and `changelog/extension/<year>/highlights/<version>.json`
+beside it in the eight other languages. A release without that file
+makes no version.
+
+`--skip-build` archives the existing `dist/safari`; `--no-upload` exports
+a signed package under `archive/` and asks the store nothing. The
+ordinal is bumped on every attempt either way; commit
 `upload-ordinal.json` afterwards.
 
 The API key needs the App Manager role, which uploads but cannot create
 the Mac App Store provisioning profile. On a Mac that has never signed
 this app, run the ritual once with `--xcode-account`: the ASC variables
-are not read and the account signed in to Xcode provisions and uploads.
+are not read and the account signed in to Xcode provisions and uploads;
+the next run with the key takes that build up.
 The Apple Distribution and Mac Installer Distribution certificates come
 from Xcode › Settings › Accounts › Manage Certificates. The app's
 category is Developer Tools, set in `App/Info.plist`.

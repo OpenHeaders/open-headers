@@ -1,5 +1,5 @@
 /**
- * What the three store submission suites share: a stand-in for a store's
+ * What the store submission suites share: a stand-in for a store's
  * API that records every request it is sent, a package file to send,
  * and the script run as a child process against the stand-in.
  */

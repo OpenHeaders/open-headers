@@ -14,6 +14,10 @@
  *   - asset refs in the body are relative (`./assets/<version>/…`)
  *   - assets: GIFs are banned (plan §3); the ~150 KB/image and
  *     ~5 images/release soft budgets warn without failing
+ *   - `highlights/<version>.json`, an entry's highlights in the other
+ *     languages: each names every language, a line a highlight. A
+ *     fault there warns without failing — a store is sent these lines,
+ *     and a store's text never fails a release, whose gate this is
  *
  * Frontmatter-only stubs (no body) are legitimate — backfill law
  * (§6): indexes stay machine-complete even where prose is not.
@@ -21,10 +25,10 @@
  * Usage: node scripts/lint-changelog.mjs [<stream>...]
  */
 
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { STREAMS as STREAM_LIST, parseFrontmatter } from './lib/changelog.mjs';
+import { compareCalVer, highlightFaults, STREAMS as STREAM_LIST, parseFrontmatter } from './lib/changelog.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const changelogDir = path.join(repoRoot, 'changelog');
@@ -37,6 +41,8 @@ const VERSION_RE = /^\d{4}\.\d{1,2}\.\d+$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const ASSET_IMAGE_BUDGET = 150 * 1024;
 const ASSET_COUNT_BUDGET = 5;
+/** The last stable whose store text was written by hand: every later one is sent its highlights. */
+const HIGHLIGHTS_TRANSLATED_AFTER = '2026.12.2';
 
 const problems = [];
 const warnings = [];
@@ -80,6 +86,17 @@ function lintEntry(stream, year, file) {
     }
   }
   if (apps !== undefined && stream !== 'desktop') problem(file, `apps field is desktop-only (stream: ${stream})`);
+  if (
+    stream === 'extension' &&
+    channel === 'stable' &&
+    typeof version === 'string' &&
+    VERSION_RE.test(version) &&
+    compareCalVer(version, HIGHLIGHTS_TRANSLATED_AFTER) > 0
+  ) {
+    const translated = path.join(path.dirname(file), 'highlights', `${version}.json`);
+    if (highlights === undefined) warn(file, 'no store is sent what is new: the entry has no highlights');
+    else if (!existsSync(translated)) warn(file, `no store is sent what is new: highlights/${version}.json is missing`);
+  }
 
   for (const ref of body.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)) {
     const target = ref[1];
@@ -120,6 +137,32 @@ function lintAssets(assetsDir) {
   }
 }
 
+/** Each translations file stands beside an entry that has highlights, and says every one of them. */
+function lintHighlights(yearDir) {
+  const dir = path.join(yearDir, 'highlights');
+  for (const file of readdirSync(dir)) {
+    const filePath = path.join(dir, file);
+    const entry = path.join(yearDir, `${path.basename(file, '.json')}.md`);
+    if (!file.endsWith('.json') || !existsSync(entry)) {
+      warn(filePath, 'expected <version>.json beside the entry <version>.md');
+      continue;
+    }
+    const highlights = parseFrontmatter(readFileSync(entry, 'utf8')).fields?.highlights;
+    if (!Array.isArray(highlights)) {
+      warn(filePath, 'its entry has no highlights');
+      continue;
+    }
+    let translations;
+    try {
+      translations = JSON.parse(readFileSync(filePath, 'utf8'));
+    } catch {
+      warn(filePath, 'not JSON');
+      continue;
+    }
+    for (const fault of highlightFaults(highlights, translations)) warn(filePath, fault);
+  }
+}
+
 const streamFilter = process.argv.slice(2);
 let entries = 0;
 for (const stream of readdirSync(changelogDir)) {
@@ -140,6 +183,10 @@ for (const stream of readdirSync(changelogDir)) {
     for (const file of readdirSync(yearDir)) {
       if (file === 'assets') {
         lintAssets(path.join(yearDir, file));
+        continue;
+      }
+      if (file === 'highlights') {
+        lintHighlights(yearDir);
         continue;
       }
       if (!file.endsWith('.md')) {

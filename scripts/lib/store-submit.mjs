@@ -1,5 +1,5 @@
 /**
- * What the three store submission scripts share: their arguments, the
+ * What the store submission scripts share: their arguments, the
  * line they print for a package, the run's report, and the wait between
  * two looks at a store's answer. A report line goes to the log and to
  * the job's summary; nothing of a credential is ever handed to it.
@@ -77,10 +77,10 @@ export function report(line) {
 
 /**
  * Asks `look` until it returns something other than `undefined`, at most
- * {@link POLL_LOOKS} times; `undefined` when the store never answered.
+ * `looks` times; `undefined` when the store never answered.
  */
-export async function poll(look) {
-  for (let attempt = 0; attempt < POLL_LOOKS; attempt++) {
+export async function poll(look, looks = POLL_LOOKS) {
+  for (let attempt = 0; attempt < looks; attempt++) {
     const answer = await look();
     if (answer !== undefined) return answer;
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));

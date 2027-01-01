@@ -6,7 +6,17 @@
  * stays this simple on purpose.
  */
 
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+
 export const STREAMS = ['desktop', 'extension', 'cli', 'daemon', 'web'];
+
+/**
+ * The languages an entry's highlights are said in beside English, by
+ * the catalogs' own names: `<year>/highlights/<version>.json` holds one
+ * list of lines for each, a line a highlight, in the entry's order.
+ */
+export const HIGHLIGHT_LOCALES = ['de', 'es', 'fr', 'ja', 'ko', 'ro', 'ru', 'zh-CN'];
 
 /**
  * Parse an entry's frontmatter. Returns `{ fields, body, errors }`;
@@ -53,6 +63,57 @@ export function parseInlineMap(value) {
     map[kv[0].trim()] = kv[1].trim();
   }
   return map;
+}
+
+/**
+ * What keeps a translations file from standing for an entry's
+ * highlights; empty when every language says each of them.
+ */
+export function highlightFaults(highlights, translations) {
+  if (translations === null || typeof translations !== 'object' || Array.isArray(translations)) {
+    return ['not a map of language to lines'];
+  }
+  const faults = [];
+  const strangers = Object.keys(translations).filter((locale) => !HIGHLIGHT_LOCALES.includes(locale));
+  if (strangers.length > 0) faults.push(`names no language of the app: ${strangers.join(', ')}`);
+  for (const locale of HIGHLIGHT_LOCALES) {
+    const lines = translations[locale];
+    if (lines === undefined) {
+      faults.push(`${locale} is missing`);
+    } else if (!Array.isArray(lines) || lines.some((line) => typeof line !== 'string' || line.trim() === '')) {
+      faults.push(`${locale} is not a list of lines`);
+    } else if (lines.length !== highlights.length) {
+      faults.push(`${locale} has ${lines.length} lines for ${highlights.length} highlights`);
+    }
+  }
+  return faults;
+}
+
+/**
+ * An entry's highlights in every language, as `{ lines }`: the entry's
+ * own under `en`, the translations beside it under their names. Or
+ * `{ reason }`, why there are none a store could be sent.
+ */
+export function readHighlights(changelogDir, stream, version) {
+  const yearDir = path.join(changelogDir, stream, version.split('.')[0]);
+  const entryFile = path.join(yearDir, `${version}.md`);
+  if (!existsSync(entryFile)) return { reason: `${stream} has no changelog entry for ${version}` };
+  const highlights = parseFrontmatter(readFileSync(entryFile, 'utf8')).fields?.highlights;
+  if (!Array.isArray(highlights) || highlights.length === 0) {
+    return { reason: `the ${stream} entry for ${version} has no highlights` };
+  }
+  const name = `changelog/${stream}/${version.split('.')[0]}/highlights/${version}.json`;
+  const file = path.join(yearDir, 'highlights', `${version}.json`);
+  if (!existsSync(file)) return { reason: `${name} is missing: the highlights in the other languages` };
+  let translations;
+  try {
+    translations = JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    return { reason: `${name} is not JSON` };
+  }
+  const faults = highlightFaults(highlights, translations);
+  if (faults.length > 0) return { reason: `${name}: ${faults.join('; ')}` };
+  return { lines: { en: highlights, ...translations } };
 }
 
 /** Numeric segment-wise compare for base CalVer strings (no prerelease suffix). */

@@ -8,11 +8,14 @@
  * it has seen, and a rejected or failed upload burns its number, so the
  * ordinal only ever grows within a CalVer: `--bump` takes the next one
  * before an upload and the state file is committed with the release.
+ * `--after=<n>` is the last ordinal the store itself holds of this
+ * CalVer: the next one is past both, so a checkout that never saw the
+ * state file's last commit still takes a number the store has not seen.
  *
  * Nobody types a number into Xcode. The extension never carries a beta
  * suffix (stable-only law), so a pre-release version is refused here.
  *
- * Usage: pnpm run version:safari [--bump]
+ * Usage: pnpm run version:safari [--bump] [--after=<n>]
  */
 
 import fs from 'node:fs';
@@ -60,7 +63,9 @@ export function applyVersion(version: string, ordinal: number): string {
 
 const version: string = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 const bump = process.argv.includes('--bump');
-const last = lastUploadedOrdinal(version);
+const after = Number(process.argv.find((argument) => argument.startsWith('--after='))?.slice('--after='.length) ?? 0);
+if (!Number.isInteger(after) || after < 0) throw new Error('safari-version: --after takes a build ordinal');
+const last = Math.max(lastUploadedOrdinal(version), after);
 const next: UploadOrdinal = { version, ordinal: bump ? last + 1 : Math.max(last, 1) };
 
 const buildNumber = applyVersion(version, next.ordinal);
