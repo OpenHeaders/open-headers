@@ -21,8 +21,8 @@
 
 import type { WireSnippetRequest } from '@openheaders/core/snippet';
 import type { Request } from '@openheaders/core/types';
-import { getRequest } from '../../entity/request-store';
-import { getActiveWorkspaceId } from '../../workspace/extension-workspace-store';
+import { getRequestInWorkspace } from '../../entity/request-store';
+import { getActiveWorkspaceId, peekActiveWorkspaceId } from '../../workspace/extension-workspace-store';
 import { type OAuthRefreshFn, resolveRequest } from './resolve-request';
 
 export interface ResolveRequestWireRpcResult {
@@ -52,7 +52,10 @@ export async function handleResolveRequestWireRpc(
 
   let request: Request | undefined;
   if (requestUid) {
-    const loaded = getRequest(requestUid);
+    // A uid names a request of the workspace the frame resolves in —
+    // the one it states, else this host's active one.
+    const readWorkspaceId = requestedWorkspaceId ?? peekActiveWorkspaceId();
+    const loaded = readWorkspaceId === null ? null : getRequestInWorkspace(requestUid, readWorkspaceId);
     if (!loaded) return { success: false, error: `Request ${requestUid} not found` };
     request = loaded;
   } else {

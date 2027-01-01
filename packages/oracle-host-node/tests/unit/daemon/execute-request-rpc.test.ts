@@ -18,7 +18,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   vault: vi.fn((): Vault => ({ schemaVersion: 5, secrets: [] })),
+  /** The Active-bound mirror — a send by uid never reads it. */
   getRequest: vi.fn((_uid: string): Request | null => null),
+  requestInWorkspace: vi.fn((_uid: string, _workspaceId: string): Request | null => null),
   checkCooldown: vi.fn(() => ({ inCooldown: false }) as { inCooldown: boolean; remainingSeconds?: number }),
   recordUsage: vi.fn(),
   environments: vi.fn((): Environment[] => []),
@@ -42,7 +44,7 @@ vi.mock('@openheaders/oracle/entity/environment-store', () => ({
 }));
 vi.mock('@openheaders/oracle/entity/request-store', () => ({
   getRequest: (uid: string) => h.getRequest(uid),
-  getRequestInWorkspace: () => null,
+  getRequestInWorkspace: (uid: string, workspaceId: string) => h.requestInWorkspace(uid, workspaceId),
   getRequestCollections: () => [],
   getRequestCollectionsForWorkspace: () => [],
   getRequestFolders: () => [],
@@ -182,6 +184,7 @@ beforeEach(() => {
   __resetRateLimiterForTests();
   h.vault.mockReturnValue({ schemaVersion: 5, secrets: [] });
   h.getRequest.mockReturnValue(null);
+  h.requestInWorkspace.mockReturnValue(null);
   h.checkCooldown.mockReturnValue({ inCooldown: false });
   h.environments.mockReturnValue([]);
   h.activeEnvironmentId.mockReturnValue(null);
@@ -363,17 +366,27 @@ describe('handleExecuteRequestRpc — environment scoping (tri-state)', () => {
 });
 
 describe('handleExecuteRequestRpc — uid path', () => {
-  it('loads the saved request by uid and executes it', async () => {
-    h.getRequest.mockReturnValue(makeRequest({ uid: 'saved-1', url: 'https://api.openheaders.io/saved' }));
+  it('loads the saved request by uid from the workspace the send runs in, and executes it', async () => {
+    h.requestInWorkspace.mockReturnValue(makeRequest({ uid: 'saved-1', url: 'https://api.openheaders.io/saved' }));
     const { transport, sent } = captureTransport();
     const result = await handleExecuteRequestRpc({ requestUid: 'saved-1' }, transport);
-    expect(h.getRequest).toHaveBeenCalledWith('saved-1');
+    expect(h.requestInWorkspace).toHaveBeenCalledWith('saved-1', 'ws-active');
     expect(result.success).toBe(true);
     expect(sent().url).toBe('https://api.openheaders.io/saved');
   });
 
-  it('takes precedence over a draft when both are provided', async () => {
+  it("a uid under another workspace's name is read there — the active workspace's request of that uid is never sent", async () => {
     h.getRequest.mockReturnValue(makeRequest({ uid: 'saved-1', url: 'https://api.openheaders.io/saved' }));
+    const { transport, calls } = captureTransport();
+    const result = await handleExecuteRequestRpc({ requestUid: 'saved-1', workspaceId: 'ws-other' }, transport);
+    expect(h.requestInWorkspace).toHaveBeenCalledWith('saved-1', 'ws-other');
+    expect(h.getRequest).not.toHaveBeenCalled();
+    expect(result.snapshot?.error).toBe('Request saved-1 not found');
+    expect(calls()).toBe(0);
+  });
+
+  it('takes precedence over a draft when both are provided', async () => {
+    h.requestInWorkspace.mockReturnValue(makeRequest({ uid: 'saved-1', url: 'https://api.openheaders.io/saved' }));
     const { transport, sent } = captureTransport();
     await handleExecuteRequestRpc(
       { requestUid: 'saved-1', draft: makeRequest({ url: 'https://api.openheaders.io/draft' }) },

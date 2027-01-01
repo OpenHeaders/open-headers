@@ -200,8 +200,12 @@ export function createPeerRequestsRpc(options: PeerRequestsRpcOptions = {}): WsP
 
       // A context send from a peer is answered HERE — a place the frame
       // names would make this host hop onward, which no surface asks
-      // for (the delegated family is the other channel); dropped.
-      const { executionPlace: _peerNamedPlace, ...contextFrame } = message;
+      // for (the delegated family is the other channel); dropped. The
+      // frame handed on names the workspace just judged, so a frame
+      // that named none runs there and never on whichever workspace is
+      // active by the time its route reads the pointer.
+      const { executionPlace: _peerNamedPlace, ...peerFrame } = message;
+      const contextFrame = { ...peerFrame, workspaceId };
 
       switch (type) {
         case 'executeRequest': {

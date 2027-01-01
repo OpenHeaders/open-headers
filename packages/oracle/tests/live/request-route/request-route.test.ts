@@ -6,7 +6,8 @@
  * on the active workspace, pinned on any other one and on an explicit
  * No-environment); a host without an active
  * workspace and no stated one answers an error snapshot; uid over
- * draft, a missing uid an error snapshot; a GraphQL Query compiles
+ * draft, a uid read in the run's own workspace and nowhere else, a
+ * missing uid an error snapshot; a GraphQL Query compiles
  * ONCE into the same run; the live frames ride the seam's sink under
  * the caller's send id; the script gate asks the seam only when the
  * chain carries a script, by the read workspace and nothing else (who
@@ -22,7 +23,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   activeWorkspaceId: 'ws-active' as string | null,
-  request: null as Request | null,
+  /** Each workspace's own requests, by workspace id. */
+  requestsOf: new Map<string, Request[]>(),
+  activeMirror: [] as Request[],
   slots: new Map<string, unknown[]>(),
   chain: { pre: [] as unknown[], post: [] as unknown[] },
   stepRuns: [] as { request: Request; options: Record<string, unknown> }[],
@@ -36,7 +39,10 @@ vi.mock('../../../src/workspace/extension-workspace-store', () => ({
   peekActiveWorkspaceId: () => h.activeWorkspaceId,
 }));
 vi.mock('../../../src/entity/request-store', () => ({
-  getRequest: (uid: string) => (h.request?.uid === uid ? h.request : undefined),
+  // The Active-bound mirror: what the route read before it read the run's own workspace.
+  getRequest: (uid: string) => h.activeMirror.find((r) => r.uid === uid) ?? null,
+  getRequestInWorkspace: (uid: string, workspaceId: string) =>
+    h.requestsOf.get(workspaceId)?.find((r) => r.uid === uid) ?? null,
 }));
 vi.mock('../../../src/storage', () => ({
   wsKeys: (workspaceId: string) => ({ graphqlRequests: `${workspaceId}:graphqlRequests` }),
@@ -137,7 +143,8 @@ function fakeHost(): RequestRouteHost & {
 
 beforeEach(() => {
   h.activeWorkspaceId = 'ws-active';
-  h.request = REQUEST;
+  h.requestsOf = new Map([['ws-active', [REQUEST]]]);
+  h.activeMirror = [REQUEST];
   h.slots.clear();
   h.chain = { pre: [], post: [] };
   h.stepRuns = [];
@@ -218,6 +225,38 @@ describe('the request route — the contract', () => {
     expect(missing.success).toBe(true);
     expect(missing.snapshot?.error).toBe('Request nope not found');
     expect(await executeRequestRoute({}, host)).toEqual({ success: false, error: 'No request or draft provided' });
+  });
+
+  it("reads a uid in the workspace the frame names — the active workspace's request is not found under another's name", async () => {
+    const ofPeer: Request = { ...REQUEST, uid: 'reqpeer1', url: 'https://peer.openheaders.io/items' };
+    h.requestsOf.set('ws-peer', [ofPeer]);
+    const host = fakeHost();
+    const crossed = await executeRequestRoute({ requestUid: 'req0001', workspaceId: 'ws-peer' }, host);
+    expect(crossed).toEqual({
+      success: true,
+      snapshot: expect.objectContaining({ error: 'Request req0001 not found' }),
+    });
+    expect(h.stepRuns).toEqual([]);
+    expect(host.asks).toEqual([]);
+    await executeRequestRoute({ requestUid: 'reqpeer1', workspaceId: 'ws-peer' }, host);
+    expect(h.stepRuns.map((r) => [r.request, r.options.workspaceId])).toEqual([[ofPeer, 'ws-peer']]);
+  });
+
+  it('reads a uid in the active workspace itself, not in a mirror still holding the one before a switch', async () => {
+    h.activeWorkspaceId = 'ws-next';
+    const host = fakeHost();
+    const stale = await executeRequestRoute({ requestUid: 'req0001' }, host);
+    expect(stale.snapshot?.error).toBe('Request req0001 not found');
+    const named = await executeRequestRoute({ requestUid: 'req0001', workspaceId: 'ws-next' }, host);
+    expect(named.snapshot?.error).toBe('Request req0001 not found');
+    expect(h.stepRuns).toEqual([]);
+  });
+
+  it('a uid on a host with no active workspace and no stated one is read nowhere', async () => {
+    h.activeWorkspaceId = null;
+    const send = await executeRequestRoute({ requestUid: 'req0001' }, fakeHost());
+    expect(send.snapshot?.error).toBe('No active workspace');
+    expect(h.stepRuns).toEqual([]);
   });
 
   it('compiles a GraphQL Query once into the same run, by draft or by uid from the read workspace', async () => {

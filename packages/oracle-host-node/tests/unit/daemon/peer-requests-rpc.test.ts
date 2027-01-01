@@ -299,6 +299,35 @@ describe('createPeerRequestsRpc — executeRequest', () => {
     expect(h.hasAct).toHaveBeenCalledWith(expect.anything(), 'request:run', { workspaceId: 'ws-active' });
   });
 
+  it('hands every send on naming the workspace it judged — a frame that named none runs there and nowhere else', async () => {
+    const http = vi.fn(async () => ({ success: true }));
+    const graphql = vi.fn(async () => ({ success: true }));
+    const grpc = vi.fn(async () => ({ success: true }));
+    const rpc = createPeerRequestsRpc({
+      executeRequest: http,
+      executeGraphqlRequest: graphql,
+      executeGrpcRequest: grpc,
+    });
+    await rpc.dispatch({ type: 'executeRequest', requestUid: 'req-1' }, PEER);
+    await rpc.dispatch({ type: 'executeGraphqlRequest', graphqlRequestUid: 'gql-1' }, PEER);
+    await rpc.dispatch({ type: 'executeGrpcRequest', grpcRequestUid: 'grpc-1' }, PEER);
+    expect(http).toHaveBeenCalledWith(
+      { type: 'executeRequest', requestUid: 'req-1', workspaceId: 'ws-active' },
+      expect.any(Function),
+      PEER.userId,
+    );
+    expect(graphql).toHaveBeenCalledWith(
+      { type: 'executeGraphqlRequest', graphqlRequestUid: 'gql-1', workspaceId: 'ws-active' },
+      expect.any(Function),
+      PEER.userId,
+    );
+    expect(grpc).toHaveBeenCalledWith(
+      { type: 'executeGrpcRequest', grpcRequestUid: 'grpc-1', workspaceId: 'ws-active' },
+      expect.any(Function),
+      PEER.userId,
+    );
+  });
+
   it('stamps executedOn onto the returned snapshot — this host made the egress connection', async () => {
     const snapshot = { status: 200, statusText: 'OK', url: 'https://api.openheaders.io/x', error: null };
     const execute = vi.fn(async () => ({ success: true, snapshot }) as unknown as ExecuteRequestRpcResult);

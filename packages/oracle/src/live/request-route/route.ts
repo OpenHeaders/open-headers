@@ -51,7 +51,7 @@
 
 import { GraphqlRequestSchema } from '@openheaders/core/schemas';
 import type { ExecutedRequestSnapshot, GraphqlRequest, Request } from '@openheaders/core/types';
-import { getRequest } from '../../entity/request-store';
+import { getRequestInWorkspace } from '../../entity/request-store';
 import { hostStorage, wsKeys } from '../../storage';
 import {
   type ExecuteRunScope,
@@ -87,7 +87,9 @@ export async function executeRequestRoute(
 }
 
 /** One `executeRequest` frame, run. `requestUid` takes precedence over
- *  `draft` (the channel contract). `success: false` is a send that was
+ *  `draft` (the channel contract), and names a request of the run's own
+ *  workspace — the one the frame's act was asked on, never whichever
+ *  the Active-bound mirror holds. `success: false` is a send that was
  *  not run; an unexpected failure is thrown as it was, never worded. */
 export async function runExecuteRequest(
   message: Record<string, unknown>,
@@ -95,17 +97,17 @@ export async function runExecuteRequest(
 ): Promise<ExecuteRequestRouteResult> {
   const requestUid = typeof message.requestUid === 'string' ? message.requestUid : undefined;
   const draft = message.draft as Request | undefined;
+  const pinned = pinExecuteScope(executeRouteScope(message));
+  if (pinned === null) return { success: true, snapshot: errorSnapshot(NO_ACTIVE_WORKSPACE_MESSAGE) };
   let request: Request | undefined;
   if (requestUid) {
-    const loaded = getRequest(requestUid);
+    const loaded = getRequestInWorkspace(requestUid, pinned.readWorkspaceId);
     if (!loaded) return { success: true, snapshot: errorSnapshot(`Request ${requestUid} not found`) };
     request = loaded;
   } else {
     request = draft;
   }
   if (!request) return { success: false, error: 'No request or draft provided' };
-  const pinned = pinExecuteScope(executeRouteScope(message));
-  if (pinned === null) return { success: true, snapshot: errorSnapshot(NO_ACTIVE_WORKSPACE_MESSAGE) };
   return { success: true, snapshot: await runRequestRoute(request, message, pinned, host) };
 }
 
