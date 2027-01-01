@@ -69,6 +69,7 @@ daemon printed — every message below is quoted verbatim.
 | `the daemon is running on port 8137 — stop it first (ohd stop).` | `show-token`, `config set`, `user …`, `backup`, or `restore` while the daemon runs — `storage.json` is single-writer | `ohd stop`, run the command, `ohd start`; or do it from a connected admin surface while it runs |
 | HTTP `429` with `Retry-After`; body `{"error":"too many failed attempts"}`; log shows `peer throttled: … (peer=…)` | The per-peer failure budget tripped — repeated bad tokens or pairing-code guesses | Wait out the cool-down and fix the credential; behind a proxy, set `--trusted-proxy` so the budget hits the real client, not the proxy address |
 | `--verbose reads the token-gated /metrics route — pass --token or set OH_DAEMON_TOKEN` | `ohd status --verbose` without a token | Pass `--token oh_…` or export `OH_DAEMON_TOKEN` — `/metrics` requires a paired token even on loopback |
+| `the token's person does not administer this server — pass the operator's or an administrator's token`; a scraper is answered `403` with `{"error":"metrics are read by an administrator of this server"}` | `/metrics` was asked with the token of a person who is not an administrator | Use an administrator's token, or an unbound one — it acts as the server operator |
 | A minted token was never saved | `show-token` and the console both show the secret once | Mint another from the admin console under **Paired devices**, or run `ohd show-token` again (daemon stopped) |
 
 ## Settings

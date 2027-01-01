@@ -14,6 +14,11 @@
  *   2. Bearer token — every request presents a paired daemon token,
  *      loopback included, validated against the same ledger as the WS
  *      handshake and `/mcp`: one revoke list, one audit trail.
+ *   3. The server's act — the numbers are the server's own, so the
+ *      token's person holds `server:read` (its operator, an
+ *      administrator) or is refused the whole answer. A refusal is
+ *      audited; an allowed read is not — a scraper asks every few
+ *      seconds, and its rows would move the audit counts it reads.
  *
  * Response: the {@link DaemonMetrics} JSON by default, `no-store`;
  * an `Accept` header naming a Prometheus media type selects the text
@@ -23,7 +28,13 @@
  */
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { resolveDaemonPeerUser, validateDaemonAuthToken } from '@openheaders/core/identity';
+import {
+  emitAuditEntry,
+  hasAct,
+  resolveDaemonPeerIdentitySnapshot,
+  resolveDaemonPeerUser,
+  validateDaemonAuthToken,
+} from '@openheaders/core/identity';
 import { hostLogger as logger } from '@openheaders/core/logger';
 import type { MetricsProvider } from './metrics';
 import { PROMETHEUS_CONTENT_TYPE, renderPrometheusMetrics, wantsPrometheusText } from './metrics-prometheus';
@@ -31,6 +42,9 @@ import { PROMETHEUS_CONTENT_TYPE, renderPrometheusMetrics, wantsPrometheusText }
 const SCOPE = 'MetricsHttp';
 
 export const METRICS_HTTP_PATH = '/metrics';
+
+/** What a person who holds no `server:read` is answered. */
+export const METRICS_REFUSED_MESSAGE = 'metrics are read by an administrator of this server';
 
 /** Same composition contract as the pairing/MCP/healthz handlers: `true` = handled. */
 export type MetricsHttpHandler = (req: IncomingMessage, res: ServerResponse) => boolean;
@@ -110,6 +124,16 @@ export function createMetricsHttpHandler(options: MetricsHttpHandlerOptions): Me
         if (!resolved.ok) {
           logger.info(SCOPE, `rejected request: ${resolved.reason} (peer=${remoteAddress})`);
           json(res, 401, { error: 'a paired access token is required' }, { 'WWW-Authenticate': 'Bearer' });
+          return;
+        }
+        const decision = hasAct(await resolveDaemonPeerIdentitySnapshot(resolved.userId), 'server:read');
+        if (!decision.allow) {
+          emitAuditEntry({ actorUserId: resolved.userId, capability: 'daemon.admin', act: 'server:read', decision });
+          logger.info(
+            SCOPE,
+            `rejected request: ${decision.reason ?? 'denied'} (user=${resolved.userId} peer=${remoteAddress})`,
+          );
+          json(res, 403, { error: METRICS_REFUSED_MESSAGE });
           return;
         }
         const metrics = provider.getMetrics();

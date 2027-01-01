@@ -35,7 +35,10 @@ peers (same-device vs LAN), workspace count, per-subsystem status,
 stored mutations (total and last 24h), audit decision counts, and the
 observability ring size. The route is read-only and token-gated —
 every request presents a paired token, loopback included, validated
-against the same ledger as WebSocket sync and MCP.
+against the same ledger as WebSocket sync and MCP. The numbers are the
+server's own, so the token must be an administrator's, or an unbound
+one (it acts as the server operator); any other person's token is
+answered `403`.
 
 ```sh
 ohd status                                  # liveness only (no token)

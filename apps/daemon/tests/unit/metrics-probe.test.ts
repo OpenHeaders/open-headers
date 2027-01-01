@@ -1,6 +1,6 @@
 /**
  * `ohd status --verbose` probe half — fetch against a stub
- * loopback server (200 / 401 / unreachable) and the human formatting
+ * loopback server (200 / 401 / 403 / unreachable) and the human formatting
  * of the metrics payload. Sqlite-free like every CLI-entry test.
  */
 
@@ -53,6 +53,13 @@ describe('fetchMetrics', () => {
     const port = await listen(401, JSON.stringify({ error: 'a paired access token is required' }));
     await expect(fetchMetrics(port, 'oh_wrong')).rejects.toThrow(MetricsProbeError);
     await expect(fetchMetrics(port, 'oh_wrong')).rejects.toThrow(/token was refused/);
+  });
+
+  it('maps 403 to a person who does not administer the server, not to a refused token', async () => {
+    const port = await listen(403, JSON.stringify({ error: 'metrics are read by an administrator of this server' }));
+    await expect(fetchMetrics(port, 'oh_member')).rejects.toThrow(MetricsProbeError);
+    await expect(fetchMetrics(port, 'oh_member')).rejects.toThrow(/does not administer this server/);
+    await expect(fetchMetrics(port, 'oh_member')).rejects.not.toThrow(/token was refused/);
   });
 
   it('maps other failure statuses to a plain probe error', async () => {

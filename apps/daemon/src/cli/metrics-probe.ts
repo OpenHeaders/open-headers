@@ -4,8 +4,9 @@
  * this module stays sqlite-free like the rest of the CLI entry: the
  * daemon derives every number; the CLI only renders it.
  *
- * The route is token-gated (tokens everywhere — loopback included), so
- * the caller supplies a paired token via `--token` or the
+ * The route is token-gated (tokens everywhere — loopback included) and
+ * answers the server's operator and its administrators, so the caller
+ * supplies such a person's paired token via `--token` or the
  * `OH_DAEMON_TOKEN` environment variable.
  */
 
@@ -25,6 +26,11 @@ export async function fetchMetrics(port: number, token: string, timeoutMs = 3000
   }
   if (res.status === 401) {
     throw new MetricsProbeError('the token was refused — pass a valid paired token (--token or OH_DAEMON_TOKEN)');
+  }
+  if (res.status === 403) {
+    throw new MetricsProbeError(
+      "the token's person does not administer this server — pass the operator's or an administrator's token",
+    );
   }
   if (!res.ok) {
     throw new MetricsProbeError(`/metrics answered ${res.status}`);

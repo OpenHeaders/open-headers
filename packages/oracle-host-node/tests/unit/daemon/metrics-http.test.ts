@@ -3,7 +3,8 @@
  * path fall-through, GET-only, Origin rejection, bearer-token
  * validation against the real daemon token ledger (in-memory
  * HostStorage fake), directory refusal for deactivated bound users,
- * and the JSON payload round-trip.
+ * and the JSON payload round-trip. The answer is the server's own: a
+ * person who holds no `server:read` is refused it whole.
  */
 
 import { createServer, type Server } from 'node:http';
@@ -14,13 +15,18 @@ import {
   deactivateDaemonUser,
   ensureSyntheticIdentity,
   mintDaemonAuthToken,
+  type ResolvedAuditEntry,
+  refreshIdentitySnapshotFromHostStorage,
+  resetAuditSink,
+  setAuditSink,
+  setDaemonUserDaemonAdmin,
 } from '@openheaders/core/identity';
 import { setHostLogger } from '@openheaders/core/logger';
 import { setHostStorage } from '@openheaders/core/storage';
 import { logger as consoleLogger } from '@openheaders/core/utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { DaemonMetrics } from '../../../src/daemon/metrics';
-import { createMetricsHttpHandler, METRICS_HTTP_PATH } from '../../../src/daemon/metrics-http';
+import { createMetricsHttpHandler, METRICS_HTTP_PATH, METRICS_REFUSED_MESSAGE } from '../../../src/daemon/metrics-http';
 import { createHostStorageFake } from '../_host-storage-fake';
 
 const METRICS: DaemonMetrics = {
@@ -39,12 +45,32 @@ describe('metrics HTTP handler', () => {
   let server: Server;
   let baseUrl: string;
   let secret: string;
+  let audited: ResolvedAuditEntry[];
+
+  /** A directory user with a token of their own — an administrator where asked. */
+  async function personWithToken(displayName: string, administers = false): Promise<{ id: string; secret: string }> {
+    const created = await createDaemonUser({ displayName });
+    if (!created.ok) throw new Error('directory create failed');
+    const id = created.record.user.id;
+    if (administers && !(await setDaemonUserDaemonAdmin(id, true)).ok) throw new Error('admin grant failed');
+    return { id, secret: (await mintDaemonAuthToken({ label: displayName, userId: id })).secret };
+  }
+
+  const read = (bearer: string, accept?: string): Promise<Response> =>
+    fetch(`${baseUrl}${METRICS_HTTP_PATH}`, {
+      headers: { authorization: `Bearer ${bearer}`, ...(accept !== undefined ? { accept } : {}) },
+    });
 
   beforeEach(async () => {
     setHostLogger(consoleLogger);
     setHostStorage(createHostStorageFake());
     clearIdentitySnapshot();
+    audited = [];
+    setAuditSink((entry) => {
+      audited.push(entry);
+    });
     await ensureSyntheticIdentity({ hostKind: 'daemon', now: '2026-07-10T00:00:00.000Z' });
+    await refreshIdentitySnapshotFromHostStorage();
     secret = (await mintDaemonAuthToken({ label: 'ops probe' })).secret;
     const handler = createMetricsHttpHandler({ provider: { getMetrics: () => METRICS } });
     server = createServer((req, res) => {
@@ -57,6 +83,7 @@ describe('metrics HTTP handler', () => {
   });
 
   afterEach(async () => {
+    resetAuditSink();
     await new Promise<void>((resolve, reject) => {
       server.close((err) => (err ? reject(err) : resolve()));
     });
@@ -138,19 +165,53 @@ describe('metrics HTTP handler', () => {
   });
 
   it('401s a bound token once its directory user is deactivated', async () => {
-    const created = await createDaemonUser({ displayName: 'Alice' });
-    if (!created.ok) throw new Error('directory create failed');
-    const bound = await mintDaemonAuthToken({ label: 'alice ops', userId: created.record.user.id });
+    const alice = await personWithToken('Alice', true);
+    expect((await read(alice.secret)).status).toBe(200);
 
-    const before = await fetch(`${baseUrl}${METRICS_HTTP_PATH}`, {
-      headers: { authorization: `Bearer ${bound.secret}` },
-    });
-    expect(before.status).toBe(200);
+    await deactivateDaemonUser(alice.id);
+    expect((await read(alice.secret)).status).toBe(401);
+  });
 
-    await deactivateDaemonUser(created.record.user.id);
-    const after = await fetch(`${baseUrl}${METRICS_HTTP_PATH}`, {
-      headers: { authorization: `Bearer ${bound.secret}` },
+  it('refuses a person who does not administer the server the whole answer, in either format', async () => {
+    const member = await personWithToken('John Doe');
+
+    for (const accept of [undefined, 'text/plain;version=0.0.4']) {
+      const response = await read(member.secret, accept);
+      expect(response.status).toBe(403);
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      expect(await response.json()).toEqual({ error: METRICS_REFUSED_MESSAGE });
+    }
+  });
+
+  it('answers an administrator as it answers the operator', async () => {
+    const admin = await personWithToken('Jane Doe', true);
+    const response = await read(admin.secret);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(METRICS);
+  });
+
+  it('refuses at the next request once the role is taken back', async () => {
+    await personWithToken('Jane Doe', true);
+    const john = await personWithToken('John Doe', true);
+    expect((await read(john.secret)).status).toBe(200);
+
+    expect(await setDaemonUserDaemonAdmin(john.id, false)).toEqual({ ok: true, updated: true });
+    expect((await read(john.secret)).status).toBe(403);
+  });
+
+  it('audits a refusal under the act it asked, and writes no row for a read it answers', async () => {
+    const member = await personWithToken('John Doe');
+
+    expect((await read(secret)).status).toBe(200);
+    expect(audited).toEqual([]);
+
+    expect((await read(member.secret)).status).toBe(403);
+    expect(audited).toHaveLength(1);
+    expect(audited[0]).toMatchObject({
+      actorUserId: member.id,
+      capability: 'daemon.admin',
+      act: 'server:read',
+      decision: { allow: false, reason: 'not-daemon-admin' },
     });
-    expect(after.status).toBe(401);
   });
 });
