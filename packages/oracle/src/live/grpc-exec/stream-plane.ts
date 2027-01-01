@@ -17,6 +17,7 @@
 
 import type { GrpcStreamEventWire, GrpcStreamMessageWire } from '@openheaders/core/bridge';
 import type { ExecutedGrpcScriptMark, ExecutedProxyRoute, LiveHeldBack } from '@openheaders/core/types';
+import { createOwnedSends, type SendOwner } from '../owned-sends';
 
 /** Flush the pending message batch on this cadence — the HTTP
  *  emitter's window; per-message `atMs` stamps keep arrival fidelity
@@ -147,29 +148,36 @@ export interface ActiveGrpcStreamHandle {
   end(): void;
 }
 
-const activeStreams = new Map<string, ActiveGrpcStreamHandle>();
+const activeStreams = createOwnedSends<ActiveGrpcStreamHandle>();
 
-/** Register an open stream's upstream handle under its send id.
- *  Returns the unregister disposer — the executor calls it on settle. */
-export function registerActiveGrpcStream(sendId: string, handle: ActiveGrpcStreamHandle): () => void {
-  activeStreams.set(sendId, handle);
-  return () => {
-    activeStreams.delete(sendId);
-  };
+/** Register an open stream's upstream handle under its send id, as its
+ *  owner's (`owned-sends.ts`). Returns the unregister disposer — the
+ *  executor calls it on settle. */
+export function registerActiveGrpcStream(
+  sendId: string,
+  handle: ActiveGrpcStreamHandle,
+  owner?: SendOwner,
+): () => void {
+  return activeStreams.register(sendId, owner, handle);
 }
 
-/** Write one upstream message. `success: false` with no error = no
- *  such stream (settled, unknown id, or a server-stream call, which
- *  never registers a handle). */
-export function sendActiveGrpcStreamMessage(sendId: string, messageText: string): { success: boolean; error?: string } {
-  const handle = activeStreams.get(sendId);
+/** Write one upstream message into `owner`'s stream. The no-stream
+ *  answer = they have none by that id (settled, unknown id, another
+ *  person's, or a server-stream call, which never registers a handle). */
+export function sendActiveGrpcStreamMessage(
+  sendId: string,
+  messageText: string,
+  owner?: SendOwner,
+): { success: boolean; error?: string } {
+  const handle = activeStreams.get(sendId, owner);
   if (!handle) return { success: false, error: 'No open gRPC stream with this id.' };
   return handle.send(messageText);
 }
 
-/** Half-close an open stream's client side. False = no such stream. */
-export function endActiveGrpcClientStream(sendId: string): boolean {
-  const handle = activeStreams.get(sendId);
+/** Half-close the client side of `owner`'s open stream. False = they
+ *  have no such stream. */
+export function endActiveGrpcClientStream(sendId: string, owner?: SendOwner): boolean {
+  const handle = activeStreams.get(sendId, owner);
   if (!handle) return false;
   handle.end();
   return true;

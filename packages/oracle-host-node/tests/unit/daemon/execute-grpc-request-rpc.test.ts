@@ -517,6 +517,61 @@ describe('handleExecuteGrpcRequestRpc — sendId spine', () => {
     await handleExecuteGrpcRequestRpc({ draft: makeGrpcRequest(), sendId: 'send-2' }, transport);
     expect(stopActiveSend('send-2')).toBe(false);
   });
+
+  it("registers a call the door runs for a person as theirs — another person's Stop and this host's own find nothing", async () => {
+    seedStorage([], [makeSpec()]);
+    let invoked = false;
+    const transport: GrpcTransport = {
+      invoke: (_req, signal) => {
+        invoked = true;
+        return new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () =>
+            reject(new GrpcTransportError('Call aborted before a response arrived.')),
+          );
+        });
+      },
+    };
+    const pending = grpcRequestThroughDoor(
+      { draft: makeGrpcRequest(), sendId: 'send-3' },
+      { asker: 'other-host', actsFor: 'user-john-doe', ownTransport: transport },
+    );
+    await vi.waitFor(() => {
+      expect(invoked).toBe(true);
+    });
+    expect(stopActiveSend('send-3', 'user-jane-doe')).toBe(false);
+    expect(stopActiveSend('send-3')).toBe(false);
+    expect(stopActiveSend('send-3', 'user-john-doe')).toBe(true);
+    const result = await pending;
+    expect(result.snapshot?.error).toBe('Call stopped before a response arrived.');
+  });
+
+  it('registers a stream the door runs for a person as theirs — the hand-over from the invoke to the stream leg keeps the person', async () => {
+    seedStorage([], [makeSpec()]);
+    let opened = false;
+    const transport: GrpcTransport = {
+      invoke: () => Promise.reject(new Error('unary invoke not expected')),
+      openStream(_request, callbacks, signal) {
+        opened = true;
+        signal?.addEventListener('abort', () => callbacks.onEnd(new GrpcTransportError('aborted')));
+        return { sendMessage: () => {}, halfClose: () => {} };
+      },
+    };
+    const pending = grpcRequestThroughDoor(
+      {
+        draft: makeGrpcRequest({ method: { service: 'library.v1.Library', rpc: 'WatchBooks' } }),
+        sendId: 'send-4',
+      },
+      { asker: 'other-host', actsFor: 'user-john-doe', ownTransport: transport, emitStreamEvent: () => {} },
+    );
+    await vi.waitFor(() => {
+      expect(opened).toBe(true);
+    });
+    expect(stopActiveSend('send-4', 'user-jane-doe')).toBe(false);
+    expect(stopActiveSend('send-4')).toBe(false);
+    expect(stopActiveSend('send-4', 'user-john-doe')).toBe(true);
+    const result = await pending;
+    expect(result.snapshot?.error).toBe('Call stopped before a response arrived.');
+  });
 });
 
 describe('handleExecuteGrpcRequestRpc — auth injection', () => {

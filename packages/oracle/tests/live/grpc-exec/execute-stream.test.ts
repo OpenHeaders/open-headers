@@ -390,6 +390,33 @@ describe('executeGrpcStream — settle paths', () => {
     expect(snapshot.messages[0].dataBase64).toBe(encodeBase64Bytes(encodedNote('one')));
   });
 
+  it("registers a stream run for a person as theirs — another person's riders and Stop, and the host's own, find nothing", async () => {
+    const fake = streamTransport();
+    const pending = executeGrpcStream(
+      params(fake.transport, {
+        shape: 'client-streaming',
+        initialMessage: null,
+        sendId: 'send-owned',
+        sendOwner: 'user-john-doe',
+      }),
+    );
+    expect(sendActiveGrpcStreamMessage('send-owned', '{"text":"one"}', 'user-jane-doe').success).toBe(false);
+    expect(sendActiveGrpcStreamMessage('send-owned', '{"text":"one"}').success).toBe(false);
+    expect(endActiveGrpcClientStream('send-owned', 'user-jane-doe')).toBe(false);
+    expect(stopActiveSend('send-owned', 'user-jane-doe')).toBe(false);
+    expect(stopActiveSend('send-owned')).toBe(false);
+    expect(fake.sentUp).toHaveLength(0);
+    expect(fake.signal()?.aborted).toBe(false);
+
+    expect(sendActiveGrpcStreamMessage('send-owned', '{"text":"one"}', 'user-john-doe')).toEqual({ success: true });
+    expect(fake.sentUp).toHaveLength(1);
+    expect(stopActiveSend('send-owned', 'user-john-doe')).toBe(true);
+    fake.cb().onEnd(new GrpcTransportError('aborted'));
+    const snapshot = await pending;
+    expect(snapshot.error).toBe('Call stopped before a response arrived.');
+    expect(snapshot.messages.map((m) => m.direction)).toEqual(['up']);
+  });
+
   it('aborts past the response byte cap and records the truncated truth', async () => {
     const fake = streamTransport();
     const pending = executeGrpcStream(params(fake.transport, { maxBodyBytes: 16 }));

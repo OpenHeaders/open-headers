@@ -1473,6 +1473,24 @@ describe('executeOverTransport — streaming capture mode (F1)', () => {
     expect(log.frames).toHaveLength(0);
   });
 
+  it("registers a send run for a person as theirs — another person's Stop and the host's own find nothing", async () => {
+    const transport = streamingTransport(async (_observer, signal) => {
+      await new Promise<void>((resolve) => {
+        signal?.addEventListener('abort', () => resolve());
+      });
+      throw new TransportError('This operation was aborted.');
+    });
+    const pending = executeOverTransport(makeResolved(), transport, {
+      stream: { sendId: 'send-owned', owner: 'user-john-doe', emitFrame: () => undefined },
+    });
+    await sleep(20);
+    expect(stopActiveSend('send-owned', 'user-jane-doe')).toBe(false);
+    expect(stopActiveSend('send-owned')).toBe(false);
+    expect(stopActiveSend('send-owned', 'user-john-doe')).toBe(true);
+    const snap = await pending;
+    expect(snap.error).toBe('Request stopped before a response arrived.');
+  });
+
   it('falls back to buffered send when the transport has no streaming leg — no frames, no rider', async () => {
     const log = frameLog();
     const { transport } = captureTransport();

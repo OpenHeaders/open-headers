@@ -202,6 +202,21 @@ describe('the request route — the host seam', () => {
     await executeRequestRoute({ draft: REQUEST, offDevice: true }, fakeHost());
     expect(h.stepRuns.map((run) => run.options.offDevice)).toEqual([undefined]);
   });
+
+  it("names the door's person as the owner of a streamed send on both runners — never a field of the frame", async () => {
+    const forJohn: RequestRouteHost = { ...fakeHost(), actsFor: 'user-john-doe' };
+    await executeRequestRoute({ draft: REQUEST, sendId: 'send-1' }, forJohn);
+    h.chain = { pre: [{ source: 'oh.setHeader("X", "1")' }], post: [] };
+    await executeRequestRoute({ draft: REQUEST, sendId: 'send-2' }, forJohn);
+    expect((h.stepRuns[0].options.stream as { owner?: string }).owner).toBe('user-john-doe');
+    expect((h.interactiveRuns[0].options.stream as { owner?: string }).owner).toBe('user-john-doe');
+
+    // A door that names nobody runs the send as this host's own, whatever the frame claims.
+    h.chain = { pre: [], post: [] };
+    h.stepRuns = [];
+    await executeRequestRoute({ draft: REQUEST, sendId: 'send-3', actsFor: 'user-jane-doe' }, fakeHost());
+    expect((h.stepRuns[0].options.stream as { owner?: string }).owner).toBeUndefined();
+  });
 });
 
 describe('the request route — the pin rules', () => {

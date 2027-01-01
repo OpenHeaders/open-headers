@@ -16,6 +16,7 @@
  */
 
 import type { RequestStreamEventWire, RequestStreamHeadWire } from '@openheaders/core/bridge';
+import { createOwnedSends, type SendOwner } from '../owned-sends';
 
 /**
  * Flush the pending chunk buffer on this cadence. TIME is what engages
@@ -32,29 +33,27 @@ const FLUSH_MAX_BYTES = 64 * 1024;
 
 // ── Active-send registry ────────────────────────────────────────────
 
-const activeSends = new Map<string, () => void>();
+const activeSends = createOwnedSends<() => void>();
 
 /**
- * Register an in-flight send's stop hook under its caller-minted id.
- * Returns the unregister disposer — the executor calls it when the
- * exchange settles (any path). Re-registering an id replaces the hook;
- * ids are caller-minted UUIDs, so collisions mean caller reuse.
+ * Register an in-flight send's stop hook under its caller-minted id,
+ * as its owner's (`owned-sends.ts`). Returns the unregister disposer —
+ * the executor calls it when the exchange settles (any path). The same
+ * owner re-registering an id replaces their hook: caller reuse.
  */
-export function registerActiveSend(sendId: string, onStop: () => void): () => void {
-  activeSends.set(sendId, onStop);
-  return () => {
-    activeSends.delete(sendId);
-  };
+export function registerActiveSend(sendId: string, onStop: () => void, owner?: SendOwner): () => void {
+  return activeSends.register(sendId, owner, onStop);
 }
 
 /**
- * Stop an in-flight send. Returns false when no send with that id is
- * active (already settled, never registered). The hook is the
- * executor's closure — it marks the send user-stopped and aborts the
- * exchange, which materializes the snapshot from whatever arrived.
+ * Stop an in-flight send of `owner`'s. Returns false when they have no
+ * active send with that id (already settled, never registered, or
+ * another person's). The hook is the executor's closure — it marks the
+ * send user-stopped and aborts the exchange, which materializes the
+ * snapshot from whatever arrived.
  */
-export function stopActiveSend(sendId: string): boolean {
-  const onStop = activeSends.get(sendId);
+export function stopActiveSend(sendId: string, owner?: SendOwner): boolean {
+  const onStop = activeSends.get(sendId, owner);
   if (!onStop) return false;
   onStop();
   return true;

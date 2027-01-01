@@ -66,7 +66,8 @@ export function nodeRequestTransportFor(
 export interface NodeRequestDoor {
   /** Who asks through this door — what the script gate reads. */
   asker: ExecuteAsker;
-  /** The person another host asks for — a script's write is theirs. Absent where this host's own person asks. */
+  /** The person another host asks for — a script's write and the send's
+   *  Stop are theirs. Absent where this host's own person asks. */
   actsFor?: string | null;
   /** That person sits on another device — the send reads no vault entry of this host. Absent where the asker is on this one. */
   offDevice?: boolean;
@@ -81,6 +82,7 @@ export function createNodeRequestRouteHost(door: NodeRequestDoor): RequestRouteH
       nodeRequestTransportFor(placeBackendId, workspaceId, door.ownTransport),
     resolveScriptRunner: scriptSeamsOf(door.asker, door.actsFor, door.offDevice).resolveScriptRunner,
     offDevice: door.offDevice,
+    actsFor: door.actsFor ?? undefined,
     emitStreamEvent: door.emitStreamEvent ?? broadcastStreamFrameLocally,
   };
 }

@@ -164,7 +164,9 @@ async function runRequestRoute(
   const scope = executeRouteScope(message);
   const { workspaceId, readWorkspaceId } = pinned;
   const stream: ExecuteStreamOptions | undefined =
-    scope.sendId !== undefined ? { sendId: scope.sendId, emitFrame: host.emitStreamEvent } : undefined;
+    scope.sendId !== undefined
+      ? { sendId: scope.sendId, owner: host.actsFor, emitFrame: host.emitStreamEvent }
+      : undefined;
   const transport = host.transportFor(scope.placeBackendId, readWorkspaceId);
   // The gate spans the full ancestor-first chain — a request with no
   // own scripts still runs its collection's/folder's slots.

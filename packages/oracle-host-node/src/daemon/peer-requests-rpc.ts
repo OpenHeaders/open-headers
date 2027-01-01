@@ -34,7 +34,8 @@
  * not at all, whichever workspace its frame names — this host's active
  * one, another, or none — and whatever script mode a person chose here.
  * It names the peer's user on each send too: what that script writes is
- * the peer's write, in the workspace the send was judged on. And it
+ * the peer's write, in the workspace the send was judged on, and the
+ * send's Stop and its stream's riders answer that user alone. And it
  * says whether the peer sits on another device: such a send reads no
  * vault entry of this host — the same-device law the sync planes hold
  * (`@openheaders/oracle/live/request-exec/vault-reach`).
@@ -155,25 +156,29 @@ export function createPeerRequestsRpc(options: PeerRequestsRpcOptions = {}): WsP
       const type = message.type as string;
 
       // Stop rides ahead of the act tier: the frame carries no
-      // workspace to gate on, and the caller-minted `sendId` (an
-      // unguessable UUID handed out by this host's own executeRequest
-      // admission) IS the authorization — the action only cancels the
-      // caller's own exchange, it reads nothing. Authenticated
-      // admission still gates entry; no capability decision is made,
-      // so no audit row (the opt-in tier precedent).
+      // workspace to gate on. The `sendId` is the caller's own mint —
+      // any string, a name within their sends — so it is asked as the
+      // peer's user: it reaches a send run for that person and no
+      // other (`@openheaders/oracle/live/owned-sends`), and another
+      // person's id answers as one nobody registered. The action only
+      // cancels the caller's own exchange, it reads nothing; no
+      // capability decision is made, so no audit row (the opt-in tier
+      // precedent).
       if (type === 'abortRequestSend') {
-        return { success: typeof message.sendId === 'string' && stopActiveSend(message.sendId) };
+        return { success: typeof message.sendId === 'string' && stopActiveSend(message.sendId, peer.userId) };
       }
-      // The gRPC upstream riders share that posture verbatim: keyed by
-      // the caller's own sendId, they write into / half-close only the
-      // caller's open stream — sendId-authorized, no capability row.
+      // The gRPC upstream riders share that posture verbatim: asked as
+      // the peer's user, they write into / half-close only that
+      // person's open stream — no capability row.
       if (type === 'sendGrpcStreamMessage') {
         return typeof message.sendId === 'string' && typeof message.messageText === 'string'
-          ? sendActiveGrpcStreamMessage(message.sendId, message.messageText)
+          ? sendActiveGrpcStreamMessage(message.sendId, message.messageText, peer.userId)
           : { success: false, error: 'No stream id or message provided' };
       }
       if (type === 'endGrpcClientStream') {
-        return { success: typeof message.sendId === 'string' && endActiveGrpcClientStream(message.sendId) };
+        return {
+          success: typeof message.sendId === 'string' && endActiveGrpcClientStream(message.sendId, peer.userId),
+        };
       }
 
       // CLI-status probe — the extension Add-ons row's honest state.

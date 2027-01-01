@@ -27,6 +27,7 @@ import type { RequestStreamEventWire } from '@openheaders/core/bridge';
 import type { ExecutedRequestSnapshot, RequestBody } from '@openheaders/core/types';
 import { appendQueryParams, ensureScheme } from '@openheaders/core/utils';
 import { getFileBlob } from '../../entity/files-store';
+import type { SendOwner } from '../owned-sends';
 import type { ResolvedRequest } from './resolve-request';
 import { createStreamEmitter, registerActiveSend } from './send-stream';
 import {
@@ -58,6 +59,9 @@ const STOPPED_BEFORE_RESPONSE = 'Request stopped before a response arrived.';
 export interface ExecuteStreamOptions {
   /** Caller-minted id — the live frames' tag and the Stop handle. */
   sendId: string;
+  /** The person the send is run for — the Stop handle is theirs alone
+   *  (`owned-sends.ts`). Absent = this host's own person. */
+  owner?: SendOwner;
   /** Host broadcast the flush-batched `requestStreamEvent` frames ride
    *  (chrome messages / `webContents.send` / daemon WS frames). */
   emitFrame: (event: RequestStreamEventWire) => void;
@@ -368,10 +372,14 @@ export async function executeOverTransport(
   let headArrived = false;
   const unregister =
     stream !== undefined && controller !== null
-      ? registerActiveSend(stream.sendId, () => {
-          stopped = true;
-          controller.abort();
-        })
+      ? registerActiveSend(
+          stream.sendId,
+          () => {
+            stopped = true;
+            controller.abort();
+          },
+          stream.owner,
+        )
       : null;
 
   const startedAt = performance.now();

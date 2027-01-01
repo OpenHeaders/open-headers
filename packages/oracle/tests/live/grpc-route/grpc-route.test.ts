@@ -180,6 +180,13 @@ describe('the gRPC route — the host seam', () => {
     await executeGrpcRequestRoute({ draft: grpcRequest(), offDevice: true }, fakeHost());
     expect(h.runs.map((run) => run.options.offDevice)).toEqual([true, undefined]);
   });
+
+  it("names the door's person as the owner of a call that carries a send id — never a field of the frame", async () => {
+    const forJohn: GrpcRouteHost = { ...fakeHost(), actsFor: 'user-john-doe' };
+    await executeGrpcRequestRoute({ draft: grpcRequest(), sendId: 's-5' }, forJohn);
+    await executeGrpcRequestRoute({ draft: grpcRequest(), sendId: 's-6', sendOwner: 'user-jane-doe' }, fakeHost());
+    expect(h.runs.map((run) => run.options.sendOwner)).toEqual(['user-john-doe', undefined]);
+  });
 });
 
 describe('the gRPC route — the pin rules and the loads', () => {

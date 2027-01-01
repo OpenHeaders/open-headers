@@ -58,7 +58,9 @@ function broadcastGrpcStreamFrameLocally(event: GrpcStreamEventWire): void {
 export interface NodeGrpcDoor {
   /** Who asks through this door — what the script gate reads. */
   asker: ExecuteAsker;
-  /** The person another host asks for — a script's write is theirs. Absent where this host's own person asks. */
+  /** The person another host asks for — a script's write, the call's
+   *  Stop and its stream's riders are theirs. Absent where this host's
+   *  own person asks. */
   actsFor?: string | null;
   /** That person sits on another device — the call reads no vault entry of this host. Absent where the asker is on this one. */
   offDevice?: boolean;
@@ -77,6 +79,7 @@ export function createNodeGrpcRouteHost(door: NodeGrpcDoor): GrpcRouteHost {
     resolveScriptHost: scriptSeamsOf(door.asker, door.actsFor, door.offDevice).resolveScriptHost,
     refreshTransportFor: () => nodeRequestTransport,
     offDevice: door.offDevice,
+    actsFor: door.actsFor ?? undefined,
     emitStreamEvent: door.emitStreamEvent ?? broadcastGrpcStreamFrameLocally,
   };
 }

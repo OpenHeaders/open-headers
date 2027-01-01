@@ -108,6 +108,7 @@ vi.mock('@openheaders/oracle/entity/arrival-trust-store', () => ({
 import type { ScriptExecutionResult } from '@openheaders/core/scripts';
 import { OH, setHostStorage } from '@openheaders/core/storage';
 import { __resetRateLimiterForTests } from '@openheaders/oracle/live/request-exec/rate-limiter';
+import { stopActiveSend } from '@openheaders/oracle/live/request-exec/send-stream';
 import { OFF_DEVICE_VAULT_HINT } from '@openheaders/oracle/live/request-exec/vault-reach';
 import { handleExecuteGraphqlRequestRpc as graphqlRequestThroughDoor } from '../../../src/daemon/execute-graphql-request-rpc';
 import {
@@ -744,6 +745,31 @@ describe('handleExecuteRequestRpc — streaming capture mode (sendId)', () => {
     expect(result.snapshot?.body).toBe('buffered');
     expect(streamingCalls()).toBe(0);
     expect(frames).toHaveLength(0);
+  });
+
+  it("registers a send the door runs for a person as theirs — another person's Stop and this host's own find nothing", async () => {
+    let dialed = false;
+    const transport: RequestTransport = {
+      send: () => Promise.reject(new Error('buffered send not expected')),
+      sendStreaming: (_req, _observer, signal) => {
+        dialed = true;
+        return new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(new Error('This operation was aborted.')));
+        });
+      },
+    };
+    const pending = requestThroughDoor(
+      { type: 'executeRequest', draft: makeRequest(), sendId: 'send-owned-rpc' },
+      { asker: 'other-host', actsFor: 'user-john-doe', ownTransport: transport, emitStreamEvent: () => {} },
+    );
+    await vi.waitFor(() => {
+      expect(dialed).toBe(true);
+    });
+    expect(stopActiveSend('send-owned-rpc', 'user-jane-doe')).toBe(false);
+    expect(stopActiveSend('send-owned-rpc')).toBe(false);
+    expect(stopActiveSend('send-owned-rpc', 'user-john-doe')).toBe(true);
+    const result = await pending;
+    expect(result.snapshot?.error).toBe('Request stopped before a response arrived.');
   });
 });
 

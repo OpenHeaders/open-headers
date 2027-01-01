@@ -35,7 +35,8 @@
  *      a malformed frame answers a structured refusal.
  *
  * Both exchanges ride the SAME active-send registry as a context send,
- * so the caller's `abortRequestSend` is its Stop. The HTTP send's
+ * registered as the peer's user, so the caller's `abortRequestSend` is
+ * its Stop and nobody else's is. The HTTP send's
  * flush-batched `requestStreamEvent` emitter fans the head and body
  * chunks back to the calling user's peers. The context does everything
  * after the answer: its snapshot, its jar, its scripts.
@@ -112,11 +113,11 @@ export function createDelegatedRequestsRpc(options: DelegatedRequestsRpcOptions 
       if (message.type === DELEGATE_GRPC_INVOKE_CHANNEL) {
         const parsed = parseDelegatedGrpcInvokeFrame(message);
         if (!parsed.ok) return { success: false, error: parsed.error, executedOn };
-        return runDelegatedGrpcInvoke(parsed.frame, grpcTransport, executedOn);
+        return runDelegatedGrpcInvoke(parsed.frame, grpcTransport, peer.userId, executedOn);
       }
       const parsed = parseDelegatedRequestFrame(message);
       if (!parsed.ok) return { success: false, error: parsed.error, executedOn };
-      return runDelegatedSend(parsed.frame, transport, peerStreamFrameSink(peer.userId), executedOn);
+      return runDelegatedSend(parsed.frame, transport, peer.userId, peerStreamFrameSink(peer.userId), executedOn);
     },
   };
 }
@@ -132,12 +133,13 @@ export function createDelegatedRequestsRpc(options: DelegatedRequestsRpcOptions 
 async function runDelegatedSend(
   frame: ParsedDelegatedRequestFrame,
   transport: RequestTransport,
+  owner: string,
   emitFrame: Parameters<typeof createStreamEmitter>[1],
   executedOn: DelegatedExecutedOn,
 ): Promise<DelegatedRequestResult> {
   const emitter = createStreamEmitter(frame.sendId, emitFrame);
   const controller = new AbortController();
-  const unregister = registerActiveSend(frame.sendId, () => controller.abort());
+  const unregister = registerActiveSend(frame.sendId, () => controller.abort(), owner);
   try {
     const response =
       transport.sendStreaming !== undefined
@@ -184,10 +186,11 @@ async function runDelegatedSend(
 async function runDelegatedGrpcInvoke(
   frame: { sendId: string; workspaceId: string; request: Parameters<GrpcTransport['invoke']>[0] },
   transport: GrpcTransport,
+  owner: string,
   executedOn: DelegatedExecutedOn,
 ): Promise<DelegatedGrpcInvokeResult> {
   const controller = new AbortController();
-  const unregister = registerActiveSend(frame.sendId, () => controller.abort());
+  const unregister = registerActiveSend(frame.sendId, () => controller.abort(), owner);
   try {
     const response = await transport.invoke(frame.request, controller.signal);
     return { success: true, response: encodeDelegatedGrpcResponse(response), executedOn };

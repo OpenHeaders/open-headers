@@ -72,6 +72,7 @@ import type { OracleWsServer, PeerSummary } from '../../../src/host-runtime/ws-s
 
 const PEER = { userId: 'user-1' };
 const LOOPBACK_PEER = { userId: 'user-1', isLoopback: true };
+const OTHER_PEER = { userId: 'user-2' };
 /** What the door says of `PEER` on a send: its user, and that a socket off loopback is another device. */
 const SENT_FOR_PEER = { actsFor: 'user-1', offDevice: true };
 
@@ -137,22 +138,50 @@ describe('createPeerRequestsRpc — getCliStatusSummary', () => {
 });
 
 describe('createPeerRequestsRpc — abortRequestSend', () => {
-  it('stops a registered send by its id without identity resolution or an audit row', async () => {
+  it("stops the peer's own registered send by its id without identity resolution or an audit row", async () => {
     let stopped = false;
-    const unregister = registerActiveSend('send-abc', () => {
-      stopped = true;
-    });
+    const unregister = registerActiveSend(
+      'send-abc',
+      () => {
+        stopped = true;
+      },
+      PEER.userId,
+    );
     try {
       const rpc = createPeerRequestsRpc();
       await expect(rpc.dispatch({ type: 'abortRequestSend', sendId: 'send-abc' }, PEER)).resolves.toEqual({
         success: true,
       });
       expect(stopped).toBe(true);
-      // The sendId IS the authorization — no capability tier runs.
+      // The id is asked as the peer's user — no capability tier runs.
       expect(h.resolveSnapshot).not.toHaveBeenCalled();
       expect(h.audits).toHaveLength(0);
     } finally {
       unregister();
+    }
+  });
+
+  it("answers another person's send, and this host's own, as an id nobody registered — neither is stopped", async () => {
+    const stops: string[] = [];
+    const unregisterTheirs = registerActiveSend('send-theirs', () => stops.push('theirs'), OTHER_PEER.userId);
+    const unregisterHost = registerActiveSend('send-host', () => stops.push('host'));
+    try {
+      const rpc = createPeerRequestsRpc();
+      await expect(rpc.dispatch({ type: 'abortRequestSend', sendId: 'send-theirs' }, PEER)).resolves.toEqual({
+        success: false,
+      });
+      await expect(rpc.dispatch({ type: 'abortRequestSend', sendId: 'send-host' }, PEER)).resolves.toEqual({
+        success: false,
+      });
+      expect(stops).toEqual([]);
+      await expect(rpc.dispatch({ type: 'abortRequestSend', sendId: 'send-theirs' }, OTHER_PEER)).resolves.toEqual({
+        success: true,
+      });
+      expect(stops).toEqual(['theirs']);
+      expect(h.audits).toHaveLength(0);
+    } finally {
+      unregisterTheirs();
+      unregisterHost();
     }
   });
 
@@ -462,15 +491,19 @@ describe('createPeerRequestsRpc — executeGrpcRequest', () => {
 });
 
 describe('createPeerRequestsRpc — gRPC upstream riders', () => {
-  it('writes into a registered stream by its sendId without identity resolution or an audit row', async () => {
+  it("writes into the peer's own registered stream by its sendId without identity resolution or an audit row", async () => {
     const sent: string[] = [];
-    const unregister = registerActiveGrpcStream('grpc-abc', {
-      send: (messageText: string) => {
-        sent.push(messageText);
-        return { success: true };
+    const unregister = registerActiveGrpcStream(
+      'grpc-abc',
+      {
+        send: (messageText: string) => {
+          sent.push(messageText);
+          return { success: true };
+        },
+        end: () => {},
       },
-      end: () => {},
-    });
+      PEER.userId,
+    );
     try {
       const rpc = createPeerRequestsRpc();
       await expect(
@@ -484,14 +517,18 @@ describe('createPeerRequestsRpc — gRPC upstream riders', () => {
     }
   });
 
-  it('half-closes a registered stream and answers false for unknown ids', async () => {
+  it("half-closes the peer's own registered stream and answers false for unknown ids", async () => {
     let ended = false;
-    const unregister = registerActiveGrpcStream('grpc-abc', {
-      send: () => ({ success: true }),
-      end: () => {
-        ended = true;
+    const unregister = registerActiveGrpcStream(
+      'grpc-abc',
+      {
+        send: () => ({ success: true }),
+        end: () => {
+          ended = true;
+        },
       },
-    });
+      PEER.userId,
+    );
     try {
       const rpc = createPeerRequestsRpc();
       await expect(rpc.dispatch({ type: 'endGrpcClientStream', sendId: 'grpc-abc' }, PEER)).resolves.toEqual({
@@ -503,6 +540,41 @@ describe('createPeerRequestsRpc — gRPC upstream riders', () => {
       });
     } finally {
       unregister();
+    }
+  });
+
+  it("answers another person's stream, and this host's own, as one that is not open — nothing is written or ended", async () => {
+    const touched: string[] = [];
+    const handleOf = (whose: string) => ({
+      send: () => {
+        touched.push(`${whose} send`);
+        return { success: true };
+      },
+      end: () => {
+        touched.push(`${whose} end`);
+      },
+    });
+    const unregisterTheirs = registerActiveGrpcStream('grpc-theirs', handleOf('theirs'), OTHER_PEER.userId);
+    const unregisterHost = registerActiveGrpcStream('grpc-host', handleOf('host'));
+    try {
+      const rpc = createPeerRequestsRpc();
+      for (const sendId of ['grpc-theirs', 'grpc-host']) {
+        await expect(
+          rpc.dispatch({ type: 'sendGrpcStreamMessage', sendId, messageText: '{"x":1}' }, PEER),
+        ).resolves.toEqual({ success: false, error: 'No open gRPC stream with this id.' });
+        await expect(rpc.dispatch({ type: 'endGrpcClientStream', sendId }, PEER)).resolves.toEqual({
+          success: false,
+        });
+      }
+      expect(touched).toEqual([]);
+      await expect(rpc.dispatch({ type: 'endGrpcClientStream', sendId: 'grpc-theirs' }, OTHER_PEER)).resolves.toEqual({
+        success: true,
+      });
+      expect(touched).toEqual(['theirs end']);
+      expect(h.audits).toHaveLength(0);
+    } finally {
+      unregisterTheirs();
+      unregisterHost();
     }
   });
 

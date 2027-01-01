@@ -74,7 +74,7 @@ export async function executeGrpcRequestRoute(
       transport: lease.transport,
       spec,
       ...(reflectedFiles !== undefined ? { reflectedFiles } : {}),
-      ...(scope.sendId !== undefined ? { sendId: scope.sendId } : {}),
+      ...(scope.sendId !== undefined ? { sendId: scope.sendId, sendOwner: host.actsFor } : {}),
       emitStreamEvent: host.emitStreamEvent,
       ...(refreshTransport !== undefined
         ? { refreshOAuth: buildRefreshOAuthHook(workspaceId ?? undefined, refreshTransport) }

@@ -306,11 +306,39 @@ describe('createDelegatedRequestsRpc — the exchange', () => {
     const rpc = createDelegatedRequestsRpc({ transport });
     const pending = rpc.dispatch(frame({ sendId: 'send-stop' }), PEER);
     await vi.waitFor(() => expect(transport.calls).toHaveLength(1));
-    expect(stopActiveSend('send-stop')).toBe(true);
+    // The send is the peer's user's: nobody else's Stop reaches it.
+    expect(stopActiveSend('send-stop', 'user-2')).toBe(false);
+    expect(stopActiveSend('send-stop')).toBe(false);
+    expect(stopActiveSend('send-stop', PEER.userId)).toBe(true);
     const result = (await pending) as DelegatedRequestResult;
     expect(result.success && result.response.streamEndedEarly).toEqual({ reason: 'aborted' });
     // Settled sends leave the registry.
-    expect(stopActiveSend('send-stop')).toBe(false);
+    expect(stopActiveSend('send-stop', PEER.userId)).toBe(false);
+  });
+
+  it("keeps a person's Stop when another person delegates a send under the same id and it settles", async () => {
+    const waiting = fakeTransport(
+      (_request, _observer, signal) =>
+        new Promise<TransportResponse>((resolve) => {
+          signal?.addEventListener('abort', () =>
+            resolve({ ...RESPONSE, body: '{"ok"', bodyBytes: 5, streamEndedEarly: { reason: 'aborted' } }),
+          );
+        }),
+    );
+    const first = createDelegatedRequestsRpc({ transport: waiting }).dispatch(frame({ sendId: 'send-same' }), PEER);
+    await vi.waitFor(() => expect(waiting.calls).toHaveLength(1));
+
+    const quick = fakeTransport(async () => RESPONSE);
+    const second = (await createDelegatedRequestsRpc({ transport: quick }).dispatch(frame({ sendId: 'send-same' }), {
+      userId: 'user-2',
+    })) as DelegatedRequestResult;
+    expect(second.success).toBe(true);
+
+    // The second person's send came and went; the first person's Stop is still theirs.
+    expect(stopActiveSend('send-same', 'user-2')).toBe(false);
+    expect(stopActiveSend('send-same', PEER.userId)).toBe(true);
+    const result = (await first) as DelegatedRequestResult;
+    expect(result.success && result.response.streamEndedEarly).toEqual({ reason: 'aborted' });
   });
 
   it("answers the transport's classified failure with its hint, stamped — where it failed is still this host", async () => {
@@ -329,7 +357,7 @@ describe('createDelegatedRequestsRpc — the exchange', () => {
     expect(result.error).toBe('self signed certificate');
     expect(result.hint).toMatchObject({ kind: 'trust-certificate', code: 'DEPTH_ZERO_SELF_SIGNED_CERT' });
     expect(result.executedOn.kind).toBe('backend');
-    expect(stopActiveSend('send-1')).toBe(false);
+    expect(stopActiveSend('send-1', PEER.userId)).toBe(false);
   });
 
   it('falls back to the buffered send on a transport without the streaming leg', async () => {
@@ -469,10 +497,13 @@ describe('createDelegatedRequestsRpc — a unary gRPC call', () => {
     const rpc = createDelegatedRequestsRpc({ transport: fakeTransport(async () => RESPONSE), grpcTransport: grpc });
     const pending = rpc.dispatch(grpcFrame({ sendId: 'grpc-stop' }), PEER);
     await vi.waitFor(() => expect(grpc.calls).toHaveLength(1));
-    expect(stopActiveSend('grpc-stop')).toBe(true);
+    // The call is the peer's user's: nobody else's Stop reaches it.
+    expect(stopActiveSend('grpc-stop', 'user-2')).toBe(false);
+    expect(stopActiveSend('grpc-stop')).toBe(false);
+    expect(stopActiveSend('grpc-stop', PEER.userId)).toBe(true);
     const result = (await pending) as DelegatedGrpcInvokeResult;
     expect(result.success && result.response.bodyBase64).toBe('');
-    expect(stopActiveSend('grpc-stop')).toBe(false);
+    expect(stopActiveSend('grpc-stop', PEER.userId)).toBe(false);
   });
 
   it("answers the transport's classified pre-head failure with its canonical status and hint, stamped", async () => {
@@ -490,6 +521,6 @@ describe('createDelegatedRequestsRpc — a unary gRPC call', () => {
     expect(result).toMatchObject({ success: false, error: 'TLS certificate error', canonicalStatus: 14, hint });
     if (result.success) return;
     expect(result.executedOn.kind).toBe('backend');
-    expect(stopActiveSend('grpc-1')).toBe(false);
+    expect(stopActiveSend('grpc-1', PEER.userId)).toBe(false);
   });
 });

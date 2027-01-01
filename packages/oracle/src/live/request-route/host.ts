@@ -46,6 +46,12 @@ export interface RequestRouteHost {
    * door's word, never a field of the frame. Absent = on this device.
    */
   offDevice?: boolean;
+  /**
+   * The person the door's asker asks for: a send through it is theirs,
+   * and its Stop answers them alone (`owned-sends.ts`). The door's
+   * word, never a field of the frame. Absent = this host's own person.
+   */
+  actsFor?: string;
   /** The live-frame sink — the host's `requestStreamEvent` broadcast. */
   emitStreamEvent(event: RequestStreamEventWire): void;
 }

@@ -48,10 +48,11 @@ import type {
 } from '@openheaders/core/types';
 import { encodeBase64Bytes } from '@openheaders/core/utils';
 import { pickSessionDialPolicy } from '../dial-policy';
+import type { SendOwner } from '../owned-sends';
 import { registerActiveSend } from '../request-exec/send-stream';
 import { pickSessionTlsPolicy } from '../tls-policy';
 import { type GrpcScriptPlane, grpcFrameSnapshot } from './script-plane';
-import { createGrpcStreamEmitter, registerActiveGrpcStream } from './stream-plane';
+import { type ActiveGrpcStreamHandle, createGrpcStreamEmitter, registerActiveGrpcStream } from './stream-plane';
 import {
   GRPC_CANONICAL_CANCELLED,
   type GrpcStreamWriter,
@@ -119,6 +120,9 @@ export interface GrpcStreamExecuteParams {
   initialMessageSecret?: true;
   /** Caller-minted id — Stop hook + upstream-rider registry key. */
   sendId?: string;
+  /** The person the call is run for — both registrations are theirs
+   *  (`owned-sends.ts`). Absent = this host's own person. */
+  sendOwner?: SendOwner;
   /** Live-frame sink; frames only flow when both this and `sendId`
    *  are present. */
   emitEvent?: (event: GrpcStreamEventWire) => void;
@@ -183,10 +187,14 @@ export function executeGrpcStream(params: GrpcStreamExecuteParams): Promise<Exec
 
     const unregisterSend =
       params.sendId !== undefined
-        ? registerActiveSend(params.sendId, () => {
-            stopped = true;
-            controller.abort();
-          })
+        ? registerActiveSend(
+            params.sendId,
+            () => {
+              stopped = true;
+              controller.abort();
+            },
+            params.sendOwner,
+          )
         : null;
     let unregisterStream: (() => void) | null = null;
 
@@ -368,7 +376,7 @@ export function executeGrpcStream(params: GrpcStreamExecuteParams): Promise<Exec
 
     // Client/bidi: upstream rides the RPC riders until half-close.
     if (params.sendId !== undefined) {
-      unregisterStream = registerActiveGrpcStream(params.sendId, {
+      const handle: ActiveGrpcStreamHandle = {
         send: (messageText) => {
           if (settledResolve || halfClosed) return { success: false, error: 'The stream is no longer writable.' };
           let composed: unknown;
@@ -395,7 +403,8 @@ export function executeGrpcStream(params: GrpcStreamExecuteParams): Promise<Exec
           halfClosed = true;
           writer.halfClose();
         },
-      });
+      };
+      unregisterStream = registerActiveGrpcStream(params.sendId, handle, params.sendOwner);
     }
   });
 }

@@ -45,6 +45,7 @@ import type { GrpcScriptKind } from '@openheaders/core/scripts';
 import type { ExecutedGrpcSnapshot, GrpcRequest } from '@openheaders/core/types';
 import { encodeBase64Bytes, generateUid } from '@openheaders/core/utils';
 import { collectTemplateStringsDeep } from '@openheaders/core/variables';
+import type { SendOwner } from '../owned-sends';
 import { collectSlotChain, composeSlotChain, type SlotChainCarrier } from '../request-exec/script-chain';
 import type { SessionScriptHost } from '../request-exec/script-hooks';
 import { createScriptVariableScope } from '../request-exec/script-scope';
@@ -68,6 +69,10 @@ export interface ExecuteGrpcInvokeOptions extends GrpcCallSetupOptions, GrpcCall
    *  active-send registry (`abortRequestSend`); for streaming shapes
    *  it also keys the upstream-rider registry. */
   sendId?: string;
+  /** The person the call is run for — its Stop and its stream's riders
+   *  are theirs alone (`owned-sends.ts`). Absent = this host's own
+   *  person. */
+  sendOwner?: SendOwner;
   /** Live-frame sink for streaming shapes (`grpcStreamEvent`
    *  broadcasts); frames only flow when `sendId` is present too.
    *  Unary never emits — the resolving snapshot carries the reply. */
@@ -262,7 +267,7 @@ export async function executeGrpcInvoke(
       shape: rpc.streaming,
       initialMessage: rpc.streaming === 'server-streaming' ? encoded : null,
       ...(initialMessageSecret ? { initialMessageSecret: true } : {}),
-      ...(options.sendId !== undefined ? { sendId: options.sendId } : {}),
+      ...(options.sendId !== undefined ? { sendId: options.sendId, sendOwner: options.sendOwner } : {}),
       ...(options.emitStreamEvent !== undefined ? { emitEvent: options.emitStreamEvent } : {}),
       maxBodyBytes,
       ...(scripts !== null ? { scripts } : {}),
@@ -280,10 +285,14 @@ export async function executeGrpcInvoke(
   let stopped = false;
   const unregister =
     options.sendId !== undefined && controller !== null
-      ? registerActiveSend(options.sendId, () => {
-          stopped = true;
-          controller.abort();
-        })
+      ? registerActiveSend(
+          options.sendId,
+          () => {
+            stopped = true;
+            controller.abort();
+          },
+          options.sendOwner,
+        )
       : null;
   const startedAt = performance.now();
   try {
