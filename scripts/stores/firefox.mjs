@@ -3,7 +3,12 @@
  * version with the notes to the reviewer, as the Developer Hub's
  * "Submit a New Version" does: the add-ons API v5 upload, its
  * validation, then the version made from it. The version inherits the
- * license of the one before it; no release notes are set.
+ * license of the one before it.
+ *
+ * Its release notes are the extension's changelog entry's highlights, a
+ * list item each: the entry's own in English, `highlights/<version>.json`
+ * beside it in the eight other languages. A release without them is
+ * sent all the same, with no release notes.
  *
  * The add-on's newest versions are read first, with the same
  * credential. A store that already holds the version, served or in
@@ -16,13 +21,16 @@
  * carries a token of its own, signed with the secret and good for a
  * minute.
  *
- * Usage: node scripts/stores/firefox.mjs --zip <file> --version <version> --notes <file> [--source <file>] [--dry-run]
+ * Usage: node scripts/stores/firefox.mjs --zip <file> --version <version> --notes <file> [--source <file>]
+ *          [--changelog <dir>] [--dry-run]
  *   env: AMO_JWT_ISSUER, AMO_JWT_SECRET, AMO_ADDON, AMO_API_BASE (tests only)
  */
 
 import { createHmac, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readHighlights } from '../lib/changelog.mjs';
 import {
   describeFile,
   fail,
@@ -37,6 +45,19 @@ import {
 
 const SCRIPT = 'firefox';
 const NOTES_LIMIT = 3000;
+const RELEASE_NOTES_LIMIT = 3000;
+/** The store's name for each language of the app. */
+const STORE_LOCALES = {
+  en: 'en-US',
+  de: 'de',
+  es: 'es-ES',
+  fr: 'fr',
+  ja: 'ja',
+  ko: 'ko',
+  ro: 'ro',
+  ru: 'ru',
+  'zh-CN': 'zh-CN',
+};
 
 const args = parseStoreArgs(SCRIPT, process.argv.slice(2));
 heading(`Firefox Add-ons — ${args.version}${args.dryRun ? ' (dry run)' : ''}`);
@@ -46,6 +67,30 @@ const env = requireEnv(SCRIPT, ['AMO_JWT_ISSUER', 'AMO_JWT_SECRET', 'AMO_ADDON']
 const apiBase = process.env.AMO_API_BASE ?? 'https://addons.mozilla.org/api/v5';
 const notes = readNotes(SCRIPT, args.notes, NOTES_LIMIT);
 const versions = `/addons/addon/${env.AMO_ADDON}/versions/`;
+
+const changelogDir = args.changelog ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../changelog');
+const highlights = readHighlights(changelogDir, 'extension', args.version);
+const releaseNotes = highlights.lines
+  ? Object.fromEntries(
+      Object.entries(STORE_LOCALES).map(([locale, storeLocale]) => [
+        storeLocale,
+        highlights.lines[locale].map((line) => `- ${line}`).join('\n'),
+      ]),
+    )
+  : undefined;
+for (const [storeLocale, text] of Object.entries(releaseNotes ?? {})) {
+  if (text.length > RELEASE_NOTES_LIMIT) {
+    fail(
+      SCRIPT,
+      `the release notes in ${storeLocale} hold ${text.length} characters; the store takes ${RELEASE_NOTES_LIMIT}`,
+    );
+  }
+}
+report(
+  releaseNotes
+    ? `release notes: ${highlights.lines.en.length} lines in ${Object.keys(releaseNotes).length} languages`
+    : `no release notes: ${highlights.reason}`,
+);
 
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
 
@@ -115,7 +160,11 @@ if (validated.version !== args.version) {
 const version = await api(
   'POST',
   versions,
-  JSON.stringify({ upload: upload.uuid, approval_notes: notes }),
+  JSON.stringify({
+    upload: upload.uuid,
+    approval_notes: notes,
+    ...(releaseNotes ? { release_notes: releaseNotes } : {}),
+  }),
   'application/json',
 );
 report(

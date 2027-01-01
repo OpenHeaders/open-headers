@@ -14,7 +14,7 @@ export const POLL_MS = Number(process.env.STORE_POLL_MS ?? 5000);
 export const POLL_LOOKS = 60;
 
 /**
- * `--zip <file> --version <version> [--notes <file>] [--source <file>] [--dry-run]`.
+ * `--zip <file> --version <version> [--notes <file>] [--source <file>] [--changelog <dir>] [--dry-run]`.
  * Exits with the usage line on anything else.
  */
 export function parseStoreArgs(script, argv) {
@@ -23,7 +23,10 @@ export function parseStoreArgs(script, argv) {
     const flag = argv[index];
     if (flag === '--dry-run') {
       args.dryRun = true;
-    } else if (['--zip', '--version', '--notes', '--source'].includes(flag) && argv[index + 1] !== undefined) {
+    } else if (
+      ['--zip', '--version', '--notes', '--source', '--changelog'].includes(flag) &&
+      argv[index + 1] !== undefined
+    ) {
       args[flag.slice(2)] = argv[++index];
     } else {
       fail(script, `unknown argument ${flag}`);
