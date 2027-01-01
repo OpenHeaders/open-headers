@@ -34,6 +34,7 @@ import type Database from 'better-sqlite3';
 import * as v from 'valibot';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createPeerWorkspacePublicRpc } from '../../../src/daemon/peer-workspace-public';
+import { dropCopiesOffTheList, isWorkspacePublicHere } from '../../../src/daemon/public-copy-standing';
 import { createPublicWorkspaceHttpHandler } from '../../../src/daemon/public-workspace-http';
 import { openSqliteDatabase } from '../../../src/sync/sqlite-database';
 import { SqlitePublishedSnapshotStore } from '../../../src/sync/sqlite-published-snapshots';
@@ -128,6 +129,47 @@ describe('SqlitePublishedSnapshotStore', () => {
     expect(store.delete('ws-a')).toBe(true);
     expect(store.delete('ws-a')).toBe(false);
     expect(store.get('ws-a')).toBeNull();
+  });
+
+  it('names the workspaces a publication stands for', () => {
+    expect(store.workspaceIds()).toEqual([]);
+    store.put({ workspaceId: 'ws-a', payloadJson: '{}', publishedAt: 't1', publishedBy: 'u1' });
+    store.put({ workspaceId: 'ws-b', payloadJson: '{}', publishedAt: 't1', publishedBy: 'u1' });
+    store.put({ workspaceId: 'ws-a', payloadJson: '{"v":2}', publishedAt: 't2', publishedBy: 'u1' });
+    expect(store.workspaceIds().sort()).toEqual(['ws-a', 'ws-b']);
+    store.delete('ws-a');
+    expect(store.workspaceIds()).toEqual(['ws-b']);
+  });
+});
+
+describe('where a published copy stands', () => {
+  const put = (workspaceId: string) =>
+    store.put({ workspaceId, payloadJson: '{}', publishedAt: 't', publishedBy: 'u' });
+
+  it('a workspace is Public here only while the list holds it as Public', () => {
+    expect(isWorkspacePublicHere(WS_PUB)).toBe(true);
+    expect(isWorkspacePublicHere(WS_PRIV)).toBe(false);
+    expect(isWorkspacePublicHere('ws-gone')).toBe(false);
+  });
+
+  it('drops the copy of a workspace the list no longer holds, and names it', () => {
+    put(WS_PUB);
+    put('ws-gone');
+    put('ws-gone-too');
+    expect(dropCopiesOffTheList(store, [WS_PUB, WS_PRIV]).sort()).toEqual(['ws-gone', 'ws-gone-too']);
+    expect(store.workspaceIds()).toEqual([WS_PUB]);
+  });
+
+  it('drops nothing while every copy’s workspace is listed', () => {
+    put(WS_PUB);
+    expect(dropCopiesOffTheList(store, [WS_PUB, WS_PRIV])).toEqual([]);
+    expect(store.get(WS_PUB)).not.toBeNull();
+  });
+
+  it('drops every copy where the list holds no workspace', () => {
+    put(WS_PUB);
+    expect(dropCopiesOffTheList(store, [])).toEqual([WS_PUB]);
+    expect(store.workspaceIds()).toEqual([]);
   });
 });
 
@@ -306,6 +348,26 @@ describe('anonymous public HTTP route', () => {
     const disabled = createPublicWorkspaceHttpHandler({ store, enabled: false, webRootDir: webRoot });
     expect(run(disabled, 'GET', `/public/${WS_PUB}`).res.statusCode).toBe(404);
     expect(run(disabled, 'GET', `/public/${WS_PUB}/snapshot.json`).res.statusCode).toBe(404);
+  });
+
+  it('answers 404 for a copy whose workspace the list no longer holds', () => {
+    store.put({ workspaceId: 'ws-gone', payloadJson: '{"left":"behind"}', publishedAt: 't', publishedBy: 'u' });
+    const handler = createPublicWorkspaceHttpHandler({ store, enabled: true, webRootDir: webRoot });
+    for (const method of ['GET', 'HEAD']) {
+      const json = run(handler, method, '/public/ws-gone/snapshot.json');
+      expect(json.res.statusCode).toBe(404);
+      expect(json.res.body).not.toContain('behind');
+      expect(run(handler, method, '/public/ws-gone').res.statusCode).toBe(404);
+    }
+  });
+
+  it('answers 404 for a copy whose workspace is no longer Public', () => {
+    store.put({ workspaceId: WS_PRIV, payloadJson: '{"left":"behind"}', publishedAt: 't', publishedBy: 'u' });
+    const handler = createPublicWorkspaceHttpHandler({ store, enabled: true, webRootDir: webRoot });
+    const json = run(handler, 'GET', `/public/${WS_PRIV}/snapshot.json`);
+    expect(json.res.statusCode).toBe(404);
+    expect(json.res.body).not.toContain('behind');
+    expect(run(handler, 'GET', `/public/${WS_PRIV}`).res.statusCode).toBe(404);
   });
 
   it('owns only /public/*, and only GET/HEAD', () => {

@@ -11,6 +11,10 @@
  *     content contract applied at publish time, never re-derived
  *     here). 404 when unpublished.
  *
+ * A copy is its workspace's: a path whose workspace is off this host's
+ * list, or not Public, answers 404 whatever the store holds
+ * (`public-copy-standing.ts`).
+ *
  * The `publicWorkspaces` master switch gates SERVING here per request:
  * off = every path answers 404 — standing publications go dark,
  * nothing is deleted. Malformed paths under the prefix 404 too; the
@@ -24,6 +28,7 @@ import * as path from 'node:path';
 import { PUBLIC_WORKSPACE_PATH_PREFIX, parsePublicWorkspacePath } from '@openheaders/core/protocol';
 import type { SqlitePublishedSnapshotStore } from '../sync/sqlite-published-snapshots';
 import { pagePolicyHeaders } from './page-policy-headers';
+import { isWorkspacePublicHere } from './public-copy-standing';
 
 /** Same composition contract as the other handlers: `true` = response owned. */
 export type PublicWorkspaceHttpHandler = (req: IncomingMessage, res: ServerResponse) => boolean;
@@ -67,7 +72,10 @@ export function createPublicWorkspaceHttpHandler(options: PublicWorkspaceHttpOpt
       return true;
     }
     const parsed = parsePublicWorkspacePath(rawPath);
-    const row = parsed !== null && options.enabled ? options.store.get(parsed.workspaceId) : null;
+    const row =
+      parsed !== null && options.enabled && isWorkspacePublicHere(parsed.workspaceId)
+        ? options.store.get(parsed.workspaceId)
+        : null;
     if (parsed === null || row === null) {
       respondNotFound(res);
       return true;

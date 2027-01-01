@@ -30,6 +30,7 @@ export interface PublishedSnapshotRow {
 
 export class SqlitePublishedSnapshotStore {
   private readonly getStmt: Database.Statement<[string]>;
+  private readonly workspaceIdsStmt: Database.Statement<[]>;
   private readonly putStmt: Database.Statement<[string, string, string, string]>;
   private readonly deleteStmt: Database.Statement<[string]>;
 
@@ -38,6 +39,7 @@ export class SqlitePublishedSnapshotStore {
     this.getStmt = db.prepare(
       'SELECT workspace_id, payload_json, published_at, published_by FROM published_workspace_snapshots WHERE workspace_id = ?',
     );
+    this.workspaceIdsStmt = db.prepare('SELECT workspace_id FROM published_workspace_snapshots');
     this.putStmt = db.prepare(
       `INSERT INTO published_workspace_snapshots (workspace_id, payload_json, published_at, published_by)
        VALUES (?, ?, ?, ?)
@@ -60,6 +62,11 @@ export class SqlitePublishedSnapshotStore {
       publishedAt: row.published_at,
       publishedBy: row.published_by,
     };
+  }
+
+  /** The workspaces a publication stands for. */
+  workspaceIds(): string[] {
+    return (this.workspaceIdsStmt.all() as Array<{ workspace_id: string }>).map((row) => row.workspace_id);
   }
 
   put(row: PublishedSnapshotRow): void {

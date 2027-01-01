@@ -66,7 +66,6 @@ import { setLicenseSnapshotProvider, setPersonalSeatRedemptionProvider } from '@
 import { type HostLogger, hostLogger, setHostLogger } from '@openheaders/core/logger';
 import type { AwarenessState } from '@openheaders/core/protocol';
 import { WS_PORT } from '@openheaders/core/protocol';
-import { resolveWorkspaceVisibility } from '@openheaders/core/schemas';
 import type { HostStorage } from '@openheaders/core/storage';
 import { setHostStorage } from '@openheaders/core/storage';
 import {
@@ -225,6 +224,7 @@ import { installProxyCaptureLifeline } from './proxy/capture-lifeline';
 import { createProxyCaptureService } from './proxy/proxy-capture-service';
 import { createProxyTrustService } from './proxy/proxy-trust';
 import { createProxyRoutingControl } from './proxy/routing-push';
+import { dropCopiesOffTheList, isWorkspacePublicHere } from './public-copy-standing';
 import { createPublicWorkspaceHttpHandler } from './public-workspace-http';
 import { listRunningServices } from './running-services';
 import type { ExecuteAsker } from './script-capability';
@@ -772,7 +772,7 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
       // publication — the URL 404s from the next request rather than
       // relying on serving gates alone. Audited like an explicit
       // unpublish, stamped with the flip's authenticated actor.
-      if (resolveWorkspaceVisibility(getWorkspace(workspaceId)?.visibility) !== 'public') {
+      if (!isWorkspacePublicHere(workspaceId)) {
         if (publishedSnapshots.delete(workspaceId)) {
           emitAuditEntry({
             actorUserId: actorUserId ?? getIdentitySnapshot()?.user.id ?? 'unknown',
@@ -853,6 +853,20 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
   // that moves (the Permissions plan, section 2). The operator's fact is
   // judged over this host's own workspaces.
   const actsTeller = createActsTeller({ listWorkspaceIds: () => listWorkspaces().map((ws) => ws.id) });
+  // A published copy is kept no longer than its workspace: the list is
+  // asked at every change of it, as the grants below are. No person
+  // asked this unpublish — the row of the write that took the workspace
+  // names who did — so it is logged, not audited.
+  const dropCopiesOfWorkspacesGone = (): void => {
+    try {
+      const listed = listWorkspaces().map((ws) => ws.id);
+      for (const workspaceId of dropCopiesOffTheList(publishedSnapshots, listed)) {
+        hostLogger.info(SCOPE, `published copy of workspace ${workspaceId} dropped: the workspace is off this host`);
+      }
+    } catch (err) {
+      hostLogger.warn(SCOPE, 'published copies not reconciled with the workspace list', err);
+    }
+  };
   const unsubscribeWorkspaceStore = onWorkspaceStoreChange(() => {
     void ensureWorkspaceRoleAssignments(listWorkspaces().map((ws) => ws.id))
       .then(() => refreshIdentitySnapshotFromHostStorage())
@@ -862,9 +876,14 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
     invalidateAllWorkspaceOrgCache();
     // The visibility provider answers from this store; say that it moved.
     notifyWorkspaceVisibilityChanged();
+    dropCopiesOfWorkspacesGone();
   });
   await hydrateActiveWorkspaceStores();
   await bootSyncEngine();
+  // The list is the log's from here: a copy left by a workspace that
+  // went while this host was down, or before a copy ended with its
+  // workspace, goes now.
+  dropCopiesOfWorkspacesGone();
   // The home Org keeps a workspace at runtime, not only at boot — a
   // peer's delete of the last one is answered by a fresh seed.
   const unsubscribeHomeOrgFloor = installHomeOrgFloor();
@@ -1449,7 +1468,8 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
   // 4c''''''. Public snapshot plane (F5b) — `/public/*`, composed
   //      before the static handler so a shared link never falls into
   //      the SPA fallback: page + payload answer only for a standing
-  //      publication with the master switch on, 404 otherwise.
+  //      publication of a workspace still listed and Public, with the
+  //      master switch on, 404 otherwise.
   const publicWorkspaceHttpHandler = createPublicWorkspaceHttpHandler({
     store: publishedSnapshots,
     enabled: publicWorkspacesEnabled,
